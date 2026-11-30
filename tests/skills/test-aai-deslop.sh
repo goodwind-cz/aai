@@ -2202,7 +2202,7 @@ test_028_published_surfaces_state_the_new_rule() {
   # the first match, the writer takes SIGPIPE, and pipefail then reports FAILURE
   # on a payload that MATCHED, once it passes 64 KiB).
   local auditOut auditRc=0
-  auditOut="$(node "$PROJECT_ROOT/.aai/scripts/docs-audit.mjs" --check --strict --no-event 2>&1)" || auditRc=$?
+  auditOut="$(node "$PROJECT_ROOT/.aai/scripts/docs-audit.mjs" --check --strict --no-event --stale-open-advisory 2>&1)" || auditRc=$?
   if [[ $auditRc -ne 0 ]]; then
     log_info "TEST-028: docs-audit.mjs --check --strict --no-event exited $auditRc"
     ok=0

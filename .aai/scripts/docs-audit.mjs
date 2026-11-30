@@ -4,6 +4,7 @@
 // Usage:
 //   node .aai/scripts/docs-audit.mjs                # full audit, markdown digest
 //   node .aai/scripts/docs-audit.mjs --check        # CI gate: exit 1 on hard failures
+//     --stale-open-advisory                        # Show stale-open findings outside the verdict tally
 //   node .aai/scripts/docs-audit.mjs --quick        # counts only, no git/EVENTS probes
 //   node .aai/scripts/docs-audit.mjs --list         # per-doc classification table
 //   node .aai/scripts/docs-audit.mjs --path <p>     # scope to a file or subtree
@@ -90,6 +91,7 @@ function parseArgs(argv) {
     else if (tok === '--quick') args.quick = true;
     else if (tok === '--no-event') args.event = false;
     else if (tok === '--strict') args.strict = true;
+    else if (tok === '--stale-open-advisory') args.staleOpenAdvisory = true;
     else if (tok === '--strict-types') args.strictTypes = true;
     else if (tok === '--list') args.list = true;
     else if (tok === '--path') args.path = requireValue(tok, argv[++i]);
@@ -736,7 +738,10 @@ function main() {
     }
   }
 
-  const needsTriage = counts.orphans + counts.drifted + counts.obsolete + counts.violations + counts.provenanceDrift + counts.duplicateDocId;
+  // Live regression checks can separate elapsed time from corpus drift.
+  // Keep every finding in the digest and leave the strict exit gate intact.
+  const advisoryStale = args.staleOpenAdvisory ? counts.stale : 0;
+  const needsTriage = counts.orphans + counts.drifted + counts.obsolete + counts.violations + counts.provenanceDrift + counts.duplicateDocId - advisoryStale;
   // spec-a-check-cannot-tell-silence-from-a-verdict Spec-AC-09 (D5): a CLEAN
   // verdict with near-miss findings present used to read as "I looked and there
   // was nothing" when it meant "I could not read N of these tables" — issue 370's
@@ -762,6 +767,10 @@ function main() {
       ? ` (${counts.nearMiss} unreadable AC table(s) — ${blockingAc} blocking, ${counts.nearMiss - blockingAc} report-only)`
       : ` (${counts.nearMiss} unreadable AC table(s) — report-only)`)
     : '';
+  if (advisoryStale > 0) {
+    lines.push(`- ${advisoryStale} stale-open finding(s) shown above are advisory for this verdict.`);
+    lines.push('');
+  }
   lines.push(`### Verdict: ${needsTriage === 0 ? `CLEAN${unreadableAc}` : `NEEDS-TRIAGE (${needsTriage} items)`}`);
   if (result.hardFail) {
     lines.push('');

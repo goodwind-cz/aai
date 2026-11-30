@@ -910,6 +910,48 @@ EOF
   [[ "$rc4" -eq 0 ]] || log_fail "TEST-524: links.commits present BUT no work_item_closed event must stay CLEAN (the linksCommitsEmpty conjunct alone must not fire), got $rc4. Output:\n$out4"
   assert_payload_contains "$out4" "CLEAN" "TEST-524: arm C (commits present, event absent) expected CLEAN"
 
+  # Administrative deferral is evidenced by a matching lifecycle transition.
+  # A stale deferral, a different document's event, or a done status must
+  # still trigger the delivery telemetry check.
+  local d deferred_base deferred_head deferred_out deferred_rc
+  d=$(init_range_repo "t524deferral")
+  write_issue_doc "$d/docs/issues/ISSUE-0524-deferred.md" "t524-deferred" "draft"
+  write_issue_doc "$d/docs/issues/ISSUE-0524-reopened.md" "t524-reopened" "draft"
+  write_issue_doc "$d/docs/issues/ISSUE-0524-done.md" "t524-done" "draft"
+  write_issue_doc "$d/docs/issues/ISSUE-0524-null-id.md" "null" "draft"
+  write_issue_doc "$d/docs/issues/ISSUE-0524-missing-id.md" "t524-missing-id" "draft"
+  sed '/^id:/d' "$d/docs/issues/ISSUE-0524-missing-id.md" > "$d/missing-id.tmp"
+  mv "$d/missing-id.tmp" "$d/docs/issues/ISSUE-0524-missing-id.md"
+  git -C "$d" add -A
+  git -C "$d" commit -qm "seed open backlog"
+  deferred_base=$(git -C "$d" rev-parse HEAD)
+  write_issue_doc "$d/docs/issues/ISSUE-0524-deferred.md" "t524-deferred" "deferred"
+  write_issue_doc "$d/docs/issues/ISSUE-0524-reopened.md" "t524-reopened" "deferred"
+  write_issue_doc "$d/docs/issues/ISSUE-0524-done.md" "t524-done" "done"
+  write_issue_doc "$d/docs/issues/ISSUE-0524-null-id.md" "null" "deferred"
+  write_issue_doc "$d/docs/issues/ISSUE-0524-missing-id.md" "t524-missing-id" "deferred"
+  sed '/^id:/d' "$d/docs/issues/ISSUE-0524-missing-id.md" > "$d/missing-id.tmp"
+  mv "$d/missing-id.tmp" "$d/docs/issues/ISSUE-0524-missing-id.md"
+  cat >> "$d/docs/ai/EVENTS.jsonl" <<'JSONL'
+{"v":1,"event":"doc_lifecycle","ref":null,"payload":{"from":"draft","to":"deferred"}}
+{"v":1,"event":"doc_lifecycle","payload":{"from":"draft","to":"deferred"}}
+{"v":1,"event":"doc_lifecycle","ref":"t524-deferred","payload":{"from":"draft","to":"deferred"}}
+{"v":1,"event":"doc_lifecycle","ref":"t524-reopened","payload":{"from":"draft","to":"deferred"}}
+{"v":1,"event":"doc_lifecycle","ref":"t524-reopened","payload":{"from":"deferred","to":"draft"}}
+{"v":1,"event":"doc_lifecycle","ref":"t524-done","payload":{"from":"draft","to":"deferred"}}
+JSONL
+  git -C "$d" add -A
+  git -C "$d" commit -qm "reconcile backlog (#524)"
+  deferred_head=$(git -C "$d" rev-parse HEAD)
+  deferred_out="$(node "$CLOSE_RECONCILE" --check --range "$deferred_base..$deferred_head" --root "$d" 2>&1)" && deferred_rc=0 || deferred_rc=$?
+  [[ "$deferred_rc" -eq 1 ]] || log_fail "TEST-524: missing-evidence controls must fail: $deferred_out"
+  assert_payload_not_contains "$deferred_out" "id=t524-deferred " "TEST-524: matching lifecycle deferral is sufficient evidence"
+  assert_payload_contains "$deferred_out" "id=t524-reopened reason=terminal-without-telemetry" "TEST-524: a later reopen invalidates deferral evidence"
+  assert_payload_contains "$deferred_out" "id=t524-done reason=terminal-without-telemetry" "TEST-524: deferral evidence cannot prove delivery"
+
+  assert_payload_contains "$deferred_out" "OPEN docs/issues/ISSUE-0524-null-id.md id=null reason=terminal-without-telemetry" "TEST-524: null identity cannot establish matching deferral evidence"
+  assert_payload_contains "$deferred_out" "OPEN docs/issues/ISSUE-0524-missing-id.md id=null reason=terminal-without-telemetry" "TEST-524: missing identity cannot match a malformed lifecycle ref"
+
   log_pass "TEST-524: a terminal doc with no links.commits and no work_item_closed event is itemed reason=terminal-without-telemetry and --apply refuses it; a properly-closed terminal doc stays CLEAN; either telemetry half alone (event-only or commits-only) also stays CLEAN, pinning both conjuncts independently"
 }
 

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-30T15:24:26.440Z",
+  "generatedAt": "2026-11-30T18:03:24.615Z",
   "project": "aai",
   "counts": {
-    "delivered": 393,
+    "delivered": 394,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 223860671
@@ -103,6 +103,19 @@
       "spec": "docs/specs/SPEC-0323-spec-defer-stale-backlog-drafts.md",
       "validation": null,
       "review": "docs/ai/reviews/review-20261130T131947Z-defer-stale-backlog-drafts.md"
+    },
+    {
+      "ref": "stale-open-90d-time-bomb",
+      "title": "Keep repository checks stable as backlog documents age or are deferred",
+      "type": "issue",
+      "status": "done",
+      "path": "docs/issues/ISSUE-0130-stale-open-90d-time-bomb.md",
+      "closed_on": "2026-11-30",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0324-spec-stale-open-90d-time-bomb.md",
+      "validation": null,
+      "review": null
     },
     {
       "ref": "ci-flake-root-causes",
@@ -5239,6 +5252,19 @@
           "spec": "docs/specs/SPEC-0323-spec-defer-stale-backlog-drafts.md",
           "validation": null,
           "review": "docs/ai/reviews/review-20261130T131947Z-defer-stale-backlog-drafts.md"
+        },
+        {
+          "ref": "stale-open-90d-time-bomb",
+          "title": "Keep repository checks stable as backlog documents age or are deferred",
+          "type": "issue",
+          "status": "done",
+          "path": "docs/issues/ISSUE-0130-stale-open-90d-time-bomb.md",
+          "closed_on": "2026-11-30",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0324-spec-stale-open-90d-time-bomb.md",
+          "validation": null,
+          "review": null
         },
         {
           "ref": "ci-flake-root-causes",

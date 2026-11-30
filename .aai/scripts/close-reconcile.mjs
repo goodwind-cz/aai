@@ -438,6 +438,12 @@ function computeItems(root, a, b, platform, grammars) {
   const docSet = new Set(corpusDocs.map((d) => d.rel));
   const docPaths = changed.filter((rel) => docSet.has(rel));
   const events = readEvents(root);
+  const latestLifecycleState = new Map();
+  for (const event of events) {
+    if (event?.event === 'doc_lifecycle' && typeof event.ref === 'string' && event.ref.trim()) {
+      latestLifecycleState.set(event.ref, event.payload?.to);
+    }
+  }
 
   // attributionFor(rel) -> { ok, deliverySha, prNumber, grammar }.
   // REMEDIATION ROUND 4 (P1) — resolved from ONLY the commits in this
@@ -579,7 +585,12 @@ function computeItems(root, a, b, platform, grammars) {
   // `d` variable, so their exact call spelling is unique to those two sites
   // and never collides with a declaration above them.)
   function missingTerminalTelemetry(doc) {
-    return doc.linksCommitsEmpty && !doc.hasCloseEvent;
+    // An administrative deferral has its own evidence. A later lifecycle
+    // transition supersedes it, and it cannot stand in for a delivery.
+    const recordedDeferral = doc.status === 'deferred'
+      && typeof doc.fmId === 'string' && doc.fmId.trim()
+      && latestLifecycleState.get(doc.fmId) === 'deferred';
+    return !recordedDeferral && doc.linksCommitsEmpty && !doc.hasCloseEvent;
   }
   // missingPairedSpecMention(doc) -> bool. Spec-AC-04(b). P2 (Codex, Amendment
   // 27): the literal `spec-<primaryId>` convention is the FAST path, but an

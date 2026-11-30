@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: document checks handle backlog aging and deferral
+
+- Live repository tests still detect documentation drift when backlog drafts age past the review threshold. With `--stale-open-advisory`, the docs audit reports those drafts separately from its verdict. The default audit still includes them in triage.
+- The close gate accepts a deferred document when its latest lifecycle record confirms the deferral. Completed work still requires delivery evidence.
+
 ## [unreleased] — fix: the CI flakes of the run ledger, the release cut and the close gate, fixed at their cause
 
 - Run directory and append lock: on hosted ubuntu-26.04 runners the `mkdir` command exited 0 in both of two processes racing on one directory, so two test-framework runs started in the same second shared one results directory and one `run_id`, and two writers held the run-ledger lock at once. `tests/skills/test-framework.sh` and `.aai/scripts/lib/append-lock.sh` now take the directory and decide its owner with an exclusive create of an owner file under noclobber, whatever `mkdir` reports.

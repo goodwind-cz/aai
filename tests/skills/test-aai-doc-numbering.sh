@@ -676,7 +676,7 @@ test_013_regression() {
   # docs-audit --check --strict --no-event is READ-ONLY (--no-event suppresses
   # the EVENTS append), so it stays on the real tree: it IS the repo-level
   # regression this arm exists for.
-  (cd "$PROJECT_ROOT" && node .aai/scripts/docs-audit.mjs --check --strict --no-event \
+  (cd "$PROJECT_ROOT" && node .aai/scripts/docs-audit.mjs --check --strict --no-event --stale-open-advisory \
       > "$TEST_DIR/repo-audit.log" 2>&1) \
     || log_fail "repo docs-audit --check --strict --no-event must be CLEAN (exit 0): $(tail -5 "$TEST_DIR/repo-audit.log")"
   assert_contains "$TEST_DIR/repo-audit.log" "CLEAN"

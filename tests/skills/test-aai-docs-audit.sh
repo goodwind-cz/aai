@@ -320,6 +320,20 @@ test_drift_verdicts() {
   if grep -qF "SPEC-204" "$TEST_DIR/drift-sec.txt"; then
     log_fail "aligned SPEC-204 must not appear in the Drift report"
   fi
+  local stale_only="$TEST_DIR/stale-only.log" advisory="$TEST_DIR/stale-advisory.log"
+  local stale_path=docs/issues/ISSUE-203-stale-open.md
+  run_audit --check --no-event --path "$stale_path" > "$stale_only" \
+    || log_fail "stale age alone must not fail --check"
+  assert_contains "$stale_only" "### Verdict: NEEDS-TRIAGE (1 items)"
+  run_audit --check --no-event --path "$stale_path" --stale-open-advisory > "$advisory" \
+    || log_fail "stale age must remain advisory"
+  assert_contains "$advisory" "### Verdict: CLEAN"
+  assert_contains "$advisory" "1 stale-open finding(s)"
+  assert_contains "$advisory" "probable-stale-open"
+  local mixed="$TEST_DIR/stale-mixed.log"
+  run_audit --no-event --stale-open-advisory > "$mixed"
+  assert_contains "$mixed" "### Verdict: NEEDS-TRIAGE"
+  assert_contains "$mixed" "probable-false-done"
   log_pass "All drift verdicts correct; aligned doc stays out of the report"
 }
 
@@ -7634,7 +7648,7 @@ test_1349_verdict_names_the_unreadable_tables() {   # TEST-1349 / Spec-AC-09
     || log_fail "TEST-1349 arm 2: a corpus with no near-miss finding must print the bare verdict line: $(payload_preview "$(cat "$d/v.log")")"
 
   # Arm 3 — the LIVE corpus: CLEAN today, with 8 tables it could not read.
-  rc="$(silence_live_audit "$TEST_DIR/silence-live-1349.log")"
+  rc="$(silence_live_audit "$TEST_DIR/silence-live-1349.log" --stale-open-advisory)"
   [[ "$rc" -eq 0 ]] || log_fail "TEST-1349 arm 3: live --check must exit 0 (got $rc)"
   assert_contains "$TEST_DIR/silence-live-1349.log" "Verdict: CLEAN"
   grep -qF "unreadable AC table(s) — report-only" "$TEST_DIR/silence-live-1349.log" \

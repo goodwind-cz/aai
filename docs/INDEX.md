@@ -75,7 +75,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (719)
+## Done (721)
 
 | ID | Type | Path |
 |---|---|---|
@@ -457,6 +457,7 @@ _None._
 | ISSUE-0127 | issues | docs/issues/ISSUE-0127-onboarding-tech-contract-and-lint-gaps.md |
 | ISSUE-0128 | issues | docs/issues/ISSUE-0128-azure-rejects-doc-number-reservation-push.md |
 | ISSUE-0129 | issues | docs/issues/ISSUE-0129-ci-flake-root-causes.md |
+| ISSUE-0130 | issues | docs/issues/ISSUE-0130-stale-open-90d-time-bomb.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -796,6 +797,7 @@ _None._
 | SPEC-0321 | specs | docs/specs/SPEC-0321-spec-release-dry-run-reader-timeout.md |
 | SPEC-0322 | specs | docs/specs/SPEC-0322-spec-ci-flake-root-causes.md |
 | SPEC-0323 | specs | docs/specs/SPEC-0323-spec-defer-stale-backlog-drafts.md |
+| SPEC-0324 | specs | docs/specs/SPEC-0324-spec-stale-open-90d-time-bomb.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
@@ -832,7 +834,7 @@ _None._
 
 _None._
 
-## Broken references (636)
+## Broken references (638)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -939,6 +941,8 @@ _None._
 | tests/skills/test-aai-close-reconcile.sh | docs/issues/ISSUE-0014-t014a.md | NOT FOUND |
 | tests/skills/test-aai-close-reconcile.sh | docs/issues/ISSUE-0014-t014b.md | NOT FOUND |
 | tests/skills/test-aai-close-reconcile.sh | docs/issues/ISSUE-0015-t015.md | NOT FOUND |
+| tests/skills/test-aai-close-reconcile.sh | docs/issues/ISSUE-0524-missing-id.md | NOT FOUND |
+| tests/skills/test-aai-close-reconcile.sh | docs/issues/ISSUE-0524-null-id.md | NOT FOUND |
 | tests/skills/test-aai-close-reconcile.sh | docs/issues/ISSUE-0524-t524.md | NOT FOUND |
 | tests/skills/test-aai-close-reconcile.sh | docs/issues/ISSUE-0525-t525.md | NOT FOUND |
 | tests/skills/test-aai-close-reconcile.sh | docs/issues/ISSUE-0527-t527.md | NOT FOUND |
