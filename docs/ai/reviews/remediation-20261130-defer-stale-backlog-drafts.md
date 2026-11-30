@@ -16,7 +16,7 @@ the two closed items to remain absent and the fully closed fixture CLEAN.
 The fixture does not edit the shipping corpus or weaken the detector.
 
 TEST-526 then passed (exit 0; defer-stale-test526-green.log), and the full
-25-test aai-close-reconcile suite passed (exit 0;
+24-test aai-close-reconcile suite passed (exit 0;
 defer-stale-close-reconcile-green.log). Logs are local under the report
 folder above; no evidence was force-added. This is remediation verification,
 not a fresh independent validation or code-review verdict.
