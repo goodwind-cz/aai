@@ -2,7 +2,7 @@
 id: guards-vacuously-green-on-an-unexercised-path
 type: techdebt
 number: 4
-status: draft
+status: deferred
 links:
   pr: []
   commits: []
@@ -85,3 +85,9 @@ links:
 - Registry ids covered: `fu-release-guards-forbid-release-by-pr` (P1, class only).
 - The instance-level fix is already on `origin/main`; this intake must not be planned as
   a re-fix of TEST-024 and TEST-025.
+
+## Deferral review
+
+Deferred on 2026-11-30 to retain this work in the backlog while unblocking
+the repository documentation audit. This deferral does not claim delivery
+or reject the remaining work. Review again on **2027-01-29** (60 days).

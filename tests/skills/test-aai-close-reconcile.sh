@@ -981,17 +981,26 @@ EOF
 
 # --- TEST-526 (Spec-AC-04, real corpus replay) -------------------------------
 test_526_replays_the_two_real_ranges() {
-  log_info "TEST-526 (Spec-AC-04): replaying PR 382's and PR 384's real merge ranges over THIS repository no longer names ISSUE-0040 or CHANGE-0181 (spec-close-ceremony-sweep Spec-AC-10 closed both, run 11); a fully closed pair in the same shape stays CLEAN..."
-  local out rc
+  log_info "TEST-526 (Spec-AC-04): replaying PR 382's and PR 384's real merge ranges over a fixed corpus snapshot; a fully closed pair in the same shape stays CLEAN..."
+  local out rc replay
 
-  # Replayed directly against $PROJECT_ROOT's own git history (read-only:
+  # v2026.11.26 contains the two completed close ceremonies and the still-open
+  # debt used as positive controls below. Freeze that corpus independently of
+  # today's backlog decisions: deferring a live debt must not rewrite the
+  # preconditions of a historical replay. The detector is the current CLI;
+  # only its input corpus is historical. This clone owns its own .git.
+  replay="$TEST_DIR/t526-corpus"
+  git clone -q --no-hardlinks --no-checkout "$PROJECT_ROOT" "$replay"
+  git -C "$replay" checkout -q --detach ec9bb00b3224abe06fd9d9ed609612728a7351ec
+
+  # Replayed against the snapshot's real git history (read-only:
   # --check never writes) — these two ranges and the two doc ids are the
   # literal M2 measurement this AC exists to close. THIS ROW WAS ORIGINALLY
   # WRITTEN (TDD run 2/12) asserting exit 1 with the doc named — the state
   # M2 measured, before Spec-AC-10 (this ride's OWN run 11) closed both
   # docs with their real pr/commit. Re-run against the now-corrected live
-  # corpus: each range still separately surfaces one UNRELATED, genuinely
-  # still-open pre-existing item (DEBT-0003 / DEBT-0007 — real, out of this
+  # snapshot: each range still separately surfaces one UNRELATED,
+  # open-at-snapshot item (DEBT-0003 / DEBT-0007 — real, out of this
   # ride's scope) — asserted on by name here (not merely exit 1) so this row
   # keeps exercising missingCloseEvidence's real id-mention-unpaired
   # detection instead of only proving a negative; a mutation that disables
@@ -1000,14 +1009,14 @@ test_526_replays_the_two_real_ranges() {
   # exercises any more. The narrower, ride-specific property is the
   # not-contains pair below: neither output names ISSUE-0040 or CHANGE-0181
   # by id any more.
-  out="$(node "$CLOSE_RECONCILE" --check --range "68fd2e14..e6aae10b" --root "$PROJECT_ROOT" 2>&1)" && rc=0 || rc=$?
+  out="$(node "$CLOSE_RECONCILE" --check --range "68fd2e14..e6aae10b" --root "$replay" 2>&1)" && rc=0 || rc=$?
   [[ "$rc" -eq 1 ]] || log_fail "TEST-526: PR 382's range expected exit 1 (an unrelated open item, DEBT-0003, is still unpaired), got $rc. Output:\n$out"
   assert_payload_contains "$out" "console-log-then-exit-across-41-clis" \
     "TEST-526: PR 382's range must still name the unrelated open item DEBT-0003 (console-log-then-exit-across-41-clis) — proves id-mention-unpaired detection is still armed"
   assert_payload_not_contains "$out" "focus-and-validation-state-go-stale-silently" \
     "TEST-526: PR 382's range must no longer name ISSUE-0040 (focus-and-validation-state-go-stale-silently) — Spec-AC-10 closed it with links.pr 382/links.commits e6aae10b"
 
-  out="$(node "$CLOSE_RECONCILE" --check --range "94a983ec..7270a29c" --root "$PROJECT_ROOT" 2>&1)" && rc=0 || rc=$?
+  out="$(node "$CLOSE_RECONCILE" --check --range "94a983ec..7270a29c" --root "$replay" 2>&1)" && rc=0 || rc=$?
   [[ "$rc" -eq 1 ]] || log_fail "TEST-526: PR 384's range expected exit 1 (an unrelated open item, DEBT-0007, is still unpaired), got $rc. Output:\n$out"
   assert_payload_contains "$out" "withdrawn-claim-sweeps-are-not-verifiable" \
     "TEST-526: PR 384's range must still name the unrelated open item DEBT-0007 (withdrawn-claim-sweeps-are-not-verifiable) — proves id-mention-unpaired detection is still armed"

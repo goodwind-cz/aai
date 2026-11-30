@@ -2,7 +2,7 @@
 id: console-log-then-exit-across-41-clis
 type: techdebt
 number: 3
-status: draft
+status: deferred
 links:
   pr: []
   commits: []
@@ -111,3 +111,9 @@ is recorded so neither half is lost.
 - Registry ids covered: `fu-cli-exit-truncates-pipe-sweep`,
   `fu-test021c-precondition-unasserted`, `fu-orchestrator-mutated-real-file`,
   `fu-main-push-conflicts-open-pr`.
+
+## Deferral review
+
+Deferred on 2026-11-30 to retain this work in the backlog while unblocking
+the repository documentation audit. This deferral does not claim delivery
+or reject the remaining work. Review again on **2027-01-29** (60 days).

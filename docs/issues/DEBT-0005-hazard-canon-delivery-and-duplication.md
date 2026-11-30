@@ -2,7 +2,7 @@
 id: hazard-canon-delivery-and-duplication
 type: techdebt
 number: 5
-status: draft
+status: deferred
 links:
   pr: []
   commits: []
@@ -112,3 +112,9 @@ Verified in a disposable clone of `origin/main` (`c6b32d0`):
   `fu-contract-ledger-rule-stated-twice`, `fu-metrics-flush-advises-git-restore`,
   `fu-usage-marker-omission-unfixable`, `fu-allowlist-count-is-prose-not-asserted`,
   `fu-empty-path-cd-stays-in-shipping-repo` (detailed in the agent-shell intake).
+
+## Deferral review
+
+Deferred on 2026-11-30 to retain this work in the backlog while unblocking
+the repository documentation audit. This deferral does not claim delivery
+or reject the remaining work. Review again on **2027-01-29** (60 days).

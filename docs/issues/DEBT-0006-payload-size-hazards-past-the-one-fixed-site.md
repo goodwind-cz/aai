@@ -2,7 +2,7 @@
 id: payload-size-hazards-past-the-one-fixed-site
 type: techdebt
 number: 6
-status: draft
+status: deferred
 links:
   pr: []
   commits: []
@@ -105,3 +105,9 @@ Verified in a disposable clone of `origin/main` (`c6b32d0`):
 - Registry ids covered: `fu-drain-pipe-grep-q-ratchet`,
   `fu-ceremony-levels-nearest-miss-30kb`, `fu-ratchet-not-selected-on-rise`,
   `fu-fixture-arg-exceeds-linux-argstrlen`, `fu-sigpipe-code-differs-by-platform`.
+
+## Deferral review
+
+Deferred on 2026-11-30 to retain this work in the backlog while unblocking
+the repository documentation audit. This deferral does not claim delivery
+or reject the remaining work. Review again on **2027-01-29** (60 days).

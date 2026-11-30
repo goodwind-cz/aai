@@ -2,7 +2,7 @@
 id: hardcoded-path-defeats-suite-isolation
 type: issue
 number: 41
-status: draft
+status: deferred
 links:
   pr: []
   commits: []
@@ -86,3 +86,9 @@ links:
   same registry ref that covers a suite run whose COMMAND SHAPE hides the suite path from
   `aai_iso_is_suite_run`. That is a detection gap in the wrapper, not a hardcoded path.
 - Registry ids covered: `fu-isolated-suite-reaches-shipping-repo` (P1, residual half only).
+
+## Deferral review
+
+Deferred on 2026-11-30 to retain this work in the backlog while unblocking
+the repository documentation audit. This deferral does not claim delivery
+or reject the remaining work. Review again on **2027-01-29** (60 days).
