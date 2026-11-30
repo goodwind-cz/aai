@@ -2,7 +2,7 @@
 id: tripwire-reporting-and-run-dir-residuals
 type: issue
 number: 44
-status: draft
+status: deferred
 links:
   pr: []
   commits: []
@@ -137,3 +137,12 @@ One member is no longer reproducible:
   `fu-tripwire-fixture-dirs-leak`, `fu-parallel-roles-dirty-the-tree`,
   `fu-suggested-ids-read-as-filed`, `fu-acgate-vs-falseopen-catch22`,
   `fu-followups-json-truncated-on-pipe`.
+
+## Deferral review
+
+Deferred on 2026-11-30 to retain this work in the backlog while unblocking
+the repository documentation audit. This deferral does not claim delivery
+or reject the remaining work. Review again on **2027-01-29** (60 days).
+
+After PR #601 merges, reconcile its run-directory collision fix against
+this issue and retain the unresolved reporting and tripwire work.

@@ -2,7 +2,7 @@
 id: disposable-checkout-lifecycle-residuals
 type: issue
 number: 39
-status: draft
+status: deferred
 links:
   pr: []
   commits: []
@@ -127,3 +127,9 @@ Closed by work in flight, recorded here so they are not re-filed:
   `fu-ac-flip-must-precede-close`, `fu-filed-list-trusted-again`,
   `fu-worktree-shares-git-admin-surface` (closed by the ride in flight),
   `fu-worktree-hook-disarms-later-suites` (closed by the ride in flight).
+
+## Deferral review
+
+Deferred on 2026-11-30 to retain this work in the backlog while unblocking
+the repository documentation audit. This deferral does not claim delivery
+or reject the remaining work. Review again on **2027-01-29** (60 days).
