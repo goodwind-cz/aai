@@ -43,3 +43,9 @@ PASS. No blocking or non-blocking defect found in the reviewed diff. The shim ve
 ## Next step
 
 Record the PASS verdict through `state.mjs`, then reconcile the open spec's AC/Test Plan rows during closeout. Stage this report with the scoped commit.
+
+## Post-open review disposition
+
+The [automated review finding](https://github.com/goodwind-cz/aai/pull/604#discussion_r4746834623) is confirmed. At the original PR head, both delivered overview entries had a null review field because the report was still outside the Git index when the overview was generated.
+
+A readback assertion failed before regeneration with a null review path. After regenerating from the tracked report, the same assertion passed for both JSON entries and the rendered HTML link. The local RED and GREEN logs are under `docs/ai/tdd/run-tests-empty-group-grace/` as `overview-review-red.log` and `overview-review-green.log`. The test source and wrapper are identical to the validated PR head.
