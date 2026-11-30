@@ -4,8 +4,8 @@ type: issue
 number: 44
 status: deferred
 links:
-  pr: []
-  commits: []
+  pr: [601]
+  commits: [b3933aa6fce7130a8724cf807f1c1a317cf22352]
 ---
 
 # The tripwire reports the wrong thing, and the run directory it reports into can collide
@@ -27,7 +27,7 @@ links:
   a run green, which is why they were filed rather than blocking — but a red run nobody
   can diagnose costs a round every time.
 
-## Current Behavior
+## Historical behavior
 Verified in a disposable clone of `origin/main` (`c6b32d0`):
 
 - `fu-tripwire-fail-hides-suite-log-tail` (P2). `run_test` routes on ONE outcome value:
@@ -144,5 +144,20 @@ Deferred on 2026-11-30 to retain this work in the backlog while unblocking
 the repository documentation audit. This deferral does not claim delivery
 or reject the remaining work. Review again on **2027-01-29** (60 days).
 
-After PR #601 merges, reconcile its run-directory collision fix against
-this issue and retain the unresolved reporting and tripwire work.
+## Reconciliation after PR #601
+
+- Run-directory collision: [PR #601](https://github.com/goodwind-cz/aai/pull/601)
+  hardened directory ownership against a hosted `mkdir` command that could
+  report success for an existing directory. SPEC-0322/TEST-4165 verifies that
+  two same-second requests keep two directories and two ledger run IDs even
+  under that fault. This supersedes the historical collision description above.
+- The registry records the error-tail and tracked/ignored ledger fixes under
+  `test-runs-jsonl-tracked-ignored`. It records the pre-dirty ratchet,
+  degraded verdict, and fixture cleanup fixes under `test-framework-sweep`
+  (TEST-436 and TEST-437).
+- The registry also records the three adjacent workflow findings and the
+  original registry pipe truncation as resolved. The separate repo-wide
+  CLI sweep remains outside this issue.
+
+The sections above record the original findings. At the next backlog review,
+confirm whether the issue itself can be closed based on these recorded fixes.
