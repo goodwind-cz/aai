@@ -3,8 +3,8 @@ id: spec-defer-stale-backlog-drafts
 type: spec
 number: 323
 status: done
-frozen_sha256: 7a6467734dfd258510242c9e53bc9108c41457bd1e45984726f49f2782793a86
-ceremony_level: 0
+frozen_sha256: d4f1c8bedaafa71e86941a1f1d5a893151162f6a0bbe901dc6c61906b86c1aaa
+ceremony_level: 1
 links:
   requirement: defer-stale-backlog-drafts
   pr: []
@@ -15,7 +15,7 @@ links:
 
 SPEC-FROZEN: true
 
-Ceremony justification: Documentation lifecycle states and evidence only; no executable behavior changes.
+Ceremony justification: Documentation lifecycle correction and one historical replay fixture repair; no production runtime changes.
 
 ## Links
 
@@ -51,6 +51,7 @@ Ceremony justification: Documentation lifecycle states and evidence only; no exe
 | TEST-002 | Spec-AC-02 | integration | docs-audit.mjs and generated INDEX | Strict audit CLEAN, zero stale and all nine in deferred section | none | green |
 | TEST-003 | Spec-AC-02 | regression | tests/skills/test-framework.sh | aai-doc-numbering, aai-orchestration-dispatch, aai-docs-canon and aai-deslop all pass | none | green |
 | TEST-004 | Spec-AC-04 | manual | GitHub PR #600 head check-runs and SPEC-0321 row | Check name, success conclusion and exact final head match the saved evidence | none | green |
+| TEST-005 | Spec-AC-02 | regression | tests/skills/test-aai-close-reconcile.sh | TEST-526 replays current detector against fixed v2026.11.26 corpus; existing named positive controls remain armed after live backlog deferral | none | green |
 
 ## Verification
 
@@ -63,7 +64,9 @@ Ceremony justification: Documentation lifecycle states and evidence only; no exe
 
 The initial strict audit on 2026-11-30 reported nine probable-stale-open
 documents before the change. After deferral it reported CLEAN. Existing
-regressions are used; this documentation change adds no runtime code or tests.
+regressions are used; this change adds no production runtime code. TEST-526
+failed on the deferred live corpus, then passed against the fixed historical
+corpus. See the post-CI remediation report for RED and GREEN evidence.
 
 ## Constitution deviations
 

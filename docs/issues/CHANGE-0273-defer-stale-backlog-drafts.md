@@ -3,8 +3,8 @@ id: defer-stale-backlog-drafts
 type: change
 number: 273
 status: done
-frozen_sha256: 7564488539b116d34bcce406a9ebeb4a0ee157e7235f23aab2d0c4bfee3ef381
-ceremony_level: 0
+frozen_sha256: 64439c002f72709efc4d1ccc6547f73a0d2eca7ce6b0f855f64362cf93a16d48
+ceremony_level: 1
 links:
   spec: spec-defer-stale-backlog-drafts
   pr: []
@@ -15,7 +15,7 @@ links:
 
 SPEC-FROZEN: true
 
-Ceremony justification: Documentation lifecycle metadata and review notes only; no executable behavior changes.
+Ceremony justification: Documentation lifecycle correction and one historical replay fixture repair; no production runtime changes.
 
 ## Summary
 
@@ -29,6 +29,9 @@ and ISSUE-0044, their lifecycle events, and the generated documentation index.
 The owner explicitly approved including ISSUE-0041 on 2026-11-30.
 The owner also approved closing SPEC-0321/Spec-AC-05 with the successful
 release dry-run check on PR #600's final head. No runtime behavior changes.
+
+The full CI replay TEST-526 must use a fixed historical corpus, rather than
+requiring the live DEBT-0003 and DEBT-0007 backlog states to stay open.
 
 ## Acceptance Criteria
 
