@@ -2,7 +2,7 @@
 id: withdrawn-claim-sweeps-are-not-verifiable
 type: techdebt
 number: 7
-status: draft
+status: deferred
 links:
   pr: []
   commits: []
@@ -111,3 +111,9 @@ Verified in a disposable clone of `origin/main` (`c6b32d0`):
   `fu-isolation-suite-presumes-deletion`, `fu-sweep-scope-excludes-repo-root`,
   `fu-sweep-regex-misses-present-tense`, `fu-spec-d6-enumeration-stale`,
   `fu-overview-shows-closed-ride-inflight`.
+
+## Deferral review
+
+Deferred on 2026-11-30 to retain this work in the backlog while unblocking
+the repository documentation audit. This deferral does not claim delivery
+or reject the remaining work. Review again on **2027-01-29** (60 days).

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-26T20:06:56.912Z",
+  "generatedAt": "2026-11-30T13:23:25.850Z",
   "project": "aai",
   "counts": {
-    "delivered": 391,
-    "in_progress": 15,
+    "delivered": 392,
+    "in_progress": 6,
     "releases": 1,
     "tokens_total": 223860671
   },
@@ -30,123 +30,6 @@
       "type": "change",
       "status": "draft",
       "path": "docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "console-log-then-exit-across-41-clis",
-      "title": "CLIs print and then exit, and the arm that proves the one fix works does not hold it, and the arm that proves the one fix works does not hold it",
-      "type": "techdebt",
-      "status": "draft",
-      "path": "docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "guards-vacuously-green-on-an-unexercised-path",
-      "title": "Guards that compare a file against itself pass for a year on the path nobody takes",
-      "type": "techdebt",
-      "status": "draft",
-      "path": "docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "hazard-canon-delivery-and-duplication",
-      "title": "The rules that bind agents are prose whose delivery, uniqueness and counts nothing asserts",
-      "type": "techdebt",
-      "status": "draft",
-      "path": "docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "payload-size-hazards-past-the-one-fixed-site",
-      "title": "389 assertions still pipe their payload into grep, the ratchet does not gate the rise, and two exit codes differ by platform",
-      "type": "techdebt",
-      "status": "draft",
-      "path": "docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "withdrawn-claim-sweeps-are-not-verifiable",
-      "title": "A withdrawn claim is corrected by a hand-written sweep that misses whatever it did not think of",
-      "type": "techdebt",
-      "status": "draft",
-      "path": "docs/issues/DEBT-0007-withdrawn-claim-sweeps-are-not-verifiable.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "disposable-checkout-lifecycle-residuals",
-      "title": "The disposable checkout is created and destroyed by bookkeeping that loses track of it",
-      "type": "issue",
-      "status": "draft",
-      "path": "docs/issues/ISSUE-0039-disposable-checkout-lifecycle-residuals.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "hardcoded-path-defeats-suite-isolation",
-      "title": "A suite that hardcodes an absolute path into the shipping tree is still write-capable",
-      "type": "issue",
-      "status": "draft",
-      "path": "docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "tripwire-ratchet-arms-without-coverage",
-      "title": "The drained offender table left an arm with no legal repair, a spec that contradicts its own code, and a green that proves nothing",
-      "type": "issue",
-      "status": "draft",
-      "path": "docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "tripwire-reporting-and-run-dir-residuals",
-      "title": "The tripwire reports the wrong thing, and the run directory it reports into can collide",
-      "type": "issue",
-      "status": "draft",
-      "path": "docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -209,6 +92,19 @@
   ],
   "delivered": [
     {
+      "ref": "defer-stale-backlog-drafts",
+      "title": "Defer stale backlog drafts for a 60-day review",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0273-defer-stale-backlog-drafts.md",
+      "closed_on": "2026-11-30",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0323-spec-defer-stale-backlog-drafts.md",
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "skill-description-canonical-prompt-pointer",
       "title": "Change: every shipped skill wrapper names its canonical prompt in its one-line description, and an /aai-ship run never stops silently before the PR",
       "type": "change",
@@ -245,7 +141,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0321-spec-release-dry-run-reader-timeout.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-20261126T200328Z-release-dry-run-reader-timeout.md"
     },
     {
       "ref": "onboarding-tech-contract-and-lint-gaps",
@@ -5319,6 +5215,19 @@
       "label": "2026-11",
       "items": [
         {
+          "ref": "defer-stale-backlog-drafts",
+          "title": "Defer stale backlog drafts for a 60-day review",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0273-defer-stale-backlog-drafts.md",
+          "closed_on": "2026-11-30",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0323-spec-defer-stale-backlog-drafts.md",
+          "validation": null,
+          "review": null
+        },
+        {
           "ref": "skill-description-canonical-prompt-pointer",
           "title": "Change: every shipped skill wrapper names its canonical prompt in its one-line description, and an /aai-ship run never stops silently before the PR",
           "type": "change",
@@ -5355,7 +5264,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0321-spec-release-dry-run-reader-timeout.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-20261126T200328Z-release-dry-run-reader-timeout.md"
         },
         {
           "ref": "onboarding-tech-contract-and-lint-gaps",

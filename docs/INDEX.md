@@ -75,7 +75,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (715)
+## Done (717)
 
 | ID | Type | Path |
 |---|---|---|
@@ -346,6 +346,7 @@ _None._
 | CHANGE-0270 | issues | docs/issues/CHANGE-0270-skill-description-canonical-prompt-pointer.md |
 | CHANGE-0271 | issues | docs/issues/CHANGE-0271-test-infra-p2-fixes.md |
 | CHANGE-0272 | issues | docs/issues/CHANGE-0272-release-dry-run-reader-timeout.md |
+| CHANGE-0273 | issues | docs/issues/CHANGE-0273-defer-stale-backlog-drafts.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -792,15 +793,23 @@ _None._
 | SPEC-0319 | specs | docs/specs/SPEC-0319-spec-test-infra-p2-fixes.md |
 | SPEC-0320 | specs | docs/specs/SPEC-0320-spec-azure-rejects-doc-number-reservation-push.md |
 | SPEC-0321 | specs | docs/specs/SPEC-0321-spec-release-dry-run-reader-timeout.md |
+| SPEC-0323 | specs | docs/specs/SPEC-0323-spec-defer-stale-backlog-drafts.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (13)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0176 | issues | docs/issues/CHANGE-0176-decision-menu-options-parser.md |
 | CHANGE-0180 | issues | docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md |
+| ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
+| RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+
+## Deferred (whole-doc) (9)
+
+| ID | Type | Path |
+|---|---|---|
 | DEBT-0003 | issues | docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md |
 | DEBT-0004 | issues | docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md |
 | DEBT-0005 | issues | docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md |
@@ -810,19 +819,12 @@ _None._
 | ISSUE-0041 | issues | docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md |
 | ISSUE-0043 | issues | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | issues | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
-| ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
-| RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
-## Deferred (whole-doc) (0)
-
-_None._
-
-## Deferred items (per-AC, across all specs) (2)
+## Deferred items (per-AC, across all specs) (1)
 
 | Source Doc | AC | Review-By | Notes |
 |---|---|---|---|
 | SPEC-0255 | Spec-AC-09 | 2026-11-30 | Post-merge live acceptance; verified by the orchestrator before close, not by pre-merge Validation. |
-| SPEC-0321 | Spec-AC-05 | validation:2026-11-27 | TEST-5001 |
 
 ## Blocked items (per-AC, across all specs) (0)
 
@@ -1502,4 +1504,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-11-26 — counts above use this date for overdue checks.
+Today (UTC): 2026-11-30 — counts above use this date for overdue checks.
