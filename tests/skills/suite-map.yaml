@@ -301,6 +301,7 @@ suites:
       - aai-doc-numbering
     globs:
       - .aai/scripts/allocate-doc-number.mjs
+      - tests/skills/lib/docnum-timeouts-fixture.mjs
 
   aai-doc-numbering:
     globs:

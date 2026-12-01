@@ -1131,11 +1131,12 @@ checks the **staged blob**, not your worktree.
 clones racing to allocate the same number can never both win.
 
 **How it works:**
-- The allocator atomically creates a create-only ref
-  `refs/aai/docnums/<TYPE>-<NNNN>` in `origin`
-  (`git push --atomic --force-with-lease=<ref>: origin HEAD:<ref>`) BEFORE
-  stamping/renaming the local DRAFT. Ref content is irrelevant — its
-  EXISTENCE is the semaphore.
+- The allocator creates a create-only ref
+  `refs/aai/docnums/<TYPE>-<NNNN>` in `origin` before stamping/renaming the
+  local DRAFT (`git push --force-with-lease=<ref>: origin <unique-commit>:<ref>`).
+  Single refs need no atomic-push support. Default coupled families add
+  `--atomic` to claim every member together. Ref existence is the semaphore;
+  the unique commit identifies the attempt during recovery.
 - Candidate numbers are computed over a union of local docs, the base ref,
   ALL fetched `origin/*` branch trees, and existing reservation refs — a
   number taken only on an unmerged origin branch (or held by a naked
@@ -1187,7 +1188,9 @@ not the cause. When the project's platform resolves to Azure, the allocator
 therefore reserves without `--atomic`: one create-only push per ref, in
 sorted ref order. A coupled family that collides part-way deletes the refs it
 already claimed in that attempt (only while they still point at its own
-reservation commit) and retries the whole family at the next number. The
+reservation commit) and retries the whole family at the next number only
+when every owned claim is confirmed released. Failed or uncertain cleanup
+leaves a provisional allocation and names the affected ref. The
 platform resolves to Azure when `docs/ai/pr-config.yaml` records
 `platform: azure` (use this for an Azure DevOps Server on its own hostname),
 or, with no record, when `origin` is a `dev.azure.com`, `ssh.dev.azure.com`
@@ -1198,6 +1201,18 @@ advisory (and says so) and masks credentials in URLs. A doc stamped
 `number_reserved: false` by the earlier failure completes with
 `node .aai/scripts/allocate-doc-number.mjs --reserve --path <doc>`; the merge
 guard then passes.
+
+**Network deadlines and recovery:** Every allocator push, fetch and
+`ls-remote` has a separate 30000 ms deadline. Set
+`AAI_DOCNUM_NETWORK_TIMEOUT_MS` to an integer from 1 through 300000 to change
+it; invalid values warn and use 30000. A timeout can mean the server accepted
+the push: the allocator queries the exact attempted refs and compares their
+SHAs with its unique reservation commit. Confirmed ownership succeeds;
+confirmed foreign claims may advance to the next number after safe cleanup.
+Missing, mixed or inconclusive outcomes remain provisional. Azure rollback
+checks ownership before each SHA-leased delete and rechecks failed releases.
+An unresolved timeout never clears `number_reserved: false` through `--reserve`.
+Several bounded calls can make the complete operation exceed one deadline.
 
 **Slug-handle discipline lint (report-only, never blocks):**
 ```bash

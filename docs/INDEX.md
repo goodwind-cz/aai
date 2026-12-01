@@ -75,7 +75,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (723)
+## Done (725)
 
 | ID | Type | Path |
 |---|---|---|
@@ -459,6 +459,7 @@ _None._
 | ISSUE-0129 | issues | docs/issues/ISSUE-0129-ci-flake-root-causes.md |
 | ISSUE-0130 | issues | docs/issues/ISSUE-0130-stale-open-90d-time-bomb.md |
 | ISSUE-0131 | issues | docs/issues/ISSUE-0131-run-tests-empty-group-grace.md |
+| ISSUE-0132 | issues | docs/issues/ISSUE-0132-docnum-reservation-timeouts.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -800,6 +801,7 @@ _None._
 | SPEC-0323 | specs | docs/specs/SPEC-0323-spec-defer-stale-backlog-drafts.md |
 | SPEC-0324 | specs | docs/specs/SPEC-0324-spec-stale-open-90d-time-bomb.md |
 | SPEC-0325 | specs | docs/specs/SPEC-0325-spec-run-tests-empty-group-grace.md |
+| SPEC-0326 | specs | docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
@@ -826,17 +828,15 @@ _None._
 | ISSUE-0043 | issues | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | issues | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 
-## Deferred items (per-AC, across all specs) (1)
+## Deferred items (per-AC, across all specs) (0)
 
-| Source Doc | AC | Review-By | Notes |
-|---|---|---|---|
-| SPEC-0255 | Spec-AC-09 | 2026-11-30 | Post-merge live acceptance; verified by the orchestrator before close, not by pre-merge Validation. |
+_None._
 
 ## Blocked items (per-AC, across all specs) (0)
 
 _None._
 
-## Broken references (638)
+## Broken references (640)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -869,6 +869,8 @@ _None._
 | tests/skills/lib/aai-sync.test.mjs | docs/workflow/flow.md | NOT FOUND |
 | tests/skills/lib/aai-update.test.mjs | docs/ai/reports/sync-conflicts-b.md | NOT FOUND |
 | tests/skills/lib/aai-update.test.mjs | docs/ai/reports/sync-conflicts-m.md | NOT FOUND |
+| tests/skills/lib/docnum-timeouts.test.mjs | docs/rfc/RFC-0001-net.md | NOT FOUND |
+| tests/skills/lib/docnum-timeouts.test.mjs | docs/rfc/RFC-DRAFT-net.md | NOT FOUND |
 | tests/skills/lib/hook-gate.test.mjs | docs/base.md | NOT FOUND |
 | tests/skills/lib/hook-gate.test.mjs | docs/changed.md | NOT FOUND |
 | tests/skills/lib/install-parity.test.mjs | docs/ai/reports/doctor-20261110T185419Z-hosta.md | NOT FOUND |
@@ -1515,4 +1517,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-11-30 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-01 — counts above use this date for overdue checks.

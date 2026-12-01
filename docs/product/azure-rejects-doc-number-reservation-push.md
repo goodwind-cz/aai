@@ -6,7 +6,7 @@ status: current
 delivered_by:
   - azure-rejects-doc-number-reservation-push
 spec: docs/specs/SPEC-0320-spec-azure-rejects-doc-number-reservation-push.md
-updated: 2026-11-26
+updated: 2026-12-01
 ---
 
 # Doc-number reservation on Azure Repos
@@ -54,8 +54,10 @@ and the provisional marker keeps its meaning.
 - Coupled families on Azure: when a later member collides, the refs already
   claimed in that attempt are deleted with
   `git push --force-with-lease=<ref>:<reservation-commit> origin :<ref>` and
-  the family retries at the next number; a failed delete is named in the
-  warning.
+  the family retries at the next number only after every owned claim is
+  confirmed released. Ownership is checked before deletion, and a failed or
+  timed-out delete is checked again. Uncertain cleanup keeps the allocation
+  provisional and names the affected ref.
 - Warning text on Azure: the remote's lines verbatim, git-lfs locking advisory
   lines replaced by `(git-lfs locking advisory omitted: it is not the
   rejection reason)`, URL credentials masked.
@@ -70,8 +72,12 @@ and the provisional marker keeps its meaning.
   if it does not, the warning now shows Azure's own reason.
 - A process killed between claiming and releasing a coupled member leaves one
   reservation ref behind; that number is skipped, nothing else breaks.
-- Other servers without atomic push keep today's behaviour unless they record
-  `platform: azure`.
+- Singleton claims also work on other servers without atomic push. Default
+  coupled families still require atomic-push support.
+- Every allocator network call has a separate 30000 ms deadline. Configure
+  `AAI_DOCNUM_NETWORK_TIMEOUT_MS` with an integer from 1 through 300000;
+  invalid values warn and use 30000. Timed-out claims are reconciled against
+  their unique commit SHA; unresolved outcomes retain `number_reserved: false`.
 
 ## Links
 

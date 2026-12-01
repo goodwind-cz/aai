@@ -40,7 +40,7 @@
 // origin URL classified by pr-platform.mjs) answers azure, a reservation is
 // one create-only push per ref, no `--atomic`, in sorted ref order; a coupled
 // family that collides part-way releases the refs it already claimed. Every
-// other platform keeps pushReservation() unchanged.
+// other platform uses atomic family pushes and plain singleton pushes.
 //
 // CHANGE-0143 / spec-close-regenerate-order — REGENERATION ORDER CONTRACT.
 // The rename is the event that invalidates every PROJECTION of the renamed
@@ -482,25 +482,15 @@ function pushReservation(root, remote, refNames) {
   if (!sha) {
     return { ok: false, collision: false, error: 'failed to create a reservation commit object (git commit-tree)' };
   }
-  const leases = refNames.map((r) => `--force-with-lease=${r}:`);
+  const leases = refNames.map(createOnlyLease);
   const refspecs = refNames.map((r) => `${sha}:${r}`);
-  try {
-    execFileSync('git', ['push', '--atomic', ...leases, remote, ...refspecs],
-      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    return { ok: true };
-  } catch (e) {
-    const out = `${e.stdout ?? ''}${e.stderr ?? ''}`.trim();
-    // F2 remediation: the ONLY retry-worthy signal is the create-only lease
-    // rejection itself ("stale info" — git's message when a
-    // `--force-with-lease=<ref>:<expect-absent>` finds the ref already
-    // present). Everything else (unpacker error, permission denied, hook
-    // rejection, offline) is a non-collision failure and must fall through
-    // to the D4 provisional-marker path — never a 50-attempt retry storm.
-    // (Matching bare "rejected" was over-broad: `! [remote rejected] ...
-    // (unpacker error)` on a permission failure also contains "rejected".)
-    const collision = /stale info/i.test(out);
-    return { ok: false, collision, error: out || e.message };
-  }
+  const r = runNetworkGit(root, ['push', ...(refNames.length > 1 ? ['--atomic'] : []), ...leases, remote, ...refspecs]);
+  if (r.ok) return { ok: true };
+  if (!r.timedOut && !/stale info/i.test(r.out)) return { ok: false, collision: false, error: describePushFailure(r.out) };
+  const states = reconcileRefs(root, remote, refNames, sha);
+  if (states.every((s) => s.state === 'owned')) return { ok: true };
+  const collision = states.every((s) => s.state === 'foreign' || s.state === 'absent') && states.some((s) => s.state === 'foreign');
+  return { ok: false, collision, error: recoveryFailure(r, states) };
 }
 
 // --- Azure Repos transport (spec-azure-rejects-doc-number-reservation-push) ---
@@ -547,22 +537,80 @@ export function describePushFailure(output) {
 
 const createOnlyLease = (ref) => `--force-with-lease=${ref}:`;
 
-function runPush(root, args) {
+// One deadline per network operation, never applied to local Git plumbing.
+const NETWORK_TIMEOUT_DEFAULT_MS = 30000;
+const rawNetworkTimeout = process.env.AAI_DOCNUM_NETWORK_TIMEOUT_MS;
+const networkTimeoutValid = rawNetworkTimeout === undefined || (/^\d+$/.test(rawNetworkTimeout) && Number.isSafeInteger(Number(rawNetworkTimeout)) && Number(rawNetworkTimeout) >= 1 && Number(rawNetworkTimeout) <= 300000);
+const networkTimeoutMs = networkTimeoutValid && rawNetworkTimeout !== undefined ? Number(rawNetworkTimeout) : NETWORK_TIMEOUT_DEFAULT_MS;
+if (!networkTimeoutValid) console.error('WARNING: invalid AAI_DOCNUM_NETWORK_TIMEOUT_MS; using 30000 ms (integer 1..300000 required)');
+
+function runNetworkGit(root, args) {
   try {
-    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    return { ok: true, out: '' };
+    const out = execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: networkTimeoutMs, killSignal: 'SIGKILL' });
+    return { ok: true, out };
   } catch (e) {
-    return { ok: false, out: `${e.stdout ?? ''}${e.stderr ?? ''}`.trim() || e.message };
+    const timedOut = e.code === 'ETIMEDOUT';
+    // Never use e.message: it embeds the full command, including remote credentials.
+    const out = `${e.stdout ?? ''}${e.stderr ?? ''}`.trim();
+    const reason = describePushFailure(out);
+    const summary = timedOut ? `network Git ${args[0]} timed out after ${networkTimeoutMs} ms` : `network Git ${args[0]} failed`;
+    return { ok: false, timedOut, out: timedOut ? `${summary}${reason ? `; ${reason}` : ''}` : reason || summary };
   }
 }
 
-// Delete, newest first, each ref this attempt claimed — only while it still
-// points at this attempt's unique commit. Returns one line per failed release.
+// A successful exact-ref query's omitted refs are absent. Malformed, duplicate,
+// unexpected or failed output invalidates the entire snapshot, including absence.
+function reconcileRefs(root, remote, refs, sha) {
+  // A configured pushurl may differ from the fetch URL; inspect the endpoint
+  // that received the claim, not a possibly unrelated fetch remote.
+  const configured = git(root, ['remote', 'get-url', '--push', '--all', remote]);
+  // Literal URLs/paths are legal remote arguments too. A named remote without
+  // pushurl resolves to its ordinary URL through get-url --push --all.
+  const endpoints = [...new Set(configured ? configured.split(/\r?\n/).filter(Boolean) : [remote])];
+  const snapshots = endpoints.map((endpoint) => reconcileEndpoint(root, endpoint, refs, sha));
+  return refs.map((ref, i) => {
+    const states = snapshots.map((snapshot) => snapshot[i].state);
+    const state = states.every((s) => s === 'owned') ? 'owned'
+      : states.every((s) => s === 'absent') ? 'absent'
+      : states.some((s) => s === 'inconclusive') ? 'inconclusive'
+      : states.every((s) => s === 'foreign' || s === 'absent') ? 'foreign'
+      : 'mixed';
+    return { ref, state };
+  });
+}
+
+// Each destination gets its own deadline and independently validated snapshot.
+// Never include destination URLs in recovery diagnostics (they may carry auth).
+function reconcileEndpoint(root, endpoint, refs, sha) {
+  const r = runNetworkGit(root, ['ls-remote', '--refs', endpoint, ...refs]);
+  const found = new Map();
+  let valid = r.ok;
+  for (const line of r.out.trim().split(/\r?\n/).filter(Boolean)) {
+    const m = line.match(/^([a-f0-9]{40}|[a-f0-9]{64})\s+(refs\/\S+)$/);
+    if (!m || !refs.includes(m[2]) || found.has(m[2])) { valid = false; break; }
+    found.set(m[2], m[1]);
+  }
+  return refs.map((ref) => ({ ref, state: !valid ? 'inconclusive' : !found.has(ref) ? 'absent' : found.get(ref) === sha ? 'owned' : 'foreign' }));
+}
+
+function recoveryFailure(r, states) {
+  return `${describePushFailure(r.out)}; remote reservation state: ${states.map((s) => `${s.ref}: ${s.state}`).join(', ')}`;
+}
+
+// Delete newest first, only after an exact SHA check and with the same SHA lease.
 function releaseClaims(root, remote, sha, claimed) {
   const failures = [];
   for (const ref of claimed.slice().reverse()) {
-    const r = runPush(root, ['push', `--force-with-lease=${ref}:${sha}`, remote, `:${ref}`]);
-    if (!r.ok) failures.push(`could not release ${ref}: ${describePushFailure(r.out)}`);
+    let state = reconcileRefs(root, remote, [ref], sha)[0].state;
+    if (state === 'absent') continue;
+    if (state !== 'owned') {
+      failures.push(`could not release ${ref}: ${state} ownership; no delete attempted`);
+      continue;
+    }
+    const r = runNetworkGit(root, ['push', `--force-with-lease=${ref}:${sha}`, remote, `:${ref}`]);
+    if (r.ok) continue;
+    state = reconcileRefs(root, remote, [ref], sha)[0].state;
+    if (state !== 'absent') failures.push(`could not release ${ref}: ${state}${state === 'owned' ? ' (unreleased orphan)' : ''}; ${describePushFailure(r.out)}`);
   }
   return failures;
 }
@@ -578,17 +626,20 @@ function pushReservationSequential(root, remote, refNames) {
   const claimed = [];
   for (const ref of [...refNames].sort()) {
     const lease = createOnlyLease(ref);
-    const r = runPush(root, ['push', ...AZURE_PUSH_FLAGS, lease, remote, `${sha}:${ref}`]);
+    const r = runNetworkGit(root, ['push', ...AZURE_PUSH_FLAGS, lease, remote, `${sha}:${ref}`]);
     if (r.ok) {
       claimed.push(ref);
       continue;
     }
-    const collision = /stale info/i.test(r.out);
+    const states = reconcileRefs(root, remote, [ref], sha);
+    const state = states[0].state;
+    if (state === 'owned') {
+      claimed.push(ref);
+      continue;
+    }
     const released = releaseClaims(root, remote, sha, claimed);
-    // A collision is retried silently by the caller, so a refused release is
-    // named here or nowhere; the orphan ref only makes that number skipped.
-    if (collision && released.length) console.error(`WARNING: ${released.join('\n')}`);
-    return { ok: false, collision, error: [describePushFailure(r.out), ...released].join('\n') };
+    const collision = state === 'foreign' && released.length === 0;
+    return { ok: false, collision, error: [recoveryFailure(r, states), ...released].join('\n') };
   }
   return { ok: true };
 }
@@ -657,6 +708,11 @@ export function removeProvisionalMarker(content) {
 
 function git(root, args, { allowFail = true } = {}) {
   try {
+    if (['push', 'fetch', 'ls-remote'].includes(args[0])) {
+      const r = runNetworkGit(root, args);
+      if (!r.ok) { if (allowFail) return null; throw new Error(r.out); }
+      return r.out.trim();
+    }
     return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch (e) {
     if (allowFail) return null;
