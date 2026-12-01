@@ -357,8 +357,8 @@ For each tick (1..max_ticks):
        ONLY the artifacts (requirement/spec, implementation diff/paths, evidence,
        .aai/SUBAGENT_CONTRACT.md) — never the implementer's accumulated working
        context. See `.aai/SUBAGENT_PROTOCOL.md` "Spawning a validator in a
-       separate agent" for the model-selection rule and the no-isolation
-       fallback (residual-risk recording).
+       separate agent" for model selection, detached proof setup and the no-isolation
+       fallback. Apply its merge protocol to every dispatched result before STATE writes.
      - Effort: with `harness_effort`, pass it to the harness's effort knob (Claude Code Agent `effort`; Codex `reasoning_effort` and Gemini are unverified) unless `effort_override` is set. On that role's append-run record `--requested-effort <suggested_effort>` when non-null and `--effort-applied <param|not_supported|overridden|direct>` (`direct` when the role ran in this session, else `not_supported` when `harness_effort` is null). Effort changes only between dispatches, never mid-session.
      - Capture role_ended_utc immediately after completion from system clock.
      - Capture harness-reported usage from the completed role's tool result per SUBAGENT_PROTOCOL.md "Harness-reported usage capture" (decomposed -> tokens-in/out flags; undecomposed total -> merge-append note; nothing -> omit). The `usage_total_tokens=<N>` note is MANDATORY at merge time whenever the harness exposed a total — never optional; skipping it is what left METRICS.jsonl with 0 recorded tokens across 255 runs (token-capture-canary).

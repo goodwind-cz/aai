@@ -8,9 +8,9 @@ RUN THE TICK
    relay the JSON dispatch — spawn the named role per the call contract in
    .aai/SUBAGENT_PROTOCOL.md (ENV row: export
    AAI_ROLE=subagent for the role, UNSET for the orchestrator's own writes),
-   honoring suggested_tier and validator_independence. After the role
-   completes, append its run via state.mjs append-run with harness-reported usage per SUBAGENT_PROTOCOL.md.
-   Then run any returned state_update_commands. Then step 5.
+   honoring suggested_tier and validator_independence. Before Validation dispatch, provision any detached proof per SUBAGENT_PROTOCOL.md.
+   Run the mandatory checker and append-run with harness-reported usage per SUBAGENT_PROTOCOL.md.
+   Once it passes, run any returned state_update_commands. Then move to step 5.
    EXCEPTION — check-role-output.mjs --recheck-mode <recheck.mode>: a delta round returning BLOCKED with the only blocker needs_full_recheck (it prints
    RECHECK-ESCALATION) is no human stop: run none of its state_update_commands, set no human_input, re-run step 1 once with AAI_RECHECK_MODE=full, dispatch the full role.
 3. Exit 3 (no_action): report "No action required" + the JSON reasons; STOP. EXCEPTION — reasons advance_phase_to_implementation (rule 9x confirmed the phase by script; no agent needed): run state.mjs set-phase --ref <ref> --phase implementation, then step 1 ONCE. EXCEPTION — review_round_cap: with standing_a_available and a FAIL report naming a hazard introduced by the feature, run node .aai/scripts/append-event.mjs --event round_extension --ref <ref> --authority standing-a --reason "<hazard>", then step 1 ONCE; else run the returned state_update_commands and STOP (the reason review-round-cap parks unattended rides).

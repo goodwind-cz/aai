@@ -123,8 +123,8 @@ function world(o = {}) {
   return { root, statePath };
 }
 
-// Hermetic platform CLI: fixtures without a pr-config fall back to platform github, so every
-// status/probe call gets a gh stub first on PATH (empty PR list) instead of the real gh.
+// Hermetic platform CLI: probes get a gh stub first on PATH, so provider
+// fixtures can never reach the real CLI.
 let defaultGh = null;
 const defaultGhEnv = () => {
   if (!defaultGh) { defaultGh = ghStub(); defaultGh.answer('[]'); }
@@ -473,8 +473,8 @@ const MARKERS = ['`resume: merge pr=<n>`', '`resume: pr_step5 ref=<slug>`', '`re
 const clauses = () => {
   const flat = shipInput().replace(/\s+/g, ' ');
   const at = MARKERS.map((m) => flat.indexOf(m));
-  assert.ok(at.every((i) => i >= 0) && at.every((v, i) => i === 0 || v > at[i - 1]), `SKILL_SHIP INPUT must name the four resume markers in order: ${at}`);
-  return MARKERS.map((m, i) => flat.slice(at[i], i + 1 < at.length ? at[i + 1] : flat.length)).filter((_, i) => i !== 2);
+  assert.ok(at.every((i) => i >= 0) && at.every((v, i) => i === 0 || v > at[i - 1]), `SKILL_SHIP INPUT must name the five resume markers in order: ${at}`);
+  return MARKERS.map((m, i) => flat.slice(at[i], i + 1 < at.length ? at[i + 1] : flat.length));
 };
 
 test('TEST-3159 an invalid STATE reports ref_id null with blocker state_invalid, and SHIP INPUT stops on it before ride-select', () => {
@@ -514,7 +514,7 @@ test('TEST-3160 only an unclosed focus resumes the loop; a closed ride never rea
 
   const flat = shipInput().replace(/\s+/g, ' ');
   assert.equal(flat.split('RUN step 2').length - 1, 1, 'RUN step 2 is named exactly once in INPUT');
-  const [, , loop] = clauses();
+  const [, , , loop] = clauses();
   assert.ok(loop.includes('RUN step 2'), `the resume: loop clause must name RUN step 2: ${loop}`);
 });
 
@@ -560,11 +560,16 @@ test('TEST-3161 the probe derives one resume verdict: merge, pr_step5, loop or n
 });
 
 test('TEST-3162 SHIP INPUT binds each resume verdict to its own action, and the old non-base heuristic is gone', () => {
-  const [merge, step5, loop, none] = clauses();
+  const resumeClauses = clauses();
+  assert.equal(resumeClauses.length, 5, 'all five ordered resume clauses must be independently tested');
+  const [merge, step5, retry, loop, none] = resumeClauses;
   assert.ok(merge.includes('STOP') && merge.includes('`/aai-merge <n>`'), `merge clause: ${merge}`);
   assert.ok(!/SKILL_PR|RUN step 2|ride-select/.test(merge), `merge clause must not resume anything: ${merge}`);
   assert.ok(step5.includes('SKILL_PR') && step5.includes('PRECONDITIONS step 0') && step5.includes('set-focus') && step5.includes('step 5'), `pr_step5 clause keeps the step 0 gate and names step 5: ${step5}`);
   assert.ok(!/RUN step 2|ride-select/.test(step5), `pr_step5 clause must not start the loop: ${step5}`);
+  assert.match(retry, /^`resume: pr_lookup_retry ref=<slug>`[^]*retry/i);
+  assert.match(retry, /reason and `\/aai-ship` to retry this ref/);
+  assert.match(retry, /Never create while unknown, never run ride-select or intake/);
   assert.ok(loop.includes('RUN step 2') && !/SKILL_PR|ride-select\.mjs/.test(loop), `loop clause: ${loop}`);
   assert.ok(none.includes('ride-select.mjs show'), `none clause: ${none}`);
   const flat = shipInput().replace(/\s+/g, ' ');
@@ -594,13 +599,13 @@ test('TEST-3163 resume verdict hazards: a detached unclosed ride loops, merge ne
   git(ahead.root, 'push', '-q', 'origin', 'feat/demo');
   assert.equal(resumeOf(ahead, null, stub.env), 'resume: merge pr=520');
 
-  // NB-4: pr_open unknown (gh failed). Pushed at head: no claim either way (none). Not pushed: step 5.
+  // NB-4: a failed provider read stays retryable when the local branch moves.
   stub.fail(1);
   assert.equal(resumeOf(ahead, null, stub.env), 'resume: pr_lookup_retry ref=demo');
   write(path.join(ahead.root, 'more.txt'), 'y\n');
   git(ahead.root, 'add', '-A');
   git(ahead.root, 'commit', '-q', '-m', 'ahead again');
-  assert.equal(resumeOf(ahead, null, stub.env), `resume: pr_step5 ref=${REF}`);
+  assert.equal(resumeOf(ahead, null, stub.env), 'resume: pr_lookup_retry ref=demo');
 });
 
 test('TEST-3164 the pr_step5 clause says where set-focus gets its flags and keeps the release-notes check', () => {
@@ -627,18 +632,70 @@ test('TEST-5102 decision artifact binds explicit answer once and fails closed', 
     assert.match(text, /PR.*head/);
   }
 });
-test('TEST-5103 closed pushed ride survives unknown and recovers same PR', () => {
+test('TEST-5103 a closed ride survives an unknown lookup whether the remote branch is current or behind', () => {
   for (const focused of [false, true]) {
     const w = clonedWorld({ ...(focused ? focusOpts() : { noFocus: true }), events: closeLineOf(REF) }, { branch: 'feat/demo' });
     write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
     const stub = ghStub(); stub.fail(1);
     assert.equal(resumeOf(w, null, stub.env), 'resume: pr_lookup_retry ref=demo');
-    stub.fail(0); stub.answer('[{"number":520}]');
+    stub.answer('[{"number":520}]');
     assert.equal(resumeOf(w, null, stub.env), 'resume: merge pr=520');
+
+    git(w.root, 'commit', '-q', '--allow-empty', '-m', 'newer local close commit');
+    stub.fail(1);
+    assert.equal(resumeOf(w, null, stub.env), 'resume: pr_lookup_retry ref=demo', 'unpublished HEAD does not prove PR absence');
+    stub.answer('[{"number":520}]');
+    assert.equal(resumeOf(w, null, stub.env), 'resume: pr_step5 ref=demo', 'a known open PR with an older head needs the push path');
   }
 });
-test('TEST-5104 ship retry executes only same-branch read-only lookups', () => {
+test('TEST-5103 unrecorded generic GitLab resumes without a provider call while GitHub and Azure fail closed', () => {
   const w = clonedWorld({ noFocus: true, events: closeLineOf(REF) }, { branch: 'feat/demo' });
+  const stub = ghStub(); stub.fail(1);
+  const bin = path.join(stub.dir, 'bin');
+  fs.copyFileSync(path.join(bin, 'gh'), path.join(bin, 'az'));
+  write(path.join(bin, 'git'), '#!/bin/sh\n'
+    + 'if [ "$1" = ls-remote ]; then shift 2; exec "$AAI_FIXTURE_GIT" ls-remote "$AAI_FIXTURE_ORIGIN" "$@"; fi\n'
+    + 'exec "$AAI_FIXTURE_GIT" "$@"\n');
+  fs.chmodSync(path.join(bin, 'git'), 0o755);
+  const located = run('sh', ['-c', 'command -v git'], w.root);
+  assert.equal(located.status, 0, located.stderr);
+  const env = { ...stub.env, AAI_FIXTURE_GIT: located.stdout.trim(), AAI_FIXTURE_ORIGIN: w.origin };
+  const lookup = (origin, recorded) => {
+    git(w.root, 'remote', 'set-url', 'origin', origin);
+    if (recorded) write(path.join(w.root, 'docs/ai/pr-config.yaml'), `platform: ${recorded}\n`);
+    const result = run('node', [SCRIPT, 'probe', '--retry-unknown', '--json', '--root', w.root], w.root, env);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  for (const pushed of ['done', 'not_done']) {
+    if (pushed === 'not_done') git(w.root, 'commit', '-q', '--allow-empty', '-m', 'unpublished close commit');
+    const generic = lookup('https://gitlab.example.invalid/team/project.git');
+    assert.equal(generic.effects.pushed.state, pushed);
+    assert.equal(generic.resume, 'pr_step5 ref=demo');
+    assert.equal(generic.effects.pr_open.state, 'skipped');
+    assert.deepEqual(stub.calls(), [], 'generic Git must skip before invoking a provider CLI');
+  }
+
+  for (const [origin, recorded, argv] of [
+    ['https://github.com/team/project.git', null, /^pr list /],
+    ['https://dev.azure.com/team/project/_git/repo', null, /^repos pr list /],
+    ['https://gitlab.example.invalid/team/project.git', 'github', /^pr list /],
+    ['https://gitlab.example.invalid/team/project.git', 'azure', /^repos pr list /],
+  ]) {
+    const before = stub.calls().length;
+    const provider = lookup(origin, recorded);
+    assert.equal(provider.resume, 'pr_lookup_retry ref=demo');
+    assert.equal(provider.effects.pr_open.state, 'unknown');
+    const calls = stub.calls().slice(before);
+    assert.equal(calls.length, 2);
+    for (const call of calls) assert.match(call, argv);
+  }
+});
+test('TEST-5104 ship retry executes only same-branch read-only lookups with an unpublished close commit', () => {
+  const w = clonedWorld({ noFocus: true }, { branch: 'feat/demo' });
+  write(path.join(w.root, 'docs/ai/EVENTS.jsonl'), closeLineOf(REF));
+  git(w.root, 'add', 'docs/ai/EVENTS.jsonl');
+  git(w.root, 'commit', '-q', '-m', 'close ride locally');
   write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
   write(path.join(w.root, 'docs/ai/roadmap.yaml'), 'sentinel: do not select a new ride\n');
   const text = prompt('SKILL_SHIP');
@@ -649,39 +706,63 @@ test('TEST-5104 ship retry executes only same-branch read-only lookups', () => {
   write(path.join(stub.dir, 'bin/gh'), `#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_STUB_DIR/argv.log"
 n=$(wc -l < "$GH_STUB_DIR/argv.log" | tr -d ' ')
-if [ "$n" = 1 ]; then exit 1; fi
+if [ "$n" = 1 ] || [ -f "$GH_STUB_DIR/rc" ]; then exit 1; fi
 cat "$GH_STUB_DIR/answer.json"
 `);
   const files = ['docs/ai/STATE.yaml', 'docs/ai/EVENTS.jsonl', 'docs/ai/roadmap.yaml'];
   const before = files.map(f => sha(path.join(w.root, f)));
   const head = git(w.root, 'rev-parse', 'HEAD');
   const refs = git(w.root, 'show-ref');
+  const remoteRef = git(w.root, 'ls-remote', 'origin', 'refs/heads/feat/demo');
+  assert.notEqual(remoteRef.split('\t')[0], head.trim());
   const execute = () => {
     const r = run('node', [SCRIPT, ...command[2].split(' '), '--json', '--root', w.root], w.root, stub.env);
     assert.equal(r.status, 0, r.stderr);
     const value = JSON.parse(r.stdout);
     assert.equal(value.branch, 'feat/demo');
+    assert.equal(value.effects.pushed.state, 'not_done');
     assert.deepEqual(Object.keys(value).sort(), ['branch', 'effects', 'ref_id', 'resume']);
     assert.equal(git(w.root, 'rev-parse', 'HEAD'), head);
     assert.equal(git(w.root, 'show-ref'), refs);
+    assert.equal(git(w.root, 'ls-remote', 'origin', 'refs/heads/feat/demo'), remoteRef);
     assert.deepEqual(files.map(f => sha(path.join(w.root, f))), before);
     assert.ok(stub.calls().every(c => c.startsWith('pr list ') && c.includes('--head feat/demo')), stub.calls().join('\n'));
     return value;
   };
   // One initial unknown followed by an actual provider response in the SAME command.
-  for (const [answer, resume, calls] of [
-    ['[{"number":520}]', 'merge pr=520', 2],
-    ['[]', 'pr_step5 ref=demo', 2],
+  for (const [answer, expectedState, prs] of [
+    ['[{"number":520}]', 'done', [520]],
+    ['[]', 'not_done', []],
   ]) {
     fs.rmSync(path.join(stub.dir, 'argv.log'), { force: true }); stub.answer(answer);
-    assert.equal(execute().resume, resume); assert.equal(stub.calls().length, calls);
+    const recovered = execute();
+    assert.equal(recovered.resume, 'pr_step5 ref=demo');
+    assert.equal(recovered.effects.pr_open.state, expectedState);
+    assert.deepEqual(recovered.effects.pr_open.prs, prs);
+    assert.equal(stub.calls().length, 2);
   }
-  fs.rmSync(path.join(stub.dir, 'argv.log'), { force: true }); stub.answer('malformed provider response');
+  fs.rmSync(path.join(stub.dir, 'argv.log'), { force: true }); stub.fail(1);
   const unknown = execute();
   assert.equal(unknown.resume, 'pr_lookup_retry ref=demo');
   assert.equal(unknown.effects.pr_open.state, 'unknown'); assert.equal(stub.calls().length, 2);
   // A successful initial lookup has no retry fee.
-  stub.answer('[{"number":520}]'); assert.equal(execute().resume, 'merge pr=520'); assert.equal(stub.calls().length, 3);
+  stub.answer('[{"number":520}]');
+  assert.equal(execute().effects.pr_open.state, 'done');
+  assert.equal(stub.calls().length, 3);
+});
+test('TEST-5104 standalone PR step 5 stops on unknown before push or create', () => {
+  const text = prompt('SKILL_PR');
+  const step = text.split('5. PLATFORM GATE + PUSH + PR:', 2)[1].split('5b. ', 1)[0];
+  const command = step.indexOf('`node .aai/scripts/ride-status.mjs probe --retry-unknown`');
+  const guard = step.indexOf('`pr_open: unknown`');
+  const push = step.indexOf('`git push -u origin');
+  const create = step.indexOf('`gh pr create');
+  const azureCreate = step.indexOf('`az repos pr create');
+  assert.ok(command >= 0 && command < guard && guard < push && push < create && push < azureCreate,
+    'Step 5 must retry and then guard before any push or provider create');
+  assert.match(step.slice(guard, push), /`pr_open: unknown`[^]*?STOP[^]*?before[^]*?push[^]*?create/);
+  assert.match(step.slice(command, push), /`pr_open: done` skips the create/);
+  assert.match(step.slice(command, push), /`pr_open: skipped`[^]*?GENERIC MODE/);
 });
 test('TEST-5107 actual merge checkpoint is exactly three lines with detailed evidence elsewhere', () => {
   const ship = prompt('SKILL_SHIP');
@@ -700,6 +781,11 @@ test('TEST-5107 actual merge checkpoint is exactly three lines with detailed evi
   const common = fs.readFileSync(path.join(REPO,'.aai/ROLE_COMMON.md'),'utf8');
   assert.match(common, /at most three.*lines/); assert.match(common, /Continue.*executable/s);
   for (const label of ['Verified:', 'Now:', 'Operator needed:']) assert.ok(common.includes(label), label);
+});
+test('TEST-5108 ride-status usage advertises the Stop context command', () => {
+  const help = run('node', [SCRIPT, '--help'], REPO);
+  assert.equal(help.status, 2);
+  assert.match(help.stderr, /^       ride-status stop --context <path> \[--state <path>\] \[--root <dir>\]$/m);
 });
 test('TEST-5108 actual Codex hook payload arms one turn and fails closed', () => {
   const w = world({phase:'implementation',status:'in_progress',strategy:'tdd'});
@@ -757,31 +843,85 @@ test('TEST-5108 actual Codex hook payload arms one turn and fails closed', () =>
   assert.equal(invoke([], {...stop,turn_id:'portable'}),'','portable claim also consumed once');
   write(w.statePath,stateText({phase:'implementation',status:'in_progress',strategy:'tdd'})); assert.equal(sha(w.statePath),before,'hook leaves STATE unchanged');
 });
-test('TEST-5109 full sweep uses scoped immutable test commit before invocation', () => {
-  const text = prompt('VALIDATION');
+test('TEST-5109 full sweep binds a detached proof commit before invocation', () => {
+  const text = prompt('VALIDATION').split('c2) SUITE SCOPE PER ROUND.', 2)[1].split('TWO ROUNDS MAX', 1)[0];
+  const isolation = text.indexOf('temporary detached checkout');
+  const scope = text.indexOf('explicit scope');
   const checkpoint = text.indexOf('scoped_test_commit');
-  assert.ok(checkpoint > 0);
-  assert.ok(checkpoint < text.indexOf('bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh'));
-  assert.match(text, /git rev-parse HEAD/); assert.match(text, /40-hex/);
+  const head = text.indexOf('git rev-parse HEAD');
+  const sweep = text.indexOf('bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh');
+  const event = text.indexOf('--event full_sweep');
+  assert.ok(0 <= isolation && isolation < scope && scope < checkpoint && checkpoint < head && head < sweep && sweep < event,
+    'explicitly staged scope and exact HEAD must come from an isolated checkout before the sweep and event');
+  assert.match(text, /Never commit on the\s+publication\s+branch or push the proof/);
+  assert.match(text, /40-hex/);
+  assert.match(text, /round-budget\.mjs sweep-plan/);
   assert.match(text, /tested.input.*gate/);
   assert.match(text, /changed tested input.*invalidates/);
 });
-test('TEST-5109 immutable commit identity feeds real event readers and stale-head gate', async () => {
-  const {readEvents,sweepPlan}=await import(pathToFileURL(path.join(REPO,'.aai/scripts/round-budget.mjs')).href);
-  const {isStaleHeadSafeDelta}=await import(pathToFileURL(path.join(REPO,'.aai/scripts/lib/pr-sweep.mjs')).href);
-  const w=world({noFocus:true});
-  write(path.join(w.root,'tests/skills/test-framework.sh'),'#!/bin/sh\nexit 0\n');
-  write(path.join(w.root,'tests/skills/suite-body.sh'),'echo tested\n');
-  git(w.root,'add','-A');git(w.root,'commit','-qm','scoped immutable test commit');
-  const head=git(w.root,'rev-parse','HEAD').trim();assert.match(head,/^[a-f0-9]{40}$/);
-  const append=path.join(REPO,'.aai/scripts/append-event.mjs');
-  const event=run('node',[append,'--event','full_sweep','--ref','demo','--head',head,'--rc','0','--run-id','test-fixture'],w.root);assert.equal(event.status,0,event.stderr);
-  const events=readEvents(path.join(w.root,'docs/ai/EVENTS.jsonl')).events;
-  assert.equal(events.at(-1).payload.head,head);assert.equal(sweepPlan(events,'demo',w.root).kind,'reuse');
-  git(w.root,'add','docs/ai/EVENTS.jsonl');git(w.root,'commit','-qm','close ledger only');
-  assert.equal(isStaleHeadSafeDelta(w.root,head,git(w.root,'rev-parse','HEAD').trim()),true);
-  write(path.join(w.root,'tests/skills/suite-body.sh'),'echo changed\n');git(w.root,'add','tests/skills/suite-body.sh');git(w.root,'commit','-qm','changed tested input');
-  assert.equal(isStaleHeadSafeDelta(w.root,head,git(w.root,'rev-parse','HEAD').trim()),false);
+test('TEST-5109 detached proof preserves publication HEAD and binds real sweep gates', async () => {
+  const { readEvents, sweepPlan } = await import(pathToFileURL(path.join(REPO, '.aai/scripts/round-budget.mjs')).href);
+  const { isStaleHeadSafeDelta } = await import(pathToFileURL(path.join(REPO, '.aai/scripts/lib/pr-sweep.mjs')).href);
+  const w = world({ noFocus: true });
+  const framework = 'tests/skills/test-framework.sh';
+  const suite = 'tests/skills/suite-body.sh';
+  const eventsPath = 'docs/ai/EVENTS.jsonl';
+  write(path.join(w.root, framework), '#!/bin/sh\ngit rev-parse HEAD\n');
+  git(w.root, 'add', framework);
+  git(w.root, 'commit', '-qm', 'fixture sweep command');
+  const publicationHead = git(w.root, 'rev-parse', 'HEAD').trim();
+  const publicationBranch = git(w.root, 'symbolic-ref', 'HEAD');
+  write(path.join(w.root, suite), 'echo tested\n');
+  write(path.join(w.root, 'unrelated.txt'), 'exclude from proof\n');
+  git(w.root, 'add', 'unrelated.txt');
+  const publicationStatus = git(w.root, 'status', '--porcelain');
+
+  const checkout = fs.mkdtempSync(path.join(os.tmpdir(), 'ride-sweep-proof-'));
+  roots.push(checkout);
+  git(w.root, 'worktree', 'add', '-q', '--detach', checkout, publicationHead);
+  try {
+    assert.equal(run('git', ['symbolic-ref', '-q', 'HEAD'], checkout).status, 1);
+    write(path.join(checkout, suite), fs.readFileSync(path.join(w.root, suite)));
+    git(checkout, 'add', suite);
+    assert.equal(git(checkout, 'diff', '--cached', '--name-only').trim(), suite);
+    git(checkout, 'commit', '-qm', 'scoped immutable test commit');
+    assert.equal(git(checkout, 'status', '--porcelain'), '');
+    const head = git(checkout, 'rev-parse', 'HEAD').trim();
+    assert.match(head, /^[a-f0-9]{40}$/);
+    assert.notEqual(head, publicationHead);
+    const sweep = run('bash', [path.join(REPO, '.aai/scripts/aai-run-tests.sh'), 'bash', framework], checkout);
+    assert.equal(sweep.status, 0, sweep.stderr);
+    assert.ok(sweep.stdout.split('\n').includes(head), sweep.stdout);
+    const append = path.join(REPO, '.aai/scripts/append-event.mjs');
+    const event = run('node', [append, '--event', 'full_sweep', '--ref', REF, '--head', head,
+      '--rc', String(sweep.status), '--run-id', 'test-fixture'], checkout);
+    assert.equal(event.status, 0, event.stderr);
+    const events = readEvents(path.join(checkout, eventsPath)).events;
+    assert.equal(events.at(-1).payload.head, head);
+    assert.equal(sweepPlan(events, REF, checkout).kind, 'reuse');
+    assert.equal(sweepPlan(events, REF, w.root).reason, 'not-ancestor');
+
+    git(checkout, 'add', eventsPath);
+    git(checkout, 'commit', '-qm', 'close ledger only');
+    const closeHead = git(checkout, 'rev-parse', 'HEAD').trim();
+    assert.equal(sweepPlan(events, REF, checkout).kind, 'reuse');
+    assert.equal(isStaleHeadSafeDelta(checkout, head, closeHead), true);
+    write(path.join(checkout, suite), 'echo changed\n');
+    git(checkout, 'add', suite);
+    git(checkout, 'commit', '-qm', 'changed tested input');
+    const changedHead = git(checkout, 'rev-parse', 'HEAD').trim();
+    assert.equal(isStaleHeadSafeDelta(checkout, head, changedHead), false);
+    const changedSource = '.aai/scripts/tested.mjs';
+    write(path.join(checkout, changedSource), 'export {};\n');
+    git(checkout, 'add', changedSource);
+    git(checkout, 'commit', '-qm', 'changed source input');
+    assert.equal(sweepPlan(events, REF, checkout).reason, 'code-delta');
+    assert.equal(git(w.root, 'rev-parse', 'HEAD').trim(), publicationHead);
+    assert.equal(git(w.root, 'symbolic-ref', 'HEAD'), publicationBranch);
+    assert.equal(git(w.root, 'status', '--porcelain'), publicationStatus);
+  } finally {
+    git(w.root, 'worktree', 'remove', checkout);
+  }
 });
 test('TEST-5110 prompt additions measured once in ledger and pin bumped', () => {
   const ledger = fs.readFileSync(path.join(REPO,'tests/skills/lib/prompt-diet-ledger.sh'),'utf8');

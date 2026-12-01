@@ -4,15 +4,16 @@
 //
 //   node .aai/scripts/ride-status.mjs [--json] [--state <p>] [--root <dir>]
 //   node .aai/scripts/ride-status.mjs probe [--retry-unknown] [--json] [--branch <b>] [--state <p>] [--root <dir>]
+//   node .aai/scripts/ride-status.mjs stop --context <path> [--state <p>] [--root <dir>]
 //
 // Status prints six labelled lines (or one JSON object): ride, current action,
 // evidence, blocker, next decision, decisions. The current action is copied
 // from orchestration-dispatch.mjs buildSnapshot() + decide(); no rule logic is
 // re-implemented here. Probe reports whether four external effects of the ride
 // (pushed, pr_open, closed, flushed) already happened; it performs none, and ends with one
-// derived `resume: merge pr=<n> | pr_step5 ref=<slug> | loop | none` line for SKILL_SHIP.
+// derived resume line for SKILL_SHIP: merge, pr_step5, pr_lookup_retry, loop, or none.
 //
-// This file writes nothing in either mode. Child processes are `git` and the
+// This file writes nothing. Child processes are `git` and the
 // platform adapter only, always with argument arrays. Exit: 0 report printed,
 // 2 usage error, 1 internal error. Node stdlib only (docs/TECHNOLOGY.md).
 
@@ -27,7 +28,7 @@ import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { loadOrDegrade, isStale } from './lib/runtime-file.mjs';
 
 function usage(msg) {
-  process.stderr.write(`${msg ? `ride-status: ${msg}\n` : ''}Usage: ride-status [probe [--retry-unknown]] [--json] [--state <path>] [--root <dir>] [--branch <b>]\n`);
+  process.stderr.write(`${msg ? `ride-status: ${msg}\n` : ''}Usage: ride-status [probe [--retry-unknown]] [--json] [--state <path>] [--root <dir>] [--branch <b>]\n       ride-status stop --context <path> [--state <path>] [--root <dir>]\n`);
   exit(2);
 }
 
@@ -245,7 +246,8 @@ function probePushed(root, branch) {
 
 function probePrOpen(root, branch) {
   if (!branch) return { state: 'unknown', detail: 'no branch (detached HEAD)', prs: [] };
-  const { platform } = resolvePlatform({ repoRoot: root });
+  const { platform, legacy } = resolvePlatform({ repoRoot: root });
+  if (legacy) return { state: 'skipped', detail: 'platform_generic', prs: [] };
   if (!platform) return { state: 'skipped', detail: 'platform unknown or invalid', prs: [] };
   let r;
   try { r = createAdapter(platform, { cwd: root }).listDependents(branch, 'head'); } catch (err) { return { state: 'unknown', detail: String(err.message ?? err), prs: [] }; }
@@ -291,7 +293,7 @@ function resumeVerdict(g, branch, effects) {
   }
   if (!branch || !ref || branch === baseBranch(g.root, g.lines)) return 'none';
   const { pushed, pr_open: pr } = effects;
-  if (pr.state === 'unknown') return pushed.state === 'not_done' ? `pr_step5 ref=${ref}` : `pr_lookup_retry ref=${ref}`;
+  if (pr.state === 'unknown') return `pr_lookup_retry ref=${ref}`;
   if (pr.state === 'done' && pushed.state === 'done') return `merge pr=${pr.prs[0]}`;
   return `pr_step5 ref=${ref}`;
 }
@@ -314,7 +316,7 @@ function probe(o) {
     flushed = { state: snap.flushed ? 'done' : 'not_done', detail: null };
   }
   const effects = { pushed: probePushed(g.root, branch), pr_open: probePrOpen(g.root, branch), closed, flushed };
-  // Ship opts in to one extra lookup only for an unresolved closed ride. Keep
+  // Callers opt in to one extra lookup only for an unresolved closed ride. Keep
   // this snapshot and branch fixed; a second unknown never becomes a new ride.
   if (o.retryUnknown && effects.pr_open.state === 'unknown' && resumeVerdict(g, branch, effects).startsWith('pr_lookup_retry ')) {
     effects.pr_open = probePrOpen(g.root, branch);

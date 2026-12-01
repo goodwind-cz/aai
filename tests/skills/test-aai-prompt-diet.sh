@@ -1131,7 +1131,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 67884 -> 68174: pre-commit-installer-on-node (+290 B: SKILL_UPDATE step 4 paragraph names the installer module, Node.js 22, the three hooks and the check-every-slot refusal; measured against bf0148d6; credited 1:1).
   # Then 68174 -> 68749: onboarding-tech-contract-and-lint-gaps (+575 B: TECH_EXTRACT steps 1 and 8 fresh-project path +318 B, SKILL_BOOTSTRAP ESLint 8 pin sentence and Technology contract report bullet +257 B; measured against 5f02b0e5; credited 1:1).
   # Then 68749 -> 69585: skill-description-canonical-prompt-pointer (+836 B: SKILL_SHIP default 2 HITL-7 park and the END-OF-TURN INVARIANT rule; measured against 5f02b0e5; credited 1:1).
-  local want_growth=73984
+  # Then 73984 -> 74549: codex-ship-operator-experience-pr-remediation (+565 B, credited 1:1).
+  # Then 74549 -> 75408: codex-ship-operator-experience-handoff-remediation (+859 B, credited 1:1).
+  local want_growth=75408
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2894,7 +2896,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # SKILL_PR.prompt.md was 32833 B at baseline commit 7d38415a (stored, not read from git: shallow clones lack the commit).
   # Later slice ride-status-and-resume adds 232 B to SKILL_PR (credited by its own entry); it is excluded here so the 72 B stays this entry's own.
   # pr-ceremony-friction-fixes adds 284 B to SKILL_PR steps 4 and 5b (credited by its own entry); excluded the same way.
-  local base_bytes=$(( 32833 + 232 + 284 )) now growth _e entry='' n=0 lead
+  # Codex ship PR remediation adds 344 B to the Step 5 lookup guard.
+  local base_bytes=$(( 32833 + 232 + 284 + 344 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2924,8 +2927,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   fi
   # SKILL_PR.prompt.md 33137 B + VALIDATION.prompt.md 25829 B at base commit c1034b24
   # (stored, not read from git: shallow clones lack the commit).
-  local base_bytes=$(( 33137 + 25829 + 601 )) now growth _e entry='' n=0 ref lead
-  # This ride separately credits +601 B VALIDATION.
+  # Codex ship separately credits +601 B VALIDATION, +565 B of initial remediation, and +485 B VALIDATION handoff wiring.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

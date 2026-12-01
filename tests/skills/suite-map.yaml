@@ -1298,6 +1298,7 @@ suites:
   aai-role-output:
     globs:
       - .aai/scripts/check-role-output.mjs
+      - .aai/scripts/lib/check-binding.mjs
       - .aai/scripts/validation-outcome-check.mjs
       - .aai/scripts/round-budget.mjs
       - .aai/SUBAGENT_CONTRACT.md

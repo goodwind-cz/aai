@@ -138,8 +138,8 @@ OUTPUT FORMAT
 SUBAGENT EXECUTION
 When the platform supports concurrent subagent spawning:
 1. For each selected workstream, ACQUIRE its scope lock first
-   (`docs-lock acquire <scope> <owner>`); on exit 3 skip/defer that scope. Then
-   spawn ONE subagent with:
+   (`docs-lock acquire <scope> <owner>`); on exit 3 skip/defer that scope. Provision
+   any detached Validation proof per SUBAGENT_PROTOCOL.md, then spawn ONE subagent with:
    - System prompt: the canonical role prompt from ai/<ROLE>.prompt.md
    - Model: per MODEL SELECTION above (explicit id or mechanical | standard |
      premium tier); for Validation, a model DIFFERENT from the implementer's
@@ -156,8 +156,8 @@ When the platform supports concurrent subagent spawning:
 2. Each subagent MUST return a result block as defined in .aai/SUBAGENT_CONTRACT.md.
 3. DO NOT report to the user until ALL subagent result blocks are collected.
 4. Apply the merge protocol from .aai/SUBAGENT_PROTOCOL.md — you are the sole
-   writer of docs/ai/STATE.yaml. Check each block with check-role-output.mjs
-   --recheck-mode <recheck.mode>; a delta round that escalates (needs_full_recheck)
+   writer of docs/ai/STATE.yaml. Merge step 1 runs check-role-output.mjs with any
+   detached proof flags and --recheck-mode <recheck.mode>; a delta round that escalates (needs_full_recheck)
    merges nothing: run none of its state_update_commands, re-run the tick with AAI_RECHECK_MODE=full.
 5. Update docs/ai/STATE.yaml with merged results — apply each merged field
    through the transactional CLI (`node .aai/scripts/state.mjs set-* /

@@ -72,8 +72,11 @@ prints one `OUTCOME <json>` line.
    menu waits, so it is asked once; never finish a step by hand (no `git worktree remove --force`, branch
    delete or `git submodule deinit`).
 
-3. Relay the `Merge:`, `Cleanup:`, `Kept:`, `Decision:` and `Needs you:` lines verbatim. A kept (retained)
-   remote branch is relayed with its reason and the agent never deletes it.
+3. Keep the full engine stdout as evidence. Give the operator only these three short lines:
+   Verified: <merge result from the engine>
+   Now: <cleanup result, with any retained count>
+   Operator needed: <no, or the engine's next action>
+   Keep retained branch reasons in the evidence and never delete a retained branch.
 
 Hard rules: no standing authorization — one invocation, one PR, one head.
 `/aai-ship` and the loop never invoke this skill. Never `git stash`, `reset`,

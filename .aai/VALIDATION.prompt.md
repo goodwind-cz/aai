@@ -196,18 +196,24 @@ PROCESS
       `node .aai/scripts/select-suites.mjs --files-from <changed files>`; a
       suite the framework prints as REUSED is cited as reused (SKILL_VERIFY
       reuse exception). After a green selected run, `node .aai/scripts/round-budget.mjs sweep-plan --ref <REF-ID>`
-      answers full: before the first sweep, create a scope-only immutable test commit
-      (`scoped_test_commit`) after auditing staged paths; this is the ship ride's
-      authorized validation checkpoint, not a bypass of review or merge gates.
-      If commit authority is absent, park for that specific decision. Capture
-      `git rev-parse HEAD` as the full 40-hex SHA, verify the tested tree is clean,
-      then run the sweep once with
+      answers full: use a temporary detached checkout or independent disposable local clone
+      at the candidate's base. Dispatched rounds use the proof path, HEAD and base
+      recorded by the orchestrator in SUBAGENT_PROTOCOL.md. Standalone rounds copy,
+      stage, and audit the explicit scope, then create the immutable `scoped_test_commit`
+      there and record its path, HEAD and base. Never commit on the publication
+      branch or push the proof. Verify `git rev-parse HEAD` is the recorded full
+      40-hex SHA and the tested tree is
+      clean, then run the sweep there once with
       `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh`,
       POSIX; `powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1 bash tests/skills/test-framework.sh`,
-      Windows; then record it with `node .aai/scripts/append-event.mjs --event full_sweep --ref <REF-ID> --head <sha> --rc <rc> --run-id <the framework's test-<id>>`), reuse (cite
-      the recorded run id) or not-applicable. The existing tested-input gate judges
-      a later close-only commit; a changed tested input invalidates reuse. Do not
-      relabel evidence to the newer SHA or skip review and operator merge gates. A FAIL round pays no sweep.
+      Windows. Record it there with `node .aai/scripts/append-event.mjs --event full_sweep --ref <REF-ID> --head <sha> --rc <rc> --run-id <the framework's test-<id>>`
+      and check the outcome report in the proof. Return its relative path and keep
+      the checkout and hashed evidence for the orchestrator's checked handoff and
+      independent review. Other sweep-plan outcomes are reuse (cite the run id) and
+      not-applicable. The existing tested-input gate judges reuse on a later close-only
+      commit; a changed tested input invalidates reuse. If the gate cannot prove reuse
+      on another HEAD, report its reason and keep the original SHA. Publication follows
+      the regular review and operator merge gates. A FAIL round pays no sweep.
       TWO ROUNDS MAX (owner decision review-round-cap, 2026-09-05), counted by
       `round-budget.mjs status` and enforced by dispatch and `state.mjs
       reset-block` (exit 5): a third finding-bearing round is a STOP that
@@ -321,7 +327,10 @@ PROCESS
     FALLBACK — if .aai/scripts/state.mjs is absent: read .aai/STATE_FALLBACK.md and follow it.
     Dispatched: return these as `state_update_commands:` instead of running
     them (.aai/SUBAGENT_CONTRACT.md), and for PASS add the scalar
-    `outcome_report: <VALIDATION-report>` to the result block. Sole agent: run them.
+    `outcome_report: <VALIDATION-report>` to the result block. For detached proof,
+    the orchestrator checks the handoff before applying commands in publication
+    (SUBAGENT_PROTOCOL.md merge step 1). Sole agent: run them in publication after
+    checking the same result block against your recorded proof for each detached sweep.
     The report checked in step 7c and the report passed as state evidence
     must be the same path and must belong to this scope. On PASS the result
     checker requires both that exact evidence binding and the immediately

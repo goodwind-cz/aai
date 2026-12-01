@@ -4852,11 +4852,31 @@ test_5106_bounded_pending_refusal() {
   echo 'PASS: TEST-5106 real identity/refusal boundaries and timeout/retry contract'
 }
 
+test_5107_cleanup_milestones() {
+  local detail_count milestone
+  build_world milestone_kept
+  printf 'uncommitted\n' > "$RIDE/stray.txt"
+  apply_run
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-5107 "kept cleanup exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
+  want TEST-5107 "$ENG_OUT" "Merge: PR #$PR is merged as ${MC:0:12}."
+  want TEST-5107 "$ENG_OUT" 'Cleanup: complete; kept '
+  detail_count="$(printf '%s\n' "$ENG_OUT" | awk '/^(Merge|Cleanup|Kept|Decision|Needs you): / { n++ } END { print n+0 }')"
+  [[ "$detail_count" -gt 3 ]] || fail TEST-5107 "the retained-item fixture emitted only $detail_count summary lines"
+  milestone="$(awk '/^3\. /{f=1; next} /^Hard rules:/{f=0} f && /^   (Verified|Now|Operator needed): /{sub(/^   /, ""); print}' "$SKILL_BLOCK")"
+  [[ "$(printf '%s\n' "$milestone" | awk 'NF { n++ } END { print n+0 }')" -eq 3 ]] || fail TEST-5107 "cleanup prompt lacks the three milestone lines: $milestone"
+  want TEST-5107 "$milestone" 'Verified:'
+  want TEST-5107 "$milestone" 'Now:'
+  want TEST-5107 "$milestone" 'Operator needed:'
+  want TEST-5107 "$(cat "$SKILL_BLOCK")" 'full engine stdout as evidence'
+  unwanted TEST-5107 "$(cat "$SKILL_BLOCK")" 'Relay the `Merge:`, `Cleanup:`, `Kept:`'
+  echo 'PASS: TEST-5107 retained cleanup details stay in evidence and the operator milestone is three lines'
+}
+
 case "$SELECTED" in
   '') test_005_apply_readback_gate;
      test_008_base_sync_preserves_work; test_009_base_sync_refusals; test_010_worktree_and_branch_cleanup; test_011_worktree_refusals
      test_013_second_apply_is_noop; test_014_interrupted_run_converges
-     test_5106_bounded_pending_refusal; test_5105_bounded_pending_ready; test_015_downstream_layout
+     test_5106_bounded_pending_refusal; test_5105_bounded_pending_ready; test_5107_cleanup_milestones; test_015_downstream_layout
      test_018_direction_signs_ride_amendments; test_020_no_human_direction_signs_nothing; test_027_signature_cites_the_current_direction; test_021_signs_only_unsigned_contract_of_the_ride
      test_022_trackers_close_idempotent_resumable; test_023_preflight_lists_signs_on_merge; test_019_downstream_signs
      test_025_sign_merged_backlog; test_024_canon_merge_direction_signs; test_026_backlog_signed_on_live_ledger
@@ -4891,6 +4911,7 @@ case "$SELECTED" in
   TEST-017|test_017_companion_wiring) test_017_companion_wiring ;;
   TEST-5105|test_5105_bounded_pending_ready) test_5105_bounded_pending_ready ;;
   TEST-5106|test_5106_bounded_pending_refusal) test_5106_bounded_pending_refusal ;;
+  TEST-5107|test_5107_cleanup_milestones) test_5107_cleanup_milestones ;;
   TEST-003|test_003_preflight_refusals) test_003_preflight_refusals ;;
   TEST-004|test_004_preflight_ready) test_004_preflight_ready ;;
   TEST-015|test_015_downstream_layout) test_015_downstream_layout ;;

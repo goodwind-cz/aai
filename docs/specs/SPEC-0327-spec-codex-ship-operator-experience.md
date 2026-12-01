@@ -56,12 +56,12 @@ None. Directed merge remains an explicit per-PR, per-head operator instruction u
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | A genuine choice has native or numbered 2–3 options and one ride-bound answer; silence grants nothing. | done | docs/ai/reports/VALIDATION-20261201T142849Z-codex-ship-operator-experience-pass.md | — | Codex UI behavior separately observed. |
-| Spec-AC-02 | Unknown PR lookup preserves a closed pushed ride for retry without new selection or duplicate create. | done | docs/ai/reports/VALIDATION-20261201T142849Z-codex-ship-operator-experience-pass.md | — | Closes fu-resume-none-hides-unreadable-pr. |
-| Spec-AC-03 | Pending directed merge retries at most twice in 60 seconds for one PR/SHA and otherwise reports one next action. | done | docs/ai/reports/VALIDATION-20261201T142849Z-codex-ship-operator-experience-pass.md | — | Merge engine owns head/check/cleanup gates. |
-| Spec-AC-04 | Ship and merge milestone text has result, action, and operator-needed state in at most three lines. | done | docs/ai/reports/VALIDATION-20261201T142849Z-codex-ship-operator-experience-pass.md | — | Scope-specific prose only. |
-| Spec-AC-05 | Opt-in local Codex Stop decision continues at most once and yields on all parked/finished/stopped cases. | done | docs/ai/reports/VALIDATION-20261201T142849Z-codex-ship-operator-experience-pass.md | — | No global installation. |
-| Spec-AC-06 | Required full sweep is bound to a scoped test commit and reuse is decided by tested-input identity. | done | docs/ai/reports/VALIDATION-20261201T142849Z-codex-ship-operator-experience-pass.md | — | Existing review and merge gates persist. |
+| Spec-AC-01 | A genuine choice has native or numbered 2–3 options and one ride-bound answer; silence grants nothing. | done | docs/ai/reports/VALIDATION-20261201-172238Z-codex-ship-operator-experience-handoff-pass.md | — | Codex UI behavior separately observed. |
+| Spec-AC-02 | Unknown PR lookup preserves a closed pushed ride for retry without new selection or duplicate create. | done | docs/ai/reports/VALIDATION-20261201-172238Z-codex-ship-operator-experience-handoff-pass.md | — | Closes fu-resume-none-hides-unreadable-pr. |
+| Spec-AC-03 | Pending directed merge retries at most twice in 60 seconds for one PR/SHA and otherwise reports one next action. | done | docs/ai/reports/VALIDATION-20261201-172238Z-codex-ship-operator-experience-handoff-pass.md | — | Merge engine owns head/check/cleanup gates. |
+| Spec-AC-04 | Ship and merge milestone text has result, action, and operator-needed state in at most three lines. | done | docs/ai/reports/VALIDATION-20261201-172238Z-codex-ship-operator-experience-handoff-pass.md | — | Scope-specific prose only. |
+| Spec-AC-05 | Opt-in local Codex Stop decision continues at most once and yields on all parked/finished/stopped cases. | done | docs/ai/reports/VALIDATION-20261201-172238Z-codex-ship-operator-experience-handoff-pass.md | — | No global installation. |
+| Spec-AC-06 | Required full sweep is bound to a scoped test commit and reuse is decided by tested-input identity. | done | docs/ai/reports/VALIDATION-20261201-172238Z-codex-ship-operator-experience-handoff-pass.md | — | Existing review and merge gates persist. |
 
 ## Implementation plan
 
