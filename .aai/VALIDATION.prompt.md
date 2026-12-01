@@ -196,11 +196,18 @@ PROCESS
       `node .aai/scripts/select-suites.mjs --files-from <changed files>`; a
       suite the framework prints as REUSED is cited as reused (SKILL_VERIFY
       reuse exception). After a green selected run, `node .aai/scripts/round-budget.mjs sweep-plan --ref <REF-ID>`
-      answers full (run the sweep once with
+      answers full: before the first sweep, create a scope-only immutable test commit
+      (`scoped_test_commit`) after auditing staged paths; this is the ship ride's
+      authorized validation checkpoint, not a bypass of review or merge gates.
+      If commit authority is absent, park for that specific decision. Capture
+      `git rev-parse HEAD` as the full 40-hex SHA, verify the tested tree is clean,
+      then run the sweep once with
       `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh`,
       POSIX; `powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1 bash tests/skills/test-framework.sh`,
       Windows; then record it with `node .aai/scripts/append-event.mjs --event full_sweep --ref <REF-ID> --head <sha> --rc <rc> --run-id <the framework's test-<id>>`), reuse (cite
-      the recorded run id) or not-applicable. A FAIL round pays no sweep.
+      the recorded run id) or not-applicable. The existing tested-input gate judges
+      a later close-only commit; a changed tested input invalidates reuse. Do not
+      relabel evidence to the newer SHA or skip review and operator merge gates. A FAIL round pays no sweep.
       TWO ROUNDS MAX (owner decision review-round-cap, 2026-09-05), counted by
       `round-budget.mjs status` and enforced by dispatch and `state.mjs
       reset-block` (exit 5): a third finding-bearing round is a STOP that

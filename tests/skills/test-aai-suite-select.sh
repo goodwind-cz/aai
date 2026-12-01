@@ -2436,7 +2436,7 @@ JS
 
 # node-first-cleanup D-WEIGHTS: the weights are measured from the five named runs.
 test_4037_weights_measured() {  # Spec-AC-01 / TEST-4037
-  log_info "Test: the weights are audited over every suite, name exactly the five D-WEIGHTS runs (aai-release-cut: its five re-measure runs), and fall back only for aai-state and aai-hermes-skills (TEST-4037)..."
+  log_info "Test: the weights are audited over every suite, name exactly the five D-WEIGHTS runs (aai-release-cut: its five re-measure runs), and fall back only for aai-state, aai-hermes-skills and aai-operator-experience (TEST-4037)..."
   node --input-type=module - "$PROJECT_ROOT" <<'JS' || log_fail "TEST-4037: the measured-weights contract does not hold (see the assertion above)"
 import fs from 'node:fs'; import assert from 'node:assert/strict';
 const root = process.argv[2];
@@ -2460,9 +2460,9 @@ for (const line of text.split('\n')) {
   if (remeasure[m[1]]) assert.deepEqual(r[1].split(',').sort(), [...remeasure[m[1]]].sort(), 'TEST-4037: sample ' + m[1] + ' must name exactly its five re-measure runs: ' + r[1]);
   for (const id of r[1].split(',')) assert(allowed.includes(id), 'TEST-4037: sample ' + m[1] + ' names a run outside ' + (remeasure[m[1]] ? 'its re-measure set' : 'D-WEIGHTS') + ': ' + id);
 }
-assert.deepEqual(fallback.sort(), ['aai-hermes-skills', 'aai-state'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
+assert.deepEqual(fallback.sort(), ['aai-hermes-skills', 'aai-operator-experience', 'aai-state'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
 JS
-  log_pass "TEST-4037 (auditWeights passes over every suite; five D-WEIGHTS source runs plus the aai-release-cut re-measure set; fallback rows are aai-state and aai-hermes-skills)"
+  log_pass "TEST-4037 (auditWeights passes over every suite; five D-WEIGHTS source runs plus the aai-release-cut re-measure set; fallback rows are aai-state, aai-hermes-skills and aai-operator-experience)"
 }
 
 # node-first-cleanup D-PINS: no placeholder weight is pinned by a test.

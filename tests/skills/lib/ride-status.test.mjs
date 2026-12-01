@@ -469,12 +469,12 @@ const shipInput = () => {
 };
 
 // The resume rule is one clause per probe `resume:` verdict; each clause runs to the next marker.
-const MARKERS = ['`resume: merge pr=<n>`', '`resume: pr_step5 ref=<slug>`', '`resume: loop`', '`resume: none`'];
+const MARKERS = ['`resume: merge pr=<n>`', '`resume: pr_step5 ref=<slug>`', '`resume: pr_lookup_retry ref=<slug>`', '`resume: loop`', '`resume: none`'];
 const clauses = () => {
   const flat = shipInput().replace(/\s+/g, ' ');
   const at = MARKERS.map((m) => flat.indexOf(m));
   assert.ok(at.every((i) => i >= 0) && at.every((v, i) => i === 0 || v > at[i - 1]), `SKILL_SHIP INPUT must name the four resume markers in order: ${at}`);
-  return MARKERS.map((m, i) => flat.slice(at[i], i + 1 < at.length ? at[i + 1] : flat.length));
+  return MARKERS.map((m, i) => flat.slice(at[i], i + 1 < at.length ? at[i + 1] : flat.length)).filter((_, i) => i !== 2);
 };
 
 test('TEST-3159 an invalid STATE reports ref_id null with blocker state_invalid, and SHIP INPUT stops on it before ride-select', () => {
@@ -568,7 +568,7 @@ test('TEST-3162 SHIP INPUT binds each resume verdict to its own action, and the 
   assert.ok(loop.includes('RUN step 2') && !/SKILL_PR|ride-select\.mjs/.test(loop), `loop clause: ${loop}`);
   assert.ok(none.includes('ride-select.mjs show'), `none clause: ${none}`);
   const flat = shipInput().replace(/\s+/g, ' ');
-  assert.ok(flat.includes('`node .aai/scripts/ride-status.mjs probe`'), 'INPUT runs the probe for the resume: line');
+  assert.ok(flat.includes('`node .aai/scripts/ride-status.mjs probe --retry-unknown`'), 'INPUT runs the probe for the resume: line');
   assert.ok(!flat.includes('non-base') && !flat.includes('pushed: not_done'), 'the prose heuristic is replaced by the resume: line');
 });
 
@@ -596,7 +596,7 @@ test('TEST-3163 resume verdict hazards: a detached unclosed ride loops, merge ne
 
   // NB-4: pr_open unknown (gh failed). Pushed at head: no claim either way (none). Not pushed: step 5.
   stub.fail(1);
-  assert.equal(resumeOf(ahead, null, stub.env), 'resume: none');
+  assert.equal(resumeOf(ahead, null, stub.env), 'resume: pr_lookup_retry ref=demo');
   write(path.join(ahead.root, 'more.txt'), 'y\n');
   git(ahead.root, 'add', '-A');
   git(ahead.root, 'commit', '-q', '-m', 'ahead again');
@@ -607,4 +607,185 @@ test('TEST-3164 the pr_step5 clause says where set-focus gets its flags and keep
   const [, step5] = clauses();
   assert.ok(/--type/.test(step5) && /--path/.test(step5), `set-focus source of --type and --path: ${step5}`);
   assert.ok(/through step 5/i.test(step5), `clause must cover steps up to step 5, step 3b included: ${step5}`);
+});
+
+// codex-ship-operator-experience: prompt contracts are not client UI evidence.
+const prompt = (name) => fs.readFileSync(path.join(REPO, '.aai', name + '.prompt.md'), 'utf8');
+test('TEST-5101 native question surface and identical numbered fallback', () => {
+  for (const name of ['SKILL_SHIP', 'SKILL_HITL', 'SKILL_MERGE']) {
+    const text = prompt(name) + fs.readFileSync(path.join(REPO,'.aai/ROLE_COMMON.md'),'utf8');
+    assert.match(text, /request_user_input_async/);
+    assert.match(text, /request_user_input.*Plan/);
+    assert.match(text, /identical numbered options/);
+    assert.match(text, /2–3.*recommended.*first/);
+  }
+});
+test('TEST-5102 decision artifact binds explicit answer once and fails closed', () => {
+  for (const name of ['SKILL_SHIP', 'SKILL_HITL', 'SKILL_MERGE']) {
+    const text = prompt(name) + fs.readFileSync(path.join(REPO,'.aai/ROLE_COMMON.md'),'utf8');
+    for (const term of ['current ref', 'question', 'applied once', 'blank answer refuses', 'stale', 'ambiguous']) assert.ok(text.includes(term), name + ': ' + term);
+    assert.match(text, /PR.*head/);
+  }
+});
+test('TEST-5103 closed pushed ride survives unknown and recovers same PR', () => {
+  for (const focused of [false, true]) {
+    const w = clonedWorld({ ...(focused ? focusOpts() : { noFocus: true }), events: closeLineOf(REF) }, { branch: 'feat/demo' });
+    write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
+    const stub = ghStub(); stub.fail(1);
+    assert.equal(resumeOf(w, null, stub.env), 'resume: pr_lookup_retry ref=demo');
+    stub.fail(0); stub.answer('[{"number":520}]');
+    assert.equal(resumeOf(w, null, stub.env), 'resume: merge pr=520');
+  }
+});
+test('TEST-5104 ship retry executes only same-branch read-only lookups', () => {
+  const w = clonedWorld({ noFocus: true, events: closeLineOf(REF) }, { branch: 'feat/demo' });
+  write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
+  write(path.join(w.root, 'docs/ai/roadmap.yaml'), 'sentinel: do not select a new ride\n');
+  const text = prompt('SKILL_SHIP');
+  const command = text.match(/`node (\.aai\/scripts\/ride-status\.mjs) (probe --retry-unknown)`/);
+  assert.ok(command, 'normal ship must invoke the deterministic retry command');
+  assert.ok(text.indexOf(command[0]) < text.indexOf('ride-select.mjs show'));
+  const stub = ghStub();
+  write(path.join(stub.dir, 'bin/gh'), `#!/bin/sh
+printf '%s\\n' "$*" >> "$GH_STUB_DIR/argv.log"
+n=$(wc -l < "$GH_STUB_DIR/argv.log" | tr -d ' ')
+if [ "$n" = 1 ]; then exit 1; fi
+cat "$GH_STUB_DIR/answer.json"
+`);
+  const files = ['docs/ai/STATE.yaml', 'docs/ai/EVENTS.jsonl', 'docs/ai/roadmap.yaml'];
+  const before = files.map(f => sha(path.join(w.root, f)));
+  const head = git(w.root, 'rev-parse', 'HEAD');
+  const refs = git(w.root, 'show-ref');
+  const execute = () => {
+    const r = run('node', [SCRIPT, ...command[2].split(' '), '--json', '--root', w.root], w.root, stub.env);
+    assert.equal(r.status, 0, r.stderr);
+    const value = JSON.parse(r.stdout);
+    assert.equal(value.branch, 'feat/demo');
+    assert.deepEqual(Object.keys(value).sort(), ['branch', 'effects', 'ref_id', 'resume']);
+    assert.equal(git(w.root, 'rev-parse', 'HEAD'), head);
+    assert.equal(git(w.root, 'show-ref'), refs);
+    assert.deepEqual(files.map(f => sha(path.join(w.root, f))), before);
+    assert.ok(stub.calls().every(c => c.startsWith('pr list ') && c.includes('--head feat/demo')), stub.calls().join('\n'));
+    return value;
+  };
+  // One initial unknown followed by an actual provider response in the SAME command.
+  for (const [answer, resume, calls] of [
+    ['[{"number":520}]', 'merge pr=520', 2],
+    ['[]', 'pr_step5 ref=demo', 2],
+  ]) {
+    fs.rmSync(path.join(stub.dir, 'argv.log'), { force: true }); stub.answer(answer);
+    assert.equal(execute().resume, resume); assert.equal(stub.calls().length, calls);
+  }
+  fs.rmSync(path.join(stub.dir, 'argv.log'), { force: true }); stub.answer('malformed provider response');
+  const unknown = execute();
+  assert.equal(unknown.resume, 'pr_lookup_retry ref=demo');
+  assert.equal(unknown.effects.pr_open.state, 'unknown'); assert.equal(stub.calls().length, 2);
+  // A successful initial lookup has no retry fee.
+  stub.answer('[{"number":520}]'); assert.equal(execute().resume, 'merge pr=520'); assert.equal(stub.calls().length, 3);
+});
+test('TEST-5107 actual merge checkpoint is exactly three lines with detailed evidence elsewhere', () => {
+  const ship = prompt('SKILL_SHIP');
+  const section = ship.split('6. MERGE CHECKPOINT', 2)[1].split('STRICT RULES', 1)[0];
+  const checkpoint = section.match(/```text\n([\s\S]*?)\n   ```/);
+  assert.ok(checkpoint, 'the actual checkpoint must have a concrete template');
+  const lines = checkpoint[1].split('\n').map(l => l.trim());
+  assert.equal(lines.length, 3);
+  assert.match(lines[0], /^Verified:.*<ref_id>.*<outcome>.*<PR URL>/);
+  assert.match(lines[1], /^Now:/); assert.match(lines[2], /^Operator needed:/);
+  assert.match(lines[2], /aai-merge/);
+  const details = section.slice(0, section.indexOf('```text'));
+  for (const field of ['PR body', 'diff stat', 'branch name', 'validation report path', 'review verdict path', 'product doc path', 'ride gate:', 'roadmap:', 'signs on merge:', 'merge authority']) assert.ok(details.includes(field), field);
+  assert.doesNotMatch(ship, /Report the same summary|present exactly:\n\s+- scope/);
+  assert.match(section, /only.*three.line checkpoint/s);
+  const common = fs.readFileSync(path.join(REPO,'.aai/ROLE_COMMON.md'),'utf8');
+  assert.match(common, /at most three.*lines/); assert.match(common, /Continue.*executable/s);
+  for (const label of ['Verified:', 'Now:', 'Operator needed:']) assert.ok(common.includes(label), label);
+});
+test('TEST-5108 actual Codex hook payload arms one turn and fails closed', () => {
+  const w = world({phase:'implementation',status:'in_progress',strategy:'tdd'});
+  const hook = path.join(REPO,'.aai/scripts/codex-hook.mjs');
+  const invoke = (args, event) => { const p=spawnSync(process.execPath,[hook,...args],{cwd:w.root,encoding:'utf8',input:event ? JSON.stringify(event):undefined,env:cleanEnv(defaultGhEnv())}); assert.equal(p.status,0,p.stderr); return p.stdout.trim(); };
+  const e={hook_event_name:'UserPromptSubmit',session_id:'s1',turn_id:'t1',cwd:w.root,prompt:'$aai-ship',permission_mode:'default'};
+  const stop={...e,hook_event_name:'Stop',stop_hook_active:false}; delete stop.prompt;
+  const before=sha(w.statePath);
+  assert.equal(invoke([],stop),'','off by default');
+  const unarmed = spawnSync(process.execPath,[hook],{cwd:w.root,encoding:'utf8',input:JSON.stringify(stop),env:cleanEnv(defaultGhEnv())});
+  assert.equal(unarmed.stdout,''); assert.equal(unarmed.stderr,'','ordinary unarmed Stop stays silent');
+  assert.match(invoke([],e),/additionalContext/);
+  assert.equal(invoke([],stop),'','unready yields and consumes turn');
+  invoke(['ready','s1','t1']); assert.equal(invoke([],stop),'','consumed turn never revives');
+  const arm=(turn,patch={})=>{e.turn_id=turn;stop.turn_id=turn;invoke([],{...e,...patch});invoke(['ready','s1',turn]);};
+  arm('t2'); const result=JSON.parse(invoke([],stop)); assert.equal(result.decision,'block'); assert.match(result.reason,/\.aai\/.*prompt\.md/);
+  assert.equal(invoke([],stop),'','duplicate Stop yields');
+  arm('t3'); assert.equal(invoke([],{...stop,stop_hook_active:true}),'','client continuation yields');
+  arm('interrupt'); invoke([],{...stop,hook_event_name:'Interrupt'}); assert.equal(invoke([],stop),'','explicit interrupt disarms');
+  arm('t4'); assert.equal(invoke([],{...stop,permission_mode:'plan'}),'','plan mode yields');
+  arm('t5'); invoke(['disarm','s1','t5']); assert.equal(invoke([],stop),'','inflight/decision disarm yields');
+  for(const promptText of ['status','stop','please explain /aai-ship','']) { arm('negative-'+promptText,{prompt:promptText});assert.equal(invoke([],stop),'','fresh user intent revokes permission'); }
+  arm('t6'); assert.equal(invoke([],{...stop,session_id:'other'}),'','other session');
+  assert.equal(invoke([],{...stop,cwd:path.dirname(w.root)}),'','other cwd');
+  arm('t7'); write(w.statePath,stateText({human:{required:true,question:'choose'}})); assert.equal(invoke([],stop),'','parked decision');
+  write(w.statePath,stateText({noFocus:true})); arm('t8'); assert.equal(invoke([],stop),'','completed checkpoint');
+  write(w.statePath,'broken: ['); arm('t9'); assert.equal(invoke([],stop),'','invalid state');
+  const sidecars = path.join(w.root, '.git/aai/codex-stop');
+  const fileFor = turn => path.join(sidecars, 'turn-' + crypto.createHash('sha256').update('s1\0' + turn).digest('hex') + '.json');
+  write(w.statePath,stateText({noFocus:true}));
+  const count = fs.readdirSync(sidecars).length;
+  for (let i=0; i<5; i++) invoke([], {...e,turn_id:'idle-'+i});
+  assert.equal(fs.readdirSync(sidecars).length, count, 'no active ride writes no sidecars');
+  write(w.statePath,stateText({phase:'implementation',status:'in_progress',strategy:'tdd'}));
+  arm('fresh');
+  const old = new Date(Date.now() - 2*86400000), future = new Date(Date.now() + 2*86400000);
+  for (const [name, time] of [['turn-old.json', old], ['turn-old.json.consumed', old], ['turn-old.json.tmp.1', old], ['turn-future.json', future]]) {
+    write(path.join(sidecars,name),'{}'); fs.utimesSync(path.join(sidecars,name),time,time);
+  }
+  write(path.join(sidecars,'unowned.json'),'sentinel'); fs.utimesSync(path.join(sidecars,'unowned.json'),old,old);
+  invoke([], {...e,turn_id:'gc'});
+  assert.equal(fs.readFileSync(path.join(sidecars,'unowned.json'),'utf8'),'sentinel','GC touches only owned prefix');
+  for (const name of ['turn-old.json','turn-old.json.consumed','turn-old.json.tmp.1','turn-future.json']) assert.equal(fs.existsSync(path.join(sidecars,name)),false,name);
+  assert.equal(fs.existsSync(fileFor('fresh')),true,'fresh contexts survive cleanup');
+  const stale = JSON.parse(fs.readFileSync(fileFor('fresh'),'utf8')); stale.created_at_ms=old.getTime(); write(fileFor('fresh'),JSON.stringify(stale));
+  assert.equal(invoke([], {...stop,turn_id:'fresh'}),'','old context yields even with a fresh mtime');
+  const direct = run('node',[SCRIPT,'stop','--root',w.root,'--context',fileFor('fresh'),'--json'],w.root,defaultGhEnv());
+  assert.equal(JSON.parse(direct.stdout).reason,'context_stale','read-only Stop path enforces expiry');
+  arm('corrupt'); write(fileFor('corrupt'),'{');
+  const corrupt = spawnSync(process.execPath,[hook],{cwd:w.root,encoding:'utf8',input:JSON.stringify({...stop,turn_id:'corrupt'}),env:cleanEnv(defaultGhEnv())});
+  assert.equal(corrupt.stdout,''); assert.match(corrupt.stderr,/corrupt/,'corrupt context degrades loudly');
+  arm('portable');
+  const portable = spawnSync(process.execPath,[hook],{cwd:w.root,encoding:'utf8',input:JSON.stringify({...stop,turn_id:'portable'}),env:cleanEnv({...defaultGhEnv(),AAI_RUNTIME_FILE_NO_HARDLINK:'1'})});
+  assert.equal(JSON.parse(portable.stdout).decision,'block','portable exclusive claim');
+  assert.equal(invoke([], {...stop,turn_id:'portable'}),'','portable claim also consumed once');
+  write(w.statePath,stateText({phase:'implementation',status:'in_progress',strategy:'tdd'})); assert.equal(sha(w.statePath),before,'hook leaves STATE unchanged');
+});
+test('TEST-5109 full sweep uses scoped immutable test commit before invocation', () => {
+  const text = prompt('VALIDATION');
+  const checkpoint = text.indexOf('scoped_test_commit');
+  assert.ok(checkpoint > 0);
+  assert.ok(checkpoint < text.indexOf('bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh'));
+  assert.match(text, /git rev-parse HEAD/); assert.match(text, /40-hex/);
+  assert.match(text, /tested.input.*gate/);
+  assert.match(text, /changed tested input.*invalidates/);
+});
+test('TEST-5109 immutable commit identity feeds real event readers and stale-head gate', async () => {
+  const {readEvents,sweepPlan}=await import(pathToFileURL(path.join(REPO,'.aai/scripts/round-budget.mjs')).href);
+  const {isStaleHeadSafeDelta}=await import(pathToFileURL(path.join(REPO,'.aai/scripts/lib/pr-sweep.mjs')).href);
+  const w=world({noFocus:true});
+  write(path.join(w.root,'tests/skills/test-framework.sh'),'#!/bin/sh\nexit 0\n');
+  write(path.join(w.root,'tests/skills/suite-body.sh'),'echo tested\n');
+  git(w.root,'add','-A');git(w.root,'commit','-qm','scoped immutable test commit');
+  const head=git(w.root,'rev-parse','HEAD').trim();assert.match(head,/^[a-f0-9]{40}$/);
+  const append=path.join(REPO,'.aai/scripts/append-event.mjs');
+  const event=run('node',[append,'--event','full_sweep','--ref','demo','--head',head,'--rc','0','--run-id','test-fixture'],w.root);assert.equal(event.status,0,event.stderr);
+  const events=readEvents(path.join(w.root,'docs/ai/EVENTS.jsonl')).events;
+  assert.equal(events.at(-1).payload.head,head);assert.equal(sweepPlan(events,'demo',w.root).kind,'reuse');
+  git(w.root,'add','docs/ai/EVENTS.jsonl');git(w.root,'commit','-qm','close ledger only');
+  assert.equal(isStaleHeadSafeDelta(w.root,head,git(w.root,'rev-parse','HEAD').trim()),true);
+  write(path.join(w.root,'tests/skills/suite-body.sh'),'echo changed\n');git(w.root,'add','tests/skills/suite-body.sh');git(w.root,'commit','-qm','changed tested input');
+  assert.equal(isStaleHeadSafeDelta(w.root,head,git(w.root,'rev-parse','HEAD').trim()),false);
+});
+test('TEST-5110 prompt additions measured once in ledger and pin bumped', () => {
+  const ledger = fs.readFileSync(path.join(REPO,'tests/skills/lib/prompt-diet-ledger.sh'),'utf8');
+  assert.match(ledger, /JUSTIFIED_ADDITIONS\+=\( "[0-9]+ codex-ship-operator-experience /);
+  const suite=fs.readFileSync(path.join(REPO,'tests/skills/test-aai-prompt-diet.sh'),'utf8');
+  assert.ok(Number(suite.match(/local want_growth=([0-9]+)/)[1]) > 69585);
 });

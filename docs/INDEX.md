@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (53)
+## Product (54)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -31,6 +31,7 @@ _None._
 | azure-rejects-doc-number-reservation-push | azure-rejects-doc-number-reservation-push | 1 | docs/product/azure-rejects-doc-number-reservation-push.md |
 | bootstrap-on-node | bootstrap-on-node | 1 | docs/product/bootstrap-on-node.md |
 | ci-test-impact-selection | ci-test-impact-selection | 4 | docs/product/ci-test-impact-selection.md |
+| codex-ship-operator-experience | codex-ship-operator-experience | 1 | docs/product/codex-ship-operator-experience.md |
 | configurable-merge-policy-lanes | configurable-merge-policy-lanes | 2 | docs/product/configurable-merge-policy-lanes.md |
 | consumer-config | consumer-config | 1 | docs/product/consumer-config.md |
 | dev-progress-hub | dev-progress-hub | 1 | docs/product/dev-progress-hub.md |
@@ -75,7 +76,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (723)
+## Done (725)
 
 | ID | Type | Path |
 |---|---|---|
@@ -347,6 +348,7 @@ _None._
 | CHANGE-0271 | issues | docs/issues/CHANGE-0271-test-infra-p2-fixes.md |
 | CHANGE-0272 | issues | docs/issues/CHANGE-0272-release-dry-run-reader-timeout.md |
 | CHANGE-0273 | issues | docs/issues/CHANGE-0273-defer-stale-backlog-drafts.md |
+| CHANGE-0274 | issues | docs/issues/CHANGE-0274-codex-ship-operator-experience.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -800,6 +802,7 @@ _None._
 | SPEC-0323 | specs | docs/specs/SPEC-0323-spec-defer-stale-backlog-drafts.md |
 | SPEC-0324 | specs | docs/specs/SPEC-0324-spec-stale-open-90d-time-bomb.md |
 | SPEC-0325 | specs | docs/specs/SPEC-0325-spec-run-tests-empty-group-grace.md |
+| SPEC-0327 | specs | docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
@@ -826,11 +829,9 @@ _None._
 | ISSUE-0043 | issues | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | issues | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 
-## Deferred items (per-AC, across all specs) (1)
+## Deferred items (per-AC, across all specs) (0)
 
-| Source Doc | AC | Review-By | Notes |
-|---|---|---|---|
-| SPEC-0255 | Spec-AC-09 | 2026-11-30 | Post-merge live acceptance; verified by the orchestrator before close, not by pre-merge Validation. |
+_None._
 
 ## Blocked items (per-AC, across all specs) (0)
 
@@ -1515,4 +1516,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-11-30 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-01 — counts above use this date for overdue checks.

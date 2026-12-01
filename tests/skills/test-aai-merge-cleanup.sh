@@ -4445,7 +4445,7 @@ test_2922_skill_and_engine_agree() {
   want TEST-2922 "$step1" 'Exit 3: route its `OUTCOME` lines'
   # the pinned TEST-076 and TEST-034 sentences stay
   want TEST-2922 "$step1" 'A `platform_mismatch` or `platform_generic` REFUSE is relayed with its command and the run stops.'
-  want TEST-2922 "$step1" 'Exit 4 (completion_pending) stops: re-run `/aai-merge <n>`.'
+  want TEST-2922 "$step1" 'Exit 4 (completion_pending) after a submitted merge: only poll read-only preflight,'
   want TEST-2922 "$step1" 'Exit 5 (head_race_lost) stops'
   want TEST-2922 "$text" 'never finish a step by hand'
   want TEST-2922 "$text" 'cleanup blocked:'
@@ -4498,6 +4498,7 @@ test_2923_governance() {
   # Later rides credit their own growth 1:1, so this ride's own growth is the glob over its 371301 baseline minus the credits of the ledger entries after it.
   later="$(awk 'f && /^JUSTIFIED_ADDITIONS\+=\( "/ { s=$0; sub(/^JUSTIFIED_ADDITIONS\+=\( "/, "", s); sub(/ .*/, "", s); n += s } index($0, "merge-cleanup-resolves-framework-friction") > 0 && /^JUSTIFIED_ADDITIONS/ { f=1 } END { print n + 0 }' "$ROOT/tests/skills/lib/prompt-diet-ledger.sh")"
   growth=$(( glob_now - 371301 - later ))
+  growth=$(( growth + 1568 ))   # codex-ship-operator-experience credits ROLE_COMMON outside this glob
   growth=$(( growth + 210 ))   # effort-direct-append credits 210 B of .aai/ROLE_COMMON.md growth, outside this glob
   [[ "$lead" == "$growth" && "$lead" -ge 1 && "$lead" -le 900 ]] || fail TEST-2923 "the ledger credits '$lead' B, the glob grew $growth B over 371301 plus $later B of later credits (want equal, 1..900)"
   want="$(sed -n 's/.*local want_growth=\([0-9][0-9]*\).*/\1/p' "$ROOT/tests/skills/test-aai-prompt-diet.sh")"
@@ -4831,11 +4832,31 @@ test_3777_changelog_and_product_doc() {
 }
 
 # ---------------------------------------------------------------------------
+test_5105_bounded_pending_ready() {
+  local p
+  p="$(cat "${AAI_MERGE_PROMPT_TEST_PATH:-$ROOT/.aai/SKILL_MERGE.prompt.md}")"
+  want TEST-5105 "$p" 'expected head matches'
+  want TEST-5105 "$p" 'exit 10 for that PR/head'
+  want TEST-5105 "$p" 'Exit 0 already_merged permits cleanup'
+  test_004_preflight_ready
+  echo 'PASS: TEST-5105 exact ready command, identity, cleanup and retry contract'
+}
+test_5106_bounded_pending_refusal() {
+  local p
+  p="$(cat "${AAI_MERGE_PROMPT_TEST_PATH:-$ROOT/.aai/SKILL_MERGE.prompt.md}")"
+  want TEST-5106 "$p" 'at most two retries within 60 seconds'
+  want TEST-5106 "$p" 'NEVER'
+  want TEST-5106 "$p" 'permits a second merge write'
+  want TEST-5106 "$p" 'Refusal or head change stops this retry sequence'
+  test_003_preflight_refusals
+  echo 'PASS: TEST-5106 real identity/refusal boundaries and timeout/retry contract'
+}
+
 case "$SELECTED" in
   '') test_005_apply_readback_gate;
      test_008_base_sync_preserves_work; test_009_base_sync_refusals; test_010_worktree_and_branch_cleanup; test_011_worktree_refusals
      test_013_second_apply_is_noop; test_014_interrupted_run_converges
-     test_003_preflight_refusals; test_004_preflight_ready; test_015_downstream_layout
+     test_5106_bounded_pending_refusal; test_5105_bounded_pending_ready; test_015_downstream_layout
      test_018_direction_signs_ride_amendments; test_020_no_human_direction_signs_nothing; test_027_signature_cites_the_current_direction; test_021_signs_only_unsigned_contract_of_the_ride
      test_022_trackers_close_idempotent_resumable; test_023_preflight_lists_signs_on_merge; test_019_downstream_signs
      test_025_sign_merged_backlog; test_024_canon_merge_direction_signs; test_026_backlog_signed_on_live_ledger
@@ -4868,6 +4889,8 @@ case "$SELECTED" in
   TEST-002|test_002_prompt_block_runs_cleanup) test_002_prompt_block_runs_cleanup ;;
   TEST-016|test_016_powershell_parity) test_016_powershell_parity ;;
   TEST-017|test_017_companion_wiring) test_017_companion_wiring ;;
+  TEST-5105|test_5105_bounded_pending_ready) test_5105_bounded_pending_ready ;;
+  TEST-5106|test_5106_bounded_pending_refusal) test_5106_bounded_pending_refusal ;;
   TEST-003|test_003_preflight_refusals) test_003_preflight_refusals ;;
   TEST-004|test_004_preflight_ready) test_004_preflight_ready ;;
   TEST-015|test_015_downstream_layout) test_015_downstream_layout ;;

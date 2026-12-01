@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: continue AAI rides in Codex with clear operator decisions
+
+- Ship and directed merge use native choices when available and a numbered menu otherwise. Progress highlights the last verified result, the current action, and whether the operator needs to decide.
+- An unavailable PR lookup keeps the current ride selected. A submitted merge waits for the judged head to settle before cleanup. An optional project-local Codex Stop hook can recover one premature turn completion.
+- Required full validation starts from a scoped test commit so evidence can name the exact tested tree.
+
 ## [unreleased] — fix: document checks handle backlog aging and deferral
 
 - Live repository tests still detect documentation drift when backlog drafts age past the review threshold. With `--stale-open-advisory`, the docs audit reports those drafts separately from its verdict. The default audit still includes them in triage.

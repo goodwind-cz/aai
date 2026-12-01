@@ -192,6 +192,8 @@ pairs:
     status: done
   - capability: release-dry-run-reader-timeout
     status: done
+  - capability: codex-ship-operator-experience
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-30T23:21:33.513Z",
+  "generatedAt": "2026-12-01T14:35:48.169Z",
   "project": "aai",
   "counts": {
-    "delivered": 395,
+    "delivered": 396,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 223860671
@@ -91,6 +91,19 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "codex-ship-operator-experience",
+      "title": "Make the AAI ship and merge flow easier to operate in Codex",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0274-codex-ship-operator-experience.md",
+      "closed_on": "2026-12-01",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "defer-stale-backlog-drafts",
       "title": "Defer stale backlog drafts for a 60-day review",
@@ -5243,6 +5256,26 @@
           "agent_minutes": null,
           "token_total": null,
           "spec": "docs/specs/SPEC-0198-spec-pricing-gpt-6-flagship-family.md",
+          "validation": null,
+          "review": null
+        }
+      ]
+    },
+    {
+      "key": "month:2026-12",
+      "kind": "month",
+      "label": "2026-12",
+      "items": [
+        {
+          "ref": "codex-ship-operator-experience",
+          "title": "Make the AAI ship and merge flow easier to operate in Codex",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0274-codex-ship-operator-experience.md",
+          "closed_on": "2026-12-01",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md",
           "validation": null,
           "review": null
         }

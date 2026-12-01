@@ -66,6 +66,8 @@ test_3161_resume_verdicts() { node_cases TEST-3161; }
 test_3162_ship_resume_clauses() { node_cases TEST-3162; }
 test_3163_resume_hazards() { node_cases TEST-3163; }
 test_3164_step5_clause_flags() { node_cases TEST-3164; }
+test_5103_unknown_resume() { node_cases TEST-5103; }
+test_5104_ship_retry() { node_cases TEST-5104; }
 
 # test_3156: the three prompts name the script's real CLI form, in the stated order.
 test_3156_prompt_wiring() {
@@ -155,6 +157,8 @@ main() {
   test_3162_ship_resume_clauses
   test_3163_resume_hazards
   test_3164_step5_clause_flags
+  test_5103_unknown_resume
+  test_5104_ship_retry
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
