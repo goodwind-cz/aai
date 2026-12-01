@@ -12,6 +12,14 @@ const SHA256 = /^[0-9a-f]{64}$/;
 const CITATION_KEY = /^[a-z][a-z0-9-]*:\d{4}-\d{2}-\d{2}$/;
 const MAX_PROOF_BYTES = 128 * 1024;
 
+// Exact signed JSONL lines from the upstream policy-introducing commit
+// fea2855598088b11ff32fd0137035ff17d0d8a2a. A shallow checkout can check
+// these two approvals without relying on an asserted remote URL alone.
+const SHALLOW_DECISION_DIGESTS = new Map([
+  ['review-round-cap:2026-09-05', '1ec0411a84928f8fd162bf9a4caa1cc4e6423831b743b77e3ebe3d33f393e64d'],
+  ['wave-2-roadmap:2026-09-12', 'c9e4166f67954e7984ba4d0d99f8dad5d65cd98d910294f26296da26c68dd31e'],
+]);
+
 export function digest(data) {
   return createHash('sha256').update(data).digest('hex');
 }
@@ -34,13 +42,14 @@ function decisionKey(record) {
   return citationKey(record.ref_id, date);
 }
 
-function signedDecisions(ledger) {
+function signedDecisions(ledger, approvedDigests) {
   const decisions = new Map();
   for (const line of ledger.split(/\r?\n/)) {
     if (!line.trim()) continue;
     let record;
     try { record = JSON.parse(line); } catch { continue; }
     const key = decisionKey(record);
+    if (approvedDigests && approvedDigests.get(key) !== digest(line)) continue;
     if (key && !decisions.has(key)) {
       const { ref_id, ts, type, owner_signoff } = record;
       decisions.set(key, { ref_id, ts, type, owner_signoff });
@@ -52,6 +61,10 @@ function signedDecisions(ledger) {
 export function projectDecisions(root) {
   try { return signedDecisions(fs.readFileSync(path.join(root, SOURCE_LEDGER), 'utf8')); }
   catch { return new Map(); }
+}
+
+export function shallowSourceDecisions(ledger) {
+  return signedDecisions(ledger, SHALLOW_DECISION_DIGESTS);
 }
 
 export function buildCitationProof({ commit, ledgerBlob, ledger, prompts, matchesByPrompt }) {
@@ -80,7 +93,7 @@ function installedField(pin, field) {
   return values.length === 1 ? values[0].slice(field.length).trim() : '';
 }
 
-export function installedDecisions(root, readCommittedFile) {
+export function installedDecisions(root, readNativeSource) {
   const proofPath = path.join(root, CITATION_PROOF);
   const pinRelative = '.aai/system/AAI_PIN.md';
   const pinFile = path.join(root, pinRelative);
@@ -94,8 +107,12 @@ export function installedDecisions(root, readCommittedFile) {
   // may lose its generated metadata while still carrying the standard policy
   // prompt. Keep that prompt out of the standalone project-ledger fallback.
   if (!fs.existsSync(proofPath)) {
-    if (commit === '<set by sync script>'
-        && readCommittedFile(pinRelative).replace(/\r\n/g, '\n') === pin.replace(/\r\n/g, '\n')) return null;
+    if (commit === '<set by sync script>') {
+      const native = readNativeSource(pinRelative);
+      if (native?.pin.replace(/\r\n/g, '\n') === pin.replace(/\r\n/g, '\n')) {
+        return native.shallowDecisions ? { nativeDecisions: native.shallowDecisions } : null;
+      }
+    }
     const hasManagedLayer = fs.existsSync(path.join(root, '.aai/system/PROFILES.yaml'))
       || fs.existsSync(path.join(root, '.aai/VALIDATION.prompt.md'));
     if (!pin && !hasManagedLayer) return null;

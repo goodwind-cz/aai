@@ -1729,7 +1729,23 @@ test_696_synced_decision_citations() {
   run_canon_check "$d" --section decision_citations
   expect_rc 9 "TEST-696 new citation in a managed prompt is absent from the source bundle"
   assert_payload_contains "$(cat "$CANON_ERR")" "ref=missing-upstream-decision" "TEST-696 name the unmanaged citation in the upstream prompt"
-  log_pass "TEST-696 sync and re-sync bind signed upstream citations and preserve the downstream ledger"
+  local shallow="$TEST_DIR/t696-native-shallow"
+  git clone --quiet --no-local --depth=1 "$PROJECT_ROOT" "$shallow"
+  git -C "$shallow" remote set-url origin https://github.com/goodwind-cz/aai.git
+  [[ "$(git -C "$shallow" rev-parse --is-shallow-repository)" == true ]] ||
+    log_fail "TEST-696 native clone must omit earlier Git history"
+  run_canon_check "$shallow" --section decision_citations
+  expect_rc 0 "TEST-696 genuine shallow canonical source resolves both owner decisions"
+  assert_payload_contains "$(cat "$CANON_ERR")" "resolved=2" "TEST-696 both canonical decisions in a shallow clone"
+  printf '%s\n' \
+    '{"ts":"2026-09-05T00:00:00Z","type":"hitl_decision","ref_id":"review-round-cap","owner_signoff":true}' \
+    '{"ts":"2026-09-12T00:00:00Z","type":"hitl_decision","ref_id":"wave-2-roadmap","owner_signoff":true}' \
+    > "$shallow/docs/ai/decisions.jsonl"
+  git -C "$shallow" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qam 'Replace approval lines in a shallow fixture'
+  run_canon_check "$shallow" --section decision_citations
+  expect_rc 9 "TEST-696 the canonical origin URL alone cannot authorize modified decisions"
+  assert_payload_contains "$(cat "$CANON_ERR")" "resolved=0" "TEST-696 modified decision lines must not count"
+  log_pass "TEST-696 sync, re-sync and shallow native checkout bind signed upstream citations"
 }
 
 # --- TEST-698 ------------------------------------------------------------------

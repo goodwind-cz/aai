@@ -55,8 +55,9 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { recheckMode } from './lib/recheck.mjs';
-import { gitOut } from './lib/check-binding.mjs';
-import { citationKey, findCitations, installedDecisions, projectDecisions } from './lib/owner-decision-citations.mjs';
+import { gitOk, gitOut } from './lib/check-binding.mjs';
+import { citationKey, findCitations, installedDecisions, projectDecisions,
+  shallowSourceDecisions, SOURCE_LEDGER } from './lib/owner-decision-citations.mjs';
 
 const ROOT = process.cwd();
 const DEFAULT_MANIFEST = '.aai/system/CANON.yaml';
@@ -64,6 +65,7 @@ const DEFAULT_MANIFEST = '.aai/system/CANON.yaml';
 // owner decisions. A downstream Git commit copying the placeholder does
 // not make its project ledger a canonical source.
 const NATIVE_CITATION_ANCESTOR = 'fea2855598088b11ff32fd0137035ff17d0d8a2a';
+const NATIVE_CITATION_ORIGIN = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)goodwind-cz\/aai(?:\.git)?$/;
 
 // Section marker frame (Spec-AC-01 Verification: `grep -n '^<<<AAI-CANON-SECTION '`
 // extracts the id sequence — this exact literal, anchored at line start, is
@@ -864,15 +866,22 @@ async function checkValidationWaiver(root, manifest) {
 // citation from `.aai/*.prompt.md`. Managed prompts in a synced project use
 // the proof bound to the installed source; project prompts and a canonical
 // checkout use their own ledger. A missing callout retains its file and line.
+function readNativeCitationSource(root, file) {
+  try {
+    const pin = gitOut(root, ['show', `HEAD:${file}`]);
+    if (gitOk(root, ['merge-base', '--is-ancestor', NATIVE_CITATION_ANCESTOR, 'HEAD'])) return { pin };
+    if (gitOut(root, ['rev-parse', '--is-shallow-repository']).trim() !== 'true'
+        || !NATIVE_CITATION_ORIGIN.test(gitOut(root, ['remote', 'get-url', 'origin']).trim())) return null;
+    const ledger = gitOut(root, ['show', `HEAD:${SOURCE_LEDGER}`]);
+    return { pin, shallowDecisions: shallowSourceDecisions(ledger) };
+  } catch {
+    return null;
+  }
+}
+
 async function checkDecisionCitations(root) {
-  const local = projectDecisions(root);
-  const installed = installedDecisions(root, (file) => {
-    try {
-      gitOut(root, ['merge-base', '--is-ancestor', NATIVE_CITATION_ANCESTOR, 'HEAD']);
-      return gitOut(root, ['show', `HEAD:${file}`]);
-    }
-    catch { return ''; }
-  });
+  const installed = installedDecisions(root, (file) => readNativeCitationSource(root, file));
+  const local = installed?.nativeDecisions ?? projectDecisions(root);
   const promptFiles = collectCorpusFiles(root, ['.aai/*.prompt.md']);
   const violations = [];
   const missing = new Map((installed?.required ?? []).map(([file, keys]) => [file, new Set(keys)]));
