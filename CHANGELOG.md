@@ -30,6 +30,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: explain GitHub Actions billing blocks in the CI watcher
+
+- `watch-ci` identifies current-head checks whose jobs GitHub blocked before execution because of billing or a spending limit. It reports the billing remedy before a retry and keeps the failed CI verdict.
+
 ## [unreleased] — feat: continue AAI rides in Codex with clear operator decisions
 
 - Ship and directed merge use native choices when available and a numbered menu otherwise. Progress highlights the last verified result, the current action, and whether the operator needs to decide.

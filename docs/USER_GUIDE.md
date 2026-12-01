@@ -2857,17 +2857,17 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
-### Operating an AAI ride in Codex
-
-During an AAI ride, the agent reports the last verified result, what is happening now, and whether an operator decision is needed. When the client supports clickable options, an actual decision uses that interface. AAI remembers a closed, pushed ride when the PR provider is temporarily unavailable and rechecks the same PR before resuming.
-
-[Product doc](product/codex-ship-operator-experience.md) · [Spec](specs/SPEC-0327-spec-codex-ship-operator-experience.md)
-
 ### Doc-number reservation on Azure Repos
 
 Projects hosted on Azure Repos can number their documents again. The allocator reserves each display number in `origin` before it renames a draft, and until now it always did that with an atomic push, which Azure Repos does not support: every doc stayed provisional and the merge guard blocked the pull request. When the project's platform is Azure, the allocator now reserves with plain create-only pushes, one per reserved ref, so two clones still cannot take the same number. A refusal for any other reason now shows the remote's own message instead of the git-lfs advisory that used to appear first.
 
 [Product doc](product/azure-rejects-doc-number-reservation-push.md) · [Spec](specs/SPEC-0320-spec-azure-rejects-doc-number-reservation-push.md)
+
+### Operating an AAI ride in Codex
+
+During an AAI ride, the agent reports the last verified result, what is happening now, and whether an operator decision is needed. When the client supports clickable options, an actual decision uses that interface. AAI remembers a closed ride when the PR provider is temporarily unavailable and rechecks the same branch before publishing, even if a newer close commit is still local.
+
+[Product doc](product/codex-ship-operator-experience.md) · [Spec](specs/SPEC-0327-spec-codex-ship-operator-experience.md)
 
 ### Skill descriptions name the prompt that runs them
 
