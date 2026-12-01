@@ -1194,28 +1194,44 @@ SUITE
 }
 
 # --- TEST-028 (plan row TEST-010, Spec-AC-07) — an empty group skips the grace -
-# The wrapper's reap used to pay an unconditional 1s grace even when the TERM
-# left nothing alive. The fastest of three runs of a trivial command must now
-# finish well inside that second.
+# Observe the wrapper's own sleep calls; the watchdog runs in a separate
+# process, so its polling sleep must not count as a reap grace.
 test_028() {
-  log_info "TEST-028: aai-run-tests.sh true returns without the 1s grace when the group is already empty..."
+  log_info "TEST-028: an empty process group makes no wrapper-process 1s grace sleep..."
   [[ -f "$RUN_TESTS_SCRIPT" ]] || log_fail "wrapper script not found: $RUN_TESTS_SCRIPT"
-  local best
-  best="$(node -e '
-    const { spawnSync } = require("child_process");
-    let best = Infinity;
-    for (let i = 0; i < 3; i++) {
-      const t0 = process.hrtime.bigint();
-      const r = spawnSync("sh", [process.argv[1], "true"], { stdio: "ignore" });
-      const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-      if (r.status !== 0) { console.log("rc" + r.status); process.exit(0); }
-      if (ms < best) best = ms;
-    }
-    console.log(Math.round(best));
-  ' "$RUN_TESTS_SCRIPT")"
-  [[ "$best" =~ ^[0-9]+$ ]] || log_fail "TEST-028 (plan row TEST-010): wrapper run of true did not exit 0 (got '$best')"
-  [[ "$best" -lt 800 ]] || log_fail "TEST-028 (plan row TEST-010): fastest of three 'true' runs took ${best}ms, not under 800ms - the empty-group grace was not skipped"
-  log_pass "an empty process group is reaped without the grace (fastest of three: ${best}ms < 800ms)"
+  local d real_sleep wrapper_pid rc parent args probe_seen=0
+  d="$(mktemp -d "$TMP_ROOT/grace28.XXXXXX")"
+  real_sleep="$(command -v sleep)"
+  mkdir "$d/bin"
+  : > "$d/sleeps"
+  cat > "$d/bin/sleep" <<'SHIM'
+#!/bin/sh
+parent=$(ps -o ppid= -p "$$") || {
+  printf 'ERROR parent-lookup-failed\n' >> "$AAI_TEST_028_SLEEP_LOG"
+  exit 1
+}
+printf '%s %s\n' "$parent" "$*" >> "$AAI_TEST_028_SLEEP_LOG"
+exec "$AAI_TEST_028_REAL_SLEEP" "$@"
+SHIM
+  chmod +x "$d/bin/sleep"
+  # Prove the shim records the real parent before trusting an absent grace.
+  AAI_TEST_028_SLEEP_LOG="$d/sleeps" AAI_TEST_028_REAL_SLEEP="$real_sleep" \
+    "$d/bin/sleep" 0 || log_fail "TEST-028: sleep observation probe failed"
+  PATH="$d/bin:$PATH" AAI_TEST_028_SLEEP_LOG="$d/sleeps" \
+    AAI_TEST_028_REAL_SLEEP="$real_sleep" \
+    sh "$RUN_TESTS_SCRIPT" true >"$d/wrapper.out" 2>&1 &
+  wrapper_pid=$!
+  wait "$wrapper_pid"; rc=$?
+  [[ "$rc" -eq 0 ]] || log_fail "TEST-028 (plan row TEST-010): wrapper run of true did not exit 0 (got $rc; output: $(cat "$d/wrapper.out"))"
+  while read -r parent args; do
+    [[ "$parent" =~ ^[0-9]+$ ]] || log_fail "TEST-028: sleep parent lookup failed (record: $parent $args)"
+    [[ "$parent" == "$$" && "$args" == "0" ]] && probe_seen=1
+    if [[ "$parent" == "$wrapper_pid" && "$args" == "1" ]]; then
+      log_fail "TEST-028 (plan row TEST-010): observed wrapper-process grace sleep 1 (parent PID $parent) for an empty process group"
+    fi
+  done < "$d/sleeps"
+  [[ "$probe_seen" -eq 1 ]] || log_fail "TEST-028: sleep observation probe did not record the suite parent PID $$"
+  log_pass "TEST-028: an empty process group makes zero wrapper-process 1s grace sleeps (wrapper exit 0)"
 }
 
 # --- TEST-029 (plan row TEST-011, Spec-AC-07) — a survivor still gets grace + KILL

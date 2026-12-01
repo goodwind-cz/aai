@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-30T18:03:24.615Z",
+  "generatedAt": "2026-11-30T23:21:33.513Z",
   "project": "aai",
   "counts": {
-    "delivered": 394,
+    "delivered": 395,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 223860671
@@ -115,7 +115,20 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0324-spec-stale-open-90d-time-bomb.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-20261130T180050Z-stale-open-90d-time-bomb.md"
+    },
+    {
+      "ref": "run-tests-empty-group-grace",
+      "title": "Make the empty-process-group grace test deterministic",
+      "type": "issue",
+      "status": "done",
+      "path": "docs/issues/ISSUE-0131-run-tests-empty-group-grace.md",
+      "closed_on": "2026-11-30",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0325-spec-run-tests-empty-group-grace.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261130T230242Z-run-tests-empty-group-grace.md"
     },
     {
       "ref": "ci-flake-root-causes",
@@ -5264,7 +5277,20 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0324-spec-stale-open-90d-time-bomb.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-20261130T180050Z-stale-open-90d-time-bomb.md"
+        },
+        {
+          "ref": "run-tests-empty-group-grace",
+          "title": "Make the empty-process-group grace test deterministic",
+          "type": "issue",
+          "status": "done",
+          "path": "docs/issues/ISSUE-0131-run-tests-empty-group-grace.md",
+          "closed_on": "2026-11-30",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0325-spec-run-tests-empty-group-grace.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261130T230242Z-run-tests-empty-group-grace.md"
         },
         {
           "ref": "ci-flake-root-causes",
