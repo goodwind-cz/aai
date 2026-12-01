@@ -55,6 +55,7 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { recheckMode } from './lib/recheck.mjs';
+import { gitOut } from './lib/check-binding.mjs';
 import { citationKey, findCitations, installedDecisions, projectDecisions } from './lib/owner-decision-citations.mjs';
 
 const ROOT = process.cwd();
@@ -861,7 +862,10 @@ async function checkValidationWaiver(root, manifest) {
 // checkout use their own ledger. A missing callout retains its file and line.
 async function checkDecisionCitations(root) {
   const local = projectDecisions(root);
-  const installed = installedDecisions(root);
+  const installed = installedDecisions(root, (file) => {
+    try { return gitOut(root, ['show', `HEAD:${file}`]); }
+    catch { return ''; }
+  });
   const promptFiles = collectCorpusFiles(root, ['.aai/*.prompt.md']);
   const violations = [];
   let resolved = 0;

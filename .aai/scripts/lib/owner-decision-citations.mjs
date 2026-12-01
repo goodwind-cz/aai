@@ -75,9 +75,10 @@ function installedField(pin, field) {
   return values.length === 1 ? values[0].slice(field.length).trim() : '';
 }
 
-export function installedDecisions(root) {
+export function installedDecisions(root, readCommittedFile) {
   const proofPath = path.join(root, CITATION_PROOF);
-  const pinFile = path.join(root, '.aai/system/AAI_PIN.md');
+  const pinRelative = '.aai/system/AAI_PIN.md';
+  const pinFile = path.join(root, pinRelative);
   let pin = '';
   try { pin = fs.readFileSync(pinFile, 'utf8'); }
   catch (error) {
@@ -88,7 +89,8 @@ export function installedDecisions(root) {
   // have no AAI layer. An installed layer with its profile manifest but no
   // pin must fail closed even when its generated export was also removed.
   if (!fs.existsSync(proofPath)) {
-    if (commit === '<set by sync script>') return null;
+    if (commit === '<set by sync script>'
+        && readCommittedFile(pinRelative).replace(/\r\n/g, '\n') === pin.replace(/\r\n/g, '\n')) return null;
     if (!pin && !fs.existsSync(path.join(root, '.aai/system/PROFILES.yaml'))) return null;
   }
   const expected = installedField(pin, PROOF_PIN_FIELD);
