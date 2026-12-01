@@ -4777,3 +4777,4 @@
 {"v":1,"ts":"2026-11-30T23:04:40Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"run-tests-empty-group-grace","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-11-30T23:04:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-run-tests-empty-group-grace","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-11-30T23:04:40Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-run-tests-empty-group-grace","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-01T10:17:35Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"SPEC-0255/Spec-AC-09","payload":{"commit":"16a9947c0342f1e0433824ce97e8beaf4cb87b88","evidence":"TEST-115"}}
