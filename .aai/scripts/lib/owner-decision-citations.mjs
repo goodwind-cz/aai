@@ -84,9 +84,13 @@ export function installedDecisions(root) {
     if (error.code !== 'ENOENT') return { error: 'cannot read the installed AAI pin' };
   }
   const commit = installedField(pin, '- Template commit: ');
-  // The canonical checkout carries a placeholder, while native fixtures may
-  // have no pin at all. Both continue to use their own decision ledger.
-  if ((!pin || commit === '<set by sync script>') && !fs.existsSync(proofPath)) return null;
+  // The canonical source carries a placeholder. Standalone local prompts can
+  // have no AAI layer. An installed layer with its profile manifest but no
+  // pin must fail closed even when its generated export was also removed.
+  if (!fs.existsSync(proofPath)) {
+    if (commit === '<set by sync script>') return null;
+    if (!pin && !fs.existsSync(path.join(root, '.aai/system/PROFILES.yaml'))) return null;
+  }
   const expected = installedField(pin, PROOF_PIN_FIELD);
   if (!GIT_ID.test(commit) || !SHA256.test(expected)) {
     return { error: 'installed AAI pin lacks a verified citation export; re-sync from the canonical checkout' };

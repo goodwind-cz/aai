@@ -180,6 +180,7 @@ suites:
   aai-canon:
     globs:
       - .aai/scripts/canon.mjs
+      - .aai/scripts/lib/owner-decision-citations.mjs
       - .aai/system/CANON.yaml
       - .aai/ORCHESTRATION.prompt.md
       - docs/knowledge/history/**
@@ -2000,6 +2001,7 @@ suites:
       - .aai/scripts/lib/resolve-base.mjs
       - .aai/scripts/lib/gitignore-block.mjs
       - .aai/scripts/lib/merge-hooks-json.mjs
+      - .aai/scripts/lib/owner-decision-citations.mjs
       - .aai/system/PROFILES.yaml
       - .aai/system/RUNTIME_IGNORE.list
       - .aai/system/COPILOT_SHIM_SHIPPED.list

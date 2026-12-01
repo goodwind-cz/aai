@@ -1685,6 +1685,15 @@ test_696_synced_decision_citations() {
   assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the receipt failure must be named"
   cp "$TEST_DIR/t696-receipt.json" "$receipt"
 
+  local pin="$d/.aai/system/AAI_PIN.md"
+  mv "$pin" "$TEST_DIR/t696-pin.md"
+  rm "$receipt"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 absence of both provenance files despite same-ref downstream entries"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the absent installation proof must be named"
+  mv "$TEST_DIR/t696-pin.md" "$pin"
+  cp "$TEST_DIR/t696-receipt.json" "$receipt"
+
   printf '%s\n' 'owner decision missing-upstream-decision, 2099-01-02' >> "$d/.aai/VALIDATION.prompt.md"
   printf '%s\n' '{"ts":"2099-01-02T00:00:00Z","type":"hitl_decision","ref_id":"missing-upstream-decision","owner_signoff":true}' >> "$d/docs/ai/decisions.jsonl"
   run_canon_check "$d" --section decision_citations
