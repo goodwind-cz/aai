@@ -296,9 +296,8 @@ test_sync_stamps_pin() {
   # Include the imported modules beside the sync launcher in this fixture.
   mkdir -p "$src/.aai/scripts/lib"
   cp "$PROJECT_ROOT/.aai/scripts/aai-sync.mjs" "$src/.aai/scripts/"
-  cp "$PROJECT_ROOT/.aai/scripts/lib/resolve-base.mjs" "$PROJECT_ROOT/.aai/scripts/lib/gitignore-block.mjs" \
-    "$PROJECT_ROOT/.aai/scripts/lib/merge-hooks-json.mjs" "$PROJECT_ROOT/.aai/scripts/lib/owner-decision-citations.mjs" \
-    "$src/.aai/scripts/lib/"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/resolve-base.mjs" "$PROJECT_ROOT/.aai/scripts/lib/gitignore-block.mjs" "$src/.aai/scripts/lib/"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/merge-hooks-json.mjs" "$PROJECT_ROOT/.aai/scripts/lib/owner-decision-citations.mjs" "$src/.aai/scripts/lib/"
   echo "marker" > "$src/.aai/AGENTS.md"
   git -C "$src" init -q -b main
   git -C "$src" config user.email "test@example.invalid"

@@ -85,13 +85,15 @@ export function installedDecisions(root, readCommittedFile) {
     if (error.code !== 'ENOENT') return { error: 'cannot read the installed AAI pin' };
   }
   const commit = installedField(pin, '- Template commit: ');
-  // The canonical source carries a placeholder. Standalone local prompts can
-  // have no AAI layer. An installed layer with its profile manifest but no
-  // pin must fail closed even when its generated export was also removed.
+  // The source repository owns its committed placeholder. A synced layer
+  // may lose its generated metadata while still carrying the standard policy
+  // prompt. Keep that prompt out of the standalone project-ledger fallback.
   if (!fs.existsSync(proofPath)) {
     if (commit === '<set by sync script>'
         && readCommittedFile(pinRelative).replace(/\r\n/g, '\n') === pin.replace(/\r\n/g, '\n')) return null;
-    if (!pin && !fs.existsSync(path.join(root, '.aai/system/PROFILES.yaml'))) return null;
+    const hasManagedLayer = fs.existsSync(path.join(root, '.aai/system/PROFILES.yaml'))
+      || fs.existsSync(path.join(root, '.aai/VALIDATION.prompt.md'));
+    if (!pin && !hasManagedLayer) return null;
   }
   const expected = installedField(pin, PROOF_PIN_FIELD);
   if (!GIT_ID.test(commit) || !SHA256.test(expected)) {

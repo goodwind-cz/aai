@@ -141,9 +141,8 @@ build_sync_source() {
   # Include the imported modules beside the sync launcher in this fixture.
   mkdir -p "$src/.aai/scripts/lib"
   cp "$PROJECT_ROOT/.aai/scripts/aai-sync.mjs" "$src/.aai/scripts/"
-  cp "$PROJECT_ROOT/.aai/scripts/lib/resolve-base.mjs" "$PROJECT_ROOT/.aai/scripts/lib/gitignore-block.mjs" \
-    "$PROJECT_ROOT/.aai/scripts/lib/merge-hooks-json.mjs" "$PROJECT_ROOT/.aai/scripts/lib/owner-decision-citations.mjs" \
-    "$src/.aai/scripts/lib/"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/resolve-base.mjs" "$PROJECT_ROOT/.aai/scripts/lib/gitignore-block.mjs" "$src/.aai/scripts/lib/"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/merge-hooks-json.mjs" "$PROJECT_ROOT/.aai/scripts/lib/owner-decision-citations.mjs" "$src/.aai/scripts/lib/"
   echo "marker-from-source" > "$src/.aai/AGENTS.md"
   echo "SYNCED_MARKER_$(date +%s)" > "$src/.aai/system-marker.txt"
   git -C "$src" init -q -b main

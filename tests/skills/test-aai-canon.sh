@@ -1695,6 +1695,13 @@ test_696_synced_decision_citations() {
   run_canon_check "$d" --section decision_citations
   expect_rc 9 "TEST-696 copied source placeholder cannot make an installation native"
   assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the copied placeholder refusal must be named"
+  local profiles="$d/.aai/system/PROFILES.yaml"
+  mv "$profiles" "$TEST_DIR/t696-profiles.yaml"
+  rm "$pin"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 removal of profile metadata cannot make the managed Validation prompt project-owned"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the absent metadata refusal must be named"
+  mv "$TEST_DIR/t696-profiles.yaml" "$profiles"
   mv "$TEST_DIR/t696-pin.md" "$pin"
   cp "$TEST_DIR/t696-receipt.json" "$receipt"
 

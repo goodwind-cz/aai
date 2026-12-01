@@ -294,9 +294,8 @@ test_4003_root_refusals() {
   src="$work/S"
   mkdir -p "$src/.aai/scripts/lib" "$src/.aai/system"
   cp "$MJS" "$src/.aai/scripts/aai-sync.mjs"
-  cp "$PROJECT_ROOT/.aai/scripts/lib/resolve-base.mjs" "$PROJECT_ROOT/.aai/scripts/lib/gitignore-block.mjs" \
-    "$PROJECT_ROOT/.aai/scripts/lib/merge-hooks-json.mjs" "$PROJECT_ROOT/.aai/scripts/lib/owner-decision-citations.mjs" \
-    "$src/.aai/scripts/lib/"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/resolve-base.mjs" "$PROJECT_ROOT/.aai/scripts/lib/gitignore-block.mjs" "$src/.aai/scripts/lib/"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/merge-hooks-json.mjs" "$PROJECT_ROOT/.aai/scripts/lib/owner-decision-citations.mjs" "$src/.aai/scripts/lib/"
   before="$(find "$src" -print0 | LC_ALL=C sort -z | xargs -0 ls -ld | cksum)"
   SYNC_SCRIPT="$src/.aai/scripts/aai-sync.mjs" run_sync_scratch "$work" "$work" "$src"
   [[ "$RUN_RC" == 1 ]] || log_fail "TEST-4003: a self sync exited $RUN_RC, want 1"
