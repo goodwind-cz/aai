@@ -295,9 +295,14 @@ PROCESS
    - SHARED-PAGE PUSH CHECK (Spec-AC-30): `node .aai/scripts/pr-platform.mjs
      --check-shared-page-conflicts` (github only, else SKIP, never blocks).
      Non-zero: STOP, coordinate with the named open PR(s) before pushing.
-   - Run `node .aai/scripts/ride-status.mjs probe` first: `pushed: done` skips the push,
-     `pr_open: done` skips the create (pass the listed number to `watch-ci.mjs --pr`);
-     `unknown` or `skipped` proceeds as today.
+   - Run `node .aai/scripts/ride-status.mjs probe --retry-unknown` first:
+     `pushed: done` skips the push; `pr_open: done` skips the create and uses
+     the listed PR (GitHub: `watch-ci.mjs --pr <n>`). Push the newer local head
+     if needed. On GitHub or Azure, `pr_open: unknown`: STOP before any push
+     or create. A failed probe or `pr_open: skipped` also stops on these
+     platforms. Report the reason and release the step-0 session lock.
+     Only `pr_open: not_done` allows creation. Platform `unknown` or `none`
+     continues to GENERIC MODE below.
    - `github`/`azure`/`unknown` with a remote: `git push -u origin <branch>`.
      `none`: skip the push entirely and go straight to GENERIC MODE below.
    - Branch on the value the step-5 platform probe printed — NEVER guess:

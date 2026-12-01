@@ -125,7 +125,7 @@ function originIsGithub() {
 // read as "zero checks, all passed" — the exact D8-forbidden shape this
 // probe exists to prevent.
 function pollOnce(pr, required) {
-  try { return readCurrentChecks({pr, required}); }
+  try { return readCurrentChecks({pr, required, diagnoseFailures:true}); }
   catch (e) { return {error:e.message}; }
 }
 
@@ -188,7 +188,10 @@ function main(argv) {
     }
     if (pending.length === 0) {
       if (failed.length > 0) {
-        console.error(`watch-ci: FAILED — ${failed.map((c) => c.name).join(', ')}`);
+        const blocked = failed.filter(c => c.diagnostic === 'pre-execution-billing-block');
+        const ordinary = failed.filter(c => c.diagnostic !== 'pre-execution-billing-block');
+        if (ordinary.length) console.error(`watch-ci: FAILED — ${ordinary.map(c => c.name).join(', ')}`);
+        if (blocked.length) console.error(`watch-ci: blocked before execution — ${blocked.map(c => c.name).join(', ')}; resolve account billing or increase the Actions spending limit before rerunning jobs.`);
         exit(5);
       }
       // Settled-pass requires every remaining check in pass/skipping AND at

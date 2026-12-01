@@ -17,6 +17,7 @@ run_case() {
     return 1
   fi
 }
+test_609() { run_case TEST-609; }
 test_001() { run_case TEST-001; }
 test_002() { run_case TEST-002; }
 test_003() { run_case TEST-003; }
@@ -39,7 +40,7 @@ if [ "$#" -gt 0 ]; then
   fi
   "$1"
 else
-  ALL_TESTS=(test_001 test_002 test_003 test_004 test_2701 test_2702 test_2703 test_2704 test_2705 test_2711 test_2931 test_2932 test_2933 test_2934 test_2939)
+  ALL_TESTS=(test_609 test_001 test_002 test_003 test_004 test_2701 test_2702 test_2703 test_2704 test_2705 test_2711 test_2931 test_2932 test_2933 test_2934 test_2939)
   for fn in "${ALL_TESTS[@]}"; do
     "$fn"
   done

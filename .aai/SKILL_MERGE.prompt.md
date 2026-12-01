@@ -14,7 +14,16 @@ prints one `OUTCOME <json>` line.
    Exit 10: run exactly the one `AAI_OPERATOR_MERGE=1 gh pr merge <n> --squash --match-head-commit <sha>` line it
    printed, nothing added (never `--admin`, `--auto`, `--delete-branch`).
    On Azure DevOps that line is `node "<engineDir>/platform.mjs" merge --pr <n> --expect-head <sha> --operator-merge`;
-   run it the same way. A `platform_mismatch` or `platform_generic` REFUSE is relayed with its command and the run stops. Exit 4 (completion_pending) stops: re-run `/aai-merge <n>`. Exit 5 (head_race_lost) stops: skip step 2, never treat the direction as covering a head it did not name. Other refusals print `platform: <reason>`.
+   run it the same way. A `platform_mismatch` or `platform_generic` REFUSE is relayed with its command and the run stops. Exit 4 (completion_pending) after a submitted merge: only poll read-only preflight,
+   at most two retries within 60 seconds for the original PR and expected head.
+   Exit 0 already_merged permits cleanup only after read-only PR data proves its
+   merged head equals the original expected SHA; exit 10 during queued completion NEVER
+   permits a second merge write. On expiry relay the reason and `/aai-merge <n>`
+   to inspect completion. Before any merge write, retry only an explicitly retryable
+   preflight OUTCOME at most two retries within 60 seconds; expected head matches
+   and PR identity must remain fixed. Execute the exact printed command only on
+   exit 10 for that PR/head. Refusal or head change stops this retry sequence;
+   a new-head menu answer follows the existing explicit direction path. Exit 5 (head_race_lost) stops: skip step 2, never treat the direction as covering a head it did not name. Other refusals print `platform: <reason>`.
    Exit 3: route its `OUTCOME` lines as in step 2; `direct_new_head` runs this preflight again with the new head
    as `--expect-head` and the owner's menu answer as `--direction`, `stop` ends the run. Exit 0 `already_merged`: go to 2.
 2. MERGED PR — cleanup only. Run the block for your shell with `AAI_PR` set to
@@ -63,9 +72,14 @@ prints one `OUTCOME <json>` line.
    menu waits, so it is asked once; never finish a step by hand (no `git worktree remove --force`, branch
    delete or `git submodule deinit`).
 
-3. Relay the `Merge:`, `Cleanup:`, `Kept:`, `Decision:` and `Needs you:` lines verbatim. A kept (retained)
-   remote branch is relayed with its reason and the agent never deletes it.
+3. Keep the full engine stdout as evidence. Give the operator only these three short lines:
+   Verified: <merge result from the engine>
+   Now: <cleanup result, with any retained count>
+   Operator needed: <no, or the engine's next action>
+   Keep retained branch reasons in the evidence and never delete a retained branch.
 
 Hard rules: no standing authorization — one invocation, one PR, one head.
 `/aai-ship` and the loop never invoke this skill. Never `git stash`, `reset`,
 `restore`, `clean`, `branch -D`, `push --delete`, `worktree remove --force` or `worktree prune`.
+
+Use .aai/ROLE_COMMON.md OPERATOR INTERACTION for genuine choices, milestones and opted-in Codex Stop context.

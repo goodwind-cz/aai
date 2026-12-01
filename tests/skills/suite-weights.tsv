@@ -146,6 +146,8 @@ aai-mutation-gate	79
 aai-orchestration-dispatch	52
 # sample aai-orchestration-mode measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=4,3,3,2,3
 aai-orchestration-mode	3
+# sample aai-operator-experience fallback unsampled (new suite; no successful hosted observation)
+aai-operator-experience	450
 # sample aai-orphan-sweep measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=3,3,2,2,2
 aai-orphan-sweep	2
 # sample aai-outcome-backcheck measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=8,10,14,9,8

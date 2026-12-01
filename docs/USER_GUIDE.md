@@ -1131,11 +1131,12 @@ checks the **staged blob**, not your worktree.
 clones racing to allocate the same number can never both win.
 
 **How it works:**
-- The allocator atomically creates a create-only ref
-  `refs/aai/docnums/<TYPE>-<NNNN>` in `origin`
-  (`git push --atomic --force-with-lease=<ref>: origin HEAD:<ref>`) BEFORE
-  stamping/renaming the local DRAFT. Ref content is irrelevant — its
-  EXISTENCE is the semaphore.
+- The allocator creates a create-only ref
+  `refs/aai/docnums/<TYPE>-<NNNN>` in `origin` before stamping/renaming the
+  local DRAFT (`git push --force-with-lease=<ref>: origin <unique-commit>:<ref>`).
+  Single refs need no atomic-push support. Default coupled families add
+  `--atomic` to claim every member together. Ref existence is the semaphore;
+  the unique commit identifies the attempt during recovery.
 - Candidate numbers are computed over a union of local docs, the base ref,
   ALL fetched `origin/*` branch trees, and existing reservation refs — a
   number taken only on an unmerged origin branch (or held by a naked
@@ -1187,7 +1188,9 @@ not the cause. When the project's platform resolves to Azure, the allocator
 therefore reserves without `--atomic`: one create-only push per ref, in
 sorted ref order. A coupled family that collides part-way deletes the refs it
 already claimed in that attempt (only while they still point at its own
-reservation commit) and retries the whole family at the next number. The
+reservation commit) and retries the whole family at the next number only
+when every owned claim is confirmed released. Failed or uncertain cleanup
+leaves a provisional allocation and names the affected ref. The
 platform resolves to Azure when `docs/ai/pr-config.yaml` records
 `platform: azure` (use this for an Azure DevOps Server on its own hostname),
 or, with no record, when `origin` is a `dev.azure.com`, `ssh.dev.azure.com`
@@ -1198,6 +1201,18 @@ advisory (and says so) and masks credentials in URLs. A doc stamped
 `number_reserved: false` by the earlier failure completes with
 `node .aai/scripts/allocate-doc-number.mjs --reserve --path <doc>`; the merge
 guard then passes.
+
+**Network deadlines and recovery:** Every allocator push, fetch and
+`ls-remote` has a separate 30000 ms deadline. Set
+`AAI_DOCNUM_NETWORK_TIMEOUT_MS` to an integer from 1 through 300000 to change
+it; invalid values warn and use 30000. A timeout can mean the server accepted
+the push: the allocator queries the exact attempted refs and compares their
+SHAs with its unique reservation commit. Confirmed ownership succeeds;
+confirmed foreign claims may advance to the next number after safe cleanup.
+Missing, mixed or inconclusive outcomes remain provisional. Azure rollback
+checks ownership before each SHA-leased delete and rechecks failed releases.
+An unresolved timeout never clears `number_reserved: false` through `--reserve`.
+Several bounded calls can make the complete operation exceed one deadline.
 
 **Slug-handle discipline lint (report-only, never blocks):**
 ```bash
@@ -2848,6 +2863,12 @@ Projects hosted on Azure Repos can number their documents again. The allocator r
 
 [Product doc](product/azure-rejects-doc-number-reservation-push.md) · [Spec](specs/SPEC-0320-spec-azure-rejects-doc-number-reservation-push.md)
 
+### Operating an AAI ride in Codex
+
+During an AAI ride, the agent reports the last verified result, what is happening now, and whether an operator decision is needed. When the client supports clickable options, an actual decision uses that interface. AAI remembers a closed ride when the PR provider is temporarily unavailable and rechecks the same branch before publishing, even if a newer close commit is still local.
+
+[Product doc](product/codex-ship-operator-experience.md) · [Spec](specs/SPEC-0327-spec-codex-ship-operator-experience.md)
+
 ### Skill descriptions name the prompt that runs them
 
 Agent harnesses (Claude Code, Codex, Gemini and others) show only a skill's one-line description until the skill is loaded. Every AAI skill wrapper now ends that line with a pointer to what actually runs it, for example `Run by reading .aai/SKILL_SHIP.prompt.md first.`. An agent that acts on the listed summary alone still learns where the real instructions are. A check in `sync-harness-skills.mjs --check` fails when a shipped wrapper loses its pointer, points at a missing file, or grows past the length harnesses accept. `/aai-ship` also no longer ends a turn silently: every turn ends with a pull request, a decision block, a printed stop, the question for the need, or while it waits for a dispatched role to return.
@@ -3167,3 +3188,51 @@ The factory's self-improvement loop (RFC-0012) had complete infrastructure and z
 The PR ceremony checks the selected repository before numbering documents, staging, committing or pushing. It reads Azure client/installed azure-devops extension/repository access, or GitHub client/authentication/repository access. It never installs extensions or acquires credentials. A failure stops the ceremony with a named remedy. Successful repository read access leaves permission to create a future PR unknown.
 
 For an explicit check, put schema version 1, absolute `repo_root`, selected `remote_name`, current `source_branch` and a distinct `target_branch` in a UTF-8 JSON file. Azure also requires `organization_url`, `project` and `repository`; GitHub requires `repository` as owner/name. Run `node .aai/scripts/pr-preflight.mjs --input <file> --json`. The timeout defaults to 10000 ms per probe; `--timeout-ms` accepts 100 through 60000. Exit codes: 0 read verified or generic/local fallback, 2 identity refusal, 3 capability/access refusal, 124 timeout. A null remote explicitly selects the existing local-only route. Generic routes report their automation limitation and invoke neither provider client.
+
+
+### Codex ship continuation (project-local opt-in)
+
+A ship ride continues executable work in the same turn; a real question uses the
+client's native choice tool when available, with identical numbered text options
+otherwise. An unknown PR lookup retries the same closed ride and never creates
+a duplicate. Directed merge remains bound to the named PR and expected head.
+
+Codex command hooks can additionally request one continuation when the assistant
+stops early. This is off by default. In a trusted project, add the following to
+`.codex/hooks.json` (merge with any existing hooks); approve Codex's project hook
+trust prompt. No global hook or background process is installed by AAI:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "node .aai/scripts/codex-hook.mjs"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "node .aai/scripts/codex-hook.mjs"}]}],
+    "Interrupt": [{"hooks": [{"type": "command", "command": "node .aai/scripts/codex-hook.mjs"}]}]
+  }
+}
+```
+
+Only an explicit `$aai-ship` or `/aai-ship` invocation with an already active
+ride arms the current session and turn. The hook adds the exact session/turn
+arguments to the model's context. Before dispatching work, waiting, asking a
+question, or reporting a checkpoint, the ride disarms via
+`node .aai/scripts/codex-hook.mjs disarm <session> <turn>`.
+After all work returns and a runnable step remains, the ride can call
+`node .aai/scripts/codex-hook.mjs ready <session> <turn>`.
+That positive readiness signal is required; a hook cannot infer whether a
+subagent is still running. Fresh intake without a preexisting active ref yields.
+
+The Stop event must match the armed session, turn, cwd and active ride, with
+`stop_hook_active: false`; Plan mode, Interrupt, parked/invalid state, completed
+checkpoints and unknown context yield. The hook atomically claims that turn
+before reading eligibility, so duplicate deliveries cannot continue twice.
+Runtime metadata stays under the Git directory (`aai/codex-stop/`), separate
+from tracked project files and STATE. Do not copy hook event data from another
+session. Turn contexts expire after 24 hours; later hook invocations reap only
+owned expired context, claim and temporary files. No active ride creates no
+context. Remove the three entries to opt out.
+
+The payload and output follow [Codex command hook documentation](https://developers.openai.com/codex/hooks#stop).
+Automated tests exercise actual JSON payloads and local CLI behavior. Native
+choice rendering, project trust and live desktop Stop delivery remain manual
+client checks; availability depends on the installed client.

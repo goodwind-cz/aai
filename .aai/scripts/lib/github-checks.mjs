@@ -43,12 +43,12 @@ function providerKey(c,kind) {
   return 'app:none';
 }
 export function readCurrentChecks({
-  pr,repo,expectedHead,required=false,cwd=process.cwd(),run
+  pr,repo,expectedHead,required=false,diagnoseFailures=false,cwd=process.cwd(),run
 }
 = {
 }) {
-  const invoke=run||((args)=>spawnSync('gh',args, {
-    cwd,encoding:'utf8',timeout:60000,maxBuffer:32*1024*1024
+  const invoke=run||((args,{timeout=60000}={})=>spawnSync('gh',args, {
+    cwd,encoding:'utf8',timeout,maxBuffer:32*1024*1024
   }));
   function raw(args,allowed=[0]) {
     const r=invoke(args);
@@ -136,7 +136,7 @@ export function readCurrentChecks({
           catch(e) {
             fail(`${c.name}: ${e.message}`);
           }
-        })(),link:c.details_url||c.html_url||'',id:c.id,order:[time,runId,c.id],orderKind,kind:'check'
+        })(),link:c.details_url||c.html_url||'',id:c.id,order:[time,runId,c.id],orderKind,kind:'check',conclusion:c.conclusion,actionsApp:c.app?.id===15368&&c.app?.slug==='github-actions'
       });
     }
   };
@@ -226,8 +226,6 @@ export function readCurrentChecks({
     if(old&&old.orderKind!==c.orderKind)fail(`ambiguous ordering identities: ${c.name}`);
     if(!old||newer(c,old))latest.set(key,c);
   }
-  const after=json(view);
-  if(after?.headRefOid!==head||after?.url!==before.url||after?.number!==before.number)fail('PR head changed during observation');
   const byName=new Map();
   for(const c of latest.values()) {
     const group=byName.get(c.name)||[];
@@ -243,10 +241,48 @@ export function readCurrentChecks({
     if(providers.size>1)fail(`ambiguous check name across apps: ${name}`);
     selected.push(group[0]);
   }
+  // Optional diagnostics must never change settlement or hide the ordinary
+  // failure when GitHub cannot supply complete, corroborating evidence. Each
+  // paginated query is one bounded process, with no retries. Share a 10-second
+  // enrichment budget across all checks and pages so terminal failure remains
+  // prompt even for large failed matrices. Keep reads inside the head bracket.
+  const billingSentence='The job was not started because recent account payments have failed or your spending limit needs to be increased.';
+  const diagnosticDeadline=Date.now()+10000;
+  const optionalJson=args=>{
+    const remaining=diagnosticDeadline-Date.now();
+    if(remaining<=0)throw Error('optional diagnostic deadline');
+    const r=invoke(args,{timeout:Math.min(10000,remaining)});
+    if(r.error||r.status!==0)throw Error('optional diagnostic unavailable');
+    return JSON.parse(r.stdout);
+  };
+  const blocked=new Set();
+  if(diagnoseFailures&&!selected.some(c=>c.bucket==='pending')) {
+    for(const c of selected) {
+      if(c.kind!=='check'||c.bucket!=='fail'||!c.actionsApp)continue;
+      try {
+        const pages=optionalJson(['api','--paginate','--slurp',`repos/${repo}/check-runs/${c.id}/annotations?per_page=100`]);
+        if(!Array.isArray(pages)||!pages.length||pages.some(p=>!Array.isArray(p)||p.some(a=>!a||typeof a.message!=='string')))continue;
+        if(!pages.flat().some(a=>a.message.includes(billingSentence)))continue;
+        // GitHub Actions uses the check-run ID as the workflow job ID. Do not
+        // trust that relation alone: the job must bind back to this exact check
+        // and head and explicitly report that it has no steps.
+        const job=optionalJson(['api',`repos/${repo}/actions/jobs/${c.id}`]);
+        if(job?.id===c.id&&job.status==='completed'
+          &&(job.conclusion===c.conclusion||c.conclusion==='startup_failure'&&job.conclusion==='failure')
+          &&job.head_sha===head
+          &&job.check_run_url===`https://api.github.com/repos/${repo}/check-runs/${c.id}`
+          &&Array.isArray(job.steps)&&job.steps.length===0)blocked.add(c.id);
+      } catch {
+        // Best-effort enrichment: retain the existing named failure.
+      }
+    }
+  }
+  const after=json(view);
+  if(after?.headRefOid!==head||after?.url!==before.url||after?.number!==before.number)fail('PR head changed during observation');
   const checks=selected.map(({
-    name,bucket,link,id,provider
+    name,bucket,link,id,provider,kind
   })=>({
-    name,bucket,link,id,head,provider
+    name,bucket,link,id,head,provider,...(kind==='check'&&blocked.has(id)?{diagnostic:'pre-execution-billing-block'}:{})
   }));
   return {
     head,checks

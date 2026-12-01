@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-11-30T23:21:33.513Z",
+  "generatedAt": "2026-12-01T18:46:40.940Z",
   "project": "aai",
   "counts": {
-    "delivered": 395,
+    "delivered": 398,
     "in_progress": 6,
     "releases": 1,
-    "tokens_total": 223860671
+    "tokens_total": 281369240
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -91,6 +91,45 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "codex-ship-operator-experience",
+      "title": "Make the AAI ship and merge flow easier to operate in Codex",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0274-codex-ship-operator-experience.md",
+      "closed_on": "2026-12-01",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261201T172428Z-codex-ship-operator-experience-handoff-final.md"
+    },
+    {
+      "ref": "docnum-reservation-timeouts",
+      "title": "Make single-number reservations portable and bound Git transport calls",
+      "type": "issue",
+      "status": "done",
+      "path": "docs/issues/ISSUE-0132-docnum-reservation-timeouts.md",
+      "closed_on": "2026-12-01",
+      "agent_minutes": 87,
+      "token_total": 57508569,
+      "spec": "docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-docnum-reservation-timeouts-20261201-130059.md"
+    },
+    {
+      "ref": "watch-ci-pre-execution-block",
+      "title": "Report GitHub Actions billing blocks before job execution",
+      "type": "issue",
+      "status": "done",
+      "path": "docs/issues/ISSUE-0133-watch-ci-pre-execution-block.md",
+      "closed_on": "2026-12-01",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "defer-stale-backlog-drafts",
       "title": "Defer stale backlog drafts for a 60-day review",
@@ -5243,6 +5282,52 @@
           "agent_minutes": null,
           "token_total": null,
           "spec": "docs/specs/SPEC-0198-spec-pricing-gpt-6-flagship-family.md",
+          "validation": null,
+          "review": null
+        }
+      ]
+    },
+    {
+      "key": "month:2026-12",
+      "kind": "month",
+      "label": "2026-12",
+      "items": [
+        {
+          "ref": "codex-ship-operator-experience",
+          "title": "Make the AAI ship and merge flow easier to operate in Codex",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0274-codex-ship-operator-experience.md",
+          "closed_on": "2026-12-01",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261201T172428Z-codex-ship-operator-experience-handoff-final.md"
+        },
+        {
+          "ref": "docnum-reservation-timeouts",
+          "title": "Make single-number reservations portable and bound Git transport calls",
+          "type": "issue",
+          "status": "done",
+          "path": "docs/issues/ISSUE-0132-docnum-reservation-timeouts.md",
+          "closed_on": "2026-12-01",
+          "agent_minutes": 87,
+          "token_total": 57508569,
+          "spec": "docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-docnum-reservation-timeouts-20261201-130059.md"
+        },
+        {
+          "ref": "watch-ci-pre-execution-block",
+          "title": "Report GitHub Actions billing blocks before job execution",
+          "type": "issue",
+          "status": "done",
+          "path": "docs/issues/ISSUE-0133-watch-ci-pre-execution-block.md",
+          "closed_on": "2026-12-01",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md",
           "validation": null,
           "review": null
         }

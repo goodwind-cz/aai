@@ -109,20 +109,21 @@
 //                      contract is binary — 0 clean / 1 anything else).
 //
 // SCOPE NOTES
-//   Deterministic, LLM-free, zero-dependency: Node stdlib plus the sibling
-//   read-only outcome checker,
-//   no network access, no model call, no package manifest (Technology
+//   Deterministic, LLM-free, zero-dependency: Node stdlib plus shared local
+//   outcome, sweep and Git binding helpers. No network access, model call
+//   or package manifest (Technology
 //   contract: docs/TECHNOLOGY.md). Semantic/quality judgment of a role's
 //   work stays with Validation/Code Review — this script validates SHAPE
 //   only. The result-block schema itself is never altered here.
 //
 // Node stdlib only (Technology contract: zero runtime dependencies).
 
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readlinkSync, existsSync, lstatSync, realpathSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { checkOutcomeReport } from './validation-outcome-check.mjs';
 import { readEvents, sweepPlan, sweepLine, errCode } from './round-budget.mjs';
+import { checkoutOf, gitBytes, gitOk, gitOut, HEX40, replaceRefsPresent } from './lib/check-binding.mjs';
 
 // --- exit discipline (cli-exit-truncates-pipe-sweep) ------------------------
 // INLINED, not imported from ./lib/cli-pipe-guard.mjs: this checker's own
@@ -213,6 +214,8 @@ function usageError(msg) {
   process.stderr.write(
     'usage: node .aai/scripts/check-role-output.mjs [--file <path>] [--now <ISO 8601 UTC>]\n'
     + '       [--base-ref <ref>] [--worktree-baseline <path>] [--worktree-guard]\n'
+    + '       [--proof-root <absolute path> --proof-head <sha> --proof-base <sha>\n'
+    + '         --outcome-intake <path> --outcome-spec <path>]\n'
     + '  --base-ref / --worktree-baseline / --worktree-guard are OPT-IN Planning\n'
     + '  gates (R04 no code written, R09 no worktree created); they are no-ops\n'
     + '  for every other role.\n'
@@ -235,6 +238,7 @@ function parseArgs(argv) {
   // The mode of the round whose result is checked (the dispatch JSON recheck.mode; full when
   // recheck is null). Only a delta round can escalate with needs_full_recheck.
   let recheckModeArg = null;
+  const proof = {};
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--file') {
       filePath = argv[++i];
@@ -254,6 +258,13 @@ function parseArgs(argv) {
     } else if (argv[i] === '--outcome-spec') {
       outcomeSpec = argv[++i];
       if (outcomeSpec === undefined || outcomeSpec.startsWith('--')) usageError('--outcome-spec requires a path value');
+    } else if (['--proof-root', '--proof-head', '--proof-base'].includes(argv[i])) {
+      const flag = argv[i];
+      const key = flag.slice('--proof-'.length);
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) usageError(`${flag} requires a value`);
+      if (Object.hasOwn(proof, key)) usageError(`duplicate argument: ${flag}`);
+      proof[key] = value;
     } else if (argv[i] === '--recheck-mode') {
       recheckModeArg = argv[++i];
       if (recheckModeArg !== 'delta' && recheckModeArg !== 'full') {
@@ -266,7 +277,7 @@ function parseArgs(argv) {
       usageError(`unrecognized argument: ${argv[i]}`);
     }
   }
-  return { filePath, nowArg, baseRef, worktreeBaseline, worktreeGuard, outcomeIntake, outcomeSpec, recheckModeArg };
+  return { filePath, nowArg, baseRef, worktreeBaseline, worktreeGuard, outcomeIntake, outcomeSpec, recheckModeArg, proof };
 }
 
 // --- the two optional Planning gates (R04 / R09) -----------------------------
@@ -758,7 +769,99 @@ function isBackedBlocking(entry) {
   try { return existsSync(file) && statSync(file).isFile(); } catch { return false; }
 }
 
-function validateResult(parsed, nowMs, scopeBinding = {}) {
+const EVENTS_REL = 'docs/ai/EVENTS.jsonl';
+
+function readProofInput(root, rel) {
+  const file = path.join(root, rel);
+  const stat = lstatSync(file);
+  if (stat.isSymbolicLink()) return { mode: 'link', bytes: readlinkSync(file, { encoding: 'buffer' }) };
+  if (!stat.isFile()) throw new Error(`unsupported proof input: ${rel}`);
+  return { mode: stat.mode & 0o111, bytes: readFileSync(file) };
+}
+
+function readLedger(root) {
+  try {
+    const ledgerFile = path.join(root, EVENTS_REL);
+    if (!lstatSync(ledgerFile).isFile()) throw new Error(`${EVENTS_REL} must be a regular file`);
+    return readFileSync(ledgerFile);
+  } catch (error) {
+    if (error.code === 'ENOENT') return Buffer.alloc(0);
+    throw error;
+  }
+}
+
+// The proof identity comes from the orchestrator's dispatch record, never
+// from result YAML. Exact comparison here is intentionally stricter than the
+// ordinary ancestry-based close-only sweep reuse gate.
+function verifyValidationProof(parsed, proof, intake, spec) {
+  if (String(parsed.fields.role).toLowerCase() !== 'validation' || parsed.fields.status !== 'PASS') {
+    throw new Error('proof options are only for a detached Validation PASS');
+  }
+  if (!proof.root || !path.isAbsolute(proof.root) || !HEX40.test(proof.head) || !HEX40.test(proof.base) || !intake || !spec) {
+    throw new Error('supply the recorded absolute proof root, exact HEAD and base, intake, and spec');
+  }
+  const publication = realpathSync(process.cwd());
+  const root = realpathSync(proof.root);
+  if (publication === root || checkoutOf(publication) !== publication || checkoutOf(root) !== root) {
+    throw new Error('publication and proof must be distinct repository roots');
+  }
+  for (const checkout of [publication, root]) {
+    if (replaceRefsPresent(checkout) || !gitOk(checkout, ['merge-base', '--is-ancestor', proof.base, 'HEAD'])) {
+      throw new Error('the recorded base is not a trusted ancestor of both checkouts');
+    }
+  }
+  if (gitOk(root, ['symbolic-ref', '-q', 'HEAD']) || gitOut(root, ['rev-parse', 'HEAD']).trim() !== proof.head) {
+    throw new Error('the proof checkout must remain detached at its recorded HEAD');
+  }
+  // The immutable commit is the evidence anchor. Index flags and local Git
+  // settings can make an edited worktree look clean even at the exact HEAD.
+  const proofGit = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.ignoreStat=false',
+    '-c', 'core.trustctime=true', '-c', 'core.checkStat=default'];
+  if (process.platform !== 'win32') proofGit.push('-c', 'core.fileMode=true');
+  const hidden = gitOut(root, [...proofGit, 'ls-files', '-v', '-z']).split('\0').find(entry => /^[a-zS] /.test(entry));
+  if (hidden) throw new Error(`proof index can hide changes at ${JSON.stringify(hidden.slice(2))}`);
+  const status = gitOut(root, [...proofGit, 'status', '--porcelain=v1', '-z', '--untracked-files=all',
+    '--ignore-submodules=none', '--', '.', `:(exclude)${EVENTS_REL}`]);
+  if (status) throw new Error(`proof has changes after its immutable commit: ${JSON.stringify(status.split('\0')[0])}`);
+
+  // The full_sweep record is appended after testing, so the two live ledgers
+  // can have different tails. The immutable proof's prefix must survive in both.
+  const baseline = gitOut(root, ['ls-tree', '--name-only', 'HEAD', '--', EVENTS_REL]).trim()
+    ? gitBytes(root, ['show', `HEAD:${EVENTS_REL}`]) : Buffer.alloc(0);
+  for (const checkout of [publication, root]) {
+    if (!readLedger(checkout).subarray(0, baseline.length).equals(baseline)) {
+      throw new Error(`${EVENTS_REL} rewrote the immutable ledger prefix`);
+    }
+  }
+
+  // Compare Git-visible path sets and raw bytes, including unstaged and
+  // untracked candidate inputs. Ignored STATE and other runtime files are
+  // outside the commit; report/evidence below are checked separately.
+  const inputs = (checkout) => new Set(gitOut(checkout, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+    .split('\0').filter(rel => rel && rel !== EVENTS_REL));
+  const checked = inputs(root);
+  const offered = inputs(publication);
+  for (const rel of new Set([...checked, ...offered])) {
+    if (!checked.has(rel) || !offered.has(rel)) throw new Error(`publication input set differs at ${rel}`);
+    const tested = readProofInput(root, rel);
+    const candidate = readProofInput(publication, rel);
+    if (tested.mode !== candidate.mode || !tested.bytes.equals(candidate.bytes)) {
+      throw new Error(`publication input differs from proof at ${rel}`);
+    }
+  }
+
+  const report = parsed.fields.outcome_report;
+  if (!report || path.isAbsolute(report)) throw new Error('outcome_report must be repository-relative for proof handoff');
+  const reports = [root, publication].map(checkout => {
+    const reportFile = realpathSync(path.resolve(checkout, report));
+    if (!reportFile.startsWith(checkout + path.sep)) throw new Error('outcome_report escapes its checkout');
+    return readFileSync(reportFile);
+  });
+  if (!reports[0].equals(reports[1])) throw new Error('publication outcome_report differs from the checked report');
+  return { ...proof, root, publication };
+}
+
+function validateResult(parsed, nowMs, scopeBinding = {}, proof = null) {
   const violations = [];
   const commandWords = (parsed.state_update_commands ?? []).map(parseCommandWords);
   const role = String(parsed.fields.role ?? '').trim().toLowerCase();
@@ -905,21 +1008,24 @@ function validateResult(parsed, nowMs, scopeBinding = {}) {
     if (!parsed.present.has('outcome_report') || typeof reportPath !== 'string' || reportPath.trim() === '') {
       violations.push(['E-OUTCOME-REPORT', 'Validation PASS requires a scalar outcome_report path']);
     } else if (startedDate) {
-      const outcome = checkOutcomeReport({
-        reportPath,
-        ref: String(parsed.fields.scope ?? ''),
-        since: String(parsed.fields.started_utc ?? ''),
-        root: process.cwd(),
-        now: new Date(nowMs),
-        intake: scopeBinding.intake ?? null,
-        spec: scopeBinding.spec ?? null,
-      });
-      if (!outcome.ok) {
-        violations.push(['E-OUTCOME-REPORT', outcome.reasons.join('; ')]);
+      for (const root of proof ? [proof.root, proof.publication] : [process.cwd()]) {
+        const outcome = checkOutcomeReport({
+          reportPath,
+          ref: String(parsed.fields.scope ?? ''),
+          since: String(parsed.fields.started_utc ?? ''),
+          root,
+          now: new Date(nowMs),
+          intake: scopeBinding.intake ?? null,
+          spec: scopeBinding.spec ?? null,
+        });
+        if (!outcome.ok) {
+          const label = proof ? (root === proof.root ? 'proof: ' : 'publication: ') : '';
+          violations.push(['E-OUTCOME-REPORT', label + outcome.reasons.join('; ')]);
+        }
       }
     }
     // factory-round-cap D-SWEEP — a PASS while the ride's one full sweep is still owed is refused.
-    const sweepRoot = process.cwd();
+    const sweepRoot = proof?.root ?? process.cwd();
     const sweepRef = String(parsed.fields.scope ?? '');
     let sweepEvents = [];
     let eventsError = null;
@@ -930,6 +1036,8 @@ function validateResult(parsed, nowMs, scopeBinding = {}) {
       violations.push(['E-SWEEP-OWED', `Validation PASS while the EVENTS ledger cannot be read (reason=events-unreadable code=${errCode(eventsError)}); the full sweep cannot be proven`]);
     } else if (sweepOwed) {
       violations.push(['E-SWEEP-OWED', `Validation PASS while the full sweep is owed: ${sweepLine(sweep)}`]);
+    } else if (proof && (sweep.kind !== 'reuse' || sweep.sha !== proof.head)) {
+      violations.push(['E-VALIDATION-PROOF', 'proof has no successful full sweep at its recorded HEAD']);
     } else if (sweep.kind === 'not-applicable') {
       console.error(`NOTE: sweep not applicable (${sweep.reason})`);
     }
@@ -977,7 +1085,7 @@ function validateResult(parsed, nowMs, scopeBinding = {}) {
 }
 
 function main() {
-  const { filePath, nowArg, baseRef, worktreeBaseline, worktreeGuard, outcomeIntake, outcomeSpec, recheckModeArg } = parseArgs(process.argv.slice(2));
+  const { filePath, nowArg, baseRef, worktreeBaseline, worktreeGuard, outcomeIntake, outcomeSpec, recheckModeArg, proof } = parseArgs(process.argv.slice(2));
 
   let nowMs;
   if (nowArg) {
@@ -1007,7 +1115,16 @@ function main() {
     exit(1);
   }
 
-  const violations = validateResult(parsed, nowMs, { intake: outcomeIntake, spec: outcomeSpec });
+  let verifiedProof = null;
+  if (Object.keys(proof).length > 0) {
+    try {
+      verifiedProof = verifyValidationProof(parsed, proof, outcomeIntake, outcomeSpec);
+    } catch (error) {
+      console.log(`ROLE-OUTPUT-VIOLATION: E-VALIDATION-PROOF ${error.message}`);
+      exit(1);
+    }
+  }
+  const violations = validateResult(parsed, nowMs, { intake: outcomeIntake, spec: outcomeSpec }, verifiedProof);
   violations.push(...planningGateViolations(parsed, { baseRef, worktreeBaseline, worktreeGuard }));
   if (violations.length === 0) {
     // spec-cheap-transitions-slice D7 (remediation round 6): a delta re-check that cannot
