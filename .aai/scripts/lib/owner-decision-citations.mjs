@@ -1,0 +1,113 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const SOURCE_LEDGER = 'docs/ai/decisions.jsonl';
+export const CITATION_PROOF = '.aai/system/owner-decision-citations.json';
+export const PROOF_PIN_FIELD = '- Decision citations SHA-256: ';
+export const UPSTREAM_PROMPT = /^\.aai\/[^/]+\.prompt\.md$/;
+const CITATION = /owner decision ([a-z][a-z0-9-]*), (\d{4}-\d{2}-\d{2})/g;
+const GIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+const MAX_PROOF_BYTES = 128 * 1024;
+
+export function digest(data) {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+export function findCitations(text) {
+  return text.split(/\r?\n/).flatMap((line, i) =>
+    Array.from(line.matchAll(CITATION), ([, refId, date]) => ({ line: i + 1, refId, date })),
+  );
+}
+
+export function citationKey(ref, date) {
+  return `${ref}:${date}`;
+}
+
+function decisionKey(record) {
+  if (record?.type !== 'hitl_decision' || record.owner_signoff !== true) return null;
+  if (typeof record.ref_id !== 'string' || typeof record.ts !== 'string') return null;
+  const date = record.ts.slice(0, 10);
+  if (!/^[a-z][a-z0-9-]*$/.test(record.ref_id) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  return citationKey(record.ref_id, date);
+}
+
+function signedDecisions(ledger) {
+  const decisions = new Map();
+  for (const line of ledger.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let record;
+    try { record = JSON.parse(line); } catch { continue; }
+    const key = decisionKey(record);
+    if (key && !decisions.has(key)) {
+      const { ref_id, ts, type, owner_signoff } = record;
+      decisions.set(key, { ref_id, ts, type, owner_signoff });
+    }
+  }
+  return decisions;
+}
+
+export function projectDecisions(root) {
+  try { return signedDecisions(fs.readFileSync(path.join(root, SOURCE_LEDGER), 'utf8')); }
+  catch { return new Map(); }
+}
+
+export function buildCitationProof({ commit, ledgerBlob, ledger, prompts, citationLines }) {
+  if (!GIT_ID.test(commit) || !GIT_ID.test(ledgerBlob) || !prompts.length) return null;
+  const decisions = signedDecisions(ledger);
+  const cited = new Set(findCitations(citationLines).map(({ refId, date }) => citationKey(refId, date)));
+  const records = [...cited].sort().map((key) => decisions.get(key)).filter(Boolean);
+  const proof = {
+    schema_version: 1,
+    source_commit: commit,
+    source_ledger_blob: ledgerBlob,
+    source_ledger_sha256: digest(ledger),
+    prompts: [...new Set(prompts)].sort(),
+    records,
+  };
+  const bytes = `${JSON.stringify(proof, null, 2)}\n`;
+  return Buffer.byteLength(bytes) <= MAX_PROOF_BYTES ? bytes : null;
+}
+
+function installedField(pin, field) {
+  const values = pin.split(/\r?\n/).filter((line) => line.startsWith(field));
+  return values.length === 1 ? values[0].slice(field.length).trim() : '';
+}
+
+export function installedDecisions(root) {
+  const proofPath = path.join(root, CITATION_PROOF);
+  const pinFile = path.join(root, '.aai/system/AAI_PIN.md');
+  let pin = '';
+  try { pin = fs.readFileSync(pinFile, 'utf8'); }
+  catch (error) {
+    if (error.code !== 'ENOENT') return { error: 'cannot read the installed AAI pin' };
+  }
+  const commit = installedField(pin, '- Template commit: ');
+  // The canonical checkout carries a placeholder, while native fixtures may
+  // have no pin at all. Both continue to use their own decision ledger.
+  if ((!pin || commit === '<set by sync script>') && !fs.existsSync(proofPath)) return null;
+  const expected = installedField(pin, PROOF_PIN_FIELD);
+  if (!GIT_ID.test(commit) || !SHA256.test(expected)) {
+    return { error: 'installed AAI pin lacks a verified citation export; re-sync from the canonical checkout' };
+  }
+  let proof;
+  try {
+    const stat = fs.lstatSync(proofPath);
+    if (!stat.isFile() || stat.size > MAX_PROOF_BYTES) return { error: 'invalid citation export file' };
+    const bytes = fs.readFileSync(proofPath);
+    if (digest(bytes) !== expected) return { error: 'citation export digest differs from the installed pin' };
+    proof = JSON.parse(bytes.toString('utf8'));
+  } catch { return { error: 'cannot read the installed citation export' }; }
+  if (proof?.schema_version !== 1 || proof.source_commit !== commit || !GIT_ID.test(proof.source_ledger_blob)
+      || !SHA256.test(proof.source_ledger_sha256) || !Array.isArray(proof.prompts) || !proof.prompts.length
+      || !proof.prompts.every((item) => typeof item === 'string' && UPSTREAM_PROMPT.test(item))
+      || !Array.isArray(proof.records)) {
+    return { error: 'citation export does not match the installed AAI version or format' };
+  }
+  const keys = proof.records.map(decisionKey);
+  if (keys.some((key) => key === null) || new Set(keys).size !== keys.length) {
+    return { error: 'citation export has unsigned, invalid, or duplicate decisions' };
+  }
+  return { prompts: new Set(proof.prompts), decisions: new Set(keys) };
+}

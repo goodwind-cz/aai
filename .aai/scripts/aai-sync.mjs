@@ -34,6 +34,8 @@ import { resolveFromBase } from './lib/resolve-base.mjs';
 import { sameFile } from './lib/resolve-base.mjs';
 import { reconcileGitignore } from './lib/gitignore-block.mjs';
 import { mergeHooksJson, formatSummary, formatConflicts, formatSnapshotError } from './lib/merge-hooks-json.mjs';
+import { buildCitationProof, CITATION_PROOF, digest as citationDigest, PROOF_PIN_FIELD,
+  SOURCE_LEDGER, UPSTREAM_PROMPT } from './lib/owner-decision-citations.mjs';
 
 const EXIT_FAIL = 1;
 const EXIT_USAGE = 2;
@@ -1090,17 +1092,17 @@ export function renderAdvisory({ conflicts, deletions, src, now }) {
 
 // gitOut(startChild, env, src, args): the standard output of one git child (git -C src args; the repository-selecting variables
 // removed, stdin ignored, stdout piped) with its trailing line feeds removed, or '' when it failed.
-function gitOut(startChild, env, src, args) {
+function gitOut(startChild, env, src, args, { raw = false, maxBuffer = 1024 * 1024 } = {}) {
   const childEnv = { ...env };
   for (const name of GIT_SELECTORS) delete childEnv[name];
   let r = null;
   try {
-    r = startChild('git', ['-C', src, ...args], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+    r = startChild('git', ['-C', src, ...args], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer });
   } catch {
     return '';
   }
   if (!r || r.error || r.status !== 0 || typeof r.stdout !== 'string') return '';
-  return stripTrailingLf(r.stdout);
+  return raw ? r.stdout : stripTrailingLf(r.stdout);
 }
 
 // versionOf(src): the value after the last "Version:" on the first line of docs/ai/AAI_VERSION.md that matches ^-? *Version:, with
@@ -1121,9 +1123,9 @@ function versionOf(src) {
 // renderPin({ src, profile, now, spawn, env }): the text of .aai/system/AAI_PIN.md: the version (the source's version file, else
 // the newest reachable tag with " (tag)", else UNKNOWN), the commit, the canonical url (UNKNOWN on failure), the profile and the
 // run's clock to the second. LF, no BOM.
-export function renderPin({ src, profile, now, spawn, env }) {
+export function renderPin({ src, profile, now, spawn, env, sourceCommit, citationHash }) {
   const git = (args) => gitOut(spawn, env, src, args);
-  const commit = git(['rev-parse', 'HEAD']) || 'UNKNOWN';
+  const commit = sourceCommit ?? (git(['rev-parse', 'HEAD']) || 'UNKNOWN');
   const canonical = git(['config', '--get', 'remote.origin.url']) || 'UNKNOWN';
   let version = versionOf(src) || 'UNKNOWN';
   if (version === 'UNKNOWN') {
@@ -1138,6 +1140,7 @@ export function renderPin({ src, profile, now, spawn, env }) {
     `- Template commit: ${commit}`,
     `- Canonical repo: ${canonical}`,
     `- Profile: ${profile}`,
+    ...(citationHash ? [`${PROOF_PIN_FIELD}${citationHash}`] : []),
     `- Synced at (UTC): ${utcStamp(now).iso}`,
     '',
     'Notes:',
@@ -1161,9 +1164,31 @@ function stepReport(ctx, io, profile) {
     writeManaged(roots, report, advisory.text);
     out(`  Advisory report: ${report}\n`);
   }
+  const env = io.env ?? process.env;
+  const git = (args, opts) => gitOut(io.spawn, env, src, args, opts);
+  const sourceCommit = git(['rev-parse', 'HEAD']) || 'UNKNOWN';
+  const proof = sourceCommit === 'UNKNOWN' ? null : captureCitationProof(git, sourceCommit);
   makeDir(roots, path.join(roots.target, '.aai', 'system'));
-  writeManaged(roots, path.join(roots.target, '.aai', 'system', 'AAI_PIN.md'), renderPin({ src, profile, now, spawn: io.spawn, env: io.env ?? process.env }));
+  if (proof !== null) writeManaged(roots, path.join(roots.target, CITATION_PROOF), proof);
+  writeManaged(roots, path.join(roots.target, '.aai', 'system', 'AAI_PIN.md'), renderPin({
+    src, profile, now, spawn: io.spawn, env, sourceCommit, citationHash: proof === null ? null : citationDigest(proof),
+  }));
   out(`Sync complete. Review changes in ${roots.target}:\n  cd ${roots.target} && git status && git diff\n`);
+}
+
+// Read the committed source, so a dirty decision ledger in the sync checkout
+// cannot become authorization in another project.
+function captureCitationProof(git, commit) {
+  const ledgerRef = `${commit}:${SOURCE_LEDGER}`;
+  const ledgerBlob = git(['rev-parse', '--verify', ledgerRef]);
+  if (!ledgerBlob) return null;
+  const ledger = git(['show', ledgerRef], { raw: true, maxBuffer: 16 * 1024 * 1024 });
+  if (!ledger) return null;
+  const prompts = git(['ls-tree', '-r', '--name-only', commit, '--', '.aai'])
+    .split('\n').filter((file) => UPSTREAM_PROMPT.test(file));
+  const citationLines = git(['grep', '-h', '-E', 'owner decision [a-z][a-z0-9-]*, [0-9]{4}-[0-9]{2}-[0-9]{2}',
+    commit, '--', '.aai/*.prompt.md']);
+  return buildCitationProof({ commit, ledgerBlob, ledger, prompts, citationLines });
 }
 
 // --- run -----------------------------------------------------------------------------------------------------------

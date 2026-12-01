@@ -1654,6 +1654,45 @@ EOF
   log_pass "TEST-695 a citation dated one day off the ledger refuses, naming the prompt file:line, resolved=0 printed"
 }
 
+# --- TEST-696 ------------------------------------------------------------------
+# A normal sync carries the signed source citations without touching the
+# downstream ledger. A downstream lookalike cannot replace the binding.
+test_696_synced_decision_citations() {
+  local d="$TEST_DIR/t696" source_ledger="$TEST_DIR/t696-project-ledger" receipt
+  mkdir -p "$d/docs/ai"
+  printf '%s\n' '{"ts":"2099-01-02T00:00:00Z","type":"hitl_decision","ref_id":"local-project-decision","owner_signoff":true}' > "$source_ledger"
+  cp "$source_ledger" "$d/docs/ai/decisions.jsonl"
+  bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$d" --profile core > "$TEST_DIR/t696-sync.log" 2>&1 ||
+    log_fail "TEST-696 initial sync failed: $(tail -6 "$TEST_DIR/t696-sync.log")"
+  cmp -s "$source_ledger" "$d/docs/ai/decisions.jsonl" || log_fail "TEST-696 sync changed downstream decisions"
+  printf '# Project prompt\nOwner cites owner decision local-project-decision, 2099-01-02.\n' > "$d/.aai/PROJECT.prompt.md"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 0 "TEST-696 installed source citations and the project-owned citation"
+  assert_payload_contains "$(cat "$CANON_ERR")" "resolved=3" "TEST-696 expected two upstream citations plus one project citation"
+
+  receipt="$d/.aai/system/owner-decision-citations.json"
+  cp "$receipt" "$TEST_DIR/t696-receipt.json"
+  bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$d" --profile core > "$TEST_DIR/t696-resync.log" 2>&1 ||
+    log_fail "TEST-696 re-sync failed: $(tail -6 "$TEST_DIR/t696-resync.log")"
+  cmp -s "$receipt" "$TEST_DIR/t696-receipt.json" || log_fail "TEST-696 re-sync changed source proof bytes"
+  cmp -s "$source_ledger" "$d/docs/ai/decisions.jsonl" || log_fail "TEST-696 re-sync changed downstream decisions"
+
+  printf '%s\n' '{"ts":"2026-09-05T00:00:00Z","type":"hitl_decision","ref_id":"review-round-cap","owner_signoff":true}' >> "$d/docs/ai/decisions.jsonl"
+  printf '%s\n' '{"ts":"2026-09-12T00:00:00Z","type":"hitl_decision","ref_id":"wave-2-roadmap","owner_signoff":true}' >> "$d/docs/ai/decisions.jsonl"
+  printf ' ' >> "$receipt"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 receipt digest differs despite same-ref downstream entries"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the receipt failure must be named"
+  cp "$TEST_DIR/t696-receipt.json" "$receipt"
+
+  printf '%s\n' 'owner decision missing-upstream-decision, 2099-01-02' >> "$d/.aai/VALIDATION.prompt.md"
+  printf '%s\n' '{"ts":"2099-01-02T00:00:00Z","type":"hitl_decision","ref_id":"missing-upstream-decision","owner_signoff":true}' >> "$d/docs/ai/decisions.jsonl"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 new citation in a managed prompt is absent from the source bundle"
+  assert_payload_contains "$(cat "$CANON_ERR")" "ref=missing-upstream-decision" "TEST-696 name the unmanaged citation in the upstream prompt"
+  log_pass "TEST-696 sync and re-sync bind signed upstream citations and preserve the downstream ledger"
+}
+
 # --- TEST-698 ------------------------------------------------------------------
 # `check --all` exits 0 against the REAL repository and prints a non-zero
 # count for every section it ran — an empty check can never look clean.
@@ -1880,7 +1919,7 @@ test_703_unsplit_project_builds_unchanged() {
 
 # --- runner ------------------------------------------------------------------
 
-ALL_TESTS="674_build_order_live 675_order_follows_manifest_not_code 676_absent_section_fails_closed 677_hazard_count_asserted 678_duplicate_rule_refused 679_declared_exception_admitted 680_over_budget_refused 681_size_is_the_real_size 682_hash_matches_prompt_hash 683_hash_moves_with_the_contract 684_prompt_command_runs 685_claim_record_must_resolve 686_live_claims_clean 687_root_changelog_in_corpus 688_present_tense_matched 689_negative_control 690_enumeration_is_generated 691_spec0148_block_matches_report 692_grammar_rendered_from_code 693_version_bump_names_every_stale_literal 694_round_cap_amendment_present 695_citation_must_resolve 698_live_check_all 699_live_build_every_role 700_slim_delta_equals_moved_bytes 701_hazards_and_stay_entries_survive 702_history_is_outside_payload_and_digests 703_unsplit_project_builds_unchanged"
+ALL_TESTS="674_build_order_live 675_order_follows_manifest_not_code 676_absent_section_fails_closed 677_hazard_count_asserted 678_duplicate_rule_refused 679_declared_exception_admitted 680_over_budget_refused 681_size_is_the_real_size 682_hash_matches_prompt_hash 683_hash_moves_with_the_contract 684_prompt_command_runs 685_claim_record_must_resolve 686_live_claims_clean 687_root_changelog_in_corpus 688_present_tense_matched 689_negative_control 690_enumeration_is_generated 691_spec0148_block_matches_report 692_grammar_rendered_from_code 693_version_bump_names_every_stale_literal 694_round_cap_amendment_present 695_citation_must_resolve 696_synced_decision_citations 698_live_check_all 699_live_build_every_role 700_slim_delta_equals_moved_bytes 701_hazards_and_stay_entries_survive 702_history_is_outside_payload_and_digests 703_unsplit_project_builds_unchanged"
 
 main() {
   local requested="${1:-}"

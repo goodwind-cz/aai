@@ -137,7 +137,7 @@ Describe 'aai-sync.ps1' {
       $sys = Join-Path (Join-Path $src '.aai') 'system'
       New-Item -ItemType Directory -Force -Path $sd, $sl, $sys | Out-Null
       foreach ($f in @('aai-sync.mjs', 'aai-sync.ps1', 'aai-sync.sh')) { Copy-Item -LiteralPath (Join-Path $script:ScriptsDir $f) -Destination $sd }
-      foreach ($f in @('resolve-base.mjs', 'gitignore-block.mjs', 'merge-hooks-json.mjs')) { Copy-Item -LiteralPath (Join-Path (Join-Path $script:ScriptsDir 'lib') $f) -Destination $sl }
+      foreach ($f in @('resolve-base.mjs', 'gitignore-block.mjs', 'merge-hooks-json.mjs', 'owner-decision-citations.mjs')) { Copy-Item -LiteralPath (Join-Path (Join-Path $script:ScriptsDir 'lib') $f) -Destination $sl }
       [IO.File]::WriteAllText((Join-Path (Join-Path $src '.aai') 'AGENTS.md'), "fixture agents`n")
       [IO.File]::WriteAllText((Join-Path $sys 'PROFILES.yaml'), "core:`n  - .aai/AGENTS.md`n  - .aai/scripts/aai-sync.mjs`nextended:`n  - .aai/other.md`n")
       $target = New-TargetRepo 'launch-real-target'

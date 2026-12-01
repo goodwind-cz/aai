@@ -1171,9 +1171,16 @@ describe('TEST-4017 sync twins', () => {
     const line = "      if (step.op === 'sync') return { file: process.execPath, args: [path.join(ctx.src, '.aai', 'scripts', 'aai-sync.mjs'), ctx.target, ...(step.profile ? ['--profile', step.profile] : [])], cwd: ctx.target };";
     assert.equal(src.split(line).length - 1, 1);
   });
-  test('buildSource copies the module and its two libs even when they are untracked', () => {
+  test('buildSource copies the engine and its imports even when they are untracked', () => {
     const src = fs.readFileSync(DRIVER, 'utf8');
-    assert.match(src, /SYNC_MODULE_FILES = \['\.aai\/scripts\/aai-sync\.mjs', '\.aai\/scripts\/lib\/resolve-base\.mjs', '\.aai\/scripts\/lib\/gitignore-block\.mjs'\]/);
+    const list = src.match(/const SYNC_MODULE_FILES = \[([^\]]+)\]/)?.[1];
+    assert.ok(list, 'missing source snapshot file list');
+    assert.deepEqual([...list.matchAll(/'([^']+)'/g)].map(([, file]) => file), [
+      '.aai/scripts/aai-sync.mjs',
+      '.aai/scripts/lib/resolve-base.mjs',
+      '.aai/scripts/lib/gitignore-block.mjs',
+      '.aai/scripts/lib/owner-decision-citations.mjs',
+    ]);
     assert.match(src, /for \(const rel of SYNC_MODULE_FILES\) if \(!listed\.includes\(rel\)/);
   });
   test('the sync rows are widened for the module side and the one new row names the engine files', () => {

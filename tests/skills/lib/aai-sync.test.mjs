@@ -30,7 +30,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
 const MODULE = path.join(ROOT, '.aai', 'scripts', 'aai-sync.mjs');
 const MODULE_URL = pathToFileURL(MODULE).href;
-const MODULE_LIBS = ['resolve-base.mjs', 'gitignore-block.mjs', 'merge-hooks-json.mjs'];
+const MODULE_LIBS = ['resolve-base.mjs', 'gitignore-block.mjs', 'merge-hooks-json.mjs', 'owner-decision-citations.mjs'];
 // Every test file of this ride that exists; a file that a later run adds is listed here by that run.
 const NEW_TEST_FILES = [
   path.join(ROOT, 'tests', 'skills', 'test-aai-sync-node.sh'),
@@ -370,7 +370,7 @@ describe('TEST-4000 scratch safety and the frozen references', () => {
     assert.equal(statSync(path.join(ROOT, REFERENCE_SH)).mode & 0o111, 0o111, 'the bash reference stays executable');
     assert.deepEqual(ENGINE_FILES_REFERENCE, ['.aai/scripts/aai-sync.sh', '.aai/scripts/aai-sync.ps1', '.aai/scripts/lib/gitignore-block.sh']);
     assert.deepEqual(ENGINE_FILES_MODULE, ['.aai/scripts/aai-sync.sh', '.aai/scripts/aai-sync.ps1', '.aai/scripts/aai-sync.mjs',
-      '.aai/scripts/lib/resolve-base.mjs', '.aai/scripts/lib/gitignore-block.mjs']);
+      '.aai/scripts/lib/resolve-base.mjs', '.aai/scripts/lib/gitignore-block.mjs', '.aai/scripts/lib/owner-decision-citations.mjs']);
   });
 
   test('TEST-4000 materializeSyncReference verifies the hashes, writes the twins and the library and removes the module side', () => {
@@ -562,7 +562,7 @@ const ANCHORS = [
   '  const roots = resolveRoots(args, io);',
   '  if (!underRoot(roots, abs)) return refuseOutside(roots, abs);',
 ];
-const ALLOWED_LIBS = ['./lib/resolve-base.mjs', './lib/gitignore-block.mjs', './lib/merge-hooks-json.mjs'];
+const ALLOWED_LIBS = MODULE_LIBS.map(name => `./lib/${name}`);
 const NETWORK_MODULES = ['http', 'https', 'net', 'tls', 'dgram'];
 
 // moduleShapeProblems(source): the static D-MODULE rules, as a list of problems (empty when clean).
@@ -573,7 +573,7 @@ export function moduleShapeProblems(source) {
   for (const m of source.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm)) specs.push(m[1]);
   for (const m of source.matchAll(/\b(?:import|require)\(\s*['"]([^'"]+)['"]/g)) specs.push(m[1]);
   for (const spec of specs) {
-    if (!spec.startsWith('node:') && !ALLOWED_LIBS.includes(spec)) problems.push(`import of ${spec} is not a node: specifier or one of the three libraries`);
+    if (!spec.startsWith('node:') && !ALLOWED_LIBS.includes(spec)) problems.push(`import of ${spec} is not a node: specifier or a listed sync library`);
     if (NETWORK_MODULES.includes(spec.replace(/^node:/, ''))) problems.push(`import of the network module ${spec}`);
   }
   if (/[^\x00-\x7f]/.test(source)) problems.push('non-ASCII character');
@@ -620,8 +620,8 @@ describe('TEST-4001 module shape', () => {
     for (const lib of MODULE_LIBS) assert.ok(existsSync(path.join(ROOT, '.aai', 'scripts', 'lib', lib)), `lib/${lib} exists`);
   });
 
-  test('TEST-4001 the three libraries are dependency-free and ASCII', () => {
-    for (const lib of ['resolve-base.mjs', 'gitignore-block.mjs']) {
+  test('TEST-4001 the base, gitignore and citation libraries are dependency-free and ASCII', () => {
+    for (const lib of ['resolve-base.mjs', 'gitignore-block.mjs', 'owner-decision-citations.mjs']) {
       const text = readFileSync(path.join(ROOT, '.aai', 'scripts', 'lib', lib), 'utf8');
       assert.ok(!/[^\x00-\x7f]/.test(text), `${lib} is ASCII`);
       for (const m of text.matchAll(/^\s*import\s[^;]*?\sfrom\s+['"]([^'"]+)['"]/gm)) assert.ok(m[1].startsWith('node:'), `${lib} imports ${m[1]}`);
@@ -1542,7 +1542,7 @@ function makeLayer(root, name, { engine = 'module', core, files = {} } = {}) {
   return { src, script: path.join(scripts, 'aai-sync.sh') };
 }
 
-const ENGINE_NAME = /^(aai-sync\.|gitignore-block\.|resolve-base\.mjs)/;
+const ENGINE_NAME = /^(aai-sync\.|gitignore-block\.|resolve-base\.mjs|owner-decision-citations\.mjs)/;
 // comparableRows(target): the snapshot rows both engines write in run 3: not the engine files, the pin, the advisory,
 // the .gitignore and the sync-written Copilot/hooks surfaces (later runs).
 const comparableRows = (target) => snapshotTree(target).filter((row) => {

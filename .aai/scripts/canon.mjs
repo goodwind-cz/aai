@@ -55,6 +55,7 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { recheckMode } from './lib/recheck.mjs';
+import { citationKey, findCitations, installedDecisions, projectDecisions } from './lib/owner-decision-citations.mjs';
 
 const ROOT = process.cwd();
 const DEFAULT_MANIFEST = '.aai/system/CANON.yaml';
@@ -855,46 +856,25 @@ async function checkValidationWaiver(root, manifest) {
 }
 
 // `decision_citations` extracts every `owner decision <ref_id>, <YYYY-MM-DD>`
-// citation from the live `.aai/*.prompt.md` glob (the shape every citation in
-// this corpus already uses, measured 2026-09-25) and resolves it against
-// `docs/ai/decisions.jsonl`: a matching `hitl_decision` whose `ref_id`, date
-// (the `ts` prefix) and `owner_signoff: true` all agree. An unresolved
-// citation refuses by name (`citation-unresolvable`) naming the prompt
-// file:line; a resolved one is counted, never merely believed.
-const CITATION_RE = /owner decision ([a-z][a-z0-9-]*), (\d{4}-\d{2}-\d{2})/g;
-
+// citation from `.aai/*.prompt.md`. Managed prompts in a synced project use
+// the proof bound to the installed source; project prompts and a canonical
+// checkout use their own ledger. A missing callout retains its file and line.
 async function checkDecisionCitations(root) {
-  const decisionsPath = path.resolve(root, 'docs/ai/decisions.jsonl');
-  let decisionsText = '';
-  try { decisionsText = fs.readFileSync(decisionsPath, 'utf8'); } catch { /* no ledger: every citation below is unresolvable */ }
-  const records = [];
-  for (const line of decisionsText.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    let rec;
-    try { rec = JSON.parse(line); } catch { continue; }
-    if (rec && rec.type === 'hitl_decision') records.push(rec);
-  }
+  const local = projectDecisions(root);
+  const installed = installedDecisions(root);
   const promptFiles = collectCorpusFiles(root, ['.aai/*.prompt.md']);
   const violations = [];
   let resolved = 0;
   for (const relPath of promptFiles) {
     let content;
     try { content = fs.readFileSync(path.resolve(root, relPath), 'utf8'); } catch { continue; }
-    const lines = content.replace(/\r\n/g, '\n').split('\n');
-    for (let i = 0; i < lines.length; i += 1) {
-      CITATION_RE.lastIndex = 0;
-      let m;
-      while ((m = CITATION_RE.exec(lines[i])) !== null) {
-        const [, refId, date] = m;
-        const ok = records.some(
-          (r) => r.ref_id === refId && String(r.ts || '').slice(0, 10) === date && r.owner_signoff === true,
-        );
-        if (ok) resolved += 1;
-        else violations.push({ path: relPath, line: i + 1, refId, date });
-      }
+    const records = installed?.prompts?.has(relPath) ? installed.decisions : local;
+    for (const { line, refId, date } of findCitations(content)) {
+      if (!installed?.error && records.has(citationKey(refId, date))) resolved += 1;
+      else violations.push({ path: relPath, line, refId, date });
     }
   }
-  return { resolved, violations };
+  return { resolved, violations, sourceError: installed?.error };
 }
 
 function parseCheckArgs(argv) {
@@ -938,6 +918,10 @@ async function runCheck(argv) {
       process.stderr.write(`canon-check: section=validation_waiver checked=${r.checked} current=v${r.version}\n`);
     } else if (section === 'decision_citations') {
       const r = await checkDecisionCitations(ROOT);
+      if (r.sourceError) {
+        refused = true;
+        process.stderr.write(`citation-source-unavailable: ${r.sourceError}\n`);
+      }
       for (const v of r.violations) {
         refused = true;
         process.stderr.write(`citation-unresolvable: ${v.path}:${v.line} ref=${v.refId} date=${v.date}\n`);
