@@ -1,0 +1,14 @@
+{
+  "scope": "4973cfefc99556dfcae617c7326902db14cd4ff1..ae439896cf96f6347f9cf6b91e0366c9d53266d7",
+  "spec": "docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md",
+  "spec_compliance": "pass",
+  "code_quality": "pass",
+  "overall": "pass",
+  "security_relevant": true,
+  "blocking_findings": [],
+  "cannot_verify": [
+    "Live Azure behavior and timing",
+    "Durable absence after a timed-out remote receiver continues running",
+    "Native Hermes integration"
+  ]
+}

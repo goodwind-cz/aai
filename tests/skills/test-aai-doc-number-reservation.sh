@@ -1444,10 +1444,10 @@ console.log(JSON.stringify(reserveAtomic(process.cwd(), 'origin', fam, Number(pr
 EOF
   # Arm 1, collision path: FAMB-0006 taken, FAMA-0006 claimed and not deletable.
   (cd "$d" && node probe.mjs 6 > arm1.out 2> arm1.err) || log_fail "arm 1 probe crashed: $(cat "$d/arm1.err")"
-  assert_contains "$d/arm1.out" '"ok":true'
-  assert_contains "$d/arm1.out" '"number":7'
-  assert_contains "$d/arm1.err" "could not release refs/aai/docnums/FAMA-0006"
-  assert_contains "$d/arm1.err" "STUB: deleting refs/aai/docnums/FAMA-0006 is refused"
+  assert_contains "$d/arm1.out" '"ok":false'
+  assert_contains "$d/arm1.out" '"number":6'
+  assert_contains "$d/arm1.out" "could not release refs/aai/docnums/FAMA-0006"
+  assert_contains "$d/arm1.out" "STUB: deleting refs/aai/docnums/FAMA-0006 is refused"
   # Arm 2, non-collision path: FAMB-0009 refused, FAMA-0009 claimed and not deletable.
   (cd "$d" && node probe.mjs 9 > arm2.out 2> arm2.err) || log_fail "arm 2 probe crashed: $(cat "$d/arm2.err")"
   assert_contains "$d/arm2.out" '"ok":false'
@@ -1455,6 +1455,54 @@ EOF
   rm -rf "${d:?}"
   log_pass "TEST-4152 a refused release is named on the collision and the non-collision path"
 }
+
+# Bounded transport recovery: each case gets a fresh real bare remote.
+run_timeout_case() {
+  local d
+  d="$(mk_repo "timeout-$1")"
+  node "$PROJECT_ROOT/tests/skills/lib/docnum-timeouts-fixture.mjs" "$PROJECT_ROOT" "$d" "$TEST_DIR/origin-timeout-$1.git" "$1" || log_fail "TEST-$1 recovery fixture failed"
+}
+test_201_singleton_non_atomic() {
+  test_timeout_001
+}
+test_202_coupled_atomic() {
+  test_timeout_002
+}
+test_204_network_deadlines() {
+  test_timeout_003
+}
+test_535_azure_network_deadline() {
+  test_timeout_004
+}
+test_536_timeout_reconcile() {
+  test_timeout_005
+  test_timeout_006
+  test_timeout_007
+}
+test_537_azure_rollback_reconcile() {
+  test_timeout_008
+  test_timeout_009
+}
+test_538_provisional_completion_seam() {
+  test_timeout_010
+}
+test_539_transport_regression() {
+  test_timeout_011
+  test_timeout_012
+}
+
+test_timeout_001() { run_timeout_case 001; }
+test_timeout_002() { run_timeout_case 002; }
+test_timeout_003() { run_timeout_case 003; }
+test_timeout_004() { run_timeout_case 004; }
+test_timeout_005() { run_timeout_case 005; }
+test_timeout_006() { run_timeout_case 006; }
+test_timeout_007() { run_timeout_case 007; }
+test_timeout_008() { run_timeout_case 008; }
+test_timeout_009() { run_timeout_case 009; }
+test_timeout_010() { run_timeout_case 010; }
+test_timeout_011() { run_timeout_case 011; }
+test_timeout_012() { run_timeout_case 012; }
 
 main() {
   echo ""
@@ -1471,6 +1519,14 @@ main() {
     return 0
   fi
 
+  test_201_singleton_non_atomic
+  test_202_coupled_atomic
+  test_204_network_deadlines
+  test_535_azure_network_deadline
+  test_536_timeout_reconcile
+  test_537_azure_rollback_reconcile
+  test_538_provisional_completion_seam
+  test_539_transport_regression
   test_001_reservation_before_rename
   test_002_retry_on_rejection
   test_003_origin_side_branch_scanned

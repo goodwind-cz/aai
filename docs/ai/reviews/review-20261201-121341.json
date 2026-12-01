@@ -1,0 +1,21 @@
+{
+  "scope": "4973cfefc99556dfcae617c7326902db14cd4ff1..90745cc532203672ad9feb037e9ef5fc6161bd3b",
+  "spec": "docs/specs/SPEC-DRAFT-docnum-reservation-timeouts.md",
+  "spec_compliance": "fail",
+  "code_quality": "fail",
+  "overall": "fail",
+  "security_relevant": true,
+  "blocking_findings": [
+    {
+      "file": ".aai/scripts/allocate-doc-number.mjs",
+      "line": 566,
+      "issue": "Recovery checks only the first push URL after a timed-out multi-destination push",
+      "repro": "docs/ai/reviews/review-20261201-121341.md"
+    }
+  ],
+  "cannot_verify": [
+    "Live Azure behavior and timing",
+    "Azure multi-pushurl rollback",
+    "Native Hermes integration"
+  ]
+}

@@ -36,6 +36,16 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - An unavailable PR lookup keeps the current ride selected. A submitted merge waits for the judged head to settle before cleanup. An optional project-local Codex Stop hook can recover one premature turn completion.
 - Required full validation starts from a scoped test commit so evidence can name the exact tested tree.
 
+## [unreleased] — fix: bound document-number reservation network calls
+
+Document numbering now uses plain create-only pushes for single refs and keeps
+atomic pushes for default coupled families. Every reservation push, lookup and
+fetch has a 30-second per-call deadline, configurable with
+`AAI_DOCNUM_NETWORK_TIMEOUT_MS` (1..300000). Timed-out pushes are reconciled by
+the attempt's unique commit before success or retry. Azure rollback checks
+ownership before leased deletion and stops retrying when cleanup is uncertain;
+diagnostics name unresolved refs and redact credentials.
+
 ## [unreleased] — fix: document checks handle backlog aging and deferral
 
 - Live repository tests still detect documentation drift when backlog drafts age past the review threshold. With `--stale-open-advisory`, the docs audit reports those drafts separately from its verdict. The default audit still includes them in triage.

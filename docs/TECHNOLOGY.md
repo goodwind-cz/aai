@@ -67,7 +67,13 @@
   - `refs/aai/docnums/<TYPE>-<NNNN>` — doc-number RESERVATION refs in
     `origin` (CHANGE-0035 / SPEC-0047). One create-only ref per reserved
     display number (`git push --atomic --force-with-lease=<ref>: origin
-    HEAD:<ref>`) — ref EXISTENCE is the semaphore, content is irrelevant.
+    <unique-commit>:<ref>`) for coupled default families; singleton pushes
+    omit `--atomic`. Ref existence is the semaphore; the attempt's unique SHA
+    proves ownership during timeout recovery. Every allocator push, fetch and
+    lookup uses `AAI_DOCNUM_NETWORK_TIMEOUT_MS` (integer 1..300000, default
+    30000 ms, invalid settings warn and fall back). Ambiguous outcomes stay
+    provisional until exact-ref ownership is proven; Azure retries require
+    confirmed release of every owned partial claim.
     Frontmatter `number_reserved: false` marks a doc allocated provisionally
     (reservation push failed for a non-collision reason); completed via
     `node .aai/scripts/allocate-doc-number.mjs --reserve --path <doc>`. The
