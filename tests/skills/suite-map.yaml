@@ -502,6 +502,18 @@ suites:
 
   # aai-ride-status (spec-ride-status-and-resume): the status/probe script, the
   # three prompts that name it, and the ledger/PROFILES rows its shell rows read.
+  aai-operator-experience:
+    globs:
+      - .aai/scripts/codex-hook.mjs
+      - .aai/scripts/ride-status.mjs
+      - .aai/ROLE_COMMON.md
+      - .aai/SKILL_SHIP.prompt.md
+      - .aai/SKILL_HITL.prompt.md
+      - .aai/SKILL_MERGE.prompt.md
+      - .aai/VALIDATION.prompt.md
+      - tests/skills/lib/ride-status.test.mjs
+      - tests/skills/test-aai-operator-experience.sh
+
   aai-ride-status:
     globs:
       - .aai/scripts/ride-status.mjs
@@ -1286,6 +1298,7 @@ suites:
   aai-role-output:
     globs:
       - .aai/scripts/check-role-output.mjs
+      - .aai/scripts/lib/check-binding.mjs
       - .aai/scripts/validation-outcome-check.mjs
       - .aai/scripts/round-budget.mjs
       - .aai/SUBAGENT_CONTRACT.md

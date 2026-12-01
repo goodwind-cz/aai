@@ -149,6 +149,7 @@ core:
   # core: the read-only ride status view and already-done probe
   # (spec-ride-status-and-resume); SKILL_SHIP/SKILL_PR/SKILL_LOOP (all core) name
   # it directly, so it travels with them. Node-only, no launcher pair.
+  - .aai/scripts/codex-hook.mjs
   - .aai/scripts/ride-status.mjs
   # core: the sibling harvester for the same docs/ai/roadmap.yaml subsystem
   # ride-select.mjs occupies (D1, spec-roadmap-takes-direction) — opt-in by

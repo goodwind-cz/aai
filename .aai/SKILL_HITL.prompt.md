@@ -38,7 +38,8 @@ ambiguous/unmappable, fail closed AND post ONE follow-up comment
 naming the accepted forms — never guess.
 
 STEP 2 — SURFACE QUESTION
-Present to the human in this exact format:
+Apply .aai/ROLE_COMMON.md OPERATOR INTERACTION to this decision; include the
+following blocking context alongside the native question or numbered fallback:
 
 ---
 HUMAN DECISION REQUIRED
@@ -179,8 +180,8 @@ Decision saved: <path to decision artifact>
 State unblocked: human_input.required = false
 Target applied: <trigger id + declared command, or "none (no STATE gate)">
 
-Next step: Run .aai/SKILL_LOOP.prompt.md (or .aai/ORCHESTRATION.prompt.md for a single tick)
-           to continue autonomous operation.
+Next step: Return to the invoking ship ride in this turn, or run
+           .aai/SKILL_LOOP.prompt.md for a standalone HITL invocation.
 ---
 
 On UNMAPPABLE (fail-closed), output instead:
@@ -193,7 +194,7 @@ State unchanged: human_input.required stays true
 ---
 
 STRICT RULES
-- Do NOT start implementation or planning after the answer. Only unblock state.
+- Apply only the bound HITL decision, then return to the invoking ride; its dispatcher owns the next role.
 - The resolver may write `human_input` PLUS the ONE declared target field for
   the answered trigger, via the typed `state.mjs` CLI — nothing else. Never
   hand-edit STATE.yaml; never invent a setter or flag the mapping table does
@@ -202,3 +203,5 @@ STRICT RULES
 - The decision artifact is mandatory — do not skip it.
 
 BEGIN NOW.
+
+Use .aai/ROLE_COMMON.md OPERATOR INTERACTION for genuine choices, milestones and opted-in Codex Stop context.

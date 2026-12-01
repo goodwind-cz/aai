@@ -2857,6 +2857,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Operating an AAI ride in Codex
+
+During an AAI ride, the agent reports the last verified result, what is happening now, and whether an operator decision is needed. When the client supports clickable options, an actual decision uses that interface. AAI remembers a closed, pushed ride when the PR provider is temporarily unavailable and rechecks the same PR before resuming.
+
+[Product doc](product/codex-ship-operator-experience.md) · [Spec](specs/SPEC-0327-spec-codex-ship-operator-experience.md)
+
 ### Doc-number reservation on Azure Repos
 
 Projects hosted on Azure Repos can number their documents again. The allocator reserves each display number in `origin` before it renames a draft, and until now it always did that with an atomic push, which Azure Repos does not support: every doc stayed provisional and the merge guard blocked the pull request. When the project's platform is Azure, the allocator now reserves with plain create-only pushes, one per reserved ref, so two clones still cannot take the same number. A refusal for any other reason now shows the remote's own message instead of the git-lfs advisory that used to appear first.
@@ -3182,3 +3188,51 @@ The factory's self-improvement loop (RFC-0012) had complete infrastructure and z
 The PR ceremony checks the selected repository before numbering documents, staging, committing or pushing. It reads Azure client/installed azure-devops extension/repository access, or GitHub client/authentication/repository access. It never installs extensions or acquires credentials. A failure stops the ceremony with a named remedy. Successful repository read access leaves permission to create a future PR unknown.
 
 For an explicit check, put schema version 1, absolute `repo_root`, selected `remote_name`, current `source_branch` and a distinct `target_branch` in a UTF-8 JSON file. Azure also requires `organization_url`, `project` and `repository`; GitHub requires `repository` as owner/name. Run `node .aai/scripts/pr-preflight.mjs --input <file> --json`. The timeout defaults to 10000 ms per probe; `--timeout-ms` accepts 100 through 60000. Exit codes: 0 read verified or generic/local fallback, 2 identity refusal, 3 capability/access refusal, 124 timeout. A null remote explicitly selects the existing local-only route. Generic routes report their automation limitation and invoke neither provider client.
+
+
+### Codex ship continuation (project-local opt-in)
+
+A ship ride continues executable work in the same turn; a real question uses the
+client's native choice tool when available, with identical numbered text options
+otherwise. An unknown PR lookup retries the same closed ride and never creates
+a duplicate. Directed merge remains bound to the named PR and expected head.
+
+Codex command hooks can additionally request one continuation when the assistant
+stops early. This is off by default. In a trusted project, add the following to
+`.codex/hooks.json` (merge with any existing hooks); approve Codex's project hook
+trust prompt. No global hook or background process is installed by AAI:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "node .aai/scripts/codex-hook.mjs"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "node .aai/scripts/codex-hook.mjs"}]}],
+    "Interrupt": [{"hooks": [{"type": "command", "command": "node .aai/scripts/codex-hook.mjs"}]}]
+  }
+}
+```
+
+Only an explicit `$aai-ship` or `/aai-ship` invocation with an already active
+ride arms the current session and turn. The hook adds the exact session/turn
+arguments to the model's context. Before dispatching work, waiting, asking a
+question, or reporting a checkpoint, the ride disarms via
+`node .aai/scripts/codex-hook.mjs disarm <session> <turn>`.
+After all work returns and a runnable step remains, the ride can call
+`node .aai/scripts/codex-hook.mjs ready <session> <turn>`.
+That positive readiness signal is required; a hook cannot infer whether a
+subagent is still running. Fresh intake without a preexisting active ref yields.
+
+The Stop event must match the armed session, turn, cwd and active ride, with
+`stop_hook_active: false`; Plan mode, Interrupt, parked/invalid state, completed
+checkpoints and unknown context yield. The hook atomically claims that turn
+before reading eligibility, so duplicate deliveries cannot continue twice.
+Runtime metadata stays under the Git directory (`aai/codex-stop/`), separate
+from tracked project files and STATE. Do not copy hook event data from another
+session. Turn contexts expire after 24 hours; later hook invocations reap only
+owned expired context, claim and temporary files. No active ride creates no
+context. Remove the three entries to opt out.
+
+The payload and output follow [Codex command hook documentation](https://developers.openai.com/codex/hooks#stop).
+Automated tests exercise actual JSON payloads and local CLI behavior. Native
+choice rendering, project trust and live desktop Stop delivery remain manual
+client checks; availability depends on the installed client.

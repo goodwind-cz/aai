@@ -149,6 +149,16 @@ is identical everywhere: a NEW agent receives `SYSTEM_PROMPT = .aai/VALIDATION.p
 and `INPUT = { requirement/spec path, implementation diff or changed paths, evidence
 paths, docs/ai/STATE.yaml }` — and NOT the implementer's conversation/working context.
 
+When `round-budget.mjs sweep-plan --ref <ref>` answers `full`, provision
+Validation's isolated checkout before dispatch. Preserve the candidate's base
+refs locally, including the remote-tracking base, and copy, stage and audit the
+explicit candidate scope there. Commit only in that checkout and leave it
+detached at the immutable scoped test commit. Record its absolute path, full
+HEAD and resolved base SHA alongside the dispatch, and pass that record with
+the intake/spec paths to the validator. Retain the checkout through merge
+and independent review. If a full sweep first becomes owed after dispatch,
+provision the proof and issue a fresh dispatch before accepting PASS.
+
 Validator model rule (CHANGE-0010 D1): the dispatch MUST record the validator
 model (the `MODEL` contract field), and it MUST differ from the implementer's
 recorded model — the `model_id` of the last Implementation/TDD Implementation
@@ -317,9 +327,8 @@ After all subagents complete, the orchestrator MUST:
    reject-and-re-prompt-ONCE — re-dispatch that subagent with the printed
    violation lines and nothing else merges for that scope until it returns
    a clean block or a second violating return, which is treated as a
-   BLOCKED result for step 2 below. If `.aai/scripts/check-role-output.mjs`
-   is absent, degrade-and-report (prose) rather than hard-crash — never
-   block the merge on missing tooling.
+   BLOCKED result for step 2 below. For ordinary returns, if
+   `.aai/scripts/check-role-output.mjs` is absent, degrade-and-report (prose).
    OPT-IN PLANNING GATES (CHANGE-0113 probes R04/R09): the same checker also
    accepts `--base-ref <ref>` (a Planning run may write only docs/specs/**,
    docs/ai/** and docs/INDEX.md) and `--worktree-baseline <path>` /
@@ -328,6 +337,15 @@ After all subagents complete, the orchestrator MUST:
    `git worktree list --porcelain` capture the merge step does not hold — so a
    live ride is gated only when the operator adds them. The gates themselves
    are proven by tests/skills/test-aai-planning-probes.sh.
+   On detached full-sweep Validation PASS, put the report and its hashed local
+   evidence at the same relative paths in publication. From publication, run
+   the checker above with `--proof-root <recorded-absolute-path> --proof-head
+   <recorded-full-head> --proof-base <recorded-base-sha> --outcome-intake
+   <dispatch-intake-path> --outcome-spec <dispatch-spec-path>`. Use your own
+   dispatch record for these arguments. The checker verifies the exact proof
+   and compares candidate inputs before checking the PASS against the proof.
+   A missing proof or checker, changed input or nonzero result stops the merge
+   before any STATE command. Ordinary returns use the original checker path.
    For Validation PASS, also verify the accepted scalar `outcome_report` is the
    same scope report named by `set-validation --evidence` in the returned
    `state_update_commands`; mismatch is reject-and-re-prompt and no command is
@@ -361,9 +379,10 @@ After all subagents complete, the orchestrator MUST:
    - `updated_at_utc`
    - `state_update_commands` (per `.aai/SUBAGENT_CONTRACT.md` D1, when present
      on a collected block): run each listed merge command, in the
-     returned order, as part of this merge write — this is the returned-commands
-     duty's orchestrator-side half; the subagent-facing duty is not restated
-     here. CONFLICT RULE: when two or more collected blocks return commands
+     returned order in the publication checkout as part of this merge write.
+     Apply these commands immediately after the checked handoff, including the
+     publication tree snapshot. If candidate inputs moved, repeat step 1 first.
+     CONFLICT RULE: when two or more collected blocks return commands
      writing the SAME STATE block (e.g. two `set-validation` verdicts from
      decomposed validators), do NOT replay them — construct ONE merged command
      from the aggregate outcome (any fail -> overall fail; evidence paths

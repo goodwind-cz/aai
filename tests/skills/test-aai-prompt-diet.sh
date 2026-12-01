@@ -1131,7 +1131,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 67884 -> 68174: pre-commit-installer-on-node (+290 B: SKILL_UPDATE step 4 paragraph names the installer module, Node.js 22, the three hooks and the check-every-slot refusal; measured against bf0148d6; credited 1:1).
   # Then 68174 -> 68749: onboarding-tech-contract-and-lint-gaps (+575 B: TECH_EXTRACT steps 1 and 8 fresh-project path +318 B, SKILL_BOOTSTRAP ESLint 8 pin sentence and Technology contract report bullet +257 B; measured against 5f02b0e5; credited 1:1).
   # Then 68749 -> 69585: skill-description-canonical-prompt-pointer (+836 B: SKILL_SHIP default 2 HITL-7 park and the END-OF-TURN INVARIANT rule; measured against 5f02b0e5; credited 1:1).
-  local want_growth=69585
+  # Then 73984 -> 74549: codex-ship-operator-experience-pr-remediation (+565 B, credited 1:1).
+  # Then 74549 -> 75408: codex-ship-operator-experience-handoff-remediation (+859 B, credited 1:1).
+  local want_growth=75408
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1174,6 +1176,7 @@ test_012_growth_sum_matches_ledger() {
     # ride-status-and-resume adds 550 B to SKILL_SHIP under its own ledger entry; excluded so this entry stays its own.
     rh_now=$(( rh_now - 550 - 19 ))   # model-effort-routing adds 19 B to SKILL_SHIP step 2 under its own entry
     rh_now=$(( rh_now - 268 ))   # archive-ledger-check adds 268 B to SKILL_WORKTREE Cleanup under its own entry
+    rh_now=$(( rh_now - 1118 ))   # codex-ship-operator-experience credits the +1118 B ship delta separately
     rh_now=$(( rh_now - 836 ))   # skill-description-canonical-prompt-pointer adds 836 B to SKILL_SHIP default 2 and STRICT RULES under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
@@ -2855,6 +2858,7 @@ test_2824_diet_entry_for_binding() {
     if [[ "$n" -ge 1 ]]; then later=$(( later + ${_e%% *} )); fi
   done
   growth=$(( growth - later ))
+  growth=$(( growth + 1568 ))   # codex-ship-operator-experience credits ROLE_COMMON outside this glob
   growth=$(( growth + 210 ))   # effort-direct-append credits 210 B of .aai/ROLE_COMMON.md growth, outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
@@ -2892,7 +2896,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # SKILL_PR.prompt.md was 32833 B at baseline commit 7d38415a (stored, not read from git: shallow clones lack the commit).
   # Later slice ride-status-and-resume adds 232 B to SKILL_PR (credited by its own entry); it is excluded here so the 72 B stays this entry's own.
   # pr-ceremony-friction-fixes adds 284 B to SKILL_PR steps 4 and 5b (credited by its own entry); excluded the same way.
-  local base_bytes=$(( 32833 + 232 + 284 )) now growth _e entry='' n=0 lead
+  # Codex ship PR remediation adds 344 B to the Step 5 lookup guard.
+  local base_bytes=$(( 32833 + 232 + 284 + 344 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2922,7 +2927,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   fi
   # SKILL_PR.prompt.md 33137 B + VALIDATION.prompt.md 25829 B at base commit c1034b24
   # (stored, not read from git: shallow clones lack the commit).
-  local base_bytes=$(( 33137 + 25829 )) now growth _e entry='' n=0 ref lead
+  # Codex ship separately credits +601 B VALIDATION, +565 B of initial remediation, and +485 B VALIDATION handoff wiring.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2956,7 +2962,7 @@ test_4134_onboarding_ledger_entry() {
     # Entries appended after this one credit later rides' growth (the TEST-2824 pattern).
     if [[ "$n" -ge 1 ]]; then later=$(( later + ${_e%% *} )); fi
   done
-  growth=$(( growth - later ))
+  growth=$(( growth - later + 1568 ))  # this ride credits ROLE_COMMON outside the prompt glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

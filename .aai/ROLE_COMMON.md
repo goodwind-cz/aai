@@ -112,3 +112,29 @@ default) for a change to what the spec PROMISES, which owes the signature;
 cell, a renumbered TEST id), which is disclosed and counted and owes neither
 signature nor item. The convention is stated ONCE, in
 `.aai/system/AUTONOMOUS_LOOP.md` section 6a.
+
+## OPERATOR INTERACTION (ship, HITL, directed merge)
+
+For a genuine decision present 2–3 actionable options, recommended option first.
+Use `request_user_input_async` when available (including Codex Default); use
+`request_user_input` only when the Plan tool actually exists. Otherwise show
+identical numbered options in text and wait. Bind the decision artifact to the
+current ref, question id, and PR plus expected head when relevant; record the
+explicit answer and mark it applied once after the target succeeds. A blank answer refuses
+authority; stale or ambiguous answers leave the gate raised. Never infer merge,
+waiver, new-head direction, or cancellation from silence or a Stop payload.
+
+At intake, dispatch, validation, review, PR, merge and cleanup boundaries use
+at most three short lines (retain detailed evidence separately):
+Verified: <last observed result>
+Now: <current action>
+Operator needed: <no, or exact decision>
+Continue every executable step without a status/continue question. The PR
+checkpoint, genuine decision, refusal and in-flight dispatch still end the turn.
+
+An opted-in Codex hook supplies exact session/turn arguments in additionalContext.
+Before dispatching, waiting, asking a real question, or reporting a checkpoint,
+run `node .aai/scripts/codex-hook.mjs disarm <session> <turn>`.
+Only after all dispatched work returns, no human stop/decision waits, and the same
+ride has an executable next step, `node .aai/scripts/codex-hook.mjs ready <session> <turn>`
+permits one Stop continuation. Missing hook context grants no permission.

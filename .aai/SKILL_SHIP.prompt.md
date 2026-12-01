@@ -9,10 +9,14 @@ INPUT
 - A free-text need from the user (any language), OR a path to an existing
   open intake doc. With neither, first run `node .aai/scripts/ride-status.mjs --json`:
   `blocker.kind` `state_invalid`: STOP, print it, point to /aai-check-state.
-  Else run `node .aai/scripts/ride-status.mjs probe` and act on its `resume:` line:
+  Else run `node .aai/scripts/ride-status.mjs probe --retry-unknown` and act on its `resume:` line:
   `resume: merge pr=<n>`: STOP, point to `/aai-merge <n>`;
   `resume: pr_step5 ref=<slug>`: SKILL_PR PRECONDITIONS step 0 through step 5, after
   `set-focus` (guard refuses a cleared focus; --type intake_<type>, --path from <slug>'s closed doc);
+  `resume: pr_lookup_retry ref=<slug>`: the probe already retried the same branch
+  once. Never create while unknown, never run ride-select or intake. Relay its
+  reason and `/aai-ship` to retry this ref; recovered merge/pr_step5 follows
+  its existing branch below;
   `resume: loop`: resume at RUN step 2 (no new intake, no ride-select);
   `resume: none`: run `node .aai/scripts/ride-select.mjs show`:
   `no roadmap` means ask for the need (print no gate text), else run
@@ -85,8 +89,8 @@ RUN
    and `max_prs` through when set. Honor every dispatch's suggested_model
    and harness_effort (MODEL_ROUTING binding) when the platform supports model selection.
 3. If the loop pauses for a human (HITL block, stagnation, run budget):
-   surface the question verbatim and STOP. After the human answers, they
-   re-run /aai-ship to resume (state is durable; the loop picks up). Under
+   surface the question verbatim and STOP. After an explicit answer, follow SKILL_HITL to apply its one bound
+   decision, then resume this same ride in-turn; unresolved input stays parked. Under
    `unattended=true` a quality question resolves inside the loop itself
    (SKILL_LOOP stop condition (b)'s unattended branch) — this step only
    fires on a genuine park (scope, cost, irreversibility, guard, or unknown).
@@ -104,9 +108,13 @@ RUN
    staging, close ceremony, push, gh pr create) WITHOUT asking permission to
    open it: a pull request is reversible — closable, force-pushable, or left
    unmerged indefinitely — so it is not the irreversible step consent
-   belongs at. Run `node .aai/scripts/ride-status.mjs probe` first:
-   `pr_open: done` means report that PR and skip a second create. Report the PR URL.
-6. MERGE CHECKPOINT (the one human gate, at the merge) — present exactly:
+   belongs at. Run `node .aai/scripts/ride-status.mjs probe --retry-unknown` first:
+   `pr_open: done` means report that PR and skip a second create. For step 5 bind
+   the same ref captured at intake or resume; the probe retries unknown once. Stop
+   with its reason if still unknown. No duplicate create on unknown. Report the PR URL.
+6. MERGE CHECKPOINT (the one human gate, at the merge) — save the detailed
+   evidence in the PR body before the checkpoint. Preserve every field below;
+   keep these details out of the user-facing checkpoint:
    - scope: ref_id + one-line outcome
    - diff stat (files/insertions/deletions) and the branch name
    - evidence: validation report path + review verdict path
@@ -117,14 +125,21 @@ RUN
    - `signs on merge: <record_key> <ref_id> <what>` per unsigned contract
      record of the ride (`spec-amend.mjs list --json`), else `signs on merge:
      none`: the owner's merge direction signs them; no separate sign-off ask.
-   - "Merging stays operator-only — review the PR above and merge it
+   - merge authority: "Merging stays operator-only — review the PR above and merge it
      yourself when ready." To merge and clean up on your word: `/aai-merge <n>`
      (never invoked by /aai-ship).
    UNDER A LANE MERGE (SKILL_PR step 6: `merge-policy.mjs --check --pr <n>`
    allows a lane under docs/ai/merge-policy.yaml) merge per that step and
    report the decision_ref cited; any other verdict leaves merging to the
    operator. Otherwise /aai-ship's own run ends here. It never releases.
-7. Report the same summary as step 6 as the run's final output.
+   Emit only this three-line checkpoint as the final output, substituting the
+   verified values and actual merge authority; do not repeat it:
+
+   ```text
+   Verified: <ref_id> — <outcome>; validation and review passed. PR: <PR URL>
+   Now: <awaiting operator merge, or completed lane merge with decision_ref>.
+   Operator needed: <review PR and /aai-merge n, or none when the lane completed>.
+   ```
 
 STRICT RULES
 - Execute canonical prompts exactly; this file only sequences them.
@@ -142,3 +157,5 @@ STRICT RULES
 - No PASS without executable evidence; no pull request without validation
   PASS and the satisfied review gate. Merging is operator-only unless
   merge-policy.mjs allows a lane for the ride (SKILL_PR step 6).
+
+Use .aai/ROLE_COMMON.md OPERATOR INTERACTION for genuine choices, milestones and opted-in Codex Stop context.

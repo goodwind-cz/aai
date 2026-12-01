@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-01T13:04:38.877Z",
+  "generatedAt": "2026-12-01T17:25:24.767Z",
   "project": "aai",
   "counts": {
-    "delivered": 396,
+    "delivered": 397,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -91,6 +91,19 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "codex-ship-operator-experience",
+      "title": "Make the AAI ship and merge flow easier to operate in Codex",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0274-codex-ship-operator-experience.md",
+      "closed_on": "2026-12-01",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261201T143003Z-codex-ship-operator-experience.md"
+    },
     {
       "ref": "docnum-reservation-timeouts",
       "title": "Make single-number reservations portable and bound Git transport calls",
@@ -5266,6 +5279,19 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "codex-ship-operator-experience",
+          "title": "Make the AAI ship and merge flow easier to operate in Codex",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0274-codex-ship-operator-experience.md",
+          "closed_on": "2026-12-01",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261201T143003Z-codex-ship-operator-experience.md"
+        },
         {
           "ref": "docnum-reservation-timeouts",
           "title": "Make single-number reservations portable and bound Git transport calls",

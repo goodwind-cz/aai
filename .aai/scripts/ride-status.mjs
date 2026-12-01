@@ -3,16 +3,17 @@
 // current ride (spec-ride-status-and-resume, RFC-0017 section 5 phase 4).
 //
 //   node .aai/scripts/ride-status.mjs [--json] [--state <p>] [--root <dir>]
-//   node .aai/scripts/ride-status.mjs probe [--json] [--branch <b>] [--state <p>] [--root <dir>]
+//   node .aai/scripts/ride-status.mjs probe [--retry-unknown] [--json] [--branch <b>] [--state <p>] [--root <dir>]
+//   node .aai/scripts/ride-status.mjs stop --context <path> [--state <p>] [--root <dir>]
 //
 // Status prints six labelled lines (or one JSON object): ride, current action,
 // evidence, blocker, next decision, decisions. The current action is copied
 // from orchestration-dispatch.mjs buildSnapshot() + decide(); no rule logic is
 // re-implemented here. Probe reports whether four external effects of the ride
 // (pushed, pr_open, closed, flushed) already happened; it performs none, and ends with one
-// derived `resume: merge pr=<n> | pr_step5 ref=<slug> | loop | none` line for SKILL_SHIP.
+// derived resume line for SKILL_SHIP: merge, pr_step5, pr_lookup_retry, loop, or none.
 //
-// This file writes nothing in either mode. Child processes are `git` and the
+// This file writes nothing. Child processes are `git` and the
 // platform adapter only, always with argument arrays. Exit: 0 report printed,
 // 2 usage error, 1 internal error. Node stdlib only (docs/TECHNOLOGY.md).
 
@@ -24,19 +25,22 @@ import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-eng
 import { parseFrontmatter } from './lib/docs-model.mjs';
 import { resolvePlatform, createAdapter } from './lib/platform-adapter.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { loadOrDegrade, isStale } from './lib/runtime-file.mjs';
 
 function usage(msg) {
-  process.stderr.write(`${msg ? `ride-status: ${msg}\n` : ''}Usage: ride-status [probe] [--json] [--state <path>] [--root <dir>] [--branch <b>]\n`);
+  process.stderr.write(`${msg ? `ride-status: ${msg}\n` : ''}Usage: ride-status [probe [--retry-unknown]] [--json] [--state <path>] [--root <dir>] [--branch <b>]\n       ride-status stop --context <path> [--state <path>] [--root <dir>]\n`);
   exit(2);
 }
 
 function parseArgs(argv) {
-  const o = { probe: false, json: false, state: null, root: process.cwd(), branch: null };
+  const o = { probe: false, stop: false, context: null, json: false, state: null, root: process.cwd(), branch: null };
   for (let i = 0; i < argv.length; i += 1) {
     const t = argv[i];
     if (t === 'probe' && i === 0) o.probe = true;
+    else if (t === 'stop' && i === 0) o.stop = true;
     else if (t === '--json') o.json = true;
-    else if (t === '--state' || t === '--root' || (t === '--branch' && o.probe)) {
+    else if (t === '--retry-unknown' && o.probe) o.retryUnknown = true;
+    else if (t === '--state' || t === '--root' || (t === '--context' && o.stop) || (t === '--branch' && o.probe)) {
       const v = argv[i + 1];
       if (!v || v.startsWith('--')) usage(`${t} requires a value`);
       o[t.slice(2)] = v;
@@ -242,7 +246,8 @@ function probePushed(root, branch) {
 
 function probePrOpen(root, branch) {
   if (!branch) return { state: 'unknown', detail: 'no branch (detached HEAD)', prs: [] };
-  const { platform } = resolvePlatform({ repoRoot: root });
+  const { platform, legacy } = resolvePlatform({ repoRoot: root });
+  if (legacy) return { state: 'skipped', detail: 'platform_generic', prs: [] };
   if (!platform) return { state: 'skipped', detail: 'platform unknown or invalid', prs: [] };
   let r;
   try { r = createAdapter(platform, { cwd: root }).listDependents(branch, 'head'); } catch (err) { return { state: 'unknown', detail: String(err.message ?? err), prs: [] }; }
@@ -288,7 +293,7 @@ function resumeVerdict(g, branch, effects) {
   }
   if (!branch || !ref || branch === baseBranch(g.root, g.lines)) return 'none';
   const { pushed, pr_open: pr } = effects;
-  if (pr.state === 'unknown') return pushed.state === 'not_done' ? `pr_step5 ref=${ref}` : 'none';
+  if (pr.state === 'unknown') return `pr_lookup_retry ref=${ref}`;
   if (pr.state === 'done' && pushed.state === 'done') return `merge pr=${pr.prs[0]}`;
   return `pr_step5 ref=${ref}`;
 }
@@ -311,6 +316,11 @@ function probe(o) {
     flushed = { state: snap.flushed ? 'done' : 'not_done', detail: null };
   }
   const effects = { pushed: probePushed(g.root, branch), pr_open: probePrOpen(g.root, branch), closed, flushed };
+  // Callers opt in to one extra lookup only for an unresolved closed ride. Keep
+  // this snapshot and branch fixed; a second unknown never becomes a new ride.
+  if (o.retryUnknown && effects.pr_open.state === 'unknown' && resumeVerdict(g, branch, effects).startsWith('pr_lookup_retry ')) {
+    effects.pr_open = probePrOpen(g.root, branch);
+  }
   return { ref_id: g.focusRef, branch, effects, resume: resumeVerdict(g, branch, effects) };
 }
 
@@ -321,9 +331,35 @@ function renderProbe(p) {
   return out.join('\n');
 }
 
+// Read-only eligibility; codex-hook.mjs claims the actual hook turn atomically.
+function stopDecision(o) {
+  const yieldTo = (reason) => ({ decision: 'yield', reason });
+  let context, event;
+  const loaded = loadOrDegrade(o.context, { isShape: c => c && typeof c === 'object' && typeof c.enabled === 'boolean' && typeof c.ready === 'boolean' && ['ref', 'session', 'turn'].every(k => typeof c[k] === 'string' && c[k]) });
+  if (loaded.status === 'corrupt') process.stderr.write('ride-status: corrupt Stop context; yielding\n');
+  if (loaded.status !== 'ok') return yieldTo('context_missing');
+  context = loaded.data;
+  if (!context || typeof context !== 'object' || isStale(context.created_at_ms, Date.now(), 86400000)) return yieldTo('context_stale');
+  try {
+    event = JSON.parse(fs.readFileSync(0, 'utf8'));
+  } catch { return yieldTo('context_missing'); }
+  if (event.hook_event_name !== 'Stop' || event.stop_hook_active !== false || event.permission_mode === 'plan') return yieldTo('not_first_executable_stop');
+  if (path.resolve(event.cwd ?? '') !== path.resolve(o.root)) return yieldTo('cwd_mismatch');
+  if (!context.enabled || !context.ready || context.session !== event.session_id || context.turn !== event.turn_id) return yieldTo('invocation_mismatch');
+  const g = gather(o);
+  if (g.problems.length || !g.focusRef || g.focusRef !== context.ref) return yieldTo('state_or_ref_invalid');
+  if (g.snapshot.project_status !== 'active' || g.snapshot.human_input_required || g.view.blocker.kind !== 'none') return yieldTo('parked_or_blocked');
+  if (g.snapshot.close_event_present && !g.snapshot.close_event_superseded_by_reopen) return yieldTo('completed_checkpoint');
+  if (g.d.verdict !== 'dispatch' || !g.d.system_prompt) return yieldTo('no_executable_dispatch');
+  return { decision: 'continue', ref: g.focusRef, turn: context.turn, next: { role: g.d.role, prompt: g.d.system_prompt } };
+}
+
 function main() {
   const o = parseArgs(process.argv.slice(2));
-  if (o.probe) {
+  if (o.stop) {
+    const p = stopDecision(o);
+    process.stdout.write(`${JSON.stringify(p)}\n`);
+  } else if (o.probe) {
     const p = probe(o);
     process.stdout.write(`${o.json ? JSON.stringify(p) : renderProbe(p)}\n`);
   } else {

@@ -286,7 +286,7 @@ test_006_zero_dep() {
   local import_lines non_stdlib
   import_lines="$(grep -E "^import .* from ['\"]" "$CHECKER" || true)"
   [[ -n "$import_lines" ]] || log_fail "checker has no import statements to verify (unexpected)"
-  non_stdlib="$(echo "$import_lines" | grep -vE "from ['\"]node:|from ['\"]\./(validation-outcome-check|round-budget)\.mjs['\"]" || true)"
+  non_stdlib="$(echo "$import_lines" | grep -vE "from ['\"]node:|from ['\"]\./(validation-outcome-check|round-budget|lib/check-binding)\.mjs['\"]" || true)"
   [[ -z "$non_stdlib" ]] || log_fail "checker imports an unapproved module: $non_stdlib"
   [[ "$(echo "$import_lines" | grep -c "from './validation-outcome-check.mjs'" || true)" -eq 1 ]] \
     || log_fail "checker must import exactly the shared local outcome checker"
@@ -459,6 +459,10 @@ test_010_canon_wiring() {
   local step1
   step1="$(awk '/^## Merge protocol/{f=1} f && /^2\. Evaluate overall status/{exit} f' "$PROTOCOL_DOC")"
   assert_payload_contains "$step1" "check-role-output.mjs" "the mandatory checker invocation must live in merge-protocol STEP 1 (before step 2), got step-1 text:"$'\n'"$step1"
+  local flag
+  for flag in --proof-root --proof-head --proof-base --outcome-intake --outcome-spec; do
+    assert_payload_contains "$step1" "$flag" "mandatory checker STEP 1 does not bind $flag"
+  done
   grep -qF "300 seconds in the future" "$PROTOCOL_DOC" \
     || log_fail "SEAM-2: PROTOCOL must still document the 300s future-timestamp rule"
   log_pass "TEST-010 canon wiring: CONTRACT $n lines + EXPECT pointer; PROTOCOL step 1 mandatory invocation"
@@ -1134,12 +1138,161 @@ test_3776_outcome_binding_from_state_focus() {
   log_pass "TEST-3776 outcome binding comes from the docs/ai/STATE.yaml focus"
 }
 
+run_in_handoff_fixture() {
+  local root="$1"
+  shift
+  [[ "$root" = /* && -d "$root" ]] || return 2
+  ( cd "$root" && "$@" )
+}
+
+test_5109_detached_proof_handoff() {
+  local candidate="$TMP_ROOT/handoff-candidate" proof="$TMP_ROOT/handoff-proof" base head route out rc
+  local capture="$TMP_ROOT/handoff-check.out"
+  mkdir -p "$candidate/tests/fixtures" "$candidate/tests/skills" "$candidate/docs/ai"
+  cp -R "$FIXTURES_DIR" "$candidate/tests/fixtures/role-outputs"
+  printf '#!/bin/sh\nexit 0\n' > "$candidate/tests/skills/test-framework.sh"
+  printf 'echo initial\n' > "$candidate/tests/skills/suite-body.sh"
+  local report=tests/fixtures/role-outputs/outcome-report-valid.md
+  local outcome_evidence=tests/fixtures/role-outputs/outcome-evidence.log
+  printf '%s\n' "$report" "$outcome_evidence" > "$candidate/.gitignore"
+  printf '%s\n' '{"event":"existing","ref":"other"}' > "$candidate/docs/ai/EVENTS.jsonl"
+  git -C "$candidate" init -q -b main
+  git -C "$candidate" add .gitignore tests docs
+  git -C "$candidate" -c user.email=fixture@example.invalid -c user.name=Fixture commit -qm base
+  base="$(git -C "$candidate" rev-parse HEAD)"
+  git clone -q "$candidate" "$proof"
+  git -C "$proof" checkout -q --detach
+  printf 'echo tested\n' > "$proof/tests/skills/suite-body.sh"
+  git -C "$proof" add tests/skills/suite-body.sh
+  git -C "$proof" -c user.email=fixture@example.invalid -c user.name=Fixture commit -qm tested
+  head="$(git -C "$proof" rev-parse HEAD)"
+  cp "$proof/tests/skills/suite-body.sh" "$candidate/tests/skills/suite-body.sh"
+  cp "$candidate/$report" "$proof/$report"
+  cp "$candidate/$outcome_evidence" "$proof/$outcome_evidence"
+  run_in_handoff_fixture "$proof" node "$PROJECT_ROOT/.aai/scripts/append-event.mjs" --event full_sweep --ref role-output-contracts --head "$head" --rc 0 --run-id test-fixture
+  cp "$proof/docs/ai/EVENTS.jsonl" "$candidate/docs/ai/EVENTS.jsonl"
+
+  local args=(--file tests/fixtures/role-outputs/validation-valid.md --now 2026-06-01T00:00:00Z --recheck-mode full
+    --outcome-intake tests/fixtures/role-outputs/outcome-intake.md --outcome-spec tests/fixtures/role-outputs/outcome-spec.md)
+  local proof_args=(--proof-root "$proof" --proof-head "$head" --proof-base "$base")
+  local git_before
+  git_before="$(git -C "$candidate" status --porcelain)"
+  for route in "$candidate" "$proof"; do
+    rc=0
+    run_in_handoff_fixture "$route" node "$CHECKER" "${args[@]}" > "$capture" 2>&1 || rc=$?
+    out="$(cat "$capture")"
+    if [[ "$route" == "$proof" ]]; then
+      [[ "$rc" -eq 0 ]] || log_fail "TEST-5109: normal checker in the detached proof expected exit 0, got $rc: $out"
+    else
+      [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: default checker must refuse proof as non-ancestor in publication, got $rc: $out"
+      assert_payload_contains "$out" 'E-SWEEP-OWED' "TEST-5109: default checker lost its ancestry gate: $out"
+      assert_payload_contains "$out" 'reason=not-ancestor' "TEST-5109: wrong ordinary checker refusal: $out"
+    fi
+  done
+
+  rc=0
+  run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+  out="$(cat "$capture")"
+  [[ "$rc" -eq 0 ]] || log_fail "TEST-5109: the mandatory checker must accept the guarded detached handoff, got $rc: $out"
+  [[ "$(git -C "$candidate" status --porcelain)" == "$git_before" && ! -e "$candidate/docs/ai/STATE.yaml" ]] ||
+    log_fail "TEST-5109: the checker must never apply returned STATE commands or modify publication"
+
+  # Same repository, exact proof HEAD, and real admissible report: a stale suite
+  # alone must prevent publication, even though tests/** is sweep-reusable.
+  printf 'echo stale candidate\n' > "$candidate/tests/skills/suite-body.sh"
+  rc=0
+  run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+  out="$(cat "$capture")"
+  [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: stale publication suite expected exit 1, got $rc: $out"
+  assert_payload_contains "$out" 'E-VALIDATION-PROOF' "TEST-5109: expected proof identity refusal: $out"
+  assert_payload_contains "$out" 'tests/skills/suite-body.sh' "TEST-5109: refusal must name the stale input: $out"
+  cp "$proof/tests/skills/suite-body.sh" "$candidate/tests/skills/suite-body.sh"
+
+  # Merely copying modified bytes to both checkouts cannot prove immutable
+  # provenance. Git status can hide edits to paths with these index flags.
+  local suite=tests/skills/suite-body.sh flag
+  for flag in assume-unchanged skip-worktree; do
+    git -C "$proof" update-index "--$flag" "$suite"
+    printf 'echo untested\n' > "$proof/$suite"
+    cp "$proof/$suite" "$candidate/$suite"
+    [[ -z "$(git -C "$proof" status --porcelain -- "$suite")" ]] ||
+      log_fail "TEST-5109: Git status must hide the $flag fixture edit"
+    rc=0
+    run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+    out="$(cat "$capture")"
+    [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: $flag proof drift expected exit 1, got $rc: $out"
+    assert_payload_contains "$out" 'E-VALIDATION-PROOF' "TEST-5109: expected proof index refusal: $out"
+    assert_payload_contains "$out" "$suite" "TEST-5109: refusal must name the hidden input: $out"
+    git -C "$proof" update-index "--no-$flag" "$suite"
+    git -C "$proof" show "HEAD:$suite" > "$proof/$suite"
+    cp "$proof/$suite" "$candidate/$suite"
+  done
+
+  if [[ "${OS:-}" != Windows_NT ]]; then
+    git -C "$proof" config core.filemode false
+    chmod +x "$proof/$suite" "$candidate/$suite"
+    [[ -x "$proof/$suite" && -z "$(git -C "$proof" status --porcelain -- "$suite")" ]] ||
+      log_fail "TEST-5109: Git status must hide the executable-bit fixture edit"
+    rc=0
+    run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+    out="$(cat "$capture")"
+    [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: hidden proof mode drift expected exit 1, got $rc: $out"
+    assert_payload_contains "$out" 'E-VALIDATION-PROOF' "TEST-5109: expected proof mode refusal: $out"
+    chmod a-x "$proof/$suite" "$candidate/$suite"
+  fi
+
+  # Git-ignored evidence must still match in publication, by bytes for the
+  # report and by the report's own SHA for referenced evidence.
+  printf '\nchanged report\n' >> "$candidate/$report"
+  rc=0
+  run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+  out="$(cat "$capture")"
+  [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: changed publication report expected exit 1, got $rc: $out"
+  assert_payload_contains "$out" 'publication outcome_report differs' "TEST-5109: expected report binding refusal: $out"
+  cp "$proof/$report" "$candidate/$report"
+  printf '\nchanged evidence\n' >> "$candidate/$outcome_evidence"
+  rc=0
+  run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+  out="$(cat "$capture")"
+  [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: changed publication outcome evidence expected exit 1, got $rc: $out"
+  assert_payload_contains "$out" 'E-OUTCOME-REPORT publication:' "TEST-5109: expected publication evidence refusal: $out"
+  cp "$proof/$outcome_evidence" "$candidate/$outcome_evidence"
+
+  # Scope ledger tails can differ, but neither can replace pre-sweep history.
+  : > "$candidate/docs/ai/EVENTS.jsonl"
+  rc=0
+  run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+  out="$(cat "$capture")"
+  [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: rewritten prefix expected exit 1, got $rc: $out"
+  assert_payload_contains "$out" 'rewrote the immutable ledger prefix' "TEST-5109: expected ledger prefix refusal: $out"
+  cp "$proof/docs/ai/EVENTS.jsonl" "$candidate/docs/ai/EVENTS.jsonl"
+
+  # A green sweep at an ancestor remains valid for ordinary reuse but cannot
+  # stand for the exact detached proof commit.
+  run_in_handoff_fixture "$proof" node "$PROJECT_ROOT/.aai/scripts/append-event.mjs" --event full_sweep --ref role-output-contracts --head "$base" --rc 0 --run-id test-ancestor
+  rc=0
+  run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+  out="$(cat "$capture")"
+  [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: stale proof event expected exit 1, got $rc: $out"
+  assert_payload_contains "$out" 'proof has no successful full sweep at its recorded HEAD' "TEST-5109: expected exact sweep refusal: $out"
+
+  # The root must remain at the recorded HEAD, even when a new HEAD has the same tree.
+  git -C "$proof" -c user.email=fixture@example.invalid -c user.name=Fixture commit -q --allow-empty -m moved
+  rc=0
+  run_in_handoff_fixture "$candidate" node "$CHECKER" "${args[@]}" "${proof_args[@]}" > "$capture" 2>&1 || rc=$?
+  out="$(cat "$capture")"
+  [[ "$rc" -eq 1 ]] || log_fail "TEST-5109: moved proof HEAD expected exit 1, got $rc: $out"
+  assert_payload_contains "$out" 'E-VALIDATION-PROOF' "TEST-5109: expected moved-HEAD refusal: $out"
+  log_pass "TEST-5109 proved valid detached handoff and stale publication rejection through the mandatory checker"
+}
+
 main() {
   echo "=== AAI Skill Test: $TEST_NAME ==="
   check_deps
   if [[ $# -ge 1 ]]; then
     local fn="$1"
     [[ "$fn" == TEST-3776 ]] && fn=test_3776_outcome_binding_from_state_focus
+    [[ "$fn" == TEST-5109 ]] && fn=test_5109_detached_proof_handoff
     declare -F "$fn" >/dev/null || log_fail "unknown selector: $fn"
     "$fn"
     echo "=== ALL TESTS PASSED: $TEST_NAME ==="
@@ -1163,6 +1316,7 @@ main() {
   test_023_validation_pass_requires_outcome_report
   test_024_role_enum_is_closed
   test_3776_outcome_binding_from_state_focus
+  test_5109_detached_proof_handoff
   echo "=== ALL TESTS PASSED: $TEST_NAME ==="
 }
 
