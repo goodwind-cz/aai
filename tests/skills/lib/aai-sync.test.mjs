@@ -20,6 +20,7 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { CITATION_PROOF, PROOF_PIN_FIELD, SOURCE_LEDGER } from '../../../.aai/scripts/lib/owner-decision-citations.mjs';
 import {
   ENGINE_FILES_MODULE, ENGINE_FILES_REFERENCE, OWN_MARKER_FILE, REFERENCE_COMMIT, REFERENCE_LIB, REFERENCE_LIB_SHA256, REFERENCE_PS1,
   REFERENCE_PS1_SHA256, REFERENCE_SH, REFERENCE_SH_SHA256, createOwnScratch, materializeSyncReference, removeOwnScratch,
@@ -2802,7 +2803,7 @@ function corpusSnapshot(dir) {
 
 // The registered normalization (not a divergence): the stamps of the report name, the report's Generated at and the pin's Synced at.
 // and the lines that name the engine files of either side (each side's own files differ by construction, asserted per side)
-const ENGINE_PATH = String.raw`\.aai/scripts/(?:aai-sync\.(?:sh|ps1|mjs)|lib/(?:gitignore-block\.(?:sh|mjs)|resolve-base\.mjs))`;
+const ENGINE_PATH = String.raw`\.aai/scripts/(?:aai-sync\.(?:sh|ps1|mjs)|lib/(?:gitignore-block\.(?:sh|mjs)|resolve-base\.mjs|owner-decision-citations\.mjs))`;
 const ENGINE_LINE = new RegExp(`^ {2}(?:PROFILE prune \\(not in core\\)|PRESERVE target-only script|WARN core-listed file missing in source \\(skipped\\)): ${ENGINE_PATH}\\n`, 'gm');
 const ENGINE_ITEM = new RegExp(`\\n\\n- Path: ${ENGINE_PATH}(?=\\n|$)`, 'g');
 const normStamp = (s) => s.replace(/sync-conflicts-\d{8}-\d{6}\.md/g, 'sync-conflicts-<STAMP>.md').replace(/^(- (?:Synced|Generated) at \(UTC\):).*$/gm, '$1 <STAMP>')
@@ -3112,6 +3113,31 @@ function moduleRefused(mod, id, text) {
 
 // The asserted divergences of the bash side: each compares both sides to the expected values of the DR it names.
 const BASH_ASSERTED = {
+  KR1(ref, mod) {
+    // The frozen twin predates the citation export. Check the new files
+    // explicitly, then compare the remaining installation surfaces as before.
+    assert.equal(ref.tgt[CITATION_PROOF], undefined);
+    const bytesOf = (entry) => {
+      assert.match(entry ?? '', /^file:\d+:/);
+      return Buffer.from(entry.replace(/^file:\d+:/, ''), 'latin1');
+    };
+    const proofBytes = bytesOf(mod.tgt[CITATION_PROOF]);
+    const proof = JSON.parse(proofBytes.toString('utf8'));
+    const ledgerBytes = bytesOf(mod.src[SOURCE_LEDGER]);
+    const pin = '.aai/system/AAI_PIN.md';
+    const pinText = bytesOf(mod.tgt[pin]).toString('utf8');
+    const decisionKeys = ['review-round-cap:2026-09-05', 'wave-2-roadmap:2026-09-12'];
+    const pinLine = `${PROOF_PIN_FIELD}${createHash('sha256').update(proofBytes).digest('hex')}\n`;
+    assert.ok(pinText.includes(pinLine), 'the pin binds the exported bytes');
+    assert.equal(proof.source_commit, pinText.match(/^- Template commit: ([0-9a-f]+)$/m)?.[1]);
+    assert.equal(proof.source_ledger_sha256, createHash('sha256').update(ledgerBytes).digest('hex'));
+    assert.deepEqual(proof.required_citations['.aai/VALIDATION.prompt.md'], decisionKeys);
+    assert.deepEqual(proof.records.map((record) => `${record.ref_id}:${record.ts.slice(0, 10)}`), decisionKeys);
+    assert.ok(proof.records.every((record) => record.type === 'hitl_decision' && record.owner_signoff === true));
+    const comparableTarget = { ...mod.tgt, [pin]: mod.tgt[pin].replace(pinLine, '') };
+    delete comparableTarget[CITATION_PROOF];
+    assert.deepEqual(corpusStreams({ ...mod, tgt: comparableTarget }, BASH_KEYS), corpusStreams(ref, BASH_KEYS));
+  },
   K17(ref, mod) {
     const gone = ['ai', 'scripts', 'docs/workflow', 'PLAYBOOK.md', 'docs/ai/LOCKS.md', 'docs/knowledge/PATTERNS_UNIVERSAL.md'];
     assert.ok(stepOf(ref).stdout.includes('  MIGRATE removed legacy: ai/\n') && stepOf(ref).stdout.includes('  Legacy paths migrated to .aai/ structure.\n'), 'the bash twin migrates');
