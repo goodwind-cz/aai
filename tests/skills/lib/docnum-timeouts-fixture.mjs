@@ -43,8 +43,45 @@ function configure(rules=[], azure=false, extra={}) {
  fs.writeFileSync(path.join(repo,'docs/ai/pr-config.yaml'),`platform: ${azure?'azure':'github'}\n`);
 }
 function refs(){return git('--git-dir',bare,'for-each-ref','--format=%(refname) %(objectname)','refs/aai/docnums');}
+const pushTimings = path.join(repo, 'push-timings.jsonl');
+// The allocator process owns this timer. A timed-out Git shim is killed before
+// it could log completion, and the next Git invocation may start much later.
+function measurePushCalls() {
+ fs.writeFileSync(pushTimings, '');
+ return `
+import fs from 'node:fs';
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+import { performance } from 'node:perf_hooks';
+const execute = childProcess.execFileSync;
+childProcess.execFileSync = (file, args, options) => {
+ if (file !== 'git' || args[0] !== 'push') return execute(file, args, options);
+ const start = performance.now();
+ try {
+  return execute(file, args, options);
+ } finally {
+  const elapsed = performance.now() - start;
+  fs.appendFileSync(${JSON.stringify(pushTimings)}, JSON.stringify({refspec: args.at(-1), elapsed}) + '\\n');
+ }
+};
+syncBuiltinESMExports();
+`;
+}
+function assertAzurePushDeadline(ref, release = false) {
+ const calls = fs.readFileSync(pushTimings, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
+ const matching = calls.filter(({refspec}) => refspec.endsWith(':'+ref) && refspec.startsWith(':') === release);
+ const label = `Azure ${release ? 'release' : 'claim'} ${ref}`;
+ assert.equal(matching.length, 1, `${label}: measured exactly one push`);
+ const [{elapsed}] = matching;
+ console.log(JSON.stringify({op: label, elapsed: Math.round(elapsed)}));
+ assert.ok(elapsed <= 2000, `${label} exceeded 2000 ms`);
+}
 function run(members=['FAMA'], cap=3, remote='origin') {
- const code=`import {reserveAtomic} from './.aai/scripts/allocate-doc-number.mjs'; console.log(JSON.stringify(reserveAtomic(process.cwd(),${JSON.stringify(remote)},${JSON.stringify(members.map(prefix=>({prefix,width:4})))},1,${cap})));`;
+ const memberConfig = members.map(prefix => ({prefix, width: 4}));
+ const code = `${id === '004' ? measurePushCalls() : ''}
+const {reserveAtomic} = await import('./.aai/scripts/allocate-doc-number.mjs');
+console.log(JSON.stringify(reserveAtomic(process.cwd(), ${JSON.stringify(remote)}, ${JSON.stringify(memberConfig)}, 1, ${cap})));
+`;
  const start=Date.now();
  const r=spawnSync(process.execPath,['--input-type=module','-e',code],{cwd:repo,encoding:'utf8',env:{...process.env,PATH:`${bin}:${process.env.PATH}`,AAI_DOCNUM_NETWORK_TIMEOUT_MS:'500'}});
  assert.equal(r.status,0,r.stderr); const out=JSON.parse(r.stdout.trim());
@@ -109,8 +146,20 @@ if(id==='001'){
   assert.match(r.stderr,/30000/,'invalid timeout warns and names fallback');
  }
 }else if(id==='004'){
- for(const target of [a,b]){configure([{...rule('stall',target),partial:true}],true);const start=Date.now();const r=run(['FAMA','FAMB']);provisional(r);assert.match(r.error,/timed out after 500 ms/);assert.doesNotMatch(r.error,/secret/);assert.ok(Date.now()-start<2000,'Azure claim deadline');clean();}
- configure([rule('fail',b),rule('stall',a,true)],true);const start=Date.now();const r=run(['FAMA','FAMB']);provisional(r);assert.match(r.error,/could not release.*FAMA/);assert.ok(Date.now()-start<2000,'Azure release deadline');
+ for (const target of [a, b]) {
+  configure([{...rule('stall', target), partial: true}], true);
+  const result = run(['FAMA', 'FAMB']);
+  provisional(result);
+  assert.match(result.error, /timed out after 500 ms/);
+  assert.doesNotMatch(result.error, /secret/);
+  assertAzurePushDeadline(target);
+  clean();
+ }
+ configure([rule('fail', b), rule('stall', a, true)], true);
+ const result = run(['FAMA', 'FAMB']);
+ provisional(result);
+ assert.match(result.error, /could not release.*FAMA.*timed out after 500 ms/);
+ assertAzurePushDeadline(a, true);
 }else if(id==='005'){
  configure([{...rule('land'),partial:true}]);assert.equal(run().ok,true);assert.equal(pushes().length,1);assert.ok(refs().includes(a));
  const second=secondPushRemote(); clean(); configure(); stallReceiver(second);

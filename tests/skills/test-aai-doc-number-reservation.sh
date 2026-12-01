@@ -1460,7 +1460,7 @@ EOF
 run_timeout_case() {
   local d
   d="$(mk_repo "timeout-$1")"
-  node "$PROJECT_ROOT/tests/skills/lib/docnum-timeouts.test.mjs" "$PROJECT_ROOT" "$d" "$TEST_DIR/origin-timeout-$1.git" "$1" || log_fail "TEST-$1 recovery fixture failed"
+  node "$PROJECT_ROOT/tests/skills/lib/docnum-timeouts-fixture.mjs" "$PROJECT_ROOT" "$d" "$TEST_DIR/origin-timeout-$1.git" "$1" || log_fail "TEST-$1 recovery fixture failed"
 }
 test_201_singleton_non_atomic() {
   test_timeout_001
