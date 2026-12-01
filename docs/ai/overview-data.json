@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T12:39:28.714Z",
+  "generatedAt": "2026-12-01T13:04:38.877Z",
   "project": "aai",
   "counts": {
     "delivered": 396,
@@ -102,7 +102,7 @@
       "token_total": 57508569,
       "spec": "docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-docnum-reservation-timeouts-20261201-130059.md"
     },
     {
       "ref": "defer-stale-backlog-drafts",
@@ -5277,7 +5277,7 @@
           "token_total": 57508569,
           "spec": "docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-docnum-reservation-timeouts-20261201-130059.md"
         }
       ]
     },

@@ -26,6 +26,8 @@ security_relevant: true
 
 # Code review — PR #607 deadline test and fixture routing
 
+[Full allocator code review](review-20261201-123526.md)
+
 Scope: the three-file working-tree diff from `HEAD` (`80fa1054`) at review time. Frozen spec: `docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md`. This is a response to an external TEST-004 timing finding and a Node 22 CI discovery failure. The dispatch described the proposed timing approach; I inspected the complete diff and checked its behavior independently. The earlier product implementation and the other spec controls are unchanged from the prior passing review `docs/ai/reviews/review-20261201-123526.md`.
 
 ## Spec compliance
