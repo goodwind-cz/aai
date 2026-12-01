@@ -1695,6 +1695,14 @@ test_696_synced_decision_citations() {
   run_canon_check "$d" --section decision_citations
   expect_rc 9 "TEST-696 copied source placeholder cannot make an installation native"
   assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the copied placeholder refusal must be named"
+
+  git -C "$d" init -q
+  git -C "$d" remote add origin https://example.invalid/downstream/project.git
+  git -C "$d" add -f -- .aai/system/AAI_PIN.md
+  git -C "$d" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'Track copied template pin'
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 unrelated downstream HEAD cannot claim native authority"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 wrong native repository refusal must be named"
   local profiles="$d/.aai/system/PROFILES.yaml"
   mv "$profiles" "$TEST_DIR/t696-profiles.yaml"
   rm "$pin"
@@ -1704,6 +1712,17 @@ test_696_synced_decision_citations() {
   mv "$TEST_DIR/t696-profiles.yaml" "$profiles"
   mv "$TEST_DIR/t696-pin.md" "$pin"
   cp "$TEST_DIR/t696-receipt.json" "$receipt"
+
+  local prompt="$d/.aai/VALIDATION.prompt.md"
+  mv "$prompt" "$TEST_DIR/t696-validation.md"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 absent citation-bearing prompt"
+  assert_payload_contains "$(cat "$CANON_ERR")" ".aai/VALIDATION.prompt.md" "TEST-696 missing required prompt must be named"
+  sed '/owner decision review-round-cap/d' "$TEST_DIR/t696-validation.md" > "$prompt"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 absent decision citation in a present prompt"
+  assert_payload_contains "$(cat "$CANON_ERR")" "ref=review-round-cap" "TEST-696 absent required citation must be named"
+  mv "$TEST_DIR/t696-validation.md" "$prompt"
 
   printf '%s\n' 'owner decision missing-upstream-decision, 2099-01-02' >> "$d/.aai/VALIDATION.prompt.md"
   printf '%s\n' '{"ts":"2099-01-02T00:00:00Z","type":"hitl_decision","ref_id":"missing-upstream-decision","owner_signoff":true}' >> "$d/docs/ai/decisions.jsonl"

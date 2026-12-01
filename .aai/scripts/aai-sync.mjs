@@ -34,7 +34,7 @@ import { resolveFromBase } from './lib/resolve-base.mjs';
 import { sameFile } from './lib/resolve-base.mjs';
 import { reconcileGitignore } from './lib/gitignore-block.mjs';
 import { mergeHooksJson, formatSummary, formatConflicts, formatSnapshotError } from './lib/merge-hooks-json.mjs';
-import { buildCitationProof, CITATION_PROOF, digest as citationDigest, PROOF_PIN_FIELD,
+import { buildCitationProof, citationKey, CITATION_PROOF, digest as citationDigest, findCitations, PROOF_PIN_FIELD,
   SOURCE_LEDGER, UPSTREAM_PROMPT } from './lib/owner-decision-citations.mjs';
 
 const EXIT_FAIL = 1;
@@ -1167,7 +1167,7 @@ function stepReport(ctx, io, profile) {
   const env = io.env ?? process.env;
   const git = (args, opts) => gitOut(io.spawn, env, src, args, opts);
   const sourceCommit = git(['rev-parse', 'HEAD']) || 'UNKNOWN';
-  const proof = sourceCommit === 'UNKNOWN' ? null : captureCitationProof(git, sourceCommit);
+  const proof = sourceCommit === 'UNKNOWN' ? null : captureCitationProof(git, sourceCommit, profile === 'core' ? ctx.coreSet : null);
   makeDir(roots, path.join(roots.target, '.aai', 'system'));
   if (proof !== null) writeManaged(roots, path.join(roots.target, CITATION_PROOF), proof);
   writeManaged(roots, path.join(roots.target, '.aai', 'system', 'AAI_PIN.md'), renderPin({
@@ -1178,17 +1178,28 @@ function stepReport(ctx, io, profile) {
 
 // Read the committed source, so a dirty decision ledger in the sync checkout
 // cannot become authorization in another project.
-function captureCitationProof(git, commit) {
+function captureCitationProof(git, commit, coreSet) {
   const ledgerRef = `${commit}:${SOURCE_LEDGER}`;
   const ledgerBlob = git(['rev-parse', '--verify', ledgerRef]);
   if (!ledgerBlob) return null;
   const ledger = git(['show', ledgerRef], { raw: true, maxBuffer: 16 * 1024 * 1024 });
   if (!ledger) return null;
-  const prompts = git(['ls-tree', '-r', '--name-only', commit, '--', '.aai'])
-    .split('\n').filter((file) => UPSTREAM_PROMPT.test(file));
-  const citationLines = git(['grep', '-h', '-E', 'owner decision [a-z][a-z0-9-]*, [0-9]{4}-[0-9]{2}-[0-9]{2}',
-    commit, '--', '.aai/*.prompt.md']);
-  return buildCitationProof({ commit, ledgerBlob, ledger, prompts, citationLines });
+  const prompts = git(['ls-tree', '-r', '-z', '--name-only', commit, '--', '.aai'], { raw: true })
+    .split('\0').filter((file) => UPSTREAM_PROMPT.test(file) && (!coreSet || coreSet.has(file)));
+  if (!prompts.length) return null;
+  const search = 'owner decision [a-z][a-z0-9-]*, [0-9]{4}-[0-9]{2}-[0-9]{2}';
+  const lines = git(['--literal-pathspecs', 'grep', '-z', '-E', search, commit, '--', ...prompts], { raw: true });
+  const matchesByPrompt = new Map();
+  for (const line of lines.split('\n')) {
+    const separator = line.indexOf('\0');
+    if (separator < 0) continue;
+    const file = line.slice(commit.length + 1, separator);
+    if (!matchesByPrompt.has(file)) matchesByPrompt.set(file, new Set());
+    for (const { refId, date } of findCitations(line.slice(separator + 1))) {
+      matchesByPrompt.get(file).add(citationKey(refId, date));
+    }
+  }
+  return buildCitationProof({ commit, ledgerBlob, ledger, prompts, matchesByPrompt });
 }
 
 // --- run -----------------------------------------------------------------------------------------------------------

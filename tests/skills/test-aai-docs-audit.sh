@@ -5025,7 +5025,7 @@ test_false_open() {
   log_info "Test: pending obligations explain partial delivery without hiding genuine false-open drift..."
   local d id file pending review reason requirement rel verdict rc failures=0
   d="$(setup_fo_repo pending-delivery)"
-  for id in valid malformed missing-reason missing-review invalid-review full unknown-ref whole legacy close flush older-reopen newer-reopen child-reopen overdue; do
+  for id in valid malformed missing-reason missing-review invalid-review full unknown-ref whole legacy close flush older-reopen newer-reopen progressed-reopen child-reopen overdue; do
     file="SPEC-DRAFT-pending-$id"
     pending=blocked
     review=2099-12-11
@@ -5096,6 +5096,8 @@ writeFileSync(process.argv[2], [
   ac('pending-unknown-ref/Spec-AC-010'), ac('pending-whole'),
   close('pending-close'), close('pending-older-reopen'), reopen(1, 'pending-older-reopen'),
   close('pending-newer-reopen'), reopen(3, 'pending-newer-reopen'),
+  close('pending-progressed-reopen'), record(3, 'doc_lifecycle', 'pending-progressed-reopen', { from: 'done', to: 'draft' }),
+  record(4, 'doc_lifecycle', 'pending-progressed-reopen', { from: 'draft', to: 'implementing' }),
   close('pending-child-reopen'), reopen(3, 'pending-child-reopen/Spec-AC-01'),
 ].map(row => JSON.stringify(row)).join('\n') + '\n');
 JS
@@ -5104,7 +5106,7 @@ JS
   (cd "$d" && node .aai/scripts/docs-audit.mjs --no-event --list > audit.log)
   assert_fo_control_flagged "$d/audit.log"
   extract_section_h3 "$d/audit.log" "### Drift report" > "$d/drift-sec.txt"
-  for id in valid legacy newer-reopen overdue; do
+  for id in valid legacy newer-reopen progressed-reopen overdue; do
     if grep -Fq "| pending-$id |" "$d/drift-sec.txt"; then
       printf 'Unexpected false-open finding: %s\n' "$id" >&2
       failures=$((failures + 1))

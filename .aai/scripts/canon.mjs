@@ -60,6 +60,10 @@ import { citationKey, findCitations, installedDecisions, projectDecisions } from
 
 const ROOT = process.cwd();
 const DEFAULT_MANIFEST = '.aai/system/CANON.yaml';
+// This upstream commit introduced the canonical prompt with both cited
+// owner decisions. A downstream Git commit copying the placeholder does
+// not make its project ledger a canonical source.
+const NATIVE_CITATION_ANCESTOR = 'fea2855598088b11ff32fd0137035ff17d0d8a2a';
 
 // Section marker frame (Spec-AC-01 Verification: `grep -n '^<<<AAI-CANON-SECTION '`
 // extracts the id sequence — this exact literal, anchored at line start, is
@@ -863,22 +867,28 @@ async function checkValidationWaiver(root, manifest) {
 async function checkDecisionCitations(root) {
   const local = projectDecisions(root);
   const installed = installedDecisions(root, (file) => {
-    try { return gitOut(root, ['show', `HEAD:${file}`]); }
+    try {
+      gitOut(root, ['merge-base', '--is-ancestor', NATIVE_CITATION_ANCESTOR, 'HEAD']);
+      return gitOut(root, ['show', `HEAD:${file}`]);
+    }
     catch { return ''; }
   });
   const promptFiles = collectCorpusFiles(root, ['.aai/*.prompt.md']);
   const violations = [];
+  const missing = new Map((installed?.required ?? []).map(([file, keys]) => [file, new Set(keys)]));
   let resolved = 0;
   for (const relPath of promptFiles) {
     let content;
     try { content = fs.readFileSync(path.resolve(root, relPath), 'utf8'); } catch { continue; }
     const records = installed?.prompts?.has(relPath) ? installed.decisions : local;
     for (const { line, refId, date } of findCitations(content)) {
-      if (!installed?.error && records.has(citationKey(refId, date))) resolved += 1;
+      const key = citationKey(refId, date);
+      missing.get(relPath)?.delete(key);
+      if (!installed?.error && records.has(key)) resolved += 1;
       else violations.push({ path: relPath, line, refId, date });
     }
   }
-  return { resolved, violations, sourceError: installed?.error };
+  return { resolved, violations, missing, sourceError: installed?.error };
 }
 
 function parseCheckArgs(argv) {
@@ -925,6 +935,13 @@ async function runCheck(argv) {
       if (r.sourceError) {
         refused = true;
         process.stderr.write(`citation-source-unavailable: ${r.sourceError}\n`);
+      }
+      for (const [file, keys] of r.missing) {
+        for (const key of keys) {
+          refused = true;
+          const [refId, date] = key.split(':');
+          process.stderr.write(`required source citation missing: ${file} ref=${refId} date=${date}\n`);
+        }
       }
       for (const v of r.violations) {
         refused = true;

@@ -720,8 +720,12 @@ function falseOpenEvidence(root, doc, events, local, classifyParentCommits) {
   // Ignore AC-row lifecycle entries and open-to-open transitions as reopen
   // evidence. An undated ledger entry cannot be proven older than the reopen.
   if (reasons.length) {
-    const lifecycle = events.filter(e => e.event === 'doc_lifecycle'
-      && idCandidates.includes(e.ref) && Number.isFinite(Date.parse(e.ts)));
+    const lifecycle = events.filter(e => {
+      if (e.event !== 'doc_lifecycle' || !idCandidates.includes(e.ref) || !Number.isFinite(Date.parse(e.ts))) return false;
+      const from = String(e.payload?.from ?? '').toLowerCase();
+      const to = String(e.payload?.to ?? '').toLowerCase();
+      return !(FALSE_OPEN_STATUSES.has(from) && FALSE_OPEN_STATUSES.has(to));
+    });
     const latest = lifecycle.reduce((a, b) => !a || Date.parse(b.ts) > Date.parse(a.ts) ? b : a, null);
     const to = String(latest?.payload?.to ?? '').toLowerCase();
     const from = String(latest?.payload?.from ?? '').toLowerCase();

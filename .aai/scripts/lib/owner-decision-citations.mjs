@@ -9,6 +9,7 @@ export const UPSTREAM_PROMPT = /^\.aai\/[^/]+\.prompt\.md$/;
 const CITATION = /owner decision ([a-z][a-z0-9-]*), (\d{4}-\d{2}-\d{2})/g;
 const GIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const SHA256 = /^[0-9a-f]{64}$/;
+const CITATION_KEY = /^[a-z][a-z0-9-]*:\d{4}-\d{2}-\d{2}$/;
 const MAX_PROOF_BYTES = 128 * 1024;
 
 export function digest(data) {
@@ -53,10 +54,13 @@ export function projectDecisions(root) {
   catch { return new Map(); }
 }
 
-export function buildCitationProof({ commit, ledgerBlob, ledger, prompts, citationLines }) {
+export function buildCitationProof({ commit, ledgerBlob, ledger, prompts, matchesByPrompt }) {
   if (!GIT_ID.test(commit) || !GIT_ID.test(ledgerBlob) || !prompts.length) return null;
   const decisions = signedDecisions(ledger);
-  const cited = new Set(findCitations(citationLines).map(({ refId, date }) => citationKey(refId, date)));
+  const required = Object.fromEntries([...matchesByPrompt.keys()].sort().map((file) => [
+    file, [...matchesByPrompt.get(file)].sort(),
+  ]));
+  const cited = new Set(Object.values(required).flat());
   const records = [...cited].sort().map((key) => decisions.get(key)).filter(Boolean);
   const proof = {
     schema_version: 1,
@@ -64,6 +68,7 @@ export function buildCitationProof({ commit, ledgerBlob, ledger, prompts, citati
     source_ledger_blob: ledgerBlob,
     source_ledger_sha256: digest(ledger),
     prompts: [...new Set(prompts)].sort(),
+    required_citations: required,
     records,
   };
   const bytes = `${JSON.stringify(proof, null, 2)}\n`;
@@ -110,12 +115,19 @@ export function installedDecisions(root, readCommittedFile) {
   if (proof?.schema_version !== 1 || proof.source_commit !== commit || !GIT_ID.test(proof.source_ledger_blob)
       || !SHA256.test(proof.source_ledger_sha256) || !Array.isArray(proof.prompts) || !proof.prompts.length
       || !proof.prompts.every((item) => typeof item === 'string' && UPSTREAM_PROMPT.test(item))
-      || !Array.isArray(proof.records)) {
+      || !proof.required_citations || typeof proof.required_citations !== 'object'
+      || Array.isArray(proof.required_citations) || !Array.isArray(proof.records)) {
     return { error: 'citation export does not match the installed AAI version or format' };
   }
   const keys = proof.records.map(decisionKey);
   if (keys.some((key) => key === null) || new Set(keys).size !== keys.length) {
     return { error: 'citation export has unsigned, invalid, or duplicate decisions' };
   }
-  return { prompts: new Set(proof.prompts), decisions: new Set(keys) };
+  const prompts = new Set(proof.prompts);
+  const required = Object.entries(proof.required_citations);
+  if (required.some(([file, entries]) => !prompts.has(file) || !Array.isArray(entries)
+      || !entries.length || entries.some((key) => typeof key !== 'string' || !CITATION_KEY.test(key)))) {
+    return { error: 'citation export has invalid required prompt bindings' };
+  }
+  return { prompts, decisions: new Set(keys), required };
 }
