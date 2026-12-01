@@ -3112,32 +3112,35 @@ function moduleRefused(mod, id, text) {
 }
 
 // The asserted divergences of the bash side: each compares both sides to the expected values of the DR it names.
+function assertCheckoutCitationParity(ref, mod) {
+  // The frozen twin predates the citation export. Check the new files
+  // explicitly, then compare the remaining installation surfaces as before.
+  assert.equal(ref.tgt[CITATION_PROOF], undefined);
+  const bytesOf = (entry) => {
+    assert.match(entry ?? '', /^file:\d+:/);
+    return Buffer.from(entry.replace(/^file:\d+:/, ''), 'latin1');
+  };
+  const proofBytes = bytesOf(mod.tgt[CITATION_PROOF]);
+  const proof = JSON.parse(proofBytes.toString('utf8'));
+  const ledgerBytes = bytesOf(mod.src[SOURCE_LEDGER]);
+  const pin = '.aai/system/AAI_PIN.md';
+  const pinText = bytesOf(mod.tgt[pin]).toString('utf8');
+  const decisionKeys = ['review-round-cap:2026-09-05', 'wave-2-roadmap:2026-09-12'];
+  const pinLine = `${PROOF_PIN_FIELD}${createHash('sha256').update(proofBytes).digest('hex')}\n`;
+  assert.ok(pinText.includes(pinLine), 'the pin binds the exported bytes');
+  assert.equal(proof.source_commit, pinText.match(/^- Template commit: ([0-9a-f]+)$/m)?.[1]);
+  assert.equal(proof.source_ledger_sha256, createHash('sha256').update(ledgerBytes).digest('hex'));
+  assert.deepEqual(proof.required_citations['.aai/VALIDATION.prompt.md'], decisionKeys);
+  assert.deepEqual(proof.records.map((record) => `${record.ref_id}:${record.ts.slice(0, 10)}`), decisionKeys);
+  assert.ok(proof.records.every((record) => record.type === 'hitl_decision' && record.owner_signoff === true));
+  const comparableTarget = { ...mod.tgt, [pin]: mod.tgt[pin].replace(pinLine, '') };
+  delete comparableTarget[CITATION_PROOF];
+  assert.deepEqual(corpusStreams({ ...mod, tgt: comparableTarget }, BASH_KEYS), corpusStreams(ref, BASH_KEYS));
+}
+
 const BASH_ASSERTED = {
-  KR1(ref, mod) {
-    // The frozen twin predates the citation export. Check the new files
-    // explicitly, then compare the remaining installation surfaces as before.
-    assert.equal(ref.tgt[CITATION_PROOF], undefined);
-    const bytesOf = (entry) => {
-      assert.match(entry ?? '', /^file:\d+:/);
-      return Buffer.from(entry.replace(/^file:\d+:/, ''), 'latin1');
-    };
-    const proofBytes = bytesOf(mod.tgt[CITATION_PROOF]);
-    const proof = JSON.parse(proofBytes.toString('utf8'));
-    const ledgerBytes = bytesOf(mod.src[SOURCE_LEDGER]);
-    const pin = '.aai/system/AAI_PIN.md';
-    const pinText = bytesOf(mod.tgt[pin]).toString('utf8');
-    const decisionKeys = ['review-round-cap:2026-09-05', 'wave-2-roadmap:2026-09-12'];
-    const pinLine = `${PROOF_PIN_FIELD}${createHash('sha256').update(proofBytes).digest('hex')}\n`;
-    assert.ok(pinText.includes(pinLine), 'the pin binds the exported bytes');
-    assert.equal(proof.source_commit, pinText.match(/^- Template commit: ([0-9a-f]+)$/m)?.[1]);
-    assert.equal(proof.source_ledger_sha256, createHash('sha256').update(ledgerBytes).digest('hex'));
-    assert.deepEqual(proof.required_citations['.aai/VALIDATION.prompt.md'], decisionKeys);
-    assert.deepEqual(proof.records.map((record) => `${record.ref_id}:${record.ts.slice(0, 10)}`), decisionKeys);
-    assert.ok(proof.records.every((record) => record.type === 'hitl_decision' && record.owner_signoff === true));
-    const comparableTarget = { ...mod.tgt, [pin]: mod.tgt[pin].replace(pinLine, '') };
-    delete comparableTarget[CITATION_PROOF];
-    assert.deepEqual(corpusStreams({ ...mod, tgt: comparableTarget }, BASH_KEYS), corpusStreams(ref, BASH_KEYS));
-  },
+  KR1: assertCheckoutCitationParity,
+  KR2: assertCheckoutCitationParity,
   K17(ref, mod) {
     const gone = ['ai', 'scripts', 'docs/workflow', 'PLAYBOOK.md', 'docs/ai/LOCKS.md', 'docs/knowledge/PATTERNS_UNIVERSAL.md'];
     assert.ok(stepOf(ref).stdout.includes('  MIGRATE removed legacy: ai/\n') && stepOf(ref).stdout.includes('  Legacy paths migrated to .aai/ structure.\n'), 'the bash twin migrates');
