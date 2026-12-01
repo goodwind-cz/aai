@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: audit partial delivery and retain upstream decision citations
+
+- Documentation audits recognize explicitly pending obligations on partially delivered work and still report genuine false-open drift and overdue reviews.
+- Synced installations resolve required owner-decision citations against their pinned upstream ledger. Missing or altered proof is refused, and native shallow checkouts can verify the signed decisions from their committed sources.
+
 ## [unreleased] — fix: document checks handle backlog aging and deferral
 
 - Live repository tests still detect documentation drift when backlog drafts age past the review threshold. With `--stale-open-advisory`, the docs audit reports those drafts separately from its verdict. The default audit still includes them in triage.
