@@ -545,16 +545,16 @@ function deliveryCommitsForId(root, id) {
   const out = git(root, `log --grep="${id}" --format=%H%x1f%s`);
   if (!out) return [];
   const re = idMentionRegex(id);
-  const hashes = [];
+  const commits = [];
   for (const line of out.split('\n')) {
     if (!line) continue;
     const sep = line.indexOf('\x1f');
     if (sep < 0) continue;
     const hash = line.slice(0, sep);
     const subject = line.slice(sep + 1);
-    if (DELIVERY_SUBJECT_RE.test(subject) && re.test(subject)) hashes.push(hash);
+    if (DELIVERY_SUBJECT_RE.test(subject) && re.test(subject)) commits.push([hash, subject]);
   }
-  return hashes;
+  return commits;
 }
 
 // Date-only summaries represent the end of their day for supersession;
@@ -611,161 +611,136 @@ export function acTableDeliverySignal(root, ac, content = null) {
   };
 }
 
-// CHANGE-0027 / SPEC-0039 — D2's three delivery-evidence signals for one
-// eligible open doc. Returns { evidenced, reasons }; reasons names every
-// signal that actually fired (D10) — never fabricated, never silent.
-function falseOpenEvidence(root, doc, events) {
+function pendingAcProof(doc, ac, content, extraMethods) {
+  const none = { rowIds: new Set(), pending: [] };
+  const table = ac.hasGate || !isLeanCeremonyLevel(doc.fm?.ceremony_level) ? ac : parseLeanAcTable(content);
+  if (!table.rows.length || unparseableAcIds(table).length || doc.nearMiss.length) return none;
+  const rowIds = new Set(table.declaredIds);
+  if (rowIds.size !== table.rows.length) return none;
+
+  const pending = [];
+  for (const row of table.rows) {
+    const id = row['Spec-AC'].match(/^(Spec-AC-\d+)\b/)?.[1];
+    const { status, canonical } = normalizeAcStatus(row['Status']);
+    const reviewBy = row['Review-By'];
+    const review = parseReviewBy(reviewBy, extraMethods);
+    if (!rowIds.has(id) || !canonical || review.kind === 'invalid') return none;
+    if (status !== 'blocked' && status !== 'deferred') continue;
+    const reason = String(row['Notes'] ?? '').trim();
+    const reasonText = reason.replace(/^[\s`*_]+|[\s`*_.!?]+$/g, '');
+    if (review.kind === 'none' || !/\p{L}/u.test(reasonText)
+      || /^(?:tbd|todo|n\/a|none|pending|blocked|deferred|unknown)$/i.test(reasonText)) return none;
+    pending.push({ ref: `${doc.id}/${id}`, status, reason, reviewBy });
+  }
+  return { rowIds, pending };
+}
+
+// A parent subject is partial only when it names a uniquely resolved,
+// requirement-linked spec with its own verified pending obligations.
+function parentPartialDelivery(doc, commits, entries, extraMethods) {
+  const parentRefs = [doc.id, doc.fileId, doc.rel].filter(Boolean);
+  const hashes = new Set();
+  const pending = [];
+  for (const spec of entries) {
+    if (docTypeOf(spec.fm) !== 'spec' || !spec.fmId
+      || !FALSE_OPEN_STATUSES.has(String(spec.fm.status).toLowerCase())
+      || !asList(spec.fm.links?.requirement).some(ref => parentRefs.includes(ref.replace(/^\.\//, '')))) continue;
+    const refs = [...new Set([spec.fmId, ...spec.fileIds].filter(Boolean))]
+      .filter(ref => {
+        const { matches } = matchDocId(entries, ref);
+        return matches.length === 1 && matches[0] === spec;
+      }).map(idMentionRegex);
+    const mentioned = [...commits].filter(([, subject]) => refs.some(re => re.test(subject)));
+    if (!mentioned.length) continue;
+    const ac = parseAcTable(spec.content);
+    const nearMiss = detectNearMissAcTable(spec.content).warnings;
+    const proof = pendingAcProof({ id: spec.fmId, fm: spec.fm, nearMiss }, ac, spec.content, extraMethods);
+    if (!proof.pending.length) continue;
+    pending.push(...proof.pending);
+    for (const [hash] of mentioned) hashes.add(hash);
+  }
+  return { hashes, pending };
+}
+
+// Classify the existing evidence signals before deciding whether any attest
+// whole-item delivery. Keep partial evidence visible without feeding drift.
+function falseOpenEvidence(root, doc, events, local, classifyParentCommits) {
   const reasons = [];
-  let evidenced = false;
-
-  // D2(a)/D3/D4 — delivery commit(s) mentioning the id or numbered fileId,
-  // excluding the doc's own add-commit(s). Hoisted to function scope so #134
-  // supersession can read these commits' committer dates for deliveryTs.
+  const partial = [];
+  const pending = [...local.pending];
   const idCandidates = [...new Set([doc.id, doc.fileId].filter(Boolean))];
-  const deliveryHashes = new Set();
-  if (idCandidates.length) {
-    const addCommits = addCommitHashes(root, doc.rel);
-    for (const idc of idCandidates) {
-      for (const hash of deliveryCommitsForId(root, idc)) {
-        if (!addCommits.has(hash)) deliveryHashes.add(hash);
-      }
-    }
-    if (deliveryHashes.size) {
-      evidenced = true;
-      const shortHashes = [...deliveryHashes].slice(0, 3).map(h => h.slice(0, 7));
-      reasons.push(`delivery commit(s) ${shortHashes.join(', ')} mention ${doc.id}`);
+  const idRef = (ref, cand) => ref === cand || String(ref).startsWith(cand + '/');
+
+  const commits = new Map();
+  const addCommits = addCommitHashes(root, doc.rel);
+  for (const id of idCandidates) {
+    for (const [hash, subject] of deliveryCommitsForId(root, id)) {
+      if (!addCommits.has(hash)) commits.set(hash, subject);
     }
   }
+  const parent = commits.size ? classifyParentCommits(commits) : null;
+  if (parent) pending.push(...parent.pending);
+  const partialHashes = local.pending.length ? new Set(commits.keys()) : parent?.hashes ?? new Set();
+  const deliveryHashes = [...commits.keys()].filter(hash => !partialHashes.has(hash));
+  const commitReason = hashes => {
+    const shortHashes = [...hashes].slice(0, 3).map(h => h.slice(0, 7));
+    return `delivery commit(s) ${shortHashes.join(', ')} mention ${doc.id}`;
+  };
+  if (partialHashes.size) partial.push(commitReason(partialHashes));
+  if (deliveryHashes.length) reasons.push(commitReason(deliveryHashes));
 
-  // D2(b) v2 — ac_evidence event, same roll-up boundary as probable-false-done
-  // (CHANGE-0002 D11): ref equal to a candidate, or ref.startsWith(cand + '/').
-  const idRef = (ref, cand) => String(ref) === cand || String(ref).startsWith(cand + '/');
-  // Arm A (v1, preserved verbatim): ref matches doc.id — unconditional.
-  const armA = events.some(e => e.event === 'ac_evidence' && idRef(e.ref, doc.id));
-  // Arm B (NEW, D3): ref matches doc.fileId under the same boundary,
-  // applicable only when fileId is set and differs from id (e.g. a numbered
-  // filename whose frontmatter still carries a different slug id). Gated by
-  // a structural in-flight discriminator: payload.commit's trimmed WHOLE
-  // value must be hash-shaped — excludes validation-window re-verification
-  // sentences and evidence-only payloads regardless of future wording.
-  const armB = !!doc.fileId && doc.fileId !== doc.id && events.some(e => {
-    if (e.event !== 'ac_evidence' || !idRef(e.ref, doc.fileId)) return false;
-    const commit = e.payload?.commit;
-    return typeof commit === 'string' && PLAUSIBLE_HASH_RE.test(commit.trim());
-  });
-  if (armA || armB) {
-    evidenced = true;
-    reasons.push('ac_evidence event');
-  }
+  // Preserve the legacy numbered-ref hash discriminator. A row is partial
+  // only at the exact id/Spec-AC boundary and only when that row parsed.
+  const acEvents = events.filter(e => e.event === 'ac_evidence' && (idRef(e.ref, doc.id)
+    || (doc.fileId && doc.fileId !== doc.id && idRef(e.ref, doc.fileId)
+      && typeof e.payload?.commit === 'string' && PLAUSIBLE_HASH_RE.test(e.payload.commit.trim()))));
+  const rowEvents = new Set(acEvents.filter(e => local.pending.length && idCandidates.some(id =>
+    String(e.ref).startsWith(id + '/') && local.rowIds.has(String(e.ref).slice(id.length + 1)))));
+  const deliveryEvents = acEvents.filter(e => !rowEvents.has(e));
+  if (rowEvents.size) partial.push('ac_evidence event(s) for ' + [...new Set([...rowEvents].map(e => e.ref))].join(', '));
+  if (deliveryEvents.length) reasons.push('ac_evidence event');
 
-  // Arm C (NEW, D3) — work_item_closed event matching EITHER id candidate,
-  // unconditional: it is emitted only by the close ceremony/flush, never
-  // during validation, so its presence against a still-open doc is
-  // definitionally false-open drift.
-  if (events.some(e => e.event === 'work_item_closed' && idCandidates.some(c => idRef(e.ref, c)))) {
-    evidenced = true;
-    reasons.push('work_item_closed event');
-  }
+  const closeEvents = events.filter(e => e.event === 'work_item_closed' && idCandidates.some(id => idRef(e.ref, id)));
+  if (closeEvents.length) reasons.push('work_item_closed event');
+  deliveryEvents.push(...closeEvents);
 
-  // D2(c) v2 — fully terminal canonical AC Status table, every done row
-  // evidenced. Corroboration: a done row's Evidence pointing ONLY at this
-  // project's own same-session TDD proof log (docs/ai/tdd/*.log — the
-  // RED/GREEN artifact named in the Evidence contract) proves the tests
-  // passed locally; it does NOT by itself prove the work was DELIVERED.
-  // Without that distinction, D2(c) alone fires on every spec's normal
-  // mid-validation lifecycle state (AC table completed by TDD, doc still
-  // draft/implementing, close ceremony simply not run yet) —
-  // indistinguishable from "delivered and abandoned open" (the incident
-  // class D2(c) exists to catch). At least one done row must therefore cite
-  // something else for the table-alone signal to fire: either the cell has
-  // NO docs/ai/tdd/ mention at all (v1 arm, preserved byte-identically), OR
-  // (NEW) a MIXED cell — TDD log plus other content — still counts when that
-  // other content is a delivery-grade citation (cellHasDeliveryCitation).
-  // rowHasEvidence itself is unchanged (still reused as-is — no parser fork).
-  // The arm's BODY now lives in acTableDeliverySignal above (one definition,
-  // two consumers); this call site keeps the reason string byte-identical.
+  // The pre-handoff check keeps using the unaltered status-table signal.
   if (acTableDeliverySignal(root, doc.ac).fires) {
-    evidenced = true;
-    reasons.push('AC Status table fully terminal with evidence');
+    if (local.pending.length) partial.push('AC Status table has delivery evidence and pending rows');
+    else reasons.push('AC Status table fully terminal with evidence');
   }
 
-  // Arm D (NEW, #133 / D1) — METRICS.jsonl flush record. A work item is written
-  // to docs/ai/METRICS.jsonl only after validation PASS + a satisfied review
-  // gate, so a flush record for this doc proves delivery even when no commit,
-  // event, or AC table names it (the phantom-open flushed-intake case #133
-  // fixes). Match ONLY the frontmatter slug `doc.id`, NEVER the numbered
-  // `fileId`: a METRICS ref_id is the work-item slug (current_focus.ref_id),
-  // which equals the intake doc's frontmatter id under current tooling. (Two
-  // legacy pre-SPEC-0054 ledger rows carry a numbered ref_id instead — both long
-  // since `done`, no live impact — the same dormant class Arm C already accepts;
-  // the slug-only match neither helps nor harms them.) Keying on fileId would
-  // falsely flag a still-draft doc whose numbered FILENAME coincides with some
-  // unrelated numbered STATE ref (SPEC-0054 "Problem #2", asserted by
-  // test-aai-metrics TEST-020). Uses the same idRef roll-up boundary the event
-  // arms use.
-  const metricsFlushes = readMetricsFlushes(root);
-  let metricsFlushDate = '';   // latest matching flush date or UTC timestamp, or ''
-  let metricsFlushHit = false;
-  if (doc.id) {
-    for (const [ref, date] of metricsFlushes) {
-      if (!idRef(ref, doc.id)) continue;
-      metricsFlushHit = true;
-      if (date && date > metricsFlushDate) metricsFlushDate = date;
-    }
-  }
-  if (metricsFlushHit) {
-    evidenced = true;
-    reasons.push('work-item flush record (METRICS.jsonl)');
-  }
+  // Flush records are keyed only by the frontmatter work-item slug.
+  const metricsDates = [...readMetricsFlushes(root)]
+    .filter(([ref]) => doc.id && idRef(ref, doc.id))
+    .map(([, date]) => Date.parse(flushDateToTs(date)));
+  if (metricsDates.length) reasons.push('work-item flush record (METRICS.jsonl)');
 
-  // Supersession (NEW, #134 / D2) — runs LAST, after every arm (incl. Arm D)
-  // has fired, because the existence-only arms above are unordered and a later
-  // deliberate reopen must be able to revoke older delivery evidence. Take the
-  // latest doc_lifecycle event for this doc (same idRef boundary the arms use;
-  // ISO-8601-Z timestamps sort correctly as strings). If it moved the doc to a
-  // still-open status AND is newer than the newest dated delivery-ledger event
-  // (work_item_closed / ac_evidence), the reopen supersedes: suppress the
-  // false-open verdict. Guardrail — an older reopen (predating the delivery
-  // evidence), a latest transition to a terminal status, or no lifecycle event
-  // at all leaves the verdict untouched: a bare frontmatter mismatch never
-  // suppresses a genuine false-open. Trusts ONLY the append-only ledger event.
-  if (evidenced) {
-    const lifecycle = events.filter(e => e.event === 'doc_lifecycle'
-      && e.ts && idCandidates.some(c => idRef(e.ref, c)));
-    if (lifecycle.length) {
-      const latest = lifecycle.reduce((a, b) => (String(b.ts) > String(a.ts) ? b : a));
-      const to = String(latest.payload?.to ?? '').toLowerCase();
-      if (FALSE_OPEN_STATUSES.has(to)) {
-        // Newest DATED delivery signal across every arm that can be timestamped:
-        // a matching work_item_closed / ac_evidence event ts, a delivery-commit
-        // committer date (Arm A), and the METRICS flush date. Folding in ALL of
-        // them (not just events) is the point — a doc whose only proof is a
-        // commit or a flush must still get a real delivery time, or an older/any
-        // reopen would wrongly supersede it. D2(c) AC-status-table evidence is
-        // genuinely un-timestampable and deliberately contributes nothing.
-        let deliveryTs = events
-          .filter(e => (e.event === 'work_item_closed' || e.event === 'ac_evidence')
-            && e.ts && idCandidates.some(c => idRef(e.ref, c)))
-          .reduce((max, e) => (String(e.ts) > max ? String(e.ts) : max), '');
-        for (const hash of deliveryHashes) {
-          const cts = commitDateTs(root, hash);
-          if (cts > deliveryTs) deliveryTs = cts;
-        }
-        const fts = flushDateToTs(metricsFlushDate);   // slug-keyed, matches Arm D
-        if (fts > deliveryTs) deliveryTs = fts;
-        // Fail-closed: supersede ONLY when we can PROVE the reopen postdates a
-        // DATED delivery signal. When delivery is un-timestampable (deliveryTs
-        // empty — the AC-table-only case), do NOT suppress: keep flagging so a
-        // human confirms, never silently hide real drift (a governance audit's
-        // bias is toward surfacing, not hiding).
-        if (deliveryTs && String(latest.ts) > deliveryTs) {
-          return { evidenced: false, reasons: [`reopened (doc_lifecycle -> ${to}) supersedes prior delivery evidence`] };
-        }
+  // A real whole-doc reopen must postdate the remaining delivery evidence.
+  // Ignore AC-row lifecycle entries and open-to-open transitions as reopen
+  // evidence. An undated ledger entry cannot be proven older than the reopen.
+  if (reasons.length) {
+    const lifecycle = events.filter(e => {
+      if (e.event !== 'doc_lifecycle' || !idCandidates.includes(e.ref) || !Number.isFinite(Date.parse(e.ts))) return false;
+      const from = String(e.payload?.from ?? '').toLowerCase();
+      const to = String(e.payload?.to ?? '').toLowerCase();
+      return !(FALSE_OPEN_STATUSES.has(from) && FALSE_OPEN_STATUSES.has(to));
+    });
+    const latest = lifecycle.reduce((a, b) => !a || Date.parse(b.ts) > Date.parse(a.ts) ? b : a, null);
+    const to = String(latest?.payload?.to ?? '').toLowerCase();
+    const from = String(latest?.payload?.from ?? '').toLowerCase();
+    if (FALSE_OPEN_STATUSES.has(to) && TERMINAL_DOC_STATUS.has(from)) {
+      const deliveryDates = [
+        ...deliveryEvents.map(e => Date.parse(e.ts)),
+        ...deliveryHashes.map(hash => Date.parse(commitDateTs(root, hash))),
+        ...metricsDates,
+      ];
+      if (deliveryDates.length && deliveryDates.every(t => Number.isFinite(t) && t < Date.parse(latest.ts))) {
+        return { evidenced: false, reasons: [`reopened (doc_lifecycle -> ${to}) supersedes prior delivery evidence`], partial, pending };
       }
     }
   }
-
-  return { evidenced, reasons };
+  return { evidenced: reasons.length > 0, reasons, partial, pending };
 }
 
 // --- events -----------------------------------------------------------------
@@ -1213,6 +1188,8 @@ export function runAudit(root, { quick = false, scopePath = null, today = new Da
   const canonicalTrace = [];         // [{ rel, id, requirements: [{ id, provenance }] }]
 
   const vanished = [];
+  let gateEntries;
+  const getGateEntries = () => (gateEntries ??= scanGateEntries(root).entries);
   for (const f of files) {
     const content = readScannedDoc(root, f.rel, vanished);
     if (content === null) continue;
@@ -1430,7 +1407,18 @@ export function runAudit(root, { quick = false, scopePath = null, today = new Da
     if (isUmbrella) doc.umbrellaOpen = true;
 
     if (FALSE_OPEN_STATUSES.has(status) && !quick && !isUmbrella) {
-      const fo = falseOpenEvidence(root, doc, events);
+      const local = pendingAcProof(doc, ac, content, extraMethods);
+      const classifyParentCommits = commits => !ac.hasGate && !nearMiss.length
+        && gatesThroughLinkedSpecs(fm, f.rel) && !declaresOwnAcRows(content)
+        ? parentPartialDelivery(doc, commits, getGateEntries(), extraMethods) : null;
+      const fo = falseOpenEvidence(root, doc, events, local, classifyParentCommits);
+      for (const row of fo.pending) {
+        annotations.push({ id, rel: f.rel, key: 'pending obligation',
+          value: `${row.ref} (${row.status}, Review-By ${row.reviewBy}) — ${row.reason}` });
+      }
+      if (fo.partial.length) {
+        annotations.push({ id, rel: f.rel, key: 'partial delivery evidence', value: fo.partial.join('; ') });
+      }
       if (fo.evidenced) {
         doc.verdict = 'probable-false-open';
         doc.reasons.push(...fo.reasons);

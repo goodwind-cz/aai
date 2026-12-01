@@ -1811,18 +1811,17 @@ test_794_sync_cache_golden_isolation() {
 # $1 engine  $2 source kind (real|fixture)  $3 ordinal
 _795_PIDS=""
 _795_start() {
-  local engine="$1" skind="$2" n="$3" src second fresh f
+  local engine="$1" skind="$2" n="$3" src second fresh
   if [[ "$skind" == "real" ]]; then src="$PROJECT_ROOT"; else src="$SYNC_FIXTURE_CANON"; fi
   _sync_cached "$engine" "$src" "$TMP_ROOT/eq-795-$n-copy" git
-  # The "identical source": the engine-visible subset (the fixture builder) in
-  # another place; for the real key plus the five root files the engine copies
-  # (AGENTS.md joined them in provider-adapter-registry-slice D5).
+  # Preserve the committed identity for the real source. The non-Git
+  # fixture stays a plain copy so that it exercises that separate input.
   second="$TMP_ROOT/eq-795-$n-src"
-  _fixture_source_copy "$second"
   if [[ "$skind" == "real" ]]; then
-    for f in AGENTS.md CLAUDE.md CODEX.md GEMINI.md SKILLS.md; do
-      if [[ -f "$PROJECT_ROOT/$f" ]]; then cp "$PROJECT_ROOT/$f" "$second/$f"; fi
-    done
+    git clone -q --shared --no-checkout "$src" "$second"
+    git -C "$second" checkout -q --detach "$(git -C "$src" rev-parse HEAD)"
+  else
+    _fixture_source_copy "$second"
   fi
   fresh="$TMP_ROOT/eq-795-$n-fresh"
   mkdir -p "$fresh"

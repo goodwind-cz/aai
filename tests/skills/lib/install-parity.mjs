@@ -610,7 +610,8 @@ const copyTree = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: tru
 const SOURCE_NOTE = 'NOTE: the scratch source leaves out tests/** and docs/** (except docs/knowledge/** and docs/ai/AAI_VERSION.md)';
 
 // F1 CURRENT SOURCE: every tracked path of the checkout (working-tree bytes) except tests/** and most of docs/**.
-const SYNC_MODULE_FILES = ['.aai/scripts/aai-sync.mjs', '.aai/scripts/lib/resolve-base.mjs', '.aai/scripts/lib/gitignore-block.mjs'];
+const SYNC_MODULE_FILES = ['.aai/scripts/aai-sync.mjs', '.aai/scripts/lib/resolve-base.mjs',
+  '.aai/scripts/lib/gitignore-block.mjs', '.aai/scripts/lib/owner-decision-citations.mjs'];
 export function buildSource(ctx) {
   const dir = path.join(ctx.root, 'fx', 'src');
   const ls = fixtureRun('git', ['ls-files', '-z'], { cwd: REPO_ROOT, env: twinEnv(ctx.root) });
