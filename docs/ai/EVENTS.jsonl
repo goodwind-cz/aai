@@ -4850,3 +4850,13 @@
 {"v":1,"ts":"2026-12-01T17:22:30Z","actor":"ales_holubec.net","event":"full_sweep","ref":"codex-ship-operator-experience","payload":{"head":"03d695eedbc9fde8a28d6f1627bed0cae835df16","rc":0,"run_id":"test-20261201-171226"}}
 {"v":1,"ts":"2026-12-01T17:23:02Z","actor":"ales_holubec.net","event":"check_verdict","ref":"codex-ship-operator-experience","payload":{"role":"validation","head":"4973cfefc99556dfcae617c7326902db14cd4ff1","status":"pass","security_relevant":false}}
 {"v":1,"ts":"2026-12-01T17:23:02Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"codex-ship-operator-experience","payload":{"status":"pass","hash":"76a814c908ef43c17300024bf45a997bb6b98ec7401711a7ddfa75ef6be495b9"}}
+{"v":1,"ts":"2026-12-01T18:29:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-watch-ci-pre-execution-block","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-01T18:37:21Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"watch-ci-pre-execution-block","payload":{"role":"validation","head":"be13eea3aaae83332de1adb5fae215fcf64a1a1d","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-01T18:39:38Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"watch-ci-pre-execution-block","payload":{"head":"be13eea3aaae83332de1adb5fae215fcf64a1a1d","clean":true,"flags":0}}
+{"v":1,"ts":"2026-12-01T18:41:18Z","actor":"ales_holubec.net","event":"check_verdict","ref":"watch-ci-pre-execution-block","payload":{"role":"validation","head":"be13eea3aaae83332de1adb5fae215fcf64a1a1d","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-01T18:41:18Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"watch-ci-pre-execution-block","payload":{"role":"code_review","head":"be13eea3aaae83332de1adb5fae215fcf64a1a1d","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-01T18:41:18Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"watch-ci-pre-execution-block","payload":{"status":"pass","hash":"810e08ad4fe1f42707751c3916ed2380439f85b5fcd34bd584a05a39d600b77f"}}
+{"v":1,"ts":"2026-12-01T18:46:28Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"watch-ci-pre-execution-block","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-01T18:46:28Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"watch-ci-pre-execution-block","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-01T18:46:28Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-watch-ci-pre-execution-block","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-01T18:46:28Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-watch-ci-pre-execution-block","payload":{"validation":"pass","code_review":"pass"}}

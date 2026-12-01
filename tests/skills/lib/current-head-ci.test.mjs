@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readCurrentChecks} from '../../../.aai/scripts/lib/github-checks.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -61,7 +62,7 @@ function transport(t, checks, opts = {}) {
   const data = {head, checks, ...opts};
   put(dir, 'transport.json', JSON.stringify(data));
   put(dir, 'bin/gh', `#!/usr/bin/env node
-const fs=require('fs'),p=${JSON.stringify(path.join(dir, 'transport.json'))},d=JSON.parse(fs.readFileSync(p)),a=process.argv.slice(2);fs.appendFileSync(${JSON.stringify(path.join(dir, 'calls.jsonl'))},JSON.stringify(a)+'\\n');const out=x=>console.log(JSON.stringify(x));if(a[0]==='--version'){console.log('fixture gh');process.exit(0);}if(a[0]==='pr'&&a[1]==='view'){d.views=(d.views||0)+1;fs.writeFileSync(p,JSON.stringify(d));out({headRefOid:d.move&&d.views>1?'b'.repeat(40):d.head,url:'https://github.com/test/repo/pull/1',number:d.number??1});}else if(a[0]==='pr'&&a[1]==='checks'){if(d.transportFail){console.error('fixture network error');process.exit(42);}out(d.required||[{name:'aggregate',bucket:'pass',link:'x'}]);}else if(a[0]==='api'&&a.some(x=>x.includes('/check-runs'))){if(d.transportFail){console.error('fixture network error');process.exit(42);}if(d.checkSeq){d.crn=(d.crn||0)+1;fs.writeFileSync(p,JSON.stringify(d));const c=d.checkSeq[Math.min(d.crn,d.checkSeq.length)-1];out([{total_count:c.length,check_runs:c}]);}else out(d.malformed?{}:(d.pages||[{total_count:d.checks.length,check_runs:d.checks}]));}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/runs?head_sha='))){if(!d.runPages&&!d.runList){console.error('unexpected run list');process.exit(91);}out(d.runPages||[{total_count:d.runList.length,workflow_runs:d.runList}]);}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/runs/'))){const id=Number(a.find(x=>x.includes('/actions/runs/')).split('/').pop());if(d.workflowSeq?.[id]){d.wfn=d.wfn||{};d.wfn[id]=(d.wfn[id]||0)+1;fs.writeFileSync(p,JSON.stringify(d));const q=d.workflowSeq[id];out(q[Math.min(d.wfn[id],q.length)-1]);}else out(d.workflows?.[id]||d.workflow||{id,head_sha:d.head,created_at:new Date(Date.UTC(2026,9,27,0,0,id)).toISOString()});}else if(a[0]==='api'&&a.some(x=>x.includes('/statuses'))){out(d.statusPages||[[]]);}else{console.error('unexpected '+a.join(' '));process.exit(90);}`);
+const fs=require('fs'),p=${JSON.stringify(path.join(dir, 'transport.json'))},d=JSON.parse(fs.readFileSync(p)),a=process.argv.slice(2);fs.appendFileSync(${JSON.stringify(path.join(dir, 'calls.jsonl'))},JSON.stringify(a)+'\\n');const out=x=>console.log(JSON.stringify(x));if(a[0]==='--version'){console.log('fixture gh');process.exit(0);}if(a[0]==='pr'&&a[1]==='view'){d.views=(d.views||0)+1;fs.writeFileSync(p,JSON.stringify(d));out({headRefOid:d.move&&d.views>1?'b'.repeat(40):d.head,url:'https://github.com/test/repo/pull/1',number:d.number??1});}else if(a[0]==='pr'&&a[1]==='checks'){if(d.transportFail){console.error('fixture network error');process.exit(42);}out(d.required||[{name:'aggregate',bucket:'pass',link:'x'}]);}else if(a[0]==='api'&&a.some(x=>x.includes('/annotations'))){const id=a.find(x=>x.includes('/annotations')).split('/').at(-2);if(d.annotationError){console.error('HTTP 403');process.exit(1);}if(d.annotationMalformed){console.log('{bad');}else out(d.annotations?.[id]??[[]]);}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/jobs/'))){const id=a.find(x=>x.includes('/actions/jobs/')).split('/').pop();if(d.jobError){console.error('HTTP 403');process.exit(1);}out(d.jobs?.[id]??{});}else if(a[0]==='api'&&a.some(x=>x.includes('/check-runs'))){if(d.transportFail){console.error('fixture network error');process.exit(42);}if(d.checkSeq){d.crn=(d.crn||0)+1;fs.writeFileSync(p,JSON.stringify(d));const c=d.checkSeq[Math.min(d.crn,d.checkSeq.length)-1];out([{total_count:c.length,check_runs:c}]);}else out(d.malformed?{}:(d.pages||[{total_count:d.checks.length,check_runs:d.checks}]));}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/runs?head_sha='))){if(!d.runPages&&!d.runList){console.error('unexpected run list');process.exit(91);}out(d.runPages||[{total_count:d.runList.length,workflow_runs:d.runList}]);}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/runs/'))){const id=Number(a.find(x=>x.includes('/actions/runs/')).split('/').pop());if(d.workflowSeq?.[id]){d.wfn=d.wfn||{};d.wfn[id]=(d.wfn[id]||0)+1;fs.writeFileSync(p,JSON.stringify(d));const q=d.workflowSeq[id];out(q[Math.min(d.wfn[id],q.length)-1]);}else out(d.workflows?.[id]||d.workflow||{id,head_sha:d.head,created_at:new Date(Date.UTC(2026,9,27,0,0,id)).toISOString()});}else if(a[0]==='api'&&a.some(x=>x.includes('/statuses'))){out(d.statusPages||[[]]);}else{console.error('unexpected '+a.join(' '));process.exit(90);}`);
   fs.chmodSync(path.join(bin, 'gh'), 0o755);
   return {
     dir,
@@ -583,4 +584,110 @@ test('TEST-2934 a run whose identity changes between the two reads refuses close
     assert.equal(r.status, 20, `${label}: ${r.stdout}${r.stderr}`);
     assert.match(r.stderr, /workflow identity moved during observation/, label);
   }
+});
+
+const billingSentence = 'The job was not started because recent account payments have failed or your spending limit needs to be increased.';
+function billingFixture(t, opts = {}, checks) {
+  return transport(t, checks || [checkRun(1, 'failure', head, {id: 15368, slug: 'github-actions'})], {
+    annotations: {1: [[{message: billingSentence}]]},
+    jobs: {1: {id: 1, status: 'completed', conclusion: 'failure', head_sha: head, check_run_url: 'https://api.github.com/repos/test/repo/check-runs/1', steps: []}},
+    ...opts
+  });
+}
+function enrichmentCalls(f) {
+  return callLog(f).trim().split('\n').filter(l => /annotations|actions\/jobs\//.test(l)).map(l => JSON.parse(l).at(-1));
+}
+function ordinaryFailure(f, name = 'aggregate') {
+  const w = watcher(f);
+  assert.equal(w.status, 5, w.stdout + w.stderr);
+  assert.match(w.stderr, new RegExp('FAILED.*' + name));
+  assert.doesNotMatch(w.stderr, /blocked before execution|resolve account billing/i);
+}
+test('TEST-6091 selected zero-step Actions job reports named billing block and remedy', t => {
+  const f = billingFixture(t);
+  const w = watcher(f);
+  assert.equal(w.status, 5, w.stdout + w.stderr);
+  assert.match(w.stderr, /blocked before execution.*aggregate/i);
+  assert.match(w.stderr, /resolve account billing.*spending limit.*before rerunning/i);
+  assert.deepEqual(enrichmentCalls(f), ['repos/test/repo/check-runs/1/annotations?per_page=100', 'repos/test/repo/actions/jobs/1']);
+});
+test('TEST-6092 mixed failures stay visible and inconclusive evidence falls back', t => {
+  const mixed = billingFixture(t, {statusPages: [[{id: 1, context: 'legacy', state: 'failure', created_at: '2026-10-27T00:00:01Z'}]]}, [checkRun(1, 'failure', head, {id: 15368, slug: 'github-actions'}), {...checkRun(2, 'failure'), name: 'lint'}]);
+  const w = watcher(mixed);
+  assert.equal(w.status, 5, w.stderr);
+  assert.match(w.stderr, /blocked before execution.*aggregate/i);
+  assert.match(w.stderr, /FAILED.*lint/);
+  assert.match(w.stderr, /FAILED.*legacy/);
+  assert.doesNotMatch(w.stderr, /blocked before execution.*legacy/i);
+  for (const opts of [
+    {annotations: {}}, {annotationError: true}, {annotationMalformed: true}, {annotations: {1: {message: billingSentence}}},
+    {annotations: {1: [[]]}}, {annotations: {1: [[{message: 'spending limit exceeded'}]]}},
+    {annotations: {1: [[{message: billingSentence.replace('not started', 'started')}]]}},
+    {annotations: {1: [[{message: billingSentence}], {}]}},
+    {jobError: true}, {jobs: {1: {}}}, {jobs: {1: null}},
+    ...['success', 'skipped', null].map(conclusion => ({jobs: {1: {id: 1, status: 'completed', conclusion, head_sha: head, check_run_url: 'https://api.github.com/repos/test/repo/check-runs/1', steps: []}}})),
+    {jobs: {1: {id: 1, status: 'completed', conclusion: 'failure', head_sha: head, check_run_url: 'https://api.github.com/repos/test/repo/check-runs/1', steps: [{name: 'build', status: 'completed'}]}}}
+  ]) {
+    const f = billingFixture(t, opts);
+    ordinaryFailure(f);
+    if (opts.annotations || opts.annotationError || opts.annotationMalformed) assert.equal(enrichmentCalls(f).length, 1);
+  }
+  // The exact sentence can be in a later annotation page.
+  const later = billingFixture(t, {annotations: {1: [[], [{message: billingSentence}]]}});
+  assert.match(watcher(later).stderr, /blocked before execution/i);
+  // Exhaust a shared budget through the injected synchronous transport. This
+  // proves no further job/check query starts, without a ten-second sleep.
+  const budget = billingFixture(t, {}, [checkRun(1, 'failure', head, {id: 15368, slug: 'github-actions'}), {...checkRun(2, 'failure', head, {id: 15368, slug: 'github-actions'}), name: 'lint'}]);
+  const originalNow = Date.now;
+  let now = 0;
+  const timeouts = [];
+  try {
+    Date.now = () => now;
+    const result = readCurrentChecks({pr: 1, cwd: budget.dir, diagnoseFailures: true, run: (args, opts) => {
+      if (opts) {
+        timeouts.push(opts.timeout);
+        now += 10001;
+        return {status: 0, stdout: JSON.stringify([[{message: billingSentence}]])};
+      }
+      return run('gh', args, budget.dir, budget.env);
+    }});
+    assert.deepEqual(timeouts, [10000]);
+    assert.ok(result.checks.every(c => c.bucket === 'fail' && !c.diagnostic));
+  } finally {
+    Date.now = originalNow;
+  }
+});
+test('TEST-6093 moving head, wrong identities, foreign app and stale observations cannot classify', t => {
+  const moving = billingFixture(t, {move: true});
+  const w = watcher(moving);
+  assert.equal(w.status, 3, w.stderr);
+  assert.match(w.stderr, /head changed/);
+  assert.doesNotMatch(w.stderr, /blocked before execution/i);
+  const base = {id: 1, status: 'completed', conclusion: 'failure', head_sha: head, check_run_url: 'https://api.github.com/repos/test/repo/check-runs/1', steps: []};
+  for (const job of [{...base, id: 2}, {...base, head_sha: 'b'.repeat(40)}, {...base, check_run_url: base.check_run_url + '0'}, {...base, steps: null}, {...base, status: 'in_progress'}, {...base, status: null}]) ordinaryFailure(billingFixture(t, {jobs: {1: job}}));
+  for (const app of [{id: 99, slug: 'foreign'}, {id: 99, slug: 'github-actions'}, {id: 15368, slug: 'foreign'}]) {
+    const f = billingFixture(t, {}, [checkRun(1, 'failure', head, app)]);
+    ordinaryFailure(f);
+    assert.deepEqual(enrichmentCalls(f), []);
+  }
+  const stale = billingFixture(t, {}, [checkRun(1, 'failure', head, {id: 15368, slug: 'github-actions'}), checkRun(2, 'failure', head, {id: 15368, slug: 'github-actions'})]);
+  ordinaryFailure(stale);
+  assert.deepEqual(enrichmentCalls(stale), ['repos/test/repo/check-runs/2/annotations?per_page=100']);
+  const unselected = billingFixture(t, {required: [{name: 'lint', bucket: 'fail'}]}, [checkRun(1, 'failure', head, {id: 15368, slug: 'github-actions'}), {...checkRun(2, 'failure'), name: 'lint'}]);
+  assert.equal(watcher(unselected, true).status, 5);
+  assert.ok(enrichmentCalls(unselected).every(c => !c.includes('/1/')));
+});
+test('TEST-6094 passing pending and default release reads never enrich', t => {
+  for (const conclusion of ['success', 'pending']) {
+    const f = billingFixture(t, {}, [checkRun(1, conclusion, head, {id: 15368, slug: 'github-actions'})]);
+    assert.equal(watcher(f).status, conclusion === 'success' ? 0 : 3);
+    assert.equal(releaseBucket(f)[0].bucket, conclusion === 'success' ? 'pass' : 'pending');
+    assert.deepEqual(enrichmentCalls(f), []);
+  }
+  const f = billingFixture(t);
+  assert.equal(releaseBucket(f)[0].bucket, 'fail');
+  assert.deepEqual(enrichmentCalls(f), []);
+  const unsettled = billingFixture(t, {}, [checkRun(1, 'failure', head, {id: 15368, slug: 'github-actions'}), {...checkRun(2, 'pending'), name: 'lint'}]);
+  assert.equal(watcher(unsettled).status, 3);
+  assert.deepEqual(enrichmentCalls(unsettled), []);
 });

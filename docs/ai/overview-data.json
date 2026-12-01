@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-01T17:25:24.767Z",
+  "generatedAt": "2026-12-01T18:46:40.940Z",
   "project": "aai",
   "counts": {
-    "delivered": 397,
+    "delivered": 398,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -102,7 +102,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-20261201T143003Z-codex-ship-operator-experience.md"
+      "review": "docs/ai/reviews/review-20261201T172428Z-codex-ship-operator-experience-handoff-final.md"
     },
     {
       "ref": "docnum-reservation-timeouts",
@@ -116,6 +116,19 @@
       "spec": "docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md",
       "validation": null,
       "review": "docs/ai/reviews/review-docnum-reservation-timeouts-20261201-130059.md"
+    },
+    {
+      "ref": "watch-ci-pre-execution-block",
+      "title": "Report GitHub Actions billing blocks before job execution",
+      "type": "issue",
+      "status": "done",
+      "path": "docs/issues/ISSUE-0133-watch-ci-pre-execution-block.md",
+      "closed_on": "2026-12-01",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md",
+      "validation": null,
+      "review": null
     },
     {
       "ref": "defer-stale-backlog-drafts",
@@ -5290,7 +5303,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-20261201T143003Z-codex-ship-operator-experience.md"
+          "review": "docs/ai/reviews/review-20261201T172428Z-codex-ship-operator-experience-handoff-final.md"
         },
         {
           "ref": "docnum-reservation-timeouts",
@@ -5304,6 +5317,19 @@
           "spec": "docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md",
           "validation": null,
           "review": "docs/ai/reviews/review-docnum-reservation-timeouts-20261201-130059.md"
+        },
+        {
+          "ref": "watch-ci-pre-execution-block",
+          "title": "Report GitHub Actions billing blocks before job execution",
+          "type": "issue",
+          "status": "done",
+          "path": "docs/issues/ISSUE-0133-watch-ci-pre-execution-block.md",
+          "closed_on": "2026-12-01",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md",
+          "validation": null,
+          "review": null
         }
       ]
     },

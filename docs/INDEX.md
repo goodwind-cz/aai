@@ -76,7 +76,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (727)
+## Done (729)
 
 | ID | Type | Path |
 |---|---|---|
@@ -462,6 +462,7 @@ _None._
 | ISSUE-0130 | issues | docs/issues/ISSUE-0130-stale-open-90d-time-bomb.md |
 | ISSUE-0131 | issues | docs/issues/ISSUE-0131-run-tests-empty-group-grace.md |
 | ISSUE-0132 | issues | docs/issues/ISSUE-0132-docnum-reservation-timeouts.md |
+| ISSUE-0133 | issues | docs/issues/ISSUE-0133-watch-ci-pre-execution-block.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -805,6 +806,7 @@ _None._
 | SPEC-0325 | specs | docs/specs/SPEC-0325-spec-run-tests-empty-group-grace.md |
 | SPEC-0326 | specs | docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md |
 | SPEC-0327 | specs | docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md |
+| SPEC-0328 | specs | docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
