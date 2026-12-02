@@ -411,6 +411,7 @@ db.close();
 test('TEST-101: project rule resolves repeat submissions without opening a question', { timeout: 30000 }, async t => {
   const f = await fixture(t, 'form-project', true);
   const evidence = ['docs', 'product', 'contact-form.md'].join('/');
+  await put(f, 'docs/product/employee-contact-form.md', '# Employee contact form\n\nForm resubmission policy: reject\n');
   await put(f, evidence, '# Contact form\n\nRepeated contact form submissions with the same submission key and identical payload return the original result.\n');
   const worker = start(f, 'run');
   const result = await finish(worker);

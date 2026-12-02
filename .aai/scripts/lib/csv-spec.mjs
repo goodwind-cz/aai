@@ -112,7 +112,7 @@ function source(rel, binding, { reviewed = false } = {}) {
 // A generic CSV-import policy applies broadly; a named importer/section must
 // share its topic with the bound intake. Explicit reviewed citations bypass
 // this language heuristic because the canonical agent already read the scope.
-const GENERIC = new Set(('doc spec prd draft knowledge overview validation rule processing a an the to of for from with and or if when any all every no zero valid invalid bad malformed rejected error row batch entire whole complete full csv import importer importing handling handle policy requirement requirements readme canonical product decision project feature add support implement new existing change resolve during intake shall must should be is are as on in at by it this that').split(' '));
+const GENERIC = new Set(('doc docs spec prd draft knowledge overview validation rule processing a an the to of for from with and or if when any all every no zero valid invalid bad malformed rejected error row batch entire whole complete full csv import importer importing handling handle policy requirement requirements readme canonical product decision project feature add support implement new existing change resolve during intake shall must should be is are as on in at by it this that').split(' '));
 function topics(text) {
   return new Set((text.toLowerCase().match(/[a-z][a-z0-9]*/g) || [])
     .map(word => word.endsWith('s') ? word.slice(0, -1) : word)
@@ -124,7 +124,7 @@ function policyApplicability(binding) {
   const target = topics(title);
   function matches(scope) {
     const subject = topics(scope);
-    return !subject.size || [...subject].some(word => target.has(word));
+    return [...subject].every(word => target.has(word));
   }
   return (rel, headings, line) => {
     // A generic subheading must not erase a named parent importer. A shared
@@ -162,9 +162,10 @@ function explicitRule(line, context = '') {
 // before and after the keyword ("contact form" / "form for contact").
 function formSubjects(text) {
   const normalized = text.toLowerCase().replace(/[-_/]/g, ' ');
-  const generic = /^(?:all|applicable|a|the|web|same|repeated|duplicate|html|for|this|existing|submitted)$/;
-  return [...normalized.matchAll(/\b([\p{L}\d]+) +form\b/gu), ...normalized.matchAll(/\bform +for +([\p{L}\d]+)\b/gu)]
-    .map(match => match[1]).filter(name => !generic.test(name));
+  const generic = /^(?:applicable|web|same|repeat|repeated|duplicate|html|submitted|submission|resubmission|after|before)$/;
+  const phrases = [...normalized.matchAll(/([^.!?,:;]+?)\bforms?\b/gu),
+    ...normalized.matchAll(/\bform +for +([\p{L}\d]+)\b/gu)];
+  return phrases.flatMap(match => [...topics(match[1])]).filter(word => !generic.test(word));
 }
 
 function formApplicability(binding) {
