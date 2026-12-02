@@ -2572,6 +2572,42 @@ describe('TEST-4011 the advisory report, the pin and the closing lines', () => {
     for (const line of ['- Template version: UNKNOWN', '- Template commit: UNKNOWN', '- Canonical repo: UNKNOWN', '- Profile: extended']) assert.ok(pin.split('\n').includes(line), line);
   });
 
+  test('TEST-4011 a citation-bearing sync refuses an unavailable proof before changing the target', async () => {
+    const root = scratch('missing-citation-proof-');
+    const prompt = '.aai/VALIDATION.prompt.md';
+    const { script } = makeLayer(root, 'S', {
+      engine: 'module',
+      core: [prompt],
+      files: { [prompt]: 'See owner decision review-round-cap, 2026-09-05.\n' },
+    });
+    const target = path.join(root, 't');
+    const before = { '.aai/system/AAI_PIN.md': 'existing pin\n', [CITATION_PROOF]: 'existing proof\n' };
+    mkdirSync(target);
+    writeTree(target, before);
+    const snapshot = snapshotTree(target);
+    const commit = 'a'.repeat(40);
+    const success = (stdout) => ({ status: 0, stdout });
+    const scenarios = [
+      ['extended', {}, 128],
+      ['core', { 'rev-parse HEAD': success(commit) }, 128],
+      ['core', {
+        'rev-parse HEAD': success(commit),
+        [`rev-parse --verify ${commit}:${SOURCE_LEDGER}`]: success('b'.repeat(40)),
+        [`show ${commit}:${SOURCE_LEDGER}`]: success('{"type":"hitl_decision","owner_signoff":true,"ref_id":"review-round-cap","ts":"2026-09-05T00:00:00Z"}\n'),
+        [`ls-tree -r -z --name-only ${commit} -- .aai`]: success(`${prompt}\0`),
+      }, 2],
+    ];
+
+    for (const [profile, answers, failureStatus] of scenarios) {
+      const spawn = (_file, args) => answers[args.slice(2).join(' ')] ?? { status: failureStatus, stdout: '' };
+      const result = await runInProcess({ argv: [target, '--profile', profile], root, target, scriptPath: script, spawn });
+      assert.equal(result.code, 1, `${profile}: ${result.stdout}`);
+      assert.match(result.stderr, /verified citation export.*canonical Git checkout.*nothing was written/);
+      assert.doesNotMatch(result.stdout, /Sync complete/);
+      assert.deepEqual(snapshotTree(target), snapshot);
+    }
+  });
+
   test('TEST-4011 a sync that records a conflict and a deletion writes the bash advisory and pin; the closing lines end the run', async () => {
     const root = scratch('report-');
     const prepare = (t) => writeTree(t, { 'AGENTS.md': 'local agents\n', '.aai/knowledge/K.md': 'extended only\n' });
