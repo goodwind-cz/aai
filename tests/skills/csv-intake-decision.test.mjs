@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, readFile, rm, readdir, access, cp } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, realpath, rm, readdir, access, cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -243,16 +243,17 @@ async function crashPreload(f, phase) {
   const signalFile = join(f.dir, `paused-${phase}`);
   const imports = `import fs from 'node:fs';\nimport { syncBuiltinESMExports } from 'node:module';\n`;
   const pause = `function pause() {\n  try { fs.writeFileSync(${JSON.stringify(signalFile)}, String(process.pid), {flag:'wx'}); }\n  catch (error) { if (error.code === 'EEXIST') return; throw error; }\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);\n}\n`;
+  const destination = join(await realpath(f.dir), f.spec);
   const hook = phase === 'accepted'
     ? `import { DecisionBroker } from ${JSON.stringify(pathToFileURL(join(root, '.aai/scripts/lib/csv-broker.mjs')).href)};\nconst apply = DecisionBroker.prototype.apply;\nDecisionBroker.prototype.apply = function (...args) { pause(); return apply.apply(this, args); };\n`
-    : `for (const name of ['renameSync', 'linkSync']) {\n const publish = fs[name];\n fs[name] = function (from, to) {\n  const result = publish.call(this, from, to);\n  if (String(to) === ${JSON.stringify(join(f.dir, f.spec))}) pause();\n  return result;\n };\n}\nsyncBuiltinESMExports();\n`;
+    : `for (const name of ['renameSync', 'linkSync']) {\n const publish = fs[name];\n fs[name] = function (from, to) {\n  const result = publish.call(this, from, to);\n  if (String(to) === ${JSON.stringify(destination)}) pause();\n  return result;\n };\n}\nsyncBuiltinESMExports();\n`;
   await writeFile(file, imports + pause + hook);
   return { env: { NODE_OPTIONS: `--import=${pathToFileURL(file).href}` }, signalFile };
 }
 async function checkpointReached(worker, checkpoint) {
   const until = Date.now() + 12000;
   while (!(await exists(checkpoint.signalFile))) {
-    assert.equal(worker.closed, false, worker.err);
+    assert.equal(worker.closed, false, `Worker exited ${worker.code}/${worker.signal}: ${worker.err}\n${worker.out}`);
     assert.ok(Date.now() < until, `Crash checkpoint not reached: ${worker.err}`);
     await delay(20);
   }

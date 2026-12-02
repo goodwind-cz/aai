@@ -51,8 +51,10 @@ function hook(events, launchId) {
   });
 }
 
-export async function launch(opts) {
-  if (process.platform !== 'darwin') throw new Error('This prototype PTY launcher is qualified on macOS with Python 3.');
+export async function launch(opts, spawnPty) {
+  if (!spawnPty && process.platform !== 'darwin') {
+    throw new Error('This prototype PTY launcher is qualified on macOS with Python 3.');
+  }
   for (const key of ['db', 'workspace', 'events']) if (!opts[key]) throw new Error(`--${key} is required`);
   const session = opts.session ?? randomUUID();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session)) throw new Error('Native session must be a UUID');
@@ -85,7 +87,7 @@ export async function launch(opts) {
   const record = entry => appendFileSync(events, `${JSON.stringify({ ...entry, at: new Date().toISOString() })}\n`, { mode: 0o600 });
   record({ event: 'launch', launch: launchId, session, question, url, resume: Boolean(opts.resume) });
   process.stdout.write(`Native Claude session ${session}\nDecision panel ${url}\n`);
-  const child = spawn(opts.python ?? 'python3', args, { cwd: workspace, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = (spawnPty ?? spawn)(opts.python ?? 'python3', args, { cwd: workspace, stdio: ['pipe', 'pipe', 'pipe'] });
   child.stdout.on('data', chunk => process.stdout.write(chunk));
   child.stderr.on('data', chunk => process.stderr.write(chunk));
   const input = chunk => child.stdin.write(chunk);
