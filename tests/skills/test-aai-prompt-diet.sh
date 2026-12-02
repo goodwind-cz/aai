@@ -1143,9 +1143,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 68749 -> 69585: skill-description-canonical-prompt-pointer (+836 B: SKILL_SHIP default 2 HITL-7 park and the END-OF-TURN INVARIANT rule; measured against 5f02b0e5; credited 1:1).
   # Then 73984 -> 74549: codex-ship-operator-experience-pr-remediation (+565 B, credited 1:1).
   # Then 74549 -> 75408: codex-ship-operator-experience-handoff-remediation (+859 B, credited 1:1).
-  # CSV intake and draft reuse add 2221 B over 75408: prompts +379 B and
-  # the shared INTAKE_COMMON.md extra surface +1842 B.
-  local want_growth=77629
+  # CSV intake and draft reuse add 2205 B over 75408: prompts +379 B and
+  # the shared INTAKE_COMMON.md extra surface +1826 B.
+  local want_growth=77613
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2872,7 +2872,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth - later ))
   growth=$(( growth + 1568 ))   # codex-ship-operator-experience credits ROLE_COMMON outside this glob
   growth=$(( growth + 210 ))   # effort-direct-append credits 210 B of .aai/ROLE_COMMON.md growth, outside this glob
-  growth=$(( growth + 1842 ))  # csv-intake-decision credits INTAKE_COMMON 7797 -> 9639 outside this glob
+  growth=$(( growth + 1826 ))  # csv-intake-decision credits INTAKE_COMMON 7797 -> 9623 outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -2976,7 +2976,7 @@ test_4134_onboarding_ledger_entry() {
     if [[ "$n" -ge 1 ]]; then later=$(( later + ${_e%% *} )); fi
   done
   growth=$(( growth - later + 1568 ))  # this ride credits ROLE_COMMON outside the prompt glob
-  growth=$(( growth + 1842 ))  # csv-intake-decision credits INTAKE_COMMON outside the prompt glob
+  growth=$(( growth + 1826 ))  # csv-intake-decision credits INTAKE_COMMON outside the prompt glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

@@ -285,8 +285,8 @@ JUSTIFIED_ADDITIONS+=( "859 codex-ship-operator-experience-handoff-remediation m
 # Snapshot against a87bedab (before -> after, bytes):
 # INTAKE_CHANGE 1340 -> 1449, INTAKE_PRD 1348 -> 1457,
 # PLANNING 11374 -> 11478, SKILL_INTAKE 5391 -> 5448.
-# INTAKE_COMMON 7797 -> 9639 (counted by TEST-010 extra-file accounting).
-JUSTIFIED_ADDITIONS+=( "2221 csv-intake-decision route CSV row policy through the shared intake procedure and preserve its draft during Planning; measured against a87bedab: prompt glob +379 B and INTAKE_COMMON.md +1842 B, credited 1:1" )
+# INTAKE_COMMON 7797 -> 9623 (counted by TEST-010 extra-file accounting).
+JUSTIFIED_ADDITIONS+=( "2205 csv-intake-decision route CSV row policy through the shared intake procedure and preserve its draft during Planning; measured against a87bedab: prompt glob +379 B and INTAKE_COMMON.md +1826 B, credited 1:1" )
 JUSTIFIED_GROWTH_BYTES=0
 for _entry in "${JUSTIFIED_ADDITIONS[@]}"; do
   JUSTIFIED_GROWTH_BYTES=$(( JUSTIFIED_GROWTH_BYTES + ${_entry%% *} ))
