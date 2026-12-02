@@ -2,14 +2,16 @@
 id: spec-intake-crash-check
 type: spec
 number: 333
-status: implementing
+status: done
 mutation_gate: v1
 frozen_sha256: a049f3ff89471a8c6e2d1ae6613cb983dd475ec1b6386530ff6393f040776c08
 ceremony_level: 2
 links:
   requirement: docs/issues/CHANGE-0279-intake-crash-check.md
-  pr: []
-  commits: []
+  pr:
+    - TBD
+  commits:
+    - 1293c00f679f9f2beb9119c319587b7f4dced3bf
 ---
 
 # One-command intake crash recovery check
@@ -40,8 +42,8 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Spec-AC-01 | The installed command observes a real worker restart at each checkpoint. It verifies one pending receipt, the same session, question and spec, one publication, byte-identical replay and Planning dispatch. The caller's project stays outside the fixture. | planned | — | — | TEST-001 |
-| Spec-AC-02 | The interactive command emits one decision for the first checkpoint and carries the accepted choice into the second checkpoint without requiring another input. | planned | — | — | TEST-002 |
+| Spec-AC-01 | The installed command observes a real worker restart at each checkpoint. It verifies one pending receipt, the same session, question and spec, one publication, byte-identical replay and Planning dispatch. The caller's project stays outside the fixture. | done | `docs/ai/tdd/spec-intake-crash-check/core-final.log` | — | TEST-001 |
+| Spec-AC-02 | The interactive command emits one decision for the first checkpoint and carries the accepted choice into the second checkpoint without requiring another input. | done | `docs/ai/tdd/spec-intake-crash-check/final-linux.log` | — | TEST-002 |
 
 ## Implementation plan
 - Use a private temporary directory with one fixture per checkpoint, the shipped form intake and a test-only Node import. Instrument publication at the file operation boundary and kill only the instrumented writer.
@@ -52,8 +54,8 @@ None.
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST-001 | Spec-AC-01 | integration | tests/skills/test-aai-intake.sh | Invoke the command, check both completed cases, publication and replay, and check the caller directory for side effects. | `sed:s/'SIGKILL'/0/` | pending |
-| TEST-002 | Spec-AC-02 | integration | tests/skills/test-aai-intake.sh | Wait for the first intake, answer from chat and verify both use that choice with one visible question. | `sed:s/savedChoice \?\? 'reuse'/'reuse'/` | pending |
+| TEST-001 | Spec-AC-01 | integration | tests/skills/test-aai-intake.sh | Invoke the command, check both completed cases, publication and replay, and check the caller directory for side effects. | `sed:s/'SIGKILL'/0/` | green |
+| TEST-002 | Spec-AC-02 | integration | tests/skills/test-aai-intake.sh | Wait for the first intake, answer from chat and verify both use that choice with one visible question. | `sed:s/savedChoice \?\? 'reuse'/'reuse'/` | green |
 
 ## Verification
 

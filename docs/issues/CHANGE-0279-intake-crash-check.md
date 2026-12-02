@@ -2,10 +2,12 @@
 id: intake-crash-check
 type: change
 number: 279
-status: draft
+status: done
 links:
-  pr: []
-  commits: []
+  pr:
+    - TBD
+  commits:
+    - 1293c00f679f9f2beb9119c319587b7f4dced3bf
 ---
 
 # Verify intake crash recovery with one command
