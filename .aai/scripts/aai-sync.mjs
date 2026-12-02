@@ -1152,9 +1152,8 @@ export function renderPin({ src, profile, now, spawn, env, sourceCommit, citatio
   ].join('\n');
 }
 
-// stepReport(ctx, io, profile): the advisory (only when a conflict or a deletion was recorded), then the pin, then the closing
-// lines. The clock is read once.
-function stepReport(ctx, io, profile, { sourceCommit, proof }) {
+// Write the advisory if needed, then the pin and closing lines. The clock is read once.
+function stepReport(ctx, io, profile, { sourceCommit, proof, citationDegraded }) {
   const { roots, out, src } = ctx;
   const now = (io.now ?? (() => new Date()))();
   const advisory = renderAdvisory({ conflicts: ctx.conflicts, deletions: ctx.deletions, src, now });
@@ -1171,15 +1170,14 @@ function stepReport(ctx, io, profile, { sourceCommit, proof }) {
   writeManaged(roots, path.join(roots.target, '.aai', 'system', 'AAI_PIN.md'), renderPin({
     src, profile, now, spawn: io.spawn, env, sourceCommit, citationHash: proof === null ? null : citationDigest(proof),
   }));
-  out(`Sync complete. Review changes in ${roots.target}:\n  cd ${roots.target} && git status && git diff\n`);
+  const result = citationDegraded ? 'Sync copied files with citation verification pending.' : 'Sync complete.';
+  out(`${result} Review changes in ${roots.target}:\n  cd ${roots.target} && git status && git diff\n`);
 }
 
 // Read the committed source, so a dirty decision ledger in the sync checkout
 // cannot become authorization in another project.
-function captureCitationProof(git, commit, coreSet) {
+function captureCitationProof(git, commit, ledgerBlob, coreSet) {
   const ledgerRef = `${commit}:${SOURCE_LEDGER}`;
-  const ledgerBlob = git(['rev-parse', '--verify', ledgerRef]);
-  if (!ledgerBlob) return null;
   const ledger = git(['show', ledgerRef], { raw: true, maxBuffer: 16 * 1024 * 1024 });
   if (!ledger) return null;
   const prompts = git(['ls-tree', '-r', '-z', '--name-only', commit, '--', '.aai'], { raw: true })
@@ -1202,7 +1200,6 @@ function captureCitationProof(git, commit, coreSet) {
 }
 
 function needsCitationProof(src, coreSet) {
-  if (isFile(path.join(src, SOURCE_LEDGER))) return true;
   const prompts = coreSet ?? globNames(path.join(src, '.aai')).map((name) => `.aai/${name}`);
   for (const file of prompts) {
     if (!UPSTREAM_PROMPT.test(file)) continue;
@@ -1267,11 +1264,13 @@ async function runSteps(argv, io) {
   const git = (args, opts) => gitOut(io.spawn, io.env ?? process.env, roots.src, args, opts);
   const sourceCommit = git(['rev-parse', 'HEAD']) || 'UNKNOWN';
   const coreSet = profile === 'core' ? ctx.coreSet : null;
-  const proof = sourceCommit === 'UNKNOWN' ? null : captureCitationProof(git, sourceCommit, coreSet);
-  if (proof === null && needsCitationProof(roots.src, coreSet)) {
+  const ledgerBlob = sourceCommit === 'UNKNOWN' ? '' : git(['rev-parse', '--verify', `${sourceCommit}:${SOURCE_LEDGER}`]);
+  const proof = ledgerBlob ? captureCitationProof(git, sourceCommit, ledgerBlob, coreSet) : null;
+  if (proof === null && (ledgerBlob || isFile(path.join(roots.src, SOURCE_LEDGER)))) {
     err('ERROR: cannot create a verified citation export for the source layer. Re-sync from a canonical Git checkout with a readable committed decision ledger; nothing was written.\n');
     return EXIT_FAIL;
   }
+  const citationDegraded = proof === null && needsCitationProof(roots.src, coreSet);
   for (const dir of DIRS_UP_FRONT) makeDir(roots, path.join(roots.target, dir));
   makeDir(roots, path.join(roots.target, '.aai'));
   if (profile === 'core') stepCore(ctx);
@@ -1288,7 +1287,10 @@ async function runSteps(argv, io) {
   stepHooks(ctx);
   stepFile(ctx, '.cursor/rules/aai.mdc', 'SYNC .cursor/rules/aai.mdc');
   stepGitignore(ctx);
-  stepReport(ctx, io, profile, { sourceCommit, proof });
+  stepReport(ctx, io, profile, { sourceCommit, proof, citationDegraded });
+  if (citationDegraded) {
+    err('NOTE: source prompts were copied without a verified citation export. Re-sync from a canonical Git checkout with a readable committed decision ledger before running the citation audit.\n');
+  }
   return 0;
 }
 
