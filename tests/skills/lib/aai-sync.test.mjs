@@ -2576,11 +2576,12 @@ describe('TEST-4011 the advisory report, the pin and the closing lines', () => {
     const root = scratch('missing-citation-proof-');
     const prompt = '.aai/VALIDATION.prompt.md';
     const ledger = '{"type":"hitl_decision","owner_signoff":true,"ref_id":"review-round-cap","ts":"2026-09-05T00:00:00Z"}\n';
-    const { script } = makeLayer(root, 'S', {
+    const { src, script } = makeLayer(root, 'S', {
       engine: 'module',
       core: [prompt],
       files: { [prompt]: 'See owner decision review-round-cap, 2026-09-05.\n', [SOURCE_LEDGER]: ledger },
     });
+    mkdirSync(path.join(src, '.git'));
     const target = path.join(root, 't');
     const before = { '.aai/system/AAI_PIN.md': 'existing pin\n', [CITATION_PROOF]: 'existing proof\n' };
     mkdirSync(target);
@@ -2609,20 +2610,23 @@ describe('TEST-4011 the advisory report, the pin and the closing lines', () => {
     }
   });
 
-  test('TEST-4011 a source without the ledger copies its prompts and reports missing citation verification', async () => {
+  test('TEST-4011 a source copy without Git reports missing citation verification even with a ledger', async () => {
     const root = scratch('unverified-citation-proof-');
     const prompt = '.aai/VALIDATION.prompt.md';
     const text = 'See owner decision review-round-cap, 2026-09-05.\n';
-    const { script } = makeLayer(root, 'S', { engine: 'module', files: { [prompt]: text } });
-    const target = path.join(root, 't');
-    mkdirSync(target);
+    for (const files of [{ [prompt]: text }, { [prompt]: text, [SOURCE_LEDGER]: '{}\n' }]) {
+      const name = SOURCE_LEDGER in files ? 'with-ledger' : 'without-ledger';
+      const { script } = makeLayer(root, name, { engine: 'module', files });
+      const target = path.join(root, `target-${name}`);
+      mkdirSync(target);
 
-    const result = await runInProcess({ argv: [target], root, target, scriptPath: script });
-    assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stderr, /NOTE:.*verified citation export.*canonical Git checkout/);
-    assert.doesNotMatch(result.stdout, /Sync complete/);
-    assert.equal(readFileSync(path.join(target, prompt), 'utf8'), text);
-    assert.equal(existsSync(path.join(target, CITATION_PROOF)), false);
+      const result = await runInProcess({ argv: [target], root, target, scriptPath: script });
+      assert.equal(result.code, 0, result.stderr);
+      assert.match(result.stderr, /NOTE:.*verified citation export.*canonical Git checkout/);
+      assert.doesNotMatch(result.stdout, /Sync complete/);
+      assert.equal(readFileSync(path.join(target, prompt), 'utf8'), text);
+      assert.equal(existsSync(path.join(target, CITATION_PROOF)), false);
+    }
   });
 
   test('TEST-4011 a sync that records a conflict and a deletion writes the bash advisory and pin; the closing lines end the run', async () => {

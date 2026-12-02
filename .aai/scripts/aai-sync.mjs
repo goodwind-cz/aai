@@ -1266,11 +1266,13 @@ async function runSteps(argv, io) {
   const coreSet = profile === 'core' ? ctx.coreSet : null;
   const ledgerBlob = sourceCommit === 'UNKNOWN' ? '' : git(['rev-parse', '--verify', `${sourceCommit}:${SOURCE_LEDGER}`]);
   const proof = ledgerBlob ? captureCitationProof(git, sourceCommit, ledgerBlob, coreSet) : null;
-  if (proof === null && (ledgerBlob || isFile(path.join(roots.src, SOURCE_LEDGER)))) {
+  const hasLedger = Boolean(ledgerBlob) || isFile(path.join(roots.src, SOURCE_LEDGER));
+  const hasGit = sourceCommit !== 'UNKNOWN' || exists(path.join(roots.src, '.git'));
+  if (proof === null && hasLedger && hasGit) {
     err('ERROR: cannot create a verified citation export for the source layer. Re-sync from a canonical Git checkout with a readable committed decision ledger; nothing was written.\n');
     return EXIT_FAIL;
   }
-  const citationDegraded = proof === null && needsCitationProof(roots.src, coreSet);
+  const citationDegraded = proof === null && (hasLedger || needsCitationProof(roots.src, coreSet));
   for (const dir of DIRS_UP_FRONT) makeDir(roots, path.join(roots.target, dir));
   makeDir(roots, path.join(roots.target, '.aai'));
   if (profile === 'core') stepCore(ctx);
