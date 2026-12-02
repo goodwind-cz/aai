@@ -68,6 +68,20 @@ If either check fails, fix the frontmatter or the FILENAME per the table above
 and re-run until both pass. Do not report the artifact as saved while a check
 fails. If the script does not exist (older AAI layer), note that and continue.
 
+## CSV import decisions (feature or change intake)
+
+For CSV row imports, inspect the request, applicable project requirements, importer and tests. One unambiguous source suffices. Exclude unrelated importers, examples and superseded policy. Save and validate the usual CHANGE or PRD. Cite an explicit user rule from the saved intake.
+
+Run from the project root using the saved path and native session ID (Codex: `CODEX_THREAD_ID`), or retain one opaque ID with the intake in this chat. For each applicable source add a separate `--evidence atomic:path:line` or `--evidence partial:path:line` argument. Pass paths as data.
+
+```text
+node .aai/scripts/intake-csv.mjs run --intake <path> --session <id>
+```
+
+Keep this conversation active with a yielding command in Codex or a background Bash task in Claude Code. On `waiting:true`, send a numbered menu as ordinary chat text with the recommended choice, alternative, conflicting citations and available panel link. Blocking question tools (including AskUserQuestion) prevent a panel response from waking the chat. A chat reply calls `intake-csv.mjs answer --intake <path> --session <same-id> --choice atomic|partial` under `.aai/scripts/`. The panel wakes the running task. Honor the saved winner. After command loss, rerun the original arguments before asking.
+
+On `next:planning`, skip the closing metrics/mode menu and carry out Planning in this conversation. Use the ordinary missing-state preflight and `.aai/scripts/state.mjs set-focus --type intake_change|intake_prd --ref <ref> --path <intake> --spec-path <spec>` with the actual intake type. Set `state.mjs set-phase --ref <ref> --phase planning --status in_progress --spec-path <spec>`, run `orchestration-dispatch.mjs --confirm` and execute its dispatch. Preserve the linked rule. Report a frozen or edited spec conflict to the user.
+
 ## METRICS (after saving the document)
 Ask only in the closing menu, in ONE menu together with the IMPLEMENTATION MODE CHOICE,
 after the save and before the completion output. Use the harness

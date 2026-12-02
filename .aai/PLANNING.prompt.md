@@ -124,7 +124,7 @@ row in your spec should survive that reading.
 
 ## THE ORDERED TAIL
 
-Create or update docs/specs/SPEC-<id>.md from .aai/templates/SPEC_TEMPLATE.md.
+Create or update docs/specs/SPEC-<id>.md from .aai/templates/SPEC_TEMPLATE.md. Extend an existing intake draft in place, retaining its resolved CSV rule and citations through freeze.
 Then, in this order (steps 10 to 12 keep their historical numbers — six suites
 pin these three lines):
 

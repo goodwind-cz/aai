@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rozhodnutí pro agenta</title>
+<style nonce="__NONCE__">
+  :root { color-scheme: light dark; font: 18px/1.5 Inter, system-ui, sans-serif; }
+  body { max-width: 40rem; margin: 8vh auto; padding: 1.5rem; }
+  h1 { font-size: 1.7rem; }
+  button { font: inherit; margin: .4rem .8rem .4rem 0; padding: .8rem 1rem; cursor: pointer; }
+  #options { display: grid; gap: .6rem; }
+  button { margin: 0; text-align: left; border: 1px solid GrayText; border-radius: .45rem; }
+  button small { display: block; font-size: .85em; }
+  button:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
+  button:disabled { cursor: default; }
+  #binding { overflow-wrap: anywhere; font-size: .85rem; opacity: .75; }
+  #result { min-height: 3rem; }
+</style>
+<main>
+  <h1>Rozhodnutí pro agenta</h1>
+  <p id="question">Načítání otázky…</p>
+  <p id="conflict" hidden></p>
+  <div id="options" role="group" aria-label="Možnosti rozhodnutí">
+    <button type="button" data-choice="atomic" disabled>Vše atomicky <small>Doporučeno. Při chybě jedné položky se vrátí celá změna.</small></button>
+    <button type="button" data-choice="partial" disabled>Povolit částečný výsledek <small>Platné položky se zpracují i při chybě jiné položky.</small></button>
+  </div>
+  <p id="result" role="status" aria-live="polite">Odpovědět můžete také v původním chatu.</p>
+  <details><summary>Podrobnosti úlohy</summary><p id="binding"></p></details>
+</main>
+<script nonce="__NONCE__">
+  const question = document.querySelector('#question');
+  const result = document.querySelector('#result');
+  const binding = document.querySelector('#binding');
+  const buttons = [...document.querySelectorAll('button[data-choice]')];
+  let busy = false;
+  let accepted = false;
+  function render(value) {
+    if (accepted && !value.choice) return;
+    question.textContent = value.prompt;
+    if (value.intake) {
+      document.querySelector('h1').textContent = `Import CSV · ${value.ref}`;
+      buttons[0].querySelector('small').textContent = 'Doporučeno. Při chybě se nevloží žádný řádek a import označí chybné řádky.';
+      buttons[1].querySelector('small').textContent = 'Import vloží platné řádky a označí ty chybné.';
+    }
+    const conflict = document.querySelector('#conflict');
+    if (value.intake && !value.choice && value.citations?.length) {
+      conflict.textContent = `Projektová pravidla se rozcházejí: ${value.citations.join(', ')}.`;
+      conflict.hidden = false;
+    } else conflict.hidden = true;
+    binding.textContent = `Úloha: ${value.intake || value.session} · Otázka: ${value.question}`;
+    buttons.forEach(button => { button.disabled = busy || Boolean(value.choice) || !value.active; });
+    if (value.choice) {
+      accepted = true;
+      if (value.effects) clearInterval(timer);
+      const label = value.choices.find(option => option.id === value.choice).label;
+      result.textContent = `Přijato: ${label}. Zdroj: ${value.via === 'project' ? 'projekt' : value.via === 'chat' ? 'chat' : 'panel'}. ${value.effects ? (value.intake ? 'Pravidlo uloženo do specifikace.' : 'Ukázková akce provedena.') : 'Agent může pokračovat.'}`;
+    } else if (!value.active) {
+      clearInterval(timer);
+      result.textContent = 'Tato otázka už není aktuální. Otevřete panel nové otázky.';
+    }
+  }
+  async function refresh() {
+    try {
+      const response = await fetch(`${location.pathname}/status`);
+      if (!response.ok) throw new Error('Panel není dostupný.');
+      render(await response.json());
+    } catch (error) {
+      buttons.forEach(button => { button.disabled = true; });
+      if (accepted) clearInterval(timer);
+      else result.textContent = `${error.message} Zkouším připojení znovu…`;
+    }
+  }
+  buttons.forEach(button => button.addEventListener('click', async () => {
+    busy = true;
+    buttons.forEach(option => { option.disabled = true; });
+    try {
+      const response = await fetch(`${location.pathname}/answer`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ choice: button.dataset.choice })
+      });
+      const value = await response.json();
+      if (!response.ok) throw new Error(value.error);
+      busy = false;
+      render(value);
+    } catch (error) { busy = false; result.textContent = error.message; await refresh(); }
+  }));
+  const timer = setInterval(refresh, 700);
+  refresh();
+</script>
+</html>

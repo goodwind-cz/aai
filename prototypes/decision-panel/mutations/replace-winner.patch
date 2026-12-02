@@ -1,0 +1,15 @@
+--- a/prototypes/decision-panel/broker.mjs
++++ b/prototypes/decision-panel/broker.mjs
+@@ -100,10 +100,10 @@
+       throw new Error('Invalid declared choice or transport');
+     return this.transaction(() => {
+       const row = this.row();
+-      if (row.choice) return { ...this.status(), accepted: false };
++      // MUTATION: accept a replacement for the existing winner.
+       if (!row.active) throw new Error('This pending question is stale');
+       const result = this.db.prepare(`UPDATE decisions SET choice = ?, via = ?, accepted_at = ?
+-        WHERE id = ? AND choice IS NULL`).run(choice, via, new Date().toISOString(), row.id);
++        WHERE id = ?`).run(choice, via, new Date().toISOString(), row.id);
+       return { ...this.status(), accepted: Boolean(result.changes) };
+     });
+   }

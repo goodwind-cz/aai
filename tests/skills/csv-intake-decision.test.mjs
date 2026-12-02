@@ -1,0 +1,360 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtemp, mkdir, writeFile, readFile, rm, readdir, access, cp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const cliPath = join(root, '.aai/scripts/intake-csv.mjs');
+const ref = 'csv-intake-decision';
+const intake = `docs/issues/CHANGE-DRAFT-${ref}.md`;
+const spec = `docs/specs/SPEC-DRAFT-spec-${ref}.md`;
+const marker = '<!-- AAI:CSV-ROW-POLICY v1';
+const atomic = 'CSV import must reject the entire batch if any row is invalid.';
+const partial = 'CSV import must import every valid row and report each invalid row.';
+const importer = `// CSV import implementation, exercised with real batches below.
+export function importCsv(csv, policy) {
+  const rows = csv.trim().split(/\\r?\\n/).slice(1).map((line, i) => {
+    const [id, quantity] = line.split(',');
+    return { id, quantity: Number(quantity), line: i + 2 };
+  });
+  const rejected = rows.filter(row => !row.id || !Number.isInteger(row.quantity) || row.quantity <= 0);
+  const imported = policy === 'atomic' && rejected.length ? [] : rows.filter(row => !rejected.includes(row));
+  return { imported, rejected };
+}
+`;
+
+async function put(f, path, text) {
+  await mkdir(dirname(join(f.dir, path)), { recursive: true });
+  await writeFile(join(f.dir, path), text);
+}
+async function exists(path) { try { await access(path); return true; } catch { return false; } }
+async function fixture(t, name) {
+  const f = { dir: await mkdtemp(join(tmpdir(), `aai-csv-${name}-`)), session: `original-${name}`, children: [] };
+  t.after(async () => {
+    for (const w of f.children) if (w.child.exitCode === null && w.child.signalCode === null) w.child.kill('SIGKILL');
+    await Promise.all(f.children.map(w => w.done));
+    await rm(f.dir, { recursive: true, force: true });
+  });
+  await put(f, intake, `---\nid: ${ref}\ntype: change\nnumber: null\nstatus: draft\nlinks:\n  pr: []\n  commits: []\n---\n\n# CSV import\n\nResolve how CSV imports handle row errors.\n`);
+  await put(f, 'src/csv-import.mjs', importer);
+  await put(f, 'valid.csv', 'id,quantity\na,1\nb,2\nc,3\n');
+  await put(f, 'mixed.csv', 'id,quantity\na,1\nb,broken\nc,3\n');
+  // This fixture importer reads the delivered draft, never a test-supplied choice.
+  await put(f, 'import-batch.mjs', `import { readFileSync } from 'node:fs';
+import { importCsv } from './src/csv-import.mjs';
+const draft = readFileSync(${JSON.stringify(spec)}, 'utf8');
+const policy = draft.match(/^CSV row-error policy: (atomic|partial)$/m)?.[1];
+if (!policy) throw new Error('Draft has no resolved CSV policy');
+console.log(JSON.stringify(importCsv(readFileSync(process.argv[2], 'utf8'), policy)));
+`);
+  t.diagnostic(`fixture=${f.dir}; session=${f.session}; ref=${ref}; spec=${spec}`);
+  return f;
+}
+function start(f, command, options = [], env = {}) {
+  const child = spawn(process.execPath, [cliPath, command, '--intake', intake, '--session', f.session, ...options], {
+    cwd: f.dir, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe']
+  });
+  const w = { child, lines: [], out: '', err: '', closed: false };
+  let buffer = '';
+  child.stdout.on('data', data => {
+    w.out += data; buffer += data;
+    while (buffer.includes('\n')) {
+      const end = buffer.indexOf('\n');
+      const line = buffer.slice(0, end); buffer = buffer.slice(end + 1);
+      if (line.trim()) w.lines.push(JSON.parse(line));
+    }
+  });
+  child.stderr.on('data', data => { w.err += data; });
+  w.done = new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', (code, signal) => { w.closed = true; w.code = code; w.signal = signal; resolve(w); });
+  });
+  f.children.push(w);
+  return w;
+}
+async function message(w, predicate) {
+  const limit = Date.now() + 12000;
+  while (Date.now() < limit) {
+    const found = w.lines.find(predicate);
+    if (found) return found;
+    assert.equal(w.closed, false, `Worker exited ${w.code}/${w.signal}: ${w.err}\n${w.out}`);
+    await delay(20);
+  }
+  throw new Error(`Worker output timeout: ${w.err}\n${w.out}`);
+}
+async function finish(w, expected = 0) {
+  const timer = setTimeout(() => w.child.kill('SIGKILL'), 15000);
+  try { await w.done; } finally { clearTimeout(timer); }
+  assert.equal(w.code, expected, `${w.signal ?? ''}: ${w.err}\n${w.out}`);
+  return w.lines.at(-1);
+}
+async function cli(f, command, options = [], expected = 0) { return finish(start(f, command, options), expected); }
+async function panel(url, choice) {
+  const response = await fetch(`${url}/answer`, { method: 'POST', headers: {
+    Origin: new URL(url).origin, 'Content-Type': 'application/json'
+  }, body: JSON.stringify({ choice }) });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+async function readSpec(f) { return readFile(join(f.dir, spec), 'utf8'); }
+function assertRule(raw, choice) {
+  assert.equal(raw.split(marker).length - 1, 1, 'one bounded rule in the actual draft');
+  assert.match(raw, new RegExp(`^CSV row-error policy: ${choice}$`, 'm'));
+  assert.match(raw, /An all-valid CSV batch SHALL import every row exactly once/);
+}
+function binding(value, f) {
+  assert.equal(value.ref, ref);
+  assert.equal(value.spec, spec);
+  assert.equal(value.intake, intake);
+  assert.equal(value.session, f.session);
+}
+async function batches(t, f, policy) {
+  for (const [file, count, rejected] of [['valid.csv', 3, 0], ['mixed.csv', policy === 'atomic' ? 0 : 2, 1]]) {
+    const result = spawnSync(process.execPath, ['import-batch.mjs', file], { cwd: f.dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const value = JSON.parse(result.stdout);
+    assert.equal(value.imported.length, count);
+    assert.equal(new Set(value.imported.map(row => row.id)).size, count, 'valid rows imported once');
+    assert.equal(value.rejected.length, rejected);
+    if (rejected) assert.equal(value.rejected[0].line, 3, 'bad row reported');
+    t.diagnostic(`choice=${policy}; batch=${file}; imported=${count}; rejected=${rejected}`);
+  }
+}
+
+test('TEST-001: project evidence resolves atomic imports without a question', { timeout: 30000 }, async t => {
+  for (const name of ['three-sources', 'requirement-only']) {
+    const f = await fixture(t, name);
+    await put(f, 'docs/requirements/csv-import.md', `# CSV import\n\n${atomic}\n`);
+    const evidence = [];
+    const citations = ['docs/requirements/csv-import.md:3'];
+    if (name === 'three-sources') {
+      await put(f, 'src/csv-import.mjs', `// ${atomic}\n${importer}`);
+      await put(f, 'tests/csv-import.test.mjs', `// CSV import regression: ${atomic}\nimport assert from 'node:assert/strict';\nimport { importCsv } from '../src/csv-import.mjs';\nassert.equal(importCsv('id,quantity\\na,1\\nb,bad', 'atomic').imported.length, 0);\n`);
+      for (const citation of ['src/csv-import.mjs:1', 'tests/csv-import.test.mjs:1']) {
+        evidence.push('--evidence', `atomic:${citation}`); citations.push(citation);
+      }
+      const check = spawnSync(process.execPath, ['tests/csv-import.test.mjs'], { cwd: f.dir, encoding: 'utf8' });
+      assert.equal(check.status, 0, check.stderr);
+    } else await rm(join(f.dir, 'src'), { recursive: true });
+    const worker = start(f, 'run', evidence);
+    const result = await finish(worker);
+    assert.equal(worker.lines.some(line => line.waiting), false, 'no row-error question');
+    assert.equal(result.choice, 'atomic'); assert.equal(result.via, 'project');
+    assert.deepEqual(result.citations, citations.sort()); binding(result, f);
+    const raw = await readSpec(f); assertRule(raw, 'atomic');
+    for (const citation of citations) assert.ok(raw.includes(citation));
+    if (name === 'requirement-only') await put(f, 'src/csv-import.mjs', importer);
+    t.diagnostic(`policy source=${result.citations.join(',')}; actual spec=${raw}`);
+    await batches(t, f, 'atomic');
+    assert.equal((await cli(f, 'status')).status, 'applied');
+  }
+});
+
+test('TEST-002: contradictory sources leave one unresolved decision', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'conflict');
+  await put(f, 'docs/requirements/csv-import.md', `# CSV import\n\n${atomic}\n`);
+  await put(f, 'src/csv-import.mjs', `// ${partial}\n${importer}`);
+  const worker = start(f, 'run', ['--evidence', 'partial:src/csv-import.mjs:1']);
+  const pending = await message(worker, line => line.waiting);
+  assert.equal(pending.conflict, true);
+  assert.deepEqual(pending.citations, ['docs/requirements/csv-import.md:3', 'src/csv-import.mjs:1']);
+  assert.equal(await exists(join(f.dir, spec)), false, 'no silent rule before the answer');
+  const repeated = await cli(f, 'status');
+  assert.equal(repeated.question, pending.question); assert.equal(repeated.choice, null);
+  t.diagnostic(`conflicting sources=${pending.citations.join(',')}; question=${pending.question}`);
+  await cli(f, 'answer', ['--choice', 'partial']);
+  assert.equal((await finish(worker)).choice, 'partial');
+});
+
+test('TEST-003: original chat and panel each win and competing answers share the winner', { timeout: 30000 }, async t => {
+  for (const origin of ['chat', 'panel']) {
+    const f = await fixture(t, `missing-${origin}`);
+    await cli(f, 'answer', ['--choice', 'partial'], 1);
+    const worker = start(f, 'run');
+    const pending = await message(worker, line => line.waiting);
+    binding(pending, f); assert.equal(pending.conflict, false);
+    const first = origin === 'chat' ? await cli(f, 'answer', ['--choice', 'partial']) : await panel(pending.url, 'partial');
+    assert.equal(first.accepted, true); assert.equal(first.via, origin);
+    // Both deliveries begin together while the original worker is still alive.
+    const [chat, web] = await Promise.all([
+      cli(f, 'answer', ['--choice', 'atomic']), panel(pending.url, 'atomic')
+    ]);
+    for (const loser of [chat, web]) {
+      assert.equal(loser.choice, 'partial'); assert.equal(loser.accepted, false);
+      assert.equal(loser.question, pending.question); binding(loser, f);
+    }
+    const result = await finish(worker);
+    binding(result, f); assert.equal(result.via, origin); assert.equal(result.next, 'planning');
+    assert.equal(worker.lines.filter(line => line.waiting).length, 1);
+    const raw = await readSpec(f); assertRule(raw, 'partial');
+    assert.ok(raw.includes(`decision:${pending.question}`));
+    await batches(t, f, 'partial');
+    assert.equal((await cli(f, 'run')).question, pending.question, 'replay does not ask again');
+  }
+  const f = await fixture(t, 'live-race');
+  const worker = start(f, 'run');
+  const pending = await message(worker, line => line.waiting);
+  const [chat, web] = await Promise.all([cli(f, 'answer', ['--choice', 'partial']), panel(pending.url, 'atomic')]);
+  assert.equal(Number(chat.accepted) + Number(web.accepted), 1);
+  assert.equal(chat.choice, web.choice);
+  assertRule(await readAfter(worker, f), chat.choice);
+});
+async function readAfter(worker, f) { await finish(worker); return readSpec(f); }
+
+async function crashPreload(f, phase) {
+  const file = join(f.dir, `crash-${phase}.mjs`);
+  const signalFile = join(f.dir, `paused-${phase}`);
+  const imports = `import fs from 'node:fs';\nimport { syncBuiltinESMExports } from 'node:module';\n`;
+  const pause = `function pause() {\n  try { fs.writeFileSync(${JSON.stringify(signalFile)}, String(process.pid), {flag:'wx'}); }\n  catch (error) { if (error.code === 'EEXIST') return; throw error; }\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);\n}\n`;
+  const hook = phase === 'accepted'
+    ? `import { DecisionBroker } from ${JSON.stringify(pathToFileURL(join(root, '.aai/scripts/lib/csv-broker.mjs')).href)};\nconst apply = DecisionBroker.prototype.apply;\nDecisionBroker.prototype.apply = function (...args) { pause(); return apply.apply(this, args); };\n`
+    : `const rename = fs.renameSync;\nfs.renameSync = function (from, to) {\n const result = rename.call(this, from, to);\n if (String(to) === ${JSON.stringify(join(f.dir, spec))}) pause();\n return result;\n};\nsyncBuiltinESMExports();\n`;
+  await writeFile(file, imports + pause + hook);
+  return { env: { NODE_OPTIONS: `--import=${pathToFileURL(file).href}` }, signalFile };
+}
+async function checkpointReached(worker, checkpoint) {
+  const until = Date.now() + 12000;
+  while (!(await exists(checkpoint.signalFile))) {
+    assert.equal(worker.closed, false, worker.err);
+    assert.ok(Date.now() < until, `Crash checkpoint not reached: ${worker.err}`);
+    await delay(20);
+  }
+}
+async function killAt(t, worker, checkpoint) {
+  await checkpointReached(worker, checkpoint);
+  const pid = Number(await readFile(checkpoint.signalFile, 'utf8'));
+  assert.ok(Number.isInteger(pid) && pid > 0);
+  assert.notEqual(pid, worker.child.pid, 'the foreground supervisor survives the worker loss');
+  process.kill(pid, 'SIGKILL');
+  t.diagnostic(`real SIGKILL pid=${pid}; checkpoint=${checkpoint.signalFile}`);
+}
+
+test('TEST-004: SIGKILL after saved answer recovers its choice before spec write', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'accepted-crash');
+  const checkpoint = await crashPreload(f, 'accepted');
+  const worker = start(f, 'run', [], checkpoint.env);
+  const pending = await message(worker, line => line.waiting);
+  await cli(f, 'answer', ['--choice', 'partial']);
+  // The preload blocks apply only after the answer transaction has committed.
+  // Wait for the accepted checkpoint before inspecting the pre-write boundary.
+  await checkpointReached(worker, checkpoint);
+  assert.equal(await exists(join(f.dir, spec)), false, 'accepted answer precedes the draft write');
+  const accepted = await cli(f, 'status');
+  assert.equal(accepted.choice, 'partial'); assert.equal(accepted.effects, 0);
+  await killAt(t, worker, checkpoint);
+  const resumed = await finish(worker);
+  assert.match(worker.err, /resuming the original decision/);
+  assert.equal(worker.lines.filter(line => line.waiting).length, 1);
+  assert.equal(resumed.question, pending.question); binding(resumed, f);
+  assert.equal(resumed.choice, 'partial'); assert.equal(resumed.effects, 1);
+  assertRule(await readSpec(f), 'partial');
+  await batches(t, f, 'partial');
+});
+
+test('TEST-005: SIGKILL after spec rename, replay and protected draft bytes', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'renamed-crash');
+  const sentinel = `---\nid: spec-${ref}\ntype: spec\nnumber: null\nstatus: draft\nlinks:\n  requirement: ${intake}\n---\n\n# Existing draft\n\nSPEC-FROZEN: false\n\nUnrelated sentinel: café\r\n  exact whitespace\t\n`;
+  await put(f, spec, sentinel);
+  const checkpoint = await crashPreload(f, 'renamed');
+  const worker = start(f, 'run', [], checkpoint.env);
+  const pending = await message(worker, line => line.waiting);
+  await panel(pending.url, 'partial');
+  await checkpointReached(worker, checkpoint);
+  const afterRename = await readSpec(f);
+  assertRule(afterRename, 'partial'); assert.ok(afterRename.startsWith(sentinel));
+  const beforeAck = await cli(f, 'status');
+  assert.equal(beforeAck.choice, 'partial'); assert.equal(beforeAck.effects, 0, 'draft is durable before effect acknowledgement');
+  await killAt(t, worker, checkpoint);
+  const resumed = await finish(worker);
+  assert.match(worker.err, /resuming the original decision/);
+  assert.equal(worker.lines.filter(line => line.waiting).length, 1);
+  assert.equal(resumed.effects, 1); assert.equal(resumed.question, pending.question);
+  const deliveries = await Promise.all(Array.from({ length: 5 }, (_, i) =>
+    cli(f, i % 2 ? 'answer' : 'run', i % 2 ? ['--choice', 'atomic'] : [])));
+  for (const delivery of deliveries) { assert.equal(delivery.choice, 'partial'); assert.equal(delivery.effects, 1); }
+  assert.equal(await readSpec(f), afterRename, 'replay preserves every draft byte');
+  const edited = afterRename.replace('CSV row-error policy: partial', 'CSV row-error policy: atomic');
+  await put(f, spec, edited);
+  const manualWorker = start(f, 'run');
+  await finish(manualWorker, 1);
+  assert.match(manualWorker.err, /manually edited|duplicated/);
+  assert.equal(await readSpec(f), edited, 'manual edit survives refusal');
+  const frozen = afterRename.replace('SPEC-FROZEN: false', 'SPEC-FROZEN: true');
+  await put(f, spec, frozen);
+  assert.equal((await cli(f, 'run')).effect.written, false, 'retry after Planning freezes the applied rule is read-only');
+  assert.equal(await readSpec(f), frozen);
+  const changedFrozen = frozen.replace('CSV row-error policy: partial', 'CSV row-error policy: atomic');
+  await put(f, spec, changedFrozen);
+  const frozenWorker = start(f, 'run');
+  await finish(frozenWorker, 1);
+  assert.match(frozenWorker.err, /frozen|no longer a draft/);
+  assert.equal(await readSpec(f), changedFrozen, 'frozen spec survives refusal');
+});
+
+test('TEST-006: actual intake entrypoint hands the same draft to ordinary Planning', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'planning');
+  await put(f, 'docs/requirements/csv-import.md', `# CSV import\n\n${atomic}\n`);
+  const resolved = await cli(f, 'run'); binding(resolved, f);
+  assert.equal(resolved.next, 'planning'); assertRule(await readSpec(f), 'atomic');
+  // Only the canonical state CLI initializes this disposable project's state.
+  await cp(join(root, '.aai/templates/STATE_TEMPLATE.yaml'), join(f.dir, 'docs/ai/STATE.yaml'));
+  await mkdir(join(f.dir, '.aai/workflow'), { recursive: true });
+  await cp(join(root, '.aai/workflow/WORKFLOW.md'), join(f.dir, '.aai/workflow/WORKFLOW.md'));
+  await put(f, 'docs/TECHNOLOGY.md', '# Technology\n\nNode.js, dependency-free CSV importer.\n');
+  const env = { ...process.env }; delete env.AAI_ROLE;
+  for (const args of [
+    ['set-focus', '--type', 'intake_change', '--ref', ref, '--path', intake, '--spec-path', spec],
+    ['set-phase', '--ref', ref, '--phase', 'planning', '--status', 'in_progress', '--spec-path', spec]
+  ]) {
+    const result = spawnSync(process.execPath, [join(root, '.aai/scripts/state.mjs'), ...args], { cwd: f.dir, env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+  }
+  const dispatched = spawnSync(process.execPath, [join(root, '.aai/scripts/orchestration-dispatch.mjs')], { cwd: f.dir, env, encoding: 'utf8' });
+  assert.equal(dispatched.status, 0, dispatched.stderr + dispatched.stdout);
+  const next = JSON.parse(dispatched.stdout);
+  assert.equal(next.role, 'Planning'); assert.equal(next.ref_id, ref);
+  assert.ok(next.inputs.includes(spec)); assert.ok(next.inputs.includes(intake));
+  assert.equal(next.state_summary.spec.path, spec); assert.equal(next.state_summary.spec.present, true);
+  t.diagnostic(`ordinary dispatch role=${next.role}; ref=${next.ref_id}; inputs=${next.inputs.join(',')}`);
+  const prompts = await Promise.all(['.aai/SKILL_INTAKE.prompt.md', '.aai/INTAKE_COMMON.md', '.aai/PLANNING.prompt.md'].map(path => readFile(join(root, path), 'utf8')));
+  assert.ok(prompts.some(raw => raw.includes('intake-csv.mjs')));
+  assert.match(prompts[2], /CSV|csv/);
+});
+
+async function walk(dir) {
+  const files = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.name === 'cache') continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...await walk(path));
+    else if (entry.isFile()) files.push(relative(root, path).split('\\').join('/'));
+  }
+  return files;
+}
+test('TEST-007: layer profiles and measured CSV prompt growth stay accounted', async t => {
+  const profiles = await readFile(join(root, '.aai/system/PROFILES.yaml'), 'utf8');
+  const listed = [...profiles.matchAll(/^  - (\.aai\/[^\r\n]+)$/gm)].map(match => match[1]);
+  for (const path of await walk(join(root, '.aai'))) assert.equal(listed.filter(item => item === path).length, 1, `profile classification: ${path}`);
+  const ledger = await readFile(join(root, 'tests/skills/lib/prompt-diet-ledger.sh'), 'utf8');
+  const entries = [...ledger.matchAll(/"(-?\d+) csv-intake-decision ([^"\n]+)"/g)];
+  assert.equal(entries.length, 1, 'one measured CSV prompt growth entry');
+  assert.match(entries[0][2], /a87bedab/);
+  const snapshot = ledger.match(/# Snapshot against a87bedab[^\n]*\n((?:# [^\n]*\n)+)/)?.[1];
+  assert.ok(snapshot, 'CSV ledger records the per-file byte measurements');
+  let measured = 0;
+  for (const file of ['INTAKE_CHANGE', 'INTAKE_PRD', 'PLANNING', 'SKILL_INTAKE', 'INTAKE_COMMON']) {
+    const sizes = snapshot.match(new RegExp(`${file} (\\d+) -> (\\d+)`));
+    assert.ok(sizes, `itemized ledger measurement: ${file}`);
+    measured += Number(sizes[2]) - Number(sizes[1]);
+  }
+  assert.equal(Number(entries[0][1]), measured, 'CSV ledger credit equals measured prompt delta');
+  const sum = spawnSync('bash', ['-c', 'source tests/skills/lib/prompt-diet-ledger.sh; printf "%s" "$JUSTIFIED_GROWTH_BYTES"'], { cwd: root, encoding: 'utf8' });
+  assert.equal(sum.status, 0, sum.stderr);
+  const diet = await readFile(join(root, 'tests/skills/test-aai-prompt-diet.sh'), 'utf8');
+  assert.equal(Number(diet.match(/local want_growth=(\d+)/)?.[1]), Number(sum.stdout));
+  t.diagnostic(`CSV counted corpus growth=${measured} bytes; TEST-012 checkpoint=${sum.stdout}`);
+});

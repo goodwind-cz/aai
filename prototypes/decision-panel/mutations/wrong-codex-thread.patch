@@ -1,0 +1,11 @@
+--- a/prototypes/decision-panel/codex.mjs
++++ b/prototypes/decision-panel/codex.mjs
+@@ -7,7 +7,7 @@
+ 
+ const directory = dirname(fileURLToPath(import.meta.url));
+ const [action, question, choice, ...extra] = process.argv.slice(2);
+-const session = process.env.CODEX_THREAD_ID;
++const session = 'forked-codex-thread-for-mutation';
+ 
+ function emit(record) {
+   const { token, ...receipt } = record;

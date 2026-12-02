@@ -2007,6 +2007,7 @@ main() {
   test_553_templates_pass_intake_file
   test_560_preflight_once_and_never_throws
   test_561_sentinel_branch_and_odd_paths
+  node --test "$SCRIPT_DIR/csv-intake-decision.test.mjs"
 
   echo ""
   echo "All tests passed!"

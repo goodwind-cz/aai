@@ -6,12 +6,14 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (4)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-csv-intake-decision | specs | implementing | 7 done | docs/specs/SPEC-DRAFT-spec-csv-intake-decision.md |
+| spec-dual-surface-decision-prototype | specs | implementing | 4 done | docs/specs/SPEC-DRAFT-spec-dual-surface-decision-prototype.md |
 
 ## Canonical layer (0)
 
@@ -810,12 +812,14 @@ _None._
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (4)
+## Drafts (6)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0176 | issues | docs/issues/CHANGE-0176-decision-menu-options-parser.md |
 | CHANGE-0180 | issues | docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md |
+| csv-intake-decision (unnumbered draft) | issues | docs/issues/CHANGE-DRAFT-csv-intake-decision.md |
+| dual-surface-decision-prototype (unnumbered draft) | issues | docs/issues/CHANGE-DRAFT-dual-surface-decision-prototype.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
@@ -841,7 +845,7 @@ _None._
 
 _None._
 
-## Broken references (640)
+## Broken references (642)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -858,6 +862,7 @@ _None._
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/issues/ISSUE-DRAFT-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-0001-spec-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
+| tests/skills/csv-intake-decision.test.mjs | docs/requirements/csv-import.md | NOT FOUND |
 | tests/skills/lib/aai-bootstrap.test.mjs | docs/other.md | NOT FOUND |
 | tests/skills/lib/aai-sync.test.mjs | docs/ai/AAI_PIN.md | NOT FOUND |
 | tests/skills/lib/aai-sync.test.mjs | docs/ai/AUTONOMOUS_LOOP.md | NOT FOUND |
@@ -1120,6 +1125,7 @@ _None._
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-5810-intake-only.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-5811-docs-only.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-5812-ac-evidence.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-5904-direct.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-701-never-committed.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-702-committed.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-703-untracked.md | NOT FOUND |
@@ -1522,4 +1528,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-01 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-02 — counts above use this date for overdue checks.
