@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: audit partial delivery and retain upstream decision citations
+
+- Documentation audits recognize explicitly pending obligations on partially delivered work and still report genuine false-open drift and overdue reviews.
+- Synced installations resolve required owner-decision citations against their pinned upstream ledger. Missing or altered proof is refused, and native shallow checkouts can verify the signed decisions from their committed sources.
+
 ## [unreleased] — fix: explain GitHub Actions billing blocks in the CI watcher
 
 - `watch-ci` identifies current-head checks whose jobs GitHub blocked before execution because of billing or a spending limit. It reports the billing remedy before a retry and keeps the failed CI verdict.

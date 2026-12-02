@@ -5021,6 +5021,133 @@ assert_fo_control_flagged() {  # $1 = audit log path
     || log_fail "RED-proof: positive control CHANGE-9001 must be flagged probable-false-open"
 }
 
+test_false_open() {
+  log_info "Test: pending obligations explain partial delivery without hiding genuine false-open drift..."
+  local d id file pending review reason requirement rel verdict rc failures=0
+  d="$(setup_fo_repo pending-delivery)"
+  for id in valid malformed missing-reason missing-review invalid-review full unknown-ref whole legacy close flush older-reopen newer-reopen progressed-reopen child-reopen overdue; do
+    file="SPEC-DRAFT-pending-$id"
+    pending=blocked
+    review=2099-12-11
+    reason='Hosted tenant replay is still required'
+    requirement='[]'
+    case "$id" in
+      malformed) reason='Hosted replay | still required' ;;
+      missing-reason) reason='`TBD`' ;;
+      missing-review) review='—' ;;
+      invalid-review) review='not-a-date' ;;
+      full) pending=done; review='—'; reason='—' ;;
+      legacy) file=SPEC-5908-legacy; pending=deferred; review='operator:owner manual' ;;
+      overdue) review=2000-12-11 ;;
+      valid) requirement='[CHANGE-5900, CHANGE-5902, CHANGE-5903, docs/issues/CHANGE-5904-direct.md, CHANGE-5905, CHANGE-5906]' ;;
+    esac
+    cat > "$d/docs/specs/$file.md" <<MD
+---
+id: pending-$id
+type: spec
+status: implementing
+links:
+  requirement: $requirement
+  pr: []
+---
+# Pending-proof fixture
+
+## Acceptance Criteria Status
+
+| Spec-AC | Description | Status | Evidence | Review-By | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Spec-AC-01 | First proof | done | PR #41 | — | — |
+| Spec-AC-02 | Tenant proof | $pending | PR #42 | $review | $reason |
+MD
+  done
+  sed -e 's/pending-full/pending-sibling/' -e 's/status: implementing/status: done/' \
+    -e 's/^  requirement:.*/  requirement: CHANGE-5905/' "$d/docs/specs/SPEC-DRAFT-pending-full.md" \
+    > "$d/docs/specs/SPEC-5915-sibling.md"
+  for id in '5900 verified' '5901 unrelated' '5902 unresolved' '5903 parent-only' '5904 direct' '5905 sibling-only' '5906 malformed-own'; do
+    read -r file rel <<< "$id"
+    printf -- '---\nid: %s-parent\ntype: change\nstatus: implementing\nlinks:\n  pr: []\n---\n# Parent proof fixture\n' \
+      "$rel" > "$d/docs/issues/CHANGE-$file-$rel.md"
+  done
+  cat >> "$d/docs/issues/CHANGE-5906-malformed-own.md" <<'MD'
+
+## Acceptance Criteria Status
+
+| Spec-AC | Description | Status |
+| --- | --- | --- |
+| Spec-AC-01 | Parent's own unparseable proof | implementing |
+MD
+  (
+    cd "$d"
+    git add docs
+    git commit -qm 'docs: add pending-delivery fixtures'
+    git commit --allow-empty -qm 'feat: deliver pending-valid for CHANGE-5900 CHANGE-5901 CHANGE-5904 CHANGE-5906'
+    git commit --allow-empty -qm 'feat: deliver pending-valid-extra for CHANGE-5902'
+    git commit --allow-empty -qm 'feat: deliver the linked SPEC-5915 sibling for CHANGE-5905'
+    git commit --allow-empty -qm 'fix: complete parent-only-parent; pending-valid-extra is unrelated'
+  )
+  node --input-type=module - "$d/docs/ai/EVENTS.jsonl" <<'JS'
+import { writeFileSync } from 'node:fs';
+const record = (day, event, ref, payload) => ({ v: 1, actor: 'fixture', ts: '2026-01-0' + day + 'T00:00:00.000Z', event, ref, payload });
+const ac = (ref, payload = { evidence: 'verified proof' }) => record(2, 'ac_evidence', ref, payload);
+const close = ref => record(2, 'work_item_closed', ref, { validation: 'pass', code_review: 'pass' });
+const reopen = (day, ref) => record(day, 'doc_lifecycle', ref, { from: 'done', to: 'implementing' });
+writeFileSync(process.argv[2], [
+  ac('pending-valid/Spec-AC-01'), ac('SPEC-5908/Spec-AC-01', { commit: 'abcdef1' }),
+  ac('pending-unknown-ref/Spec-AC-010'), ac('pending-whole'),
+  close('pending-close'), close('pending-older-reopen'), reopen(1, 'pending-older-reopen'),
+  close('pending-newer-reopen'), reopen(3, 'pending-newer-reopen'),
+  close('pending-progressed-reopen'), record(3, 'doc_lifecycle', 'pending-progressed-reopen', { from: 'done', to: 'draft' }),
+  record(4, 'doc_lifecycle', 'pending-progressed-reopen', { from: 'draft', to: 'implementing' }),
+  close('pending-child-reopen'), reopen(3, 'pending-child-reopen/Spec-AC-01'),
+].map(row => JSON.stringify(row)).join('\n') + '\n');
+JS
+  printf '{"date_utc":"2026-01-02","ref_id":"pending-flush","title":"verified work-item flush"}\n' > "$d/docs/ai/METRICS.jsonl"
+
+  (cd "$d" && node .aai/scripts/docs-audit.mjs --no-event --list > audit.log)
+  assert_fo_control_flagged "$d/audit.log"
+  extract_section_h3 "$d/audit.log" "### Drift report" > "$d/drift-sec.txt"
+  for id in valid legacy newer-reopen progressed-reopen overdue; do
+    if grep -Fq "| pending-$id |" "$d/drift-sec.txt"; then
+      printf 'Unexpected false-open finding: %s\n' "$id" >&2
+      failures=$((failures + 1))
+    fi
+  done
+  for id in pending-malformed pending-missing-reason pending-missing-review pending-invalid-review pending-full \
+    pending-unknown-ref pending-whole pending-close pending-flush pending-older-reopen pending-child-reopen \
+    unrelated-parent unresolved-parent parent-only-parent sibling-only-parent malformed-own-parent; do
+    verdict="$(grep -F "| $id |" "$d/drift-sec.txt" || true)"
+    if [[ "$verdict" != *probable-false-open* ]]; then
+      printf 'Missing false-open finding: %s\n' "$id" >&2
+      failures=$((failures + 1))
+    fi
+  done
+  for id in verified direct; do
+    rel="$(basename "$d"/docs/issues/CHANGE-*-"$id".md)"
+    (cd "$d" && node .aai/scripts/docs-audit.mjs --check --strict --no-event --list \
+      --path "docs/issues/$rel" > "$id.log")
+    if ! grep -Fq 'Verdict: CLEAN' "$d/$id.log"; then
+      printf 'Scoped audit did not resolve verified child for %s\n' "$id" >&2
+      failures=$((failures + 1))
+    fi
+  done
+  for reason in 'pending-valid/Spec-AC-02' 'Hosted tenant replay is still required' '2099-12-11' \
+      'partial delivery' 'ac_evidence event' 'AC Status table'; do
+    if ! grep -Fq "$reason" "$d/audit.log"; then
+      printf 'Missing visible evidence detail: %s\n' "$reason" >&2
+      failures=$((failures + 1))
+    fi
+  done
+  rc=0
+  (cd "$d" && node .aai/scripts/docs-audit.mjs --ac-flip-check pending-valid > ac-flip.log) || rc=$?
+  [[ "$rc" == 1 ]] || log_fail "valid pending proof must leave the pre-handoff AC flip guard active"
+  assert_contains "$d/ac-flip.log" 'Spec-AC-01'
+  (cd "$d" && node .aai/scripts/generate-docs-index.mjs > index.log)
+  assert_contains "$d/docs/INDEX.md" '## Overdue reviews (1)'
+  assert_contains "$d/docs/INDEX.md" '2000-12-11'
+  [[ "$failures" == 0 ]] || log_fail "$failures pending-delivery assertions failed (details in $d)"
+  log_pass "Partial signals and pending proof stay visible; genuine drift, AC flip and overdue controls hold"
+}
+
 test_change0027_delivery_commit_flags() {  # TEST-001 / Spec-AC-01
   log_info "Test: eligible open doc + later feat: commit mentioning it -> probable-false-open with a cited hash, for every eligible status (TEST-001)..."
   local d; d="$(setup_iso_repo fo-delivery)"
@@ -10325,6 +10452,7 @@ DA_MAIN_STEPS=(
   test_gateac_issue330_crosscheck
   test_delta3_provenance_drift
   test_delta3_empty_canonical_control
+  test_false_open  # Post-baseline case; TEST-2307 pins the bare-name list.
   test_change0027_delivery_commit_flags
   test_change0027_intake_only_not_flagged
   test_change0027_nondelivery_mentions_not_flagged

@@ -34,6 +34,8 @@ import { resolveFromBase } from './lib/resolve-base.mjs';
 import { sameFile } from './lib/resolve-base.mjs';
 import { reconcileGitignore } from './lib/gitignore-block.mjs';
 import { mergeHooksJson, formatSummary, formatConflicts, formatSnapshotError } from './lib/merge-hooks-json.mjs';
+import { buildCitationProof, citationKey, CITATION_PROOF, digest as citationDigest, findCitations, PROOF_PIN_FIELD,
+  SOURCE_LEDGER, UPSTREAM_PROMPT } from './lib/owner-decision-citations.mjs';
 
 const EXIT_FAIL = 1;
 const EXIT_USAGE = 2;
@@ -1089,18 +1091,19 @@ export function renderAdvisory({ conflicts, deletions, src, now }) {
 }
 
 // gitOut(startChild, env, src, args): the standard output of one git child (git -C src args; the repository-selecting variables
-// removed, stdin ignored, stdout piped) with its trailing line feeds removed, or '' when it failed.
-function gitOut(startChild, env, src, args) {
+// removed, stdin ignored, stdout piped) with its trailing line feeds removed. For grep, distinguish no matches from failure.
+function gitOut(startChild, env, src, args, { raw = false, maxBuffer = 1024 * 1024, distinguishNoMatch = false } = {}) {
   const childEnv = { ...env };
   for (const name of GIT_SELECTORS) delete childEnv[name];
   let r = null;
   try {
-    r = startChild('git', ['-C', src, ...args], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+    r = startChild('git', ['-C', src, ...args], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer });
   } catch {
-    return '';
+    return distinguishNoMatch ? null : '';
   }
-  if (!r || r.error || r.status !== 0 || typeof r.stdout !== 'string') return '';
-  return stripTrailingLf(r.stdout);
+  if (distinguishNoMatch && !r?.error && r?.status === 1) return '';
+  if (!r || r.error || r.status !== 0 || typeof r.stdout !== 'string') return distinguishNoMatch ? null : '';
+  return raw ? r.stdout : stripTrailingLf(r.stdout);
 }
 
 // versionOf(src): the value after the last "Version:" on the first line of docs/ai/AAI_VERSION.md that matches ^-? *Version:, with
@@ -1121,9 +1124,9 @@ function versionOf(src) {
 // renderPin({ src, profile, now, spawn, env }): the text of .aai/system/AAI_PIN.md: the version (the source's version file, else
 // the newest reachable tag with " (tag)", else UNKNOWN), the commit, the canonical url (UNKNOWN on failure), the profile and the
 // run's clock to the second. LF, no BOM.
-export function renderPin({ src, profile, now, spawn, env }) {
+export function renderPin({ src, profile, now, spawn, env, sourceCommit, citationHash }) {
   const git = (args) => gitOut(spawn, env, src, args);
-  const commit = git(['rev-parse', 'HEAD']) || 'UNKNOWN';
+  const commit = sourceCommit ?? (git(['rev-parse', 'HEAD']) || 'UNKNOWN');
   const canonical = git(['config', '--get', 'remote.origin.url']) || 'UNKNOWN';
   let version = versionOf(src) || 'UNKNOWN';
   if (version === 'UNKNOWN') {
@@ -1138,6 +1141,7 @@ export function renderPin({ src, profile, now, spawn, env }) {
     `- Template commit: ${commit}`,
     `- Canonical repo: ${canonical}`,
     `- Profile: ${profile}`,
+    ...(citationHash ? [`${PROOF_PIN_FIELD}${citationHash}`] : []),
     `- Synced at (UTC): ${utcStamp(now).iso}`,
     '',
     'Notes:',
@@ -1148,9 +1152,8 @@ export function renderPin({ src, profile, now, spawn, env }) {
   ].join('\n');
 }
 
-// stepReport(ctx, io, profile): the advisory (only when a conflict or a deletion was recorded), then the pin, then the closing
-// lines. The clock is read once.
-function stepReport(ctx, io, profile) {
+// Write the advisory if needed, then the pin and closing lines. The clock is read once.
+function stepReport(ctx, io, profile, { sourceCommit, proof, citationDegraded }) {
   const { roots, out, src } = ctx;
   const now = (io.now ?? (() => new Date()))();
   const advisory = renderAdvisory({ conflicts: ctx.conflicts, deletions: ctx.deletions, src, now });
@@ -1161,9 +1164,49 @@ function stepReport(ctx, io, profile) {
     writeManaged(roots, report, advisory.text);
     out(`  Advisory report: ${report}\n`);
   }
+  const env = io.env ?? process.env;
   makeDir(roots, path.join(roots.target, '.aai', 'system'));
-  writeManaged(roots, path.join(roots.target, '.aai', 'system', 'AAI_PIN.md'), renderPin({ src, profile, now, spawn: io.spawn, env: io.env ?? process.env }));
-  out(`Sync complete. Review changes in ${roots.target}:\n  cd ${roots.target} && git status && git diff\n`);
+  if (proof !== null) writeManaged(roots, path.join(roots.target, CITATION_PROOF), proof);
+  writeManaged(roots, path.join(roots.target, '.aai', 'system', 'AAI_PIN.md'), renderPin({
+    src, profile, now, spawn: io.spawn, env, sourceCommit, citationHash: proof === null ? null : citationDigest(proof),
+  }));
+  const result = citationDegraded ? 'Sync copied files with citation verification pending.' : 'Sync complete.';
+  out(`${result} Review changes in ${roots.target}:\n  cd ${roots.target} && git status && git diff\n`);
+}
+
+// Read the committed source, so a dirty decision ledger in the sync checkout
+// cannot become authorization in another project.
+function captureCitationProof(git, commit, ledgerBlob, coreSet) {
+  const ledgerRef = `${commit}:${SOURCE_LEDGER}`;
+  const ledger = git(['show', ledgerRef], { raw: true, maxBuffer: 16 * 1024 * 1024 });
+  if (!ledger) return null;
+  const prompts = git(['ls-tree', '-r', '-z', '--name-only', commit, '--', '.aai'], { raw: true })
+    .split('\0').filter((file) => UPSTREAM_PROMPT.test(file) && (!coreSet || coreSet.has(file)));
+  if (!prompts.length) return null;
+  const search = 'owner decision [a-z][a-z0-9-]*, [0-9]{4}-[0-9]{2}-[0-9]{2}';
+  const lines = git(['--literal-pathspecs', 'grep', '-z', '-E', search, commit, '--', ...prompts], { raw: true, distinguishNoMatch: true });
+  if (lines === null) return null;
+  const matchesByPrompt = new Map();
+  for (const line of lines.split('\n')) {
+    const separator = line.indexOf('\0');
+    if (separator < 0) continue;
+    const file = line.slice(commit.length + 1, separator);
+    if (!matchesByPrompt.has(file)) matchesByPrompt.set(file, new Set());
+    for (const { refId, date } of findCitations(line.slice(separator + 1))) {
+      matchesByPrompt.get(file).add(citationKey(refId, date));
+    }
+  }
+  return buildCitationProof({ commit, ledgerBlob, ledger, prompts, matchesByPrompt });
+}
+
+function needsCitationProof(src, coreSet) {
+  const prompts = coreSet ?? globNames(path.join(src, '.aai')).map((name) => `.aai/${name}`);
+  for (const file of prompts) {
+    if (!UPSTREAM_PROMPT.test(file)) continue;
+    const absolute = path.join(src, file);
+    if (isFile(absolute) && findCitations(fs.readFileSync(absolute, 'utf8')).length > 0) return true;
+  }
+  return false;
 }
 
 // --- run -----------------------------------------------------------------------------------------------------------
@@ -1218,6 +1261,18 @@ async function runSteps(argv, io) {
     roots, out, src: roots.src, coreEntries, coreSet: new Set(coreEntries),
     conflicts: io.ledger?.conflicts ?? [], deletions: io.ledger?.deletions ?? [],
   };
+  const git = (args, opts) => gitOut(io.spawn, io.env ?? process.env, roots.src, args, opts);
+  const sourceCommit = git(['rev-parse', 'HEAD']) || 'UNKNOWN';
+  const coreSet = profile === 'core' ? ctx.coreSet : null;
+  const ledgerBlob = sourceCommit === 'UNKNOWN' ? '' : git(['rev-parse', '--verify', `${sourceCommit}:${SOURCE_LEDGER}`]);
+  const proof = ledgerBlob ? captureCitationProof(git, sourceCommit, ledgerBlob, coreSet) : null;
+  const hasLedger = Boolean(ledgerBlob) || isFile(path.join(roots.src, SOURCE_LEDGER));
+  const hasGit = sourceCommit !== 'UNKNOWN' || exists(path.join(roots.src, '.git'));
+  if (proof === null && hasLedger && hasGit) {
+    err('ERROR: cannot create a verified citation export for the source layer. Re-sync from a canonical Git checkout with a readable committed decision ledger; nothing was written.\n');
+    return EXIT_FAIL;
+  }
+  const citationDegraded = proof === null && (hasLedger || needsCitationProof(roots.src, coreSet));
   for (const dir of DIRS_UP_FRONT) makeDir(roots, path.join(roots.target, dir));
   makeDir(roots, path.join(roots.target, '.aai'));
   if (profile === 'core') stepCore(ctx);
@@ -1234,7 +1289,10 @@ async function runSteps(argv, io) {
   stepHooks(ctx);
   stepFile(ctx, '.cursor/rules/aai.mdc', 'SYNC .cursor/rules/aai.mdc');
   stepGitignore(ctx);
-  stepReport(ctx, io, profile);
+  stepReport(ctx, io, profile, { sourceCommit, proof, citationDegraded });
+  if (citationDegraded) {
+    err('NOTE: source prompts were copied without a verified citation export. Re-sync from a canonical Git checkout with a readable committed decision ledger before running the citation audit.\n');
+  }
   return 0;
 }
 

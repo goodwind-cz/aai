@@ -1654,6 +1654,100 @@ EOF
   log_pass "TEST-695 a citation dated one day off the ledger refuses, naming the prompt file:line, resolved=0 printed"
 }
 
+# --- TEST-696 ------------------------------------------------------------------
+# A normal sync carries the signed source citations without touching the
+# downstream ledger. A downstream lookalike cannot replace the binding.
+test_696_synced_decision_citations() {
+  local d="$TEST_DIR/t696" source_ledger="$TEST_DIR/t696-project-ledger" receipt
+  mkdir -p "$d/docs/ai"
+  printf '%s\n' '{"ts":"2099-01-02T00:00:00Z","type":"hitl_decision","ref_id":"local-project-decision","owner_signoff":true}' > "$source_ledger"
+  cp "$source_ledger" "$d/docs/ai/decisions.jsonl"
+  bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$d" --profile core > "$TEST_DIR/t696-sync.log" 2>&1 ||
+    log_fail "TEST-696 initial sync failed: $(tail -6 "$TEST_DIR/t696-sync.log")"
+  cmp -s "$source_ledger" "$d/docs/ai/decisions.jsonl" || log_fail "TEST-696 sync changed downstream decisions"
+  printf '# Project prompt\nOwner cites owner decision local-project-decision, 2099-01-02.\n' > "$d/.aai/PROJECT.prompt.md"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 0 "TEST-696 installed source citations and the project-owned citation"
+  assert_payload_contains "$(cat "$CANON_ERR")" "resolved=3" "TEST-696 expected two upstream citations plus one project citation"
+
+  receipt="$d/.aai/system/owner-decision-citations.json"
+  cp "$receipt" "$TEST_DIR/t696-receipt.json"
+  bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$d" --profile core > "$TEST_DIR/t696-resync.log" 2>&1 ||
+    log_fail "TEST-696 re-sync failed: $(tail -6 "$TEST_DIR/t696-resync.log")"
+  cmp -s "$receipt" "$TEST_DIR/t696-receipt.json" || log_fail "TEST-696 re-sync changed source proof bytes"
+  cmp -s "$source_ledger" "$d/docs/ai/decisions.jsonl" || log_fail "TEST-696 re-sync changed downstream decisions"
+
+  printf '%s\n' '{"ts":"2026-09-05T00:00:00Z","type":"hitl_decision","ref_id":"review-round-cap","owner_signoff":true}' >> "$d/docs/ai/decisions.jsonl"
+  printf '%s\n' '{"ts":"2026-09-12T00:00:00Z","type":"hitl_decision","ref_id":"wave-2-roadmap","owner_signoff":true}' >> "$d/docs/ai/decisions.jsonl"
+  printf ' ' >> "$receipt"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 receipt digest differs despite same-ref downstream entries"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the receipt failure must be named"
+  cp "$TEST_DIR/t696-receipt.json" "$receipt"
+
+  local pin="$d/.aai/system/AAI_PIN.md"
+  mv "$pin" "$TEST_DIR/t696-pin.md"
+  rm "$receipt"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 absence of both provenance files despite same-ref downstream entries"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the absent installation proof must be named"
+  cp "$PROJECT_ROOT/.aai/system/AAI_PIN.md" "$pin"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 copied source placeholder cannot make an installation native"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the copied placeholder refusal must be named"
+
+  git -C "$d" init -q
+  git -C "$d" remote add origin https://example.invalid/downstream/project.git
+  git -C "$d" add -f -- .aai/system/AAI_PIN.md
+  git -C "$d" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'Track copied template pin'
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 unrelated downstream HEAD cannot claim native authority"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 wrong native repository refusal must be named"
+  local profiles="$d/.aai/system/PROFILES.yaml"
+  mv "$profiles" "$TEST_DIR/t696-profiles.yaml"
+  rm "$pin"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 removal of profile metadata cannot make the managed Validation prompt project-owned"
+  assert_payload_contains "$(cat "$CANON_ERR")" "citation-source-unavailable:" "TEST-696 the absent metadata refusal must be named"
+  mv "$TEST_DIR/t696-profiles.yaml" "$profiles"
+  mv "$TEST_DIR/t696-pin.md" "$pin"
+  cp "$TEST_DIR/t696-receipt.json" "$receipt"
+
+  local prompt="$d/.aai/VALIDATION.prompt.md"
+  mv "$prompt" "$TEST_DIR/t696-validation.md"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 absent citation-bearing prompt"
+  assert_payload_contains "$(cat "$CANON_ERR")" ".aai/VALIDATION.prompt.md" "TEST-696 missing required prompt must be named"
+  sed '/owner decision review-round-cap/d' "$TEST_DIR/t696-validation.md" > "$prompt"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 absent decision citation in a present prompt"
+  assert_payload_contains "$(cat "$CANON_ERR")" "ref=review-round-cap" "TEST-696 absent required citation must be named"
+  mv "$TEST_DIR/t696-validation.md" "$prompt"
+
+  printf '%s\n' 'owner decision missing-upstream-decision, 2099-01-02' >> "$d/.aai/VALIDATION.prompt.md"
+  printf '%s\n' '{"ts":"2099-01-02T00:00:00Z","type":"hitl_decision","ref_id":"missing-upstream-decision","owner_signoff":true}' >> "$d/docs/ai/decisions.jsonl"
+  run_canon_check "$d" --section decision_citations
+  expect_rc 9 "TEST-696 new citation in a managed prompt is absent from the source bundle"
+  assert_payload_contains "$(cat "$CANON_ERR")" "ref=missing-upstream-decision" "TEST-696 name the unmanaged citation in the upstream prompt"
+  local shallow="$TEST_DIR/t696-native-shallow"
+  git clone --quiet --no-local --depth=1 "$PROJECT_ROOT" "$shallow"
+  git -C "$shallow" remote set-url origin https://github.com/goodwind-cz/aai.git
+  [[ "$(git -C "$shallow" rev-parse --is-shallow-repository)" == true ]] ||
+    log_fail "TEST-696 native clone must omit earlier Git history"
+  run_canon_check "$shallow" --section decision_citations
+  expect_rc 0 "TEST-696 genuine shallow canonical source resolves both owner decisions"
+  assert_payload_contains "$(cat "$CANON_ERR")" "resolved=2" "TEST-696 both canonical decisions in a shallow clone"
+  printf '%s\n' \
+    '{"ts":"2026-09-05T00:00:00Z","type":"hitl_decision","ref_id":"review-round-cap","owner_signoff":true}' \
+    '{"ts":"2026-09-12T00:00:00Z","type":"hitl_decision","ref_id":"wave-2-roadmap","owner_signoff":true}' \
+    > "$shallow/docs/ai/decisions.jsonl"
+  git -C "$shallow" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qam 'Replace approval lines in a shallow fixture'
+  run_canon_check "$shallow" --section decision_citations
+  expect_rc 9 "TEST-696 the canonical origin URL alone cannot authorize modified decisions"
+  assert_payload_contains "$(cat "$CANON_ERR")" "resolved=0" "TEST-696 modified decision lines must not count"
+  log_pass "TEST-696 sync, re-sync and shallow native checkout bind signed upstream citations"
+}
+
 # --- TEST-698 ------------------------------------------------------------------
 # `check --all` exits 0 against the REAL repository and prints a non-zero
 # count for every section it ran — an empty check can never look clean.
@@ -1880,7 +1974,7 @@ test_703_unsplit_project_builds_unchanged() {
 
 # --- runner ------------------------------------------------------------------
 
-ALL_TESTS="674_build_order_live 675_order_follows_manifest_not_code 676_absent_section_fails_closed 677_hazard_count_asserted 678_duplicate_rule_refused 679_declared_exception_admitted 680_over_budget_refused 681_size_is_the_real_size 682_hash_matches_prompt_hash 683_hash_moves_with_the_contract 684_prompt_command_runs 685_claim_record_must_resolve 686_live_claims_clean 687_root_changelog_in_corpus 688_present_tense_matched 689_negative_control 690_enumeration_is_generated 691_spec0148_block_matches_report 692_grammar_rendered_from_code 693_version_bump_names_every_stale_literal 694_round_cap_amendment_present 695_citation_must_resolve 698_live_check_all 699_live_build_every_role 700_slim_delta_equals_moved_bytes 701_hazards_and_stay_entries_survive 702_history_is_outside_payload_and_digests 703_unsplit_project_builds_unchanged"
+ALL_TESTS="674_build_order_live 675_order_follows_manifest_not_code 676_absent_section_fails_closed 677_hazard_count_asserted 678_duplicate_rule_refused 679_declared_exception_admitted 680_over_budget_refused 681_size_is_the_real_size 682_hash_matches_prompt_hash 683_hash_moves_with_the_contract 684_prompt_command_runs 685_claim_record_must_resolve 686_live_claims_clean 687_root_changelog_in_corpus 688_present_tense_matched 689_negative_control 690_enumeration_is_generated 691_spec0148_block_matches_report 692_grammar_rendered_from_code 693_version_bump_names_every_stale_literal 694_round_cap_amendment_present 695_citation_must_resolve 696_synced_decision_citations 698_live_check_all 699_live_build_every_role 700_slim_delta_equals_moved_bytes 701_hazards_and_stay_entries_survive 702_history_is_outside_payload_and_digests 703_unsplit_project_builds_unchanged"
 
 main() {
   local requested="${1:-}"

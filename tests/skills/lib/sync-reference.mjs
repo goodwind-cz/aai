@@ -38,6 +38,7 @@ export const ENGINE_FILES_MODULE = [
   '.aai/scripts/aai-sync.mjs',
   '.aai/scripts/lib/resolve-base.mjs',
   '.aai/scripts/lib/gitignore-block.mjs',
+  '.aai/scripts/lib/owner-decision-citations.mjs',
 ];
 export const OWN_MARKER_FILE = '.aai-sy-owned';
 const OWN_SCRATCH_PREFIX = 'aai-sy-';

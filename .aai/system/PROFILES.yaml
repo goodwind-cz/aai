@@ -219,6 +219,7 @@ core:
   # every other shared .aai/scripts/lib/*.mjs entry in this list.
   - .aai/scripts/lib/pr-sweep.mjs
   - .aai/scripts/lib/recheck.mjs
+  - .aai/scripts/lib/owner-decision-citations.mjs
   - .aai/scripts/lib/resolve-base.mjs
   - .aai/scripts/lib/repo-tripwire.sh
   - .aai/scripts/lib/runtime-file.mjs

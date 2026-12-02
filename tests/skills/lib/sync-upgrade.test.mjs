@@ -29,7 +29,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
 const UPDATE_REFERENCE = path.join(ROOT, 'tests', 'fixtures', 'aai-update-reference', 'aai-update.sh');
 const REFUSAL = 'aai-sync: refused - node not found in PATH or aai-sync.mjs missing; nothing was changed. Install Node.js 22 or later (https://nodejs.org/) and re-run.';
-const ENGINE = ['.aai/scripts/aai-sync.sh', '.aai/scripts/aai-sync.ps1', '.aai/scripts/aai-sync.mjs', '.aai/scripts/lib/resolve-base.mjs', '.aai/scripts/lib/gitignore-block.mjs'];
+const ENGINE = ['.aai/scripts/aai-sync.sh', '.aai/scripts/aai-sync.ps1', '.aai/scripts/aai-sync.mjs',
+  '.aai/scripts/lib/resolve-base.mjs', '.aai/scripts/lib/gitignore-block.mjs', '.aai/scripts/lib/owner-decision-citations.mjs'];
 const OLD_LIB = '.aai/scripts/lib/gitignore-block.sh';
 
 const under = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
@@ -385,7 +386,7 @@ describe('TEST-4018 the upgrade proof U0 to U4 in scratch trees', () => {
       git(s2, 'commit', '-q', '--no-verify', '-m', 'frozen twin in a new tree');
       const t = fresh(`u2-${profile}`);
       ok(bashSync(s2, t, '--profile', profile), `U2 ${profile} sync by the frozen engine`);
-      for (const rel of ['.aai/scripts/aai-sync.mjs', '.aai/scripts/lib/resolve-base.mjs', '.aai/scripts/lib/gitignore-block.mjs']) assert.ok(existsSync(path.join(t, rel)), `U2: ${rel} is vendored`);
+      for (const rel of ENGINE) assert.ok(existsSync(path.join(t, rel)), `U2: ${rel} is vendored`);
       assert.equal(sha256File(path.join(t, '.aai/scripts/aai-sync.sh')), REFERENCE_SH_SHA256, 'U2: the target keeps the frozen twin as aai-sync.sh');
       assert.equal(sha(path.join(t, '.aai/scripts/aai-sync.sh')), sha(path.join(ROOT, 'tests/fixtures/sync-reference/aai-sync.sh')));
       const before = listAai(t);

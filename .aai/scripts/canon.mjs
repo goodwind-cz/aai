@@ -55,9 +55,17 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { recheckMode } from './lib/recheck.mjs';
+import { gitOk, gitOut } from './lib/check-binding.mjs';
+import { citationKey, findCitations, installedDecisions, projectDecisions,
+  shallowSourceDecisions, SOURCE_LEDGER } from './lib/owner-decision-citations.mjs';
 
 const ROOT = process.cwd();
 const DEFAULT_MANIFEST = '.aai/system/CANON.yaml';
+// This upstream commit introduced the canonical prompt with both cited
+// owner decisions. A downstream Git commit copying the placeholder does
+// not make its project ledger a canonical source.
+const NATIVE_CITATION_ANCESTOR = 'fea2855598088b11ff32fd0137035ff17d0d8a2a';
+const NATIVE_CITATION_ORIGIN = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)goodwind-cz\/aai(?:\.git)?$/;
 
 // Section marker frame (Spec-AC-01 Verification: `grep -n '^<<<AAI-CANON-SECTION '`
 // extracts the id sequence — this exact literal, anchored at line start, is
@@ -855,46 +863,41 @@ async function checkValidationWaiver(root, manifest) {
 }
 
 // `decision_citations` extracts every `owner decision <ref_id>, <YYYY-MM-DD>`
-// citation from the live `.aai/*.prompt.md` glob (the shape every citation in
-// this corpus already uses, measured 2026-09-25) and resolves it against
-// `docs/ai/decisions.jsonl`: a matching `hitl_decision` whose `ref_id`, date
-// (the `ts` prefix) and `owner_signoff: true` all agree. An unresolved
-// citation refuses by name (`citation-unresolvable`) naming the prompt
-// file:line; a resolved one is counted, never merely believed.
-const CITATION_RE = /owner decision ([a-z][a-z0-9-]*), (\d{4}-\d{2}-\d{2})/g;
+// citation from `.aai/*.prompt.md`. Managed prompts in a synced project use
+// the proof bound to the installed source; project prompts and a canonical
+// checkout use their own ledger. A missing callout retains its file and line.
+function readNativeCitationSource(root, file) {
+  try {
+    const pin = gitOut(root, ['show', `HEAD:${file}`]);
+    if (gitOk(root, ['merge-base', '--is-ancestor', NATIVE_CITATION_ANCESTOR, 'HEAD'])) return { pin };
+    if (gitOut(root, ['rev-parse', '--is-shallow-repository']).trim() !== 'true'
+        || !NATIVE_CITATION_ORIGIN.test(gitOut(root, ['remote', 'get-url', 'origin']).trim())) return null;
+    const ledger = gitOut(root, ['show', `HEAD:${SOURCE_LEDGER}`]);
+    return { pin, shallowDecisions: shallowSourceDecisions(ledger) };
+  } catch {
+    return null;
+  }
+}
 
 async function checkDecisionCitations(root) {
-  const decisionsPath = path.resolve(root, 'docs/ai/decisions.jsonl');
-  let decisionsText = '';
-  try { decisionsText = fs.readFileSync(decisionsPath, 'utf8'); } catch { /* no ledger: every citation below is unresolvable */ }
-  const records = [];
-  for (const line of decisionsText.split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    let rec;
-    try { rec = JSON.parse(line); } catch { continue; }
-    if (rec && rec.type === 'hitl_decision') records.push(rec);
-  }
+  const installed = installedDecisions(root, (file) => readNativeCitationSource(root, file));
+  const local = installed?.nativeDecisions ?? projectDecisions(root);
   const promptFiles = collectCorpusFiles(root, ['.aai/*.prompt.md']);
   const violations = [];
+  const missing = new Map((installed?.required ?? []).map(([file, keys]) => [file, new Set(keys)]));
   let resolved = 0;
   for (const relPath of promptFiles) {
     let content;
     try { content = fs.readFileSync(path.resolve(root, relPath), 'utf8'); } catch { continue; }
-    const lines = content.replace(/\r\n/g, '\n').split('\n');
-    for (let i = 0; i < lines.length; i += 1) {
-      CITATION_RE.lastIndex = 0;
-      let m;
-      while ((m = CITATION_RE.exec(lines[i])) !== null) {
-        const [, refId, date] = m;
-        const ok = records.some(
-          (r) => r.ref_id === refId && String(r.ts || '').slice(0, 10) === date && r.owner_signoff === true,
-        );
-        if (ok) resolved += 1;
-        else violations.push({ path: relPath, line: i + 1, refId, date });
-      }
+    const records = installed?.prompts?.has(relPath) ? installed.decisions : local;
+    for (const { line, refId, date } of findCitations(content)) {
+      const key = citationKey(refId, date);
+      missing.get(relPath)?.delete(key);
+      if (!installed?.error && records.has(key)) resolved += 1;
+      else violations.push({ path: relPath, line, refId, date });
     }
   }
-  return { resolved, violations };
+  return { resolved, violations, missing, sourceError: installed?.error };
 }
 
 function parseCheckArgs(argv) {
@@ -938,6 +941,17 @@ async function runCheck(argv) {
       process.stderr.write(`canon-check: section=validation_waiver checked=${r.checked} current=v${r.version}\n`);
     } else if (section === 'decision_citations') {
       const r = await checkDecisionCitations(ROOT);
+      if (r.sourceError) {
+        refused = true;
+        process.stderr.write(`citation-source-unavailable: ${r.sourceError}\n`);
+      }
+      for (const [file, keys] of r.missing) {
+        for (const key of keys) {
+          refused = true;
+          const [refId, date] = key.split(':');
+          process.stderr.write(`required source citation missing: ${file} ref=${refId} date=${date}\n`);
+        }
+      }
       for (const v of r.violations) {
         refused = true;
         process.stderr.write(`citation-unresolvable: ${v.path}:${v.line} ref=${v.refId} date=${v.date}\n`);

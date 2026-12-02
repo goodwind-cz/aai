@@ -20,6 +20,7 @@ import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { CITATION_PROOF, PROOF_PIN_FIELD, SOURCE_LEDGER } from '../../../.aai/scripts/lib/owner-decision-citations.mjs';
 import {
   ENGINE_FILES_MODULE, ENGINE_FILES_REFERENCE, OWN_MARKER_FILE, REFERENCE_COMMIT, REFERENCE_LIB, REFERENCE_LIB_SHA256, REFERENCE_PS1,
   REFERENCE_PS1_SHA256, REFERENCE_SH, REFERENCE_SH_SHA256, createOwnScratch, materializeSyncReference, removeOwnScratch,
@@ -30,7 +31,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
 const MODULE = path.join(ROOT, '.aai', 'scripts', 'aai-sync.mjs');
 const MODULE_URL = pathToFileURL(MODULE).href;
-const MODULE_LIBS = ['resolve-base.mjs', 'gitignore-block.mjs', 'merge-hooks-json.mjs'];
+const MODULE_LIBS = ['resolve-base.mjs', 'gitignore-block.mjs', 'merge-hooks-json.mjs', 'owner-decision-citations.mjs'];
 // Every test file of this ride that exists; a file that a later run adds is listed here by that run.
 const NEW_TEST_FILES = [
   path.join(ROOT, 'tests', 'skills', 'test-aai-sync-node.sh'),
@@ -370,7 +371,7 @@ describe('TEST-4000 scratch safety and the frozen references', () => {
     assert.equal(statSync(path.join(ROOT, REFERENCE_SH)).mode & 0o111, 0o111, 'the bash reference stays executable');
     assert.deepEqual(ENGINE_FILES_REFERENCE, ['.aai/scripts/aai-sync.sh', '.aai/scripts/aai-sync.ps1', '.aai/scripts/lib/gitignore-block.sh']);
     assert.deepEqual(ENGINE_FILES_MODULE, ['.aai/scripts/aai-sync.sh', '.aai/scripts/aai-sync.ps1', '.aai/scripts/aai-sync.mjs',
-      '.aai/scripts/lib/resolve-base.mjs', '.aai/scripts/lib/gitignore-block.mjs']);
+      '.aai/scripts/lib/resolve-base.mjs', '.aai/scripts/lib/gitignore-block.mjs', '.aai/scripts/lib/owner-decision-citations.mjs']);
   });
 
   test('TEST-4000 materializeSyncReference verifies the hashes, writes the twins and the library and removes the module side', () => {
@@ -562,7 +563,7 @@ const ANCHORS = [
   '  const roots = resolveRoots(args, io);',
   '  if (!underRoot(roots, abs)) return refuseOutside(roots, abs);',
 ];
-const ALLOWED_LIBS = ['./lib/resolve-base.mjs', './lib/gitignore-block.mjs', './lib/merge-hooks-json.mjs'];
+const ALLOWED_LIBS = MODULE_LIBS.map(name => `./lib/${name}`);
 const NETWORK_MODULES = ['http', 'https', 'net', 'tls', 'dgram'];
 
 // moduleShapeProblems(source): the static D-MODULE rules, as a list of problems (empty when clean).
@@ -573,7 +574,7 @@ export function moduleShapeProblems(source) {
   for (const m of source.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm)) specs.push(m[1]);
   for (const m of source.matchAll(/\b(?:import|require)\(\s*['"]([^'"]+)['"]/g)) specs.push(m[1]);
   for (const spec of specs) {
-    if (!spec.startsWith('node:') && !ALLOWED_LIBS.includes(spec)) problems.push(`import of ${spec} is not a node: specifier or one of the three libraries`);
+    if (!spec.startsWith('node:') && !ALLOWED_LIBS.includes(spec)) problems.push(`import of ${spec} is not a node: specifier or a listed sync library`);
     if (NETWORK_MODULES.includes(spec.replace(/^node:/, ''))) problems.push(`import of the network module ${spec}`);
   }
   if (/[^\x00-\x7f]/.test(source)) problems.push('non-ASCII character');
@@ -620,8 +621,8 @@ describe('TEST-4001 module shape', () => {
     for (const lib of MODULE_LIBS) assert.ok(existsSync(path.join(ROOT, '.aai', 'scripts', 'lib', lib)), `lib/${lib} exists`);
   });
 
-  test('TEST-4001 the three libraries are dependency-free and ASCII', () => {
-    for (const lib of ['resolve-base.mjs', 'gitignore-block.mjs']) {
+  test('TEST-4001 the base, gitignore and citation libraries are dependency-free and ASCII', () => {
+    for (const lib of ['resolve-base.mjs', 'gitignore-block.mjs', 'owner-decision-citations.mjs']) {
       const text = readFileSync(path.join(ROOT, '.aai', 'scripts', 'lib', lib), 'utf8');
       assert.ok(!/[^\x00-\x7f]/.test(text), `${lib} is ASCII`);
       for (const m of text.matchAll(/^\s*import\s[^;]*?\sfrom\s+['"]([^'"]+)['"]/gm)) assert.ok(m[1].startsWith('node:'), `${lib} imports ${m[1]}`);
@@ -1542,7 +1543,7 @@ function makeLayer(root, name, { engine = 'module', core, files = {} } = {}) {
   return { src, script: path.join(scripts, 'aai-sync.sh') };
 }
 
-const ENGINE_NAME = /^(aai-sync\.|gitignore-block\.|resolve-base\.mjs)/;
+const ENGINE_NAME = /^(aai-sync\.|gitignore-block\.|resolve-base\.mjs|owner-decision-citations\.mjs)/;
 // comparableRows(target): the snapshot rows both engines write in run 3: not the engine files, the pin, the advisory,
 // the .gitignore and the sync-written Copilot/hooks surfaces (later runs).
 const comparableRows = (target) => snapshotTree(target).filter((row) => {
@@ -2571,6 +2572,63 @@ describe('TEST-4011 the advisory report, the pin and the closing lines', () => {
     for (const line of ['- Template version: UNKNOWN', '- Template commit: UNKNOWN', '- Canonical repo: UNKNOWN', '- Profile: extended']) assert.ok(pin.split('\n').includes(line), line);
   });
 
+  test('TEST-4011 a citation-bearing sync refuses an unavailable proof before changing the target', async () => {
+    const root = scratch('missing-citation-proof-');
+    const prompt = '.aai/VALIDATION.prompt.md';
+    const ledger = '{"type":"hitl_decision","owner_signoff":true,"ref_id":"review-round-cap","ts":"2026-09-05T00:00:00Z"}\n';
+    const { src, script } = makeLayer(root, 'S', {
+      engine: 'module',
+      core: [prompt],
+      files: { [prompt]: 'See owner decision review-round-cap, 2026-09-05.\n', [SOURCE_LEDGER]: ledger },
+    });
+    mkdirSync(path.join(src, '.git'));
+    const target = path.join(root, 't');
+    const before = { '.aai/system/AAI_PIN.md': 'existing pin\n', [CITATION_PROOF]: 'existing proof\n' };
+    mkdirSync(target);
+    writeTree(target, before);
+    const snapshot = snapshotTree(target);
+    const commit = 'a'.repeat(40);
+    const success = (stdout) => ({ status: 0, stdout });
+    const scenarios = [
+      ['extended', {}, 128],
+      ['core', { 'rev-parse HEAD': success(commit) }, 128],
+      ['core', {
+        'rev-parse HEAD': success(commit),
+        [`rev-parse --verify ${commit}:${SOURCE_LEDGER}`]: success('b'.repeat(40)),
+        [`show ${commit}:${SOURCE_LEDGER}`]: success(ledger),
+        [`ls-tree -r -z --name-only ${commit} -- .aai`]: success(`${prompt}\0`),
+      }, 2],
+    ];
+
+    for (const [profile, answers, failureStatus] of scenarios) {
+      const spawn = (_file, args) => answers[args.slice(2).join(' ')] ?? { status: failureStatus, stdout: '' };
+      const result = await runInProcess({ argv: [target, '--profile', profile], root, target, scriptPath: script, spawn });
+      assert.equal(result.code, 1, `${profile}: ${result.stdout}`);
+      assert.match(result.stderr, /verified citation export.*canonical Git checkout.*nothing was written/);
+      assert.doesNotMatch(result.stdout, /Sync complete/);
+      assert.deepEqual(snapshotTree(target), snapshot);
+    }
+  });
+
+  test('TEST-4011 a source copy without Git reports missing citation verification even with a ledger', async () => {
+    const root = scratch('unverified-citation-proof-');
+    const prompt = '.aai/VALIDATION.prompt.md';
+    const text = 'See owner decision review-round-cap, 2026-09-05.\n';
+    for (const files of [{ [prompt]: text }, { [prompt]: text, [SOURCE_LEDGER]: '{}\n' }]) {
+      const name = SOURCE_LEDGER in files ? 'with-ledger' : 'without-ledger';
+      const { script } = makeLayer(root, name, { engine: 'module', files });
+      const target = path.join(root, `target-${name}`);
+      mkdirSync(target);
+
+      const result = await runInProcess({ argv: [target], root, target, scriptPath: script });
+      assert.equal(result.code, 0, result.stderr);
+      assert.match(result.stderr, /NOTE:.*verified citation export.*canonical Git checkout/);
+      assert.doesNotMatch(result.stdout, /Sync complete/);
+      assert.equal(readFileSync(path.join(target, prompt), 'utf8'), text);
+      assert.equal(existsSync(path.join(target, CITATION_PROOF)), false);
+    }
+  });
+
   test('TEST-4011 a sync that records a conflict and a deletion writes the bash advisory and pin; the closing lines end the run', async () => {
     const root = scratch('report-');
     const prepare = (t) => writeTree(t, { 'AGENTS.md': 'local agents\n', '.aai/knowledge/K.md': 'extended only\n' });
@@ -2802,7 +2860,7 @@ function corpusSnapshot(dir) {
 
 // The registered normalization (not a divergence): the stamps of the report name, the report's Generated at and the pin's Synced at.
 // and the lines that name the engine files of either side (each side's own files differ by construction, asserted per side)
-const ENGINE_PATH = String.raw`\.aai/scripts/(?:aai-sync\.(?:sh|ps1|mjs)|lib/(?:gitignore-block\.(?:sh|mjs)|resolve-base\.mjs))`;
+const ENGINE_PATH = String.raw`\.aai/scripts/(?:aai-sync\.(?:sh|ps1|mjs)|lib/(?:gitignore-block\.(?:sh|mjs)|resolve-base\.mjs|owner-decision-citations\.mjs))`;
 const ENGINE_LINE = new RegExp(`^ {2}(?:PROFILE prune \\(not in core\\)|PRESERVE target-only script|WARN core-listed file missing in source \\(skipped\\)): ${ENGINE_PATH}\\n`, 'gm');
 const ENGINE_ITEM = new RegExp(`\\n\\n- Path: ${ENGINE_PATH}(?=\\n|$)`, 'g');
 const normStamp = (s) => s.replace(/sync-conflicts-\d{8}-\d{6}\.md/g, 'sync-conflicts-<STAMP>.md').replace(/^(- (?:Synced|Generated) at \(UTC\):).*$/gm, '$1 <STAMP>')
@@ -3111,7 +3169,35 @@ function moduleRefused(mod, id, text) {
 }
 
 // The asserted divergences of the bash side: each compares both sides to the expected values of the DR it names.
+function assertCheckoutCitationParity(ref, mod) {
+  // The frozen twin predates the citation export. Check the new files
+  // explicitly, then compare the remaining installation surfaces as before.
+  assert.equal(ref.tgt[CITATION_PROOF], undefined);
+  const bytesOf = (entry) => {
+    assert.match(entry ?? '', /^file:\d+:/);
+    return Buffer.from(entry.replace(/^file:\d+:/, ''), 'latin1');
+  };
+  const proofBytes = bytesOf(mod.tgt[CITATION_PROOF]);
+  const proof = JSON.parse(proofBytes.toString('utf8'));
+  const ledgerBytes = bytesOf(mod.src[SOURCE_LEDGER]);
+  const pin = '.aai/system/AAI_PIN.md';
+  const pinText = bytesOf(mod.tgt[pin]).toString('utf8');
+  const decisionKeys = ['review-round-cap:2026-09-05', 'wave-2-roadmap:2026-09-12'];
+  const pinLine = `${PROOF_PIN_FIELD}${createHash('sha256').update(proofBytes).digest('hex')}\n`;
+  assert.ok(pinText.includes(pinLine), 'the pin binds the exported bytes');
+  assert.equal(proof.source_commit, pinText.match(/^- Template commit: ([0-9a-f]+)$/m)?.[1]);
+  assert.equal(proof.source_ledger_sha256, createHash('sha256').update(ledgerBytes).digest('hex'));
+  assert.deepEqual(proof.required_citations['.aai/VALIDATION.prompt.md'], decisionKeys);
+  assert.deepEqual(proof.records.map((record) => `${record.ref_id}:${record.ts.slice(0, 10)}`), decisionKeys);
+  assert.ok(proof.records.every((record) => record.type === 'hitl_decision' && record.owner_signoff === true));
+  const comparableTarget = { ...mod.tgt, [pin]: mod.tgt[pin].replace(pinLine, '') };
+  delete comparableTarget[CITATION_PROOF];
+  assert.deepEqual(corpusStreams({ ...mod, tgt: comparableTarget }, BASH_KEYS), corpusStreams(ref, BASH_KEYS));
+}
+
 const BASH_ASSERTED = {
+  KR1: assertCheckoutCitationParity,
+  KR2: assertCheckoutCitationParity,
   K17(ref, mod) {
     const gone = ['ai', 'scripts', 'docs/workflow', 'PLAYBOOK.md', 'docs/ai/LOCKS.md', 'docs/knowledge/PATTERNS_UNIVERSAL.md'];
     assert.ok(stepOf(ref).stdout.includes('  MIGRATE removed legacy: ai/\n') && stepOf(ref).stdout.includes('  Legacy paths migrated to .aai/ structure.\n'), 'the bash twin migrates');
