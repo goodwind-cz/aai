@@ -29,6 +29,10 @@ without it, both launchers refuse, print an install hint and change nothing.
 - macOS, Linux, Git Bash: `./.aai/scripts/aai-update.sh [--repo <slug|url|path>] [--ref <ref>] [--dry-run] [--keep-temp] [--force]`
 - Windows PowerShell 5.1 or pwsh 7: `powershell -NoProfile -File .aai/scripts/aai-update.ps1` with the same long flags, or `-Repo`, `-Ref`, `-DryRun`, `-KeepTemp`, `-Force`.
 - Or ask the agent for `/aai-update`, which picks the right launcher.
+- Run the update from the primary checkout. In a linked Git worktree,
+  the updater stops before fetching or syncing and shows the primary
+  checkout path when available. Run `git worktree list` if it can't
+  resolve the path. This also applies to dry runs and forced updates.
 - An older install updates once through its old updater, which brings in
   the new launchers and module; every later update runs on Node.
 
@@ -48,8 +52,9 @@ exit path unless `--keep-temp` is given.
   caller's environment afterwards.
 - `.aai/scripts/aai-update.mjs`: the module holding all update logic.
 - Exit codes: 0 success; 1 an unknown argument, a flag without a value, or
-  Node missing (the message says which); 2 refused because the project
-  looks like the canonical AAI repository (`--force` overrides); 3 the
+  Node missing (the message says which); 2 refused in a linked worktree
+  or because the project looks like the canonical AAI repository
+  (`--force` overrides the canonical-repository refusal); 3 the
   source could not be fetched (git missing is named); 4 the fetched source
   has no sync script; a failing sync passes its own exit code through;
   130 or 143 when the updater itself is interrupted (Ctrl-C or SIGTERM),

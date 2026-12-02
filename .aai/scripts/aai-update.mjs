@@ -158,6 +158,38 @@ const REFUSAL_LINES = (origin) => [
   '  Pass --force (or -Force) to override.',
 ];
 
+function linkedWorktreeRefusal(target, child, env) {
+  const gitEnv = { ...env };
+  // The target comes from the current checkout, independent of Git context
+  // inherited from a hook or a different checkout.
+  delete gitEnv.GIT_DIR;
+  delete gitEnv.GIT_WORK_TREE;
+  delete gitEnv.GIT_COMMON_DIR;
+  const read = (...args) => {
+    try {
+      const r = child('git', ['-C', target, ...args], { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8', env: gitEnv });
+      if (r?.status === 0 && !r.error && typeof r.stdout === 'string') return r.stdout;
+    } catch { /* Git may not be available in a non-Git target. */ }
+    return '';
+  };
+  const gitDir = read('rev-parse', '--absolute-git-dir').replace(/\r?\n$/, '');
+  if (!path.isAbsolute(gitDir)) return '';
+  const commonDir = read('rev-parse', '--git-common-dir').replace(/\r?\n$/, '');
+  if (!commonDir) return '';
+  // Git reports a relative common directory from its physical cwd, which
+  // may differ from the logical checkout path shown in update output.
+  const commonPath = realOrResolve(path.resolve(realOrResolve(target), commonDir));
+  if (path.relative(realOrResolve(gitDir), commonPath) === '') return '';
+
+  const [record] = read('worktree', 'list', '--porcelain', '-z').split('\0\0', 1);
+  const [entry, ...fields] = record.split('\0');
+  const primary = entry.startsWith('worktree ') ? entry.slice('worktree '.length) : '';
+  const remedy = path.isAbsolute(primary) && !fields.includes('bare')
+    ? `Primary checkout: ${primary}\n  Run aai-update there on the project's default branch.`
+    : 'Run git worktree list to locate the primary checkout, then run aai-update there.';
+  return `REFUSED: aai-update cannot run from a linked Git worktree: ${target}\n  ${remedy}\n`;
+}
+
 // canonicalGuard({ repo, target, force, spawn, env }): { refused, origin, lines }. The target's origin is read
 // with git (stdout only, any failure reads as empty); the guard refuses unless force when the repo value and the
 // origin name the same owner and repository. No git is started when the repo value names no slug or force is on.
@@ -455,6 +487,11 @@ export async function run(argv, io = {}) {
   const unwatch = io.spawn === undefined ? watchSignals(state) : () => {};
   try {
     const target = resolveBase('', env, cwd);
+    const worktreeRefusal = linkedWorktreeRefusal(target, child, env);
+    if (worktreeRefusal) {
+      err(worktreeRefusal);
+      return EXIT_REFUSED;
+    }
     const guard = canonicalGuard({ repo: args.repo, target, force: args.force, spawn: child, env });
     if (guard.refused) {
       for (const line of guard.lines) err(`${line}\n`);
@@ -530,7 +567,7 @@ export async function main(argv = process.argv.slice(2)) {
   process.exitCode = await run(argv);
 }
 
-// The main guard resolves both sides through realpath (a symlinked checkout still runs main), falling back to a plain resolve.
+// Compare physical Git and entry point paths when possible.
 const realOrResolve = (p) => {
   try {
     return fs.realpathSync(p);

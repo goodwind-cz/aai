@@ -76,7 +76,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (735)
+## Done (737)
 
 | ID | Type | Path |
 |---|---|---|
@@ -349,6 +349,7 @@ _None._
 | CHANGE-0272 | issues | docs/issues/CHANGE-0272-release-dry-run-reader-timeout.md |
 | CHANGE-0273 | issues | docs/issues/CHANGE-0273-defer-stale-backlog-drafts.md |
 | CHANGE-0274 | issues | docs/issues/CHANGE-0274-codex-ship-operator-experience.md |
+| CHANGE-0275 | issues | docs/issues/CHANGE-0275-aai-update-linked-worktree-guard.md |
 | CHANGE-0276 | issues | docs/issues/CHANGE-0276-dual-surface-decision-prototype.md |
 | CHANGE-0277 | issues | docs/issues/CHANGE-0277-csv-intake-decision.md |
 | CHANGE-0278 | issues | docs/issues/CHANGE-0278-form-resubmission-intake.md |
@@ -810,6 +811,7 @@ _None._
 | SPEC-0326 | specs | docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md |
 | SPEC-0327 | specs | docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md |
 | SPEC-0328 | specs | docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md |
+| SPEC-0329 | specs | docs/specs/SPEC-0329-spec-aai-update-linked-worktree-guard.md |
 | SPEC-0330 | specs | docs/specs/SPEC-0330-spec-dual-surface-decision-prototype.md |
 | SPEC-0331 | specs | docs/specs/SPEC-0331-spec-csv-intake-decision.md |
 | SPEC-0332 | specs | docs/specs/SPEC-0332-spec-form-resubmission-intake.md |

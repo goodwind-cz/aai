@@ -197,9 +197,9 @@ Create a new worktree for a feature/task.
    # Mid-ride: & node $AaiSourceRoot/.aai/scripts/ride-handoff.mjs out --ref $ref_id --worktree $AaiTargetRoot --state $AaiSourceRoot/docs/ai/STATE.yaml
    ```
 
-   This is an independent installed snapshot. Updating the origin does not
-   update existing worktrees; run `/aai-update` inside each worktree explicitly.
-   Reseeding from a changed origin refuses conflicts; it is not an updater.
+   Run `/aai-update` in the primary checkout. Linked worktrees keep their
+   installed snapshot. Reseeding from a changed origin refuses conflicts.
+   In a linked worktree, the updater reports the primary path and changes no files.
 
    Initialize via the CANONICAL INITIALIZER — never `cp` the template by hand (a raw
    copy ships `updated_at_utc: TEMPLATE_PLACEHOLDER` and an empty work item —

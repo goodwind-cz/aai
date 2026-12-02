@@ -35,6 +35,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - Reuse applicable project rules for CSV row errors and repeated form submissions. Ask once when a decision is missing or sources disagree.
 - Save the first accepted reply in the original specification and continue Planning. Recover an interrupted write without adding a second rule.
 
+## [unreleased] — fix: direct aai-update to the primary checkout
+
+- `aai-update` stops in a linked Git worktree before fetching or syncing. It shows the primary checkout path when available and leaves both checkouts untouched.
+
 ## [v2026.12.02] — fix: audit partial delivery and retain upstream decision citations
 
 - Documentation audits recognize explicitly pending obligations on partially delivered work and still report genuine false-open drift and overdue reviews.

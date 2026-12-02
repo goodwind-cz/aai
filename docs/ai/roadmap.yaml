@@ -194,6 +194,8 @@ pairs:
     status: done
   - capability: codex-ship-operator-experience
     status: done
+  - capability: aai-update-linked-worktree-guard
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser
