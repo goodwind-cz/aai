@@ -284,18 +284,24 @@ describe('TEST-4000 scratch safety and the frozen references', () => {
       t.skip('a directory cannot be made undeletable here (win32 or root)');
       return;
     }
-    const dir = scratch('order-');
+    const dir = createOwnScratch('order-');
+    t.after(() => { if (existsSync(dir)) removeOwnScratch(dir); });
     const locked = path.join(dir, 'locked');
+    const child = path.join(locked, 'f');
     mkdirSync(locked);
-    writeFileSync(path.join(locked, 'f'), 'x\n');
+    writeFileSync(child, 'x\n');
     writeFileSync(path.join(dir, 'plain'), 'y\n');
     chmodSync(locked, 0o500);
     try {
-      assert.throws(() => removeOwnScratch(dir), /EACCES|EPERM/);
-      assert.ok(existsSync(path.join(dir, OWN_MARKER_FILE)), 'an interrupted removal still leaves the marker, so a rerun may finish it');
+      // Recursive removal can report the denied unlink or the still-nonempty directory.
+      assert.throws(() => removeOwnScratch(dir), error => ['EACCES', 'EPERM', 'ENOTEMPTY'].includes(error.code));
+      assert.equal(readFileSync(child, 'utf8'), 'x\n');
+      assert.equal(readFileSync(path.join(dir, OWN_MARKER_FILE), 'utf8'), `${process.pid}\n`);
     } finally {
       chmodSync(locked, 0o700);
     }
+    removeOwnScratch(dir);
+    assert.ok(!existsSync(dir), 'retry removes the marked tree after permissions are restored');
   });
 
   test('TEST-4000 removeOwnScratch refuses each unsafe path', () => {
