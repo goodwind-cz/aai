@@ -442,9 +442,12 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          Set-PSRepository PSGallery -InstallationPolicy Trusted
           if (-not (Get-Module Pester -ListAvailable | Where-Object { $_.Version.Major -ge 5 })) {
-            Install-Module Pester -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0
+            if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+              Register-PSRepository -Default
+            }
+            Set-PSRepository PSGallery -InstallationPolicy Trusted
+            Install-Module Pester -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0
           }
           Import-Module Pester -MinimumVersion 5.0
           $cfg = New-PesterConfiguration
@@ -460,9 +463,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Set-PSRepository PSGallery -InstallationPolicy Trusted
           if (-not (Get-Module Pester -ListAvailable | Where-Object { $_.Version.Major -ge 5 })) {
-            Install-Module Pester -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0
+            if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+              Register-PSRepository -Default
+            }
+            Set-PSRepository PSGallery -InstallationPolicy Trusted
+            Install-Module Pester -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0
           }
           Import-Module Pester -MinimumVersion 5.0
           $cfg = New-PesterConfiguration
