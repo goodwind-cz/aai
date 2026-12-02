@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-02T10:04:15.070Z",
+  "generatedAt": "2026-12-02T19:29:20.006Z",
   "project": "aai",
   "counts": {
-    "delivered": 399,
+    "delivered": 402,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -101,6 +101,45 @@
       "agent_minutes": 21,
       "token_total": null,
       "spec": "docs/specs/SPEC-0329-spec-aai-update-linked-worktree-guard.md",
+      "validation": null,
+      "review": null
+    },
+    {
+      "ref": "dual-surface-decision-prototype",
+      "title": "Continue an agent task from either decision surface",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0276-dual-surface-decision-prototype.md",
+      "closed_on": "2026-12-02",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0330-spec-dual-surface-decision-prototype.md",
+      "validation": null,
+      "review": null
+    },
+    {
+      "ref": "csv-intake-decision",
+      "title": "Resolve CSV row errors during intake",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0277-csv-intake-decision.md",
+      "closed_on": "2026-12-02",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0331-spec-csv-intake-decision.md",
+      "validation": null,
+      "review": null
+    },
+    {
+      "ref": "form-resubmission-intake",
+      "title": "Resolve repeated form submissions during intake",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0278-form-resubmission-intake.md",
+      "closed_on": "2026-12-02",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0332-spec-form-resubmission-intake.md",
       "validation": null,
       "review": null
     },
@@ -5315,6 +5354,45 @@
           "agent_minutes": 21,
           "token_total": null,
           "spec": "docs/specs/SPEC-0329-spec-aai-update-linked-worktree-guard.md",
+          "validation": null,
+          "review": null
+        },
+        {
+          "ref": "dual-surface-decision-prototype",
+          "title": "Continue an agent task from either decision surface",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0276-dual-surface-decision-prototype.md",
+          "closed_on": "2026-12-02",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0330-spec-dual-surface-decision-prototype.md",
+          "validation": null,
+          "review": null
+        },
+        {
+          "ref": "csv-intake-decision",
+          "title": "Resolve CSV row errors during intake",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0277-csv-intake-decision.md",
+          "closed_on": "2026-12-02",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0331-spec-csv-intake-decision.md",
+          "validation": null,
+          "review": null
+        },
+        {
+          "ref": "form-resubmission-intake",
+          "title": "Resolve repeated form submissions during intake",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0278-form-resubmission-intake.md",
+          "closed_on": "2026-12-02",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0332-spec-form-resubmission-intake.md",
           "validation": null,
           "review": null
         },

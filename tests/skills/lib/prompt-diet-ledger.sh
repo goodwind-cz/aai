@@ -282,6 +282,12 @@ JUSTIFIED_ADDITIONS+=( "836 skill-description-canonical-prompt-pointer SKILL_SHI
 JUSTIFIED_ADDITIONS+=( "4399 codex-ship-operator-experience measured against implementation base: SKILL_SHIP 9788->10906 (+1118); SKILL_HITL 9862->10111 (+249); SKILL_MERGE 5210->6073 (+863); VALIDATION 25968->26569 (+601). ROLE_COMMON.md is a counted extra surface: 7491->9059 (+1568 B). Native choices, same-ref PR retry, bounded directed merge completion polling and scoped test commit ordering." )
 JUSTIFIED_ADDITIONS+=( "565 codex-ship-operator-experience-pr-remediation measured against 7d97af54: SKILL_PR 33421->33765 (+344 B) stops publication on unknown PR lookup; VALIDATION 26569->26790 (+221 B) isolates the sweep proof and preserves exact commit binding." )
 JUSTIFIED_ADDITIONS+=( "859 codex-ship-operator-experience-handoff-remediation measured after PR remediation: ORCHESTRATION 4348->4425 (+77), ORCHESTRATION_PARALLEL 9882->9978 (+96), SKILL_LOOP 32729->32789 (+60), VALIDATION 26790->27275 (+485), SKILL_MERGE 6073->6214 (+141). Prompt glob 380978->381837 (+859 B, credited 1:1); SUBAGENT_PROTOCOL is outside the glob. Binds the detached proof before dispatch and evidence to publication at merge; keeps cleanup milestones to three lines." )
+# Snapshot against a87bedab (before -> after, bytes):
+# INTAKE_CHANGE 1340 -> 1449, INTAKE_PRD 1348 -> 1457,
+# PLANNING 11374 -> 11478, SKILL_INTAKE 5391 -> 5448.
+# INTAKE_COMMON 7797 -> 9623 (counted by TEST-010 extra-file accounting).
+JUSTIFIED_ADDITIONS+=( "2205 csv-intake-decision route CSV row policy through the shared intake procedure and preserve its draft during Planning; measured against a87bedab: prompt glob +379 B and INTAKE_COMMON.md +1826 B, credited 1:1" )
+JUSTIFIED_ADDITIONS+=( "9 form-resubmission-intake route both decisions through the same procedure; measured against the CSV profile in 54cfcf2: role prompts -97 B and INTAKE_COMMON.md +106 B" )
 JUSTIFIED_GROWTH_BYTES=0
 for _entry in "${JUSTIFIED_ADDITIONS[@]}"; do
   JUSTIFIED_GROWTH_BYTES=$(( JUSTIFIED_GROWTH_BYTES + ${_entry%% *} ))

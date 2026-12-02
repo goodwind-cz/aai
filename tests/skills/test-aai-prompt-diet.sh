@@ -261,7 +261,17 @@ EOF
 # real-root draft path. Running the COPIED suite's TEST-004 there must pass,
 # leave the sentinel byte-identical and change nothing else under the scratch.
 test_4135_dry_run_never_writes_project_root() {
-  local scratch rel rc=0 out before after fixtures=()
+  local scratch rel rc=0 out before after child_path="$PATH" resolved_git fixtures=()
+  # Apple's /usr/bin/git shim writes xcrun_db in TMPDIR before invoking Git.
+  # Resolve that shim before entering the empty-temp fixture; the child uses
+  # the same Git executable directly, so every leftover still fails below.
+  if [[ "$(uname -s)" == Darwin && "$(command -v git)" == /usr/bin/git ]]; then
+    resolved_git="$(xcrun --find git)" || { log_fail "TEST-4135 cannot resolve the Apple Git shim"; return; }
+    [[ "$resolved_git" == /* && -x "$resolved_git" && "$resolved_git" != /usr/bin/git ]] || {
+      log_fail "TEST-4135 xcrun returned no direct Git executable: $resolved_git"; return;
+    }
+    child_path="$(dirname "$resolved_git"):$PATH"
+  fi
   scratch="$(mktemp -d "${TMPDIR:-/tmp}/aai-prompt-diet-4135.XXXXXX")" || { log_fail "TEST-4135 cannot create a scratch project"; return; }
   E2E_FIXTURE_ROOTS+=("$scratch")
   mkdir -p "$scratch/tests/skills/lib"
@@ -277,7 +287,7 @@ test_4135_dry_run_never_writes_project_root() {
   printf 'SENTINEL-4135 do not touch\n' > "$scratch/$E2E_DRAFT"
   cp "$scratch/$E2E_DRAFT" "$scratch/sentinel.orig"
   before="$(find "$scratch" ! -name sentinel.orig | LC_ALL=C sort | cksum)"
-  (cd "$scratch" && env -u AAI_ROLE TMPDIR="$scratch/tmp" bash tests/skills/test-aai-prompt-diet.sh test_004_intake_dry_run) > "$scratch.out" 2>&1 || rc=$?
+  (cd "$scratch" && env -u AAI_ROLE PATH="$child_path" TMPDIR="$scratch/tmp" bash tests/skills/test-aai-prompt-diet.sh test_004_intake_dry_run) > "$scratch.out" 2>&1 || rc=$?
   out="$(<"$scratch.out")"
   rm -f "$scratch.out"
   [[ "$rc" == "0" ]] || { log_fail "TEST-4135 the copied suite's TEST-004 must exit 0 (got $rc): ${out:0:400}"; return; }
@@ -1133,7 +1143,10 @@ test_012_growth_sum_matches_ledger() {
   # Then 68749 -> 69585: skill-description-canonical-prompt-pointer (+836 B: SKILL_SHIP default 2 HITL-7 park and the END-OF-TURN INVARIANT rule; measured against 5f02b0e5; credited 1:1).
   # Then 73984 -> 74549: codex-ship-operator-experience-pr-remediation (+565 B, credited 1:1).
   # Then 74549 -> 75408: codex-ship-operator-experience-handoff-remediation (+859 B, credited 1:1).
-  local want_growth=75408
+  # CSV intake and draft reuse add 2205 B over 75408: prompts +379 B and
+  # the shared INTAKE_COMMON.md extra surface +1826 B.
+  # Form resubmission adds 9 B net (prompt glob -97 B, INTAKE_COMMON.md +106 B).
+  local want_growth=77622
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2860,6 +2873,8 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth - later ))
   growth=$(( growth + 1568 ))   # codex-ship-operator-experience credits ROLE_COMMON outside this glob
   growth=$(( growth + 210 ))   # effort-direct-append credits 210 B of .aai/ROLE_COMMON.md growth, outside this glob
+  growth=$(( growth + 1826 ))  # csv-intake-decision credits INTAKE_COMMON 7797 -> 9623 outside this glob
+  growth=$(( growth + 106 ))  # form-resubmission-intake credits shared intake prose outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -2963,6 +2978,8 @@ test_4134_onboarding_ledger_entry() {
     if [[ "$n" -ge 1 ]]; then later=$(( later + ${_e%% *} )); fi
   done
   growth=$(( growth - later + 1568 ))  # this ride credits ROLE_COMMON outside the prompt glob
+  growth=$(( growth + 1826 ))  # csv-intake-decision credits INTAKE_COMMON outside the prompt glob
+  growth=$(( growth + 106 ))  # form-resubmission-intake credits shared intake prose outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

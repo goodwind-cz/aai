@@ -1,0 +1,11 @@
+--- a/prototypes/decision-panel/claude-adapter.mjs
++++ b/prototypes/decision-panel/claude-adapter.mjs
+@@ -80,7 +80,7 @@
+   const launchId = randomUUID();
+   const hookCommand = [process.execPath, ownPath, '--hook', '--events', events, '--launch-id', launchId].map(quote).join(' ');
+   const settings = { hooks: { Stop: [{ hooks: [{ type: 'command', command: hookCommand }] }] } };
+-  const args = [resolve(dirname(ownPath), 'claude-pty.py'), opts.claude ?? 'claude', opts.resume ? '--resume' : '--session-id', session,
++  const args = [resolve(dirname(ownPath), 'claude-pty.py'), opts.claude ?? 'claude', opts.resume ? '--resume' : '--session-id', randomUUID(),
+     '--settings', JSON.stringify(settings), '--append-system-prompt', 'Keep this synthetic demo limited to its one local broker question.', prompt];
+   const record = entry => appendFileSync(events, `${JSON.stringify({ ...entry, at: new Date().toISOString() })}\n`, { mode: 0o600 });
+   record({ event: 'launch', launch: launchId, session, question, url, resume: Boolean(opts.resume) });

@@ -809,7 +809,8 @@ test_3278_canon_wording() {
     # codex-ship-operator-experience: +2831 B prompt growth; ROLE_COMMON +1568 is outside this glob.
     # codex-ship-operator-experience-pr-remediation: +565 B in SKILL_PR and VALIDATION.
     # codex-ship-operator-experience-handoff-remediation: +859 B across five prompt files.
-    was=$((was + 1021 + 56 + 423 + 222 + 182 + 290 + 575 + 836 + 2831 + 565 + 859))
+    # CSV and form intake: +379 B and -97 B in role prompts; shared intake's +1932 B is outside this glob.
+    was=$((was + 1021 + 56 + 423 + 222 + 182 + 290 + 575 + 836 + 2831 + 565 + 859 + 379 - 97))
     [[ "$now" -le "$was" ]] || log_fail "TEST-3278: cat .aai/*.prompt.md is $now B, baseline $base is $was B"
   else
     log_info "TEST-3278: baseline commit $base is not available here, size comparison skipped"

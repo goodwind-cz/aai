@@ -76,7 +76,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (731)
+## Done (737)
 
 | ID | Type | Path |
 |---|---|---|
@@ -350,6 +350,9 @@ _None._
 | CHANGE-0273 | issues | docs/issues/CHANGE-0273-defer-stale-backlog-drafts.md |
 | CHANGE-0274 | issues | docs/issues/CHANGE-0274-codex-ship-operator-experience.md |
 | CHANGE-0275 | issues | docs/issues/CHANGE-0275-aai-update-linked-worktree-guard.md |
+| CHANGE-0276 | issues | docs/issues/CHANGE-0276-dual-surface-decision-prototype.md |
+| CHANGE-0277 | issues | docs/issues/CHANGE-0277-csv-intake-decision.md |
+| CHANGE-0278 | issues | docs/issues/CHANGE-0278-form-resubmission-intake.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -809,6 +812,9 @@ _None._
 | SPEC-0327 | specs | docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md |
 | SPEC-0328 | specs | docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md |
 | SPEC-0329 | specs | docs/specs/SPEC-0329-spec-aai-update-linked-worktree-guard.md |
+| SPEC-0330 | specs | docs/specs/SPEC-0330-spec-dual-surface-decision-prototype.md |
+| SPEC-0331 | specs | docs/specs/SPEC-0331-spec-csv-intake-decision.md |
+| SPEC-0332 | specs | docs/specs/SPEC-0332-spec-form-resubmission-intake.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
@@ -843,7 +849,7 @@ _None._
 
 _None._
 
-## Broken references (641)
+## Broken references (644)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -860,6 +866,9 @@ _None._
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/issues/ISSUE-DRAFT-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-0001-spec-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
+| tests/skills/csv-intake-decision.test.mjs | docs/issues/CHANGE-DRAFT-contact-form.md | NOT FOUND |
+| tests/skills/csv-intake-decision.test.mjs | docs/product/employee-contact-form.md | NOT FOUND |
+| tests/skills/csv-intake-decision.test.mjs | docs/specs/SPEC-DRAFT-spec-contact-form.md | NOT FOUND |
 | tests/skills/lib/aai-bootstrap.test.mjs | docs/other.md | NOT FOUND |
 | tests/skills/lib/aai-sync.test.mjs | docs/ai/AAI_PIN.md | NOT FOUND |
 | tests/skills/lib/aai-sync.test.mjs | docs/ai/AUTONOMOUS_LOOP.md | NOT FOUND |

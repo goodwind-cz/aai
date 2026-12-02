@@ -79,6 +79,7 @@ import {
 import { contractHash } from './lib/spec-contract-hash.mjs';
 import { lintContent } from './spec-lint.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { withSpecWriteGuard } from './lib/spec-write-guard.mjs';
 
 const ROOT = process.cwd();
 const FROZEN_STATUS = 'implementing';
@@ -334,13 +335,14 @@ export function freezePreconditions(frozenContent) {
 function main() {
   const args = parseArgs(process.argv);
   const abs = path.isAbsolute(args.path) ? args.path : path.join(ROOT, args.path);
-  let raw;
+  let before;
   try {
-    raw = fs.readFileSync(abs, 'utf8');
+    before = fs.readFileSync(abs);
   } catch {
     refuse(`file not found or unreadable: "${args.path}"`, args.json);
     return;
   }
+  const raw = before.toString('utf8');
   const crlf = raw.includes('\r\n');
   const norm = normalizeNewlines(raw);
   const res = freezeContent(norm);
@@ -370,9 +372,13 @@ function main() {
   if (changed && !args.dryRun) {
     // Atomic: a complete new document is staged beside the target and renamed
     // over it, so no reader can ever observe a partially written spec.
-    const tmp = `${abs}.spec-freeze.tmp`;
-    fs.writeFileSync(tmp, crlf ? res.content.replace(/\n/g, '\r\n') : res.content);
-    fs.renameSync(tmp, abs);
+    withSpecWriteGuard(ROOT, abs, guarded => {
+      if (guarded && !fs.readFileSync(abs).equals(before))
+        refuse('draft changed during intake; re-read the specification and retry', args.json);
+      const tmp = `${abs}.spec-freeze.tmp`;
+      fs.writeFileSync(tmp, crlf ? res.content.replace(/\n/g, '\r\n') : res.content);
+      fs.renameSync(tmp, abs);
+    });
     if (args.event && statusChanged) {
       const id = parseFrontmatter(norm)?.id ?? null;
       if (id) {

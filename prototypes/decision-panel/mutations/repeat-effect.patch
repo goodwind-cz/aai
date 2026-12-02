@@ -1,0 +1,9 @@
+--- a/.aai/scripts/lib/csv-broker.mjs
++++ b/.aai/scripts/lib/csv-broker.mjs
+@@ -70,5 +70,5 @@
+         );
+         CREATE TABLE IF NOT EXISTS effects (
+-          decision_id INTEGER PRIMARY KEY REFERENCES decisions(id),
++          decision_id INTEGER NOT NULL REFERENCES decisions(id),
+           choice TEXT NOT NULL CHECK (choice IN (${choiceValues})),
+           applied_at TEXT NOT NULL
