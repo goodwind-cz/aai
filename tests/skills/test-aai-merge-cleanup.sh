@@ -5029,8 +5029,93 @@ test_6146_inline_proofs() {
   echo 'PASS: TEST-6146 read-back/source/ancestry proofs precede inline switching and moved origin is retained independently of local deletion'
 }
 
+test_6147_inline_submodules() {
+  local arm baseold sub_head changed tree producer hide_dirty status_before edited_file
+  for arm in switch fast_forward hidden_dirty nested_hidden unchanged; do
+    hide_dirty=
+    edited_file=
+    if [[ "$arm" == hidden_dirty ]]; then hide_dirty=1; fi
+    BASELINE_SEED=seed_sub_baseline SUB_IGNORE_ALL="$hide_dirty" inline_world "inline_submodule_$arm"
+    run git -C "$ORIGIN" config submodule.recurse false
+    baseold="$(git -C "$ORIGIN" rev-parse "$INLINE_BASE_REF")"
+    sub_head="$(git -C "$ORIGIN/sub" rev-parse HEAD)"
+    case "$arm" in
+      switch)
+        run git -C "$ORIGIN/sub" commit -qm 'advance submodule' --allow-empty
+        sub_head="$(git -C "$ORIGIN/sub" rev-parse HEAD)"
+        run git -C "$ORIGIN" add sub
+        run git -C "$ORIGIN" commit -qm 'advance submodule pointer'
+        run git -C "$ORIGIN" push -q origin "$BRANCH"
+        HEAD_OID="$(git -C "$ORIGIN" rev-parse HEAD)"
+        tree="$(git -C "$ORIGIN" rev-parse 'HEAD^{tree}')"
+        MC="$(git -C "$BARE" commit-tree "$tree" -p "$baseold" -m "foo (#$PR)")"
+        run git -C "$BARE" update-ref "$INLINE_BASE_REF" "$MC"
+        write_pr_json MERGED "$MC" ;;
+      fast_forward)
+        run git -C "$W/sub-work" commit -qm 'advance submodule' --allow-empty
+        changed="$(git -C "$W/sub-work" rev-parse HEAD)"
+        producer="$W/base-producer"
+        run git clone -q "$BARE" "$producer"
+        run git -C "$producer" update-index --cacheinfo "160000,$changed,sub"
+        run git -C "$producer" commit -qm 'advance base submodule pointer'
+        run git -C "$producer" push -q origin "$INLINE_BASE" ;;
+      hidden_dirty) edited_file=sub/sub.txt ;;
+      nested_hidden)
+        run git -C "$ORIGIN/sub" config submodule.nest.ignore all
+        edited_file=sub/nest/nest.txt ;;
+    esac
+    if [[ -n "$edited_file" ]]; then printf 'local submodule edit\n' >> "$ORIGIN/$edited_file"; fi
+    [[ -z "$(git -C "$ORIGIN" status --porcelain --untracked-files=all)" ]] || fail TEST-6147 "$arm fixture was dirty before cleanup"
+    status_before="$(git -C "$ORIGIN" status --porcelain --ignore-submodules=none --untracked-files=all)"
+    if [[ "$arm" == hidden_dirty ]]; then
+      want TEST-6147 "$status_before" 'sub'
+    elif [[ "$arm" == nested_hidden ]]; then
+      [[ -z "$status_before" ]] || fail TEST-6147 'nested edit escaped ignore fixture'
+      want TEST-6147 "$(git -C "$ORIGIN/sub" status --porcelain --ignore-submodules=none)" 'nest'
+    elif [[ "$arm" != unchanged ]]; then
+      run_engine plan --pr "$PR" --json
+      [[ "$ENG_RC" -eq 0 ]] || fail TEST-6147 "plan exit $ENG_RC: $ENG_ERR"
+      want TEST-6147 "$ENG_OUT" 'inline_submodule_changed sub'
+      [[ "$(git -C "$ORIGIN" symbolic-ref HEAD)" == "refs/heads/$BRANCH" ]] || fail TEST-6147 'plan switched checkout'
+    fi
+    run_engine apply --pr "$PR" --pid 4242 --json
+    if [[ "$arm" == unchanged ]]; then
+      inline_done TEST-6147
+    elif [[ -n "$edited_file" ]]; then
+      inline_kept TEST-6147 inline_dirty
+      want TEST-6147 "$(cat "$ORIGIN/$edited_file")" 'local submodule edit'
+    else
+      inline_kept TEST-6147 'inline_submodule_changed'
+      want TEST-6147 "$ENG_OUT" 'local=retained'
+      [[ "$(git -C "$ORIGIN" rev-parse "$INLINE_BASE_REF")" == "$baseold" ]] || fail TEST-6147 'local base changed'
+    fi
+    [[ "$(git -C "$ORIGIN/sub" rev-parse HEAD)" == "$sub_head" ]] || fail TEST-6147 'initialized submodule moved'
+    [[ "$(git -C "$ORIGIN" status --porcelain --ignore-submodules=none --untracked-files=all)" == "$status_before" ]] || fail TEST-6147 'cleanup changed checkout cleanliness'
+  done
+  echo 'PASS: TEST-6147 both inline transitions preserve changed initialized submodules, hidden edits are retained, and clean unchanged submodules allow cleanup'
+}
+
+test_6148_inline_switch_failure() {
+  local baseold
+  inline_world inline_switch_hook
+  baseold="$(git -C "$ORIGIN" rev-parse "$INLINE_BASE_REF")"
+  printf '#!/bin/sh\nexit 1\n' > "$ORIGIN/.git/hooks/post-checkout"
+  run chmod +x "$ORIGIN/.git/hooks/post-checkout"
+  run_engine apply --pr "$PR" --pid 4242 --json
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-6148 "apply exit $ENG_RC: $ENG_ERR"
+  want TEST-6148 "$ENG_OUT" 'inline_switch_blocked'
+  [[ "$(git -C "$ORIGIN" symbolic-ref HEAD)" == "$INLINE_BASE_REF" ]] || fail TEST-6148 'hook did not fail after changing HEAD'
+  [[ "$(git -C "$ORIGIN" rev-parse "$INLINE_BASE_REF")" == "$baseold" ]] || fail TEST-6148 'base advanced after failed switch'
+  [[ "$(git -C "$ORIGIN" rev-parse --verify -q "refs/heads/$BRANCH")" == "$HEAD_OID" ]] || fail TEST-6148 'local source deleted after failed switch'
+  want TEST-6148 "$ENG_OUT" 'local=retained'
+  run rm "$ORIGIN/.git/hooks/post-checkout"
+  run_engine apply --pr "$PR" --pid 4242 --json
+  inline_done TEST-6148
+  echo 'PASS: TEST-6148 failed switch after HEAD changed retains source, then retry completes'
+}
+
 case "$SELECTED" in
-  '') test_6141_inline_squash; test_6142_inline_dirty; test_6143_inline_moved; test_6144_inline_destination; test_6145_inline_resume; test_6146_inline_proofs; test_005_apply_readback_gate;
+  '') test_6141_inline_squash; test_6142_inline_dirty; test_6143_inline_moved; test_6144_inline_destination; test_6145_inline_resume; test_6146_inline_proofs; test_6147_inline_submodules; test_6148_inline_switch_failure; test_005_apply_readback_gate;
      test_008_base_sync_preserves_work; test_009_base_sync_refusals; test_010_worktree_and_branch_cleanup; test_011_worktree_refusals
      test_013_second_apply_is_noop; test_014_interrupted_run_converges
      test_5106_bounded_pending_refusal; test_5105_bounded_pending_ready; test_5107_cleanup_milestones; test_015_downstream_layout
@@ -5172,5 +5257,7 @@ case "$SELECTED" in
   TEST-6144|test_6144_inline_destination) test_6144_inline_destination ;;
   TEST-6145|test_6145_inline_resume) test_6145_inline_resume ;;
   TEST-6146|test_6146_inline_proofs) test_6146_inline_proofs ;;
+  TEST-6147|test_6147_inline_submodules) test_6147_inline_submodules ;;
+  TEST-6148|test_6148_inline_switch_failure) test_6148_inline_switch_failure ;;
   *) fail SELECTOR "unknown test $SELECTED" ;;
 esac

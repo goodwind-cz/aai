@@ -12,6 +12,26 @@ export const MAX_AUTO_ATTEMPTS = 3;
 export const DRAFT_LIFECYCLE_KEYS = ['number', 'number_reserved', 'status', 'links'];
 export const GENERATED_PROJECTIONS = ['docs/ai/overview.html', 'docs/ai/overview-data.json', 'docs/ai/factory-report.html', 'docs/ai/factory-report-data.json'];
 
+// Git --raw -z --no-renames emits a metadata record followed by a path.
+export function changedGitlinks(rawDiff) {
+  const fields = rawDiff.split('\0');
+  const paths = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [before, after] = fields[i].slice(1).split(' ', 2);
+    if (before === '160000' || after === '160000') paths.push(fields[i + 1]);
+  }
+  return paths;
+}
+
+export function ignoredPathCollision(ignored, incoming, fold) {
+  const normalize = (file) => fold ? file.toLowerCase() : file;
+  const target = incoming.split('\0').filter(Boolean).map(normalize);
+  return ignored.split('\0').filter(Boolean).find((file) => {
+    const path = normalize(file);
+    return target.some((entry) => entry === path || entry.startsWith(`${path}/`) || path.startsWith(`${entry}/`));
+  });
+}
+
 // ---- D1: four helpers (plus `resolved` for a condition settled inside the run) ------------------
 
 const kept = (step) => ({ kind: 'kept', step });
@@ -45,6 +65,7 @@ export const OUTCOME_TABLE = {
   merge_commit_not_on_base: retry('external'),
   origin_not_on_base: kept('sync-base'),
   inline_source_unproven: kept('sync-base'),
+  inline_submodule_changed: kept('sync-base'),
   inline_dirty: kept('sync-base'),
   inline_base_missing: kept('sync-base'),
   inline_base_occupied: kept('sync-base'),

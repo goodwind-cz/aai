@@ -26,9 +26,8 @@ import { recoverStateCopy } from './lib/metrics-flush-record.mjs';
 import { createAdapter, resolvePlatform, githubRepoSlug } from './lib/platform-adapter.mjs';
 import {
   classify, outcomeLine, nextAttempt, choiceFor, parseDecide, compareDraft, representedChanges, summaryLines, keptLine,
-  GENERATED_PROJECTIONS,
+  GENERATED_PROJECTIONS, changedGitlinks, ignoredPathCollision,
 } from './lib/merge-outcomes.mjs';
-
 const HELP = `merge-cleanup.mjs <preflight|plan|apply> --pr <n> [options]
   preflight  read-only gates for an OPEN pull request; exit 10 when ready
   plan       read-only plan for a MERGED pull request
@@ -36,13 +35,11 @@ const HELP = `merge-cleanup.mjs <preflight|plan|apply> --pr <n> [options]
 options: --origin <abs> --json
          --direction "<owner's words>"
          --decide <id>=<option>[,<id>=<option>...]   (apply only: answers the OUTCOME lines of a decide item)
-         --origin defaults to the main checkout (the first git worktree), in every mode;
-         pass it to read and write a ride worktree's ledger instead
+         --origin defaults to the first git worktree; pass it to read and write a ride worktree's ledger instead
 the ride's own leftovers (apply): a roadmap change the incoming roadmap represents is archived and the incoming one
          taken; whole lines appended to the ride worktree's ledgers are moved to the main checkout (archived first)
 exit: 0 complete or kept, 2 usage, 3 refused, 4 stopped mid-way, 6 decision pending, 10 preflight ready
 `;
-
 const STEP_IDS = [
   'resolve', 'plan', 'archive-drafts', 'archive-runtime', 'sync-base', 'reconcile-origin',
   'remove-worktree', 'delete-branch', 'report',
@@ -422,17 +419,24 @@ function syncGate(ctx) {
   if (inline) {
     if (ctx.pr.isCrossRepository !== false) return deny('inline_source_unproven', ctx.headRef);
     if (!/^[0-9a-f]{40}$/i.test(ctx.head) || branchTip(ctx) !== ctx.head) return deny('tip_mismatch', `${ctx.headRef} at ${branchTip(ctx)}, PR head ${ctx.head}`);
-    const dirty = git(origin, ['status', '--porcelain=v1', '--untracked-files=all']);
-    if (dirty.status !== 0 || dirty.stdout) return deny('inline_dirty', ctx.headRef);
+    const { members, failed } = submoduleMembers(origin);
+    if (failed.length) return deny('inline_switch_blocked', `submodule status unreadable: ${failed[0]}`);
+    const dirty = ['', ...members].find((dir) => {
+      const status = git(path.join(origin, dir), ['status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none']);
+      return status.status !== 0 || status.stdout !== '';
+    });
+    if (dirty !== undefined) return deny('inline_dirty', dirty || ctx.headRef);
     if (!head) return deny('inline_base_missing', base);
     const wts = git(origin, ['worktree', 'list', '--porcelain']);
     if (wts.status !== 0 || wts.stdout.split('\n').includes(`branch refs/heads/${base}`)) return deny('inline_base_occupied', base);
+    const transitions = [[ctx.head, head], [head, target]].map(([from, to]) => git(origin, ['diff', '--raw', '-z', '--no-renames', '--no-ext-diff', '--ignore-submodules=none', from, to]));
+    if (transitions.some((result) => result.status !== 0)) return deny('inline_switch_blocked', 'submodule transition proof unreadable');
+    const changed = transitions.flatMap((result) => changedGitlinks(result.stdout)).find((file) => fs.existsSync(path.join(origin, file, '.git')));
+    if (changed) return deny('inline_submodule_changed', changed);
     const ignored = git(origin, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z']);
     const files = git(origin, ['ls-tree', '-r', '--name-only', '-z', target]);
     if (ignored.status !== 0 || files.status !== 0) return deny('inline_switch_blocked', 'ignored collision proof unreadable');
-    const fold = git(origin, ['config', '--bool', 'core.ignoreCase']).stdout.trim() === 'true';
-    const normalize = (f) => fold ? f.toLowerCase() : f, incoming = files.stdout.split('\0').filter(Boolean).map(normalize);
-    const collision = ignored.stdout.split('\0').filter(Boolean).find((p) => { const f = normalize(p); return incoming.some((t) => t === f || t.startsWith(`${f}/`) || f.startsWith(`${t}/`)); });
+    const collision = ignoredPathCollision(ignored.stdout, files.stdout, git(origin, ['config', '--bool', 'core.ignoreCase']).stdout.trim() === 'true');
     if (collision) return deny('inline_switch_blocked', `ignored collision ${collision}`);
   }
   if (head !== target && git(origin, ['merge-base', '--is-ancestor', head, target]).status !== 0) return deny(inline ? 'inline_base_diverged' : 'base_diverged', base);
@@ -601,6 +605,7 @@ function syncBase(ctx) {
     if (fresh.refusal || !fresh.inline) { ctx.inlineRetained = fresh.refusal ?? ['inline_switch_blocked', 'checkout changed']; halt(...ctx.inlineRetained, { phase: 'plan' }); }
     const sw = git(ctx.origin, ['switch', '--no-overwrite-ignore', ctx.base]);
     if (sw.status !== 0) { ctx.inlineRetained = ['inline_switch_blocked', remoteFirstLine(sw.stderr || sw.stdout)]; halt(...ctx.inlineRetained, { phase: 'plan' }); }
+    ctx.inlineSwitched = true;
   }
   const resumed = pendingJournals(ctx).map((f) => resumeSync(ctx, f)).pop() ?? null, plan = planSync(ctx);
   if (plan.refusal) halt(...plan.refusal, { phase: 'plan' });
@@ -686,7 +691,6 @@ function findRideWorktree(ctx) {
 }
 
 // ---- D2: submodule proof --------------------------------------------------
-
 const SUB_KINDS = ['dirty', 'unpushed', 'stash', 'no_remote', 'unverifiable'];
 
 // Every initialized submodule below `dir` (a gitlink whose path holds a `.git`), nested
@@ -708,7 +712,6 @@ function submoduleMembers(dir, base = dir) {
   }
   return { members: members.sort(), failed };
 }
-
 // Git dirs below `modules` (names may hold slashes; nested ones live under <gitdir>/modules).
 function moduleGitDirs(modules) {
   const found = [];
@@ -1189,18 +1192,18 @@ function keepLocalBranch(ctx, reason = 'kept_with_worktree', detail = ctx.headRe
   const r = finishBranch(ctx, 'retained');
   return { status: 'retained', detail: `${reason}; ${r.detail}` };
 }
-
 function finishBranch(ctx, localDone) {
   const remote = deleteRemoteBranch(ctx);
   if (remote.status === 'retained') ctx.remoteRetained = remote;
   const detail = `${ctx.headRef} local=${localDone === 'retained' ? 'retained' : localDone ? 'done' : 'noop'}; remote=${remote.status} ${remote.detail}`;
   return { status: localDone === true || remote.status === 'done' ? 'done' : remote.status === 'retained' ? 'retained' : 'noop', detail };
 }
-
 function deleteBranch(ctx) {
   const tip = branchTip(ctx);
   const cur = git(ctx.origin, ['symbolic-ref', '-q', 'HEAD']).stdout.trim();
-  if (tip && `refs/heads/${ctx.headRef}` === cur && ctx.headRef !== ctx.base) return keepLocalBranch(ctx, ...(ctx.inlineRetained ?? ['kept_with_worktree', ctx.headRef]));
+  if (ctx.inlineRetained) return keepLocalBranch(ctx, ...ctx.inlineRetained);
+  if (ctx.inlineSwitched && notDone(ctx, 'sync-base')) return keepLocalBranch(ctx, 'inline_switch_blocked', 'base synchronization incomplete');
+  if (tip && `refs/heads/${ctx.headRef}` === cur && ctx.headRef !== ctx.base) return keepLocalBranch(ctx);
   if (notDone(ctx, 'remove-worktree') || findRideWorktree(ctx)) return keepLocalBranch(ctx);
   let localDone = false;
   if (tip && ctx.headRef !== ctx.base && `refs/heads/${ctx.headRef}` !== cur) {
@@ -1212,14 +1215,12 @@ function deleteBranch(ctx) {
   }
   return finishBranch(ctx, localDone);
 }
-
 // The one refusal that precedes every step: a head branch name the engine cannot pass to git.
 function planChecks(ctx) {
   if (!ctx.headRef || !BASE_NAME_RE.test(ctx.headRef) || ctx.headRef.startsWith('-')) refuse('bad_head_name', JSON.stringify(ctx.headRef));
 }
 
 // ---- D9: focus, index, audit, report --------------------------------------
-
 // Work items this PR delivered (see deliveredDoneDocs), and their ids.
 function mergedDocs(ctx) {
   // intake docs (any type but spec) the merge added or changed to done, each with the proof that ties it to this PR

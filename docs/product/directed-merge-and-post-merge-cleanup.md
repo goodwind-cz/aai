@@ -36,8 +36,11 @@ also returns to its existing base branch and synchronizes it, including after a
 squash merge. The provider must prove the source is in the same repository and
 the merge commit must be reachable from the fetched base. A missing, diverged or
 occupied local base, local edits, a moved source tip, or an ignored-file collision
-keeps the checkout and local branch in place. The plan shows the intended switch
-without changing the checkout or branch refs.
+keeps the checkout and local branch in place. Cleanup also leaves them in place
+when switching branches or fast-forwarding would change an initialized
+submodule pointer. The plan names the affected submodule before any switch.
+Local edits inside an initialized submodule also block the switch, including
+when Git configuration hides those edits from ordinary status output.
 
 The `delete-branch` report names local and origin outcomes separately. A retained
 local ref leaves that step retained and appears in `remaining`, even if origin's
