@@ -1956,6 +1956,20 @@ test_561_sentinel_branch_and_odd_paths() {
     || log_fail "FAIL TEST-561 sentinel branch and odd paths (Spec-AC-26)"
 }
 
+test_intake_crash_check_both() {
+  node --test --test-name-pattern=TEST-001 "$SCRIPT_DIR/intake-crash-check.test.mjs" || {
+    echo 'FAIL TEST-001: both crash boundaries and isolation' >&2
+    return 1
+  }
+}
+
+test_intake_crash_check_answer() {
+  node --test --test-name-pattern=TEST-002 "$SCRIPT_DIR/intake-crash-check.test.mjs" || {
+    echo 'FAIL TEST-002: one reply carried through both checks' >&2
+    return 1
+  }
+}
+
 # Main test execution
 main() {
   echo "Testing: $TEST_NAME"
@@ -2008,6 +2022,8 @@ main() {
   test_560_preflight_once_and_never_throws
   test_561_sentinel_branch_and_odd_paths
   node --test "$SCRIPT_DIR/csv-intake-decision.test.mjs"
+  test_intake_crash_check_both
+  test_intake_crash_check_answer
 
   echo ""
   echo "All tests passed!"

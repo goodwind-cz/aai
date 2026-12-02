@@ -867,7 +867,9 @@ suites:
     globs:
       - .aai/scripts/intake-csv.mjs
       - .aai/scripts/intake-form.mjs
+      - .aai/scripts/intake-crash-check.mjs
       - tests/skills/csv-intake-decision.test.mjs
+      - tests/skills/intake-crash-check.test.mjs
       - .aai/SKILL_INTAKE.prompt.md
       - .aai/INTAKE_COMMON.md
       - .aai/scripts/intake-staleness-check.mjs

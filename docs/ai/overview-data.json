@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-02T19:29:20.006Z",
+  "generatedAt": "2026-12-02T21:31:59.026Z",
   "project": "aai",
   "counts": {
     "delivered": 402,
-    "in_progress": 6,
+    "in_progress": 7,
     "releases": 1,
     "tokens_total": 281369240
   },
@@ -34,6 +34,19 @@
       "agent_minutes": null,
       "token_total": null,
       "spec": null,
+      "validation": null,
+      "review": null
+    },
+    {
+      "ref": "intake-crash-check",
+      "title": "Verify intake crash recovery with one command",
+      "type": "change",
+      "status": "draft",
+      "path": "docs/issues/CHANGE-0279-intake-crash-check.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0333-spec-intake-crash-check.md",
       "validation": null,
       "review": null
     },
