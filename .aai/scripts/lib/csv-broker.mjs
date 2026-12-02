@@ -126,6 +126,7 @@ export class DecisionBroker {
       const current = this.status();
       if (current.choice) return { current, evidence: null };
       if (!current.active) throw new Error('This pending question is stale');
+      if (current.ready) return { current, evidence: { conflict: current.citations.length > 0, citations: current.citations } };
       const evidence = discover();
       if (evidence.choice && !evidence.conflict) {
         return { current: this.accept(evidence.choice, 'project', evidence.citations), evidence };

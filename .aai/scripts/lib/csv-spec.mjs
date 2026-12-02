@@ -72,12 +72,12 @@ function policyDocument(rel) {
 function source(rel, binding, { reviewed = false } = {}) {
   const file = localPath(rel);
   const eligible = reviewed
-    ? /\.(?:md|txt|[cm]?[jt]sx?|py|go|rs|java|cs|rb|php|vue|svelte|kt|scala|swift|exs?|sql|ya?ml|json)$/i.test(file.rel)
-      && !/(?:^|\/)(?:\.[^/]+|node_modules|vendor)(?:\/|$)/.test(file.rel)
+    ? !/(?:^|\/)(?:\.[^/]+|node_modules|vendor)(?:\/|$)/.test(file.rel)
       && !file.rel.startsWith('docs/ai/')
     : policyDocument(file.rel);
   if (file.rel === binding.spec || (!reviewed && file.rel === binding.intake) || !eligible) throw new Error(`CSV evidence is not an eligible project source: ${rel}`);
   const raw = fs.readFileSync(file.abs, 'utf8');
+  if (raw.includes('\0')) throw new Error(`CSV evidence must be a text file: ${rel}`);
   const fm = parseFrontmatter(raw);
   if (fm && ['superseded', 'deferred', 'rejected', 'legacy', 'archived'].includes(fm.status)) {
     if (reviewed) throw new Error(`CSV evidence is stale: ${rel}`);
@@ -90,7 +90,7 @@ function source(rel, binding, { reviewed = false } = {}) {
 // A generic CSV-import policy applies broadly; a named importer/section must
 // share its topic with the bound intake. Explicit reviewed citations bypass
 // this language heuristic because the canonical agent already read the scope.
-const GENERIC = new Set(('doc spec knowledge a an the to of for from with and or if when any all every no zero valid invalid bad malformed rejected error row batch entire whole complete full csv import importer importing handling handle policy requirement requirements readme canonical product decision project feature add support implement new existing change resolve during intake shall must should be is are as on in at by it this that').split(' '));
+const GENERIC = new Set(('doc spec knowledge overview validation rule processing a an the to of for from with and or if when any all every no zero valid invalid bad malformed rejected error row batch entire whole complete full csv import importer importing handling handle policy requirement requirements readme canonical product decision project feature add support implement new existing change resolve during intake shall must should be is are as on in at by it this that').split(' '));
 function topics(text) {
   return new Set((text.toLowerCase().match(/[a-z][a-z0-9]*/g) || [])
     .map(word => word.endsWith('s') ? word.slice(0, -1) : word)
@@ -100,11 +100,17 @@ function policyApplicability(binding) {
   const intakeRaw = fs.readFileSync(localPath(binding.intake).abs, 'utf8');
   const title = intakeRaw.match(/^#\s+(.+)$/m)?.[1] || binding.ref;
   const target = topics(title);
-  return (rel, heading) => {
-    if (intakeRaw.includes(rel)) return true;
-    const subject = topics(`${rel.replace(/\.md$/, '')} ${heading}`);
-    if (!subject.size) return true;
-    return [...subject].some(word => target.has(word));
+  function matches(scope) {
+    const subject = topics(scope);
+    return !subject.size || [...subject].some(word => target.has(word));
+  }
+  return (rel, headings, line) => {
+    // A generic subheading must not erase a named parent importer. A shared
+    // project README may also name different importers in individual rules.
+    const prefix = line.match(/^\s*(?:[-*]\s+)?(.+?)\s+CSV\s+import(?:s|er)?\b/i)?.[1];
+    const qualifier = line.match(/\bCSV\s+imports?\s+(?:for|of)\s+(.+?)\s+(?:must|shall|should|is|are|reject|skip|accept|import)\b/i)?.[1];
+    return (intakeRaw.includes(rel) || matches(rel.replace(/\.md$/, '')))
+      && headings.every(matches) && matches(prefix || '') && matches(qualifier || '');
   };
 }
 
@@ -149,15 +155,21 @@ function discover(binding) {
   for (const rel of found) {
     const doc = source(rel, binding);
     if (!doc || !/\bcsv\b/i.test(`${rel} ${doc.raw}`)) continue;
-    let heading = ''; let fence = null;
+    let headings = []; let fence = null;
     for (let i = 0; i < doc.lines.length; i++) {
       const line = doc.lines[i];
       const mark = line.match(/^\s*(`{3,}|~{3,})/);
       if (mark) { if (!fence) fence = mark[1][0]; else if (fence === mark[1][0]) fence = null; continue; }
       if (fence) continue;
-      if (/^#{1,6}\s/.test(line)) { heading = line; continue; }
-      if (!applicable(rel, heading)) continue;
-      const choice = explicitRule(line, `${rel} ${heading}`);
+      const heading = line.match(/^(#{1,6})\s+(.+)/);
+      if (heading) {
+        headings = headings.slice(0, heading[1].length - 1);
+        headings[heading[1].length - 1] = heading[2];
+        continue;
+      }
+      if (/\bexport(?:s|er|ing)?\b/i.test(line) || headings.some(h => /\bexport(?:s|er|ing)?\b/i.test(h) && !/\bimport(?:s|er|ing)?\b/i.test(h))) continue;
+      if (!applicable(rel, headings, line)) continue;
+      const choice = explicitRule(line, `${rel} ${headings.join(' ')}`);
       if (choice) {
         for (const resolved of choice === 'conflict' ? ['atomic', 'partial'] : [choice]) rules.push({ choice: resolved, citation: `${rel}:${i + 1}`, policy: true });
       }

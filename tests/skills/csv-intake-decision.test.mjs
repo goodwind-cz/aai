@@ -130,6 +130,7 @@ test('TEST-001: project evidence resolves atomic imports without a question', { 
   for (const name of ['three-sources', 'requirement-only']) {
     const f = await fixture(t, name);
     await put(f, policyDoc, `# CSV import\n\n${atomic}\n`);
+    await put(f, 'README.md', '# CSV imports\n\nSupplier CSV import policy: partial\n\n## Supplier CSV import\n\n### Row handling\n\nCSV import policy: partial\n');
     const evidence = [];
     const citations = [`${policyDoc}:3`];
     if (name === 'three-sources') {
