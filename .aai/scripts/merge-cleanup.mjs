@@ -2,20 +2,6 @@
 // merge-cleanup.mjs — deterministic engine behind `/aai-merge <PR>`
 // (docs/specs/SPEC-0218-spec-directed-merge-and-post-merge-cleanup.md, D1-D12).
 //
-//   merge-cleanup.mjs preflight --pr <n> --expect-head <sha> --directed-by human
-//                               --direction "<verbatim owner words>" [--origin <abs>] [--json]
-//   merge-cleanup.mjs plan  --pr <n> [--origin <abs>] [--json]
-//   merge-cleanup.mjs apply --pr <n> --pid <harness pid> [--origin <abs>] [--json]
-//
-// EXIT CONTRACT
-//   0  every step done, a named no-op or kept (a protected object is left as it is)
-//   2  usage error
-//   3  refused before any write to the working tree, refs or index: `REFUSE <reason> <detail>`
-//   4  a step stopped mid-way (a re-run resumes): `STOPPED <reason> <detail>`
-//   6  the run reached the end and at least one `decide` item waits (apply --decide <id>=<option>)
-//   10 preflight ready (open PR, every gate passed)
-// Every classified item also prints `OUTCOME <json>` (lib/merge-outcomes.mjs holds the table).
-//
 // The engine NEVER runs `gh pr merge` (D3). It performs ONE fixed gh read (D4)
 // and `git fetch`; every other effect is a local, archive-first file or git
 // operation. Node stdlib only (docs/TECHNOLOGY.md).
@@ -24,11 +10,8 @@
 // ONLY when AAI_MERGE_CLEANUP_TEST_SEAMS=1 is also set; in production they are
 // inert, so a stray variable can neither replace gh nor stop a run.
 //
-// Steps: superseded-draft archive, runtime archive (its runs missing from the ride ledger written to it), base sync, reconcile-origin, ride worktree removal, branch
-// delete (the origin branch only by a lease against the merged head), report. Each archives before it removes and
-// journals its completion, so a re-run resumes. A protected object (dirty worktree, diverged main, moved branch,
-// live lock) is kept as it is, its step is recorded retained and the other steps run; only a gate reason or a
-// failed read refuses (exit 3). The ride's own roadmap entry and appended ledger lines are carried to the main checkout.
+// Archives precede removal; current Git proofs govern each retry. Protected objects
+// remain and other steps continue. The ride's roadmap and ledger tails reach base.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -426,17 +409,35 @@ function roadmapRepresented(ctx, head, target) {
   const t = roadmapTexts(ctx, head, target); return t ? representedChanges({ ...t, refs: mergedRefs(ctx), unproven: unprovenRefs(ctx) }) : null;
 }
 
-// The protection check: main checked out on the base, HEAD an ancestor of the fetched base (run before anything writes).
-function syncGate({ origin, base }) {
+// Read-only inline eligibility, repeated immediately before the switch. Git still
+// enforces occupied branches and ignored collisions at the actual transition.
+function syncGate(ctx) {
+  const { origin, base } = ctx;
   const target = git(origin, ['rev-parse', '--verify', '-q', `refs/remotes/origin/${base}`]).stdout.trim();
-  const cur = git(origin, ['symbolic-ref', '-q', '--short', 'HEAD']);
-  const branch = cur.status === 0 ? cur.stdout.trim() : '';
-  if (branch !== base) return { refusal: ['origin_not_on_base', branch || 'detached_head'] };
-  const head = git(origin, ['rev-parse', '--verify', 'HEAD']).stdout.trim();
-  if (head !== target && git(origin, ['merge-base', '--is-ancestor', head, target]).status !== 0) return { refusal: ['base_diverged', base] };
-  return { head, target };
+  const cur = git(origin, ['symbolic-ref', '-q', 'HEAD']).stdout.trim();
+  const inline = cur === `refs/heads/${ctx.headRef}` && ctx.headRef !== base;
+  if (cur !== `refs/heads/${base}` && !inline) return { refusal: ['origin_not_on_base', cur.startsWith('refs/heads/') ? cur.slice('refs/heads/'.length) : 'detached_head'] };
+  const head = git(origin, ['rev-parse', '--verify', '-q', `refs/heads/${base}`]).stdout.trim();
+  const deny = (reason, detail) => ({ refusal: [reason, detail], inline });
+  if (inline) {
+    if (ctx.pr.isCrossRepository !== false) return deny('inline_source_unproven', ctx.headRef);
+    if (!/^[0-9a-f]{40}$/i.test(ctx.head) || branchTip(ctx) !== ctx.head) return deny('tip_mismatch', `${ctx.headRef} at ${branchTip(ctx)}, PR head ${ctx.head}`);
+    const dirty = git(origin, ['status', '--porcelain=v1', '--untracked-files=all']);
+    if (dirty.status !== 0 || dirty.stdout) return deny('inline_dirty', ctx.headRef);
+    if (!head) return deny('inline_base_missing', base);
+    const wts = git(origin, ['worktree', 'list', '--porcelain']);
+    if (wts.status !== 0 || wts.stdout.split('\n').includes(`branch refs/heads/${base}`)) return deny('inline_base_occupied', base);
+    const ignored = git(origin, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z']);
+    const files = git(origin, ['ls-tree', '-r', '--name-only', '-z', target]);
+    if (ignored.status !== 0 || files.status !== 0) return deny('inline_switch_blocked', 'ignored collision proof unreadable');
+    const fold = git(origin, ['config', '--bool', 'core.ignoreCase']).stdout.trim() === 'true';
+    const normalize = (f) => fold ? f.toLowerCase() : f, incoming = files.stdout.split('\0').filter(Boolean).map(normalize);
+    const collision = ignored.stdout.split('\0').filter(Boolean).find((p) => { const f = normalize(p); return incoming.some((t) => t === f || t.startsWith(`${f}/`) || f.startsWith(`${t}/`)); });
+    if (collision) return deny('inline_switch_blocked', `ignored collision ${collision}`);
+  }
+  if (head !== target && git(origin, ['merge-base', '--is-ancestor', head, target]).status !== 0) return deny(inline ? 'inline_base_diverged' : 'base_diverged', base);
+  return { head, target, inline };
 }
-
 // True when the nearest existing ancestor of abs resolves outside the checkout (a linked parent directory).
 function escapesCheckout(origin, abs) {
   let p = path.resolve(abs); while (!fs.existsSync(p) && path.dirname(p) !== p) p = path.dirname(p);
@@ -446,11 +447,10 @@ function escapesCheckout(origin, abs) {
 // Never write through a symlink (dangling too) or a directory; only ENOENT counts as deleted locally.
 const notFile = (abs) => { try { return !fs.lstatSync(abs).isFile(); } catch { return false; } };
 
-// Reads and decisions only, no writes. Returns { refusal: [reason, detail] } (a kept reason), { held: {...} } (a
-// decide item: pending or answered keep_local) or a plan. An answered take_incoming joins the plan.
+// Read-only: refusal, held decision, inline transition or base synchronization plan.
 function planSync(ctx) {
   const { origin } = ctx; const gate = syncGate(ctx);
-  if (gate.refusal || gate.head === gate.target) return gate.refusal ? gate : { noop: true, ...gate };
+  if (gate.refusal || gate.inline || gate.head === gate.target) return gate.refusal || gate.inline ? gate : { noop: true, ...gate };
   const { head, target } = gate;
   const diff = git(origin, ['diff', '--name-status', '--no-renames', '-z', head, target]);
   const toks = diff.status === 0 ? diff.stdout.split('\0').filter(Boolean) : [];
@@ -538,8 +538,7 @@ function putBack(saved, headBlob, live) {
   return Buffer.concat([saved, live.subarray(headBlob.length)]);
 }
 
-// Re-append (or restore) from one pending journal. Returns a detail string when it
-// did work.
+// Recover one pending sync journal.
 function resumeSync(ctx, file) {
   const { origin } = ctx; const rel = posix(path.relative(origin, file));
   let pending;
@@ -594,7 +593,15 @@ function regenIndex(ctx) {
 }
 
 function syncBase(ctx) {
-  const gate = syncGate(ctx); if (gate.refusal) halt(...gate.refusal, { phase: 'plan' });
+  const gate = syncGate(ctx);
+  if (gate.refusal) { if (gate.inline) ctx.inlineRetained = gate.refusal; halt(...gate.refusal, { phase: 'plan' }); }
+  if (gate.inline) {
+    // Recheck identity, source SHA and cleanliness at the transition, after planning.
+    const fresh = syncGate(ctx);
+    if (fresh.refusal || !fresh.inline) { ctx.inlineRetained = fresh.refusal ?? ['inline_switch_blocked', 'checkout changed']; halt(...ctx.inlineRetained, { phase: 'plan' }); }
+    const sw = git(ctx.origin, ['switch', '--no-overwrite-ignore', ctx.base]);
+    if (sw.status !== 0) { ctx.inlineRetained = ['inline_switch_blocked', remoteFirstLine(sw.stderr || sw.stdout)]; halt(...ctx.inlineRetained, { phase: 'plan' }); }
+  }
   const resumed = pendingJournals(ctx).map((f) => resumeSync(ctx, f)).pop() ?? null, plan = planSync(ctx);
   if (plan.refusal) halt(...plan.refusal, { phase: 'plan' });
   if (plan.held) {
@@ -605,8 +612,7 @@ function syncBase(ctx) {
   const { origin, opts } = ctx; const root = archiveRoot(origin, opts.pr); const saved = [], pendingEntries = [];
   const planned = [...plan.ledgers, ...plan.replace, ...plan.removeEqual.map((r) => r.rel)], odd = planned.find((rel) => notFile(path.join(origin, rel))), outside = planned.find((rel) => escapesCheckout(origin, path.join(origin, rel)));
   if (odd) halt('overlap_not_file', odd, { phase: 'plan' }); if (outside) halt('write_outside_checkout', outside, { phase: 'plan' });
-  // Puts the pre-sync local bytes back after a failed fast-forward, keeping anything another
-  // session appended meanwhile. Returns the files it could not prove safe to touch.
+  // Keep appends made during a failed fast-forward; return files unsafe to recover.
   const restore = () => {
     const stuck = [];
     for (const s of saved) {
@@ -644,7 +650,7 @@ function syncBase(ctx) {
   });
   if (plan.taken) crashAt('take-incoming-after-archive');
   for (const r of removed) fs.unlinkSync(path.join(origin, r.rel));
-  const ff = git(origin, ['merge', '--ff-only', plan.target]);
+  const ff = git(origin, ['merge', '--ff-only', '--no-overwrite-ignore', plan.target]);
   if (ff.status !== 0) {
     const stuck = restore();
     for (const r of removed) { fs.mkdirSync(path.dirname(path.join(origin, r.rel)), { recursive: true }); fs.writeFileSync(path.join(origin, r.rel), r.bytes); }
@@ -1150,7 +1156,7 @@ function remoteProof(ctx) {
   return { oid: remoteOid };
 }
 
-// D3/D4/D5: delete the merged origin branch by compare-and-swap, never stopping the run.
+// Delete only the merged origin tip, by lease.
 function deleteRemoteBranch(ctx) {
   const b = ctx.headRef;
   const retain = (reason, fact = '') => {
@@ -1176,29 +1182,28 @@ function deleteRemoteBranch(ctx) {
   return retain('remote_delete_rejected', why);
 }
 
-// The local branch stays (its worktree stays, or its tip is not the PR head); the origin branch is still deleted by lease.
+// Local retention and origin deletion are independent.
 function keepLocalBranch(ctx, reason = 'kept_with_worktree', detail = ctx.headRef) {
   if (!branchTip(ctx)) return finishBranch(ctx, false);
   keptItem(raise(reason, ctx.headRef, detail, { phase: 'plan' }).o, 'delete-branch');
-  const r = finishBranch(ctx, false);
-  return { status: 'retained', detail: `${reason}${r.status === 'done' ? ' (origin branch deleted)' : ''}` };
+  const r = finishBranch(ctx, 'retained');
+  return { status: 'retained', detail: `${reason}; ${r.detail}` };
 }
 
 function finishBranch(ctx, localDone) {
   const remote = deleteRemoteBranch(ctx);
   if (remote.status === 'retained') ctx.remoteRetained = remote;
-  if (localDone || remote.status === 'done') {
-    return { status: 'done', detail: remote.status === 'retained' ? `${ctx.headRef} ${remote.detail}` : ctx.headRef };
-  }
-  return remote.status === 'retained' ? remote : { status: 'noop', detail: 'no_branch' };
+  const detail = `${ctx.headRef} local=${localDone === 'retained' ? 'retained' : localDone ? 'done' : 'noop'}; remote=${remote.status} ${remote.detail}`;
+  return { status: localDone === true || remote.status === 'done' ? 'done' : remote.status === 'retained' ? 'retained' : 'noop', detail };
 }
 
 function deleteBranch(ctx) {
   const tip = branchTip(ctx);
-  const cur = git(ctx.origin, ['symbolic-ref', '-q', '--short', 'HEAD']).stdout.trim();
-  if (notDone(ctx, 'remove-worktree')) return keepLocalBranch(ctx);
+  const cur = git(ctx.origin, ['symbolic-ref', '-q', 'HEAD']).stdout.trim();
+  if (tip && `refs/heads/${ctx.headRef}` === cur && ctx.headRef !== ctx.base) return keepLocalBranch(ctx, ...(ctx.inlineRetained ?? ['kept_with_worktree', ctx.headRef]));
+  if (notDone(ctx, 'remove-worktree') || findRideWorktree(ctx)) return keepLocalBranch(ctx);
   let localDone = false;
-  if (tip && ctx.headRef !== ctx.base && ctx.headRef !== cur) {
+  if (tip && ctx.headRef !== ctx.base && `refs/heads/${ctx.headRef}` !== cur) {
     if (!/^[0-9a-f]{40}$/i.test(ctx.head)) stop('branch_moved', 'PR head sha unknown');
     if (tip !== ctx.head) return keepLocalBranch(ctx, 'tip_mismatch', `${ctx.headRef} at ${tip}, PR head ${ctx.head}`);
     const r = git(ctx.origin, ['update-ref', '-d', `refs/heads/${ctx.headRef}`, ctx.head]);
@@ -1287,6 +1292,7 @@ const PLANNERS = {
   'sync-base': (ctx) => {
     const plan = planSync(ctx);
     if (plan.refusal) return [`keep ${ctx.base} checkout (${plan.refusal[0]} ${plan.refusal[1]})`];
+    if (plan.inline) return [`switch ${ctx.headRef} -> ${ctx.base}; fast-forward ${plan.head.slice(0, 12)}..${plan.target.slice(0, 12)}`];
     if (plan.held || plan.noop) return [];
     return [
       `${ctx.base} ${plan.head.slice(0, 12)}..${plan.target.slice(0, 12)}`,
@@ -1417,14 +1423,7 @@ function runApplyOrPlan(opts) {
 
 // ---- D3/D4: open-PR preflight ---------------------------------------------
 
-// A rollup entry is green when it is a completed check with SUCCESS, NEUTRAL or
-// SKIPPED, or a status context in state SUCCESS. Anything else - failed,
-// D7: the records the owner's direction will sign once this PR is merged - the unsigned
-// contract records of the rides the ride checkout delivers (HEAD against its merge base with
-// origin/<base>, the same done + links.pr predicate apply uses), read from that checkout's
-// ledger. Read-only: no overlay is written here.
-// Read-only gates for an OPEN pull request, in the documented order. On success
-// it PRINTS the one merge command; the engine never runs it (D3).
+// Read-only open-PR gates; cleanup itself still requires merged read-back.
 function runPreflight(opts) {
   if (!/^[0-9a-f]{40}$/i.test(opts.expectHead ?? '')) usage('preflight requires --expect-head <40-hex sha>');
   if (opts.directedBy !== 'human' || (opts.direction ?? '').trim() === '') {

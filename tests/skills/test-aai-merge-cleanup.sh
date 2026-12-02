@@ -2265,7 +2265,7 @@ test_036_remote_branch_deleted_by_lease() {
   [[ "$ENG_RC" -eq 0 ]] || fail TEST-036 "apply exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
   if bare_has "$BRANCH"; then fail TEST-036 'the remote branch still exists on the bare origin'; fi
   [[ "$(rstep "$ENG_OUT" status)" == done ]] || fail TEST-036 "step is '$(rstep "$ENG_OUT" status)', want done (out: $ENG_OUT)"
-  [[ "$(rstep "$ENG_OUT" detail)" == "$BRANCH" ]] || fail TEST-036 "step detail '$(rstep "$ENG_OUT" detail)', want $BRANCH"
+  [[ "$(rstep "$ENG_OUT" detail)" == "$BRANCH local=done; remote=done $BRANCH" ]] || fail TEST-036 "step detail '$(rstep "$ENG_OUT" detail)', want $BRANCH local=done; remote=done $BRANCH"
   unwanted TEST-036 "$(json_get "$ENG_OUT" 'j.remaining')" "origin/$BRANCH"
   [[ "$(git -C "$BARE" rev-parse refs/heads/main)" == "$MC" ]] || fail TEST-036 'the bare main moved'
   [[ "$(git -C "$BARE" rev-parse refs/heads/misc-remote)" == "$MC" ]] || fail TEST-036 'an unrelated remote branch moved or was deleted'
@@ -2274,7 +2274,7 @@ test_036_remote_branch_deleted_by_lease() {
   build_world remote_delete_text
   run_engine apply --pr "$PR" --pid 4242
   [[ "$ENG_RC" -eq 0 ]] || fail TEST-036 "text apply exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
-  want TEST-036 "$ENG_OUT" "delete-branch: done ($BRANCH)"
+  want TEST-036 "$ENG_OUT" "delete-branch: done ($BRANCH local=done; remote=done $BRANCH)"
   unwanted TEST-036 "$ENG_OUT" "remaining: origin/$BRANCH"
   echo 'PASS: TEST-036 the merged remote branch is deleted by lease'
 }
@@ -4873,8 +4873,164 @@ test_5107_cleanup_milestones() {
   echo 'PASS: TEST-5107 retained cleanup details stay in evidence and the operator milestone is three lines'
 }
 
+# Inline squash fixtures use the same bare origin/provider proof as linked rides.
+inline_world() {
+  build_world "$1"
+  INLINE_BASE=main; INLINE_BASE_REF="refs/heads/$INLINE_BASE"
+  run git -C "$ORIGIN" worktree remove --force "$RIDE"
+  run git -C "$ORIGIN" switch -q "$BRANCH"
+  run git -C "$ORIGIN" branch unrelated "$INLINE_BASE_REF"
+  if git -C "$BARE" merge-base --is-ancestor "$HEAD_OID" "$MC"; then fail SETUP 'fixture is not a squash'; fi
+}
+inline_kept() {
+  local tid="$1" reason="$2" expected="${3:-$HEAD_OID}"
+  [[ "$ENG_RC" -eq 0 ]] || fail "$tid" "exit $ENG_RC: $ENG_OUT $ENG_ERR"
+  [[ "$(git -C "$ORIGIN" symbolic-ref HEAD)" == "refs/heads/$BRANCH" ]] || fail "$tid" 'checkout switched'
+  [[ "$(git -C "$ORIGIN" rev-parse "refs/heads/$BRANCH")" == "$expected" ]] || fail "$tid" 'source ref changed'
+  want "$tid" "$ENG_OUT" "$reason"
+  want "$tid" "$ENG_OUT" 'retained'
+  want "$tid" "$ENG_OUT" "$BRANCH"
+  want "$tid" "$ENG_OUT" "local=retained"
+  unwanted "$tid" "$ENG_OUT" "local=noop"
+}
+inline_done() {
+  local tid="$1"
+  [[ "$ENG_RC" -eq 0 ]] || fail "$tid" "exit $ENG_RC: $ENG_OUT $ENG_ERR"
+  [[ "$(git -C "$ORIGIN" symbolic-ref HEAD)" == "$INLINE_BASE_REF" ]] || fail "$tid" 'checkout did not return to base'
+  [[ "$(git -C "$ORIGIN" rev-parse HEAD)" == "$MC" ]] || fail "$tid" 'base not synchronized'
+  if git -C "$ORIGIN" show-ref --verify --quiet "refs/heads/$BRANCH"; then fail "$tid" 'local source ref remains'; fi
+  run git -C "$ORIGIN" show-ref --verify --quiet refs/heads/unrelated
+}
+test_6141_inline_squash() {
+  local provider before
+  for provider in github azure; do
+    inline_world "inline_$provider"
+    if [[ "$provider" == azure ]]; then write_az_stub "$GHD"; record_platform "$ORIGIN" azure; write_az_pr completed false "$HEAD_OID"; fi
+    before="$(world_digest)"
+    run_engine plan --pr "$PR" --json
+    [[ "$ENG_RC" -eq 0 ]] || fail TEST-6141 "$ENG_OUT $ENG_ERR"
+    want TEST-6141 "$ENG_OUT" 'switch'
+    [[ "$(world_digest)" == "$before" ]] || fail TEST-6141 'plan mutated checkout or refs'
+    run_engine apply --pr "$PR" --pid 4242 --json
+    inline_done TEST-6141
+    if bare_has "$BRANCH"; then fail TEST-6141 'origin source remains'; fi
+  done
+  echo 'PASS: TEST-6141 inline squash plan is read-only and both providers return to synchronized base and delete exact local/origin refs'
+}
+test_6142_inline_dirty() {
+  local arm before index first
+  for arm in staged unstaged untracked ambiguous; do
+    inline_world "inline_dirty_$arm"
+    case "$arm" in
+      staged) printf 'local staged\n' >> "$ORIGIN/UNRELATED.txt"; run git -C "$ORIGIN" add UNRELATED.txt ;;
+      unstaged) printf 'local unstaged\n' >> "$ORIGIN/UNRELATED.txt" ;;
+      untracked) printf 'local untracked\n' > "$ORIGIN/local.txt" ;;
+      ambiguous) run git -C "$ORIGIN" tag "$BRANCH" "$INLINE_BASE_REF"; printf 'local untracked\n' > "$ORIGIN/local.txt" ;;
+    esac
+    before="$(git -C "$ORIGIN" diff HEAD; cat "$ORIGIN/local.txt" 2>/dev/null || true)"
+    index="$(git -C "$ORIGIN" diff --cached)"
+    run_engine apply --pr "$PR" --pid 4242 --json
+    inline_kept TEST-6142 inline_dirty
+    want TEST-6142 "$(json_get "$ENG_OUT" 'j.steps.find(x=>x.id==="delete-branch").detail')" 'remote=done'
+    want TEST-6142 "$(json_get "$ENG_OUT" 'j.remaining')" "$BRANCH"
+    if bare_has "$BRANCH"; then fail TEST-6142 'remote was not deleted independently'; fi
+    run_engine apply --pr "$PR" --pid 4242
+    inline_kept TEST-6142 inline_dirty
+    want TEST-6142 "$ENG_OUT" 'remote=noop remote_absent'
+    [[ "$(git -C "$ORIGIN" diff HEAD; cat "$ORIGIN/local.txt" 2>/dev/null || true)" == "$before" ]] || fail TEST-6142 'local bytes changed'
+    [[ "$(git -C "$ORIGIN" diff --cached)" == "$index" ]] || fail TEST-6142 'index changed'
+  done
+  echo 'PASS: TEST-6142 staged, unstaged and untracked bytes survive remote deletion and absent-remote retry with distinct outcomes'
+}
+test_6143_inline_moved() {
+  inline_world inline_moved
+  printf 'later\n' >> "$ORIGIN/UNRELATED.txt"
+  run git -C "$ORIGIN" commit -qam later
+  local tip="$(git -C "$ORIGIN" rev-parse HEAD)"
+  run_engine apply --pr "$PR" --pid 4242 --json
+  inline_kept TEST-6143 tip_mismatch "$tip"
+  echo 'PASS: TEST-6143 advanced local source tip and checkout survive with tip_mismatch'
+}
+test_6144_inline_destination() {
+  local arm before baseold tree next incoming reason
+  for arm in missing diverged occupied ignored ignored_case; do
+    inline_world "inline_dest_$arm"
+    case "$arm" in
+      missing) run git -C "$ORIGIN" update-ref -d "$INLINE_BASE_REF" ;;
+      diverged) tree="$(git -C "$ORIGIN" rev-parse "${INLINE_BASE_REF}^{tree}")"; next="$(git -C "$ORIGIN" commit-tree "$tree" -p "$INLINE_BASE_REF" -m divergent)"; run git -C "$ORIGIN" update-ref "$INLINE_BASE_REF" "$next" ;;
+      occupied) run git -C "$ORIGIN" worktree add -q "$W/base-occupant" "$INLINE_BASE" ;;
+      ignored|ignored_case) incoming=collision.txt
+        if [[ "$arm" == ignored_case ]]; then incoming=Collision.txt; run git -C "$ORIGIN" config core.ignoreCase true; fi
+        printf 'collision.txt\n' >> "$ORIGIN/.git/info/exclude"
+        printf 'precious ignored bytes\n' > "$ORIGIN/collision.txt"
+        run git -C "$ORIGIN" fetch -q origin "$INLINE_BASE"
+        tree="$(git -C "$ORIGIN" rev-parse "$MC^{tree}")"
+        run git clone -q "$BARE" "$W/producer"
+        printf 'incoming\n' > "$W/producer/$incoming"
+        run git -C "$W/producer" add "$incoming"
+        run git -C "$W/producer" commit -qm incoming
+        run git -C "$W/producer" push -q origin "$INLINE_BASE" ;;
+    esac
+    baseold="$(git -C "$ORIGIN" rev-parse --verify -q "$INLINE_BASE_REF" || true)"
+    run_engine apply --pr "$PR" --pid 4242 --json
+    case "$arm" in
+      missing) reason=inline_base_missing ;; diverged) reason=inline_base_diverged ;;
+      occupied) reason=inline_base_occupied ;; *) reason=inline_switch_blocked ;;
+    esac
+    inline_kept TEST-6144 "$reason"
+    [[ "$(git -C "$ORIGIN" rev-parse --verify -q "$INLINE_BASE_REF" || true)" == "$baseold" ]] || fail TEST-6144 "$arm base changed"
+    if [[ "$arm" == ignored || "$arm" == ignored_case ]]; then [[ "$(cat "$ORIGIN/collision.txt")" == 'precious ignored bytes' ]] || fail TEST-6144 'ignored bytes overwritten'; fi
+  done
+  echo 'PASS: TEST-6144 missing/diverged/occupied bases and ignored incoming collisions (including core.ignoreCase) retain checkout, source and destination bytes'
+}
+test_6145_inline_resume() {
+  local arm tip
+  for arm in unchanged moved; do
+    inline_world "inline_resume_$arm"
+    AAI_MERGE_CLEANUP_TEST_SEAMS=1 AAI_MERGE_CLEANUP_STOP_AFTER=sync-base run_engine apply --pr "$PR" --pid 4242
+    [[ "$ENG_RC" -eq 4 ]] || fail TEST-6145 'stop seam did not fire'
+    [[ "$(git -C "$ORIGIN" symbolic-ref HEAD)" == "$INLINE_BASE_REF" && "$(git -C "$ORIGIN" rev-parse HEAD)" == "$MC" ]] || fail TEST-6145 'stop did not follow inline sync'
+    if [[ "$arm" == moved ]]; then run git -C "$ORIGIN" update-ref "refs/heads/$BRANCH" "$MC" "$HEAD_OID"; fi
+    run_engine apply --pr "$PR" --pid 4242 --json
+    if [[ "$arm" == unchanged ]]; then
+      inline_done TEST-6145
+      run_engine apply --pr "$PR" --pid 4242 --json
+      inline_done TEST-6145
+      want TEST-6145 "$ENG_OUT" 'remote_absent'
+      want TEST-6145 "$ENG_OUT" 'local=noop'
+    else
+      [[ "$(git -C "$ORIGIN" rev-parse "refs/heads/$BRANCH")" == "$MC" ]] || fail TEST-6145 'retry deleted advanced tip'
+      want TEST-6145 "$ENG_OUT" tip_mismatch
+    fi
+  done
+  echo 'PASS: TEST-6145 interrupted inline sync retries safely, repeats as no-op and retains a newly advanced source tip'
+}
+test_6146_inline_proofs() {
+  local arm tip
+  for arm in unmerged unknown fork ancestry remote_moved; do
+    inline_world "inline_proof_$arm"
+    case "$arm" in
+      unmerged) write_pr_json OPEN null ;;
+      unknown) PR_CROSS=absent write_pr_json MERGED "$MC" ;;
+      fork) PR_CROSS=true write_pr_json MERGED "$MC" ;;
+      ancestry) write_pr_json MERGED "$HEAD_OID" ;;
+      remote_moved) run git -C "$BARE" update-ref "refs/heads/$BRANCH" "$MC" "$HEAD_OID" ;;
+    esac
+    run_engine apply --pr "$PR" --pid 4242 --json
+    case "$arm" in
+      unmerged|ancestry) [[ "$ENG_RC" -eq 3 ]] || fail TEST-6146 "$arm was not refused"; [[ "$(git -C "$ORIGIN" symbolic-ref --short HEAD)" == "$BRANCH" ]] || fail TEST-6146 'refusal switched checkout' ;;
+      unknown|fork) inline_kept TEST-6146 inline_source_unproven ;;
+      remote_moved) inline_done TEST-6146
+        [[ "$(git -C "$BARE" rev-parse "refs/heads/$BRANCH")" == "$MC" ]] || fail TEST-6146 'remote moved tip deleted'
+        want TEST-6146 "$ENG_OUT" 'remote=retained remote_moved'
+        want TEST-6146 "$ENG_OUT" 'local=done' ;;
+    esac
+  done
+  echo 'PASS: TEST-6146 read-back/source/ancestry proofs precede inline switching and moved origin is retained independently of local deletion'
+}
+
 case "$SELECTED" in
-  '') test_005_apply_readback_gate;
+  '') test_6141_inline_squash; test_6142_inline_dirty; test_6143_inline_moved; test_6144_inline_destination; test_6145_inline_resume; test_6146_inline_proofs; test_005_apply_readback_gate;
      test_008_base_sync_preserves_work; test_009_base_sync_refusals; test_010_worktree_and_branch_cleanup; test_011_worktree_refusals
      test_013_second_apply_is_noop; test_014_interrupted_run_converges
      test_5106_bounded_pending_refusal; test_5105_bounded_pending_ready; test_5107_cleanup_milestones; test_015_downstream_layout
@@ -5010,5 +5166,11 @@ case "$SELECTED" in
   TEST-3777|test_3777_changelog_and_product_doc) test_3777_changelog_and_product_doc ;;
   TEST-4045|test_4045_sync_refuses_parent_link) test_4045_sync_refuses_parent_link ;;
   TEST-4046|test_4046_resume_refuses_parent_link) test_4046_resume_refuses_parent_link ;;
+  TEST-6141|test_6141_inline_squash) test_6141_inline_squash ;;
+  TEST-6142|test_6142_inline_dirty) test_6142_inline_dirty ;;
+  TEST-6143|test_6143_inline_moved) test_6143_inline_moved ;;
+  TEST-6144|test_6144_inline_destination) test_6144_inline_destination ;;
+  TEST-6145|test_6145_inline_resume) test_6145_inline_resume ;;
+  TEST-6146|test_6146_inline_proofs) test_6146_inline_proofs ;;
   *) fail SELECTOR "unknown test $SELECTED" ;;
 esac

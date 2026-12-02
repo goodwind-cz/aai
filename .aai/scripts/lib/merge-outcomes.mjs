@@ -44,6 +44,13 @@ export const OUTCOME_TABLE = {
   fetch_failed: retry('external'),
   merge_commit_not_on_base: retry('external'),
   origin_not_on_base: kept('sync-base'),
+  inline_source_unproven: kept('sync-base'),
+  inline_dirty: kept('sync-base'),
+  inline_base_missing: kept('sync-base'),
+  inline_base_occupied: kept('sync-base'),
+  inline_switch_blocked: kept('sync-base'),
+  inline_base_diverged: kept('sync-base'),
+
   base_diverged: kept('sync-base'),
   ledger_rewritten: kept('sync-base'),
   pending_unreadable: kept('sync-base'),

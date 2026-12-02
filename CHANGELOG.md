@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: finish cleanup after inline squash merges
+
+- Return a clean primary checkout on the merged pull request's exact source tip to its synchronized base, then compare-and-delete the local branch, including after squash merges.
+- Preserve local edits, moved source tips and blocked destinations. Report local retention independently of origin deletion and safely resume interrupted cleanup.
+
 ## [unreleased] — feat: carry intake decisions from chat or a local panel
 
 - Reuse applicable project rules for CSV row errors and repeated form submissions. Ask once when a decision is missing or sources disagree.
