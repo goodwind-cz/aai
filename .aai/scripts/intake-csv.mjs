@@ -1,15 +1,14 @@
 #!/usr/bin/env node
-// A bounded intake effect: resolve CSV row-error policy in the original draft.
+// Resolve an intake policy in the original draft and recover interrupted writes.
 import { createHash } from 'node:crypto';
 import { fork } from 'node:child_process';
 import { chmodSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { DecisionBroker, serve } from './lib/csv-broker.mjs';
+import { choicesFor, DecisionBroker, realOrResolve, serve } from './lib/csv-broker.mjs';
 import { intakeBinding, projectRule, writeRule } from './lib/csv-spec.mjs';
 
-const choices = ['atomic', 'partial'];
 const emit = value => process.stdout.write(`${JSON.stringify(value)}\n`);
 function receipt(value) {
   const { token, ...safe } = value;
@@ -18,20 +17,19 @@ function receipt(value) {
 function scope(options) {
   if (typeof options.session !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(options.session))
     throw new Error('Supply the original native session ID or a stable session scope with --session');
-  const binding = intakeBinding(options.intake);
+  const kind = options.kind ?? 'csv';
+  const binding = intakeBinding(options.intake, kind);
   if (options.intake !== binding.intake) throw new Error('--intake must be the canonical relative intake path');
   const worktree = realpathSync(process.cwd());
-  const question = `csv-${createHash('sha256').update(JSON.stringify([worktree, options.session, binding.intake, binding.ref])).digest('hex')}`;
-  const directory = join(worktree, 'docs', 'ai', 'live', 'csv-intake');
-  // Check every existing ancestor before creating anything below it. Recursive
-  // mkdir would otherwise follow an existing docs/ai/live symlink first.
+  const question = `${kind}-${createHash('sha256').update(JSON.stringify([worktree, options.session, binding.intake, binding.ref])).digest('hex')}`;
+  // Recursive mkdir would follow an existing docs/ai/live symlink first.
   let cursor = worktree;
-  for (const part of ['docs', 'ai', 'live', 'csv-intake']) {
+  for (const part of ['docs', 'ai', 'live', `${kind}-intake`]) {
     cursor = join(cursor, part);
     try {
       const stat = lstatSync(cursor);
       if (stat.isSymbolicLink() || !stat.isDirectory())
-        throw new Error('CSV decision directory must have regular local ancestors');
+        throw new Error('Intake decision directory must have regular local ancestors');
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       try { mkdirSync(cursor, { mode: 0o700 }); }
@@ -41,10 +39,10 @@ function scope(options) {
       }
     }
   }
-  chmodSync(directory, 0o700);
-  const db = join(directory, 'decisions.sqlite');
+  chmodSync(cursor, 0o700);
+  const db = join(cursor, 'decisions.sqlite');
   for (const file of [db, `${db}-wal`, `${db}-shm`]) {
-    try { if (!lstatSync(file).isFile()) throw new Error('CSV decision database must use regular files'); }
+    try { if (!lstatSync(file).isFile()) throw new Error('Intake decision database must use regular files'); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
   return { ...binding, worktree, question, session: options.session, db };
@@ -87,7 +85,7 @@ export async function runIntake(options, output = emit) {
         current = broker.status();
       }
     }
-    if (controller.signal.aborted) throw new Error('CSV intake worker interrupted; retry the same intake and session');
+    if (controller.signal.aborted) throw new Error('Intake worker interrupted; retry the same intake and session');
     const result = broker.apply(winner => writeRule(binding, {
       choice: winner.choice, via: winner.via, citations: winner.citations, alreadyApplied: Boolean(winner.effects)
     }));
@@ -109,7 +107,7 @@ export async function runIntake(options, output = emit) {
 // The foreground host owns this supervisor. Only unexpected worker signals
 // after durable acceptance trigger a retry; explicit stops and input/writer
 // errors propagate. Killing the entire foreground command remains host retry.
-async function superviseIntake(options, argv) {
+async function superviseIntake(options, argv, entrypoint) {
   const binding = scope(options);
   let child, stopping;
   const stop = signal => { stopping = signal; child?.kill(signal); };
@@ -119,7 +117,7 @@ async function superviseIntake(options, argv) {
   process.once('SIGTERM', onTerm);
   try {
     for (let attempt = 0; ; attempt++) {
-      child = fork(fileURLToPath(import.meta.url), argv, {
+      child = fork(entrypoint, argv, {
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'], execArgv: process.execArgv
       });
       child.stdout.pipe(process.stdout, { end: false });
@@ -143,7 +141,7 @@ async function superviseIntake(options, argv) {
         process.exitCode = outcome.code ?? 1;
         return;
       }
-      process.stderr.write('CSV intake worker interrupted after acceptance; resuming the original decision.\n');
+      process.stderr.write('Intake worker interrupted after acceptance; resuming the original decision.\n');
     }
   } finally {
     process.removeListener('SIGINT', onInt);
@@ -151,7 +149,7 @@ async function superviseIntake(options, argv) {
   }
 }
 
-export async function intakeMain(argv = process.argv.slice(2)) {
+export async function intakeMain(argv = process.argv.slice(2), { kind = 'csv', entrypoint = fileURLToPath(import.meta.url) } = {}) {
   const [command, ...args] = argv;
   if (!['run', 'answer', 'status'].includes(command)) throw new Error('Expected run, answer or status');
   const options = { evidence: [] };
@@ -164,15 +162,17 @@ export async function intakeMain(argv = process.argv.slice(2)) {
     else options[key] = value;
   }
   if (!options.intake || !options.session) throw new Error('--intake and --session are required');
+  const choices = choicesFor(kind).map(option => option.id);
   if (command === 'answer' ? !choices.includes(options.choice) : options.choice !== undefined)
-    throw new Error('Only answer accepts --choice atomic|partial');
+    throw new Error(`Only answer accepts --choice ${choices.join('|')}`);
   if (command !== 'run' && options.evidence.length) throw new Error('Only run accepts --evidence');
+  options.kind = kind;
   if (command === 'run') {
     if (typeof process.send === 'function') {
       try { return await runIntake(options); }
       finally { if (process.connected) process.disconnect(); }
     }
-    return superviseIntake(options, argv);
+    return superviseIntake(options, argv, entrypoint);
   }
   const binding = scope(options);
   const broker = new DecisionBroker(binding);
@@ -182,9 +182,10 @@ export async function intakeMain(argv = process.argv.slice(2)) {
       : broker.status()));
   } finally { broker.close(); }
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  intakeMain().catch(error => {
+export function startIntake(config) {
+  return intakeMain(process.argv.slice(2), config).catch(error => {
     process.stderr.write(`${JSON.stringify({ error: error.message })}\n`);
     process.exitCode = 1;
   });
 }
+if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) startIntake();

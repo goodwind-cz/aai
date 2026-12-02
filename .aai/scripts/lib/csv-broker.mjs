@@ -11,6 +11,12 @@ const choices = Object.freeze([
   { id: 'partial', label: 'Povolit částečný výsledek' }
 ]);
 const prompt = 'Jak má import CSV zpracovat chybné řádky?';
+const formChoices = Object.freeze([
+  { id: 'reuse', label: 'Vrátit původní výsledek', detail: 'Doporučeno. Po opakování se zobrazí původní potvrzení.' },
+  { id: 'reject', label: 'Oznámit již zpracované odeslání', detail: 'Po opakování se zobrazí informace, že požadavek už byl zpracován.' }
+]);
+const formPrompt = 'Co má formulář odpovědět při opakovaném odeslání se stejným klíčem a obsahem?';
+export const choicesFor = kind => kind === 'form' ? formChoices : choices;
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(value);
 function validateBinding({ db, session, question }) {
   if (typeof db !== 'string' || !db || db.includes('\0')) throw new Error('A database path is required');
@@ -27,10 +33,15 @@ export class DecisionBroker {
   constructor(binding) {
     validateBinding(binding);
     this.binding = binding;
+    this.choices = choicesFor(binding.kind);
     this.session = binding.session;
     this.question = binding.question;
     this.worktree = realpathSync(process.cwd());
     const previousMask = process.umask(0o077);
+    // Both alternatives in each fixed, built-in intake profile share one
+    // schema. The CSV and form ledgers have separate directories, so existing
+    // CSV databases keep their original CHECK constraints.
+    const choiceValues = binding.kind === 'form' ? "'reuse', 'reject'" : "'atomic', 'partial'";
     try {
       this.db = new DatabaseSync(resolve(binding.db));
       chmodSync(resolve(binding.db), 0o600);
@@ -43,7 +54,7 @@ export class DecisionBroker {
           id INTEGER PRIMARY KEY,
           worktree TEXT NOT NULL, session TEXT NOT NULL, question TEXT NOT NULL,
           token TEXT NOT NULL UNIQUE,
-          choice TEXT CHECK (choice IN ('atomic', 'partial')),
+          choice TEXT CHECK (choice IN (${choiceValues})),
           via TEXT CHECK (via IN ('chat', 'panel', 'project')),
           accepted_at TEXT,
           UNIQUE (worktree, session, question)
@@ -59,7 +70,7 @@ export class DecisionBroker {
         );
         CREATE TABLE IF NOT EXISTS effects (
           decision_id INTEGER PRIMARY KEY REFERENCES decisions(id),
-          choice TEXT NOT NULL CHECK (choice IN ('atomic', 'partial')),
+          choice TEXT NOT NULL CHECK (choice IN (${choiceValues})),
           applied_at TEXT NOT NULL
         );
       `);
@@ -85,10 +96,13 @@ export class DecisionBroker {
   }
   status() {
     const row = this.row();
+    const form = this.binding.kind === 'form';
     return { session: row.session, question: row.question, token: row.token,
-      prompt: this.binding.intake ? prompt : 'Jak má agent provést ukázkovou změnu?', choices, choice: row.choice, via: row.via, effects: row.effects,
+      prompt: form ? formPrompt : this.binding.intake ? prompt : 'Jak má agent provést ukázkovou změnu?',
+      choices: this.choices, choice: row.choice, via: row.via, effects: row.effects,
       acceptedAt: row.accepted_at, active: Boolean(row.active),
       status: row.effects ? 'applied' : row.choice ? 'accepted' : row.active ? 'pending' : 'stale',
+      ...(form ? { kind: 'form' } : {}),
       ...this.intakeStatus(row.id) };
   }
   intakeStatus(id) {
@@ -140,7 +154,7 @@ export class DecisionBroker {
     return this.transaction(() => this.accept(choice, via, citations));
   }
   accept(choice, via, citations) {
-    if (!choices.some(option => option.id === choice) || !['chat', 'panel', 'project'].includes(via))
+    if (!this.choices.some(option => option.id === choice) || !['chat', 'panel', 'project'].includes(via))
       throw new Error('Invalid declared choice or transport');
     const row = this.row();
     const bound = this.intakeStatus(row.id);
@@ -309,6 +323,10 @@ export async function brokerMain() {
     process.stdout.write(`${JSON.stringify(value)}\n`);
   } finally { broker.close(); }
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+export function realOrResolve(file) {
+  try { return realpathSync(file); } catch { return resolve(file); }
+}
+
+if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) {
   brokerMain().catch(error => { process.stderr.write(`${JSON.stringify({ error: error.message })}\n`); process.exitCode = 1; });
 }

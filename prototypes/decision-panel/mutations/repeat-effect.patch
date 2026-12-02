@@ -1,11 +1,9 @@
---- a/prototypes/decision-panel/broker.mjs
-+++ b/prototypes/decision-panel/broker.mjs
-@@ -52,7 +52,7 @@
-           PRIMARY KEY (worktree, session)
+--- a/.aai/scripts/lib/csv-broker.mjs
++++ b/.aai/scripts/lib/csv-broker.mjs
+@@ -70,5 +70,5 @@
          );
          CREATE TABLE IF NOT EXISTS effects (
 -          decision_id INTEGER PRIMARY KEY REFERENCES decisions(id),
 +          decision_id INTEGER NOT NULL REFERENCES decisions(id),
-           choice TEXT NOT NULL CHECK (choice IN ('atomic', 'partial')),
+           choice TEXT NOT NULL CHECK (choice IN (${choiceValues})),
            applied_at TEXT NOT NULL
-         );

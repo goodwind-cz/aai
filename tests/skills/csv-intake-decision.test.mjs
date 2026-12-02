@@ -33,14 +33,22 @@ async function put(f, path, text) {
   await writeFile(join(f.dir, path), text);
 }
 async function exists(path) { try { await access(path); return true; } catch { return false; } }
-async function fixture(t, name) {
-  const f = { dir: await mkdtemp(join(tmpdir(), `aai-csv-${name}-`)), session: `original-${name}`, children: [] };
+async function fixture(t, name, form = false) {
+  const f = { dir: await mkdtemp(join(tmpdir(), `aai-intake-${name}-`)), session: `original-${name}`, children: [],
+    ref, intake, spec, cliPath };
   t.after(async () => {
     for (const w of f.children) if (w.child.exitCode === null && w.child.signalCode === null) w.child.kill('SIGKILL');
     await Promise.all(f.children.map(w => w.done));
     await rm(f.dir, { recursive: true, force: true });
   });
-  await put(f, intake, `---\nid: ${ref}\ntype: change\nnumber: null\nstatus: draft\nlinks:\n  pr: []\n  commits: []\n---\n\n# CSV import\n\nResolve how CSV imports handle row errors.\n`);
+  if (form) {
+    f.ref = 'contact-form'; f.intake = 'docs/issues/CHANGE-DRAFT-contact-form.md';
+    f.spec = 'docs/specs/SPEC-DRAFT-spec-contact-form.md'; f.cliPath = join(root, '.aai/scripts/intake-form.mjs');
+  }
+  const request = form ? '# Contact form\n\nDefine what happens when the same contact form submission is retried.'
+    : '# CSV import\n\nResolve how CSV imports handle row errors.';
+  await put(f, f.intake, `---\nid: ${f.ref}\ntype: change\nnumber: null\nstatus: draft\nlinks:\n  pr: []\n  commits: []\n---\n\n${request}\n`);
+  if (form) return f;
   await put(f, 'src/csv-import.mjs', importer);
   await put(f, 'valid.csv', 'id,quantity\na,1\nb,2\nc,3\n');
   await put(f, 'mixed.csv', 'id,quantity\na,1\nb,broken\nc,3\n');
@@ -56,7 +64,7 @@ console.log(JSON.stringify(importCsv(readFileSync(process.argv[2], 'utf8'), poli
   return f;
 }
 function start(f, command, options = [], env = {}) {
-  const child = spawn(process.execPath, [cliPath, command, '--intake', intake, '--session', f.session, ...options], {
+  const child = spawn(process.execPath, [f.cliPath, command, '--intake', f.intake, '--session', f.session, ...options], {
     cwd: f.dir, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe']
   });
   const w = { child, lines: [], out: '', err: '', closed: false };
@@ -101,16 +109,16 @@ async function panel(url, choice) {
   assert.equal(response.status, 200);
   return response.json();
 }
-async function readSpec(f) { return readFile(join(f.dir, spec), 'utf8'); }
+async function readSpec(f) { return readFile(join(f.dir, f.spec), 'utf8'); }
 function assertRule(raw, choice) {
   assert.equal(raw.split(marker).length - 1, 1, 'one bounded rule in the actual draft');
   assert.match(raw, new RegExp(`^CSV row-error policy: ${choice}$`, 'm'));
   assert.match(raw, /An all-valid CSV batch SHALL import every row exactly once/);
 }
 function binding(value, f) {
-  assert.equal(value.ref, ref);
-  assert.equal(value.spec, spec);
-  assert.equal(value.intake, intake);
+  assert.equal(value.ref, f.ref);
+  assert.equal(value.spec, f.spec);
+  assert.equal(value.intake, f.intake);
   assert.equal(value.session, f.session);
 }
 async function batches(t, f, policy) {
@@ -158,18 +166,41 @@ test('TEST-001: project evidence resolves atomic imports without a question', { 
 
 test('TEST-002: contradictory sources leave one unresolved decision', { timeout: 30000 }, async t => {
   const f = await fixture(t, 'conflict');
-  await put(f, policyDoc, `# CSV import\n\n${atomic}\n`);
+  const specification = ['docs', 'specs', 'SPEC-9876-spec-csv-import.md'].join('/');
+  await put(f, specification, `---\nid: spec-csv-import\ntype: spec\nnumber: 9876\nstatus: done\n---\n\n# CSV import\n\nSPEC-FROZEN: true\n\n${atomic}\n`);
   await put(f, 'src/csv-import.mjs', `// ${partial}\n${importer}`);
   const worker = start(f, 'run', ['--evidence', 'partial:src/csv-import.mjs:1']);
   const pending = await message(worker, line => line.waiting);
   assert.equal(pending.conflict, true);
-  assert.deepEqual(pending.citations, [`${policyDoc}:3`, 'src/csv-import.mjs:1']);
+  assert.deepEqual(pending.citations, [`${specification}:12`, 'src/csv-import.mjs:1']);
   assert.equal(await exists(join(f.dir, spec)), false, 'no silent rule before the answer');
   const repeated = await cli(f, 'status');
   assert.equal(repeated.question, pending.question); assert.equal(repeated.choice, null);
   t.diagnostic(`conflicting sources=${pending.citations.join(',')}; question=${pending.question}`);
   await cli(f, 'answer', ['--choice', 'partial']);
   assert.equal((await finish(worker)).choice, 'partial');
+});
+
+test('TEST-008: canonical PRD policy wins and commented alternatives are ignored', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'numbered-prd');
+  const requirement = ['docs', 'requirements', 'PRD-9876-csv-import.md'].join('/');
+  await put(f, requirement, `---\nid: csv-import\ntype: requirement\nnumber: 9876\nstatus: accepted\n---\n\n# CSV import\n\n<!--\n${partial}\n-->\n${atomic}\n`);
+  const worker = start(f, 'run');
+  const result = await finish(worker);
+  assert.equal(worker.lines.some(line => line.waiting), false);
+  assert.equal(result.choice, 'atomic');
+  assert.deepEqual(result.citations, [`${requirement}:13`]);
+});
+
+test('TEST-009: named policy that contradicts its prose opens a decision', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'same-line-conflict');
+  await put(f, policyDoc, `# CSV import\n\nCSV row-error policy: atomic. ${partial}\n`);
+  const worker = start(f, 'run');
+  const pending = await message(worker, line => line.waiting);
+  assert.equal(pending.conflict, true);
+  assert.deepEqual(pending.citations, [`${policyDoc}:3`]);
+  await cli(f, 'answer', ['--choice', 'partial']);
+  await finish(worker);
 });
 
 test('TEST-003: original chat and panel each win and competing answers share the winner', { timeout: 30000 }, async t => {
@@ -214,7 +245,7 @@ async function crashPreload(f, phase) {
   const pause = `function pause() {\n  try { fs.writeFileSync(${JSON.stringify(signalFile)}, String(process.pid), {flag:'wx'}); }\n  catch (error) { if (error.code === 'EEXIST') return; throw error; }\n  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);\n}\n`;
   const hook = phase === 'accepted'
     ? `import { DecisionBroker } from ${JSON.stringify(pathToFileURL(join(root, '.aai/scripts/lib/csv-broker.mjs')).href)};\nconst apply = DecisionBroker.prototype.apply;\nDecisionBroker.prototype.apply = function (...args) { pause(); return apply.apply(this, args); };\n`
-    : `const rename = fs.renameSync;\nfs.renameSync = function (from, to) {\n const result = rename.call(this, from, to);\n if (String(to) === ${JSON.stringify(join(f.dir, spec))}) pause();\n return result;\n};\nsyncBuiltinESMExports();\n`;
+    : `for (const name of ['renameSync', 'linkSync']) {\n const publish = fs[name];\n fs[name] = function (from, to) {\n  const result = publish.call(this, from, to);\n  if (String(to) === ${JSON.stringify(join(f.dir, f.spec))}) pause();\n  return result;\n };\n}\nsyncBuiltinESMExports();\n`;
   await writeFile(file, imports + pause + hook);
   return { env: { NODE_OPTIONS: `--import=${pathToFileURL(file).href}` }, signalFile };
 }
@@ -302,15 +333,22 @@ test('TEST-006: actual intake entrypoint hands the same draft to ordinary Planni
   await put(f, policyDoc, `# CSV import\n\n${atomic}\n`);
   const resolved = await cli(f, 'run'); binding(resolved, f);
   assert.equal(resolved.next, 'planning'); assertRule(await readSpec(f), 'atomic');
+  await checkPlanning(t, f);
+  const prompts = await Promise.all(['.aai/SKILL_INTAKE.prompt.md', '.aai/INTAKE_COMMON.md', '.aai/PLANNING.prompt.md'].map(path => readFile(join(root, path), 'utf8')));
+  assert.ok(prompts.some(raw => raw.includes('intake-csv.mjs')));
+  assert.match(prompts[2], /resolved intake rule/);
+});
+
+async function checkPlanning(t, f) {
   // Only the canonical state CLI initializes this disposable project's state.
   await cp(join(root, '.aai/templates/STATE_TEMPLATE.yaml'), join(f.dir, 'docs/ai/STATE.yaml'));
   await mkdir(join(f.dir, '.aai/workflow'), { recursive: true });
   await cp(join(root, '.aai/workflow/WORKFLOW.md'), join(f.dir, '.aai/workflow/WORKFLOW.md'));
-  await put(f, 'docs/TECHNOLOGY.md', '# Technology\n\nNode.js, dependency-free CSV importer.\n');
+  await put(f, 'docs/TECHNOLOGY.md', '# Technology\n\nNode.js, dependency-free application.\n');
   const env = { ...process.env }; delete env.AAI_ROLE;
   for (const args of [
-    ['set-focus', '--type', 'intake_change', '--ref', ref, '--path', intake, '--spec-path', spec],
-    ['set-phase', '--ref', ref, '--phase', 'planning', '--status', 'in_progress', '--spec-path', spec]
+    ['set-focus', '--type', 'intake_change', '--ref', f.ref, '--path', f.intake, '--spec-path', f.spec],
+    ['set-phase', '--ref', f.ref, '--phase', 'planning', '--status', 'in_progress', '--spec-path', f.spec]
   ]) {
     const result = spawnSync(process.execPath, [join(root, '.aai/scripts/state.mjs'), ...args], { cwd: f.dir, env, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr + result.stdout);
@@ -318,14 +356,11 @@ test('TEST-006: actual intake entrypoint hands the same draft to ordinary Planni
   const dispatched = spawnSync(process.execPath, [join(root, '.aai/scripts/orchestration-dispatch.mjs')], { cwd: f.dir, env, encoding: 'utf8' });
   assert.equal(dispatched.status, 0, dispatched.stderr + dispatched.stdout);
   const next = JSON.parse(dispatched.stdout);
-  assert.equal(next.role, 'Planning'); assert.equal(next.ref_id, ref);
-  assert.ok(next.inputs.includes(spec)); assert.ok(next.inputs.includes(intake));
-  assert.equal(next.state_summary.spec.path, spec); assert.equal(next.state_summary.spec.present, true);
+  assert.equal(next.role, 'Planning'); assert.equal(next.ref_id, f.ref);
+  assert.ok(next.inputs.includes(f.spec)); assert.ok(next.inputs.includes(f.intake));
+  assert.equal(next.state_summary.spec.path, f.spec); assert.equal(next.state_summary.spec.present, true);
   t.diagnostic(`ordinary dispatch role=${next.role}; ref=${next.ref_id}; inputs=${next.inputs.join(',')}`);
-  const prompts = await Promise.all(['.aai/SKILL_INTAKE.prompt.md', '.aai/INTAKE_COMMON.md', '.aai/PLANNING.prompt.md'].map(path => readFile(join(root, path), 'utf8')));
-  assert.ok(prompts.some(raw => raw.includes('intake-csv.mjs')));
-  assert.match(prompts[2], /CSV|csv/);
-});
+}
 
 async function walk(dir) {
   const files = [];
@@ -337,6 +372,92 @@ async function walk(dir) {
   }
   return files;
 }
+function formPolicy(raw, choice) {
+  assert.equal(raw.split('<!-- AAI:FORM-RESUBMISSION-POLICY v1').length - 1, 1);
+  assert.match(raw, new RegExp(`^Form resubmission policy: ${choice}$`, 'm'));
+}
+
+async function exerciseForm(t, f, choice) {
+  await put(f, 'submit.mjs', `import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+const draft = readFileSync(${JSON.stringify(f.spec)}, 'utf8');
+const policy = draft.match(/^Form resubmission policy: (reuse|reject)$/m)?.[1];
+if (!policy) throw new Error('Specification has no form policy');
+const db = new DatabaseSync('submissions.sqlite');
+db.exec('CREATE TABLE IF NOT EXISTS submissions (id INTEGER PRIMARY KEY, key TEXT UNIQUE, payload TEXT NOT NULL)');
+const [key, payload] = process.argv.slice(2);
+const insert = db.prepare('INSERT OR IGNORE INTO submissions (key,payload) VALUES (?,?)').run(key,payload);
+const record = db.prepare('SELECT * FROM submissions WHERE key=?').get(key);
+const status = insert.changes ? 'created' : record.payload !== payload ? 'conflict' : policy === 'reuse' ? 'reused' : 'already-processed';
+console.log(JSON.stringify({ status, id: record.id, count: db.prepare('SELECT count(*) n FROM submissions').get().n }));
+db.close();
+`);
+  function submit(key, payload) {
+    const outcome = spawnSync(process.execPath, ['submit.mjs', key, payload], { cwd: f.dir, encoding: 'utf8' });
+    assert.equal(outcome.status, 0, outcome.stderr);
+    return JSON.parse(outcome.stdout);
+  }
+  const first = submit('submission-1', 'text');
+  const duplicate = submit('submission-1', 'text');
+  const conflict = submit('submission-1', 'changed');
+  const other = submit('submission-2', 'text');
+  assert.deepEqual(first, { status: 'created', id: 1, count: 1 });
+  assert.deepEqual(duplicate, { status: choice === 'reuse' ? 'reused' : 'already-processed', id: first.id, count: 1 });
+  assert.deepEqual(conflict, { status: 'conflict', id: first.id, count: 1 });
+  assert.deepEqual(other, { status: 'created', id: 2, count: 2 });
+  t.diagnostic(`form=${choice}; duplicate=${duplicate.status}; changed=${conflict.status}; counts ${first.count}/${duplicate.count}/${conflict.count}/${other.count}`);
+}
+
+test('TEST-101: project rule resolves repeat submissions without opening a question', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'form-project', true);
+  const evidence = ['docs', 'product', 'contact-form.md'].join('/');
+  await put(f, evidence, '# Contact form\n\nRepeated contact form submissions with the same submission key and identical payload return the original result.\n');
+  const worker = start(f, 'run');
+  const result = await finish(worker);
+  assert.equal(worker.lines.some(line => line.waiting), false);
+  assert.equal(result.via, 'project'); assert.equal(result.choice, 'reuse');
+  assert.deepEqual(result.citations, [`${evidence}:3`]); binding(result, f);
+  formPolicy(await readSpec(f), 'reuse');
+  assert.equal(result.next, 'planning');
+  await checkPlanning(t, f);
+  await exerciseForm(t, f, 'reuse');
+});
+
+for (const [origin, phase, choice] of [['chat', 'accepted', 'reuse'], ['panel', 'renamed', 'reject']]) {
+  test(`TEST-10${origin === 'chat' ? 2 : 3}: ${origin} continuation survives a crash at ${phase}`, { timeout: 30000 }, async t => {
+    const f = await fixture(t, `form-${origin}`, true);
+    const checkpoint = await crashPreload(f, phase);
+    const worker = start(f, 'run', [], checkpoint.env);
+    const pending = await message(worker, line => line.waiting);
+    assert.deepEqual(pending.choices.map(option => option.id), ['reuse', 'reject']);
+    assert.match(pending.prompt, /formulář|form/i);
+    const answer = origin === 'chat' ? await cli(f, 'answer', ['--choice', choice]) : await panel(pending.url, choice);
+    assert.equal(answer.accepted, true); assert.equal(answer.via, origin);
+    await checkpointReached(worker, checkpoint);
+    const written = await exists(join(f.dir, f.spec));
+    assert.equal(written, phase === 'renamed');
+    const before = written ? await readSpec(f) : null;
+    assert.equal((await cli(f, 'status')).effects, 0);
+    await killAt(t, worker, checkpoint);
+    const result = await finish(worker); binding(result, f);
+    assert.match(worker.err, /resuming the original decision/);
+    assert.equal(worker.lines.filter(line => line.waiting).length, 1);
+    assert.equal(result.question, pending.question); assert.equal(result.choice, choice);
+    assert.equal(result.effects, 1); assert.equal(result.next, 'planning');
+    const raw = await readSpec(f); formPolicy(raw, choice);
+    if (before) assert.equal(raw, before, 'spec already written before interruption is byte-identical');
+    assert.deepEqual(await readdir(join(f.dir, 'docs/specs')), [f.spec.split('/').at(-1)]);
+    const runtimeFiles = await readdir(join(f.dir, 'docs/ai/live/form-intake'));
+    assert.equal(runtimeFiles.some(file => file.endsWith('.stage')), false, 'recovery removes any private publication stage');
+    const losingReply = await cli(f, 'answer', ['--choice', choice === 'reuse' ? 'reject' : 'reuse']);
+    assert.equal(losingReply.choice, choice); assert.equal(losingReply.accepted, false);
+    assert.equal((await cli(f, 'run')).effects, 1);
+    assert.equal(await readSpec(f), raw);
+    await checkPlanning(t, f);
+    await exerciseForm(t, f, choice);
+  });
+}
+
 test('TEST-007: layer profiles and measured CSV prompt growth stay accounted', async t => {
   const profiles = await readFile(join(root, '.aai/system/PROFILES.yaml'), 'utf8');
   const listed = [...profiles.matchAll(/^  - (\.aai\/[^\r\n]+)$/gm)].map(match => match[1]);

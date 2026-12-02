@@ -184,6 +184,7 @@ core:
   - .aai/scripts/install-pre-commit-hook.ps1
   - .aai/scripts/install-pre-commit-hook.sh
   - .aai/scripts/intake-csv.mjs
+  - .aai/scripts/intake-form.mjs
   - .aai/scripts/lib/csv-broker.mjs
   - .aai/scripts/lib/csv-panel.html
   - .aai/scripts/lib/csv-spec.mjs

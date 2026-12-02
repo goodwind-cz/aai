@@ -33,7 +33,7 @@ If no description was supplied:
 
 STEP 2 — EXECUTE INTAKE
 Load and follow the instructions in the intake prompt file for the detected type.
-Follow that prompt. For CSV import behaviour apply the CSV procedure in .aai/INTAKE_COMMON.md before asking about row errors.
+Follow that prompt. Use the supported decision flow in .aai/INTAKE_COMMON.md before asking.
 
 STEP 2.4 — DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)
 Apply the "DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)" block from .aai/INTAKE_COMMON.md exactly.

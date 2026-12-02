@@ -68,17 +68,16 @@ If either check fails, fix the frontmatter or the FILENAME per the table above
 and re-run until both pass. Do not report the artifact as saved while a check
 fails. If the script does not exist (older AAI layer), note that and continue.
 
-## CSV import decisions (feature or change intake)
+## Supported intake decisions (feature or change)
 
-For CSV row imports, inspect the request, applicable project requirements, importer and tests. One unambiguous source suffices. Exclude unrelated importers, examples and superseded policy. Save and validate the usual CHANGE or PRD. Cite an explicit user rule from the saved intake.
+Inspect the request and applicable project specs, requirements, code and tests. One unambiguous source suffices. Exclude unrelated features, examples and superseded policy. Save and validate the usual CHANGE or PRD. Cite an explicit user rule from the saved intake.
 
-Run from the project root using the saved path and native session ID (Codex: `CODEX_THREAD_ID`), or retain one opaque ID with the intake in this chat. For each applicable source add a separate `--evidence atomic:path:line` or `--evidence partial:path:line` argument. Pass paths as data.
+- CSV row errors: use `intake-csv.mjs`, choices `atomic` or `partial`.
+- Repeated form submissions with the same key and payload: use `intake-form.mjs`, choices `reuse` (original result) or `reject` (already processed). Both write only once.
 
-```text
-node .aai/scripts/intake-csv.mjs run --intake <path> --session <id>
-```
+Run `node .aai/scripts/<script> run --intake <path> --session <id>` from the project root using the saved path and native session ID (Codex: `CODEX_THREAD_ID`), or retain one opaque ID with this intake in this chat. Add a separate `--evidence <choice>:<path>:<line>` argument for each applicable source. Pass paths as data.
 
-Keep this conversation active with a yielding command in Codex or a background Bash task in Claude Code. On `waiting:true`, send a numbered menu as ordinary chat text with the recommended choice, alternative, conflicting citations and available panel link. Blocking question tools (including AskUserQuestion) prevent a panel response from waking the chat. A chat reply calls `intake-csv.mjs answer --intake <path> --session <same-id> --choice atomic|partial` under `.aai/scripts/`. The panel wakes the running task. Honor the saved winner. After command loss, rerun the original arguments before asking.
+Keep this conversation active with a yielding command in Codex or a background Bash task in Claude Code. On `waiting:true`, send a numbered menu as ordinary chat text with the recommended choice, alternative, conflicting citations and available panel link. Blocking question tools prevent panel wake-up. For a chat reply run the same script with `answer --intake <path> --session <same-id> --choice <id>`. The panel wakes the running task. Honor the saved winner. After command loss, rerun the original arguments before asking.
 
 On `next:planning`, skip closing menus. Resume a bound work item at its saved phase. For a fresh item use ordinary state preflight, then `.aai/scripts/state.mjs set-focus --type intake_change|intake_prd --ref <ref> --path <intake> --spec-path <spec>` with the actual intake type and `state.mjs set-phase --ref <ref> --phase planning --status in_progress --spec-path <spec>`. Run `orchestration-dispatch.mjs --confirm` and execute its dispatch here. Preserve the linked rule. Report a frozen or edited spec conflict.
 

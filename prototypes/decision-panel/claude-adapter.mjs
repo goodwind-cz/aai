@@ -11,7 +11,7 @@ const quote = value => `'${String(value).replaceAll("'", "'\\''")}'`;
 // A panel answer is data for the already-running terminal, never a command or
 // a destination supplied by the browser. The agent still performs application.
 export function continuationFor(binding, status, { ready, delivered } = {}) {
-  if (!ready || delivered || status.session !== binding.session || status.question !== binding.question ||
+  if (!ready || delivered || !status.active || status.session !== binding.session || status.question !== binding.question ||
       status.via !== 'panel' || !['atomic', 'partial'].includes(status.choice) || Number(status.effects) > 0) return null;
   return {
     session: binding.session,

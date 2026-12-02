@@ -3,7 +3,7 @@ id: spec-csv-intake-decision
 type: spec
 number: null
 status: implementing
-frozen_sha256: ff90aecaf9ee26487d463af5af552de82dd6c8bb2fc5fbb72e19232e66ca4fea
+frozen_sha256: 4e5005fa85c31d8c86a56352c1c01f3dbbe03745964878ea8604d083fc858753
 ceremony_level: 2
 links:
   requirement: docs/issues/CHANGE-DRAFT-csv-intake-decision.md

@@ -6,7 +6,7 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (4)
+## Active (implementing) (5)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
@@ -14,6 +14,7 @@ _None._
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
 | spec-csv-intake-decision | specs | implementing | 7 done | docs/specs/SPEC-DRAFT-spec-csv-intake-decision.md |
 | spec-dual-surface-decision-prototype | specs | implementing | 4 done | docs/specs/SPEC-DRAFT-spec-dual-surface-decision-prototype.md |
+| spec-form-resubmission-intake | specs | implementing | 4 implementing | docs/specs/SPEC-DRAFT-spec-form-resubmission-intake.md |
 
 ## Canonical layer (0)
 
@@ -812,7 +813,7 @@ _None._
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (6)
+## Drafts (7)
 
 | ID | Type | Path |
 |---|---|---|
@@ -820,6 +821,7 @@ _None._
 | CHANGE-0180 | issues | docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md |
 | csv-intake-decision (unnumbered draft) | issues | docs/issues/CHANGE-DRAFT-csv-intake-decision.md |
 | dual-surface-decision-prototype (unnumbered draft) | issues | docs/issues/CHANGE-DRAFT-dual-surface-decision-prototype.md |
+| form-resubmission-intake (unnumbered draft) | issues | docs/issues/CHANGE-DRAFT-form-resubmission-intake.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
@@ -845,7 +847,7 @@ _None._
 
 _None._
 
-## Broken references (641)
+## Broken references (643)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -862,6 +864,8 @@ _None._
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/issues/ISSUE-DRAFT-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-0001-spec-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
+| tests/skills/csv-intake-decision.test.mjs | docs/issues/CHANGE-DRAFT-contact-form.md | NOT FOUND |
+| tests/skills/csv-intake-decision.test.mjs | docs/specs/SPEC-DRAFT-spec-contact-form.md | NOT FOUND |
 | tests/skills/lib/aai-bootstrap.test.mjs | docs/other.md | NOT FOUND |
 | tests/skills/lib/aai-sync.test.mjs | docs/ai/AAI_PIN.md | NOT FOUND |
 | tests/skills/lib/aai-sync.test.mjs | docs/ai/AUTONOMOUS_LOOP.md | NOT FOUND |

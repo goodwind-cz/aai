@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { continuationFor, readyForLaunch, isDecisionMenu } from './claude-adapter.mjs';
 const binding = { session: 'native-session-1', question: 'question-1' };
-const accepted = { ...binding, choice: 'atomic', via: 'panel', effects: 0 };
+const accepted = { ...binding, active: true, choice: 'atomic', via: 'panel', effects: 0 };
 test('panel answer continues the bound native session after menu yields', () => {
   const result = continuationFor(binding, accepted, { ready: true, delivered: false });
   assert.equal(result?.session, binding.session);
@@ -17,7 +17,7 @@ test('chat wins and continues naturally without synthetic terminal message', () 
   assert.equal(continuationFor(binding, { ...accepted, via: 'chat' }, { ready: true }), null);
 });
 test('stale or different question and session are never delivered', () => {
-  for (const change of [{ session: 'different' }, { question: 'old' }, { choice: 'shell payload' }]) {
+  for (const change of [{ active: false }, { session: 'different' }, { question: 'old' }, { choice: 'shell payload' }]) {
     assert.equal(continuationFor(binding, { ...accepted, ...change }, { ready: true }), null);
   }
 });

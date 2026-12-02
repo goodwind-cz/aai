@@ -134,7 +134,7 @@ test('TEST-004: SIGKILL after HTTP acceptance, restart and duplicate application
   assert.equal('token' in status, false);
 });
 
-test('HTTP panel and waiting CLI share the winner; hostile requests never select an option', async t => {
+test('HTTP panel and waiting CLI share the winner; bad origin, token and body are rejected', async t => {
   const f = await fixture(t);
   const opened = await open(f);
   await cli(f, 'apply', [], 1);
