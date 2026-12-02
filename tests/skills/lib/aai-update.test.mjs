@@ -109,7 +109,7 @@ export function prepareEnv(root, extra = {}, { gitWrapper = '' } = {}) {
 }
 
 // runUpdate({ entry, args, root, cwd, env }): the one way these tests start an update entry point: the module
-// (entry 'module'), or a frozen reference materialized under the root (entry 'sh' or 'ps1', through bash or pwsh).
+// (entry 'module'), a shipped launcher, or a frozen reference materialized under the root.
 export function runUpdate({ entry = 'module', args = [], root, cwd = root, env = {}, script = MODULE, stdio = 'pipe', gitWrapper = '' }) {
   const runEnv = prepareEnv(root, env, { gitWrapper });
   assert.equal(runEnv.GIT_ALLOW_PROTOCOL, 'file');
@@ -117,7 +117,12 @@ export function runUpdate({ entry = 'module', args = [], root, cwd = root, env =
   assertRepoUnderRoot(args, root, cwd);
   let file = process.execPath;
   let argv = [script, ...args];
-  if (entry === 'sh' || entry === 'ps1') {
+  if (entry === 'installed-sh' || entry === 'installed-ps1') {
+    const ps = entry === 'installed-ps1';
+    const launcher = path.join(path.dirname(MODULE), ps ? 'aai-update.ps1' : 'aai-update.sh');
+    file = ps ? 'pwsh' : 'bash';
+    argv = ps ? ['-NoProfile', '-NonInteractive', '-File', launcher, ...args] : [launcher, ...args];
+  } else if (entry === 'sh' || entry === 'ps1') {
     const refs = materializeUpdateReference(ROOT, path.join(root, `ref-${entry}`));
     file = entry === 'sh' ? 'bash' : 'pwsh';
     argv = entry === 'sh' ? [refs.sh, ...args] : ['-NoProfile', '-NonInteractive', '-File', refs.ps1, ...args];
@@ -825,6 +830,7 @@ function fakeSpawn(handler = () => null) {
 }
 
 const isGuardRead = (c) => c.file === 'git' && c.args[0] === '-C' && c.args[2] === 'config';
+const isGitDirRead = (c) => c.file === 'git' && c.args[0] === '-C' && c.args[2] === 'rev-parse' && c.args[3] === '--absolute-git-dir';
 const isSync = (c) => c.file === 'bash' && c.args[0].endsWith(`${path.sep}aai-sync.sh`);
 const enoent = () => ({ status: null, error: Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }) });
 const IGNORE3 = ['ignore', 'ignore', 'ignore'];
@@ -848,17 +854,149 @@ function layout(label) {
 async function runFake(mod, { argv, lay, origin = '', handler = () => null, platform = 'linux', env = {} }) {
   const o = { out: '', err: '' };
   const spawn = fakeSpawn((call, i) => {
+    if (isGitDirRead(call)) return { status: 1, stdout: '' };
     if (isGuardRead(call)) return origin === null ? enoent() : { status: origin === '' ? 1 : 0, stdout: origin === '' ? '' : `${origin}\n` };
-    return handler(call, i);
+    return handler(call, i - 1);
   });
   o.spawn = spawn;
   o.code = await mod.run(argv, {
     out: (s) => { o.out += s; }, err: (s) => { o.err += s; }, env: { PWD: lay.target, ...env }, cwd: lay.target, spawn, tmpdir: lay.tmpdir, platform,
   });
-  o.others = spawn.calls.filter((c) => !isGuardRead(c));
+  o.others = spawn.calls.filter((c) => !isGuardRead(c) && !isGitDirRead(c));
   o.temps = readdirSync(lay.tmpdir).filter((n) => n.startsWith('aai-src.'));
   return o;
 }
+
+function worktreeFixture(t) {
+  const { root, target, source } = layout('linked');
+  const env = prepareEnv(root);
+  const linked = path.join(root, 'feature checkout');
+  const tracked = 'tracked.txt';
+  const original = 'original\n';
+  git(target, ['init', '-q', '-b', 'trunk'], env);
+  writeFileSync(path.join(target, tracked), original);
+  git(target, ['add', tracked], env);
+  git(target, ['commit', '-qm', 'Fixture'], env);
+  git(target, ['worktree', 'add', '-qb', 'feature', linked], env);
+  writeFileSync(path.join(source, '.aai', 'scripts', 'aai-sync.ps1'), 'exit 0\n');
+  t.after(() => {
+    writeFileSync(path.join(linked, tracked), original);
+    git(target, ['worktree', 'remove', linked], env);
+  });
+  return { root, target, source, linked, tracked, env };
+}
+
+test('TEST-5121 shipped launchers identify the primary checkout from clean and dirty linked worktrees', (t) => {
+  const f = worktreeFixture(t);
+  const entries = [
+    ...(BASH_PATH ? ['installed-sh'] : []),
+    ...(PWSH_PATH ? ['installed-ps1'] : []),
+  ];
+  assert.ok(entries.length > 0, 'at least one launcher interpreter is required');
+  for (const content of ['original\n', 'local edit\n']) {
+    writeFileSync(path.join(f.linked, f.tracked), content);
+    for (const entry of entries) {
+      const r = runUpdate({ entry, root: f.root, cwd: f.linked, args: ['--repo', f.source] });
+      assert.equal(r.status, 2, `${entry}: ${r.stderr || r.stdout}`);
+      assert.match(r.stderr, /linked Git worktree/);
+      assert.ok(r.stderr.includes(realpathSync(f.linked)), r.stderr);
+      assert.ok(r.stderr.includes(realpathSync(f.target)), r.stderr);
+    }
+  }
+});
+
+function checkoutSnapshot(dir, env, tracked) {
+  const cwdGit = (args) => git(dir, ['--no-optional-locks', ...args], env);
+  return {
+    head: cwdGit(['rev-parse', 'HEAD']),
+    branch: cwdGit(['symbolic-ref', 'HEAD']),
+    index: readFileSync(path.resolve(dir, cwdGit(['rev-parse', '--git-path', 'index']).trim())),
+    status: cwdGit(['status', '--porcelain']),
+    tracked: readFileSync(path.join(dir, tracked)),
+    files: listTree(dir),
+  };
+}
+
+async function probeUpdate(f, args, { failListing = false } = {}) {
+  const { run } = await import(MODULE_URL);
+  let out = '', err = '';
+  const spawn = fakeSpawn((call) => {
+    if (call.file !== 'git' || !['rev-parse', 'worktree'].includes(call.args[2])) return { status: 91, stdout: '' };
+    if (failListing && call.args[2] === 'worktree') return { status: 1, stdout: '' };
+    return spawnSync(call.file, call.args, call.opts);
+  });
+  const code = await run(args, {
+    spawn, cwd: f.linked, env: { ...f.env, PWD: f.linked },
+    out: (s) => { out += s; }, err: (s) => { err += s; },
+  });
+  return { code, out, err, calls: spawn.calls.map((c) => [c.file, ...c.args.slice(2)]) };
+}
+
+const linkedProbeCalls = [
+  ['git', 'rev-parse', '--absolute-git-dir'],
+  ['git', 'rev-parse', '--git-common-dir'],
+  ['git', 'worktree', 'list', '--porcelain', '-z'],
+];
+
+test('TEST-5122 linked refusal precedes source resolution and preserves both checkouts with dry-run and force', async (t) => {
+  const f = worktreeFixture(t);
+  writeFileSync(path.join(f.linked, f.tracked), 'local edit\n');
+  const paths = [f.target, f.linked];
+  const hook = path.join(f.target, '.git', 'hooks', 'pre-commit');
+  writeFileSync(hook, '#!/bin/sh\nexit 0\n');
+  const before = paths.map((dir) => checkoutSnapshot(dir, f.env, f.tracked));
+  const hookBefore = readFileSync(hook);
+  const invocations = [
+    ['--dry-run'],
+    ['--repo', f.source],
+    ['--repo', f.source, '--force'],
+    ['--repo', f.source, '--force', '--dry-run'],
+  ];
+  for (const args of invocations) {
+    const r = await probeUpdate(f, args);
+    assert.equal(r.code, 2, r.err || r.out);
+    assert.equal(r.out, '');
+    assert.deepEqual(r.calls, linkedProbeCalls);
+  }
+  assert.deepEqual(paths.map((dir) => checkoutSnapshot(dir, f.env, f.tracked)), before);
+  assert.deepEqual(readFileSync(hook), hookBefore);
+});
+
+test('TEST-5123 primary and non-Git targets keep update behavior and the canonical guard', (t) => {
+  const f = worktreeFixture(t);
+  const plain = path.join(f.root, 'outside git');
+  mkdirSync(plain);
+  for (const cwd of [f.target, plain]) {
+    const r = runUpdate({ root: f.root, cwd, args: ['--repo', f.source, '--dry-run'] });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /dry.run/i);
+  }
+  git(f.target, ['remote', 'add', 'origin', 'https://github.com/goodwind-cz/aai.git'], f.env);
+  const r = runUpdate({ root: f.root, cwd: f.target, args: ['--dry-run'] });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /looks like the canonical AAI repo/);
+});
+
+test('TEST-5123 a logical PWD symlink to the primary checkout keeps update behavior', (t) => {
+  const f = worktreeFixture(t);
+  const alias = path.join(f.root, 'primary alias');
+  symlinkSync(f.target, alias, 'junction');
+  const r = runUpdate({
+    root: f.root, cwd: alias, env: { PWD: alias },
+    args: ['--repo', f.source, '--dry-run'],
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(alias), r.stdout);
+});
+
+test('TEST-5124 failed primary lookup gives a worktree list remedy without source resolution', async (t) => {
+  const f = worktreeFixture(t);
+  const r = await probeUpdate(f, ['--repo', f.source, '--dry-run'], { failListing: true });
+  assert.equal(r.code, 2, r.err || r.out);
+  assert.match(r.err, /linked Git worktree/);
+  assert.match(r.err, /git worktree list/);
+  assert.deepEqual(r.calls, linkedProbeCalls);
+});
 
 // A clone handler: the attempts fail with the given results in order, the one that returns 'ok' plants a source
 // holding the sync script at the destination it was given.

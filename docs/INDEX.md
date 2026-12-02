@@ -76,7 +76,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (729)
+## Done (731)
 
 | ID | Type | Path |
 |---|---|---|
@@ -349,6 +349,7 @@ _None._
 | CHANGE-0272 | issues | docs/issues/CHANGE-0272-release-dry-run-reader-timeout.md |
 | CHANGE-0273 | issues | docs/issues/CHANGE-0273-defer-stale-backlog-drafts.md |
 | CHANGE-0274 | issues | docs/issues/CHANGE-0274-codex-ship-operator-experience.md |
+| CHANGE-0275 | issues | docs/issues/CHANGE-0275-aai-update-linked-worktree-guard.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -807,6 +808,7 @@ _None._
 | SPEC-0326 | specs | docs/specs/SPEC-0326-spec-docnum-reservation-timeouts.md |
 | SPEC-0327 | specs | docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md |
 | SPEC-0328 | specs | docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md |
+| SPEC-0329 | specs | docs/specs/SPEC-0329-spec-aai-update-linked-worktree-guard.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
@@ -841,7 +843,7 @@ _None._
 
 _None._
 
-## Broken references (640)
+## Broken references (641)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1120,6 +1122,7 @@ _None._
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-5810-intake-only.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-5811-docs-only.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-5812-ac-evidence.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-5904-direct.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-701-never-committed.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-702-committed.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-703-untracked.md | NOT FOUND |
@@ -1522,4 +1525,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-01 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-02 — counts above use this date for overdue checks.
