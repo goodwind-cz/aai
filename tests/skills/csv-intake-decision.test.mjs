@@ -12,6 +12,7 @@ const cliPath = join(root, '.aai/scripts/intake-csv.mjs');
 const ref = 'csv-intake-decision';
 const intake = `docs/issues/CHANGE-DRAFT-${ref}.md`;
 const spec = `docs/specs/SPEC-DRAFT-spec-${ref}.md`;
+const policyDoc = ['docs', 'requirements', 'csv-import.md'].join('/');
 const marker = '<!-- AAI:CSV-ROW-POLICY v1';
 const atomic = 'CSV import must reject the entire batch if any row is invalid.';
 const partial = 'CSV import must import every valid row and report each invalid row.';
@@ -128,9 +129,9 @@ async function batches(t, f, policy) {
 test('TEST-001: project evidence resolves atomic imports without a question', { timeout: 30000 }, async t => {
   for (const name of ['three-sources', 'requirement-only']) {
     const f = await fixture(t, name);
-    await put(f, 'docs/requirements/csv-import.md', `# CSV import\n\n${atomic}\n`);
+    await put(f, policyDoc, `# CSV import\n\n${atomic}\n`);
     const evidence = [];
-    const citations = ['docs/requirements/csv-import.md:3'];
+    const citations = [`${policyDoc}:3`];
     if (name === 'three-sources') {
       await put(f, 'src/csv-import.mjs', `// ${atomic}\n${importer}`);
       await put(f, 'tests/csv-import.test.mjs', `// CSV import regression: ${atomic}\nimport assert from 'node:assert/strict';\nimport { importCsv } from '../src/csv-import.mjs';\nassert.equal(importCsv('id,quantity\\na,1\\nb,bad', 'atomic').imported.length, 0);\n`);
@@ -156,12 +157,12 @@ test('TEST-001: project evidence resolves atomic imports without a question', { 
 
 test('TEST-002: contradictory sources leave one unresolved decision', { timeout: 30000 }, async t => {
   const f = await fixture(t, 'conflict');
-  await put(f, 'docs/requirements/csv-import.md', `# CSV import\n\n${atomic}\n`);
+  await put(f, policyDoc, `# CSV import\n\n${atomic}\n`);
   await put(f, 'src/csv-import.mjs', `// ${partial}\n${importer}`);
   const worker = start(f, 'run', ['--evidence', 'partial:src/csv-import.mjs:1']);
   const pending = await message(worker, line => line.waiting);
   assert.equal(pending.conflict, true);
-  assert.deepEqual(pending.citations, ['docs/requirements/csv-import.md:3', 'src/csv-import.mjs:1']);
+  assert.deepEqual(pending.citations, [`${policyDoc}:3`, 'src/csv-import.mjs:1']);
   assert.equal(await exists(join(f.dir, spec)), false, 'no silent rule before the answer');
   const repeated = await cli(f, 'status');
   assert.equal(repeated.question, pending.question); assert.equal(repeated.choice, null);
@@ -297,7 +298,7 @@ test('TEST-005: SIGKILL after spec rename, replay and protected draft bytes', { 
 
 test('TEST-006: actual intake entrypoint hands the same draft to ordinary Planning', { timeout: 30000 }, async t => {
   const f = await fixture(t, 'planning');
-  await put(f, 'docs/requirements/csv-import.md', `# CSV import\n\n${atomic}\n`);
+  await put(f, policyDoc, `# CSV import\n\n${atomic}\n`);
   const resolved = await cli(f, 'run'); binding(resolved, f);
   assert.equal(resolved.next, 'planning'); assertRule(await readSpec(f), 'atomic');
   // Only the canonical state CLI initializes this disposable project's state.

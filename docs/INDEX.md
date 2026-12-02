@@ -845,7 +845,7 @@ _None._
 
 _None._
 
-## Broken references (642)
+## Broken references (641)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -862,7 +862,6 @@ _None._
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/issues/ISSUE-DRAFT-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-0001-spec-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
-| tests/skills/csv-intake-decision.test.mjs | docs/requirements/csv-import.md | NOT FOUND |
 | tests/skills/lib/aai-bootstrap.test.mjs | docs/other.md | NOT FOUND |
 | tests/skills/lib/aai-sync.test.mjs | docs/ai/AAI_PIN.md | NOT FOUND |
 | tests/skills/lib/aai-sync.test.mjs | docs/ai/AUTONOMOUS_LOOP.md | NOT FOUND |
