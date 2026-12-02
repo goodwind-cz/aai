@@ -30,22 +30,22 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: audit partial delivery and retain upstream decision citations
+## [v2026.12.02] — fix: audit partial delivery and retain upstream decision citations
 
 - Documentation audits recognize explicitly pending obligations on partially delivered work and still report genuine false-open drift and overdue reviews.
 - Synced installations resolve required owner-decision citations against their pinned upstream ledger. Missing or altered proof is refused, and native shallow checkouts can verify the signed decisions from their committed sources.
 
-## [unreleased] — fix: explain GitHub Actions billing blocks in the CI watcher
+## [v2026.12.02] — fix: explain GitHub Actions billing blocks in the CI watcher
 
 - `watch-ci` identifies current-head checks whose jobs GitHub blocked before execution because of billing or a spending limit. It reports the billing remedy before a retry and keeps the failed CI verdict.
 
-## [unreleased] — feat: continue AAI rides in Codex with clear operator decisions
+## [v2026.12.02] — feat: continue AAI rides in Codex with clear operator decisions
 
 - Ship and directed merge use native choices when available and a numbered menu otherwise. Progress highlights the last verified result, the current action, and whether the operator needs to decide.
 - An unavailable PR lookup keeps the current ride selected. A submitted merge waits for the judged head to settle before cleanup. An optional project-local Codex Stop hook can recover one premature turn completion.
 - Required full validation starts from a scoped test commit so evidence can name the exact tested tree.
 
-## [unreleased] — fix: bound document-number reservation network calls
+## [v2026.12.02] — fix: bound document-number reservation network calls
 
 Document numbering now uses plain create-only pushes for single refs and keeps
 atomic pushes for default coupled families. Every reservation push, lookup and
@@ -55,12 +55,12 @@ the attempt's unique commit before success or retry. Azure rollback checks
 ownership before leased deletion and stops retrying when cleanup is uncertain;
 diagnostics name unresolved refs and redact credentials.
 
-## [unreleased] — fix: document checks handle backlog aging and deferral
+## [v2026.12.02] — fix: document checks handle backlog aging and deferral
 
 - Live repository tests still detect documentation drift when backlog drafts age past the review threshold. With `--stale-open-advisory`, the docs audit reports those drafts separately from its verdict. The default audit still includes them in triage.
 - The close gate accepts a deferred document when its latest lifecycle record confirms the deferral. Completed work still requires delivery evidence.
 
-## [unreleased] — fix: the CI flakes of the run ledger, the release cut and the close gate, fixed at their cause
+## [v2026.12.02] — fix: the CI flakes of the run ledger, the release cut and the close gate, fixed at their cause
 
 - Run directory and append lock: on hosted ubuntu-26.04 runners the `mkdir` command exited 0 in both of two processes racing on one directory, so two test-framework runs started in the same second shared one results directory and one `run_id`, and two writers held the run-ledger lock at once. `tests/skills/test-framework.sh` and `.aai/scripts/lib/append-lock.sh` now take the directory and decide its owner with an exclusive create of an owner file under noclobber, whatever `mkdir` reports.
 - Release cut interrupted by a process-group signal: when SIGINT or SIGTERM kills a git step of the local cut, `aai-release` reports `REFUSED: interrupted (<SIG>)` and exits 130 or 143 even when node has not run its own handler yet, instead of the git-command refusal with exit 20. A git step killed by any other signal is still a git-command refusal.
