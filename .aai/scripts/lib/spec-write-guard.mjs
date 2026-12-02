@@ -19,7 +19,14 @@ function guardDirectory(root) {
 // Both canonical publishers acquire this guard before checking and replacing
 // the same draft. A process exit releases the SQLite lock even after SIGKILL.
 export function withSpecWriteGuard(root, target, publish) {
-  const relative = path.relative(root, target).split(path.sep).join('/');
+  const checkout = fs.realpathSync(root);
+  let destination = target;
+  try { destination = fs.realpathSync(target); }
+  catch (error) {
+    // Intake can publish a draft whose parent directory is not yet present.
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const relative = path.relative(checkout, destination).split(path.sep).join('/');
   if (!/^docs\/specs\/SPEC-DRAFT-spec-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(relative))
     return publish(false);
 
@@ -30,7 +37,7 @@ export function withSpecWriteGuard(root, target, publish) {
     if (error.code === 'ERR_UNKNOWN_BUILTIN_MODULE') return publish(false);
     throw error;
   }
-  const ledger = path.join(guardDirectory(root), 'writer.sqlite');
+  const ledger = path.join(guardDirectory(checkout), 'writer.sqlite');
   const existing = fs.lstatSync(ledger, { throwIfNoEntry: false });
   if (existing && (!existing.isFile() || existing.nlink !== 1))
     throw new Error('Specification guard requires a regular local SQLite file');
