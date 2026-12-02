@@ -187,6 +187,14 @@ test_3963_canonical_guard() {
   log_pass "TEST-3963: normSlug reduces every accepted form, a canonical target is refused with the three DR-6 lines and exit 2 before any temp or sync, and no refusal happens with force, a local directory, another repository or no origin"
 }
 
+test_linked_worktree_guard() {
+  local id
+  for id in TEST-5121 TEST-5122 TEST-5123 TEST-5124; do
+    run_node_tests "$id"
+  done
+  log_pass "TEST-5121..5124: linked worktrees refuse before updating and direct the operator to the primary checkout"
+}
+
 test_3964_source_resolution() {
   run_node_tests TEST-3964
   log_pass "TEST-3964: the local checkout commands run in a real run only, cloneUrl per DR-22, three clone attempts into tmp/src with the stdio closed and the prompt setting on the third only, exit 3 with the auth or DR-18 line"
@@ -711,6 +719,7 @@ main() {
   test_3961_module_shape
   test_3962_cli_and_base
   test_3963_canonical_guard
+  test_linked_worktree_guard
   test_3964_source_resolution
   test_3965_temp_lifecycle
   test_3966_runner_and_sync
