@@ -188,6 +188,7 @@ core:
   - .aai/scripts/lib/csv-broker.mjs
   - .aai/scripts/lib/csv-panel.html
   - .aai/scripts/lib/csv-spec.mjs
+  - .aai/scripts/lib/spec-write-guard.mjs
   - .aai/scripts/intake-staleness-check.mjs
   - .aai/scripts/layer-drift.mjs
   - .aai/scripts/learned-append.mjs

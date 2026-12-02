@@ -79,6 +79,7 @@ import {
 import { contractHash } from './lib/spec-contract-hash.mjs';
 import { lintContent } from './spec-lint.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { withSpecWriteGuard } from './lib/spec-write-guard.mjs';
 
 const ROOT = process.cwd();
 const FROZEN_STATUS = 'implementing';
@@ -331,57 +332,7 @@ export function freezePreconditions(frozenContent) {
   return `freeze preconditions not met — ${detail}. Fix the spec (add the missing Test Plan row(s) / record the strategy) and re-run; nothing was written`;
 }
 
-// Intake commits its spec write while holding an IMMEDIATE transaction on
-// the decision ledger. Use that same lock only for drafts bound to intake.
-// SQLite releases it on process loss, so a failed freezer cannot stall
-// decision recovery. Other specs need neither SQLite nor a writer lock.
-async function publishWithIntakeGuard(abs, publish) {
-  const root = fs.realpathSync(ROOT);
-  const target = fs.realpathSync(abs);
-  const spec = path.relative(root, target).split(path.sep).join('/');
-  if (!/^docs\/specs\/SPEC-DRAFT-spec-[a-z0-9-]+\.md$/.test(spec)) return publish(false);
-  let live = root;
-  for (const component of ['docs', 'ai', 'live']) {
-    live = path.join(live, component);
-    if (!fs.lstatSync(live, { throwIfNoEntry: false })?.isDirectory()) return publish(false);
-  }
-  const ledgers = [];
-  for (const profile of ['csv', 'form']) {
-    const dir = path.join(live, `${profile}-intake`);
-    if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) continue;
-    const ledger = path.join(dir, 'decisions.sqlite');
-    if (fs.lstatSync(ledger, { throwIfNoEntry: false })?.isFile()) ledgers.push(ledger);
-  }
-  if (!ledgers.length) return publish(false);
-
-  const { DatabaseSync } = await import('node:sqlite');
-  const locks = [];
-  try {
-    for (const ledger of ledgers) {
-      const read = new DatabaseSync(ledger, { readOnly: true });
-      let bound;
-      try {
-        read.exec('PRAGMA busy_timeout = 10000');
-        const initialized = read.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'intake_bindings'").get();
-        bound = initialized && read.prepare(`SELECT 1 FROM intake_bindings i
-          JOIN decisions d ON d.id = i.decision_id
-          WHERE d.worktree = ? AND i.spec = ? LIMIT 1`).get(root, spec);
-      } finally { read.close(); }
-      if (!bound) continue;
-
-      const guard = new DatabaseSync(ledger);
-      try { guard.exec('PRAGMA busy_timeout = 10000; BEGIN IMMEDIATE'); }
-      catch (error) { guard.close(); throw error; }
-      locks.push(guard);
-    }
-    return publish(locks.length > 0);
-  } finally {
-    // Nothing was written to the ledgers; close rolls back and unlocks.
-    for (const guard of locks.reverse()) guard.close();
-  }
-}
-
-async function main() {
+function main() {
   const args = parseArgs(process.argv);
   const abs = path.isAbsolute(args.path) ? args.path : path.join(ROOT, args.path);
   let before;
@@ -421,7 +372,7 @@ async function main() {
   if (changed && !args.dryRun) {
     // Atomic: a complete new document is staged beside the target and renamed
     // over it, so no reader can ever observe a partially written spec.
-    await publishWithIntakeGuard(abs, guarded => {
+    withSpecWriteGuard(ROOT, abs, guarded => {
       if (guarded && !fs.readFileSync(abs).equals(before))
         refuse('draft changed during intake; re-read the specification and retry', args.json);
       const tmp = `${abs}.spec-freeze.tmp`;

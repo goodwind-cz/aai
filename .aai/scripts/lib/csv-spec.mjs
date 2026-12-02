@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parseFrontmatter } from './docs-model.mjs';
+import { withSpecWriteGuard } from './spec-write-guard.mjs';
 
 const PROFILES = {
   csv: {
@@ -307,8 +308,13 @@ function discardStage(stage, target) {
   fs.unlinkSync(stage);
 }
 
-export function writeRule(binding, { choice, via, citations = [], alreadyApplied = false }) {
+export function writeRule(binding, decision) {
   checkBinding(binding);
+  const root = process.cwd();
+  return withSpecWriteGuard(root, path.resolve(root, binding.spec), () => publishRule(binding, decision));
+}
+
+function publishRule(binding, { choice, via, citations = [], alreadyApplied = false }) {
   const kind = binding.kind ?? 'csv';
   const { choices, heading, mark } = PROFILES[kind];
   if (!choices.includes(choice) || !['project', 'chat', 'panel'].includes(via)) throw new Error('Intake policy choice/origin is invalid');
@@ -331,20 +337,19 @@ export function writeRule(binding, { choice, via, citations = [], alreadyApplied
   if (fm.id !== `spec-${binding.ref}` || fm.type !== 'spec' || fm.number != null || (fm.links?.requirement && fm.links.requirement !== binding.intake)) throw new Error('CSV spec identity does not match intake');
   const payload = managedPayload(binding, { choice, via, citations });
   const block = `<!-- ${mark} v1 ref=${binding.ref} sha256=${digest(payload)} -->\n${payload}<!-- /${mark} -->`;
-  const starts = [...raw.matchAll(new RegExp(`<!-- ${mark}\\b`, 'g'))];
-  const ends = [...raw.matchAll(new RegExp(`<!-- /${mark} -->`, 'g'))];
-  // Ordinary Planning can freeze the matching spec before a host retries.
-  // Acknowledge the exact persisted bytes without changing a frozen document.
-  if (alreadyApplied && starts.length === 1 && ends.length === 1 && raw.includes(block)) return { written: false, spec: binding.spec };
+  const markerText = raw.replace(/\r\n/g, '\n');
+  const starts = [...markerText.matchAll(new RegExp(`<!-- ${mark}\\b`, 'g'))];
+  const ends = [...markerText.matchAll(new RegExp(`<!-- /${mark} -->`, 'g'))];
+  // Planning may freeze an already durable write after the intake worker died
+  // and before SQLite acknowledged it. Reconcile this exact block read-only.
+  if (starts.length === 1 && ends.length === 1 && markerText.includes(block)) {
+    if (!alreadyApplied) syncDirectory(directory);
+    return { written: false, spec: binding.spec };
+  }
   if (fm.status !== 'draft' || fm.frozen_sha256 || /^\s*SPEC-FROZEN:\s*true\b/im.test(raw)) throw new Error('CSV spec is frozen or is no longer a draft');
   if (starts.length || ends.length) {
-    const existing = raw.match(new RegExp(`<!-- ${mark} v1 ref=([a-z0-9-]+) sha256=([a-f0-9]{64}) -->\\n([\\s\\S]*?)<!-- /${mark} -->`));
+    const existing = markerText.match(new RegExp(`<!-- ${mark} v1 ref=([a-z0-9-]+) sha256=([a-f0-9]{64}) -->\\n([\\s\\S]*?)<!-- /${mark} -->`));
     if (starts.length !== 1 || ends.length !== 1 || !existing || existing[1] !== binding.ref || digest(existing[3]) !== existing[2]) throw new Error('CSV managed rule was manually edited or duplicated');
-    if (existing[0] === block) {
-      // The first worker may have died after rename and before directory sync.
-      syncDirectory(directory);
-      return { written: false, spec: binding.spec };
-    }
     throw new Error('CSV intake already has a different rule; refusing replacement');
   }
   if (alreadyApplied || new RegExp(`^${heading}:`, 'im').test(raw) || raw.includes(mark)) throw new Error('Intake rule marker was removed or manually edited');
