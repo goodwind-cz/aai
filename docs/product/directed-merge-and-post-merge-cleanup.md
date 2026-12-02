@@ -31,6 +31,23 @@ history as a byte-exact prefix, with local lines added after it. The merged
 work item leaves the current focus, and the ride worktree and its local branch
 are removed once they are proven finished.
 
+A clean primary checkout on the named pull request's exact merged source tip
+also returns to its existing base branch and synchronizes it, including after a
+squash merge. The provider must prove the source is in the same repository and
+the merge commit must be reachable from the fetched base. A missing, diverged or
+occupied local base, local edits, a moved source tip, or an ignored-file collision
+keeps the checkout and local branch in place. Cleanup also leaves them in place
+when switching branches or fast-forwarding would change an initialized
+submodule pointer. The plan names the affected submodule before any switch.
+Local edits inside an initialized submodule also block the switch, including
+when Git configuration hides those edits from ordinary status output.
+
+The `delete-branch` report names local and origin outcomes separately. A retained
+local ref leaves that step retained and appears in `remaining`, even if origin's
+branch was deleted or was already absent. Retry cleanup after resolving the named
+blocker. A retry after base synchronization rechecks the current source tip before
+compare-and-delete; an already absent ref is a no-op.
+
 The merged branch on origin is deleted too, by compare-and-swap against the
 merged head, so a branch someone pushed to after the merge is never deleted.
 It is kept, with a named reason on a `remaining:` line, when it moved, when the
@@ -139,9 +156,10 @@ no-ops.
   annotated tag objects) from ride submodules go under `worktree-submodules/`;
   wholly ignored directories that were removed without an archive are listed
   in `removed.jsonl` and in the report section `## Removed, not archived`.
-- Remote branch: the `delete-remote-branch` step reports `done <branch>`,
-  `noop remote_absent`, or `retained <reason> <fact>`; a retained branch also
-  gets a `remaining:` line in the report.
+- Branches: the `delete-branch` step reports `local=done`, `local=noop` or
+  `local=retained`, followed by the independent `remote=done`, `remote=noop
+  remote_absent` or `remote=retained <reason>` result. A retained local branch
+  keeps the step retained; either retained ref gets a `remaining:` line.
 - Run report: `docs/ai/reports/merge-cleanup-pr<n>-<UTC>.md` (gitignored):
   verified base and head, archived paths, retained changes, the audit verdict,
   and the steps still remaining.

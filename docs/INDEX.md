@@ -76,7 +76,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (739)
+## Done (741)
 
 | ID | Type | Path |
 |---|---|---|
@@ -468,6 +468,7 @@ _None._
 | ISSUE-0131 | issues | docs/issues/ISSUE-0131-run-tests-empty-group-grace.md |
 | ISSUE-0132 | issues | docs/issues/ISSUE-0132-docnum-reservation-timeouts.md |
 | ISSUE-0133 | issues | docs/issues/ISSUE-0133-watch-ci-pre-execution-block.md |
+| ISSUE-0134 | issues | docs/issues/ISSUE-0134-merge-cleanup-inline-squash.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -817,6 +818,7 @@ _None._
 | SPEC-0331 | specs | docs/specs/SPEC-0331-spec-csv-intake-decision.md |
 | SPEC-0332 | specs | docs/specs/SPEC-0332-spec-form-resubmission-intake.md |
 | SPEC-0333 | specs | docs/specs/SPEC-0333-spec-intake-crash-check.md |
+| SPEC-0334 | specs | docs/specs/SPEC-0334-spec-merge-cleanup-inline-squash.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 

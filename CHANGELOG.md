@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: finish cleanup after inline squash merges
+
+- Return a clean primary checkout on the merged pull request's exact source tip to its synchronized base, then compare-and-delete the local branch, including after squash merges.
+- Preserve local edits, moved source tips and blocked destinations. Report local retention independently of origin deletion and safely resume interrupted cleanup.
+- Keep an inline checkout on its source branch when either checkout transition would change an initialized submodule pointer.
+
 ## [unreleased] — feat: check intake crash recovery with one command
 
 Run `node .aai/scripts/intake-crash-check.mjs` in an AAI project to verify both
