@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-02T19:29:20.006Z",
+  "generatedAt": "2026-12-02T22:02:16.317Z",
   "project": "aai",
   "counts": {
-    "delivered": 402,
+    "delivered": 403,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -142,6 +142,19 @@
       "spec": "docs/specs/SPEC-0332-spec-form-resubmission-intake.md",
       "validation": null,
       "review": null
+    },
+    {
+      "ref": "intake-crash-check",
+      "title": "Verify intake crash recovery with one command",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0279-intake-crash-check.md",
+      "closed_on": "2026-12-02",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0333-spec-intake-crash-check.md",
+      "validation": null,
+      "review": "docs/ai/reviews/REVIEW-intake-crash-check.md"
     },
     {
       "ref": "codex-ship-operator-experience",
@@ -5395,6 +5408,19 @@
           "spec": "docs/specs/SPEC-0332-spec-form-resubmission-intake.md",
           "validation": null,
           "review": null
+        },
+        {
+          "ref": "intake-crash-check",
+          "title": "Verify intake crash recovery with one command",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0279-intake-crash-check.md",
+          "closed_on": "2026-12-02",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0333-spec-intake-crash-check.md",
+          "validation": null,
+          "review": "docs/ai/reviews/REVIEW-intake-crash-check.md"
         },
         {
           "ref": "codex-ship-operator-experience",

@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: check intake crash recovery with one command
+
+Run `node .aai/scripts/intake-crash-check.mjs` in an AAI project to verify both
+form intake crash boundaries in private temporary fixtures. `--interactive`
+uses one real chat or panel decision for the same check in Codex Desktop or
+Claude Code.
+
 ## [unreleased] — feat: carry intake decisions from chat or a local panel
 
 - Reuse applicable project rules for CSV row errors and repeated form submissions. Ask once when a decision is missing or sources disagree.

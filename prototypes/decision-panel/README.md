@@ -36,6 +36,32 @@ Oba klienti používají Node s vestavěným `node:sqlite`. Prototyp byl spušt�
 
 Výchozí data jsou v ignorovaném adresáři `.runtime/` u prototypu. Codex vyžaduje aktivní chat. Spouštěč Claude obnovuje pád jím spravovaného adaptéru během svého běhu. Po úplném vypnutí počítače se obě aplikace obnovují běžným způsobem.
 
+## Kontrola obnovy ve vlastním projektu
+
+Po aktualizaci AAI spusťte z kořene projektu s Node.js 24 na macOS, Linuxu nebo
+ve WSL:
+
+```sh
+node .aai/scripts/intake-crash-check.mjs
+```
+
+Dva řádky `event: "pass"` potvrzují skutečný pád po přijetí volby a po zápisu
+specifikace, obnovu stejné úlohy, jediný zápis a předání do Planning. Příkaz
+použije dočasný cvičný formulář a používá lokální panel, pokud je dostupný.
+
+Pro zkoušku s jednou skutečnou odpovědí zadejte v **Codex Desktop** nebo v
+interaktivním **Claude Code** tuto instrukci:
+
+> Spusť `node .aai/scripts/intake-crash-check.mjs --interactive`. V Codexu nech
+> příkaz běžet s průběžným výstupem, v Claude Code na pozadí. Při `event: waiting`
+> zobraz `choices` jako číslované možnosti v běžném textu a připoj odkaz `panel`,
+> pokud je dostupný. Při mé odpovědi v chatu spusť `chat.executable` s `chat.args`
+> v adresáři `chat.cwd` a na konec přidej ID vybrané volby. Po kliknutí v panelu
+> počkej na původní příkaz. Ohlas oba výsledky.
+
+Volbu zadáte jednou. Druhý pokus použije uloženou odpověď automaticky. V Claude
+Code může běžné nastavení oprávnění vyžádat schválení nástroje.
+
 ## Opakovatelná kontrola
 
 ```sh
