@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-02T22:54:04.816Z",
+  "generatedAt": "2026-12-02T23:02:05.593Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
     "rides": 283,
-    "delivered": 744,
+    "delivered": 746,
     "active_weeks": 23,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (744 closes vs 283 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 744,
-    "delivered_per_week_avg": 32.3,
+    "note": "\"delivered\" counts every work_item_closed event (746 closes vs 283 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 746,
+    "delivered_per_week_avg": 32.4,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -37,7 +37,7 @@
       "2026-W46": 26,
       "2026-W47": 32,
       "2026-W48": 24,
-      "2026-W49": 22
+      "2026-W49": 24
     },
     "delivered_groups": [
       {
@@ -812,7 +812,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 16,
+        "count": 18,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -828,6 +828,8 @@
           "spec-form-resubmission-intake",
           "csv-intake-decision",
           "spec-csv-intake-decision",
+          "intake-crash-check",
+          "spec-intake-crash-check",
           "merge-cleanup-inline-squash",
           "spec-merge-cleanup-inline-squash"
         ]
@@ -3804,6 +3806,14 @@
           "lead_time_seconds": null
         },
         {
+          "ref": "intake-crash-check",
+          "lead_time_seconds": null
+        },
+        {
+          "ref": "spec-intake-crash-check",
+          "lead_time_seconds": null
+        },
+        {
           "ref": "merge-cleanup-inline-squash",
           "lead_time_seconds": 4251
         },
@@ -3815,7 +3825,7 @@
       "median_seconds": 8475,
       "mean_seconds": 72316.3,
       "measured": 276,
-      "unmeasurable": 468
+      "unmeasurable": 470
     }
   },
   "speed": {
@@ -8103,7 +8113,7 @@
     },
     {
       "week": "2026-W49",
-      "delivered": 22,
+      "delivered": 24,
       "median_lead_time_seconds": 4251,
       "busy_seconds": 10435,
       "tokens": 57508569,
@@ -9615,7 +9625,7 @@
         "id": "fu-release-recut-ancestry-cause-name",
         "ref": "release-same-version-recovery",
         "severity": "P3",
-        "age_days": 36,
+        "age_days": 37,
         "what": "recutRelease reports any failing git merge-base --is-ancestor as base-rewritten, including a missing object",
         "status": "open"
       },
@@ -10639,7 +10649,7 @@
         "id": "fu-mutation-replay-skip-reads-green",
         "ref": "node-first-leftovers",
         "severity": "P3",
-        "age_days": 7,
+        "age_days": 8,
         "what": "mutation-run.mjs --replay reports a mutated run whose selected test SKIPPED (e.g. pwsh crashed at startup and need_pester skipped) as STAYED GREEN with rc 1 instead of INCONCLUSIVE",
         "status": "open"
       },
@@ -10647,7 +10657,7 @@
         "id": "fu-update-ps1-backslash-line-untested",
         "ref": "node-first-leftovers",
         "severity": "P3",
-        "age_days": 7,
+        "age_days": 8,
         "what": "the D-PS51 trailing-backslash line in aai-update.ps1 has no test of its own (only the aai-sync.ps1 copy is exercised by the Pester case)",
         "status": "open"
       },
@@ -10655,7 +10665,7 @@
         "id": "fu-merge-archive-file-link-write-through",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 7,
+        "age_days": 8,
         "what": "merge-cleanup checks the resolved archive root directory, not each file in it: a file-level symlink such as pr-<n>/journal.jsonl inside an in-checkout archive root is appended through",
         "status": "open"
       },
@@ -10663,7 +10673,7 @@
         "id": "fu-merge-sync-subdir-link-untested",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 7,
+        "age_days": 8,
         "what": "no test exercises the planSync and syncBase write_outside_checkout checks since the up-front archive-root refusal; neutering them keeps TEST-4045 and TEST-4046 green",
         "status": "open"
       },
@@ -10671,7 +10681,7 @@
         "id": "fu-merge-refuse-outcome-and-plan",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 7,
+        "age_days": 8,
         "what": "the up-front REFUSE write_outside_checkout prints no OUTCOME line (it skips raise) and merge-cleanup plan does not predict it (plan exits 0 where apply exits 3)",
         "status": "open"
       },
@@ -10919,7 +10929,7 @@
         "id": "fu-docs-audit-gate-note-untested",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 6,
+        "age_days": 7,
         "what": "the stderr NOTE docs-audit prints in gate and lint-body modes when a doc vanishes mid-walk (D6) has no test; TEST-4136 covers only --check",
         "status": "open"
       },
@@ -10927,7 +10937,7 @@
         "id": "fu-t4130-probe-scope-vs-pwsh-arm",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 6,
+        "age_days": 7,
         "what": "the TEST-4130 probe loop scans the whole fake HOME while its real-pwsh arm scans only the fake XDG and fake HOME/.cache",
         "status": "open"
       },
@@ -10935,7 +10945,7 @@
         "id": "fu-verify-closures-label-order-doc",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 6,
+        "age_days": 7,
         "what": "document that a DROPPED or NOT CLOSED label governs the text after it up to the next label; a row with the id before the label is not covered and a mid-table label changes every later row",
         "status": "open"
       },
