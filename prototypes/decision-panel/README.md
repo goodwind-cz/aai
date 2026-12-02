@@ -4,7 +4,18 @@ Agent nabídne dvě možnosti pro ukázkovou změnu. Můžete odpovědět v pův
 
 ## Vyzkoušení
 
-**Skutečné zadání CSV.** V Codex Desktop nebo Claude Code stačí zadat například „Přidej import objednávek z CSV. Sloupce jsou SKU a množství. U chybného množství potřebuji číslo řádku.“ Běžný příjem AAI vyhledá pravidlo pro tento importér. Pokud pravidlo najde, doplní je se zdrojem do specifikace a pokračuje v plánování. Pokud pravidlo chybí nebo si zdroje odporují, nabídne zamítnutí celé dávky nebo uložení platných řádků. Odpovědět lze přímo v chatu nebo přes lokální odkaz. Tato cesta používá běžnou relaci obou klientů. [Postup příjmu](../../.aai/INTAKE_COMMON.md)
+### Běžný příjem ve vlastním projektu
+
+V checkoutu AAI s touto změnou spusťte `node .aai/scripts/aai-sync.mjs /cesta/k/projektu --profile core`. Použijte Node.js 24 nebo Node.js 22 s vestavěným `node:sqlite`. Pro první vyzkoušení použijte samostatnou pracovní větev projektu.
+
+- **Codex Desktop:** otevřete cílový projekt a v novém chatu napište „Použij AAI intake. Přidej kontaktní formulář, který při opakovaném odeslání se stejným klíčem a obsahem vytvoří jeden záznam.“
+- **Claude Code:** spusťte `claude` v kořeni cílového projektu a zadejte stejný požadavek.
+
+Pokud projekt už stanoví chování při opakování, AAI je převezme se zdrojem. Jinak nabídne návrat k původnímu výsledku nebo oznámení, že požadavek už byl zpracován. Odpovězte jednou v původním chatu nebo přes lokální odkaz, který agent vypíše. Výběr se uloží do specifikace a úloha přejde do Plánování. Panel vyžaduje místní připojení k `127.0.0.1`; v prostředí bez něj funguje odpověď v chatu. Claude Code v režimu ručního schvalování může ještě vyžádat oprávnění k nástroji.
+
+Pro CSV zkuste „Přidej import objednávek z CSV se sloupci SKU a množství. U chybných řádků potřebuji číslo řádku.“ Pokud pravidlo chybí, volby určí, zda zamítnout celou dávku nebo zapsat platné řádky.
+
+### Původní samostatná ukázka
 
 **Codex Desktop.** V tomto projektu napište „Vyzkoušej prototyp rozhodovacího panelu podle prototypes/decision-panel/AGENTS.md“. Agent otevře otázku a pošle odkaz na panel. V chatu můžete odpovědět číslem nebo názvem volby. Pro otevření panelu potřebuje prostředí povolit naslouchání na lokální adrese. [Postup pro agenta](./AGENTS.md)
 

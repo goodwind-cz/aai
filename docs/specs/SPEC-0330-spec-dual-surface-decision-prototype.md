@@ -1,15 +1,17 @@
 ---
 id: spec-dual-surface-decision-prototype
 type: spec
-number: null
-status: implementing
+number: 330
+status: done
 mutation_gate: v1
 frozen_sha256: d6e2fcc7357685cc4f5f2a99a4446fffd85b4774811ef48fc55f1509280b460c
 ceremony_level: 2
 links:
-  requirement: docs/issues/CHANGE-DRAFT-dual-surface-decision-prototype.md
-  pr: []
-  commits: []
+  requirement: docs/issues/CHANGE-0276-dual-surface-decision-prototype.md
+  pr:
+    - TBD
+  commits:
+    - 0d1f40e6701ee4f1db91190eb399df7dbaf9739b
 ---
 
 # Continue a local agent decision from either surface

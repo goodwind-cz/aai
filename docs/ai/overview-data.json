@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-01T18:46:40.940Z",
+  "generatedAt": "2026-12-02T19:00:09.983Z",
   "project": "aai",
   "counts": {
-    "delivered": 398,
+    "delivered": 401,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -92,6 +92,45 @@
   ],
   "delivered": [
     {
+      "ref": "dual-surface-decision-prototype",
+      "title": "Continue an agent task from either decision surface",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0276-dual-surface-decision-prototype.md",
+      "closed_on": "2026-12-02",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0330-spec-dual-surface-decision-prototype.md",
+      "validation": null,
+      "review": null
+    },
+    {
+      "ref": "csv-intake-decision",
+      "title": "Resolve CSV row errors during intake",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0277-csv-intake-decision.md",
+      "closed_on": "2026-12-02",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0331-spec-csv-intake-decision.md",
+      "validation": null,
+      "review": null
+    },
+    {
+      "ref": "form-resubmission-intake",
+      "title": "Resolve repeated form submissions during intake",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0278-form-resubmission-intake.md",
+      "closed_on": "2026-12-02",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0332-spec-form-resubmission-intake.md",
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "codex-ship-operator-experience",
       "title": "Make the AAI ship and merge flow easier to operate in Codex",
       "type": "change",
@@ -128,7 +167,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-20261201T184355Z-watch-ci-pre-execution-block.md"
     },
     {
       "ref": "defer-stale-backlog-drafts",
@@ -5293,6 +5332,45 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "dual-surface-decision-prototype",
+          "title": "Continue an agent task from either decision surface",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0276-dual-surface-decision-prototype.md",
+          "closed_on": "2026-12-02",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0330-spec-dual-surface-decision-prototype.md",
+          "validation": null,
+          "review": null
+        },
+        {
+          "ref": "csv-intake-decision",
+          "title": "Resolve CSV row errors during intake",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0277-csv-intake-decision.md",
+          "closed_on": "2026-12-02",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0331-spec-csv-intake-decision.md",
+          "validation": null,
+          "review": null
+        },
+        {
+          "ref": "form-resubmission-intake",
+          "title": "Resolve repeated form submissions during intake",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0278-form-resubmission-intake.md",
+          "closed_on": "2026-12-02",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0332-spec-form-resubmission-intake.md",
+          "validation": null,
+          "review": null
+        },
+        {
           "ref": "codex-ship-operator-experience",
           "title": "Make the AAI ship and merge flow easier to operate in Codex",
           "type": "change",
@@ -5329,7 +5407,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0328-spec-watch-ci-pre-execution-block.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-20261201T184355Z-watch-ci-pre-execution-block.md"
         }
       ]
     },

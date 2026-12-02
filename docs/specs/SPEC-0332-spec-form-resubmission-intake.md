@@ -1,14 +1,16 @@
 ---
 id: spec-form-resubmission-intake
 type: spec
-number: null
-status: implementing
-frozen_sha256: 3f54b1ed591bff4da0fa31f1e703dbdf43840926cc5d84326a44585e8da9f67e
+number: 332
+status: done
+frozen_sha256: 4a07619810e13fcc53605390bbc960863744bb422f0d6cb5bc25d2a05953ad61
 ceremony_level: 2
 links:
-  requirement: docs/issues/CHANGE-DRAFT-form-resubmission-intake.md
-  pr: []
-  commits: []
+  requirement: docs/issues/CHANGE-0278-form-resubmission-intake.md
+  pr:
+    - TBD
+  commits:
+    - 0d1f40e6701ee4f1db91190eb399df7dbaf9739b
 ---
 
 # Intake decision for repeated form submissions
@@ -17,7 +19,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: docs/issues/CHANGE-DRAFT-form-resubmission-intake.md
+- Requirement: docs/issues/CHANGE-0278-form-resubmission-intake.md
 - Technology contract: docs/TECHNOLOGY.md
 
 ## Scope and decisions
@@ -47,18 +49,18 @@ Resolve project rules before opening a question. Read the applicable requirement
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---|---|---|---|---|---|
-| Spec-AC-01 | Applicable project rule resolves without a question and its source is recorded in the actual draft. | implementing | — | — | TEST-101 |
-| Spec-AC-02 | Exactly one answer from the original chat or panel joins the same normal Planning handoff. | implementing | — | — | TEST-102 and TEST-103 |
-| Spec-AC-03 | After either worker interruption, one rule persists and a competing reply cannot change it. | implementing | — | — | TEST-102 and TEST-103 |
-| Spec-AC-04 | A repeated identical submission and a changed payload keep one record. A distinct key permits a second record. | implementing | — | — | TEST-101, TEST-102 and TEST-103 |
+| Spec-AC-01 | Applicable project rule resolves without a question and its source is recorded in the actual draft. | done | [docs/ai/tdd/spec-form-resubmission-intake/full-intake.log](../ai/tdd/spec-form-resubmission-intake/full-intake.log) (direct, no RED log required) | — | TEST-101 |
+| Spec-AC-02 | Exactly one answer from the original chat or panel joins the same normal Planning handoff. | done | [docs/ai/tdd/spec-form-resubmission-intake/full-intake.log](../ai/tdd/spec-form-resubmission-intake/full-intake.log) (direct, no RED log required) | — | TEST-102 and TEST-103 |
+| Spec-AC-03 | After either worker interruption, one rule persists and a competing reply cannot change it. | done | [docs/ai/tdd/spec-form-resubmission-intake/full-intake.log](../ai/tdd/spec-form-resubmission-intake/full-intake.log) (direct, no RED log required) | — | TEST-102 and TEST-103 |
+| Spec-AC-04 | A repeated identical submission and a changed payload keep one record. A distinct key permits a second record. | done | [docs/ai/tdd/spec-form-resubmission-intake/full-intake.log](../ai/tdd/spec-form-resubmission-intake/full-intake.log) (direct, no RED log required) | — | TEST-101, TEST-102 and TEST-103 |
 
 ## Test Plan
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---|---|---|---|---|---|---|
-| TEST-101 | Spec-AC-01, Spec-AC-04 | integration | tests/skills/csv-intake-decision.test.mjs | Stored project rule resolves silently and the same ref goes to Planning. The fixture reuses the result and writes once. | direct | pending |
-| TEST-102 | Spec-AC-02, Spec-AC-03, Spec-AC-04 | integration | tests/skills/csv-intake-decision.test.mjs | Chat resolves missing policy. SIGKILL after accepting the choice and before writing the spec. The supervisor resumes. | direct | pending |
-| TEST-103 | Spec-AC-02, Spec-AC-03, Spec-AC-04 | integration | tests/skills/csv-intake-decision.test.mjs | Panel resolves missing policy. SIGKILL after spec publication and before acknowledgment. Replay preserves bytes. | direct | pending |
+| TEST-101 | Spec-AC-01, Spec-AC-04 | integration | tests/skills/csv-intake-decision.test.mjs | Stored project rule resolves silently and the same ref goes to Planning. The fixture reuses the result and writes once. | direct | green |
+| TEST-102 | Spec-AC-02, Spec-AC-03, Spec-AC-04 | integration | tests/skills/csv-intake-decision.test.mjs | Chat resolves missing policy. SIGKILL after accepting the choice and before writing the spec. The supervisor resumes. | direct | green |
+| TEST-103 | Spec-AC-02, Spec-AC-03, Spec-AC-04 | integration | tests/skills/csv-intake-decision.test.mjs | Panel resolves missing policy. SIGKILL after spec publication and before acknowledgment. Replay preserves bytes. | direct | green |
 
 ## Verification
 

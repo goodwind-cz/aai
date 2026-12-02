@@ -1,14 +1,16 @@
 ---
 id: spec-csv-intake-decision
 type: spec
-number: null
-status: implementing
-frozen_sha256: 4e5005fa85c31d8c86a56352c1c01f3dbbe03745964878ea8604d083fc858753
+number: 331
+status: done
+frozen_sha256: 8c035d88486095d82eec5b927def4a95d39fd188d6a4f104eaf0c67c7c6c39f7
 ceremony_level: 2
 links:
-  requirement: docs/issues/CHANGE-DRAFT-csv-intake-decision.md
-  pr: []
-  commits: []
+  requirement: docs/issues/CHANGE-0277-csv-intake-decision.md
+  pr:
+    - TBD
+  commits:
+    - 0d1f40e6701ee4f1db91190eb399df7dbaf9739b
 ---
 
 # Resolve CSV row errors during intake
@@ -17,7 +19,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: docs/issues/CHANGE-DRAFT-csv-intake-decision.md
+- Requirement: docs/issues/CHANGE-0277-csv-intake-decision.md
 - Technology contract: docs/TECHNOLOGY.md
 - Existing decision transport: prototypes/decision-panel/broker.mjs and its Codex and Claude adapters
 
