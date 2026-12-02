@@ -28,12 +28,11 @@ If the caller supplied a work description (in any language):
   - State your inference: "Detected type: <type> — <one-line reason>."
 
 If no description was supplied:
-  - Ask ONE question: "What type of work is this? (prd / change / issue / hotfix / techdebt / research / rfc / release) — or just describe it."
-  - Wait for the answer, then infer type.
+  - Ask for the work in one prompt. Recommend describing the goal or problem; accept a type and description if already known. Wait for the description.
 
 STEP 2 — EXECUTE INTAKE
 Load and follow the instructions in the intake prompt file for the detected type.
-Follow that prompt. Use the supported decision flow in .aai/INTAKE_COMMON.md before asking.
+Apply PROJECT RULES FIRST in .aai/INTAKE_COMMON.md. Use the selected type's checklist and its supported decision flow.
 
 STEP 2.4 — DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)
 Apply the "DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)" block from .aai/INTAKE_COMMON.md exactly.
@@ -65,10 +64,10 @@ path for the intake flow. The opt-in pre-commit hook
 safety net for any docs/ commit made outside intake. CI should gate with
 `node .aai/scripts/generate-docs-index.mjs --strict` (non-zero on violations).
 
-STEP 2.7 — CLOSING QUESTIONS (one menu, before the completion output)
-Apply the METRICS block and the IMPLEMENTATION MODE CHOICE block from
-.aai/INTAKE_COMMON.md exactly, together as ONE menu. Record the choice only if
-the user makes one, via `state.mjs set-strategy --source intake --ref <this intake's ref_id>`;
+STEP 2.7 — CLOSING QUESTIONS (optional)
+Skip by default. Only on explicit request, apply the METRICS and
+IMPLEMENTATION MODE CHOICE blocks from .aai/INTAKE_COMMON.md in ONE menu
+for the requested, unanswered fields. Record an explicit choice via `state.mjs set-strategy --source intake --ref <this intake's ref_id>`;
 otherwise do nothing (Planning decides).
 
 STEP 3 — CONFIRM ARTIFACT
@@ -83,11 +82,6 @@ Index:     docs/INDEX.md regenerated
 Next step: Run .aai/ORCHESTRATION.prompt.md to dispatch the next role.
 ---
 
-SHARED POLICY — Read .aai/INTAKE_COMMON.md and apply its five blocks (language policy, durable doc identity, post-save check, metrics question, implementation mode choice) exactly. STEP 0 above already applied that first block — this line does not repeat it (Spec-AC-25: at most one invocation instruction per intake).
-
-EFFICIENCY RULES
-- Ask only for missing high-impact fields.
-- Do not ask for information that can be inferred or defaulted.
-- Maximum 3 follow-up questions before proceeding with explicit assumptions.
+SHARED POLICY — Read .aai/INTAKE_COMMON.md and apply the shared blocks. STEP 0 already ran the check.
 
 BEGIN NOW.

@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: check project rules before asking during intake
+
+AAI checks the request and current project rules before asking. An unresolved
+decision gets one menu with a recommendation. CSV and form intake share the
+recommendation across chat and panel. Intake metrics and implementation mode
+prompts are available on request.
+
 ## [unreleased] — fix: finish cleanup after inline squash merges
 
 - Return a clean primary checkout on the merged pull request's exact source tip to its synchronized base, then compare-and-delete the local branch, including after squash merges.

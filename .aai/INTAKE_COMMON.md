@@ -1,15 +1,15 @@
 # Shared intake policy blocks (CHANGE-0011)
 
 Applies to every `.aai/INTAKE_*.prompt.md` intake assistant. Each intake prompt
-references this file with a single SHARED POLICY line; apply the five
-universal blocks below exactly as written, plus the SECRETS PREFLIGHT block
+references this file with a single SHARED POLICY line. Apply these blocks
+and the SECRETS PREFLIGHT block
 where the dispatching prompt names it.
 
 ## STALENESS PREFLIGHT (before the first question)
 Before asking the first question, run once:
   node .aai/scripts/intake-staleness-check.mjs
-If stdout is non-empty, relay it to the user verbatim; proceed to the first
-question in EVERY case, including a non-empty warning. Never run `git pull`,
+If stdout is non-empty, relay it to the user verbatim. Proceed with intake in
+EVERY case, including a non-empty warning. Never run `git pull`,
 `git submodule update`, or any other repair on the author's behalf. If the
 script or `node` is unavailable (older AAI layer), skip silently and continue.
 
@@ -68,22 +68,47 @@ If either check fails, fix the frontmatter or the FILENAME per the table above
 and re-run until both pass. Do not report the artifact as saved while a check
 fails. If the script does not exist (older AAI layer), note that and continue.
 
+## PROJECT RULES FIRST (before any intake question)
+
+Treat the type checklist as information to capture. Read the request, relevant
+repository instructions and current requirements, specs or decisions for the
+affected area. Check the owning code and focused tests when written policy
+leaves behavior unclear. One current, applicable source suffices. Exclude
+examples, unrelated components and superseded policy. Record the rule and
+source path and line in the intake. An explicit requested change to an existing
+rule is the desired behavior; record the current rule as context.
+
+Ask only when choosing differently changes behavior, scope, data integrity, or
+safe execution and the evidence leaves that decision missing or contradictory.
+Record reasonable, reversible assumptions and proceed silently for the rest.
+For a blocking decision, send one menu in the user's language with two or three
+viable options, the recommendation first with its reason and the effects of
+each choice. Cite conflicting sources. State the decision once in Notes and
+continue with the same intake. If other independent blockers remain, preserve
+them as open for Planning or the appropriate HITL gate. Never infer approval.
+For the supported decisions below, use their existing chat and panel flow.
+
 ## Supported intake decisions (feature or change)
 
-Inspect the request and applicable project specs, requirements, code and tests. One unambiguous source suffices. Exclude unrelated features, examples and superseded policy. Save and validate the usual CHANGE or PRD. Cite an explicit user rule from the saved intake.
+Apply PROJECT RULES FIRST, then save and validate the usual CHANGE or PRD.
+When the request already makes the choice, record it as desired behavior in
+the intake and use ordinary Planning. Run the resolver below only when the
+choice still needs to be established from project rules or the operator.
 
 - CSV row errors: use `intake-csv.mjs`, choices `atomic` or `partial`.
 - Repeated form submissions with the same key and payload: use `intake-form.mjs`, choices `reuse` (original result) or `reject` (already processed). Both write only once.
 
 Run `node .aai/scripts/<script> run --intake <path> --session <id>` from the project root using the saved path and native session ID (Codex: `CODEX_THREAD_ID`), or retain one opaque ID with this intake in this chat. Add a separate `--evidence <choice>:<path>:<line>` argument for each applicable source. Pass paths as data.
 
-Keep this conversation active with a yielding command in Codex or a background Bash task in Claude Code. On `waiting:true`, send a numbered menu as ordinary chat text with the recommended choice, alternative, conflicting citations and available panel link. Blocking question tools prevent panel wake-up. For a chat reply run the same script with `answer --intake <path> --session <same-id> --choice <id>`. The panel wakes the running task. Honor the saved winner. After command loss, rerun the original arguments before asking.
+Keep this conversation active with a yielding command in Codex or a background Bash task in Claude Code. On `waiting:true`, send one numbered menu as ordinary chat text. Use the receipt's `prompt` and `choices` (translate labels when needed, keep IDs), mark the option with `recommended:true`, and include the conflicting citations and available panel link. Blocking question tools prevent panel wake-up. For a chat reply run the same script with `answer --intake <path> --session <same-id> --choice <id>`. The panel wakes the running task. Honor the saved winner. After command loss, rerun the original arguments before asking.
 
-On `next:planning`, skip closing menus. Resume a bound work item at its saved phase. For a fresh item use ordinary state preflight, then `.aai/scripts/state.mjs set-focus --type intake_change|intake_prd --ref <ref> --path <intake> --spec-path <spec>` with the actual intake type and `state.mjs set-phase --ref <ref> --phase planning --status in_progress --spec-path <spec>`. Run `orchestration-dispatch.mjs --confirm` and execute its dispatch here. Preserve the linked rule. Report a frozen or edited spec conflict.
+On `next:planning`, handle any explicitly requested closing choices before dispatch. Resume a bound work item at its saved phase. For a fresh item use ordinary state preflight, then `.aai/scripts/state.mjs set-focus --type intake_change|intake_prd --ref <ref> --path <intake> --spec-path <spec>` with the actual intake type and `state.mjs set-phase --ref <ref> --phase planning --status in_progress --spec-path <spec>`. Run `orchestration-dispatch.mjs --confirm` and execute its dispatch here. Preserve the linked rule. Report a frozen or edited spec conflict.
 
 ## METRICS (after saving the document)
-Ask only in the closing menu, in ONE menu together with the IMPLEMENTATION MODE CHOICE,
-after the save and before the completion output. Use the harness
+When the user explicitly requests these prompts, ask only for the requested,
+unanswered fields in ONE menu together with the IMPLEMENTATION MODE CHOICE,
+after the save and before the completion output. Skip both by default and
+record any explicit values already supplied. Use the harness
 structured-question facility (Claude Code AskUserQuestion, Codex
 request_user_input, the Gemini equivalent), else a numbered text menu.
 An autopilot caller (/aai-ship) skips the whole menu and records its own defaults.
@@ -99,8 +124,9 @@ If the user picks a number N, append or update in docs/ai/STATE.yaml:
 If the user skips (or replies empty) or ref_id is not yet known, leave intake: null.
 
 ## IMPLEMENTATION MODE CHOICE (end of intake, spec-implementation-mode-choice)
-After the artifact is saved (the LAST step of intake), in the same menu as the METRICS question, PRESENT the user a 4-way
-implementation-mode choice WITH a recommendation, in their language:
+If the user explicitly asks for a choice, after the artifact is saved and in
+the same menu as the METRICS question when both were requested, offer a 4-way
+implementation-mode choice with a recommendation, in their language:
 1. Let Planning decide — the DEFAULT, listed FIRST; record nothing. ALWAYS an
    explicit numbered option (never rely on detecting silence/enter); an empty
    or ambiguous reply is treated as option 1.

@@ -867,6 +867,9 @@ suites:
     globs:
       - .aai/scripts/intake-csv.mjs
       - .aai/scripts/intake-form.mjs
+      - .aai/scripts/lib/csv-broker.mjs
+      - .aai/scripts/lib/csv-panel.html
+      - .aai/scripts/lib/csv-spec.mjs
       - .aai/scripts/intake-crash-check.mjs
       - tests/skills/csv-intake-decision.test.mjs
       - tests/skills/intake-crash-check.test.mjs

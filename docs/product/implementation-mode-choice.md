@@ -32,17 +32,14 @@ planner decides exactly as before.
 
 ## How to use it
 
-- Intake ends with ONE closing menu, shown before it reports the intake as
-  complete: how many minutes you spent (Skip / 15 / 30 / another number)
-  and how to implement (the options above, recommendation first). The agent
-  uses its harness's question tool when there is one (Claude Code
-  AskUserQuestion, Codex request_user_input, the Gemini equivalent) and a
-  numbered text menu otherwise (within the tool's option cap: default first, any dropped choice named in the question and answered through its own Other); an empty answer keeps the defaults (minutes
-  not recorded, Planning decides). `/aai-ship` skips the menu and records its
-  autopilot defaults.
-- Answer the menu's implementation question ("Jak implementovat?") — or just say it
-  up front in the intake text ("bez TDD, jen cílené testy"). Your words are
-  recorded as the rationale.
+- State your preferred implementation mode or the time spent in the intake
+  request to record it. For example, “bez TDD, jen cílené testy” records the
+  direct mode using your words as the rationale.
+- Ask for the closing menu if you want to choose during intake. It includes
+  the requested fields in one menu before intake completes. Codex, Claude Code,
+  and Gemini use their built-in question tool when available, with a numbered
+  text menu as the fallback. Planning handles the implementation mode when
+  you leave it open.
 - Change your mind later: Planning respects a recorded intake choice and will
   not override it without telling you.
 - The chosen lane is visible in `docs/ai/STATE.yaml`

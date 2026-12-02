@@ -21,8 +21,7 @@ remote, using a real `git fetch` rather than trusting a possibly-stale local
 cache. If anything is behind, you see one named line per stale ref (which
 branch or submodule, and by how many commits) before the first question is
 asked. If nothing is behind — the common case — you see nothing at all: no
-extra noise on a clean run. Either way, intake always proceeds to its first
-question; this is a heads-up, never a gate. You decide whether to pull first
+extra noise on a clean run. Either way, intake proceeds to check the request and project rules. You decide whether to pull first
 or keep going.
 
 ## How to use it

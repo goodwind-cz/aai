@@ -79,8 +79,10 @@ function checkBinding(binding) {
 
 // Discovery reads project policy prose only: unfrozen specs, fixture examples,
 // generated workflow reports, exports, and this intake cannot define policy.
+const SHARED_POLICY_DOCUMENTS = ['AGENTS.md', 'README.md', 'REQUIREMENTS.md', 'docs/CONSTITUTION.md'];
+
 function policyDocument(rel) {
-  return /^(?:README|REQUIREMENTS)\.md$/i.test(rel)
+  return SHARED_POLICY_DOCUMENTS.includes(rel)
     || /^docs\/specs\/SPEC-(?:\d+|DRAFT)-[^/]+\.md$/.test(rel)
     || /^docs\/(?:requirements|canonical|product|decisions)\/(?!.*(?:^|\/)(?:_archive|archive|examples?|fixtures?|tests?)(?:\/|\.)).*\.md$/i.test(rel);
 }
@@ -132,7 +134,7 @@ function policyApplicability(binding) {
     // project README may also name different importers in individual rules.
     const prefix = line.match(/^\s*(?:[-*]\s+)?([^.!?:]+?)\s+CSV\s+import(?:s|er)?\b/i)?.[1];
     const qualifier = line.match(/\bCSV\s+imports?\s+(?:for|of)\s+(.+?)\s+(?:must|shall|should|is|are|reject|skip|accept|import)\b/i)?.[1];
-    return (intakeRaw.includes(rel) || matches(rel.replace(/\.md$/, '')))
+    return (SHARED_POLICY_DOCUMENTS.includes(rel) || intakeRaw.includes(rel) || matches(rel.replace(/\.md$/, '')))
       && headings.every(matches) && matches(prefix || '') && matches(qualifier || '');
   };
 }
@@ -208,8 +210,12 @@ function discover(binding) {
     }
   }
   for (const dir of ['docs/requirements', 'docs/specs', 'docs/canonical', 'docs/product', 'docs/decisions']) visit(dir);
-  for (const rel of ['README.md', 'REQUIREMENTS.md']) if (fs.existsSync(rel)) found.push(rel);
+  for (const rel of SHARED_POLICY_DOCUMENTS) {
+    if (fs.lstatSync(rel, { throwIfNoEntry: false })?.isFile()) found.push(rel);
+  }
   const rules = [];
+  const nonCurrentSection = /^(?:examples?|fixtures?|alternatives?|proposals?|(?:historical|previous|former|legacy|deprecated|obsolete|superseded|retired) (?:behavior|rules?|policy|notes))(?:\s*[:–—].*)?$/i;
+  const nonCurrentLine = /^\s*(?:[-*]\s+)?(?:historically|previously|formerly)\b/i;
   for (const rel of found) {
     if (rel === binding.spec) continue;
     const doc = source(rel, binding);
@@ -227,6 +233,7 @@ function discover(binding) {
         continue;
       }
       if (!form && (/\bexport(?:s|er|ing)?\b/i.test(line) || headings.some(h => /\bexport(?:s|er|ing)?\b/i.test(h) && !/\bimport(?:s|er|ing)?\b/i.test(h)))) continue;
+      if (headings.some(h => nonCurrentSection.test(h.trim())) || nonCurrentLine.test(line)) continue;
       if (!applicable(rel, headings, line)) continue;
       const choice = recognize(line, `${rel} ${headings.join(' ')}`);
       if (choice) {

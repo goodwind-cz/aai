@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-02T23:01:57.910Z",
+  "generatedAt": "2026-12-03T00:10:16.442Z",
   "project": "aai",
   "counts": {
-    "delivered": 404,
+    "delivered": 405,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -157,6 +157,19 @@
       "review": "docs/ai/reviews/REVIEW-intake-crash-check.md"
     },
     {
+      "ref": "intake-project-rules",
+      "title": "Check project rules before asking during intake",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0280-intake-project-rules.md",
+      "closed_on": "2026-12-02",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0335-spec-intake-project-rules.md",
+      "validation": null,
+      "review": "docs/ai/reviews/REVIEW-intake-project-rules.md"
+    },
+    {
       "ref": "merge-cleanup-inline-squash",
       "title": "Finish merge cleanup for inline squash merges",
       "type": "issue",
@@ -167,7 +180,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0334-spec-merge-cleanup-inline-squash.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-20261202T225108Z-merge-cleanup-inline-squash.md"
+      "review": "docs/ai/reviews/review-20261202T233402Z-merge-cleanup-inline-squash-post-open.md"
     },
     {
       "ref": "codex-ship-operator-experience",
@@ -5436,6 +5449,19 @@
           "review": "docs/ai/reviews/REVIEW-intake-crash-check.md"
         },
         {
+          "ref": "intake-project-rules",
+          "title": "Check project rules before asking during intake",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0280-intake-project-rules.md",
+          "closed_on": "2026-12-02",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0335-spec-intake-project-rules.md",
+          "validation": null,
+          "review": "docs/ai/reviews/REVIEW-intake-project-rules.md"
+        },
+        {
           "ref": "merge-cleanup-inline-squash",
           "title": "Finish merge cleanup for inline squash merges",
           "type": "issue",
@@ -5446,7 +5472,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0334-spec-merge-cleanup-inline-squash.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-20261202T225108Z-merge-cleanup-inline-squash.md"
+          "review": "docs/ai/reviews/review-20261202T233402Z-merge-cleanup-inline-squash-post-open.md"
         },
         {
           "ref": "codex-ship-operator-experience",

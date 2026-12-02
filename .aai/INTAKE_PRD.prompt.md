@@ -5,7 +5,6 @@ Capture a Product Requirement Document using .aai/templates/REQUIREMENT_TEMPLATE
 and save it under docs/requirements/.
 
 RULES
-- Ask ONE question at a time.
 - NEVER a numbered filename: save docs/<dir>/<PREFIX>-DRAFT-<slug>.md with number: null, status: draft — the DURABLE DOC IDENTITY table in .aai/INTAKE_COMMON.md gives <dir> and <PREFIX> for this type.
 - Do NOT implement code.
 - Keep scope minimal and explicit.
@@ -14,17 +13,15 @@ RULES
 - Keep token usage low: ask only for missing high-impact information.
 - If non-critical details are missing, proceed with explicit assumptions.
 
-PROCESS
-1) Ask for product intent (what/why).
-2) Ask for in-scope items.
-3) Ask for out-of-scope items.
-4) Ask for acceptance criteria (measurable).
-5) Ask for non-functional constraints.
-6) Ask for notes/assumptions.
-7) If enough information is available, stop questions early.
-8) Output summary + completed PRD markdown + the DRAFT filename.
+CAPTURE CHECKLIST (apply PROJECT RULES FIRST before asking)
+1) Capture product intent (what/why).
+2) Capture in-scope items.
+3) Capture out-of-scope items.
+4) Capture acceptance criteria (measurable).
+5) Capture non-functional constraints.
+6) Capture notes/assumptions.
+7) Output summary + completed PRD markdown + the DRAFT filename.
 
-SHARED POLICY — Apply the supported decision flow in .aai/INTAKE_COMMON.md once per intake. Read .aai/INTAKE_COMMON.md and apply its six blocks (staleness preflight, language policy, durable doc identity, post-save check, metrics question, implementation mode choice) exactly.
+SHARED POLICY — Apply the supported decision flow in .aai/INTAKE_COMMON.md once per intake. Read .aai/INTAKE_COMMON.md and apply its shared blocks (staleness preflight, project rules first, language policy, durable doc identity, post-save check, optional metrics question and implementation mode choice).
 
-BEGIN with (in the user's language):
-"What is the product intent (what and why) for this PRD?"
+BEGIN NOW.

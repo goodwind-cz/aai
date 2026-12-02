@@ -2857,6 +2857,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Intake decisions from project rules
+
+Start an AAI intake with the goal or problem. AAI checks your request against the rules for the affected component. It uses applicable project instructions and current requirements, specs or decisions, and checks focused code and tests when the rule is unclear. One current source is enough. The intake records the rule and its source.
+
+[Product doc](product/intake-project-rules.md) · [Spec](specs/SPEC-0335-spec-intake-project-rules.md)
+
 ### Doc-number reservation on Azure Repos
 
 Projects hosted on Azure Repos can number their documents again. The allocator reserves each display number in `origin` before it renames a draft, and until now it always did that with an atomic push, which Azure Repos does not support: every doc stayed provisional and the merge guard blocked the pull request. When the project's platform is Azure, the allocator now reserves with plain create-only pushes, one per reserved ref, so two clones still cannot take the same number. A refusal for any other reason now shows the remote's own message instead of the git-lfs advisory that used to appear first.
@@ -3057,7 +3063,7 @@ Deferred work used to disappear. When a review found something real but the ride
 
 ### Stale-checkout warning before intake
 
-Before any AAI intake (change, bug, RFC, hotfix, techdebt, research, PRD, or release) asks its first question, the factory now checks — read-only — whether the checkout you're drafting against is behind. It compares your current branch against its upstream and every initialized submodule against its own remote, using a real `git fetch` rather than trusting a possibly-stale local cache. If anything is behind, you see one named line per stale ref (which branch or submodule, and by how many commits) before the first question is asked. If nothing is behind — the common case — you see nothing at all: no extra noise on a clean run. Either way, intake always proceeds to its first question; this is a heads-up, never a gate. You decide whether to pull first or keep going.
+Before any AAI intake (change, bug, RFC, hotfix, techdebt, research, PRD, or release) asks its first question, the factory now checks — read-only — whether the checkout you're drafting against is behind. It compares your current branch against its upstream and every initialized submodule against its own remote, using a real `git fetch` rather than trusting a possibly-stale local cache. If anything is behind, you see one named line per stale ref (which branch or submodule, and by how many commits) before the first question is asked. If nothing is behind — the common case — you see nothing at all: no extra noise on a clean run. Either way, intake proceeds to check the request and project rules. You decide whether to pull first or keep going.
 
 [Product doc](product/intake-staleness-preflight-warning.md) · [Spec](specs/SPEC-0158-spec-intake-staleness-preflight-warning.md)
 
