@@ -1,0 +1,49 @@
+name: CI portable documentation checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ci-portable-docs.yml'
+      - '.aai/scripts/release-dry-run.mjs'
+      - '.aai/scripts/lib/release-rollup.mjs'
+      - 'tests/skills/lib/rolled-docs.test.mjs'
+      - 'tests/skills/test-aai-rolled-docs.sh'
+      - 'tests/skills/test-aai-merge-cleanup.sh'
+      - 'tests/skills/test-aai-metrics.sh'
+      - 'tests/skills/test-aai-recheck.sh'
+      - 'tests/skills/lib/recheck.test.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  rolled-docs:
+    name: Rolled documentation (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: macos-latest
+            platform: darwin
+          - os: windows-latest
+            platform: win32
+    env:
+      AAI_ROLLED_DOCS_EXPECT_PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - if: runner.os != 'Windows'
+        name: Run the release-reader contract
+        run: bash .aai/scripts/aai-run-tests.sh node --test tests/skills/lib/rolled-docs.test.mjs
+      - if: runner.os == 'Windows'
+        name: Run the release-reader contract with native Node
+        shell: powershell
+        run: powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1 env AAI_ROLLED_DOCS_EXPECT_PLATFORM=win32 node --test tests/skills/lib/rolled-docs.test.mjs

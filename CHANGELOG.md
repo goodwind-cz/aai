@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — perf: shorten AAI verification on the CI critical path
+
+Release rehearsal checks the affected documentation in one small reader.
+Recent test timings improve how the full suite is distributed across runners.
+The documentation contract has a focused Linux, macOS and Windows check.
+
 ## [unreleased] — feat: select specification tests by risk
 
 Planning picks representative invalid and boundary inputs and reuses relevant

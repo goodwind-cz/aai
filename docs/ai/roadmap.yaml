@@ -200,6 +200,8 @@ pairs:
     status: done
   - capability: risk-based-test-plan
     status: done
+  - capability: ci-critical-path
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

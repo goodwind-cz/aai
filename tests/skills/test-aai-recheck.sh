@@ -40,13 +40,11 @@ check_deps() {
   command -v git >/dev/null 2>&1 || log_skip "git not found"
 }
 
-# run_recheck_node_tests <TEST id>: the node:test cases whose name starts with the
-# id must pass, and zero passing tests is a failure (a missing id is RED, never
-# vacuously green).
+# run_recheck_node_tests <TEST id> [file]: the named case must pass.
 run_recheck_node_tests() {
-  local id="$1" out rc=0
-  [[ -f "$RECHECK_NODE_TEST" ]] || log_fail "$id: tests/skills/lib/recheck.test.mjs does not exist"
-  out="$(node --test --test-name-pattern "$id" "$RECHECK_NODE_TEST" 2>&1)" || rc=$?
+  local id="$1" file="${2:-$RECHECK_NODE_TEST}" out rc=0
+  [[ -f "$file" ]] || log_fail "$id: $file does not exist"
+  out="$(node --test --test-name-pattern "$id" "$file" 2>&1)" || rc=$?
   if [[ "$rc" != 0 ]]; then
     printf '%s\n' "$out" >&2
     log_fail "$id: node --test exited $rc"
@@ -388,8 +386,7 @@ test_2818_comments_state_comparison() {
 }
 
 test_2819_docs_state_comparison() {
-  run_recheck_node_tests TEST-2819
-  log_pass "TEST-2819: protocol, workflow and changelog name check_binding and bind-check and carry one Residual: line"
+  run_recheck_node_tests TEST-2819 "$SCRIPT_DIR/lib/rolled-docs.test.mjs"
 }
 
 test_2822_profiles_classified() {
@@ -433,8 +430,7 @@ test_2820_default_on() {
 }
 
 test_2821_default_on_docs() {
-  run_recheck_node_tests TEST-2821
-  log_pass "TEST-2821: the docs state the default as on with AAI_RECHECK_MODE=full as the opt-out"
+  run_recheck_node_tests TEST-2821 "$SCRIPT_DIR/lib/rolled-docs.test.mjs"
 }
 
 test_2833_focus_alternation_sticky() {
@@ -541,7 +537,6 @@ main() {
   test_2816_end_to_end_binding
   test_2817_escalation_knows_mode
   test_2818_comments_state_comparison
-  test_2819_docs_state_comparison
   test_2822_profiles_classified
   test_2823_suite_map_selects
   test_2825_rfc_phase4_row
@@ -557,11 +552,19 @@ main() {
   test_2838_unparsable_item_kept
   test_2839_duplicate_items_merged
   test_2820_default_on
-  test_2821_default_on_docs
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
-  if [[ $# -ge 1 ]]; then check_deps; "$1"; else main; fi
+  if [[ $# -eq 0 ]]; then
+    main
+  else
+    check_deps
+    case "$1" in
+      TEST-2819|test_2819_docs_state_comparison) test_2819_docs_state_comparison ;;
+      TEST-2821|test_2821_default_on_docs) test_2821_default_on_docs ;;
+      *) "$1" ;;
+    esac
+  fi
 fi

@@ -4434,20 +4434,6 @@ NODE
   log_pass "The reconstructed line matches the D8 table and holds runs no other line holds (TEST-3726)"
 }
 
-test_3727_changelog_and_product_doc_describe_the_continuation() {
-  log_info "Test: CHANGELOG holds one fix heading for the reopened-ride flush and telemetry.md describes it (TEST-3727, Spec-AC-06)..."
-  local cl="$PROJECT_ROOT/CHANGELOG.md" doc="$PROJECT_ROOT/docs/product/telemetry.md"
-  [[ -f "$cl" && -f "$doc" ]] || log_fail "TEST-3727: CHANGELOG.md or docs/product/telemetry.md missing"
-  local n
-  n=$(LC_ALL=C awk '/^## \[(unreleased|v[0-9]{4}\.[0-9]{2}\.[0-9]{2})\] \xe2\x80\x94 fix: a flush after a reopen/ { c++ } END { print c + 0 }' "$cl")
-  [[ "$n" == "1" ]] || log_fail "TEST-3727: CHANGELOG.md has $n headings for the reopened-ride flush fix, expected exactly 1"
-  local needle
-  for needle in "flush_segment" "continuation" "kept in STATE" "reconstructed"; do
-    /usr/bin/grep -qF -- "$needle" "$doc" || log_fail "TEST-3727: docs/product/telemetry.md does not mention: $needle"
-  done
-  log_pass "CHANGELOG has one fix heading and telemetry.md describes the continuation line (TEST-3727)"
-}
-
 test_3731_report_folds_a_reopened_ride_into_one_row() {
   log_info "Test: metrics-report presents a two-segment ref and a lone segment-2 ref as ONE row each with summed totals (TEST-3731, Spec-AC-07)..."
   local d="$TEST_DIR/t3731"; mkdir -p "$d"
@@ -4920,20 +4906,6 @@ NODE
   log_pass "the ledger keeps its pre-ride prefix and holds 65 recovered lines / 280 runs, none duplicated (TEST-3749)"
 }
 
-test_3750_changelog_and_product_doc_describe_the_recovery() {
-  log_info "Test: CHANGELOG holds one fix heading for the archived-runs recovery and telemetry.md describes it (TEST-3750, Spec-AC-13)..."
-  local cl="$PROJECT_ROOT/CHANGELOG.md" doc="$PROJECT_ROOT/docs/product/telemetry.md"
-  [[ -f "$cl" && -f "$doc" ]] || log_fail "TEST-3750: CHANGELOG.md or docs/product/telemetry.md missing"
-  local n
-  n=$(LC_ALL=C awk '/^## \[(unreleased|v[0-9]{4}\.[0-9]{2}\.[0-9]{2})\] \xe2\x80\x94 fix: role runs held only by archived STATE copies/ { c++ } END { print c + 0 }' "$cl")
-  [[ "$n" == "1" ]] || log_fail "TEST-3750: CHANGELOG.md has $n headings for the archived-runs recovery fix, expected exactly 1"
-  local needle
-  for needle in "--recover-archives" "never a PASS" "started_utc" "reconstructed"; do
-    /usr/bin/grep -qF -- "$needle" "$doc" || log_fail "TEST-3750: docs/product/telemetry.md does not mention: $needle"
-  done
-  log_pass "CHANGELOG has one fix heading and telemetry.md describes the recovery (TEST-3750)"
-}
-
 # --- archive-ledger-check (TEST-3751..3752, TEST-3758, Spec-AC-01, -02, -08) ----------
 
 # mk_ending_fixture <name> — a ride STATE focused on ENDF with two runs; the
@@ -5020,18 +4992,6 @@ NODE
   cmp -s "$d/ledger.mid" "$d/docs/ai/METRICS.jsonl" || log_fail "TEST-3752: second run must append nothing"
   grep -qF "recovered=0" "$OUT" || log_fail "TEST-3752: second run summary must say recovered=0: $(cat "$OUT")"
   log_pass "--include-focus dry run is read-only and exact; a second run is a no-op (TEST-3752)"
-}
-
-test_3758_changelog_and_product_doc_describe_the_archive_step() {
-  log_info "Test: CHANGELOG holds one fix heading for the archive step and telemetry.md describes it (TEST-3758, Spec-AC-08)..."
-  local cl="$PROJECT_ROOT/CHANGELOG.md" doc="$PROJECT_ROOT/docs/product/telemetry.md" n needle
-  [[ -f "$cl" && -f "$doc" ]] || log_fail "TEST-3758: CHANGELOG.md or docs/product/telemetry.md missing"
-  n=$(LC_ALL=C awk '/^## \[(unreleased|v[0-9]{4}\.[0-9]{2}\.[0-9]{2})\] \xe2\x80\x94 fix: archiving a ride.s STATE copy/ { c++ } END { print c + 0 }' "$cl")
-  [[ "$n" == "1" ]] || log_fail "TEST-3758: CHANGELOG.md has $n headings for the archive-step fix, expected exactly 1"
-  for needle in "--include-focus" "merge-cleanup" "ledger_runs_unchecked"; do
-    /usr/bin/grep -qF -- "$needle" "$doc" || log_fail "TEST-3758: docs/product/telemetry.md does not mention: $needle"
-  done
-  log_pass "CHANGELOG has one fix heading and telemetry.md describes the archive step (TEST-3758)"
 }
 
 main() {
@@ -5137,7 +5097,6 @@ main() {
   test_3722_refused_continuation_stays_in_state
   test_3723_crash_resume_equals_clean_flush
   test_3726_incident_runs_are_reconstructed_in_the_ledger
-  test_3727_changelog_and_product_doc_describe_the_continuation
   test_3731_report_folds_a_reopened_ride_into_one_row
   test_3734_recovery_appends_one_line_per_ref
   test_3735_continuation_segment_and_date
@@ -5147,10 +5106,8 @@ main() {
   test_3739_focus_walk_defaults_and_usage_refusals
   test_3740_recovery_then_flush_then_pr_gate
   test_3749_real_ledger_holds_the_recovered_lines
-  test_3750_changelog_and_product_doc_describe_the_recovery
   test_3751_include_focus_recovers_the_ending_ride
   test_3752_include_focus_dry_run_and_second_run
-  test_3758_changelog_and_product_doc_describe_the_archive_step
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
