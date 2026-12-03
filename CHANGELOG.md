@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: select specification tests by risk
+
+Planning picks representative invalid and boundary inputs and reuses relevant
+coverage. Validation checks the observable result and stored state. The CSV
+and form examples exercise the selected cases and their data effects.
+
 ## [unreleased] — feat: check project rules before asking during intake
 
 AAI checks the request and current project rules before asking. An unresolved

@@ -2863,6 +2863,12 @@ Start an AAI intake with the goal or problem. AAI checks your request against th
 
 [Product doc](product/intake-project-rules.md) · [Spec](specs/SPEC-0335-spec-intake-project-rules.md)
 
+### Select tests by risk
+
+Planning chooses cases for rules that can fail in meaningfully different ways. The Test Plan names a representative input, the failure it detects, and the observable response or state. Existing assertions can cover these cases. Validation checks the plan against the affected rules and confirms that the selected tests observe the intended effects.
+
+[Product doc](product/risk-based-test-plan.md) · [Spec](specs/SPEC-0336-spec-risk-based-test-plan.md)
+
 ### Doc-number reservation on Azure Repos
 
 Projects hosted on Azure Repos can number their documents again. The allocator reserves each display number in `origin` before it renames a draft, and until now it always did that with an atomic push, which Azure Repos does not support: every doc stayed provisional and the merge guard blocked the pull request. When the project's platform is Azure, the allocator now reserves with plain create-only pushes, one per reserved ref, so two clones still cannot take the same number. A refusal for any other reason now shows the remote's own message instead of the git-lfs advisory that used to appear first.

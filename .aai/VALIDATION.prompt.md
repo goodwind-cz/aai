@@ -237,6 +237,11 @@ PROCESS
       executed (real produce-then-assert across the boundary, not two mocked unit
       tests). A seam with no crossing test that ran is a coverage gap → FAIL,
       unless the spec records it as an explicitly accepted residual risk.
+      Check the plan against the affected rules and failure effects. Run a
+      representative check for each material invalid or boundary outcome,
+      including stored state when a write can be lost, duplicated, or corrupted.
+      Reuse an executed assertion for the same input class and effect. Record
+      any material gap and apply the existing residual-risk rule above.
    g) RED-proof check (anti-tautology) — see STRATEGY-CONDITIONAL EVIDENCE above:
       this obligation applies in full to `tdd`/`hybrid`; `direct` needs
       targeted-test exit codes (no RED-proof) and `untested` needs the declared
