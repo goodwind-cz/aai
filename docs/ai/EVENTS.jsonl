@@ -4965,3 +4965,12 @@
 {"v":1,"ts":"2026-12-03T16:34:04Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"aai-update-ignored-changes","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-03T16:34:04Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-aai-update-ignored-changes","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-03T16:34:04Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-aai-update-ignored-changes","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-03T19:19:14Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-workflow-progress","payload":{"role":"validation","head":"68ac6d6e69b42751b4d794cb3a03397c35966fa1","seen":"run_at:2026-12-03T19:11:32Z"}}
+{"v":1,"ts":"2026-12-03T19:52:36Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-workflow-progress","payload":{"head":"fcdd1fd5bccdcd5de51a794ba02cfbee89f167c5","rc":0,"run_id":"github-actions-47185089989-attempt-2"}}
+{"v":1,"ts":"2026-12-03T19:53:06Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-workflow-progress","payload":{"role":"validation","head":"68ac6d6e69b42751b4d794cb3a03397c35966fa1","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-03T19:53:07Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-workflow-progress","payload":{"role":"code_review","head":"0cccae21a5cc173b43bf14d0eb2359a3f45dd2df","seen":"reports:5"}}
+{"v":1,"ts":"2026-12-03T19:53:07Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-workflow-progress","payload":{"status":"pass","hash":"02913aa1999f7e3d54a0c36247e726420a57c63b6ccba6ce93d7b6c6cb4f8a00"}}
+{"v":1,"ts":"2026-12-03T19:58:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-workflow-progress","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-03T19:58:12Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"live-workflow-progress","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-03T19:58:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-workflow-progress","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-03T19:58:12Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-workflow-progress","payload":{"validation":"pass","code_review":"pass"}}

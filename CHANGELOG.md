@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: show workflow progress in the AAI panels
+
+The local live panel shows the focused work item, reached steps and recorded
+check results. It shows running when a recent role signal matches the current
+phase. CSV and form decision panels show when a choice or specification write
+is pending and when the write completes.
+
 ## [unreleased] — fix: show ignored files changed by aai-update
 
 - Report added, modified, and removed files under `.aai/` even when Git

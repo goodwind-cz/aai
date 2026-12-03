@@ -684,7 +684,7 @@ function topScalar(lines, key) {
 }
 
 // Parse active_work_items into [{ ref_id, status, phase, spec_path, primary_path }].
-function parseWorkItems(lines) {
+export function parseWorkItems(lines) {
   const b = findBlock(lines, 'active_work_items');
   if (!b) return null;
   const items = [];

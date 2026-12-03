@@ -9,6 +9,7 @@
   h1 { font-size: 1.7rem; }
   button { font: inherit; margin: .4rem .8rem .4rem 0; padding: .8rem 1rem; cursor: pointer; }
   #options { display: grid; gap: .6rem; }
+  #options[hidden] { display: none; }
   button { margin: 0; text-align: left; border: 1px solid GrayText; border-radius: .45rem; }
   button small { display: block; font-size: .85em; }
   button:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; }
@@ -20,11 +21,12 @@
   <h1>Rozhodnutí pro agenta</h1>
   <p id="question">Načítání otázky…</p>
   <p id="conflict" hidden></p>
-  <div id="options" role="group" aria-label="Možnosti rozhodnutí">
+  <div id="options" hidden role="group" aria-label="Možnosti rozhodnutí">
     <button type="button" data-choice="atomic" disabled><span></span> <small></small></button>
     <button type="button" data-choice="partial" disabled><span></span> <small></small></button>
   </div>
   <p id="result" role="status" aria-live="polite">Odpovědět můžete také v původním chatu.</p>
+  <p id="progress" hidden role="status" aria-live="polite">Průběh: vyhledávání projektových pravidel…</p>
   <details><summary>Podrobnosti úlohy</summary><p id="binding"></p></details>
 </main>
 <script nonce="__NONCE__">
@@ -34,8 +36,13 @@
   const buttons = [...document.querySelectorAll('button[data-choice]')];
   let busy = false;
   let accepted = false;
+  let applied = false;
   function render(value) {
-    if (accepted && !value.choice) return;
+    if (applied || (accepted && !value.choice)) return;
+    const ready = value.ready !== false;
+    document.querySelector('#options').hidden = !ready || !value.active || Boolean(value.choice);
+    document.querySelector('#progress').hidden = !value.intake;
+    document.querySelector('#progress').textContent = value.choice ? (value.effects ? 'Průběh: zápis specifikace dokončen.' : 'Průběh: odpověď přijata · zápis specifikace čeká.') : !value.active ? 'Průběh: historická otázka · neaktivní.' : ready ? 'Průběh: čekání na rozhodnutí.' : 'Průběh: vyhledávání projektových pravidel…';
     question.textContent = value.prompt;
     if (value.intake) {
       const title = value.kind === 'form' ? 'Opakované odeslání' : 'Import CSV';
@@ -53,16 +60,17 @@
       conflict.hidden = false;
     } else conflict.hidden = true;
     binding.textContent = `Úloha: ${value.intake || value.session} · Otázka: ${value.question}`;
-    buttons.forEach(button => { button.disabled = busy || Boolean(value.choice) || !value.active; });
+    buttons.forEach(button => { button.disabled = busy || Boolean(value.choice) || !value.active || !ready; });
     if (value.choice) {
       accepted = true;
+      applied = Boolean(value.effects);
       if (value.effects) clearInterval(timer);
       const label = value.choices.find(option => option.id === value.choice).label;
-      result.textContent = `Přijato: ${label}. Zdroj: ${value.via === 'project' ? 'projekt' : value.via === 'chat' ? 'chat' : 'panel'}. ${value.effects ? (value.intake ? 'Pravidlo uloženo do specifikace.' : 'Ukázková akce provedena.') : 'Agent může pokračovat.'}`;
+      result.textContent = `Přijato: ${label}. Zdroj: ${value.via === 'project' ? 'projekt' : value.via === 'chat' ? 'chat' : 'panel'}. ${value.effects ? (value.intake ? 'Pravidlo uloženo do specifikace.' : 'Ukázková akce provedena.') : (value.intake ? 'Zápis do specifikace čeká.' : 'Agent může pokračovat.')}`;
     } else if (!value.active) {
       clearInterval(timer);
       result.textContent = 'Tato otázka už není aktuální. Otevřete panel nové otázky.';
-    }
+    } else result.textContent = ready ? 'Odpovědět můžete také v původním chatu.' : 'Vyhledávání pravidel…';
   }
   async function refresh() {
     try {
@@ -87,7 +95,7 @@
       if (!response.ok) throw new Error(value.error);
       busy = false;
       render(value);
-    } catch (error) { busy = false; result.textContent = error.message; await refresh(); }
+    } catch (error) { busy = false; if (!applied) { result.textContent = error.message; await refresh(); } }
   }));
   const timer = setInterval(refresh, 700);
   refresh();
