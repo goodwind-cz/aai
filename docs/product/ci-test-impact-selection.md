@@ -226,3 +226,19 @@ Nothing is required for a normal PR — selection is automatic:
   leg cannot run (not a top-level `test-<name>.sh`, or a name outside
   `[A-Za-z0-9_-]`); prints `shard_ids=[...]` for the matrix on success.
   `--extract <id> <plan>` prints one leg's suite list.
+
+## Release rehearsal and full-suite timing
+
+Release rehearsal discovers and runs the tracked tests that read the release
+notes. The documentation assertions for merge cleanup, metrics and recheck
+share one compact reader. Their runtime suites still run in ordinary skill
+CI. The portable check runs the same reader with the production rollup on
+Linux, macOS and native Windows when its contract changes.
+
+Full-suite planning uses observed runtimes to order work across four runners.
+Five successful December 2026 pushes supplied new measured medians for the
+follow-up, metrics, operator experience, release cut and sync seeding suites.
+The two measurement windows and their source commits are in
+`tests/skills/suite-weights.tsv`. Suites without a hosted sample use the
+maximum measured weight. The independent job guard validates exact coverage on
+each runner before it executes its part of the plan.

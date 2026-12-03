@@ -2675,35 +2675,6 @@ test('TEST-2818 the ledger comment states the comparison it makes, and the code 
   }
 });
 
-const protocolSection = () => {
-  const t = readRel('.aai/SUBAGENT_PROTOCOL.md');
-  const at = t.indexOf('## Delta re-check');
-  assert.ok(at >= 0, 'SUBAGENT_PROTOCOL.md has no Delta re-check section');
-  const rest = t.slice(at + 3);
-  const next = rest.search(/^## /m);
-  return t.slice(at, next < 0 ? undefined : at + 3 + next);
-};
-const workflowLines = () => readRel('.aai/workflow/WORKFLOW.md').split('\n').filter((l) => /delta re-check/i.test(l));
-const changelogEntry = () => {
-  const t = readRel('CHANGELOG.md');
-  const parts = t.split(/^## \[(?:unreleased|v[^\]]+)\] — /m).slice(1);
-  const mine = parts.filter((p) => p.includes('recheck-verdict-binding'));
-  assert.equal(mine.length, 1, 'exactly one CHANGELOG entry names recheck-verdict-binding, got ' + mine.length);
-  return mine[0];
-};
-
-test('TEST-2819 the protocol, the workflow line and the changelog entry name the comparison and carry one Residual: line', () => {
-  const proto = protocolSection();
-  const wf = workflowLines();
-  assert.ok(wf.length >= 1, 'WORKFLOW.md has no delta re-check line');
-  const log = changelogEntry();
-  for (const [name, text] of [['protocol', proto], ['workflow', wf.join('\n')], ['changelog', log]]) {
-    assert.ok(text.includes('check_binding'), name + ' does not name check_binding');
-    assert.ok(text.includes('bind-check'), name + ' does not name bind-check');
-    assert.deepEqual(bannedIn(text), [], name + ' names a banned phrase');
-  }
-  assert.equal(proto.split('\n').filter((l) => l.startsWith('Residual:')).length, 1, 'the protocol section has exactly one line starting Residual:');
-});
 
 // ------------------------------------------------------------------ TEST-2822 / 2823
 test('TEST-2822 PROFILES lists check-binding.mjs exactly once, in core', () => {
@@ -2841,46 +2812,6 @@ function runDispatchEnv(root, env) {
   const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'orchestration-dispatch.mjs'), '--state', stateOf(root), '--root', root], { cwd: PROJECT_ROOT, encoding: 'utf8', env });
   return { status: r.status, out: JSON.parse(r.stdout), stderr: r.stderr };
 }
-
-test('TEST-2821 the docs state the default as on with AAI_RECHECK_MODE=full as the opt-out', () => {
-  const recheckLines = (t) => t.split('\n').filter((l) => /recheck|delta/i.test(l));
-  const docs = {
-    protocol: protocolSection(),
-    workflow: workflowLines().join('\n'),
-    orchestration: readRel('.aai/ORCHESTRATION.prompt.md'),
-    parallel: readRel('.aai/ORCHESTRATION_PARALLEL.prompt.md'),
-    changelog: changelogEntry(),
-  };
-  for (const [name, text] of Object.entries(docs)) {
-    assert.ok(text.includes('AAI_RECHECK_MODE=full'), name + ' lacks AAI_RECHECK_MODE=full');
-    const bad = recheckLines(text).filter((l) => /opt-in|off by default/i.test(l));
-    assert.deepEqual(bad, [], name + ' still calls the mode opt-in or off by default');
-  }
-  const name = fs.readdirSync(path.join(PROJECT_ROOT, 'docs/specs')).find((f) => /-spec-cheap-transitions-slice\.md$/.test(f));
-  const row = readRel('docs/specs/' + name).split('\n').find((l) => l.startsWith('| Spec-AC-17 |'));
-  assert.ok(row && row.includes('spec-recheck-verdict-binding'), 'SPEC-0250 Spec-AC-17 does not name spec-recheck-verdict-binding');
-  // the escalation sentence names the opt-out explicitly, and no place calls an unset variable the full default
-  const esc = docs.protocol.split('\n').filter((l) => l.includes('RECHECK-ESCALATION'));
-  assert.ok(esc.length > 0 && esc.every((l) => l.includes('AAI_RECHECK_MODE=full') && !/full[^.]*or unset/.test(l)), 'the escalation re-dispatch must name AAI_RECHECK_MODE=full set explicitly');
-  const rfc = readRel('docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md').split('\n').filter((l) => l.includes('recheck-verdict-binding'));
-  assert.ok(rfc.length > 0 && rfc.every((l) => !/stays opt-in|opt-in until/.test(l)), 'the RFC-0017 row still says the mode stays opt-in');
-  const log498 = readRel('CHANGELOG.md').split(/^## \[(?:unreleased|v[^\]]+)\] — /m).find((p) => /^feat\(recheck\): (an opt-in )?slim payload|^feat\(recheck\): a slim payload/.test(p));
-  assert.ok(log498 && /changes the default/.test(log498), 'the #498 CHANGELOG entry does not say that the later entry changes the default');
-  const spec250 = readRel('docs/specs/' + name);
-  const stale = spec250.split('\n').filter((l) => /delta is OPT-IN|opt-in by proof|Delta is off by default|leave `AAI_RECHECK_MODE` unset \(the default\)|unset \(the default\) keeps/.test(l));
-  assert.deepEqual(stale, [], 'SPEC-0250 still states the old default');
-  // wording after the flip (remediation round 2): no present-tense off/opt-in claim in SPEC-0250's risk line,
-  // the binding entry's CHANGELOG heading does not call the mode opt-in (the #498 heading keeps its merged text: aai-release
-  // TEST-024 forbids rewriting an unreleased heading present at the merge-base), and a vendored comment that names what recheck reads
-  assert.deepEqual(spec250.split('\n').filter((l) => /the mode is off unless/i.test(l)), [], 'SPEC-0250 still says the mode is off unless exported');
-  const headings = readRel('CHANGELOG.md').split('\n').filter((l) => /^## \[(?:unreleased|v[^\]]+)\] — /.test(l) && /recheck/i.test(l));
-  assert.ok(headings.length >= 2, 'both recheck CHANGELOG headings present: ' + JSON.stringify(headings));
-  assert.deepEqual(headings.filter((l) => /bind each judged/.test(l) && /opt-in|off by default/i.test(l)), [], 'the binding CHANGELOG heading calls the mode opt-in');
-  assert.ok(headings.some((l) => /bind each judged/.test(l)), 'the binding CHANGELOG heading is present');
-  const ae = readRel('.aai/scripts/append-event.mjs');
-  assert.ok(!/reads them back|opt-in default|decide whether the next round may run/.test(ae), 'append-event.mjs still says recheck reads the stamps or an opt-in default');
-  assert.ok(/does\s+not\s+read\s+them/.test(ae.replace(/\n\s*\/\/\s*/g, ' ')), 'append-event.mjs does not say the stamps are telemetry');
-});
 
 // =====================================================================================
 // recheck-verdict-binding remediation round 1 (TEST-2833..2837): the per-ref check_sticky record.

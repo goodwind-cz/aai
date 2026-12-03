@@ -4799,7 +4799,7 @@ test_3774_plan_names_the_temp_write_failure() {
   echo 'PASS: TEST-3774 plan reports an unwritable temp directory as a kept step'
 }
 
-# metrics-integrity-fixes: TEST-3771 (TEST-026 is hermetic), TEST-3777 (the changelog heading and the product doc)
+# Metrics integrity: TEST-3771 checks the isolation of TEST-026.
 
 test_3771_test_026_is_hermetic() {
   local copy="$SCRATCH/t3771" out rc=0 text needle
@@ -4820,16 +4820,14 @@ test_3771_test_026_is_hermetic() {
   echo 'PASS: TEST-3771 TEST-026 runs in a tree without .git and without the live ledger'
 }
 
-test_3777_changelog_and_product_doc() {
-  local n doc
-  n="$(/usr/bin/grep -c -E '^## \[(unreleased|v[0-9]{4}\.[0-9]{2}\.[0-9]{2})\] — fix: an unreadable base ledger or temp file keeps the archive step' "$ROOT/CHANGELOG.md" || true)"
-  [[ "$n" == 1 ]] || fail TEST-3777 "CHANGELOG.md holds $n headings for the unreadable-ledger fix, want exactly 1"
-  doc="$(cat "$ROOT/docs/product/telemetry.md")"
-  want TEST-3777 "$doc" 'base-branch ledger'
-  want TEST-3777 "$doc" 'ledger_runs_unchecked'
-  want TEST-3777 "$doc" 'unwritable temporary copy'
-  want TEST-3777 "$doc" 'binds scope sources from `docs/ai/STATE.yaml`'
-  echo 'PASS: TEST-3777 the changelog names the fix and the product doc states both keeps and the STATE path'
+
+# Preserve explicit selection after moving the plain document reads.
+test_3777_product_doc() {
+  local out
+  out="$(node --test --test-reporter=tap --test-name-pattern '^TEST-3777 ' "$ROOT/tests/skills/lib/rolled-docs.test.mjs")" \
+    || { printf '%s\n' "$out" >&2; fail TEST-3777 'the documentation case failed'; }
+  grep -qxF '# pass 1' <<< "$out" || fail TEST-3777 'expected exactly one passing documentation case'
+  printf '%s\n' "$out"
 }
 
 # ---------------------------------------------------------------------------
@@ -5142,7 +5140,7 @@ case "$SELECTED" in
      test_3753_archive_runtime_writes_missing_runs; test_3754_flushed_state_changes_nothing; test_3755_plan_names_the_recovery_read_only; test_3756_unwritable_ledger_kept_with_command
      test_3759_interrupted_cleanup_writes_once; test_3760_run_in_main_ledger_not_rewritten; test_3761_run_merged_on_base_not_yet_pulled
      test_3772_unreadable_base_ledger_keeps_the_step; test_3773_unwritable_tmpdir_keeps_the_step; test_3774_plan_names_the_temp_write_failure
-     test_3771_test_026_is_hermetic; test_3777_changelog_and_product_doc
+     test_3771_test_026_is_hermetic
      test_4045_sync_refuses_parent_link; test_4046_resume_refuses_parent_link ;;
   TEST-059|test_059_lane_gate_passes_without_pr_sweep) test_059_lane_gate_passes_without_pr_sweep ;;
   TEST-060|test_060_skill_pr_prompt_free_of_pr_sweep) test_060_skill_pr_prompt_free_of_pr_sweep ;;
@@ -5248,7 +5246,7 @@ case "$SELECTED" in
   TEST-3773|test_3773_unwritable_tmpdir_keeps_the_step) test_3773_unwritable_tmpdir_keeps_the_step ;;
   TEST-3774|test_3774_plan_names_the_temp_write_failure) test_3774_plan_names_the_temp_write_failure ;;
   TEST-3771|test_3771_test_026_is_hermetic) test_3771_test_026_is_hermetic ;;
-  TEST-3777|test_3777_changelog_and_product_doc) test_3777_changelog_and_product_doc ;;
+  TEST-3777|test_3777_[c]hangelog_and_product_doc) test_3777_product_doc ;;
   TEST-4045|test_4045_sync_refuses_parent_link) test_4045_sync_refuses_parent_link ;;
   TEST-4046|test_4046_resume_refuses_parent_link) test_4046_resume_refuses_parent_link ;;
   TEST-6141|test_6141_inline_squash) test_6141_inline_squash ;;
