@@ -106,6 +106,25 @@ full_run_triggers:
     - .aai/scripts/lib/**
 
 suites:
+  aai-rolled-docs:
+    globs:
+      - .github/workflows/ci-portable-docs.yml
+      - .aai/scripts/release-dry-run.mjs
+      - .aai/scripts/lib/release-rollup.mjs
+      - .aai/scripts/lib/recheck.mjs
+      - .aai/scripts/append-event.mjs
+      - .aai/SUBAGENT_PROTOCOL.md
+      - .aai/ORCHESTRATION.prompt.md
+      - .aai/ORCHESTRATION_PARALLEL.prompt.md
+      - .aai/workflow/WORKFLOW.md
+      - docs/product/telemetry.md
+      - docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md
+      - tests/skills/lib/rolled-docs.test.mjs
+      - tests/skills/test-aai-rolled-docs.sh
+      - tests/skills/test-aai-merge-cleanup.sh
+      - tests/skills/test-aai-metrics.sh
+      - tests/skills/test-aai-recheck.sh
+      - tests/skills/lib/recheck.test.mjs
   aai-release-first:
     globs:
       - .aai/scripts/release-dry-run.mjs

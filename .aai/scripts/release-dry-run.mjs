@@ -20,7 +20,8 @@ export const DEFAULT_BUDGET_SECONDS=1800;
 export function cleanEnvironment(source=process.env) {
   const env=Object.fromEntries(Object.entries(source).filter(([k])=>!/^GIT_|^GH_|^GITHUB_|TOKEN|PASSWORD|SECRET|CREDENTIAL|ASKPASS|^NODE_TEST_CONTEXT$|^NODE_OPTIONS$/i.test(k)));
   return {
-    ...env,GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:os.devNull,GIT_TERMINAL_PROMPT:'0',AAI_GIT_WRITE:'1'
+    // Git for Windows handles its /dev/null spelling in config-file lookups.
+    ...env,GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:'/dev/null',GIT_TERMINAL_PROMPT:'0',AAI_GIT_WRITE:'1'
   };
 }
 function interpreterVersion(cmd,args) {

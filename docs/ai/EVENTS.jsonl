@@ -4933,3 +4933,12 @@
 {"v":1,"ts":"2026-12-03T13:41:28Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"risk-based-test-plan","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-03T13:41:29Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-risk-based-test-plan","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-03T13:41:29Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-risk-based-test-plan","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-03T16:15:28Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-ci-critical-path","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-03T16:15:48Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"ci-critical-path","payload":{"role":"validation","head":"4fc1f0c77bdccd30919d14c32804e7da518768df","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-03T16:21:10Z","actor":"ales_holubec.net","event":"check_verdict","ref":"ci-critical-path","payload":{"role":"validation","head":"4fc1f0c77bdccd30919d14c32804e7da518768df","status":"pass"}}
+{"v":1,"ts":"2026-12-03T16:21:10Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"ci-critical-path","payload":{"role":"code_review","head":"4fc1f0c77bdccd30919d14c32804e7da518768df","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-03T16:21:11Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"ci-critical-path","payload":{"status":"pass","hash":"c57c387e5652496d6d315a25c2b4469e2197ef3f05b9521d0d32dc68febeaea7"}}
+{"v":1,"ts":"2026-12-03T16:27:07Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"ci-critical-path","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-03T16:27:07Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"ci-critical-path","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-03T16:27:08Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-ci-critical-path","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-03T16:27:08Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-ci-critical-path","payload":{"validation":"pass","code_review":"pass"}}
