@@ -35,7 +35,7 @@ Load and follow the instructions in the intake prompt file for the detected type
 Apply PROJECT RULES FIRST in .aai/INTAKE_COMMON.md. Use the selected type's checklist and its supported decision flow.
 
 STEP 2.4 — DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)
-Apply the "DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)" block from .aai/INTAKE_COMMON.md exactly.
+Apply "DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)" in .aai/INTAKE_COMMON.md, including its legacy scan-and-mint fallback.
 Intake stays fully local and offline: no fetch, no write to main.
 
 STEP 2.5 — POST-SAVE CHECK (RFC-0002)

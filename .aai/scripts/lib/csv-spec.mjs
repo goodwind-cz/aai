@@ -214,7 +214,7 @@ function discover(binding) {
     if (fs.lstatSync(rel, { throwIfNoEntry: false })?.isFile()) found.push(rel);
   }
   const rules = [];
-  const nonCurrentSection = /^(?:examples?|fixtures?|alternatives?|proposals?|(?:historical|previous|former|legacy|deprecated|obsolete|superseded|retired) (?:behavior|rules?|policy|notes))(?:\s*[:–—].*)?$/i;
+  const nonCurrentSection = /^(?:examples?|fixtures?|alternatives?|proposals?|(?:historical|previous|former|legacy|deprecated|obsolete|superseded|retired)(?: (?:behavior|rules?|policy|notes))?)(?:\s*[:–—].*)?$/i;
   const nonCurrentLine = /^\s*(?:[-*]\s+)?(?:historically|previously|formerly)\b/i;
   for (const rel of found) {
     if (rel === binding.spec) continue;
@@ -226,10 +226,12 @@ function discover(binding) {
       const mark = line.match(/^\s*(`{3,}|~{3,})/);
       if (mark) { if (!fence) fence = mark[1][0]; else if (fence === mark[1][0]) fence = null; continue; }
       if (fence) continue;
-      const heading = line.match(/^(#{1,6})\s+(.+)/);
+      const heading = line.match(/^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)/);
       if (heading) {
-        headings = headings.slice(0, heading[1].length - 1);
-        headings[heading[1].length - 1] = heading[2];
+        const level = heading[1].length;
+        const title = (heading[2] ?? '').replace(/(?:^|[ \t]+)#+[ \t]*$/, '').trim();
+        headings = headings.slice(0, level - 1);
+        headings[level - 1] = title;
         continue;
       }
       if (!form && (/\bexport(?:s|er|ing)?\b/i.test(line) || headings.some(h => /\bexport(?:s|er|ing)?\b/i.test(h) && !/\bimport(?:s|er|ing)?\b/i.test(h)))) continue;

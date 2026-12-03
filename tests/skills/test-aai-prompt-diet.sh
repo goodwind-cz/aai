@@ -1147,7 +1147,8 @@ test_012_growth_sum_matches_ledger() {
   # the shared INTAKE_COMMON.md extra surface +1826 B.
   # Form resubmission adds 9 B net (prompt glob -97 B, INTAKE_COMMON.md +106 B).
   # Evidence-first intake adds 471 B net.
-  local want_growth=78093
+  # The intake router fallback pointer adds 25 B.
+  local want_growth=78118
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

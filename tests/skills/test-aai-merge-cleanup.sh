@@ -4500,8 +4500,8 @@ test_2923_governance() {
   growth=$(( glob_now - 371301 - later ))
   growth=$(( growth + 1568 ))   # codex-ship-operator-experience credits ROLE_COMMON outside this glob
   growth=$(( growth + 210 ))   # effort-direct-append credits 210 B of .aai/ROLE_COMMON.md growth, outside this glob
-  # CSV and form intake credits include 1826 + 106 B in INTAKE_COMMON.md.
-  growth=$(( growth + 1826 + 106 ))
+  # CSV, form and project-rules intake credits include shared prose outside the glob.
+  growth=$(( growth + 1826 + 106 + 1575 ))
   [[ "$lead" == "$growth" && "$lead" -ge 1 && "$lead" -le 900 ]] || fail TEST-2923 "the ledger credits '$lead' B, the glob grew $growth B over 371301 plus $later B of later credits (want equal, 1..900)"
   want="$(sed -n 's/.*local want_growth=\([0-9][0-9]*\).*/\1/p' "$ROOT/tests/skills/test-aai-prompt-diet.sh")"
   [[ "$want" == "$(( 63094 + lead + later ))" ]] || fail TEST-2923 "the TEST-012 pin is $want, want $(( 63094 + lead + later ))"

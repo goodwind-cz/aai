@@ -195,6 +195,38 @@ test('TEST-010: applicable repository instructions resolve each profile before a
   }
 });
 
+test('TEST-012: bare retired sections do not create a form policy conflict', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'bare-retired-form', true);
+  await put(f, 'AGENTS.md', [
+    '# Project rules',
+    '',
+    '## Deprecated',
+    'Form resubmission policy: reject',
+    '',
+    '## Legacy',
+    'Form resubmission policy: reject',
+    '',
+    '## Superseded',
+    'Form resubmission policy: reject',
+    '',
+    '## Deprecated ##',
+    'Form resubmission policy: reject',
+    '',
+    '  ## Legacy',
+    'Form resubmission policy: reject',
+    '',
+    '## Current behavior',
+    'Form resubmission policy: reuse',
+  ].join('\n') + '\n');
+  const worker = start(f, 'run');
+  const decision = await message(worker, receipt => receipt.waiting || receipt.next === 'planning');
+  assert.equal(decision.waiting, false, JSON.stringify(decision.citations));
+  assert.equal(decision.choice, 'reuse');
+  assert.equal(decision.via, 'project');
+  assert.deepEqual(decision.citations, ['AGENTS.md:19']);
+  await finish(worker);
+});
+
 test('TEST-011: the router and direct intake types use one evidence-first policy', async () => {
   const aai = join(root, '.aai');
   const common = await readFile(join(aai, 'INTAKE_COMMON.md'), 'utf8');
