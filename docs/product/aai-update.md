@@ -49,9 +49,14 @@ does this machine look like" is a file, not a debugging session.
 ```
 
 Under the hood the skill runs `.aai/scripts/aai-update.sh` (bash/macOS/Linux)
-or `.aai/scripts/aai-update.ps1` (Windows). After a successful, non-dry-run
-sync the update tail prints a `## Doctor field report` section with exactly
-one line — either the verdict and where the report landed:
+or `.aai/scripts/aai-update.ps1` (Windows). After a successful sync, the
+updater runs the freshly synced AAI Git hook installer. The installer preserves
+foreign hooks and honors a recorded ref-guard opt-out. If installation fails,
+the update reports it and continues to Doctor, which inspects the resulting
+hook state. A dry-run skips both steps.
+
+The update tail prints a `## Doctor field report` section with exactly one
+line giving the verdict and report path:
 
 ```
 DOCTOR CLEAN - full report: docs/ai/reports/doctor-20260813T101500Z-myhost.md

@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, symlinkSync, unlinkSync, rmdirSync, utimesSync, writeFileSync,
+  chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, symlinkSync, unlinkSync, rmdirSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -51,6 +51,7 @@ const listTree = (dir) => readdirSync(dir, { recursive: true }).map(String).sort
 
 // --- the update invocation helpers (D-SAFETY) --------------------------------------------------------------
 
+const HOOK_INSTALLER_MISSING = 'AAI-HOOKS SKIP installer missing - update unaffected\n';
 const TOKENS = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'];
 const under = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
 
@@ -1164,7 +1165,7 @@ describe('TEST-3964 source resolution and the clone chain', () => {
     const lay2 = layout('local-nogit-');
     const o2 = await runFake(mod, { argv: ['--repo', lay2.source], lay: lay2, origin: null, handler: (c) => (c.file === 'git' ? enoent() : null) });
     assert.equal(o2.code, 0, o2.err);
-    assert.equal(o2.err, '');
+    assert.equal(o2.err, HOOK_INSTALLER_MISSING);
     assert.equal(o2.others.filter(isSync).length, 1);
   });
 
@@ -1503,7 +1504,7 @@ describe('TEST-3965 temp lifecycle', () => {
     const o1 = await runFake(mod, { argv: ['--repo', 'acme/foo', '--keep-temp'], lay: l1, handler: cloneHandler(['ok']) });
     assert.equal(o1.code, 0, o1.err);
     assert.equal(o1.temps.length, 1);
-    assert.equal(o1.err, '');
+    assert.equal(o1.err, HOOK_INSTALLER_MISSING);
     assert.ok(!o1.out.includes('aai-src'));
     assert.ok(existsSync(path.join(l1.tmpdir, o1.temps[0], 'src', '.aai', 'scripts', 'aai-sync.sh')));
     const l2 = layout('keep-3-');
@@ -1550,7 +1551,8 @@ describe('TEST-3965 temp lifecycle', () => {
     });
     assert.equal(o.code, 0, 'the exit code is the sync result, not the cleanup result');
     assert.ok(swapped.length > 0);
-    assert.match(o.err, new RegExp(`^aai-update: kept ${swapped.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: .+\\n$`));
+    assert.ok(o.err.startsWith(HOOK_INSTALLER_MISSING));
+    assert.match(o.err.slice(HOOK_INSTALLER_MISSING.length), new RegExp(`^aai-update: kept ${swapped.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: .+\\n$`));
     assert.ok(existsSync(path.join(lay.root, 'decoy', 'precious')), 'the link target was not touched');
   });
 
@@ -2115,6 +2117,98 @@ describe('TEST-3968 doctor postamble', () => {
   });
 });
 
+// These fixtures vendor the real installer and Doctor into their own source.
+function hookUpdateFixture(label) {
+  const lay = layout(label);
+  const env = prepareEnv(lay.root);
+  buildTarget(lay.target, { env });
+  cpSync(path.join(ROOT, '.aai'), path.join(lay.source, '.aai'), { recursive: true });
+  writeFileSync(path.join(lay.source, '.aai', 'scripts', 'aai-sync.sh'), [
+    '#!/bin/sh', 'set -eu', 'src=$(dirname "$0")/..',
+    'mkdir -p "$1/.aai"', 'cp -R "$src/." "$1/.aai/"',
+    'exit "${FX_SYNC_EXIT:-0}"', '',
+  ].join('\n'));
+  writeFileSync(path.join(lay.target, '.gitignore'), '.aai/\ndocs/ai/\n');
+  return { ...lay, env };
+}
+function hookRun(lay, args = [], env = {}) {
+  return runUpdate({ root: lay.root, cwd: lay.target, args: ['--repo', lay.source, ...args], env: { AAI_UPDATE_SYNC_RUNNER: 'bash', ...env } });
+}
+function firstHookDoctor(lay, output) {
+  const match = output.match(/^DOCTOR (?:ISSUES\(\d+\)|CLEAN) - full report: (.+)$/m);
+  assert.ok(match, output);
+  const report = readFileSync(path.join(lay.target, match[1]), 'utf8');
+  return JSON.parse(report.split('```json\n')[1].split('\n```')[0]);
+}
+
+describe('update hooks before Doctor', () => {
+  test('TEST-5301 first Doctor report observes the freshly installed hook set', () => {
+    const lay = hookUpdateFixture('hooks-first-');
+    const result = hookRun(lay);
+    assert.equal(result.status, 0, result.stderr);
+    const report = firstHookDoctor(lay, result.stdout);
+    for (const id of ['CAT-12', 'CAT-17', 'CAT-18']) {
+      assert.equal(report.categories.find(c => c.id === id).status, 'PASS', id);
+    }
+    for (const name of ['pre-commit', 'reference-transaction', 'pre-push']) {
+      const installed = result.stdout.indexOf(`Installed AAI ${name} hook`);
+      assert.ok(installed >= 0 && installed < result.stdout.indexOf('## Doctor field report'));
+    }
+  });
+  test('TEST-5302 foreign hooks, opt-out and missing installer retain their policies', () => {
+    const foreign = hookUpdateFixture('hooks-foreign-');
+    const hook = path.join(foreign.target, '.git', 'hooks', 'pre-commit');
+    writeFileSync(hook, '#!/bin/sh\necho custom\n');
+    chmodSync(hook, 0o755);
+    const result = hookRun(foreign);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(hook, 'utf8'), '#!/bin/sh\necho custom\n');
+    assert.match(result.stderr, /AAI-HOOKS WARNING/);
+    assert.ok(!existsSync(path.join(foreign.target, '.git/hooks/pre-push')));
+    assert.equal(firstHookDoctor(foreign, result.stdout).categories.find(c => c.id === 'CAT-18').status, 'WARN');
+
+    const declined = hookUpdateFixture('hooks-declined-');
+    mkdirSync(path.join(declined.target, 'docs/ai'), { recursive: true });
+    writeFileSync(path.join(declined.target, 'docs/ai/docs-audit.yaml'), 'ref_guard: declined\n');
+    const opt = hookRun(declined);
+    assert.equal(opt.status, 0, opt.stderr);
+    assert.ok(!existsSync(path.join(declined.target, '.git/hooks/reference-transaction')));
+    const doctor = firstHookDoctor(declined, opt.stdout);
+    assert.equal(doctor.categories.find(c => c.id === 'CAT-17').status, 'DECLINED');
+    assert.equal(doctor.categories.find(c => c.id === 'CAT-18').status, 'PASS');
+
+    const missing = hookUpdateFixture('hooks-missing-');
+    unlinkSync(path.join(missing.source, '.aai/scripts/install-pre-commit-hook.mjs'));
+    const no = hookRun(missing);
+    assert.equal(no.status, 0, no.stderr);
+    assert.match(no.stderr, /AAI-HOOKS SKIP installer missing/);
+    assert.equal(firstHookDoctor(missing, no.stdout).categories.find(c => c.id === 'CAT-12').status, 'WARN');
+  });
+  test('TEST-5303 dry-run and failed sync skip hooks and Doctor; repeat preserves hook bytes', () => {
+    for (const [args, env, code] of [[['--dry-run'], {}, 0], [[], { FX_SYNC_EXIT: '7' }, 7]]) {
+      const lay = hookUpdateFixture('hooks-skipped-');
+      const result = hookRun(lay, args, env);
+      assert.equal(result.status, code, result.stderr);
+      assert.ok(!existsSync(path.join(lay.target, '.git/hooks/pre-commit')));
+      assert.doesNotMatch(result.stdout, /## Doctor field report|Installed AAI/);
+    }
+    const lay = hookUpdateFixture('hooks-rerun-');
+    const first = hookRun(lay);
+    assert.equal(first.status, 0, first.stderr);
+    const hooks = ['pre-commit', 'reference-transaction', 'pre-push'].map(name => path.join(lay.target, '.git/hooks', name));
+    const before = hooks.map(file => ({ bytes: readFileSync(file), mtime: statSync(file).mtimeMs }));
+    const next = hookRun(lay);
+    assert.equal(next.status, 0, next.stderr);
+    hooks.forEach((file, i) => { assert.deepEqual(readFileSync(file), before[i].bytes); assert.equal(statSync(file).mtimeMs, before[i].mtime); });
+    assert.equal((next.stdout.match(/## Doctor field report/g) ?? []).length, 1);
+  });
+  test('TEST-5304 skill delegates its single hook installation stage to the updater', () => {
+    const skill = readFileSync(path.join(ROOT, '.aai/SKILL_UPDATE.prompt.md'), 'utf8');
+    assert.match(skill, /before (?:running )?Doctor/);
+    assert.doesNotMatch(skill, /^\s*bash \.aai\/scripts\/install-pre-commit-hook\.sh/m);
+  });
+});
+
 // --- TEST-3969 and TEST-3970: the differential corpora (D-CORPUS) ------------------------------------
 
 const which = (name) => {
@@ -2290,7 +2384,11 @@ export function compareRuns(k, side, ref0, mod, c) {
     skip = d.skip;
     if (d.rewriteRef) ref.stdout = d.rewriteRef(ref.stdout);
   }
-  if (k.layerEvidence) ref.stdout = referenceLayerEvidence(ref.stdout, k);
+  if (k.layerEvidence) {
+    ref.stdout = referenceLayerEvidence(ref.stdout, k);
+    // These frozen sources predate the hook installer and intentionally lack it.
+    ref.stderr = HOOK_INSTALLER_MISSING + ref.stderr;
+  }
   const same = (field, a, b) => {
     if (skip.includes(field)) return;
     if (JSON.stringify(a) !== JSON.stringify(b)) problems.push(`${k.id} ${side}: ${field} differs\n--- reference\n${typeof a === 'string' ? a : JSON.stringify(a)}\n--- module\n${typeof b === 'string' ? b : JSON.stringify(b)}`);

@@ -711,6 +711,11 @@ test_3977_wiring() {
   log_pass "TEST-3977: select-suites routes every updater file to the suite, every row naming aai-update.sh names aai-update.mjs, the weights row and fallback line hold, test_090, test_129, test_034 and test_035 pass, the lint and checks exit 0, the baseline holds 1, PROFILES core lists the module, both ps1-quality path lists are identical and hold the D-WIRE entries"
 }
 
+test_5301_hook_before_doctor() { run_node_tests TEST-5301; }
+test_5302_hook_policy() { run_node_tests TEST-5302; }
+test_5303_hook_skip_and_rerun() { run_node_tests TEST-5303; }
+test_5304_skill_single_stage() { run_node_tests TEST-5304; }
+
 main() {
   echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3960..3977, grows run by run)"
   check_deps
@@ -736,6 +741,10 @@ main() {
   test_3977_wiring
   test_4050_colon_grammar
   test_4051_ps1_marshalling
+  test_5301_hook_before_doctor
+  test_5302_hook_policy
+  test_5303_hook_skip_and_rerun
+  test_5304_skill_single_stage
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

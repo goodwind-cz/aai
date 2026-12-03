@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: install update hooks before the Doctor report
+
+The first Doctor report after `aai-update` now sees the hooks installed by
+that update. A hook installation refusal remains advisory.
+
 ## [unreleased] — feat: show workflow progress in the AAI panels
 
 The local live panel shows the focused work item, reached steps and recorded

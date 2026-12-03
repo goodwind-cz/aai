@@ -32,7 +32,8 @@ and do NOT narrate the steps — run the one script and relay its output.
 
    The script handles everything: auth-aware clone of `main` (gh → git fallback),
    the canonical-repo guard, running `aai-sync`, post-sync evidence (changed files,
-   AAI_PIN, conflict advisory), and temp cleanup.
+   AAI_PIN, conflict advisory), Git hook installation before running Doctor,
+   and temp cleanup.
 
 2. Relay the script's output as a SHORT report — do not paste the full sync log.
    Surface only: target path, upstream + ref, sync vs dry-run, changed-file count
@@ -45,29 +46,10 @@ and do NOT narrate the steps — run the one script and relay its output.
    - exit 4 = source is malformed (sync script missing in the fetched source)
    - exit 1 = an unknown argument, a missing flag value, or Node.js missing (the message says which)
 
-4. (Non-blocking) On a successful, non-dry-run sync, install the AAI git hook
-   SET automatically — do NOT ask first:
-   ```bash
-   bash .aai/scripts/install-pre-commit-hook.sh        # .ps1 on Windows
-   ```
-   Both launchers run .aai/scripts/install-pre-commit-hook.mjs and need Node.js 22 or later.
-   It installs THREE hooks into the directory git resolves: the docs-index
-   pre-commit hook (AAI:INDEX-AUTOGEN), a reference-transaction hook
-   (AAI:REF-GUARD) that refuses any refs/heads/main update in this
-   repository unless AAI_GIT_WRITE=1 is set on that command, and a pre-push
-   hook (AAI:CLOSE-GATE). A recorded `ref_guard: declined` in
-   docs/ai/docs-audit.yaml is honoured: the ref-guard is skipped, not
-   re-armed. The installer is idempotent per hook, checks every slot before
-   writing any, and WITHOUT `--force` refuses to overwrite a foreign hook
-   in any slot, so a refusal installs nothing. Therefore:
-   - installed / already present → report one line naming the hooks: "AAI
-     git hooks installed (docs-index pre-commit, AAI:REF-GUARD reference-
-     transaction, AAI:CLOSE-GATE pre-push). Decline the ref-guard:
-     install-pre-commit-hook.sh --decline-ref-guard."
-   - non-zero exit (a foreign hook exists in a slot) → treat as NON-FATAL; do
-     not pass `--force`, do not clobber. Report once, naming the slot(s):
-     "Existing non-AAI hook left untouched — merge manually or re-run with --force."
-   Skip this step entirely on --dry-run.
+4. The updater installs the freshly synced AAI Git hook set before running Doctor.
+   Relay any installation warning with the Doctor result. The installer preserves
+   foreign hooks and honors a recorded ref-guard decline. A failed installation
+   remains advisory, and Doctor reports the resulting hook state.
 
 ## Safety
 - Never auto-commit. Stop after reporting the diff and next steps; the user commits.

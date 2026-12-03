@@ -4974,3 +4974,13 @@
 {"v":1,"ts":"2026-12-03T19:58:12Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"live-workflow-progress","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-03T19:58:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-workflow-progress","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-03T19:58:12Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-workflow-progress","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-03T23:12:11Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-aai-update-doctor-after-hooks","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-03T23:15:14Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"aai-update-doctor-after-hooks","payload":{"role":"validation","head":"65c24a76bc7e1160251d23f14610d070f0bbf0fe","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-03T23:17:51Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"aai-update-doctor-after-hooks","payload":{"head":"65c24a76bc7e1160251d23f14610d070f0bbf0fe","clean":true,"flags":0}}
+{"v":1,"ts":"2026-12-03T23:20:09Z","actor":"ales_holubec.net","event":"check_verdict","ref":"aai-update-doctor-after-hooks","payload":{"role":"validation","head":"65c24a76bc7e1160251d23f14610d070f0bbf0fe","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-03T23:20:10Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"aai-update-doctor-after-hooks","payload":{"role":"code_review","head":"65c24a76bc7e1160251d23f14610d070f0bbf0fe","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-03T23:20:10Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"aai-update-doctor-after-hooks","payload":{"status":"pass","hash":"143b398d11d2a5217dfdd3028f2e5b54b0cda4e7e650c34916405753a3f652d7"}}
+{"v":1,"ts":"2026-12-03T23:23:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"aai-update-doctor-after-hooks","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-03T23:23:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"aai-update-doctor-after-hooks","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-03T23:23:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-aai-update-doctor-after-hooks","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-03T23:23:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-aai-update-doctor-after-hooks","payload":{"validation":"pass","code_review":"pass"}}
