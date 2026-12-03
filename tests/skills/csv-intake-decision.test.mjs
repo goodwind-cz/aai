@@ -609,3 +609,70 @@ test('TEST-007: layer profiles and measured CSV prompt growth stay accounted', a
   assert.equal(Number(diet.match(/local want_growth=(\d+)/)?.[1]), Number(sum.stdout));
   t.diagnostic(`CSV counted corpus growth=${measured} bytes; TEST-012 checkpoint=${sum.stdout}`);
 });
+
+// Run the actual served script: assertions inspect its DOM effects, including
+// delayed status responses arriving after the durable applied acknowledgement.
+async function panelRenderer(html, url) {
+  const { runInNewContext } = await import('node:vm');
+  const elements = new Map();
+  const element = key => {
+    if (!elements.has(key)) elements.set(key, { textContent: '', hidden: false, disabled: true, dataset: {},
+      addEventListener() {}, querySelector: child => element(`${key} ${child}`) });
+    return elements.get(key);
+  };
+  const buttons = [element('button0'), element('button1')];
+  const context = { document: { querySelector: element, querySelectorAll: () => buttons },
+    location: new URL(url), setInterval: () => 1, clearInterval() {}, fetch: () => new Promise(() => {}) };
+  runInNewContext(html.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1] + '\nglobalThis.draw = render;', context);
+  return { draw: context.draw, element, buttons };
+}
+
+test('workflow TEST-003: actual status routes render lookup, waiting, accepted, applied and historical bindings', { timeout: 30000 }, async t => {
+  const { DecisionBroker, serve } = await import('../../.aai/scripts/lib/csv-broker.mjs');
+  for (const form of [false, true]) {
+    const f = await fixture(t, `progress-${form}`, form);
+    const binding = { db: join(f.dir, 'progress.sqlite'), session: f.session, question: `${form ? 'form' : 'csv'}-${'a'.repeat(64)}`,
+      intake: f.intake, ref: f.ref, spec: f.spec, ...(form ? { kind: 'form' } : {}) };
+    const broker = new DecisionBroker(binding); broker.open();
+    const server = await serve(binding);
+    try {
+      const page = await fetch(server.url);
+      assert.match(page.headers.get('content-security-policy'), /nonce-/);
+      const dom = await panelRenderer(await page.text(), server.url);
+      const status = async () => { const response = await fetch(`${server.url}/status`); assert.equal(response.status, 200); return response.json(); };
+      const lookup = await status(); dom.draw(lookup);
+      assert.match(dom.element('#progress').textContent, /vyhledávání/);
+      assert.equal(dom.element('#options').hidden, true);
+      broker.resolveProject(() => ({ choice: null, conflict: false, citations: [] }));
+      const waiting = await status(); dom.draw(waiting);
+      assert.match(dom.element('#progress').textContent, /čekání na rozhodnutí/);
+      assert.equal(dom.element('#options').hidden, false);
+      assert.ok(dom.buttons.every(button => !button.disabled));
+      const choice = form ? 'reuse' : 'partial';
+      await panel(server.url, choice);
+      const accepted = await status(); dom.draw(accepted);
+      assert.equal(accepted.effects, 0); assert.match(dom.element('#progress').textContent, /zápis specifikace čeká/);
+      const competing = broker.answer(form ? 'reject' : 'atomic', 'chat');
+      assert.equal(competing.choice, choice); assert.equal(competing.via, 'panel');
+      assert.match(dom.element('#result').textContent, /Zdroj: panel/);
+      // Exercise the real specification writer before the broker acknowledges it.
+      const writerUrl = pathToFileURL(join(root, '.aai/scripts/lib/csv-spec.mjs')).href;
+      broker.apply(winner => {
+        const code = `import { writeRule } from ${JSON.stringify(writerUrl)}; writeRule(JSON.parse(process.argv[1]), JSON.parse(process.argv[2]));`;
+        const out = spawnSync(process.execPath, ['--input-type=module', '-e', code, JSON.stringify(binding), JSON.stringify(winner)], { cwd: f.dir, encoding: 'utf8' });
+        assert.equal(out.status, 0, out.stderr);
+      });
+      assert.match(await readSpec(f), new RegExp(`${form ? 'Form resubmission' : 'CSV row-error'} policy: ${choice}`));
+      const applied = await status(); dom.draw(applied);
+      assert.equal(applied.effects, 1); assert.match(dom.element('#progress').textContent, /dokončen/);
+      const final = dom.element('#result').textContent;
+      dom.draw(accepted); dom.draw(waiting); dom.draw(lookup);
+      assert.equal(dom.element('#result').textContent, final, 'late polls cannot downgrade applied output');
+      const next = new DecisionBroker({ ...binding, question: 'new-question' }); next.open(); next.close();
+      const historical = await status(); assert.equal(historical.active, false);
+      const oldDom = await panelRenderer(await (await fetch(server.url)).text(), server.url); oldDom.draw(historical);
+      assert.equal(oldDom.element('#options').hidden, true); assert.ok(oldDom.buttons.every(button => button.disabled));
+      assert.match(oldDom.element('#result').textContent, /Přijato/);
+    } finally { await server.close(); broker.close(); }
+  }
+});

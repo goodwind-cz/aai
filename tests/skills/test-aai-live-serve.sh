@@ -758,6 +758,80 @@ STUB
   log_pass "running sessions become rows with harness, project and state; finished ones stay a count; a degrade names its file (TEST-014)"
 }
 
+# TEST-015/016: live-workflow-progress TEST-001/002, real HTTP and renderer.
+test_015_workflow_progress() {
+  mkdir -p "$TEST_DIR/hb"
+  rm -f "$TEST_DIR/hb"/*.json
+  cat > "$TEST_DIR/STATE.yaml" <<'YAML'
+current_focus:
+  ref_id: focused
+active_work_items:
+  - ref_id: focused
+    phase: validation
+    status: in_progress
+last_validation:
+  ref_id: focused
+  status: fail
+code_review:
+  scope_ref_id: focused
+  status: pass
+YAML
+  node "$HEARTBEAT" write --ref focused --role Validation --message checking --dir "$TEST_DIR/hb" >/dev/null 2>&1 || log_fail 'heartbeat write'
+  start_server
+  curl -sf "http://127.0.0.1:$PORT/" > "$TEST_DIR/progress.html"
+  curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
+  [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.running')" = true ] || log_fail 'matching heartbeat must show running'
+  local blk; blk="$(render_block "$TEST_DIR/progress.html" "$TEST_DIR/progress.json" progress-body)"
+  case "$blk" in *'focused · Validation'*'running'*'Implementation: reached'*'Recorded validation (focused): fail'*'Recorded review (focused): pass'*) ;; *) log_fail "workflow rendering: $blk";; esac
+  node -e 'const fs=require("fs"),f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace("status: in_progress","status: done"));' "$TEST_DIR/STATE.yaml"
+  curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
+  blk="$(render_block "$TEST_DIR/progress.html" "$TEST_DIR/progress.json" progress-body)"
+  case "$blk" in *'Validation: completed'*) ;; *) log_fail 'completed phase not rendered';; esac
+  case "$blk" in *'unavailable or stale'*) log_fail 'completed phase should not ask for a live signal';; esac
+  node -e 'const fs=require("fs"),f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace("status: done","status: in_progress"));' "$TEST_DIR/STATE.yaml"
+  # Mutate one heartbeat binding at a time; the recorded phase stays usable.
+  local field
+  for field in role ref_id worktree updated_at; do
+    node -e '
+      const fs=require("fs"),p=require("path"),dir=process.argv[1],key=process.argv[2];
+      for(const name of fs.readdirSync(dir).filter(n=>n.endsWith(".json"))){const f=p.join(dir,name),d=JSON.parse(fs.readFileSync(f));fs.writeFileSync(f+".saved",JSON.stringify(d));d[key]=key==="updated_at"?new Date(Date.now()-600000).toISOString():"different";fs.writeFileSync(f,JSON.stringify(d));}
+    ' "$TEST_DIR/hb" "$field"
+    curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
+    [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.running')" = false ] || log_fail "wrong $field must remove running"
+    [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.available')" = true ] || log_fail "wrong $field must retain recorded phase"
+    node -e 'const fs=require("fs"),p=require("path"),dir=process.argv[1];for(const n of fs.readdirSync(dir).filter(n=>n.endsWith(".saved"))){fs.copyFileSync(p.join(dir,n),p.join(dir,n.slice(0,-6)));fs.unlinkSync(p.join(dir,n));}' "$TEST_DIR/hb"
+  done
+  # Real heartbeat writes normalize space-bearing role names on disk.
+  local phase role
+  for phase in code_review implementation preparation; do
+    case "$phase" in code_review) role='Code Review';; implementation) role='TDD Implementation';; preparation) role='Implementation Preparation';; esac
+    node -e 'const fs=require("fs"),f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(/    phase: \w+/,"    phase: "+process.argv[2]));' "$TEST_DIR/STATE.yaml" "$phase"
+    rm -f "$TEST_DIR/hb"/*.json
+    node "$HEARTBEAT" write --ref focused --role "$role" --message checking --dir "$TEST_DIR/hb" >/dev/null 2>&1 || log_fail 'normalized role heartbeat write'
+    curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
+    [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.running')" = true ] || log_fail "real normalized $role must match $phase"
+    rm -f "$TEST_DIR/hb"/*.json
+    node "$HEARTBEAT" write --ref focused --role Validation --message checking --dir "$TEST_DIR/hb" >/dev/null 2>&1
+    curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
+    [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.running')" = false ] || log_fail "Validation must not match $phase"
+  done
+  node -e 'const fs=require("fs"),f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace("ref_id: focused\n  status: fail","ref_id: other\n  status: pass").replace("scope_ref_id: focused","scope_ref_id: other"));' "$TEST_DIR/STATE.yaml"
+  curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
+  [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.validation === null && d.progress.review === null')" = true ] || log_fail 'unrelated outcomes leaked'
+  blk="$(render_block "$TEST_DIR/progress.html" "$TEST_DIR/progress.json" progress-body)"
+  case "$blk" in *'Recorded validation'*|*'Recorded review'*) log_fail 'unrelated outcomes rendered';; esac
+  printf '\ncurrent_focus:\n  ref_id: other\n' >> "$TEST_DIR/STATE.yaml"
+  curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
+  [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.available')" = false ] || log_fail 'ambiguous state accepted'
+  rm "$TEST_DIR/STATE.yaml"
+  curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
+  [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.available === false && Array.isArray(d.roles)')" = true ] || log_fail 'unreadable state took down data'
+  blk="$(render_block "$TEST_DIR/progress.html" "$TEST_DIR/progress.json" progress-body)"
+  case "$blk" in *'Workflow progress unavailable'*) ;; *) log_fail 'missing state not rendered';; esac
+  stop_server
+  log_pass 'workflow scope, liveness bindings, recorded checks and degraded reads (TEST-015/016)'
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$ENGINE" ] || log_fail "engine missing: $ENGINE"
@@ -780,6 +854,7 @@ main() {
   test_012_sweep_progress
   test_013_stale_slots_withheld
   test_014_live_sessions_rendered
+  test_015_workflow_progress
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }
 main "$@"

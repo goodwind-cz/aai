@@ -34,6 +34,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { splitLines, duplicateKeys, inlineChildConflicts } from './lib/state-core.mjs';
+import { unquoteScalar, findBlock } from './lib/state-engine.mjs';
+import { parseWorkItems } from './orchestration-dispatch.mjs';
+import { readCheckStateLines } from './lib/check-binding.mjs';
 import { sanitizeBody as sanitizeAnswer } from './hitl-channel.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -141,7 +145,7 @@ function focusRef(stateText) {
 }
 function readWaiting(statePath) {
   let text; let stat;
-  try { text = fs.readFileSync(statePath, 'utf8'); stat = fs.statSync(statePath); } catch { return { waiting: null, degraded: [`STATE not readable: ${statePath}`] }; }
+  try { stat = fs.statSync(statePath); if (!stat.isFile() || stat.size > SWEEP_READ_CAP) throw new Error('not a small regular file'); text = fs.readFileSync(statePath, 'utf8'); } catch { return { waiting: null, degraded: [`STATE not readable: ${statePath}`] }; }
   // CRLF-tolerant: a Windows-edited STATE must not silently read as "no wait".
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const start = lines.findIndex((l) => /^human_input:\s*$/.test(l));
@@ -188,6 +192,60 @@ function readWaiting(statePath) {
     },
     degraded: [],
   };
+}
+
+// Read-only projection. Corrupt state degrades this card, never the HTTP server.
+function readProgress(statePath, roles) {
+  const unavailable = reason => ({ available: false, reason });
+  try {
+    const st = fs.statSync(statePath);
+    if (!st.isFile() || st.size > SWEEP_READ_CAP) return unavailable('STATE is not a small regular file');
+    const { lines } = splitLines(fs.readFileSync(statePath, 'utf8'));
+    if (duplicateKeys(lines).length || inlineChildConflicts(lines).length) return unavailable('STATE is malformed or ambiguous');
+    // Duplicate nested fields must not silently pick the first recorded ref.
+    for (const key of ['current_focus', 'last_validation', 'code_review']) {
+      const b = findBlock(lines, key); const seen = new Set();
+      if (!b) continue;
+      for (const line of lines.slice(b.start + 1, b.end)) {
+        const field = /^  ([\w-]+):/.exec(line)?.[1];
+        if (field && seen.has(field)) return unavailable('STATE has ambiguous ' + key);
+        if (field) seen.add(field);
+      }
+    }
+    const workBlock = findBlock(lines, 'active_work_items');
+    let fields = new Set();
+    if (workBlock) for (const line of lines.slice(workBlock.start + 1, workBlock.end)) {
+      if (/^  - /.test(line)) fields = new Set();
+      const field = /^(?:  - |    )([\w-]+):/.exec(line)?.[1];
+      if (field && fields.has(field)) return unavailable('Work item has ambiguous fields');
+      if (field) fields.add(field);
+    }
+    const checks = readCheckStateLines(lines);
+    const scalar = value => value == null ? null : unquoteScalar(value);
+    const ref = scalar(checks.focusRef);
+    checks.validation.ref = scalar(checks.validation.ref);
+    checks.validation.status = scalar(checks.validation.status);
+    checks.review.scopeRef = scalar(checks.review.scopeRef);
+    checks.review.status = scalar(checks.review.status);
+    const items = (parseWorkItems(lines) || []).filter(item => item.ref_id === ref);
+    if (!ref || items.length !== 1) return unavailable('Focus has no unique work item');
+    const item = items[0];
+    const phases = ['planning', 'preparation', 'implementation', 'validation', 'code_review', 'remediation'];
+    if (!phases.includes(item.phase) || !['planned', 'in_progress', 'blocked', 'done'].includes(item.status)) return unavailable('Work item phase or status is unavailable');
+    const rolesByPhase = { planning: ['Planning'], preparation: ['Implementation Preparation'], implementation: ['Implementation', 'TDD Implementation'], validation: ['Validation'], code_review: ['Code Review'], remediation: ['Remediation'] };
+    // Heartbeat stores role components with non-filename characters replaced by '-'.
+    const roleMatches = role => rolesByPhase[item.phase].some(expected => expected.replace(/[^A-Za-z0-9._-]/g, '-') === role);
+    const sameCheckout = worktree => { try { return fs.realpathSync(worktree) === fs.realpathSync(ROOT); } catch { return false; } };
+    const running = item.status === 'in_progress' && roles.some(slot => slot.ref_id === ref && roleMatches(slot.role)
+      && !slot.stale && Number.isFinite(Number(slot.age_seconds)) && Number(slot.age_seconds) >= 0
+      && slot.worktree && sameCheckout(slot.worktree));
+    return { available: true, ref, phase: item.phase, status: item.status, running,
+      activity: item.status !== 'in_progress' ? null : running ? 'running' : 'Live activity unavailable or stale',
+      stages: phases.slice(0, item.phase === 'remediation' ? 0 : phases.indexOf(item.phase)).map(phase => ({ phase, status: 'reached' }))
+        .concat([{ phase: item.phase, status: item.status === 'done' ? 'completed' : 'current' }]),
+      validation: checks.validation.ref === ref && ['pass', 'fail'].includes(checks.validation.status) ? { ref, status: checks.validation.status } : null,
+      review: checks.review.scopeRef === ref && ['pass', 'fail', 'waived'].includes(checks.review.status) ? { ref, status: checks.review.status } : null };
+  } catch { return unavailable('STATE or checkout signal is unreadable'); }
 }
 
 // --- live: the existing live-status generator, cached, written only to tmpdir --
@@ -373,6 +431,7 @@ function buildData(a) {
   return {
     generated_at: new Date().toISOString(),
     waiting: waiting.waiting,
+    progress: readProgress(a.state, roles.roles),
     roles: roles.roles,
     roles_withheld: roles.withheld,
     live: live.data,
@@ -396,10 +455,12 @@ button.rec{border-color:#2a7;box-shadow:inset 0 0 0 1px #2a7}.recmark{color:#2a7
 #freeform input{font:inherit;padding:5px 8px;border:1px solid #c9c9c4;border-radius:5px;width:min(420px,60%)}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid #eee;font-size:13px}
 th{color:#666;font-weight:600}tr.stale td{color:#999}tr.stale td.age{color:#b30000}
+#progress-body{white-space:pre-line}
 .muted{color:#888}.small{font-size:12px}
 </style></head><body>
 <h1>AAI live <span id="status" class="small">connecting…</span></h1>
 <section id="waiting"><h2>Waits on you</h2><div id="waiting-body" class="card muted">loading…</div></section>
+<section id="progress"><h2>Workflow progress</h2><div id="progress-body" class="card muted">loading…</div></section>
 <section id="roles"><h2>Agents</h2><div id="roles-body" class="card muted">loading…</div></section>
 <section id="sweep"><h2>Test sweep</h2><div id="sweep-body" class="card muted small">loading…</div></section>
 <section id="sessions"><h2>Live sessions</h2><div id="sessions-body" class="card muted">loading…</div></section>
@@ -430,6 +491,11 @@ function render(d){
     if(send)send.onclick=()=>{const v=(inp.value||'').trim();if(v)post(v);};
     if(inp)inp.onkeydown=(e)=>{if(e.key==='Enter'){const v=(inp.value||'').trim();if(v)post(v);}};}
   else{w.className='card muted';w.textContent='Nothing waits on you.';}
+  const p=document.getElementById('progress-body'), progress=d.progress;
+  p.className=progress&&progress.available?'card':'card muted';
+  const phaseNames={planning:'Planning',preparation:'Preparation',implementation:'Implementation',validation:'Validation',code_review:'Code review',remediation:'Remediation'};
+  const stateNames={in_progress:'in progress',planned:'planned',blocked:'blocked',done:'done'};
+  p.textContent=progress&&progress.available?[progress.ref,phaseNames[progress.phase],stateNames[progress.status],progress.activity].filter(Boolean).join(' · ')+'\\n'+progress.stages.map(x=>phaseNames[x.phase]+': '+x.status).join(' → ')+(progress.validation?'\\nRecorded validation ('+progress.validation.ref+'): '+progress.validation.status:'')+(progress.review?'\\nRecorded review ('+progress.review.ref+'): '+progress.review.status:''):'Workflow progress unavailable: '+(progress?progress.reason:'STATE signal unavailable');
   const r=document.getElementById('roles-body');
   // ONE sink, so TEST-007's rule — every innerHTML render visibly escapes —
   // still reads true of it. A precomputed fragment assigned in a second branch

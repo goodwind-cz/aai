@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-03T18:10:12.107Z",
+  "generatedAt": "2026-12-03T19:59:31.938Z",
   "project": "aai",
   "counts": {
-    "delivered": 408,
+    "delivered": 409,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -116,6 +116,19 @@
       "spec": "docs/specs/SPEC-0337-spec-ci-critical-path.md",
       "validation": null,
       "review": "docs/ai/reviews/REVIEW-ci-critical-path.md"
+    },
+    {
+      "ref": "live-workflow-progress",
+      "title": "Show workflow progress in the AAI panels",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0283-live-workflow-progress.md",
+      "closed_on": "2026-12-03",
+      "agent_minutes": 43,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0339-spec-live-workflow-progress.md",
+      "validation": null,
+      "review": "docs/ai/reviews/REVIEW-live-workflow-progress.md"
     },
     {
       "ref": "aai-update-ignored-changes",
@@ -5447,6 +5460,19 @@
           "spec": "docs/specs/SPEC-0337-spec-ci-critical-path.md",
           "validation": null,
           "review": "docs/ai/reviews/REVIEW-ci-critical-path.md"
+        },
+        {
+          "ref": "live-workflow-progress",
+          "title": "Show workflow progress in the AAI panels",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0283-live-workflow-progress.md",
+          "closed_on": "2026-12-03",
+          "agent_minutes": 43,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0339-spec-live-workflow-progress.md",
+          "validation": null,
+          "review": "docs/ai/reviews/REVIEW-live-workflow-progress.md"
         },
         {
           "ref": "aai-update-ignored-changes",

@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (56)
+## Product (57)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -50,6 +50,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 2 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
@@ -78,7 +79,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (749)
+## Done (751)
 
 | ID | Type | Path |
 |---|---|---|
@@ -359,6 +360,7 @@ _None._
 | CHANGE-0280 | issues | docs/issues/CHANGE-0280-intake-project-rules.md |
 | CHANGE-0281 | issues | docs/issues/CHANGE-0281-risk-based-test-plan.md |
 | CHANGE-0282 | issues | docs/issues/CHANGE-0282-ci-critical-path.md |
+| CHANGE-0283 | issues | docs/issues/CHANGE-0283-live-workflow-progress.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -829,6 +831,7 @@ _None._
 | SPEC-0336 | specs | docs/specs/SPEC-0336-spec-risk-based-test-plan.md |
 | SPEC-0337 | specs | docs/specs/SPEC-0337-spec-ci-critical-path.md |
 | SPEC-0338 | specs | docs/specs/SPEC-0338-spec-aai-update-ignored-changes.md |
+| SPEC-0339 | specs | docs/specs/SPEC-0339-spec-live-workflow-progress.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 

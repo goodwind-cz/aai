@@ -2863,6 +2863,12 @@ Start an AAI intake with the goal or problem. AAI checks your request against th
 
 [Product doc](product/intake-project-rules.md) · [Spec](specs/SPEC-0335-spec-intake-project-rules.md)
 
+### Live workflow progress
+
+The live panel shows the focused work item's completed steps, current phase and recorded check results. If a choice is waiting, it appears above the progress summary. The intake panel follows the choice through to the saved specification rule.
+
+[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+
 ### Select tests by risk
 
 Planning chooses cases for rules that can fail in meaningfully different ways. The Test Plan names a representative input, the failure it detects, and the observable response or state. Existing assertions can cover these cases. Validation checks the plan against the affected rules and confirms that the selected tests observe the intended effects.

@@ -202,6 +202,8 @@ pairs:
     status: done
   - capability: ci-critical-path
     status: done
+  - capability: live-workflow-progress
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser
