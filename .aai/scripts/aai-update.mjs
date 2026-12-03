@@ -11,6 +11,7 @@
 // lines of the children it starts appear in program order.
 
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,6 +29,7 @@ const SRC_SUBDIR = 'src';
 const RUNNER_ENV = 'AAI_UPDATE_SYNC_RUNNER';
 const SLUG_CASE_FLAGS = 'i';
 const PIN_KEYWORDS = ['source', 'version', 'commit', 'canonical', 'ref'];
+const PIN_REL = '.aai/system/AAI_PIN.md';
 const ANON_CLONE = ['-c', 'credential.helper=', '-c', 'http.https://github.com/.extraheader='];
 const HELPER_REL = '.aai/scripts/update-doctor-report.mjs';
 // The status read is not capped at spawnSync's default 1 MiB, which would read a large tree as no changes.
@@ -328,16 +330,63 @@ export function renderSyncHeader(desc, target) {
   return `## aai-update \u2014 syncing ${desc} into ${target}\n`;
 }
 
-// changedFiles(target, spawn, env): the lines of `git status --short` (empty lines dropped, no CR stripping); any
-// failure reads as none.
+// The vendored layer is reported by the filesystem comparison. Keep Git's
+// ordinary working-tree status elsewhere, with null for an unavailable result.
 export function changedFiles(target, child = runChild, env = process.env) {
   try {
-    const r = child('git', ['-C', target, 'status', '--short'], { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8', maxBuffer: STATUS_MAX_BUFFER, env });
-    if (!r || r.error || r.status !== 0 || typeof r.stdout !== 'string') return [];
+    const r = child('git', ['-C', target, 'status', '--short', '--', ':(top,exclude).aai'], { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8', maxBuffer: STATUS_MAX_BUFFER, env });
+    if (!r || r.error || r.status !== 0 || typeof r.stdout !== 'string') return null;
     return r.stdout.split('\n').filter((l) => l !== '');
   } catch {
-    return [];
+    return null;
   }
+}
+
+// Record content, executable mode and link targets without traversing links.
+// A missing .aai at the start is valid for a project that has no vendored files.
+function snapshotLayer(target) {
+  const files = new Map();
+  const root = path.join(target, '.aai');
+  const visit = (dir, prefix) => {
+    for (const name of fs.readdirSync(dir)) {
+      const file = path.join(dir, name);
+      const rel = `${prefix}/${name}`;
+      const st = fs.lstatSync(file);
+      if (st.isDirectory()) {
+        visit(file, rel);
+      } else if (st.isSymbolicLink()) {
+        files.set(rel, `link:${fs.readlinkSync(file)}`);
+      } else if (st.isFile()) {
+        const content = rel === PIN_REL
+          // Both fields change on reruns, even when the pinned revision and layer are identical.
+          ? fs.readFileSync(file, 'utf8').replace(/^- (?:Source path|Synced at \(UTC\)): [^\n]*\n?/gm, '')
+          : fs.readFileSync(file);
+        const hash = createHash('sha256').update(content).digest('hex');
+        files.set(rel, `file:${st.mode & 0o111}:${hash}`);
+      }
+    }
+  };
+  try {
+    const st = fs.lstatSync(root, { throwIfNoEntry: false });
+    if (!st) return { files };
+    if (!st.isDirectory()) return { error: 'expected a directory at .aai' };
+    visit(root, '.aai');
+    return { files };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+function layerChanges(before, after) {
+  const paths = [...new Set([...before.keys(), ...after.keys()])].sort();
+  const changes = [];
+  for (const rel of paths) {
+    if (before.get(rel) === after.get(rel)) continue;
+    const flag = !before.has(rel) ? 'A' : !after.has(rel) ? 'D' : 'M';
+    const name = /[\x00-\x1f\x7f"\\]/.test(rel) ? JSON.stringify(rel) : rel;
+    changes.push(` ${flag} ${name}`);
+  }
+  return changes;
 }
 
 const isFile = (p) => {
@@ -348,10 +397,14 @@ const isFile = (p) => {
 // pinLines(target): the AAI_PIN lines that name a PIN_KEYWORDS word (case-insensitive) without a leading byte order
 // mark or trailing CR; null when the pin is not a regular file.
 export function pinLines(target) {
-  const file = path.join(target, '.aai', 'system', 'AAI_PIN.md');
+  const file = path.join(target, PIN_REL);
   if (!isFile(file)) return null;
   const words = new RegExp(PIN_KEYWORDS.join('|'), 'i');
-  return fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split('\n').map((l) => l.replace(/\r$/, '')).filter((l) => words.test(l));
+  try {
+    return fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split('\n').map((l) => l.replace(/\r$/, '')).filter((l) => words.test(l));
+  } catch {
+    return null; // An unreadable pin must not fail the evidence after a successful sync.
+  }
 }
 
 // latestConflict(target): the target-relative forward-slash path of the newest sync-conflicts report (mtime in
@@ -381,11 +434,13 @@ export function latestConflict(target) {
   return best === '' ? '' : `docs/ai/reports/${best}`;
 }
 
-// renderEvidence({ changed, pin, conflict }): the post-sync evidence block (starts with an empty line).
-export function renderEvidence({ changed, pin, conflict }) {
+// renderEvidence: the post-sync evidence block.
+export function renderEvidence({ changed, layerError = '', gitUnavailable = false, pin, conflict }) {
   const lines = ['', '## Post-sync evidence'];
   if (changed.length > 0) lines.push(`- Changed files (${changed.length}):`, ...changed.map((l) => `  ${l}`));
-  else lines.push('- Changed files: none (already up to date)');
+  else if (!layerError && !gitUnavailable) lines.push('- Changed files: none (already up to date)');
+  if (layerError) lines.push(`- Changed files under .aai/: unavailable (${layerError})`);
+  if (gitUnavailable) lines.push('- Git status outside .aai/: unavailable');
   if (pin !== null) lines.push('- AAI_PIN:', ...pin.map((l) => `  ${l}`));
   if (conflict !== '') lines.push(`- \u26a0 Conflict advisory: ${conflict} \u2014 review before committing.`);
   return `${lines.join('\n')}\n`;
@@ -528,14 +583,19 @@ async function syncStep(source, target, { child, env, err, out, runner, platform
     return EXIT_MALFORMED;
   }
   out(renderSyncHeader(source.desc, target));
+  const before = snapshotLayer(target);
   const r = child(cmd.file, cmd.args, { cwd: target, stdio: 'inherit', env: withoutRunner(env) });
   if (r.error) throw r.error;
   if (await signalled(state)) return state.signal;
   if (r.status === null) return 128 + (os.constants.signals[r.signal] ?? 1);
   if (r.status !== 0) return r.status;
-  const changed = changedFiles(target, child, env);
+  const after = snapshotLayer(target);
+  const layerError = before.error ? `before sync: ${before.error}` : after.error ? `after sync: ${after.error}` : '';
+  const layer = layerError ? [] : layerChanges(before.files, after.files);
+  const gitStatus = changedFiles(target, child, env);
+  const changed = layer.concat(gitStatus ?? []);
   if (await signalled(state)) return state.signal;
-  out(renderEvidence({ changed, pin: pinLines(target), conflict: latestConflict(target) }));
+  out(renderEvidence({ changed, layerError, gitUnavailable: gitStatus === null, pin: pinLines(target), conflict: latestConflict(target) }));
   doctorReport(target, { out, spawn: child, env });
   if (await signalled(state)) return state.signal;
   out(renderNext(changed.length > 0));

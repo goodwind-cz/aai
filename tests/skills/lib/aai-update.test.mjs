@@ -1842,20 +1842,20 @@ describe('TEST-3967 rendering', () => {
     assert.equal(renderSyncHeader('local checkout /s', '/t'), `## aai-update ${DASH} syncing local checkout /s into /t\n`);
   });
 
-  test('TEST-3967 changedFiles splits the git status output on LF, drops empty lines, keeps CR and reads a failure as none', async () => {
+  test('TEST-3967 changedFiles splits the git status output on LF, drops empty lines, keeps CR and distinguishes failures', async () => {
     const { changedFiles } = await import(MODULE_URL);
     const calls = [];
     const spawn = (file, args, opts) => { calls.push({ file, args, opts }); return { status: 0, stdout: ' M a.txt\n?? b c\r\n\n\nA  d\n' }; };
     assert.deepEqual(changedFiles('/t', spawn, { K: '1' }), [' M a.txt', '?? b c\r', 'A  d']);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].file, 'git');
-    assert.deepEqual(calls[0].args, ['-C', '/t', 'status', '--short']);
+    assert.deepEqual(calls[0].args, ['-C', '/t', 'status', '--short', '--', ':(top,exclude).aai']);
     assert.equal(calls[0].opts.stdio[0], 'ignore');
     assert.equal(calls[0].opts.stdio[1], 'pipe');
     assert.equal(calls[0].opts.stdio[2], 'ignore');
-    assert.deepEqual(changedFiles('/t', () => ({ status: 128, stdout: 'fatal\n' }), {}), []);
-    assert.deepEqual(changedFiles('/t', () => enoent(), {}), []);
-    assert.deepEqual(changedFiles('/t', () => { throw new Error('x'); }, {}), []);
+    assert.equal(changedFiles('/t', () => ({ status: 128, stdout: 'fatal\n' }), {}), null);
+    assert.equal(changedFiles('/t', () => enoent(), {}), null);
+    assert.equal(changedFiles('/t', () => { throw new Error('x'); }, {}), null);
     assert.deepEqual(changedFiles('/t', () => ({ status: 0, stdout: '' }), {}), []);
   });
 
@@ -1941,6 +1941,100 @@ describe('TEST-3967 rendering', () => {
     const none = await runFake(mod, { argv: ['--repo', lay.source], lay });
     assert.ok(none.out.includes('- Changed files: none (already up to date)\n'));
     assert.ok(none.out.endsWith('- Recommended: /aai-doctor\n'));
+  });
+
+  test('TEST-3967 / TEST-001 reports actual additions, edits and removals under ignored .aai', () => {
+    const { root, source, target } = layout('ignored-update-');
+    const env = prepareEnv(root);
+    buildTarget(target, { env });
+    writeFileSync(path.join(target, '.gitignore'), '/.aai/\n');
+    git(target, ['add', '.gitignore'], env);
+    git(target, ['commit', '-qm', 'Ignore vendored files'], env);
+    mkdirSync(path.join(target, '.aai'));
+    writeFileSync(path.join(target, '.aai', 'edited.txt'), 'old\n');
+    writeFileSync(path.join(target, '.aai', 'removed.txt'), 'remove\n');
+    writeFileSync(path.join(target, '.aai', 'retained.txt'), 'retain\n');
+    assert.equal(git(target, ['check-ignore', '.aai/edited.txt'], env).trim(), '.aai/edited.txt');
+    writeFileSync(path.join(source, '.aai', 'scripts', 'aai-sync.sh'), [
+      '#!/bin/sh', 'set -eu',
+      'printf "new\\n" > "$1/.aai/added file.txt"',
+      'printf "new\\n" > "$1/.aai/edited.txt"',
+      'rm "$1/.aai/removed.txt"', '',
+    ].join('\n'));
+
+    const result = runUpdate({ args: ['--repo', source], root, cwd: target, env: { AAI_UPDATE_SYNC_RUNNER: 'bash' } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(git(target, ['status', '--short'], env), '');
+    assert.match(result.stdout, /- Changed files \(3\):\n {3}A \.aai\/added file\.txt\n {3}M \.aai\/edited\.txt\n {3}D \.aai\/removed\.txt\n/);
+    assert.doesNotMatch(result.stdout, /retained\.txt|already up to date/);
+  });
+
+  test('TEST-3967 / TEST-002 ignores ephemeral pin fields and keeps Git status outside .aai', async () => {
+    const mod = await import(MODULE_URL);
+    const lay = layout('stable-pin-');
+    const dir = path.join(lay.target, '.aai', 'system');
+    mkdirSync(dir, { recursive: true });
+    const pin = path.join(dir, 'AAI_PIN.md');
+    const writePin = (source, commit, time) => writeFileSync(pin, [
+      '# AAI Pin', '', `- Source path: ${source}`, `- Template commit: ${commit}`, `- Synced at (UTC): ${time}`, '',
+    ].join('\n'));
+    writePin('/tmp/aai-src.before/src', 'abc', '2026-01-01T00:00:00Z');
+    const invoke = (commit, status = '') => runFake(mod, {
+      argv: ['--repo', lay.source], lay, handler: (c) => {
+        if (isSyncAny(c)) writePin('/tmp/aai-src.after/src', commit, '2026-01-01T00:00:01Z');
+        return isStatus(c) ? { status: 0, stdout: status } : null;
+      },
+    });
+
+    const noChange = await invoke('abc');
+    assert.equal(noChange.code, 0, noChange.err);
+    assert.match(noChange.out, /Changed files: none \(already up to date\)/);
+    const revision = await invoke('def', ' M README.md\n');
+    assert.equal(revision.code, 0, revision.err);
+    assert.match(revision.out, /- Changed files \(2\):\n {3}M \.aai\/system\/AAI_PIN\.md\n {3}M README\.md\n/);
+    assert.doesNotMatch(revision.out, /already up to date/);
+  });
+
+  test('TEST-3967 / TEST-003 marks unavailable inventory without failing a successful sync', async () => {
+    const mod = await import(MODULE_URL);
+    const lay = layout('unavailable-inventory-');
+    const aai = path.join(lay.target, '.aai');
+    writeFileSync(aai, 'blocks the initial directory scan');
+    const result = await runFake(mod, {
+      argv: ['--repo', lay.source], lay, handler: (c) => {
+        if (isSyncAny(c)) {
+          unlinkSync(aai);
+          mkdirSync(aai);
+        }
+        return isStatus(c) ? { status: 0, stdout: ' M README.md\n' } : null;
+      },
+    });
+    assert.equal(result.code, 0, result.err);
+    assert.match(result.out, /Changed files under \.aai\/: unavailable \(before sync: /);
+    assert.match(result.out, / M README\.md\n/);
+    assert.doesNotMatch(result.out, /already up to date/);
+  });
+
+  test('TEST-3967 / TEST-003 reports unavailable Git status and retains verified layer changes', async () => {
+    const mod = await import(MODULE_URL);
+    const lay = layout('unavailable-git-status-');
+    const aai = path.join(lay.target, '.aai');
+    mkdirSync(aai);
+    const invoke = (writeFile) => runFake(mod, {
+      argv: ['--repo', lay.source], lay, handler: (c) => {
+        if (isSyncAny(c) && writeFile) writeFileSync(path.join(aai, 'added.txt'), 'new\n');
+        return isStatus(c) ? { status: 128, stdout: '' } : null;
+      },
+    });
+
+    const withoutLayerChanges = await invoke(false);
+    const withLayerChanges = await invoke(true);
+    for (const result of [withoutLayerChanges, withLayerChanges]) {
+      assert.equal(result.code, 0, result.err);
+      assert.match(result.out, /Git status outside \.aai\/: unavailable/);
+      assert.doesNotMatch(result.out, /already up to date/);
+    }
+    assert.match(withLayerChanges.out, /Changed files \(1\):\n {3}A \.aai\/added\.txt\n/);
   });
 });
 
@@ -2072,6 +2166,24 @@ export const REWRITES = {
   },
 };
 
+// The frozen launchers report the whole untracked .aai/ as one Git entry (or
+// nothing for U14, which has no Git repository). The new updater names the
+// exact files written by the sync fixtures; the other evidence stays matched.
+function referenceLayerEvidence(stdout, { targetRepo, env }) {
+  const before = targetRepo === false
+    ? '- Changed files: none (already up to date)\n'
+    : env?.FX_REPORTS === 'none' ? '- Changed files (1):\n  ?? .aai/\n'
+      : '- Changed files (2):\n  ?? .aai/\n  ?? docs/\n';
+  assert.ok(stdout.includes(before), 'frozen reference change list differs from the fixture');
+  const changes = ['   A .aai/scripts/aai-doctor.mjs'];
+  if (env?.FX_HELPER !== 'none') changes.push('   A .aai/scripts/update-doctor-report.mjs');
+  if (env?.FX_PIN !== 'none') changes.push('   A .aai/system/AAI_PIN.md');
+  if (targetRepo !== false && env?.FX_REPORTS !== 'none') changes.push('  ?? docs/');
+  const gitStatus = targetRepo === false ? '- Git status outside .aai/: unavailable\n' : '';
+  return stdout.replace(before, `- Changed files (${changes.length}):\n${changes.join('\n')}\n${gitStatus}`)
+    .replace(/^- Recommended: \/aai-doctor$/m, '- Recommended: /aai-doctor ; /aai-bootstrap if skills/indexes changed');
+}
+
 // The rewrites every case gets that are not registered: doctor report names and random temp ids (DR-10: the
 // PowerShell temp prefix aai-src- reads as aai-src.).
 const normText = (s) => s
@@ -2178,6 +2290,7 @@ export function compareRuns(k, side, ref0, mod, c) {
     skip = d.skip;
     if (d.rewriteRef) ref.stdout = d.rewriteRef(ref.stdout);
   }
+  if (k.layerEvidence) ref.stdout = referenceLayerEvidence(ref.stdout, k);
   const same = (field, a, b) => {
     if (skip.includes(field)) return;
     if (JSON.stringify(a) !== JSON.stringify(b)) problems.push(`${k.id} ${side}: ${field} differs\n--- reference\n${typeof a === 'string' ? a : JSON.stringify(a)}\n--- module\n${typeof b === 'string' ? b : JSON.stringify(b)}`);

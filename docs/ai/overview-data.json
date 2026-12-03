@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-03T13:41:39.342Z",
+  "generatedAt": "2026-12-03T16:34:18.531Z",
   "project": "aai",
   "counts": {
-    "delivered": 406,
+    "delivered": 407,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -101,6 +101,19 @@
       "agent_minutes": null,
       "token_total": null,
       "spec": "docs/specs/SPEC-0336-spec-risk-based-test-plan.md",
+      "validation": null,
+      "review": "docs/ai/reviews/REVIEW-risk-based-test-plan.md"
+    },
+    {
+      "ref": "aai-update-ignored-changes",
+      "title": "Report changes to ignored AAI files after update",
+      "type": "issue",
+      "status": "done",
+      "path": "docs/issues/ISSUE-0135-aai-update-ignored-changes.md",
+      "closed_on": "2026-12-03",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0338-spec-aai-update-ignored-changes.md",
       "validation": null,
       "review": null
     },
@@ -5406,6 +5419,19 @@
           "agent_minutes": null,
           "token_total": null,
           "spec": "docs/specs/SPEC-0336-spec-risk-based-test-plan.md",
+          "validation": null,
+          "review": "docs/ai/reviews/REVIEW-risk-based-test-plan.md"
+        },
+        {
+          "ref": "aai-update-ignored-changes",
+          "title": "Report changes to ignored AAI files after update",
+          "type": "issue",
+          "status": "done",
+          "path": "docs/issues/ISSUE-0135-aai-update-ignored-changes.md",
+          "closed_on": "2026-12-03",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0338-spec-aai-update-ignored-changes.md",
           "validation": null,
           "review": null
         },
