@@ -4923,3 +4923,8 @@
 {"v":1,"ts":"2026-12-02T22:53:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"merge-cleanup-inline-squash","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-02T22:53:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-merge-cleanup-inline-squash","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-02T22:53:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-merge-cleanup-inline-squash","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-02T23:24:14Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-project-rules","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-02T23:31:28Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"intake-project-rules","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-02T23:31:28Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"intake-project-rules","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-02T23:31:28Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-project-rules","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-02T23:31:29Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-intake-project-rules","payload":{"validation":"pass","code_review":"pass"}}

@@ -515,7 +515,7 @@ test_010_allocator_absent_fallback() {
     || log_fail "SKILL_PR must reference the allocator"
   grep -qiE "absent|missing|does not exist|fall.?back|scan-and-mint" "$pr" \
     || log_fail "SKILL_PR must document the allocator-absent fallback"
-  grep -qiE "absent|missing|fall.?back|scan-and-mint|legacy" "$intake" \
+  grep -qiF "scan-and-mint fallback" "$intake" \
     || log_fail "SKILL_INTAKE must document the scan-and-mint fallback"
   # (b) functional: with the allocator renamed away, the guard (independent tool)
   # still catches a resulting duplicate-number collision.

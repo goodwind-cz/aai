@@ -21,8 +21,8 @@
   <p id="question">Načítání otázky…</p>
   <p id="conflict" hidden></p>
   <div id="options" role="group" aria-label="Možnosti rozhodnutí">
-    <button type="button" data-choice="atomic" disabled><span>Vše atomicky</span> <small>Doporučeno. Při chybě jedné položky se vrátí celá změna.</small></button>
-    <button type="button" data-choice="partial" disabled><span>Povolit částečný výsledek</span> <small>Platné položky se zpracují i při chybě jiné položky.</small></button>
+    <button type="button" data-choice="atomic" disabled><span></span> <small></small></button>
+    <button type="button" data-choice="partial" disabled><span></span> <small></small></button>
   </div>
   <p id="result" role="status" aria-live="polite">Odpovědět můžete také v původním chatu.</p>
   <details><summary>Podrobnosti úlohy</summary><p id="binding"></p></details>
@@ -37,19 +37,16 @@
   function render(value) {
     if (accepted && !value.choice) return;
     question.textContent = value.prompt;
-    if (value.kind === 'form') {
-      document.querySelector('h1').textContent = `Opakované odeslání · ${value.ref}`;
-      buttons.forEach((button, index) => {
-        const option = value.choices[index];
-        button.dataset.choice = option.id;
-        button.querySelector('span').textContent = option.label;
-        button.querySelector('small').textContent = option.detail;
-      });
-    } else if (value.intake) {
-      document.querySelector('h1').textContent = `Import CSV · ${value.ref}`;
-      buttons[0].querySelector('small').textContent = 'Doporučeno. Při chybě se nevloží žádný řádek a import označí chybné řádky.';
-      buttons[1].querySelector('small').textContent = 'Import vloží platné řádky a označí ty chybné.';
+    if (value.intake) {
+      const title = value.kind === 'form' ? 'Opakované odeslání' : 'Import CSV';
+      document.querySelector('h1').textContent = `${title} · ${value.ref}`;
     }
+    buttons.forEach((button, index) => {
+      const option = value.choices[index];
+      button.dataset.choice = option.id;
+      button.querySelector('span').textContent = option.label;
+      button.querySelector('small').textContent = option.recommended ? `Doporučeno. ${option.detail}` : option.detail;
+    });
     const conflict = document.querySelector('#conflict');
     if (value.intake && !value.choice && value.citations?.length) {
       conflict.textContent = `Projektová pravidla se rozcházejí: ${value.citations.join(', ')}.`;

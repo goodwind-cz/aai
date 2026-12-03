@@ -79,12 +79,8 @@ test_002_skill_intake_wiring() {
   confirm_ln=$(grep -n "INTAKE COMPLETE" "$SKILL_INTAKE" | qhead -1 | cut -d: -f1)
   { [[ -n "$choice_ln" && -n "$confirm_ln" && "$choice_ln" -lt "$confirm_ln" ]]; } \
     || { log_info "TEST-002: choice step must precede the INTAKE COMPLETE output (choice=$choice_ln confirm=$confirm_ln)"; ok=0; }
-  # Spec-AC-25 moved STALENESS PREFLIGHT to STEP 0 (run once, not repeated by
-  # SHARED POLICY), so SHARED POLICY now applies the remaining five of
-  # INTAKE_COMMON.md's six blocks (staleness preflight, language policy,
-  # durable doc identity, post-save check, metrics question, implementation
-  # mode choice) — five is the correct count, not a regression.
-  grep -qF "five blocks" "$SKILL_INTAKE" || { log_info "TEST-002: SHARED POLICY must name five blocks (STEP 0 already applies staleness preflight)"; ok=0; }
+  grep -qF "STEP 0 already ran the check" "$SKILL_INTAKE" \
+    || { log_info "TEST-002: SHARED POLICY must keep the preflight single-invocation"; ok=0; }
   [[ $ok -eq 1 ]] && log_pass "TEST-002 SKILL_INTAKE surfaces the choice before the completion output" || log_fail "TEST-002 SKILL_INTAKE wiring"
 }
 
@@ -218,7 +214,7 @@ test_010_closing_step_single_menu() {
     || { log_info "TEST-010: closing step must precede INTAKE COMPLETE"; ok=0; }
   body=$(awk '/^STEP 2.7 — CLOSING QUESTIONS/ { on = 1 } on && /^STEP 3/ { on = 0 } on { print }' "$SKILL_INTAKE")
   local t
-  for t in "METRICS" "IMPLEMENTATION MODE CHOICE" "ONE menu"; do
+  for t in "Skip by default. Only on explicit request" "METRICS" "IMPLEMENTATION MODE CHOICE" "ONE menu"; do
     case "$body" in *"$t"*) ;; *) log_info "TEST-010: step body missing '$t'"; ok=0 ;; esac
   done
   [[ $ok -eq 1 ]] && log_pass "TEST-010 single closing-questions step before INTAKE COMPLETE" \
@@ -258,7 +254,7 @@ test_013_one_menu_from_every_entry() {
   for t in "in ONE menu together with the IMPLEMENTATION MODE CHOICE" "before the completion output"; do
     case "$metrics" in *"$t"*) ;; *) log_info "TEST-013: METRICS body missing '$t'"; ok=0 ;; esac
   done
-  case "$mode" in *"same menu as the METRICS question"*) ;; *) log_info "TEST-013: mode block missing 'same menu as the METRICS question'"; ok=0 ;; esac
+  case "$mode" in *"same menu as the METRICS question when both were requested"*) ;; *) log_info "TEST-013: mode block missing 'same menu as the METRICS question'"; ok=0 ;; esac
   for f in .aai/INTAKE_*.prompt.md; do
     grep -qF "metrics question" "$f" || { log_info "TEST-013: $f lost 'metrics question'"; ok=0; }
     grep -qF "implementation mode choice" "$f" || { log_info "TEST-013: $f SHARED POLICY omits 'implementation mode choice'"; ok=0; }

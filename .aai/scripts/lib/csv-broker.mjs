@@ -7,16 +7,20 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const choices = Object.freeze([
-  { id: 'atomic', label: 'Vše atomicky' },
-  { id: 'partial', label: 'Povolit částečný výsledek' }
+  { id: 'atomic', label: 'Vše atomicky', recommended: true, detail: 'Při chybě jedné položky se vrátí celá změna.' },
+  { id: 'partial', label: 'Povolit částečný výsledek', detail: 'Platné položky se zpracují i při chybě jiné položky.' }
+]);
+const csvChoices = Object.freeze([
+  { ...choices[0], detail: 'Při chybě se nevloží žádný řádek a import označí chybné řádky.' },
+  { ...choices[1], detail: 'Import vloží platné řádky a označí ty chybné.' }
 ]);
 const prompt = 'Jak má import CSV zpracovat chybné řádky?';
 const formChoices = Object.freeze([
-  { id: 'reuse', label: 'Vrátit původní výsledek', detail: 'Doporučeno. Po opakování se zobrazí původní potvrzení.' },
+  { id: 'reuse', label: 'Vrátit původní výsledek', recommended: true, detail: 'Po opakování se zobrazí původní potvrzení.' },
   { id: 'reject', label: 'Oznámit již zpracované odeslání', detail: 'Po opakování se zobrazí informace, že požadavek už byl zpracován.' }
 ]);
 const formPrompt = 'Co má formulář odpovědět při opakovaném odeslání se stejným klíčem a obsahem?';
-export const choicesFor = kind => kind === 'form' ? formChoices : choices;
+export const choicesFor = kind => kind === 'form' ? formChoices : csvChoices;
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(value);
 function validateBinding({ db, session, question }) {
   if (typeof db !== 'string' || !db || db.includes('\0')) throw new Error('A database path is required');
@@ -33,7 +37,7 @@ export class DecisionBroker {
   constructor(binding) {
     validateBinding(binding);
     this.binding = binding;
-    this.choices = choicesFor(binding.kind);
+    this.choices = binding.intake ? choicesFor(binding.kind) : choices;
     this.session = binding.session;
     this.question = binding.question;
     this.worktree = realpathSync(process.cwd());

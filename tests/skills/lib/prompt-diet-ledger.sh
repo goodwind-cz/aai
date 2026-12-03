@@ -288,6 +288,8 @@ JUSTIFIED_ADDITIONS+=( "859 codex-ship-operator-experience-handoff-remediation m
 # INTAKE_COMMON 7797 -> 9623 (counted by TEST-010 extra-file accounting).
 JUSTIFIED_ADDITIONS+=( "2205 csv-intake-decision route CSV row policy through the shared intake procedure and preserve its draft during Planning; measured against a87bedab: prompt glob +379 B and INTAKE_COMMON.md +1826 B, credited 1:1" )
 JUSTIFIED_ADDITIONS+=( "9 form-resubmission-intake route both decisions through the same procedure; measured against the CSV profile in 54cfcf2: role prompts -97 B and INTAKE_COMMON.md +106 B" )
+JUSTIFIED_ADDITIONS+=( "471 intake-project-rules evidence-first intake, one decision menu and explicit opt-in preferences: intake prompts -1104 B, shared INTAKE_COMMON.md +1575 B, measured against f190b9d0 and credited at the net growth" )
+JUSTIFIED_ADDITIONS+=( "25 intake-project-rules-fallback-pointer specify the canonical scan-and-mint fallback in the intake router; measured against 4e88f131 and credited at the prompt byte delta" )
 JUSTIFIED_GROWTH_BYTES=0
 for _entry in "${JUSTIFIED_ADDITIONS[@]}"; do
   JUSTIFIED_GROWTH_BYTES=$(( JUSTIFIED_GROWTH_BYTES + ${_entry%% *} ))

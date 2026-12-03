@@ -109,6 +109,18 @@ async function panel(url, choice) {
   assert.equal(response.status, 200);
   return response.json();
 }
+async function checkMenu(pending, expected) {
+  assert.deepEqual(pending.choices.map(option => option.id), expected);
+  assert.deepEqual(pending.choices.filter(option => option.recommended).map(option => option.id), [expected[0]]);
+  assert.ok(pending.choices.every(option => option.label && option.detail));
+  if (pending.url) {
+    const response = await fetch(`${pending.url}/status`);
+    assert.equal(response.status, 200);
+    const panelStatus = await response.json();
+    assert.equal(panelStatus.question, pending.question);
+    assert.deepEqual(panelStatus.choices, pending.choices);
+  }
+}
 async function readSpec(f) { return readFile(join(f.dir, f.spec), 'utf8'); }
 function assertRule(raw, choice) {
   assert.equal(raw.split(marker).length - 1, 1, 'one bounded rule in the actual draft');
@@ -164,6 +176,75 @@ test('TEST-001: project evidence resolves atomic imports without a question', { 
   }
 });
 
+test('TEST-010: applicable repository instructions resolve each profile before any menu', { timeout: 30000 }, async t => {
+  const cases = [
+    { name: 'csv', form: false, rule: atomic, example: partial, choice: 'atomic' },
+    { name: 'form', form: true, rule: 'Repeated contact form submissions with the same submission key and identical payload return the original result.',
+      example: 'Form resubmission policy: reject', choice: 'reuse' },
+  ];
+  for (const { name, form, rule, example, choice } of cases) {
+    const f = await fixture(t, `instructions-${name}`, form);
+    await put(f, 'AGENTS.md', `# Project rules\n\n${rule}\n\n## Examples\n\n${example}\n\n## Historical behavior\n\n${example}\n`);
+    const worker = start(f, 'run');
+    const result = await finish(worker);
+    assert.equal(worker.lines.some(line => line.waiting), false);
+    assert.equal(result.choice, choice);
+    assert.equal(result.via, 'project');
+    assert.deepEqual(result.citations, ['AGENTS.md:3']);
+    assert.equal(result.next, 'planning');
+  }
+});
+
+test('TEST-012: bare retired sections do not create a form policy conflict', { timeout: 30000 }, async t => {
+  const f = await fixture(t, 'bare-retired-form', true);
+  await put(f, 'AGENTS.md', [
+    '# Project rules',
+    '',
+    '## Deprecated',
+    'Form resubmission policy: reject',
+    '',
+    '## Legacy',
+    'Form resubmission policy: reject',
+    '',
+    '## Superseded',
+    'Form resubmission policy: reject',
+    '',
+    '## Deprecated ##',
+    'Form resubmission policy: reject',
+    '',
+    '  ## Legacy',
+    'Form resubmission policy: reject',
+    '',
+    '## Current behavior',
+    'Form resubmission policy: reuse',
+  ].join('\n') + '\n');
+  const worker = start(f, 'run');
+  const decision = await message(worker, receipt => receipt.waiting || receipt.next === 'planning');
+  assert.equal(decision.waiting, false, JSON.stringify(decision.citations));
+  assert.equal(decision.choice, 'reuse');
+  assert.equal(decision.via, 'project');
+  assert.deepEqual(decision.citations, ['AGENTS.md:19']);
+  await finish(worker);
+});
+
+test('TEST-011: the router and direct intake types use one evidence-first policy', async () => {
+  const aai = join(root, '.aai');
+  const common = await readFile(join(aai, 'INTAKE_COMMON.md'), 'utf8');
+  assert.match(common, /## PROJECT RULES FIRST \(before any intake question\)/);
+  assert.match(common, /One current, applicable source suffices/);
+  assert.match(common, /For a blocking decision, send one menu/);
+  assert.match(common, /When the request already makes the choice,[\s\S]*?use ordinary Planning\. Run the resolver below only when the[\s\S]*?choice still needs to be established/);
+  const router = await readFile(join(aai, 'SKILL_INTAKE.prompt.md'), 'utf8');
+  assert.match(router, /STEP 2 — EXECUTE INTAKE[\s\S]*?Apply PROJECT RULES FIRST/);
+  const prompts = (await readdir(aai)).filter(name => /^INTAKE_.*\.prompt\.md$/.test(name));
+  assert.equal(prompts.length, 8);
+  for (const name of prompts) {
+    const prompt = await readFile(join(aai, name), 'utf8');
+    assert.match(prompt, /CAPTURE CHECKLIST \(apply PROJECT RULES FIRST before asking\)/, name);
+    assert.doesNotMatch(prompt, /^(?:\d+\) Ask|BEGIN with)/m, name);
+  }
+});
+
 test('TEST-002: contradictory sources leave one unresolved decision', { timeout: 30000 }, async t => {
   const f = await fixture(t, 'conflict');
   const specification = ['docs', 'specs', 'SPEC-9876-spec-csv-import.md'].join('/');
@@ -172,6 +253,7 @@ test('TEST-002: contradictory sources leave one unresolved decision', { timeout:
   const worker = start(f, 'run', ['--evidence', 'partial:src/csv-import.mjs:1']);
   const pending = await message(worker, line => line.waiting);
   assert.equal(pending.conflict, true);
+  await checkMenu(pending, ['atomic', 'partial']);
   assert.deepEqual(pending.citations, [`${specification}:12`, 'src/csv-import.mjs:1']);
   assert.equal(await exists(join(f.dir, spec)), false, 'no silent rule before the answer');
   const repeated = await cli(f, 'status');
@@ -184,7 +266,9 @@ test('TEST-002: contradictory sources leave one unresolved decision', { timeout:
 test('TEST-008: canonical PRD policy wins and commented alternatives are ignored', { timeout: 30000 }, async t => {
   const f = await fixture(t, 'numbered-prd');
   const requirement = ['docs', 'requirements', 'PRD-9876-csv-import.md'].join('/');
-  await put(f, requirement, `---\nid: csv-import\ntype: requirement\nnumber: 9876\nstatus: accepted\n---\n\n# CSV import\n\n<!--\n${partial}\n-->\n${atomic}\n`);
+  const request = await readFile(join(f.dir, f.intake), 'utf8');
+  await put(f, f.intake, request.replace('# CSV import', '# Proposal CSV import'));
+  await put(f, requirement, `---\nid: csv-import\ntype: requirement\nnumber: 9876\nstatus: accepted\n---\n\n# Proposal CSV import\n\n<!--\n${partial}\n-->\n${atomic}\n`);
   const worker = start(f, 'run');
   const result = await finish(worker);
   assert.equal(worker.lines.some(line => line.waiting), false);
@@ -210,6 +294,7 @@ test('TEST-003: original chat and panel each win and competing answers share the
     const worker = start(f, 'run');
     const pending = await message(worker, line => line.waiting);
     binding(pending, f); assert.equal(pending.conflict, false);
+    await checkMenu(pending, ['atomic', 'partial']);
     const first = origin === 'chat' ? await cli(f, 'answer', ['--choice', 'partial']) : await panel(pending.url, 'partial');
     assert.equal(first.accepted, true); assert.equal(first.via, origin);
     // Both deliveries begin together while the original worker is still alive.
@@ -431,7 +516,7 @@ for (const [origin, phase, choice] of [['chat', 'accepted', 'reuse'], ['panel', 
     const checkpoint = await crashPreload(f, phase);
     const worker = start(f, 'run', [], checkpoint.env);
     const pending = await message(worker, line => line.waiting);
-    assert.deepEqual(pending.choices.map(option => option.id), ['reuse', 'reject']);
+    await checkMenu(pending, ['reuse', 'reject']);
     assert.match(pending.prompt, /formulář|form/i);
     const answer = origin === 'chat' ? await cli(f, 'answer', ['--choice', choice]) : await panel(pending.url, choice);
     assert.equal(answer.accepted, true); assert.equal(answer.via, origin);

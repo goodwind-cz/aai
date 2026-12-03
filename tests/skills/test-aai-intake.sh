@@ -1607,16 +1607,16 @@ stale_ordering_ok() {
 }
 
 # TEST-027 (Spec-AC-08) — the staleness-preflight reference precedes each
-# file's first-question line; the ordering check proven to bite both ways.
+# file's entry point; the ordering check proven to bite both ways.
 test_027_staleness_preflight_precedes_first_question() {
-  log_info "TEST-027 (Spec-AC-08): staleness preflight line precedes each file's first-question line; ordering check proven to bite both directions..."
+  log_info "TEST-027 (Spec-AC-08): staleness preflight line precedes each file's entry point; ordering check proven to bite both directions..."
   local ok=1 f base res
   for f in .aai/INTAKE_CHANGE.prompt.md .aai/INTAKE_HOTFIX.prompt.md .aai/INTAKE_ISSUE.prompt.md \
            .aai/INTAKE_PRD.prompt.md .aai/INTAKE_RELEASE.prompt.md .aai/INTAKE_RESEARCH.prompt.md \
            .aai/INTAKE_RFC.prompt.md .aai/INTAKE_TECHDEBT.prompt.md; do
     base=$(basename "$f")
-    res=$(stale_ordering_ok "$PROJECT_ROOT/$f" "staleness preflight" "^BEGIN with")
-    [[ "$res" -eq 1 ]] || { log_info "TEST-027: $base staleness-preflight line is not above its BEGIN with line"; ok=0; }
+    res=$(stale_ordering_ok "$PROJECT_ROOT/$f" "staleness preflight" "^BEGIN NOW\.")
+    [[ "$res" -eq 1 ]] || { log_info "TEST-027: $base staleness-preflight line is not above its BEGIN NOW line"; ok=0; }
   done
   res=$(stale_ordering_ok "$PROJECT_ROOT/.aai/SKILL_INTAKE.prompt.md" "staleness preflight" "^STEP 1 — DETECT TYPE")
   [[ "$res" -eq 1 ]] || { log_info "TEST-027: SKILL_INTAKE staleness-preflight line is not above STEP 1 — DETECT TYPE"; ok=0; }
@@ -1627,14 +1627,13 @@ test_027_staleness_preflight_precedes_first_question() {
   scratch=$(intake_scratch)
   reversed="$scratch/reversed.md"
   cat > "$reversed" <<'EOF'
-BEGIN with (in the user's language):
-"..."
+BEGIN NOW.
 
 SHARED POLICY — Read .aai/INTAKE_COMMON.md and apply the staleness preflight.
 EOF
-  res=$(stale_ordering_ok "$reversed" "staleness preflight" "^BEGIN with")
+  res=$(stale_ordering_ok "$reversed" "staleness preflight" "^BEGIN NOW\.")
   if [[ "$res" -ne 0 ]]; then
-    log_info "TEST-027: a REVERSED fixture (BEGIN with above the preflight line) was read as ordered correctly -- the check cannot bite (test bug)"
+    log_info "TEST-027: a REVERSED fixture (BEGIN NOW above the preflight line) was read as ordered correctly -- the check cannot bite (test bug)"
     ok=0
   else
     log_info "  bite proven: a reversed fixture is correctly reported as out of order"
@@ -1645,10 +1644,9 @@ EOF
   cat > "$ordered" <<'EOF'
 SHARED POLICY — Read .aai/INTAKE_COMMON.md and apply the staleness preflight.
 
-BEGIN with (in the user's language):
-"..."
+BEGIN NOW.
 EOF
-  res=$(stale_ordering_ok "$ordered" "staleness preflight" "^BEGIN with")
+  res=$(stale_ordering_ok "$ordered" "staleness preflight" "^BEGIN NOW\.")
   if [[ "$res" -ne 1 ]]; then
     log_info "TEST-027: a correctly-ordered control fixture was read as out of order (check too strict)"
     ok=0
@@ -1656,7 +1654,7 @@ EOF
     log_info "  control: a correctly-ordered fixture passes"
   fi
 
-  [[ $ok -eq 1 ]] && log_pass "TEST-027 staleness preflight precedes the first-question line in all nine entry points; ordering check proven to bite both directions" \
+  [[ $ok -eq 1 ]] && log_pass "TEST-027 staleness preflight precedes the entry point in all nine entry points; ordering check proven to bite both directions" \
     || log_fail "TEST-027 staleness-preflight ordering (Spec-AC-08)"
 }
 

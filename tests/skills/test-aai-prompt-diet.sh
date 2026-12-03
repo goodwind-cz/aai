@@ -1146,7 +1146,9 @@ test_012_growth_sum_matches_ledger() {
   # CSV intake and draft reuse add 2205 B over 75408: prompts +379 B and
   # the shared INTAKE_COMMON.md extra surface +1826 B.
   # Form resubmission adds 9 B net (prompt glob -97 B, INTAKE_COMMON.md +106 B).
-  local want_growth=77622
+  # Evidence-first intake adds 471 B net.
+  # The intake router fallback pointer adds 25 B.
+  local want_growth=78118
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2875,6 +2877,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 210 ))   # effort-direct-append credits 210 B of .aai/ROLE_COMMON.md growth, outside this glob
   growth=$(( growth + 1826 ))  # csv-intake-decision credits INTAKE_COMMON 7797 -> 9623 outside this glob
   growth=$(( growth + 106 ))  # form-resubmission-intake credits shared intake prose outside this glob
+  growth=$(( growth + 1575 )) # intake-project-rules credits shared intake prose outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -2980,6 +2983,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth - later + 1568 ))  # this ride credits ROLE_COMMON outside the prompt glob
   growth=$(( growth + 1826 ))  # csv-intake-decision credits INTAKE_COMMON outside the prompt glob
   growth=$(( growth + 106 ))  # form-resubmission-intake credits shared intake prose outside this glob
+  growth=$(( growth + 1575 )) # intake-project-rules credits shared intake prose outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return
