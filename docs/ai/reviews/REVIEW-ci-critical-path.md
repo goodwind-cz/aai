@@ -70,3 +70,10 @@ focused checks passed on native macOS before starting the new hosted run.
 - `TEST-001` failed with `Missing expected exception: unreleased title with a suffix` before the fix. The matcher compares the complete title and requires exactly one match. The four telemetry cases use the full titles from `CHANGELOG.md`. The regression case rejects the suffix in the original and rehearsed release notes.
 - The isolated native macOS check and its suite wrapper each passed 10 tests. The release rehearsal still discovers the same 46 readers. Evidence is in `docs/ai/tdd/ci-critical-path-heading-red.log` and `docs/ai/validation/ci-critical-path-heading-green.log`.
 - Independent re-review passed for specification compliance and code quality. It verified all four titles against the production rollup and reproduced the 10 passing cases on macOS. Hosted CI on the follow-up commit supplies the remaining platform evidence.
+
+## Targeted metrics selectors
+
+- The [second P2 finding](https://github.com/goodwind-cz/aai/pull/619#discussion_r4788265168) reproduced on `e115cdef`. The former metrics command exited 127, and the documentation wrapper ran all ten cases when given one test ID.
+- The three standalone metrics selectors delegate to the focused documentation wrapper. The wrapper puts the test-name option before the file and checks for one passing case with the requested ID. A missing ID exits with failure.
+- Isolated runs on Node 24 and 26 verified all three legacy names, stable IDs on both entry points, the unknown-ID failure, the unfiltered 10-case suite, and an unchanged operational selector. The release rehearsal still discovers the same 46 readers. Evidence is in `docs/ai/tdd/ci-critical-path-selectors-red.log` and `docs/ai/validation/ci-critical-path-selectors-green-node24.log`.
+- Independent re-review passed for specification compliance and code quality. It confirmed the exact case counts, unfiltered suite, reader inventory, and nested-suite lint. Hosted CI verifies the updated branch after the push.

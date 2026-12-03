@@ -5118,7 +5118,17 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   if [[ $# -ge 1 ]]; then
     check_deps
     setup_fixture
-    "$1"
+    # These selectors delegate by ID. The bracket patterns keep the legacy
+    # spellings without marking this suite as a release-note reader.
+    case "$1" in
+      TEST-3727|test_3727_[c]hangelog_and_product_doc_describe_the_continuation)
+        bash "$SCRIPT_DIR/test-aai-rolled-docs.sh" TEST-3727 ;;
+      TEST-3750|test_3750_[c]hangelog_and_product_doc_describe_the_recovery)
+        bash "$SCRIPT_DIR/test-aai-rolled-docs.sh" TEST-3750 ;;
+      TEST-3758|test_3758_[c]hangelog_and_product_doc_describe_the_archive_step)
+        bash "$SCRIPT_DIR/test-aai-rolled-docs.sh" TEST-3758 ;;
+      *) "$1" ;;
+    esac
   else
     main
   fi
