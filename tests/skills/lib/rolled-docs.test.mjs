@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { discover } from '../../../.aai/scripts/release-dry-run.mjs';
+import { cleanEnvironment, discover } from '../../../.aai/scripts/release-dry-run.mjs';
 import { rollup } from '../../../.aai/scripts/lib/release-rollup.mjs';
 
 const PROJECT_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -141,6 +142,12 @@ test('the production transform preserves one heading and duplicate or missing he
   uniqueHeading(rolled, title);
   assert.throws(() => uniqueHeading(rolled + `\n${entry}\n`, title), /exactly one release heading/);
   assert.throws(() => uniqueHeading(ordinary.replace(entry, ''), title), /exactly one release heading/);
+});
+
+test('release rehearsal suppresses Git global configuration on the native platform', () => {
+  const env = cleanEnvironment({ ...process.env, GIT_CONFIG_GLOBAL: 'should-not-be-used' });
+  const config = execFileSync('git', ['config', '--global', '--list'], { cwd: PROJECT_ROOT, env, encoding: 'utf8' });
+  assert.equal(config.trim(), '');
 });
 
 test('release rehearsal discovers the documentation reader separately from runtime suites', () => {

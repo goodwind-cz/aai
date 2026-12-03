@@ -18,7 +18,7 @@ review:
 
 # CI critical path review
 
-security_relevant: false
+security_relevant: true
 
 ## Evidence
 
@@ -49,3 +49,17 @@ security_relevant: false
 These are scheduling estimates. They do not model runner setup, changing CPU
 contention or GitHub queue time. Actual platform verdicts and hosted rehearsal
 wall time are captured on the pull request.
+
+## Native Windows follow-up
+
+The first hosted Windows check ran native Node. Eight cases passed and reader
+discovery failed when Git tried to open Node's Windows device path as a global
+config file. The rehearsal now uses `/dev/null`, the documented Git spelling.
+Git for Windows recognizes that spelling in config-file access and open. The
+portable check also verifies that native Git reads an empty global config.
+Independent review passed for the configuration-isolation change. All ten
+focused checks passed on native macOS before starting the new hosted run.
+
+[Windows failure log](https://github.com/goodwind-cz/aai/actions/runs/47151007896/job/144412147747) ·
+[Git configuration environment](https://git-scm.com/docs/git.html#Documentation/git.txt-GITCONFIGGLOBAL) ·
+[Git for Windows config-file support](https://github.com/git-for-windows/git/blob/main/compat/mingw.c)
