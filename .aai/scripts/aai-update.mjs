@@ -453,6 +453,23 @@ const withoutRunner = (env) => {
   return copy;
 };
 
+// The freshly synced installer owns hook policy and refuses foreign slots.
+// A failed install remains advisory so Doctor can report the resulting state.
+function installHooks(target, { child, env, err }) {
+  const installer = path.join(target, '.aai', 'scripts', 'install-pre-commit-hook.mjs');
+  if (!isFile(installer)) {
+    err('AAI-HOOKS SKIP installer missing - update unaffected\n');
+    return;
+  }
+  try {
+    const result = child(process.execPath, [installer], { cwd: target, stdio: 'inherit', env: withoutRunner(env) });
+    if (result && !result.error && result.status === 0) return;
+  } catch {
+    // Doctor still runs after an installer that could not start.
+  }
+  err('AAI-HOOKS WARNING installation incomplete - review installer output; update continues\n');
+}
+
 // doctorReport(target, { out, spawn, env }): the doctor field report postamble. It prints its header, then runs the
 // target's helper on this Node, or prints a named SKIP line; it never throws and has no result.
 export function doctorReport(target, { out, spawn: child = runChild, env = process.env }) {
@@ -575,7 +592,7 @@ export async function run(argv, io = {}) {
 
 // syncStep: the real run after the source is resolved: the sync file of the chosen runner must exist (exit 4), the
 // header, the sync child with inherited stdio (a nonzero exit or a signal ends the run before any post-sync output),
-// then the evidence, the doctor report and the next steps.
+// then the evidence, hook installation, the doctor report and the next steps.
 async function syncStep(source, target, { child, env, err, out, runner, platform, state }) {
   const cmd = syncCommand(runner, source.src, target, platform);
   if (!isFile(cmd.path)) {
@@ -596,6 +613,8 @@ async function syncStep(source, target, { child, env, err, out, runner, platform
   const changed = layer.concat(gitStatus ?? []);
   if (await signalled(state)) return state.signal;
   out(renderEvidence({ changed, layerError, gitUnavailable: gitStatus === null, pin: pinLines(target), conflict: latestConflict(target) }));
+  installHooks(target, { child, env, err });
+  if (await signalled(state)) return state.signal;
   doctorReport(target, { out, spawn: child, env });
   if (await signalled(state)) return state.signal;
   out(renderNext(changed.length > 0));

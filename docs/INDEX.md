@@ -79,7 +79,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (751)
+## Done (753)
 
 | ID | Type | Path |
 |---|---|---|
@@ -477,6 +477,7 @@ _None._
 | ISSUE-0133 | issues | docs/issues/ISSUE-0133-watch-ci-pre-execution-block.md |
 | ISSUE-0134 | issues | docs/issues/ISSUE-0134-merge-cleanup-inline-squash.md |
 | ISSUE-0135 | issues | docs/issues/ISSUE-0135-aai-update-ignored-changes.md |
+| ISSUE-0136 | issues | docs/issues/ISSUE-0136-aai-update-doctor-after-hooks.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -832,6 +833,7 @@ _None._
 | SPEC-0337 | specs | docs/specs/SPEC-0337-spec-ci-critical-path.md |
 | SPEC-0338 | specs | docs/specs/SPEC-0338-spec-aai-update-ignored-changes.md |
 | SPEC-0339 | specs | docs/specs/SPEC-0339-spec-live-workflow-progress.md |
+| SPEC-0340 | specs | docs/specs/SPEC-0340-spec-aai-update-doctor-after-hooks.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 

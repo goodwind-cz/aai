@@ -45,11 +45,9 @@ and do NOT narrate the steps — run the one script and relay its output.
    - exit 4 = source is malformed (sync script missing in the fetched source)
    - exit 1 = an unknown argument, a missing flag value, or Node.js missing (the message says which)
 
-4. (Non-blocking) On a successful, non-dry-run sync, install the AAI git hook
-   SET automatically — do NOT ask first:
-   ```bash
-   bash .aai/scripts/install-pre-commit-hook.sh        # .ps1 on Windows
-   ```
+4. After a successful sync, the updater installs the AAI Git hook set before running Doctor.
+   Relay any installer warning with the Doctor result.
+   The updater runs Doctor even if Git hook installation fails.
    Both launchers run .aai/scripts/install-pre-commit-hook.mjs and need Node.js 22 or later.
    It installs THREE hooks into the directory git resolves: the docs-index
    pre-commit hook (AAI:INDEX-AUTOGEN), a reference-transaction hook
