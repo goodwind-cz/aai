@@ -63,3 +63,10 @@ focused checks passed on native macOS before starting the new hosted run.
 [Windows failure log](https://github.com/goodwind-cz/aai/actions/runs/47151007896/job/144412147747) ·
 [Git configuration environment](https://git-scm.com/docs/git.html#Documentation/git.txt-GITCONFIGGLOBAL) ·
 [Git for Windows config-file support](https://github.com/git-for-windows/git/blob/main/compat/mingw.c)
+
+## External review follow-up
+
+- The [P2 finding on PR #619](https://github.com/goodwind-cz/aai/pull/619#discussion_r4787910514) reproduced on `289e4afc`. The prefix matcher accepted a renamed telemetry release heading with an extra suffix.
+- `TEST-001` failed with `Missing expected exception: unreleased title with a suffix` before the fix. The matcher compares the complete title and requires exactly one match. The four telemetry cases use the full titles from `CHANGELOG.md`. The regression case rejects the suffix in the original and rehearsed release notes.
+- The isolated native macOS check and its suite wrapper each passed 10 tests. The release rehearsal still discovers the same 46 readers. Evidence is in `docs/ai/tdd/ci-critical-path-heading-red.log` and `docs/ai/validation/ci-critical-path-heading-green.log`.
+- Independent re-review passed for specification compliance and code quality. It verified all four titles against the production rollup and reproduced the 10 passing cases on macOS. Hosted CI on the follow-up commit supplies the remaining platform evidence.

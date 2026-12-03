@@ -25,16 +25,16 @@ const noteVersions = [...new Set([sourceNotes, productionRollup(sourceNotes)].ma
 function uniqueHeading(notes, title) {
   const headings = notes.split('\n').flatMap((line) => {
     const match = /^## \[(?:unreleased|v\d{4}\.\d{2}\.\d{2})\] — (.*)$/.exec(line);
-    return match && match[1].startsWith(title) ? [match[1]] : [];
+    return match && match[1] === title ? [match[1]] : [];
   });
   assert.equal(headings.length, 1, `expected exactly one release heading for ${title}`);
 }
 
 const telemetryNotes = [
-  ['TEST-3727', 'fix: a flush after a reopen', ['flush_segment', 'continuation', 'kept in STATE', 'reconstructed']],
-  ['TEST-3750', 'fix: role runs held only by archived STATE copies', ['--recover-archives', 'never a PASS', 'started_utc', 'reconstructed']],
-  ['TEST-3758', "fix: archiving a ride's STATE copy", ['--include-focus', 'merge-cleanup', 'ledger_runs_unchecked']],
-  ['TEST-3777', 'fix: an unreadable base ledger or temp file keeps the archive step', [
+  ['TEST-3727', 'fix: a flush after a reopen keeps the new runs instead of dropping them', ['flush_segment', 'continuation', 'kept in STATE', 'reconstructed']],
+  ['TEST-3750', 'fix: role runs held only by archived STATE copies are written to the ledger', ['--recover-archives', 'never a PASS', 'started_utc', 'reconstructed']],
+  ['TEST-3758', "fix: archiving a ride's STATE copy writes the role runs the ledger lacks", ['--include-focus', 'merge-cleanup', 'ledger_runs_unchecked']],
+  ['TEST-3777', 'fix: an unreadable base ledger or temp file keeps the archive step, and the outcome check reads docs/ai/STATE.yaml (metrics-integrity-fixes)', [
     'base-branch ledger', 'ledger_runs_unchecked', 'unwritable temporary copy', 'binds scope sources from `docs/ai/STATE.yaml`',
   ]],
 ];
@@ -131,7 +131,7 @@ test('reports the native platform used for verification', (context) => {
   context.diagnostic(`Node ${process.version} on ${process.platform}/${process.arch}`);
 });
 
-test('the production transform preserves one heading and duplicate or missing headings fail', () => {
+test('TEST-001 the production transform preserves the exact heading and rejects malformed entries', () => {
   const title = 'fix: representative release entry';
   const header = '## [unreleased]';
   const entry = `## [unreleased] — ${title}`;
@@ -142,6 +142,9 @@ test('the production transform preserves one heading and duplicate or missing he
   uniqueHeading(rolled, title);
   assert.throws(() => uniqueHeading(rolled + `\n${entry}\n`, title), /exactly one release heading/);
   assert.throws(() => uniqueHeading(ordinary.replace(entry, ''), title), /exactly one release heading/);
+  const renamed = ordinary.replace(entry, `${entry} (obsolete)`);
+  assert.throws(() => uniqueHeading(renamed, title), /exactly one release heading/, 'unreleased title with a suffix');
+  assert.throws(() => uniqueHeading(productionRollup(renamed), title), /exactly one release heading/, 'rolled title with a suffix');
 });
 
 test('release rehearsal suppresses Git global configuration on the native platform', () => {
