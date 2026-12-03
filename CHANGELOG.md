@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: show ignored files changed by aai-update
+
+- Report added, modified, and removed files under `.aai/` even when Git
+  ignores the directory.
+
 ## [unreleased] — perf: shorten AAI verification on the CI critical path
 
 Release rehearsal checks the affected documentation in one small reader.

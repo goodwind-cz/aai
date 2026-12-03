@@ -22,8 +22,13 @@ updated: 2026-08-31
 `/aai-update` is the one-command refresh of a project's vendored AAI layer:
 it materializes the canonical AAI repository's `main` (or a chosen ref),
 runs the layer sync into the current project, and prints concise post-sync
-evidence — changed files, the updated AAI pin, and any conflict advisory.
-It never commits; the user reviews the diff and commits manually.
+evidence with changed files, the updated AAI pin, and any conflict advisory.
+The summary compares the contents of `.aai/` before and after the sync, including
+files excluded by Git. It lists added, modified, and removed files. An update that
+only refreshes the pin's timestamp or temporary source path leaves the vendored
+change list empty. For other project paths, the summary shows Git's working-tree
+status. The summary identifies any scope it could not verify. The updater
+leaves commits to the user.
 
 As of CHANGE-0137, every successful update also closes the fleet-evidence
 loop: after the sync, the update runs the freshly vendored environment

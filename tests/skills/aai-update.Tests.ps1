@@ -304,7 +304,7 @@ New-Item -ItemType Directory -Path $TargetRoot -Force | Out-Null
             (Test-Path (Join-Path $target 'BE_SYNC_MARKER')) | Should -BeTrue
         }
 
-        It 'TEST-3583: a target that is not a git repository passes the guard, syncs, and reports no changes' {
+        It 'TEST-3583: a target that is not a git repository passes the guard, syncs, and reports unavailable Git status' {
             $src = New-BeSource -Name 'be-src-4'
             $target = Join-Path $TestDrive 'be-target-4'
             New-Item -ItemType Directory -Path $target -Force | Out-Null
@@ -312,7 +312,8 @@ New-Item -ItemType Directory -Path $TargetRoot -Force | Out-Null
             $r.Code | Should -Be 0 -Because "stderr: $($r.Err)"
             $r.Err | Should -Not -Match 'REFUSED'
             (Test-Path (Join-Path $target 'BE_SYNC_MARKER')) | Should -BeTrue
-            $r.Out | Should -Match 'Changed files: none \(already up to date\)'
+            $r.Out | Should -Match 'Git status outside \.aai/: unavailable'
+            $r.Out | Should -Not -Match 'already up to date'
         }
 
         It 'TEST-3584: the launcher holds no git or gh token and is ASCII only (the native-call class is gone from the update path)' {
