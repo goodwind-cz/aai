@@ -172,9 +172,12 @@ Legacy specs without the Review-By column are skipped by the gate.
 - Edge cases
 
 ## Test Plan
-For each Spec-AC, enumerate concrete tests. The `Mutation` column is
-resolved BY NAME (column order/position does not matter) — see
-`lib/docs-model.mjs` `parseTestPlanTable`.
+Give each Spec-AC a Test Plan row. Point to an existing assertion when it
+already covers the outcome. For relevant invalid and boundary inputs, name the representative
+input, the failure it detects, and the observable response or state. Group
+equivalent cases. Record material gaps as residual risks with their rationale.
+The `Mutation` column is resolved BY NAME (column order/position does not matter)
+in `lib/docs-model.mjs` `parseTestPlanTable`.
 
 | Test ID  | Spec-AC    | Type       | File path (expected)       | Description                  | Mutation                                                  | Status  |
 |----------|------------|------------|----------------------------|------------------------------|------------------------------------------------------------|---------|

@@ -37,6 +37,13 @@ pending, stop and say so rather than planning around it.
    real result on the other. Two unit tests that mock the boundary test the mock.
    A seam no automated test can cross is a residual risk you write down — never
    one you leave out.
+   Select tests by failure impact and likelihood. Choose one representative
+   per equivalent input class. Reuse coverage for the same class and effect.
+   Cover the nearest valid and invalid sides of a boundary in value, count, or
+   state when it changes the outcome. Prioritize inputs that can lose, duplicate, or
+   corrupt data. State the expected response and stored state where applicable.
+   Use the lowest test level that can observe the effect. Record any material
+   untested risk and why the remaining cases suffice in the Test Plan.
 
 3. A RECORDED HUMAN CHOICE OUTRANKS YOUR JUDGEMENT.
    RESPECT A PRE-RECORDED INTAKE CHOICE: when STATE already carries

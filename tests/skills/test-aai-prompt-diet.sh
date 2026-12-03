@@ -1148,7 +1148,8 @@ test_012_growth_sum_matches_ledger() {
   # Form resubmission adds 9 B net (prompt glob -97 B, INTAKE_COMMON.md +106 B).
   # Evidence-first intake adds 471 B net.
   # The intake router fallback pointer adds 25 B.
-  local want_growth=78118
+  # The risk-based test plan adds 926 B.
+  local want_growth=79044
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2946,7 +2947,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # SKILL_PR.prompt.md 33137 B + VALIDATION.prompt.md 25829 B at base commit c1034b24
   # (stored, not read from git: shallow clones lack the commit).
   # Codex ship separately credits +601 B VALIDATION, +565 B of initial remediation, and +485 B VALIDATION handoff wiring.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 )) now growth _e entry='' n=0 ref lead
+  # Risk-based test planning separately credits 380 B of VALIDATION guidance.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

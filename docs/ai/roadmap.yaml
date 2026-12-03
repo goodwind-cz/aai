@@ -198,6 +198,8 @@ pairs:
     status: done
   - capability: intake-project-rules
     status: done
+  - capability: risk-based-test-plan
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

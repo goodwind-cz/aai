@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, mkdir, writeFile, readFile, realpath, rm, readdir, access, cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
@@ -51,14 +52,22 @@ async function fixture(t, name, form = false) {
   if (form) return f;
   await put(f, 'src/csv-import.mjs', importer);
   await put(f, 'valid.csv', 'id,quantity\na,1\nb,2\nc,3\n');
-  await put(f, 'mixed.csv', 'id,quantity\na,1\nb,broken\nc,3\n');
+  await put(f, 'single-invalid.csv', 'id,quantity\na,1\nb,0\nc,3\n');
+  await put(f, 'mixed.csv', 'id,quantity\na,1\nb,broken\nc,3\nd,1.5\n');
   // This fixture importer reads the delivered draft, never a test-supplied choice.
-  await put(f, 'import-batch.mjs', `import { readFileSync } from 'node:fs';
+  await put(f, 'import-batch.mjs', `import { readFileSync, writeFileSync } from 'node:fs';
 import { importCsv } from './src/csv-import.mjs';
 const draft = readFileSync(${JSON.stringify(spec)}, 'utf8');
 const policy = draft.match(/^CSV row-error policy: (atomic|partial)$/m)?.[1];
 if (!policy) throw new Error('Draft has no resolved CSV policy');
-console.log(JSON.stringify(importCsv(readFileSync(process.argv[2], 'utf8'), policy)));
+const [file, inventory] = process.argv.slice(2);
+const result = importCsv(readFileSync(file, 'utf8'), policy);
+if (result.imported.length) {
+  const existing = JSON.parse(readFileSync(inventory, 'utf8'));
+  const added = result.imported.map(({ id, quantity }) => [id, quantity]);
+  writeFileSync(inventory, JSON.stringify([...existing, ...added]));
+}
+console.log(JSON.stringify(result));
 `);
   t.diagnostic(`fixture=${f.dir}; session=${f.session}; ref=${ref}; spec=${spec}`);
   return f;
@@ -134,15 +143,24 @@ function binding(value, f) {
   assert.equal(value.session, f.session);
 }
 async function batches(t, f, policy) {
-  for (const [file, count, rejected] of [['valid.csv', 3, 0], ['mixed.csv', policy === 'atomic' ? 0 : 2, 1]]) {
-    const result = spawnSync(process.execPath, ['import-batch.mjs', file], { cwd: f.dir, encoding: 'utf8' });
+  const baseline = [['existing', 7]];
+  const validSubset = policy === 'atomic' ? [] : [['a', 1], ['c', 3]];
+  const cases = [
+    { file: 'valid.csv', stored: [['a', 1], ['b', 2], ['c', 3]], rejected: [] },
+    { file: 'single-invalid.csv', stored: validSubset, rejected: [3] },
+    { file: 'mixed.csv', stored: validSubset, rejected: [3, 5] },
+  ];
+  for (const { file, stored, rejected } of cases) {
+    await put(f, 'inventory.json', JSON.stringify(baseline));
+    const result = spawnSync(process.execPath, ['import-batch.mjs', file, 'inventory.json'], {
+      cwd: f.dir, encoding: 'utf8'
+    });
     assert.equal(result.status, 0, result.stderr);
     const value = JSON.parse(result.stdout);
-    assert.equal(value.imported.length, count);
-    assert.equal(new Set(value.imported.map(row => row.id)).size, count, 'valid rows imported once');
-    assert.equal(value.rejected.length, rejected);
-    if (rejected) assert.equal(value.rejected[0].line, 3, 'bad row reported');
-    t.diagnostic(`choice=${policy}; batch=${file}; imported=${count}; rejected=${rejected}`);
+    assert.deepEqual(value.rejected.map(row => row.line), rejected, `${file}: rejected row numbers`);
+    const inventory = JSON.parse(await readFile(join(f.dir, 'inventory.json'), 'utf8'));
+    assert.deepEqual(inventory, [...baseline, ...stored], `${file}: stored inventory`);
+    t.diagnostic(`choice=${policy}; batch=${file}; added=${stored.length}; rejected lines=${rejected.join(',') || 'none'}`);
   }
 }
 
@@ -243,6 +261,20 @@ test('TEST-011: the router and direct intake types use one evidence-first policy
     assert.match(prompt, /CAPTURE CHECKLIST \(apply PROJECT RULES FIRST before asking\)/, name);
     assert.doesNotMatch(prompt, /^(?:\d+\) Ask|BEGIN with)/m, name);
   }
+});
+
+test('TEST-013: Planning and Validation select risk-based checks', async () => {
+  const [planning, validation, template] = await Promise.all([
+    '.aai/PLANNING.prompt.md', '.aai/VALIDATION.prompt.md', '.aai/templates/SPEC_TEMPLATE.md'
+  ].map(path => readFile(join(root, path), 'utf8')));
+  assert.match(planning, /failure impact and likelihood/);
+  assert.match(planning, /one representative\s+per equivalent input class/);
+  assert.match(planning, /nearest valid and invalid sides of a boundary in value, count, or/);
+  assert.match(validation, /material invalid or boundary outcome/);
+  assert.match(validation, /same input class and effect/);
+  assert.match(validation, /stored state when a write can be lost, duplicated, or corrupted/);
+  assert.match(template, /observable response or state/);
+  assert.match(template, /material gaps as residual risks/);
 });
 
 test('TEST-002: contradictory sources leave one unresolved decision', { timeout: 30000 }, async t => {
@@ -371,7 +403,6 @@ test('TEST-004: SIGKILL after saved answer recovers its choice before spec write
   assert.equal(resumed.question, pending.question); binding(resumed, f);
   assert.equal(resumed.choice, 'partial'); assert.equal(resumed.effects, 1);
   assertRule(await readSpec(f), 'partial');
-  await batches(t, f, 'partial');
 });
 
 test('TEST-005: SIGKILL after spec rename, replay and protected draft bytes', { timeout: 30000 }, async t => {
@@ -491,6 +522,16 @@ db.close();
   assert.deepEqual(duplicate, { status: choice === 'reuse' ? 'reused' : 'already-processed', id: first.id, count: 1 });
   assert.deepEqual(conflict, { status: 'conflict', id: first.id, count: 1 });
   assert.deepEqual(other, { status: 'created', id: 2, count: 2 });
+  const db = new DatabaseSync(join(f.dir, 'submissions.sqlite'), { readOnly: true });
+  try {
+    const stored = db.prepare('SELECT key, payload FROM submissions ORDER BY id').all();
+    assert.deepEqual(stored.map(({ key, payload }) => [key, payload]), [
+      ['submission-1', 'text'],
+      ['submission-2', 'text'],
+    ], 'the conflict cannot overwrite the original submission');
+  } finally {
+    db.close();
+  }
   t.diagnostic(`form=${choice}; duplicate=${duplicate.status}; changed=${conflict.status}; counts ${first.count}/${duplicate.count}/${conflict.count}/${other.count}`);
 }
 
