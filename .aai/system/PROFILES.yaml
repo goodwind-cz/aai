@@ -154,6 +154,8 @@ core:
   - .aai/scripts/lib/live-project-platform.mjs
   - .aai/scripts/lib/live-project-routes.mjs
   - .aai/scripts/lib/live-project-runs.mjs
+  - .aai/scripts/lib/live-project-skills.mjs
+  - .aai/scripts/lib/live-project-skill-worker.mjs
   - .aai/scripts/lib/live-spec-preview.mjs
   - .aai/scripts/ride-select.mjs
   # core: the read-only ride status view and already-done probe

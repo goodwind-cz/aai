@@ -30,6 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: add the installed skill catalog to AAI Live
+
+Find installed AAI skills with compact descriptions and favorite stars. Open
+an individual skill for its actions and formatted instructions. Run a read-only
+documentation audit from its selected checkout and follow the result in a
+separate history that preserves one run across a controller restart. Settings
+show command-line and desktop detections separately.
+
 ## [unreleased] — feat: finish aai-release on Azure DevOps
 
 `aai-release` can complete an Azure Repos release PR under branch policies.

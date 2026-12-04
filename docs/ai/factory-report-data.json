@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-04T11:15:09.782Z",
+  "generatedAt": "2026-12-04T12:34:37.106Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 285,
-    "delivered": 762,
+    "rides": 286,
+    "delivered": 764,
     "active_weeks": 23,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (762 closes vs 285 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 762,
-    "delivered_per_week_avg": 33.1,
+    "note": "\"delivered\" counts every work_item_closed event (764 closes vs 286 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 764,
+    "delivered_per_week_avg": 33.2,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -37,7 +37,7 @@
       "2026-W46": 26,
       "2026-W47": 32,
       "2026-W48": 24,
-      "2026-W49": 40
+      "2026-W49": 42
     },
     "delivered_groups": [
       {
@@ -812,7 +812,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 34,
+        "count": 36,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -847,7 +847,9 @@
           "local-project-control-dashboard",
           "spec-local-project-control-center",
           "release-azure-remote-finish",
-          "spec-release-azure-remote-finish"
+          "spec-release-azure-remote-finish",
+          "local-control-skill-launcher",
+          "spec-local-control-skill-launcher"
         ]
       }
     ],
@@ -3900,19 +3902,27 @@
         {
           "ref": "spec-release-azure-remote-finish",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "local-control-skill-launcher",
+          "lead_time_seconds": 2202
+        },
+        {
+          "ref": "spec-local-control-skill-launcher",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8475,
-      "mean_seconds": 71874.6,
-      "measured": 278,
-      "unmeasurable": 484
+      "median_seconds": 8439,
+      "mean_seconds": 71624.9,
+      "measured": 279,
+      "unmeasurable": 485
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 4777,
-      "mean": 11229.1,
-      "measured": 283
+      "median": 4740,
+      "mean": 11194.3,
+      "measured": 284
     },
     "role_split": [
       {
@@ -3927,7 +3937,7 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 317731,
+        "duration_seconds": 317824,
         "tokens": 33587194
       },
       {
@@ -3937,7 +3947,7 @@
       },
       {
         "role": "Validation",
-        "duration_seconds": 1127580,
+        "duration_seconds": 1128831,
         "tokens": 125259944
       },
       {
@@ -5376,6 +5386,11 @@
         "ref": "release-azure-remote-finish",
         "busy_seconds": 18727,
         "remediation_runs": 2
+      },
+      {
+        "ref": "local-control-skill-launcher",
+        "busy_seconds": 1344,
+        "remediation_runs": 0
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -5422,7 +5437,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 932,
-      "total_runs": 2072,
+      "total_runs": 2075,
       "pct": 45,
       "by_week": [
         {
@@ -5560,8 +5575,8 @@
         {
           "week": "2026-W49",
           "runs_with_marker": 11,
-          "total_runs": 40,
-          "pct": 28
+          "total_runs": 43,
+          "pct": 26
         }
       ]
     },
@@ -5589,9 +5604,9 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 409,
+          "runs_total": 410,
           "runs_marked": 201,
-          "runs_sentinel": 30,
+          "runs_sentinel": 31,
           "runs_unmarked": 178,
           "tokens_total": 33587194,
           "median_tokens_per_run": 133833,
@@ -5609,9 +5624,9 @@
         },
         {
           "role": "Validation",
-          "runs_total": 595,
+          "runs_total": 597,
           "runs_marked": 281,
-          "runs_sentinel": 56,
+          "runs_sentinel": 58,
           "runs_unmarked": 258,
           "tokens_total": 125259944,
           "median_tokens_per_run": 153729,
@@ -6564,13 +6579,13 @@
   },
   "quality": {
     "first_pass_clean": {
-      "clean": 125,
-      "flagged": 259,
+      "clean": 126,
+      "flagged": 260,
       "rate_pct": 48
     },
     "na_reliability": 26,
     "remediation_distribution": {
-      "0": 127,
+      "0": 128,
       "1": 36,
       "2": 35,
       "3": 30,
@@ -6586,7 +6601,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 228,
+      "PASS": 229,
       "null": 57
     },
     "review_events": 27,
@@ -6601,7 +6616,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 106,
+    "field_derived": 107,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -8030,6 +8045,11 @@
         "ref": "release-azure-remote-finish",
         "verdict_source": "field",
         "cost_basis": "none"
+      },
+      {
+        "ref": "local-control-skill-launcher",
+        "verdict_source": "field",
+        "cost_basis": "none"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -8213,11 +8233,11 @@
     },
     {
       "week": "2026-W49",
-      "delivered": 40,
-      "median_lead_time_seconds": 4251,
-      "busy_seconds": 31751,
+      "delivered": 42,
+      "median_lead_time_seconds": 3516,
+      "busy_seconds": 33095,
       "tokens": 57508569,
-      "first_pass_rate": 20
+      "first_pass_rate": 33
     }
   ],
   "follow_ups": {
@@ -8237,7 +8257,7 @@
         "id": "fu-cost-blend-silent-default",
         "ref": "telemetry-fields-not-prose",
         "severity": "P3",
-        "age_days": 81,
+        "age_days": 82,
         "what": "blendedCostUsd() in .aai/scripts/lib/pricing.mjs silently falls back to a hardcoded 0.5 input_share when PRICING.yaml carries no cost_blend.input_share, with no NOTE — emit one NOTE naming the missing key, or fail closed to cost_basis: none instead of a silent default.",
         "status": "open"
       },
@@ -8245,7 +8265,7 @@
         "id": "fu-spec-0085-info-line-wording-drift",
         "ref": "telemetry-fields-not-prose",
         "severity": "P3",
-        "age_days": 81,
+        "age_days": 82,
         "what": "SPEC-0085 (spec-token-capture-canary, status done/FROZEN) Spec-AC-01 pins the undecomposed-note INFO line's literal text as always 'cost unattributable by design'; this ride's remediation (review NON-BLOCKING-5) made that line state the TRUE basis instead, so it now reads 'cost estimated from the total (cost_basis total-blended)' whenever D5 blending succeeds for that run's model",
         "status": "open"
       },
@@ -8341,7 +8361,7 @@
         "id": "fu-mutation-gate-skips-pester",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 80,
+        "age_days": 81,
         "what": "mutation-gate.mjs and mutation-run.mjs cover only tests/skills/*.sh bash suites; PowerShell/Pester suites have no mutation-evidence requirement or gate",
         "status": "open"
       },
@@ -8565,7 +8585,7 @@
         "id": "fu-test634-mutation-prose-stale",
         "ref": "update-installs-ref-guard-undisclosed",
         "severity": "P3",
-        "age_days": 70,
+        "age_days": 71,
         "what": "TEST-634's Mutation cell prose taken literally leaves the suite green: the any-token gate has no trailing boundary, so the kill comes from the re-cut patch's other half",
         "status": "open"
       },
@@ -8829,7 +8849,7 @@
         "id": "fu-empty-sweep-unrecordable",
         "ref": "release-v2026-09-28",
         "severity": "P2",
-        "age_days": 66,
+        "age_days": 67,
         "what": "a heavy-lane PR that bots reviewed with zero findings has no legal pr_sweep record, so --sweep-check denies it for want of a record the writer cannot produce",
         "status": "open"
       },
@@ -9093,7 +9113,7 @@
         "id": "fu-closure-inline-none-then-labels",
         "ref": "nested-suite-reruns-duplicate-sweep-time",
         "severity": "P3",
-        "age_days": 55,
+        "age_days": 56,
         "what": "verify-closures: an inline 'none.' registry line followed by a NOT CLOSED list yields claims for the disclaimed ids",
         "status": "open"
       },
@@ -9125,7 +9145,7 @@
         "id": "fu-skill-tree-selects-deslop",
         "ref": "directed-merge-and-post-merge-cleanup",
         "severity": "P3",
-        "age_days": 54,
+        "age_days": 55,
         "what": "Map .claude/skills/** (and the other harness skill trees) to aai-deslop in tests/skills/suite-map.yaml, with a test-aai-suite-select arm",
         "status": "open"
       },
@@ -9133,7 +9153,7 @@
         "id": "fu-merge-foreign-journal-archive-path",
         "ref": "directed-merge-and-post-merge-cleanup",
         "severity": "P3",
-        "age_days": 54,
+        "age_days": 55,
         "what": "merge-cleanup mergeLedgerTails names the current PR's archive dir in ledger_merge_failed when resuming another PR's journal",
         "status": "open"
       },
@@ -9213,7 +9233,7 @@
         "id": "fu-merge-fork-remaining-line",
         "ref": "merge-cleanup-delete-remote-branch",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "a fork PR's delete-remote-branch remaining: line names origin/<b> that usually does not exist",
         "status": "open"
       },
@@ -9221,7 +9241,7 @@
         "id": "fu-merge-remote-dependents-base-mutation",
         "ref": "merge-cleanup-delete-remote-branch",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "TEST-043 has one mutation row (head query); the --base dependents query has no recorded mutation",
         "status": "open"
       },
@@ -9837,7 +9857,7 @@
         "id": "fu-worktree-decision-not-ref-bound",
         "ref": "ride-status-and-resume",
         "severity": "P2",
-        "age_days": 33,
+        "age_days": 34,
         "what": "worktree.user_decision carries no ref; set-worktree writes none and rule 8 never compares refs, so one ride's decision can skip the gate for the next (incl. L3)",
         "status": "open"
       },
@@ -9845,7 +9865,7 @@
         "id": "fu-probe-pr-head-matches-forks",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "ride-status probe pr_open uses gh pr list --head <branch>, which also matches a fork PR with the same branch name",
         "status": "open"
       },
@@ -9853,7 +9873,7 @@
         "id": "fu-status-reused-null-legacy-strategy",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "ride-status decisions line shows reused=false for a strategy with null ref_id while buildSnapshot still honours it",
         "status": "open"
       },
@@ -9861,7 +9881,7 @@
         "id": "fu-status-mutation-count-archived",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "ride-status evidence mutation_records counts archived timestamped records too (17 for 15 rows)",
         "status": "open"
       },
@@ -9869,7 +9889,7 @@
         "id": "fu-ride-status-gh-stub-windows",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "ride-status tests stub gh with a /bin/sh script that Windows cannot run",
         "status": "open"
       },
@@ -9877,7 +9897,7 @@
         "id": "fu-test-3160-loose-position-check",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "TEST-3160 checks closed: done within RUN step 2 + 200 chars; proves presence, not placement",
         "status": "open"
       },
@@ -9885,7 +9905,7 @@
         "id": "fu-restamp-shape-ignores-intake-rename",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "spec-amend restamp calls drift NOT allocator-shaped when the allocator also rewrote the spec's intake link (CHANGE-DRAFT -> CHANGE-0238)",
         "status": "open"
       },
@@ -10237,7 +10257,7 @@
         "id": "fu-role-output-import-closure",
         "ref": "factory-round-cap",
         "severity": "P3",
-        "age_days": 21,
+        "age_days": 22,
         "what": "check-role-output.mjs header still claims zero project-file trust boundary; its import closure now includes round-budget, select-suites, lib/cli-pipe-guard, lib/iso-time",
         "status": "open"
       },
@@ -10245,7 +10265,7 @@
         "id": "fu-round-budget-path-edges",
         "ref": "factory-round-cap",
         "severity": "P3",
-        "age_days": 21,
+        "age_days": 22,
         "what": "round-budget.mjs path edges: URL pathname fallback (Windows /C:/, %20), ceremonyOf first spec_path and CRLF frontmatter, quotePath non-ASCII, dispatch slash-alias refMatches vs strict resetGate",
         "status": "open"
       },
@@ -10309,7 +10329,7 @@
         "id": "fu-routing-owner-cost-binding",
         "ref": "routing-tables-have-an-owner-and-a-seam",
         "severity": "P3",
-        "age_days": 20,
+        "age_days": 21,
         "what": "Owner cost decision: bind claude-fable-5-2, gpt-6-astra or gpt-6-luna, or the gemini-4 lineup (GA status unverified); the refresh bound only vendor-named successors",
         "status": "open"
       },
@@ -10317,7 +10337,7 @@
         "id": "fu-routing-pins-structural",
         "ref": "routing-tables-have-an-owner-and-a-seam",
         "severity": "P3",
-        "age_days": 20,
+        "age_days": 21,
         "what": "Dispatch suite pins literal shipped model ids (TEST-020/026/057); derive them from the shipped table so monthly refreshes do not edit tests",
         "status": "open"
       },
@@ -10349,7 +10369,7 @@
         "id": "fu-model-provider-keeps-shipped-vendor",
         "ref": "consumer-config-routing-override",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "modelProvider returns a provider-less project row's null instead of the shipped vendor, so a cross-vendor override priced by the project loses its NOTE and CAT-22 label",
         "status": "open"
       },
@@ -10357,7 +10377,7 @@
         "id": "fu-routine-d2-stale-exact-under-prefix",
         "ref": "consumer-config-routing-override",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "ROUTING_REFRESH D2 picks stale rows 'the shipped table still does not price', which no longer matches a doctor field after the exact-beats-prefix rule",
         "status": "open"
       },
@@ -10365,7 +10385,7 @@
         "id": "fu-doctor-doc-shadowed-exact-wording",
         "ref": "consumer-config-routing-override",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "docs/product/aai-doctor.md and the lib/project-config.mjs header still describe shadowed as any shipped price, not a shipped exact/alias match",
         "status": "open"
       },
@@ -10845,7 +10865,7 @@
         "id": "fu-mutation-gate-fixtures-write-real-tdd",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "Older mutation-gate tests write into the real checkout's docs/ai/tdd/<fixture-id> via mg_gate_evidence_dir.",
         "status": "open"
       },
@@ -10853,7 +10873,7 @@
         "id": "fu-evidence-digest-absent-tree-green",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "evidence-digest.mjs counts an absent-tree degrade as a green gate (left without --require-evidence on purpose as an informational reader).",
         "status": "open"
       },
@@ -10861,7 +10881,7 @@
         "id": "fu-mutation-clone-leak-unattributed",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "A full-repo clone aai-mutation-* was found left in TMPDIR; cause unverified (maybe a killed run).",
         "status": "open"
       },
@@ -10869,7 +10889,7 @@
         "id": "fu-mutation-mg-fixture-dirs-leak",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "mg_new_fixture leaves aai-mg-fixture.* temp dirs when the suite runs outside the runner.",
         "status": "open"
       },
@@ -10877,7 +10897,7 @@
         "id": "fu-mutation-replay-parse-break-untested",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "No test covers --replay counting a parse-break row INCONCLUSIVE.",
         "status": "open"
       },
@@ -10885,7 +10905,7 @@
         "id": "fu-mutation-rotate-unknown-untested",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "rotateExisting's unknown-<ms> fallback for an unparseable record has no test.",
         "status": "open"
       },
@@ -10893,7 +10913,7 @@
         "id": "fu-mutation-exempt-set-duplicated",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "The exempt status set is duplicated in mutation-gate.mjs and spec-lint.mjs; export it from lib/mutation-record.mjs.",
         "status": "open"
       },
@@ -11077,7 +11097,7 @@
         "id": "fu-fail-wrapper-guard-not-selected",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 7,
+        "age_days": 8,
         "what": "the FAIL-wrapper guard (TEST-4138) lives in aai-mutation-gate, which select-suites drops for a PR that edits only an existing suite file such as test-aai-intake.sh",
         "status": "open"
       },
@@ -11085,7 +11105,7 @@
         "id": "fu-runner-xdg-hides-other-tool-caches",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 7,
+        "age_days": 8,
         "what": "the runner private XDG_CACHE_HOME hides installed artefacts of Linux tools other than Playwright (only PLAYWRIGHT_BROWSERS_PATH is passed through)",
         "status": "open"
       },
@@ -18512,6 +18532,28 @@
         "remediation_share_pct": null
       },
       {
+        "ref": "local-control-skill-launcher",
+        "date_utc": "2026-12-04",
+        "runs_total": 3,
+        "elapsed_wall_seconds": 1976,
+        "agent_seconds": 1344,
+        "roles": [
+          {
+            "role": "Code Review",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 2
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 0,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
         "ref": "advisory-skills",
         "date_utc": "2026-07-16",
         "runs_total": 4,
@@ -19771,7 +19813,7 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 130 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 131 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 9 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
     "NOTE 56 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"

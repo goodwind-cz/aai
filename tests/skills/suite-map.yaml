@@ -594,6 +594,7 @@ suites:
       - .aai/scripts/lib/live-project-platform.mjs
       - .aai/scripts/lib/live-project-routes.mjs
       - .aai/scripts/lib/live-project-runs.mjs
+      - .aai/scripts/lib/live-project-skills.mjs
       - .aai/scripts/lib/live-spec-preview.mjs
       - .aai/scripts/lib/csv-broker.mjs
       - tests/skills/live-project-control.test.mjs
@@ -897,6 +898,7 @@ suites:
   aai-intake:
     globs:
       - .aai/scripts/lib/live-project-runs.mjs
+      - .aai/scripts/lib/live-project-skills.mjs
       - .aai/scripts/aai-live-serve.mjs
       - .aai/scripts/intake-csv.mjs
       - .aai/scripts/intake-form.mjs

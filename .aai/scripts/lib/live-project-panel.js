@@ -37,6 +37,9 @@
   const checkedPrs = new Map();
   const openedGroups = new Set();
   const writtenAnswers = new Map();
+  const recentCount = 5;
+  const historyPageSize = 25;
+  let historyLimit = historyPageSize;
   let activeGroup = 'all';
   let activeCheckout = '';
   let search = '';
@@ -199,7 +202,11 @@
     });
   });
   newDraft.append(draftForm);
-  header.append(heading, newDraft);
+  const controls = node('div', undefined, 'control-board-controls');
+  const skillsButton = localize(button('', () => openSkills()), 'textContent', 'Run a skill', 'Spustit skill');
+  skillsButton.disabled = true;
+  controls.append(skillsButton, newDraft);
+  header.append(heading, controls);
 
   const stats = node('div', undefined, 'control-metrics');
   localize(stats, 'ariaLabel', 'Project summary', 'Souhrn projektu');
@@ -210,28 +217,32 @@
   searchInput.type = 'search';
   localize(searchInput, 'placeholder', 'Search by title or ID', 'Hledat název nebo ID');
   localize(searchInput, 'ariaLabel', 'Search by title or ID', 'Hledat název nebo ID');
-  searchInput.addEventListener('input', () => { search = searchInput.value.trim(); renderBoard(); });
+  searchInput.addEventListener('input', () => { search = searchInput.value.trim(); historyLimit = historyPageSize; renderBoard(); });
   const checkoutSelect = node('select');
   localize(checkoutSelect, 'ariaLabel', 'Filter by checkout', 'Filtrovat checkout');
   checkoutSelect.addEventListener('change', () => {
     activeCheckout = checkoutSelect.value;
+    historyLimit = historyPageSize;
     if (activeCheckout) draftCheckout.value = activeCheckout;
     renderBoard();
   });
   toolbar.append(filters, checkoutSelect, searchInput);
-  const inventory = node('details', undefined, 'control-agent-inventory');
-  inventory.append(localize(node('summary'), 'textContent', 'Detected agents', 'Zjištění agenti'));
-  const agentList = node('div', undefined, 'control-agent-list');
-  inventory.append(agentList);
+  const agentList = document.getElementById('panel-agents');
   const groupHost = node('div', undefined, 'control-groups');
-  shell.append(header, stats, toolbar, inventory, groupHost);
+  shell.append(header, stats, toolbar, groupHost);
   board.replaceChildren(shell);
 
   const existingProjectHeading = document.querySelector('#project > h2');
   if (existingProjectHeading) existingProjectHeading.hidden = true;
 
+  function selectGroup(group) {
+    activeGroup = group;
+    historyLimit = historyPageSize;
+    renderBoard();
+  }
+
   function metric(label, count, group) {
-    const el = button('', () => { activeGroup = group; renderBoard(); }, 'control-metric');
+    const el = button('', () => selectGroup(group), 'control-metric');
     el.classList.add(`control-tone-${group}`);
     el.setAttribute('aria-pressed', String(activeGroup === group));
     el.append(node('span', label), node('strong', count));
@@ -246,10 +257,15 @@
         ? (agent.actions?.length ? agent.actions.map(action => action === 'ship' ? 'aai-ship' : t('Intake', 'Příjem zadání')).join(' · ') : t('Intake', 'Příjem zadání'))
         : (agent.reasonCode === 'unsupported-launcher'
           ? t('This launcher cannot receive AAI arguments safely.', 'Tento spouštěč AAI neumí bezpečně předat argumenty.')
-          : agent.detected ? t('Installed, with no dashboard launcher.', 'Klient je nainstalovaný, tento panel ho nemůže spustit.')
-            : t('Launcher not found.', 'Spouštěč se v prostředí nenašel.'));
+          : agent.detected ? t('No dashboard launcher', 'Panel klienta neumí spustit')
+            : t('Client not found in this environment', 'Klient se v tomto prostředí nenašel'));
+      const detections = [
+        agent.cli && t('CLI found', 'CLI nalezeno'),
+        agent.desktop && t('Desktop app found', 'Desktopová aplikace nalezena'),
+        note,
+      ].filter(Boolean);
       const row = node('div', undefined, 'control-agent-row');
-      row.append(node('strong', label), node('span', note, agent.available ? 'control-available' : 'control-secondary'));
+      row.append(node('strong', label), node('span', detections.join(' · '), agent.available ? 'control-available' : 'control-secondary'));
       agentList.append(row);
     }
   }
@@ -349,10 +365,12 @@
     const actions = node('div', undefined, 'control-actions');
     const select = node('select');
     select.setAttribute('aria-label', `${t('Agent for', 'Agent pro')} ${task.title}`);
-    for (const agent of agents) {
-      const option = new Option(displayAgent(agent.id) + (agent.available ? '' : t(' · unavailable', ' · nedostupný')), agent.id);
-      option.disabled = !agent.available;
-      select.append(option);
+    for (const agent of agents.filter(item => item.available)) {
+      select.append(new Option(displayAgent(agent.id), agent.id));
+    }
+    if (!select.options.length) {
+      row.append(node('p', t('No agent available. See Settings.', 'Žádný agent není dostupný. Podrobnosti jsou v Nastavení.'), 'control-secondary'));
+      return;
     }
     select.value = selections.get(key) || run?.agent || agents.find(agent => agent.available)?.id || '';
     select.addEventListener('change', () => {
@@ -416,16 +434,60 @@
       resume.disabled = pending.has(taskKey(task));
       actions.append(resume);
     }
-    if (task.worktree && run?.mode === 'intake' && run.state === 'done' &&
-        project.agents.find(agent => agent.available && agent.id === run.agent)?.actions?.includes('ship')) {
-      const ship = button(t('Continue with aai-ship', 'Pokračovat přes aai-ship'), () => {
-        void act(ship, '/project/start', { ...taskArguments(task), mode: 'ship' }, taskKey(task));
-      }, 'control-button control-primary');
-      ship.disabled = pending.has(taskKey(task));
-      actions.append(ship);
-    }
     card.append(actions);
     return card;
+  }
+
+  function continueShip(task) {
+    const run = task.run;
+    if (!task.worktree || run?.mode !== 'intake' || run.state !== 'done' ||
+        !project.agents.find(agent => agent.available && agent.id === run.agent)?.actions?.includes('ship')) return null;
+    const key = taskKey(task);
+    const ship = button(t('Continue with aai-ship', 'Pokračovat přes aai-ship'), () => {
+      void act(ship, '/project/start', { ...taskArguments(task), mode: 'ship' }, key);
+    });
+    ship.disabled = pending.has(key);
+    return ship;
+  }
+
+  function renderHistory(section, tasks, limit) {
+    const horizontal = node('div', undefined, 'control-history-scroll');
+    const table = node('table', undefined, 'control-history');
+    const head = node('thead');
+    const headers = node('tr');
+    for (const label of [t('Task', 'Úloha'), t('Result', 'Výsledek'), t('Completed', 'Dokončeno')]) {
+      const th = node('th', label);
+      th.scope = 'col';
+      headers.append(th);
+    }
+    head.append(headers);
+    const rows = node('tbody');
+    const dateFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
+    const sorted = [...tasks].sort((a, b) => (Date.parse(b.completedAt) || 0) - (Date.parse(a.completedAt) || 0) || a.title.localeCompare(b.title));
+    for (const task of sorted.slice(0, limit)) {
+      const row = node('tr');
+      const title = node('td');
+      const show = button(task.title || task.ref, () => openTask(task), 'control-button control-history-title');
+      show.setAttribute('aria-label', `${t('Details for', 'Detail úlohy')} ${task.title || task.ref}`);
+      title.append(show, node('small', checkoutLabel(task.worktree), 'control-secondary'));
+      const result = node('td');
+      result.append(node('span', runStatus(task), 'control-state'));
+      const pr = currentPr(task);
+      if (pr?.number) result.append(externalLink(pr.url, `PR #${pr.number}`) || node('small', `PR #${pr.number}`, 'control-secondary'));
+      const ship = continueShip(task);
+      if (ship) result.append(ship);
+      const date = node('td');
+      if (task.completedAt && Number.isFinite(Date.parse(task.completedAt))) {
+        const time = node('time', dateFormat.format(new Date(task.completedAt)));
+        time.dateTime = task.completedAt;
+        date.append(time);
+      } else date.append(node('span', '—'));
+      row.append(title, result, date);
+      rows.append(row);
+    }
+    table.append(head, rows);
+    horizontal.append(table);
+    section.append(horizontal);
   }
 
   function renderBoard() {
@@ -444,7 +506,7 @@
       metric(t('Done', 'Dokončené'), count('done'), 'done'),
     );
     filters.replaceChildren(...[{ id: 'all', label: t('All', 'Vše') }, ...groups()].map(group => {
-      const filter = button(group.label, () => { activeGroup = group.id; renderBoard(); }, 'control-filter');
+      const filter = button(group.label, () => selectGroup(group.id), 'control-filter');
       filter.setAttribute('aria-pressed', String(activeGroup === group.id));
       return filter;
     }));
@@ -459,6 +521,18 @@
       const title = node('h3', group.label);
       title.append(node('span', matches.length, 'control-count'));
       section.append(title);
+      if (group.id === 'done') {
+        const overview = activeGroup === 'all';
+        const limit = overview ? recentCount : historyLimit;
+        const shown = overview ? matches.filter(task => Number.isFinite(Date.parse(task.completedAt))) : matches;
+        if (shown.length) renderHistory(section, shown, limit);
+        if (matches.length > limit || matches.length !== shown.length) {
+          section.append(overview ? button(t('Completed history', 'Historie dokončených'), () => selectGroup('done'))
+            : button(t('Show more', 'Zobrazit další'), () => { historyLimit += historyPageSize; renderBoard(); }));
+        }
+        groupHost.append(section);
+        continue;
+      }
       const grid = node('div', undefined, 'control-card-grid');
       const limit = openedGroups.has(group.id) ? matches.length : 9;
       grid.append(...matches.slice(0, limit).map(renderTask));
@@ -540,6 +614,246 @@
     document.body.append(dialog);
     return { dialog, label, content };
   }
+
+  const skillsSheet = makeDialog('control-skills');
+  localize(skillsSheet.label, 'textContent', 'AAI skills', 'Skilly AAI');
+  const skillNav = node('div', undefined, 'control-skill-nav');
+  const skillCatalogTab = button('', () => { showSkillSection('catalog'); void loadSkills(); });
+  const skillHistoryTab = button('', () => { showSkillSection('history'); void loadSkills(); });
+  localize(skillCatalogTab, 'textContent', 'Catalog', 'Katalog');
+  localize(skillHistoryTab, 'textContent', 'Run history', 'Historie spuštění');
+  skillNav.append(skillCatalogTab, skillHistoryTab);
+  const skillCheckout = node('select');
+  localize(skillCheckout, 'ariaLabel', 'Skill checkout', 'Checkout skillu');
+  const skillSearch = node('input');
+  skillSearch.type = 'search';
+  localize(skillSearch, 'ariaLabel', 'Search skills', 'Hledat skill');
+  localize(skillSearch, 'placeholder', 'Search skills', 'Hledat skill');
+  const skillFilters = node('div', undefined, 'control-skill-filters');
+  skillFilters.append(skillCheckout, skillNav, skillSearch);
+  const skillList = node('div', undefined, 'control-skill-list');
+  const skillResults = node('div');
+  const skillNotice = node('p');
+  skillNotice.setAttribute('role', 'status');
+  skillsSheet.content.append(skillFilters, skillNotice, skillList, skillResults);
+  let skillsData;
+  let skillsRequest = 0;
+  let skillHistoryPage = 0;
+  let skillSection = 'catalog';
+  let selectedSkill;
+  let selectedReceipt;
+  let startingSkill = false;
+  let showSkillHelp = false;
+  const favoriteKey = 'aai-live:favorite-skills';
+  const defaultFavorites = ['aai-intake', 'aai-ship', 'aai-docs-audit', 'aai-roadmap', 'aai-update', 'aai-merge'];
+  let favorites = new Set(defaultFavorites);
+  try {
+    const saved = JSON.parse(localStorage.getItem(favoriteKey));
+    if (Array.isArray(saved)) favorites = new Set(saved.filter(id => typeof id === 'string'));
+  } catch { /* Browser storage is optional. */ }
+
+  function showSkillSection(section) {
+    skillSection = section;
+    const catalog = section === 'catalog';
+    skillCatalogTab.setAttribute('aria-pressed', String(catalog));
+    skillHistoryTab.setAttribute('aria-pressed', String(!catalog));
+    skillSearch.hidden = skillList.hidden = !catalog;
+    skillResults.hidden = catalog;
+    if (catalog) renderSkillList();
+    else renderSkillResults();
+  }
+
+  function renderSkillResults() {
+    skillResults.replaceChildren();
+    if (!skillsData) return;
+    if (!skillsData.runs.length) {
+      skillResults.append(node('p', t('No recorded skill runs in this checkout.', 'V tomto checkoutu zatím nejsou žádné běhy skillů.'), 'control-empty'));
+      return;
+    }
+    for (const run of skillsData.runs) {
+      const details = node('details', undefined, 'control-skill-result');
+      details.open = run.id === selectedReceipt;
+      details.addEventListener('toggle', () => {
+        if (details.open) selectedReceipt = run.id;
+        else if (selectedReceipt === run.id) selectedReceipt = null;
+      });
+      const label = { running: t('Running', 'Probíhá'), done: t('Finished', 'Dokončeno'),
+        failed: t('Failed', 'Selhalo'), interrupted: t('Interrupted', 'Přerušeno') }[run.state] || run.state;
+      details.append(node('summary', `/${run.skill} · ${label}`));
+      const formatTime = value => new Date(value).toLocaleString(document.documentElement.lang);
+      const observed = run.reason === 'runner-lost';
+      const times = [run.started, observed ? null : run.finished].filter(Boolean).map(formatTime);
+      details.append(node('p', `${checkoutLabel(skillCheckout.value)} · ${times.join(' → ')}`, 'control-secondary'));
+      if (observed && run.finished) details.append(node('p', `${t('Interruption detected', 'Zjištěno přerušení')} · ${formatTime(run.finished)}`, 'control-secondary'));
+      if (run.code !== null) details.append(node('p', `${t('Exit code', 'Návratový kód')} ${run.code}`));
+      if (run.reason) details.append(node('p', ({
+        'runner-lost': t('The original runner is no longer available.', 'Původní běh už není dostupný.'),
+        'runner-stopped': t('The local runner stopped.', 'Lokální běh byl zastaven.'),
+        timeout: t('The skill timed out.', 'Skill překročil časový limit.'),
+      })[run.reason] || run.reason));
+      if (run.output) details.append(node('pre', run.output, 'control-skill-output'));
+      skillResults.append(details);
+    }
+    if (skillsData.page > 0) {
+      skillResults.append(button(t('Newer runs', 'Novější běhy'), () => {
+        skillHistoryPage = skillsData.page - 1;
+        void loadSkills();
+      }));
+    }
+    if (skillsData.hasOlderRuns) {
+      skillResults.append(button(t('Older runs', 'Starší běhy'), () => {
+        skillHistoryPage = skillsData.page + 1;
+        void loadSkills();
+      }));
+    }
+  }
+
+  function renderSkillList() {
+    if (!skillsData) return;
+    const query = skillSearch.value.trim().toLowerCase();
+    const hits = skillsData.skills.filter(skill => `${skill.id} ${skill.description}`.toLowerCase().includes(query));
+    hits.sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)) || Number(b.available) - Number(a.available) || a.id.localeCompare(b.id));
+    const focus = skillList.contains(document.activeElement) ? document.activeElement.dataset.skillFocus : null;
+    skillList.replaceChildren();
+    if (!hits.length) skillList.append(node('p', t('No matching installed skills.', 'Žádný nainstalovaný skill neodpovídá.'), 'control-empty'));
+    for (const skill of hits) {
+      const section = node('section', undefined, 'control-skill');
+      const row = node('div', undefined, 'control-skill-row');
+      const expanded = selectedSkill === skill.id;
+      const detailId = `control-skill-detail-${skill.id}`;
+      const select = button(undefined, () => {
+        selectedSkill = expanded ? null : skill.id;
+        showSkillHelp = false;
+        renderSkillList();
+      }, 'control-button control-skill-select');
+      select.dataset.skillFocus = skill.id;
+      select.setAttribute('aria-expanded', String(expanded));
+      select.setAttribute('aria-controls', detailId);
+      select.setAttribute('aria-label', skill.command);
+      const shortDescription = skill.description.split(/(?<=[.!?])\s+(?=\p{Lu})|\s+Run by reading\b/u, 1)[0];
+      const description = node('span', shortDescription, 'control-skill-description');
+      description.id = `control-skill-description-${skill.id}`;
+      select.setAttribute('aria-describedby', description.id);
+      select.append(node('strong', skill.command), description);
+      const pinned = favorites.has(skill.id);
+      const favorite = button(pinned ? '★' : '☆', () => {
+        if (favorites.has(skill.id)) favorites.delete(skill.id); else favorites.add(skill.id);
+        try { localStorage.setItem(favoriteKey, JSON.stringify([...favorites])); } catch { /* Still pinned for this page. */ }
+        renderSkillList();
+      }, 'control-button control-skill-star');
+      favorite.dataset.skillFocus = `${skill.id}:star`;
+      favorite.setAttribute('aria-pressed', String(pinned));
+      favorite.setAttribute('aria-label', `${pinned ? t('Unpin', 'Odepnout') : t('Pin', 'Připnout')} ${skill.command}`);
+      favorite.title = favorite.getAttribute('aria-label');
+      row.append(select, favorite);
+      const detail = node('div', undefined, 'control-skill-detail');
+      detail.id = detailId;
+      detail.hidden = !expanded;
+      if (expanded) renderSkillDetail(detail, skill);
+      section.append(row, detail);
+      skillList.append(section);
+    }
+    if (focus) Array.from(skillList.querySelectorAll('[data-skill-focus]'))
+      .find(element => element.dataset.skillFocus === focus)?.focus({ preventScroll: true });
+  }
+
+  function renderSkillDetail(detail, skill) {
+    const actions = node('div', undefined, 'control-actions');
+    detail.append(node('p', skill.description));
+    if (skill.available) {
+      const run = button(t('Run audit', 'Spustit audit'), async () => {
+        if (startingSkill) return;
+        startingSkill = true;
+        run.disabled = true;
+        skillNotice.textContent = '';
+        const checkout = skillCheckout.value;
+        try {
+          const result = await request('/project/skills/start', { worktree: checkout, skill: skill.id });
+          if (checkout !== skillCheckout.value) return;
+          selectedReceipt = result.id;
+          skillHistoryPage = 0;
+          showSkillSection('history');
+          skillHistoryTab.focus();
+          await loadSkills();
+        } catch (error) { skillNotice.textContent = diagnostic(error.message); }
+        finally { startingSkill = false; run.disabled = false; }
+      }, 'control-button control-primary');
+      run.disabled = skillsData.runs.some(item => item.skill === skill.id && item.state === 'running');
+      actions.append(run);
+      detail.append(node('p', t('Checks the selected checkout without changing its documents.', 'Zkontroluje vybraný checkout bez změny dokumentů.'), 'control-secondary'));
+    } else {
+      detail.append(node('p', skill.reason === 'missing-script' ? t('The audit script is missing.', 'Chybí skript auditu.')
+        : skill.reason === 'retired' ? t('Retired skill', 'Ukončený skill')
+          : t('See the instructions for use in chat.', 'Návod popisuje použití v chatu.'), 'control-secondary'));
+    }
+    const help = node('details');
+    const worktree = skillCheckout.value;
+    const docs = node('div');
+    async function loadHelp() {
+      if (docs.hasChildNodes()) return;
+      docs.append(node('p', t('Loading instructions…', 'Načítám návod…')));
+      try {
+        const result = await request(`/project/skills/${encodeURIComponent(worktree)}/${encodeURIComponent(skill.id)}`);
+        docs.replaceChildren(...result.source.map((source, index) => {
+          if (index === 0) return documentView(source);
+          const prompt = node('details');
+          prompt.append(node('summary', `${t('Canonical instructions', 'Kanonický návod')} · ${source.path}`), documentView(source));
+          return prompt;
+        }));
+      } catch (error) { docs.replaceChildren(node('p', diagnostic(error.message), 'control-error')); }
+    }
+    help.open = showSkillHelp;
+    if (help.open) void loadHelp();
+    help.addEventListener('toggle', () => {
+      if (!help.isConnected || selectedSkill !== skill.id) return;
+      showSkillHelp = help.open;
+      if (help.open) void loadHelp();
+    });
+    help.append(node('summary', t('Open instructions', 'Otevřít návod')), docs);
+    if (actions.hasChildNodes()) detail.append(actions);
+    detail.append(help);
+  }
+
+  async function loadSkills() {
+    if (!skillsSheet.dialog.open || !skillCheckout.value) return;
+    const version = ++skillsRequest;
+    try {
+      const page = skillSection === 'history' ? skillHistoryPage : 0;
+      const next = await request(`/project/skills/${encodeURIComponent(skillCheckout.value)}?page=${page}`);
+      if (version !== skillsRequest || !skillsSheet.dialog.open) return;
+      if (JSON.stringify(skillsData) === JSON.stringify(next)) return;
+      skillsData = next;
+      skillNotice.textContent = '';
+      showSkillSection(skillSection);
+    } catch (error) { if (version === skillsRequest) skillNotice.textContent = diagnostic(error.message); }
+  }
+
+  function openSkills() {
+    if (!project?.worktrees.length) return;
+    checkoutOptions(skillCheckout);
+    if (activeCheckout) skillCheckout.value = activeCheckout;
+    skillsData = null;
+    skillHistoryPage = 0;
+    selectedSkill = null;
+    showSkillHelp = false;
+    selectedReceipt = null;
+    skillSearch.value = '';
+    skillList.replaceChildren();
+    skillsSheet.dialog.showModal();
+    showSkillSection('catalog');
+    void loadSkills();
+  }
+  skillSearch.addEventListener('input', renderSkillList);
+  skillCheckout.addEventListener('change', () => {
+    skillsData = null;
+    skillHistoryPage = 0;
+    selectedSkill = selectedReceipt = null;
+    showSkillHelp = false;
+    skillList.replaceChildren();
+    skillResults.replaceChildren();
+    void loadSkills();
+  });
+  setInterval(loadSkills, 2_500);
 
   const detailSheet = makeDialog('control-detail');
   const mergeSheet = makeDialog('control-merge');
@@ -714,6 +1028,7 @@
         checkoutOptions(draftCheckout);
         checkoutSelect.value = activeCheckout;
         if (activeCheckout) draftCheckout.value = activeCheckout;
+        skillsButton.disabled = !data.worktrees.length;
         newDraft.hidden = !data.worktrees.length;
         renderAgents(data.agents);
         renderBoard();
@@ -737,6 +1052,7 @@
   document.addEventListener('aai-live-language', () => {
     for (const apply of translations) apply();
     inboxSnapshot = '';
+    showSkillSection(skillSection);
     void poll(true);
   });
 

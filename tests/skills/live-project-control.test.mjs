@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
@@ -124,7 +125,7 @@ async function server(fixture, bin) {
       body: JSON.stringify(data),
     });
   }
-  return { origin, get, post };
+  return { origin, get, post, child, closed };
 }
 
 test('TEST-001: project board and task detail use linked checkout state and matching evidence', { timeout: 45_000 }, async t => {
@@ -161,6 +162,7 @@ links:
 | TEST-001 | Spec-AC-01 | integration | \`tests/fixture.test.mjs\` | Verify correct behavior. | — | green |
 | TEST-002 | Spec-AC-02 | integration | \`tests/fixture.test.mjs\` | Work still planned. | — | planned |
 `);
+  await put(f.checkout, 'docs/ai/EVENTS.jsonl', JSON.stringify({ event: 'work_item_closed', ref: 'already-done', ts: '2026-12-03T19:58:12Z' }) + '\n');
   const validation = 'docs/ai/reports/VALIDATION-fixture.md';
   const review = 'docs/ai/reviews/REVIEW-mismatched.md';
   await put(f.checkout, validation, `ref: work-running\nspec_path: ${specPath}\n`);
@@ -188,6 +190,21 @@ links:
   const release = await get(`/project/task/${target('next-release').worktree}/next-release`);
   assert.match(release.intake.html, /Next release/);
   assert.equal(target('awaiting-review').pr.number, 42);
+  assert.equal(target('already-done').completedAt, '2026-12-03T19:58:12.000Z');
+  assert.equal(target('work-running').completedAt, null);
+  await t.test('completion dates survive an event ledger larger than a document', async () => {
+    await intake(f.checkout, 'later-done', { status: 'done' });
+    const ledger = join(f.checkout, 'docs/ai/EVENTS.jsonl');
+    const update = JSON.stringify({ event: 'doc_lifecycle', payload: { reason: 'Změna dokumentace. '.repeat(24) } }) + '\n';
+    const padding = update.repeat(Math.floor((2 * 1024 * 1024) / Buffer.byteLength(update)) + 1);
+    const closed = JSON.stringify({ event: 'work_item_closed', ref: 'later-done', ts: '2026-12-04T11:23:00Z' });
+    await appendFile(ledger, `${padding}${closed}\n{"event":"work_item_closed"`);
+
+    const updated = await get();
+    const completedAt = ref => updated.tasks.find(task => task.ref === ref)?.completedAt;
+    assert.equal(completedAt('already-done'), '2026-12-03T19:58:12.000Z');
+    assert.equal(completedAt('later-done'), '2026-12-04T11:23:00.000Z');
+  });
   assert.notEqual(target('linked-choice').worktree, target('work-running').worktree);
   assert.deepEqual(target('work-running').progress, { done: 1, total: 2 });
   const detail = await get(`/project/task/${target('work-running').worktree}/work-running`);
@@ -481,4 +498,146 @@ test('TEST-008: dashboard preferences honor browser defaults, persist overrides,
   restricted.ui.setTheme('dark');
   assert.equal(restricted.root.lang, 'cs');
   assert.equal(restricted.root.dataset.theme, 'dark');
+});
+
+
+test('TEST-002 / TEST-003: Skill audit opens a persistent checkout-bound receipt and refuses forged actions', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  const wrapper = id => `---\nname: ${id}\ndescription: Inspect documentation from this checkout.\n---\n`;
+  await put(f.other, '.claude/skills/aai-docs-audit/SKILL.md', wrapper('aai-docs-audit') + '\n# Installed guide\n\nRead `.aai/SKILL_DOCS_AUDIT.prompt.md`.\n');
+  await put(f.other, '.aai/SKILL_DOCS_AUDIT.prompt.md', '# Canonical audit instructions\n\n<script>alert(1)</script>\n');
+  await put(f.other, '.agents/skills/aai-update/SKILL.md', wrapper('aai-update'));
+  await put(f.other, '.aai/scripts/docs-audit.mjs', `
+    import { existsSync, readFileSync, appendFileSync } from 'node:fs';
+    appendFileSync('audit-invocations.log', JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), pid: process.pid }) + '\\n');
+    let mode; try { mode = readFileSync('fixture-mode', 'utf8'); } catch {}
+    if (mode === 'hang') {
+      while (!existsSync('release-audit')) await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    await new Promise(resolve => setTimeout(resolve, 600));
+    console.log(mode === 'failure' ? 'Fixture audit failed' : 'Fixture audit passed');
+    if (mode === 'failure') process.exitCode = 2;
+  `);
+  const a = await server(f);
+  const inventory = await a.get();
+  const linked = inventory.worktrees.find(item => item.label === 'fixture-linked').id;
+  const primary = inventory.worktrees.find(item => item.id !== linked).id;
+  const route = id => `/project/skills/${id}`;
+  assert.deepEqual((await a.get(route(primary))).skills, []);
+  const listed = await a.get(route(linked));
+  assert.deepEqual(listed.skills.map(({ id, available }) => [id, available]), [
+    ['aai-docs-audit', true], ['aai-update', false],
+  ]);
+  assert.deepEqual(listed.runs, []);
+  const help = await a.get(`${route(linked)}/aai-docs-audit`);
+  assert.deepEqual(help.source.map(item => item.path), [
+    '.claude/skills/aai-docs-audit/SKILL.md', '.aai/SKILL_DOCS_AUDIT.prompt.md',
+  ]);
+  assert.match(help.source[0].html, /Installed guide/);
+  assert.match(help.source[1].html, /Canonical audit instructions/);
+  assert.doesNotMatch(help.source[1].html, /<script>/);
+  await a.get(`${route(primary)}/aai-docs-audit`, 404);
+  const added = await put(f.other, '.agents/skills/aai-example/SKILL.md', wrapper('aai-example'));
+  assert.ok((await a.get(route(linked))).skills.some(item => item.id === 'aai-example'));
+  await rm(added);
+  assert.ok(!(await a.get(route(linked))).skills.some(item => item.id === 'aai-example'));
+  assert.equal((await a.post('/project/skills/start', { worktree: linked, skill: 'aai-update' })).status, 409);
+  assert.equal((await a.post('/project/skills/start', { worktree: linked, skill: '../docs-audit.mjs' })).status, 409);
+  assert.equal((await a.post('/project/skills/start', { worktree: 'forged', skill: 'aai-docs-audit' })).status, 400);
+  const launch = async connection => {
+    const response = await connection.post('/project/skills/start', { worktree: linked, skill: 'aai-docs-audit' });
+    assert.equal(response.status, 202);
+    return response.json();
+  };
+  const [first, duplicate] = await Promise.all([launch(a), launch(a)]);
+  assert.equal(first.id, duplicate.id);
+  assert.notEqual(first.duplicate, duplicate.duplicate);
+  const completed = await waitFor(() => a.get(route(linked)), value => value.runs[0]?.state === 'done', 'completed audit');
+  assert.equal(completed.runs[0].id, first.id);
+  assert.ok(completed.runs[0].finished);
+  assert.match(completed.runs[0].output, /Fixture audit passed/);
+  const invocations = async () => (await readFile(join(f.other, 'audit-invocations.log'), 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.deepEqual((await invocations()).map(({ args, cwd }) => ({ args, cwd })), [{ args: ['--check', '--no-event'], cwd: f.other }]);
+  await assert.rejects(readFile(join(f.other, 'docs/ai/EVENTS.jsonl')), { code: 'ENOENT' });
+  assert.deepEqual((await a.get()).drafts, []);
+
+  await put(f.other, 'fixture-mode', 'failure');
+  const failure = await launch(a);
+  const failed = await waitFor(() => a.get(route(linked)), value => value.runs[0]?.state === 'failed', 'failed audit');
+  assert.equal(failed.runs[0].id, failure.id);
+  assert.equal(failed.runs[0].code, 2);
+  await put(f.other, 'fixture-mode', 'hang');
+  const active = await launch(a);
+  const started = await waitFor(invocations, rows => rows.length === 3, 'old audit has started');
+  const workerPid = started.at(-1).pid;
+  assert.notEqual(workerPid, a.child.pid);
+  t.after(() => writeFile(join(f.other, 'release-audit'), 'true').catch(() => {}));
+  a.child.kill('SIGKILL');
+  await a.closed;
+  const b = await server(f);
+  const recovered = await b.get(route(linked));
+  assert.equal(recovered.runs.find(run => run.id === active.id).state, 'running');
+  assert.deepEqual(await launch(b), { id: active.id, duplicate: true });
+  assert.equal((await invocations()).length, 3);
+  await put(f.other, 'release-audit', 'true');
+  const finished = await waitFor(() => b.get(route(linked)), value => value.runs.find(run => run.id === active.id)?.state === 'done', 'same audit survives dashboard death');
+  assert.ok(finished.runs.find(run => run.id === active.id).finished);
+
+  await rm(join(f.other, 'release-audit'));
+  const killed = await launch(b);
+  const killing = await waitFor(invocations, rows => rows.length === 4, 'replacement audit has started');
+  process.kill(killing.at(-1).pid, 'SIGKILL');
+  const afterKill = await waitFor(() => b.get(route(linked)), value => value.runs.find(run => run.id === killed.id)?.state === 'interrupted', 'worker loss is observable');
+  const interrupted = afterKill.runs.find(run => run.id === killed.id);
+  assert.equal(interrupted.state, 'interrupted');
+  assert.ok(Number.isFinite(Date.parse(interrupted.finished)));
+  assert.equal(recovered.runs.find(run => run.id === first.id).state, 'done');
+  assert.equal(recovered.runs.find(run => run.id === failure.id).state, 'failed');
+  const receipts = new DatabaseSync(join(f.other, 'docs/ai/live/project-skills/decisions.sqlite'));
+  const orphanStarted = new Date(Date.now() - 126_000).toISOString();
+  try {
+    // The supervisor can still be persisting the previous runner's exit.
+    receipts.exec('PRAGMA busy_timeout = 1500');
+    receipts.prepare("INSERT INTO skill_runs (id, skill, owner, state, started, runner_owned) VALUES (?, ?, ?, 'running', ?, 1)")
+      .run('fixture-orphan', 'aai-docs-audit', process.pid, orphanStarted);
+  } finally { receipts.close(); }
+  const orphan = (await b.get(route(linked))).runs.find(run => run.id === 'fixture-orphan');
+  assert.equal(orphan.state, 'interrupted');
+  assert.equal(orphan.reason, 'runner-lost');
+  assert.equal(orphan.started, orphanStarted);
+  assert.ok(Date.parse(orphan.finished) > Date.parse(orphan.started));
+  assert.deepEqual((await b.get(route(linked))).runs.find(run => run.id === orphan.id), orphan);
+
+  const history = new DatabaseSync(join(f.other, 'docs/ai/live/project-skills/decisions.sqlite'));
+  try {
+    history.exec('PRAGMA busy_timeout = 1500');
+    const insert = history.prepare("INSERT INTO skill_runs (id, skill, owner, state, started, finished) VALUES (?, ?, ?, 'done', ?, ?)");
+    const recent = new Date(Date.now() + 1_000).toISOString();
+    for (let index = 0; index < 50; index++) insert.run(`fixture-newer-${index}`, 'aai-docs-audit', process.pid, recent, recent);
+  } finally { history.close(); }
+  const newest = await b.get(route(linked));
+  assert.equal(newest.runs.length, 50);
+  assert.equal(newest.hasOlderRuns, true);
+  const older = await b.get(`${route(linked)}?page=1`);
+  assert.equal(older.hasOlderRuns, false);
+  assert.equal(older.runs.find(run => run.id === failure.id).state, 'failed');
+  assert.equal(older.runs.find(run => run.id === killed.id).state, 'interrupted');
+  await b.get(`${route(linked)}?page=-1`, 400);
+
+  const locking = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { DatabaseSync } from 'node:sqlite';
+    const db = new DatabaseSync(process.argv[1]);
+    db.exec('BEGIN EXCLUSIVE');
+    process.stdout.write('locked');
+    setTimeout(() => { db.exec('COMMIT'); db.close(); }, 600);
+  `, join(f.other, 'docs/ai/live/project-skills/decisions.sqlite')], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+  const closed = new Promise(resolve => locking.once('close', resolve));
+  f.processes.push({ child: locking, closed });
+  const ready = await new Promise(resolve => {
+    locking.stdout.once('data', chunk => resolve(chunk.toString()));
+    locking.once('close', () => resolve(''));
+  });
+  assert.equal(ready, 'locked');
+  assert.equal((await b.get(`${route(linked)}?page=1`)).runs.find(run => run.id === failure.id).state, 'failed');
+  assert.equal(await closed, 0);
 });

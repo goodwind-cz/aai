@@ -6,6 +6,7 @@ import { assignDraft, pauseDraft, prepareProjectDraft, projectAgents, projectRun
 import { createProjectDraft, discoverProjectWorktrees, projectInventory, projectTaskDetail, projectTaskEvidence } from './live-project-inventory.mjs';
 import { mergeProjectPr, readProjectPr } from './live-project-platform.mjs';
 import { specPreview } from './live-spec-preview.mjs';
+import { projectSkillHelp, projectSkills, skillHistoryPageSize, skillReceipts, startProjectSkill } from './live-project-skills.mjs';
 
 function permitted(req, port, capability) {
   const { host = '', origin, 'sec-fetch-site': site, 'x-aai-live-token': token } = req.headers;
@@ -148,6 +149,20 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     try {
       if (req.method === 'GET') {
         if (route === '/project') return send(200, board());
+        const skill = /^\/project\/skills\/([a-f0-9]{16})\/(aai-[a-z0-9-]+)$/.exec(route);
+        if (skill) {
+          const help = projectSkillHelp(worktree(skill[1]).root, skill[2]);
+          return help ? send(200, help) : send(404, { error: 'Skill is unavailable in this checkout.' });
+        }
+        const skills = /^\/project\/skills\/([a-f0-9]{16})$/.exec(route);
+        if (skills) {
+          const { root: target } = worktree(skills[1]);
+          const page = new URLSearchParams(req.url?.split('?')[1]).get('page') ?? '0';
+          if (!/^\d{1,7}$/.test(page)) return send(400, { error: 'Invalid skill history page.' });
+          const runs = skillReceipts(target, Number(page));
+          return send(200, { skills: projectSkills(target), runs: runs.slice(0, skillHistoryPageSize),
+            page: Number(page), hasOlderRuns: runs.length > skillHistoryPageSize });
+        }
         const detail = /^\/project\/task\/([a-f0-9]{16})\/([a-z0-9-]+)$/i.exec(route);
         if (detail) return send(200, projectTaskDetail(worktree(detail[1]).root, detail[2]));
         const evidence = /^\/project\/evidence\/([a-f0-9]{16})\/([a-z0-9-]+)\/(validation|review)\/(\d{1,4})$/i.exec(route);
@@ -162,6 +177,10 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       if (req.method !== 'POST') return send(405, { error: 'Nepodporovaná akce.' });
       const data = await readJson(req, route === '/project/create' ? 32_000 : 6_000);
       const target = worktree(data.worktree);
+      if (route === '/project/skills/start') {
+        const run = startProjectSkill(target.root, data.skill);
+        return run ? send(202, run) : send(409, { error: 'Skill is unavailable in this checkout.' });
+      }
       if (route === '/project/create') {
         const draft = await prepareProjectDraft(target.root, data.title, data.description, children);
         return send(201, createProjectDraft(target.root, draft.title, draft.description));

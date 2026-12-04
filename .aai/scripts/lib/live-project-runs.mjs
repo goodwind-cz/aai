@@ -58,12 +58,13 @@ function withRuns(root, write, use) {
         CREATE TABLE IF NOT EXISTS runs (
           ref TEXT PRIMARY KEY, agent TEXT NOT NULL, state TEXT NOT NULL, owner INTEGER,
           session TEXT, question TEXT, choice TEXT, spec TEXT, result TEXT, error TEXT,
-          mode TEXT NOT NULL DEFAULT 'intake', pr TEXT, decision TEXT, resumed_answer TEXT
+          mode TEXT NOT NULL DEFAULT 'intake', pr TEXT, decision TEXT, completed_at TEXT, resumed_answer TEXT
         )`);
       const columns = new Set(db.prepare('PRAGMA table_info(runs)').all().map(row => row.name));
       if (!columns.has('mode')) db.exec("ALTER TABLE runs ADD COLUMN mode TEXT NOT NULL DEFAULT 'intake'");
       if (!columns.has('pr')) db.exec('ALTER TABLE runs ADD COLUMN pr TEXT');
       if (!columns.has('decision')) db.exec('ALTER TABLE runs ADD COLUMN decision TEXT');
+      if (!columns.has('completed_at')) db.exec('ALTER TABLE runs ADD COLUMN completed_at TEXT');
       if (!columns.has('resumed_answer')) db.exec('ALTER TABLE runs ADD COLUMN resumed_answer TEXT');
       db.exec('COMMIT');
     }
@@ -244,7 +245,7 @@ async function executeDraft(root, draft, agent, children, controller) {
     'Do not edit files or call tools. Summarize the confirmed result briefly in Czech. ' +
     'Use these facts, without claiming that the feature has been implemented: ' +
     JSON.stringify({ ref: receipt.ref, choice: receipt.choice, via: receipt.via, spec: receipt.spec }), first.session, { controller });
-  change(root, "UPDATE runs SET state = 'done', owner = NULL, result = ? WHERE ref = ?", last.text.slice(0, 2_000), draft.ref);
+  change(root, "UPDATE runs SET state = 'done', owner = NULL, result = ?, completed_at = ? WHERE ref = ?", last.text.slice(0, 2_000), new Date().toISOString(), draft.ref);
   return 'done';
 }
 
@@ -290,9 +291,9 @@ async function executeWorkflow(root, draft, agent, mode, children, controller, r
   const pr = prUrl ? JSON.stringify({ number: Number(prUrl[1]), url: prUrl[0] }) : null;
   const state = waiting ? 'waiting' : mode === 'intake' ? 'done' : pr ? 'pull-request' : 'blocked';
   const choices = waiting ? reportedChoices(result.text) : null;
-  change(root, 'UPDATE runs SET state = ?, owner = NULL, result = ?, pr = ?, decision = ? WHERE ref = ?',
+  change(root, 'UPDATE runs SET state = ?, owner = NULL, result = ?, pr = ?, decision = ?, completed_at = ? WHERE ref = ?',
     state, result.text.split('\n').filter(line => !line.startsWith('AAI_OPTIONS ')).join('\n').slice(0, 6_000),
-    pr, choices ? JSON.stringify(choices) : null, draft.ref);
+    pr, choices ? JSON.stringify(choices) : null, state === 'done' ? new Date().toISOString() : null, draft.ref);
   return state;
 }
 
@@ -304,7 +305,7 @@ function claim(root, ref, mode, allowed, agent, answerId = null) {
       if (!current || current.agent !== agent || (answerId && current.resumed_answer === answerId) || !allowed(runState(current))) return false;
       const others = db.prepare('SELECT owner FROM runs WHERE ref <> ? AND owner IS NOT NULL').all(ref);
       if (others.some(row => processAlive(row.owner))) throw new Error('V tomto checkoutu už běží jiná úloha.');
-      db.prepare("UPDATE runs SET state = 'starting', owner = ?, mode = ?, error = NULL, decision = NULL, resumed_answer = COALESCE(?, resumed_answer) WHERE ref = ?")
+      db.prepare("UPDATE runs SET state = 'starting', owner = ?, mode = ?, error = NULL, decision = NULL, completed_at = NULL, resumed_answer = COALESCE(?, resumed_answer) WHERE ref = ?")
         .run(process.pid, mode, answerId, ref);
       return true;
     } finally { db.exec('COMMIT'); }

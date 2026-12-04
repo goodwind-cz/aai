@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-04T11:15:00.181Z",
+  "generatedAt": "2026-12-04T12:34:31.146Z",
   "project": "aai",
   "counts": {
-    "delivered": 412,
+    "delivered": 413,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -103,6 +103,19 @@
       "spec": "docs/specs/SPEC-0342-spec-release-azure-remote-finish.md",
       "validation": null,
       "review": "docs/ai/reviews/review-20261204T053654Z-round3-release-azure-remote-finish.md"
+    },
+    {
+      "ref": "local-control-skill-launcher",
+      "title": "Launch installed AAI skills from the project dashboard",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0285-local-control-skill-launcher.md",
+      "closed_on": "2026-12-04",
+      "agent_minutes": 22,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0343-spec-local-control-skill-launcher.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261204T112249Z-local-control-skill-launcher.md"
     },
     {
       "ref": "local-project-control-dashboard",
@@ -5486,6 +5499,19 @@
           "spec": "docs/specs/SPEC-0342-spec-release-azure-remote-finish.md",
           "validation": null,
           "review": "docs/ai/reviews/review-20261204T053654Z-round3-release-azure-remote-finish.md"
+        },
+        {
+          "ref": "local-control-skill-launcher",
+          "title": "Launch installed AAI skills from the project dashboard",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0285-local-control-skill-launcher.md",
+          "closed_on": "2026-12-04",
+          "agent_minutes": 22,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0343-spec-local-control-skill-launcher.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261204T112249Z-local-control-skill-launcher.md"
         },
         {
           "ref": "local-project-control-dashboard",

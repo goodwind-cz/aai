@@ -475,8 +475,13 @@ th{color:var(--control-secondary);font-weight:600}tr.stale td{color:var(--contro
 </style><link rel="stylesheet" href="/project-panel.css"><script src="/project-panel.js" defer></script></head><body data-capability="${capability}">
 <header class="control-header"><h1>AAI live</h1><div class="control-header-actions">
 <span id="status" class="small" data-cs="Připojuji…">Connecting…</span>
+<details class="control-settings">
+<summary data-cs="Nastavení">Settings</summary>
+<div class="control-settings-panel"><div class="control-preferences">
 <label><span data-cs="Jazyk">Language</span><select id="panel-language"><option value="en" lang="en">EN</option><option value="cs" lang="cs">CS</option></select></label>
 <label><span data-cs="Vzhled">Theme</span><select id="panel-theme"><option value="system" data-cs="Podle systému">System</option><option value="light" data-cs="Světlý">Light</option><option value="dark" data-cs="Tmavý">Dark</option></select></label>
+</div><h2 data-cs="Agenti">Agents</h2><div id="panel-agents" class="control-agent-list"><span data-cs="Načítám…">Loading…</span></div></div>
+</details>
 </div></header>
 <section id="waiting"><h2 data-cs="Čeká na tebe">Waits on you</h2><div id="intake-body"></div><div id="waiting-body" class="card muted" data-cs="Načítám…">Loading…</div></section>
 <section id="project"><h2 data-cs="Drafty a úlohy">Drafts and tasks</h2><p id="project-status" role="status"></p><div id="draft-body"></div></section>

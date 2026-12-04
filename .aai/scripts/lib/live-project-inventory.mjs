@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { parseWorkItems } from '../orchestration-dispatch.mjs';
 import { gitEnv, readCheckStateLines } from './check-binding.mjs';
 import {
@@ -17,8 +18,10 @@ const INTAKE_TYPES = new Set(['requirement', 'prd', 'change', 'issue', 'rfc', 't
 const DOC_DIRS = ['docs/issues', 'docs/requirements', 'docs/rfc', 'docs/releases', 'docs/specs'];
 const REF = /^[a-z0-9][a-z0-9.-]{0,159}$/i;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const EVENT_CHUNK_BYTES = 64 * 1024;
 const ACTIVE_RUN = new Set(['starting', 'intake', 'running', 'waiting', 'finishing', 'resuming']);
 const BLOCKED_RUN = new Set(['paused', 'interrupted', 'error', 'blocked']);
+const closeIndexCache = new Map();
 const cleanScalar = value => value == null ? null : unquoteScalar(value);
 const worktreeKey = root => createHash('sha256').update(root).digest('hex').slice(0, 16);
 
@@ -47,7 +50,7 @@ export function discoverProjectWorktrees(root) {
   return [...trees].map(([directory, label]) => ({ id: worktreeKey(directory), label, root: directory }));
 }
 
-function localEntry(root, rel, directory = false) {
+function localEntry(root, rel, { directory = false, maxBytes = MAX_FILE_BYTES } = {}) {
   if (typeof rel !== 'string' || /[\\:\0]/.test(rel)) return null;
   const parts = rel.split('/');
   if (parts.some(part => part === '' || part === '.' || part === '..')) return null;
@@ -58,7 +61,7 @@ function localEntry(root, rel, directory = false) {
     if (!stat || stat.isSymbolicLink()) return null;
     if (directory || index < parts.length - 1) {
       if (!stat.isDirectory()) return null;
-    } else if (!stat.isFile() || stat.size > MAX_FILE_BYTES) return null;
+    } else if (!stat.isFile() || stat.size > maxBytes) return null;
   }
   return absolute;
 }
@@ -70,12 +73,59 @@ function localText(root, rel) {
   } catch { return null; }
 }
 
+function readCompletionEvents(fd, size) {
+  const byRef = new Map();
+  const buffer = Buffer.alloc(EVENT_CHUNK_BYTES);
+  const decoder = new StringDecoder('utf8');
+  let pending = '';
+
+  function index(line) {
+    if (!line.includes('work_item_closed')) return;
+    try {
+      const event = JSON.parse(line);
+      const time = Date.parse(event.ts);
+      if (event.event === 'work_item_closed' && typeof event.ref === 'string' && REF.test(event.ref) && Number.isFinite(time)) {
+        byRef.set(event.ref, Math.max(time, byRef.get(event.ref) ?? 0));
+      }
+    } catch { /* An incomplete event append does not supply a completion date. */ }
+  }
+
+  for (let offset = 0; offset < size;) {
+    const bytes = fs.readSync(fd, buffer, 0, Math.min(buffer.length, size - offset), offset);
+    if (!bytes) break;
+    offset += bytes;
+    const lines = (pending + decoder.write(buffer.subarray(0, bytes))).split('\n');
+    pending = lines.pop();
+    for (const line of lines) index(line);
+  }
+  index(pending + decoder.end());
+  return byRef;
+}
+
+function completionEvents(root) {
+  try {
+    const file = localEntry(root, 'docs/ai/EVENTS.jsonl', { maxBytes: Infinity });
+    if (!file) return new Map();
+    const fd = fs.openSync(file, 'r');
+    try {
+      const { size, mtimeMs, ino, dev } = fs.fstatSync(fd);
+      const cached = closeIndexCache.get(root);
+      if (cached?.size === size && cached.mtimeMs === mtimeMs && cached.ino === ino && cached.dev === dev) return cached.byRef;
+      const byRef = readCompletionEvents(fd, size);
+      closeIndexCache.set(root, { size, mtimeMs, ino, dev, byRef });
+      return byRef;
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch { return new Map(); }
+}
+
 function documents(root) {
   const result = [];
   function collect(dir) {
     let entries;
     try {
-      const directory = localEntry(root, dir, true);
+      const directory = localEntry(root, dir, { directory: true });
       if (!directory) return;
       entries = fs.readdirSync(directory, { withFileTypes: true });
     }
@@ -186,16 +236,18 @@ function taskStatus(doc, item, run, decision, pr) {
   return 'draft';
 }
 
-function taskFor(doc, docs, tree, state, item, run, decision) {
+function taskFor(doc, docs, tree, state, item, run, decision, completions = new Map()) {
   const spec = linkedSpec(docs, doc, state, item, run);
   const pr = pullRequest(doc, spec, run);
   const status = taskStatus(doc, item, run, decision, pr);
   const criteria = criteriaFor(doc, spec);
   const activity = ACTIVE_RUN.has(run?.state) ? 'active' : item?.phase ? 'recorded' : 'unknown';
+  const closeTime = status === 'done' ? Math.max(Date.parse(run?.completed_at) || 0,
+    ...doc.aliases.map(alias => completions.get(alias) ?? 0)) : 0;
   return {
     ref: doc.ref, title: doc.title, path: doc.path, spec: spec?.path ?? null, type: doc.type,
     worktree: tree.id, worktreeLabel: tree.label, status, phase: run?.phase ?? item?.phase ?? null, activity,
-    run: run ?? null, progress: { done: criteria.filter(row => row.status === 'done').length, total: criteria.length }, pr,
+    run: run ?? null, completedAt: closeTime ? new Date(closeTime).toISOString() : null, progress: { done: criteria.filter(row => row.status === 'done').length, total: criteria.length }, pr,
   };
 }
 
@@ -218,6 +270,7 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
   for (const tree of trees) {
     const docs = documents(tree.root);
     const state = stateFor(tree.root);
+    const completions = completionEvents(tree.root);
     const runs = readOptional(readRuns, tree.root);
     const pending = readOptional(readDecisions, tree.root);
     decisions.push(...pending.map(value => ({ ...value, worktree: tree.id, worktreeLabel: tree.label })));
@@ -229,12 +282,12 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
       matched.add(doc.ref);
       if (item) matched.add(item.ref_id);
       if (run) matched.add(run.ref);
-      tasks.push(taskFor(doc, docs, tree, state, item, run, decision));
+      tasks.push(taskFor(doc, docs, tree, state, item, run, decision, completions));
     }
     for (const ref of new Set([...state.items.map(item => item.ref_id), ...runs.map(run => run.ref)])) {
       if (!REF.test(ref ?? '') || matched.has(ref)) continue;
       const doc = { ref, title: ref, aliases: [ref], text: '', path: null, type: null, status: null, links: {} };
-      tasks.push(taskFor(doc, docs, tree, state, state.items.find(item => item.ref_id === ref), byRef(runs, [ref]), byRef(pending, [ref])));
+      tasks.push(taskFor(doc, docs, tree, state, state.items.find(item => item.ref_id === ref), byRef(runs, [ref]), byRef(pending, [ref]), completions));
     }
   }
   // Keep copies addressable in their own checkout. On the project-wide board,
@@ -324,7 +377,7 @@ export function createProjectDraft(root, title, description) {
   for (const dir of ['docs', 'docs/issues']) {
     try { fs.mkdirSync(path.join(root, dir)); }
     catch (error) { if (error.code !== 'EEXIST') throw error; }
-    if (!localEntry(root, dir, true)) throw new Error('Složka pro draft musí být součástí této pracovní kopie.');
+    if (!localEntry(root, dir, { directory: true })) throw new Error('Složka pro draft musí být součástí této pracovní kopie.');
   }
   if (documents(root).some(doc => doc.ref === ref)) throw new Error('Úloha s tímto identifikátorem už existuje.');
   const body = `---\nid: ${ref}\ntype: change\nnumber: null\nstatus: draft\nlinks:\n  pr: []\n  commits: []\n---\n\n# ${input.title}\n\n## Summary\n\n${input.description}\n`;

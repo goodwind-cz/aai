@@ -2857,6 +2857,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Local project control dashboard
+
+The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
+
+[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+
 ### Complete and resume a release
 
 The release command prepares a release PR, merges its bound head after the host’s checks or branch policies allow it, verifies publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
@@ -2868,12 +2874,6 @@ The release command prepares a release PR, merges its bound head after the host�
 Start an AAI intake with the goal or problem. AAI checks your request against the rules for the affected component. It uses applicable project instructions and current requirements, specs or decisions, and checks focused code and tests when the rule is unclear. One current source is enough. The intake records the rule and its source.
 
 [Product doc](product/intake-project-rules.md) · [Spec](specs/SPEC-0335-spec-intake-project-rules.md)
-
-### Local project control dashboard
-
-The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
-
-[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
 ### Select tests by risk
 

@@ -50,7 +50,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 2 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 3 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
@@ -79,7 +79,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (757)
+## Done (759)
 
 | ID | Type | Path |
 |---|---|---|
@@ -362,6 +362,7 @@ _None._
 | CHANGE-0282 | issues | docs/issues/CHANGE-0282-ci-critical-path.md |
 | CHANGE-0283 | issues | docs/issues/CHANGE-0283-live-workflow-progress.md |
 | CHANGE-0284 | issues | docs/issues/CHANGE-0284-release-azure-remote-finish.md |
+| CHANGE-0285 | issues | docs/issues/CHANGE-0285-local-control-skill-launcher.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -837,6 +838,7 @@ _None._
 | SPEC-0340 | specs | docs/specs/SPEC-0340-spec-aai-update-doctor-after-hooks.md |
 | SPEC-0341 | specs | docs/specs/SPEC-0341-spec-local-project-control-center.md |
 | SPEC-0342 | specs | docs/specs/SPEC-0342-spec-release-azure-remote-finish.md |
+| SPEC-0343 | specs | docs/specs/SPEC-0343-spec-local-control-skill-launcher.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
