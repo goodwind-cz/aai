@@ -31,6 +31,9 @@
 #   their prompt is absent (spec D3).
 
 core:
+  - .aai/scripts/intake-doc-guard.mjs
+  - .aai/scripts/intake-doc-submit.mjs
+  - .aai/scripts/lib/intake-doc.mjs
   - .aai/AGENTS.md
   - .aai/BOOTSTRAP.prompt.md
   - .aai/BOOTSTRAP_DIFF.prompt.md

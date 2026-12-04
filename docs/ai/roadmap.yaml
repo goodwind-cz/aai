@@ -210,6 +210,8 @@ pairs:
     status: done
   - capability: local-control-skill-launcher
     status: done
+  - capability: intake-documentation-pr
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

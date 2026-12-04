@@ -106,6 +106,17 @@ full_run_triggers:
     - .aai/scripts/lib/**
 
 suites:
+  aai-intake-doc-pr:
+    globs:
+      - .aai/scripts/intake-doc-*.mjs
+      - .aai/scripts/lib/intake-doc.mjs
+      - .aai/scripts/merge-cleanup.mjs
+      - .aai/SKILL_INTAKE.prompt.md
+      - .aai/SKILL_MERGE.prompt.md
+      - .aai/INTAKE_COMMON.md
+      - docs/product/intake-documentation-pr.md
+      - tests/skills/lib/intake-doc-pr.test.mjs
+
   aai-rolled-docs:
     globs:
       - .github/workflows/ci-portable-docs.yml

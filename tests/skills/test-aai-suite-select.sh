@@ -2463,9 +2463,9 @@ for (const line of text.split('\n')) {
     for (const id of ids) assert(want.includes(id), 'TEST-4037: unexpected original-window run ' + id + ' for ' + m[1]);
   }
 }
-assert.deepEqual(fallback.sort(), ['aai-hermes-skills', 'aai-rolled-docs', 'aai-state'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
+assert.deepEqual(fallback.sort(), ['aai-hermes-skills', 'aai-intake-doc-pr', 'aai-rolled-docs', 'aai-state'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
 JS
-  log_pass "TEST-4037 (auditWeights passes over every suite; historical and recent timing windows verified, with three unsampled suites at the measured maximum)"
+  log_pass "TEST-4037 (auditWeights passes over every suite; historical and recent timing windows verified, with four unsampled suites at the measured maximum)"
 }
 
 # node-first-cleanup D-PINS: no placeholder weight is pinned by a test.

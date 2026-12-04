@@ -83,3 +83,7 @@ Hard rules: no standing authorization — one invocation, one PR, one head.
 `restore`, `clean`, `branch -D`, `push --delete`, `worktree remove --force` or `worktree prune`.
 
 Use .aai/ROLE_COMMON.md OPERATOR INTERACTION for genuine choices, milestones and opted-in Codex Stop context.
+
+Intake branches (`codex/intake/<id>`) also pass the immutable documentation
+guard in preflight against fetched main and fetched PR head. Relay an
+`intake_guard` refusal; offer no merge command after it.

@@ -1,0 +1,261 @@
+#!/usr/bin/env node
+// Installed helpers execute by absolute path in a detached fetched-main worktree.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { claimExclusive } from './lib/runtime-file.mjs';
+import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId } from './lib/platform-adapter.mjs';
+import { extractHost } from './pr-platform.mjs';
+import { git, documentIdentity, intakePath, COMPANIONS, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
+const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
+const fields = 'number,state,headRefOid,headRefName,baseRefName,url,headRepository,body,isCrossRepository';
+function json(result, label) {
+  if (result.error || result.status !== 0)throw new Error(`${label} unavailable: command failed; check host CLI and authentication`);
+  try {
+    return JSON.parse(result.stdout);
+  } catch {
+    throw new Error(`${label} returned unreadable JSON`);
+  }
+}
+function helper(cwd, name, args = []) {
+  const r = spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], {
+    cwd, encoding:'utf8', timeout:120000, maxBuffer:16*1024*1024
+  });
+  if (r.error || r.status !== 0)throw new Error(`${name} failed (exit ${r.status ?? 'unavailable'}); check the draft or retained isolated checkout`);
+  return r.stdout;
+}
+function normalize(content) {
+  return content.replace(/\r\n/g, '\n').replace(/^number:.*$/m, 'number: null');
+}
+function remoteHead(cwd, branch) {
+  const lines = git(cwd, ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`]).trim();
+  if (!lines)return null;
+  const matches = lines.split('\n');
+  if (matches.length !== 1 || !matches[0].endsWith(`\trefs/heads/${branch}`))throw new Error('remote intake branch is ambiguous');
+  return matches[0].split('\t')[0];
+}
+function confirmedPR(adapter, release, repo, branch, head, id) {
+  const pulls = json(release.prList( {
+    repo, head:branch, state:'all', json:fields
+  }), 'PR lookup');
+  if (!Array.isArray(pulls))throw new Error('PR lookup is not a list');
+  if (!pulls.length)return null;
+  if (pulls.length !== 1)throw new Error('ambiguous intake PR matches');
+  const p = json(release.prView( {
+    n:pulls[0].number, repo, json:fields
+  }), 'PR read');
+  if (p.state !== 'OPEN' || p.headRefName !== branch || p.baseRefName !== 'main' || p.headRefOid !== head || p.isCrossRepository ||
+  p.headRepository?.nameWithOwner?.toLowerCase() !== repo.toLowerCase() || !p.body?.split('\n').includes(`AAI intake: ${id}`) || !p.url || !adapter.repoMatches(git(process.cwd(), ['config', '--get', 'remote.origin.url']).trim(), p).ok)throw new Error('intake PR repository, base, head or identity mismatch; no duplicate will be created');
+  return p;
+}
+// Receipts are permanent safety evidence, shared by every checkout of this repo.
+// A missing/malformed record never grants permission to repeat a host write.
+function sameReceipt(file, expected) {
+  try {
+    const actual = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Object.keys(actual).length === Object.keys(expected).length &&
+      Object.entries(expected).every(([key, value]) => actual[key] === value);
+  } catch { return false; }
+}
+function receiptFiles(cwd, platform, host, repo, branch) {
+  const common = path.resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir']).trim());
+  const key = createHash('sha256').update(JSON.stringify([platform, host, repo.toLowerCase(), branch])).digest('hex');
+  const directory = path.join(common, 'aai', 'intake-submissions', key);
+  return {prepared: path.join(directory, 'prepared.json'), attempted: path.join(directory, 'create-attempt.json')};
+}
+function safeDocs(cwd) {
+  const scan = directory => {
+    let stat;
+    try { stat = fs.lstatSync(directory); }
+    catch (error) { if (error.code === 'ENOENT') return; throw error; }
+    if (stat.isSymbolicLink()) throw new Error('symlinked docs hierarchy refused');
+    if (stat.isDirectory()) for (const name of fs.readdirSync(directory)) scan(path.join(directory, name));
+  };
+  scan(path.join(cwd, 'docs'));
+}
+function currentBase(cwd, expected) {
+  git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  if (git(cwd, ['rev-parse', 'refs/remotes/origin/main']).trim() !== expected) throw new Error('main changed during submission; retry against latest main');
+}
+function pushPrepared(cwd, base, branch, head, receipts, publication, source = cwd) {
+  currentBase(cwd, base);
+  const prepared = claimExclusive(receipts.prepared, JSON.stringify(publication));
+  if (prepared.status === 'error') throw new Error(`submission receipt unavailable (${prepared.code}); publication withheld`);
+  if (prepared.status === 'held' && !sameReceipt(receipts.prepared, publication)) throw new Error('prepared submission receipt differs from this head; publication withheld');
+  spawnSync('git', ['push', '--force-with-lease=refs/heads/' + branch + ':', 'origin', `${head}:refs/heads/${branch}`], {
+    cwd: source, encoding: 'utf8', timeout: 120000
+  });
+  if (remoteHead(cwd, branch) !== head) throw new Error('branch push unconfirmed; retry this intake');
+}
+function main() {
+  const args = process.argv.slice(2);
+  if (args.length !== 2 || args[0] !== '--path')throw new Error('usage: intake-doc-submit.mjs --path <accepted-draft>');
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) {
+    if (process.env[key]) throw new Error(`unset ${key} before submitting from the repository root`);
+  }
+  const cwd = process.cwd(), rel = args[1];
+  intakePath(rel, true);
+  const abs = path.resolve(cwd, rel);
+  if (fs.realpathSync(abs) !== abs || !fs.statSync(abs).isFile())throw new Error('draft path aliases and symlinks are refused');
+  const content = fs.readFileSync(abs, 'utf8'), identity = documentIdentity(content, rel, true), branch = `codex/intake/${identity.id}`;
+  helper(cwd, 'docs-audit.mjs', ['--check', '--strict', '--no-event', '--path', rel]);
+  helper(cwd, 'docs-audit.mjs', ['--intake-file', rel]);
+  const platform = resolvePlatform( {
+    repoRoot:cwd
+  });
+  if (!['github', 'azure'].includes(platform.platform) || platform.mismatch || platform.detected === 'unknown' && platform.legacy)throw new Error('unsupported or mismatched Git host platform; configure docs/ai/pr-config.yaml');
+  const fetchUrls = git(cwd, ['remote', 'get-url', '--all', 'origin']).trim().split(/\r?\n/);
+  const pushUrls = git(cwd, ['remote', 'get-url', '--push', '--all', 'origin']).trim().split(/\r?\n/);
+  if (fetchUrls.length !== 1 || pushUrls.length !== 1) throw new Error('origin must identify one fetch and one push destination');
+  const [fetchUrl] = fetchUrls, [pushUrl] = pushUrls;
+  if (fetchUrl !== pushUrl)throw new Error('fetch and push destinations differ; configure a single repository origin');
+  const adapter = createAdapter(platform.platform, {
+    cwd
+  });
+  const auth = adapter.authStatus();
+  if (auth !== 'ok')throw new Error(`host authentication ${auth}; install and authenticate ${platform.platform === 'github'?'gh':'az with azure-devops'}`);
+  const release = adapter.release, repo = json(release.repoView(), 'repository lookup').nameWithOwner;
+  if (!repo)throw new Error('repository identity is unavailable');
+  const idOf = platform.platform === 'github' ? githubRepoSlug : azureRepoId;
+  const nominalUrl = git(cwd, ['config', '--get', 'remote.origin.url']).trim();
+  const nominal = idOf(nominalUrl);
+  if ([fetchUrl, pushUrl].some(url => extractHost(url) !== extractHost(nominalUrl))) throw new Error('effective origin host differs from configured repository');
+  if (!nominal || [repo, idOf(fetchUrl), idOf(pushUrl)].some(value => value?.toLowerCase() !== nominal)) throw new Error('host repository and effective origin destinations mismatch');
+  git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  const base = git(cwd, ['rev-parse', 'refs/remotes/origin/main']).trim();
+  let head = remoteHead(cwd, branch), numbered;
+  const host = extractHost(nominalUrl);
+  const receipts = receiptFiles(cwd, platform.platform, host, repo, branch);
+  const record = () => ({v: 1, platform: platform.platform, host, repo: repo.toLowerCase(), branch, base, head, intake: numbered, id: identity.id});
+  // An absent branch is retryable only from this exact prepared immutable
+  // commit. Rebuilding would allocate another number/head and lose ownership.
+  if (!head && fs.existsSync(receipts.attempted)) throw new Error('PR create previously attempted and branch is absent; publication withheld');
+  if (!head && fs.existsSync(receipts.prepared)) {
+    let previous;
+    try { previous = JSON.parse(fs.readFileSync(receipts.prepared, 'utf8')); }
+    catch { throw new Error('prepared submission receipt is unreadable; publication withheld'); }
+    head = previous?.head;
+    numbered = previous?.intake;
+    if (!sameReceipt(receipts.prepared, record())) throw new Error('prepared submission receipt differs from this intake/base; publication withheld');
+    guardIntake({cwd, base, head, expectHead: head, intake: numbered});
+    const expected = content.split(path.basename(rel, '.md')).join(path.basename(numbered, '.md'));
+    if (normalize(git(cwd, ['show', `${head}:${numbered}`])) !== normalize(expected)) throw new Error('prepared intake content differs from saved draft; publication withheld');
+    pushPrepared(cwd, base, branch, head, receipts, record());
+  }
+  if (head) {
+    git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
+    const fetched = git(cwd, ['rev-parse', `refs/remotes/origin/${branch}`]).trim();
+    if (fetched !== head)throw new Error('head_changed during recovery');
+    const candidates = changedPaths(cwd, base, head).filter(p=> {
+      try {
+        return intakePath(p).id === identity.id;
+      } catch {
+        return false;
+      }
+    });
+    if (candidates.length !== 1)throw new Error('remote branch does not identify this intake');
+    numbered = candidates[0];
+    guardIntake( {
+      cwd, base, head, expectHead:head, intake:numbered
+    });
+    const expected = content.split(path.basename(rel, '.md')).join(path.basename(numbered, '.md'));
+    if (normalize(git(cwd, ['show', `${head}:${numbered}`])) !== normalize(expected))throw new Error('remote intake content differs from saved draft');
+  } else {
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-intake-submit-')), wt = path.join(temporary, 'worktree');
+    let added = false;
+    try {
+      git(cwd, ['worktree', 'add', '--detach', wt, base]);
+      added = true;
+      safeDocs(wt);
+      if (fs.existsSync(path.join(wt, rel)))throw new Error('draft already exists on main');
+      fs.mkdirSync(path.dirname(path.join(wt, rel)), {
+        recursive:true
+      });
+      fs.writeFileSync(path.join(wt, rel), content);
+      helper(wt, 'allocate-doc-number.mjs', ['--path', rel, '--base-ref', 'origin/main']);
+      const files = fs.readdirSync(path.join(wt, path.dirname(rel))).map(p=>`${path.dirname(rel)}/${p}`);
+      numbered = files.find(p=> {
+        try {
+          return intakePath(p).id === identity.id;
+        } catch {
+          return false;
+        }
+      });
+      if (!numbered)throw new Error('allocator did not produce the numbered intake');
+      documentIdentity(fs.readFileSync(path.join(wt, numbered), 'utf8'), numbered);
+      // Every helper is the installed module, even when .aai is ignored in main.
+      const tracked = p=> {
+        try {
+          return git(wt, ['ls-files', '--error-unmatch', '--', p]).trim() === p;
+        } catch {
+          return false;
+        }
+      };
+      const generators = [['generate-docs-index.mjs', ['docs/INDEX.md', 'docs/INDEX.violations.md']], ['generate-overview.mjs', ['docs/ai/overview.html', 'docs/ai/overview-data.json']], ['generate-userguide-rollup.mjs', ['docs/USER_GUIDE.md']]];
+      for (const [name, pages] of generators) {
+        if (pages.some(tracked) && fs.existsSync(path.join(SCRIPTS, name)))helper(wt, name);
+        else console.log(`NOTE ${name} skipped: helper or tracked companion target unavailable`);
+      }
+      // Drop only known untracked projections in this owned disposable checkout.
+      for (const page of [...COMPANIONS, 'docs/INDEX.audit.md']) {
+        if (!tracked(page) && fs.existsSync(path.join(wt, page))) fs.unlinkSync(path.join(wt, page));
+      }
+      const status = git(wt, ['status', '--porcelain=v1', '-z', '--untracked-files=all']);
+      const unexpected = status.split('\0').filter(Boolean).map(entry => entry.slice(3))
+      .filter(file => file !== numbered && file !== rel && !COMPANIONS.includes(file));
+      if (unexpected.length) throw new Error(`isolated checkout has unexpected changes: ${unexpected.join(', ')}`);
+      git(wt, ['add', '--', numbered, ...COMPANIONS.filter(tracked)]);
+      stagedScope(wt, base, numbered);
+      git(wt, ['commit', '-m', `docs: submit intake ${identity.id}`]);
+      head = git(wt, ['rev-parse', 'HEAD']).trim();
+      guardIntake( {
+        cwd:wt, base, head, expectHead:head, intake:numbered
+      });
+      pushPrepared(cwd, base, branch, head, receipts, record(), wt);
+    } finally {
+      if (added) {
+        try {
+          git(cwd, ['worktree', 'remove', wt]);
+        } catch {
+          console.error(`NOTE retained isolated worktree: ${wt}`);
+        }
+      }if (!fs.existsSync(wt))fs.rmSync(temporary, {
+        recursive:true, force:true
+      });
+    }
+  }
+  currentBase(cwd, base);
+  let pr = confirmedPR(adapter, release, repo, branch, head, identity.id);
+  if (!pr) {
+    if (!sameReceipt(receipts.prepared, record())) throw new Error('PR create withheld: no matching local ownership receipt; retry read-only when the PR is visible');
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-intake-body-'));
+    try {
+      const bodyFile = path.join(temporary, 'body.md');
+      fs.writeFileSync(bodyFile, `AAI intake: ${identity.id}\n\nDocumentation intake ${numbered}. Status remains draft.\n`);
+      // Claim permanently BEFORE the POST. A crash, timeout, empty host lookup
+      // or concurrent retry cannot safely prove that this request never landed.
+      const attempt = claimExclusive(receipts.attempted, JSON.stringify(record()));
+      if (attempt.status === 'error') throw new Error(`PR create receipt unavailable (${attempt.code}); create withheld`);
+      if (attempt.status !== 'claimed') throw new Error('PR create previously attempted; outcome unconfirmed; retry read-only when the PR is visible');
+      release.prCreate( {
+        repo, base:'main', head:branch, title:`docs: submit intake ${identity.id}`, bodyFile
+      });
+    } finally {
+      fs.rmSync(temporary, {
+        recursive:true, force:true
+      });
+    }
+    pr = confirmedPR(adapter, release, repo, branch, head, identity.id);
+    if (!pr)throw new Error('PR creation outcome unconfirmed; retry this intake; do not create another PR manually');
+  }
+  console.log(`INTAKE PR ${pr.url}`);
+}
+try {
+  main();
+} catch (error) {
+  console.error(`INTAKE SUBMIT REFUSE ${error.message}`);
+  process.exitCode = 3;
+}

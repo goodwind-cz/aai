@@ -2019,6 +2019,7 @@ main() {
   test_553_templates_pass_intake_file
   test_560_preflight_once_and_never_throws
   test_561_sentinel_branch_and_odd_paths
+  node --test --test-name-pattern "^TEST-001" "$SCRIPT_DIR/lib/intake-doc-pr.test.mjs"
   node --test "$SCRIPT_DIR/csv-intake-decision.test.mjs"
   test_intake_crash_check_both
   test_intake_crash_check_answer

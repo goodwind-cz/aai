@@ -113,6 +113,8 @@ aai-hygiene-pack	31
 aai-implementation-mode	1
 # sample aai-intake measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=17,17,14,14,14
 aai-intake	14
+# sample aai-intake-doc-pr fallback unsampled (new suite; no successful hosted observation)
+aai-intake-doc-pr	512
 # sample aai-issues measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=2,1,1,2,2
 aai-issues	2
 # sample aai-layer-drift measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=3,2,2,2,2
