@@ -1149,7 +1149,7 @@ test_012_growth_sum_matches_ledger() {
   # Evidence-first intake adds 471 B net.
   # The intake router fallback pointer adds 25 B.
   # The risk-based test plan adds 926 B.
-  local want_growth=79044
+  local want_growth=79853
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2879,6 +2879,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 1826 ))  # csv-intake-decision credits INTAKE_COMMON 7797 -> 9623 outside this glob
   growth=$(( growth + 106 ))  # form-resubmission-intake credits shared intake prose outside this glob
   growth=$(( growth + 1575 )) # intake-project-rules credits shared intake prose outside this glob
+  growth=$(( growth + 40 ))   # intake-documentation-pr credits INTAKE_COMMON outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -2986,6 +2987,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 1826 ))  # csv-intake-decision credits INTAKE_COMMON outside the prompt glob
   growth=$(( growth + 106 ))  # form-resubmission-intake credits shared intake prose outside this glob
   growth=$(( growth + 1575 )) # intake-project-rules credits shared intake prose outside this glob
+  growth=$(( growth + 40 ))   # intake-documentation-pr credits INTAKE_COMMON outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

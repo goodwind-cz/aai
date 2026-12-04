@@ -1,0 +1,104 @@
+// Immutable documentation-submission boundary, shared by submit, directed merge and CI.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { parseFrontmatter } from './docs-model.mjs';
+import { changedGitlinks } from './merge-outcomes.mjs';
+export const COMPANIONS = ['docs/INDEX.md', 'docs/INDEX.violations.md', 'docs/ai/overview.html', 'docs/ai/overview-data.json', 'docs/USER_GUIDE.md'];
+// Read the installed canonical type table rather than inventing another mapping.
+const common = fs.readFileSync(new URL('../../INTAKE_COMMON.md', import.meta.url), 'utf8');
+const TYPES = Object.fromEntries([...common.matchAll(/^\| [a-z]+ \| ([a-z]+) \| docs\/([a-z]+) \| ([A-Z]+) \|$/gm)].map(match => [match[3], [match[2], match[1]]]));
+export function git(cwd, args) {
+  const r = spawnSync('git', args, {
+    cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 32 * 1024 * 1024
+  });
+  if (r.error || r.status !== 0) throw new Error(`git ${args[0]} failed: command exited ${r.status ?? 'unavailable'}`);
+  return r.stdout;
+}
+export function intakePath(rel, draft = false) {
+  if (typeof rel !== 'string' || path.posix.normalize(rel) !== rel || rel.includes('\\')) throw new Error('intake path must be a canonical repository-relative path');
+  const m = rel.match(/^docs\/([a-z]+)\/([A-Z]+)-(DRAFT|[0-9]+)-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/);
+  if (!m || !TYPES[m[2]] || TYPES[m[2]][0] !== m[1] || (m[3] === 'DRAFT') !== draft || m[4].length > 48 || (!draft && Number(m[3]) < 1)) throw new Error(`invalid ${draft ? 'draft' : 'numbered'} intake path: ${rel}`);
+  return {
+    id: m[4], type: TYPES[m[2]][1], number: draft ? null : Number(m[3])
+  };
+}
+export function documentIdentity(content, rel, draft = false) {
+  const shape = intakePath(rel, draft), fm = parseFrontmatter(content);
+  // Duplicate keys could give another parser a different status or identity.
+  const header = content.split(/^---\s*$/m)[1] || '';
+  for (const key of ['id', 'type', 'number', 'status', 'number_reserved']) if ((header.match(new RegExp(`^${key}:`, 'gm')) || []).length > 1) throw new Error(`duplicate intake ${key}`);
+  if (!fm || fm.id !== shape.id || fm.type !== shape.type || fm.status !== 'draft' ||
+  (draft ? fm.number !== null : Number(fm.number) !== shape.number) || String(fm.number_reserved) === 'false') throw new Error('intake must retain matching identity, confirmed number and status: draft');
+  return shape;
+}
+function commit(cwd, sha) {
+  if (!/^[a-f0-9]{40,64}$/i.test(sha || '')) throw new Error('base, head and expected head must be immutable full commit SHAs');
+  const resolved = git(cwd, ['rev-parse', '--verify', `${sha}^{commit}`]).trim();
+  if (resolved.toLowerCase() !== sha.toLowerCase()) throw new Error('commit identity changed');
+  return resolved;
+}
+export function changedPaths(cwd, base, head, cached = false) {
+  const raw = git(cwd, ['diff', '--raw', '-z', '--no-renames', '--ignore-submodules=none', ...(cached ? ['--cached', base] : [base, head]), '--']);
+  const links = changedGitlinks(raw);
+  if (links.length) throw new Error(`gitlink transition refused: ${links.join(', ')}`);
+  const fields = raw.split('\0'), paths = [];
+  for (let i = 0;
+  i + 1 < fields.length;
+  i+=2) {
+    if (!/^:[0-7]{6} [0-7]{6} [0-9a-f]+ [0-9a-f]+ [A-Z][0-9]*$/.test(fields[i])) throw new Error('unreadable raw Git diff');
+    paths.push(fields[i + 1]);
+  }
+  return paths;
+}
+export function guardIntake( {
+  cwd = process.cwd(), base, head, expectHead, intake
+}) {
+  base = commit(cwd, base);
+  head = commit(cwd, head);
+  if (head.toLowerCase() !== String(expectHead).toLowerCase()) throw new Error('head_changed: PR head differs from validated head');
+  intakePath(intake);
+  try {
+    git(cwd, ['merge-base', '--is-ancestor', base, head]);
+  }
+  catch {
+    throw new Error('stale_base: fetched main is not an ancestor of the intake head');
+  }
+  if (git(cwd, ['ls-tree', base, '--', intake]).trim()) throw new Error('submitted intake must be new on this base');
+  const paths = changedPaths(cwd, base, head);
+  if (!paths.includes(intake)) throw new Error('submitted intake is absent from the diff');
+  const extra = paths.filter(p=>p !== intake && !COMPANIONS.includes(p));
+  if (extra.length) throw new Error(`out-of-scope paths: ${extra.join(', ')}`);
+  for (const p of paths) {
+    const mode = git(cwd, ['ls-tree', head, '--', p]).split(' ')[0];
+    if (mode !== '100644' && !(mode === '' && p !== intake)) throw new Error(`non-file path refused: ${p}`);
+  }
+  documentIdentity(git(cwd, ['show', `${head}:${intake}`]), intake);
+  return {
+    base, head, intake, paths
+  };
+}
+export function stagedScope(cwd, base, intake) {
+  const paths = changedPaths(cwd, base, null, true);
+  if (!paths.includes(intake) || paths.some(p=>p !== intake && !COMPANIONS.includes(p))) throw new Error(`staged scope refused: ${paths.join(', ')}`);
+}
+export function intakeMergePreflight(cwd, pr, expected) {
+  if (!String(pr.headRefName || '').startsWith('codex/intake/')) return null;
+  if (pr.baseRefName !== 'main' || !/^codex\/intake\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pr.headRefName)) throw new Error('invalid intake branch or target');
+  git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main', `+refs/heads/${pr.headRefName}:refs/remotes/origin/${pr.headRefName}`]);
+  const base = git(cwd, ['rev-parse', 'refs/remotes/origin/main']).trim(), head = git(cwd, ['rev-parse', `refs/remotes/origin/${pr.headRefName}`]).trim();
+  if (head !== pr.headRefOid || head !== expected) throw new Error('head_changed: fetched intake branch differs from validated PR');
+  const candidates = changedPaths(cwd, base, head).filter(p=> {
+    try {
+      intakePath(p);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (candidates.length !== 1) throw new Error('intake branch must change exactly one numbered intake');
+  if (intakePath(candidates[0]).id !== pr.headRefName.slice('codex/intake/'.length)) throw new Error('intake branch identity differs from document');
+  return guardIntake( {
+    cwd, base, head, expectHead:expected, intake:candidates[0]
+  });
+}

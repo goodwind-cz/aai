@@ -1,0 +1,478 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const guard = path.join(ROOT, '.aai/scripts/intake-doc-guard.mjs');
+const submit = path.join(ROOT, '.aai/scripts/intake-doc-submit.mjs');
+const intake = 'docs/issues/CHANGE-0001-example.md';
+const draft = 'docs/issues/CHANGE-DRAFT-example.md';
+const content = '---\nid: example\ntype: change\nnumber: null\nstatus: draft\n---\n\n# Example\n\n## Summary\nA small change.\n';
+function run(cwd, cmd, args, env = {
+}) {
+  return spawnSync(cmd, args, {
+    cwd, encoding:'utf8', env: {
+      ...process.env, ...env
+    }, maxBuffer:8*1024*1024
+  });
+}
+function git(f, ...args) {
+  const r = run(f, 'git', args);
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim();
+}
+function put(f, p, c) {
+  fs.mkdirSync(path.dirname(path.join(f, p)), {
+    recursive:true
+  });
+  fs.writeFileSync(path.join(f, p), c);
+}
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-pr-test-'));
+  t.after(()=>fs.rmSync(root, {
+    recursive:true, force:true
+  }));
+  const repo = path.join(root, 'repo');
+  fs.mkdirSync(repo);
+  git(repo, 'init', '-b', 'main');
+  git(repo, 'config', 'user.email', 'fixture@example.test');
+  git(repo, 'config', 'user.name', 'Fixture');
+  put(repo, '.gitignore', '.aai/\n');
+  put(repo, 'docs/INDEX.md', '# Docs Index — auto-generated, DO NOT EDIT\n');
+  put(repo, 'README.md', 'base\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'base');
+  const base = git(repo, 'rev-parse', 'HEAD');
+  const bare = path.join(root, 'remote.git');
+  git(root, 'clone', '--bare', repo, bare);
+  git(repo, 'remote', 'add', 'origin', bare);
+  git(repo, 'fetch', 'origin');
+  put(repo, draft, content);
+  put(repo, '.aai/INTAKE_COMMON.md', fs.readFileSync(path.join(ROOT, '.aai/INTAKE_COMMON.md'), 'utf8'));
+  return {
+    root, repo, bare, base
+  };
+}
+function numbered(f) {
+  put(f.repo, intake, content.replace('number: null', 'number: 1'));
+  git(f.repo, 'add', intake);
+  git(f.repo, 'commit', '-qm', 'intake');
+  return git(f.repo, 'rev-parse', 'HEAD');
+}
+function check(f, head, extra = []) {
+  return run(f.repo, process.execPath, [guard, '--base', f.base, '--head', head, '--expect-head', head, '--intake', intake, ...extra]);
+}
+function host(f, mode = 'github') {
+  const bin = path.join(f.root, 'bin');
+  fs.mkdirSync(bin, {
+    recursive:true
+  });
+  const log = path.join(f.root, 'host.log');
+  const state = path.join(f.root, 'host.json');
+  const fake = `#!/usr/bin/env node
+const fs=require('fs'),cp=require('child_process');const a=process.argv.slice(2);fs.appendFileSync(process.env.HOST_LOG,JSON.stringify(a)+String.fromCharCode(10));
+if (a[0]==='auth'||a[0]==='account'||a[0]==='extension')process.exit(process.env.AUTH_FAIL?'1':0);
+const repo=process.env.FIXTURE_REPO;const branch='codex/intake/example';const sha=()=>process.env.PR_HEAD||cp.execFileSync('git',['rev-parse','refs/heads/'+branch],{cwd:process.env.FIXTURE_BARE,encoding:'utf8'}).trim();
+const pr=()=>({number:7,state:'OPEN',headRefName:branch,baseRefName:'main',headRefOid:sha(),url:'https://github.com/acme/project/pull/7',headRepository:{nameWithOwner:'acme/project'},body:'AAI intake: example',isDraft:false});
+if (a[0]==='api')console.log(JSON.stringify({data:{repository:{pullRequest:{reviewThreads:{nodes:[]}}}}}));
+else if (a[0]==='repo'&&a[1]==='view')console.log(JSON.stringify({nameWithOwner:'acme/project'}));
+else if (a[0]==='pr'&&a[1]==='list'){if(process.env.FAIL_LOOKUP)process.exit(1);console.log(!process.env.HIDE_PR&&fs.existsSync(process.env.HOST_STATE)?JSON.stringify([pr()]):'[]');}
+else if (a[0]==='pr'&&a[1]==='view')console.log(JSON.stringify(pr()));
+else if (a[0]==='pr'&&a[1]==='create'){fs.writeFileSync(process.env.HOST_STATE,'1');console.log(pr().url);if (process.env.UNCERTAIN_CREATE)process.exit(1);}
+else process.exit(1);`;
+  fs.writeFileSync(path.join(bin, 'gh'), fake, {
+    mode:0o755
+  });
+  // The Git transport stays local while host discovery uses the configured repository identity.
+  git(f.repo, 'config', 'remote.origin.url', 'https://github.com/acme/project.git');
+  const realGit = run(f.repo, 'which', ['git']).stdout.trim();
+  const transport = `#!/usr/bin/env node
+const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.GIT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf=https://github.com/acme/project.git',...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});process.exit(r.status??1);`;
+  fs.writeFileSync(path.join(bin, 'git'), transport, {
+    mode:0o755
+  });
+  return {
+    PATH:bin + path.delimiter + process.env.PATH, HOST_LOG:log, HOST_STATE:state, FIXTURE_REPO:f.repo, FIXTURE_BARE:f.bare, GIT_LOG:path.join(f.root, 'git.log')
+  };
+}
+function send(f, env) {
+  return run(f.repo, process.execPath, [submit, '--path', draft], env);
+}
+test('TEST-001 PASS ordinary saved intake checks remain local and unnumbered', t => {
+  const f = fixture(t);
+  const env = host(f);
+  const prompt = fs.readFileSync(path.join(ROOT, '.aai/SKILL_INTAKE.prompt.md'), 'utf8');
+  assert.match(prompt, /Without `--submit`.*local and offline/);
+  for (const args of [['--check', '--strict', '--no-event', '--path', draft], ['--intake-file', draft]]) {
+    const result = run(f.repo, process.execPath, [path.join(ROOT, '.aai/scripts/docs-audit.mjs'), ...args], env);
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+  }
+  const index = run(f.repo, process.execPath, [path.join(ROOT, '.aai/scripts/generate-docs-index.mjs')], env);
+  assert.equal(index.status, 0, index.stderr);
+  assert.match(fs.readFileSync(path.join(f.repo, draft), 'utf8'), /number: null/);
+  assert(!fs.existsSync(env.HOST_LOG));
+  assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/aai', 'refs/heads/codex/intake'), '');
+});
+test('TEST-002 PASS author checkout is byte identical and remote latest main is used', t=> {
+  const f = fixture(t), env = host(f);
+  const upstream = path.join(f.root, 'upstream');
+  git(f.root, 'clone', f.bare, upstream);
+  git(upstream, 'config', 'user.email', 'fixture@example.test');
+  git(upstream, 'config', 'user.name', 'Fixture');
+  put(upstream, 'remote-only', 'latest main');
+  git(upstream, 'add', '.');
+  git(upstream, 'commit', '-qm', 'new remote main');
+  git(upstream, 'push', 'origin', 'main');
+  f.base = git(upstream, 'rev-parse', 'HEAD');
+  put(f.repo, 'local-only', 'author ahead');
+  git(f.repo, 'add', 'local-only');
+  git(f.repo, 'commit', '-qm', 'author ahead');
+  put(f.repo, 'README.md', 'dirty\n');
+  git(f.repo, 'add', 'README.md');
+  put(f.repo, 'README.md', 'dirty unstaged\n');
+  put(f.repo, 'untracked', 'mine\n');
+  const before = [git(f.repo, 'rev-parse', 'HEAD'), git(f.repo, 'write-tree'), git(f.repo, 'status', '--porcelain'), fs.readFileSync(path.join(f.repo, 'README.md'), 'utf8'), fs.readFileSync(path.join(f.repo, 'untracked'), 'utf8')];
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  git(f.repo, 'fetch', f.bare, '+refs/heads/codex/intake/example:refs/remotes/origin/codex/intake/example');
+  assert.deepEqual([git(f.repo, 'rev-parse', 'HEAD'), git(f.repo, 'write-tree'), git(f.repo, 'status', '--porcelain'), fs.readFileSync(path.join(f.repo, 'README.md'), 'utf8'), fs.readFileSync(path.join(f.repo, 'untracked'), 'utf8')], before);
+  assert.equal(git(f.repo, 'merge-base', f.base, 'refs/remotes/origin/codex/intake/example'), f.base);
+});
+test('TEST-003 PASS installed allocator numbers only selected draft with ignored layer', t=> {
+  const f = fixture(t), env = host(f);
+  put(f.repo, 'docs/issues/CHANGE-DRAFT-other.md', content.replaceAll('example', 'other'));
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  git(f.repo, 'fetch', f.bare, '+refs/heads/codex/intake/example:refs/remotes/origin/codex/intake/example');
+  const files = git(f.repo, 'diff', '--name-only', f.base, 'refs/remotes/origin/codex/intake/example').split('\n');
+  assert(files.includes(intake));
+  assert(!files.some(p=>p.includes('other')));
+  assert.match(git(f.repo, 'show', 'refs/remotes/origin/codex/intake/example:docs/INDEX.md'), /example/i);
+});
+test('TEST-004 PASS one branch and confirmed open GitHub PR stays draft', t=> {
+  const f = fixture(t), env = host(f);
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  git(f.repo, 'fetch', f.bare, '+refs/heads/codex/intake/example:refs/remotes/origin/codex/intake/example');
+  assert.match(r.stdout, /https:\/\/github.com\/acme\/project\/pull\/7/);
+  assert.match(git(f.repo, 'show', 'refs/remotes/origin/codex/intake/example:' + intake), /status: draft/);
+  const calls = fs.readFileSync(env.HOST_LOG, 'utf8');
+  assert.equal(calls.split('\n').filter(l=>l.includes('"create"')).length, 1);
+  assert.match(calls, /"--base","main"/);
+});
+test('TEST-005 PASS CRLF and self-link retry recovers uncertain create exactly once', t=> {
+  const f = fixture(t), env = {
+    ...host(f), UNCERTAIN_CREATE:'1'
+  };
+  git(f.repo, 'config', 'core.autocrlf', 'true');
+  put(f.repo, draft, (content + '\nSelf: [' + draft + '](' + draft + ')\n').replace(/\n/g, '\r\n'));
+  for (let i = 0;
+  i < 2;
+  i++) {
+    const r = send(f, env);
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    git(f.repo, 'fetch', f.bare, '+refs/heads/codex/intake/example:refs/remotes/origin/codex/intake/example');
+  }assert.equal(fs.readFileSync(env.HOST_LOG, 'utf8').split('\n').filter(l=>l.includes('"create"')).length, 1);
+  const fakePath = path.join(env.PATH.split(path.delimiter)[0], 'gh');
+  const original = fs.readFileSync(fakePath, 'utf8');
+  for (const [from, to] of [["baseRefName:'main'", "baseRefName:'other'"], ["nameWithOwner:'acme/project'", "nameWithOwner:'foreign/project'"], ["headRefOid:sha()", "headRefOid:'0000000000000000000000000000000000000001'"]]) {
+    fs.writeFileSync(fakePath, original.replace(from, to));
+    const result = send(f, env);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /mismatch/);
+  }
+  assert.equal(fs.readFileSync(env.HOST_LOG, 'utf8').split('\n').filter(l=>l.includes('"create"')).length, 1);
+});
+test('TEST-006 PASS Azure adapter publication, unknown host and failed authentication', t => {
+  const f = fixture(t), env = host(f);
+  git(f.repo, 'config', 'remote.origin.url', 'https://dev.azure.com/acme/project/_git/repo');
+  const bin = env.PATH.split(path.delimiter)[0];
+  const transport = fs.readFileSync(path.join(bin, 'git'), 'utf8').replace('https://github.com/acme/project.git', 'https://dev.azure.com/acme/project/_git/repo');
+  fs.writeFileSync(path.join(bin, 'git'), transport);
+  const az = `#!/usr/bin/env node
+const fs=require('fs'),cp=require('child_process');const a=process.argv.slice(2);fs.appendFileSync(process.env.HOST_LOG,JSON.stringify(a)+String.fromCharCode(10));
+if (a[0]==='account'||a[0]==='extension')process.exit(0);
+const repository={id:'11111111-1111-1111-1111-111111111111',name:'repo',project:{id:'22222222-2222-2222-2222-222222222222',name:'project'},webUrl:'https://dev.azure.com/acme/project/_git/repo'};
+const head=()=>cp.execFileSync('git',['rev-parse','refs/heads/codex/intake/example'],{cwd:process.env.FIXTURE_BARE,encoding:'utf8'}).trim();
+const pr=()=>({pullRequestId:7,status:'active',sourceRefName:'refs/heads/codex/intake/example',targetRefName:'refs/heads/main',lastMergeSourceCommit:{commitId:head()},repository,description:'AAI intake: example'});
+if (a[0]==='repos'&&a[1]==='show')console.log(JSON.stringify(repository));
+else if (a[0]==='repos'&&a[1]==='pr'&&a[2]==='list')console.log(fs.existsSync(process.env.HOST_STATE)?JSON.stringify([pr()]):'[]');
+else if (a[0]==='repos'&&a[1]==='pr'&&a[2]==='show')console.log(JSON.stringify(pr()));
+else if (a[0]==='devops'&&a.includes('POST')){fs.writeFileSync(process.env.HOST_STATE,'1');console.log(JSON.stringify(pr()));}
+else process.exit(1);`;
+  fs.writeFileSync(path.join(bin, 'az'), az, {
+    mode:0o755
+  });
+  const azure = send(f, env);
+  assert.equal(azure.status, 0, azure.stderr + azure.stdout);
+  assert.match(azure.stdout, /dev.azure.com.*pullrequest\/7/);
+  assert.match(fs.readFileSync(env.HOST_LOG, 'utf8'), /"--http-method","POST"/);
+  for (const mode of ['unknown', 'auth', 'missing']) {
+    const other = fixture(t), otherEnv = host(other);
+    if (mode === 'unknown') put(other.repo, 'docs/ai/pr-config.yaml', 'platform: unknown\n');
+    if (mode === 'auth') otherEnv.AUTH_FAIL = '1';
+    if (mode === 'missing') fs.writeFileSync(path.join(otherEnv.PATH.split(path.delimiter)[0], 'gh'), '#!/nonexistent-aai-fixture-interpreter\n');
+    const result = send(other, otherEnv);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /platform|authentication/);
+    assert.equal(git(other.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
+  }
+});
+function calls(file) {
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
+}
+function preflight(f, env, expected) {
+  return run(f.repo, process.execPath, [path.join(ROOT, '.aai/scripts/merge-cleanup.mjs'), 'preflight', '--pr', '7', '--expect-head', expected, '--directed-by', 'human', '--direction', 'merge intake 7', '--origin', f.repo], env);
+}
+function assertNoHostWrites(env) {
+  for (const args of calls(env.HOST_LOG)) {
+    assert(args[0] === 'auth' || args[0] === 'account' || args[0] === 'extension' ||
+      (args[0] === 'repo' && args[1] === 'view') ||
+      (args[0] === 'pr' && ['list', 'view'].includes(args[1])) ||
+      (args[0] === 'api' && args[1] === 'graphql'), `unexpected host write: ${JSON.stringify(args)}`);
+  }
+}
+function seedPreparedReceipt(f, head) {
+  // Model recovery after an unconfirmed push: the owned commit exists locally,
+  // but no intake branch or PR has been published. Submission must recheck it.
+  const identity = ['github', 'github.com', 'acme/project', 'codex/intake/example'];
+  const key = createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  put(f.repo, `.git/aai/intake-submissions/${key}/prepared.json`, JSON.stringify({
+    v: 1, platform: identity[0], host: identity[1], repo: identity[2], branch: identity[3],
+    base: f.base, head, intake, id: 'example'
+  }));
+}
+test('TEST-007 PASS gitlink transitions refuse standalone, before push and directed merge', t=> {
+  for (const kind of ['add', 'delete', 'retarget']) {
+    const f = fixture(t);
+    git(f.repo, 'config', 'diff.ignoreSubmodules', 'all');
+    if (kind !== 'add') {
+      git(f.repo, 'update-index', '--add', '--cacheinfo', '160000,' + f.base + ',docs/INDEX.md');
+      git(f.repo, 'commit', '-qm', 'base link');
+      f.base = git(f.repo, 'rev-parse', 'HEAD');
+      git(f.repo, 'push', 'origin', 'main');
+    }
+    const numberedHead = numbered(f);
+    if (kind === 'delete') git(f.repo, 'update-index', '--force-remove', 'docs/INDEX.md');
+    else git(f.repo, 'update-index', '--add', '--cacheinfo', '160000,' + numberedHead + ',docs/INDEX.md');
+    git(f.repo, 'commit', '-qm', 'link delta');
+    const head = git(f.repo, 'rev-parse', 'HEAD');
+    const standalone = check(f, head);
+    assert.notEqual(standalone.status, 0, kind);
+    assert.match(standalone.stderr, /gitlink/, kind);
+
+    const env = host(f);
+    seedPreparedReceipt(f, head);
+    const submitted = send(f, env);
+    assert.notEqual(submitted.status, 0, kind);
+    assert.match(submitted.stderr, /gitlink/, kind);
+    assert.equal(calls(env.GIT_LOG).filter(args => args[0] === 'push').length, 0, `${kind}: must refuse before attempting push`);
+    assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
+    assert(!fs.existsSync(env.HOST_STATE));
+    assertNoHostWrites(env);
+
+    // Seed the hostile candidate remotely using real Git, bypassing submission.
+    git(f.repo, 'push', f.bare, `${head}:refs/heads/codex/intake/example`);
+    const merged = preflight(f, env, head);
+    assert.notEqual(merged.status, 10, kind);
+    assert.match(merged.stdout, /intake_guard.*gitlink/, kind);
+    assert.doesNotMatch(merged.stdout, /READY|gh pr merge|az repos pr update/);
+    assertNoHostWrites(env);
+    assert.equal(git(f.bare, 'rev-parse', 'refs/heads/main'), f.base);
+    assert.equal(git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example'), head);
+  }
+});
+test('TEST-008 PASS exact scope, draft status and canonical paths are enforced independently', t => {
+  const valid = fixture(t);
+  const head = numbered(valid);
+  assert.equal(check(valid, head).status, 0);
+  assert.notEqual(check(valid, head, ['--intake', 'docs/issues/../issues/CHANGE-0001-example.md']).status, 0);
+  const wrongStatus = fixture(t);
+  numbered(wrongStatus);
+  put(wrongStatus.repo, intake, content.replace('number: null', 'number: 1').replace('status: draft', 'status: done'));
+  git(wrongStatus.repo, 'add', intake);
+  git(wrongStatus.repo, 'commit', '-qm', 'invalid status');
+  const statusResult = check(wrongStatus, git(wrongStatus.repo, 'rev-parse', 'HEAD'));
+  assert.notEqual(statusResult.status, 0);
+  assert.match(statusResult.stderr, /status: draft/);
+  for (const extra of ['docs/INDEX.md.lookalike', 'src/extra.mjs']) {
+    const invalidScope = fixture(t);
+    numbered(invalidScope);
+    put(invalidScope.repo, extra, 'out of scope');
+    git(invalidScope.repo, 'add', extra);
+    git(invalidScope.repo, 'commit', '-qm', 'extra path');
+    const result = check(invalidScope, git(invalidScope.repo, 'rev-parse', 'HEAD'));
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /out-of-scope/);
+  }
+});
+test('TEST-008b PASS broken docs symlink refuses before an external write', t => {
+  const f = fixture(t);
+  const destination = path.join(f.root, 'outside.md');
+  fs.symlinkSync(destination, path.join(f.repo, 'docs/USER_GUIDE.md'));
+  git(f.repo, 'add', 'docs/USER_GUIDE.md');
+  git(f.repo, 'commit', '-qm', 'broken link on base');
+  git(f.repo, 'push', 'origin', 'main');
+  const result = send(f, host(f));
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /symlink/);
+  assert(!fs.existsSync(destination));
+  assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
+});
+test('TEST-009 PASS actual directed merge preflight rejects stale base and swapped head', t => {
+  const f = fixture(t), env = host(f);
+  const published = send(f, env);
+  assert.equal(published.status, 0, published.stderr);
+  git(f.repo, 'fetch', f.bare, '+refs/heads/codex/intake/example:refs/remotes/origin/codex/intake/example');
+  const head = git(f.repo, 'rev-parse', 'refs/remotes/origin/codex/intake/example');
+  git(f.repo, 'checkout', '--detach', head);
+  const directed = expected => preflight(f, env, expected);
+  const valid = directed(head);
+  assert.equal(valid.status, 10, valid.stderr + valid.stdout);
+  assert.match(valid.stdout, /READY/);
+  const swapped = directed(f.base);
+  assert.notEqual(swapped.status, 10);
+  assert.match(swapped.stdout, /head_changed/);
+  const upstream = path.join(f.root, 'upstream');
+  git(f.root, 'clone', f.bare, upstream);
+  git(upstream, 'config', 'user.email', 'fixture@example.test');
+  git(upstream, 'config', 'user.name', 'Fixture');
+  put(upstream, 'remote-only', 'main advanced');
+  git(upstream, 'add', '.');
+  git(upstream, 'commit', '-qm', 'advance');
+  git(upstream, 'push', 'origin', 'main');
+  const stale = directed(head);
+  assert.notEqual(stale.status, 10);
+  assert.match(stale.stdout, /intake_guard/);
+  assert(!fs.readFileSync(env.HOST_LOG, 'utf8').includes('"merge"'));
+
+  const changed = fixture(t), changedEnv = host(changed);
+  assert.equal(send(changed, changedEnv).status, 0);
+  git(changed.repo, 'fetch', changed.bare, '+refs/heads/codex/intake/example:refs/remotes/origin/codex/intake/example');
+  const validatedHead = git(changed.repo, 'rev-parse', 'refs/remotes/origin/codex/intake/example');
+  git(changed.repo, 'checkout', '--detach', validatedHead);
+  assert.equal(preflight(changed, changedEnv, validatedHead).status, 10);
+  put(changed.repo, intake, git(changed.repo, 'show', `${validatedHead}:${intake}`) + '\nChanged after validation.\n');
+  git(changed.repo, 'add', intake);
+  git(changed.repo, 'commit', '-qm', 'swap remote PR head after validation');
+  const replacementHead = git(changed.repo, 'rev-parse', 'HEAD');
+  git(changed.repo, 'push', changed.bare, `${replacementHead}:refs/heads/codex/intake/example`);
+  git(changed.repo, 'checkout', '--detach', validatedHead);
+  fs.writeFileSync(changedEnv.HOST_LOG, '');
+  const swappedRemote = preflight(changed, {...changedEnv, PR_HEAD: validatedHead}, validatedHead);
+  assert.notEqual(swappedRemote.status, 10);
+  assert.match(swappedRemote.stdout, /intake_guard.*head_changed.*fetched intake branch/);
+  assert.doesNotMatch(swappedRemote.stdout, /READY|gh pr merge|az repos pr update/);
+  assert.equal(git(changed.repo, 'rev-parse', 'refs/remotes/origin/codex/intake/example'), replacementHead, 'preflight must actually fetch the changed source commit');
+  assert.equal(git(changed.bare, 'rev-parse', 'refs/heads/main'), changed.base);
+  assert.equal(git(changed.bare, 'rev-parse', 'refs/heads/codex/intake/example'), replacementHead);
+  assertNoHostWrites(changedEnv);
+});
+test('TEST-010 PASS documented CI command accepts valid, rejects gitlink and writes no policy', t=> {
+  const documentation = fs.readFileSync(path.join(ROOT, 'docs/product/intake-documentation-pr.md'), 'utf8');
+  assert.match(documentation, /required GitHub status check/);
+  assert.match(documentation, /Azure Repos build validation policy/);
+  assert.match(documentation, /Require an up-to-date branch/);
+  const command = documentation.match(/```bash\n([\s\S]*?)\n```/)[1];
+  assert.match(command, /node \.aai\/scripts\/intake-doc-guard\.mjs/);
+  const f = fixture(t), env = host(f);
+  // The documented CI entrypoint is the trusted installed layer in the fixture.
+  fs.mkdirSync(path.join(f.repo, '.aai/scripts'), {recursive: true});
+  fs.symlinkSync(guard, path.join(f.repo, '.aai/scripts/intake-doc-guard.mjs'));
+  const bin = env.PATH.split(path.delimiter)[0];
+  fs.copyFileSync(path.join(bin, 'gh'), path.join(bin, 'az'));
+  const validHead = numbered(f);
+  git(f.repo, 'update-index', '--add', '--cacheinfo', '160000,' + f.base + ',docs/INDEX.md');
+  git(f.repo, 'commit', '-qm', 'CI gitlink candidate on allowed companion');
+  const hostileHead = git(f.repo, 'rev-parse', 'HEAD');
+  git(f.repo, 'config', 'diff.ignoreSubmodules', 'all');
+  const snapshot = () => [git(f.repo, 'for-each-ref'), git(f.bare, 'for-each-ref'),
+    git(f.repo, 'write-tree'), git(f.repo, 'config', '--local', '--list'), git(f.repo, 'status', '--porcelain')];
+  const before = snapshot();
+  for (const [head, expected] of [[validHead, 0], [hostileHead, 3]]) {
+    const result = run(f.repo, 'bash', ['-c', command], {...env,
+      MAIN_SHA: f.base, CHECKED_HEAD_SHA: head, PR_HEAD_SHA: head, INTAKE_PATH: intake});
+    assert.equal(result.status, expected, result.stderr + result.stdout);
+    if (expected === 0) assert.match(result.stdout, /INTAKE GUARD OK/);
+    else assert.match(result.stderr, /gitlink/);
+    assert.deepEqual(snapshot(), before, 'CI guard must not mutate refs, index, config or checkout');
+    assert.deepEqual(calls(env.HOST_LOG), [], 'CI must make zero gh/az calls, including policy writes');
+    assert.equal(calls(env.GIT_LOG).filter(args => ['push', 'config', 'update-ref'].includes(args[0])).length, 0);
+  }
+});
+test('TEST-012 companion smoke: helper profile classifications are complete', ()=> {
+  const p = fs.readFileSync(path.join(ROOT, '.aai/system/PROFILES.yaml'), 'utf8');
+  for (const file of ['intake-doc-guard.mjs', 'intake-doc-submit.mjs', 'lib/intake-doc.mjs'])assert(p.includes('.aai/scripts/' + file));
+});
+test('WIRING PASS fixture suite wired and submit is explicit', ()=> {
+  const p = fs.readFileSync(path.join(ROOT, 'tests/skills/suite-map.yaml'), 'utf8');
+  assert.match(p, /aai-intake-doc-pr/);
+  assert.match(fs.readFileSync(path.join(ROOT, '.aai/SKILL_INTAKE.prompt.md'), 'utf8'), /intake-doc-submit\.mjs/);
+});
+
+function createCount(env) {
+  return fs.readFileSync(env.HOST_LOG, 'utf8').split('\n').filter(line => line.includes('"create"')).length;
+}
+test('TEST-005b PASS delayed visibility never retries an uncertain PR create', t => {
+  const f = fixture(t), env = {...host(f), UNCERTAIN_CREATE: '1', HIDE_PR: '1'};
+  const first = send(f, env);
+  assert.notEqual(first.status, 0);
+  const second = send(f, env);
+  assert.notEqual(second.status, 0);
+  assert.equal(createCount(env), 1, 'a hidden uncertain create must never be attempted twice');
+  const visible = send(f, {...env, HIDE_PR: ''});
+  assert.equal(visible.status, 0, visible.stderr);
+  assert.match(visible.stdout, /pull\/7/);
+  assert.equal(createCount(env), 1);
+});
+test('TEST-005c PASS owned push-only submission may create after a failed lookup', t => {
+  const f = fixture(t), env = host(f);
+  const pushed = send(f, {...env, FAIL_LOOKUP: '1'});
+  assert.notEqual(pushed.status, 0);
+  assert.equal(createCount(env), 0);
+  assert.match(git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example'), /^[a-f0-9]{40}$/);
+  const recovered = send(f, env);
+  assert.equal(recovered.status, 0, recovered.stderr);
+  assert.equal(createCount(env), 1);
+});
+test('TEST-005d PASS missing or mismatched ownership receipts withhold create', t => {
+  for (const mode of ['missing', 'mismatched']) {
+    const f = fixture(t), env = host(f);
+    assert.notEqual(send(f, {...env, FAIL_LOOKUP: '1'}).status, 0);
+    const receiptRoot = path.join(f.repo, '.git/aai/intake-submissions');
+    const entries = fs.existsSync(receiptRoot) ? fs.readdirSync(receiptRoot) : [];
+    if (mode === 'missing') fs.rmSync(receiptRoot, {recursive: true, force: true});
+    else for (const entry of entries) {
+      const receipt = path.join(receiptRoot, entry, 'prepared.json');
+      if (fs.existsSync(receipt)) {
+        const value = JSON.parse(fs.readFileSync(receipt, 'utf8'));
+        value.head = '0000000000000000000000000000000000000001';
+        fs.writeFileSync(receipt, JSON.stringify(value));
+      }
+    }
+    const result = send(f, env);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /ownership|receipt|withheld/);
+    assert.equal(createCount(env), 0);
+  }
+});
+
+test('TEST-005e PASS absent failed branch push retries the same prepared commit', t => {
+  const f = fixture(t), env = host(f);
+  const failed = send(f, {...env, FAIL_BRANCH_PUSH: '1'});
+  assert.notEqual(failed.status, 0);
+  assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
+  const root = path.join(f.repo, '.git/aai/intake-submissions');
+  const entries = fs.readdirSync(root);
+  assert.equal(entries.length, 1);
+  const prepared = JSON.parse(fs.readFileSync(path.join(root, entries[0], 'prepared.json'), 'utf8'));
+  const recovered = send(f, env);
+  assert.equal(recovered.status, 0, recovered.stderr);
+  assert.equal(git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example'), prepared.head);
+  assert.equal(createCount(env), 1);
+  assert.equal(fs.readFileSync(path.join(f.repo, draft), 'utf8'), content);
+});

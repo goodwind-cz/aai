@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-04T12:34:31.146Z",
+  "generatedAt": "2026-12-04T16:02:51.991Z",
   "project": "aai",
   "counts": {
-    "delivered": 413,
+    "delivered": 414,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -115,7 +115,20 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0343-spec-local-control-skill-launcher.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-20261204T112249Z-local-control-skill-launcher.md"
+      "review": "docs/ai/reviews/review-20261204T124250Z-local-control-skill-launcher.md"
+    },
+    {
+      "ref": "intake-documentation-pr",
+      "title": "Submit an intake as a documentation pull request",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0286-intake-documentation-pr.md",
+      "closed_on": "2026-12-04",
+      "agent_minutes": 82,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0344-spec-intake-documentation-pr.md",
+      "validation": null,
+      "review": null
     },
     {
       "ref": "local-project-control-dashboard",
@@ -5511,7 +5524,20 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0343-spec-local-control-skill-launcher.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-20261204T112249Z-local-control-skill-launcher.md"
+          "review": "docs/ai/reviews/review-20261204T124250Z-local-control-skill-launcher.md"
+        },
+        {
+          "ref": "intake-documentation-pr",
+          "title": "Submit an intake as a documentation pull request",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0286-intake-documentation-pr.md",
+          "closed_on": "2026-12-04",
+          "agent_minutes": 82,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0344-spec-intake-documentation-pr.md",
+          "validation": null,
+          "review": null
         },
         {
           "ref": "local-project-control-dashboard",

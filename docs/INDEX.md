@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (57)
+## Product (58)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -45,6 +45,7 @@ _None._
 | harness-skill-discovery | harness-skill-discovery | 1 | docs/product/harness-skill-discovery.md |
 | hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
 | implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
+| intake-documentation-pr | intake-documentation-pr | 1 | docs/product/intake-documentation-pr.md |
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
@@ -79,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (759)
+## Done (761)
 
 | ID | Type | Path |
 |---|---|---|
@@ -363,6 +364,7 @@ _None._
 | CHANGE-0283 | issues | docs/issues/CHANGE-0283-live-workflow-progress.md |
 | CHANGE-0284 | issues | docs/issues/CHANGE-0284-release-azure-remote-finish.md |
 | CHANGE-0285 | issues | docs/issues/CHANGE-0285-local-control-skill-launcher.md |
+| CHANGE-0286 | issues | docs/issues/CHANGE-0286-intake-documentation-pr.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -839,6 +841,7 @@ _None._
 | SPEC-0341 | specs | docs/specs/SPEC-0341-spec-local-project-control-center.md |
 | SPEC-0342 | specs | docs/specs/SPEC-0342-spec-release-azure-remote-finish.md |
 | SPEC-0343 | specs | docs/specs/SPEC-0343-spec-local-control-skill-launcher.md |
+| SPEC-0344 | specs | docs/specs/SPEC-0344-spec-intake-documentation-pr.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
@@ -874,7 +877,7 @@ _None._
 
 _None._
 
-## Broken references (647)
+## Broken references (650)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -922,6 +925,9 @@ _None._
 | tests/skills/lib/install-parity.test.mjs | docs/ai/reports/sync-conflicts-20261110-190000.md | NOT FOUND |
 | tests/skills/lib/install-parity.test.mjs | docs/ai/reports/sync-conflicts-20261110-215419.md | NOT FOUND |
 | tests/skills/lib/install-parity.test.mjs | docs/other.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0001-example.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-example.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-other.md | NOT FOUND |
 | tests/skills/lib/migrate-state-to-local.test.mjs | docs/ai/.session-context.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-replay.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-variants/V2-PLANNING.md | NOT FOUND |

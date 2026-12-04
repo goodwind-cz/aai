@@ -47,6 +47,7 @@ export const OUTCOME_TABLE = {
   not_open: external('reopen the PR on the platform or name another PR'),
   draft: external('mark the PR ready for review, then direct the merge again'),
   head_changed: decide(['direct_new_head', 'stop'], 'direct_new_head'),
+  intake_guard: external('repair the intake branch against latest main and run intake-doc-guard.mjs again'),
   sweep_missing: external('the review sweep must be re-recorded for this head'),
   review_unresolved: external('the open review threads must be answered and resolved'),
   platform_mismatch: external('re-record the platform with node .aai/scripts/platform.mjs record --force'),

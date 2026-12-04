@@ -2,9 +2,7 @@
 // merge-cleanup.mjs — deterministic engine behind `/aai-merge <PR>`
 // (docs/specs/SPEC-0218-spec-directed-merge-and-post-merge-cleanup.md, D1-D12).
 //
-// The engine NEVER runs `gh pr merge` (D3). It performs ONE fixed gh read (D4)
-// and `git fetch`; every other effect is a local, archive-first file or git
-// operation. Node stdlib only (docs/TECHNOLOGY.md).
+// Never executes a merge; host reads and fetch precede local archive-first cleanup. Node stdlib only.
 //
 // Test seams (AAI_MERGE_CLEANUP_GH_NODE, _STOP_AFTER, _CRASH_AT) are honoured
 // ONLY when AAI_MERGE_CLEANUP_TEST_SEAMS=1 is also set; in production they are
@@ -14,6 +12,7 @@
 // remain and other steps continue. The ride's roadmap and ledger tails reach base.
 
 import fs from 'node:fs';
+import { intakeMergePreflight } from './lib/intake-doc.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -1442,6 +1441,7 @@ function runPreflight(opts) {
   if (pr.isDraft) refuse('draft', `PR #${opts.pr} is a draft`);
   const head = pr.headRefOid ?? '';
   if (head.toLowerCase() !== opts.expectHead.toLowerCase()) refuse('head_changed', `PR head ${head || 'unknown'}, expected ${opts.expectHead}`, { subject: head, evidence: [head] });
+  try { intakeMergePreflight(cwd, pr, opts.expectHead); } catch (error) { refuse('intake_guard', error.message); }
   // NB-1: lane-gate judges the sweep record against THIS checkout's HEAD while the
   // printed merge command binds the PR head; the two must be one commit, or a push
   // made elsewhere would be merged on the strength of a sweep that never saw it.

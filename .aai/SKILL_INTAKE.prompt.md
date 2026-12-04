@@ -36,7 +36,7 @@ Apply PROJECT RULES FIRST in .aai/INTAKE_COMMON.md. Use the selected type's chec
 
 STEP 2.4 — DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)
 Apply "DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)" in .aai/INTAKE_COMMON.md, including its legacy scan-and-mint fallback.
-Intake stays fully local and offline: no fetch, no write to main.
+Without `--submit`, intake stays fully local and offline: no fetch, no write to main.
 
 STEP 2.5 — POST-SAVE CHECK (RFC-0002)
 Apply the "POST-SAVE CHECK (RFC-0002)" block from .aai/INTAKE_COMMON.md exactly; do not proceed to STEP 3 while the check fails.
@@ -46,6 +46,8 @@ placeholders hard-fail under --strict. Body lint never flags content inside
 fenced blocks or inline code spans.
 
 STEP 2.6 — REGENERATE DOCS INDEX (RFC-0001)
+With `--submit`, skip this step; the submission helper regenerates tracked
+companions in isolation.
 The intake artifact lives under docs/, so docs/INDEX.md is now stale.
 Regenerate it deterministically:
   node .aai/scripts/generate-docs-index.mjs
@@ -63,6 +65,13 @@ path for the intake flow. The opt-in pre-commit hook
 (.aai/scripts/install-pre-commit-hook.{sh,ps1}, marker AAI:INDEX-AUTOGEN) is the
 safety net for any docs/ commit made outside intake. CI should gate with
 `node .aai/scripts/generate-docs-index.mjs --strict` (non-zero on violations).
+
+STEP 2.65 — SUBMIT (explicit `--submit` only)
+After the checks, run the installed `.aai/scripts/intake-doc-submit.mjs` by
+absolute path with `--path <saved-draft>` from the project root. It fetches main,
+numbers only this draft in isolation and returns its documentation PR URL.
+Relay refusal and stop; never publish from the author checkout. On success
+report the URL and retained local draft, then stop. Without `--submit`, skip this step.
 
 STEP 2.7 — CLOSING QUESTIONS (optional)
 Skip by default. Only on explicit request, apply the METRICS and

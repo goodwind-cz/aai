@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: submit an intake as a documentation pull request
+
+Use `/aai-intake --submit` to publish a numbered draft in a documentation PR
+against the latest remote main. AAI prepares it separately from the author's
+checkout. Directed merge preflight refuses submodule pin changes and any files
+outside the intake and its generated documentation.
+
 ## [unreleased] — feat: add the installed skill catalog to AAI Live
 
 Find installed AAI skills with compact descriptions and favorite stars. Open
