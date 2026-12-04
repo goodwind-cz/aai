@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative } from 'node:path';
@@ -192,6 +192,19 @@ links:
   assert.equal(target('awaiting-review').pr.number, 42);
   assert.equal(target('already-done').completedAt, '2026-12-03T19:58:12.000Z');
   assert.equal(target('work-running').completedAt, null);
+  await t.test('completion dates survive an event ledger larger than a document', async () => {
+    await intake(f.checkout, 'later-done', { status: 'done' });
+    const ledger = join(f.checkout, 'docs/ai/EVENTS.jsonl');
+    const update = JSON.stringify({ event: 'doc_lifecycle', payload: { reason: 'Změna dokumentace. '.repeat(24) } }) + '\n';
+    const padding = update.repeat(Math.floor((2 * 1024 * 1024) / Buffer.byteLength(update)) + 1);
+    const closed = JSON.stringify({ event: 'work_item_closed', ref: 'later-done', ts: '2026-12-04T11:23:00Z' });
+    await appendFile(ledger, `${padding}${closed}\n{"event":"work_item_closed"`);
+
+    const updated = await get();
+    const completedAt = ref => updated.tasks.find(task => task.ref === ref)?.completedAt;
+    assert.equal(completedAt('already-done'), '2026-12-03T19:58:12.000Z');
+    assert.equal(completedAt('later-done'), '2026-12-04T11:23:00.000Z');
+  });
   assert.notEqual(target('linked-choice').worktree, target('work-running').worktree);
   assert.deepEqual(target('work-running').progress, { done: 1, total: 2 });
   const detail = await get(`/project/task/${target('work-running').worktree}/work-running`);
@@ -583,6 +596,8 @@ test('TEST-002 / TEST-003: Skill audit opens a persistent checkout-bound receipt
   const receipts = new DatabaseSync(join(f.other, 'docs/ai/live/project-skills/decisions.sqlite'));
   const orphanStarted = new Date(Date.now() - 126_000).toISOString();
   try {
+    // The supervisor can still be persisting the previous runner's exit.
+    receipts.exec('PRAGMA busy_timeout = 1500');
     receipts.prepare("INSERT INTO skill_runs (id, skill, owner, state, started, runner_owned) VALUES (?, ?, ?, 'running', ?, 1)")
       .run('fixture-orphan', 'aai-docs-audit', process.pid, orphanStarted);
   } finally { receipts.close(); }
@@ -595,6 +610,7 @@ test('TEST-002 / TEST-003: Skill audit opens a persistent checkout-bound receipt
 
   const history = new DatabaseSync(join(f.other, 'docs/ai/live/project-skills/decisions.sqlite'));
   try {
+    history.exec('PRAGMA busy_timeout = 1500');
     const insert = history.prepare("INSERT INTO skill_runs (id, skill, owner, state, started, finished) VALUES (?, ?, ?, 'done', ?, ?)");
     const recent = new Date(Date.now() + 1_000).toISOString();
     for (let index = 0; index < 50; index++) insert.run(`fixture-newer-${index}`, 'aai-docs-audit', process.pid, recent, recent);
