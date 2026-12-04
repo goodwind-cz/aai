@@ -10,28 +10,45 @@ spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
 updated: 2026-12-03
 ---
 
-# Live workflow progress
+# Local project control dashboard
 
 ## What it does
 
-The live panel shows the focused work item's completed steps, current phase
-and recorded check results. If a choice is waiting, it appears above the
-progress summary. The intake panel follows the choice through to the saved
-specification rule.
+The local board groups drafts, active work, decisions, pull requests and
+completed work across the project's Git worktrees. Open a task card to read
+its formatted intake or specification, inspect acceptance criteria and
+planned tests, or see the validation and review evidence recorded for that
+task. Counts summarize recorded criteria. An absent result remains unknown.
 
 ## How to use it
 
 In Codex Desktop or Claude Code, ask the agent to run `/aai-live` and open
-its local link. You can also start it from the project root.
+its local link. A second start reuses the panel for the same checkout.
+
+- `/aai-live status` tells you which panel is running.
+- `/aai-live stop` stops the panel for the selected checkout.
+- `/aai-live restart` reloads the server from the current checkout after an
+  update and keeps the same URL.
+
+Use `--port <port>` to target a panel started on a different port. From a
+terminal, you can still start a foreground panel from the project root.
 
 ```sh
 node .aai/scripts/aai-live-serve.mjs
 ```
 
-The page refreshes every five seconds. It keeps an actionable decision at the
-top. Below it, the focused work item shows reached steps, its recorded phase,
-and available validation and review results. Keep the existing chat or panel
-open while the agent continues.
+The page refreshes every five seconds. The header offers **EN / CS** and a
+**Theme** selector with **System**, **Light**, and **Dark**. The first visit uses
+the browser language and system appearance. The browser remembers selections for
+that dashboard address. Project documents and agent messages keep their language.
+
+Check **Čeká na tebe** for an action,
+then use the state, checkout, or search filters to find tasks. **Nový draft**
+creates an intake draft. An existing draft can be assigned to an available
+agent using **Přiřadit**. Select **Spustit příjem** or **Spustit aai-ship**.
+The overview lists detected agents and their supported actions. Codex and
+Claude Code have launch adapters. An installed client without an adapter
+appears with its availability reason.
 
 A running label means a fresh heartbeat matches the work item, phase and
 checkout. Without that signal the panel still shows the recorded phase.
@@ -40,28 +57,39 @@ recorded outcomes. The roles, tests and session details remain available below.
 
 ## Intake decisions
 
-When CSV or repeated form submission intake needs your choice, open the local
-link beside the menu in the original chat. The panel shows the project rule
-check, the winning choice and the specification write. You can answer once in
-the chat or in the panel. The panel shows a completed write after the intake
-worker acknowledges it. An old question cannot accept another answer.
+The CSV and repeated-form intake flows present the existing options and
+recommendation when project rules leave a choice open. The same choice can
+be sent in the original chat. The applied rule stays with the original
+specification. Open **Detail** and choose **Specifikace** to read it.
+
+Parked workflow decisions appear with the requesting task. A recorded menu
+shows its options. A question without stored options offers a text answer.
+
+## Pull requests
+
+For a linked GitHub pull request, load its live status from the task. The
+owner-directed merge confirms the exact reviewed head. The existing AAI merge
+preflight decides whether it can proceed. After a successful merge, the page
+shows the merge commit and CI for that commit separately from the PR checks.
 
 ## Data model
 
-The project panel reads the focused item and recorded outcomes from local AAI
-state and uses existing heartbeat timestamps for live activity. The intake
-panel reads the decision and the write acknowledgment for the original task.
-Both views reuse the stored data.
+The board reads project documents, AAI state and runtime ledgers. Local run
+records retain the checkout, work item and harness session. AAI's state has
+one workflow focus per checkout, so the dashboard admits one browser-run at a
+time per checkout. A linked checkout can run its own task.
 
 ## Interfaces and contracts
 
-The existing local project page and its data endpoint refresh together. The
-intake panel uses the original status and answer paths.
+Project actions use a loopback-only endpoint. Agent processes retain their
+normal workspace permissions. A blocked permission or required decision
+remains visible as a task outcome. Merge requires a distinct owner action.
 
 ## Limits and non-goals
 
-Both pages are served locally. The intake panel belongs to its original
-session and task. The workflow panel reads that checkout's recorded state.
+The board is served locally. GitHub is the supported platform for the
+exact-head merge action. The roadmap covers issue import, usage and cost
+views, deployment, update discovery, and authenticated remote access.
 
 ## Links
 

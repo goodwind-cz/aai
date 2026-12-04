@@ -30,6 +30,16 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: operate AAI work from the local project dashboard
+
+The local dashboard groups drafts, active work, decisions, pull requests, and
+completed work across linked checkouts. Open a card for its formatted intake
+and specification, criteria, evidence, and test plan. Create and assign drafts,
+start intake or ship on an available agent, and answer decisions in place.
+The GitHub merge action uses the reviewed commit and reports post-merge CI
+separately. The header switches between English and Czech and between system,
+light and dark appearance, with preferences remembered in the browser.
+
 ## [unreleased] — fix: install update hooks before the Doctor report
 
 The first Doctor report after `aai-update` now sees the hooks installed by

@@ -480,6 +480,13 @@ jobs:
             throw "TEST-008 Windows pwsh 7: expected 3 passed, 0 skipped/failed; found $($cases.Count) cases, $($result.SkippedCount) skipped, $($result.FailedCount) failed, $($result.FailedContainersCount) failed containers"
           }
 
+      - name: Project control dashboard under native Windows
+        if: needs.select.outputs.mode == 'full' || contains(needs.select.outputs.suites, 'aai-live-serve')
+        shell: pwsh
+        run: |
+          & .aai/scripts/aai-run-tests.ps1 node --test tests/skills/live-project-control.test.mjs tests/skills/live-project-platform.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   # Aggregating gate: carries the EXACT name branch protection already
   # requires ("skill test suite (tests/skills/, via test-framework.sh)").
   # skills-selected and skills-full are mutually exclusive (one is always

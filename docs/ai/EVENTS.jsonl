@@ -4984,3 +4984,9 @@
 {"v":1,"ts":"2026-12-03T23:23:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"aai-update-doctor-after-hooks","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-03T23:23:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-aai-update-doctor-after-hooks","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-03T23:23:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-aai-update-doctor-after-hooks","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-04T01:01:59Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"local-project-control-dashboard","payload":{"role":"code_review","head":"1f3975da8db00bdd1a8db45878461944dc05cf4b","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-04T01:01:59Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"local-project-control-dashboard","payload":{"status":"pass","hash":"024725d7d1f04e47bdb9ea932fde65ce45e842063b8ee1ae913b9ef08bc84c4b"}}
+{"v":1,"ts":"2026-12-04T01:03:55Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"local-project-control-dashboard","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-04T01:03:55Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"local-project-control-dashboard","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-04T01:03:55Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-local-project-control-center","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-04T01:03:55Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-local-project-control-center","payload":{"validation":"pass","code_review":"pass"}}

@@ -79,7 +79,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (753)
+## Done (755)
 
 | ID | Type | Path |
 |---|---|---|
@@ -834,7 +834,9 @@ _None._
 | SPEC-0338 | specs | docs/specs/SPEC-0338-spec-aai-update-ignored-changes.md |
 | SPEC-0339 | specs | docs/specs/SPEC-0339-spec-live-workflow-progress.md |
 | SPEC-0340 | specs | docs/specs/SPEC-0340-spec-aai-update-doctor-after-hooks.md |
+| SPEC-0341 | specs | docs/specs/SPEC-0341-spec-local-project-control-center.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
+| PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
 ## Drafts (4)
@@ -1553,4 +1555,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-03 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-04 — counts above use this date for overdue checks.

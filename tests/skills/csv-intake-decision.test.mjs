@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, mkdir, writeFile, readFile, realpath, rm, readdir, access, cp } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -675,4 +676,128 @@ test('workflow TEST-003: actual status routes render lookup, waiting, accepted, 
       assert.match(oldDom.element('#result').textContent, /Přijato/);
     } finally { await server.close(); broker.close(); }
   }
+});
+
+test('project dashboard starts one assigned intake, accepts one answer and displays the resumed result', {
+  timeout: 45000, skip: process.platform === 'win32' && 'fixture uses a POSIX executable Codex stand-in'
+}, async t => {
+  const f = await fixture(t, 'project-dashboard');
+  const approved = 'approved-csv-rule';
+  await put(f, `docs/issues/CHANGE-DRAFT-${approved}.md`, `---
+id: ${approved}
+type: change
+number: null
+status: draft
+---
+# Approved CSV rule
+Apply the current CSV policy.
+`);
+  const occupied = createServer();
+  await new Promise(resolve => occupied.listen(0, '127.0.0.1', resolve));
+  const port = occupied.address().port;
+  await new Promise(resolve => occupied.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  const scripts = join(f.dir, '.aai/scripts');
+  await cp(join(root, '.aai/scripts'), scripts, { recursive: true });
+  const bin = join(f.dir, 'bin');
+  await mkdir(bin);
+  const sessionId = 'c1103c26-77ed-4148-87cb-18e912beeeba';
+  await writeFile(join(bin, 'codex'), `#!${process.execPath}
+const fs = require('node:fs');
+const resume = process.argv.includes('resume');
+fs.appendFileSync('agent-turns.log', (resume ? 'resume' : 'start') + '\\n');
+const emit = value => console.log(JSON.stringify(value));
+emit({ type: 'thread.started', thread_id: ${JSON.stringify(sessionId)} });
+emit({ type: 'item.completed', item: { type: 'agent_message', text: resume ? 'Pravidlo uloženo.' : 'CSV' } });
+`, { mode: 0o700 });
+  const child = spawn(process.execPath, [join(scripts, 'aai-live-serve.mjs'), '--port', String(port), '--no-live-status'], {
+    cwd: f.dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const finished = new Promise(resolve => child.once('close', resolve));
+  async function until(read, predicate) {
+    for (let attempt = 0; attempt < 160; attempt++) {
+      const value = await read();
+      if (predicate(value)) return value;
+      await delay(50);
+    }
+    assert.fail('Timed out waiting for the dashboard');
+  }
+  try {
+    const html = await until(async () => {
+      try { return await (await fetch(origin)).text(); } catch { return ''; }
+    }, value => value.includes('Drafty a úlohy'));
+    const capability = html.match(/data-capability="([a-f0-9]{64})"/)[1];
+    const headers = { 'x-aai-live-token': capability };
+    const get = async () => {
+      const response = await fetch(`${origin}/project`, { headers });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const post = (route, body, requestOrigin = origin) => fetch(origin + route, {
+      method: 'POST', headers: { ...headers, 'content-type': 'application/json', origin: requestOrigin },
+      body: JSON.stringify(body),
+    });
+    const run = (view, ref = f.ref) => view.drafts.find(task => task.ref === ref).run;
+    assert.equal((await fetch(`${origin}/project`)).status, 403);
+    assert.equal((await post('/project/assign', { ref: f.ref, agent: 'codex' }, 'https://other.invalid')).status, 403);
+    assert.equal((await post('/project/assign', { ref: f.ref, agent: 'terminal' })).status, 400);
+    assert.equal((await post('/project/assign', { ref: '../other', agent: 'codex' })).status, 400);
+    assert.equal((await post('/project/assign', { ref: f.ref, agent: 'codex' })).status, 202);
+    assert.equal(run(await get()).state, 'assigned');
+    const starts = await Promise.all([post('/project/start', { ref: f.ref }), post('/project/start', { ref: f.ref })]);
+    assert.deepEqual(starts.map(response => response.status).sort(), [202, 409]);
+    const before = await until(get, view => run(view)?.state === 'waiting' && view.decisions.length === 1);
+    const decision = before.decisions[0];
+    assert.equal(run(before).session, sessionId);
+    assert.equal(decision.session, sessionId);
+    assert.deepEqual(decision.choices.map(option => option.id), ['atomic', 'partial']);
+    assert.equal((await post('/project/decisions/' + 'a'.repeat(64), { choice: 'atomic' })).status, 409);
+    const answer = await post(`/project/decisions/${decision.token}`, { choice: 'atomic' });
+    assert.equal(answer.status, 200);
+    assert.equal((await answer.json()).choice, 'atomic');
+    const duplicate = await post(`/project/decisions/${decision.token}`, { choice: 'partial' });
+    assert.equal((await duplicate.json()).choice, 'atomic');
+    const after = await until(get, view => run(view)?.state === 'done');
+    assert.equal(run(after).session, sessionId);
+    assert.equal(run(after).question, run(before).question);
+    assert.equal(after.decisions[0].applied, true);
+    const spec = await fetch(`${origin}/project/spec/${f.ref}`, { headers });
+    assert.equal(spec.status, 200);
+    const preview = await spec.json();
+    assertRule(preview.text, 'atomic');
+    assert.match(preview.html, /<h3>CSV import row-error handling<\/h3>/);
+    assert.match(preview.html, /<ul><li>Requirement:/);
+    assert.doesNotMatch(preview.html, /AAI:CSV-ROW-POLICY|frozen_sha256/);
+    assert.equal(await readFile(join(f.dir, 'agent-turns.log'), 'utf8'), 'start\nresume\n');
+
+    await put(f, 'README.md', `# Project rules\n\n${atomic}\n`);
+    assert.equal((await post('/project/assign', { ref: approved, agent: 'codex' })).status, 202);
+    assert.equal((await post('/project/start', { ref: approved })).status, 202);
+    const ruled = await until(get, view => {
+      assert.notEqual(run(view, approved)?.state, 'waiting');
+      assert.ok(view.decisions.every(item => item.ref !== approved));
+      return run(view, approved)?.state === 'done';
+    });
+    assert.equal(run(ruled, approved).choice, 'atomic');
+    assert.match(await readFile(join(f.dir, run(ruled, approved).spec), 'utf8'), /Policy origin: project/);
+  } finally { child.kill('SIGTERM'); await finished; }
+});
+
+test('spec preview renders Markdown structure and keeps active HTML escaped', async () => {
+  const { specPreview } = await import('../../.aai/scripts/lib/live-spec-preview.mjs');
+  const preview = specPreview([
+    '---', 'id: hidden', '---', '# Policy', '', '**Required** and `safe input`', '',
+    '| Check | Result |', '| --- | --- |', '| Validation | ok \\| pass |', '',
+    '1. First', '2. Second', '', '~~~js', '<img src=x onerror=alert(1)>', '~~~', '',
+    '<script>alert(1)</script>', '[unsafe](javascript:alert)', '[docs](https://example.test/docs)',
+  ].join('\n'));
+  assert.match(preview, /<h3>Policy<\/h3>/);
+  assert.match(preview, /<strong>Required<\/strong> and <code>safe input<\/code>/);
+  assert.match(preview, /<th>Check<\/th><th>Result<\/th>/);
+  assert.match(preview, /<td>ok \| pass<\/td>/);
+  assert.match(preview, /<ol><li>First<\/li><li>Second<\/li><\/ol>/);
+  assert.match(preview, /<pre><code>&lt;img src=x onerror=alert\(1\)&gt;<\/code><\/pre>/);
+  assert.match(preview, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(preview, /href="https:\/\/example\.test\/docs"/);
+  assert.doesNotMatch(preview, /hidden|href="javascript:|<script>|<img /);
 });

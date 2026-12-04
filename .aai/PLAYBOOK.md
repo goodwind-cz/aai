@@ -34,3 +34,29 @@ docs/ai/STATE.yaml is written only through .aai/scripts/state.mjs (the transacti
 - docs/project-sessions/ is narrative project memory for human-readable session continuity.
 - docs/project-sessions/ does not replace specs, decisions, or evidence.
 - docs/archive/analysis/ is immutable history; do not extend archived analyses.
+
+## Live dashboard process ownership
+
+Use the terminal or background task that started the panel when available.
+Otherwise, find the process listening on the requested loopback port and
+verify the current user, launch script and checkout before acting.
+
+- On macOS or Linux, start with `lsof -nP -iTCP:<port> -sTCP:LISTEN` and
+  `ps -p <pid> -o pid=,user=,command=`. Resolve a legacy relative script
+  against the process cwd from `lsof -a -p <pid> -d cwd -Fn` or
+  `/proc/<pid>/cwd` on Linux. Match `.aai/scripts/aai-live-serve.mjs` in the
+  intended checkout. Recheck the listener immediately before `kill -TERM <pid>`.
+- On Windows, use `Get-NetTCPConnection -LocalPort <port> -State Listen` and
+  `Get-CimInstance Win32_Process -Filter "ProcessId=<pid>"`. Check the owner
+  with `Invoke-CimMethod -InputObject <process> -MethodName GetOwner` and
+  match the absolute script argument. For a legacy relative script, use the
+  original terminal task to confirm its checkout. Recheck the listener
+  before `Stop-Process -Id <pid>`.
+
+`status` reports a verified URL, PID and checkout, or that the port is free.
+For `start`, use `node <absolute-script-path> --port <port>` in that checkout
+with the host terminal or background task and retain the handle. A stop
+interrupts the exact original task or signals the verified process. A free
+port counts as stopped. On restart, verify release before starting the
+on-disk script on the same port. Check its printed URL and HTTP response.
+When ownership is unclear, surface the conflict and leave the listener alone.

@@ -2,10 +2,9 @@
 // aai-live-serve.mjs — a locally served live dashboard: what every agent does,
 // what waits on the owner, and for how long. SPEC live-agent-dashboard-served-locally.
 //
-// Loopback only. Node stdlib only. Zero LLM tokens. The ONE file it writes under
-// the repository is the gitignored answer ledger docs/ai/hitl-answers.jsonl
-// (POST /answer); its other writes go to os.tmpdir(). It never writes
-// docs/ai/STATE.yaml, a protected L3 surface.
+// Loopback only. Polling reads project state and never calls an agent. Explicit
+// project actions record local assignments, run the selected harness, or record
+// an answer through an existing ledger. This server never writes STATE.yaml.
 //
 // Sources, each REUSED through its own CLI so there is one parser per truth:
 //   roles    heartbeat.mjs read --json   (slots: role, ref_id, message, updated_at, age_seconds)
@@ -39,6 +38,7 @@ import { unquoteScalar, findBlock } from './lib/state-engine.mjs';
 import { parseWorkItems } from './orchestration-dispatch.mjs';
 import { readCheckStateLines } from './lib/check-binding.mjs';
 import { sanitizeBody as sanitizeAnswer } from './hitl-channel.mjs';
+import { projectRoutes } from './lib/live-project-routes.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
@@ -442,60 +442,119 @@ function buildData(a) {
 }
 
 // --- the page: one file, inline CSS + JS, polls /data.json -------------------
-function page() {
-  return `<!doctype html><html><head><meta charset="utf-8"><title>AAI live</title>
+function page(capability) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AAI live</title>
+<script src="/panel-preferences.js"></script>
 <style>
-body{font:14px/1.4 system-ui,sans-serif;margin:0;padding:16px 20px;background:#f7f7f5;color:#222}
-h1{font-size:16px;margin:0 0 12px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#666;margin:18px 0 6px}
-#status{font-size:12px;color:#666}#status.stale{color:#b30000;font-weight:600}
-.card{background:#fff;border:1px solid #e3e3df;border-radius:6px;padding:10px 12px;margin:6px 0}
-.wait{border-color:#e0a000;background:#fff8e1}.wait b{display:block;font-size:15px;margin-bottom:4px}
-#opts{margin:8px 0 4px}button{font:inherit;padding:5px 10px;margin:0 6px 6px 0;border:1px solid #c9c9c4;border-radius:5px;background:#fff;cursor:pointer}
-button.rec{border-color:#2a7;box-shadow:inset 0 0 0 1px #2a7}.recmark{color:#2a7;font-size:11px}
-#freeform input{font:inherit;padding:5px 8px;border:1px solid #c9c9c4;border-radius:5px;width:min(420px,60%)}
-table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid #eee;font-size:13px}
-th{color:#666;font-weight:600}tr.stale td{color:#999}tr.stale td.age{color:#b30000}
+body{font:14px/1.4 system-ui,sans-serif;margin:0;padding:16px 20px;background:var(--control-bg);color:var(--control-ink)}
+h1{font-size:16px;margin:0 0 12px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--control-secondary);margin:18px 0 6px}
+#status{font-size:12px;color:var(--control-secondary)}#status.stale{color:var(--control-danger);font-weight:600}
+.card{background:var(--control-surface);border:1px solid var(--control-border);border-radius:6px;padding:10px 12px;margin:6px 0}
+.wait{border-color:var(--control-decision-border);background:var(--control-warning-tint)}.wait b{display:block;font-size:15px;margin-bottom:4px}
+#opts{margin:8px 0 4px}button{font:inherit;padding:5px 10px;margin:0 6px 6px 0;border:1px solid var(--control-border);border-radius:5px;background:var(--control-surface);color:var(--control-ink);cursor:pointer}
+button.rec{border-color:var(--control-accent);box-shadow:inset 0 0 0 1px var(--control-accent)}.recmark{color:var(--control-accent);font-size:11px}
+#freeform input{font:inherit;padding:5px 8px;border:1px solid var(--control-border);border-radius:5px;width:min(420px,60%);background:var(--control-surface);color:var(--control-ink)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--control-border);font-size:13px}
+th{color:var(--control-secondary);font-weight:600}tr.stale td{color:var(--control-secondary)}tr.stale td.age{color:var(--control-danger)}
 #progress-body{white-space:pre-line}
-.muted{color:#888}.small{font-size:12px}
-</style></head><body>
-<h1>AAI live <span id="status" class="small">connecting…</span></h1>
-<section id="waiting"><h2>Waits on you</h2><div id="waiting-body" class="card muted">loading…</div></section>
-<section id="progress"><h2>Workflow progress</h2><div id="progress-body" class="card muted">loading…</div></section>
-<section id="roles"><h2>Agents</h2><div id="roles-body" class="card muted">loading…</div></section>
-<section id="sweep"><h2>Test sweep</h2><div id="sweep-body" class="card muted small">loading…</div></section>
-<section id="sessions"><h2>Live sessions</h2><div id="sessions-body" class="card muted">loading…</div></section>
-<section id="live"><h2>Sessions &amp; spend</h2><div id="live-body" class="card muted small">loading…</div></section>
-<section id="degraded" hidden><h2>Degraded</h2><div id="degraded-body" class="card small"></div></section>
+.muted{color:var(--control-secondary)}.small{font-size:12px}
+.project-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.project-actions button{margin:0}
+.intake-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px}
+.intake-options button{text-align:left;margin:0;padding:8px}
+.intake-options small{display:block;color:var(--control-secondary);margin-top:3px}
+.project-spec{margin-top:12px;padding:4px 12px;border-left:2px solid var(--control-border);overflow-wrap:anywhere}
+.project-spec h3{font-size:17px}.project-spec h4{font-size:14px}
+.project-spec h3,.project-spec h4,.project-spec h5,.project-spec h6{margin:12px 0 4px}
+.project-spec p,.project-spec li{margin:4px 0}.project-spec ul,.project-spec ol{padding-left:22px}
+.project-spec code{background:var(--control-subtle);padding:1px 3px;border-radius:3px}
+.project-spec pre{padding:10px;background:var(--control-subtle);border-radius:5px;overflow:auto}
+.project-spec .spec-table{overflow:auto}
+#intake-body:not(:empty) + #waiting-body[data-empty]{display:none}
+#project-status:empty{display:none}
+</style><link rel="stylesheet" href="/project-panel.css"><script src="/project-panel.js" defer></script></head><body data-capability="${capability}">
+<header class="control-header"><h1>AAI live</h1><div class="control-header-actions">
+<span id="status" class="small" data-cs="Připojuji…">Connecting…</span>
+<label><span data-cs="Jazyk">Language</span><select id="panel-language"><option value="en" lang="en">EN</option><option value="cs" lang="cs">CS</option></select></label>
+<label><span data-cs="Vzhled">Theme</span><select id="panel-theme"><option value="system" data-cs="Podle systému">System</option><option value="light" data-cs="Světlý">Light</option><option value="dark" data-cs="Tmavý">Dark</option></select></label>
+</div></header>
+<section id="waiting"><h2 data-cs="Čeká na tebe">Waits on you</h2><div id="intake-body"></div><div id="waiting-body" class="card muted" data-cs="Načítám…">Loading…</div></section>
+<section id="project"><h2 data-cs="Drafty a úlohy">Drafts and tasks</h2><p id="project-status" role="status"></p><div id="draft-body"></div></section>
+<details class="control-telemetry"><summary data-cs="Provozní údaje">Operational details</summary>
+<section id="progress"><h2 data-cs="Průběh práce">Workflow progress</h2><div id="progress-body" class="card muted" data-cs="Načítám…">Loading…</div></section>
+<section id="roles"><h2 data-cs="Agenti">Agents</h2><div id="roles-body" class="card muted" data-cs="Načítám…">Loading…</div></section>
+<section id="sweep"><h2 data-cs="Běh testů">Test sweep</h2><div id="sweep-body" class="card muted small" data-cs="Načítám…">Loading…</div></section>
+<section id="sessions"><h2 data-cs="Aktivní relace">Live sessions</h2><div id="sessions-body" class="card muted" data-cs="Načítám…">Loading…</div></section>
+<section id="live"><h2 data-cs="Relace a spotřeba">Sessions &amp; spend</h2><div id="live-body" class="card muted small" data-cs="Načítám…">Loading…</div></section>
+<section id="degraded" hidden><h2 data-cs="Omezená data">Degraded</h2><div id="degraded-body" class="card small"></div></section>
+</details>
 <script>
-const POLL_MS=${POLL_MS};let lastOk=null;
+const POLL_MS=${POLL_MS};let lastOk=null,lastData=null;
+const ui=window.aaiLiveUi;
+const staticLabels=Array.from(document.querySelectorAll('[data-cs]'), el=>({el,en:el.textContent}));
+function localizePage(){
+  for(const {el,en} of staticLabels) el.textContent=ui.t(en,el.dataset.cs);
+}
+const lang=document.getElementById('panel-language'),theme=document.getElementById('panel-theme');
+lang.value=document.documentElement.lang;
+theme.value=ui.theme;
+lang.onchange=()=>ui.setLanguage(lang.value);
+theme.onchange=()=>ui.setTheme(theme.value);
+document.addEventListener('aai-live-language',()=>{
+  localizePage();
+  if(lastData) render(lastData);
+  if(lastOk) void poll();
+});
+localizePage();
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ago=s=>s<60?s+' s':s<3600?Math.round(s/60)+' min':Math.round(s/360)/10+' h';
 function render(d){
+  const t=globalThis.aaiLiveUi?.t || (en=>en);
   const w=document.getElementById('waiting-body');
+  if(d.waiting)w.removeAttribute?.('data-empty');else w.setAttribute?.('data-empty','');
   if(d.waiting){const since=Math.max(0,Math.round((Date.now()-Date.parse(d.waiting.since))/1000));
     const opts=(d.waiting.options||[]);
+    const prior=w.querySelector('#answer-text')?.value;
     w.className='card wait';
-    w.innerHTML='<b>'+esc(d.waiting.question)+'</b>'+(d.waiting.blocking_reason?esc(d.waiting.blocking_reason)+' · ':'')+'waiting '+ago(since)+' <span class="muted">(since '+esc(d.waiting.since_source)+')</span>'
-      +(opts.length?'<div id="opts">'+opts.map((o,i)=>'<button class="opt'+(o.recommended?' rec':'')+'" data-i="'+i+'">'+esc(o.text)+(o.recommended?' <span class="recmark">recommended</span>':'')+'</button>').join('')+'</div>':'')
-      +'<div id="freeform"><input id="answer-text" type="text" placeholder="or type an answer…" maxlength="4000"><button id="answer-send">Send</button></div>'
+    w.innerHTML='<b>'+esc(d.waiting.question)+'</b>'+(d.waiting.blocking_reason?esc(d.waiting.blocking_reason)+' · ':'')+esc(t('waiting', 'čeká'))+' '+ago(since)+' <span class="muted">('+esc(t('since', 'od'))+' '+esc(d.waiting.since_source)+')</span>'
+      +(opts.length?'<div id="opts">'+opts.map((o,i)=>'<button class="opt'+(o.recommended?' rec':'')+'" data-i="'+i+'">'+esc(o.text)+(o.recommended?' <span class="recmark">'+esc(t('recommended', 'doporučeno'))+'</span>':'')+'</button>').join('')+'</div>':'')
+      +'<div id="freeform"><input id="answer-text" type="text" placeholder="'+esc(t('or type an answer…', 'nebo napiš odpověď…'))+'" maxlength="4000"><button id="answer-send">'+esc(t('Send', 'Odeslat'))+'</button></div>'
       +'<div id="answer-status" class="small muted"></div>';
     const post=async(text)=>{
-      const st=document.getElementById('answer-status');st.textContent='sending…';
+      const st=document.getElementById('answer-status');st.textContent=t('sending…', 'odesílám…');
       try{const r=await fetch('/answer',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:d.waiting.token,ref:d.waiting.ref,answer:text})});
         const j=await r.json();
-        st.textContent=r.ok?('recorded — the loop picks it up on its next poll: '+esc(j.recorded.answer)):('refused: '+esc(j.error));
+        st.textContent=r.ok?(t('recorded — the loop picks it up on its next poll: ', 'uloženo · úloha odpověď převezme při další kontrole: ')+j.recorded.answer):(t('refused: ', 'odmítnuto: ')+j.error);
         st.className='small'+(r.ok?'':' stale');}
-      catch(e){st.className='small stale';st.textContent='could not reach the server';}};
+      catch(e){st.className='small stale';st.textContent=t('could not reach the server', 'server je nedostupný');}};
     opts.forEach((o,i)=>{const b=w.querySelector('button.opt[data-i="'+i+'"]');if(b)b.onclick=()=>post(o.text);});
     const send=document.getElementById('answer-send'),inp=document.getElementById('answer-text');
+    if(inp && prior && w.dataset?.token===d.waiting.token) inp.value=prior;
+    if(w.dataset) w.dataset.token=d.waiting.token;
     if(send)send.onclick=()=>{const v=(inp.value||'').trim();if(v)post(v);};
     if(inp)inp.onkeydown=(e)=>{if(e.key==='Enter'){const v=(inp.value||'').trim();if(v)post(v);}};}
-  else{w.className='card muted';w.textContent='Nothing waits on you.';}
+  else{w.className='card muted';w.textContent=t('Nothing waits on you.', 'Nic nečeká na tvoji odpověď.');}
   const p=document.getElementById('progress-body'), progress=d.progress;
   p.className=progress&&progress.available?'card':'card muted';
-  const phaseNames={planning:'Planning',preparation:'Preparation',implementation:'Implementation',validation:'Validation',code_review:'Code review',remediation:'Remediation'};
-  const stateNames={in_progress:'in progress',planned:'planned',blocked:'blocked',done:'done'};
-  p.textContent=progress&&progress.available?[progress.ref,phaseNames[progress.phase],stateNames[progress.status],progress.activity].filter(Boolean).join(' · ')+'\\n'+progress.stages.map(x=>phaseNames[x.phase]+': '+x.status).join(' → ')+(progress.validation?'\\nRecorded validation ('+progress.validation.ref+'): '+progress.validation.status:'')+(progress.review?'\\nRecorded review ('+progress.review.ref+'): '+progress.review.status:''):'Workflow progress unavailable: '+(progress?progress.reason:'STATE signal unavailable');
+  const phaseNames={planning:t('Planning', 'Plánování'),preparation:t('Preparation', 'Příprava'),implementation:t('Implementation', 'Implementace'),validation:t('Validation', 'Validace'),code_review:t('Code review', 'Kontrola kódu'),remediation:t('Remediation', 'Opravy')};
+  const stateNames={in_progress:t('in progress', 'probíhá'),planned:t('planned', 'plánováno'),blocked:t('blocked', 'blokováno'),done:t('done', 'hotovo'),
+    reached:t('reached', 'dosaženo'),current:t('current', 'aktuální'),completed:t('completed', 'dokončeno'),
+    pass:t('pass', 'prošlo'),fail:t('fail', 'selhalo'),waived:t('waived', 'výjimka')};
+  const activity=progress?.activity==='running'?t('running', 'běží'):
+    progress?.activity?t('Live activity unavailable or stale', 'Živý stav je nedostupný nebo zastaralý'):null;
+  const reasons={
+    'STATE is not a small regular file':'Stav AAI není malý běžný soubor',
+    'STATE is malformed or ambiguous':'Stav AAI je chybný nebo nejednoznačný',
+    'Work item has ambiguous fields':'Úloha má nejednoznačné údaje',
+    'Focus has no unique work item':'Aktivní úlohu nelze jednoznačně určit',
+    'Work item phase or status is unavailable':'Fáze nebo stav úlohy jsou nedostupné',
+    'STATE or checkout signal is unreadable':'Stav AAI nebo pracovní kopie jsou nečitelné',
+  };
+  const reason=progress?.reason;
+  const missingReason=reason?.startsWith('STATE has ambiguous ')
+    ? t(reason, 'Stav AAI je nejednoznačný v části '+reason.slice('STATE has ambiguous '.length))
+    : reason ? t(reason, reasons[reason]||reason) : t('STATE signal unavailable', 'stav AAI není dostupný');
+  p.textContent=progress&&progress.available?[progress.ref,phaseNames[progress.phase],stateNames[progress.status],activity].filter(Boolean).join(' · ')+'\\n'+progress.stages.map(x=>phaseNames[x.phase]+': '+(stateNames[x.status]||x.status)).join(' → ')+(progress.validation?'\\n'+t('Recorded validation', 'Zaznamenaná validace')+' ('+progress.validation.ref+'): '+stateNames[progress.validation.status]:'')+(progress.review?'\\n'+t('Recorded review', 'Zaznamenaná kontrola kódu')+' ('+progress.review.ref+'): '+stateNames[progress.review.status]:''):t('Workflow progress unavailable: ', 'Průběh práce je nedostupný: ')+missingReason;
   const r=document.getElementById('roles-body');
   // ONE sink, so TEST-007's rule — every innerHTML render visibly escapes —
   // still reads true of it. A precomputed fragment assigned in a second branch
@@ -506,33 +565,33 @@ function render(d){
   // when every value is escaped. Keeping the sink on one line keeps the guard
   // able to see it. (Backticks are also forbidden here: this whole page is a
   // template literal, and one in a comment ends it.)
-  r.innerHTML=(d.roles.length?'<table><tr><th>Role</th><th>Ride</th><th>Last message</th><th>Age</th></tr>'+d.roles.map(x=>'<tr class="'+(x.stale?'stale':'')+'"><td>'+esc(x.role)+'</td><td>'+esc(x.ref_id)+'</td><td>'+esc(x.message)+'</td><td class="age">'+ago(x.age_seconds)+(x.stale?' · stale':'')+'</td></tr>').join('')+'</table>':'No agent has a live heartbeat.')+(d.roles_withheld?'<div class="small muted">'+esc(d.roles_withheld.count)+' older slot(s) on disk, newest '+ago(d.roles_withheld.newest_age_seconds)+' ago — not shown as agents.</div>':'');
+  r.innerHTML=(d.roles.length?'<table><tr><th>'+esc(t('Role', 'Role'))+'</th><th>'+esc(t('Ride', 'Úloha'))+'</th><th>'+esc(t('Last message', 'Poslední zpráva'))+'</th><th>'+esc(t('Age', 'Stáří'))+'</th></tr>'+d.roles.map(x=>'<tr class="'+(x.stale?'stale':'')+'"><td>'+esc(x.role)+'</td><td>'+esc(x.ref_id)+'</td><td>'+esc(x.message)+'</td><td class="age">'+ago(x.age_seconds)+(x.stale?t(' · stale', ' · zastaralé'):'')+'</td></tr>').join('')+'</table>':t('No agent has a live heartbeat.', 'Žádný agent nemá čerstvý signál.'))+(d.roles_withheld?'<div class="small muted">'+esc(d.roles_withheld.count)+esc(t(' older slot(s) on disk, newest ', ' starších záznamů, poslední před '))+ago(d.roles_withheld.newest_age_seconds)+esc(t(' ago — not shown as agents.', ' · bez aktivního agenta.'))+'</div>':'');
   const ss=document.getElementById('sessions-body');
-  if(!d.live||!d.live.sessions){ss.className='card muted';ss.textContent='Live-status scan disabled or unavailable.';}
-  else if(!d.live.sessions.length){ss.className='card muted';ss.textContent='No session is running.'
-    +(d.live.sessions_total?' ('+d.live.sessions_total+' finished or idle)':'');}
+  if(!d.live||!d.live.sessions){ss.className='card muted';ss.textContent=t('Live-status scan disabled or unavailable.', 'Přehled relací je vypnutý nebo nedostupný.');}
+  else if(!d.live.sessions.length){ss.className='card muted';ss.textContent=t('No session is running.', 'Žádná relace neběží.')
+    +(d.live.sessions_total?' ('+d.live.sessions_total+t(' finished or idle)', ' dokončených nebo neaktivních)'):'');}
   else{ss.className='card';
-    ss.innerHTML='<table><tr><th>Harness</th><th>Project</th><th>State</th></tr>'+d.live.sessions.map(x=>'<tr><td>'+esc(x.harness)+'</td><td>'+esc(x.project)+'</td><td>'+esc(x.state)+'</td></tr>').join('')+'</table><div class="small muted">'+esc(d.live.sessions.length)+' running of '+esc(d.live.sessions_total)+' · scanned '+esc(d.live.generated_at||'unknown')+'</div>';}
+    ss.innerHTML='<table><tr><th>'+esc(t('Harness', 'Klient'))+'</th><th>'+esc(t('Project', 'Projekt'))+'</th><th>'+esc(t('State', 'Stav'))+'</th></tr>'+d.live.sessions.map(x=>'<tr><td>'+esc(x.harness)+'</td><td>'+esc(x.project)+'</td><td>'+esc(x.state)+'</td></tr>').join('')+'</table><div class="small muted">'+esc(d.live.sessions.length)+t(' running of ', ' běží z ')+esc(d.live.sessions_total)+t(' · scanned ', ' · kontrola ')+esc(d.live.generated_at||t('unknown', 'neznámé'))+'</div>';}
   const sw=document.getElementById('sweep-body');
-  if(!d.sweep){sw.className='card muted small';sw.textContent='No sweep run on disk.';}
+  if(!d.sweep){sw.className='card muted small';sw.textContent=t('No sweep run on disk.', 'Žádný běh testů nebyl zaznamenán.');}
   else{sw.className='card small';
     const inflight=Math.max(0,(d.sweep.started||0)-d.sweep.done);
-    sw.innerHTML=(d.sweep.active?'<b>running</b> · ':(d.sweep.complete?'finished · ':'last run · '))+esc(d.sweep.done)+' suite(s) done'
-      +(inflight?' · '+esc(inflight)+' in flight':'')
-      +(d.sweep.failed?' · <span class="stale">'+esc(d.sweep.failed)+' failed</span>':'')
-      +(d.sweep.last?' · newest '+esc(d.sweep.last)+' '+ago(d.sweep.last_age_seconds)+' ago':'')
+    sw.innerHTML=(d.sweep.active?'<b>'+esc(t('running','probíhá'))+'</b> · ':(d.sweep.complete?t('finished · ', 'hotovo · '):t('last run · ', 'poslední běh · ')))+esc(d.sweep.done)+t(' suite(s) done', ' dokončených sad')
+      +(inflight?' · '+esc(inflight)+t(' in flight', ' běží'):'')
+      +(d.sweep.failed?' · <span class="stale">'+esc(d.sweep.failed)+esc(t(' failed',' selhalo'))+'</span>':'')
+      +(d.sweep.last?t(' · newest ', ' · poslední ')+esc(d.sweep.last)+' '+ago(d.sweep.last_age_seconds)+t(' ago',' zpět'):'')
       +' <span class="muted">('+esc(d.sweep.run)+')</span>';}
   const l=document.getElementById('live-body');
-  if(!d.live){l.className='card muted small';l.textContent='Live-status scan disabled or unavailable.';}
-  else{l.className='card small';l.innerHTML=esc(d.live.sessions_active)+' active of '+esc(d.live.sessions_total)+' sessions · harnesses: '+d.live.harnesses.map(h=>esc(h.id)+(h.available?'':' (absent)')).join(', ')+(d.live.spend&&d.live.spend.today?' · spend today: '+esc(d.live.spend.today.entries)+' project(s)'+(d.live.spend.today.total!=null?', '+esc(d.live.spend.today.total.toLocaleString())+' tokens':''):'');}
+  if(!d.live){l.className='card muted small';l.textContent=t('Live-status scan disabled or unavailable.', 'Přehled relací je vypnutý nebo nedostupný.');}
+  else{l.className='card small';l.innerHTML=esc(d.live.sessions_active)+t(' active of ', ' aktivních z ')+esc(d.live.sessions_total)+t(' sessions · harnesses: ', ' relací · klienti: ')+d.live.harnesses.map(h=>esc(h.id)+(h.available?'':t(' (absent)', ' (chybí)'))).join(', ')+(d.live.spend&&d.live.spend.today?t(' · spend today: ', ' · dnešní spotřeba: ')+esc(d.live.spend.today.entries)+t(' project(s)', ' projektů')+(d.live.spend.today.total!=null?', '+esc(d.live.spend.today.total.toLocaleString())+t(' tokens', ' tokenů'):''):'');}
   const g=document.getElementById('degraded');
   if(d.degraded&&d.degraded.length){g.hidden=false;document.getElementById('degraded-body').innerHTML=d.degraded.map(x=>esc(typeof x==='string'?x:((x&&x.source?x.source+': ':'')+((x&&x.reason)||JSON.stringify(x))))).join('<br>');}else{g.hidden=true;}
 }
 async function poll(){
   const st=document.getElementById('status');
   try{const res=await fetch('/data.json',{cache:'no-store'});if(!res.ok)throw new Error(res.status);
-    render(await res.json());lastOk=new Date();st.className='small';st.textContent='last refresh '+lastOk.toLocaleTimeString();}
-  catch(e){st.className='small stale';st.textContent=lastOk?'stale since '+lastOk.toLocaleTimeString()+' (server not answering)':'server not answering — stale since page load';}
+    lastData=await res.json();render(lastData);lastOk=new Date();st.className='small';st.textContent=ui.t('Last refresh', 'Poslední aktualizace')+' '+lastOk.toLocaleTimeString(document.documentElement.lang);}
+  catch(e){st.className='small stale';st.textContent=lastOk?ui.t('Stale since', 'Server nedostupný od')+' '+lastOk.toLocaleTimeString(document.documentElement.lang):ui.t('Server offline', 'Server nedostupný');}
 }
 poll();setInterval(poll,POLL_MS);
 </script></body></html>`;
@@ -616,6 +675,15 @@ function main() {
   const a = parseArgs(process.argv.slice(2));
   if (a.help) { process.stdout.write('usage: node .aai/scripts/aai-live-serve.mjs [--port 7331] [--host 127.0.0.1] [--heartbeat-dir <dir>] [--state <STATE.yaml>] [--answers <path>] [--results-dir <dir>] [--live-status-script <p>] [--no-live-status] [--live-status-interval <s>]\n'); process.exit(0); }
   refuseUnlessLoopback(a.host);
+  const capability = crypto.randomBytes(32).toString('hex');
+  const panelScripts = new Map([
+    ['/project-panel.js', 'live-project-panel.js'],
+    ['/panel-preferences.js', 'live-panel-preferences.js'],
+  ].map(([route, file]) => [route, fs.readFileSync(new URL('./lib/' + file, import.meta.url))]));
+  const children = new Set();
+  const handleProject = projectRoutes({ root: fs.realpathSync(ROOT), port: a.port, capability, children,
+    getWaiting: target => readWaiting(target === ROOT ? a.state : path.join(target, 'docs/ai/STATE.yaml')).waiting });
+
   const srv = http.createServer((req, res) => {
     const url = (req.url || '/').split('?')[0];
     if (url === '/data.json') {
@@ -623,14 +691,35 @@ function main() {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(body); return;
     }
     if (url === '/answer' && (req.method || 'GET').toUpperCase() === 'POST') { return handleAnswer(req, res, a); }
-    if (url === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(page()); return; }
+    if (url === '/project' || url.startsWith('/project/')) {
+      void handleProject(req, res, url); return;
+    }
+    if (url === '/project-panel.css') {
+      const file = new URL('./lib/live-control.css', import.meta.url);
+      if (!fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(fs.readFileSync(file)); return;
+    }
+    if (panelScripts.has(url)) {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(panelScripts.get(url)); return;
+    }
+    if (url === '/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+        'content-security-policy': "frame-ancestors 'none'" });
+      res.end(page(capability)); return;
+    }
     res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found\n');
   });
   srv.on('error', (e) => {
     if (e && e.code === 'EADDRINUSE') { process.stderr.write(`aai-live-serve: port ${a.port} is busy — pick another with --port\n`); process.exit(1); }
     process.stderr.write(`aai-live-serve: ${e && e.message}\n`); process.exit(1);
   });
-  const stop = () => { srv.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
+  const stop = () => {
+    for (const child of children) child.kill('SIGTERM');
+    srv.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 1500).unref();
+  };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
   srv.listen(a.port, a.host, () => { const shown = a.host === '::1' ? '[::1]' : a.host; process.stdout.write(`http://${shown}:${a.port}/\n`); });
 }

@@ -1,0 +1,162 @@
+import { appendFileSync, lstatSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { answerDashboardIntake, dashboardIntakeCards } from './csv-broker.mjs';
+import { sanitizeBody } from '../hitl-channel.mjs';
+import { assignDraft, pauseDraft, projectAgents, projectRuns, projectRunSpec, readProjectRuns, resumeDraft, startDraft } from './live-project-runs.mjs';
+import { createProjectDraft, discoverProjectWorktrees, projectInventory, projectTaskDetail, projectTaskEvidence } from './live-project-inventory.mjs';
+import { mergeProjectPr, readProjectPr } from './live-project-platform.mjs';
+import { specPreview } from './live-spec-preview.mjs';
+
+function permitted(req, port, capability) {
+  const { host = '', origin, 'sec-fetch-site': site, 'x-aai-live-token': token } = req.headers;
+  return /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/i.test(host) && host.endsWith(`:${port}`) &&
+    (!site || site === 'same-origin' || site === 'none') &&
+    (!origin || origin === `http://${host}`) && (req.method !== 'POST' || origin === `http://${host}`) && token === capability;
+}
+
+async function readJson(req, limit) {
+  if (req.headers['content-type'] !== 'application/json') throw new Error('Očekávám JSON.');
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes > limit) throw new Error('Požadavek je příliš dlouhý.');
+    chunks.push(chunk);
+  }
+  const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error('Požadavek musí být objekt.');
+  return value;
+}
+
+function appendProjectAnswer(root, waiting, answer) {
+  for (const dir of ['docs', 'docs/ai']) {
+    if (!lstatSync(join(root, dir)).isDirectory()) throw new Error('Adresář odpovědí není součástí tohoto checkoutu.');
+  }
+  const file = join(root, 'docs/ai/hitl-answers.jsonl');
+  let previous = [];
+  try {
+    if (!lstatSync(file).isFile()) throw new Error('Evidence odpovědí musí být místní soubor.');
+    previous = readFileSync(file, 'utf8').split('\n').flatMap(line => {
+      try { return [JSON.parse(line)]; } catch { return []; }
+    });
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const records = previous.filter(record => record.token === waiting.token && record.ref === waiting.ref);
+  const resolved = new Set(records.filter(record => record.resolved).map(record => record.resolves_ts));
+  const first = records.find(record => typeof record.answer === 'string' && !resolved.has(record.ts));
+  if (first) return first;
+  const record = { v: 1, ts: new Date().toISOString(), token: waiting.token, ref: waiting.ref, answer, source: 'local-dashboard' };
+  appendFileSync(file, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+  return record;
+}
+
+export function projectRoutes({ root, port, capability, children, getWaiting }) {
+  const remotePrs = new Map();
+  const mergeInProgress = new Set();
+  const keyOf = (worktree, ref) => JSON.stringify([worktree, ref]);
+  function worktree(id) {
+    if (id === undefined) return { root, id: discoverProjectWorktrees(root).find(item => item.root === root)?.id };
+    const target = discoverProjectWorktrees(root).find(item => item.id === id);
+    if (!target) throw new Error('Pracovní kopie není součástí tohoto projektu.');
+    return target;
+  }
+  function decisionsFor(checkout) {
+    const decisions = dashboardIntakeCards(checkout);
+    const waiting = getWaiting(checkout);
+    if (!waiting?.token || !waiting.ref || !waiting.question || decisions.some(decision => decision.ref === waiting.ref && !decision.applied)) return decisions;
+    const run = readProjectRuns(checkout).find(item => item.ref === waiting.ref);
+    return [...decisions, { token: waiting.token, ref: waiting.ref, prompt: waiting.question, citations: [],
+      agent: run?.agent, session: run?.session, choices: run?.decision ?? [], choice: null, applied: false }];
+  }
+  function board() {
+    const model = projectInventory(root, { readRuns: readProjectRuns, readDecisions: decisionsFor });
+    for (const task of model.tasks) {
+      const pr = remotePrs.get(keyOf(task.worktree, task.ref));
+      if (pr && pr.number === task.pr?.number) {
+        task.pr = pr;
+        if (pr?.state === 'MERGED') task.status = 'done';
+        else if (pr?.state === 'OPEN' && task.status === 'done') task.status = 'pull-request';
+      }
+    }
+    return { ...model, agents: projectAgents(), drafts: projectRuns(root).drafts };
+  }
+  async function answer(checkout, token, value) {
+    if (typeof value !== 'string') throw new Error('Zadej odpověď.');
+    if (/^[a-f0-9]{64}$/.test(token)) return answerDashboardIntake(checkout, token, value);
+    const waiting = getWaiting(checkout);
+    if (!waiting?.ref || waiting.token !== token) return null;
+    const run = readProjectRuns(checkout).find(item => item.ref === waiting.ref);
+    const option = run?.decision?.find(item => item.id === value);
+    if (run?.decision?.length && !option) throw new Error('Vyber jednu z navržených možností.');
+    const text = sanitizeBody(option?.label ?? value);
+    if (!text) throw new Error('Zadej odpověď.');
+    const record = appendProjectAnswer(checkout, waiting, text);
+    if (run?.state === 'waiting' && run.session) resumeDraft(checkout, run.ref, children, true);
+    return { recorded: record };
+  }
+  async function pullRequest(target, route, data) {
+    const task = board().tasks.find(item => item.worktree === target.id && item.ref === data.ref);
+    if (!task?.pr?.number || (data.number !== undefined && task.pr.number !== data.number)) {
+      throw new Error('Tento PR není doložený u vybrané úlohy.');
+    }
+    const key = keyOf(target.id, task.ref);
+    const wanted = { number: task.pr.number, url: task.pr.url };
+    let value;
+    if (route === 'status') value = await readProjectPr(target.root, wanted);
+    else {
+      const displayed = remotePrs.get(key);
+      if (!displayed?.head || data.head !== displayed.head) throw new Error('Načti aktuální stav a potvrď přesný commit PR.');
+      if (mergeInProgress.has(key)) throw new Error('Začlenění už probíhá.');
+      mergeInProgress.add(key);
+      try { value = await mergeProjectPr(target.root, { ...wanted, head: data.head }); }
+      finally { mergeInProgress.delete(key); }
+    }
+    remotePrs.set(key, value);
+    return { pr: value };
+  }
+
+  return async (req, res, route) => {
+    const send = (status, data) => {
+      res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify(data));
+    };
+    if (!permitted(req, port, capability)) return send(403, { error: 'Přístup je povolen jen z místního panelu.' });
+    try {
+      if (req.method === 'GET') {
+        if (route === '/project') return send(200, board());
+        const detail = /^\/project\/task\/([a-f0-9]{16})\/([a-z0-9-]+)$/i.exec(route);
+        if (detail) return send(200, projectTaskDetail(worktree(detail[1]).root, detail[2]));
+        const evidence = /^\/project\/evidence\/([a-f0-9]{16})\/([a-z0-9-]+)\/(validation|review)\/(\d{1,4})$/i.exec(route);
+        if (evidence) return send(200, projectTaskEvidence(worktree(evidence[1]).root, evidence[2], evidence[3], Number(evidence[4])));
+        const spec = /^\/project\/spec\/([a-z0-9-]+)$/.exec(route);
+        if (spec) {
+          const value = projectRunSpec(root, spec[1]);
+          return send(200, { ...value, html: specPreview(value.text) });
+        }
+        return send(404, { error: 'Neznámý přehled.' });
+      }
+      if (req.method !== 'POST') return send(405, { error: 'Nepodporovaná akce.' });
+      const data = await readJson(req, route === '/project/create' ? 32_000 : 6_000);
+      const target = worktree(data.worktree);
+      if (route === '/project/create') return send(201, createProjectDraft(target.root, data.title, data.description));
+      const decision = /^\/project\/decisions\/([a-f0-9]{64}|HITL-\d+)$/.exec(route);
+      if (decision) {
+        const result = await answer(target.root, decision[1], data.choice);
+        return result ? send(200, result) : send(409, { error: 'Tato otázka už není dostupná.' });
+      }
+      if (typeof data.ref !== 'string') return send(400, { error: 'Vyber úlohu.' });
+      const pr = /^\/project\/pr\/(status|merge)$/.exec(route);
+      if (pr) return send(200, await pullRequest(target, pr[1], data));
+      let accepted;
+      if (route === '/project/assign') accepted = assignDraft(target.root, data.ref, data.agent);
+      else if (route === '/project/start') accepted = startDraft(target.root, data.ref, children, data.mode);
+      else if (route === '/project/pause') accepted = pauseDraft(target.root, data.ref);
+      else if (route === '/project/resume') accepted = resumeDraft(target.root, data.ref, children);
+      else return send(404, { error: 'Neznámá akce.' });
+      return accepted ? send(202, { accepted }) : send(409, { error: 'Stav úlohy už tuto akci neumožňuje.' });
+    } catch (error) {
+      send(400, { error: error.message });
+    }
+  };
+}

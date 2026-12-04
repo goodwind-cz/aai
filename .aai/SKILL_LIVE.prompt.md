@@ -1,30 +1,31 @@
-# SKILL: /aai-live — a live page of agents, waits and ages, served locally
+# SKILL: /aai-live — local project control dashboard
 
-Thin wrapper over `.aai/scripts/aai-live-serve.mjs`. Loopback only, Node stdlib
-only, zero LLM tokens. The only file it writes is the gitignored answer ledger
-`docs/ai/hitl-answers.jsonl`; it never writes STATE or any tracked file.
+Run `.aai/scripts/aai-live-serve.mjs` in the requested checkout. The loopback
+page polls every five seconds. Drafts, intake, ship, decisions and exact-head
+GitHub merge are explicit actions. Runs and answers use gitignored ledgers.
 
-## Run
-```
-node .aai/scripts/aai-live-serve.mjs [--port 7331]
-```
-Prints one URL. Open it; the page refreshes itself every 5 s. Ctrl-C stops it.
+## Manage the server
 
-## The page, top to bottom
-1. What waits on you — a pending `human_input`, its question and age.
-2. Every role with a live heartbeat: ride, role, last message, age; stale marked.
-3. Live sessions and today's spend, from the existing live-status data.
+Accept `/aai-live [start|status|stop|restart] [--port <port>]` and equivalent
+plain language. Default to `start`, current checkout, port 7331. Read the
+**Process ownership** procedure in
+`.aai/PLAYBOOK.md` before acting.
 
-## Answering
-A pending decision renders with a free-text box. Typing an answer appends it to
-the ledger and `hitl-channel.mjs poll` hands it to SKILL_HITL like a GitHub
-reply. Parsed option BUTTONS are not shipped yet — they are
-CHANGE-0176-decision-menu-options-parser, split out because the parser both
-invented options from prose and dropped real ones phrased as questions.
+Perform the operation yourself. Report verified status or the resulting URL
+and checkout. Reuse an existing verified panel on start. Verify its HTTP
+response after start or restart. Open or refresh it when asked. With an
+unverified listener, report the conflict and leave the process running.
+
+## Using the page
+
+Task cards open the formatted intake, spec, criteria, tests and evidence.
+The top section presents parked decisions. Choose an option when available
+or submit text for a question without a menu. The ledger binds an answer
+to the original task. Only the intake worker confirms the rule was applied.
+The browser remembers language and theme settings.
 
 ## Refusals
-`--host` beyond loopback exits 2. A busy port exits 1 naming the port. `POST
-/answer` refuses a non-JSON content-type (415), a cross-site Origin, a
-non-loopback Host (403), a body over 4 KB, an empty answer, a token or ref that
-does not match the live block (400), and anything at all when nothing is
-pending (409).
+
+`--host` beyond loopback exits 2. A busy port exits 1. `POST /answer` rejects
+invalid origin, host, non-JSON, bodies over 4 KB or invalid answers. An answer
+against a task with no pending decision returns 409.

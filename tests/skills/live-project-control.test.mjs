@@ -1,0 +1,406 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { runInNewContext } from 'node:vm';
+
+const source = fileURLToPath(new URL('../../', import.meta.url));
+const scriptDir = join(source, '.aai/scripts');
+const stateTemplate = join(source, '.aai/templates/STATE_TEMPLATE.yaml');
+const issue = ref => `docs/issues/CHANGE-DRAFT-${ref}.md`;
+const spec = ref => `docs/specs/SPEC-DRAFT-spec-${ref}.md`;
+
+async function put(root, rel, content, options) {
+  const file = join(root, rel);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, content, options);
+  return file;
+}
+
+function command(executable, args, cwd) {
+  return execFileSync(executable, args, {
+    cwd, encoding: 'utf8', windowsHide: true, timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+async function waitFor(read, predicate, description) {
+  const deadline = Date.now() + 10_000;
+  let value;
+  while (Date.now() < deadline) {
+    value = await read();
+    if (predicate(value)) return value;
+    await delay(50);
+  }
+  assert.fail(`${description}: ${JSON.stringify(value)}`);
+}
+
+async function temporary(t, label) {
+  const root = await realpath(await mkdtemp(join(tmpdir(), `aai-${label} & fixture `)));
+  const processes = [];
+  t.after(async () => {
+    for (const { child, closed } of processes) {
+      child.kill('SIGTERM');
+      const force = setTimeout(() => child.kill('SIGKILL'), 2_000);
+      try { await closed; } finally { clearTimeout(force); }
+    }
+    await rm(root, { recursive: true, force: true, maxRetries: 5 });
+  });
+  return { root, processes };
+}
+
+async function initialize(checkout) {
+  await cp(scriptDir, join(checkout, '.aai/scripts'), { recursive: true });
+  await put(checkout, 'docs/ai/STATE.yaml', await readFile(stateTemplate, 'utf8'));
+}
+
+async function fixture(t) {
+  const scratch = await temporary(t, 'project-control');
+  const checkout = join(scratch.root, 'main checkout');
+  const other = join(scratch.root, 'linked checkout');
+  await mkdir(checkout);
+  command('git', ['init', '-q'], checkout);
+  command('git', ['-c', 'user.name=AAI Fixture', '-c', 'user.email=aai@example.test',
+    '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '--no-verify', '-qm', 'Fixture'], checkout);
+  command('git', ['worktree', 'add', '-q', '-b', 'fixture-linked', other], checkout);
+  await Promise.all([initialize(checkout), initialize(other)]);
+  return { ...scratch, checkout, other };
+}
+
+async function intake(root, ref, { status = 'draft', pr = null, title = ref } = {}) {
+  const links = pr ? `\n  pr: [${pr}]` : '';
+  return put(root, issue(ref),
+    `---\nid: ${ref}\ntype: change\nnumber: null\nstatus: ${status}\nlinks:${links}\n  commits: []\n---\n\n# ${title}\n\n## Summary\n\n${title}.\n`);
+}
+
+function state(checkout, ...args) {
+  return command(process.execPath, [join(checkout, '.aai/scripts/state.mjs'), ...args], checkout);
+}
+
+function stateItem(checkout, ref, phase, status, specPath) {
+  state(checkout, 'set-focus', '--type', 'intake_change', '--ref', ref, '--path', issue(ref));
+  state(checkout, 'set-phase', '--ref', ref, '--phase', phase, '--status', status,
+    ...(specPath ? ['--spec-path', specPath] : []));
+}
+
+async function server(fixture, bin) {
+  const socket = createServer();
+  await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
+  const port = socket.address().port;
+  await new Promise((resolve, reject) => socket.close(error => error ? reject(error) : resolve()));
+  const { checkout } = fixture;
+  const origin = `http://127.0.0.1:${port}`;
+  const env = { ...process.env };
+  const pathKey = Object.keys(env).find(key => key.toLowerCase() === 'path') ?? 'PATH';
+  env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter);
+  const child = spawn(process.execPath, [join(checkout, '.aai/scripts/aai-live-serve.mjs'),
+    '--port', String(port), '--no-live-status'], {
+    cwd: checkout, env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+  const closed = new Promise(resolve => child.on('close', resolve));
+  fixture.processes.push({ child, closed });
+  const page = await waitFor(async () => {
+    assert.equal(child.exitCode, null, stderr);
+    try { return await (await fetch(origin)).text(); } catch { return ''; }
+  }, value => value.includes('data-capability'), 'served dashboard');
+  const capability = page.match(/data-capability="([a-f0-9]{64})"/)?.[1];
+  assert.ok(capability);
+  async function get(route = '/project', status = 200) {
+    const response = await fetch(origin + route, { headers: { 'x-aai-live-token': capability } });
+    const json = await response.json();
+    assert.equal(response.status, status, JSON.stringify(json));
+    return json;
+  }
+  function post(route, data, requestOrigin = origin) {
+    return fetch(origin + route, {
+      method: 'POST',
+      headers: { 'x-aai-live-token': capability, origin: requestOrigin, 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  }
+  return { origin, get, post };
+}
+
+test('TEST-001: project board and task detail use linked checkout state and matching evidence', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  await Promise.all([
+    intake(f.checkout, 'draft-ready'),
+    intake(f.checkout, 'work-running', { status: 'implementing' }),
+    intake(f.checkout, 'awaiting-review', { status: 'implementing', pr: 'https://github.com/acme/project/pull/42' }),
+    intake(f.checkout, 'already-done', { status: 'done' }),
+    intake(f.other, 'linked-choice', { status: 'implementing' }),
+  ]);
+  const specPath = spec('work-running');
+  await put(f.checkout, specPath, `---
+id: spec-work-running
+type: spec
+status: implementing
+links:
+  requirement: work-running
+---
+# Running specification
+
+## Acceptance Criteria Status
+
+| Spec-AC | Description | Status | Evidence | Review-By | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Spec-AC-01 | Verified behavior. | done | TEST-001 | — | — |
+| Spec-AC-02 | Planned behavior. | planned | — | — | — |
+
+## Test Plan
+
+| Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| TEST-001 | Spec-AC-01 | integration | \`tests/fixture.test.mjs\` | Verify correct behavior. | — | green |
+| TEST-002 | Spec-AC-02 | integration | \`tests/fixture.test.mjs\` | Work still planned. | — | planned |
+`);
+  const validation = 'docs/ai/reports/VALIDATION-fixture.md';
+  const review = 'docs/ai/reviews/REVIEW-mismatched.md';
+  await put(f.checkout, validation, `ref: work-running\nspec_path: ${specPath}\n`);
+  await put(f.checkout, review, 'ref: another-task\n');
+  stateItem(f.checkout, 'work-running', 'code_review', 'in_progress', specPath);
+  state(f.checkout, 'set-validation', '--status', 'pass', '--ref', 'work-running', '--evidence', validation);
+  state(f.checkout, 'set-code-review', '--status', 'pass', '--scope', 'fixture reports', '--report', review);
+  stateItem(f.other, 'linked-choice', 'planning', 'blocked');
+  state(f.other, 'set-human-input', '--required', 'true', '--question', 'Which approach?', '--reason', '[HITL-4] Ready for answer');
+
+  const { get, post } = await server(f);
+  const view = await get();
+  assert.ok(Array.isArray(view.worktrees), 'dashboard returns the checkout inventory');
+  assert.equal(view.worktrees.length, 2);
+  const target = ref => {
+    const task = view.tasks.find(item => item.ref === ref);
+    assert.ok(task, ref);
+    return task;
+  };
+  assert.deepEqual(Object.fromEntries(['draft-ready', 'work-running', 'awaiting-review', 'already-done', 'linked-choice']
+    .map(ref => [ref, target(ref).status])), {
+    'draft-ready': 'draft', 'work-running': 'running', 'awaiting-review': 'pull-request',
+    'already-done': 'done', 'linked-choice': 'waiting',
+  });
+  assert.equal(target('awaiting-review').pr.number, 42);
+  assert.notEqual(target('linked-choice').worktree, target('work-running').worktree);
+  assert.deepEqual(target('work-running').progress, { done: 1, total: 2 });
+  const detail = await get(`/project/task/${target('work-running').worktree}/work-running`);
+  assert.match(detail.spec.html, /Running specification/);
+  assert.deepEqual(detail.criteria.map(({ id, status }) => [id, status]), [
+    ['Spec-AC-01', 'done'], ['Spec-AC-02', 'planned'],
+  ]);
+  assert.deepEqual(detail.tests.map(({ id, path, status }) => [id, path, status]), [
+    ['TEST-001', 'tests/fixture.test.mjs', 'green'], ['TEST-002', 'tests/fixture.test.mjs', 'planned'],
+  ]);
+  assert.deepEqual(detail.validation, { status: 'pass', ref: 'work-running', evidence: [validation] });
+  assert.deepEqual(detail.review, { status: 'unknown', ref: null, evidence: [] });
+  const report = await get(`/project/evidence/${target('work-running').worktree}/work-running/validation/0`);
+  assert.equal(report.path, validation);
+  assert.match(report.html, /work-running/);
+  const unrelated = await get(`/project/evidence/${target('linked-choice').worktree}/work-running/validation/0`, 400);
+  assert.match(unrelated.error, /pracovní kopii|dostupný/);
+  const decision = view.decisions.find(item => item.ref === 'linked-choice');
+  assert.equal(decision?.prompt, 'Which approach?');
+  const wrongTree = await post('/project/decisions/HITL-4', { worktree: target('work-running').worktree, choice: 'Wrong tree' });
+  assert.equal(wrongTree.status, 409);
+  for (const choice of ['Original answer', 'Repeated answer']) {
+    const answer = await post('/project/decisions/HITL-4', { worktree: decision.worktree, choice });
+    assert.equal(answer.status, 200);
+    assert.equal((await answer.json()).recorded.answer, 'Original answer');
+  }
+  const records = (await readFile(join(f.other, 'docs/ai/hitl-answers.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.map(({ ref, answer }) => [ref, answer]), [['linked-choice', 'Original answer']]);
+});
+
+test('TEST-003: discovery resolves native commands and Windows npm shims without executing arbitrary wrappers', async t => {
+  const { detectLiveAgents } = await import('../../.aai/scripts/lib/live-agent-discovery.mjs');
+  const { root } = await temporary(t, 'agent-discovery');
+  const posix = join(root, 'posix bin');
+  const windows = join(root, 'windows bin');
+  await put(posix, 'codex', '#!/usr/bin/env node\n', { mode: 0o700 });
+  await put(posix, 'gemini', '#!/usr/bin/env node\n', { mode: 0o700 });
+  await put(windows, 'codex.cmd', '@exit /b 127\r\n');
+  await put(windows, 'claude.exe', 'discovery-only fixture');
+  await put(windows, 'gemini.cmd', '@exit /b 127\r\n');
+  const entry = await put(windows, 'node_modules/@openai/codex/bin/codex.js', '');
+  const posixAgents = detectLiveAgents({ platform: 'linux', path: `"${posix}"` });
+  const wired = list => Object.fromEntries(list.map(agent => [agent.id, agent]));
+  assert.deepEqual(wired(posixAgents).codex.launch, { executable: join(posix, 'codex'), prefix: [] });
+  assert.equal(wired(posixAgents).claude.detected, false);
+  assert.equal(wired(posixAgents).gemini.detected, true);
+  assert.equal(wired(posixAgents).gemini.available, false);
+  const winAgents = wired(detectLiveAgents({ platform: 'win32', path: `"${windows}";relative` }));
+  assert.deepEqual(winAgents.codex.launch, { executable: process.execPath, prefix: [entry] });
+  assert.deepEqual(winAgents.claude.launch, { executable: join(windows, 'claude.exe'), prefix: [] });
+  assert.equal(winAgents.gemini.detected, true);
+  assert.equal(winAgents.gemini.launch, undefined);
+  await rm(entry);
+  const unresolved = wired(detectLiveAgents({ platform: 'win32', path: windows }));
+  assert.equal(unresolved.codex.detected, true);
+  assert.equal(unresolved.codex.available, false);
+  assert.equal(unresolved.codex.launch, undefined);
+});
+
+async function installAgent(bin) {
+  const standIn = `const fs = require('node:fs');
+const { createHash } = require('node:crypto');
+const args = process.argv.slice(2);
+const prompt = fs.readFileSync(0, 'utf8');
+const isShip = prompt.includes('.aai/SKILL_SHIP.prompt.md');
+const classified = prompt.includes('Classify the required policy');
+const resume = args.includes('resume');
+const path = process.cwd();
+const hex = createHash('sha256').update(path + ':' + (isShip ? 'ship' : 'intake')).digest('hex').slice(0, 32);
+const original = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+const session = resume ? args.at(-2) : original;
+fs.appendFileSync('agent-turns.jsonl', JSON.stringify({ args, prompt, path, session }) + '\\n');
+const emit = value => console.log(JSON.stringify(value));
+emit({ type: 'thread.started', thread_id: session });
+if (isShip && !resume && prompt.includes('ship-primary')) {
+  setInterval(() => {}, 1_000);
+} else {
+  const text = isShip ? 'https://github.com/acme/project/pull/' + (resume ? '42' : '43') :
+    classified ? 'OTHER' : 'Příjem úlohy dokončen.';
+  emit({ type: 'item.completed', item: { type: 'agent_message', text } });
+}
+`;
+  if (process.platform === 'win32') {
+    await put(bin, 'codex.cmd', '@exit /b 127\r\n');
+    await put(bin, 'node_modules/@openai/codex/bin/codex.js', standIn);
+  } else await put(bin, 'codex', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
+}
+
+test('TEST-004: typed dashboard actions launch intake and ship in the exact checkout and resume the same session', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installAgent(bin);
+  await Promise.all([intake(f.checkout, 'ship-primary'), intake(f.checkout, 'second-local'),
+    intake(f.other, 'ship-separate')]);
+  const { get, post } = await server(f, bin);
+  const initial = await get();
+  const main = initial.tasks.find(task => task.ref === 'ship-primary').worktree;
+  const linked = initial.tasks.find(task => task.ref === 'ship-separate').worktree;
+  assert.notEqual(linked, main);
+  const request = async (action, data, status) => {
+    const response = await post('/project/' + action, data);
+    const value = await response.json();
+    assert.equal(response.status, status, JSON.stringify(value));
+    return value;
+  };
+  const created = await request('create', {
+    worktree: linked, title: 'Zkušební podnět & kontrola', description: 'Literal description; no shell action.',
+  }, 201);
+  assert.equal(created.ref, 'zkusebni-podnet-kontrola');
+  assert.match(await readFile(join(f.other, created.path), 'utf8'), /Literal description; no shell action\./);
+  await assert.rejects(readFile(join(f.checkout, created.path)), { code: 'ENOENT' });
+  await request('assign', { worktree: '0'.repeat(16), ref: created.ref, agent: 'codex' }, 400);
+  for (const [worktree, ref] of [[main, 'ship-primary'], [main, 'second-local'], [linked, 'ship-separate'], [linked, created.ref]]) {
+    await request('assign', { worktree, ref, agent: 'codex' }, 202);
+  }
+  const start = (worktree, ref, mode) => post('/project/start', { worktree, ref, mode });
+  const duplicate = await Promise.all([start(main, 'ship-primary', 'ship'), start(main, 'ship-primary', 'ship')]);
+  assert.deepEqual(duplicate.map(response => response.status).sort(), [202, 409]);
+  for (const response of duplicate) await response.json();
+  const running = await waitFor(get, data => data.tasks.find(task => task.ref === 'ship-primary')?.run?.session, 'running ship');
+  const session = running.tasks.find(task => task.ref === 'ship-primary').run.session;
+  const busy = await request('start', { worktree: main, ref: 'second-local', mode: 'ship' }, 400);
+  assert.match(busy.error, /checkoutu/);
+  await request('start', { worktree: linked, ref: 'ship-separate', mode: 'ship' }, 202);
+  await waitFor(get, data => data.tasks.find(task => task.ref === 'ship-separate')?.run?.state === 'pull-request', 'independent ship');
+  await request('pause', { worktree: main, ref: 'ship-primary' }, 202);
+  await waitFor(get, data => data.tasks.find(task => task.ref === 'ship-primary')?.run?.state === 'paused', 'paused ship');
+  await request('resume', { worktree: main, ref: 'ship-primary' }, 202);
+  const after = await waitFor(get, data => data.tasks.find(task => task.ref === 'ship-primary')?.run?.state === 'pull-request', 'resumed ship');
+  assert.equal(after.tasks.find(task => task.ref === 'ship-primary').run.session, session);
+
+  await request('start', { worktree: linked, ref: created.ref, mode: 'intake' }, 202);
+  await waitFor(get, data => data.tasks.find(task => task.ref === created.ref)?.run?.state === 'done', 'completed intake');
+  const turns = async cwd => (await readFile(join(cwd, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  const mainTurns = await turns(f.checkout);
+  const otherTurns = await turns(f.other);
+  assert.equal(mainTurns.length, 2);
+  assert.equal(otherTurns.length, 3);
+  for (const [first, resumed] of [[mainTurns[0], mainTurns[1]], [otherTurns[1], otherTurns[2]]]) {
+    assert.equal(first.session, resumed.session);
+    assert.ok(resumed.args.includes(first.session));
+  }
+  for (const [cwd, entries] of [[f.checkout, mainTurns], [f.other, otherTurns]]) {
+    for (const turn of entries) assert.equal(relative(cwd, turn.path), '');
+  }
+  assert.match(mainTurns[0].prompt, /\.aai\/SKILL_SHIP\.prompt\.md.*docs\/issues\/CHANGE-DRAFT-ship-primary\.md/);
+  assert.match(otherTurns[0].prompt, /\.aai\/SKILL_SHIP\.prompt\.md.*CHANGE-DRAFT-ship-separate/);
+  assert.match(otherTurns[2].prompt, /\.aai\/SKILL_INTAKE\.prompt\.md.*CHANGE-DRAFT-zkusebni-podnet-kontrola/);
+  assert.ok(mainTurns.every(turn => turn.args.includes('workspace-write')));
+});
+
+
+test('TEST-008: dashboard preferences honor browser defaults, persist overrides, and work without storage', async t => {
+  const f = await fixture(t);
+  const { origin } = await server(f);
+  const html = await (await fetch(origin)).text();
+  assert.match(html, /<select id="panel-language">/);
+  assert.match(html, /<select id="panel-theme">/);
+  const script = await fetch(`${origin}/panel-preferences.js`);
+  assert.equal(script.status, 200);
+  const source = await script.text();
+  const css = await (await fetch(`${origin}/project-panel.css`)).text();
+  assert.match(css, /:root\[data-theme=dark\]/);
+  assert.match(css, /color-scheme: dark/);
+
+  function open(language, dark, preferences = new Map(), storageAvailable = true) {
+    const root = { lang: '', dataset: {} };
+    const document = new EventTarget();
+    const system = new EventTarget();
+    system.matches = dark;
+    document.documentElement = root;
+    const window = {};
+    const localStorage = {
+      getItem(key) {
+        if (!storageAvailable) throw new Error('Storage disabled');
+        return preferences.get(key);
+      },
+      setItem(key, value) {
+        if (!storageAvailable) throw new Error('Storage disabled');
+        preferences.set(key, value);
+      },
+    };
+    runInNewContext(source, {
+      document, Event, localStorage, matchMedia: () => system, navigator: { language }, window,
+    });
+    return { preferences, root, system, document, ui: window.aaiLiveUi };
+  }
+
+  const first = open('cs-CZ', true);
+  let changes = 0;
+  first.document.addEventListener('aai-live-language', () => changes++);
+  assert.equal(first.root.lang, 'cs');
+  assert.equal(first.root.dataset.theme, 'dark');
+  assert.equal(first.ui.t('Done', 'Dokončeno'), 'Dokončeno');
+  first.system.matches = false;
+  first.system.dispatchEvent(new Event('change'));
+  assert.equal(first.root.dataset.theme, 'light');
+  first.ui.setLanguage('en');
+  first.ui.setTheme('dark');
+  first.ui.setLanguage('fr');
+  first.ui.setTheme('sepia');
+  assert.equal(changes, 1);
+  assert.equal(first.ui.t('Done', 'Dokončeno'), 'Done');
+  assert.equal(first.ui.diagnostic('Zadej odpověď.'), 'Enter an answer.');
+  assert.equal(first.ui.diagnostic('Agent output'), 'Agent output');
+
+  const restored = open('cs-CZ', false, first.preferences);
+  assert.equal(restored.root.lang, 'en');
+  assert.equal(restored.root.dataset.theme, 'dark');
+  restored.ui.setTheme('system');
+  assert.equal(restored.root.dataset.theme, 'light');
+
+  const restricted = open('fr-FR', false, new Map(), false);
+  assert.equal(restricted.root.lang, 'en');
+  restricted.ui.setLanguage('cs');
+  restricted.ui.setTheme('dark');
+  assert.equal(restricted.root.lang, 'cs');
+  assert.equal(restricted.root.dataset.theme, 'dark');
+});

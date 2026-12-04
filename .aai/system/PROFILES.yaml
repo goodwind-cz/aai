@@ -145,6 +145,15 @@ core:
   # would be drift, even though the heartbeat's own absence is harmless.
   - .aai/scripts/heartbeat.mjs
   - .aai/scripts/aai-live-serve.mjs
+  - .aai/scripts/lib/live-agent-discovery.mjs
+  - .aai/scripts/lib/live-control.css
+  - .aai/scripts/lib/live-panel-preferences.js
+  - .aai/scripts/lib/live-project-inventory.mjs
+  - .aai/scripts/lib/live-project-panel.js
+  - .aai/scripts/lib/live-project-platform.mjs
+  - .aai/scripts/lib/live-project-routes.mjs
+  - .aai/scripts/lib/live-project-runs.mjs
+  - .aai/scripts/lib/live-spec-preview.mjs
   - .aai/scripts/ride-select.mjs
   # core: the read-only ride status view and already-done probe
   # (spec-ride-status-and-resume); SKILL_SHIP/SKILL_PR/SKILL_LOOP (all core) name

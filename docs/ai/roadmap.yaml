@@ -204,6 +204,8 @@ pairs:
     status: done
   - capability: live-workflow-progress
     status: done
+  - capability: local-project-control-dashboard
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

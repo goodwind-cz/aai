@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFileSync, realpathSync, chmodSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, realpathSync, chmodSync, lstatSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -21,7 +21,37 @@ const formChoices = Object.freeze([
 ]);
 const formPrompt = 'Co má formulář odpovědět při opakovaném odeslání se stejným klíčem a obsahem?';
 export const choicesFor = kind => kind === 'form' ? formChoices : csvChoices;
+const WAIT_MS = 30_000;
+const RECEIPT_MS = 60_000;
+export const INTAKE_WAIT_REFRESH_MS = 10_000;
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(value);
+
+export function localLiveDatabase(worktree, area, { create = false } = {}) {
+  let directory = worktree;
+  for (const part of ['docs', 'ai', 'live', area]) {
+    directory = join(directory, part);
+    if (create) {
+      try { mkdirSync(directory, { mode: 0o700 }); }
+      catch (error) { if (error.code !== 'EEXIST') throw error; }
+    }
+    let stat;
+    try { stat = lstatSync(directory); }
+    catch (error) { if (!create && error.code === 'ENOENT') return null; throw error; }
+    if (!stat.isDirectory()) throw new Error('Live database directory must have regular local ancestors');
+  }
+  if (create) chmodSync(directory, 0o700);
+  const db = join(directory, 'decisions.sqlite');
+  for (const file of [db, `${db}-wal`, `${db}-shm`]) {
+    try { if (!lstatSync(file).isFile()) throw new Error('Intake decision database must use regular files'); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      if (!create && file === db) return null;
+    }
+  }
+  return db;
+}
+
+export const intakeDatabase = (worktree, kind, options) => localLiveDatabase(worktree, `${kind}-intake`, options);
 function validateBinding({ db, session, question }) {
   if (typeof db !== 'string' || !db || db.includes('\0')) throw new Error('A database path is required');
   if (!validId(session) || !validId(question)) throw new Error('Invalid session or question ID');
@@ -40,7 +70,7 @@ export class DecisionBroker {
     this.choices = binding.intake ? choicesFor(binding.kind) : choices;
     this.session = binding.session;
     this.question = binding.question;
-    this.worktree = realpathSync(process.cwd());
+    this.worktree = realpathSync(binding.worktree ?? process.cwd());
     const previousMask = process.umask(0o077);
     // Both alternatives in each fixed, built-in intake profile share one
     // schema. The CSV and form ledgers have separate directories, so existing
@@ -76,6 +106,10 @@ export class DecisionBroker {
           decision_id INTEGER PRIMARY KEY REFERENCES decisions(id),
           choice TEXT NOT NULL CHECK (choice IN (${choiceValues})),
           applied_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS intake_waiters (
+          decision_id INTEGER PRIMARY KEY REFERENCES decisions(id),
+          pid INTEGER NOT NULL, seen_at INTEGER NOT NULL
         );
       `);
     } catch (error) {
@@ -157,6 +191,23 @@ export class DecisionBroker {
   answer(choice, via, citations = this.binding.intake && via !== 'project' ? [`decision:${this.question}`] : []) {
     return this.transaction(() => this.accept(choice, via, citations));
   }
+  waitForOperator() {
+    this.db.prepare(`INSERT INTO intake_waiters VALUES (?, ?, ?)
+      ON CONFLICT (decision_id) DO UPDATE SET pid = excluded.pid, seen_at = excluded.seen_at`)
+      .run(this.row().id, process.pid, Date.now());
+  }
+  stopWaiting() {
+    this.db.prepare('DELETE FROM intake_waiters WHERE decision_id = ? AND pid = ?').run(this.row().id, process.pid);
+  }
+  answerFromDashboard(choice) {
+    return this.transaction(() => {
+      const row = this.row();
+      if (!row.active) return null;
+      if (!row.choice && !this.db.prepare('SELECT 1 FROM intake_waiters WHERE decision_id = ? AND seen_at > ?')
+        .get(row.id, Date.now() - WAIT_MS)) return null;
+      return this.accept(choice, 'panel', [`decision:${this.question}`]);
+    });
+  }
   accept(choice, via, citations) {
     if (!this.choices.some(option => option.id === choice) || !['chat', 'panel', 'project'].includes(via))
       throw new Error('Invalid declared choice or transport');
@@ -197,6 +248,56 @@ export class DecisionBroker {
   close() { this.db.close(); }
 }
 
+// Read the same ledger as the worker. The time-bound waiter keeps interrupted
+// or abandoned sessions from becoming permanent actionable cards.
+function dashboardRows(worktree, kind, dbPath, token) {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'intake_waiters'").get()) return [];
+    return db.prepare(`SELECT d.token, d.session, d.question, d.choice, d.via,
+      i.intake, i.ref, i.spec, i.citations, e.applied_at AS applied
+      FROM active_questions a
+      JOIN decisions d USING (worktree, session, question)
+      JOIN intake_bindings i ON i.decision_id = d.id
+      LEFT JOIN intake_waiters w ON w.decision_id = d.id
+      LEFT JOIN effects e ON e.decision_id = d.id
+      WHERE a.worktree = ? AND i.ready = 1 AND (? IS NULL OR d.token = ?)
+        AND ((d.choice IS NULL AND w.seen_at > ?)
+          OR (d.via IN ('chat', 'panel') AND coalesce(e.applied_at, d.accepted_at) >= ?))
+      ORDER BY d.choice IS NOT NULL, d.id DESC`)
+      .all(worktree, token, token, Date.now() - WAIT_MS, new Date(Date.now() - RECEIPT_MS).toISOString())
+      .map(row => ({ ...row, citations: JSON.parse(row.citations), db: dbPath, kind, worktree }));
+  } finally { db.close(); }
+}
+
+function dashboardCard(row) {
+  return { token: row.token, ref: row.ref, session: row.session, prompt: row.kind === 'form' ? formPrompt : prompt,
+    choices: choicesFor(row.kind), choice: row.choice, via: row.via, applied: Boolean(row.applied),
+    citations: row.citations };
+}
+
+function dashboardIntakeDecisions(worktree, token = null) {
+  return ['csv', 'form'].flatMap(kind => {
+    const db = intakeDatabase(worktree, kind);
+    return db ? dashboardRows(worktree, kind, db, token) : [];
+  });
+}
+
+export function dashboardIntakeCards(worktree) {
+  return dashboardIntakeDecisions(worktree).map(dashboardCard);
+}
+
+export function answerDashboardIntake(worktree, token, choice) {
+  if (!/^[a-f0-9]{64}$/.test(token)) return null;
+  const rows = dashboardIntakeDecisions(worktree, token);
+  if (rows.length !== 1) return null;
+  const broker = new DecisionBroker(rows[0]);
+  try {
+    const result = broker.answerFromDashboard(choice);
+    return result ? dashboardCard({ ...result, applied: result.effects > 0 }) : null;
+  } finally { broker.close(); }
+}
+
 function publicStatus(value) {
   const { token, ...safe } = value;
   return safe;
@@ -205,7 +306,7 @@ function json(response, code, value) {
   response.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(value));
 }
-async function readChoice(request) {
+export async function readChoice(request) {
   if (request.headers['content-type'] !== 'application/json') throw new Error('Expected application/json');
   let body = '', bytes = 0;
   for await (const chunk of request) {
