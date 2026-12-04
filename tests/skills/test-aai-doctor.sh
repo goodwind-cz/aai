@@ -1289,29 +1289,58 @@ EOF
 
 # --- TEST-034 (F9, Spec-AC-01) — CAT-14 WARN branch, exercised for real ------
 test_034_cat14_warn_branch_and_strict() {
-  # D6 gates CAT-14 on process.platform === 'win32', which this suite cannot
-  # be (it must run off Windows too). A `--import` ESM preload flips
-  # process.platform for a genuinely spawned doctor child process only --
-  # nothing here mocks catWinSelfTest's mapping logic. On this host (no WSL,
-  # no Windows Git Bash) the real .aai/scripts/aai-win-selftest.ps1 probe then
-  # genuinely runs and genuinely produces a non-all-PASS report (the same
-  # named edge case D3/D6 document: success/timeout arms hit the wrapper's
-  # own AAI-ENV-ERROR exit 78), giving CAT-14 status WARN for real -- the
-  # highest-value untested branch (a permanently degraded CAT-14 would
-  # otherwise read green in CI forever, per the validation report's F9).
-  local preload="$TMP_ROOT/aai-platform-preload.mjs"
+  # Exercise the real Doctor process and its probe-output mapping without
+  # depending on the host's PowerShell install or engine startup time.
+  # Native execution of the three arms is covered by aai-win-dispatch.Tests.ps1.
+  local d preload fakebin doctor
+  d="$(build_clean_fixture cat14-warn)"
+  doctor="$d/.aai/scripts/aai-doctor.mjs"
+  cp "$PROJECT_ROOT/.aai/scripts/aai-win-selftest.ps1" "$d/.aai/scripts/"
+  # Keep the unrelated Git-status and host-specific hook checks out of strict mode.
+  rm -f "$d/.git/hooks/reference-transaction"
+  printf 'ref_guard: declined\n' > "$d/docs/ai/docs-audit.yaml"
+  git -C "$d" add -- .aai/scripts/aai-win-selftest.ps1 docs/ai/docs-audit.yaml &&
+    git -C "$d" commit -qm "fixture: configure the startup probe" ||
+    { log_fail "TEST-034 could not prepare the Doctor fixture"; return; }
+  preload="$TMP_ROOT/aai-platform-preload.mjs"
+  fakebin="$TMP_ROOT/cat14-fakebin"
+  mkdir -p "$fakebin"
   cat > "$preload" <<'EOF'
 Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
 EOF
+  cat > "$fakebin/pwsh" <<'EOF'
+#!/bin/sh
+[ "$#" -eq 3 ] && [ "$1" = -NoProfile ] || exit 2
+case "$2:$3" in
+  '-Command:exit 0') exit 0 ;;
+  -File:*/.aai/scripts/aai-win-selftest.ps1) ;;
+  *) exit 2 ;;
+esac
+cat <<'JSON'
+{
+  "selftest": {
+    "spawned": true,
+    "failed": true,
+    "arms": [
+      { "name": "success", "status": "FAIL", "exitCode": 78 },
+      { "name": "timeout", "status": "FAIL", "exitCode": 78 },
+      { "name": "spawnfail", "status": "PASS", "exitCode": 125 }
+    ]
+  },
+  "environment": { "collisions": [], "engines": [], "gitBash": {}, "wsl": "absent" }
+}
+JSON
+EOF
+  chmod +x "$fakebin/pwsh"
 
   local out rc
-  out="$(node --import "$preload" "$DOCTOR" --json 2>&1)"; rc=$?
+  out="$(env PATH="$fakebin:$PATH" node --import "$preload" "$doctor" --json 2>&1)"; rc=$?
   if [[ "$rc" -ne 0 ]]; then
     log_info "TEST-034: plain run rc=$rc (want 0 on a WARN-only categories set)"
     log_fail "TEST-034 CAT-14 WARN branch"
     return
   fi
-  echo "$out" | node -e '
+  node -e '
     let d = "";
     process.stdin.on("data", c => d += c);
     process.stdin.on("end", () => {
@@ -1319,19 +1348,21 @@ EOF
       const die = (m) => { console.error(m); process.exit(1); };
       const c14 = j.categories.find(x => x.id === "CAT-14");
       if (!c14) die("CAT-14 missing");
-      if (c14.status !== "WARN") die("expected WARN on this no-WSL/no-Git-Bash host, got " + c14.status + ": " + JSON.stringify(c14));
+      if (c14.status !== "WARN") die("expected WARN from a failed probe, got " + c14.status + ": " + JSON.stringify(c14));
       if (c14.detail.spawned !== true) die("detail.spawned must be true (the probe genuinely ran): " + JSON.stringify(c14.detail));
+      const warnings = j.categories.filter(x => x.status === "WARN").map(x => x.id);
+      if (warnings.join(",") !== "CAT-14") die("CAT-14 must be the only WARN: " + warnings.join(","));
       if (c14.detail.failed !== true) die("detail.failed must be true: " + JSON.stringify(c14.detail));
-      if (!Array.isArray(c14.detail.arms) || c14.detail.arms.length !== 3) die("expected 3 real arm results: " + JSON.stringify(c14.detail.arms));
+      if (!Array.isArray(c14.detail.arms) || c14.detail.arms.length !== 3) die("expected 3 reported arm results: " + JSON.stringify(c14.detail.arms));
     });
-  '
+  ' <<<"$out"
   local rc_shape=$?
 
   local rc_strict
-  node --import "$preload" "$DOCTOR" --strict >/dev/null 2>&1; rc_strict=$?
+  env PATH="$fakebin:$PATH" node --import "$preload" "$doctor" --strict >/dev/null 2>&1; rc_strict=$?
 
   if [[ "$rc_shape" -eq 0 && "$rc_strict" -eq 1 ]]; then
-    log_pass "TEST-034 CAT-14 WARN branch exercised for real (genuine spawn, non-all-PASS arms) + --strict exit 1"
+    log_pass "TEST-034 CAT-14 WARN branch from a spawned probe reporting failed arms + --strict exit 1"
   else
     log_info "TEST-034: rc_shape=$rc_shape rc_strict=$rc_strict (want 0 then 1)"
     log_fail "TEST-034 CAT-14 WARN branch and --strict"
