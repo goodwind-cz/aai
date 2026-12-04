@@ -1,10 +1,8 @@
 # Release Skill - Cut and Finish a Release
 
 ## Goal
-Roll root `CHANGELOG.md` `[unreleased]` sections in an isolated temporary
-worktree, push `chore/release-<version>`, and finish its release PR in one
-operator-confirmed run. CI `release.yml` tags the merge SHA and publishes all
-rolled sections. Verify publication before leased cleanup and safe base sync.
+Roll root `CHANGELOG.md` `[unreleased]` entries, push
+`chore/release-<version>`, and finish its operator-confirmed release PR.
 
 ## Usage
 ```bash
@@ -19,13 +17,12 @@ rolled sections. Verify publication before leased cleanup and safe base sync.
 `--version` defaults to UTC CalVer `vYYYY.MM.DD` (`AAI_RELEASE_DATE` pins
 the date). `--yes` aliases confirm; `AAI_RELEASE_NO_REMOTE=1` aliases
 no-remote. Bare/dry-run, including dry-run plus confirm, writes no objects,
-refs, FETCH_HEAD, index, files, journal or GitHub state. Remote preview needs
+refs, FETCH_HEAD, index, files, journal or remote state. Remote preview needs
 available objects: if the observed remote base object is missing, relay the
 printed fetch-before-preview remedy and stop; do not fetch during preview.
 
 ## Instructions
-Run from the target repository, forwarding user flags verbatim. Do not
-implement the transform, checks or finish stages by hand:
+Run in the target repository with the supplied flags.
 ```bash
 .aai/scripts/aai-release.sh
 ```
@@ -61,18 +58,23 @@ merge history or publication-prevention guarantee is promised for that race.
 - Never add confirm/yes yourself. Owner confirmation authorizes only this
   invocation's release PR: repository, version, base, branch and pushed head.
   Resume must prove the binding again; other PRs retain operator-only merge.
-- Wait for all required checks to pass. Real pending exit8 reaches the watcher;
+- GitHub waits for required checks. Real pending exit8 reaches the watcher;
   failed, degraded, empty or malformed checks refuse. Squash-merge only the
-  bound PR with `--match-head-commit <pushed-head>`; no auto/admin bypass.
-- Await successful `release.yml` on the merge SHA; verify the peeled remote
-  tag SHA and complete release body before cleanup. Delete remotely using an
+  bound PR with `--match-head-commit <pushed-head>`. Await `release.yml` and
+  verify the peeled tag and release body. Without it, report manual tagging.
+- Azure Repos enforces branch policies and binds squash completion to the
+  pushed head. Verify recursive submodule pins from their remotes before
+  publishing and verifying an annotated tag on the merge SHA.
+- Delete the remote branch using an
   expected-head lease and refuse dependent PRs or changed branches. Safely
   fast-forward an available registered base checkout. Preserve unrelated
   dirty/detached/feature caller bytes; never stash/reset/overwrite or prune.
-- No-remote makes a local cut with a named remote-finish skip. Without
-  `release.yml`, report the manual-tagging skip after merge; the client never
-  publishes tags/releases. No registered base means a named base-sync skip.
-  Failed publication can leave a merged PR/tag; there is no rollback claim.
+- `--no-remote` makes a local cut. Report when there is no registered base.
+  Failed publication can leave a merged PR or tag. Resume the same version.
+
+Azure release confirmation needs Git access and an authenticated Azure CLI with the
+`azure-devops` extension. Pending policies leave the PR open for resume.
+The tag carries the rolled notes. A missing pin leaves the merged PR intact.
 
 ## Exit codes
 - exit 1 = bad arguments

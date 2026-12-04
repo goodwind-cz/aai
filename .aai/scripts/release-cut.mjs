@@ -32,7 +32,7 @@ const LINES = {
 
 const FLAGS = {
   '--root': 'root', '--version': 'version', '--target-branch': 'targetBranch', '--launcher': 'launcher',
-  '--launcher-path': 'launcherPath', '--gh-block': 'ghBlock', '--file': 'file',
+  '--launcher-path': 'launcherPath', '--gh-block': 'ghBlock', '--file': 'file', '--platform': 'platform',
 };
 const NEEDS = {
   plan: ['root', 'version', 'targetBranch', 'launcher'],
@@ -49,7 +49,7 @@ export function parseArgs(argv) {
     else return { error: USAGE };
   }
   if (NEEDS[o.cmd].some((k) => !o[k])) return { error: USAGE };
-  if (o.launcher && o.launcher !== 'sh' && o.launcher !== 'ps1') return { error: USAGE };
+  if ((o.launcher && o.launcher !== 'sh' && o.launcher !== 'ps1') || (o.platform && o.platform !== 'azure')) return { error: USAGE };
   return o;
 }
 
@@ -92,7 +92,7 @@ export function resumeLine(launcher, launcherPath, version) {
     : `Resume: bash "${launcherPath}" --version ${version} --confirm --no-remote`;
 }
 
-export function planLines({ version, launcher, targetBranch, noRemote, ghBlock, tagExists, headings, notes, unlogged }) {
+export function planLines({ version, launcher, targetBranch, noRemote, ghBlock, platform, tagExists, headings, notes, unlogged }) {
   const ps = launcher === 'ps1';
   const L = [PLAN_HEADER, `- Resolved version: ${version}`, `- Tag to create:    ${version} (annotated)`, `- Commit message:   chore(release): ${version}`, ''];
   L.push('## CHANGELOG rollup (would write)', ...headings.map((h) => `  ${h.n}:${h.line}`), '  ## [unreleased]   <- fresh scaffold inserted above the rolled section', '');
@@ -107,6 +107,7 @@ export function planLines({ version, launcher, targetBranch, noRemote, ghBlock, 
   } else if (!blocked) L.push(`- none — ready to cut with ${ps ? '-Confirm' : '--confirm'}`);
   L.push('', '## Remote');
   if (noRemote) L.push(`- ${ps ? '-NoRemote' : '--no-remote'} / AAI_RELEASE_NO_REMOTE=1: push + gh pr create would be SKIPPED`);
+  else if (platform === 'azure') L.push(`- Azure DevOps: push chore/release-${version}, open or resume its PR (base ${targetBranch}), and ask Azure Repos to complete it under branch policies. After merge, check submodule pins and publish a verified annotated Git tag.`);
   else L.push(`- push (branch chore/release-${version}) and 'gh pr create' (base ${targetBranch}) WOULD run against this repo's remote; CI will tag and publish upon merge`);
   return L;
 }

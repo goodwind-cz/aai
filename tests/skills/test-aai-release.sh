@@ -2178,14 +2178,14 @@ check('TEST-015',()=>{
  const helper=path.join(root,'.aai/scripts/release-finish.mjs');assert.ok(fs.statSync(helper).isFile());
  const profile=fs.readFileSync(path.join(root,'.aai/system/PROFILES.yaml'),'utf8');
  const core=profile.split('\ncore:\n')[1].split('\nextended:\n')[0];
- for(const file of ['.aai/scripts/release-finish.mjs','.aai/scripts/release-notes-gate.mjs','.aai/scripts/lib/runtime-file.mjs']){
+ for(const file of ['.aai/scripts/release-finish.mjs','.aai/scripts/release-notes-gate.mjs','.aai/scripts/lib/runtime-file.mjs','.aai/scripts/lib/release-submodule-pins.mjs']){
   assert.equal(profile.split('\n').filter(l=>l==='  - '+file).length,1,'exact profile membership '+file);
   assert.ok(core.split('\n').includes('  - '+file),'core classification '+file);
  }
  const f=fixture();historical(f,220,'.aai/scripts/unnoted.mjs');
  const scripts=path.join(f.repo,'.aai/scripts'),lib=path.join(scripts,'lib');fs.mkdirSync(lib,{recursive:true});
  for(const name of ['aai-release.sh','aai-release.ps1','aai-release.mjs','release-finish.mjs','release-notes-gate.mjs','release-cut.mjs','pr-platform.mjs'])fs.copyFileSync(path.join(root,'.aai/scripts',name),path.join(scripts,name));
- for(const name of ['runtime-file.mjs','github-checks.mjs','release-rollup.mjs','platform-adapter.mjs','cli-pipe-guard.mjs','docs-model.mjs'])fs.copyFileSync(path.join(root,'.aai/scripts/lib',name),path.join(lib,name));
+ for(const name of ['runtime-file.mjs','github-checks.mjs','release-rollup.mjs','platform-adapter.mjs','cli-pipe-guard.mjs','docs-model.mjs','release-submodule-pins.mjs'])fs.copyFileSync(path.join(root,'.aai/scripts/lib',name),path.join(lib,name));
  const copied=path.join(scripts,'release-finish.mjs'),gate=path.join(scripts,'release-notes-gate.mjs'),notes=path.join(f.d,'audit-notes');fs.writeFileSync(notes,'unrelated notes');
  const audit=()=>spawnSync('node',[copied,'--root',f.repo,'--audit',notes,'--online'],{cwd:f.repo,env:{...process.env,...f.env},encoding:'utf8'});
  const normal=audit();assert.equal(normal.status,0,normal.stderr);assert.match(normal.stdout,/#220 feat: shipped 220/);assert.equal(f.transport().calls.filter(a=>a[0]==='pr'&&a[1]==='view'&&a[2]==='220').length,1,'real historical metadata read');

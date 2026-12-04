@@ -12,19 +12,20 @@ delivered_by:
   - release-rollup-dry-run
   - release-on-node
   - release-publish-on-node
+  - release-azure-remote-finish
 spec: docs/specs/SPEC-0233-spec-release-command-finish.md
-updated: 2026-11-08
+updated: 2026-12-04
 ---
 
 # Complete and resume a release
 
 ## What it does
 
-The release command prepares a release PR, waits for required checks, merges its bound head, verifies CI publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
+The release command prepares a release PR, merges its bound head after the host’s checks or branch policies allow it, verifies publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
 
 ## How to use it
 
-Use Git, Node.js and authenticated GitHub CLI in the target checkout:
+Use Git, Node.js and the authenticated CLI for the target repository. Use GitHub CLI for GitHub or Azure CLI with the `azure-devops` extension for Azure Repos.
 
 ```sh
 bash .aai/scripts/aai-release.sh --dry-run --version v1.2.3
@@ -35,7 +36,7 @@ PowerShell uses `powershell -NoProfile -File .aai/scripts/aai-release.ps1 -Versi
 
 Remote preview reads the authoritative base SHA but never fetches missing objects. If its object is unavailable, follow the printed fetch-before-preview remedy, then preview again. Confirm may fetch missing objects without changing tracking refs or FETCH_HEAD, and audits that exact remote snapshot before preparing release mutations. The audit derives its previous-release boundary from authoritative remote tags and their peeled commits, even when local tag refs are absent. Incomplete or unavailable history refuses; a true first release audits the complete shipped history. Genuine unnoted shipped history refuses; CHANGELOG-only history, proven previous release PRs and valid same-line nonempty `no-notes: <reason>` markers are exempt under the existing notes classifier. A shipped PR counts as noted when its `#N` or title is in the rolled notes, or when an `## [unreleased] — <title>` heading it added is present (rewritten to the version) among the rolled headings, so slug-cited headings need no `#N`. Only tags matching `v?[0-9]` are release boundaries; tags that do not peel to a commit are ignored.
 
-`--no-remote` / `-NoRemote`, or `AAI_RELEASE_NO_REMOTE=1`, makes a local cut with a named remote-finish skip. Repositories without `release.yml` receive a manual-tagging skip after merge. The client does not publish tags or releases directly.
+`--no-remote` / `-NoRemote`, or `AAI_RELEASE_NO_REMOTE=1`, makes a local cut with a named remote-finish skip. GitHub repositories without `release.yml` receive a manual-tagging skip after merge.
 
 ## Local paths: plan, dry-run and local cut
 
@@ -49,12 +50,18 @@ Changed refusal behaviour, identical on both scripts:
 - A plan writes no `.aai-release-changelog.*` file into the repository. When the plan's stdout is closed early (for example piped into `head -1`) it prints nothing on stderr and exits 0, or 141 (SIGPIPE) when the reader is already gone before the first write.
 - Node missing on the plan or the local cut: one line on stderr, exit 20, nothing on stdout.
 
-The whole command now runs in `.aai/scripts/aai-release.mjs`; `aai-release.sh` and `aai-release.ps1` are permanent thin launchers of it, and the host calls of `release-finish.mjs` run on the `release` group of the GitHub adapter (`lib/platform-adapter.mjs`).
+The whole command now runs in `.aai/scripts/aai-release.mjs`; `aai-release.sh` and `aai-release.ps1` are permanent thin launchers of it, and the host calls of `release-finish.mjs` run on the `release` group of the GitHub or Azure Repos adapter (`lib/platform-adapter.mjs`).
 
 - `-h` / `--help` print the usage on both launchers; an unknown argument prints `Unknown argument: <a>` and `Run with --help for usage.` and exits 1; `--version` needs a value and `--version=<v>` is accepted; an invalid version refuses with exit 1 before any git write.
 - A release branch with unmerged commits exits 14 (12 stays the malformed-CHANGELOG code); a failing git step of the local cut exits 20 with `REFUSED: git-command`; an interrupt during the local cut removes the worktree and exits 130 or 143 through `aai-release.sh` (the PowerShell launcher keeps pwsh's own exit code on a group SIGINT, as before).
-- A remote `--confirm` on a platform other than GitHub, or with a platform record that disagrees with the origin, refuses `release-platform` or `platform-mismatch` with exit 20 before any host call; cut locally with `--no-remote`. The plan names these cases in its blocked publish path.
-- Moving the tag and publish steps to Azure DevOps is tracked as `fu-release-azure-remote-finish`; the Windows PowerShell 5.1 behaviour of the launcher is proven by the hosted Windows job.
+- A remote `--confirm` on a platform other than GitHub or Azure Repos, or with a platform record that disagrees with the origin, refuses `release-platform` or `platform-mismatch` with exit 20 before any host call; cut locally with `--no-remote`. The plan names these cases in its blocked publish path.
+## Azure Repos publication
+
+Azure Repos checks branch policies when completing the PR. The request names the exact approved source commit and uses squash completion. If a policy keeps the PR open, satisfy it and resume the same version.
+
+After merge, the release command reads the gitlinks and submodule URLs from the merge commit. It checks each pin in fresh Git storage, following relative URLs and nested submodules. If a remote cannot supply a pin, the command reports the path and commit and stops before creating a tag. Publish the missing submodule commit, then resume the same version.
+
+Azure publication is an annotated Git tag with the rolled release notes. The command creates it only when the remote has no tag for the version, then verifies that it points to the exact merge commit. A resume verifies any existing tag against the same merge and notes before cleanup. The Azure integration tests exercise real Git remotes with a simulated Azure CLI.
 
 ## Data model
 
@@ -70,7 +77,7 @@ The prepared commit changes only `CHANGELOG.md` and `docs/ai/AAI_VERSION.md`. Th
 
 - Shell: bare / `--dry-run` previews; `--confirm --version <version>` completes or resumes; `--no-remote` cuts locally.
 - PowerShell: `-DryRun`, `-Confirm`, `-Version`, `-NoRemote` mirror the shell behavior.
-- Merge: only the bound release PR is squash-merged after required checks pass, with `--match-head-commit`; no auto/admin bypass. Real pending checks wait, and a not-yet-registered required list is re-read for a bounded grace before the empty refusal; errors, empty/malformed or degraded results refuse. Only required checks are read and watched. If the base uses a merge queue, the PR is enqueued and the command exits 8 with `PENDING: merge-queue` and the resume command (not a refusal); resume once the queue merges it.
+- GitHub merge: only the bound release PR is squash-merged after required checks pass, with `--match-head-commit`; no auto/admin bypass. Real pending checks wait, and a not-yet-registered required list is re-read for a bounded grace before the empty refusal; errors, empty/malformed or degraded results refuse. Only required checks are read and watched. If the base uses a merge queue, the PR is enqueued and the command exits 8 with `PENDING: merge-queue` and the resume command (not a refusal); resume once the queue merges it.
 - Required contexts: once per run, before the checks wait, the engine reads the base branch's required status-check contexts with read access only: classic protection from `gh api repos/<repo>/branches/<base>` and rulesets from `gh api repos/<repo>/rules/branches/<base>`; the required set is their union. After the watcher settles, the engine re-reads the required checks every `AAI_RELEASE_POLL_SECONDS` until every reported check and every required context, matched by exact name, has passed, bounded by `AAI_RELEASE_WAIT_SECONDS`. A context that never reports refuses `required-contexts` naming it; a reported check that is neither pass nor pending refuses `required-checks` at once. A source that cannot be read (for example HTTP 403 or 404) degrades explicitly: one stdout line starting `- Required contexts:` names each source as `UNREADABLE <source> (<reason>)`, and when both are unreadable the engine waits on the reported required checks only, as before. A source that answers with invalid JSON or an unexpected shape is not a degrade; it refuses `required-contexts`. Contexts are matched by name, not by pinned app.
 - Policy pending: if `gh pr merge` fails with GitHub's "the base branch policy prohibits the merge" while the PR is still open and not queued, the command exits 8 with `PENDING: merge-policy` and the resume command (journal and PR retained); resume re-reads contexts and checks and merges once the policy is satisfied. Any other merge failure still refuses `github-command`.
 - Base sync and the ref guard: the final registered-base fast-forward is one prepared `git update-ref --stdin` transaction. Only that child process receives `AAI_GIT_WRITE=1`, which lets the `AAI:REF-GUARD` hook allow it; the variable is never set on the engine itself, the frontends or any other git call. Repositories without the hook ignore it.

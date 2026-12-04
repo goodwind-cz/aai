@@ -1253,6 +1253,7 @@ suites:
       - .aai/scripts/aai-release.sh
       - .aai/scripts/aai-release.ps1
       - .aai/scripts/release-finish.mjs
+      - .aai/scripts/lib/release-submodule-pins.mjs
       - .aai/scripts/release-cut.mjs
       - .aai/scripts/aai-release.mjs
       - .aai/scripts/lib/platform-adapter.mjs

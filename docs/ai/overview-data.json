@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-04T01:04:43.913Z",
+  "generatedAt": "2026-12-04T11:15:00.181Z",
   "project": "aai",
   "counts": {
-    "delivered": 411,
+    "delivered": 412,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -92,6 +92,19 @@
   ],
   "delivered": [
     {
+      "ref": "release-azure-remote-finish",
+      "title": "Finish aai-release on Azure DevOps",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0284-release-azure-remote-finish.md",
+      "closed_on": "2026-12-04",
+      "agent_minutes": 312,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0342-spec-release-azure-remote-finish.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261204T053654Z-round3-release-azure-remote-finish.md"
+    },
+    {
       "ref": "local-project-control-dashboard",
       "title": "Local project control dashboard",
       "type": "requirement",
@@ -102,7 +115,7 @@
       "token_total": null,
       "spec": null,
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/REVIEW-local-project-control-dashboard.md"
     },
     {
       "ref": "risk-based-test-plan",
@@ -5462,6 +5475,19 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "release-azure-remote-finish",
+          "title": "Finish aai-release on Azure DevOps",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0284-release-azure-remote-finish.md",
+          "closed_on": "2026-12-04",
+          "agent_minutes": 312,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0342-spec-release-azure-remote-finish.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261204T053654Z-round3-release-azure-remote-finish.md"
+        },
+        {
           "ref": "local-project-control-dashboard",
           "title": "Local project control dashboard",
           "type": "requirement",
@@ -5472,7 +5498,7 @@
           "token_total": null,
           "spec": null,
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/REVIEW-local-project-control-dashboard.md"
         },
         {
           "ref": "risk-based-test-plan",

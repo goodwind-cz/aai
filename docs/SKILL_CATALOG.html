@@ -271,16 +271,12 @@ it does not instrument anything and it invents no numbers.</p>
   
   <p class="meta">.claude/skills/aai-profile/SKILL.md · .aai/SKILL_PROFILE.prompt.md</p>
 </div>
-<div class="skill-card" data-search="aai-release use when a validated scope is ready to ship a release — rolls changelog.md [unreleased] into a versioned section, commits, tags, publishes a github release, and pushes, behind an operator-gated confirm with a safe default dry-run. run by reading .aai/skill_release.prompt.md first. roll root `changelog.md` `[unreleased]` sections in an isolated temporary
-worktree, push `chore/release-&lt;version&gt;`, and finish its release pr in one
-operator-confirmed run. ci `release.yml` tags the merge sha and publishes all
-rolled sections. verify publication before leased cleanup and safe base sync. aai-release">
+<div class="skill-card" data-search="aai-release use when a validated scope is ready to ship a release — rolls changelog.md [unreleased] into a versioned section, commits, tags, publishes a github release, and pushes, behind an operator-gated confirm with a safe default dry-run. run by reading .aai/skill_release.prompt.md first. roll root `changelog.md` `[unreleased]` entries, push
+`chore/release-&lt;version&gt;`, and finish its operator-confirmed release pr. aai-release">
   <h3>aai-release</h3>
   <p class="desc"><strong>When to use:</strong> Use when a validated scope is ready to ship a release — rolls CHANGELOG.md [unreleased] into a versioned section, commits, tags, publishes a GitHub release, and pushes, behind an operator-gated confirm with a safe default dry-run. Run by reading .aai/SKILL_RELEASE.prompt.md first.</p>
-  <p class="goal"><strong>Goal:</strong> Roll root `CHANGELOG.md` `[unreleased]` sections in an isolated temporary
-worktree, push `chore/release-&lt;version&gt;`, and finish its release PR in one
-operator-confirmed run. CI `release.yml` tags the merge SHA and publishes all
-rolled sections. Verify publication before leased cleanup and safe base sync.</p>
+  <p class="goal"><strong>Goal:</strong> Roll root `CHANGELOG.md` `[unreleased]` entries, push
+`chore/release-&lt;version&gt;`, and finish its operator-confirmed release PR.</p>
   
   <p class="meta">.claude/skills/aai-release/SKILL.md · .aai/SKILL_RELEASE.prompt.md</p>
 </div>

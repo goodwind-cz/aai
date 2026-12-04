@@ -312,7 +312,7 @@ test_3473_downstream_install() {
   printf '# target\n' > "$tgt/README.md"
   git -C "$tgt" add -A; git -C "$tgt" commit -q -m init
   bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$tgt" --profile core >/dev/null 2>&1 || log_fail "TEST-3473: aai-sync.sh --profile core failed"
-  for f in release-cut.mjs aai-release.sh aai-release.ps1 lib/release-rollup.mjs release-finish.mjs release-notes-gate.mjs; do
+  for f in release-cut.mjs aai-release.sh aai-release.ps1 lib/release-rollup.mjs release-finish.mjs release-notes-gate.mjs lib/release-submodule-pins.mjs; do
     [[ -f "$tgt/.aai/scripts/$f" ]] || log_fail "TEST-3473: the core install lacks .aai/scripts/$f"
   done
   printf '%s\n' '# Changelog' '' '## [unreleased] — feat: target thing' '' 'Body.' '' > "$tgt/CHANGELOG.md"
@@ -738,7 +738,7 @@ test_3524_plan_platform() {
 
 test_3525_release_host_argv() {
   run_ar_tests TEST-3525
-  log_pass "TEST-3525: every release method of the github adapter spawns gh with its D-HOST argv and options; other platforms have no release group"
+  log_pass "TEST-3525: every release method of the github adapter spawns gh with its D-HOST argv and options; GitHub and Azure DevOps have release groups"
 }
 
 test_3526_finish_on_adapter() {
@@ -747,7 +747,7 @@ test_3526_finish_on_adapter() {
   [[ "$("$g" -cE "command\\('gh'|spawnSync\\('gh'|function gh\\(|function json\\(" "$f" || true)" == 0 ]] || log_fail "TEST-3526: release-finish.mjs still spawns gh itself or holds a gh helper"
   "$g" -qF 'run=host?.checksRunner()' "$f" || log_fail "TEST-3526: release-finish.mjs does not hand the release checksRunner to readCurrentChecks"
   run_ar_tests TEST-3526
-  log_pass "TEST-3526: release-finish.mjs makes its gh calls through the adapter and refuses non-GitHub platforms and mismatches by name before any host call"
+  log_pass "TEST-3526: release-finish.mjs makes its gh calls through the adapter and refuses unsupported platforms and mismatches by name before any host call"
 }
 
 test_3531_downstream_install() {
@@ -758,7 +758,7 @@ test_3531_downstream_install() {
   printf '# target\n' > "$tgt/README.md"
   git -C "$tgt" add -A; git -C "$tgt" commit -q -m init
   bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$tgt" --profile core >/dev/null 2>&1 || log_fail "TEST-3531: aai-sync.sh --profile core failed"
-  for f in aai-release.mjs release-cut.mjs aai-release.sh aai-release.ps1 lib/platform-adapter.mjs pr-platform.mjs release-finish.mjs; do
+  for f in aai-release.mjs release-cut.mjs aai-release.sh aai-release.ps1 lib/platform-adapter.mjs pr-platform.mjs release-finish.mjs lib/release-submodule-pins.mjs; do
     [[ -f "$tgt/.aai/scripts/$f" ]] || log_fail "TEST-3531: the core install lacks .aai/scripts/$f"
   done
   printf '%s\n' '# Changelog' '' '## [unreleased] — feat: target thing' '' 'Body.' '' > "$tgt/CHANGELOG.md"
@@ -771,7 +771,7 @@ test_3531_downstream_install() {
     [[ "$RC" == 0 ]] || { cat "$SO" "$SE" >&2; log_fail "TEST-3531: the target's own ps1 launcher exited $RC"; }
     grep -qxF '  5:## [v9] — feat: target thing' "$SO" || { cat "$SO" >&2; log_fail "TEST-3531: the target's ps1 plan lacks the rolled heading line"; }
   fi
-  log_pass "TEST-3531: a core install into a path with a space holds the seven files, and the target's own launchers print the plan"
+  log_pass "TEST-3531: a core install into a path with a space holds the release launchers and dependencies, and the target's own launchers print the plan"
 }
 
 # ar_copier_problems: test files that copy aai-release.sh into a scratch tree must also copy the module and the adapter.
@@ -885,6 +885,13 @@ test_3535_line_budget() {
   log_pass "TEST-3535: code lines before $before, after $after (sh $sh, ps1 $ps1), removed $removed, aai-release.mjs $mod (JS: non-blank lines not starting with //)"
 }
 
+
+test_5401_azure_dry_run() { run_ar_tests TEST-5401; log_pass "TEST-5401: the Azure plan describes publication and writes nothing"; }
+test_5402_azure_exact_head() { run_ar_tests TEST-5402; log_pass "TEST-5402: the Azure PR is bound and squash completion respects branch policies"; }
+test_5403_azure_relative_pin() { run_ar_tests TEST-5403; log_pass "TEST-5403: the Azure release checks relative submodule pins from the merge tree"; }
+test_5404_azure_missing_pin() { run_ar_tests TEST-5404; log_pass "TEST-5404: unavailable nested and top-level pins leave the tag absent"; }
+test_5405_azure_resume() { run_ar_tests TEST-5405; log_pass "TEST-5405: Azure resumes the bound PR and preserves conflicting tags"; }
+
 test_3527_drift_coverage() {
   local spec="" out f
   for f in "$PROJECT_ROOT"/docs/specs/*.md; do
@@ -943,6 +950,11 @@ main() {
   test_4164_child_signal_decides
   test_4168_real_child_signal
   test_3538_no_origin
+  test_5401_azure_dry_run
+  test_5402_azure_exact_head
+  test_5403_azure_relative_pin
+  test_5404_azure_missing_pin
+  test_5405_azure_resume
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
