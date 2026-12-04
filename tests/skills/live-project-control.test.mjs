@@ -218,20 +218,22 @@ links:
 test('TEST-003: discovery resolves native commands and Windows npm shims without executing arbitrary wrappers', async t => {
   const { detectLiveAgents } = await import('../../.aai/scripts/lib/live-agent-discovery.mjs');
   const { root } = await temporary(t, 'agent-discovery');
-  const posix = join(root, 'posix bin');
+  const wired = list => Object.fromEntries(list.map(agent => [agent.id, agent]));
+  if (process.platform !== 'win32') {
+    const posix = join(root, 'posix bin');
+    await put(posix, 'codex', '#!/usr/bin/env node\n', { mode: 0o700 });
+    await put(posix, 'gemini', '#!/usr/bin/env node\n', { mode: 0o700 });
+    const posixAgents = wired(detectLiveAgents({ platform: 'linux', path: `"${posix}"` }));
+    assert.deepEqual(posixAgents.codex.launch, { executable: join(posix, 'codex'), prefix: [] });
+    assert.equal(posixAgents.claude.detected, false);
+    assert.equal(posixAgents.gemini.detected, true);
+    assert.equal(posixAgents.gemini.available, false);
+  }
   const windows = join(root, 'windows bin');
-  await put(posix, 'codex', '#!/usr/bin/env node\n', { mode: 0o700 });
-  await put(posix, 'gemini', '#!/usr/bin/env node\n', { mode: 0o700 });
   await put(windows, 'codex.cmd', '@exit /b 127\r\n');
   await put(windows, 'claude.exe', 'discovery-only fixture');
   await put(windows, 'gemini.cmd', '@exit /b 127\r\n');
   const entry = await put(windows, 'node_modules/@openai/codex/bin/codex.js', '');
-  const posixAgents = detectLiveAgents({ platform: 'linux', path: `"${posix}"` });
-  const wired = list => Object.fromEntries(list.map(agent => [agent.id, agent]));
-  assert.deepEqual(wired(posixAgents).codex.launch, { executable: join(posix, 'codex'), prefix: [] });
-  assert.equal(wired(posixAgents).claude.detected, false);
-  assert.equal(wired(posixAgents).gemini.detected, true);
-  assert.equal(wired(posixAgents).gemini.available, false);
   const winAgents = wired(detectLiveAgents({ platform: 'win32', path: `"${windows}";relative` }));
   assert.deepEqual(winAgents.codex.launch, { executable: process.execPath, prefix: [entry] });
   assert.deepEqual(winAgents.claude.launch, { executable: join(windows, 'claude.exe'), prefix: [] });
