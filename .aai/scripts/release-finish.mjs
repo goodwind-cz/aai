@@ -197,21 +197,29 @@ function addedRolledNotes(commit,parents,notes){
 function audit(notes,online,head) {
  const history=historyBoundary(head,online);
  const lines=git('log','--format=%H%x09%s',history.previous?`${history.previous}..${head}`:head).split('\n').filter(Boolean);const missing=[];
- const number=subject=>{const tokens=[...subject.matchAll(/\((?:[\w.-]+\/[\w.-]+)?#(\d+)\)/g)];const last=tokens[tokens.length-1];const merge=subject.match(/^Merge pull request #(\d+)/);return {last,merge};};
+ const azure=isAzure();
+ const parseSubject=subject=>{
+  // The host's merge prefix identifies the Azure PR even if its title also contains a PR reference.
+  const azureMerge=azure?subject.match(/^Merged PR ([1-9]\d*): (.+)$/):null;
+  if(azureMerge)return {id:azureMerge[1],title:azureMerge[2].trim()};
+  const tokens=[...subject.matchAll(/\((?:[\w.-]+\/[\w.-]+)?#(\d+)\)/g)];
+  const last=tokens[tokens.length-1];
+  if(last)return {id:last[1],title:subject.slice(0,last.index).trim()};
+  const merge=subject.match(/^Merge pull request #(\d+)/);
+  return {id:merge?.[1]||'',title:subject};
+ };
  // Commits reachable from M^2 but not M^1 of a numbered merge M belong to that PR; M's own audit (diff vs M^1) covers them.
  const covered=new Set();
- for(const line of lines){const [commit,subject]=line.split('\t');const {last,merge}=number(subject);if(!last&&!merge)continue;
+ for(const line of lines){const [commit,subject]=line.split('\t');if(!parseSubject(subject).id)continue;
   const parents=git('rev-list','--parents','-n','1',commit).split(' ');
   if(parents.length>2)for(const c of git('rev-list',`${parents[1]}..${parents[2]}`).split('\n').filter(Boolean))covered.add(c);}
  for(const line of lines){const [commit,subject]=line.split('\t');
- const {last,merge}=number(subject);
+ let {id:n,title}=parseSubject(subject);
  // A covered commit with its own PR number is audited as that PR; only unnumbered ones stay attributed to the outer merge.
- if(covered.has(commit)&&!last&&!merge)continue;
- let numbered=Boolean(last||merge);
- let n=last?last[1]:merge?merge[1]:'',title=last?subject.slice(0,last.index).trim():subject;
+ if(covered.has(commit)&&!n)continue;
  const parents=git('rev-list','--parents','-n','1',commit).split(' ');
  // An unnumbered merge commit adds nothing of its own; the commits it merged are in this range and audited individually.
- if(!numbered&&parents.length>2)continue;
+ if(!n&&parents.length>2)continue;
  const diff=parents.length>1?['diff','--raw','-z','--no-renames','--no-ext-diff',parents[1],commit,'--']:['diff-tree','--root','--no-commit-id','-r','--raw','-z','--no-renames','--no-ext-diff',commit,'--'];
  const raw=command('git',diff).stdout.split('\0');
  const files=[];let shipped=false;
@@ -223,14 +231,14 @@ function audit(notes,online,head) {
  if(!shipped)continue;
  // A preceding release cut has no new shipped behavior; validate its payload.
  if(/^chore\(release\): /.test(subject)&&files.every(f=>['CHANGELOG.md','docs/ai/AAI_VERSION.md'].includes(f)))continue;
- if(!numbered&&online&&!isAzure()&&parents.length===2){
+ if(!n&&online&&!azure&&parents.length===2){
   // A rebase-merged PR leaves unnumbered commits; GitHub knows which merged PR each belongs to.
   const r=host.api({endpoint:'repos/{owner}/{repo}/commits/'+commit+'/pulls'});
   let prs=[];if(!r.error&&r.status===0)try{prs=JSON.parse(r.stdout);}catch{}
   const hit=Array.isArray(prs)?prs.find(p=>p&&Number.isSafeInteger(p.number)&&p.merged_at):null;
-  if(hit){numbered=true;n=String(hit.number);title=typeof hit.title==='string'?hit.title:subject;}
+  if(hit){n=String(hit.number);title=typeof hit.title==='string'?hit.title:subject;}
  }
- if(!numbered){
+ if(!n){
   // A direct or rebase-merged commit has no PR number: its own added notes or its message body must cover it.
   if(files.includes('CHANGELOG.md')&&addedRolledNotes(commit,parents,notes))continue;
   if(hasNoNotesReason(git('show','-s','--format=%B',commit)))continue;

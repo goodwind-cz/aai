@@ -1142,6 +1142,25 @@ test('TEST-5401 Azure dry-run describes the Git-tag path with no writes', () => 
   assert.equal(fs.existsSync(path.join(f.dir, '.git/aai/releases')), false);
 });
 
+test('P2 TEST-5402 Azure release audits Merged PR 42 subjects using the recorded notes', () => {
+  const f = makeAzureFixture();
+  const changelog = path.join(f.dir, 'CHANGELOG.md');
+  fs.appendFileSync(changelog, '\n## [unreleased] — Record #42 and feat: retain audit subjects\n\nAzure release notes.\n');
+  commitAll(f.dir, 'docs: record release notes');
+
+  const scripts = path.join(f.dir, '.aai/scripts');
+  fs.mkdirSync(scripts, { recursive: true });
+  fs.writeFileSync(path.join(scripts, 'azure-squash-42.mjs'), 'export {};\n');
+  commitAll(f.dir, 'Merged PR 42: feat: shipped');
+  fs.writeFileSync(path.join(scripts, 'azure-squash-43.mjs'), 'export {};\n');
+  commitAll(f.dir, 'Merged PR 43: feat: retain audit subjects');
+  f.publishBase();
+
+  const result = f.invoke();
+  assert.equal(result.status, 0, finishText(result));
+  assertAzureTag(f);
+});
+
 test('TEST-5402 Azure release requests exact-head squash completion without policy bypass', () => {
   const f = makeAzureFixture();
   f.publishBase();
