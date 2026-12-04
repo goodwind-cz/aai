@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mergeProjectPr, readProjectPr } from '../../.aai/scripts/lib/live-project-platform.mjs';
+
+const head = 'a'.repeat(40);
+const otherHead = 'b'.repeat(40);
+const commit = 'c'.repeat(40);
+const wrongCommit = 'd'.repeat(40);
+const number = 42;
+const url = `https://github.com/acme/project/pull/${number}`;
+
+function provider(t, options = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'aai-platform fixture '));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const calls = [];
+  const repo = options.repo ?? 'git@github.com:ACME/project.git';
+  let state = options.state ?? 'OPEN';
+  let currentHead = options.head ?? head;
+  const ok = data => ({ status: 0, stdout: JSON.stringify(data), stderr: '' });
+  const run = async (cwd, executable, args, execOptions) => {
+    assert.equal(cwd, root);
+    calls.push({ executable, args, options: execOptions });
+    if (executable === 'git') {
+      assert.deepEqual(args, ['remote', 'get-url', 'origin']);
+      return { status: 0, stdout: `${repo}\n` };
+    }
+    if (executable === 'gh' && args[0] === 'repo') return ok({ url: options.defaultRepo ?? 'https://github.com/acme/project' });
+    if (executable === 'gh' && args[1] === 'view') {
+      assert.deepEqual(args.slice(0, 5), ['pr', 'view', '42', '--repo', 'github.com/acme/project']);
+      return ok({
+        number, url, state, headRefOid: currentHead, baseRefName: 'main', reviewDecision: 'APPROVED',
+        statusCheckRollup: [{ name: 'CI before merge', status: 'COMPLETED', conclusion: 'SUCCESS' }],
+        mergeCommit: state === 'MERGED' ? { oid: commit } : null,
+      });
+    }
+    if (executable === process.execPath) {
+      assert.equal(args[0], join(root, '.aai', 'scripts', 'merge-cleanup.mjs'));
+      assert.deepEqual(args.slice(1, 8), ['preflight', '--pr', '42', '--expect-head', head, '--directed-by', 'human']);
+      assert.deepEqual(args.slice(10), ['--origin', root, '--json']);
+      assert.equal(execOptions.repo, 'github.com/acme/project');
+      if (options.refuse) return { status: 3, stdout: 'REFUSE review_unresolved one unresolved thread\n', stderr: '' };
+      return {
+        status: 10,
+        stdout: JSON.stringify({
+          ready: true, pr: number, head,
+          command: `AAI_OPERATOR_MERGE=1 gh pr merge 42 --squash --match-head-commit ${options.commandHead ?? head}`,
+        }),
+        stderr: '',
+      };
+    }
+    if (executable === 'gh' && args[1] === 'merge') {
+      assert.deepEqual(args, ['pr', 'merge', '42', '--squash', '--match-head-commit', head]);
+      assert.equal(execOptions.operator, true);
+      assert.equal(execOptions.repo, 'github.com/acme/project');
+      if (!options.pending) state = 'MERGED';
+      currentHead = options.headAfter ?? currentHead;
+      return ok({});
+    }
+    if (executable === 'gh' && args[0] === 'run') {
+      assert.deepEqual(args.slice(0, 10), ['run', 'list', '--repo', 'github.com/acme/project', '--commit', commit, '--branch', 'main', '--event', 'push']);
+      return ok([
+        { name: 'review run', headSha: head, headBranch: 'main', event: 'pull_request', status: 'completed', conclusion: 'success' },
+        { name: 'another push', headSha: wrongCommit, headBranch: 'main', event: 'push', status: 'completed', conclusion: 'success' },
+        { name: 'exact push', headSha: commit, headBranch: 'main', event: 'push', status: 'completed', conclusion: 'failure' },
+      ]);
+    }
+    assert.fail(`unexpected command ${executable} ${args.join(' ')}`);
+  };
+  return { root, run, calls };
+}
+
+test('PR status is bound to the project origin and rejects foreign links before contacting GitHub', async t => {
+  const { root, run, calls } = provider(t);
+  await assert.rejects(readProjectPr(root, { number, url: 'https://github.com/elsewhere/project/pull/42' }, { run }), /nepatří/);
+  assert.deepEqual(calls.map(call => call.executable), ['git']);
+  const pr = await readProjectPr(root, { number, url }, { run });
+  assert.equal(pr.head, head);
+  assert.equal(pr.checks.status, 'passed');
+  assert.equal(pr.postMergeCi, null);
+});
+
+test('stale head, unresolved review and a mismatched preflight command each prevent any merge write', async t => {
+  for (const [options, reason] of [
+    [{ head: otherHead }, /Commit PR se změnil/],
+    [{ refuse: true }, /REFUSE review_unresolved one unresolved thread/],
+    [{ commandHead: otherHead }, /Potvrzený příkaz/],
+    [{ defaultRepo: 'https://github.com/elsewhere/project' }, /Výchozí repozitář/],
+  ]) {
+    const { root, run, calls } = provider(t, options);
+    await assert.rejects(mergeProjectPr(root, { number, url, head }, { run }), reason);
+    assert.equal(calls.some(call => call.executable === 'gh' && call.args[1] === 'merge'), false);
+  }
+});
+
+test('one reviewed merge trusts only push CI on the exact merge commit, not the PR checks', async t => {
+  const { root, run, calls } = provider(t);
+  const result = await mergeProjectPr(root, { number, url, head }, { run });
+  assert.equal(result.state, 'MERGED');
+  assert.equal(result.mergeCommit, commit);
+  assert.equal(result.checks.status, 'passed');
+  assert.equal(result.postMergeCi.status, 'failed');
+  assert.equal(result.postMergeCi.commit, commit);
+  assert.deepEqual(result.postMergeCi.runs.map(item => item.name), ['exact push']);
+  assert.equal(calls.filter(call => call.executable === 'gh' && call.args[1] === 'merge').length, 1);
+});
+
+test('queued merge reports the open state and refuses a second write for the same head', async t => {
+  const { root, run, calls } = provider(t, { pending: true });
+  const result = await mergeProjectPr(root, { number, url, head }, { run });
+  assert.equal(result.state, 'OPEN');
+  assert.equal(result.mergePending, true);
+  assert.equal(result.postMergeCi, null);
+  await assert.rejects(mergeProjectPr(root, { number, url, head }, { run }), /ještě nepotvrdil/);
+  assert.equal(calls.filter(call => call.executable === 'gh' && call.args[1] === 'merge').length, 1);
+});
+
+test('Azure fails closed before dispatching a GitHub action', async t => {
+  const { root, run, calls } = provider(t, { repo: 'https://dev.azure.com/org/proj/_git/repo' });
+  await assert.rejects(mergeProjectPr(root, { number, head }, { run }), /GitHubu/);
+  assert.deepEqual(calls.map(call => call.executable), ['git']);
+});

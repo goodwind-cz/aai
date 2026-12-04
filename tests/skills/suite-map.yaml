@@ -586,6 +586,18 @@ suites:
   aai-live-serve:
     globs:
       - .aai/scripts/aai-live-serve.mjs
+      - .aai/scripts/lib/live-agent-discovery.mjs
+      - .aai/scripts/lib/live-control.css
+      - .aai/scripts/lib/live-panel-preferences.js
+      - .aai/scripts/lib/live-project-inventory.mjs
+      - .aai/scripts/lib/live-project-panel.js
+      - .aai/scripts/lib/live-project-platform.mjs
+      - .aai/scripts/lib/live-project-routes.mjs
+      - .aai/scripts/lib/live-project-runs.mjs
+      - .aai/scripts/lib/live-spec-preview.mjs
+      - .aai/scripts/lib/csv-broker.mjs
+      - tests/skills/live-project-control.test.mjs
+      - tests/skills/live-project-platform.test.mjs
 
   aai-follow-ups:
     globs:
@@ -884,6 +896,8 @@ suites:
 
   aai-intake:
     globs:
+      - .aai/scripts/lib/live-project-runs.mjs
+      - .aai/scripts/aai-live-serve.mjs
       - .aai/scripts/intake-csv.mjs
       - .aai/scripts/intake-form.mjs
       - .aai/scripts/lib/csv-broker.mjs

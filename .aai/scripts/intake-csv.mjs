@@ -2,11 +2,10 @@
 // Resolve an intake policy in the original draft and recover interrupted writes.
 import { createHash } from 'node:crypto';
 import { fork } from 'node:child_process';
-import { chmodSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { choicesFor, DecisionBroker, realOrResolve, serve } from './lib/csv-broker.mjs';
+import { choicesFor, DecisionBroker, intakeDatabase, INTAKE_WAIT_REFRESH_MS, realOrResolve, serve } from './lib/csv-broker.mjs';
 import { intakeBinding, projectRule, writeRule } from './lib/csv-spec.mjs';
 
 const emit = value => process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -22,29 +21,7 @@ function scope(options) {
   if (options.intake !== binding.intake) throw new Error('--intake must be the canonical relative intake path');
   const worktree = realpathSync(process.cwd());
   const question = `${kind}-${createHash('sha256').update(JSON.stringify([worktree, options.session, binding.intake, binding.ref])).digest('hex')}`;
-  // Recursive mkdir would follow an existing docs/ai/live symlink first.
-  let cursor = worktree;
-  for (const part of ['docs', 'ai', 'live', `${kind}-intake`]) {
-    cursor = join(cursor, part);
-    try {
-      const stat = lstatSync(cursor);
-      if (stat.isSymbolicLink() || !stat.isDirectory())
-        throw new Error('Intake decision directory must have regular local ancestors');
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      try { mkdirSync(cursor, { mode: 0o700 }); }
-      catch (creationError) {
-        if (creationError.code !== 'EEXIST' || !lstatSync(cursor).isDirectory() || lstatSync(cursor).isSymbolicLink())
-          throw creationError;
-      }
-    }
-  }
-  chmodSync(cursor, 0o700);
-  const db = join(cursor, 'decisions.sqlite');
-  for (const file of [db, `${db}-wal`, `${db}-shm`]) {
-    try { if (!lstatSync(file).isFile()) throw new Error('Intake decision database must use regular files'); }
-    catch (error) { if (error.code !== 'ENOENT') throw error; }
-  }
+  const db = intakeDatabase(worktree, kind, { create: true });
   return { ...binding, worktree, question, session: options.session, db };
 }
 
@@ -54,6 +31,7 @@ export async function runIntake(options, output = emit) {
   const binding = scope(options);
   const broker = new DecisionBroker(binding);
   let panel;
+  let nextWaitRefresh;
   const controller = new AbortController();
   const stop = () => controller.abort();
   process.once('SIGINT', stop);
@@ -75,6 +53,8 @@ export async function runIntake(options, output = emit) {
       current = broker.status();
       // A simultaneous chat delivery can win while the local server starts.
       if (!current.choice) {
+        broker.waitForOperator();
+        nextWaitRefresh = Date.now() + INTAKE_WAIT_REFRESH_MS;
         output({ ...receipt(current), waiting: true, url: panel?.url ?? null,
           conflict: Boolean(evidence?.conflict), citations: evidence?.citations ?? [], workerPid: process.pid,
           recovery: 'Worker recovery is automatic. If the entire foreground command is interrupted, retry with the same --intake and --session.' });
@@ -83,6 +63,10 @@ export async function runIntake(options, output = emit) {
         if (!current.active) throw new Error('This unresolved intake was superseded in the original session');
         await delay(100, undefined, { signal: controller.signal });
         current = broker.status();
+        if (!current.choice && current.active && Date.now() >= nextWaitRefresh) {
+          broker.waitForOperator();
+          nextWaitRefresh = Date.now() + INTAKE_WAIT_REFRESH_MS;
+        }
       }
     }
     if (controller.signal.aborted) throw new Error('Intake worker interrupted; retry the same intake and session');
@@ -99,8 +83,11 @@ export async function runIntake(options, output = emit) {
     process.removeListener('SIGINT', stop);
     process.removeListener('SIGTERM', stop);
     process.removeListener('disconnect', stop);
-    if (panel) await panel.close();
-    broker.close();
+    try { if (nextWaitRefresh) broker.stopWaiting(); }
+    finally {
+      try { if (panel) await panel.close(); }
+      finally { broker.close(); }
+    }
   }
 }
 

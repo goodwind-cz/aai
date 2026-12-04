@@ -27,10 +27,10 @@ const posix = value => value.split(path.sep).join('/');
 
 // Refuse aliases, links at any component, and files outside the current checkout.
 // Missing trailing components are allowed only while preparing a new spec.
-function localPath(input, { missing = false } = {}) {
+function localPath(input, { missing = false, worktree = process.cwd() } = {}) {
   if (typeof input !== 'string' || !input || /[\0\r\n]/.test(input)) throw new Error('CSV path is invalid');
-  const root = fs.realpathSync(process.cwd());
-  const abs = path.resolve(input);
+  const root = fs.realpathSync(worktree);
+  const abs = path.resolve(root, input);
   const rel = path.relative(root, abs);
   if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) throw new Error(`CSV path is outside checkout: ${input}`);
   let cursor = root;
@@ -57,9 +57,9 @@ function frontmatter(raw, label) {
   return fm;
 }
 
-export function intakeBinding(intakePath, kind = 'csv') {
+export function intakeBinding(intakePath, kind = 'csv', worktree = process.cwd()) {
   if (!Object.hasOwn(PROFILES, kind)) throw new Error('Unsupported intake decision profile');
-  const file = localPath(intakePath);
+  const file = localPath(intakePath, { worktree });
   const fm = frontmatter(fs.readFileSync(file.abs, 'utf8'), file.rel);
   if (typeof fm.id !== 'string' || !SLUG.test(fm.id)) throw new Error('CSV intake must have a stable slug id');
   const name = path.basename(file.rel).match(/^([A-Z]+)-(?:DRAFT|\d+)-(.+)\.md$/);
@@ -67,7 +67,7 @@ export function intakeBinding(intakePath, kind = 'csv') {
   if (!family || file.rel !== `docs/${family[0]}/${name[0]}` || name[2] !== fm.id || fm.type !== family[1]) throw new Error('CSV intake frontmatter and canonical path disagree');
   if (!['draft', 'proposed', 'accepted'].includes(fm.status)) throw new Error('CSV intake is not open for Planning');
   const spec = `docs/specs/SPEC-DRAFT-spec-${fm.id}.md`;
-  localPath(spec, { missing: true });
+  localPath(spec, { missing: true, worktree });
   return { ref: fm.id, intake: file.rel, spec, ...(kind === 'form' ? { kind } : {}) };
 }
 

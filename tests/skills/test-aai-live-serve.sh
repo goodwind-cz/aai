@@ -613,9 +613,11 @@ render_block() {
     global.document={getElementById:(id)=>(store[id]=store[id]||el(id)),querySelector:()=>null};
     const esc=(s)=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
     const ago=(s)=>s+" s";
-    new Function("d","esc","ago","document", m[1])(d, esc, ago, global.document);
+    const locale = process.argv[4] || "en";
+    const ui = { aaiLiveUi: { t: (en, cs) => locale === "cs" ? cs : en } };
+    new Function("d","esc","ago","document","globalThis", m[1])(d, esc, ago, global.document, ui);
     process.stdout.write((store[process.argv[3]]||{}).innerHTML||"");
-  ' "$1" "$2" "$3"
+  ' "$1" "$2" "$3" "${4:-en}"
 }
 
 # --- TEST-013 (SPEC live-page-shows-dead-heartbeats AC-01..03) ----------------
@@ -783,6 +785,9 @@ YAML
   [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.running')" = true ] || log_fail 'matching heartbeat must show running'
   local blk; blk="$(render_block "$TEST_DIR/progress.html" "$TEST_DIR/progress.json" progress-body)"
   case "$blk" in *'focused · Validation'*'running'*'Implementation: reached'*'Recorded validation (focused): fail'*'Recorded review (focused): pass'*) ;; *) log_fail "workflow rendering: $blk";; esac
+  local cs
+  cs="$(render_block "$TEST_DIR/progress.html" "$TEST_DIR/progress.json" progress-body cs)"
+  case "$cs" in *'focused · Validace'*'běží'*'Implementace: dosaženo'*'Zaznamenaná validace (focused): selhalo'*'Zaznamenaná kontrola kódu (focused): prošlo'*) ;; *) log_fail "Czech workflow rendering: $cs";; esac
   node -e 'const fs=require("fs"),f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace("status: in_progress","status: done"));' "$TEST_DIR/STATE.yaml"
   curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
   blk="$(render_block "$TEST_DIR/progress.html" "$TEST_DIR/progress.json" progress-body)"
@@ -799,6 +804,8 @@ YAML
     curl -sf "http://127.0.0.1:$PORT/data.json" > "$TEST_DIR/progress.json"
     [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.running')" = false ] || log_fail "wrong $field must remove running"
     [ "$(json_get "$TEST_DIR/progress.json" 'd.progress.available')" = true ] || log_fail "wrong $field must retain recorded phase"
+    cs="$(render_block "$TEST_DIR/progress.html" "$TEST_DIR/progress.json" progress-body cs)"
+    case "$cs" in *'Živý stav je nedostupný nebo zastaralý'*) ;; *) log_fail "Czech stale progress rendering: $cs";; esac
     node -e 'const fs=require("fs"),p=require("path"),dir=process.argv[1];for(const n of fs.readdirSync(dir).filter(n=>n.endsWith(".saved"))){fs.copyFileSync(p.join(dir,n),p.join(dir,n.slice(0,-6)));fs.unlinkSync(p.join(dir,n));}' "$TEST_DIR/hb"
   done
   # Real heartbeat writes normalize space-bearing role names on disk.
@@ -855,6 +862,8 @@ main() {
   test_013_stale_slots_withheld
   test_014_live_sessions_rendered
   test_015_workflow_progress
+  node --test "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" \
+    || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }
 main "$@"

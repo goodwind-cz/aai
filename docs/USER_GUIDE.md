@@ -2863,9 +2863,9 @@ Start an AAI intake with the goal or problem. AAI checks your request against th
 
 [Product doc](product/intake-project-rules.md) · [Spec](specs/SPEC-0335-spec-intake-project-rules.md)
 
-### Live workflow progress
+### Local project control dashboard
 
-The live panel shows the focused work item's completed steps, current phase and recorded check results. If a choice is waiting, it appears above the progress summary. The intake panel follows the choice through to the saved specification rule.
+The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
 
 [Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 

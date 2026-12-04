@@ -2014,7 +2014,9 @@ test_211_prefix_checkout_under_project_root_is_degraded() {
   done
   commit_fixture_repo "$d" || { log_fail "TEST-211 fixture repo init failed"; return; }
 
-  out="$(TMPDIR="$d" AAI_TEST_ISOLATION=1 bash "$d/tests/skills/test-framework.sh" 2>&1 | strip_ansi)" || rc=$?
+  # This probe intentionally creates a checkout inside its fixture repository.
+  # Serial execution keeps that temporary path out of overlapping tripwire windows.
+  out="$(TMPDIR="$d" AAI_TEST_ISOLATION=1 AAI_TEST_PARALLEL=1 bash "$d/tests/skills/test-framework.sh" 2>&1 | strip_ansi)" || rc=$?
   [[ "$rc" -eq 0 ]] || { log_info "TEST-211: framework exit=$rc (want 0 — a degraded run is still a passing run): $out"; ok=0; }
   iso_expect_counts "TEST-211" "$out" 0 "$n" "$n" || ok=0
   grep -qF "the disposable checkout's git surface still resolves to the shipping repository" <<<"$out" \

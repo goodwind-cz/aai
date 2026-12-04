@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-03T23:23:25.076Z",
+  "generatedAt": "2026-12-04T01:04:43.913Z",
   "project": "aai",
   "counts": {
-    "delivered": 410,
+    "delivered": 411,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -92,6 +92,19 @@
   ],
   "delivered": [
     {
+      "ref": "local-project-control-dashboard",
+      "title": "Local project control dashboard",
+      "type": "requirement",
+      "status": "done",
+      "path": "docs/requirements/PRD-0002-local-project-control-dashboard.md",
+      "closed_on": "2026-12-04",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "risk-based-test-plan",
       "title": "Select specification tests by risk",
       "type": "change",
@@ -154,7 +167,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0340-spec-aai-update-doctor-after-hooks.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/REVIEW-aai-update-doctor-after-hooks.md"
     },
     {
       "ref": "aai-update-linked-worktree-guard",
@@ -5449,6 +5462,19 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "local-project-control-dashboard",
+          "title": "Local project control dashboard",
+          "type": "requirement",
+          "status": "done",
+          "path": "docs/requirements/PRD-0002-local-project-control-dashboard.md",
+          "closed_on": "2026-12-04",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null
+        },
+        {
           "ref": "risk-based-test-plan",
           "title": "Select specification tests by risk",
           "type": "change",
@@ -5511,7 +5537,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0340-spec-aai-update-doctor-after-hooks.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/REVIEW-aai-update-doctor-after-hooks.md"
         },
         {
           "ref": "aai-update-linked-worktree-guard",
