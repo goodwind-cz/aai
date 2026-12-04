@@ -7,8 +7,7 @@ user_visible: true
 capability: live-agent-dashboard-served-locally
 links:
   requirements: [local-project-control-dashboard]
-  pr:
-    - TBD
+  pr: []
   commits: []
 ---
 

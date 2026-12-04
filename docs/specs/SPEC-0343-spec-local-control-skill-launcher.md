@@ -8,8 +8,7 @@ ceremony_level: 2
 links:
   intake: docs/issues/CHANGE-0285-local-control-skill-launcher.md
   requirement: local-control-skill-launcher
-  pr:
-    - TBD
+  pr: []
   commits: []
 ---
 
