@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T01:04:08.832Z",
+  "generatedAt": "2026-12-04T11:15:00.325Z",
   "skillsCount": 42,
   "degradedCount": 27,
   "skills": [
@@ -281,7 +281,7 @@
       "description": "Use when a validated scope is ready to ship a release — rolls CHANGELOG.md [unreleased] into a versioned section, commits, tags, publishes a GitHub release, and pushes, behind an operator-gated confirm with a safe default dry-run. Run by reading .aai/SKILL_RELEASE.prompt.md first.",
       "model": null,
       "promptFile": ".aai/SKILL_RELEASE.prompt.md",
-      "goal": "Roll root `CHANGELOG.md` `[unreleased]` sections in an isolated temporary\nworktree, push `chore/release-<version>`, and finish its release PR in one\noperator-confirmed run. CI `release.yml` tags the merge SHA and publishes all\nrolled sections. Verify publication before leased cleanup and safe base sync.",
+      "goal": "Roll root `CHANGELOG.md` `[unreleased]` entries, push\n`chore/release-<version>`, and finish its operator-confirmed release PR.",
       "notes": []
     },
     {

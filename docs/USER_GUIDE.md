@@ -2857,6 +2857,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Complete and resume a release
+
+The release command prepares a release PR, merges its bound head after the host’s checks or branch policies allow it, verifies publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
+
+[Product doc](product/release-command-finish.md) · [Spec](specs/SPEC-0233-spec-release-command-finish.md)
+
 ### Intake decisions from project rules
 
 Start an AAI intake with the goal or problem. AAI checks your request against the rules for the affected component. It uses applicable project instructions and current requirements, specs or decisions, and checks focused code and tests when the rule is unclear. One current source is enough. The intake records the rule and its source.
@@ -2976,12 +2982,6 @@ The two tables that decide which model each factory role runs on (`.aai/system/M
 Lets an operator turn a vendored, agent-neutral routine template (for example the morning "scryer" digest) into a concrete scheduled-agent installation for any harness, on demand. Previously the morning scryer existed only as a hand-rolled Anthropic-cloud trigger config: not reproducible, not reviewable, not portable off Claude Cloud, and never test-fired at creation. Now the routine is a plain, git-diffable file in the repo, and `/aai-routine` renders it into the exact payload the operator needs to install — a Claude cloud routine spec block, or a crontab line + headless-CLI runner (macOS/Linux) / Windows Scheduled Task (Windows) for Codex, Gemini, or any other CLI agent. Nothing is installed automatically: the skill only prints text for the operator (or the harness's own scheduling skill) to install, and it never runs from bootstrap, sync, or any automatic path.
 
 [Product doc](product/universal-routines.md) · [Spec](specs/SPEC-0115-spec-universal-routines.md)
-
-### Complete and resume a release
-
-The release command prepares a release PR, waits for required checks, merges its bound head, verifies CI publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
-
-[Product doc](product/release-command-finish.md) · [Spec](specs/SPEC-0233-spec-release-command-finish.md)
 
 ### Reuse of local suite results
 

@@ -8,6 +8,7 @@
 // The Azure merge executor (D9) lives in platform.mjs.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { classify, extractHost, readOriginUrl } from '../pr-platform.mjs';
 
@@ -138,13 +139,20 @@ export function githubRepoSlug(url) {
 
 // org/project/repo of an Azure DevOps remote or web URL, lower-cased and
 // URL-decoded; null for anything that is not one of the three Azure forms.
-export function azureRepoId(url) {
+function azureRepoParts(url) {
   const u = String(url ?? '').trim().replace(/\/pullrequest\/\d+.*$/, '').replace(/\/+$/, '');
-  const dec = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
-  let m = u.match(/^https?:\/\/(?:[^@/]+@)?dev\.azure\.com\/([^/]+)\/([^/]+)\/_git\/([^/]+?)(?:\.git)?$/i);
-  if (!m) m = u.match(/^(?:ssh:\/\/)?(?:[^@/]+@)?ssh\.dev\.azure\.com[:/]v3\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?$/i);
-  if (!m) m = u.match(/^https?:\/\/(?:[^@/]+@)?([^./]+)\.visualstudio\.com\/(?:DefaultCollection\/)?([^/]+)\/_git\/([^/]+?)(?:\.git)?$/i);
-  return m ? `${dec(m[1])}/${dec(m[2])}/${dec(m[3])}`.toLowerCase() : null;
+  let m = u.match(/^https?:\/\/(?:[^@/]+@)?dev\.azure\.com\/([^/]+)\/([^/]+)\/_git\/([^/?#]+?)(?:\.git)?$/i);
+  if (!m) m = u.match(/^(?:ssh:\/\/)?(?:[^@/]+@)?ssh\.dev\.azure\.com[:/]v3\/([^/]+)\/([^/]+)\/([^/?#]+?)(?:\.git)?$/i);
+  if (!m) m = u.match(/^https?:\/\/(?:[^@/]+@)?([^./]+)\.visualstudio\.com\/(?:DefaultCollection\/)?([^/]+)\/_git\/([^/?#]+?)(?:\.git)?$/i);
+  if (!m) return null;
+  try {
+    const parts = m.slice(1).map(decodeURIComponent);
+    return parts.every(part => part && !/[\/\\\u0000-\u001f\u007f]/.test(part)) ? parts : null;
+  } catch { return null; }
+}
+
+export function azureRepoId(url) {
+  return azureRepoParts(url)?.join('/').toLowerCase() ?? null;
 }
 
 function repoMatchesWith(idOf, originUrl, pr) {
@@ -253,11 +261,126 @@ function normalizeAzurePr(pr, n) {
   };
 }
 
+const azureId = (id) => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
+
+function azureRelease({ cwd, run, hostPlatform }) {
+  const options = { timeout: RELEASE_GH_OPTIONS.timeout, maxBuffer: BIG_BUFFER, env: { AZURE_EXTENSION_USE_DYNAMIC_INSTALL: 'no' } };
+  let bound;
+  const fail = (result, message) => ({ ...result, status: 1, stderr: message });
+  const json = (result, normalize) => {
+    if (result.error || result.status !== 0) return result;
+    try { return { ...result, stdout: JSON.stringify(normalize(JSON.parse(result.stdout))) }; }
+    catch (error) { return fail(result, error.message); }
+  };
+  const az = (args, extra) => ({ ...run(args, { ...options, ...extra }), args });
+  const repoView = () => {
+    if (bound) return { status: 0, stdout: JSON.stringify(bound), args: ['repos', 'show'] };
+    const origin = spawnSync('git', ['config', '--get', 'remote.origin.url'], { cwd, encoding: 'utf8' });
+    const parts = origin.status === 0 && azureRepoParts(origin.stdout);
+    if (!parts || !/^[\w-]+$/.test(parts[0]) || parts[0].startsWith('-')) {
+      return fail({ args: ['repos', 'show'] }, 'Origin does not identify an Azure Repos repository');
+    }
+    const [organization, project, name] = parts;
+    const orgUrl = `https://dev.azure.com/${organization}`;
+    const nameWithOwner = parts.join('/').toLowerCase();
+    const showArgs = ['repos', 'show', '--repository', name, '--project', project, '--org', orgUrl, '--detect', 'false', '--output', 'json'];
+    // Repositories List 7.1 permits an organization-only GET. Resolve names in
+    // JSON when Windows cannot safely transport them through az.cmd; later
+    // requests use only the bound UUIDs. Keep the shared shell gate unchanged.
+    const listNames = project.startsWith('-') || name.startsWith('-') || Boolean(azSpawnSpec(showArgs, hostPlatform).refused);
+    const lookup = listNames ? ['devops', 'invoke', '--area', 'git', '--resource', 'repositories',
+      '--org', orgUrl, '--api-version', '7.1', '--http-method', 'GET', '--output', 'json'] : showArgs;
+    return json(az(lookup), (response) => {
+      let repo = response;
+      if (listNames) {
+        if (!Array.isArray(response?.value)) throw new Error('Azure repository list is invalid');
+        // Azure can also advertise historical SSH aliases. The release
+        // verifies the effective Git transport separately from discovery.
+        const matches = response.value.filter((candidate) =>
+          [candidate?.project?.name, candidate?.name].every((part, i) => typeof part === 'string' && part.toLowerCase() === parts[i + 1].toLowerCase()) &&
+          [candidate.webUrl, candidate.remoteUrl].filter(Boolean).every(url => azureRepoId(url) === nameWithOwner));
+        if (matches.length !== 1) throw new Error('Origin does not identify a unique Azure Repos repository');
+        [repo] = matches;
+      }
+      const sameName = repo.webUrl ? azureRepoId(repo.webUrl) === nameWithOwner
+        : [repo.project?.name, repo.name].every((part, i) => typeof part === 'string' && part.toLowerCase() === parts[i + 1].toLowerCase());
+      if (!sameName || !azureId(repo.id) || !azureId(repo.project?.id)) throw new Error('Origin and Azure Repos repository disagree');
+      const webUrl = `${orgUrl}/${encodeURIComponent(project)}/_git/${encodeURIComponent(name)}`;
+      bound = { nameWithOwner, repositoryId: repo.id, projectId: repo.project.id, orgUrl, webUrl };
+      return bound;
+    });
+  };
+  const normalize = (pr) => {
+    const repository = pr?.repository;
+    if (!Number.isSafeInteger(pr?.pullRequestId) || pr.pullRequestId <= 0 || !AZ_STATE[pr.status] ||
+        !pr.sourceRefName?.startsWith('refs/heads/') || !pr.targetRefName?.startsWith('refs/heads/') ||
+        repository?.id !== bound.repositoryId || (repository.project?.id && repository.project.id !== bound.projectId) ||
+        (repository.webUrl && azureRepoId(repository.webUrl) !== bound.nameWithOwner)) {
+      throw new Error('Azure PR repository or identity is invalid');
+    }
+    return { ...normalizeAzurePr(pr, pr.pullRequestId), title: pr.title, body: pr.description ?? '',
+      url: `${bound.webUrl}/pullrequest/${pr.pullRequestId}`, headRepository: { nameWithOwner: bound.nameWithOwner } };
+  };
+  const scope = () => ['--org', bound.orgUrl, '--detect', 'false'];
+  const prList = ({ head, base, state }) => {
+    const pulls = [];
+    const seen = new Set();
+    const pageSize = 100;
+    const filter = head ? ['--source-branch', head] : ['--target-branch', base];
+    // A branch rejected by the Windows transport is filtered exactly in Node
+    // below; repository scope and the bounded pagination remain mandatory.
+    const branchArgs = azSpawnSpec(filter, hostPlatform).refused ? [] : filter;
+    for (let skip = 0; skip < 10000; skip += pageSize) {
+      const list = json(az(['repos', 'pr', 'list', '--repository', bound.repositoryId, '--project', bound.projectId, ...scope(),
+        '--status', state === 'open' ? 'active' : 'all', ...branchArgs,
+        '--top', String(pageSize), '--skip', String(skip), '--output', 'json']), (page) => page.map(normalize));
+      if (list.error || list.status !== 0) return list;
+      const page = JSON.parse(list.stdout);
+      for (const pr of page) {
+        if (seen.has(pr.number)) return fail(list, 'Azure PR list repeated a pull request during pagination');
+        seen.add(pr.number);
+        if (head ? pr.headRefName === head : pr.baseRefName === base) pulls.push(pr);
+      }
+      if (page.length < pageSize) return { ...list, stdout: JSON.stringify(pulls) };
+    }
+    return fail({ args: ['repos', 'pr', 'list'] }, 'Azure PR list exceeded the pagination limit');
+  };
+  const prView = ({ n }) => json(az(['repos', 'pr', 'show', '--id', String(n), ...scope(), '--output', 'json']), (pr) => {
+    const pull = normalize(pr);
+    if (pull.number !== n) throw new Error('Azure PR read did not return the requested pull request');
+    return pull;
+  });
+  const write = (method, n, payload) => {
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-azure-release-'));
+    try {
+      const input = 'request.json';
+      fs.writeFileSync(path.join(temporary, input), JSON.stringify(payload), { mode: 0o600 });
+      return az(['devops', 'invoke', '--area', 'git', '--resource', 'pullRequests', '--route-parameters',
+        `project=${bound.projectId}`, `repositoryId=${bound.repositoryId}`, ...(n ? [`pullRequestId=${n}`] : []),
+        '--org', bound.orgUrl, '--api-version', '7.1', '--http-method', method, '--in-file', input, '--output', 'json'], { cwd: temporary });
+    } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
+  };
+  return {
+    repoView, prList, prView,
+    prCreate({ base, head, title, bodyFile }) {
+      const result = write('POST', null, { sourceRefName: `refs/heads/${head}`, targetRefName: `refs/heads/${base}`, title, description: fs.readFileSync(bodyFile, 'utf8') });
+      const normalized = json(result, (pr) => normalize(pr).url);
+      if (!normalized.error && normalized.status === 0) normalized.stdout = JSON.parse(normalized.stdout);
+      return normalized;
+    },
+    prEdit({ n, bodyFile }) { return write('PATCH', n, { description: fs.readFileSync(bodyFile, 'utf8') }); },
+    prMerge({ n, head }) {
+      return write('PATCH', n, { status: 'completed', lastMergeSourceCommit: { commitId: head },
+        completionOptions: { mergeStrategy: 'squash', bypassPolicy: false, deleteSourceBranch: false } });
+    },
+  };
+}
+
 function azureAdapter({ cwd, runner, hostPlatform }) {
-  const run = (args, extra) => {
+  const run = (args, { env, ...extra } = {}) => {
     const spec = azSpawnSpec(args, hostPlatform);
     if (spec.refused) return { error: Object.assign(new Error(spec.detail), { code: spec.refused }), status: null, stdout: '' };
-    return (runner || spawnSync)(spec.cmd, spec.args, { cwd, encoding: 'utf8', env: spec.env, ...extra });
+    return (runner || spawnSync)(spec.cmd, spec.args, { cwd, encoding: 'utf8', env: env ? { ...process.env, ...spec.env, ...env } : spec.env, ...extra });
   };
   const az = (what, failed, args, extra) => {
     const res = run(args, extra);
@@ -267,6 +390,7 @@ function azureAdapter({ cwd, runner, hostPlatform }) {
   };
   return {
     platform: 'azure',
+    release: azureRelease({ cwd, run, hostPlatform }),
     refusalReason: refusalFor('az'),
     prView(n) {
       const r = az('az repos pr show', `az repos pr show ${n}`, ['repos', 'pr', 'show', '--id', String(n), '--detect', 'true', '--output', 'json'], { maxBuffer: BIG_BUFFER });

@@ -206,6 +206,8 @@ pairs:
     status: done
   - capability: local-project-control-dashboard
     status: done
+  - capability: release-azure-remote-finish
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

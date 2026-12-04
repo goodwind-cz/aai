@@ -1,10 +1,10 @@
-// aai-release.test.mjs - node:test cases for .aai/scripts/aai-release.mjs and the release group of the GitHub adapter
+// aai-release.test.mjs - node:test cases for .aai/scripts/aai-release.mjs and the release groups of the GitHub and Azure DevOps adapters
 // (docs/specs/SPEC-0282-spec-release-publish-on-node.md, TEST-3520 to TEST-3526 and TEST-3536; one case per drift DB-01..DB-18,
 // DB-10 and DB-19 live in tests/skills/release-cut.Tests.ps1).
 // Every case works in a fresh temp directory: recording fakes for the unit cases, scratch git repositories and the real
 // release-cut.mjs / release-finish.mjs for the integration cases, a stub gh (and az) first on PATH that logs its argv.
-// No case runs a real gh, pushes to a network remote, opens a PR, tags or publishes, and none reads or writes the
-// repository's own CHANGELOG.md.
+// Hosting calls are stubbed. All pushes and tags stay in temporary local remotes, and no case reads or writes
+// the repository's own CHANGELOG.md.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -372,19 +372,18 @@ test('TEST-3523 a repository without CHANGELOG.md refuses with exit 11 and the r
 
 // ---- TEST-3524: the platform block of the plan ---------------------------------------------------------
 const BLOCK = '- would block (publish path): ';
-test('TEST-3524 DB-15 a plan on a non-GitHub platform blocks by name and calls neither gh nor az', () => {
+test('TEST-3524 DB-15 a plan on an unsupported platform blocks by name and calls neither gh nor az', () => {
   const { bin, log } = stubBin();
   const bare = path.join(scratch('bare'), 'origin.git');
   git(scratch('x'), 'init', '-q', '--bare', '-b', 'main', bare);
   const cases = [
-    [fixture({ origin: 'https://dev.azure.com/org/proj/_git/repo' }), 'sh', 'azure', '--no-remote'],
     [fixture({ origin: bare, record: 'none' }), 'ps1', 'none', '-NoRemote'],
     [fixture({ origin: bare, record: 'unknown' }), 'sh', 'unknown', '--no-remote'],
   ];
   for (const [dir, launcher, platform, nr] of cases) {
     const r = cli(['--launcher', launcher, '--dry-run', '--version', 'v9'], { cwd: dir, bin });
     assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-    assert.ok(lines(r.stdout).includes(`${BLOCK}the remote release finish runs on GitHub only (platform ${platform}); cut locally with ${nr}`), r.stdout);
+    assert.ok(lines(r.stdout).includes(`${BLOCK}the remote release finish runs on GitHub and Azure DevOps (platform ${platform}); cut locally with ${nr}`), r.stdout);
     const skipped = cli(['--launcher', launcher, '--dry-run', '--no-remote', '--version', 'v9'], { cwd: dir, bin });
     assert.equal(skipped.stdout.includes('would block (publish path)'), false, 'the skip flag leaves no block');
   }
@@ -479,9 +478,9 @@ test('TEST-3525 checksRunner spawns gh with 32 MiB and the 60 second timeout of 
   assert.equal(res.status, 0);
 });
 
-test('TEST-3525 the azure, unknown and none adapters have no release group', () => {
-  for (const p of ['azure', 'unknown', 'none']) assert.equal(A.createAdapter(p, { cwd: '/w' }).release, undefined, p);
-  assert.ok(A.createAdapter('github', { cwd: '/w' }).release);
+test('TEST-3525 release groups exist only for GitHub and Azure DevOps', () => {
+  for (const p of ['unknown', 'none']) assert.equal(A.createAdapter(p, { cwd: '/w' }).release, undefined, p);
+  for (const p of ['github', 'azure']) assert.ok(A.createAdapter(p, { cwd: '/w' }).release, p);
 });
 
 // ---- TEST-3526: release-finish on the adapter ----------------------------------------------------------
@@ -500,9 +499,9 @@ function finishRefusal(origin, record) {
   assert.equal(snapshot(dir), before, 'refs and tree unchanged');
   return lines(r.stderr);
 }
-test('TEST-3526 DB-17 a remote confirm on a non-GitHub platform refuses release-platform before any host call, journal or ref change', () => {
-  const err = finishRefusal('https://dev.azure.com/org/proj/_git/repo', '');
-  assert.equal(err[0], 'REFUSED: release-platform — the remote release finish runs on GitHub only (platform azure); cut locally with --no-remote and open the release PR on your host');
+test('TEST-3526 DB-17 a remote confirm on an unsupported platform refuses release-platform before any host call, journal or ref change', () => {
+  const err = finishRefusal('https://unsupported.example.invalid/org/repo', 'unknown');
+  assert.equal(err[0], 'REFUSED: release-platform — the remote release finish runs on GitHub and Azure DevOps (platform unknown); cut locally with --no-remote and open the release PR on your host');
   assert.ok(err.some((l) => l.startsWith('Resume: node ')), err.join('\n'));
 });
 
@@ -625,9 +624,9 @@ test('TEST-3538 DB-20 an unrecorded repository with no origin resolves to platfo
   const dir = fixture();
   const r = cli(['--launcher', 'sh', '--dry-run', '--version', 'v9'], { cwd: dir, bin });
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-  assert.ok(lines(r.stdout).includes(`${BLOCK}the remote release finish runs on GitHub only (platform none); cut locally with --no-remote`), r.stdout);
+  assert.ok(lines(r.stdout).includes(`${BLOCK}the remote release finish runs on GitHub and Azure DevOps (platform none); cut locally with --no-remote`), r.stdout);
   const err = finishRefusal('', '');
-  assert.equal(err[0], 'REFUSED: release-platform — the remote release finish runs on GitHub only (platform none); cut locally with --no-remote and open the release PR on your host');
+  assert.equal(err[0], 'REFUSED: release-platform — the remote release finish runs on GitHub and Azure DevOps (platform none); cut locally with --no-remote and open the release PR on your host');
   assert.equal(log('gh') + log('az'), '', 'no host call');
 });
 
@@ -937,3 +936,417 @@ for (const [sig, exit] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGKILL', 20]]) 
     assert.equal(git(dir, 'worktree', 'list').trim().split('\n').length, 1, 'git worktree list shows only the main tree');
   });
 }
+// Azure API boundary fixture. The `az` process simulates PR state and policy;
+// the release branch, merge tree, submodule objects and tags use real Git repos.
+const AZ_ORG = 'https://dev.azure.com/org';
+const AZ_REPO = `${AZ_ORG}/proj/_git/repo`;
+const AZ_PROJECT_ID = '8d43e86a-37ab-456e-a18b-5157818f9cbc';
+const AZ_REPO_ID = '7c0e8ba6-1c35-4987-b6a4-9084b6379fb7';
+const AZ_BRANCH = 'refs/heads/chore/release-v9';
+const AZ_TAG = 'refs/tags/v9';
+
+function azureTransport() {
+  const args = process.argv.slice(2);
+  const value = (flag) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+  const stateFile = process.env.AAI_TEST_AZ_STATE;
+  const origin = process.env.AAI_TEST_AZ_BARE;
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  const bodyFile = value('--in-file');
+  const body = bodyFile ? JSON.parse(fs.readFileSync(bodyFile, 'utf8')) : null;
+  state.calls.push({ args, body });
+  const save = () => fs.writeFileSync(stateFile, JSON.stringify(state));
+  const respond = (data) => { save(); console.log(JSON.stringify(data)); };
+  const fail = (message) => { save(); throw new Error(message); };
+  if (value('--org') !== AZ_ORG) fail('Azure org did not match the fixture');
+  const gitBare = (...argv) => git(origin, ...argv).trim();
+  const repo = { id: AZ_REPO_ID, project: { id: AZ_PROJECT_ID, name: 'proj' }, name: 'repo', webUrl: AZ_REPO, remoteUrl: AZ_REPO };
+  const fixturePr = (id, fields = {}) => ({
+    pullRequestId: id, title: 'chore(release): v9', description: '',
+    repository: { id: repo.id, project: repo.project }, sourceRefName: AZ_BRANCH, targetRefName: 'refs/heads/main',
+    isDraft: false, status: 'active', mergeStatus: 'succeeded', ...fields,
+  });
+  const [service, command, subcommand] = args;
+  if (service === 'repos' && command === 'show') {
+    if (value('--repository') !== 'repo' || value('--project') !== 'proj') fail('Repository lookup was not scoped');
+    respond(repo);
+    return;
+  }
+  if (service === 'repos' && command === 'pr') {
+    if (subcommand === 'list') {
+      if (value('--repository') !== AZ_REPO_ID || value('--project') !== AZ_PROJECT_ID) fail('PR list was not scoped');
+      const target = value('--target-branch');
+      if (target) { respond([]); return; }
+      if (![AZ_BRANCH, AZ_BRANCH.replace('refs/heads/', '')].includes(value('--source-branch'))) fail('PR list was not limited to the release branch');
+      const skip = Number(value('--skip') ?? 0);
+      if (state.mode === 'duplicate') {
+        const rows = skip === 0 ? Array.from({ length: Number(value('--top')) }, (_, index) => fixturePr(index + 10)) : [fixturePr(1)];
+        respond(rows);
+        return;
+      }
+      respond(state.pr?.lastMergeSourceCommit ? [state.pr] : []);
+      return;
+    }
+    if (subcommand === 'show') {
+      if (value('--id') !== '1' || !state.pr) fail('PR lookup was not bound to the fixture');
+      const view = { ...state.pr };
+      if (state.mode === 'delayed' && !state.pr.lastMergeSourceCommit) {
+        state.pr.lastMergeSourceCommit = { commitId: gitBare('rev-parse', AZ_BRANCH) };
+      }
+      respond(view);
+      return;
+    }
+  }
+  if (service !== 'devops' || command !== 'invoke' || value('--area') !== 'git' || value('--resource').toLowerCase() !== 'pullrequests') fail('Unknown Azure operation');
+  if (!args.includes(`project=${AZ_PROJECT_ID}`) || !args.includes(`repositoryId=${AZ_REPO_ID}`)) fail('Azure mutation not scoped to the fixture');
+  if (value('--http-method') === 'POST') {
+    if (state.pr) fail('Duplicate release PR');
+    if (body.sourceRefName !== AZ_BRANCH || body.targetRefName !== 'refs/heads/main') fail('Wrong release refs');
+    const source = state.mode === 'head' ? '1'.repeat(40) : gitBare('rev-parse', AZ_BRANCH);
+    state.pr = fixturePr(1, {
+      title: body.title, description: body.description,
+      lastMergeSourceCommit: state.mode === 'delayed' ? null : { commitId: source },
+    });
+    respond(state.pr);
+    return;
+  }
+  if (value('--http-method') !== 'PATCH' || !args.includes('pullRequestId=1') || !state.pr) fail('PR update was not bound to the fixture');
+  if (body.status === 'completed') {
+    const source = gitBare('rev-parse', AZ_BRANCH);
+    const target = gitBare('rev-parse', 'refs/heads/main');
+    if (state.mode === 'policy') fail('Branch policy denied completion');
+    if (body.lastMergeSourceCommit?.commitId !== source || body.lastMergeSourceCommit.commitId !== state.pr.lastMergeSourceCommit.commitId) fail('Source-head precondition was not met');
+    const options = body.completionOptions;
+    if (options.mergeStrategy !== 'squash' || options.bypassPolicy !== false || options.deleteSourceBranch !== false) fail('Release completion requires squash, branch policies and journal-owned cleanup');
+    const merged = gitBare('commit-tree', `${source}^{tree}`, '-p', target, '-m', `Merged PR ${state.pr.pullRequestId}: ${state.pr.title}`);
+    gitBare('update-ref', 'refs/heads/main', merged, target);
+    state.pr.status = 'completed';
+    state.pr.lastMergeCommit = { commitId: state.mode === 'wrong-merge' ? target : merged };
+    state.pr.lastMergeTargetCommit = { commitId: target };
+  } else {
+    state.pr.description = body.description;
+  }
+  respond(state.pr);
+}
+
+function makeAzureFixture(mode = 'clean') {
+  const dir = fixture({ origin: AZ_REPO, record: 'azure' });
+  const server = scratch('azure-server');
+  const bare = path.join(server, 'repo');
+  git(server, 'init', '-q', '--bare', '-b', 'main', bare);
+  git(bare, 'config', 'user.email', 'fixture@example.invalid');
+  git(bare, 'config', 'user.name', 'fixture');
+  git(bare, 'config', 'commit.gpgsign', 'false');
+  const { bin, log } = stubBin();
+  const stateFile = path.join(bin, 'state.json');
+  fs.writeFileSync(stateFile, JSON.stringify({ mode, calls: [] }));
+  // Reuse the same Git helper in the transport subprocess so every operation
+  // remains an argv call, including paths containing spaces.
+  const vars = { AZ_ORG, AZ_REPO, AZ_PROJECT_ID, AZ_REPO_ID, AZ_BRANCH };
+  fs.writeFileSync(path.join(bin, 'az.mjs'), `import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+const { ${Object.keys(vars).join(', ')} } = ${JSON.stringify(vars)};
+const git = ${git.toString()};
+(${azureTransport.toString()})();
+`);
+  fs.writeFileSync(path.join(bin, 'az'), `#!/bin/sh
+exec "${process.execPath}" "\${0%/*}/az.mjs" "$@"
+`, { mode: 0o755 });
+  // Redirect only transport commands. Identity checks see Git's real effective
+  // endpoints, including explicit insteadOf and pushurl negative probes.
+  const realGit = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+  assert.ok(path.isAbsolute(realGit), 'fixture requires the real Git executable');
+  fs.writeFileSync(path.join(bin, 'git.mjs'), `import { spawnSync } from 'node:child_process';
+const args = process.argv.slice(2);
+const transport = args.some(a => ['fetch', 'ls-remote', 'push'].includes(a));
+const config = transport ? ['-c', ${JSON.stringify(`url.file://${server}/.insteadOf=${AZ_ORG}/proj/_git/`)}, '-c', 'protocol.file.allow=always'] : [];
+const result = spawnSync(${JSON.stringify(realGit)}, [...config, ...args], { stdio: 'inherit' });
+process.exit(result.status ?? 1);
+`);
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh
+exec "${process.execPath}" "\${0%/*}/git.mjs" "$@"
+`, { mode: 0o755 });
+  const invoke = (mode = ['--confirm'], extra = {}) => cli(['--launcher', 'sh', '--version', 'v9', ...mode], {
+    cwd: dir,
+    bin,
+    env: {
+      AAI_TEST_AZ_STATE: stateFile,
+      AAI_TEST_AZ_BARE: bare,
+      AAI_RELEASE_TEST_STOP_AFTER: '',
+      AAI_RELEASE_WAIT_SECONDS: '0',
+      AAI_RELEASE_POLL_SECONDS: '0',
+      GIT_TERMINAL_PROMPT: '0',
+      ...extra,
+    },
+  });
+  const publishBase = () => {
+    git(dir, 'push', '-q', bare, 'main');
+    git(dir, 'fetch', '-q', bare, 'main:refs/remotes/origin/main');
+    git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  };
+  const state = () => JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  const refs = () => git(bare, 'show-ref', '--head', '--dereference');
+  const assertNoTag = () => assert.ok(!refs().includes(AZ_TAG), refs());
+  return { dir, server, bare, log, invoke, publishBase, state, refs, assertNoTag };
+}
+
+function moduleCommit(f, name, { publish = true } = {}) {
+  const repo = path.join(scratch(`pin-${name}`), name);
+  initRepo(repo);
+  fs.writeFileSync(path.join(repo, 'README.md'), `${name}\n`);
+  commitAll(repo, 'chore: base');
+  const bare = path.join(f.server, name);
+  git(f.server, 'init', '-q', '--bare', '-b', 'main', bare);
+  if (publish) git(repo, 'push', '-q', bare, 'main');
+  return { repo, bare, pin: git(repo, 'rev-parse', 'HEAD').trim() };
+}
+
+function addPin(repo, location, url, pin) {
+  if (url) {
+    git(repo, 'config', '--file', '.gitmodules', `submodule.${location}.path`, location);
+    git(repo, 'config', '--file', '.gitmodules', `submodule.${location}.url`, url);
+    git(repo, 'add', '.gitmodules');
+  }
+  git(repo, 'update-index', '--add', '--cacheinfo', '160000', pin, location);
+  git(repo, 'commit', '-q', '-m', 'chore: record fixture pins', '-m', 'no-notes: fixture only');
+}
+
+const completions = (f) => f.state().calls.filter(({ body }) => body?.status === 'completed');
+const creations = (f) => f.state().calls.filter(({ args }) => args.includes('POST'));
+const finishText = ({ stdout, stderr }) => stdout + stderr;
+
+function assertAzureTag(f) {
+  const pr = f.state().pr;
+  const sha = pr.lastMergeCommit.commitId;
+  assert.equal(git(f.bare, 'cat-file', '-t', AZ_TAG).trim(), 'tag');
+  assert.equal(git(f.bare, 'rev-parse', `${AZ_TAG}^{}`).trim(), sha);
+  assert.notEqual(sha, pr.lastMergeSourceCommit.commitId, 'merge was a true squash onto the base');
+  assert.match(git(f.bare, 'for-each-ref', '--format=%(contents)', AZ_TAG), /## \[v9\] — feat: thing/);
+  assert.equal(f.log('gh'), '', 'Azure release never uses gh');
+}
+
+test('TEST-5401 Azure dry-run describes the Git-tag path with no writes', () => {
+  const f = makeAzureFixture();
+  f.publishBase();
+  const before = snapshot(f.dir);
+  const refs = f.refs();
+  const result = f.invoke(['--dry-run', '--confirm']);
+  assert.equal(result.status, 0, finishText(result));
+  assert.match(result.stdout, /Azure DevOps/i);
+  assert.match(result.stdout, /(?:annotated Git tag|push.*tag)/i);
+  assert.doesNotMatch(result.stdout, /would block \(publish path\)|CI will tag/);
+  assert.equal(f.log('gh'), '');
+  assert.deepEqual(creations(f), []);
+  assert.deepEqual(completions(f), []);
+  assert.equal(snapshot(f.dir), before);
+  assert.equal(f.refs(), refs);
+  assert.equal(fs.existsSync(path.join(f.dir, '.git/aai/releases')), false);
+});
+
+test('TEST-5402 Azure release requests exact-head squash completion without policy bypass', () => {
+  const f = makeAzureFixture();
+  f.publishBase();
+  const result = f.invoke();
+  assert.equal(result.status, 0, finishText(result));
+  assert.equal(creations(f).length, 1);
+  assert.equal(completions(f).length, 1);
+  assert.deepEqual(completions(f)[0].body.lastMergeSourceCommit, f.state().pr.lastMergeSourceCommit);
+  assertAzureTag(f);
+  for (const mode of ['head', 'policy', 'duplicate', 'wrong-merge']) {
+    const denied = makeAzureFixture(mode);
+    denied.publishBase();
+    const rejected = denied.invoke();
+    assert.notEqual(rejected.status, 0, `${mode}: ${finishText(rejected)}`);
+    denied.assertNoTag();
+    assert.equal(completions(denied).length, ['policy', 'wrong-merge'].includes(mode) ? 1 : 0, mode);
+    if (mode === 'policy') assert.match(finishText(rejected), /merge-policy/i);
+    if (mode === 'wrong-merge') assert.match(finishText(rejected), /merge-identity/i);
+    if (mode === 'duplicate') {
+      assert.equal(creations(denied).length, 0);
+      const skips = denied.state().calls.filter(({ args }) => args.includes('--skip')).map(({ args }) => args[args.indexOf('--skip') + 1]);
+      assert.deepEqual(skips, ['0', '100']);
+    }
+  }
+  const delayed = makeAzureFixture('delayed');
+  delayed.publishBase();
+  const pending = delayed.invoke();
+  assert.notEqual(pending.status, 0, finishText(pending));
+  assert.match(pending.stderr, /PENDING: pr-head/);
+  delayed.assertNoTag();
+  const resumed = delayed.invoke();
+  assert.equal(resumed.status, 0, finishText(resumed));
+  assert.equal(creations(delayed).length, 1, 'a PR hidden from list after creation was not duplicated');
+  assertAzureTag(delayed);
+
+  const rewritten = makeAzureFixture();
+  rewritten.publishBase();
+  const unrelated = path.join(rewritten.server, 'unrelated');
+  git(rewritten.server, 'init', '-q', '--bare', '-b', 'main', unrelated);
+  git(rewritten.dir, 'push', '-q', unrelated, 'main');
+  git(rewritten.dir, 'config', `url.file://${unrelated}.insteadOf`, AZ_REPO);
+  const effectiveFetch = git(rewritten.dir, 'remote', 'get-url', 'origin').trim();
+  assert.equal(effectiveFetch, `file://${unrelated}`);
+  assert.equal(git(rewritten.dir, 'remote', 'get-url', '--push', 'origin').trim(), effectiveFetch);
+  const checkoutBefore = snapshot(rewritten.dir);
+  const intendedBefore = rewritten.refs();
+  const unrelatedBefore = git(unrelated, 'show-ref', '--head', '--dereference');
+  const refusedRewrite = rewritten.invoke();
+  assert.notEqual(refusedRewrite.status, 0, finishText(refusedRewrite));
+  assert.match(refusedRewrite.stderr, /REFUSED: identity.*one origin fetch URL and push URL/);
+  assert.equal(snapshot(rewritten.dir), checkoutBefore, 'no local branch or tag mutation');
+  assert.equal(rewritten.refs(), intendedBefore);
+  assert.equal(git(unrelated, 'show-ref', '--head', '--dereference'), unrelatedBefore, 'no unintended branch or tag publication');
+  assert.equal(rewritten.state().calls.some(({ args }) => args.includes('pr') || args.includes('invoke')), false, 'identity refusal precedes hosted mutation');
+
+  const divergent = makeAzureFixture();
+  divergent.publishBase();
+  const other = path.join(divergent.server, 'other');
+  git(divergent.server, 'init', '-q', '--bare', '-b', 'main', other);
+  git(divergent.dir, 'remote', 'set-url', '--push', 'origin', other);
+  const before = divergent.refs();
+  const resultWithPushUrl = divergent.invoke();
+  assert.notEqual(resultWithPushUrl.status, 0, finishText(resultWithPushUrl));
+  assert.match(resultWithPushUrl.stderr, /REFUSED: identity.*one origin fetch URL and push URL/);
+  assert.equal(divergent.refs(), before);
+  assert.equal(git(other, 'for-each-ref', '--format=%(refname)'), '');
+  assert.equal(divergent.state().calls.some(({ args }) => args.includes('pr') || args.includes('invoke')), false);
+});
+
+test('TEST-5403 Azure checks a relative submodule URL against the release tree before publishing', () => {
+  const f = makeAzureFixture();
+  const sub = moduleCommit(f, 'module');
+  addPin(f.dir, 'vendor/module', '../module', sub.pin);
+  f.publishBase();
+  // Dirty caller configuration does not influence the immutable gate.
+  git(f.dir, 'config', '--file', '.gitmodules', 'submodule.vendor/module.url', '../caller-only');
+  const result = f.invoke();
+  assert.equal(result.status, 0, finishText(result));
+  assertAzureTag(f);
+  assert.equal(git(f.dir, 'config', '--file', '.gitmodules', 'submodule.vendor/module.url').trim(), '../caller-only');
+});
+
+test('TEST-5404 an unavailable or unconfigured pin, including a nested pin, leaves the Azure tag absent', () => {
+  for (const mode of ['unpublished', 'unconfigured', 'nested']) {
+    const f = makeAzureFixture();
+    const sub = moduleCommit(f, 'module', { publish: mode === 'unconfigured' });
+    let missing = sub.pin;
+    if (mode === 'nested') {
+      const nested = moduleCommit(f, 'nested', { publish: false });
+      missing = nested.pin;
+      addPin(sub.repo, 'child', '../nested', missing);
+      git(sub.repo, 'push', '-q', sub.bare, 'main');
+      sub.pin = git(sub.repo, 'rev-parse', 'HEAD').trim();
+    }
+    addPin(f.dir, 'vendor/module', mode === 'unconfigured' ? null : '../module', sub.pin);
+    f.publishBase();
+    const result = f.invoke();
+    assert.notEqual(result.status, 0, `${mode}: ${finishText(result)}`);
+    assert.ok(finishText(result).includes(mode === 'nested' ? 'child' : 'vendor/module'), finishText(result));
+    assert.ok(finishText(result).includes(missing), finishText(result));
+    f.assertNoTag();
+    assert.equal(git(f.dir, 'tag', '--list', 'v9'), '', 'a missing pin also prevents local tag creation');
+  }
+});
+
+test('TEST-5405 Azure resumes after merge or tag publication and preserves conflicting tags', () => {
+  for (const [stop, conflict] of [['merged', null], ['merged', 'commit'], ['merged', 'notes'], ['verified', null]]) {
+    const f = makeAzureFixture();
+    f.publishBase();
+    const interrupted = f.invoke(['--confirm'], { AAI_RELEASE_TEST_STOP_AFTER: stop });
+    assert.notEqual(interrupted.status, 0, finishText(interrupted));
+    assert.ok(interrupted.stderr.includes(`Test interruption after ${stop}`), finishText(interrupted));
+    const tagBefore = stop === 'verified' ? git(f.bare, 'rev-parse', AZ_TAG).trim() : null;
+    if (tagBefore) assertAzureTag(f);
+    else f.assertNoTag();
+    const nonRelease = git(f.dir, 'rev-parse', 'HEAD').trim();
+    const target = conflict === 'notes' ? f.state().pr.lastMergeCommit.commitId : nonRelease;
+    if (conflict) git(f.bare, 'tag', '-a', 'v9', '-m', 'different release', target);
+    const conflictingTag = conflict ? git(f.bare, 'rev-parse', AZ_TAG).trim() : null;
+    const resumed = f.invoke();
+    if (conflict) {
+      assert.notEqual(resumed.status, 0, finishText(resumed));
+      assert.match(finishText(resumed), /tag-mismatch/i);
+      assert.equal(git(f.bare, 'rev-parse', AZ_TAG).trim(), conflictingTag);
+    } else {
+      assert.equal(resumed.status, 0, finishText(resumed));
+      assertAzureTag(f);
+      if (tagBefore) assert.equal(git(f.bare, 'rev-parse', AZ_TAG).trim(), tagBefore);
+    }
+    assert.equal(creations(f).length, 1);
+    assert.equal(completions(f).length, 1);
+  }
+});
+
+// B-02: exercise the release adapter's Windows launcher, without a Windows host.
+function windowsAzureRelease({ project = 'My Project', name = 'répo space', repositories } = {}) {
+  const webUrl = `https://dev.azure.com/acme/${encodeURIComponent(project)}/_git/${encodeURIComponent(name)}`;
+  const cwd = fixture({ origin: webUrl });
+  const repository = { id: '11111111-1111-1111-1111-111111111111', name, webUrl, remoteUrl: webUrl,
+    sshUrl: `acme@vs-ssh.visualstudio.com:v3/acme/${encodeURIComponent(project)}/${encodeURIComponent(name)}`,
+    project: { id: '22222222-2222-2222-2222-222222222222', name: project } };
+  const calls = [];
+  let page = () => [];
+  const release = A.createAdapter('azure', { cwd, hostPlatform: 'win32', runner(cmd, argv, options) {
+    assert.equal(cmd, process.env.ComSpec || 'cmd.exe');
+    assert.deepEqual(argv.slice(0, 4), ['/d', '/s', '/c', 'az']);
+    const args = argv.slice(4);
+    assert.equal(A.azSpawnSpec(args, 'win32').refused, undefined);
+    assert.equal(options.env.NoDefaultCurrentDirectoryInExePath, '1');
+    assert.equal(options.env.AZURE_EXTENSION_USE_DYNAMIC_INSTALL, 'no');
+    calls.push(args);
+    let value;
+    if (args[0] === 'devops') {
+      assert.deepEqual(args, ['devops', 'invoke', '--area', 'git', '--resource', 'repositories',
+        '--org', 'https://dev.azure.com/acme', '--api-version', '7.1', '--http-method', 'GET', '--output', 'json']);
+      value = { value: repositories ? repositories(repository) : [
+        { ...repository, name: 'other', webUrl: webUrl + '-other' }, repository] };
+    } else if (args[1] === 'show') value = repository;
+    else {
+      assert.equal(args[args.indexOf('--repository') + 1], repository.id);
+      assert.equal(args[args.indexOf('--project') + 1], repository.project.id);
+      value = page(args);
+    }
+    return { status: 0, stdout: JSON.stringify(value) };
+  } }).release;
+  return { release, repository, calls, setPage: (fn) => { page = fn; } };
+}
+
+test('B-02 TEST-5402 Windows Azure release resolves spaces and Unicode to one origin-bound UUID pair', () => {
+  for (const names of [{}, { project: 'Projekt č', name: 'repo' }, { project: 'Project', name: 'Repo space' },
+    { project: '-Project', name: 'repo' }, { project: 'Project', name: '-Repo' }]) {
+    const f = windowsAzureRelease(names);
+    const result = f.release.repoView();
+    assert.equal(result.status, 0, result.stderr || result.error?.message);
+    assert.equal(JSON.parse(result.stdout).repositoryId, f.repository.id);
+    assert.equal(f.calls[0][0], 'devops');
+    assert.equal(f.release.repoView().status, 0);
+    assert.equal(f.calls.length, 1, 'cached binding must retain the resolved UUID pair');
+  }
+  for (const repositories of [() => [], (r) => [r, { ...r, id: '33333333-3333-3333-3333-333333333333' }],
+    (r) => [{ ...r, id: 'invalid' }], (r) => [{ ...r, webUrl: 'https://dev.azure.com/other/My%20Project/_git/repo' }]]) {
+    const f = windowsAzureRelease({ repositories });
+    assert.equal(f.release.repoView().status, 1, 'absent, ambiguous or invalid identities must fail closed');
+    assert.equal(f.calls.length, 1);
+  }
+});
+
+test('B-02 TEST-5402 Windows Azure release plus-sign lookup and cleanup retain exact paginated branch filtering', () => {
+  const f = windowsAzureRelease({ project: 'Project', name: 'repo' });
+  assert.equal(f.release.repoView().status, 0);
+  const pull = (n, head, base) => ({ pullRequestId: n, status: 'active', repository: f.repository,
+    sourceRefName: `refs/heads/${head}`, targetRefName: `refs/heads/${base}` });
+  for (const query of [{ head: 'chore/release-v9+patch' }, { base: 'release+support' }]) {
+    const filterFlag = query.head ? '--source-branch' : '--target-branch';
+    f.setPage((args) => {
+      assert.equal(args.includes(filterFlag), false, 'unsafe branch must stay outside CLI argv');
+      const skip = Number(args[args.indexOf('--skip') + 1]);
+      return skip === 0 ? Array.from({ length: 100 }, (_, i) => pull(i + 1, 'other', 'main'))
+        : [pull(101, query.head || 'dependent', query.base || 'main'), pull(102, 'unrelated', 'unrelated')];
+    });
+    const result = f.release.prList({ ...query, state: 'open' });
+    assert.equal(result.status, 0, result.stderr || result.error?.message);
+    assert.deepEqual(JSON.parse(result.stdout).map((pr) => pr.number), [101]);
+  }
+  f.setPage(() => [pull(1, 'safe/branch', 'main')]);
+  assert.equal(f.release.prList({ head: 'safe/branch', state: 'open' }).status, 0);
+  assert.equal(f.calls.at(-1).includes('--source-branch'), true, 'safe filters should stay server-side');
+});

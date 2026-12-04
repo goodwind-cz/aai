@@ -119,14 +119,15 @@ export function resolveVersion({ version, env, now }) {
 const nrFlag = (launcher) => FLAG_NAMES[launcher === 'ps1' ? 'ps1' : 'sh'].nr;
 
 // platformBlock: the reason the plan's publish path is blocked, or '' (DB-15, DB-16 and the two GitHub reasons).
-export function platformBlock({ root, noRemote, launcher = 'sh', deps }) {
+export function platformBlock({ root, noRemote, launcher = 'sh', deps, platform }) {
   if (noRemote) return '';
-  const { resolved, adapter } = deps.adapter(root);
+  const { resolved, adapter } = platform ?? deps.adapter(root);
   if (resolved.mismatch) {
     return `platform record does not match the remote (recorded=${resolved.recorded}, detected=${resolved.detected}); re-record: node .aai/scripts/platform.mjs record --force`;
   }
+  if (resolved.platform === 'azure') return '';
   if (resolved.platform !== 'github') {
-    return `the remote release finish runs on GitHub only (platform ${resolved.platform}); cut locally with ${nrFlag(launcher)}`;
+    return `the remote release finish runs on GitHub and Azure DevOps (platform ${resolved.platform}); cut locally with ${nrFlag(launcher)}`;
   }
   const auth = adapter.authStatus();
   if (auth === 'cli_missing') return 'gh CLI not found on PATH';
@@ -258,8 +259,10 @@ export async function run(argv, deps) {
     const args = ['plan', '--root', root, '--version', version, '--target-branch', target, '--launcher', o.launcher];
     if (o.noRemote) args.push('--no-remote');
     else {
-      const block = platformBlock({ root, noRemote: false, launcher: o.launcher, deps });
+      const platform = deps.adapter(root);
+      const block = platformBlock({ root, noRemote: false, launcher: o.launcher, deps, platform });
       if (block) args.push('--gh-block', block);
+      else if (platform.resolved.platform === 'azure') args.push('--platform', 'azure');
     }
     return deps.cut(args);
   }

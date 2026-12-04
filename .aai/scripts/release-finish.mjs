@@ -3,7 +3,8 @@
 // remote facts are re-read on every resume. No general PR merge authorization.
 import fs from 'node:fs';
 import {readCurrentChecks} from './lib/github-checks.mjs';
-import {resolvePlatform,createAdapter} from './lib/platform-adapter.mjs';
+import {resolvePlatform,createAdapter,azureRepoId} from './lib/platform-adapter.mjs';
+import {verifySubmodulePins} from './lib/release-submodule-pins.mjs';
 import {rollup as rollRelease} from './lib/release-rollup.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -57,17 +58,27 @@ function command(exe,args,cwd=root,allowFailure=false,timeout=60000,env={}) {
 function git(...args){return command('git',args).stdout.trim();}
 // Exact bytes (no trim): a release payload must keep the file's own BOM, line endings and EOF state.
 function blob(spec){return command('git',['cat-file','blob',spec]).stdout;}
-// Every host call goes through the release group of the platform adapter (host); a non-GitHub platform refuses before any call.
-let host=null;
+// Every host call goes through the release group of the platform adapter.
+let host=null,platform='github';
+const isAzure=()=>platform==='azure';
 function resolveHost(){
  const rp=resolvePlatform({repoRoot:root});
  if(rp.mismatch||rp.platform===null)refuse('platform-mismatch',`recorded=${rp.recorded} detected=${rp.detected}; re-record: node .aai/scripts/platform.mjs record --force`);
  const adapter=createAdapter(rp.platform,{cwd:root});
- if(!adapter.release)refuse('release-platform',`the remote release finish runs on GitHub only (platform ${rp.platform}); cut locally with --no-remote and open the release PR on your host`);
- host=adapter.release;
+ if(!adapter.release)refuse('release-platform',`the remote release finish runs on GitHub and Azure DevOps (platform ${rp.platform}); cut locally with --no-remote and open the release PR on your host`);
+ host=adapter.release;platform=rp.platform;
 }
-function hostText(r){if(r.error||r.status!==0)refuse('github-command',`gh ${r.args.join(' ')}: ${r.error?.message||r.stderr?.trim()||`exit ${r.status}`}`);return r.stdout.trim();}
-function hostJson(r){const s=hostText(r);try{return JSON.parse(s);}catch{refuse('github-data',`Invalid JSON for gh ${r.args.join(' ')}`);}}
+function hostText(r){
+ if(r.error||r.status!==0){
+  if(isAzure())refuse('azure-command',`az ${r.args.slice(0,3).join(' ')} did not succeed; check the Azure DevOps CLI extension and repository access`);
+  refuse('github-command',`gh ${r.args.join(' ')}: ${r.error?.message||r.stderr?.trim()||`exit ${r.status}`}`);
+ }
+ return r.stdout.trim();
+}
+function hostJson(r){const s=hostText(r);try{return JSON.parse(s);}catch{
+ if(isAzure())refuse('azure-data','Azure CLI returned invalid JSON');
+ refuse('github-data',`Invalid JSON for gh ${r.args.join(' ')}`);
+}}
 function sha(value,name){if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value||''))refuse('empty-sha',`${name} did not return a full SHA`);return value;}
 function privateFile(write){const prior=process.umask(0o077);try{return write();}finally{process.umask(prior);}}
 function atomicSave(){privateFile(()=>atomicWrite(journal,JSON.stringify(record,null,2)+'\n'));}
@@ -82,6 +93,7 @@ function journalShape(value){
  /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value.baseHead)&&
  [value.head,value.merge].every(v=>v===null||/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(v||''))&&
  (value.pr===null||Number.isSafeInteger(value.pr)&&value.pr>0)&&
+ (value.repositoryId===undefined||typeof value.repositoryId==='string'&&/^[a-f0-9-]{36}$/i.test(value.repositoryId))&&
  (value.superseded===undefined||Array.isArray(value.superseded)&&value.superseded.every(fullSha))&&
  (value.recut===undefined||value.recut===null||recutShape(value.recut))&&(value.recuts===undefined||Array.isArray(value.recuts)&&value.recuts.every(recutsShape))&&
  ['initialized','recut','worktree','payload','prepared','pushed','pr','merged','workflow','verified','remote-deleted','local-deleted','synced'].includes(value.stage);
@@ -125,6 +137,17 @@ function githubOrigin(origin){
  let url;try{url=new URL(origin);}catch{return null;}
  if(!['https:','ssh:'].includes(url.protocol)||url.hostname!=='github.com'||url.port||url.search||url.hash)return null;
  const match=/^\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(url.pathname);return match?.[1]||null;
+}
+// A pushurl or pushInsteadOf can make Git write to a different peer from the
+// one used for ls-remote and policy/merge verification. Never write there.
+function verifyAzureGitOrigin(repo){
+ const fetch=git('remote','get-url','--all','origin').split('\n');
+ const push=git('remote','get-url','--push','--all','origin').split('\n');
+ const fetchRepo=fetch.length===1&&azureRepoId(fetch[0]);
+ const pushRepo=push.length===1&&azureRepoId(push[0]);
+ if(fetch.length!==1||push.length!==1||fetchRepo!==repo||pushRepo!==repo) {
+  refuse('identity','Azure release requires one origin fetch URL and push URL for the same bound repository');
+ }
 }
 function stage(name){record.stage=name;atomicSave();console.log(`release: ${name}`);if(process.env.AAI_RELEASE_TEST_STOP_AFTER===name)refuse('interrupted',`Test interruption after ${name}`);}
 function remoteHead(ref){return git('ls-remote','origin',ref).split(/\s/)[0]||'';}
@@ -200,7 +223,7 @@ function audit(notes,online,head) {
  if(!shipped)continue;
  // A preceding release cut has no new shipped behavior; validate its payload.
  if(/^chore\(release\): /.test(subject)&&files.every(f=>['CHANGELOG.md','docs/ai/AAI_VERSION.md'].includes(f)))continue;
- if(!numbered&&online&&parents.length===2){
+ if(!numbered&&online&&!isAzure()&&parents.length===2){
   // A rebase-merged PR leaves unnumbered commits; GitHub knows which merged PR each belongs to.
   const r=host.api({endpoint:'repos/{owner}/{repo}/commits/'+commit+'/pulls'});
   let prs=[];if(!r.error&&r.status===0)try{prs=JSON.parse(r.stdout);}catch{}
@@ -215,16 +238,21 @@ function audit(notes,online,head) {
  }
  if(new RegExp(`(?:#|/)${n}(?![0-9])`).test(notes)||notes.includes(title))continue;
  if(files.includes('CHANGELOG.md')&&addedRolledNotes(commit,parents,notes))continue;
- if(online){const pr=hostJson(host.prView({n,json:'body,files'}));if(!Array.isArray(pr.files)||typeof pr.body!=='string')refuse('notes-history',`Unknown changed files/body for PR #${n}`);if(hasNoNotesReason(pr.body))continue;}
+ if(online){if(isAzure())hostJson(host.repoView());const pr=hostJson(host.prView({n:Number(n),json:'body,files'}));if((!isAzure()&&!Array.isArray(pr.files))||typeof pr.body!=='string')refuse('notes-history',`Unknown changed files/body for PR #${n}`);if(hasNoNotesReason(pr.body))continue;}
  missing.push(`#${n} ${title}`);
  }
  if(online&&git('ls-remote','--tags','origin')!==history.snapshot)refuse('notes-history','Remote release tags moved during audit; retry confirmation');
  return missing;
 }
 const fields='number,url,title,baseRefName,headRefName,headRefOid,state,mergeCommit,headRepository,isCrossRepository';
+function validPrUrl(url){
+ return isAzure()?/^https:\/\//.test(url||'')&&azureRepoId(url)===record.repo&&/\/pullrequest\/\d+$/.test(url):/^https:\/\/github\.com\//.test(url||'');
+}
 function identity(pr){
- if(!pr||pr.baseRefName!==record.base||pr.headRefName!==record.branch||pr.headRefOid!==record.head||pr.title!==`chore(release): ${version}`||pr.isCrossRepository||pr.headRepository?.nameWithOwner!==record.repo||!/^https:\/\/github\.com\//.test(pr.url||''))refuse('identity','Release PR identity does not match repository/version/base/branch/pushed head');
+ if(!pr||pr.isDraft||pr.baseRefName!==record.base||pr.headRefName!==record.branch||pr.title!==`chore(release): ${version}`||pr.isCrossRepository||pr.headRepository?.nameWithOwner!==record.repo||!validPrUrl(pr.url))refuse('identity','Release PR identity does not match repository/version/base/branch/pushed head');
  if(record.pr&&pr.number!==record.pr)refuse('identity','Release PR number changed');
+ if(isAzure()&&pr.state==='OPEN'&&(!pr.headRefOid||/^0+$/.test(pr.headRefOid)))pending('pr-head',`Azure PR #${pr.number} is still resolving its source commit; resume this version`);
+ if(pr.headRefOid!==record.head)refuse('identity','Release PR identity does not match repository/version/base/branch/pushed head');
  return pr;
 }
 function boundedPoll(read,ready,cause){const end=Date.now()+maxWait*1000;for(;;){const v=read();if(ready(v))return v;if(Date.now()>=end)refuse(cause,'Bounded wait expired');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,interval*1000);}}
@@ -484,12 +512,14 @@ function pushRelease(){
  releasePreflight();
  if(record.pr&&hostJson(host.prView({n:record.pr,repo:record.repo,json:fields})).state!=='OPEN')return false;
  const branch=record.branch;
+ if(isAzure())verifyAzureGitOrigin(record.repo);
  const lease=record.recut&&record.recut.fromHead?`--force-with-lease=refs/heads/${branch}:${record.recut.fromHead}`:`--force-with-lease=refs/heads/${branch}:`;
  command('git',['push','--no-follow-tags',lease,'origin',`${record.head}:refs/heads/${branch}`]);
  return true;
 }
 // A merge queue only enqueues: an OPEN PR that is in the queue is pending, not refused. An armed auto-merge alone is not a queue; its checks are still evaluated.
 function queuedOrRefuse(){
+ if(isAzure())return;
  const r=host.prView({n:record.pr,repo:record.repo,json:'state,isInMergeQueue,autoMergeRequest'});
  let q=null;if(!r.error&&r.status===0)try{q=JSON.parse(r.stdout);}catch{}
  if(q&&q.state==='OPEN'&&q.isInMergeQueue===true)pending('merge-queue',`Release PR #${record.pr} is queued in the merge queue and has not merged yet`);
@@ -568,6 +598,64 @@ function awaitContexts(contexts) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,interval*1000);
  }
 }
+function azureTagSnapshot(ref){
+ const peeledRef=`${ref}^{}`;
+ const facts=new Map();
+ for(const row of git('ls-remote','--tags','origin',ref,peeledRef).split('\n').filter(Boolean)){
+  const [oid,name]=row.split('\t');
+  if(!fullSha(oid)||![ref,peeledRef].includes(name)||facts.has(name))refuse('tag-mismatch','Malformed remote Azure release tag');
+  facts.set(name,oid);
+ }
+ if(facts.has(peeledRef)&&!facts.has(ref))refuse('tag-mismatch','Remote release tag has a peeled result without a tag object');
+ return {object:facts.get(ref),peeled:facts.get(peeledRef)};
+}
+function verifyAzureTagObject(oid){
+ const read=command('git',['cat-file','tag',oid],root,true);
+ if(read.status!==0)refuse('tag-mismatch','Release tag is not an annotated tag');
+ const separator=read.stdout.indexOf('\n\n');
+ const header=read.stdout.slice(0,separator).split('\n');
+ if(separator<0||header[0]!==`object ${record.merge}`||header[1]!=='type commit'||header[2]!==`tag ${version}`||
+  trim(read.stdout.slice(separator+2))!==trim(record.notes))refuse('tag-mismatch','Annotated release tag does not match the recorded merge and release notes');
+}
+function publishAzureTag(){
+ const base=authoritativeBase(record.base,false);
+ const parents=git('rev-list','--parents','-n','1',record.merge).split(' ');
+ if(parents.length!==2||command('git',['merge-base','--is-ancestor',record.baseHead,parents[1]],root,true).status!==0||
+  command('git',['merge-base','--is-ancestor',record.merge,base],root,true).status!==0||
+  blob(`${record.merge}:CHANGELOG.md`)!==record.content||blob(`${record.merge}:docs/ai/AAI_VERSION.md`)!==blob(`${record.head}:docs/ai/AAI_VERSION.md`)){
+  refuse('merge-identity','Azure merge is not on the target branch with the recorded release payload');
+ }
+ const ref=`refs/tags/${version}`;
+ const remote=azureTagSnapshot(ref);
+ if(remote.object){
+  if(remote.peeled!==record.merge)refuse('tag-mismatch','Remote tag does not peel to the Azure merge SHA');
+  if(command('git',['cat-file','-e',remote.object],root,true).status!==0)command('git',['fetch','--no-tags','--no-write-fetch-head','origin',ref]);
+  verifyAzureTagObject(remote.object);
+  const again=azureTagSnapshot(ref);
+  if(again.object!==remote.object||again.peeled!==record.merge)refuse('tag-mismatch','Remote release tag changed during verification');
+ }else{
+  let pins;
+  try{pins=verifySubmodulePins({root,commit:record.merge,origin:record.origin,timeout:preflightSeconds*1000});}
+  catch(error){refuse('submodule-pins',error.message);}
+  console.log(`- Submodules: ${pins} distinct pinned commit(s) verified from configured remotes`);
+  const local=command('git',['rev-parse','--verify',ref],root,true);
+  if(local.status!==0){
+   const notes=path.join(path.dirname(journal),`tag-${crypto.randomBytes(6).toString('hex')}.md`);
+   try{
+    fs.writeFileSync(notes,record.notes,{mode:0o600});
+    command('git',['tag','--annotate','--no-sign','--cleanup=verbatim','--file',notes,'--',version,record.merge]);
+   }finally{fs.rmSync(notes,{force:true});}
+  }
+  const object=sha(git('rev-parse',ref),'local release tag');
+  verifyAzureTagObject(object);
+  // Use the immutable object ID, not a local ref that can be changed by another process.
+  verifyAzureGitOrigin(record.repo);
+  command('git',['push','--no-follow-tags',`--force-with-lease=${ref}:`,'origin',`${object}:${ref}`]);
+  const after=azureTagSnapshot(ref);
+  if(after.object!==object||after.peeled!==record.merge)refuse('tag-mismatch','Pushed Azure release tag could not be verified');
+ }
+ stage('verified');
+}
 async function main(){
  if(!Number.isFinite(maxWait)||maxWait<0||!Number.isFinite(interval)||interval<0||!Number.isFinite(checksGrace)||checksGrace<0)refuse('arguments','Invalid wait interval');
  if(!Number.isFinite(preflightSeconds)||preflightSeconds<=0)refuse('arguments','Invalid AAI_RELEASE_PREFLIGHT_SECONDS');
@@ -576,8 +664,13 @@ async function main(){
  if(!confirmed)refuse('confirmation','Explicit --confirm is required for release mutations');
  if(!version||command('git',['check-ref-format',`refs/tags/${version}`],root,true).status!==0)refuse('version','Explicit valid tag version is required');
  if(!validTagVersion(version))refuse('version',`Version ${version} does not match the release.yml tag pattern v?[0-9]...; the release would merge but never publish`);
- resolveHost();hostText(host.authStatus());const repo=hostJson(host.repoView()).nameWithOwner;if(!/^[\w.-]+\/[\w.-]+$/.test(repo||''))refuse('identity','Unknown GitHub repository');
- const origin=git('config','--get','remote.origin.url');if(githubOrigin(origin)!==repo)refuse('identity','Origin and GitHub repository disagree');
+ resolveHost();
+ if(!isAzure())hostText(host.authStatus());
+ const binding=hostJson(host.repoView()),repo=binding.nameWithOwner;
+ const origin=git('config','--get','remote.origin.url');
+ if(!repo||(isAzure()?azureRepoId(origin):githubOrigin(origin))!==repo)refuse('identity','Origin and release repository disagree');
+ const repositoryId=isAzure()?binding.repositoryId:undefined;
+ if(isAzure())verifyAzureGitOrigin(repo);
  const common=path.resolve(root,git('rev-parse','--git-common-dir'));journal=path.join(common,'aai/releases',crypto.createHash('sha256').update(version).digest('hex')+'.json');
  const branch=`chore/release-${version}`;
  claimRun();
@@ -585,7 +678,7 @@ async function main(){
  if(loaded.status==='corrupt')refuse('journal-corrupt','Release journal is unreadable, malformed or has invalid durable fields; preserve it for recovery');
  if(loaded.status==='ok'){
   record=loaded.data;
-  if(record.repo!==repo||record.origin!==origin||record.version!==version||record.branch!==branch)refuse('identity','Journal repository/version/branch mismatch');
+  if(record.repo!==repo||record.repositoryId!==repositoryId||record.origin!==origin||record.version!==version||record.branch!==branch)refuse('identity','Journal repository/version/branch mismatch');
   if(!record.pr&&rollup(blob(`${record.baseHead}:CHANGELOG.md`)).content!==record.content)refuse('identity','Journal content differs from the base rollup');
  }else{
   // Preflight before persistent refs, journal, worktree, commit or push.
@@ -595,7 +688,7 @@ async function main(){
   const rolled=rollup(blob(`${baseHead}:CHANGELOG.md`));const missing=audit(rolled.notes,true,baseHead);if(missing.length)refuse('missing-notes',missing.join('; '));
   if(authoritativeBase(base,true)!==baseHead)refuse('base-moved','Remote release base moved during notes audit; retry confirmation');
   const ambiguous=hostJson(host.prList({repo,head:branch,state:'all',json:fields}));if(Array.isArray(ambiguous)&&ambiguous.length===1&&ambiguous[0].state==='CLOSED')refuse('identity',`Release PR #${ambiguous[0].number} on ${branch} is closed without a matching journal; delete branch ${branch} and re-run this same --version`);if(!Array.isArray(ambiguous)||ambiguous.length)refuse('identity','Existing or ambiguous release PR has no matching journal');
-  record={version,repo,origin,base,baseRef,baseHead,branch,notes:rolled.notes,content:rolled.content,head:null,pr:null,merge:null,stage:'initialized'};
+  record={version,repo,repositoryId,origin,base,baseRef,baseHead,branch,notes:rolled.notes,content:rolled.content,head:null,pr:null,merge:null,stage:'initialized'};
   fs.mkdirSync(path.dirname(journal),{recursive:true});atomicSave();
  }
  recutIfMoved();
@@ -666,24 +759,42 @@ async function main(){
  }
  let prs=hostJson(host.prList({repo,head:branch,state:'all',json:fields}));if(!Array.isArray(prs)||prs.length>1)refuse('identity','Ambiguous release PRs');
  let pr=prs.length?identity(prs[0]):null;
+ if(isAzure()&&record.pr&&!pr)pr=identity(hostJson(host.prView({n:record.pr,repo,json:fields})));
  if(record.pr&&!pr)refuse('identity','Journal PR no longer exists');
  if(!pr){
   const head=remoteHead(`refs/heads/${branch}`);if(head&&head!==record.head)refuse('head-moved','Remote release head moved');
   if(!head)pushRelease();stage('pushed');
   const body=path.join(path.dirname(journal),'body-'+crypto.randomBytes(6).toString('hex')+'.md');
-  try{fs.writeFileSync(body,`Automated release cut for ${version}.\n\nBound release: ${repo} ${branch} ${record.head}.\n\nno-notes: release rollup contains the previously recorded entries.\n`);const url=hostText(host.prCreate({repo,base:record.base,head:branch,title:`chore(release): ${version}`,bodyFile:body}));if(!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(url))refuse('empty-pr-url','PR creation did not return a valid URL');}finally{fs.unlinkSync(body);}
-  prs=hostJson(host.prList({repo,head:branch,state:'all',json:fields}));if(prs.length!==1)refuse('identity','Could not bind unique created PR');pr=identity(prs[0]);record.pr=pr.number;stage('pr');
+  try{
+   fs.writeFileSync(body,`Automated release cut for ${version}.\n\nBound release: ${repo} ${branch} ${record.head}.\n\nno-notes: release rollup contains the previously recorded entries.\n`);
+   const url=hostText(host.prCreate({repo,base:record.base,head:branch,title:`chore(release): ${version}`,bodyFile:body}));
+   if(isAzure()?!validPrUrl(url):!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(url))refuse('empty-pr-url','PR creation did not return a valid URL');
+   if(isAzure()){
+    // Azure can return a created PR before the list or its source commit propagates.
+    record.pr=Number(url.split('/').at(-1));
+    atomicSave();
+   }
+  }finally{fs.unlinkSync(body);}
+  prs=hostJson(host.prList({repo,head:branch,state:'all',json:fields}));
+  if(isAzure()&&prs.length===0)pr=identity(hostJson(host.prView({n:record.pr,repo,json:fields})));
+  else {
+   if(prs.length!==1)refuse('identity','Could not bind unique created PR');
+   pr=identity(prs[0]);
+  }
+  record.pr=pr.number;stage('pr');
  }else{record.pr=pr.number;atomicSave();}
  if(pr.state!=='MERGED'){
   if(pr.state!=='OPEN')refuse('identity',closedPr());
   queuedOrRefuse();
   unchangedBase();
-  const contexts=requiredContexts();
-  const required=registeredChecks();if(!Array.isArray(required)||!required.length||required.some(c=>!['pass','pending'].includes(c.bucket))){const bad=Array.isArray(required)?required.filter(c=>!['pass','pending'].includes(c.bucket)).map(c=>`${c.name} (${c.bucket})`):[];refuse('required-checks','Required checks missing, skipped or failed'+(bad.length?': '+bad.join(', '):'')+fixHint());}
-  console.log(`release: waiting for required CI on PR #${record.pr}`);
-  const watcher=spawnSync(process.execPath,[path.join(here,'watch-ci.mjs'),'--pr',String(record.pr),'--required','--interval-seconds',String(interval),'--max-wait-seconds',String(maxWait)],{cwd:root,encoding:'utf8',timeout:(maxWait+15)*1000,stdio:['ignore','inherit','pipe']});
-  if(watcher.error||watcher.status!==0)refuse('ci',watcher.error?.message||trim(watcher.stderr||'CI watcher failed'));
-  awaitContexts(contexts);
+  if(!isAzure()){
+   const contexts=requiredContexts();
+   const required=registeredChecks();if(!Array.isArray(required)||!required.length||required.some(c=>!['pass','pending'].includes(c.bucket))){const bad=Array.isArray(required)?required.filter(c=>!['pass','pending'].includes(c.bucket)).map(c=>`${c.name} (${c.bucket})`):[];refuse('required-checks','Required checks missing, skipped or failed'+(bad.length?': '+bad.join(', '):'')+fixHint());}
+   console.log(`release: waiting for required CI on PR #${record.pr}`);
+   const watcher=spawnSync(process.execPath,[path.join(here,'watch-ci.mjs'),'--pr',String(record.pr),'--required','--interval-seconds',String(interval),'--max-wait-seconds',String(maxWait)],{cwd:root,encoding:'utf8',timeout:(maxWait+15)*1000,stdio:['ignore','inherit','pipe']});
+   if(watcher.error||watcher.status!==0)refuse('ci',watcher.error?.message||trim(watcher.stderr||'CI watcher failed'));
+   awaitContexts(contexts);
+  }
   pr=identity(hostJson(host.prView({n:record.pr,repo,json:fields})));if(remoteHead(`refs/heads/${branch}`)!==record.head)refuse('head-moved','Release head moved before merge');
   unchangedBase();
   const attempt=host.prMerge({repo,n:record.pr,head:record.head});
@@ -691,6 +802,10 @@ async function main(){
   pr=identity(hostJson(host.prView({n:record.pr,repo,json:fields})));
   if(pr.state!=='MERGED'){
    queuedOrRefuse();
+   if(isAzure()){
+    if(!failed||/polic(?:y|ies)/i.test(attempt.stderr||''))pending('merge-policy',`Azure PR #${record.pr} is still open; check branch policies and resume this version`);
+    hostText(attempt);
+   }
    const policyRefusal=/the base branch policy prohibits the merge/;
    if(failed){
     if(policyRefusal.test(attempt.stderr||''))pending('merge-policy',`Release PR #${record.pr} is still open: GitHub's base branch policy has not accepted the merge yet; resume once it is satisfied`);
@@ -699,16 +814,22 @@ async function main(){
    refuse('merge','Release PR did not merge');
   }
  }
- record.merge=sha(pr.mergeCommit?.oid,'merge');stage('merged');
+ const merged=sha(pr.mergeCommit?.oid,'merge');
+ if(isAzure()&&record.merge&&record.merge!==merged)refuse('merge-identity','Azure PR merge changed since the previous run');
+ record.merge=merged;stage('merged');
  command('git',['fetch','--no-tags','origin',record.base]);
- if(command('git',['cat-file','-e',`${record.merge}:.github/workflows/release.yml`],root,true).status!==0){console.log('- Publication: SKIPPED (no release.yml; manual tagging retained)');console.log(`- Version: ${version}\n- PR: ${pr.url}\n- Merge SHA: ${record.merge}`);return;}
- boundedPoll(()=>hostJson(host.runList({repo,workflow:'release.yml',commit:record.merge,json:'databaseId,headSha,status,conclusion'})),runs=>{if(!Array.isArray(runs)||runs.length>1)refuse('workflow','Ambiguous workflow runs');if(!runs.length)return false;const r=runs[0];if(r.headSha!==record.merge)refuse('workflow','Workflow SHA mismatch');if(r.status!=='completed')return false;if(r.conclusion!=='success')refuse('workflow','Release workflow failed');return true;},'workflow-timeout');stage('workflow');
- const tags=git('ls-remote','--tags','origin',`refs/tags/${version}`,`refs/tags/${version}^{}`).split('\n').filter(Boolean);const peeled=tags.find(l=>l.endsWith(`refs/tags/${version}^{}`));if(!peeled||peeled.split(/\s/)[0]!==record.merge)refuse('tag-mismatch','Peeled remote tag does not equal merged release SHA');
- const release=hostJson(host.releaseView({repo,tag:version,json:'body,url'}));if(typeof release.body!=='string'||trim(release.body)!==trim(record.notes))refuse('notes-mismatch','Published release body differs from rolled notes');if(!/^https:\/\/github\.com\//.test(release.url||''))refuse('release-url','Published release URL is missing');record.releaseUrl=release.url;stage('verified');
+ if(isAzure()){verifyAzureGitOrigin(record.repo);publishAzureTag();}
+ else {
+  if(command('git',['cat-file','-e',`${record.merge}:.github/workflows/release.yml`],root,true).status!==0){console.log('- Publication: SKIPPED (no release.yml; manual tagging retained)');console.log(`- Version: ${version}\n- PR: ${pr.url}\n- Merge SHA: ${record.merge}`);return;}
+  boundedPoll(()=>hostJson(host.runList({repo,workflow:'release.yml',commit:record.merge,json:'databaseId,headSha,status,conclusion'})),runs=>{if(!Array.isArray(runs)||runs.length>1)refuse('workflow','Ambiguous workflow runs');if(!runs.length)return false;const r=runs[0];if(r.headSha!==record.merge)refuse('workflow','Workflow SHA mismatch');if(r.status!=='completed')return false;if(r.conclusion!=='success')refuse('workflow','Release workflow failed');return true;},'workflow-timeout');stage('workflow');
+  const tags=git('ls-remote','--tags','origin',`refs/tags/${version}`,`refs/tags/${version}^{}`).split('\n').filter(Boolean);const peeled=tags.find(l=>l.endsWith(`refs/tags/${version}^{}`));if(!peeled||peeled.split(/\s/)[0]!==record.merge)refuse('tag-mismatch','Peeled remote tag does not equal merged release SHA');
+  const release=hostJson(host.releaseView({repo,tag:version,json:'body,url'}));if(typeof release.body!=='string'||trim(release.body)!==trim(record.notes))refuse('notes-mismatch','Published release body differs from rolled notes');if(!/^https:\/\/github\.com\//.test(release.url||''))refuse('release-url','Published release URL is missing');record.releaseUrl=release.url;stage('verified');
+ }
  const dependents=hostJson(host.prList({repo,base:branch,state:'open',json:'number'}));if(!Array.isArray(dependents)||dependents.length)refuse('dependent-pr','Release branch has dependent PRs');
+ if(isAzure())verifyAzureGitOrigin(record.repo);
  const head=remoteHead(`refs/heads/${branch}`);if(head&&head!==record.head&&!(record.superseded||[]).includes(head))refuse('cleanup-head-moved','Release branch moved before deletion');if(head)command('git',['push',`--force-with-lease=refs/heads/${branch}:${head}`,'origin',`:refs/heads/${branch}`]);stage('remote-deleted');
  const local=command('git',['rev-parse','--verify',`refs/heads/${branch}`],root,true);if(local.status===0){if(local.stdout.trim()!==record.head)refuse('cleanup-local-head','Local release branch moved');if(git('worktree','list','--porcelain').split('\n').map(l=>l.trimEnd()).includes(`branch refs/heads/${branch}`))refuse('cleanup-worktree','Release branch is checked out');command('git',['update-ref','-d',`refs/heads/${branch}`,record.head]);}stage('local-deleted');
- await syncBase();console.log(`## aai-release — complete\n- Version: ${version}\n- PR: ${pr.url}\n- Merge SHA: ${record.merge}\n- Tag SHA: ${record.merge}\n- Release: ${record.releaseUrl}\n- Branch: deleted`);
+ await syncBase();console.log(`## aai-release — complete\n- Version: ${version}\n- PR: ${pr.url}\n- Merge SHA: ${record.merge}\n- Tag SHA: ${record.merge}\n- ${isAzure()?'Publication: verified Azure Repos Git tag '+version:'Release: '+record.releaseUrl}\n- Branch: deleted`);
 }
 function shellQuote(value){return "'"+String(value).replaceAll("'",process.platform==='win32'?"''":"'\\''")+"'";}
 const realOrResolve=p=>{try{return fs.realpathSync(p);}catch{return path.resolve(p);}};

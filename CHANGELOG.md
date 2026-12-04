@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: finish aai-release on Azure DevOps
+
+`aai-release` can complete an Azure Repos release PR under branch policies.
+It verifies the merged release’s submodule pins against their remotes, then
+publishes and verifies an annotated tag on the merge commit.
+
 ## [unreleased] — feat: operate AAI work from the local project dashboard
 
 The local dashboard groups drafts, active work, decisions, pull requests, and
