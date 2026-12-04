@@ -208,6 +208,8 @@ pairs:
     status: done
   - capability: release-azure-remote-finish
     status: done
+  - capability: local-control-skill-launcher
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

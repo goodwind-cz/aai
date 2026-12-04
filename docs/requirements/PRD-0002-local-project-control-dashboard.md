@@ -73,7 +73,9 @@ Provide forms for project-level AAI configuration through the existing project-o
 
 ### Visual workflow and contextual help
 
-Use one skill catalog for search, favorites and recently used actions. Explain each skill in operator language, show required inputs and example arguments, and link to the project documentation. For work in progress, offer the next valid action for that state and explain why an unavailable action cannot run. Keep progressive disclosure in task detail for logs and test evidence. Record meaningful changes in an activity history, with a way to jump to the requesting task, copy a run summary or retry only the failed step when the skill supports it. Reuse the same standard confirmation and decision flow in both chat and dashboard.
+Build the catalog dynamically from the skill wrappers installed in the selected checkout. Show the installed description and render the supplied Markdown instructions, including verified canonical prompt links. Refresh after wrappers are added, changed or removed. Use this catalog for search, favorites and recently used actions. Explain each skill in operator language, show required inputs and example arguments, and link to the project documentation. For work in progress, offer the next valid action for that state and explain why an unavailable action cannot run. Keep progressive disclosure in task detail for logs and test evidence. Record meaningful changes in an activity history, with a way to jump to the requesting task, copy a run summary or retry only the failed step when the skill supports it. Reuse the same standard confirmation and decision flow in both chat and dashboard.
+
+Keep the skill picker compact. Each row has a name, a short description and a favorite star at the right edge. Start with common AAI workflows in favorites for a fresh browser and preserve the operator's saved selection thereafter. Reveal the full description and available actions on selection, and load the formatted instructions only when requested. Use a separate run history for progress, results and output in the selected checkout.
 
 ### Recent delivery history and agent settings
 

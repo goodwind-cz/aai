@@ -19,6 +19,7 @@ const REF = /^[a-z0-9][a-z0-9.-]{0,159}$/i;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const ACTIVE_RUN = new Set(['starting', 'intake', 'running', 'waiting', 'finishing', 'resuming']);
 const BLOCKED_RUN = new Set(['paused', 'interrupted', 'error', 'blocked']);
+const closeIndexCache = new Map();
 const cleanScalar = value => value == null ? null : unquoteScalar(value);
 const worktreeKey = root => createHash('sha256').update(root).digest('hex').slice(0, 16);
 
@@ -68,6 +69,30 @@ function localText(root, rel) {
     const file = localEntry(root, rel);
     return file ? fs.readFileSync(file, 'utf8') : null;
   } catch { return null; }
+}
+
+function completionEvents(root) {
+  const rel = 'docs/ai/EVENTS.jsonl';
+  try {
+    const file = localEntry(root, rel);
+    if (!file) return new Map();
+    const stat = fs.statSync(file);
+    const cached = closeIndexCache.get(root);
+    if (cached?.size === stat.size && cached.modified === stat.mtimeMs) return cached.byRef;
+    const byRef = new Map();
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+      if (!line.includes('work_item_closed')) continue;
+      try {
+        const event = JSON.parse(line);
+        const time = Date.parse(event.ts);
+        if (event.event === 'work_item_closed' && REF.test(event.ref) && Number.isFinite(time)) {
+          byRef.set(event.ref, Math.max(time, byRef.get(event.ref) ?? 0));
+        }
+      } catch { /* An incomplete event append does not supply a completion date. */ }
+    }
+    closeIndexCache.set(root, { size: stat.size, modified: stat.mtimeMs, byRef });
+    return byRef;
+  } catch { return new Map(); }
 }
 
 function documents(root) {
@@ -186,16 +211,18 @@ function taskStatus(doc, item, run, decision, pr) {
   return 'draft';
 }
 
-function taskFor(doc, docs, tree, state, item, run, decision) {
+function taskFor(doc, docs, tree, state, item, run, decision, completions = new Map()) {
   const spec = linkedSpec(docs, doc, state, item, run);
   const pr = pullRequest(doc, spec, run);
   const status = taskStatus(doc, item, run, decision, pr);
   const criteria = criteriaFor(doc, spec);
   const activity = ACTIVE_RUN.has(run?.state) ? 'active' : item?.phase ? 'recorded' : 'unknown';
+  const closeTime = status === 'done' ? Math.max(Date.parse(run?.completed_at) || 0,
+    ...doc.aliases.map(alias => completions.get(alias) ?? 0)) : 0;
   return {
     ref: doc.ref, title: doc.title, path: doc.path, spec: spec?.path ?? null, type: doc.type,
     worktree: tree.id, worktreeLabel: tree.label, status, phase: run?.phase ?? item?.phase ?? null, activity,
-    run: run ?? null, progress: { done: criteria.filter(row => row.status === 'done').length, total: criteria.length }, pr,
+    run: run ?? null, completedAt: closeTime ? new Date(closeTime).toISOString() : null, progress: { done: criteria.filter(row => row.status === 'done').length, total: criteria.length }, pr,
   };
 }
 
@@ -218,6 +245,7 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
   for (const tree of trees) {
     const docs = documents(tree.root);
     const state = stateFor(tree.root);
+    const completions = completionEvents(tree.root);
     const runs = readOptional(readRuns, tree.root);
     const pending = readOptional(readDecisions, tree.root);
     decisions.push(...pending.map(value => ({ ...value, worktree: tree.id, worktreeLabel: tree.label })));
@@ -229,12 +257,12 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
       matched.add(doc.ref);
       if (item) matched.add(item.ref_id);
       if (run) matched.add(run.ref);
-      tasks.push(taskFor(doc, docs, tree, state, item, run, decision));
+      tasks.push(taskFor(doc, docs, tree, state, item, run, decision, completions));
     }
     for (const ref of new Set([...state.items.map(item => item.ref_id), ...runs.map(run => run.ref)])) {
       if (!REF.test(ref ?? '') || matched.has(ref)) continue;
       const doc = { ref, title: ref, aliases: [ref], text: '', path: null, type: null, status: null, links: {} };
-      tasks.push(taskFor(doc, docs, tree, state, state.items.find(item => item.ref_id === ref), byRef(runs, [ref]), byRef(pending, [ref])));
+      tasks.push(taskFor(doc, docs, tree, state, state.items.find(item => item.ref_id === ref), byRef(runs, [ref]), byRef(pending, [ref]), completions));
     }
   }
   // Keep copies addressable in their own checkout. On the project-wide board,

@@ -6,8 +6,9 @@ status: current
 delivered_by:
   - live-agent-dashboard-served-locally
   - live-workflow-progress
+  - local-control-skill-launcher
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 # Local project control dashboard
@@ -48,7 +49,7 @@ creates an intake draft. Write the request in your language. An available
 intake agent prepares the saved English draft in a read-only turn. Use
 **Přiřadit** to assign an existing draft to an available agent, then select
 **Spustit příjem** or **Spustit aai-ship**.
-The overview lists detected agents and their supported actions. Codex and
+Settings lists detected agents and their supported actions. Codex and
 Claude Code have launch adapters. An installed client without an adapter
 appears with its availability reason.
 
@@ -56,6 +57,19 @@ A running label means a fresh heartbeat matches the work item, phase and
 checkout. Without that signal the panel still shows the recorded phase.
 Validation and review are shown only for the focused work item. They describe
 recorded outcomes. The roles, tests and session details remain available below.
+
+## AAI skills
+
+Open **Run a skill** (**Spustit skill**) and choose the checkout. The catalog
+reads the skills installed in that checkout. Search by name or purpose. The
+star at the right pins a skill to the top, and the browser remembers your
+choices. Select a row to see its actions and select **Open instructions** to
+read the installed guide and any linked AAI instructions.
+
+**Run audit** runs a read-only documentation audit in the selected checkout.
+It opens **Run history**, which shows the run's time, outcome and output and
+keeps the result after refresh. An interruption shows when the server observed
+it. Skills that require a chat workflow show their instructions in the catalog.
 
 ## Intake decisions
 

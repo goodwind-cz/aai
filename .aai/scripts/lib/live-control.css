@@ -528,3 +528,96 @@ body > h1,
   .control-toolbar .control-search { flex: 1 1 130px; }
   .control-dialog { max-height: calc(100% - 24px); }
 }
+
+.control-settings { position: relative; }
+.control-settings > summary {
+  padding: 4px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--control-surface);
+  color: var(--control-ink);
+  cursor: pointer;
+}
+.control-settings-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 4;
+  margin-top: 6px;
+  width: min(390px, calc(100vw - 32px));
+  max-height: 65vh;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--control-surface);
+  box-shadow: 0 12px 30px #17283b2b;
+}
+.control-preferences { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.control-settings-panel h2 { color: var(--control-secondary); }
+.control-settings-panel .control-agent-list { display: grid; gap: 4px; }
+.control-settings-panel .control-agent-row { margin: 0; }
+.control-history-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--control-surface);
+}
+.control-history th, .control-history td { padding: 8px 10px; }
+.control-history th { font-size: 11px; }
+.control-history td { vertical-align: middle; overflow-wrap: anywhere; }
+.control-history tr:last-child td { border-bottom: 0; }
+.control-history small { display: block; }
+.control-history .control-state { white-space: nowrap; overflow-wrap: normal; }
+.control-history td:nth-child(2) > * + * { margin-top: 3px; }
+.control-history td:last-child { white-space: nowrap; }
+.control-history-title {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  color: var(--control-link);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .control-history th, .control-history td { padding: 6px; }
+  .control-history td:last-child { white-space: normal; }
+}
+
+.control-board-controls { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 7px; }
+.control-skill-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; }
+.control-skill-filters select { max-width: 100%; }
+.control-skill-filters input { flex: 1 1 160px; min-width: 0; }
+.control-skill-nav { display: flex; gap: 4px; }
+.control-skill-nav [aria-pressed='true'] { background: var(--control-hover); color: var(--control-link); }
+.control-skills [role='status']:empty { display: none; }
+.control-skill-list {
+  max-height: min(60vh, 570px);
+  overflow: auto;
+  margin-top: 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+}
+.control-skill + .control-skill { border-top: 1px solid var(--control-border); }
+.control-skill-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
+.control-button.control-skill-select {
+  display: grid;
+  gap: 2px;
+  justify-content: stretch;
+  min-height: 44px;
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 9px;
+  text-align: start;
+}
+.control-skill-select[aria-expanded='true'] { background: var(--control-hover); }
+.control-skill-select strong, .control-skill-description { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.control-skill-description { color: var(--control-secondary); font-size: 11px; font-weight: 400; }
+.control-button.control-skill-star { min-height: 40px; margin-inline: 2px; padding: 0; border: 0; color: var(--control-secondary); font-size: 20px; }
+.control-skill-star[aria-pressed='true'] { color: var(--control-link); }
+.control-skill-detail { padding: 6px 12px 12px; border-top: 1px solid var(--control-border); }
+.control-skill-detail p { margin: 0 0 6px; }
+.control-skill-detail details { margin-top: 7px; overflow-wrap: anywhere; }
+.control-skill-detail summary { cursor: pointer; }
+.control-skill-result { margin-block: 6px; border: 1px solid var(--control-border); border-radius: 8px; padding: 8px 10px; }
+.control-skill-output { max-height: 25vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
