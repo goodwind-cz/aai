@@ -135,6 +135,7 @@ test('TEST-001: project board and task detail use linked checkout state and matc
     intake(f.checkout, 'awaiting-review', { status: 'implementing', pr: 'https://github.com/acme/project/pull/42' }),
     intake(f.checkout, 'already-done', { status: 'done' }),
     intake(f.other, 'linked-choice', { status: 'implementing' }),
+    put(f.other, 'docs/releases/REL-DRAFT-next-release.md', '---\nid: next-release\ntype: release\nstatus: draft\n---\n# Next release\n'),
   ]);
   const specPath = spec('work-running');
   await put(f.checkout, specPath, `---
@@ -179,11 +180,13 @@ links:
     assert.ok(task, ref);
     return task;
   };
-  assert.deepEqual(Object.fromEntries(['draft-ready', 'work-running', 'awaiting-review', 'already-done', 'linked-choice']
+  assert.deepEqual(Object.fromEntries(['draft-ready', 'work-running', 'awaiting-review', 'already-done', 'linked-choice', 'next-release']
     .map(ref => [ref, target(ref).status])), {
     'draft-ready': 'draft', 'work-running': 'running', 'awaiting-review': 'pull-request',
-    'already-done': 'done', 'linked-choice': 'waiting',
+    'already-done': 'done', 'linked-choice': 'waiting', 'next-release': 'draft',
   });
+  const release = await get(`/project/task/${target('next-release').worktree}/next-release`);
+  assert.match(release.intake.html, /Next release/);
   assert.equal(target('awaiting-review').pr.number, 42);
   assert.notEqual(target('linked-choice').worktree, target('work-running').worktree);
   assert.deepEqual(target('work-running').progress, { done: 1, total: 2 });
@@ -263,6 +266,27 @@ const emit = value => console.log(JSON.stringify(value));
 emit({ type: 'thread.started', thread_id: session });
 if (isShip && !resume && prompt.includes('ship-primary')) {
   setInterval(() => {}, 1_000);
+} else if (isShip && prompt.includes('park-early')) {
+  if (!resume) {
+    const timer = setInterval(() => {
+      if (!fs.existsSync('allow-question-park')) return;
+      clearInterval(timer);
+      emit({ type: 'item.completed', item: { type: 'agent_message', text: 'Parked for a decision.' } });
+    }, 15);
+  } else {
+    const rows = fs.readFileSync('docs/ai/hitl-answers.jsonl', 'utf8').trim().split('\\n').map(JSON.parse);
+    if (rows.length !== 1 || rows[0].answer !== 'Preserve the previous result') throw new Error('one saved answer expected');
+    require('node:child_process').execFileSync(process.execPath,
+      ['.aai/scripts/state.mjs', 'set-human-input', '--required', 'false']);
+    emit({ type: 'item.completed', item: { type: 'agent_message', text: 'https://github.com/acme/project/pull/44' } });
+  }
+} else if (isShip && !resume && prompt.includes('ship-transient')) {
+  emit({ type: 'turn.failed' });
+} else if (prompt.includes('Normalize an AAI dashboard draft')) {
+  const text = prompt.includes('Reject normalization') ? 'not valid JSON' : JSON.stringify({
+    title: 'Validate the sample request', description: 'Keep the original request parameters.',
+  });
+  emit({ type: 'item.completed', item: { type: 'agent_message', text } });
 } else {
   const text = isShip ? 'https://github.com/acme/project/pull/' + (resume ? '42' : '43') :
     classified ? 'OTHER' : 'Příjem úlohy dokončen.';
@@ -292,11 +316,15 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
     assert.equal(response.status, status, JSON.stringify(value));
     return value;
   };
+  await request('create', { worktree: linked, title: 'Reject normalization', description: 'An invalid result writes no draft.' }, 400);
+  await assert.rejects(readFile(join(f.other, issue('reject-normalization'))), { code: 'ENOENT' });
   const created = await request('create', {
-    worktree: linked, title: 'Zkušební podnět & kontrola', description: 'Literal description; no shell action.',
+    worktree: linked, title: 'Zkušební podnět & kontrola', description: 'Zachovat původní parametry zadání.',
   }, 201);
-  assert.equal(created.ref, 'zkusebni-podnet-kontrola');
-  assert.match(await readFile(join(f.other, created.path), 'utf8'), /Literal description; no shell action\./);
+  assert.equal(created.ref, 'validate-the-sample-request');
+  const englishDraft = await readFile(join(f.other, created.path), 'utf8');
+  assert.match(englishDraft, /Keep the original request parameters\./);
+  assert.doesNotMatch(englishDraft, /Zachovat|Zkušební/);
   await assert.rejects(readFile(join(f.checkout, created.path)), { code: 'ENOENT' });
   await request('assign', { worktree: '0'.repeat(16), ref: created.ref, agent: 'codex' }, 400);
   for (const [worktree, ref] of [[main, 'ship-primary'], [main, 'second-local'], [linked, 'ship-separate'], [linked, created.ref]]) {
@@ -322,7 +350,11 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
   await waitFor(get, data => data.tasks.find(task => task.ref === created.ref)?.run?.state === 'done', 'completed intake');
   const turns = async cwd => (await readFile(join(cwd, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
   const mainTurns = await turns(f.checkout);
-  const otherTurns = await turns(f.other);
+  const allOtherTurns = await turns(f.other);
+  const preparationTurns = allOtherTurns.filter(turn => turn.prompt.includes('Normalize an AAI dashboard draft'));
+  assert.equal(preparationTurns.length, 2);
+  assert.ok(preparationTurns.every(turn => turn.args.includes('read-only')));
+  const otherTurns = allOtherTurns.filter(turn => !preparationTurns.includes(turn));
   assert.equal(mainTurns.length, 2);
   assert.equal(otherTurns.length, 3);
   for (const [first, resumed] of [[mainTurns[0], mainTurns[1]], [otherTurns[1], otherTurns[2]]]) {
@@ -334,8 +366,52 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
   }
   assert.match(mainTurns[0].prompt, /\.aai\/SKILL_SHIP\.prompt\.md.*docs\/issues\/CHANGE-DRAFT-ship-primary\.md/);
   assert.match(otherTurns[0].prompt, /\.aai\/SKILL_SHIP\.prompt\.md.*CHANGE-DRAFT-ship-separate/);
-  assert.match(otherTurns[2].prompt, /\.aai\/SKILL_INTAKE\.prompt\.md.*CHANGE-DRAFT-zkusebni-podnet-kontrola/);
+  assert.match(otherTurns[2].prompt, /\.aai\/SKILL_INTAKE\.prompt\.md.*CHANGE-DRAFT-validate-the-sample-request/);
   assert.ok(mainTurns.every(turn => turn.args.includes('workspace-write')));
+});
+
+test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installAgent(bin);
+  await intake(f.checkout, 'park-early');
+  await intake(f.checkout, 'ship-transient');
+  const { get, post } = await server(f, bin);
+  const worktree = (await get()).tasks.find(task => task.ref === 'park-early').worktree;
+  const target = ref => ({ worktree, ref });
+  for (const ref of ['park-early', 'ship-transient']) {
+    assert.equal((await post('/project/assign', { ...target(ref), agent: 'codex' })).status, 202);
+  }
+  const run = async ref => (await get()).tasks.find(task => task.ref === ref)?.run;
+  assert.equal((await post('/project/start', { ...target('park-early'), mode: 'ship' })).status, 202);
+  const original = await waitFor(() => run('park-early'), item => item?.state === 'starting' && item.session, 'early run session');
+  stateItem(f.checkout, 'park-early', 'planning', 'blocked');
+  state(f.checkout, 'set-human-input', '--required', 'true', '--question', 'What result should be shown?', '--reason', '[HITL-9] Park early');
+  const answer = { worktree, choice: 'Preserve the previous result' };
+  for (const data of [answer, { ...answer, choice: 'A later reply' }]) {
+    const response = await post('/project/decisions/HITL-9', data);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).recorded.answer, answer.choice);
+  }
+  assert.equal((await run('park-early')).state, 'starting');
+  await put(f.checkout, 'allow-question-park', 'true');
+  const resumed = await waitFor(() => run('park-early'), item => item?.state === 'pull-request', 'same session auto-resumes');
+  assert.equal(resumed.session, original.session);
+  assert.equal((await get()).decisions.find(item => item.token === 'HITL-9'), undefined);
+
+  assert.equal((await post('/project/start', { ...target('ship-transient'), mode: 'ship' })).status, 202);
+  const failed = await waitFor(() => run('ship-transient'), item => item?.state === 'error', 'failed ship receipt');
+  assert.ok(failed.session);
+  assert.equal((await post('/project/resume', target('ship-transient'))).status, 202);
+  const recovered = await waitFor(() => run('ship-transient'), item => item?.state === 'pull-request', 'retried ship');
+  assert.equal(recovered.session, failed.session);
+  const turns = (await readFile(join(f.checkout, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  for (const ref of ['park-early', 'ship-transient']) {
+    const sameTask = turns.filter(turn => turn.prompt.includes(ref));
+    assert.equal(sameTask.length, 2);
+    assert.equal(sameTask[0].session, sameTask[1].session);
+    assert.ok(sameTask[1].args.includes(sameTask[0].session));
+  }
 });
 
 

@@ -44,8 +44,10 @@ that dashboard address. Project documents and agent messages keep their language
 
 Check **Čeká na tebe** for an action,
 then use the state, checkout, or search filters to find tasks. **Nový draft**
-creates an intake draft. An existing draft can be assigned to an available
-agent using **Přiřadit**. Select **Spustit příjem** or **Spustit aai-ship**.
+creates an intake draft. Write the request in your language. An available
+intake agent prepares the saved English draft in a read-only turn. Use
+**Přiřadit** to assign an existing draft to an available agent, then select
+**Spustit příjem** or **Spustit aai-ship**.
 The overview lists detected agents and their supported actions. Codex and
 Claude Code have launch adapters. An installed client without an adapter
 appears with its availability reason.

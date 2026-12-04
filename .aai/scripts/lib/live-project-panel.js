@@ -175,7 +175,7 @@
   newDraft.append(localize(node('summary', null, 'control-button control-primary'), 'textContent', '+ New draft', '+ Nový draft'));
   const draftForm = node('form', undefined, 'control-create-form');
   const draftTitle = node('input');
-  draftTitle.maxLength = 140;
+  draftTitle.maxLength = 120;
   draftTitle.required = true;
   const draftDescription = node('textarea');
   draftDescription.rows = 4;
@@ -410,8 +410,9 @@
       pause.disabled = pending.has(taskKey(task));
       actions.append(pause);
     }
-    if (task.worktree && run?.session && ['paused', 'interrupted', 'blocked'].includes(run.state)) {
-      const resume = button(t('Resume', 'Pokračovat'), () => void act(resume, '/project/resume', taskArguments(task), taskKey(task)));
+    if (task.worktree && (run?.state === 'error' || (run?.session && ['paused', 'interrupted', 'blocked'].includes(run.state)))) {
+      const resume = button(run.session ? t('Resume', 'Pokračovat') : t('Retry', 'Zkusit znovu'),
+        () => void act(resume, '/project/resume', taskArguments(task), taskKey(task)));
       resume.disabled = pending.has(taskKey(task));
       actions.append(resume);
     }

@@ -38,6 +38,8 @@
     ['Důkaz pro tuto kontrolu úlohy není dostupný.', 'Evidence for this check is unavailable.'],
     ['Důkaz už není v pracovní kopii.', 'The evidence is no longer in this checkout.'],
     ['Zadej název na jednom řádku a popis úlohy.', 'Enter a single-line title and task description.'],
+    ['Pro přípravu draftu spusť dostupného agenta s podporou příjmu.', 'Draft preparation needs an available agent with intake support.'],
+    ['Agent nepotvrdil platný anglický návrh. Draft nebyl uložen.', 'The agent did not return a valid English draft.'],
     ['Název musí obsahovat písmeno nebo číslici pro identifikátor.', 'The title must contain a letter or digit to form an ID.'],
     ['Složka pro draft musí být součástí této pracovní kopie.', 'The draft folder must be in this checkout.'],
     ['Úloha s tímto identifikátorem už existuje.', 'A task with this ID already exists.'],

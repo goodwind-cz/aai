@@ -84,7 +84,7 @@ function documents(root) {
       if (entry.name.startsWith('.') || entry.name === 'archive') continue;
       const rel = `${dir}/${entry.name}`;
       if (entry.isDirectory()) { collect(rel); continue; }
-      if (!entry.isFile() || !/^(?:CHANGE|ISSUE|DEBT|RFC|PRD|RES|HOTFIX|RELEASE|SPEC)-(?:DRAFT|\d+)/.test(entry.name) ||
+      if (!entry.isFile() || !/^(?:CHANGE|ISSUE|DEBT|RFC|PRD|RES|HOTFIX|REL|RELEASE|SPEC)-(?:DRAFT|\d+)/.test(entry.name) ||
         !entry.name.endsWith('.md')) continue;
       const text = localText(root, rel);
       if (text == null) continue;
@@ -306,12 +306,17 @@ export function projectTaskEvidence(root, ref, kind, index) {
   return { path: rel, html: specPreview(text) };
 }
 
-export function createProjectDraft(root, title, description) {
+export function projectDraftInput(title, description) {
   if (typeof title !== 'string' || title.trim().length === 0 || title.length > 120 || /[\r\n\0]/.test(title) ||
     typeof description !== 'string' || !description.trim() || description.length > 20_000 || description.includes('\0')) {
     throw new Error('Zadej název na jednom řádku a popis úlohy.');
   }
-  const ref = title.trim().normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+  return { title: title.trim(), description: description.trim() };
+}
+
+export function createProjectDraft(root, title, description) {
+  const input = projectDraftInput(title, description);
+  const ref = input.title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 48).replace(/-+$/, '');
   if (!ref) throw new Error('Název musí obsahovat písmeno nebo číslici pro identifikátor.');
   const rel = `docs/issues/CHANGE-DRAFT-${ref}.md`;
@@ -322,9 +327,9 @@ export function createProjectDraft(root, title, description) {
     if (!localEntry(root, dir, true)) throw new Error('Složka pro draft musí být součástí této pracovní kopie.');
   }
   if (documents(root).some(doc => doc.ref === ref)) throw new Error('Úloha s tímto identifikátorem už existuje.');
-  const body = `---\nid: ${ref}\ntype: change\nnumber: null\nstatus: draft\nlinks:\n  pr: []\n  commits: []\n---\n\n# ${title.trim()}\n\n## Summary\n\n${description.trim()}\n`;
+  const body = `---\nid: ${ref}\ntype: change\nnumber: null\nstatus: draft\nlinks:\n  pr: []\n  commits: []\n---\n\n# ${input.title}\n\n## Summary\n\n${input.description}\n`;
   const claim = claimExclusive(path.join(root, rel), body);
   if (claim.status === 'held') throw new Error('Úloha s tímto identifikátorem už existuje.');
   if (claim.status !== 'claimed') throw new Error(`Draft se nepodařilo uložit (${claim.code ?? 'chyba zápisu'}).`);
-  return { ref, path: rel, title: title.trim(), type: 'change', status: 'draft' };
+  return { ref, path: rel, title: input.title, type: 'change', status: 'draft' };
 }

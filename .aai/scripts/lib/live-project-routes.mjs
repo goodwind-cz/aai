@@ -2,7 +2,7 @@ import { appendFileSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerDashboardIntake, dashboardIntakeCards } from './csv-broker.mjs';
 import { sanitizeBody } from '../hitl-channel.mjs';
-import { assignDraft, pauseDraft, projectAgents, projectRuns, projectRunSpec, readProjectRuns, resumeDraft, startDraft } from './live-project-runs.mjs';
+import { assignDraft, pauseDraft, prepareProjectDraft, projectAgents, projectRuns, projectRunSpec, readProjectRuns, resumeDraft, startDraft } from './live-project-runs.mjs';
 import { createProjectDraft, discoverProjectWorktrees, projectInventory, projectTaskDetail, projectTaskEvidence } from './live-project-inventory.mjs';
 import { mergeProjectPr, readProjectPr } from './live-project-platform.mjs';
 import { specPreview } from './live-spec-preview.mjs';
@@ -28,7 +28,7 @@ async function readJson(req, limit) {
   return value;
 }
 
-function appendProjectAnswer(root, waiting, answer) {
+function projectAnswer(root, waiting) {
   for (const dir of ['docs', 'docs/ai']) {
     if (!lstatSync(join(root, dir)).isDirectory()) throw new Error('Adresář odpovědí není součástí tohoto checkoutu.');
   }
@@ -42,9 +42,13 @@ function appendProjectAnswer(root, waiting, answer) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  const records = previous.filter(record => record.token === waiting.token && record.ref === waiting.ref);
+  const records = previous.filter(record => record?.token === waiting.token && record.ref === waiting.ref);
   const resolved = new Set(records.filter(record => record.resolved).map(record => record.resolves_ts));
-  const first = records.find(record => typeof record.answer === 'string' && !resolved.has(record.ts));
+  return { file, first: records.find(record => typeof record.answer === 'string' && !resolved.has(record.ts)) };
+}
+
+function appendProjectAnswer(root, waiting, answer) {
+  const { file, first } = projectAnswer(root, waiting);
   if (first) return first;
   const record = { v: 1, ts: new Date().toISOString(), token: waiting.token, ref: waiting.ref, answer, source: 'local-dashboard' };
   appendFileSync(file, `${JSON.stringify(record)}\n`, { mode: 0o600 });
@@ -66,8 +70,12 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     const waiting = getWaiting(checkout);
     if (!waiting?.token || !waiting.ref || !waiting.question || decisions.some(decision => decision.ref === waiting.ref && !decision.applied)) return decisions;
     const run = readProjectRuns(checkout).find(item => item.ref === waiting.ref);
+    let saved;
+    try { saved = projectAnswer(checkout, waiting).first; }
+    catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
+    if (saved && ['waiting', 'interrupted'].includes(run?.state)) resumeAccepted(checkout, run.ref);
     return [...decisions, { token: waiting.token, ref: waiting.ref, prompt: waiting.question, citations: [],
-      agent: run?.agent, session: run?.session, choices: run?.decision ?? [], choice: null, applied: false }];
+      agent: run?.agent, session: run?.session, choices: run?.decision ?? [], choice: saved?.answer ?? null, applied: false }];
   }
   function board() {
     const model = projectInventory(root, { readRuns: readProjectRuns, readDecisions: decisionsFor });
@@ -81,18 +89,33 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     }
     return { ...model, agents: projectAgents(), drafts: projectRuns(root).drafts };
   }
+  function resumeAccepted(checkout, ref) {
+    try {
+      const waiting = getWaiting(checkout);
+      if (!waiting?.token || waiting.ref !== ref) return;
+      const run = readProjectRuns(checkout).find(item => item.ref === ref);
+      if (!run?.session || !['waiting', 'interrupted'].includes(run.state)) return;
+      const { first } = projectAnswer(checkout, waiting);
+      if (first?.ts) resumeDraft(checkout, ref, children, { answerId: `${waiting.token}/${first.ts}`, onPark: resumeAccepted });
+    } catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
+  }
   async function answer(checkout, token, value) {
     if (typeof value !== 'string') throw new Error('Zadej odpověď.');
     if (/^[a-f0-9]{64}$/.test(token)) return answerDashboardIntake(checkout, token, value);
     const waiting = getWaiting(checkout);
     if (!waiting?.ref || waiting.token !== token) return null;
+    const saved = projectAnswer(checkout, waiting).first;
+    if (saved) {
+      resumeAccepted(checkout, waiting.ref);
+      return { recorded: saved };
+    }
     const run = readProjectRuns(checkout).find(item => item.ref === waiting.ref);
     const option = run?.decision?.find(item => item.id === value);
     if (run?.decision?.length && !option) throw new Error('Vyber jednu z navržených možností.');
     const text = sanitizeBody(option?.label ?? value);
     if (!text) throw new Error('Zadej odpověď.');
     const record = appendProjectAnswer(checkout, waiting, text);
-    if (run?.state === 'waiting' && run.session) resumeDraft(checkout, run.ref, children, true);
+    resumeAccepted(checkout, waiting.ref);
     return { recorded: record };
   }
   async function pullRequest(target, route, data) {
@@ -139,7 +162,10 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       if (req.method !== 'POST') return send(405, { error: 'Nepodporovaná akce.' });
       const data = await readJson(req, route === '/project/create' ? 32_000 : 6_000);
       const target = worktree(data.worktree);
-      if (route === '/project/create') return send(201, createProjectDraft(target.root, data.title, data.description));
+      if (route === '/project/create') {
+        const draft = await prepareProjectDraft(target.root, data.title, data.description, children);
+        return send(201, createProjectDraft(target.root, draft.title, draft.description));
+      }
       const decision = /^\/project\/decisions\/([a-f0-9]{64}|HITL-\d+)$/.exec(route);
       if (decision) {
         const result = await answer(target.root, decision[1], data.choice);
@@ -150,9 +176,9 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       if (pr) return send(200, await pullRequest(target, pr[1], data));
       let accepted;
       if (route === '/project/assign') accepted = assignDraft(target.root, data.ref, data.agent);
-      else if (route === '/project/start') accepted = startDraft(target.root, data.ref, children, data.mode);
+      else if (route === '/project/start') accepted = startDraft(target.root, data.ref, children, data.mode, resumeAccepted);
       else if (route === '/project/pause') accepted = pauseDraft(target.root, data.ref);
-      else if (route === '/project/resume') accepted = resumeDraft(target.root, data.ref, children);
+      else if (route === '/project/resume') accepted = resumeDraft(target.root, data.ref, children, { onPark: resumeAccepted });
       else return send(404, { error: 'Neznámá akce.' });
       return accepted ? send(202, { accepted }) : send(409, { error: 'Stav úlohy už tuto akci neumožňuje.' });
     } catch (error) {
