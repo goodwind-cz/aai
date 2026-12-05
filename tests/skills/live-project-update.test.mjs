@@ -344,11 +344,14 @@ test('TEST-004/006: audit lease blocks update and a surviving updater keeps its 
     const owner = db.prepare('SELECT owner, child_pid FROM skill_runs WHERE id=?').get(run.id);
     db.close();
     assert.ok(owner.child_pid > 0);
-    process.kill(owner.owner, 'SIGKILL');
-    await waitFor(() => {
-      try { process.kill(owner.owner, 0); return false; }
+    const exited = pid => {
+      try { process.kill(pid, 0); return false; }
       catch (error) { if (error.code === 'ESRCH') return true; throw error; }
-    }, value => value, 'original runner stopped');
+    };
+    assert.equal(exited(owner.child_pid), false, 'updater is alive before its runner stops');
+    process.kill(owner.owner, 'SIGKILL');
+    await waitFor(() => exited(owner.owner), value => value, 'original runner stopped');
+    assert.equal(exited(owner.child_pid), false, 'gated updater survives its runner');
     assert.equal((await panel.get(historyRoute(id))).runs.find(row => row.id === run.id).state, 'running');
     assert.equal((await start(panel, id, check.token)).id, run.id);
   } finally {

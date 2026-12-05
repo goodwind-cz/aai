@@ -324,9 +324,11 @@ async function executeUpdate(root, id, context) {
   try {
     const script = updateInstalledFile(root, updateScript);
     if (!script) throw new Error('missing-script');
+    // On Windows, libuv ends non-detached children when their parent's job
+    // closes. Keep the updater alive long enough to finish the current write.
     const child = spawn(process.execPath, [script, '--repo', context.source, '--ref', context.ref,
       '--expected-source-sha', context.sha], { cwd: root, env: updateEnvironment(), windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'] });
+      detached: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     // Persist the subprocess before yielding. If this owner is killed, history
     // retains running while the actual updater survives and refuses a new run.
     const writer = openRuns(root, true);
