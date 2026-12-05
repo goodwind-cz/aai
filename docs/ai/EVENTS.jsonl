@@ -5088,3 +5088,4 @@
 {"v":1,"ts":"2026-12-05T13:11:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"live-update-windows-timeout","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-05T13:11:42Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-update-windows-timeout","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-05T13:11:42Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-update-windows-timeout","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-05T14:07:44Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-update-windows-timeout","payload":{"block":"code_review","from":"fail","forced":false}}

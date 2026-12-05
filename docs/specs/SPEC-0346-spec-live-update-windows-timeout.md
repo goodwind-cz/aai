@@ -3,7 +3,7 @@ id: spec-live-update-windows-timeout
 type: spec
 number: 346
 status: done
-frozen_sha256: bebeaa49ed29cf595aeb4cd596552f28e00447964f994b0a9d0a3589d66c70e2
+frozen_sha256: 2612d41d60f5d4c832f391fe3615de85ad30daf2e0345499d5cfcdb312c30d53
 ceremony_level: 1
 links:
   requirement: live-update-windows-timeout
@@ -56,28 +56,27 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a healthy real fixture update finishes after the former 10-second receipt budget, TEST-003/004 SHALL observe `done`, exit code 0 and the checked source SHA within a receipt-specific 20-second deadline and its unchanged 35-second outer bound; timeout diagnostics SHALL include the bound and last receipt. | done | TEST-001, `docs/ai/reports/VALIDATION-20261205T130611Z-live-update-windows-timeout.md` | — | Readiness polling retains its 10-second default. |
-| Spec-AC-02 | WHEN two valid HTTP update starts race while the fixture sync is gated, TEST-003/004 SHALL observe one running receipt and then one terminal receipt with exactly one sync after release, retaining existing refusal assertions. | done | TEST-002, `docs/ai/reports/VALIDATION-20261205T130611Z-live-update-windows-timeout.md` | — | Release the gate in `finally`. |
+| Spec-AC-01 | WHEN a healthy real fixture update finishes after the former 10-second receipt budget, TEST-003/004 SHALL observe `done`, exit code 0 and the checked source SHA within a receipt-specific 20-second deadline and its unchanged 35-second outer bound; timeout diagnostics SHALL include the bound and last receipt. | done | TEST-003/004, `docs/ai/reports/VALIDATION-20261205T130611Z-live-update-windows-timeout.md`, [Windows CI](https://github.com/goodwind-cz/aai/actions/runs/47523796835/job/145685763243) | — | Readiness polling retains its 10-second default. |
+| Spec-AC-02 | WHEN two valid HTTP update starts race while the fixture sync is gated, TEST-003/004 SHALL observe one running receipt and then one terminal receipt with exactly one sync after release, retaining existing refusal assertions. | done | TEST-003/004, `docs/ai/reports/VALIDATION-20261205T130611Z-live-update-windows-timeout.md`, [Windows CI](https://github.com/goodwind-cz/aai/actions/runs/47523796835/job/145685763243) | — | Release the gate in `finally`. |
 
 ## Implementation plan
 Add an optional deadline argument to the existing `waitFor` helper and `done()` wrapper, then pass 20,000 ms only at TEST-003/004's call to `done()`. All other callers keep 10,000 ms. Include elapsed/deadline and last value in the failure message. In the first TEST-003/004 scenario, create `sync-gate` before the existing `Promise.all` pair, assert the pair and running receipt while gated, and release the gate in `finally` before awaiting `done()`. Avoid changing the timing of the first-click race or unrelated scenarios.
 
-Seams: served HTTP start -> worker lease -> installed updater -> persistent history receipt -> test observer; source discovery SHA -> updater pin -> post-sync discovery; two HTTP starts -> one checkout-scoped lease -> one sync call. TEST-001 and TEST-002 cross those real boundaries without mocking the server, worker, updater, or SQLite history.
+Seams: served HTTP start -> worker lease -> installed updater -> persistent history receipt -> test observer; source discovery SHA -> updater pin -> post-sync discovery; two HTTP starts -> one checkout-scoped lease -> one sync call. The existing Node subtest TEST-003/004 crosses those real boundaries without mocking the server, worker, updater, or SQLite history.
 
 ## Test Plan
 Every row names an executable command. The baseline Windows failures and controlled 11,000 ms temporary fixture delay establish that the former deadline can fail; the delay is removed from the shipping test. The changed assertions must pass on the shipping test and in native Windows CI. No claim is made about a stuck updater beyond the finite 20-second receipt and 35-second outer test bounds.
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---------|---------|------|----------------------|-------------|----------|--------|
-| TEST-001 | Spec-AC-01 | integration | tests/skills/live-project-update.test.mjs | `bash .aai/scripts/aai-run-tests.sh node --test tests/skills/live-project-update.test.mjs`; assert real TEST-003/004 terminal `done`, code 0, exact checked SHA, and finite 20,000 ms receipt bound. In one disposable scratch copy only, hold healthy fixture completion past 10 seconds using an 11,000 ms delay and compare old observer failing with new observer passing. Native Windows uses the dashboard step command in `.github/workflows/skill-suite.yml`. | — | green |
-| TEST-002 | Spec-AC-02 | integration | tests/skills/live-project-update.test.mjs | `bash .aai/scripts/aai-run-tests.sh node --test tests/skills/live-project-update.test.mjs`; assert simultaneous starts return one receipt while real sync gate is held, running receipt while gated, one completed sync after release, and retained source/refusal checks. Native Windows uses the dashboard step command in `.github/workflows/skill-suite.yml`. | — | green |
+| TEST-003 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/live-project-update.test.mjs | `bash .aai/scripts/aai-run-tests.sh node --test tests/skills/live-project-update.test.mjs`; the Node subtest TEST-003/004 verifies two concurrent starts yield one running receipt and one completed sync, terminal done with code zero, the exact checked SHA, and the existing refusal cases. In a separate scratch fixture, verify that a healthy update delayed by 11,000 ms fails with the old observer and passes with the new one. The native Windows workflow runs the same subtest through the PowerShell wrapper. | — | green |
 
 ## Verification
 - Run `bash .aai/scripts/aai-run-tests.sh node --test tests/skills/live-project-update.test.mjs`: all existing cases pass, including TEST-003/004 and TEST-005/006. Record the command, exit, TEST IDs and tested diff in validation evidence.
 - Run a controlled pre-change RED in the dispatched scratch copy: temporarily set fixture sync delay to 11,000 ms and use the original 10,000 ms receipt observer. Expected failure is `terminal update receipt` with latest row `running`, empty output and null code. Run the same delayed fixture with the 20,000 ms receipt observer: expected terminal `done`/0 before the 35-second outer bound. The shipping file contains no 11,000 ms sleep.
 - Run the native Windows dashboard step in `.github/workflows/skill-suite.yml`: `& .aai/scripts/aai-run-tests.ps1 node --test tests/skills/live-project-control.test.mjs tests/skills/live-project-platform.test.mjs tests/skills/live-project-update.test.mjs`; inspect PR CI at the exact head SHA and record TEST-003/004 outcome. Normal native Windows CI plus the controlled delay comparison decide the Windows regression claim.
 - Run `node .aai/scripts/spec-lint.mjs --path docs/specs/SPEC-0346-spec-live-update-windows-timeout.md`; expect exit 0. Independent Validation records one report and Code Review covers the scoped diff.
-- PASS requires both TEST rows green and both Spec-AC rows done with evidence. A stuck updater still fails within the finite test deadlines.
+- PASS requires TEST-003 green and both Spec-AC rows done with evidence. A stuck updater still fails within the finite test deadlines.
 
 ## Evidence contract
 Direct strategy requires targeted green test results and a scoped diff. The two original native Windows failures and the controlled scratch RED explain test sensitivity; no stored RED artifact is a freeze gate. Each record names ref ID, TEST and Spec-AC, command, exit, tested tree hash, and result. Native CI evidence must match the PR head SHA. Independent Validation provides the checked `aai-outcome-v1` report; Review records its verdict for the explicit test-file diff.
