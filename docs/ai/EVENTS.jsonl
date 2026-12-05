@@ -5077,3 +5077,15 @@
 {"v":1,"ts":"2026-12-05T02:27:59Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"live-update-catalog","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-05T02:27:59Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-update-catalog","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-05T02:27:59Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-update-catalog","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-05T12:55:33Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-update-windows-timeout","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-05T12:59:26Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-update-windows-timeout","payload":{"role":"validation","head":"9569212eab48308330fe7a62833631b250a91cdc","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-05T13:05:51Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"live-update-windows-timeout","payload":{"head":"b32bd4afae6c49eb3fccf5f2833725ced520c2fa","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-05T13:08:09Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-update-windows-timeout","payload":{"role":"validation","head":"9569212eab48308330fe7a62833631b250a91cdc","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-05T13:08:10Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-update-windows-timeout","payload":{"role":"code_review","head":"9569212eab48308330fe7a62833631b250a91cdc","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-05T13:08:10Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-update-windows-timeout","payload":{"status":"pass","hash":"ce01b2f7371aec3cb6ec2111f326c93d9c1f7e1afe2e83482597b3b3c513e4a4"}}
+{"v":1,"ts":"2026-12-05T13:10:20Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-update-windows-timeout","payload":{"role":"code_review","head":"9569212eab48308330fe7a62833631b250a91cdc","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-05T13:11:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-update-windows-timeout","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-05T13:11:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"live-update-windows-timeout","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-05T13:11:42Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-update-windows-timeout","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-05T13:11:42Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-update-windows-timeout","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-05T14:07:44Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-update-windows-timeout","payload":{"block":"code_review","from":"fail","forced":false}}

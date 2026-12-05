@@ -80,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (763)
+## Done (765)
 
 | ID | Type | Path |
 |---|---|---|
@@ -483,6 +483,7 @@ _None._
 | ISSUE-0134 | issues | docs/issues/ISSUE-0134-merge-cleanup-inline-squash.md |
 | ISSUE-0135 | issues | docs/issues/ISSUE-0135-aai-update-ignored-changes.md |
 | ISSUE-0136 | issues | docs/issues/ISSUE-0136-aai-update-doctor-after-hooks.md |
+| ISSUE-0137 | issues | docs/issues/ISSUE-0137-live-update-windows-timeout.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -844,6 +845,7 @@ _None._
 | SPEC-0343 | specs | docs/specs/SPEC-0343-spec-local-control-skill-launcher.md |
 | SPEC-0344 | specs | docs/specs/SPEC-0344-spec-intake-documentation-pr.md |
 | SPEC-0345 | specs | docs/specs/SPEC-0345-spec-live-update-catalog.md |
+| SPEC-0346 | specs | docs/specs/SPEC-0346-spec-live-update-windows-timeout.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
