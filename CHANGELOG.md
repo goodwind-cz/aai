@@ -30,14 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — feat: submit an intake as a documentation pull request
+## [v2026.12.05] — feat: submit an intake as a documentation pull request
 
 Use `/aai-intake --submit` to publish a numbered draft in a documentation PR
 against the latest remote main. AAI prepares it separately from the author's
 checkout. Directed merge preflight refuses submodule pin changes and any files
 outside the intake and its generated documentation.
 
-## [unreleased] — feat: add the installed skill catalog to AAI Live
+## [v2026.12.05] — feat: add the installed skill catalog to AAI Live
 
 Find installed AAI skills with compact descriptions and favorite stars. Open
 an individual skill for its actions and formatted instructions. Run a read-only
@@ -45,13 +45,13 @@ documentation audit from its selected checkout and follow the result in a
 separate history that preserves one run across a controller restart. Settings
 show command-line and desktop detections separately.
 
-## [unreleased] — feat: finish aai-release on Azure DevOps
+## [v2026.12.05] — feat: finish aai-release on Azure DevOps
 
 `aai-release` can complete an Azure Repos release PR under branch policies.
 It verifies the merged release’s submodule pins against their remotes, then
 publishes and verifies an annotated tag on the merge commit.
 
-## [unreleased] — feat: operate AAI work from the local project dashboard
+## [v2026.12.05] — feat: operate AAI work from the local project dashboard
 
 The local dashboard groups drafts, active work, decisions, pull requests, and
 completed work across linked checkouts. Open a card for its formatted intake
@@ -61,62 +61,62 @@ The GitHub merge action uses the reviewed commit and reports post-merge CI
 separately. The header switches between English and Czech and between system,
 light and dark appearance, with preferences remembered in the browser.
 
-## [unreleased] — fix: install update hooks before the Doctor report
+## [v2026.12.05] — fix: install update hooks before the Doctor report
 
 The first Doctor report after `aai-update` now sees the hooks installed by
 that update. A hook installation refusal remains advisory.
 
-## [unreleased] — feat: show workflow progress in the AAI panels
+## [v2026.12.05] — feat: show workflow progress in the AAI panels
 
 The local live panel shows the focused work item, reached steps and recorded
 check results. It shows running when a recent role signal matches the current
 phase. CSV and form decision panels show when a choice or specification write
 is pending and when the write completes.
 
-## [unreleased] — fix: show ignored files changed by aai-update
+## [v2026.12.05] — fix: show ignored files changed by aai-update
 
 - Report added, modified, and removed files under `.aai/` even when Git
   ignores the directory.
 
-## [unreleased] — perf: shorten AAI verification on the CI critical path
+## [v2026.12.05] — perf: shorten AAI verification on the CI critical path
 
 Release rehearsal checks the affected documentation in one small reader.
 Recent test timings improve how the full suite is distributed across runners.
 The documentation contract has a focused Linux, macOS and Windows check.
 Native Git for Windows uses the portable Git null path for global config.
 
-## [unreleased] — feat: select specification tests by risk
+## [v2026.12.05] — feat: select specification tests by risk
 
 Planning picks representative invalid and boundary inputs and reuses relevant
 coverage. Validation checks the observable result and stored state. The CSV
 and form examples exercise the selected cases and their data effects.
 
-## [unreleased] — feat: check project rules before asking during intake
+## [v2026.12.05] — feat: check project rules before asking during intake
 
 AAI checks the request and current project rules before asking. An unresolved
 decision gets one menu with a recommendation. CSV and form intake share the
 recommendation across chat and panel. Intake metrics and implementation mode
 prompts are available on request.
 
-## [unreleased] — fix: finish cleanup after inline squash merges
+## [v2026.12.05] — fix: finish cleanup after inline squash merges
 
 - Return a clean primary checkout on the merged pull request's exact source tip to its synchronized base, then compare-and-delete the local branch, including after squash merges.
 - Preserve local edits, moved source tips and blocked destinations. Report local retention independently of origin deletion and safely resume interrupted cleanup.
 - Keep an inline checkout on its source branch when either checkout transition would change an initialized submodule pointer.
 
-## [unreleased] — feat: check intake crash recovery with one command
+## [v2026.12.05] — feat: check intake crash recovery with one command
 
 Run `node .aai/scripts/intake-crash-check.mjs` in an AAI project to verify both
 form intake crash boundaries in private temporary fixtures. `--interactive`
 uses one real chat or panel decision for the same check in Codex Desktop or
 Claude Code.
 
-## [unreleased] — feat: carry intake decisions from chat or a local panel
+## [v2026.12.05] — feat: carry intake decisions from chat or a local panel
 
 - Reuse applicable project rules for CSV row errors and repeated form submissions. Ask once when a decision is missing or sources disagree.
 - Save the first accepted reply in the original specification and continue Planning. Recover an interrupted write without adding a second rule.
 
-## [unreleased] — fix: direct aai-update to the primary checkout
+## [v2026.12.05] — fix: direct aai-update to the primary checkout
 
 - `aai-update` stops in a linked Git worktree before fetching or syncing. It shows the primary checkout path when available and leaves both checkouts untouched.
 
