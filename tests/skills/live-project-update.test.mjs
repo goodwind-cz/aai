@@ -29,15 +29,16 @@ function command(executable, args, cwd) {
   });
 }
 
-async function waitFor(read, predicate, description, budget = 10_000) {
-  const deadline = Date.now() + budget;
+async function waitFor(read, predicate, description, timeout = 10_000) {
+  const started = Date.now();
+  const deadline = started + timeout;
   let value;
   while (Date.now() < deadline) {
     value = await read();
     if (predicate(value)) return value;
     await delay(50);
   }
-  assert.fail(`${description}: ${JSON.stringify(value)}`);
+  assert.fail(`${description}: timed out after ${Date.now() - started} ms (deadline ${timeout} ms); last observed: ${JSON.stringify(value)}`);
 }
 
 async function temporary(t, label) {
@@ -183,8 +184,8 @@ async function selected(f, panel) {
 }
 const discoveryRoute = id => `/project/skills/${id}/update`;
 const historyRoute = id => `/project/skills/${id}`;
-async function done(panel, id, receipt) {
-  return waitFor(async () => (await panel.get(historyRoute(id))).runs.find(row => row.id === receipt), row => row && row.state !== 'running', 'terminal update receipt');
+async function done(panel, id, receipt, timeout = 10_000) {
+  return waitFor(async () => (await panel.get(historyRoute(id))).runs.find(row => row.id === receipt), row => row && row.state !== 'running', 'terminal update receipt', timeout);
 }
 function receiptDb(f) { return join(f.checkout, 'docs/ai/live/project-skills/decisions.sqlite'); }
 async function start(panel, id, token, extra = {}) {
@@ -258,25 +259,25 @@ test('TEST-003/004: explicit HTTP click binds source/SHA, rejects stale inputs a
   await appendFile(join(f.checkout, '.aai/system/AAI_PIN.md'), '\n');
   const ready = await panel.get(discoveryRoute(id));
   command('git', ['switch', '-q', '-c', 'fixture-source-branch'], f.upstream);
-  console.log('probe main scenario', Date.now());
   await put(f.checkout, 'sync-delay', '11000');
-  const pair = await Promise.all([start(panel, id, ready.token), start(panel, id, ready.token)]);
-  assert.equal(pair[0].status, 202);
-  assert.equal(pair[1].status, 202);
-  assert.equal(pair[0].id, pair[1].id);
-  console.log('probe main receipt', Date.now(), pair[0].id);
-  const receiptStart = Date.now();
-  let row;
+  const gate = await put(f.checkout, 'sync-gate', '');
+  let pair;
   try {
-    row = await done(panel, id, pair[0].id);
-  } catch (originalTimeout) {
-    console.error('probe original 10s expired', Date.now(), Date.now() - receiptStart);
-    const late = await waitFor(async () => (await panel.get(historyRoute(id))).runs.find(row => row.id === pair[0].id),
-      row => row && row.state !== 'running', 'terminal update receipt after original deadline', 15_000);
-    console.error('probe terminal after deadline', Date.now(), Date.now() - receiptStart, late.state, late.code);
-    throw originalTimeout;
+    pair = await Promise.all([start(panel, id, ready.token), start(panel, id, ready.token)]);
+    assert.equal(pair[0].status, 202);
+    assert.equal(pair[1].status, 202);
+    assert.equal(pair[0].id, pair[1].id);
+    const running = (await panel.get(historyRoute(id))).runs.filter(row => row.id === pair[0].id);
+    assert.equal(running.length, 1);
+    assert.equal(running[0].state, 'running');
+  } finally {
+    await rm(gate, { force: true });
   }
-  console.error('probe terminal before deadline', Date.now(), Date.now() - receiptStart, row.state, row.code);
+  const receiptStart = Date.now();
+  const row = await done(panel, id, pair[0].id, 20_000);
+  const elapsed = Date.now() - receiptStart;
+  console.error("probe candidate terminal", elapsed, row.state, row.code);
+  assert.ok(elapsed >= 10_000 && elapsed < 20_000, "fixture crosses the old but stays under the new deadline");
   assert.equal(row.state, 'done', row.output);
   assert.equal(row.code, 0);
   assert.equal(row.skill, 'aai-update');
