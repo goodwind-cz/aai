@@ -29,8 +29,8 @@ function command(executable, args, cwd) {
   });
 }
 
-async function waitFor(read, predicate, description) {
-  const deadline = Date.now() + 10_000;
+async function waitFor(read, predicate, description, budget = 10_000) {
+  const deadline = Date.now() + budget;
   let value;
   while (Date.now() < deadline) {
     value = await read();
@@ -265,7 +265,18 @@ test('TEST-003/004: explicit HTTP click binds source/SHA, rejects stale inputs a
   assert.equal(pair[1].status, 202);
   assert.equal(pair[0].id, pair[1].id);
   console.log('probe main receipt', Date.now(), pair[0].id);
-  const row = await done(panel, id, pair[0].id);
+  const receiptStart = Date.now();
+  let row;
+  try {
+    row = await done(panel, id, pair[0].id);
+  } catch (originalTimeout) {
+    console.error('probe original 10s expired', Date.now(), Date.now() - receiptStart);
+    const late = await waitFor(async () => (await panel.get(historyRoute(id))).runs.find(row => row.id === pair[0].id),
+      row => row && row.state !== 'running', 'terminal update receipt after original deadline', 15_000);
+    console.error('probe terminal after deadline', Date.now(), Date.now() - receiptStart, late.state, late.code);
+    throw originalTimeout;
+  }
+  console.error('probe terminal before deadline', Date.now(), Date.now() - receiptStart, row.state, row.code);
   assert.equal(row.state, 'done', row.output);
   assert.equal(row.code, 0);
   assert.equal(row.skill, 'aai-update');

@@ -6,7 +6,11 @@ permissions:
 jobs:
   reproduce:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,6 +18,48 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: TEST-008 under native Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module Pester -ListAvailable | Where-Object { $_.Version.Major -ge 5 })) {
+            if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+              Register-PSRepository -Default
+            }
+            Set-PSRepository PSGallery -InstallationPolicy Trusted
+            Install-Module Pester -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0
+          }
+          Import-Module Pester -MinimumVersion 5.0
+          $cfg = New-PesterConfiguration
+          $cfg.Run.Path = 'tests/skills/aai-worktree-seed.Tests.ps1'
+          $cfg.Run.PassThru = $true
+          $result = Invoke-Pester -Configuration $cfg
+          $cases = @($result.Tests | Where-Object { $_.ExpandedPath -like 'worktree seed PowerShell parity.TEST-008*' })
+          if ($cases.Count -ne 3 -or @($cases | Where-Object { $_.Result -ne 'Passed' }).Count -ne 0 -or $result.SkippedCount -ne 0 -or $result.FailedCount -ne 0 -or $result.FailedContainersCount -ne 0) {
+            throw "TEST-008 Windows PowerShell 5.1: expected 3 passed, 0 skipped/failed; found $($cases.Count) cases, $($result.SkippedCount) skipped, $($result.FailedCount) failed, $($result.FailedContainersCount) failed containers"
+          }
+
+      - name: TEST-008 under native Windows pwsh 7
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module Pester -ListAvailable | Where-Object { $_.Version.Major -ge 5 })) {
+            if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+              Register-PSRepository -Default
+            }
+            Set-PSRepository PSGallery -InstallationPolicy Trusted
+            Install-Module Pester -Repository PSGallery -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0
+          }
+          Import-Module Pester -MinimumVersion 5.0
+          $cfg = New-PesterConfiguration
+          $cfg.Run.Path = 'tests/skills/aai-worktree-seed.Tests.ps1'
+          $cfg.Run.PassThru = $true
+          $result = Invoke-Pester -Configuration $cfg
+          $cases = @($result.Tests | Where-Object { $_.ExpandedPath -like 'worktree seed PowerShell parity.TEST-008*' })
+          if ($cases.Count -ne 3 -or @($cases | Where-Object { $_.Result -ne 'Passed' }).Count -ne 0 -or $result.SkippedCount -ne 0 -or $result.FailedCount -ne 0 -or $result.FailedContainersCount -ne 0) {
+            throw "TEST-008 Windows pwsh 7: expected 3 passed, 0 skipped/failed; found $($cases.Count) cases, $($result.SkippedCount) skipped, $($result.FailedCount) failed, $($result.FailedContainersCount) failed containers"
+          }
+
       - name: Windows project-control baseline with process trace
         shell: pwsh
         env:
