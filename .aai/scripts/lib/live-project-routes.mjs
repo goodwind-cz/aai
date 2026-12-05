@@ -5,8 +5,9 @@ import { sanitizeBody } from '../hitl-channel.mjs';
 import { assignDraft, pauseDraft, prepareProjectDraft, projectAgents, projectRuns, projectRunSpec, readProjectRuns, resumeDraft, startDraft } from './live-project-runs.mjs';
 import { createProjectDraft, discoverProjectWorktrees, projectInventory, projectTaskDetail, projectTaskEvidence } from './live-project-inventory.mjs';
 import { mergeProjectPr, readProjectPr } from './live-project-platform.mjs';
+import { discoverProjectUpdate } from './live-project-update.mjs';
 import { specPreview } from './live-spec-preview.mjs';
-import { projectSkillHelp, projectSkills, skillHistoryPageSize, skillReceipts, startProjectSkill } from './live-project-skills.mjs';
+import { projectSkillHelp, projectSkills, skillHistoryPageSize, skillReceipts, startProjectSkill, startProjectUpdate } from './live-project-skills.mjs';
 
 function permitted(req, port, capability) {
   const { host = '', origin, 'sec-fetch-site': site, 'x-aai-live-token': token } = req.headers;
@@ -149,6 +150,8 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     try {
       if (req.method === 'GET') {
         if (route === '/project') return send(200, board());
+        const update = /^\/project\/skills\/([a-f0-9]{16})\/update$/.exec(route);
+        if (update) return send(200, await discoverProjectUpdate(worktree(update[1]).root));
         const skill = /^\/project\/skills\/([a-f0-9]{16})\/(aai-[a-z0-9-]+)$/.exec(route);
         if (skill) {
           const help = projectSkillHelp(worktree(skill[1]).root, skill[2]);
@@ -178,7 +181,9 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       const data = await readJson(req, route === '/project/create' ? 32_000 : 6_000);
       const target = worktree(data.worktree);
       if (route === '/project/skills/start') {
-        const run = startProjectSkill(target.root, data.skill);
+        const allowed = data.skill === 'aai-update' ? ['worktree', 'skill', 'token'] : ['worktree', 'skill'];
+        if (Object.keys(data).some(key => !allowed.includes(key))) return send(400, { error: 'Unexpected skill input.' });
+        const run = data.skill === 'aai-update' ? await startProjectUpdate(target.root, data.token) : startProjectSkill(target.root, data.skill);
         return run ? send(202, run) : send(409, { error: 'Skill is unavailable in this checkout.' });
       }
       if (route === '/project/create') {

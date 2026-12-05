@@ -526,7 +526,7 @@ test('TEST-002 / TEST-003: Skill audit opens a persistent checkout-bound receipt
   assert.deepEqual((await a.get(route(primary))).skills, []);
   const listed = await a.get(route(linked));
   assert.deepEqual(listed.skills.map(({ id, available }) => [id, available]), [
-    ['aai-docs-audit', true], ['aai-update', false],
+    ['aai-docs-audit', true], ['aai-update', true],
   ]);
   assert.deepEqual(listed.runs, []);
   const help = await a.get(`${route(linked)}/aai-docs-audit`);
@@ -541,7 +541,8 @@ test('TEST-002 / TEST-003: Skill audit opens a persistent checkout-bound receipt
   assert.ok((await a.get(route(linked))).skills.some(item => item.id === 'aai-example'));
   await rm(added);
   assert.ok(!(await a.get(route(linked))).skills.some(item => item.id === 'aai-example'));
-  assert.equal((await a.post('/project/skills/start', { worktree: linked, skill: 'aai-update' })).status, 409);
+  assert.equal((await a.get(`${route(linked)}/update`)).reason, 'linked-worktree');
+  assert.equal((await a.post('/project/skills/start', { worktree: linked, skill: 'aai-update' })).status, 400);
   assert.equal((await a.post('/project/skills/start', { worktree: linked, skill: '../docs-audit.mjs' })).status, 409);
   assert.equal((await a.post('/project/skills/start', { worktree: 'forged', skill: 'aai-docs-audit' })).status, 400);
   const launch = async connection => {

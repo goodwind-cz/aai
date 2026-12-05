@@ -8,11 +8,16 @@ import { Worker } from 'node:worker_threads';
 import { localLiveDatabase } from './csv-broker.mjs';
 import { parseFrontmatter } from './docs-model.mjs';
 import { specPreview } from './live-spec-preview.mjs';
+import { checkedProjectUpdate, updateEnvironment, updateInstalledFile } from './live-project-update.mjs';
+import { acquireSyncLock, releaseSyncLock } from '../update-check.mjs';
 
 const idPattern = /^aai-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const installedTrees = ['.claude/skills', '.codex/skills', '.agents/skills', '.gemini/skills'];
 const audit = 'aai-docs-audit';
 const auditScript = '.aai/scripts/docs-audit.mjs';
+const update = 'aai-update';
+const updateScript = '.aai/scripts/aai-update.mjs';
+const autoLock = root => join(root, '.aai/cache/update-sync.lock');
 const resultCap = 24 * 1024;
 const timeLimit = 120_000;
 const startupLimit = 6_000;
@@ -51,9 +56,9 @@ export function projectSkills(root) {
       let wrapper;
       try { wrapper = parseFrontmatter(readFileSync(file, 'utf8')); } catch { continue; }
       if (wrapper?.name !== id || typeof wrapper.description !== 'string') continue;
-      const available = id === audit && Boolean(installedFile(root, auditScript, 2 * 1024 * 1024));
+      const available = (id === audit || id === update) && Boolean(installedFile(root, id === audit ? auditScript : updateScript, 2 * 1024 * 1024));
       result.set(id, { id, command: `/${id}`, description: wrapper.description, path, available,
-        reason: available ? null : id === audit ? 'missing-script' : /^(?:DEPRECATED|RETIRED)\b/i.test(wrapper.description) ? 'retired' : 'chat' });
+        reason: available ? null : [audit, update].includes(id) ? 'missing-script' : /^(?:DEPRECATED|RETIRED)\b/i.test(wrapper.description) ? 'retired' : 'chat' });
     }
   }
   return [...result.values()].sort((a, b) => a.id.localeCompare(b.id));
@@ -91,6 +96,9 @@ function openRuns(root, write) {
       if (!db.prepare('PRAGMA table_info(skill_runs)').all().some(column => column.name === 'runner_owned')) {
         db.exec('ALTER TABLE skill_runs ADD COLUMN runner_owned INTEGER');
       }
+      for (const [name, type] of [['context', 'TEXT'], ['child_pid', 'INTEGER']]) {
+        if (!db.prepare('PRAGMA table_info(skill_runs)').all().some(column => column.name === name)) db.exec(`ALTER TABLE skill_runs ADD COLUMN ${name} ${type}`);
+      }
       db.exec('COMMIT');
     }
   } catch (error) {
@@ -101,8 +109,19 @@ function openRuns(root, write) {
 }
 
 function ownerAlive(pid) {
-  try { process.kill(pid, 0); return true; }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); }
   catch (error) { return error.code === 'EPERM'; }
+  // Signal zero still succeeds for exited Linux processes that have not been
+  // reaped. The command name may itself contain spaces or parentheses.
+  if (process.platform === 'linux') {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const state = stat[stat.lastIndexOf(') ') + 2];
+      return state !== 'Z' && state !== 'X';
+    } catch { /* Without procfs, retain the successful signal-zero result. */ }
+  }
+  return true;
 }
 
 function acquireLease(root, timeout = 0) {
@@ -119,15 +138,22 @@ function acquireLease(root, timeout = 0) {
 }
 
 // Evaluate only while holding the lease that a running worker also holds.
-function runnerLost(row) {
-  return row.runner_owned !== 0 || !ownerAlive(row.owner) || Date.now() - Date.parse(row.started) >= startupLimit;
+function runnerLost(row, leaseHeld = false) {
+  if (row.skill === audit) return leaseHeld ? row.runner_owned !== 0 || !ownerAlive(row.owner) || Date.now() - Date.parse(row.started) >= startupLimit : !ownerAlive(row.owner);
+  if (row.child_pid && ownerAlive(row.child_pid)) return false;
+  if (row.runner_owned === 1) return leaseHeld || !ownerAlive(row.owner);
+  return row.runner_owned !== 0 || Date.now() - Date.parse(row.started) >= startupLimit;
 }
 
 function activeRun(db) {
-  return db?.prepare("SELECT * FROM skill_runs WHERE skill = ? AND state = 'running'").get(audit);
+  return db?.prepare("SELECT * FROM skill_runs WHERE state = 'running' ORDER BY started LIMIT 1").get();
 }
 
-function markRunnerLost(db, row) {
+function markRunnerLost(db, row, root) {
+  if (row.skill === update && row.context) {
+    try { const token = JSON.parse(row.context).lockToken;
+      if (typeof token === 'string' && token) releaseSyncLock(autoLock(root), token); } catch { /* Persist interruption even if lock cleanup failed. */ }
+  }
   db.prepare("UPDATE skill_runs SET state = 'interrupted', reason = 'runner-lost', finished = ? WHERE id = ? AND state = 'running' AND owner = ?")
     .run(new Date().toISOString(), row.id, row.owner);
 }
@@ -141,9 +167,9 @@ export function skillReceipts(root, page = 0) {
       if (lease) {
         try {
           const current = activeRun(db);
-          if (current && runnerLost(current)) {
+          if (current && runnerLost(current, true)) {
             const writer = openRuns(root, true);
-            try { markRunnerLost(writer, current); }
+            try { markRunnerLost(writer, current, root); }
             finally { writer.close(); }
           }
         } finally { lease.close(); }
@@ -151,7 +177,7 @@ export function skillReceipts(root, page = 0) {
     }
     const rows = db.prepare('SELECT * FROM skill_runs ORDER BY started DESC, rowid DESC LIMIT ? OFFSET ?')
       .all(skillHistoryPageSize + 1, page * skillHistoryPageSize);
-    return rows.map(({ owner, runner_owned, ...receipt }) => receipt);
+    return rows.map(({ owner, runner_owned, context, child_pid, ...receipt }) => receipt);
   }
   finally { db.close(); }
 }
@@ -165,16 +191,16 @@ function finish(root, id, result) {
   } finally { db.close(); }
 }
 
-export function startProjectSkill(root, skill) {
-  if (skill !== audit || !projectSkills(root).some(item => item.id === skill && item.available)) return null;
-  const script = installedFile(root, auditScript, 2 * 1024 * 1024);
-  if (!script) return null;
+export function startProjectSkill(root, skill, context = null) {
+  if (![audit, update].includes(skill) || !projectSkills(root).some(item => item.id === skill && item.available)) return null;
+  const script = installedFile(root, skill === audit ? auditScript : updateScript, 2 * 1024 * 1024);
+  if (!script || (skill === update && !context)) return null;
   const lease = acquireLease(root);
   if (!lease) {
     const db = openRuns(root, false);
     try {
       const active = activeRun(db);
-      return active ? { id: active.id, duplicate: true } : null;
+      return active?.skill === skill ? { id: active.id, duplicate: true } : null;
     } finally { db?.close(); }
   }
   const id = randomUUID();
@@ -183,12 +209,20 @@ export function startProjectSkill(root, skill) {
     const db = openRuns(root, true);
     try {
       const active = activeRun(db);
-      if (active && !runnerLost(active)) return { id: active.id, duplicate: true };
+      if (active && !runnerLost(active, true)) return active.skill === skill ? { id: active.id, duplicate: true } : null;
+      if (active) markRunnerLost(db, active, root);
+      if (skill === update) {
+        context.lockToken = randomUUID();
+        const now = new Date().toISOString();
+        if (acquireSyncLock(autoLock(root), Date.now(), now, context.lockToken) !== 'claimed') throw new Error('auto-update-running');
+      }
       db.exec('BEGIN IMMEDIATE');
-      if (active) markRunnerLost(db, active);
-      db.prepare("INSERT INTO skill_runs (id, skill, owner, state, started, runner_owned) VALUES (?, ?, ?, 'running', ?, 0)")
-        .run(id, skill, process.pid, started);
+      db.prepare("INSERT INTO skill_runs (id, skill, owner, state, started, runner_owned, context) VALUES (?, ?, ?, 'running', ?, 0, ?)")
+        .run(id, skill, process.pid, started, context ? JSON.stringify(context) : null);
       db.exec('COMMIT');
+    } catch (error) {
+      if (skill === update && context?.lockToken) releaseSyncLock(autoLock(root), context.lockToken);
+      throw error;
     } finally { db.close(); }
   } finally { lease.close(); }
 
@@ -197,7 +231,10 @@ export function startProjectSkill(root, skill) {
     cwd: root, windowsHide: true, stdio: 'ignore', detached: true,
   });
   runner.once('error', error => {
-    try { finish(root, id, { state: 'failed', output: error.message, reason: 'runner-start-failed' }); }
+    try {
+      finish(root, id, { state: 'failed', output: error.message, reason: 'runner-start-failed' });
+      if (skill === update && context?.lockToken) releaseSyncLock(autoLock(root), context.lockToken);
+    }
     catch (error) { process.stderr.write(`aai-live: could not persist skill receipt: ${error.message}\n`); }
   });
   runner.once('exit', () => {
@@ -219,10 +256,17 @@ async function executeClaimedProjectSkill(root, id, launcher) {
   const db = openRuns(root, true);
   let acquired;
   try {
-    acquired = db.prepare("UPDATE skill_runs SET owner = ?, runner_owned = 1 WHERE id = ? AND skill = ? AND state = 'running' AND owner = ? AND runner_owned = 0")
-      .run(process.pid, id, audit, launcher).changes;
+    acquired = db.prepare("UPDATE skill_runs SET owner = ?, runner_owned = 1 WHERE id = ? AND state = 'running' AND owner = ? AND runner_owned = 0")
+      .run(process.pid, id, launcher).changes;
   } finally { db.close(); }
   if (!acquired) return;
+  const reader = openRuns(root, false);
+  let row;
+  try { row = reader.prepare('SELECT * FROM skill_runs WHERE id = ?').get(id); } finally { reader.close(); }
+  if (row.skill === update) {
+    await executeUpdate(root, id, JSON.parse(row.context));
+    return;
+  }
 
   const script = installedFile(root, auditScript, 2 * 1024 * 1024);
   if (!script) {
@@ -249,4 +293,53 @@ async function executeClaimedProjectSkill(root, id, launcher) {
   } catch (error) {
     finish(root, id, { state: 'failed', output: error.message, reason: 'runner-start-failed' });
   }
+}
+
+// A second valid click returns the existing receipt. Execution inputs come only
+// from the server's discovery snapshot, never browser-supplied argv.
+const updateStarts = new Map();
+export async function startProjectUpdate(root, token) {
+  if (updateStarts.has(root)) return updateStarts.get(root);
+  const promise = startCheckedUpdate(root, token);
+  updateStarts.set(root, promise);
+  try { return await promise; } finally { updateStarts.delete(root); }
+}
+
+async function startCheckedUpdate(root, token) {
+  const db = openRuns(root, false);
+  try {
+    const active = activeRun(db);
+    if (active && !runnerLost(active)) {
+      if (active.skill === update) return { id: active.id, duplicate: true };
+      throw new Error('checkout-busy');
+    }
+  } finally { db?.close(); }
+  const binding = await checkedProjectUpdate(root, token);
+  return startProjectSkill(root, update, binding);
+}
+
+async function executeUpdate(root, id, context) {
+  let output = '';
+  const collect = chunk => { output = (output + chunk).slice(-resultCap); };
+  try {
+    const script = updateInstalledFile(root, updateScript);
+    if (!script) throw new Error('missing-script');
+    // On Windows, libuv ends non-detached children when their parent's job
+    // closes. Keep the updater alive long enough to finish the current write.
+    const child = spawn(process.execPath, [script, '--repo', context.source, '--ref', context.ref,
+      '--expected-source-sha', context.sha], { cwd: root, env: updateEnvironment(), windowsHide: true,
+      detached: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    // Persist the subprocess before yielding. If this owner is killed, history
+    // retains running while the actual updater survives and refuses a new run.
+    const writer = openRuns(root, true);
+    try { writer.prepare('UPDATE skill_runs SET child_pid = ? WHERE id = ?').run(child.pid ?? null, id); }
+    finally { writer.close(); }
+    for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', collect);
+    child.once('error', error => collect(error.message));
+    const code = await new Promise(resolve => child.once('close', resolve));
+    finish(root, id, { state: code === 0 ? 'done' : code === null ? 'interrupted' : 'failed', code, output,
+      reason: code === 0 ? 'restart-panel' : code === null ? 'updater-interrupted' : 'update-failed' });
+  } catch (error) {
+    finish(root, id, { state: 'failed', output: error.message, reason: 'runner-start-failed' });
+  } finally { releaseSyncLock(autoLock(root), context.lockToken); }
 }

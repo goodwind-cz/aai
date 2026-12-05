@@ -7,8 +7,9 @@ delivered_by:
   - live-agent-dashboard-served-locally
   - live-workflow-progress
   - local-control-skill-launcher
+  - live-update-catalog
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 
 # Local project control dashboard
@@ -71,6 +72,35 @@ It opens **Run history**, which shows the run's time, outcome and output and
 keeps the result after refresh. An interruption shows when the server observed
 it. Skills that require a chat workflow show their instructions in the catalog.
 
+### Updating AAI
+
+Select **/aai-update** to see whether the installed AAI revision is current,
+an update is available, or its source could not be checked. The entry shows
+the installed and source commits, source, ref and check time. Discovery is a
+cached read-only check separate from board refreshes; opening the catalog
+never applies an update.
+
+The source comes from the selected checkout's AAI pin. Supported sources are
+credential-free HTTPS repositories and usable local Git checkouts, including
+local `file:` URLs stamped by an earlier update. The panel offers no source
+or ref override. A canonical AAI repository, a linked worktree, an unavailable
+source or a checkout occupied by another skill explains why updating is
+unavailable. Update from the project's primary checkout.
+
+**Update AAI** (**Aktualizovat AAI**) is the explicit checkpoint that applies
+the checked source revision through the installed updater. If the source or
+pin changes after the check, check again before applying. The updater syncs
+the AAI layer and installed skills into the selected checkout. It does not
+commit your changes.
+
+The update continues if you close the page or stop the panel. **Run history**
+retains its outcome and diagnostic output; reopening the panel does not
+replay it. After success, inspect `git diff`, `.aai/system/AAI_PIN.md` and any
+`docs/ai/reports/sync-conflicts-*.md` report. Run `/aai-doctor`, then use
+`/aai-live restart` to load the updated server. The catalog checks the new
+pin after completion. After failure or interruption, inspect the receipt
+and `git status`, then run `/aai-doctor` before choosing a manual retry.
+
 ## Intake decisions
 
 The CSV and repeated-form intake flows present the existing options and
@@ -105,7 +135,7 @@ remains visible as a task outcome. Merge requires a distinct owner action.
 
 The board is served locally. GitHub is the supported platform for the
 exact-head merge action. The roadmap covers issue import, usage and cost
-views, deployment, update discovery, and authenticated remote access.
+views, deployment, and authenticated remote access.
 
 ## Links
 

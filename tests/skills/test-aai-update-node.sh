@@ -716,6 +716,75 @@ test_5302_hook_policy() { run_node_tests TEST-5302; }
 test_5303_hook_skip_and_rerun() { run_node_tests TEST-5303; }
 test_5304_skill_single_stage() { run_node_tests TEST-5304; }
 
+# Catalog callers bind the exact checked revision; the guard runs after cloning.
+test_checked_source_guard() {
+  local work
+  work="$(new_own_scratch checked-source)"
+  node --input-type=module - "$MJS" "$work" <<'NODE'
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const [modulePath, root] = process.argv.slice(2);
+const { run, parseArgs, linkedWorktreeRefusal } = await import(pathToFileURL(modulePath));
+const upstream = path.join(root, 'upstream');
+const target = path.join(root, 'target');
+const cloneTemp = path.join(root, 'clone-temp');
+const ghConfig = path.join(root, 'gh');
+for (const dir of [upstream, target, cloneTemp, ghConfig]) fs.mkdirSync(dir);
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim();
+git(upstream, 'init', '-q', '-b', 'main');
+git(target, 'init', '-q', '-b', 'main');
+fs.mkdirSync(path.join(upstream, '.aai/scripts'), { recursive: true });
+fs.writeFileSync(path.join(upstream, '.aai/scripts/aai-sync.sh'), '#!/bin/sh\nprintf synced > "$1/sync-called"\n');
+git(upstream, 'add', '.');
+const commit = message => git(upstream, '-c', 'user.name=AAI Fixture', '-c', 'user.email=aai@example.test', '-c', 'commit.gpgsign=false', 'commit', '--no-verify', '--allow-empty', '-qm', message);
+commit('checked');
+const checked = git(upstream, 'rev-parse', 'HEAD');
+let failures = 0;
+async function check(name, body) {
+  try { await body(); console.log(`PASS: checked-source ${name}`); }
+  catch (error) { failures += 1; console.error(`FAIL: checked-source ${name}: ${error.message}`); }
+}
+const args = ['--repo', pathToFileURL(upstream).href, '--ref', 'main', '--expected-source-sha', checked];
+const execute = async argv => {
+  let out = '', err = '';
+  const code = await run(argv, { cwd: target, tmpdir: cloneTemp, env: { ...process.env, AAI_UPDATE_SYNC_RUNNER: 'bash', AAI_PROJECT_ROOT: target, GIT_ALLOW_PROTOCOL: 'file', GIT_TERMINAL_PROMPT: '0', GH_CONFIG_DIR: ghConfig }, out: text => { out += text; }, err: text => { err += text; } });
+  return { code, out, err };
+};
+await check('invalid SHA refuses before git', async () => {
+  let children = 0, err = '';
+  const code = await run(['--expected-source-sha', 'wrong'], { cwd: target, spawn: () => { children++; }, err: text => { err += text; }, out: () => {} });
+  assert.equal(code, 1);
+  assert.match(err, /needs a full lowercase 40- or 64-character commit SHA/);
+  assert.equal(children, 0);
+});
+await check('matching SHA runs real cloned sync once', async () => {
+  const result = await execute(args);
+  assert.equal(result.code, 0, result.err);
+  assert.equal(fs.readFileSync(path.join(target, 'sync-called'), 'utf8'), 'synced');
+  fs.unlinkSync(path.join(target, 'sync-called'));
+  assert.equal(git(upstream, 'branch', '--show-current'), 'main');
+  assert.deepEqual(fs.readdirSync(cloneTemp), []);
+});
+commit('moved after discovery');
+await check('moved materialized SHA refuses before sync', async () => {
+  const result = await execute(args);
+  assert.equal(result.code, 2);
+  assert.match(result.err, /REFUSED: materialized source revision differs from checked SHA/);
+  assert.equal(fs.existsSync(path.join(target, 'sync-called')), false);
+  assert.deepEqual(fs.readdirSync(cloneTemp), []);
+});
+await check('ordinary parser shape and exported preflight remain available', () => {
+  assert.equal(Object.hasOwn(parseArgs([]), 'expectedSourceSha'), false);
+  assert.equal(typeof linkedWorktreeRefusal, 'function');
+});
+if (failures) process.exitCode = 1;
+NODE
+  safe_rm_own "$work"
+}
+
 main() {
   echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3960..3977, grows run by run)"
   check_deps
@@ -725,6 +794,7 @@ main() {
   test_3962_cli_and_base
   test_3963_canonical_guard
   test_linked_worktree_guard
+  test_checked_source_guard
   test_3964_source_resolution
   test_3965_temp_lifecycle
   test_3966_runner_and_sync

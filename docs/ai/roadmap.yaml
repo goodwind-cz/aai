@@ -212,6 +212,8 @@ pairs:
     status: done
   - capability: intake-documentation-pr
     status: done
+  - capability: live-update-catalog
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

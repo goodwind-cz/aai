@@ -32,6 +32,7 @@ const MODULE_URL = pathToFileURL(MODULE).href;
 // Every test file of this ride that exists; a file that a later run adds is listed here by that run.
 const NEW_TEST_FILES = [
   path.join(ROOT, 'tests', 'skills', 'test-aai-update-node.sh'),
+  path.join(ROOT, 'tests', 'skills', 'live-project-update.test.mjs'),
   path.join(HERE, 'aai-update.test.mjs'),
   path.join(HERE, 'update-reference.mjs'),
   path.join(HERE, 'aai-update-fixtures.mjs'),

@@ -621,3 +621,13 @@ body > h1,
 .control-skill-detail summary { cursor: pointer; }
 .control-skill-result { margin-block: 6px; border: 1px solid var(--control-border); border-radius: 8px; padding: 8px 10px; }
 .control-skill-output { max-height: 25vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.control-update-state { color: var(--control-secondary); font-size: 11px; }
+.control-update-state.update_available { color: var(--control-link); }
+.control-update-revisions { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; font-size: 12px; }
+.control-update-revisions dt { color: var(--control-secondary); }
+.control-update-revisions dd { margin: 0; overflow-wrap: anywhere; }
+.control-update-guidance { padding: 8px; border-inline-start: 3px solid var(--control-link); background: var(--control-hover); }
+
+.control-button.control-update-notice { color: var(--control-link); border-color: var(--control-link); }
+.control-update-notice[hidden] { display: none; }
