@@ -259,7 +259,7 @@ test('TEST-003/004: explicit HTTP click binds source/SHA, rejects stale inputs a
   const ready = await panel.get(discoveryRoute(id));
   command('git', ['switch', '-q', '-c', 'fixture-source-branch'], f.upstream);
   console.log('probe main scenario', Date.now());
-  await put(f.checkout, 'sync-delay', '700');
+  await put(f.checkout, 'sync-delay', '11000');
   const pair = await Promise.all([start(panel, id, ready.token), start(panel, id, ready.token)]);
   assert.equal(pair[0].status, 202);
   assert.equal(pair[1].status, 202);
