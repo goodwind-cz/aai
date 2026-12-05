@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { appendFileSync, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,10 @@ import { parseFrontmatter } from './docs-model.mjs';
 import { specPreview } from './live-spec-preview.mjs';
 import { checkedProjectUpdate, updateEnvironment, updateInstalledFile } from './live-project-update.mjs';
 import { acquireSyncLock, releaseSyncLock } from '../update-check.mjs';
+
+function probe(stage, data = {}) {
+  if (process.env.AAI_PROBE) appendFileSync(process.env.AAI_PROBE, JSON.stringify({ at: Date.now(), p: process.pid, stage, ...data }) + '\n');
+}
 
 const idPattern = /^aai-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const installedTrees = ['.claude/skills', '.codex/skills', '.agents/skills', '.gemini/skills'];
@@ -246,7 +250,9 @@ export function startProjectSkill(root, skill, context = null) {
 }
 
 export async function runClaimedProjectSkill(root, id, launcher) {
+  probe('worker-start', { id });
   const lease = acquireLease(root, 1_500);
+  probe('worker-lease', { id, acquired: !!lease });
   if (!lease) return;
   try { await executeClaimedProjectSkill(root, id, launcher); }
   finally { lease.close(); }
@@ -331,12 +337,15 @@ async function executeUpdate(root, id, context) {
       detached: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     // Persist the subprocess before yielding. If this owner is killed, history
     // retains running while the actual updater survives and refuses a new run.
+    probe('updater-spawn', { id, updater: child.pid });
+    child.once('exit', (code, signal) => probe('updater-exit', { id, code, signal }));
     const writer = openRuns(root, true);
     try { writer.prepare('UPDATE skill_runs SET child_pid = ? WHERE id = ?').run(child.pid ?? null, id); }
     finally { writer.close(); }
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', collect);
     child.once('error', error => collect(error.message));
     const code = await new Promise(resolve => child.once('close', resolve));
+    probe('updater-close', { id, code });
     finish(root, id, { state: code === 0 ? 'done' : code === null ? 'interrupted' : 'failed', code, output,
       reason: code === 0 ? 'restart-panel' : code === null ? 'updater-interrupted' : 'update-failed' });
   } catch (error) {

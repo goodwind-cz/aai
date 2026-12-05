@@ -258,11 +258,13 @@ test('TEST-003/004: explicit HTTP click binds source/SHA, rejects stale inputs a
   await appendFile(join(f.checkout, '.aai/system/AAI_PIN.md'), '\n');
   const ready = await panel.get(discoveryRoute(id));
   command('git', ['switch', '-q', '-c', 'fixture-source-branch'], f.upstream);
+  console.log('probe main scenario', Date.now());
   await put(f.checkout, 'sync-delay', '700');
   const pair = await Promise.all([start(panel, id, ready.token), start(panel, id, ready.token)]);
   assert.equal(pair[0].status, 202);
   assert.equal(pair[1].status, 202);
   assert.equal(pair[0].id, pair[1].id);
+  console.log('probe main receipt', Date.now(), pair[0].id);
   const row = await done(panel, id, pair[0].id);
   assert.equal(row.state, 'done', row.output);
   assert.equal(row.code, 0);

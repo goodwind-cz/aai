@@ -34,7 +34,18 @@ const ANON_CLONE = ['-c', 'credential.helper=', '-c', 'http.https://github.com/.
 const HELPER_REL = '.aai/scripts/update-doctor-report.mjs';
 // The status read is not capped at spawnSync's default 1 MiB, which would read a large tree as no changes.
 const STATUS_MAX_BUFFER = 1024 * 1024 * 1024;
-const runChild = (file, args, opts) => spawnSync(file, args, opts);
+function probe(stage, data = {}) {
+  if (process.env.AAI_PROBE) fs.appendFileSync(process.env.AAI_PROBE, JSON.stringify({ at: Date.now(), p: process.pid, stage, ...data }) + '\n');
+}
+const runChild = (file, args, opts) => {
+  const kind = file.split(/[\\/]/).at(-1);
+  const verb = kind === 'git' ? args.find(a => ['clone','remote','rev-parse','status','config','pull','checkout','fetch'].includes(a)) : args.slice(0, 1);
+  probe('child-start', { kind, verb });
+  const started = Date.now();
+  const result = spawnSync(file, args, opts);
+  probe('child-end', { kind, verb, ms: Date.now() - started, code: result.status, error: result.error?.code });
+  return result;
+};
 const writeFd = (fd) => (s) => { fs.writeSync(fd, s); };
 
 // The help text (DR-1): the bash reference's comment block, then the PowerShell usage line and the
