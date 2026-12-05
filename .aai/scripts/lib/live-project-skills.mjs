@@ -109,8 +109,19 @@ function openRuns(root, write) {
 }
 
 function ownerAlive(pid) {
-  try { process.kill(pid, 0); return true; }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); }
   catch (error) { return error.code === 'EPERM'; }
+  // Signal zero still succeeds for exited Linux processes that have not been
+  // reaped. The command name may itself contain spaces or parentheses.
+  if (process.platform === 'linux') {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const state = stat[stat.lastIndexOf(') ') + 2];
+      return state !== 'Z' && state !== 'X';
+    } catch { /* Without procfs, retain the successful signal-zero result. */ }
+  }
+  return true;
 }
 
 function acquireLease(root, timeout = 0) {

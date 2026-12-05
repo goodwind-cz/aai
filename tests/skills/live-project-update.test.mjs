@@ -146,6 +146,12 @@ const target=process.argv[2];
 appendFileSync(join(target,'sync-calls'), 'sync\\n');
 console.log('fixture sync started');
 if(existsSync(join(target,'sync-delay'))) await delay(Number(readFileSync(join(target,'sync-delay'),'utf8')));
+const syncGate = join(target, 'sync-gate');
+const gateDeadline = Date.now() + 20000;
+while (existsSync(syncGate)) {
+  if (Date.now() >= gateDeadline) throw new Error('test did not release the updater gate');
+  await delay(50);
+}
 if(existsSync(join(target,'sync-fail'))) { console.log('failure diagnostic '+ 'x'.repeat(30000)); process.exit(7); }
 const here=fileURLToPath(new URL('../..',import.meta.url));
 const sha=execFileSync('git',['-C',here,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
@@ -316,7 +322,7 @@ test('TEST-005/006: old audit receipt survives migration, panel exit preserves u
   reopened.close();
 });
 
-test('TEST-004/006: audit lease blocks update and lost owner never finishes a surviving updater', { timeout: 35_000 }, async t => {
+test('TEST-004/006: audit lease blocks update and a surviving updater keeps its receipt after runner loss', { timeout: 35_000 }, async t => {
   const f = await updateFixture(t);
   // An installed read-only audit fixture holds the same lease as update.
   await put(f.checkout, '.aai/scripts/docs-audit.mjs', 'setTimeout(()=>console.log("audit complete"),1000);\n');
@@ -328,18 +334,26 @@ test('TEST-004/006: audit lease blocks update and lost owner never finishes a su
   assert.equal((await start(panel, id, check.token)).error, 'checkout-busy');
   const auditRun = await audit.json();
   await done(panel, id, auditRun.id);
-  await put(f.checkout, 'sync-delay', '1600');
-  const run = await start(panel, id, check.token);
-  assert.equal(run.status, 202);
-  await waitFor(()=>readFile(join(f.checkout,'sync-calls'),'utf8').catch(()=>''), value=>value==='sync\n', 'started updater');
-  const db = new DatabaseSync(receiptDb(f));
-  const owner = db.prepare('SELECT owner, child_pid FROM skill_runs WHERE id=?').get(run.id);
-  db.close();
-  assert.ok(owner.child_pid > 0);
-  process.kill(owner.owner, 'SIGKILL');
-  await delay(100);
-  assert.equal((await panel.get(historyRoute(id))).runs.find(row=>row.id===run.id).state, 'running');
-  assert.equal((await start(panel,id,check.token)).id, run.id);
+  const gate = await put(f.checkout, 'sync-gate', '');
+  let run;
+  try {
+    run = await start(panel, id, check.token);
+    assert.equal(run.status, 202);
+    await waitFor(() => readFile(join(f.checkout, 'sync-calls'), 'utf8').catch(() => ''), value => value === 'sync\n', 'started updater');
+    const db = new DatabaseSync(receiptDb(f));
+    const owner = db.prepare('SELECT owner, child_pid FROM skill_runs WHERE id=?').get(run.id);
+    db.close();
+    assert.ok(owner.child_pid > 0);
+    process.kill(owner.owner, 'SIGKILL');
+    await waitFor(() => {
+      try { process.kill(owner.owner, 0); return false; }
+      catch (error) { if (error.code === 'ESRCH') return true; throw error; }
+    }, value => value, 'original runner stopped');
+    assert.equal((await panel.get(historyRoute(id))).runs.find(row => row.id === run.id).state, 'running');
+    assert.equal((await start(panel, id, check.token)).id, run.id);
+  } finally {
+    await rm(gate, { force: true });
+  }
   const row = await done(panel,id,run.id);
   assert.equal(row.state, 'interrupted');
   assert.equal(row.reason, 'runner-lost');
