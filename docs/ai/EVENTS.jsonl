@@ -5054,3 +5054,26 @@
 {"v":1,"ts":"2026-12-04T16:02:37Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"intake-documentation-pr","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-04T16:02:37Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-documentation-pr","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-04T16:02:38Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-intake-documentation-pr","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-05T01:34:51Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-update-catalog","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-05T01:35:33Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-update-catalog","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-05T01:36:16Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-update-catalog","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-05T01:45:33Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-update-catalog","payload":{"role":"validation","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-05T01:51:43Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-update-catalog","payload":{"role":"validation","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","status":"fail","security_relevant":false}}
+{"v":1,"ts":"2026-12-05T01:53:50Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-update-catalog","payload":{"block":"last_validation","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-05T01:53:52Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-update-catalog","payload":{"role":"validation","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","seen":"run_at:2026-12-05T01:51:42Z"}}
+{"v":1,"ts":"2026-12-05T02:04:29Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-update-catalog","payload":{"role":"validation","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","status":"fail","security_relevant":true}}
+{"v":1,"ts":"2026-12-05T02:05:36Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-update-catalog","payload":{"block":"last_validation","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-05T02:05:38Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-update-catalog","payload":{"role":"validation","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","seen":"run_at:2026-12-05T02:04:28Z"}}
+{"v":1,"ts":"2026-12-05T02:08:14Z","actor":"ales_holubec.net","event":"round_extension","ref":"live-update-catalog","payload":{"authority":"standing-a","reason":"Catalog feature introduced an updater CLI help compatibility regression; preserve old stdout while keeping exact-source guard used internally"}}
+{"v":1,"ts":"2026-12-05T02:08:15Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-update-catalog","payload":{"role":"validation","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","status":"fail","security_relevant":true}}
+{"v":1,"ts":"2026-12-05T02:09:27Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-update-catalog","payload":{"block":"last_validation","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-05T02:09:28Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-update-catalog","payload":{"role":"validation","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","seen":"run_at:2026-12-05T02:08:14Z"}}
+{"v":1,"ts":"2026-12-05T02:23:57Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-update-catalog","payload":{"head":"59923c6ddb23653fa07089562328a92fe9749338","rc":0,"run_id":"test-20261205-020656"}}
+{"v":1,"ts":"2026-12-05T02:23:57Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-update-catalog","payload":{"role":"validation","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-05T02:23:58Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-update-catalog","payload":{"role":"code_review","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-05T02:23:58Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-update-catalog","payload":{"status":"pass","hash":"cdb6674376e6e4cae521c74adf40638c7a862ec5750c84546b3ab8905b7f862b"}}
+{"v":1,"ts":"2026-12-05T02:26:48Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-update-catalog","payload":{"role":"code_review","head":"5efe019e4e34dbb03d51cbc3bd49f79ef80d0cea","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-05T02:27:59Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-update-catalog","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-05T02:27:59Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"live-update-catalog","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-05T02:27:59Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-update-catalog","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-05T02:27:59Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-update-catalog","payload":{"validation":"pass","code_review":"pass"}}

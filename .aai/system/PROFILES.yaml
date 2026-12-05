@@ -157,6 +157,7 @@ core:
   - .aai/scripts/lib/live-project-platform.mjs
   - .aai/scripts/lib/live-project-routes.mjs
   - .aai/scripts/lib/live-project-runs.mjs
+  - .aai/scripts/lib/live-project-update.mjs
   - .aai/scripts/lib/live-project-skills.mjs
   - .aai/scripts/lib/live-project-skill-worker.mjs
   - .aai/scripts/lib/live-spec-preview.mjs

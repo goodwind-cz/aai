@@ -862,7 +862,7 @@ main() {
   test_013_stale_slots_withheld
   test_014_live_sessions_rendered
   test_015_workflow_progress
-  node --test "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" \
+  node --test "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

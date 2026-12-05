@@ -62,7 +62,7 @@ export const HELP_TEXT = `${HELP_LINES.join('\n')}\n`;
 
 // The flags that take a value and the switches, by their exact long spelling and by their PowerShell
 // name (matched case-insensitively, no abbreviation).
-const VALUE_FLAGS = { '--repo': 'repo', '--ref': 'ref', '-repo': 'repo', '-ref': 'ref' };
+const VALUE_FLAGS = { '--expected-source-sha': 'expectedSourceSha', '--repo': 'repo', '--ref': 'ref', '-repo': 'repo', '-ref': 'ref' };
 const SWITCH_FLAGS = { '--dry-run': 'dryRun', '--keep-temp': 'keepTemp', '--force': 'force', '-dryrun': 'dryRun', '-keeptemp': 'keepTemp', '-force': 'force' };
 
 // The boolean words a switch accepts after it or after a colon (the PowerShell spellings included).
@@ -160,7 +160,7 @@ const REFUSAL_LINES = (origin) => [
   '  Pass --force (or -Force) to override.',
 ];
 
-function linkedWorktreeRefusal(target, child, env) {
+export function linkedWorktreeRefusal(target, child = runChild, env = process.env) {
   const gitEnv = { ...env };
   // The target comes from the current checkout, independent of Git context
   // inherited from a hook or a different checkout.
@@ -548,6 +548,10 @@ export async function run(argv, io = {}) {
     err(`aai-update: ${args.arg} needs a value\n`);
     return EXIT_USAGE;
   }
+  if (args.expectedSourceSha !== undefined && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(args.expectedSourceSha)) {
+    err('aai-update: --expected-source-sha needs a full lowercase 40- or 64-character commit SHA\n');
+    return EXIT_USAGE;
+  }
   const platform = io.platform ?? process.platform;
   const runner = resolveRunner(env, platform);
   if (runner.error) {
@@ -579,6 +583,18 @@ export async function run(argv, io = {}) {
     if (args.dryRun) {
       out(renderDryRun({ target, desc: source.desc, runner }));
       return 0;
+    }
+    // Check the materialized checkout, after clone/fetch and before running
+    // any source code. A moving source must never apply a different revision.
+    if (args.expectedSourceSha !== undefined) {
+      const head = child('git', ['-C', source.src, 'rev-parse', 'HEAD'], {
+        stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8', env,
+      });
+      const observed = head?.status === 0 && !head.error && typeof head.stdout === 'string' ? head.stdout.trim() : '';
+      if (observed !== args.expectedSourceSha) {
+        err(`REFUSED: materialized source revision differs from checked SHA ${args.expectedSourceSha}; observed ${observed || 'unavailable'}. Check availability again before updating.\n`);
+        return EXIT_REFUSED;
+      }
     }
     return await syncStep(source, target, { child, env, err, out, runner, platform, state });
   } catch (e) {

@@ -205,7 +205,12 @@
   const controls = node('div', undefined, 'control-board-controls');
   const skillsButton = localize(button('', () => openSkills()), 'textContent', 'Run a skill', 'Spustit skill');
   skillsButton.disabled = true;
-  controls.append(skillsButton, newDraft);
+  const updateBadge = localize(button('', () => {
+    const checkout = activeCheckout || project?.worktrees[0]?.id;
+    openSkills({ checkout, skill: 'aai-update' });
+  }, 'control-button control-update-notice'), 'textContent', 'AAI update available', 'Dostupná aktualizace AAI');
+  updateBadge.hidden = true;
+  controls.append(updateBadge, skillsButton, newDraft);
   header.append(heading, controls);
 
   const stats = node('div', undefined, 'control-metrics');
@@ -224,6 +229,8 @@
     activeCheckout = checkoutSelect.value;
     historyLimit = historyPageSize;
     if (activeCheckout) draftCheckout.value = activeCheckout;
+    renderBoardUpdate();
+    void loadBoardUpdateDiscovery();
     renderBoard();
   });
   toolbar.append(filters, checkoutSelect, searchInput);
@@ -638,6 +645,11 @@
   skillsSheet.content.append(skillFilters, skillNotice, skillList, skillResults);
   let skillsData;
   let skillsRequest = 0;
+  let updateDiscovery;
+  let updateRequest = 0;
+  let updateLoading = false;
+  const pendingUpdateChecks = new Map();
+  const boardUpdateChecks = new Map();
   let skillHistoryPage = 0;
   let skillSection = 'catalog';
   let selectedSkill;
@@ -687,10 +699,21 @@
       if (observed && run.finished) details.append(node('p', `${t('Interruption detected', 'Zjištěno přerušení')} · ${formatTime(run.finished)}`, 'control-secondary'));
       if (run.code !== null) details.append(node('p', `${t('Exit code', 'Návratový kód')} ${run.code}`));
       if (run.reason) details.append(node('p', ({
+        'restart-panel': t('Restart the panel to load the updated server.', 'Restartuj panel, aby načetl aktualizovaný server.'),
+        'update-failed': t('The updater reported a failure.', 'Aktualizátor ohlásil chybu.'),
+        'updater-interrupted': t('The updater was interrupted.', 'Aktualizátor byl přerušen.'),
+        'runner-start-failed': t('The skill could not start.', 'Skill se nepodařilo spustit.'),
         'runner-lost': t('The original runner is no longer available.', 'Původní běh už není dostupný.'),
         'runner-stopped': t('The local runner stopped.', 'Lokální běh byl zastaven.'),
         timeout: t('The skill timed out.', 'Skill překročil časový limit.'),
       })[run.reason] || run.reason));
+      if (run.skill === 'aai-update' && run.state === 'done') {
+        details.append(node('p', t('AAI updated. Review git diff, the AAI pin and any sync conflict report. Restart this panel with /aai-live restart to load the updated server.',
+          'AAI aktualizováno. Zkontroluj git diff, pin AAI a případný report konfliktů synchronizace. Spusť /aai-live restart, aby panel načetl aktualizovaný server.'), 'control-update-guidance'));
+      } else if (run.skill === 'aai-update' && ['failed', 'interrupted'].includes(run.state)) {
+        details.append(node('p', t('Inspect this receipt and git status, then run /aai-doctor before choosing a manual retry. This update will not retry automatically.',
+          'Prohlédni tento záznam a git status, potom spusť /aai-doctor před případným ručním opakováním. Aktualizace se sama neopakuje.'), 'control-update-guidance'));
+      }
       if (run.output) details.append(node('pre', run.output, 'control-skill-output'));
       skillResults.append(details);
     }
@@ -735,6 +758,7 @@
       description.id = `control-skill-description-${skill.id}`;
       select.setAttribute('aria-describedby', description.id);
       select.append(node('strong', skill.command), description);
+      if (skill.id === 'aai-update') select.append(node('span', updateLabel(), `control-update-state ${updateDiscovery?.state ?? 'checking'}`));
       const pinned = favorites.has(skill.id);
       const favorite = button(pinned ? '★' : '☆', () => {
         if (favorites.has(skill.id)) favorites.delete(skill.id); else favorites.add(skill.id);
@@ -760,29 +784,41 @@
   function renderSkillDetail(detail, skill) {
     const actions = node('div', undefined, 'control-actions');
     detail.append(node('p', skill.description));
+    const isUpdate = skill.id === 'aai-update';
+    if (isUpdate) renderUpdateDetail(detail);
     if (skill.available) {
-      const run = button(t('Run audit', 'Spustit audit'), async () => {
+      const run = button(isUpdate ? t('Update AAI', 'Aktualizovat AAI') : t('Run audit', 'Spustit audit'), async () => {
         if (startingSkill) return;
         startingSkill = true;
         run.disabled = true;
         skillNotice.textContent = '';
         const checkout = skillCheckout.value;
         try {
-          const result = await request('/project/skills/start', { worktree: checkout, skill: skill.id });
+          const payload = { worktree: checkout, skill: skill.id };
+          if (isUpdate) payload.token = updateDiscovery?.token;
+          const result = await request('/project/skills/start', payload);
           if (checkout !== skillCheckout.value) return;
           selectedReceipt = result.id;
           skillHistoryPage = 0;
           showSkillSection('history');
           skillHistoryTab.focus();
           await loadSkills();
-        } catch (error) { skillNotice.textContent = diagnostic(error.message); }
-        finally { startingSkill = false; run.disabled = false; }
+        } catch (error) { skillNotice.textContent = isUpdate ? updateReason(error.message) : diagnostic(error.message); }
+        finally {
+          startingSkill = false;
+          if (isUpdate) void loadUpdateDiscovery();
+          renderSkillList();
+        }
       }, 'control-button control-primary');
-      run.disabled = skillsData.runs.some(item => item.skill === skill.id && item.state === 'running');
+      run.disabled = startingSkill || skillsData.runs.some(item => item.state === 'running') ||
+        (isUpdate && (!updateDiscovery?.eligible || updateDiscovery.state !== 'update_available' || !updateDiscovery.token));
       actions.append(run);
-      detail.append(node('p', t('Checks the selected checkout without changing its documents.', 'Zkontroluje vybraný checkout bez změny dokumentů.'), 'control-secondary'));
+      detail.append(node('p', isUpdate
+        ? t('This explicit click applies the checked source revision to this checkout. Review the diff afterward; restart the panel after success.',
+          'Toto výslovné potvrzení použije ověřenou revizi zdroje v tomto checkoutu. Potom zkontroluj změny; po úspěchu restartuj panel.')
+        : t('Checks the selected checkout without changing its documents.', 'Zkontroluje vybraný checkout bez změny dokumentů.'), 'control-secondary'));
     } else {
-      detail.append(node('p', skill.reason === 'missing-script' ? t('The audit script is missing.', 'Chybí skript auditu.')
+      detail.append(node('p', skill.reason === 'missing-script' ? (isUpdate ? t('The installed update script is missing.', 'Chybí nainstalovaný skript aktualizace.') : t('The audit script is missing.', 'Chybí skript auditu.'))
         : skill.reason === 'retired' ? t('Retired skill', 'Ukončený skill')
           : t('See the instructions for use in chat.', 'Návod popisuje použití v chatu.'), 'control-secondary'));
     }
@@ -814,6 +850,89 @@
     detail.append(help);
   }
 
+  function updateLabel() {
+    return ({ current: t('AAI is current', 'AAI je aktuální'),
+      update_available: t('Update available', 'Dostupná aktualizace'),
+      unavailable: t('Update unavailable', 'Aktualizace není dostupná') })[updateDiscovery?.state]
+      ?? t('Checking AAI…', 'Ověřuji AAI…');
+  }
+
+  function updateReason(reason) {
+    return ({
+      'canonical-checkout': t('This is the canonical AAI repository. Update it with Git.', 'Toto je kanonický repozitář AAI. Aktualizuj ho pomocí Gitu.'),
+      'linked-worktree': t('Update AAI from the primary checkout.', 'Aktualizuj AAI z hlavního checkoutu.'),
+      'untrusted-source': t('The pin must name a credential-free HTTPS repository or a usable local checkout.', 'Pin musí uvádět HTTPS repozitář bez přihlašovacích údajů nebo dostupný místní checkout.'),
+      'missing-script': t('The installed update or drift script is missing.', 'Chybí nainstalovaný skript aktualizace nebo kontroly revize.'),
+      'probe-unavailable': t('The source could not be checked. Try checking again when it is available.', 'Zdroj se nepodařilo ověřit. Zkus kontrolu znovu, až bude dostupný.'),
+      'auto-update-running': t('A session update is already running. Wait for it to finish.', 'Aktualizace relace už probíhá. Počkej na její dokončení.'),
+      'stale-check': t('The checked revision changed or expired. Check again before updating.', 'Ověřená revize se změnila nebo kontrola vypršela. Před aktualizací proveď novou kontrolu.'),
+      'checkout-busy': t('Another skill is running in this checkout. Wait for it to finish.', 'V tomto checkoutu probíhá jiný skill. Počkej na jeho dokončení.'),
+    })[reason] ?? (reason ? t('The update is unavailable. Inspect the installed pin and run /aai-doctor.', 'Aktualizace není dostupná. Prohlédni nainstalovaný pin a spusť /aai-doctor.') : '');
+  }
+
+  function renderUpdateDetail(detail) {
+    detail.append(node('p', updateLabel(), 'control-update-state'));
+    if (!updateDiscovery) return;
+    const revision = node('dl', undefined, 'control-update-revisions');
+    for (const [label, value] of [
+      [t('Installed commit', 'Nainstalovaný commit'), updateDiscovery.pinCommit],
+      [t('Source commit', 'Commit zdroje'), updateDiscovery.upstreamCommit],
+      [t('Source', 'Zdroj'), updateDiscovery.source],
+      [t('Ref', 'Větev'), updateDiscovery.ref],
+      [t('Checked', 'Ověřeno'), updateDiscovery.checkedAt ? new Date(updateDiscovery.checkedAt).toLocaleString(document.documentElement.lang) : null],
+    ]) {
+      revision.append(node('dt', label), node('dd', value || t('Unknown', 'Neznámé')));
+    }
+    detail.append(revision);
+    if (updateDiscovery.reason) detail.append(node('p', updateReason(updateDiscovery.reason), 'control-secondary'));
+  }
+
+  function readUpdateDiscovery(checkout) {
+    if (!pendingUpdateChecks.has(checkout)) {
+      const check = request(`/project/skills/${encodeURIComponent(checkout)}/update`)
+        .finally(() => pendingUpdateChecks.delete(checkout));
+      pendingUpdateChecks.set(checkout, check);
+    }
+    return pendingUpdateChecks.get(checkout);
+  }
+
+  function renderBoardUpdate() {
+    const checkout = activeCheckout || project?.worktrees[0]?.id;
+    const checked = boardUpdateChecks.get(checkout);
+    updateBadge.hidden = checked?.state !== 'update_available';
+    updateBadge.title = checkout ? checkoutLabel(checkout) : '';
+  }
+
+  async function loadBoardUpdateDiscovery() {
+    const checkout = activeCheckout || project?.worktrees[0]?.id;
+    if (!checkout) return;
+    try {
+      const checked = await readUpdateDiscovery(checkout);
+      boardUpdateChecks.set(checkout, checked);
+    } catch { boardUpdateChecks.delete(checkout); }
+    renderBoardUpdate();
+  }
+
+  async function loadUpdateDiscovery() {
+    if (!skillsSheet.dialog.open || !skillCheckout.value || updateLoading || !skillsData?.skills.some(skill => skill.id === 'aai-update')) return;
+    const checkout = skillCheckout.value;
+    const version = ++updateRequest;
+    updateLoading = true;
+    try {
+      const next = await readUpdateDiscovery(checkout);
+      if (version !== updateRequest || checkout !== skillCheckout.value || !skillsSheet.dialog.open) return;
+      if (JSON.stringify(updateDiscovery) !== JSON.stringify(next)) {
+        updateDiscovery = next;
+        if (skillSection === 'catalog') renderSkillList();
+      }
+    } catch (error) {
+      if (version === updateRequest && checkout === skillCheckout.value && skillsSheet.dialog.open) {
+        updateDiscovery = { state: 'unavailable', eligible: false, reason: 'probe-unavailable' };
+        if (skillSection === 'catalog') renderSkillList();
+      }
+    } finally { if (version === updateRequest) updateLoading = false; }
+  }
+
   async function loadSkills() {
     if (!skillsSheet.dialog.open || !skillCheckout.value) return;
     const version = ++skillsRequest;
@@ -822,19 +941,25 @@
       const next = await request(`/project/skills/${encodeURIComponent(skillCheckout.value)}?page=${page}`);
       if (version !== skillsRequest || !skillsSheet.dialog.open) return;
       if (JSON.stringify(skillsData) === JSON.stringify(next)) return;
+      const updateFinished = next.runs.some(run => run.skill === 'aai-update' && run.state === 'done' &&
+        !skillsData?.runs.some(previous => previous.id === run.id && previous.state === 'done'));
       skillsData = next;
+      if (!updateDiscovery || updateFinished) void loadUpdateDiscovery();
       skillNotice.textContent = '';
       showSkillSection(skillSection);
     } catch (error) { if (version === skillsRequest) skillNotice.textContent = diagnostic(error.message); }
   }
 
-  function openSkills() {
+  function openSkills(target = {}) {
     if (!project?.worktrees.length) return;
     checkoutOptions(skillCheckout);
-    if (activeCheckout) skillCheckout.value = activeCheckout;
+    if (target.checkout || activeCheckout) skillCheckout.value = target.checkout || activeCheckout;
     skillsData = null;
+    updateDiscovery = null;
+    updateLoading = false;
+    updateRequest += 1;
     skillHistoryPage = 0;
-    selectedSkill = null;
+    selectedSkill = target.skill || null;
     showSkillHelp = false;
     selectedReceipt = null;
     skillSearch.value = '';
@@ -846,6 +971,9 @@
   skillSearch.addEventListener('input', renderSkillList);
   skillCheckout.addEventListener('change', () => {
     skillsData = null;
+    updateDiscovery = null;
+    updateLoading = false;
+    updateRequest += 1;
     skillHistoryPage = 0;
     selectedSkill = selectedReceipt = null;
     showSkillHelp = false;
@@ -854,6 +982,7 @@
     void loadSkills();
   });
   setInterval(loadSkills, 2_500);
+  setInterval(loadUpdateDiscovery, 10_000);
 
   const detailSheet = makeDialog('control-detail');
   const mergeSheet = makeDialog('control-merge');
@@ -1020,6 +1149,8 @@
     try {
       const data = normalize(await request('/project'));
       project = data;
+      renderBoardUpdate();
+      void loadBoardUpdateDiscovery();
       const nextBoard = JSON.stringify([data.tasks, data.agents, data.worktrees]);
       const nextInbox = JSON.stringify(data.decisions);
       if (nextBoard !== boardSnapshot || force) {

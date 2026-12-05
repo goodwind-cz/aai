@@ -502,7 +502,7 @@ function releaseReclaimLock(rlPath) {
 // unavailable — the caller must skip LOUDLY, never masquerade as in-progress).
 // `token` is the unique owner token written into the lock so releaseSyncLock can
 // remove only the lock THIS sync owns (Finding B).
-function acquireSyncLock(lockPath, nowMs, nowIso, token) {
+export function acquireSyncLock(lockPath, nowMs, nowIso, token) {
   try {
     fs.mkdirSync(path.dirname(lockPath), { recursive: true });
   } catch {

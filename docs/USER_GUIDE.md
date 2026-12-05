@@ -1536,7 +1536,25 @@ wrangler login
 - Agents: ride, role, last heartbeat message, age (stale after 120 s, never hidden)
 - Sessions and spend from the existing live-status data
 
-**Refuses:** any `--host` beyond loopback (exit 2); a busy port (exit 1). Writes nothing under the repository.
+**Update AAI from the catalog:** Open **Run a skill** (**Spustit skill**),
+choose the primary checkout and select **/aai-update**. The catalog checks
+the source recorded in `.aai/system/AAI_PIN.md` and shows the installed and
+source commits, check time and availability. Supported sources are
+credential-free HTTPS repositories or available local Git checkouts. A check
+is read-only. **Update AAI** (**Aktualizovat AAI**) is the explicit checkpoint
+that applies the checked source revision to the checkout; a changed source
+or pin requires a fresh check. Canonical repositories, linked worktrees and
+busy checkouts explain why the action is unavailable.
+
+The updater continues after the panel closes. **Run history** keeps its
+outcome and output; restarting never retries it automatically. After success,
+review `git diff`, the AAI pin and any sync conflict report, run `/aai-doctor`,
+then `/aai-live restart` to load the updated server. After failure or
+interruption, inspect the receipt and `git status` before a manual retry.
+Updates do not commit your changes.
+
+**Refuses:** any `--host` beyond loopback (exit 2); a busy port (exit 1).
+Explicit catalog actions can write receipts and update the selected checkout.
 
 #### `/aai-dashboard`
 **What:** Interactive HTML dashboard with metrics visualization.
@@ -2857,17 +2875,17 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
-### Submit an intake for review
-
-Submit a requirement, issue, or change request as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. The intake stays in draft status so implementation can start independently later.
-
-[Product doc](product/intake-documentation-pr.md) · [Spec](specs/SPEC-0344-spec-intake-documentation-pr.md)
-
 ### Local project control dashboard
 
 The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
 
 [Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+
+### Submit an intake for review
+
+Submit a requirement, issue, or change request as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. The intake stays in draft status so implementation can start independently later.
+
+[Product doc](product/intake-documentation-pr.md) · [Spec](specs/SPEC-0344-spec-intake-documentation-pr.md)
 
 ### Complete and resume a release
 

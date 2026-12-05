@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: check and run AAI updates from AAI Live
+
+See when an AAI layer update is available, review the checked revisions and
+run the installed updater from the catalog. Run history keeps the result
+and output after refresh and shows when to restart the panel. The catalog
+honors the updater's primary-checkout and canonical-repository rules.
+
 ## [v2026.12.05] — feat: submit an intake as a documentation pull request
 
 Use `/aai-intake --submit` to publish a numbered draft in a documentation PR

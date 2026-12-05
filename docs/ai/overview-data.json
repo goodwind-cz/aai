@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-04T16:02:51.991Z",
+  "generatedAt": "2026-12-05T02:28:22.550Z",
   "project": "aai",
   "counts": {
-    "delivered": 414,
+    "delivered": 415,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -92,6 +92,19 @@
   ],
   "delivered": [
     {
+      "ref": "live-update-catalog",
+      "title": "Check and run AAI updates from the Live skill catalog",
+      "type": "change",
+      "status": "done",
+      "path": "docs/issues/CHANGE-0287-live-update-catalog.md",
+      "closed_on": "2026-12-05",
+      "agent_minutes": 49,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0345-spec-live-update-catalog.md",
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "release-azure-remote-finish",
       "title": "Finish aai-release on Azure DevOps",
       "type": "change",
@@ -128,7 +141,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0344-spec-intake-documentation-pr.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-intake-documentation-pr-20261204T155848Z.md"
     },
     {
       "ref": "local-project-control-dashboard",
@@ -5501,6 +5514,19 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "live-update-catalog",
+          "title": "Check and run AAI updates from the Live skill catalog",
+          "type": "change",
+          "status": "done",
+          "path": "docs/issues/CHANGE-0287-live-update-catalog.md",
+          "closed_on": "2026-12-05",
+          "agent_minutes": 49,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0345-spec-live-update-catalog.md",
+          "validation": null,
+          "review": null
+        },
+        {
           "ref": "release-azure-remote-finish",
           "title": "Finish aai-release on Azure DevOps",
           "type": "change",
@@ -5537,7 +5563,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0344-spec-intake-documentation-pr.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-intake-documentation-pr-20261204T155848Z.md"
         },
         {
           "ref": "local-project-control-dashboard",
