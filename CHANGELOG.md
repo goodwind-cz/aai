@@ -30,14 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — feat: submit local drafts from AAI Live
+## [v2026.12.06] — feat: submit local drafts from AAI Live
 
 Use **Submit to project** on a local draft to open a documentation pull
 request. AAI Live restores the original pull request link after an interrupted
 submission. After merge and checkout sync, the numbered draft appears once in
 **Drafts**.
 
-## [unreleased] — fix: align Live and overview document status with the project index
+## [v2026.12.06] — fix: align Live and overview document status with the project index
 
 Live and the project overview follow the generated index's Drafts, Active and
 Done placements, including research intakes. Saved local drafts remain reopenable
@@ -46,7 +46,7 @@ status; a completed intake keeps its continuation action on the task card.
 Missing, invalid or stale indexes show their health and any document fallback. The
 overview lists tracked drafts awaiting indexing under Local drafts.
 
-## [unreleased] — feat: check and run AAI updates from AAI Live
+## [v2026.12.06] — feat: check and run AAI updates from AAI Live
 
 See when an AAI layer update is available, review the checked revisions and
 run the installed updater from the catalog. Run history keeps the result
