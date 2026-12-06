@@ -12,6 +12,7 @@ import {
 import { claimExclusive } from './runtime-file.mjs';
 import { duplicateKeys, inlineChildConflicts, splitLines } from './state-core.mjs';
 import { readScalar, unquoteScalar } from './state-engine.mjs';
+import { checkoutPlacement } from './index-placement.mjs';
 import { specPreview } from './live-spec-preview.mjs';
 
 const INTAKE_TYPES = new Set(['requirement', 'prd', 'change', 'issue', 'rfc', 'techdebt', 'release', 'research']);
@@ -134,7 +135,7 @@ function documents(root) {
       if (entry.name.startsWith('.') || entry.name === 'archive') continue;
       const rel = `${dir}/${entry.name}`;
       if (entry.isDirectory()) { collect(rel); continue; }
-      if (!entry.isFile() || !/^(?:CHANGE|ISSUE|DEBT|RFC|PRD|RES|HOTFIX|REL|RELEASE|SPEC)-(?:DRAFT|\d+)/.test(entry.name) ||
+      if (!entry.isFile() || !/^(?:CHANGE|ISSUE|DEBT|RFC|PRD|RES|RESEARCH|HOTFIX|REL|RELEASE|SPEC)-(?:DRAFT|\d+)/.test(entry.name) ||
         !entry.name.endsWith('.md')) continue;
       const text = localText(root, rel);
       if (text == null) continue;
@@ -232,21 +233,22 @@ function taskStatus(doc, item, run, decision, pr) {
   if (BLOCKED_RUN.has(run?.state) || item?.status === 'blocked') return 'blocked';
   if (ACTIVE_RUN.has(run?.state) || item?.status === 'in_progress') return 'running';
   if (pr?.state === 'OPEN' || (pr && !pr.state && doc.status !== 'done')) return 'pull-request';
-  if (doc.status === 'done' || item?.status === 'done' || run?.state === 'done') return 'done';
+  if (doc.status === 'done') return 'done';
   return 'draft';
 }
 
-function taskFor(doc, docs, tree, state, item, run, decision, completions = new Map()) {
+function taskFor(doc, docs, tree, state, item, run, decision, completions = new Map(), placement = null) {
   const spec = linkedSpec(docs, doc, state, item, run);
   const pr = pullRequest(doc, spec, run);
-  const status = taskStatus(doc, item, run, decision, pr);
+  const status = placement?.group === 'done' ? 'done' : taskStatus(doc, item, run, decision, pr);
   const criteria = criteriaFor(doc, spec);
   const activity = ACTIVE_RUN.has(run?.state) ? 'active' : item?.phase ? 'recorded' : 'unknown';
-  const closeTime = status === 'done' ? Math.max(Date.parse(run?.completed_at) || 0,
+  const closeTime = (placement?.group === 'done' || (!placement && status === 'done')) ? Math.max(Date.parse(run?.completed_at) || 0,
     ...doc.aliases.map(alias => completions.get(alias) ?? 0)) : 0;
   return {
     ref: doc.ref, title: doc.title, path: doc.path, spec: spec?.path ?? null, type: doc.type,
-    worktree: tree.id, worktreeLabel: tree.label, status, phase: run?.phase ?? item?.phase ?? null, activity,
+    worktree: tree.id, worktreeLabel: tree.label, status, documentStatus: placement?.group ?? null,
+    statusOrigin: placement?.origin ?? 'runtime', attention: decision && !decision.choice && !decision.applied ? 'waiting' : BLOCKED_RUN.has(run?.state) || placement?.group !== 'done' && item?.status === 'blocked' ? 'blocked' : null, phase: run?.phase ?? item?.phase ?? null, activity,
     run: run ?? null, completedAt: closeTime ? new Date(closeTime).toISOString() : null, progress: { done: criteria.filter(row => row.status === 'done').length, total: criteria.length }, pr,
   };
 }
@@ -267,22 +269,30 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
   const trees = discoverProjectWorktrees(root);
   const decisions = [];
   const tasks = [];
+  const indexes = [];
   for (const tree of trees) {
     const docs = documents(tree.root);
+    const placement = checkoutPlacement(tree.root, docs);
+    indexes.push({ worktree: tree.id, health: placement.health, origin: placement.origin, differences: placement.differences, tracking: placement.tracking });
     const state = stateFor(tree.root);
     const completions = completionEvents(tree.root);
     const runs = readOptional(readRuns, tree.root);
     const pending = readOptional(readDecisions, tree.root);
     decisions.push(...pending.map(value => ({ ...value, worktree: tree.id, worktreeLabel: tree.label })));
+    for (const [rel, entry] of placement.placements) if (!docs.some(doc => doc.path === rel)) {
+      const ref = path.basename(rel, '.md');
+      docs.push({ ref, aliases: [ref], path: rel, text: '', title: ref, status: entry.group === 'done' ? 'done' : 'draft', type: 'issue', links: {} });
+      entry.origin = 'index-unavailable-document';
+    }
     const matched = new Set();
-    for (const doc of docs.filter(doc => doc.type !== 'spec' && (IN_FLIGHT_DOC_STATUS.has(doc.status) || doc.status === 'done'))) {
+    for (const doc of docs.filter(doc => doc.type !== 'spec' && placement.placements.has(doc.path))) {
       const item = workItemFor(state, doc);
       const run = byRef(runs, doc.aliases);
       const decision = byRef(pending, doc.aliases);
       matched.add(doc.ref);
       if (item) matched.add(item.ref_id);
       if (run) matched.add(run.ref);
-      tasks.push(taskFor(doc, docs, tree, state, item, run, decision, completions));
+      tasks.push(taskFor(doc, docs, tree, state, item, run, decision, completions, placement.placements.get(doc.path)));
     }
     for (const ref of new Set([...state.items.map(item => item.ref_id), ...runs.map(run => run.ref)])) {
       if (!REF.test(ref ?? '') || matched.has(ref)) continue;
@@ -293,11 +303,12 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
   // Keep copies addressable in their own checkout. On the project-wide board,
   // collapse passive duplicates and show every independently active checkout.
   const best = new Map();
-  const weight = task => task.run?.state === 'assigned' ? 3 : ({ waiting: 6, running: 6, 'pull-request': 5, blocked: 4, done: 2, draft: 1 })[task.status];
+  const weight = task => ACTIVE_RUN.has(task.run?.state) ? 6 : task.attention === 'waiting' ? 5 :
+    BLOCKED_RUN.has(task.run?.state) ? 4 : task.run?.state === 'assigned' ? 3 : 0;
   for (const task of tasks) if (!best.has(task.ref) || weight(task) > weight(best.get(task.ref))) best.set(task.ref, task);
-  for (const task of tasks) task.preferred = best.get(task.ref) === task || weight(task) >= 4;
+  for (const task of tasks) task.preferred = best.get(task.ref) === task || ACTIVE_RUN.has(task.run?.state) || BLOCKED_RUN.has(task.run?.state) || task.attention === 'waiting';
   tasks.sort((a, b) => Number(b.preferred) - Number(a.preferred) || a.title.localeCompare(b.title));
-  return { worktrees: trees.map(({ id, label }) => ({ id, label })), tasks, decisions };
+  return { worktrees: trees.map(({ id, label }) => ({ id, label })), tasks, decisions, indexes };
 }
 
 function documentFor(docs, ref, predicate = () => true) {

@@ -129,6 +129,9 @@ Keep the initial service local. A later delivery can evaluate an authenticated r
 - AC-019: An on-demand Czech translation keeps the source available, preserves technical identifiers and Markdown formatting, and becomes stale when the source changes. The original document bytes remain unchanged.
 - AC-020: An explicit priority change updates the eligible queue or roadmap without discarding prerequisites. A supported Pause, Stop or Resume action affects the selected run and a recoverable continuation keeps the original task, session and decisions.
 
+- AC-021: When the index lists an intake as Draft, Active, or Done, the panel shows it in the corresponding section. An Active RFC with no run appears in In progress. An indexed Done intake with an older `in_progress` entry in `STATE.yaml` stays in Done. A passive copy in another checkout does not duplicate the selected checkout's draft.
+- AC-022: A newly saved draft absent from the index can be reopened in the local-drafts section. When the index includes it, the same task appears once in the regular Drafts queue. Missing or invalid index data is visible to the operator.
+
 ## Non-functional constraints
 
 - Serve the dashboard locally for the selected project. AAI dashboard actions are bound to a specific task and checkout.

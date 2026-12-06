@@ -30,6 +30,15 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: align Live and overview document status with the project index
+
+Live and the project overview follow the generated index's Drafts, Active and
+Done placements, including research intakes. Saved local drafts remain reopenable
+until indexed. Runtime, decision and PR signals stay separate from document
+status; a completed intake keeps its continuation action on the task card.
+Missing, invalid or stale indexes show their health and any document fallback. The
+overview lists tracked drafts awaiting indexing under Local drafts.
+
 ## [unreleased] — feat: check and run AAI updates from AAI Live
 
 See when an AAI layer update is available, review the checked revisions and

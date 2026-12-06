@@ -8,8 +8,9 @@ delivered_by:
   - live-workflow-progress
   - local-control-skill-launcher
   - live-update-catalog
+  - live-index-status
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-05
+updated: 2026-12-06
 ---
 
 # Local project control dashboard
@@ -21,6 +22,25 @@ completed work across the project's Git worktrees. Open a task card to read
 its formatted intake or specification, inspect acceptance criteria and
 planned tests, or see the validation and review evidence recorded for that
 task. Counts summarize recorded criteria. An absent result remains unknown.
+
+The board follows the selected checkout's generated `docs/INDEX.md` sections:
+**Drafts**, **In progress** and **Done**. Research intakes appear alongside other
+work items. A recorded phase, decision or PR signal remains visible separately;
+it does not move a document between these groups. In progress without a current
+run does not imply an active agent.
+
+A newly saved draft absent from the index appears in **Local drafts** and can
+be reopened there. Once the index includes its path, it appears once in Drafts.
+A completed intake keeps **Continue with aai-ship** on its ordinary task card.
+Passive copies are collapsed across checkouts; independent running checkouts
+remain visible. Standalone **Agent runs** have their own section and do not enter document totals. Use the checkout filter to inspect each copy and its actions.
+
+A missing, invalid or provably stale index is reported on the board. A valid
+stale index retains its existing placements. Document fallback is labeled;
+viewing the board never regenerates the index or stages local drafts. The
+project overview uses the same placement rules. It lists tracked drafts
+awaiting indexing under Local drafts, alongside the indexed groups and release
+history.
 
 ## How to use it
 
