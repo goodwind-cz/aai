@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-05T02:28:22.550Z",
+  "generatedAt": "2026-12-05T13:12:08.094Z",
   "project": "aai",
   "counts": {
-    "delivered": 415,
+    "delivered": 416,
     "in_progress": 6,
     "releases": 1,
     "tokens_total": 281369240
@@ -101,6 +101,19 @@
       "agent_minutes": 49,
       "token_total": null,
       "spec": "docs/specs/SPEC-0345-spec-live-update-catalog.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261205T024435Z-live-update-catalog-pr629-windows.md"
+    },
+    {
+      "ref": "live-update-windows-timeout",
+      "title": "Windows CI times out waiting for an AAI Live update receipt",
+      "type": "issue",
+      "status": "done",
+      "path": "docs/issues/ISSUE-0137-live-update-windows-timeout.md",
+      "closed_on": "2026-12-05",
+      "agent_minutes": 15,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0346-spec-live-update-windows-timeout.md",
       "validation": null,
       "review": null
     },
@@ -5523,6 +5536,19 @@
           "agent_minutes": 49,
           "token_total": null,
           "spec": "docs/specs/SPEC-0345-spec-live-update-catalog.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261205T024435Z-live-update-catalog-pr629-windows.md"
+        },
+        {
+          "ref": "live-update-windows-timeout",
+          "title": "Windows CI times out waiting for an AAI Live update receipt",
+          "type": "issue",
+          "status": "done",
+          "path": "docs/issues/ISSUE-0137-live-update-windows-timeout.md",
+          "closed_on": "2026-12-05",
+          "agent_minutes": 15,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0346-spec-live-update-windows-timeout.md",
           "validation": null,
           "review": null
         },
