@@ -34,6 +34,8 @@ import {
 import { runAudit, suggestedStep, loadConfig, firstCommitDate } from './lib/docs-audit-core.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 
+import { INDEX_MARKER, INDEX_GROUP_STATUSES } from './lib/index-placement.mjs';
+
 const ROOT = process.cwd();
 const ARGV = process.argv.slice(2);
 // --strict / lint-docs: fatal-abort on any non-legacy schema violation (CI / pre-commit gate).
@@ -62,7 +64,7 @@ const VIOLATIONS_PATH = path.join(ROOT, 'docs/INDEX.violations.md');
 // the AAI:INDEX-AUTOGEN pre-commit hook), so the committed index is a pure
 // function of on-disk docs (idempotent).
 const AUDIT_PATH = path.join(ROOT, 'docs/INDEX.audit.md');
-const MARKER = '# Docs Index — auto-generated, DO NOT EDIT';
+const MARKER = INDEX_MARKER;
 const VIOLATIONS_MARKER = '# Docs Index Violations — auto-generated, DO NOT EDIT';
 const AUDIT_MARKER = '# Docs Index Audit — auto-generated, DO NOT EDIT';
 
@@ -555,9 +557,9 @@ function main() {
   // Computed once and reused both to render and to drive the coverage invariant,
   // so the invariant is data-driven over actual section membership — any future
   // DOC_STATUS_ENUM value added without a section is caught automatically.
-  const activeMembers = byStatus('implementing').concat(byStatus('accepted'), byStatus('proposed'), byStatus('frozen'));
-  const doneMembers = byStatus('done');
-  const draftMembers = byStatus('draft');
+  const activeMembers = INDEX_GROUP_STATUSES.active.flatMap(byStatus);
+  const doneMembers = INDEX_GROUP_STATUSES.done.flatMap(byStatus);
+  const draftMembers = INDEX_GROUP_STATUSES.draft.flatMap(byStatus);
   const deferredMembers = byStatus('deferred');           // Spec-AC-01 whole-doc deferred
   const rejectedMembers = byStatus('rejected').concat(byStatus('superseded'));
   const placementMembers = [

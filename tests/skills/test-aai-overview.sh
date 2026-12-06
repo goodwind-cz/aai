@@ -773,7 +773,7 @@ test_596_nested_tracked_doc_keeps_its_real_path() {
 
 # --- TEST-597 (PR #388 Copilot review): reopened items are not delivered -----
 test_597_reopened_item_hides_historical_delivery_date() {
-  log_info "Test: a draft item with a historical close event remains in progress and exposes no delivered date (TEST-597)..."
+  log_info "Test: a draft item with a historical close event remains in Drafts and exposes no delivered date (TEST-597)..."
   local d; d="$(mk_repo t597)"
   write_change_doc "$d/docs/issues/CHANGE-9004-reopened.md" "CHG-T597" "draft"
   write_closed_event "$d/docs/ai/EVENTS.jsonl" "CHG-T597" "2026-09-18T12:00:00Z"
@@ -781,13 +781,13 @@ test_597_reopened_item_hides_historical_delivery_date() {
   run_overview "$d"
   [[ "$EC" == 0 ]] || log_fail "TEST-597: overview must exit 0: $(cat "$OUT")"
   local dj="$d/docs/ai/overview-data.json" closed delivered_count in_progress_count
-  closed="$(node_get "$dj" 'm.in_progress.find(x=>x.ref==="CHG-T597").closed_on')"
+  closed="$(node_get "$dj" 'm.drafts.find(x=>x.ref==="CHG-T597").closed_on')"
   delivered_count="$(node_get "$dj" 'm.counts.delivered')"
   in_progress_count="$(node_get "$dj" 'm.counts.in_progress')"
   [[ "$closed" == "null" ]] \
     || log_fail "TEST-597: a reopened draft must expose closed_on null, got $closed"
-  [[ "$delivered_count" == "0" && "$in_progress_count" == "1" ]] \
-    || log_fail "TEST-597: reopened item must count only as in-progress (delivered=$delivered_count in_progress=$in_progress_count)"
+  [[ "$delivered_count" == "0" && "$in_progress_count" == "0" && "$(node_get "$dj" 'm.counts.drafts')" == "1" ]] \
+    || log_fail "TEST-597: reopened item must count only as a draft (delivered=$delivered_count in_progress=$in_progress_count)"
   grep -qF 'delivered 2026-09-18' "$d/docs/ai/overview.html" \
     && log_fail "TEST-597: reopened draft must not render a delivered date"
 
@@ -822,10 +822,67 @@ test_598_evidence_links_require_tracked_files() {
   log_pass "TEST-598: evidence links are restricted to tracked regular files"
 }
 
+# TEST-6411 / TEST-6416 use one real generated-index boundary per disposable repo.
+index_lifecycle_check() {
+  local d; d="$(mk_git_repo "$1")"
+  node --input-type=module - "$PROJECT_ROOT" "$d" "$1" <<'NODE'
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+const [source, root, id] = process.argv.slice(2);
+const put = (rel, text) => { const p = path.join(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+const run = (exe, args, cwd = root) => execFileSync(exe, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+for (const [rel, ref, type, status] of [
+ ['docs/issues/CHANGE-0010-draft.md', 'draft', 'change', 'draft'],
+ ['docs/rfc/RFC-0012-active.md', 'active', 'rfc', 'accepted'],
+ ['docs/issues/CHANGE-0169-done.md', 'delivered', 'change', 'done'],
+ ['docs/specs/RES-0001-research.md', 'research', 'research', 'done'],
+ ['docs/specs/RESEARCH-0002-legacy.md', 'legacy', 'research', 'implementing'],
+]) put(rel, `---\nid: ${ref}\ntype: ${type}\nstatus: ${status}\n---\n# ${ref}\n`);
+put('docs/releases/REL-0001-release.md', '---\nid: release\ntype: release\nstatus: done\nlinks:\n  members: [delivered]\n---\n# Release\n');
+put('docs/ai/STATE.yaml', 'current_focus:\n  type: intake_rfc\n  ref_id: active\nactive_work_items:\n  - ref_id: active\n    status: in_progress\n    phase: implementation\n');
+put('docs/ai/EVENTS.jsonl', JSON.stringify({ event: 'work_item_closed', ref: 'delivered', ts: '2026-11-01T10:00:00Z' }) + '\n');
+put('docs/ai/METRICS.jsonl', JSON.stringify({ ref_id: 'delivered', totals: { agent_duration_seconds: 180 }, agent_runs: [{ duration_seconds: 180, note: 'usage_total_tokens=6416' }] }) + '\n');
+run('git', ['add', 'docs']);
+run(process.execPath, [path.join(source, '.aai/scripts/generate-docs-index.mjs')]);
+run(process.execPath, [path.join(source, '.aai/scripts/generate-overview.mjs')]);
+const model = JSON.parse(fs.readFileSync(path.join(root, 'docs/ai/overview-data.json')));
+if (id === 'TEST-6411') {
+ const index = fs.readFileSync(path.join(root, 'docs/INDEX.md'), 'utf8');
+ for (const [heading, field] of [['Drafts', 'drafts'], ['Active (implementing)', 'in_progress'], ['Done', 'delivered']]) {
+  const section = index.split('## ').find(s => s.startsWith(heading + ' ('));
+  const expected = [...section.matchAll(/\| (docs\/[^|]+\.md) \|/g)].map(m => m[1]).filter(p => !p.startsWith('docs/releases/') && !path.basename(p).startsWith('SPEC-')).sort();
+  assert.deepEqual(model[field].map(x => x.path).sort(), expected, field);
+ }
+ assert.equal(model.in_progress.some(x => x.ref === 'draft'), false);
+ assert.equal(model.index.health, 'valid');
+ assert.match(fs.readFileSync(path.join(root, 'docs/ai/overview.html'), 'utf8'), /<h2>Drafts \(1\)/);
+} else {
+ fs.cpSync(path.join(source, '.aai/scripts'), path.join(root, '.aai/scripts'), { recursive: true });
+ put('.aai/scripts/baseline-overview.mjs', run('git', ['show', 'HEAD:.aai/scripts/generate-overview.mjs'], source));
+ run(process.execPath, [path.join(root, '.aai/scripts/baseline-overview.mjs')]);
+ const baseline = JSON.parse(fs.readFileSync(path.join(root, 'docs/ai/overview-data.json')));
+ for (const field of ['closed_on', 'agent_minutes', 'token_total']) assert.equal(model.delivered.find(x => x.ref === 'delivered')[field], baseline.delivered.find(x => x.ref === 'delivered')[field]);
+ assert.equal(model.delivered.find(x => x.ref === 'delivered').agent_minutes, 3);
+ assert.equal(model.delivered.find(x => x.ref === 'delivered').token_total, 6416);
+ assert.deepEqual(model.current_focus, baseline.current_focus);
+ assert.deepEqual(model.releases.map(x => x.path), baseline.releases.map(x => x.path));
+ assert.deepEqual(model.delivered_groups.find(g => g.kind === 'release').items.map(x => x.ref), ['delivered']);
+ assert.equal(model.drafts.length, 1);
+}
+console.log(`PASS: ${id}`);
+NODE
+}
+test_6411_index_path_sets() { index_lifecycle_check TEST-6411; }
+test_6416_delivery_history_retained() { index_lifecycle_check TEST-6416; }
+
 main() {
   echo "Testing $TEST_NAME (token-economics-end-to-end TEST-005..007 + dev-progress-hub TEST-001..006)"
   check_deps
   setup_fixture
+  test_6411_index_path_sets
+  test_6416_delivery_history_retained
   test_005_per_item_tokens_and_grand_total
   test_005b_no_marker_item_is_null
   test_006_seam_overview_report_agreement

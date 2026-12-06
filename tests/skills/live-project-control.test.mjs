@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -641,4 +642,226 @@ test('TEST-002 / TEST-003: Skill audit opens a persistent checkout-bound receipt
   assert.equal(ready, 'locked');
   assert.equal((await b.get(`${route(linked)}?page=1`)).runs.find(run => run.id === failure.id).state, 'failed');
   assert.equal(await closed, 0);
+});
+
+// Generated index is the document lifecycle authority; runtime remains independent.
+async function indexedFixture(t) {
+  const f = await fixture(t);
+  for (const [rel, ref, type, status] of [
+    ['docs/issues/CHANGE-0169-delivered.md', 'delivered', 'change', 'done'],
+    ['docs/issues/CHANGE-DRAFT-indexed-draft.md', 'indexed-draft', 'change', 'draft'],
+    ['docs/rfc/RFC-0012-active.md', 'active-rfc', 'rfc', 'accepted'],
+    ['docs/specs/RES-0001-research.md', 'research', 'research', 'done'],
+    ['docs/specs/RESEARCH-0002-legacy.md', 'legacy-research', 'research', 'implementing'],
+    ['docs/specs/SPEC-0001-detail.md', 'spec-detail', 'spec', 'done'],
+    ['docs/releases/REL-0001-release.md', 'release', 'release', 'done'],
+  ]) await put(f.checkout, rel, `---\nid: ${ref}\ntype: ${type}\nstatus: ${status}\n---\n# ${ref}\n`);
+  command('git', ['add', 'docs'], f.checkout);
+  command(process.execPath, [join(f.checkout, '.aai/scripts/generate-docs-index.mjs')], f.checkout);
+  return f;
+}
+const inventoryModule = () => import('../../.aai/scripts/lib/live-project-inventory.mjs');
+const indexModule = () => import('../../.aai/scripts/lib/index-placement.mjs');
+const sortedPaths = (rows, group) => rows.filter(row => row.documentStatus === group).map(row => row.path).sort();
+
+async function panelBoard(model, worktree) {
+  const panel = await readFile(join(scriptDir, 'lib/live-project-panel.js'), 'utf8');
+  const element = (tag, label) => ({ tag, label, children: [], append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; }, setAttribute() {}, hasChildNodes() { return this.children.length > 0; } });
+  const context = { project: model, groupHost: element('div'), stats: element('div'), checkoutSummary: element('span'),
+    filters: element('div'), t: en => en, node: element, button: label => element('button', label), metric: (label, count) => element('metric', count),
+    currentPr: task => task.pr, checkoutLabel: () => 'main', document: { documentElement: { lang: 'en' } },
+    recentCount: 5, historyLimit: 25, openedGroups: new Set(), activeGroup: 'all', activeCheckout: worktree, search: '',
+    renderTask: task => element('article', task.ref), renderHistory() {},
+  };
+  const helpers = panel.slice(panel.indexOf('  const groups ='), panel.indexOf('  const pending ='));
+  const render = panel.slice(panel.indexOf('  function renderBoard()'), panel.indexOf('  function renderDecision('));
+  const groups = runInNewContext(helpers + '\n' + render + '\nrenderBoard(); boardGroup;', context);
+  return { context, group: groups, sections: Object.fromEntries(context.groupHost.children.filter(node => node.tag === 'section')
+    .map(section => [section.children[0].label, section.children[0].children[0].label])) };
+}
+
+
+test('TEST-6410: generated index exact path sets, producer bytes, and research intake eligibility', async t => {
+  const f = await indexedFixture(t);
+  const index = await readFile(join(f.checkout, 'docs/INDEX.md'), 'utf8');
+  // Seven-document snapshot produced by pre-change base 6eab77f2f9b1b62fea90ca9e30e6f3b55e0ffd39.
+  // Normalize only the UTC date; every remaining byte, including row order and format, is pinned.
+  const normalizedIndex = index.replace(/^Today \(UTC\): \d{4}-\d{2}-\d{2} /m, 'Today (UTC): YYYY-MM-DD ');
+  assert.equal(createHash('sha256').update(normalizedIndex).digest('hex'),
+    'a776f9ba66c55b1085fb200ef389d5c2d195d8d3344819cbc28f42935cf66018',
+    'generated index must match the stable pre-change producer snapshot');
+  const { projectInventory } = await inventoryModule();
+  const { parseIndexPlacement } = await indexModule();
+  const view = projectInventory(f.checkout);
+  for (const group of ['draft', 'active', 'done']) {
+    assert.deepEqual(sortedPaths(view.tasks.filter(task => task.worktree === view.worktrees[0].id), group),
+      [...parseIndexPlacement(index)].filter(([, value]) => value === group).map(([rel]) => rel).sort());
+  }
+  assert.ok(view.tasks.some(task => task.ref === 'legacy-research' && task.documentStatus === 'active'));
+  assert.ok(!view.tasks.some(task => task.ref === 'spec-detail'));
+  const rfc = view.tasks.find(task => task.ref === 'active-rfc');
+  assert.equal(rfc.documentStatus, 'active');
+  assert.equal(rfc.activity, 'unknown');
+  assert.equal(view.indexes[0].health, 'valid');
+  // Historical STATE-only rows and genuine run receipts have no document placement.
+  stateItem(f.checkout, 'historical-only', 'planning', 'done');
+  const withRuns = projectInventory(f.checkout, { readRuns: root => root === f.checkout
+    ? [{ ref: 'standalone-running', state: 'running' }, { ref: 'standalone-done', state: 'done' }] : [] });
+  const board = await panelBoard(withRuns, view.worktrees[0].id);
+  assert.equal(board.group(withRuns.tasks.find(task => task.ref === 'historical-only')), null);
+  for (const ref of ['standalone-running', 'standalone-done']) {
+    assert.equal(board.group(withRuns.tasks.find(task => task.ref === ref)), 'agent-runs');
+  }
+  assert.equal(board.sections.Drafts, 1);
+  assert.equal(board.sections['In progress'], 2);
+  assert.equal(board.sections.Done, 3);
+  assert.equal(board.sections['Agent runs'], 2);
+  assert.match(board.context.checkoutSummary.textContent, /^6 tasks/);
+  assert.equal(board.group({ status: 'running' }), 'active', 'old payloads retain runtime grouping');
+  assert.equal(board.group({ status: 'draft' }), 'draft');
+});
+
+test('TEST-6412: indexed Done wins stale STATE while Active without a run stays Active', async t => {
+  const f = await indexedFixture(t);
+  state(f.checkout, 'set-focus', '--type', 'intake_change', '--ref', 'delivered', '--path', 'docs/issues/CHANGE-0169-delivered.md');
+  state(f.checkout, 'set-phase', '--ref', 'delivered', '--phase', 'implementation', '--status', 'in_progress');
+  const { projectInventory } = await inventoryModule();
+  const view = projectInventory(f.checkout, { readRuns: () => [{ ref: 'delivered', state: 'done', mode: 'ship', completed_at: '2020-01-01T00:00:00Z' }],
+    readDecisions: () => [{ ref: 'delivered', token: 'HITL-6412', choice: null }] });
+  const done = view.tasks.find(task => task.ref === 'delivered');
+  assert.equal(done.documentStatus, 'done');
+  assert.equal(done.status, 'done');
+  assert.notEqual(done.activity, 'active');
+  assert.equal(done.phase, 'implementation');
+  assert.equal(done.attention, 'waiting');
+  assert.equal(view.tasks.find(task => task.ref === 'active-rfc').documentStatus, 'active');
+  assert.equal(view.indexes[0].health, 'valid', 'STATE mismatch does not make the index stale');
+});
+
+test('TEST-6413: real draft route saves, reopens and promotes one checkout-bound local draft', { timeout: 45_000 }, async t => {
+  const f = await indexedFixture(t);
+  const bin = join(f.root, 'draft agent bin');
+  await installAgent(bin);
+  const { get, post } = await server(f, bin);
+  const original = await get();
+  const tree = original.worktrees[0].id;
+  const created = await post('/project/create', { worktree: tree, title: 'Local lifecycle', description: 'Preserve this locally saved draft.' });
+  assert.equal(created.status, 201);
+  const draft = await created.json();
+  let view = await get();
+  let task = view.tasks.find(task => task.ref === draft.ref);
+  assert.equal(task.documentStatus, 'local-draft');
+  assert.equal(task.worktree, tree);
+  const detail = await get(`/project/task/${tree}/${draft.ref}`);
+  assert.match(detail.intake.html, /Keep the original request parameters/);
+  assert.match(command('git', ['status', '--porcelain', '--', draft.path], f.checkout), /^\?\?/);
+  // An equivalent passive copy is retained by checkout but collapsed project-wide.
+  await put(f.other, draft.path, await readFile(join(f.checkout, draft.path), 'utf8'));
+  view = await get();
+  assert.equal(view.tasks.filter(task => task.ref === draft.ref && task.preferred).length, 1);
+  command('git', ['add', draft.path], f.checkout);
+  command(process.execPath, [join(f.checkout, '.aai/scripts/generate-docs-index.mjs')], f.checkout);
+  view = await get();
+  const selected = view.tasks.filter(task => task.ref === draft.ref && task.worktree === tree);
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0].documentStatus, 'draft');
+  assert.equal(selected.filter(task => task.documentStatus === 'local-draft').length, 0);
+});
+
+test('TEST-6414: missing, invalid, duplicate and provably stale index health never mutates inputs', async t => {
+  const f = await indexedFixture(t);
+  const { projectInventory } = await inventoryModule();
+  const file = join(f.checkout, 'docs/INDEX.md');
+  const original = await readFile(file, 'utf8');
+  const panel = await readFile(join(scriptDir, 'lib/live-project-panel.js'), 'utf8');
+  const normalize = runInNewContext('(' + panel.slice(panel.indexOf('function normalize(data)'), panel.indexOf('  async function request(')).trim() + ')');
+  assert.equal(normalize({ indexes: [{ health: 'stale' }] }).indexes[0].health, 'stale', 'health reaches the renderer');
+  assert.match(panel, /Document index.*Index dokumentů/);
+  const fingerprint = /const nextBoard = ([^;]+);/.exec(panel)[1];
+  const data = { tasks: [], agents: [], worktrees: [], indexes: [{ health: 'valid' }] };
+  const validSnapshot = runInNewContext(fingerprint, { data });
+  data.indexes[0].health = 'stale';
+  assert.notEqual(runInNewContext(fingerprint, { data }), validSnapshot, 'index-only health changes trigger the existing renderBoard branch');
+
+  for (const [text, expected] of [[null, 'missing'], ['invalid index', 'invalid'],
+    [original.replace('docs/specs/RES-0001-research.md', 'docs/issues/CHANGE-0169-delivered.md'), 'invalid']]) {
+    if (text == null) await rm(file); else await writeFile(file, text);
+    const before = command('git', ['diff', '--cached', '--binary'], f.checkout);
+    const view = projectInventory(f.checkout);
+    assert.equal(view.indexes[0].health, expected);
+    assert.ok(view.tasks.find(task => task.ref === 'delivered' && task.statusOrigin === 'document-fallback'));
+    assert.equal(command('git', ['diff', '--cached', '--binary'], f.checkout), before);
+    if (text != null) assert.equal(await readFile(file, 'utf8'), text);
+  }
+  await writeFile(file, original);
+  const doc = 'docs/issues/CHANGE-0169-delivered.md';
+  await put(f.checkout, doc, (await readFile(join(f.checkout, doc), 'utf8')).replace('status: done', 'status: draft'));
+  const before = command('git', ['diff', '--binary'], f.checkout);
+  const view = projectInventory(f.checkout);
+  assert.equal(view.indexes[0].health, 'stale');
+  assert.ok(view.indexes[0].differences.includes(doc));
+  assert.equal(view.tasks.find(task => task.ref === 'delivered').documentStatus, 'done');
+  assert.equal(view.tasks.find(task => task.ref === 'delivered').statusOrigin, 'index');
+  assert.equal(command('git', ['diff', '--binary'], f.checkout), before);
+  assert.equal(await readFile(file, 'utf8'), original);
+});
+
+test('TEST-6415: completed intake stays on ordinary Drafts card and linked runs remain independent', { timeout: 45_000 }, async t => {
+  const f = await indexedFixture(t);
+  await intake(f.other, 'indexed-draft', { status: 'done' });
+  const { projectInventory } = await inventoryModule();
+  const passive = projectInventory(f.checkout);
+  assert.equal(passive.tasks.find(task => task.ref === 'indexed-draft' && task.preferred).documentStatus, 'draft', 'root passive copy wins over another checkout durable Done');
+  await intake(f.other, 'indexed-draft');
+  const view = projectInventory(f.checkout, { readRuns: root => [{ ref: 'indexed-draft', mode: 'intake', state: root === f.checkout ? 'done' : 'running', agent: 'codex' }] });
+  const copies = view.tasks.filter(task => task.ref === 'indexed-draft');
+  assert.equal(copies.length, 2);
+  assert.equal(copies.filter(task => task.preferred).length, 1, 'passive completed copy collapses beside an active run');
+  assert.equal(copies.find(task => task.run.state === 'done').documentStatus, 'draft');
+  assert.notEqual(copies.find(task => task.run.state === 'done').status, 'done');
+  const both = projectInventory(f.checkout, { readRuns: () => [{ ref: 'indexed-draft', mode: 'ship', state: 'running' }] });
+  assert.equal(both.tasks.filter(task => task.ref === 'indexed-draft' && task.preferred).length, 2);
+  const panel = await readFile(join(scriptDir, 'lib/live-project-panel.js'), 'utf8');
+  assert.match(panel, /const ship = continueShip\(task\);\s*if \(ship && boardGroup\(task\) !== 'done'\) actions.append\(ship\)/);
+  assert.match(panel, /Continue with aai-ship/);
+  const operationalMatch = runInNewContext('(' + panel.slice(panel.indexOf('function operationalMatch('), panel.indexOf('  const pending =')).trim() + ')', {
+    currentPr: task => task.pr, boardGroup: task => task.documentStatus || task.status,
+  });
+  assert.equal(operationalMatch({ documentStatus: 'draft', attention: 'waiting' }, 'waiting'), true);
+  assert.equal(operationalMatch({ documentStatus: 'active', pr: { state: 'OPEN' } }, 'pull-request'), true);
+  assert.equal(operationalMatch({ documentStatus: 'done', pr: { state: 'MERGED' } }, 'pull-request'), false);
+  const makeNode = (tag, text) => ({ tag, text, children: [], append(...children) { this.children.push(...children); }, setAttribute() {} });
+  const completed = copies.find(task => task.run.state === 'done');
+  const render = runInNewContext('(' + panel.slice(panel.indexOf('function renderTask('), panel.indexOf('  function continueShip(')).trim() + ')', {
+    node: makeNode, button: label => makeNode('button', label), t: en => en, taskKey: () => 'task', pending: new Set(),
+    checkoutLabel: () => 'checkout', runStatus: () => 'Intake complete', displayAgent: id => id, progress: () => null,
+    assignActions() {}, currentPr: () => null, openTask() {}, continueShip: () => makeNode('button', 'Continue with aai-ship'),
+    boardGroup: task => task.documentStatus, project: { agents: [] },
+  });
+  assert.match(JSON.stringify(render(completed)), /Continue with aai-ship/, 'continuation renders on an ordinary draft card');
+  assert.doesNotMatch(JSON.stringify(render({ ...completed, documentStatus: null, statusOrigin: 'runtime' })), /Document fallback/, 'standalone run is not labeled as a document fallback');
+  // Refresh OPEN then MERGED remote cache through the real checkout-bound route.
+  const bin = join(f.root, 'pr bin');
+  const gh = '#!/usr/bin/env node\nconst fs=require("node:fs");fs.appendFileSync("pr-calls.txt",process.cwd()+"\\n");console.log(JSON.stringify(JSON.parse(fs.readFileSync("pr-state.json","utf8"))));\n';
+  if (process.platform === 'win32') {
+    await put(bin, 'gh.cmd', '@node "%~dp0gh.cjs" %*\r\n');
+    await put(bin, 'gh.cjs', gh);
+  } else await put(bin, 'gh', gh, { mode: 0o700 });
+  command('git', ['remote', 'add', 'origin', 'https://github.com/acme/project.git'], f.checkout);
+  const draftPath = issue('indexed-draft');
+  await put(f.checkout, draftPath, (await readFile(join(f.checkout, draftPath), 'utf8')).replace('status: draft', 'status: draft\nlinks:\n  pr: [https://github.com/acme/project/pull/42]'));
+  const { get, post } = await server(f, bin);
+  const selected = (await get()).tasks.find(task => task.ref === 'indexed-draft' && task.documentStatus === 'draft');
+  for (const state of ['OPEN', 'MERGED']) {
+    await put(f.checkout, 'pr-state.json', JSON.stringify({ number: 42, url: 'https://github.com/acme/project/pull/42', state, headRefOid: 'a'.repeat(40) }));
+    const response = await post('/project/pr/status', { worktree: selected.worktree, ref: selected.ref, number: 42 });
+    assert.equal(response.status, 200, await response.text());
+    const updated = (await get()).tasks.find(task => task.worktree === selected.worktree && task.ref === selected.ref);
+    assert.equal(updated.pr.state, state);
+    assert.equal(updated.documentStatus, 'draft');
+  }
+  assert.ok((await readFile(join(f.checkout, 'pr-calls.txt'), 'utf8')).includes(f.checkout));
+  await assert.rejects(readFile(join(f.other, 'pr-calls.txt')), { code: 'ENOENT' });
+
 });

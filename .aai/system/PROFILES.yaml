@@ -223,6 +223,7 @@ core:
   - .aai/scripts/lib/skills-catalog.mjs
   - .aai/scripts/lib/docs-audit-core.mjs
   - .aai/scripts/lib/docs-model.mjs
+  - .aai/scripts/lib/index-placement.mjs
   - .aai/scripts/lib/evidence-paths.mjs
   - .aai/scripts/lib/git-bash-path.sh
   - .aai/scripts/lib/gitignore-block.mjs

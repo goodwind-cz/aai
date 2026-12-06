@@ -51,7 +51,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 4 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 5 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
@@ -80,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (765)
+## Done (767)
 
 | ID | Type | Path |
 |---|---|---|
@@ -484,6 +484,7 @@ _None._
 | ISSUE-0135 | issues | docs/issues/ISSUE-0135-aai-update-ignored-changes.md |
 | ISSUE-0136 | issues | docs/issues/ISSUE-0136-aai-update-doctor-after-hooks.md |
 | ISSUE-0137 | issues | docs/issues/ISSUE-0137-live-update-windows-timeout.md |
+| ISSUE-0138 | issues | docs/issues/ISSUE-0138-live-index-status.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -846,6 +847,7 @@ _None._
 | SPEC-0344 | specs | docs/specs/SPEC-0344-spec-intake-documentation-pr.md |
 | SPEC-0345 | specs | docs/specs/SPEC-0345-spec-live-update-catalog.md |
 | SPEC-0346 | specs | docs/specs/SPEC-0346-spec-live-update-windows-timeout.md |
+| SPEC-0347 | specs | docs/specs/SPEC-0347-spec-live-index-status.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
@@ -881,7 +883,7 @@ _None._
 
 _None._
 
-## Broken references (650)
+## Broken references (663)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -974,7 +976,14 @@ _None._
 | tests/skills/lib/suite-reuse.test.mjs | docs/y.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/ai/reports/VALIDATION-fixture.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/ai/reviews/REVIEW-mismatched.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/issues/CHANGE-0169-delivered.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/issues/CHANGE-DRAFT-indexed-draft.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/releases/REL-0001-release.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/releases/REL-DRAFT-next-release.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/rfc/RFC-0012-active.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/specs/RES-0001-research.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/specs/RESEARCH-0002-legacy.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/specs/SPEC-0001-detail.md | NOT FOUND |
 | tests/skills/test-aai-branch-guard.sh | docs/issues/CHANGE-0001-t454.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-687.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-sub/687.md | NOT FOUND |
@@ -1385,11 +1394,17 @@ _None._
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0039-fx.md | NOT FOUND |
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0167-x.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/ai/reviews/review-CHG-T598.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0010-draft.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0169-done.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9001-tracked.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9003-nested.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9005-evidence.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/fixture.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/team/CHANGE-9003-nested.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/releases/REL-0001-release.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/rfc/RFC-0012-active.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/specs/RES-0001-research.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/specs/RESEARCH-0002-legacy.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/specs/fixture.md | NOT FOUND |
 | tests/skills/test-aai-planning-probes.sh | docs/ai/briefs/CHANGE-0113.md | NOT FOUND |
 | tests/skills/test-aai-planning-probes.sh | docs/analysis/altitude-disposition-PLANNING.md | NOT FOUND |
@@ -1572,4 +1587,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-05 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-06 — counts above use this date for overdue checks.

@@ -22,9 +22,12 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { extractUsageTotal } from './lib/usage-note.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
-import { walkTracked, isTrackedFile, toPosix } from './lib/docs-model.mjs';
+import { toPosix } from './lib/docs-model.mjs';
+
+import { checkoutPlacement, eligibleIntake, safeDocumentText, trackedDocumentPaths } from './lib/index-placement.mjs';
 
 const ROOT = process.cwd();
+const TRACKED = trackedDocumentPaths(ROOT);
 const SCAN_DIRS = ['docs/issues', 'docs/rfc', 'docs/requirements', 'docs/releases'];
 const SPEC_DIR = 'docs/specs';
 
@@ -102,12 +105,22 @@ function scanDocs() {
     // stakeholder-facing overview page. walkTracked() degrades to a
     // working-tree readdir outside a git work tree, with its own NOTE.
     let files = [];
-    try { files = walkTracked(ROOT, dir); } catch { continue; }
+    try {
+      if (TRACKED) files = [...TRACKED].filter(rel => rel.startsWith(dir + '/') && rel.endsWith('.md')).map(rel => path.join(ROOT, rel));
+      else {
+        const walk = location => { for (const entry of fs.readdirSync(location, { withFileTypes: true })) {
+          if (entry.isDirectory()) walk(path.join(location, entry.name));
+          else if (entry.isFile() && entry.name.endsWith('.md')) files.push(path.join(location, entry.name));
+        } };
+        walk(path.join(ROOT, dir));
+      }
+    } catch { continue; }
     for (const filePath of files) {
       const fname = path.basename(filePath);
       if (fname === 'INDEX.md' || fname.startsWith('.')) continue;
       let body;
-      try { body = fs.readFileSync(filePath, 'utf8'); } catch { continue; }
+      body = safeDocumentText(ROOT, toPosix(path.relative(ROOT, filePath)));
+      if (body == null) continue;
       const fm = readFrontmatter(body);
       // Codex P1 (PR #385 bot review, close-ceremony-sweep Amendment 27):
       // walkTracked() returns paths RECURSIVELY (a tracked doc may sit under
@@ -224,7 +237,7 @@ function evidenceFor(ref, dir) {
     files = fs.readdirSync(abs, { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.includes(ref))
       .map((entry) => `${dir}/${entry.name}`)
-      .filter((rel) => isTrackedFile(ROOT, rel))
+      .filter((rel) => (!TRACKED || TRACKED.has(rel)))
       .sort();
   } catch { return null; }
   return files.length ? files[files.length - 1] : null;
@@ -299,7 +312,7 @@ function buildModel() {
   // never carry a value derived from an untracked input, so gate the whole
   // state object here, ONCE — every downstream read (waiting_on_you,
   // current_focus, in_flight) goes through this single variable.
-  const stateIsTracked = isTrackedFile(ROOT, 'docs/ai/STATE.yaml');
+  const stateIsTracked = !TRACKED || TRACKED.has('docs/ai/STATE.yaml');
   state = stateIsTracked ? state : null;
   const ticks = readTicks(5);
   // in_flight (dev-progress-hub Spec-AC-01/02): built ONCE here and consumed
@@ -353,7 +366,13 @@ function buildModel() {
     return hit ? hit.path : null;
   };
 
-  const items = docs.filter(d => d.dir !== SPEC_DIR && d.dir !== 'docs/releases');
+  const items = docs.filter(d => eligibleIntake(d.path) && d.dir !== 'docs/releases');
+  const placement = checkoutPlacement(ROOT, docs, TRACKED);
+  for (const [rel, entry] of placement.placements) if (!rel.startsWith('docs/releases/') && !items.some(doc => doc.path === rel)) {
+    const file = path.basename(rel);
+    items.push({ id: file.replace(/\.md$/, ''), file, title: file, path: rel, dir: path.dirname(rel), status: entry.group });
+    entry.origin = 'index-unavailable-document';
+  }
   const decorate = d => {
     const ref = d.id ?? d.file.replace(/\.md$/, '');
     const closeKey = [...closedAt.keys()].find(k => k === d.id || d.file.startsWith(k) || k === d.file.replace(/\.md$/, ''));
@@ -362,8 +381,10 @@ function buildModel() {
       title: d.title ?? d.file,
       type: d.type ?? d.dir.split('/')[1],
       status: d.status ?? 'unknown',
+      documentStatus: placement.placements.get(d.path)?.group ?? null,
+      statusOrigin: placement.placements.get(d.path)?.origin ?? null,
       path: d.path,
-      closed_on: d.status === 'done' && closeKey ? closedAt.get(closeKey) : null,
+      closed_on: (placement.placements.get(d.path)?.group === 'done' || d.dir === 'docs/releases' && d.status === 'done') && closeKey ? closedAt.get(closeKey) : null,
       agent_minutes: effort.has(ref) ? Math.round(effort.get(ref) / 60) : null,
       token_total: tokens.has(ref) ? tokens.get(ref) : null,
       spec: specsByRef.get(ref) ?? specByFilename(ref),
@@ -372,9 +393,10 @@ function buildModel() {
     };
   };
 
-  const delivered = items.filter(d => d.status === 'done').map(decorate)
+  const delivered = items.filter(d => placement.placements.get(d.path)?.group === 'done').map(decorate)
     .sort((a, b) => String(b.closed_on ?? '').localeCompare(String(a.closed_on ?? '')));
-  const inProgress = items.filter(d => ['draft', 'implementing', 'in_progress'].includes(d.status)).map(decorate);
+  const inProgress = items.filter(d => placement.placements.get(d.path)?.group === 'active').map(decorate);
+  const drafts = items.filter(d => placement.placements.get(d.path)?.group === 'draft').map(decorate);
   const releaseDocs = docs.filter(d => d.dir === 'docs/releases');
   const releases = releaseDocs.map(decorate);
 
@@ -414,7 +436,9 @@ function buildModel() {
   return {
     generatedAt: new Date().toISOString(),
     project: detectProjectName(ROOT),
-    counts: { delivered: delivered.length, in_progress: inProgress.length, releases: releases.length, tokens_total: tokensTotal },
+    index: { health: placement.health, origin: placement.origin, differences: placement.differences, tracking: placement.tracking },
+    drafts,
+    counts: { drafts: drafts.length, delivered: delivered.length, in_progress: inProgress.length, releases: releases.length, tokens_total: tokensTotal },
     waiting_on_you: state && state.human_required
       ? { question: state.human_question, focus: state.focus_ref }
       : null,
@@ -478,6 +502,8 @@ function renderHtml(model) {
   const inProg = model.in_progress.length
     ? `<section><h2>In progress (${model.in_progress.length})</h2><ul>${model.in_progress.map(itemCard).join('\n')}</ul></section>`
     : '<section><h2>In progress</h2><p class="meta">Nothing in flight.</p></section>';
+  const drafts = `<section><h2>Drafts (${model.drafts.length})</h2><ul>${model.drafts.map(itemCard).join('\n')}</ul></section>`;
+  const indexHealth = model.index.health !== 'valid' ? `<p class="meta">Document index: ${esc(model.index.health)} · ${esc(model.index.origin)}</p>` : '';
   const delivered = model.delivered.length
     ? `<section><h2>Delivered (${model.delivered.length})</h2>${model.delivered_groups.map(g => `<h3>${esc(g.label)}</h3><ul>${g.items.map(itemCard).join('\n')}</ul>`).join('\n')}</section>`
     : '<section><h2>Delivered</h2><p class="meta">Nothing delivered yet.</p></section>';
@@ -523,6 +549,8 @@ function renderHtml(model) {
 </div>
 ${waiting}
 ${inFlight}
+${indexHealth}
+${drafts}
 ${inProg}
 ${delivered}
 ${releases}

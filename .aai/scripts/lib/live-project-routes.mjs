@@ -85,8 +85,8 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       const pr = remotePrs.get(keyOf(task.worktree, task.ref));
       if (pr && pr.number === task.pr?.number) {
         task.pr = pr;
-        if (pr?.state === 'MERGED') task.status = 'done';
-        else if (pr?.state === 'OPEN' && task.status === 'done') task.status = 'pull-request';
+        if (!task.documentStatus && pr?.state === 'MERGED') task.status = 'done';
+        else if (!task.documentStatus && pr?.state === 'OPEN' && task.status === 'done') task.status = 'pull-request';
       }
     }
     return { ...model, agents: projectAgents(), drafts: projectRuns(root).drafts };

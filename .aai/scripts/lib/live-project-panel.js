@@ -26,12 +26,26 @@
   });
   const groups = () => [
     { id: 'waiting', label: t('Needs your decision', 'Čeká na tebe') },
-    { id: 'running', label: t('In progress', 'Rozpracované') },
+    { id: 'active', label: t('In progress', 'Rozpracované') },
     { id: 'pull-request', label: t('Pull requests', 'Pull requesty') },
     { id: 'draft', label: t('Drafts', 'Drafty') },
+    { id: 'local-draft', label: t('Local drafts', 'Lokální drafty') },
     { id: 'blocked', label: t('Interrupted and blocked', 'Přerušené a blokované') },
     { id: 'done', label: t('Done', 'Dokončené') },
+    { id: 'agent-runs', label: t('Agent runs', 'Běhy agentů') },
   ];
+  const boardGroup = task => Object.prototype.hasOwnProperty.call(task, 'documentStatus')
+    ? task.documentStatus || (task.run ? 'agent-runs' : null)
+    : task.status === 'running' ? 'active' : task.status;
+  function operationalMatch(task, group) {
+    if (group === 'waiting') return task.attention === 'waiting' || task.status === 'waiting';
+    if (group === 'blocked') return task.attention === 'blocked' || task.status === 'blocked';
+    if (group === 'pull-request') {
+      const pr = currentPr(task);
+      return !!pr && (pr.state === 'OPEN' || !pr.state && boardGroup(task) !== 'done');
+    }
+    return false;
+  }
   const pending = new Set();
   const selections = new Map();
   const checkedPrs = new Map();
@@ -100,9 +114,10 @@
   }
 
   function runStatus(task) {
+    if (task.documentStatus === 'done') return t('Done', 'Dokončené');
     const run = task.run;
     if (run?.state === 'done') return run.mode === 'ship' ? t('Handed off for review', 'Předáno k review') : t('Intake complete', 'Příjem zadání dokončen');
-    return states()[run?.state] || phaseLabel(task.phase || run?.phase) || groups().find(group => group.id === task.status)?.label || t('Status unavailable', 'Stav není k dispozici');
+    return states()[run?.state] || phaseLabel(task.phase || run?.phase) || groups().find(group => group.id === boardGroup(task))?.label || t('Status unavailable', 'Stav není k dispozici');
   }
 
   function normalize(data) {
@@ -118,6 +133,7 @@
       worktrees: data.worktrees ?? [],
       tasks: data.tasks ?? (data.drafts ?? []).map(legacy),
       decisions: data.decisions ?? [],
+      indexes: data.indexes ?? [],
     };
   }
 
@@ -196,7 +212,7 @@
       draftTitle.value = '';
       draftDescription.value = '';
       newDraft.open = false;
-      activeGroup = 'draft';
+      activeGroup = 'local-draft';
       search = '';
       searchInput.value = '';
     });
@@ -366,7 +382,7 @@
   }
 
   function assignActions(task, row, agents) {
-    if (task.status !== 'draft' || (task.run && task.run.state !== 'assigned')) return;
+    if (!['draft', 'local-draft'].includes(boardGroup(task)) || (task.run && task.run.state !== 'assigned')) return;
     const key = taskKey(task);
     const run = task.run;
     const actions = node('div', undefined, 'control-actions');
@@ -415,6 +431,8 @@
     const info = node('div', undefined, 'control-task-meta');
     const run = task.run;
     info.append(node('span', runStatus(task), 'control-state'));
+    if (task.attention) info.append(node('span', task.attention === 'waiting' ? t('Needs your decision', 'Čeká na tebe') : t('Interrupted and blocked', 'Přerušené a blokované'), 'control-state'));
+    if (task.documentStatus && task.statusOrigin && task.statusOrigin !== 'index') info.append(node('span', task.statusOrigin === 'local-document' ? t('Local document', 'Lokální dokument') : t('Document fallback', 'Náhradní stav z dokumentu'), 'control-secondary'));
     if (run?.agent || task.agent) info.append(node('span', displayAgent(run?.agent || task.agent)));
     if (task.status === 'running' && !run && task.activity === 'recorded') {
       info.append(node('span', t('Recorded phase', 'Zaznamenaná fáze')));
@@ -430,6 +448,8 @@
     if (currentPr(task) || task.status === 'pull-request') card.append(renderPr(task));
     const actions = node('div', undefined, 'control-actions control-task-bottom');
     actions.append(detail);
+    const ship = continueShip(task);
+    if (ship && boardGroup(task) !== 'done') actions.append(ship);
     if (task.worktree && run?.mode === 'ship' && run.session && run.owner && ['running', 'waiting'].includes(task.status)) {
       const pause = button(t('Pause', 'Pozastavit'), () => void act(pause, '/project/pause', taskArguments(task), taskKey(task)));
       pause.disabled = pending.has(taskKey(task));
@@ -501,15 +521,16 @@
     if (!project) return;
     const { tasks, worktrees } = project;
     const scoped = tasks.filter(task => activeCheckout ? task.worktree === activeCheckout : task.preferred !== false);
-    const count = id => scoped.filter(task => task.status === id).length;
+    const documents = scoped.filter(task => boardGroup(task) && boardGroup(task) !== 'agent-runs');
+    const count = id => scoped.filter(task => boardGroup(task) === id).length;
     const word = (n, labels) => labels[n === 1 ? 0 : n >= 2 && n <= 4 ? 1 : 2];
     const checkoutCount = worktrees.length || 1;
-    checkoutSummary.textContent = `${scoped.length} ${word(scoped.length, t(['task', 'tasks', 'tasks'], ['úloha', 'úlohy', 'úloh']))} · ${
+    checkoutSummary.textContent = `${documents.length} ${word(documents.length, t(['task', 'tasks', 'tasks'], ['úloha', 'úlohy', 'úloh']))} · ${
       activeCheckout ? checkoutLabel(activeCheckout) : `${checkoutCount} ${word(checkoutCount, t(['checkout', 'checkouts', 'checkouts'], ['checkout', 'checkouty', 'checkoutů']))}`}`;
     stats.replaceChildren(
-      metric(t('Needs your decision', 'Čeká na tebe'), count('waiting'), 'waiting'),
-      metric(t('In progress', 'Rozpracované'), count('running'), 'running'),
-      metric(t('Pull requests', 'Pull requesty'), count('pull-request'), 'pull-request'),
+      metric(t('Needs your decision', 'Čeká na tebe'), scoped.filter(task => operationalMatch(task, 'waiting')).length, 'waiting'),
+      metric(t('In progress', 'Rozpracované'), count('active'), 'active'),
+      metric(t('Pull requests', 'Pull requesty'), scoped.filter(task => operationalMatch(task, 'pull-request')).length, 'pull-request'),
       metric(t('Done', 'Dokončené'), count('done'), 'done'),
     );
     filters.replaceChildren(...[{ id: 'all', label: t('All', 'Vše') }, ...groups()].map(group => {
@@ -520,11 +541,16 @@
     const needle = search.toLocaleLowerCase(document.documentElement.lang);
     const visible = scoped.filter(task => !needle || `${task.title} ${task.ref}`.toLocaleLowerCase(document.documentElement.lang).includes(needle));
     groupHost.replaceChildren();
+    for (const index of project.indexes ?? []) if (index.health !== 'valid' && (!activeCheckout || index.worktree === activeCheckout)) {
+      const health = { missing: t('missing', 'chybí'), invalid: t('invalid', 'neplatný'), stale: t('stale', 'neaktuální') }[index.health] || index.health;
+      groupHost.append(node('p', `${checkoutLabel(index.worktree)} · ${t('Document index', 'Index dokumentů')}: ${health} · ${index.origin === 'index' ? t('Index placement retained', 'Zařazení z indexu zachováno') : t('Document fallback', 'Náhradní stav z dokumentu')}`, 'control-secondary'));
+    }
     for (const group of groups()) {
       if (activeGroup !== 'all' && activeGroup !== group.id) continue;
-      const matches = visible.filter(task => task.status === group.id);
+      const matches = visible.filter(task => ['waiting', 'blocked', 'pull-request'].includes(activeGroup)
+        ? operationalMatch(task, group.id) : boardGroup(task) === group.id);
       if (!matches.length) continue;
-      const section = node('section', undefined, `control-group control-tone-${group.id}`);
+      const section = node('section', undefined, `control-group control-tone-${group.id === 'active' ? 'running' : group.id}`);
       const title = node('h3', group.label);
       title.append(node('span', matches.length, 'control-count'));
       section.append(title);
@@ -1151,7 +1177,7 @@
       project = data;
       renderBoardUpdate();
       void loadBoardUpdateDiscovery();
-      const nextBoard = JSON.stringify([data.tasks, data.agents, data.worktrees]);
+      const nextBoard = JSON.stringify([data.tasks, data.agents, data.worktrees, data.indexes]);
       const nextInbox = JSON.stringify(data.decisions);
       if (nextBoard !== boardSnapshot || force) {
         if (activeCheckout && !data.worktrees.some(item => item.id === activeCheckout)) activeCheckout = '';
