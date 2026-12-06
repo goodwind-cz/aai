@@ -12,7 +12,7 @@
   const projectStatus = document.getElementById('project-status');
   const board = document.getElementById('draft-body');
   const inbox = document.getElementById('intake-body');
-  const capability = document.body.dataset.capability;
+  let capability = document.body.dataset.capability;
   const agentNames = { codex: 'Codex', claude: 'Claude Code', gemini: 'Gemini CLI' };
   const phases = () => ({
     intake: t('Intake', 'Příjem zadání'), planning: t('Planning', 'Plánování'), preparation: t('Preparation', 'Příprava'),
@@ -137,7 +137,7 @@
     };
   }
 
-  async function request(route, body) {
+  async function request(route, body, reconnect = true) {
     const headers = { 'x-aai-live-token': capability };
     const options = { cache: 'no-store', headers };
     if (body !== undefined) {
@@ -146,6 +146,17 @@
       options.body = JSON.stringify(body);
     }
     const response = await fetch(route, options);
+    if (response.status === 403 && reconnect && route === '/project' && body === undefined) {
+      // A restarted local server issues a new capability. Refresh the read
+      // without reloading the panel or replaying a write from the old session.
+      const page = await fetch('/', { cache: 'no-store' });
+      const html = page.ok && new DOMParser().parseFromString(await page.text(), 'text/html');
+      const next = html?.body?.dataset.capability;
+      if (/^[a-f0-9]{64}$/.test(next ?? '') && next !== capability) {
+        capability = next;
+        return request(route, body, false);
+      }
+    }
     const value = await response.json();
     if (!response.ok) throw new Error(value.error || t('The action failed.', 'Akce se nezdařila.'));
     return value;
@@ -423,6 +434,29 @@
     row.append(actions);
   }
 
+  function submissionActions(task, card) {
+    const submission = task.submission;
+    if (!task.canSubmit && !submission) return;
+    const actions = node('div', undefined, 'control-actions');
+    if (submission?.state === 'submitted') {
+      const link = externalLink(submission.url, t('Documentation PR', 'Dokumentační PR'));
+      if (link) actions.append(link);
+    } else if (submission?.state === 'running') {
+      const message = node('span', t('Submitting draft…', 'Odesílám draft…'), 'control-secondary');
+      message.setAttribute('role', 'status');
+      actions.append(message);
+    } else if (task.canSubmit) {
+      const label = submission?.state === 'error'
+        ? t('Retry submission', 'Zkusit odeslání znovu') : t('Submit to project', 'Poslat do projektu');
+      const send = button(label, () => void act(send, '/project/submit-intake', taskArguments(task), taskKey(task)));
+      send.title = t('Open a documentation PR and keep the task as a draft.', 'Otevře dokumentační PR a ponechá úlohu jako draft.');
+      send.disabled = pending.has(taskKey(task));
+      actions.append(send);
+    }
+    if (submission?.error) card.append(node('p', diagnostic(submission.error), 'control-error'));
+    if (actions.childElementCount) card.append(actions);
+  }
+
   function renderTask(task) {
     const card = node('article', undefined, `control-task control-tone-${task.status}`);
     const caption = node('div', undefined, 'control-task-caption');
@@ -445,6 +479,7 @@
     if (run?.result) card.append(node('p', run.result, 'control-result'));
     if (run?.error || task.error) card.append(node('p', diagnostic(run?.error || task.error), 'control-error'));
     assignActions(task, card, project.agents);
+    submissionActions(task, card);
     if (currentPr(task) || task.status === 'pull-request') card.append(renderPr(task));
     const actions = node('div', undefined, 'control-actions control-task-bottom');
     actions.append(detail);

@@ -338,6 +338,14 @@ function extractHost(remoteUrl) {
   }
 }
 
+function githubApiHost(remote) {
+  if (/^ssh:\/\//i.test(remote)) {
+    const url = new URL(sanitize(remote));
+    if (url.hostname === 'ssh.github.com' && url.port === '443') return 'github.com';
+  }
+  return extractHost(remote);
+}
+
 // Deterministic, closed classification. Anything not explicitly matched is
 // `unknown` — never a guess.
 function classify(host) {
@@ -409,6 +417,6 @@ const isMain = process.argv[1] && realOrResolve(process.argv[1]) === realOrResol
 if (isMain) runMain(() => main());
 
 export {
-  classify, extractHost, sanitize, readReviewerBots, readOriginUrl,
+  classify, extractHost, githubApiHost, sanitize, readReviewerBots, readOriginUrl,
   sharedPageConflicts, listOpenPrFiles, SHARED_GENERATED_PAGES,
 };

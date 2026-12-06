@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -66,7 +69,7 @@ function numbered(f) {
 function check(f, head, extra = []) {
   return run(f.repo, process.execPath, [guard, '--base', f.base, '--head', head, '--expect-head', head, '--intake', intake, ...extra]);
 }
-function host(f, mode = 'github') {
+function host(f, origin = 'https://github.com/acme/project.git') {
   const bin = path.join(f.root, 'bin');
   fs.mkdirSync(bin, {
     recursive:true
@@ -77,26 +80,26 @@ function host(f, mode = 'github') {
 const fs=require('fs'),cp=require('child_process');const a=process.argv.slice(2);fs.appendFileSync(process.env.HOST_LOG,JSON.stringify(a)+String.fromCharCode(10));
 if (a[0]==='auth'||a[0]==='account'||a[0]==='extension')process.exit(process.env.AUTH_FAIL?'1':0);
 const repo=process.env.FIXTURE_REPO;const branch='codex/intake/example';const sha=()=>process.env.PR_HEAD||cp.execFileSync('git',['rev-parse','refs/heads/'+branch],{cwd:process.env.FIXTURE_BARE,encoding:'utf8'}).trim();
-const pr=()=>({number:7,state:'OPEN',headRefName:branch,baseRefName:'main',headRefOid:sha(),url:'https://github.com/acme/project/pull/7',headRepository:{nameWithOwner:'acme/project'},body:'AAI intake: example',isDraft:false});
+const pr=()=>({number:7,state:process.env.PR_STATE||'OPEN',headRefName:branch,baseRefName:'main',headRefOid:sha(),url:'https://github.com/acme/project/pull/7',headRepository:{nameWithOwner:'acme/project'},body:'AAI intake: example',isDraft:false});
 if (a[0]==='api')console.log(JSON.stringify({data:{repository:{pullRequest:{reviewThreads:{nodes:[]}}}}}));
 else if (a[0]==='repo'&&a[1]==='view')console.log(JSON.stringify({nameWithOwner:'acme/project'}));
 else if (a[0]==='pr'&&a[1]==='list'){if(process.env.FAIL_LOOKUP)process.exit(1);console.log(!process.env.HIDE_PR&&fs.existsSync(process.env.HOST_STATE)?JSON.stringify([pr()]):'[]');}
 else if (a[0]==='pr'&&a[1]==='view')console.log(JSON.stringify(pr()));
-else if (a[0]==='pr'&&a[1]==='create'){fs.writeFileSync(process.env.HOST_STATE,'1');console.log(pr().url);if (process.env.UNCERTAIN_CREATE)process.exit(1);}
+else if (a[0]==='pr'&&a[1]==='create'){fs.writeFileSync(process.env.HOST_STATE,String(process.ppid));console.log(pr().url);if (process.env.HOLD_CREATE) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5000);if (process.env.UNCERTAIN_CREATE)process.exit(1);}
 else process.exit(1);`;
   fs.writeFileSync(path.join(bin, 'gh'), fake, {
     mode:0o755
   });
   // The Git transport stays local while host discovery uses the configured repository identity.
-  git(f.repo, 'config', 'remote.origin.url', 'https://github.com/acme/project.git');
+  git(f.repo, 'config', 'remote.origin.url', origin);
   const realGit = run(f.repo, 'which', ['git']).stdout.trim();
   const transport = `#!/usr/bin/env node
-const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.GIT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf=https://github.com/acme/project.git',...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});process.exit(r.status??1);`;
+const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.GIT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf='+process.env.FIXTURE_ORIGIN,...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});process.exit(r.status??1);`;
   fs.writeFileSync(path.join(bin, 'git'), transport, {
     mode:0o755
   });
   return {
-    PATH:bin + path.delimiter + process.env.PATH, HOST_LOG:log, HOST_STATE:state, FIXTURE_REPO:f.repo, FIXTURE_BARE:f.bare, GIT_LOG:path.join(f.root, 'git.log')
+    PATH:bin + path.delimiter + process.env.PATH, HOST_LOG:log, HOST_STATE:state, FIXTURE_ORIGIN:origin, FIXTURE_REPO:f.repo, FIXTURE_BARE:f.bare, GIT_LOG:path.join(f.root, 'git.log')
   };
 }
 function send(f, env) {
@@ -188,11 +191,8 @@ test('TEST-005 PASS CRLF and self-link retry recovers uncertain create exactly o
   assert.equal(fs.readFileSync(env.HOST_LOG, 'utf8').split('\n').filter(l=>l.includes('"create"')).length, 1);
 });
 test('TEST-006 PASS Azure adapter publication, unknown host and failed authentication', t => {
-  const f = fixture(t), env = host(f);
-  git(f.repo, 'config', 'remote.origin.url', 'https://dev.azure.com/acme/project/_git/repo');
+  const f = fixture(t), env = host(f, 'https://dev.azure.com/acme/project/_git/repo');
   const bin = env.PATH.split(path.delimiter)[0];
-  const transport = fs.readFileSync(path.join(bin, 'git'), 'utf8').replace('https://github.com/acme/project.git', 'https://dev.azure.com/acme/project/_git/repo');
-  fs.writeFileSync(path.join(bin, 'git'), transport);
   const az = `#!/usr/bin/env node
 const fs=require('fs'),cp=require('child_process');const a=process.argv.slice(2);fs.appendFileSync(process.env.HOST_LOG,JSON.stringify(a)+String.fromCharCode(10));
 if (a[0]==='account'||a[0]==='extension')process.exit(0);
@@ -475,4 +475,101 @@ test('TEST-005e PASS absent failed branch push retries the same prepared commit'
   assert.equal(git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example'), prepared.head);
   assert.equal(createCount(env), 1);
   assert.equal(fs.readFileSync(path.join(f.repo, draft), 'utf8'), content);
+});
+
+async function until(read, matches) {
+  const deadline = Date.now() + 15_000;
+  let value;
+  do {
+    value = await read();
+    if (matches(value)) return value;
+    await delay(50);
+  } while (Date.now() < deadline);
+  assert.fail(`Timed out waiting for fixture state: ${JSON.stringify(value)}`);
+}
+
+async function live(t, f, env) {
+  const socket = createServer();
+  socket.listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  const url = `http://127.0.0.1:${port}`;
+  const child = spawn(process.execPath, [path.join(f.repo, '.aai/scripts/aai-live-serve.mjs'),
+    '--port', String(port), '--no-live-status'], { cwd: f.repo, env: { ...process.env, ...env }, stdio: 'ignore' });
+  const closed = once(child, 'close');
+  t.after(async () => { child.kill('SIGKILL'); await closed; });
+  const html = await until(async () => (await fetch(url).catch(() => null))?.text(), value => value?.includes('data-capability'));
+  const token = /data-capability="([a-f0-9]{64})"/.exec(html)[1];
+  const request = (route, body) => fetch(url + route, body === undefined
+    ? { headers: { 'x-aai-live-token': token } }
+    : { method: 'POST', headers: { 'content-type': 'application/json', origin: url, 'x-aai-live-token': token }, body: JSON.stringify(body) });
+  const readTask = async () => {
+    const response = await request('/project');
+    assert.equal(response.status, 200);
+    const model = await response.json();
+    const matching = model.tasks.filter(value => value.ref === 'example');
+    assert.equal(matching.length, 1);
+    return matching[0];
+  };
+  return { child, closed, request, readTask };
+}
+
+test('TEST-6420 real aai-live double submission, crash after create, automatic recovery and one indexed draft', { timeout: 45_000 }, async t => {
+  const f = fixture(t);
+  const env = host(f, 'ssh://git@ssh.github.com:443/acme/project.git');
+  fs.cpSync(path.join(ROOT, '.aai/scripts'), path.join(f.repo, '.aai/scripts'), { recursive: true });
+  // Keep unrelated staging and the local draft intact throughout the submission.
+  put(f.repo, 'author.txt', 'unrelated staged change\n');
+  git(f.repo, 'add', 'author.txt');
+  const incoming = await live(t, f, { ...env, HOLD_CREATE: '1' });
+  const local = await incoming.readTask();
+  assert.equal(local.documentStatus, 'local-draft');
+  assert.equal(local.canSubmit, true);
+  const body = { ref: local.ref, worktree: local.worktree };
+  const attempts = await Promise.all([incoming.request('/project/submit-intake', body), incoming.request('/project/submit-intake', body)]);
+  assert.deepEqual(attempts.map(response => response.status), [202, 202]);
+  assert.equal((await incoming.readTask()).submission.state, 'running');
+  const helperPid = await until(() => fs.existsSync(env.HOST_STATE) && Number(fs.readFileSync(env.HOST_STATE, 'utf8')), value => value > 0);
+  assert.equal((await incoming.readTask()).submission.state, 'running', 'the host has the PR while Live has no result');
+  incoming.child.kill('SIGKILL');
+  await incoming.closed;
+  process.kill(helperPid, 'SIGKILL');
+  const head = git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example');
+  const resumed = await live(t, f, env);
+  const recovered = await until(resumed.readTask, task => task.submission?.state === 'submitted');
+  assert.equal(recovered.submission.url, 'https://github.com/acme/project/pull/7');
+  assert.equal(recovered.documentStatus, 'local-draft');
+  const creates = calls(env.HOST_LOG).filter(args => args[0] === 'pr' && args[1] === 'create');
+  assert.equal(creates.length, 1);
+  assert.equal(creates[0][creates[0].indexOf('--repo') + 1], 'github.com/acme/project');
+
+  // Simulate the documentation PR merge and the ordinary main checkout update.
+  git(f.bare, 'update-ref', 'refs/heads/main', head);
+  const synchronized = run(f.repo, 'git', ['fetch', 'origin', 'main'], env);
+  assert.equal(synchronized.status, 0, synchronized.stderr);
+  git(f.repo, 'merge', '--ff-only', 'FETCH_HEAD');
+  git(f.bare, 'update-ref', '-d', 'refs/heads/codex/intake/example');
+  const promoted = await resumed.readTask();
+  assert.equal(promoted.documentStatus, 'draft');
+  assert.equal(promoted.path, intake);
+  assert.equal(promoted.submission.url, recovered.submission.url);
+  assert.equal(promoted.canSubmit, undefined);
+  const detail = await resumed.request(`/project/task/${promoted.worktree}/${promoted.ref}`);
+  assert.equal((await detail.json()).intake.path, intake);
+  assert.equal(fs.readFileSync(path.join(f.repo, draft), 'utf8'), content);
+  assert.equal(git(f.repo, 'diff', '--cached', '--name-only'), 'author.txt');
+  const { lookupIntake } = await import('../../../.aai/scripts/lib/live-project-inventory.mjs');
+  put(f.repo, intake, fs.readFileSync(path.join(f.repo, intake), 'utf8').replace('status: draft', 'status: done'));
+  const indexed = run(f.repo, process.execPath, [path.join(ROOT, '.aai/scripts/generate-docs-index.mjs')]);
+  assert.equal(indexed.status, 0, indexed.stderr);
+  assert.equal((await resumed.readTask()).documentStatus, 'done');
+  assert.throws(() => lookupIntake(f.repo, 'example'), /jednoznačně/);
+
+  const lookup = run(f.repo, process.execPath, [submit, '--recover', '--path', draft], { ...env, PR_STATE: 'MERGED', PR_HEAD: head });
+  assert.equal(lookup.status, 0, lookup.stderr);
+  assert.match(lookup.stdout, /INTAKE PR https:\/\/github\.com\/acme\/project\/pull\/7/);
+  const mismatch = run(f.repo, process.execPath, [submit, '--recover', '--path', draft], { ...env, PR_STATE: 'MERGED', PR_HEAD: f.base });
+  assert.notEqual(mismatch.status, 0);
+  assert.equal(calls(env.HOST_LOG).filter(args => args[0] === 'pr' && args[1] === 'create').length, 1);
 });

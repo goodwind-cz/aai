@@ -131,6 +131,7 @@ Keep the initial service local. A later delivery can evaluate an authenticated r
 
 - AC-021: When the index lists an intake as Draft, Active, or Done, the panel shows it in the corresponding section. An Active RFC with no run appears in In progress. An indexed Done intake with an older `in_progress` entry in `STATE.yaml` stays in Done. A passive copy in another checkout does not duplicate the selected checkout's draft.
 - AC-022: A newly saved draft absent from the index can be reopened in the local-drafts section. When the index includes it, the same task appears once in the regular Drafts queue. Missing or invalid index data is visible to the operator.
+- AC-023: The owner can submit a local draft as a documentation-only PR from the task card. Repeated clicks and recovery after a confirmed host write show the original PR. After the merged draft is indexed and the checkout is synchronized, it appears once in Drafts.
 
 ## Non-functional constraints
 

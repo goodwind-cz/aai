@@ -9,6 +9,7 @@ delivered_by:
   - local-control-skill-launcher
   - live-update-catalog
   - live-index-status
+  - live-submit-intake
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
 updated: 2026-12-06
 ---
@@ -32,6 +33,13 @@ run does not imply an active agent.
 A newly saved draft absent from the index appears in **Local drafts** and can
 be reopened there. Once the index includes its path, it appears once in Drafts.
 A completed intake keeps **Continue with aai-ship** on its ordinary task card.
+Use **Submit to project** (**Poslat do projektu**) on a local draft to create
+a documentation-only PR through the same submission path as `aai-intake --submit`.
+The card shows progress and the confirmed PR. After a panel restart, an interrupted
+submission checks the original attempt at the host. Once the PR is merged and
+the selected checkout is updated, the card uses the indexed document and keeps
+one entry in **Drafts**. The local file stays available on disk.
+
 Passive copies are collapsed across checkouts; independent running checkouts
 remain visible. Standalone **Agent runs** have their own section and do not enter document totals. Use the checkout filter to inspect each copy and its actions.
 
