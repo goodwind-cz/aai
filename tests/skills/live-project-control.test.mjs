@@ -845,8 +845,25 @@ test('TEST-6415: completed intake stays on ordinary Drafts card and linked runs 
   const bin = join(f.root, 'pr bin');
   const gh = '#!/usr/bin/env node\nconst fs=require("node:fs");fs.appendFileSync("pr-calls.txt",process.cwd()+"\\n");console.log(JSON.stringify(JSON.parse(fs.readFileSync("pr-state.json","utf8"))));\n';
   if (process.platform === 'win32') {
-    await put(bin, 'gh.cmd', '@node "%~dp0gh.cjs" %*\r\n');
-    await put(bin, 'gh.cjs', gh);
+    // The PR adapter uses execFile without a shell, so its Windows fixture must be an executable.
+    const build = await put(bin, 'build-gh.ps1', String.raw`
+$ErrorActionPreference = 'Stop'
+$source = @'
+using System;
+using System.IO;
+using System.Text;
+class GitHubFixture {
+  static void Main() {
+    var utf8 = new UTF8Encoding(false);
+    File.AppendAllText("pr-calls.txt", Directory.GetCurrentDirectory() + "\n", utf8);
+    Console.OutputEncoding = utf8;
+    Console.Write(File.ReadAllText("pr-state.json", utf8));
+  }
+}
+'@
+Add-Type -TypeDefinition $source -OutputAssembly $args[0] -OutputType ConsoleApplication
+`);
+    command('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', build, join(bin, 'gh.exe')], f.root);
   } else await put(bin, 'gh', gh, { mode: 0o700 });
   command('git', ['remote', 'add', 'origin', 'https://github.com/acme/project.git'], f.checkout);
   const draftPath = issue('indexed-draft');
@@ -861,7 +878,8 @@ test('TEST-6415: completed intake stays on ordinary Drafts card and linked runs 
     assert.equal(updated.pr.state, state);
     assert.equal(updated.documentStatus, 'draft');
   }
-  assert.ok((await readFile(join(f.checkout, 'pr-calls.txt'), 'utf8')).includes(f.checkout));
+  const calls = (await readFile(join(f.checkout, 'pr-calls.txt'), 'utf8')).trimEnd().split(/\r?\n/);
+  assert.deepEqual(await Promise.all(calls.map(call => realpath(call))), [f.checkout, f.checkout]);
   await assert.rejects(readFile(join(f.other, 'pr-calls.txt')), { code: 'ENOENT' });
 
 });
