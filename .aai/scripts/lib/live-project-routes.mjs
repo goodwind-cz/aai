@@ -7,6 +7,7 @@ import { createProjectDraft, discoverProjectWorktrees, projectInventory, project
 import { mergeProjectPr, readProjectPr } from './live-project-platform.mjs';
 import { discoverProjectUpdate } from './live-project-update.mjs';
 import { specPreview } from './live-spec-preview.mjs';
+import { canSubmitIntake, readProjectSubmissions, submitProjectIntake } from './live-project-submit.mjs';
 import { projectSkillHelp, projectSkills, skillHistoryPageSize, skillReceipts, startProjectSkill, startProjectUpdate } from './live-project-skills.mjs';
 
 function permitted(req, port, capability) {
@@ -80,8 +81,10 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       agent: run?.agent, session: run?.session, choices: run?.decision ?? [], choice: saved?.answer ?? null, applied: false }];
   }
   function board() {
-    const model = projectInventory(root, { readRuns: readProjectRuns, readDecisions: decisionsFor });
+    const model = projectInventory(root, { readRuns: readProjectRuns, readDecisions: decisionsFor,
+      readSubmissions: checkout => readProjectSubmissions(checkout, children) });
     for (const task of model.tasks) {
+      if (canSubmitIntake(task)) task.canSubmit = true;
       const pr = remotePrs.get(keyOf(task.worktree, task.ref));
       if (pr && pr.number === task.pr?.number) {
         task.pr = pr;
@@ -196,6 +199,12 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
         return result ? send(200, result) : send(409, { error: 'Tato otázka už není dostupná.' });
       }
       if (typeof data.ref !== 'string') return send(400, { error: 'Vyber úlohu.' });
+      if (route === '/project/submit-intake') {
+        const task = typeof data.worktree === 'string' && Object.keys(data).every(key => ['worktree', 'ref'].includes(key)) &&
+          board().tasks.find(item => item.worktree === target.id && item.ref === data.ref);
+        return task && submitProjectIntake(target.root, task, children) ? send(202, { accepted: true }) :
+          send(409, { error: 'Odeslat lze jen lokální draft z vybraného checkoutu.' });
+      }
       const pr = /^\/project\/pr\/(status|merge)$/.exec(route);
       if (pr) return send(200, await pullRequest(target, pr[1], data));
       let accepted;

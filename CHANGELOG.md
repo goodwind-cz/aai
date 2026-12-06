@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: submit local drafts from AAI Live
+
+Use **Submit to project** on a local draft to open a documentation pull
+request. AAI Live restores the original pull request link after an interrupted
+submission. After merge and checkout sync, the numbered draft appears once in
+**Drafts**.
+
 ## [unreleased] — fix: align Live and overview document status with the project index
 
 Live and the project overview follow the generated index's Drafts, Active and

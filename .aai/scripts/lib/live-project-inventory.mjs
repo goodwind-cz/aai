@@ -13,6 +13,7 @@ import { claimExclusive } from './runtime-file.mjs';
 import { duplicateKeys, inlineChildConflicts, splitLines } from './state-core.mjs';
 import { readScalar, unquoteScalar } from './state-engine.mjs';
 import { checkoutPlacement } from './index-placement.mjs';
+import { intakePath } from './intake-doc.mjs';
 import { specPreview } from './live-spec-preview.mjs';
 
 const INTAKE_TYPES = new Set(['requirement', 'prd', 'change', 'issue', 'rfc', 'techdebt', 'release', 'research']);
@@ -265,7 +266,21 @@ function readOptional(reader, root) {
   catch { return []; }
 }
 
-export function projectInventory(root, { readRuns = () => [], readDecisions = () => [] } = {}) {
+function currentIntakes(docs, placements) {
+  const key = doc => JSON.stringify([doc.ref, doc.type]);
+  const local = new Set(docs.filter(doc => placements.get(doc.path)?.group === 'local-draft').map(key));
+  if (!local.size) return docs;
+  const indexed = new Set();
+  for (const doc of docs) {
+    if (!local.has(key(doc)) || placements.get(doc.path)?.origin !== 'index') continue;
+    try {
+      if (intakePath(doc.path).id === doc.ref) indexed.add(key(doc));
+    } catch { /* Older filenames do not establish this publication relationship. */ }
+  }
+  return docs.filter(doc => placements.get(doc.path)?.group !== 'local-draft' || !indexed.has(key(doc)));
+}
+
+export function projectInventory(root, { readRuns = () => [], readDecisions = () => [], readSubmissions = () => [] } = {}) {
   const trees = discoverProjectWorktrees(root);
   const decisions = [];
   const tasks = [];
@@ -278,6 +293,7 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
     const completions = completionEvents(tree.root);
     const runs = readOptional(readRuns, tree.root);
     const pending = readOptional(readDecisions, tree.root);
+    const submissions = readOptional(readSubmissions, tree.root);
     decisions.push(...pending.map(value => ({ ...value, worktree: tree.id, worktreeLabel: tree.label })));
     for (const [rel, entry] of placement.placements) if (!docs.some(doc => doc.path === rel)) {
       const ref = path.basename(rel, '.md');
@@ -285,14 +301,17 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
       entry.origin = 'index-unavailable-document';
     }
     const matched = new Set();
-    for (const doc of docs.filter(doc => doc.type !== 'spec' && placement.placements.has(doc.path))) {
+    for (const doc of currentIntakes(docs, placement.placements).filter(doc => doc.type !== 'spec' && placement.placements.has(doc.path))) {
       const item = workItemFor(state, doc);
       const run = byRef(runs, doc.aliases);
       const decision = byRef(pending, doc.aliases);
       matched.add(doc.ref);
       if (item) matched.add(item.ref_id);
       if (run) matched.add(run.ref);
-      tasks.push(taskFor(doc, docs, tree, state, item, run, decision, completions, placement.placements.get(doc.path)));
+      const task = taskFor(doc, docs, tree, state, item, run, decision, completions, placement.placements.get(doc.path));
+      const submission = byRef(submissions, [doc.ref]);
+      if (submission) task.submission = submission;
+      tasks.push(task);
     }
     for (const ref of new Set([...state.items.map(item => item.ref_id), ...runs.map(run => run.ref)])) {
       if (!REF.test(ref ?? '') || matched.has(ref)) continue;
@@ -305,21 +324,27 @@ export function projectInventory(root, { readRuns = () => [], readDecisions = ()
   const best = new Map();
   const weight = task => ACTIVE_RUN.has(task.run?.state) ? 6 : task.attention === 'waiting' ? 5 :
     BLOCKED_RUN.has(task.run?.state) ? 4 : task.run?.state === 'assigned' ? 3 : 0;
-  for (const task of tasks) if (!best.has(task.ref) || weight(task) > weight(best.get(task.ref))) best.set(task.ref, task);
+  for (const task of tasks) {
+    const previous = best.get(task.ref);
+    if (!previous || weight(task) > weight(previous) ||
+        (weight(task) === weight(previous) && task.statusOrigin === 'index' && previous.documentStatus === 'local-draft')) best.set(task.ref, task);
+  }
   for (const task of tasks) task.preferred = best.get(task.ref) === task || ACTIVE_RUN.has(task.run?.state) || BLOCKED_RUN.has(task.run?.state) || task.attention === 'waiting';
   tasks.sort((a, b) => Number(b.preferred) - Number(a.preferred) || a.title.localeCompare(b.title));
   return { worktrees: trees.map(({ id, label }) => ({ id, label })), tasks, decisions, indexes };
 }
 
-function documentFor(docs, ref, predicate = () => true) {
-  const found = docs.filter(doc => doc.type !== 'spec' && predicate(doc) && doc.aliases.includes(ref));
+function documentFor(root, docs, ref, predicate = () => true) {
+  const matches = docs.filter(doc => doc.type !== 'spec' && doc.aliases.includes(ref));
+  const canonical = matches.length > 1 ? currentIntakes(matches, checkoutPlacement(root, docs).placements) : matches;
+  const found = canonical.filter(predicate);
   if (found.length !== 1) throw new Error('Úlohu nelze jednoznačně najít v pracovní kopii.');
   return found[0];
 }
 
 export function lookupIntake(root, ref) {
   const docs = documents(root);
-  const doc = documentFor(docs, ref, doc => IN_FLIGHT_DOC_STATUS.has(doc.status));
+  const doc = documentFor(root, docs, ref, doc => IN_FLIGHT_DOC_STATUS.has(doc.status));
   const state = stateFor(root);
   const spec = linkedSpec(docs, doc, state, workItemFor(state, doc));
   return { ref: doc.ref, path: doc.path, title: doc.title, type: doc.type, status: doc.status,
@@ -343,7 +368,7 @@ function knownOutcome(root, status, ref, paths, doc, spec) {
 
 export function projectTaskDetail(root, ref) {
   const docs = documents(root);
-  const doc = documentFor(docs, ref);
+  const doc = documentFor(root, docs, ref);
   const state = stateFor(root);
   const item = workItemFor(state, doc);
   const spec = linkedSpec(docs, doc, state, item);

@@ -51,7 +51,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 5 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 6 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
@@ -80,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (767)
+## Done (769)
 
 | ID | Type | Path |
 |---|---|---|
@@ -366,6 +366,7 @@ _None._
 | CHANGE-0285 | issues | docs/issues/CHANGE-0285-local-control-skill-launcher.md |
 | CHANGE-0286 | issues | docs/issues/CHANGE-0286-intake-documentation-pr.md |
 | CHANGE-0287 | issues | docs/issues/CHANGE-0287-live-update-catalog.md |
+| CHANGE-0288 | issues | docs/issues/CHANGE-0288-live-submit-intake.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -848,6 +849,7 @@ _None._
 | SPEC-0345 | specs | docs/specs/SPEC-0345-spec-live-update-catalog.md |
 | SPEC-0346 | specs | docs/specs/SPEC-0346-spec-live-update-windows-timeout.md |
 | SPEC-0347 | specs | docs/specs/SPEC-0347-spec-live-index-status.md |
+| SPEC-0348 | specs | docs/specs/SPEC-0348-spec-live-submit-intake.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
@@ -883,7 +885,7 @@ _None._
 
 _None._
 
-## Broken references (663)
+## Broken references (664)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1395,6 +1397,7 @@ _None._
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0167-x.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/ai/reviews/review-CHG-T598.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0010-draft.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0011-staged-draft.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0169-done.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9001-tracked.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9003-nested.md | NOT FOUND |

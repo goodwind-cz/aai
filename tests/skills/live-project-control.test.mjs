@@ -57,6 +57,7 @@ async function temporary(t, label) {
 
 async function initialize(checkout) {
   await cp(scriptDir, join(checkout, '.aai/scripts'), { recursive: true });
+  await cp(join(source, '.aai/INTAKE_COMMON.md'), join(checkout, '.aai/INTAKE_COMMON.md'));
   await put(checkout, 'docs/ai/STATE.yaml', await readFile(stateTemplate, 'utf8'));
 }
 
@@ -836,7 +837,7 @@ test('TEST-6415: completed intake stays on ordinary Drafts card and linked runs 
   const render = runInNewContext('(' + panel.slice(panel.indexOf('function renderTask('), panel.indexOf('  function continueShip(')).trim() + ')', {
     node: makeNode, button: label => makeNode('button', label), t: en => en, taskKey: () => 'task', pending: new Set(),
     checkoutLabel: () => 'checkout', runStatus: () => 'Intake complete', displayAgent: id => id, progress: () => null,
-    assignActions() {}, currentPr: () => null, openTask() {}, continueShip: () => makeNode('button', 'Continue with aai-ship'),
+    assignActions() {}, submissionActions() {}, currentPr: () => null, openTask() {}, continueShip: () => makeNode('button', 'Continue with aai-ship'),
     boardGroup: task => task.documentStatus, project: { agents: [] },
   });
   assert.match(JSON.stringify(render(completed)), /Continue with aai-ship/, 'continuation renders on an ordinary draft card');
@@ -882,4 +883,28 @@ Add-Type -TypeDefinition $source -OutputAssembly $args[0] -OutputType ConsoleApp
   assert.deepEqual(await Promise.all(calls.map(call => realpath(call))), [f.checkout, f.checkout]);
   await assert.rejects(readFile(join(f.other, 'pr-calls.txt')), { code: 'ENOENT' });
 
+});
+
+
+test('TEST-6421 an open panel renews its read capability after restart without replaying a write', async () => {
+  const panel = await readFile(join(scriptDir, 'lib/live-project-panel.js'), 'utf8');
+  const previous = 'a'.repeat(64);
+  const next = 'b'.repeat(64);
+  const requests = [];
+  const context = {
+    capability: previous,
+    t: en => en,
+    DOMParser: class { parseFromString() { return { body: { dataset: { capability: next } } }; } },
+    async fetch(route, options) {
+      const token = options.headers?.['x-aai-live-token'];
+      requests.push([route, token]);
+      if (route === '/') return { ok: true, text: async () => '<html></html>' };
+      if (token === previous) return { status: 403, ok: false, json: async () => ({ error: 'Old session' }) };
+      return { status: 200, ok: true, json: async () => ({ tasks: [] }) };
+    },
+  };
+  const request = runInNewContext('(' + panel.slice(panel.indexOf('async function request('), panel.indexOf('  async function act(')).trim() + ')', context);
+  await assert.rejects(request('/project/submit-intake', { ref: 'example' }), /Old session/);
+  assert.equal((await request('/project')).tasks.length, 0);
+  assert.deepEqual(requests, [['/project/submit-intake', previous], ['/project', previous], ['/', undefined], ['/project', next]]);
 });

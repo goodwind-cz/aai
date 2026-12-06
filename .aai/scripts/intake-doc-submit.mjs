@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { claimExclusive } from './lib/runtime-file.mjs';
 import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId } from './lib/platform-adapter.mjs';
-import { extractHost } from './pr-platform.mjs';
+import { extractHost, githubApiHost } from './pr-platform.mjs';
 import { git, documentIdentity, intakePath, COMPANIONS, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const fields = 'number,state,headRefOid,headRefName,baseRefName,url,headRepository,body,isCrossRepository';
@@ -37,18 +37,30 @@ function remoteHead(cwd, branch) {
   if (matches.length !== 1 || !matches[0].endsWith(`\trefs/heads/${branch}`))throw new Error('remote intake branch is ambiguous');
   return matches[0].split('\t')[0];
 }
-function confirmedPR(adapter, release, repo, branch, head, id) {
+function confirmedPR(adapter, release, repo, branch, head, id, recover = false) {
+  const origin = git(process.cwd(), ['config', '--get', 'remote.origin.url']).trim();
+  const github = adapter.platform === 'github';
+  const host = githubApiHost(origin);
+  const target = github ? `${host}/${repo}` : repo;
   const pulls = json(release.prList( {
-    repo, head:branch, state:'all', json:fields
+    repo:target, head:branch, state:'all', json:fields
   }), 'PR lookup');
   if (!Array.isArray(pulls))throw new Error('PR lookup is not a list');
   if (!pulls.length)return null;
   if (pulls.length !== 1)throw new Error('ambiguous intake PR matches');
   const p = json(release.prView( {
-    n:pulls[0].number, repo, json:fields
+    n:pulls[0].number, repo:target, json:fields
   }), 'PR read');
-  if (p.state !== 'OPEN' || p.headRefName !== branch || p.baseRefName !== 'main' || p.headRefOid !== head || p.isCrossRepository ||
-  p.headRepository?.nameWithOwner?.toLowerCase() !== repo.toLowerCase() || !p.body?.split('\n').includes(`AAI intake: ${id}`) || !p.url || !adapter.repoMatches(git(process.cwd(), ['config', '--get', 'remote.origin.url']).trim(), p).ok)throw new Error('intake PR repository, base, head or identity mismatch; no duplicate will be created');
+  const states = recover ? ['OPEN', 'MERGED', 'CLOSED'] : ['OPEN'];
+  const url = new URL(p.url);
+  const sameHost = !github || url.hostname.toLowerCase() === host;
+  const prPath = `/${github ? 'pull' : 'pullrequest'}/${p.number}`;
+  if (!states.includes(p.state) || p.headRefName !== branch || p.baseRefName !== 'main' || p.headRefOid !== head || p.isCrossRepository ||
+      p.headRepository?.nameWithOwner?.toLowerCase() !== repo.toLowerCase() || !p.body?.split('\n').includes(`AAI intake: ${id}`) ||
+      !Number.isSafeInteger(p.number) || p.number < 1 || url.protocol !== 'https:' || url.username || url.password || !sameHost ||
+      !url.pathname.endsWith(prPath) || (github ? githubRepoSlug(p.url) : azureRepoId(p.url)) !== repo.toLowerCase()) {
+    throw new Error('intake PR repository, base, head or identity mismatch; no duplicate will be created');
+  }
   return p;
 }
 // Receipts are permanent safety evidence, shared by every checkout of this repo.
@@ -65,6 +77,24 @@ function receiptFiles(cwd, platform, host, repo, branch) {
   const key = createHash('sha256').update(JSON.stringify([platform, host, repo.toLowerCase(), branch])).digest('hex');
   const directory = path.join(common, 'aai', 'intake-submissions', key);
   return {prepared: path.join(directory, 'prepared.json'), attempted: path.join(directory, 'create-attempt.json')};
+}
+function recoverPR({ cwd, platform, host, repo, branch, identity, adapter, release }) {
+  const receipts = receiptFiles(cwd, platform, host, repo, branch);
+  if (!fs.existsSync(receipts.attempted)) throw new Error('No PR creation attempt was recorded.');
+  const previous = JSON.parse(fs.readFileSync(receipts.attempted, 'utf8'));
+  const { base, head, intake } = previous;
+  const record = { v: 1, platform, host, repo: repo.toLowerCase(), branch, base, head, intake, id: identity.id };
+  const sha = /^[a-f0-9]{40,64}$/;
+  const numbered = intakePath(intake);
+  if (!sha.test(base) || !sha.test(head) || numbered.id !== identity.id || numbered.type !== identity.type ||
+      !sameReceipt(receipts.attempted, record) || !sameReceipt(receipts.prepared, record)) {
+    throw new Error('Intake PR recovery receipt does not match this draft and repository.');
+  }
+  // Match the immutable head from before the host write. Recovery remains
+  // read-only when main moved or the host removed the submitted branch.
+  const pr = confirmedPR(adapter, release, repo, branch, head, identity.id, true);
+  if (!pr) throw new Error('PR creation outcome unconfirmed; the host has not confirmed the earlier request.');
+  return pr;
 }
 function safeDocs(cwd) {
   const scan = directory => {
@@ -92,17 +122,24 @@ function pushPrepared(cwd, base, branch, head, receipts, publication, source = c
 }
 function main() {
   const args = process.argv.slice(2);
-  if (args.length !== 2 || args[0] !== '--path')throw new Error('usage: intake-doc-submit.mjs --path <accepted-draft>');
+  const recover = args[0] === '--recover';
+  if (recover) args.shift();
+  if (args.length !== 2 || args[0] !== '--path') throw new Error('usage: intake-doc-submit.mjs [--recover] --path <accepted-draft>');
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) {
     if (process.env[key]) throw new Error(`unset ${key} before submitting from the repository root`);
   }
   const cwd = process.cwd(), rel = args[1];
-  intakePath(rel, true);
-  const abs = path.resolve(cwd, rel);
-  if (fs.realpathSync(abs) !== abs || !fs.statSync(abs).isFile())throw new Error('draft path aliases and symlinks are refused');
-  const content = fs.readFileSync(abs, 'utf8'), identity = documentIdentity(content, rel, true), branch = `codex/intake/${identity.id}`;
-  helper(cwd, 'docs-audit.mjs', ['--check', '--strict', '--no-event', '--path', rel]);
-  helper(cwd, 'docs-audit.mjs', ['--intake-file', rel]);
+  const identity = intakePath(rel, true);
+  const branch = `codex/intake/${identity.id}`;
+  let content;
+  if (!recover) {
+    const abs = path.resolve(cwd, rel);
+    if (fs.realpathSync(abs) !== abs || !fs.statSync(abs).isFile()) throw new Error('draft path aliases and symlinks are refused');
+    content = fs.readFileSync(abs, 'utf8');
+    documentIdentity(content, rel, true);
+    helper(cwd, 'docs-audit.mjs', ['--check', '--strict', '--no-event', '--path', rel]);
+    helper(cwd, 'docs-audit.mjs', ['--intake-file', rel]);
+  }
   const platform = resolvePlatform( {
     repoRoot:cwd
   });
@@ -124,10 +161,15 @@ function main() {
   const nominal = idOf(nominalUrl);
   if ([fetchUrl, pushUrl].some(url => extractHost(url) !== extractHost(nominalUrl))) throw new Error('effective origin host differs from configured repository');
   if (!nominal || [repo, idOf(fetchUrl), idOf(pushUrl)].some(value => value?.toLowerCase() !== nominal)) throw new Error('host repository and effective origin destinations mismatch');
+  const host = extractHost(nominalUrl);
+  if (recover) {
+    const pr = recoverPR({ cwd, platform: platform.platform, host, repo, branch, identity, adapter, release });
+    console.log(`INTAKE PR ${pr.url}`);
+    return;
+  }
   git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
   const base = git(cwd, ['rev-parse', 'refs/remotes/origin/main']).trim();
   let head = remoteHead(cwd, branch), numbered;
-  const host = extractHost(nominalUrl);
   const receipts = receiptFiles(cwd, platform.platform, host, repo, branch);
   const record = () => ({v: 1, platform: platform.platform, host, repo: repo.toLowerCase(), branch, base, head, intake: numbered, id: identity.id});
   // An absent branch is retryable only from this exact prepared immutable
@@ -241,7 +283,8 @@ function main() {
       if (attempt.status === 'error') throw new Error(`PR create receipt unavailable (${attempt.code}); create withheld`);
       if (attempt.status !== 'claimed') throw new Error('PR create previously attempted; outcome unconfirmed; retry read-only when the PR is visible');
       release.prCreate( {
-        repo, base:'main', head:branch, title:`docs: submit intake ${identity.id}`, bodyFile
+        repo: platform.platform === 'github' ? `${githubApiHost(nominalUrl)}/${repo}` : repo,
+        base:'main', head:branch, title:`docs: submit intake ${identity.id}`, bodyFile
       });
     } finally {
       fs.rmSync(temporary, {

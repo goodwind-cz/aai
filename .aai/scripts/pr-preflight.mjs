@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { classify, extractHost, sanitize } from './pr-platform.mjs';
+import { classify, extractHost, githubApiHost, sanitize } from './pr-platform.mjs';
 
 const LIMIT = 1024 * 1024;
 const result = { schema_version: 1, platform: null, repository: null,
@@ -146,13 +146,6 @@ function validateParts(parts, uri) {
 function asciiCaseEqual(left, right) {
   const fold = value => value.replace(/[A-Z]/g, char => String.fromCharCode(char.charCodeAt(0) + 32));
   return typeof left === 'string' && typeof right === 'string' && fold(left) === fold(right);
-}
-function githubApiHost(remote) {
-  if (/^ssh:\/\//i.test(remote)) {
-    const url = new URL(sanitize(remote));
-    if (url.hostname === 'ssh.github.com' && url.port === '443') return 'github.com';
-  }
-  return extractHost(remote);
 }
 function validateExplicitUrl(remote) {
   if (!/^[a-z][a-z\d+.-]*:\/\//i.test(remote)) return;

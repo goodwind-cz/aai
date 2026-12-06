@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T16:14:24.228Z",
+  "generatedAt": "2026-12-06T21:18:37.809Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,7 +72,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 422,
+    "delivered": 423,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 281369240
@@ -114,6 +114,21 @@
   ],
   "delivered": [
     {
+      "ref": "live-submit-intake",
+      "title": "Submit an AAI Live draft to the project",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0288-live-submit-intake.md",
+      "closed_on": "2026-12-06",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0348-spec-live-submit-intake.md",
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "live-index-status",
       "title": "Align AAI dashboard and overview work status with the project index",
       "type": "issue",
@@ -126,7 +141,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0347-spec-live-index-status.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-20261206-1608-live-index-status-windows.md"
+      "review": "docs/ai/reviews/review-20261206-1615-live-index-status-overview.md"
     },
     {
       "ref": "live-update-catalog",
@@ -6473,6 +6488,21 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "live-submit-intake",
+          "title": "Submit an AAI Live draft to the project",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0288-live-submit-intake.md",
+          "closed_on": "2026-12-06",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0348-spec-live-submit-intake.md",
+          "validation": null,
+          "review": null
+        },
+        {
           "ref": "live-index-status",
           "title": "Align AAI dashboard and overview work status with the project index",
           "type": "issue",
@@ -6485,7 +6515,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0347-spec-live-index-status.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-20261206-1608-live-index-status-windows.md"
+          "review": "docs/ai/reviews/review-20261206-1615-live-index-status-overview.md"
         },
         {
           "ref": "live-update-catalog",

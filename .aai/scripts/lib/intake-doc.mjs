@@ -6,8 +6,15 @@ import { parseFrontmatter } from './docs-model.mjs';
 import { changedGitlinks } from './merge-outcomes.mjs';
 export const COMPANIONS = ['docs/INDEX.md', 'docs/INDEX.violations.md', 'docs/ai/overview.html', 'docs/ai/overview-data.json', 'docs/USER_GUIDE.md'];
 // Read the installed canonical type table rather than inventing another mapping.
-const common = fs.readFileSync(new URL('../../INTAKE_COMMON.md', import.meta.url), 'utf8');
-const TYPES = Object.fromEntries([...common.matchAll(/^\| [a-z]+ \| ([a-z]+) \| docs\/([a-z]+) \| ([A-Z]+) \|$/gm)].map(match => [match[3], [match[2], match[1]]]));
+let types;
+function intakeTypes() {
+  if (!types) {
+    const common = fs.readFileSync(new URL('../../INTAKE_COMMON.md', import.meta.url), 'utf8');
+    types = Object.fromEntries([...common.matchAll(/^\| [a-z]+ \| ([a-z]+) \| docs\/([a-z]+) \| ([A-Z]+) \|$/gm)]
+      .map(match => [match[3], [match[2], match[1]]]));
+  }
+  return types;
+}
 export function git(cwd, args) {
   const r = spawnSync('git', args, {
     cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 32 * 1024 * 1024
@@ -18,9 +25,10 @@ export function git(cwd, args) {
 export function intakePath(rel, draft = false) {
   if (typeof rel !== 'string' || path.posix.normalize(rel) !== rel || rel.includes('\\')) throw new Error('intake path must be a canonical repository-relative path');
   const m = rel.match(/^docs\/([a-z]+)\/([A-Z]+)-(DRAFT|[0-9]+)-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/);
-  if (!m || !TYPES[m[2]] || TYPES[m[2]][0] !== m[1] || (m[3] === 'DRAFT') !== draft || m[4].length > 48 || (!draft && Number(m[3]) < 1)) throw new Error(`invalid ${draft ? 'draft' : 'numbered'} intake path: ${rel}`);
+  const type = m && intakeTypes()[m[2]];
+  if (!type || type[0] !== m[1] || (m[3] === 'DRAFT') !== draft || m[4].length > 48 || (!draft && Number(m[3]) < 1)) throw new Error(`invalid ${draft ? 'draft' : 'numbered'} intake path: ${rel}`);
   return {
-    id: m[4], type: TYPES[m[2]][1], number: draft ? null : Number(m[3])
+    id: m[4], type: type[1], number: draft ? null : Number(m[3])
   };
 }
 export function documentIdentity(content, rel, draft = false) {
