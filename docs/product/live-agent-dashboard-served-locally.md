@@ -38,8 +38,9 @@ remain visible. Standalone **Agent runs** have their own section and do not ente
 A missing, invalid or provably stale index is reported on the board. A valid
 stale index retains its existing placements. Document fallback is labeled;
 viewing the board never regenerates the index or stages local drafts. The
-project overview uses the same placement rules, with Drafts separate from
-In progress and release history retained.
+project overview uses the same placement rules. It lists tracked drafts
+awaiting indexing under Local drafts, alongside the indexed groups and release
+history.
 
 ## How to use it
 

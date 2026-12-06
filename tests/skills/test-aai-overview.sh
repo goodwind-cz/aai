@@ -858,16 +858,29 @@ if (id === 'TEST-6411') {
  assert.equal(model.in_progress.some(x => x.ref === 'draft'), false);
  assert.equal(model.index.health, 'valid');
  assert.match(fs.readFileSync(path.join(root, 'docs/ai/overview.html'), 'utf8'), /<h2>Drafts \(1\)/);
+ const stagedDraft = 'docs/issues/CHANGE-0011-staged-draft.md';
+ put(stagedDraft, '---\nid: staged-draft\ntype: change\nstatus: draft\n---\n# Staged local draft\n');
+ run('git', ['add', '--', stagedDraft]);
+ run(process.execPath, [path.join(source, '.aai/scripts/generate-overview.mjs')]);
+ const stale = JSON.parse(fs.readFileSync(path.join(root, 'docs/ai/overview-data.json')));
+ assert.equal(stale.index.health, 'stale');
+ assert.deepEqual(stale.drafts.map(x => x.path), model.drafts.map(x => x.path));
+ assert.deepEqual(stale.local_drafts?.map(x => x.path), [stagedDraft], 'a staged draft missing from the index remains visible');
+ assert.match(fs.readFileSync(path.join(root, 'docs/ai/overview.html'), 'utf8'),
+  /<h2>Local drafts \(1\)<\/h2>.*Staged local draft/);
+ run(process.execPath, [path.join(source, '.aai/scripts/generate-docs-index.mjs')]);
+ run(process.execPath, [path.join(source, '.aai/scripts/generate-overview.mjs')]);
+ const indexed = JSON.parse(fs.readFileSync(path.join(root, 'docs/ai/overview-data.json')));
+ assert.equal(indexed.index.health, 'valid');
+ assert.equal(indexed.drafts.filter(x => x.path === stagedDraft).length, 1);
+ assert.deepEqual(indexed.local_drafts, []);
 } else {
- fs.cpSync(path.join(source, '.aai/scripts'), path.join(root, '.aai/scripts'), { recursive: true });
- put('.aai/scripts/baseline-overview.mjs', run('git', ['show', 'HEAD:.aai/scripts/generate-overview.mjs'], source));
- run(process.execPath, [path.join(root, '.aai/scripts/baseline-overview.mjs')]);
- const baseline = JSON.parse(fs.readFileSync(path.join(root, 'docs/ai/overview-data.json')));
- for (const field of ['closed_on', 'agent_minutes', 'token_total']) assert.equal(model.delivered.find(x => x.ref === 'delivered')[field], baseline.delivered.find(x => x.ref === 'delivered')[field]);
- assert.equal(model.delivered.find(x => x.ref === 'delivered').agent_minutes, 3);
- assert.equal(model.delivered.find(x => x.ref === 'delivered').token_total, 6416);
- assert.deepEqual(model.current_focus, baseline.current_focus);
- assert.deepEqual(model.releases.map(x => x.path), baseline.releases.map(x => x.path));
+ const delivered = model.delivered.find(x => x.ref === 'delivered');
+ assert.equal(delivered.closed_on, '2026-11-01');
+ assert.equal(delivered.agent_minutes, 3);
+ assert.equal(delivered.token_total, 6416);
+ assert.deepEqual(model.current_focus, { ref: 'active', type: 'intake_rfc' });
+ assert.deepEqual(model.releases.map(x => x.path), ['docs/releases/REL-0001-release.md']);
  assert.deepEqual(model.delivered_groups.find(g => g.kind === 'release').items.map(x => x.ref), ['delivered']);
  assert.equal(model.drafts.length, 1);
 }

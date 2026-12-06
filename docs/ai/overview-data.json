@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T16:00:33.042Z",
+  "generatedAt": "2026-12-06T16:14:24.228Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -69,6 +69,7 @@
       "review": null
     }
   ],
+  "local_drafts": [],
   "counts": {
     "drafts": 4,
     "delivered": 422,
@@ -125,7 +126,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0347-spec-live-index-status.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-20261206-1608-live-index-status-windows.md"
     },
     {
       "ref": "live-update-catalog",
@@ -6484,7 +6485,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0347-spec-live-index-status.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-20261206-1608-live-index-status-windows.md"
         },
         {
           "ref": "live-update-catalog",

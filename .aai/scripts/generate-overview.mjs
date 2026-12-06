@@ -397,6 +397,7 @@ function buildModel() {
     .sort((a, b) => String(b.closed_on ?? '').localeCompare(String(a.closed_on ?? '')));
   const inProgress = items.filter(d => placement.placements.get(d.path)?.group === 'active').map(decorate);
   const drafts = items.filter(d => placement.placements.get(d.path)?.group === 'draft').map(decorate);
+  const localDrafts = items.filter(d => placement.placements.get(d.path)?.group === 'local-draft').map(decorate);
   const releaseDocs = docs.filter(d => d.dir === 'docs/releases');
   const releases = releaseDocs.map(decorate);
 
@@ -438,6 +439,7 @@ function buildModel() {
     project: detectProjectName(ROOT),
     index: { health: placement.health, origin: placement.origin, differences: placement.differences, tracking: placement.tracking },
     drafts,
+    local_drafts: localDrafts,
     counts: { drafts: drafts.length, delivered: delivered.length, in_progress: inProgress.length, releases: releases.length, tokens_total: tokensTotal },
     waiting_on_you: state && state.human_required
       ? { question: state.human_question, focus: state.focus_ref }
@@ -503,6 +505,9 @@ function renderHtml(model) {
     ? `<section><h2>In progress (${model.in_progress.length})</h2><ul>${model.in_progress.map(itemCard).join('\n')}</ul></section>`
     : '<section><h2>In progress</h2><p class="meta">Nothing in flight.</p></section>';
   const drafts = `<section><h2>Drafts (${model.drafts.length})</h2><ul>${model.drafts.map(itemCard).join('\n')}</ul></section>`;
+  const localDrafts = model.local_drafts.length
+    ? `<section><h2>Local drafts (${model.local_drafts.length})</h2><ul>${model.local_drafts.map(itemCard).join('\n')}</ul></section>`
+    : '';
   const indexHealth = model.index.health !== 'valid' ? `<p class="meta">Document index: ${esc(model.index.health)} · ${esc(model.index.origin)}</p>` : '';
   const delivered = model.delivered.length
     ? `<section><h2>Delivered (${model.delivered.length})</h2>${model.delivered_groups.map(g => `<h3>${esc(g.label)}</h3><ul>${g.items.map(itemCard).join('\n')}</ul>`).join('\n')}</section>`
@@ -551,6 +556,7 @@ ${waiting}
 ${inFlight}
 ${indexHealth}
 ${drafts}
+${localDrafts}
 ${inProg}
 ${delivered}
 ${releases}

@@ -36,7 +36,8 @@ Live and the project overview follow the generated index's Drafts, Active and
 Done placements, including research intakes. Saved local drafts remain reopenable
 until indexed. Runtime, decision and PR signals stay separate from document
 status; a completed intake keeps its continuation action on the task card.
-Missing, invalid or stale indexes show their health and any document fallback.
+Missing, invalid or stale indexes show their health and any document fallback. The
+overview lists tracked drafts awaiting indexing under Local drafts.
 
 ## [unreleased] — feat: check and run AAI updates from AAI Live
 
