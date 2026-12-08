@@ -3,7 +3,7 @@ id: spec-release-promote-target
 type: spec
 number: null
 status: implementing
-frozen_sha256: 2711f85b722aa33ee758624c081c50d1d55b419fbe7fcb24c335e59748011db9
+frozen_sha256: fc050df980a59879ff38343c82a47bf7df252fd7eb2bb86c6ac2e7c416b76263
 ceremony_level: 2
 created: 2026-12-08
 updated: 2026-12-08
@@ -77,8 +77,11 @@ Rules:
   - a repeated key;
   - an unknown value;
   - an invalid branch name;
-  - `promote_source` equal to `promote_target`;
   - `promote_source` different from the release base.
+- Source equal to target is NOT an error (owner correction 2026-12-08: "zdrojova vetev muze byt i stejna jako cilova, proc by ne, nekde udrzujeme jen jednu vetev ... release se oznaci tagem, ne? proc by to mela bych chyba?"). Single-branch projects exist, and the release tag already marks the release on that branch. When the resolved source equals the target, promotion is a no-op:
+  - the dry-run prints `promotion: target <branch> is the release branch — nothing to promote (tag <version> already on it)`;
+  - a confirmed run prints the same line, exits 0, pushes nothing and records no promoted stage;
+  - submodules likewise skip, because their source equals their target.
 - A `promote_target` that does not exist on origin is refused with cause `promotion-target-missing`.
 - Both refusals happen before any write. In the dry-run they appear as a BLOCKED promotion line. On `--confirm` they exit 20 before the journal, the release branch or any ref is written.
 
@@ -173,7 +176,7 @@ None.
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
 | Spec-AC-01 | WHEN `docs/ai/release-config.yaml` is absent or sets `promote: off`, the dry-run output SHALL be byte-identical to the pre-change output and a confirmed GitHub and Azure finish SHALL push no ref other than those it pushes today and record no `promoted` stage. | planned | — | — | Off by default (D1). |
-| Spec-AC-02 | WHEN promotion is on, the finish SHALL default the target to main and the source to the release base, accept any valid branch name such as master or develop, and refuse with `promotion-config` (invalid key, value or branch name, source equal to target, source different from the release base) or `promotion-target-missing` (target absent on origin) before any journal, branch or ref write, exit 20. | planned | — | — | Dry-run shows the same causes as a BLOCKED promotion line (D1). |
+| Spec-AC-02 | WHEN promotion is on, the finish SHALL default the target to main and the source to the release base, accept any valid branch name such as master or develop, and treat source equal to target as a no-op that prints the nothing-to-promote line, pushes nothing and exits 0, and refuse with `promotion-config` (invalid key, value or branch name, source different from the release base) or `promotion-target-missing` (target absent on origin) before any journal, branch or ref write, exit 20. | planned | — | — | Dry-run shows the same causes as a BLOCKED promotion line (D1). |
 | Spec-AC-03 | WHEN promotion is on, `aai-release --dry-run` SHALL print the promotion block with source, target, a mode per repository (up-to-date, fast-forward, merge, skipped or unknown), the push order with the workspace last, and the tag line, and SHALL leave refs, objects, index and FETCH_HEAD unchanged. | planned | — | — | D7. |
 | Spec-AC-04 | WHEN a confirmed release finishes with promotion on, the remote workspace target SHALL equal the release merge when it was an ancestor, otherwise SHALL be a new commit with parents old target and release merge whose message carries a `no-notes:` line, and a content conflict SHALL refuse `promotion-conflict` naming the path with no promotion ref pushed in any repository and the merged release and tag unchanged. | planned | — | — | D2, D4. |
 | Spec-AC-05 | WHEN the new workspace target tree pins direct submodules, each submodule whose remote has both branches SHALL have its target promoted to the pin before the workspace push, every such pin SHALL be verified an ancestor of its remote target before the workspace push, a pin not on the submodule source SHALL refuse `promotion-pin-off-source` before any push, `promote_submodules: off` SHALL push no submodule ref and refuse `promotion-pin-unreachable` when a pin is not on its target, and a submodule lacking either branch SHALL be reported skipped. | planned | — | — | D5. |
@@ -215,7 +218,8 @@ All cases live in `tests/skills/lib/aai-release.test.mjs`, which `tests/skills/t
 | Test ID | Spec-AC | Type | File path (expected) | Description | Status |
 |---------|---------|------|----------------------|-------------|--------|
 | TEST-6430 | Spec-AC-01 | integration | tests/skills/lib/aai-release.test.mjs | With no config file and with promote off, capture the dry-run stdout and the full GitHub and Azure finish ref log. Assert stdout byte-equal to the baseline, the remote target ref unchanged, and no promoted stage in the journal history. | pending |
-| TEST-6431 | Spec-AC-02 | integration | tests/skills/lib/aai-release.test.mjs | One representative per invalid class (unknown key, bad value, bad branch name, source equal to target, source not the base, missing remote target) refuses with the named cause, exit 20, and no journal, branch or ref change. A target named master and one named develop are accepted. Defaults resolve to main and the base. | pending |
+| TEST-6431 | Spec-AC-02 | integration | tests/skills/lib/aai-release.test.mjs | One representative per invalid class (unknown key, bad value, bad branch name, source not the base, missing remote target) refuses with the named cause, exit 20, and no journal, branch or ref change. A target named master and one named develop are accepted. Defaults resolve to main and the base. | pending |
+| TEST-6438 | Spec-AC-02 | integration | tests/skills/lib/aai-release.test.mjs | Single-branch project: promote on with target equal to the release base (main). The dry-run prints the nothing-to-promote line with the tag and exits 0. A confirmed GitHub and Azure finish exits 0, pushes no ref beyond today's set, records no promoted stage and prints the same line. Submodules are skipped. | pending |
 | TEST-6432 | Spec-AC-03 | integration | tests/skills/lib/aai-release.test.mjs | Dry-run with promotion on over a fast-forward workspace, a merge-needing submodule, a skipped submodule and a submodule without local objects. Assert each mode line, the push order with the workspace last, the tag line, and unchanged refs, objects, index and FETCH_HEAD. | pending |
 | TEST-6433 | Spec-AC-04 | integration | tests/skills/lib/aai-release.test.mjs | Three runs. Target is an ancestor: the remote target equals the merge. Target has its own commit: a two-parent merge with a `no-notes:` line. Conflicting edit on the target: refuses promotion-conflict naming the path, no promotion ref pushed anywhere, tag and base unchanged. | pending |
 | TEST-6434 | Spec-AC-05 | integration | tests/skills/lib/aai-release.test.mjs | A matching submodule is promoted before the workspace (push order recorded). A pin absent from the submodule source refuses before any push. Submodules off with the pin not on the target refuses promotion-pin-unreachable with the workspace target unchanged. A submodule without the branches is reported skipped. | pending |
