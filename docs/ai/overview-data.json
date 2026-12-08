@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T21:18:37.809Z",
+  "generatedAt": "2026-12-08T23:26:02.385Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,10 +72,10 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 423,
+    "delivered": 424,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 281369240
+    "tokens_total": 281851269
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -113,6 +113,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "detached-proof-uninitialized-gitlink",
+      "title": "Detached validation proof refuses clean, uninitialized Git submodules",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0139-detached-proof-uninitialized-gitlink.md",
+      "closed_on": "2026-12-08",
+      "agent_minutes": 164,
+      "token_total": 482029,
+      "spec": "docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "live-submit-intake",
       "title": "Submit an AAI Live draft to the project",
@@ -6487,6 +6502,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "detached-proof-uninitialized-gitlink",
+          "title": "Detached validation proof refuses clean, uninitialized Git submodules",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0139-detached-proof-uninitialized-gitlink.md",
+          "closed_on": "2026-12-08",
+          "agent_minutes": 164,
+          "token_total": 482029,
+          "spec": "docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md",
+          "validation": null,
+          "review": null
+        },
         {
           "ref": "live-submit-intake",
           "title": "Submit an AAI Live draft to the project",

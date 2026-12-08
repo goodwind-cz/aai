@@ -118,7 +118,7 @@
 //
 // Node stdlib only (Technology contract: zero runtime dependencies).
 
-import { readFileSync, readlinkSync, existsSync, lstatSync, realpathSync, statSync } from 'node:fs';
+import { readFileSync, readlinkSync, existsSync, lstatSync, realpathSync, statSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { checkOutcomeReport } from './validation-outcome-check.mjs';
@@ -770,6 +770,7 @@ function isBackedBlocking(entry) {
 }
 
 const EVENTS_REL = 'docs/ai/EVENTS.jsonl';
+const GITLINK_MODE = '160000';
 
 function readProofInput(root, rel) {
   const file = path.join(root, rel);
@@ -777,6 +778,42 @@ function readProofInput(root, rel) {
   if (stat.isSymbolicLink()) return { mode: 'link', bytes: readlinkSync(file, { encoding: 'buffer' }) };
   if (!stat.isFile()) throw new Error(`unsupported proof input: ${rel}`);
   return { mode: stat.mode & 0o111, bytes: readFileSync(file) };
+}
+
+// One `ls-files --stage -z` read per checkout: path -> [{ mode, oid, stage }].
+function readIndexEntries(checkout) {
+  const entries = new Map();
+  for (const record of gitOut(checkout, ['ls-files', '--stage', '-z']).split('\0')) {
+    const m = /^(\d+) ([0-9a-f]+) (\d)\t([\s\S]+)$/.exec(record);
+    if (!m) continue;
+    const list = entries.get(m[4]) ?? [];
+    list.push({ mode: m[1], oid: m[2], stage: m[3] });
+    entries.set(m[4], list);
+  }
+  return entries;
+}
+
+// A gitlink input is accepted only as a matching, EMPTY, ordinary directory
+// on both sides. Git hides files inside an uninitialized gitlink directory
+// from status and ls-files, so emptiness must be proved here.
+function verifyGitlinkInput(root, publication, rel, testedEntries, candidateEntries) {
+  const single = (entries) => entries.length === 1 && entries[0].stage === '0' && entries[0].mode === GITLINK_MODE;
+  if (!single(testedEntries) || !single(candidateEntries)) {
+    throw new Error(`gitlink input is not a single stage-0 gitlink in both checkouts at ${rel}`);
+  }
+  const testedPin = testedEntries[0].oid;
+  const candidatePin = candidateEntries[0].oid;
+  if (testedPin !== candidatePin) throw new Error(`gitlink pin differs from proof at ${rel}`);
+  for (const checkout of [root, publication]) {
+    const file = path.join(checkout, rel);
+    let stat;
+    try { stat = lstatSync(file); } catch (error) {
+      if (error.code === 'ENOENT') throw new Error(`gitlink path is missing at ${rel}`);
+      throw error;
+    }
+    if (!(stat.isDirectory() && !stat.isSymbolicLink())) throw new Error(`gitlink path is not an ordinary directory at ${rel}`);
+    if (!(readdirSync(file).length === 0)) throw new Error(`gitlink directory is not empty at ${rel}`);
+  }
 }
 
 function readLedger(root) {
@@ -841,8 +878,16 @@ function verifyValidationProof(parsed, proof, intake, spec) {
     .split('\0').filter(rel => rel && rel !== EVENTS_REL));
   const checked = inputs(root);
   const offered = inputs(publication);
+  const testedIndex = readIndexEntries(root);
+  const candidateIndex = readIndexEntries(publication);
   for (const rel of new Set([...checked, ...offered])) {
     if (!checked.has(rel) || !offered.has(rel)) throw new Error(`publication input set differs at ${rel}`);
+    const testedEntries = testedIndex.get(rel) ?? [];
+    const candidateEntries = candidateIndex.get(rel) ?? [];
+    if ([...testedEntries, ...candidateEntries].some(entry => entry.mode === GITLINK_MODE)) {
+      verifyGitlinkInput(root, publication, rel, testedEntries, candidateEntries);
+      continue;
+    }
     const tested = readProofInput(root, rel);
     const candidate = readProofInput(publication, rel);
     if (tested.mode !== candidate.mode || !tested.bytes.equals(candidate.bytes)) {
