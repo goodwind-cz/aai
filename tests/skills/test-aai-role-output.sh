@@ -1286,6 +1286,125 @@ test_5109_detached_proof_handoff() {
   log_pass "TEST-5109 proved valid detached handoff and stale publication rejection through the mandatory checker"
 }
 
+# Fixture for TEST-5440..5443: the TEST-5109 handoff plus a stage-0 gitlink
+# vendor/sub (same pin, empty directory) in both checkouts. Sets GL_* globals.
+GL_PIN=1111111111111111111111111111111111111111
+GL_OTHER_PIN=2222222222222222222222222222222222222222
+gitlink_handoff_fixture() {
+  local name="$1" base head report outcome_evidence
+  GL_CAND="$TMP_ROOT/$name-candidate" GL_PROOF="$TMP_ROOT/$name-proof" GL_CAPTURE="$TMP_ROOT/$name-check.out"
+  mkdir -p "$GL_CAND/tests/fixtures" "$GL_CAND/tests/skills" "$GL_CAND/docs/ai"
+  cp -R "$FIXTURES_DIR" "$GL_CAND/tests/fixtures/role-outputs"
+  printf '#!/bin/sh\nexit 0\n' > "$GL_CAND/tests/skills/test-framework.sh"
+  printf 'echo initial\n' > "$GL_CAND/tests/skills/suite-body.sh"
+  report=tests/fixtures/role-outputs/outcome-report-valid.md
+  outcome_evidence=tests/fixtures/role-outputs/outcome-evidence.log
+  printf '%s\n' "$report" "$outcome_evidence" > "$GL_CAND/.gitignore"
+  printf '%s\n' '{"event":"existing","ref":"other"}' > "$GL_CAND/docs/ai/EVENTS.jsonl"
+  git -C "$GL_CAND" init -q -b main
+  git -C "$GL_CAND" add .gitignore tests docs
+  git -C "$GL_CAND" update-index --add --cacheinfo "160000,$GL_PIN,vendor/sub"
+  git -C "$GL_CAND" -c user.email=fixture@example.invalid -c user.name=Fixture commit -qm base
+  mkdir -p "$GL_CAND/vendor/sub"
+  base="$(git -C "$GL_CAND" rev-parse HEAD)"
+  git clone -q "$GL_CAND" "$GL_PROOF"
+  git -C "$GL_PROOF" checkout -q --detach
+  mkdir -p "$GL_PROOF/vendor/sub"
+  printf 'echo tested\n' > "$GL_PROOF/tests/skills/suite-body.sh"
+  git -C "$GL_PROOF" add tests/skills/suite-body.sh
+  git -C "$GL_PROOF" -c user.email=fixture@example.invalid -c user.name=Fixture commit -qm tested
+  head="$(git -C "$GL_PROOF" rev-parse HEAD)"
+  cp "$GL_PROOF/tests/skills/suite-body.sh" "$GL_CAND/tests/skills/suite-body.sh"
+  cp "$GL_CAND/$report" "$GL_PROOF/$report"
+  cp "$GL_CAND/$outcome_evidence" "$GL_PROOF/$outcome_evidence"
+  run_in_handoff_fixture "$GL_PROOF" node "$PROJECT_ROOT/.aai/scripts/append-event.mjs" --event full_sweep --ref role-output-contracts --head "$head" --rc 0 --run-id test-fixture
+  cp "$GL_PROOF/docs/ai/EVENTS.jsonl" "$GL_CAND/docs/ai/EVENTS.jsonl"
+  GL_ARGS=(--file tests/fixtures/role-outputs/validation-valid.md --now 2026-06-01T00:00:00Z --recheck-mode full
+    --outcome-intake tests/fixtures/role-outputs/outcome-intake.md --outcome-spec tests/fixtures/role-outputs/outcome-spec.md
+    --proof-root "$GL_PROOF" --proof-head "$head" --proof-base "$base")
+}
+
+# Runs the checker from publication; sets GL_RC and GL_OUT.
+gitlink_handoff_check() {
+  GL_RC=0
+  run_in_handoff_fixture "$GL_CAND" node "$CHECKER" "${GL_ARGS[@]}" > "$GL_CAPTURE" 2>&1 || GL_RC=$?
+  GL_OUT="$(cat "$GL_CAPTURE")"
+}
+
+gitlink_expect_refusal() {
+  local label="$1"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "$label: expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" 'E-VALIDATION-PROOF' "$label: expected proof refusal: $GL_OUT"
+  assert_payload_contains "$GL_OUT" 'vendor/sub' "$label: refusal must name the gitlink path: $GL_OUT"
+}
+
+test_5440_detached_proof_accepts_empty_gitlink() {
+  log_info "TEST-5440: detached proof accepts matching empty uninitialized gitlinks..."
+  gitlink_handoff_fixture t5440
+  local before
+  before="$(git -C "$GL_CAND" status --porcelain)"
+  [[ -z "$(git -C "$GL_PROOF" status --porcelain --untracked-files=all --ignore-submodules=none -- . ':(exclude)docs/ai/EVENTS.jsonl')" ]] ||
+    log_fail "TEST-5440: the proof fixture must be clean before the checker runs"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 0 ]] || log_fail "TEST-5440: matching empty gitlinks expected exit 0, got $GL_RC: $GL_OUT"
+  [[ "$(git -C "$GL_CAND" status --porcelain)" == "$before" ]] ||
+    log_fail "TEST-5440: the checker must not modify publication"
+  log_pass "TEST-5440 accepted a matching empty stage-0 gitlink in the detached proof handoff"
+}
+
+test_5441_detached_proof_refuses_gitlink_pin_mismatch() {
+  log_info "TEST-5441: detached proof refuses differing gitlink object ids..."
+  gitlink_handoff_fixture t5441
+  git -C "$GL_CAND" update-index --cacheinfo "160000,$GL_OTHER_PIN,vendor/sub"
+  gitlink_expect_refusal "TEST-5441 pin mismatch"
+  log_pass "TEST-5441 refused a gitlink whose pin differs between proof and publication"
+}
+
+test_5442_detached_proof_refuses_populated_gitlink_dir() {
+  log_info "TEST-5442: detached proof refuses a gitlink directory with content on either side..."
+  gitlink_handoff_fixture t5442
+  printf 'hidden\n' > "$GL_PROOF/vendor/sub/hidden.txt"
+  [[ -z "$(git -C "$GL_PROOF" status --porcelain --untracked-files=all --ignore-submodules=none -- . ':(exclude)docs/ai/EVENTS.jsonl')" ]] ||
+    log_fail "TEST-5442: Git status must hide content inside the proof gitlink directory"
+  gitlink_expect_refusal "TEST-5442 proof content"
+  rm -f "${GL_PROOF:?}/vendor/sub/hidden.txt"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 0 ]] || log_fail "TEST-5442: restored empty gitlinks expected exit 0, got $GL_RC: $GL_OUT"
+  printf 'gitdir: /nonexistent/gitlink-fixture\n' > "$GL_CAND/vendor/sub/.git"
+  gitlink_expect_refusal "TEST-5442 publication .git file"
+  log_pass "TEST-5442 refused populated gitlink directories on either side, including Git-hidden content"
+}
+
+test_5443_detached_proof_refuses_wrong_gitlink_shape() {
+  log_info "TEST-5443: detached proof refuses wrong gitlink shapes in publication..."
+  gitlink_handoff_fixture t5443
+  local sub="$GL_CAND/vendor/sub" empty="$TMP_ROOT/t5443-empty"
+  mkdir -p "$empty"
+  if [[ "${OS:-}" != Windows_NT ]]; then
+    rmdir "${sub:?}"
+    ln -s "$empty" "$sub"
+    [[ -L "$sub" ]] || log_fail "TEST-5443: fixture symlink was not created"
+    gitlink_expect_refusal "TEST-5443 symlink to empty dir"
+    rm -f "${sub:?}"
+    mkdir -p "$sub"
+  fi
+  rmdir "${sub:?}"
+  printf 'file\n' > "$sub"
+  gitlink_expect_refusal "TEST-5443 regular file"
+  rm -f "${sub:?}"
+  gitlink_expect_refusal "TEST-5443 missing path"
+  mkdir -p "$sub"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 0 ]] || log_fail "TEST-5443: restored empty gitlink expected exit 0, got $GL_RC: $GL_OUT"
+  printf '0 0000000000000000000000000000000000000000\tvendor/sub\n160000 %s 1\tvendor/sub\n160000 %s 2\tvendor/sub\n' \
+    "$GL_PIN" "$GL_PIN" | git -C "$GL_CAND" update-index --index-info
+  [[ "$(git -C "$GL_CAND" ls-files --stage -- vendor/sub | wc -l | tr -d ' ')" == 2 ]] ||
+    log_fail "TEST-5443: fixture must hold unmerged stage-1 and stage-2 gitlink entries"
+  gitlink_expect_refusal "TEST-5443 unmerged stages"
+  log_pass "TEST-5443 refused symlink, file, missing and unmerged gitlink shapes in publication"
+}
+
 main() {
   echo "=== AAI Skill Test: $TEST_NAME ==="
   check_deps
@@ -1293,6 +1412,10 @@ main() {
     local fn="$1"
     [[ "$fn" == TEST-3776 ]] && fn=test_3776_outcome_binding_from_state_focus
     [[ "$fn" == TEST-5109 ]] && fn=test_5109_detached_proof_handoff
+    [[ "$fn" == TEST-5440 ]] && fn=test_5440_detached_proof_accepts_empty_gitlink
+    [[ "$fn" == TEST-5441 ]] && fn=test_5441_detached_proof_refuses_gitlink_pin_mismatch
+    [[ "$fn" == TEST-5442 ]] && fn=test_5442_detached_proof_refuses_populated_gitlink_dir
+    [[ "$fn" == TEST-5443 ]] && fn=test_5443_detached_proof_refuses_wrong_gitlink_shape
     declare -F "$fn" >/dev/null || log_fail "unknown selector: $fn"
     "$fn"
     echo "=== ALL TESTS PASSED: $TEST_NAME ==="
@@ -1317,6 +1440,10 @@ main() {
   test_024_role_enum_is_closed
   test_3776_outcome_binding_from_state_focus
   test_5109_detached_proof_handoff
+  test_5440_detached_proof_accepts_empty_gitlink
+  test_5441_detached_proof_refuses_gitlink_pin_mismatch
+  test_5442_detached_proof_refuses_populated_gitlink_dir
+  test_5443_detached_proof_refuses_wrong_gitlink_shape
   echo "=== ALL TESTS PASSED: $TEST_NAME ==="
 }
 
