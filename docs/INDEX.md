@@ -6,13 +6,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-detached-proof-uninitialized-gitlink | specs | implementing | 5 done | docs/specs/SPEC-DRAFT-detached-proof-uninitialized-gitlink.md |
 
 ## Canonical layer (0)
 
@@ -81,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (769)
+## Done (771)
 
 | ID | Type | Path |
 |---|---|---|
@@ -487,6 +486,7 @@ _None._
 | ISSUE-0136 | issues | docs/issues/ISSUE-0136-aai-update-doctor-after-hooks.md |
 | ISSUE-0137 | issues | docs/issues/ISSUE-0137-live-update-windows-timeout.md |
 | ISSUE-0138 | issues | docs/issues/ISSUE-0138-live-index-status.md |
+| ISSUE-0139 | issues | docs/issues/ISSUE-0139-detached-proof-uninitialized-gitlink.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -851,18 +851,18 @@ _None._
 | SPEC-0346 | specs | docs/specs/SPEC-0346-spec-live-update-windows-timeout.md |
 | SPEC-0347 | specs | docs/specs/SPEC-0347-spec-live-index-status.md |
 | SPEC-0348 | specs | docs/specs/SPEC-0348-spec-live-submit-intake.md |
+| SPEC-0349 | specs | docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (5)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0176 | issues | docs/issues/CHANGE-0176-decision-menu-options-parser.md |
 | CHANGE-0180 | issues | docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
-| detached-proof-uninitialized-gitlink (unnumbered draft) | issues | docs/issues/ISSUE-DRAFT-detached-proof-uninitialized-gitlink.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

@@ -1,14 +1,14 @@
 ---
 id: spec-detached-proof-uninitialized-gitlink
 type: spec
-number: null
-status: implementing
+number: 349
+status: done
 mutation_gate: v1
-frozen_sha256: 22787e65091c91e4d0c02260593fe8d3d1bba91f8f3ad975ec69c4dfb14b9ffd
+frozen_sha256: 4b4d5dcc3ec9cd116b4e91bb99dcfad2023e056230bc2dd8f5aea7242611b899
 ceremony_level: 2
 links:
   requirement: detached-proof-uninitialized-gitlink
-  intake: docs/issues/ISSUE-DRAFT-detached-proof-uninitialized-gitlink.md
+  intake: docs/issues/ISSUE-0139-detached-proof-uninitialized-gitlink.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-detached-proof-uninitialized-gitlink.md` (GitHub issue #634, `aai-friction`, v2026.12.06).
+- Requirement: `docs/issues/ISSUE-0139-detached-proof-uninitialized-gitlink.md` (GitHub issue #634, `aai-friction`, v2026.12.06).
 - Prior art: `docs/specs/SPEC-0327-spec-codex-ship-operator-experience.md` (CHANGE-0274, Spec-AC-06, the detached proof handoff and TEST-5109).
 - Code: `.aai/scripts/check-role-output.mjs` `verifyValidationProof` and `readProofInput`.
 - Protocol consumer: `.aai/SUBAGENT_PROTOCOL.md` merge protocol (detached full-sweep Validation PASS runs the checker with `--proof-root`, `--proof-head`, `--proof-base`); its text does not enumerate input kinds and does not change.
@@ -39,7 +39,7 @@ SPEC-FROZEN: true
 - User decision: undecided
 - Base ref: main
 - Worktree branch/path: `fix/detached-proof-gitlink` at `/Users/ales/Projects/aai-worktrees/detached-proof-gitlink`.
-- Inline review scope: `.aai/scripts/check-role-output.mjs`, `tests/skills/test-aai-role-output.sh`, `CHANGELOG.md`, `docs/issues/ISSUE-DRAFT-detached-proof-uninitialized-gitlink.md`, `docs/specs/SPEC-DRAFT-detached-proof-uninitialized-gitlink.md`, against main.
+- Inline review scope: `.aai/scripts/check-role-output.mjs`, `tests/skills/test-aai-role-output.sh`, `CHANGELOG.md`, `docs/issues/ISSUE-0139-detached-proof-uninitialized-gitlink.md`, `docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md`, against main.
 - Code review required: true
 
 Ceremony level 2: `.aai/scripts/check-role-output.mjs` is not in `protected_paths_l3` (docs/ai/docs-audit.yaml), but the change alters what an integrity gate admits, so the full pipeline (full independent validation and review) applies rather than L1.
