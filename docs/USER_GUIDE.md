@@ -1557,6 +1557,32 @@ then `/aai-live restart` to load the updated server. After failure or
 interruption, inspect the receipt and `git status` before a manual retry.
 Updates do not commit your changes.
 
+**Claude ship and edit allowlist:** a Claude Code run started from the panel
+gets four allowed shell rules (`node .aai/scripts/*`, `bash .aai/scripts/*`,
+`git *` and `gh *`) and an explicit deny on `gh pr merge`. There is
+no permission bypass and the run cannot write settings files. A command the
+host denies is recorded and the run ends as blocked; the task card shows up to
+five denied commands under the error.
+
+**Dedicated worktree:** a ship started from a primary checkout runs in its own
+linked worktree, so a second ship from the same checkout is accepted instead
+of refused. A failed preparation reports the worktree error and leaves any
+existing path or branch unchanged.
+
+**Cancel and hand over:** a ship in a live state shows **Cancel run**
+(**Zrušit běh**) and **Hand over** (**Předat jinam**). Cancel ends the run as
+cancelled; **Hand over** ends it as handed over, for when you continue the work
+elsewhere. Neither button appears once a run is cancelled, handed over, moved,
+done or has a pull request.
+
+**Progress record:** each run keeps a bounded record of recent rows (kind,
+time, text), readable from the task detail, so a long ship stays inspectable
+without growing without limit.
+
+**Codex limit:** a Codex ship runs under workspace-write, which cannot write
+`.git` or reach the network, so it can change files but cannot commit, push or
+open the pull request. This is split to `fu-live-codex-ship-reaches-pr`.
+
 **Refuses:** any `--host` beyond loopback (exit 2); a busy port (exit 1).
 Explicit catalog actions can write receipts and update the selected checkout.
 

@@ -23,6 +23,7 @@
     assigned: t('Assigned', 'Přiřazeno'), starting: t('Agent is reading the draft', 'Agent čte zadání'), intake: t('AAI is looking for a rule', 'AAI dohledává pravidlo'),
     waiting: t('Waiting for a decision', 'Čeká na rozhodnutí'), finishing: t('Rule saved', 'Pravidlo uloženo'), paused: t('Paused', 'Pozastaveno'),
     interrupted: t('Run interrupted', 'Běh přerušen'), blocked: t('Blocked', 'Blokováno'), error: t('Error', 'Chyba'), failed: t('Error', 'Chyba'),
+    cancelled: t('Cancelled', 'Zrušeno'), 'handed-over': t('Handed over', 'Předáno jinam'), moved: t('Moved', 'Přesunuto'),
   });
   const groups = () => [
     { id: 'waiting', label: t('Needs your decision', 'Čeká na tebe') },
@@ -478,6 +479,11 @@
     if (progressBlock) card.append(progressBlock);
     if (run?.result) card.append(node('p', run.result, 'control-result'));
     if (run?.error || task.error) card.append(node('p', diagnostic(run?.error || task.error), 'control-error'));
+    if (Array.isArray(run?.denials) && run.denials.length) {
+      const denied = node('ul', undefined, 'control-denials');
+      for (const item of run.denials.slice(0, 5)) denied.append(node('li', String(item.command || item.tool)));
+      card.append(denied);
+    }
     assignActions(task, card, project.agents);
     submissionActions(task, card);
     if (currentPr(task) || task.status === 'pull-request') card.append(renderPr(task));
@@ -495,6 +501,13 @@
         () => void act(resume, '/project/resume', taskArguments(task), taskKey(task)));
       resume.disabled = pending.has(taskKey(task));
       actions.append(resume);
+    }
+    if (task.worktree && run?.mode === 'ship' && !['pull-request', 'done'].includes(task.status) && ['starting', 'intake', 'running', 'finishing', 'resuming', 'waiting', 'paused', 'interrupted', 'blocked', 'error'].includes(run.state)) {
+      for (const [label, reason] of [[t('Cancel run', 'Zrušit běh'), 'cancel'], [t('Hand over', 'Předat jinam'), 'handover']]) {
+        const end = button(label, () => void act(end, '/project/cancel', { ...taskArguments(task), reason }, `${taskKey(task)}:${reason}`));
+        end.disabled = pending.has(`${taskKey(task)}:${reason}`);
+        actions.append(end);
+      }
     }
     card.append(actions);
     return card;

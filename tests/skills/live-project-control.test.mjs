@@ -1316,3 +1316,45 @@ test('TEST-6449: progress keeps a bounded, output-free record and serves it only
   assert.equal((await get(route)).rows.length, 200, 'rows survive a cancel');
   assert.equal((await get(`/project/progress/${tree}/unknown-ref`)).rows.length, 0);
 });
+
+test('TEST-6447: task card offers Cancel run and Hand over for cancellable ship runs and shows denials', async () => {
+  const panel = await readFile(join(scriptDir, 'lib/live-project-panel.js'), 'utf8');
+  const makeNode = (tag, text) => ({ tag, text, children: [], append(...children) { this.children.push(...children); }, setAttribute() {} });
+  const calls = [];
+  const render = runInNewContext('(' + panel.slice(panel.indexOf('function renderTask('), panel.indexOf('  function continueShip(')).trim() + ')', {
+    node: makeNode, button: (label, click) => ({ ...makeNode('button', label), click }), t: en => en, taskKey: () => 'task', pending: new Set(),
+    checkoutLabel: () => 'checkout', runStatus: () => 'Status', displayAgent: id => id, progress: () => null, diagnostic: text => text,
+    assignActions() {}, submissionActions() {}, currentPr: () => null, openTask() {}, continueShip: () => null,
+    boardGroup: () => 'active', project: { agents: [] }, taskArguments: task => ({ worktree: task.worktree, ref: task.ref }),
+    act: (control, route, body) => calls.push([route, body]), renderPr: () => makeNode('div'),
+  });
+  const buttons = card => JSON.stringify(card).match(/"tag":"button","text":"[^"]+"/g) || [];
+  const taskOf = (state, extra = {}) => ({ ref: 'r', worktree: 'w', status: 'running', title: 'T', run: { mode: 'ship', state, session: 's', owner: 'o', ...extra } });
+  const find = (node, label) => node.tag === 'button' && node.text === label ? node : (node.children || []).map(child => find(child, label)).find(Boolean);
+  for (const state of ['starting', 'intake', 'running', 'finishing', 'resuming', 'waiting', 'paused', 'interrupted', 'blocked', 'error']) {
+    const text = JSON.stringify(render(taskOf(state)));
+    assert.match(text, /Cancel run/, state);
+    assert.match(text, /Hand over/, state);
+  }
+  const card = render(taskOf('running'));
+  calls.length = 0;
+  find(card, 'Cancel run').click();
+  find(card, 'Hand over').click();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['/project/cancel', { worktree: 'w', ref: 'r', reason: 'cancel' }], ['/project/cancel', { worktree: 'w', ref: 'r', reason: 'handover' }]]);
+  for (const state of ['cancelled', 'handed-over', 'moved', 'done']) {
+    assert.doesNotMatch(JSON.stringify(render(taskOf(state))), /Cancel run|Hand over/, state);
+  }
+  assert.doesNotMatch(JSON.stringify(render({ ...taskOf('running'), status: 'pull-request' })), /Cancel run|Hand over/);
+  assert.doesNotMatch(JSON.stringify(render({ ...taskOf('running'), run: { mode: 'intake', state: 'running' } })), /Cancel run/, 'intake run is not a ship run');
+  assert.equal(buttons(render({ ref: 'r', status: 'draft' })).length, 1, 'only Details on a plain draft');
+  const denials = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map(command => ({ tool: 'Bash', command }));
+  const denied = JSON.stringify(render(taskOf('blocked', { error: 'Hostitel agentovi odepřel příkazy (6): a1', denials })));
+  for (const command of ['a1', 'a2', 'a3', 'a4', 'a5']) assert.match(denied, new RegExp(`"${command}"`));
+  assert.doesNotMatch(denied, /"a6"/, 'at most five denied commands');
+  const states = runInNewContext('(' + panel.slice(panel.indexOf('const states = () =>') + 'const states = '.length, panel.indexOf('  const groups = ')).replace(/;\s*$/, '') + ')', { t: (en, cs) => `${en}|${cs}` });
+  const labels = states();
+  for (const state of ['cancelled', 'handed-over', 'moved']) assert.match(labels[state], /^[^|]+\|[^|]+$/, state);
+  const prefs = await readFile(join(scriptDir, 'lib/live-panel-preferences.js'), 'utf8');
+  for (const czech of ['Neplatná žádost o ukončení běhu.', 'Běh byl zrušen operátorem.', 'Běh byl předán jinam.', 'Nový běh se nepodařilo převzít.',
+    'Hostitel agentovi odepřel příkazy', 'Příprava pracovní kopie selhala']) assert.ok(prefs.includes(`'${czech}'`), czech);
+});

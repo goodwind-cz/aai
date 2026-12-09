@@ -30,6 +30,19 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: AAI Live ship runs use a narrow Claude allowlist and their own worktree
+
+A ship started from the AAI Live panel with Claude Code used to stop on the
+first shell command the host denied, and two ships from one primary checkout
+could collide. The panel now runs a Claude ship or edit with an explicit
+allowlist, records the commands the host denied and shows up to five of them
+under the error, and prepares a dedicated linked worktree for every ship.
+A task card offers Cancel run and Hand over for a live ship, which end the run
+as cancelled or handed over, and each run keeps a bounded progress record.
+Codex ship under workspace-write still cannot write `.git` or reach the
+network, so it does not open a pull request (tracked as
+fu-live-codex-ship-reaches-pr).
+
 ## [unreleased] — fix: the PR ceremony checks its branch before every git write
 
 Two agent sessions in one checkout share one HEAD, so one session's branch
