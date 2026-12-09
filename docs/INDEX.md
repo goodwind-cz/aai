@@ -23,7 +23,7 @@ _None._
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
 | aai-dashboard | aai-dashboard | 2 | docs/product/aai-dashboard.md |
-| aai-decisions | aai-decisions | 3 | docs/product/aai-decisions.md |
+| aai-decisions | aai-decisions | 4 | docs/product/aai-decisions.md |
 | aai-deslop | aai-deslop | 2 | docs/product/aai-deslop.md |
 | aai-doctor | aai-doctor | 9 | docs/product/aai-doctor.md |
 | aai-update | aai-update | 7 | docs/product/aai-update.md |
@@ -81,7 +81,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (779)
+## Done (781)
 
 | ID | Type | Path |
 |---|---|---|
@@ -262,6 +262,7 @@ _None._
 | CHANGE-0177 | issues | docs/issues/CHANGE-0177-lessons-that-must-hold-downstream-are-guards.md |
 | CHANGE-0178 | issues | docs/issues/CHANGE-0178-live-page-shows-dead-heartbeats-not-live-work.md |
 | CHANGE-0179 | issues | docs/issues/CHANGE-0179-friction-issues-arrive-without-a-description.md |
+| CHANGE-0180 | issues | docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md |
 | CHANGE-0181 | issues | docs/issues/CHANGE-0181-unrecorded-spec-amendment-is-invisible.md |
 | CHANGE-0182 | issues | docs/issues/CHANGE-0182-harness-universal-routing.md |
 | CHANGE-0183 | issues | docs/issues/CHANGE-0183-telemetry-fields-not-prose.md |
@@ -861,16 +862,16 @@ _None._
 | SPEC-0351 | specs | docs/specs/SPEC-0351-spec-azure-release-merge-subject.md |
 | SPEC-0352 | specs | docs/specs/SPEC-0352-spec-nested-ride-stalls-on-background-child.md |
 | SPEC-0353 | specs | docs/specs/SPEC-0353-spec-release-promote-target.md |
+| SPEC-0354 | specs | docs/specs/SPEC-0354-spec-shared-worktree-moves-another-agents-head.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (6)
+## Drafts (5)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0176 | issues | docs/issues/CHANGE-0176-decision-menu-options-parser.md |
-| CHANGE-0180 | issues | docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | ISSUE-0143 | issues | docs/issues/ISSUE-0143-live-claude-ship-denied-shell.md |
 | detached-sweep-test-runs (unnumbered draft) | issues | docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md |
@@ -898,7 +899,7 @@ _None._
 
 _None._
 
-## Broken references (666)
+## Broken references (667)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1320,6 +1321,7 @@ _None._
 | tests/skills/test-aai-downstream-autopilot.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/ai/reviews/x.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/issues/CHANGE-9999-does-not-need-to-exist.md | NOT FOUND |
+| tests/skills/test-aai-follow-ups.sh | docs/issues/x.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/specs/SPEC-0042-spec-some-other-frozen-scope.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/specs/SPEC-9999-does-not-need-to-exist.md | NOT FOUND |
 | tests/skills/test-aai-git-hook-templates.sh | docs/a.md | NOT FOUND |

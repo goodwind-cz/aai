@@ -15,7 +15,7 @@
 // (single writer is state.mjs) is preserved.
 //
 // CLI: node branch-guard.mjs [--base <branch>] [--suggest] [--state <path>]
-//                             [--pin] [--verify-pin]
+//                             [--pin] [--verify-pin [--expect-branch <branch>]]
 //                             [--sync-ready [--pre-commit-head <sha>]]
 //   --base <branch>  base branch to compare against; default `main`.
 //   --state <path>   override the STATE.yaml path; default
@@ -44,6 +44,12 @@
 //                               points elsewhere (a concurrent session moved
 //                               HEAD in this same worktree, or reset/rebased
 //                               this same branch name to a different sha).
+//   --verify-pin --expect-branch <branch> — the PR ceremony's write guard
+//                    (spec-shared-worktree-moves-another-agents-head). SKILL_PR
+//                    chains it before each git write. It opts in, so it
+//                    needs the pin: no pin file exits 4, and a pin taken on
+//                    another branch exits 7. Otherwise it is checkBranchPin
+//                    with `expectBranch`: the ceremony's own commits pass.
 //   `checkBranchPin(cwd, expectBranch)` (exported, not a CLI flag) is the
 //   same check as `--verify-pin` (which calls it with no `expectBranch`),
 //   returned as a plain result object rather than an exit, so the three
@@ -266,7 +272,7 @@ function readFocus(statePath) {
 }
 
 function parseArgs(argv) {
-  const opts = { base: 'main', suggest: false, state: null, pin: false, verifyPin: false, syncReady: false, preCommitHead: null };
+  const opts = { base: 'main', suggest: false, state: null, pin: false, verifyPin: false, expectBranch: null, syncReady: false, preCommitHead: null };
   for (let i = 2; i < argv.length; i += 1) {
     const tok = argv[i];
     if (tok === '--base' || tok === '--state') {
@@ -283,6 +289,14 @@ function parseArgs(argv) {
       opts.pin = true;
     } else if (tok === '--verify-pin') {
       opts.verifyPin = true;
+    } else if (tok === '--expect-branch') {
+      const v = argv[i + 1];
+      if (!v || v.startsWith('--')) {
+        console.error('branch-guard: --expect-branch requires a nonempty branch name');
+        exit(4);
+      }
+      opts.expectBranch = v;
+      i += 1;
     } else if (tok === '--sync-ready') {
       opts.syncReady = true;
     } else if (tok === '--pre-commit-head') {
@@ -294,7 +308,7 @@ function parseArgs(argv) {
       opts.preCommitHead = v;
       i += 1;
     } else if (tok === '-h' || tok === '--help') {
-      console.error('Usage: node branch-guard.mjs [--base <branch>] [--suggest] [--state <path>] [--pin] [--verify-pin] [--sync-ready [--pre-commit-head <sha>]]');
+      console.error('Usage: node branch-guard.mjs [--base <branch>] [--suggest] [--state <path>] [--pin] [--verify-pin [--expect-branch <branch>]] [--sync-ready [--pre-commit-head <sha>]]');
       exit(4);
     } else {
       console.error(`branch-guard: unknown flag "${tok}"`);
@@ -604,8 +618,19 @@ function checkBranchPin(cwd, expectBranch = null) {
   };
 }
 
-function doVerifyPin(cwd) {
-  const result = checkBranchPin(cwd);
+function doVerifyPin(cwd, expectBranch = null) {
+  if (expectBranch !== null && !fs.existsSync(pinFilePath(cwd))) {
+    console.error(`branch-guard: no HEAD pin — --expect-branch "${expectBranch}" needs the pin step 0 records (branch-guard.mjs --pin).`);
+    exit(4);
+  }
+  const result = checkBranchPin(cwd, expectBranch);
+  if (result.ok && expectBranch !== null) {
+    const pinned = JSON.parse(fs.readFileSync(pinFilePath(cwd), 'utf8')).branch;
+    if (pinned !== expectBranch) {
+      console.error(`branch-guard: HEAD moved — the HEAD pin names branch "${pinned}", not the expected "${expectBranch}" (a concurrent session re-pinned this checkout).`);
+      exit(7);
+    }
+  }
   if (result.ok) exit(0);
   // round 9 (F-5): every refusal used to say "HEAD moved", even a malformed/
   // unreadable pin file (cause 'malformed-pin', code 8) — a file that was
@@ -683,6 +708,15 @@ function main() {
     console.error('branch-guard: --sync-ready cannot be combined with --pin, --verify-pin or --suggest');
     exit(4);
   }
+  if (opts.expectBranch !== null && !opts.verifyPin) {
+    console.error('branch-guard: --expect-branch is only valid with --verify-pin');
+    exit(4);
+  }
+  // Spec-AC-04: a bare --verify-pin with no pin file is a stat, not a git call.
+  if (opts.verifyPin && opts.expectBranch === null && !opts.pin && !opts.syncReady) {
+    const fast = pinDirFast(cwd);
+    if (fast !== null && !fs.existsSync(path.join(fast, PIN_FILENAME))) exit(0);
+  }
   if (opts.pin || opts.verifyPin) {
     const pinProbe = workTreeProbe(cwd);
     if (!pinProbe.inside) {
@@ -691,7 +725,7 @@ function main() {
     }
   }
   if (opts.pin) doPin(cwd);
-  if (opts.verifyPin) doVerifyPin(cwd);
+  if (opts.verifyPin) doVerifyPin(cwd, opts.expectBranch);
 
   if (opts.syncReady) {
     const syncProbe = workTreeProbe(cwd);

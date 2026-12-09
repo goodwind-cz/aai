@@ -24,7 +24,8 @@
 //   {"v":1,"ts":"<ISO8601Z>","actor":"<slug>","type":"follow_up_status",
 //    "id":"fu-<slug>","status":"done|dropped",
 //    "resolved_by":"<ref that resolved it, or the reason for dropped>",
-//    "source":"<commit sha / PR url / evidence path>"}
+//    "source":"<commit sha / PR url / evidence path>",
+//    "decision":"<corrected decision, one line>"}  // OPTIONAL, close --correct --why only
 //
 //   `status` lives ONLY on follow_up_status. A follow_up is `open` BY
 //   CONSTRUCTION — an append-only ledger cannot carry mutable state on the
@@ -250,6 +251,11 @@ function foldFollowUps(records, opts = {}) {
       (h) => typeof h.status === 'string' && h.status.trim() !== '',
     ).length;
     let status = latestUsable ? latestUsable.status.trim() : 'open';
+    // close --correct --why: the latest status record carrying a decision
+    // supersedes the original decision text in the projection.
+    const decisionFix = history.filter(
+      (h) => typeof h.decision === 'string' && h.decision.trim() !== '',
+    ).pop() ?? null;
     if (status === 'open' && id.startsWith('fu-amend-')) {
       const am = amendFollowUps.get(id);
       if (am && am.status === 'done') status = 'done';
@@ -279,7 +285,8 @@ function foldFollowUps(records, opts = {}) {
       status,
       closed: TERMINAL_STATUSES.includes(status),
       finding: typeof rec.finding === 'string' ? rec.finding : '',
-      decision: typeof rec.decision === 'string' ? rec.decision : '',
+      decision: decisionFix ? decisionFix.decision : (typeof rec.decision === 'string' ? rec.decision : ''),
+      decision_corrected: decisionFix !== null,
       source: typeof rec.source === 'string' ? rec.source : null,
       ts: typeof rec.ts === 'string' ? rec.ts : null,
       source_ts: typeof rec.source_ts === 'string' ? rec.source_ts : null,
@@ -396,15 +403,18 @@ const USAGE = `Usage:
        [--origin backfill] [--source-ts <ISO8601Z>]
   node .aai/scripts/follow-ups.mjs close --id <id> --resolved-by <ref>
        [--source <sha|url|path>] [--status done|dropped] [--ledger <path>]
-       [--actor <slug>] [--origin backfill] [--source-ts <ISO8601Z>] [--correct]
+       [--actor <slug>] [--origin backfill] [--source-ts <ISO8601Z>]
+       [--correct [--why "<corrected decision, one line>"]]
 
 An already-closed id refuses a second close as a no-op UNLESS --correct is
 given, which appends a new follow_up_status record so the fold's LATEST
 record — what list/report actually project — reflects a fixed attribution.
 --correct refuses on an item that is not already closed, and refuses when
 the new --resolved-by/--status would be identical to the current one (a
-correction that changes nothing is not a correction). The original,
-misattributed record is never edited — HAZ-LEDGER: this file is append-only.
+correction that changes nothing is not a correction). --why, only with
+--correct, also corrects the decision text list projects for the id; a --why
+equal to the current decision with the same attribution changes nothing and
+refuses. The original record is never edited — HAZ-LEDGER: append-only.
   node .aai/scripts/follow-ups.mjs reopen --id <id> --reason "<one line>"
        [--source "<evidence>"] [--ledger <path>] [--actor <slug>]
 
@@ -462,7 +472,7 @@ function usageError(msg) {
 const FLAG_SPECS = {
   list: ['--ledger', '--ref', '--status', '--age-days'],
   add: ['--ledger', '--id', '--ref', '--severity', '--what', '--why', '--source', '--actor', '--origin', '--source-ts'],
-  close: ['--ledger', '--id', '--resolved-by', '--source', '--status', '--actor', '--origin', '--source-ts', '--correct'],
+  close: ['--ledger', '--id', '--resolved-by', '--source', '--status', '--actor', '--origin', '--source-ts', '--correct', '--why'],
   reopen: ['--ledger', '--id', '--reason', '--source', '--actor'],
   // --strict is deliberately NOT listed here (Spec-AC-17): it is a BOOLEAN
   // flag (see the dedicated `tok === '--strict'` branch below, the same
@@ -594,6 +604,7 @@ function formatRow(item) {
   const parts = [item.status, idDisplay];
   if (item.id_malformed) parts.push('MALFORMED-ID');
   parts.push(item.severity ?? 'P?', item.ref_id ?? '-', age, item.finding);
+  if (item.decision_corrected) parts.push(`decision: ${item.decision}`);
   return parts.join('  ');
 }
 
@@ -688,6 +699,11 @@ function cmdClose(opts) {
   if (!TERMINAL_STATUSES.includes(status)) usageError(`--status must be one of ${TERMINAL_STATUSES.join(', ')} (got "${status}")`);
   if (opts.origin !== undefined && opts.origin !== 'backfill') usageError(`--origin only accepts "backfill" (got "${opts.origin}")`);
   if (opts.source_ts !== undefined && Number.isNaN(Date.parse(opts.source_ts))) usageError(`--source-ts "${opts.source_ts}" is not a parseable timestamp`);
+  const why = opts.why;
+  if (why !== undefined) {
+    if (!opts.correct) usageError('--why is only valid with --correct (it corrects the decision of an already-closed id)');
+    if (String(why).trim() === '' || /[\r\n]/.test(why)) usageError('--why must be a nonblank single line');
+  }
 
   requireReadableLedger(abs);
   const before = loadRegistry(abs);
@@ -713,8 +729,9 @@ function cmdClose(opts) {
     if (!current.closed) usageError(`--correct requires ${id} to already be closed (it is currently open) — use \`close\` without --correct`);
     const sameResolver = current.resolved_by === opts.resolved_by;
     const sameStatus = current.status === status;
-    if (sameResolver && sameStatus) {
-      usageError(`--correct requires a DIFFERENT --resolved-by or --status than the current projection (resolved_by=${current.resolved_by ?? 'n/a'}, status=${current.status}) — nothing would change`);
+    const sameDecision = why === undefined || why === current.decision;
+    if (sameResolver && sameStatus && sameDecision) {
+      usageError(`--correct requires a DIFFERENT --resolved-by${why === undefined ? '' : ', --why'} or --status than the current projection (resolved_by=${current.resolved_by ?? 'n/a'}, status=${current.status}) — nothing would change`);
     }
   }
 
@@ -728,6 +745,7 @@ function cmdClose(opts) {
     resolved_by: opts.resolved_by,
     source: opts.source ?? '',
   };
+  if (why !== undefined) entry.decision = why;
   if (opts.origin !== undefined) entry.origin = opts.origin;
   if (opts.source_ts !== undefined) entry.source_ts = opts.source_ts;
   appendLine(abs, entry);
@@ -737,7 +755,8 @@ function cmdClose(opts) {
   // append — that is a real, reachable failure and it must exit 1, not 0.
   const after = loadRegistry(abs);
   const item = after.items.find((i) => i.id === id);
-  if (!item || item.status !== status) {
+  if (!item || item.status !== status
+    || (why !== undefined && (item.decision !== why || item.resolved_by !== opts.resolved_by))) {
     process.stderr.write(`follow-ups: appended the ${status} status for ${id}, but the re-read of ${abs} shows status "${item ? item.status : 'MISSING'}" — the flip is NOT proven (a later-dated status record for this id may shadow it)\n`);
     exit(1);
   }
