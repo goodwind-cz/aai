@@ -4,8 +4,8 @@
 // call it; it rolls through the shared lib/release-rollup.mjs (the transform the remote finish uses) and
 // spawns release-finish.mjs --audit. Node stdlib only; importing it has no side effect.
 //
-//   release-cut.mjs plan  --root R --version V --target-branch B --launcher sh|ps1 [--no-remote] [--gh-block <reason>]
-//   release-cut.mjs check --root R --version V --launcher sh|ps1 --launcher-path P
+//   release-cut.mjs plan  --root R --version V --target-branch B --launcher sh|ps1 [--no-remote] [--gh-block <reason>] [--since <ref>]
+//   release-cut.mjs check --root R --version V --launcher sh|ps1 --launcher-path P [--since <ref>]
 //   release-cut.mjs roll  --file F --version V
 //
 // Exit codes: 0 ok | 1 bad argument | 12 malformed [unreleased] region or file not UTF-8 |
@@ -32,7 +32,7 @@ const LINES = {
 
 const FLAGS = {
   '--root': 'root', '--version': 'version', '--target-branch': 'targetBranch', '--launcher': 'launcher',
-  '--launcher-path': 'launcherPath', '--gh-block': 'ghBlock', '--file': 'file', '--platform': 'platform',
+  '--launcher-path': 'launcherPath', '--gh-block': 'ghBlock', '--file': 'file', '--platform': 'platform', '--since': 'since',
 };
 const NEEDS = {
   plan: ['root', 'version', 'targetBranch', 'launcher'],
@@ -41,7 +41,7 @@ const NEEDS = {
 };
 
 export function parseArgs(argv) {
-  const o = { cmd: argv[0], root: '', version: '', targetBranch: '', launcher: '', launcherPath: '', noRemote: false, ghBlock: '', file: '' };
+  const o = { cmd: argv[0], root: '', version: '', targetBranch: '', launcher: '', launcherPath: '', noRemote: false, ghBlock: '', file: '', since: '' };
   if (!NEEDS[o.cmd]) return { error: USAGE };
   for (let i = 1; i < argv.length; i++) {
     if (argv[i] === '--no-remote') o.noRemote = true;
@@ -86,18 +86,19 @@ export function onlineAllowed({ ghBlock, noRemote, origin }) {
   return !ghBlock && !noRemote && Boolean(origin);
 }
 
-export function resumeLine(launcher, launcherPath, version) {
+export function resumeLine(launcher, launcherPath, version, since = '') {
   return launcher === 'ps1'
-    ? `Resume: pwsh -NoProfile -File "${launcherPath}" -Version ${version} -Confirm -NoRemote`
-    : `Resume: bash "${launcherPath}" --version ${version} --confirm --no-remote`;
+    ? `Resume: pwsh -NoProfile -File "${launcherPath}" -Version ${version} -Confirm -NoRemote${since ? ` -Since ${since}` : ''}`
+    : `Resume: bash "${launcherPath}" --version ${version} --confirm --no-remote${since ? ` --since ${since}` : ''}`;
 }
 
-export function planLines({ version, launcher, targetBranch, noRemote, ghBlock, platform, tagExists, headings, notes, unlogged }) {
+export function planLines({ version, launcher, targetBranch, noRemote, ghBlock, platform, tagExists, headings, notes, unlogged, baseline = '' }) {
   const ps = launcher === 'ps1';
   const L = [PLAN_HEADER, `- Resolved version: ${version}`, `- Tag to create:    ${version} (annotated)`, `- Commit message:   chore(release): ${version}`, ''];
   L.push('## CHANGELOG rollup (would write)', ...headings.map((h) => `  ${h.n}:${h.line}`), '  ## [unreleased]   <- fresh scaffold inserted above the rolled section', '');
   L.push(`## Release notes preview (title=${version})`, ...notes.split('\n').map((l) => `  ${l}`), '', '## Preconditions');
   let blocked = false;
+  if (baseline) L.push(`- audit baseline: ${baseline} — commits reachable from it are not audited`);
   if (tagExists) { L.push(`- would block: tag ${version} already exists`); blocked = true; }
   if (ghBlock) { L.push(`- would block (publish path): ${ghBlock}`); blocked = true; }
   if (unlogged.length) {
@@ -127,12 +128,13 @@ function readRolled(file, version, deps) {
 }
 
 // audit: writes the notes to a temp file outside the root, runs the audit once, removes the file on every path.
-function audit(notes, root, online, deps) {
+function audit(notes, root, online, deps, since = '') {
   const file = path.join(deps.tmpdir(), `aai-release-notes.${process.pid}.${crypto.randomBytes(6).toString('hex')}`);
   try {
     deps.writeFile(file, notes);
     const args = [path.join(path.dirname(fileURLToPath(import.meta.url)), AUDIT_SCRIPT), '--root', root, '--audit', file];
     if (online) args.push('--online');
+    if (since) args.push('--since', since);
     return deps.audit(args);
   } finally {
     deps.rm(file);
@@ -155,10 +157,12 @@ function plan(o, deps) {
     const p = deps.git(ORIGIN_PROBE, o.root);
     origin = p.status === 0 ? String(p.stdout).trim() : '';
   }
-  const r = audit(rolled.notes, o.root, onlineAllowed({ ghBlock: o.ghBlock, noRemote: o.noRemote, origin }), deps);
+  const r = audit(rolled.notes, o.root, onlineAllowed({ ghBlock: o.ghBlock, noRemote: o.noRemote, origin }), deps, o.since);
   if (r.status !== 0) return relay(r, deps);
   for (const l of lines(r.stderr)) if (l.startsWith('NOTE: ')) deps.err(l);
-  for (const l of planLines({ ...o, tagExists: tag, headings: rolledHeadings(rolled.content, o.version), notes: rolled.notes, unlogged: lines(r.stdout) })) deps.out(l);
+  // The audit already refused a baseline that does not resolve, so this names the commit it used.
+  const baseline = o.since ? `${o.since} (${String(deps.git(['rev-parse', '--verify', `${o.since}^{commit}`], o.root).stdout).trim().slice(0, 12)})` : '';
+  for (const l of planLines({ ...o, baseline, tagExists: tag, headings: rolledHeadings(rolled.content, o.version), notes: rolled.notes, unlogged: lines(r.stdout) })) deps.out(l);
   return 0;
 }
 
@@ -166,13 +170,13 @@ function check(o, deps) {
   const rolled = readRolled(path.join(o.root, 'CHANGELOG.md'), o.version, deps);
   if (rolled.code) { deps.err(rolled.line); return rolled.code; }
   if (tagExists(o.root, o.version, deps)) { deps.err(`REFUSED: tag ${o.version} already exists.`); return EXIT.TAG; }
-  const r = audit(rolled.notes, o.root, false, deps);
+  const r = audit(rolled.notes, o.root, false, deps, o.since);
   if (r.status !== 0) return relay(r, deps);
   for (const l of lines(r.stderr)) if (l.startsWith('NOTE: ')) deps.err(l);
   const unlogged = lines(r.stdout);
   if (!unlogged.length) return 0;
   deps.err(`REFUSED: missing-notes — ${unlogged.join('; ')}`);
-  deps.err(resumeLine(o.launcher, o.launcherPath, o.version));
+  deps.err(resumeLine(o.launcher, o.launcherPath, o.version, o.since));
   return EXIT.REFUSED;
 }
 

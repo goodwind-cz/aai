@@ -790,6 +790,7 @@ for the development status and platform evidence limits.
 /aai-release --confirm --version v1.2.3
 /aai-release --confirm --version v1.2.3 # resume unfinished stages
 /aai-release --confirm --no-remote    # local cut; remote finish skipped
+/aai-release --confirm --since aai-adopt # first release: audit only commits after a baseline
 ```
 
 **Safety and recovery:** Bare invocation and dry-run make zero writes;
@@ -798,6 +799,9 @@ A remote preview refuses if the observed base object is unavailable and prints
 a fetch-before-preview remedy. Confirm audits the authoritative remote base
 snapshot before creating release refs or a PR, including executable-mode
 changes. Missing notes or missing required history/metadata refuse.
+`--since <ref>` (PowerShell `-Since <ref>`) sets an audit baseline for a first
+release on existing history: commits reachable from it are not audited, a newer
+release tag still bounds the audit, and an unknown or unrelated ref refuses.
 
 Confirmation authorizes only the bound release PR/head, with all required
 checks passing and no auto/admin bypass. Repeating the printed explicit version

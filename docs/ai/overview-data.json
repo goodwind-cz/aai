@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T10:52:27.739Z",
+  "generatedAt": "2026-12-09T12:02:22.487Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,7 +72,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 425,
+    "delivered": 426,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 281851269
@@ -127,6 +127,21 @@
       "spec": "docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md",
       "validation": null,
       "review": "docs/ai/reviews/review-aai-authored-commits-no-notes-20261209T023936Z.md"
+    },
+    {
+      "ref": "azure-release-merge-subject",
+      "title": "Release notes audit misses Azure Repos merge-commit PR numbers and has no first-release baseline",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0141-azure-release-merge-subject.md",
+      "closed_on": "2026-12-09",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0351-spec-azure-release-merge-subject.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-azure-release-merge-subject-20261209T105244Z.md"
     },
     {
       "ref": "detached-proof-uninitialized-gitlink",
@@ -6531,6 +6546,21 @@
           "spec": "docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md",
           "validation": null,
           "review": "docs/ai/reviews/review-aai-authored-commits-no-notes-20261209T023936Z.md"
+        },
+        {
+          "ref": "azure-release-merge-subject",
+          "title": "Release notes audit misses Azure Repos merge-commit PR numbers and has no first-release baseline",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0141-azure-release-merge-subject.md",
+          "closed_on": "2026-12-09",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0351-spec-azure-release-merge-subject.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-azure-release-merge-subject-20261209T105244Z.md"
         },
         {
           "ref": "detached-proof-uninitialized-gitlink",

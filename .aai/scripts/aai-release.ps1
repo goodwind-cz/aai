@@ -1,6 +1,6 @@
 #!/usr/bin/env pwsh
 # AAI release-cut launcher for /aai-release (PowerShell); the whole command, the flag grammar included, lives in aai-release.mjs (RFC-0017 phase 5).
-# Usage (run from anywhere inside the target repo): ./.aai/scripts/aai-release.ps1 [-Version <v>] [-DryRun] [-Confirm] [-NoRemote] [-h] (the --long flags work too)
+# Usage (run from anywhere inside the target repo): ./.aai/scripts/aai-release.ps1 [-Version <v>] [-DryRun] [-Confirm] [-NoRemote] [-Since <ref>] [-h] (the --long flags work too)
 # Flags, environment variables and exit codes: see .aai/SKILL_RELEASE.prompt.md (run with -h for the usage).
 # A -Flag: stays a token of its own (Windows PowerShell 5.1 under -File and a session hand the colon value over as the next token, which the module binds); a bool after a flag without the colon is pwsh -File's -Switch:value.
 # No ErrorActionPreference and no stderr redirect here: a refusal of the module keeps its exit code under Windows PowerShell 5.1.
