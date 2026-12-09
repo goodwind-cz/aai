@@ -219,7 +219,7 @@ pairs:
   - capability: release-promote-target
     status: done
   - capability: shared-worktree-moves-another-agents-head
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

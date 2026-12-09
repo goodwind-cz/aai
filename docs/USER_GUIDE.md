@@ -2879,6 +2879,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Follow-up registry on the decision ledger
+
+Deferred work used to disappear. When a review found something real but the ride did not fix it, the deferral was written as free prose inside a decision entry — 14 such clauses had accumulated against exactly one typed entry, and nothing in the toolchain could list any of them. One lesson recorded that way was repeated verbatim as a defect one ride later.
+
+[Product doc](product/aai-decisions.md) · [Spec](specs/SPEC-0129-spec-followup-registry.md)
+
 ### Local project control dashboard
 
 The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
@@ -3094,12 +3100,6 @@ The factory records what each run cost and under which instructions it ran, surf
 Three things now hold on every ride, and each of them is measured rather than promised.
 
 [Product doc](product/ride-completion.md) · [Spec](specs/SPEC-0172-spec-simple-and-friendly-to-use.md)
-
-### Follow-up registry on the decision ledger
-
-Deferred work used to disappear. When a review found something real but the ride did not fix it, the deferral was written as free prose inside a decision entry — 14 such clauses had accumulated against exactly one typed entry, and nothing in the toolchain could list any of them. One lesson recorded that way was repeated verbatim as a defect one ride later.
-
-[Product doc](product/aai-decisions.md) · [Spec](specs/SPEC-0129-spec-followup-registry.md)
 
 ### Stale-checkout warning before intake
 

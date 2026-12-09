@@ -1,9 +1,9 @@
 ---
 id: spec-shared-worktree-moves-another-agents-head
 type: spec
-number: null
-status: implementing
-frozen_sha256: e603f5afff1361642651bb05e9b1cce9cb19d0d1bb1a33ecee1564c2d2a46697
+number: 354
+status: done
+frozen_sha256: 6a40e31d7d03f698bd0793cba48cdfbc84743e701071aa9abc22759aa99906b1
 ceremony_level: 2
 links:
   requirement: shared-worktree-moves-another-agents-head
@@ -33,7 +33,7 @@ SPEC-FROZEN: true
 - Worktree rationale: The current checkout is on `main` and contains concurrent edits. Isolate implementation on the dedicated work-item branch when write access and worktree approval are available. The branch-switch probes run in disposable fixture repositories.
 - User decision: undecided
 - Base ref: main
-- Inline review scope: `.aai/SKILL_PR.prompt.md`, `.aai/scripts/branch-guard.mjs`, `.aai/scripts/follow-ups.mjs`, `tests/skills/test-aai-branch-guard.sh`, `tests/skills/test-aai-follow-ups.sh`, `tests/skills/lib/prompt-diet-ledger.sh`, `tests/skills/test-aai-prompt-diet.sh`, `docs/ai/decisions.jsonl` (this correction append), `docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md` (lifecycle), `docs/specs/SPEC-DRAFT-spec-shared-worktree-moves-another-agents-head.md`, and `CHANGELOG.md` (release notes companion).
+- Inline review scope: `.aai/SKILL_PR.prompt.md`, `.aai/scripts/branch-guard.mjs`, `.aai/scripts/follow-ups.mjs`, `tests/skills/test-aai-branch-guard.sh`, `tests/skills/test-aai-follow-ups.sh`, `tests/skills/lib/prompt-diet-ledger.sh`, `tests/skills/test-aai-prompt-diet.sh`, `docs/ai/decisions.jsonl` (this correction append), `docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md` (lifecycle), `docs/specs/SPEC-0354-spec-shared-worktree-moves-another-agents-head.md`, and `CHANGELOG.md` (release notes companion).
 - Code review: required against `origin/main` over the explicit scope above and any mechanically generated lifecycle companions disclosed by the PR ceremony.
 
 This Planning session can write workspace documents and disposable fixtures. The project's `.git` is read-only and host approval is unavailable. Actual checkout or worktree creation, independent detached proof when required, staging, commits, and publication depend on genuinely authorized infrastructure. Planning may freeze here. Preparation, Validation, and PR delivery each report any infrastructure gate they reach. The owner's merge authority is browser-only.
