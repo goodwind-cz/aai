@@ -63,6 +63,9 @@
     ['Pokyn k merge byl odeslán, ale GitHub zatím nepotvrdil jeho výsledek. Načti stav PR.', 'The merge was requested. Refresh the PR status to check the GitHub result.'],
     ['GitHub po odeslání hlásí jiný commit PR. Merge původního commitu nelze potvrdit.', 'GitHub returned a different head after the merge request. The original head cannot be verified.'],
     ['GitHub nevrátil ověřitelný commit po merge. Načti znovu stav PR.', 'GitHub did not return a verifiable merge commit. Refresh the PR status.'],
+    ['Neplatná žádost o ukončení běhu.', 'Invalid request to end the run.'],
+    ['Běh byl zrušen operátorem.', 'The run was cancelled by the operator.'],
+    ['Běh byl předán jinam.', 'The run was handed over elsewhere.'],
   ]);
   const diagnosticPrefixes = new Map([
     ['Nelze přečíst stav PR', 'Could not load PR status'],

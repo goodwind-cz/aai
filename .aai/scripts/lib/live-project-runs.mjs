@@ -21,6 +21,12 @@ export const CLAUDE_ALLOWED_TOOLS = Object.freeze([
 export const CLAUDE_DISALLOWED_TOOLS = 'Bash(gh pr merge *)';
 const MAX_DENIALS = 20;
 const MAX_DENIAL_COMMAND = 200;
+const MAX_PROGRESS_TEXT = 500;
+const MAX_PROGRESS_ROWS = 200;
+const CANCELLABLE_RUN = ['starting', 'intake', 'running', 'finishing', 'resuming', 'waiting', 'paused', 'interrupted', 'blocked', 'error'];
+const END_REASONS = Object.freeze({ cancel: ['cancelled', 'Běh byl zrušen operátorem.'], handover: ['handed-over', 'Běh byl předán jinam.'] });
+// Runs the operator ended or moved elsewhere: nothing waits on them any more.
+export const ENDED_RUN_STATES = Object.freeze(['cancelled', 'handed-over', 'moved']);
 export const DENIAL_ERROR_PREFIX = 'Hostitel agentovi odepřel příkazy';
 export const WORKTREE_ERROR_PREFIX = 'Příprava pracovní kopie selhala';
 const FOCUS_TYPE = { change: 'intake_change', issue: 'intake_issue', requirement: 'intake_prd', research: 'intake_research',
@@ -82,6 +88,9 @@ function withRuns(root, write, use) {
       if (!columns.has('resumed_answer')) db.exec('ALTER TABLE runs ADD COLUMN resumed_answer TEXT');
       if (!columns.has('denials')) db.exec('ALTER TABLE runs ADD COLUMN denials TEXT');
       if (!columns.has('worktree')) db.exec('ALTER TABLE runs ADD COLUMN worktree TEXT');
+      db.exec(`CREATE TABLE IF NOT EXISTS progress (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL, ts TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL
+      )`);
       db.exec('COMMIT');
     }
     return use(db);
@@ -90,6 +99,39 @@ function withRuns(root, write, use) {
 
 function change(root, sql, ...args) {
   return withRuns(root, true, db => Number(db.prepare(sql).run(...args).changes));
+}
+
+// A running job writes only while its row is still owned by this server process.
+// Cancel and hand-over clear the owner, so a late write by the aborted job changes nothing.
+function own(root, sql, ...args) {
+  return change(root, `${sql} AND owner = ?`, ...args, process.pid);
+}
+
+function recordProgress(root, ref, kind, text) {
+  const clipped = String(text ?? '').slice(0, MAX_PROGRESS_TEXT);
+  try {
+    withRuns(root, true, db => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const added = db.prepare(`INSERT INTO progress (ref, ts, kind, text)
+          SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM runs WHERE ref = ? AND owner = ?)`)
+          .run(ref, new Date().toISOString(), kind, clipped, ref, process.pid);
+        if (Number(added.changes) > 0) {
+          db.prepare('DELETE FROM progress WHERE ref = ? AND id NOT IN (SELECT id FROM progress WHERE ref = ? ORDER BY id DESC LIMIT ?)')
+            .run(ref, ref, MAX_PROGRESS_ROWS);
+        }
+      } finally { db.exec('COMMIT'); }
+    });
+  } catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
+}
+
+export function readProgress(root, ref) {
+  try {
+    return withRuns(root, false, db => db?.prepare('SELECT ts, kind, text FROM progress WHERE ref = ? ORDER BY id ASC').all(ref) ?? []);
+  } catch (error) {
+    if (/no such table/i.test(error.message)) return [];
+    throw error;
+  }
 }
 
 function processAlive(pid) {
@@ -135,8 +177,11 @@ export function projectRunSpec(root, ref) {
 export function assignDraft(root, ref, agent) {
   const draft = lookupIntake(root, ref);
   launcher(agent, 'intake');
+  // A cancelled or handed-over run returns to a clean assigned row so the task can start again.
   return change(root, `INSERT INTO runs (ref, agent, state) VALUES (?, ?, 'assigned')
-    ON CONFLICT(ref) DO UPDATE SET agent = excluded.agent WHERE state = 'assigned'`, draft.ref, agent) > 0;
+    ON CONFLICT(ref) DO UPDATE SET agent = excluded.agent, state = 'assigned', owner = NULL, session = NULL, decision = NULL,
+      result = NULL, error = NULL, pr = NULL, completed_at = NULL, denials = NULL, resumed_answer = NULL
+    WHERE state IN ('assigned', 'cancelled', 'handed-over')`, draft.ref, agent) > 0;
 }
 
 async function consume(children, root, command, args, input, onEvent, timeout, controller) {
@@ -148,6 +193,7 @@ async function consume(children, root, command, args, input, onEvent, timeout, c
   children.add(child);
   const interrupt = () => child.kill('SIGTERM');
   controller?.signal.addEventListener('abort', interrupt, { once: true });
+  if (controller?.signal.aborted) interrupt();
   const closed = new Promise(resolve => {
     child.once('error', error => resolve({ error }));
     child.once('close', (code, signal) => resolve({ code, signal }));
@@ -170,7 +216,7 @@ async function consume(children, root, command, args, input, onEvent, timeout, c
   }
 }
 
-async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake', edit = false, onSession = () => {}, controller } = {}) {
+async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake', edit = false, onSession = () => {}, onProgress = () => {}, controller } = {}) {
   let session;
   let text;
   let failed = false;
@@ -179,7 +225,10 @@ async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake
     const key = id ?? JSON.stringify([tool, command]);
     const known = denied.get(key);
     if (known) { if (!known.command && command) known.command = command; return; }
-    if (denied.size < MAX_DENIALS) denied.set(key, { tool, command });
+    if (denied.size < MAX_DENIALS) {
+      denied.set(key, { tool, command });
+      onProgress('denial', `${tool} ${command}`.trim());
+    }
   };
   const codex = agent === 'codex';
   const { executable, prefix } = launcher(agent, mode);
@@ -201,9 +250,25 @@ async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake
   await consume(children, root, executable, [...prefix, ...args], prompt, event => {
     if (codex) {
       if (event.type === 'thread.started') setSession(event.thread_id);
-      if (event.type === 'item.completed' && event.item?.type === 'agent_message') text = event.item.text;
-      if (event.type === 'turn.failed') failed = true;
+      const item = event.item;
+      if (event.type === 'item.started' && item && !['agent_message', 'reasoning'].includes(item.type)) {
+        onProgress('tool', String(item.command ?? (item.tool ? `${item.server ?? ''}/${item.tool}` : item.type)));
+      }
+      if (event.type === 'item.completed' && item?.type === 'agent_message') {
+        text = item.text;
+        onProgress('message', String(item.text ?? ''));
+      }
+      if (event.type === 'turn.completed') onProgress('result', text ?? '');
+      if (event.type === 'turn.failed') { failed = true; onProgress('result', 'turn.failed'); }
     } else if (event.type === 'system' && event.subtype === 'init') setSession(event.session_id);
+    else if (event.type === 'assistant' && Array.isArray(event.message?.content)) {
+      for (const block of event.message.content) {
+        if (block?.type === 'tool_use') {
+          const input = block.input ?? {};
+          onProgress('tool', `${block.name}: ${input.command ?? input.file_path ?? input.path ?? input.pattern ?? input.description ?? ''}`);
+        } else if (block?.type === 'text') onProgress('message', String(block.text ?? ''));
+      }
+    }
     else if (event.type === 'system' && event.subtype === 'permission_denied') {
       noteDenial(event.tool_use_id, String(event.tool_name ?? ''), String(event.tool_input?.command ?? ''));
     }
@@ -214,6 +279,7 @@ async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake
         noteDenial(item?.tool_use_id, String(item?.tool_name ?? ''), String(item?.tool_input?.command ?? ''));
       }
       failed = event.is_error !== false;
+      onProgress('result', String(event.result ?? ''));
     }
   }, autonomous ? MAX_SHIP_MS : MAX_TURN_MS, controller);
   if (failed || !/^[a-f0-9-]{36}$/i.test(session ?? '') || !text?.trim() || (resume && resume !== session)) {
@@ -254,7 +320,7 @@ async function executeDraft(root, draft, agent, children, controller) {
     if (!profile && !['OTHER', 'UNSUPPORTED'].includes(first.text)) throw new Error('Agent neurčil druh příjmu.');
     return executeWorkflow(root, draft, agent, 'intake', children, controller, first.session);
   }
-  change(root, "UPDATE runs SET session = ?, state = 'intake' WHERE ref = ?", first.session, draft.ref);
+  own(root, "UPDATE runs SET session = ?, state = 'intake' WHERE ref = ?", first.session, draft.ref);
 
   let receipt;
   const expectedSpec = intakeBinding(draft.path, profile, root).spec;
@@ -265,20 +331,20 @@ async function executeDraft(root, draft, agent, children, controller) {
         throw new Error('Výsledek příjmu patří jiné úloze.');
       }
       if (event.waiting) {
-        change(root, "UPDATE runs SET state = 'waiting', question = ? WHERE ref = ?", event.question, draft.ref);
+        own(root, "UPDATE runs SET state = 'waiting', question = ? WHERE ref = ?", event.question, draft.ref);
       } else receipt = event;
     }, null, controller);
   if (!receipt || receipt.next !== 'planning' || receipt.effects !== 1) {
     throw new Error('AAI nepotvrdilo uložení pravidla.');
   }
-  change(root, "UPDATE runs SET state = 'finishing', question = ?, choice = ?, spec = ? WHERE ref = ?",
+  own(root, "UPDATE runs SET state = 'finishing', question = ?, choice = ?, spec = ? WHERE ref = ?",
     receipt.question, receipt.choice, receipt.spec, draft.ref);
   const last = await agentTurn(children, root, agent,
     'The existing AAI resolver finished this intake and verified a single saved specification rule. ' +
     'Do not edit files or call tools. Summarize the confirmed result briefly in Czech. ' +
     'Use these facts, without claiming that the feature has been implemented: ' +
     JSON.stringify({ ref: receipt.ref, choice: receipt.choice, via: receipt.via, spec: receipt.spec }), first.session, { controller });
-  change(root, "UPDATE runs SET state = 'done', owner = NULL, result = ?, completed_at = ? WHERE ref = ?", last.text.slice(0, 2_000), new Date().toISOString(), draft.ref);
+  own(root, "UPDATE runs SET state = 'done', owner = NULL, result = ?, completed_at = ? WHERE ref = ?", last.text.slice(0, 2_000), new Date().toISOString(), draft.ref);
   return 'done';
 }
 
@@ -416,7 +482,8 @@ async function executeWorkflow(root, draft, agent, mode, children, controller, r
     'When you park a question in the canonical AAI state, ensure a HITL token is present and include one line AAI_OPTIONS followed by a JSON array with up to three label, detail, and recommended properties when meaningful options are available.',
   ].filter(Boolean).join('\n');
   const result = await agentTurn(children, root, agent, direction, resume, {
-    mode, edit: true, controller, onSession: value => change(root, 'UPDATE runs SET session = ? WHERE ref = ?', value, draft.ref),
+    mode, edit: true, controller, onSession: value => own(root, 'UPDATE runs SET session = ? WHERE ref = ?', value, draft.ref),
+    onProgress: (kind, text) => recordProgress(root, draft.ref, kind, text),
   });
   const waiting = activeWaiting(root, draft.ref);
   const prUrl = mode === 'ship' && result.text.match(/https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/);
@@ -426,7 +493,7 @@ async function executeWorkflow(root, draft, agent, mode, children, controller, r
   const denied = result.denials.length > 0;
   const error = state === 'blocked' && denied
     ? `${DENIAL_ERROR_PREFIX} (${result.denials.length}): ${result.denials[0].command || result.denials[0].tool}`.slice(0, 500) : null;
-  change(root, 'UPDATE runs SET state = ?, owner = NULL, result = ?, pr = ?, decision = ?, completed_at = ?, denials = ?, error = ? WHERE ref = ?',
+  own(root, 'UPDATE runs SET state = ?, owner = NULL, result = ?, pr = ?, decision = ?, completed_at = ?, denials = ?, error = ? WHERE ref = ?',
     state, result.text.split('\n').filter(line => !line.startsWith('AAI_OPTIONS ')).join('\n').slice(0, 6_000),
     pr, choices ? JSON.stringify(choices) : null, state === 'done' ? new Date().toISOString() : null,
     denied ? JSON.stringify(result.denials) : null, error, draft.ref);
@@ -488,6 +555,16 @@ export function pauseDraft(root, ref) {
   if (!current?.session || current.mode !== 'ship' || !controller || controller.signal.aborted) return false;
   controller.abort();
   return true;
+}
+
+// Ends a run for good: the row is released first, so the aborted job's late writes find no owner.
+export function cancelDraft(root, ref, reason) {
+  const ending = END_REASONS[reason];
+  if (!ending) return false;
+  const ended = change(root, `UPDATE runs SET state = ?, owner = NULL, decision = NULL, error = NULL, result = ?, completed_at = ?
+    WHERE ref = ? AND state IN (${CANCELLABLE_RUN.map(() => '?').join(', ')})`, ending[0], ending[1], new Date().toISOString(), ref, ...CANCELLABLE_RUN) > 0;
+  if (ended) liveRuns.get(runKey(root, ref))?.abort();
+  return ended;
 }
 
 export function resumeDraft(root, ref, children, { answerId, onPark } = {}) {

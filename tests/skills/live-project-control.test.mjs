@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, relative } from 'node:path';
@@ -960,6 +961,23 @@ else if (prompt.includes('deny-ship')) {
     { tool_name: 'Bash', tool_use_id: 'tool-1', tool_input: { command: long } },
     { tool_name: 'Bash', tool_use_id: 'tool-2', tool_input: { command: 'cat secret' } },
   ] });
+} else if (prompt.includes('late-pr')) {
+  fs.writeFileSync('stub.pid', String(process.pid));
+  process.on('SIGTERM', () => {
+    const line = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, session_id: session, result: 'https://github.com/acme/project/pull/77' });
+    process.stdout.write(line + '\\n', () => process.exit(0));
+  });
+  setInterval(() => {}, 1000);
+  setTimeout(() => process.exit(0), 40000);
+} else if (prompt.includes('stub-hold')) {
+  setInterval(() => {}, 1000);
+  setTimeout(() => process.exit(0), 40000);
+} else if (prompt.includes('flood-ship')) {
+  for (let i = 0; i < 260; i++) emit({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't' + i, name: 'Bash', input: { command: 'echo ' + i + ' ' + 'y'.repeat(600) } }] } });
+  emit({ type: 'assistant', message: { content: [{ type: 'text', text: 'Working through it.' }] } });
+  emit({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't259', content: 'SECRET-OUTPUT' }] } });
+  emit({ type: 'system', subtype: 'permission_denied', tool_name: 'Bash', tool_use_id: 't260' });
+  done('Stopped without a pull request.');
 } else if (prompt.includes('quiet-ship')) done('Nothing more to do.');
 else if (prompt.includes('.aai/SKILL_SHIP.prompt.md')) done('https://github.com/acme/project/pull/51');
 else done('Příjem úlohy dokončen.');
@@ -1171,4 +1189,130 @@ test('TEST-6444: a ride already in the origin STATE is handed to the worktree in
   check(wt);
   const originText = await readFile(join(f.checkout, 'docs/ai/STATE.yaml'), 'utf8');
   assert.doesNotMatch(originText, /ref_id: mid-ride/, 'the origin STATE no longer carries the ride');
+});
+
+const gone = pid => {
+  try { process.kill(pid, 0); return false; } catch (error) { return error.code === 'ESRCH'; }
+};
+
+test('TEST-6445: cancel and hand-over end a run, kill its agent, and a late PR result cannot revive it', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await Promise.all([intake(f.checkout, 'late-pr'), intake(f.checkout, 'cancel-done')]);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === 'late-pr').worktree;
+  for (const ref of ['late-pr', 'cancel-done']) assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'cancel-done', mode: 'ship' })).status, 202);
+  const doneTree = treeId(await waitFor(get, data => taskIn(data, 'cancel-done')?.run?.state === 'pull-request', 'finished ship'), 'cancel-done');
+  const finished = taskIn(await get(), 'cancel-done').run;
+  assert.equal((await post('/project/cancel', { worktree: doneTree, ref: 'cancel-done', reason: 'cancel' })).status, 409);
+  assert.deepEqual(taskIn(await get(), 'cancel-done').run, finished);
+
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'late-pr', mode: 'ship' })).status, 202);
+  const tree = treeId(await waitFor(get, data => taskIn(data, 'late-pr')?.run?.session, 'live run has a session'), 'late-pr');
+  const wt = dedicated(f.checkout, 'late-pr');
+  assert.ok((await turnLog(wt)).length > 0, 'the stub agent ran');
+  const pid = Number(await waitFor(() => readFile(join(wt, 'stub.pid'), 'utf8').catch(() => ''), value => value, 'stub pid'));
+  const live = taskIn(await get(), 'late-pr').run;
+  assert.ok(live.owner);
+  for (const bad of [{ reason: 'abort' }, { reason: 'cancel', extra: 1 }, {}, { reason: 7 }]) {
+    assert.equal((await post('/project/cancel', { worktree: tree, ref: 'late-pr', ...bad })).status, 400, JSON.stringify(bad));
+  }
+  assert.deepEqual(taskIn(await get(), 'late-pr').run, live, 'refusals leave the row unchanged');
+  assert.equal(gone(pid), false);
+
+  assert.equal((await post('/project/cancel', { worktree: tree, ref: 'late-pr', reason: 'cancel' })).status, 202);
+  const ended = taskIn(await get(), 'late-pr').run;
+  assert.equal(ended.state, 'cancelled');
+  assert.equal(ended.owner, null);
+  assert.equal(ended.decision, null);
+  assert.ok(Date.parse(ended.completed_at) > 0);
+  assert.match(ended.result, /zrušen/);
+  await waitFor(() => gone(pid), value => value, 'the agent child is terminated');
+  await delay(1_200);
+  const later = taskIn(await get(), 'late-pr').run;
+  assert.equal(later.state, 'cancelled', 'a late PR result leaves the row cancelled');
+  assert.equal(later.pr, null);
+  assert.equal(later.owner, null);
+  assert.equal((await post('/project/cancel', { worktree: tree, ref: 'late-pr', reason: 'handover' })).status, 409);
+});
+
+test('TEST-6446: a handed-over run drops its parked decision, refuses an answer, and can be assigned and started again', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await intake(f.checkout, 'stub-hold-park');
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const ref = 'stub-hold-park';
+  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+  const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.session, 'live run has a session'), ref);
+  const wt = dedicated(f.checkout, ref);
+  const turns = (await turnLog(wt)).length;
+  assert.ok(turns > 0, 'the stub agent ran');
+  stateItem(wt, ref, 'planning', 'in_progress');
+  state(wt, 'set-human-input', '--required', 'true', '--question', 'Which way?', '--reason', '[HITL-7] Handed over park');
+  const parked = await waitFor(get, data => data.decisions.find(item => item.token === 'HITL-7'), 'parked decision');
+  assert.equal(taskIn(parked, ref).status, 'waiting');
+
+  assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'handover' })).status, 202);
+  const view = await get();
+  assert.equal(taskIn(view, ref).run.state, 'handed-over');
+  assert.equal(view.decisions.find(item => item.token === 'HITL-7'), undefined);
+  assert.ok(!['waiting', 'running', 'blocked'].includes(taskIn(view, ref).status), taskIn(view, ref).status);
+  assert.equal((await post('/project/decisions/HITL-7', { worktree: tree, choice: 'Go ahead' })).status, 409);
+  await delay(600);
+  assert.equal((await turnLog(wt)).length, turns, 'no agent turn started');
+  await assert.rejects(readFile(join(wt, 'docs/ai/hitl-answers.jsonl')), { code: 'ENOENT' });
+
+  assert.equal((await post('/project/assign', { worktree: tree, ref, agent: 'claude' })).status, 202);
+  const reset = taskIn(await get(), ref).run;
+  assert.equal(reset.state, 'assigned');
+  for (const column of ['session', 'decision', 'result', 'error', 'pr', 'completed_at', 'owner']) assert.equal(reset[column] ?? null, null, column);
+  assert.equal((await post('/project/start', { worktree: tree, ref, mode: 'ship' })).status, 202);
+  await waitFor(() => turnLog(wt), rows => rows.length === turns + 1, 'second turn starts');
+  assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
+});
+
+test('TEST-6449: progress keeps a bounded, output-free record and serves it only to the local panel', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await intake(f.checkout, 'flood-ship');
+  const { get, post, origin } = await server(f, bin, { restrictPath: true });
+  const ref = 'flood-ship';
+  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+  const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.state === 'blocked', 'flood run ends'), ref);
+  assert.ok((await turnLog(dedicated(f.checkout, ref))).length > 0, 'the stub agent ran');
+  const route = `/project/progress/${tree}/${ref}`;
+  const rows = (await get(route)).rows;
+  assert.equal(rows.length, 200);
+  assert.deepEqual(rows.at(-1).kind, 'result');
+  assert.equal(rows.at(-2).kind, 'denial');
+  assert.equal(rows.at(-3).kind, 'message');
+  assert.equal(rows[0].kind, 'tool');
+  assert.ok(rows[0].text.startsWith('Bash: echo 63 '), rows[0].text.slice(0, 30));
+  assert.ok(rows.every(row => row.text.length <= 500 && Date.parse(row.ts) > 0));
+  assert.ok(rows.every((row, i) => i === 0 || rows[i - 1].ts <= row.ts));
+  assert.ok(!JSON.stringify(rows).includes('SECRET-OUTPUT'));
+  const dbText = await readFile(join(dedicated(f.checkout, ref), 'docs/ai/live/project-runs/decisions.sqlite'));
+  assert.ok(!dbText.includes('SECRET-OUTPUT'));
+
+  assert.equal((await fetch(origin + route)).status, 403);
+  const forged = await new Promise((resolve, reject) => {
+    const url = new URL(origin + route);
+    const req = httpRequest({ host: '127.0.0.1', port: url.port, path: route, headers: { host: 'evil.example:' + url.port, 'x-aai-live-token': 'x' } }, res => { res.resume(); resolve(res.statusCode); });
+    req.on('error', reject);
+    req.end();
+  });
+  assert.equal(forged, 403);
+
+  assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
+  assert.equal(taskIn(await get(), ref).run.state, 'cancelled');
+  assert.equal((await get(route)).rows.length, 200, 'rows survive a cancel');
+  assert.equal((await get(`/project/progress/${tree}/unknown-ref`)).rows.length, 0);
 });
