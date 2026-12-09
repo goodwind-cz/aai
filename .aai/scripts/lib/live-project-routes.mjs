@@ -2,7 +2,7 @@ import { appendFileSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerDashboardIntake, dashboardIntakeCards } from './csv-broker.mjs';
 import { sanitizeBody } from '../hitl-channel.mjs';
-import { assignDraft, cancelDraft, ENDED_RUN_STATES, pauseDraft, prepareProjectDraft, projectAgents, projectRuns, projectRunSpec, readProgress, readProjectRuns, resumeDraft, startDraft } from './live-project-runs.mjs';
+import { assignDraft, cancelDraft, ENDED_RUN_STATES, pauseDraft, prepareProjectDraft, projectAgents, projectRuns, projectRunSpec, readProgress, readProjectRuns, resumeDraft, setServingPort, startDraft } from './live-project-runs.mjs';
 import { createProjectDraft, discoverProjectWorktrees, projectInventory, projectTaskDetail, projectTaskEvidence } from './live-project-inventory.mjs';
 import { mergeProjectPr, readProjectPr } from './live-project-platform.mjs';
 import { discoverProjectUpdate } from './live-project-update.mjs';
@@ -59,6 +59,7 @@ function appendProjectAnswer(root, waiting, answer) {
 }
 
 export function projectRoutes({ root, port, capability, children, getWaiting }) {
+  setServingPort(port);
   const remotePrs = new Map();
   const mergeInProgress = new Set();
   const keyOf = (worktree, ref) => JSON.stringify([worktree, ref]);
@@ -224,7 +225,7 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       else return send(404, { error: 'Neznámá akce.' });
       return accepted ? send(202, { accepted }) : send(409, { error: 'Stav úlohy už tuto akci neumožňuje.' });
     } catch (error) {
-      send(400, { error: error.message });
+      send(error.status === 409 ? 409 : 400, { error: error.message });
     }
   };
 }

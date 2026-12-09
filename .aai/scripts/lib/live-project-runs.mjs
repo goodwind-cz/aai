@@ -95,6 +95,7 @@ function withRuns(root, write, use) {
       if (!columns.has('denials')) db.exec('ALTER TABLE runs ADD COLUMN denials TEXT');
       if (!columns.has('worktree')) db.exec('ALTER TABLE runs ADD COLUMN worktree TEXT');
       if (!columns.has('run_id')) db.exec('ALTER TABLE runs ADD COLUMN run_id TEXT');
+      if (!columns.has('port')) db.exec('ALTER TABLE runs ADD COLUMN port INTEGER');
       db.exec(`CREATE TABLE IF NOT EXISTS progress (
         id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL, ts TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL
       )`);
@@ -141,6 +142,12 @@ export function readProgress(root, ref) {
     throw error;
   }
 }
+
+// The port this server answers on; recorded with every claim so another server can name the owner.
+let servingPort = null;
+export function setServingPort(port) { servingPort = Number.isInteger(port) ? port : null; }
+
+export const FOREIGN_OWNER_ERROR_PREFIX = 'Běh vlastní jiný server Live';
 
 function processAlive(pid) {
   if (!pid) return false;
@@ -192,12 +199,32 @@ export function assignDraft(root, ref, agent) {
     WHERE state IN ('assigned', 'cancelled', 'handed-over')`, draft.ref, agent) > 0;
 }
 
-// SIGTERM first; an agent that ignores it is killed once the grace period passes.
+// On POSIX the agent leads its own process group, so a signal reaches whatever it spawned too;
+// Windows has no groups and keeps signalling the direct child.
+const GROUPS = process.platform !== 'win32';
+
+export function signalAgent(child, signal) {
+  if (GROUPS && child.pid) {
+    try { process.kill(-child.pid, signal); return; }
+    catch { /* Not a group leader (or already gone): fall back to the direct child. */ }
+  }
+  child.kill(signal);
+}
+
+function groupAlive(child) {
+  if (!GROUPS || !child.pid) return false;
+  try { process.kill(-child.pid, 0); return true; }
+  catch (error) { return error.code === 'EPERM'; }
+}
+
+// SIGTERM first; an agent (or anything it left behind) that ignores it is killed once the grace period passes.
 function terminate(child) {
-  child.kill('SIGTERM');
-  const force = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); }, KILL_GRACE_MS);
+  signalAgent(child, 'SIGTERM');
+  const force = setTimeout(() => {
+    if (GROUPS ? groupAlive(child) : child.exitCode === null && child.signalCode === null) signalAgent(child, 'SIGKILL');
+  }, KILL_GRACE_MS);
   force.unref();
-  child.once('close', () => clearTimeout(force));
+  child.once('close', () => { if (!groupAlive(child)) clearTimeout(force); });
 }
 
 async function consume(children, root, command, args, input, onEvent, timeout, controller) {
@@ -205,7 +232,7 @@ async function consume(children, root, command, args, input, onEvent, timeout, c
   delete env.CLAUDECODE;
   delete env.CLAUDE_CODE_ENTRYPOINT;
   delete env.CODEX_THREAD_ID;
-  const child = spawn(command, args, { cwd: root, env, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = spawn(command, args, { cwd: root, env, windowsHide: true, detached: GROUPS, stdio: ['pipe', 'pipe', 'ignore'] });
   children.add(child);
   const interrupt = () => terminate(child);
   controller?.signal.addEventListener('abort', interrupt, { once: true });
@@ -528,8 +555,8 @@ function claim(root, ref, mode, allowed, agent, answerId = null) {
       const others = db.prepare('SELECT owner FROM runs WHERE ref <> ? AND owner IS NOT NULL').all(ref);
       if (others.some(row => processAlive(row.owner))) throw new Error('V tomto checkoutu už běží jiná úloha.');
       const runId = randomUUID();
-      db.prepare("UPDATE runs SET state = 'starting', owner = ?, run_id = ?, mode = ?, error = NULL, decision = NULL, completed_at = NULL, resumed_answer = COALESCE(?, resumed_answer) WHERE ref = ?")
-        .run(process.pid, runId, mode, answerId, ref);
+      db.prepare("UPDATE runs SET state = 'starting', owner = ?, run_id = ?, mode = ?, error = NULL, decision = NULL, completed_at = NULL, resumed_answer = COALESCE(?, resumed_answer), port = ? WHERE ref = ?")
+        .run(process.pid, runId, mode, answerId, servingPort, ref);
       return runId;
     } finally { db.exec('COMMIT'); }
   });
@@ -582,8 +609,20 @@ export function pauseDraft(root, ref) {
 export function cancelDraft(root, ref, reason) {
   const ending = END_REASONS[reason];
   if (!ending) return false;
-  const ended = change(root, `UPDATE runs SET state = ?, owner = NULL, decision = NULL, error = NULL, result = ?, completed_at = ?
-    WHERE ref = ? AND state IN (${CANCELLABLE_RUN.map(() => '?').join(', ')})`, ending[0], ending[1], new Date().toISOString(), ref, ...CANCELLABLE_RUN) > 0;
+  const ended = withRuns(root, true, db => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const current = db.prepare('SELECT state, owner, port FROM runs WHERE ref = ?').get(ref);
+      if (!current || !CANCELLABLE_RUN.includes(current.state)) return false;
+      // Only the server holding the agent can stop it: refuse rather than mark a still-running agent cancelled.
+      if (current.owner && current.owner !== process.pid && processAlive(current.owner)) {
+        throw Object.assign(new Error(`${FOREIGN_OWNER_ERROR_PREFIX}: port ${current.port ?? '?'}, pid ${current.owner}.`), { status: 409 });
+      }
+      db.prepare('UPDATE runs SET state = ?, owner = NULL, decision = NULL, error = NULL, result = ?, completed_at = ? WHERE ref = ?')
+        .run(ending[0], ending[1], new Date().toISOString(), ref);
+      return true;
+    } finally { db.exec('COMMIT'); }
+  });
   if (ended) liveRuns.get(runKey(root, ref))?.abort();
   return ended;
 }

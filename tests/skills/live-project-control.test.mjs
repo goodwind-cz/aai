@@ -979,6 +979,12 @@ else if (prompt.includes('deny-ship')) {
   } else fs.writeFileSync('second.pid', String(process.pid));
   setInterval(() => {}, 1000);
   setTimeout(() => process.exit(0), 40000);
+} else if (prompt.includes('group-grandchild')) {
+  const kid = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  fs.writeFileSync('grandchild.pid', String(kid.pid));
+  fs.writeFileSync('stub.pid', String(process.pid));
+  setInterval(() => {}, 1000);
+  setTimeout(() => process.exit(0), 40000);
 } else if (prompt.includes('stubborn-term')) {
   fs.writeFileSync('stubborn.pid', String(process.pid));
   process.on('SIGTERM', () => {});
@@ -1287,6 +1293,67 @@ test('TEST-6445: cancel and hand-over end a run, kill its agent, and a late PR r
   assert.equal((await post('/project/cancel', { worktree: tree, ref: 'late-pr', reason: 'handover' })).status, 409);
 });
 
+test('TEST-6465: a second Live server refuses to cancel a run another live server owns; a dead owner stays cancellable', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const ref = 'late-pr';
+  await intake(f.checkout, ref);
+  const a = await server(f, bin, { restrictPath: true });
+  const b = await server(f, bin, { restrictPath: true });
+  const primary = (await a.get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await a.post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await a.post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+  const tree = treeId(await waitFor(a.get, data => taskIn(data, ref)?.run?.session, 'live run has a session'), ref);
+  const wt = dedicated(f.checkout, ref);
+  const pid = Number(await waitFor(() => readFile(join(wt, 'stub.pid'), 'utf8').catch(() => ''), value => value, 'stub pid'));
+  const before = taskIn(await b.get(), ref).run;
+  assert.equal(before.owner, a.child.pid);
+  const viaB = await b.post('/project/cancel', { worktree: tree, ref, reason: 'cancel' });
+  assert.equal(viaB.status, 409);
+  const message = (await viaB.json()).error;
+  assert.match(message, new RegExp(`^Běh vlastní jiný server Live: port ${new URL(a.origin).port}, pid ${a.child.pid}\\.$`));
+  assert.deepEqual(taskIn(await b.get(), ref).run, before, 'the refused cancel leaves the row unchanged');
+  await delay(2_500);
+  assert.equal(gone(pid), false, 'the owner agent keeps running');
+  assert.equal((await a.post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
+  assert.equal(taskIn(await b.get(), ref).run.state, 'cancelled');
+  await waitFor(() => gone(pid), value => value, 'the owner cancel terminates the agent', 5_000);
+
+  // A row whose owner process is dead (or absent) is cancellable from any server.
+  const corpse = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+  await new Promise(resolve => corpse.on('close', resolve));
+  const runs = join(wt, 'docs/ai/live/project-runs/decisions.sqlite');
+  for (const [owner, label] of [[corpse.pid, 'dead owner'], [null, 'no owner']]) {
+    const db = new DatabaseSync(runs);
+    try { db.prepare("UPDATE runs SET state = 'running', owner = ?, port = 1, result = NULL WHERE ref = ?").run(owner, ref); } finally { db.close(); }
+    assert.equal((await b.post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202, label);
+    assert.equal(taskIn(await b.get(), ref).run.state, 'cancelled', label);
+  }
+});
+
+test('TEST-6466: cancel terminates the agent process group, so a grandchild does not outlive the run', { timeout: 60_000 }, async t => {
+  if (process.platform === 'win32') return;
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const ref = 'group-grandchild';
+  await intake(f.checkout, ref);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+  const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.session, 'live run has a session'), ref);
+  const wt = dedicated(f.checkout, ref);
+  const read = name => waitFor(() => readFile(join(wt, name), 'utf8').catch(() => ''), value => value, name).then(Number);
+  const [pid, kid] = [await read('stub.pid'), await read('grandchild.pid')];
+  t.after(() => { for (const id of [pid, kid]) try { process.kill(id, 'SIGKILL'); } catch { /* already gone */ } });
+  assert.equal(gone(kid), false);
+  assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
+  await waitFor(() => gone(pid), value => value, 'the agent is terminated', 5_000);
+  await waitFor(() => gone(kid), value => value, 'the agent grandchild is terminated with its group', 6_000);
+});
+
 test('TEST-6463: an aborted job late write cannot land on a re-assigned and restarted run of the same ref', { timeout: 60_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
@@ -1450,7 +1517,7 @@ test('TEST-6447: task card offers Cancel run and Hand over for cancellable ship 
   for (const state of ['cancelled', 'handed-over', 'moved']) assert.match(labels[state], /^[^|]+\|[^|]+$/, state);
   const prefs = await readFile(join(scriptDir, 'lib/live-panel-preferences.js'), 'utf8');
   for (const czech of ['Neplatná žádost o ukončení běhu.', 'Běh byl zrušen operátorem.', 'Běh byl předán jinam.', 'Nový běh se nepodařilo převzít.',
-    'Hostitel agentovi odepřel příkazy', 'Příprava pracovní kopie selhala',
+    'Hostitel agentovi odepřel příkazy', 'Běh vlastní jiný server Live', 'Příprava pracovní kopie selhala',
     'Příprava pracovní kopie selhala: cesta už existuje a zůstává beze změny',
     'Příprava pracovní kopie selhala: větev už existuje a zůstává beze změny']) assert.ok(prefs.includes(`'${czech}'`), czech);
 });

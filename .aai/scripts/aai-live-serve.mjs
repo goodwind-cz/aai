@@ -39,6 +39,7 @@ import { parseWorkItems } from './orchestration-dispatch.mjs';
 import { readCheckStateLines } from './lib/check-binding.mjs';
 import { sanitizeBody as sanitizeAnswer } from './hitl-channel.mjs';
 import { projectRoutes } from './lib/live-project-routes.mjs';
+import { signalAgent } from './lib/live-project-runs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
@@ -721,7 +722,7 @@ function main() {
     process.stderr.write(`aai-live-serve: ${e && e.message}\n`); process.exit(1);
   });
   const stop = () => {
-    for (const child of children) child.kill('SIGTERM');
+    for (const child of children) signalAgent(child, 'SIGTERM');
     srv.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 1500).unref();
   };

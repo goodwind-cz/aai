@@ -72,6 +72,7 @@
     ['Nelze přečíst CI po merge', 'Could not load post-merge CI'],
     ['Nelze ověřit cílový repozitář', 'Could not verify the target repository'],
     ['Draft se nepodařilo uložit', 'Could not save the draft'],
+    ['Běh vlastní jiný server Live', 'The run is owned by another Live server'],
     ['Hostitel agentovi odepřel příkazy', 'The host denied the agent commands'],
     ['Příprava pracovní kopie selhala: cesta už existuje a zůstává beze změny', 'Could not prepare the worktree: the path already exists and is left unchanged'],
     ['Příprava pracovní kopie selhala: větev už existuje a zůstává beze změny', 'Could not prepare the worktree: the branch already exists and is left unchanged'],
