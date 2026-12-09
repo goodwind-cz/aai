@@ -47,7 +47,10 @@ export function parseReleaseConfig(text) {
   };
 }
 
+// Scratch submodule repositories (dir -> workspace root) run through the isolated runner below.
+const SCRATCH = new Map();
 const run = (cwd, args, { env = {}, allow = false, timeout = 120000 } = {}) => {
+  if (SCRATCH.has(cwd)) return scratchRun(SCRATCH.get(cwd), cwd, args, { env, allow });
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout, maxBuffer: 16 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env } });
   const out = { status: r.error ? 1 : (r.status ?? 1), stdout: r.stdout ?? '', stderr: r.error ? String(r.error.message) : (r.stderr ?? '') };
   if (!allow && out.status !== 0) {
@@ -128,10 +131,10 @@ export function resolveUrl(origin, url) {
 
 // identityEnv: the workspace's configured identity for the promotion merge commits.
 function identityEnv(root) {
-  const r = run(root, ['var', 'GIT_COMMITTER_IDENT'], { allow: true });
-  const m = /^(.*) <([^>]*)> /.exec(r.stdout);
-  if (r.status !== 0 || !m) throw promotionError('promotion-identity', 'No Git committer identity is configured for the promotion merge commit; set user.name and user.email and re-run this same --version');
-  return { GIT_AUTHOR_NAME: m[1], GIT_AUTHOR_EMAIL: m[2], GIT_COMMITTER_NAME: m[1], GIT_COMMITTER_EMAIL: m[2] };
+  const get = (key) => run(root, ['config', '--get', key], { allow: true }).stdout.trim();
+  const name = process.env.GIT_COMMITTER_NAME || get('user.name'), email = process.env.GIT_COMMITTER_EMAIL || get('user.email');
+  if (!name || !email) throw promotionError('promotion-identity', 'No Git identity (user.name and user.email) is configured for the promotion merge commit; set it and re-run this same --version');
+  return { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email };
 }
 
 // mergeCommit: a two-parent merge built without a checkout; a conflict refuses naming the paths.
@@ -155,11 +158,28 @@ function remoteHeads(cwd, remote, names) {
 }
 
 // scratchRepo: an isolated bare repository whose origin is a submodule remote; no checkout, no hooks, no submodule content run.
-function scratchRepo(temp, url, format) {
+// Isolation as in release-submodule-pins.mjs: no inherited repository env, no template, no hooks, no ext:: transport.
+let scrubbed = null;
+function scratchEnv(root) {
+  if (scrubbed) return scrubbed;
+  const local = run(root, ['rev-parse', '--local-env-vars']).stdout.trim().split(/\s+/);
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1' };
+  for (const key of [...local, 'GIT_NAMESPACE']) if (!['GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS'].includes(key)) delete env[key];
+  return (scrubbed = env);
+}
+const ISOLATION = ['-c', 'protocol.ext.allow=never', '-c', 'core.fsmonitor=false', '-c', 'fetch.recurseSubmodules=false'];
+function scratchRun(root, cwd, args, opts = {}) {
+  const r = spawnSync('git', [...ISOLATION, ...args], { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 16 << 20, env: { ...scratchEnv(root), ...(opts.env || {}) } });
+  const out = { status: r.error ? 1 : (r.status ?? 1), stdout: r.stdout ?? '', stderr: r.error ? String(r.error.message) : (r.stderr ?? '') };
+  if (!opts.allow && out.status !== 0) throw promotionError('promotion-git', `git ${args[0]}: ${(out.stderr.split('\n').find((l) => l.trim()) ?? `exit ${out.status}`).trim()}`);
+  return out;
+}
+function scratchRepo(root, temp, url, format) {
   const dir = fs.mkdtempSync(path.join(temp, 'sub-'));
-  run(dir, ['init', '-q', '--bare', `--object-format=${format}`]);
-  run(dir, ['config', 'core.hooksPath', path.join(temp, 'no-hooks')]);
-  run(dir, ['remote', 'add', '--', 'origin', url]);
+  scratchRun(root, dir, ['init', '-q', '--bare', '--template=', `--object-format=${format}`]);
+  scratchRun(root, dir, ['config', 'core.hooksPath', path.join(temp, 'no-hooks')]);
+  scratchRun(root, dir, ['remote', 'add', '--', 'origin', url]);
+  SCRATCH.set(dir, root);
   return dir;
 }
 
@@ -186,7 +206,7 @@ export function promoteRelease({ root, version, merge, source, target, submodule
     const subs = [];
     for (const link of gitlinks(root, ws.next)) {
       const url = resolveUrl(origin, link.rawUrl);
-      const cwd = scratchRepo(temp, url, link.pin.length === 64 ? 'sha256' : 'sha1');
+      const cwd = scratchRepo(root, temp, url, link.pin.length === 64 ? 'sha256' : 'sha1');
       const heads = remoteHeads(cwd, 'origin', [source, target]);
       if (!heads[source] || !heads[target]) { subs.push({ label: link.path, skipped: true }); continue; }
       fetchBranches(cwd, [source, target]);
@@ -230,6 +250,7 @@ export function promoteRelease({ root, version, merge, source, target, submodule
       out(`- Promotion tag: ${version} reachable from ${target}`);
     } else out(`- Promotion tag: manual (no published tag to verify); ${target} contains the release merge`);
   } finally {
+    for (const dir of SCRATCH.keys()) if (dir.startsWith(temp)) SCRATCH.delete(dir);
     fs.rmSync(temp, { recursive: true, force: true });
   }
 }
@@ -241,6 +262,8 @@ export function previewPromotion({ root, base, version }) {
   if (p.state === 'off') return [];
   if (p.state === 'noop') return [noopLine(p.target, version)];
   const { source, target } = p;
+  const probe = run(root, ['ls-remote', '--heads', 'origin', `refs/heads/${target}`], { allow: true });
+  if (probe.status === 0 && !probe.stdout.trim()) return [`- Promotion: BLOCKED (promotion-target-missing — target branch ${target} does not exist on origin; create it or change promote_target in ${RELEASE_CONFIG_REL})`];
   const lines = [`- Promotion: ${source} -> ${target} (${RELEASE_CONFIG_REL})`];
   const unknown = 'unknown until --confirm (no fetch in preview)';
   const describe = (cwd, s, t) => {
@@ -263,7 +286,7 @@ export function previewPromotion({ root, base, version }) {
     if (!s || !t) { lines.push(`- Promotion ${link.path}: skipped (no ${source}/${target} branch)`); continue; }
     const mode = describe(dir, link.pin, t);
     lines.push(`- Promotion ${link.path}: ${p.submodules || mode === 'up-to-date' ? mode : `verify only (${mode} needed; promote_submodules is off)`}`);
-    if (mode !== 'up-to-date') order.push(link.path);
+    if (mode !== 'up-to-date' && p.submodules) order.push(link.path);
   }
   lines.splice(1, 0, `- Promotion workspace: ${ws}`);
   lines.push(`- Promotion push order: ${[...order, 'workspace'].join(', ')}`);

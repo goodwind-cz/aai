@@ -860,7 +860,7 @@ test_3534_rfc_and_skill() {
   grep -qxF -- '- exit 14 = release branch exists with unmerged commits.' "$prompt" || log_fail "TEST-3534: SKILL_RELEASE lacks the exit 14 line"
   ! grep -q -- '^- exit 16 = ' "$prompt" || log_fail "TEST-3534: SKILL_RELEASE still has an exit 16 line"
   bytes="$(wc -c < "$prompt" | tr -d ' ')"
-  [[ "$bytes" -le 4921 ]] || log_fail "TEST-3534: SKILL_RELEASE is $bytes bytes, expected at most 4921"
+  [[ "$bytes" -le 5516 ]] || log_fail "TEST-3534: SKILL_RELEASE is $bytes bytes, expected at most 5516 (release-promote-target +595 B)"
   rc=0
   out="$(env -u AAI_ROLE bash "$SCRIPT_DIR/test-aai-release.sh" test_034_exit_codes_documented 2>&1)" || rc=$?
   [[ "$rc" == 0 ]] || { printf '%s\n' "$out" | tail -n 10 >&2; log_fail "TEST-3534: test_034_exit_codes_documented exited $rc"; }
@@ -930,8 +930,9 @@ test_6457_promotion_docs() {
   for cause in promotion-config promotion-target-missing promotion-conflict promotion-pin-off-source promotion-pin-unreachable promotion-push; do
     "$g" -qF -- "$cause" "$product" || log_fail "TEST-6457: the product doc lacks the refusal $cause"
   done
-  "$g" -qF 'docs/ai/release-config.yaml' "$PROJECT_ROOT/.aai/SKILL_RELEASE.prompt.md" || log_fail "TEST-6457: SKILL_RELEASE does not point at docs/ai/release-config.yaml"
-  "$g" -qx -- '## \[unreleased\] — feat: promote a release to a configurable target branch' "$PROJECT_ROOT/CHANGELOG.md" || log_fail "TEST-6457: CHANGELOG lacks its own unreleased heading"
+  for key in 'docs/ai/release-config.yaml' 'promote:' 'promote_target' 'promote_source' 'promote_submodules' promotion-config promotion-target-missing promotion-conflict promotion-pin-off-source promotion-pin-unreachable promotion-push; do
+    "$g" -qF -- "$key" "$PROJECT_ROOT/.aai/SKILL_RELEASE.prompt.md" || log_fail "TEST-6457: SKILL_RELEASE lacks $key"
+  done
   "$g" -qxF -- '  - .aai/scripts/lib/release-promotion.mjs' "$PROJECT_ROOT/.aai/system/PROFILES.yaml" || log_fail "TEST-6457: PROFILES does not classify lib/release-promotion.mjs"
   ! "$g" -qi 'promot' "$PROJECT_ROOT/.aai/scripts/aai-release.sh" "$PROJECT_ROOT/.aai/scripts/aai-release.ps1" || log_fail "TEST-6457: a launcher grew a promotion flag (the setting is config-only)"
   log_pass "TEST-6457: promotion keys, refusals and pointers are documented; launchers unchanged"

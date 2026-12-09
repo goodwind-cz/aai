@@ -1639,6 +1639,10 @@ test('TEST-6451 promotion config: defaults, any branch name, and named refusals 
   }
   const missing = promotionFixture({ target: 'absent' });
   const refs = missing.refs();
+  const blocked = missing.invoke(['--dry-run']);
+  assert.equal(blocked.status, 0, finishText(blocked));
+  assert.match(blocked.stdout, /^- Promotion: BLOCKED \(promotion-target-missing — target branch master does not exist on origin/m);
+  assert.doesNotMatch(blocked.stdout, /- Promotion workspace:/);
   const refused = missing.invoke();
   assert.equal(refused.status, 20, finishText(refused));
   assert.match(refused.stderr, /REFUSED: promotion-target-missing — .*master/);
@@ -1682,6 +1686,11 @@ test('TEST-6452 promotion dry-run shows the plan per repository and writes nothi
   assert.equal(f.refs(), refs);
   assert.equal(fs.existsSync(path.join(f.dir, '.git/FETCH_HEAD')) ? fs.readFileSync(path.join(f.dir, '.git/FETCH_HEAD'), 'utf8') : '', fetchHead);
   assert.equal(git(f.dir, 'count-objects', '-v'), objects);
+  // promote_submodules off: the submodule is verify-only and never in the push order.
+  fs.writeFileSync(path.join(f.dir, 'docs/ai/release-config.yaml'), PROMO_CONFIG(['promote: on', 'promote_target: master', 'promote_submodules: off']));
+  const verifyOnly = f.invoke(['--dry-run']);
+  assert.match(verifyOnly.stdout, /^- Promotion vendor\/module: verify only \(fast-forward needed; promote_submodules is off\)$/m);
+  assert.match(verifyOnly.stdout, /^- Promotion push order: workspace$/m);
   // Without local objects the mode is unknown, never guessed.
   const bare = promotionFixture({ module: true });
   const unknown = bare.invoke(['--dry-run']);

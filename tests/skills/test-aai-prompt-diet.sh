@@ -1149,7 +1149,7 @@ test_012_growth_sum_matches_ledger() {
   # Evidence-first intake adds 471 B net.
   # The intake router fallback pointer adds 25 B.
   # The risk-based test plan adds 926 B.
-  local want_growth=79853
+  local want_growth=80448
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

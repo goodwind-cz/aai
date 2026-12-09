@@ -292,6 +292,7 @@ JUSTIFIED_ADDITIONS+=( "471 intake-project-rules evidence-first intake, one deci
 JUSTIFIED_ADDITIONS+=( "25 intake-project-rules-fallback-pointer specify the canonical scan-and-mint fallback in the intake router; measured against 4e88f131 and credited at the prompt byte delta" )
 JUSTIFIED_ADDITIONS+=( "926 risk-based-test-plan require representative risky inputs and observable results; measured against 2e22da5e: PLANNING +546 B and VALIDATION +380 B, credited 1:1" )
 JUSTIFIED_ADDITIONS+=( "809 intake-documentation-pr explicit isolated submit, standalone guard and directed-merge refusal; measured against implementation HEAD: SKILL_INTAKE +565 B, SKILL_MERGE +204 B, INTAKE_COMMON +40 B; total +809 B credited 1:1" )
+JUSTIFIED_ADDITIONS+=( "595 release-promote-target SKILL_RELEASE gains a Promotion (opt-in) section naming the four docs/ai/release-config.yaml keys with their defaults and the six promotion refusal causes (Spec-AC-08); measured 4921 -> 5516 B, credited 1:1" )
 JUSTIFIED_GROWTH_BYTES=0
 for _entry in "${JUSTIFIED_ADDITIONS[@]}"; do
   JUSTIFIED_GROWTH_BYTES=$(( JUSTIFIED_GROWTH_BYTES + ${_entry%% *} ))
