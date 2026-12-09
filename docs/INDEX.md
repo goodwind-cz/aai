@@ -65,7 +65,7 @@ _None._
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
 | provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
 | release-command-finish | release-command-finish | 10 | docs/product/release-command-finish.md |
-| release-notes-gate | release-notes-gate | 1 | docs/product/release-notes-gate.md |
+| release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-completion | ride-completion | 1 | docs/product/ride-completion.md |
 | ride-status-and-resume | ride-status-and-resume | 1 | docs/product/ride-status-and-resume.md |
 | risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
@@ -80,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (773)
+## Done (775)
 
 | ID | Type | Path |
 |---|---|---|
@@ -487,6 +487,7 @@ _None._
 | ISSUE-0137 | issues | docs/issues/ISSUE-0137-live-update-windows-timeout.md |
 | ISSUE-0138 | issues | docs/issues/ISSUE-0138-live-index-status.md |
 | ISSUE-0139 | issues | docs/issues/ISSUE-0139-detached-proof-uninitialized-gitlink.md |
+| ISSUE-0140 | issues | docs/issues/ISSUE-0140-aai-authored-commits-no-notes.md |
 | ISSUE-0141 | issues | docs/issues/ISSUE-0141-azure-release-merge-subject.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
@@ -853,6 +854,7 @@ _None._
 | SPEC-0347 | specs | docs/specs/SPEC-0347-spec-live-index-status.md |
 | SPEC-0348 | specs | docs/specs/SPEC-0348-spec-live-submit-intake.md |
 | SPEC-0349 | specs | docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md |
+| SPEC-0350 | specs | docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md |
 | SPEC-0351 | specs | docs/specs/SPEC-0351-spec-azure-release-merge-subject.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
@@ -889,7 +891,7 @@ _None._
 
 _None._
 
-## Broken references (664)
+## Broken references (666)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -963,10 +965,12 @@ _None._
 | tests/skills/lib/release-notes-docs.test.mjs | docs/ai/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/analysis/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/decisions/x.md | NOT FOUND |
+| tests/skills/lib/release-notes-docs.test.mjs | docs/issues/CHANGE-1-x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/issues/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/knowledge/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/product-notes.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/product/x.md | NOT FOUND |
+| tests/skills/lib/release-notes-docs.test.mjs | docs/product/y.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/rfc/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/specs/x.md | NOT FOUND |
 | tests/skills/lib/ride-handoff.test.mjs | docs/ai/briefs/ride-demo.md | NOT FOUND |

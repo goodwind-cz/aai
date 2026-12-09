@@ -277,7 +277,7 @@ test('TEST-3522 DB-07 a failing git step of the cut refuses with git-command, ex
   assert.equal(r.status, 20, `${r.stdout}${r.stderr}`);
   const err = lines(r.stderr);
   assert.equal(err.length, 1, r.stderr);
-  assert.match(err[0], /^REFUSED: git-command — git commit -q -m chore\(release\): v9: .+/);
+  assert.match(err[0], /^REFUSED: git-command — git commit -q -m chore\(release\): v9 -m no-notes: release [^:]*: .+/);
   assert.equal(r.stdout, '');
   assert.equal(git(dir, 'worktree', 'list').trim().split('\n').length, 1, 'only the main worktree is left');
 });

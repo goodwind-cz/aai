@@ -20,6 +20,56 @@ export function hasNoNotesReason(body) {
   return typeof body === 'string' && /^no-notes:[ \t]*\S[^\r\n]*$/m.test(body);
 }
 
+const PIN_PATH = '.aai/system/AAI_PIN.md';
+const STAMPED_PIN = /^- Template commit: [0-9a-f]{7,64}$/m;
+const LAYER_PATH = /^(?:\.aai|\.claude|\.codex|\.agents|\.gemini|\.github)\/|^(?:AGENTS|CLAUDE|CODEX|GEMINI|SKILLS)\.md$/;
+// Paths aai-sync and aai-bootstrap themselves write into a downstream (aai-sync.mjs stepSkillTree for .claude/skills
+// and .agents/skills, stepIndex for .codex/skills and .gemini/skills, ROOT_SHIMS' generated SKILLS.md index;
+// aai-bootstrap.mjs OUTPUT_PATHS and its aai-* skills). Template and bootstrap skills are all named aai-*; aai-project-*
+// is the name AAI tells projects to give their own skills (aai-sync.mjs conflict text), so it never counts.
+// The instruction shims (CLAUDE.md, AGENTS.md, CODEX.md, GEMINI.md), harness settings, project skills and
+// .github/ often carry project edits, so they never count as sync-written here.
+const SYNC_ROOT_FILES = ['SKILLS.md'];
+const SYNC_MANAGED_PATH = /^\.aai\/|^\.(?:claude|agents)\/skills\/aai-(?!project-)[^/]+\/|^\.claude\/skills\/AAI_DYNAMIC_SKILLS\.md$|^\.(?:codex|gemini)\/skills\/|^\.(?:codex|gemini)\/skills\.local\/README\.md$/;
+const syncWritten = p => SYNC_ROOT_FILES.includes(p) || SYNC_MANAGED_PATH.test(p);
+const CEREMONY_SUBJECT = /^(?:chore\(close\): |chore\(autogen\): |docs: submit intake )/;
+const CLOSE_EVENT = /^\+\{.*"event":"work_item_closed"/m;
+const GENERATED_DOC = /^docs\/USER_GUIDE\.md$|^docs\/product\//;
+
+// History audit for unnumbered commits AAI itself wrote before they carried a no-notes: line. It compares the
+// commit's changed shipped paths, the AAI pin and the commit's added close events; the subject alone never exempts.
+// `raw` is the audit's split `git diff --raw -z` array (record, path, record, path, ...). `read` supplies
+// pinAtCommit() (the pin blob at the commit, null when untracked there), pinInCheckout() (the audited checkout's
+// working-tree pin, '' when absent) and addedEvents() (the commit's patch of docs/ai/EVENTS.jsonl).
+// Returns a short reason when the commit is AAI-authored, else ''.
+export function aaiAuthoredExemption(subject, raw, read) {
+  const paths = [];
+  const shipped = [];
+  for (let i = 0; i < raw.length && raw[i]; i += 2) {
+    const modes = /^:(\d+) (\d+) \S+ \S+ \S+$/.exec(raw[i]);
+    if (!modes || raw[i + 1] === undefined) return '';
+    paths.push(raw[i + 1]);
+    if (isShipped(raw[i + 1], modes[1]) || isShipped(raw[i + 1], modes[2])) shipped.push(raw[i + 1]);
+  }
+  if (!shipped.length) return '';
+  // (a1) Tracked pin: the commit rewrote the pin and the pin it wrote is sync-stamped.
+  const readPin = () => read.pinAtCommit() ?? '';
+  if (paths.includes(PIN_PATH) && shipped.every(p => LAYER_PATH.test(p)) && STAMPED_PIN.test(readPin())) {
+    return 'vendored layer update';
+  }
+  // (a2) Gitignored layer: the pin is not tracked at the commit, the checkout is a sync-stamped downstream,
+  // and every shipped path is one aai-sync or aai-bootstrap writes.
+  if (read.pinAtCommit() === null && shipped.every(syncWritten) && STAMPED_PIN.test(read.pinInCheckout())) {
+    return 'vendored layer update';
+  }
+  // (b) Ceremony: only generated docs are shipped, and the commit is a close-work-item close (it adds a
+  // work_item_closed event) or carries a stable AAI ceremony subject.
+  if (shipped.every(p => GENERATED_DOC.test(p)) && (CLOSE_EVENT.test(read.addedEvents()) || CEREMONY_SUBJECT.test(subject))) {
+    return 'AAI ceremony commit';
+  }
+  return '';
+}
+
 function git(args) {
   try {
     return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,

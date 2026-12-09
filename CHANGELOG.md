@@ -30,6 +30,15 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: release notes audit no longer lists commits AAI wrote itself
+
+`aai-release` no longer refuses a release because of AAI's own commits. Release
+cut and intake submission commits now carry a `no-notes:` line. The audit also
+recognises older vendored AAI updates and close-work-item close commits by
+what they change, including in projects that gitignore `.aai/`. Commits that
+change code or other shipped documents are still listed, and every commit the
+audit skips is named in a `NOTE: excluded` line (ISSUE-0140, SPEC-0350; issue 636).
+
 ## [unreleased] — fix: detached validation proof accepts clean, uninitialized submodules
 
 A detached Validation PASS no longer fails on a tracked submodule that is not initialized. The proof and publication checkouts must pin the same commit and both hold an empty directory there. Initialized submodules, differing pins, populated directories and every other wrong shape still refuse.

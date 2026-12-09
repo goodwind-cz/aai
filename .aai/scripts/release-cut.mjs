@@ -159,6 +159,7 @@ function plan(o, deps) {
   }
   const r = audit(rolled.notes, o.root, onlineAllowed({ ghBlock: o.ghBlock, noRemote: o.noRemote, origin }), deps, o.since);
   if (r.status !== 0) return relay(r, deps);
+  for (const l of lines(r.stderr)) if (l.startsWith('NOTE: ')) deps.err(l);
   // The audit already refused a baseline that does not resolve, so this names the commit it used.
   const baseline = o.since ? `${o.since} (${String(deps.git(['rev-parse', '--verify', `${o.since}^{commit}`], o.root).stdout).trim().slice(0, 12)})` : '';
   for (const l of planLines({ ...o, baseline, tagExists: tag, headings: rolledHeadings(rolled.content, o.version), notes: rolled.notes, unlogged: lines(r.stdout) })) deps.out(l);
@@ -171,6 +172,7 @@ function check(o, deps) {
   if (tagExists(o.root, o.version, deps)) { deps.err(`REFUSED: tag ${o.version} already exists.`); return EXIT.TAG; }
   const r = audit(rolled.notes, o.root, false, deps, o.since);
   if (r.status !== 0) return relay(r, deps);
+  for (const l of lines(r.stderr)) if (l.startsWith('NOTE: ')) deps.err(l);
   const unlogged = lines(r.stdout);
   if (!unlogged.length) return 0;
   deps.err(`REFUSED: missing-notes — ${unlogged.join('; ')}`);
