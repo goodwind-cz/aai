@@ -216,6 +216,8 @@ pairs:
     status: done
   - capability: live-submit-intake
     status: done
+  - capability: shared-worktree-moves-another-agents-head
+    status: active
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser

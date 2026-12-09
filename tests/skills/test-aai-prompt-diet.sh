@@ -1149,7 +1149,8 @@ test_012_growth_sum_matches_ledger() {
   # Evidence-first intake adds 471 B net.
   # The intake router fallback pointer adds 25 B.
   # The risk-based test plan adds 926 B.
-  local want_growth=79853
+  # The shared-checkout write guard adds 609 B (SKILL_PR).
+  local want_growth=80462
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2917,7 +2918,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # Later slice ride-status-and-resume adds 232 B to SKILL_PR (credited by its own entry); it is excluded here so the 72 B stays this entry's own.
   # pr-ceremony-friction-fixes adds 284 B to SKILL_PR steps 4 and 5b (credited by its own entry); excluded the same way.
   # Codex ship PR remediation adds 344 B to the Step 5 lookup guard.
-  local base_bytes=$(( 32833 + 232 + 284 + 344 )) now growth _e entry='' n=0 lead
+  # shared-worktree-moves-another-agents-head adds 609 B (the write guard, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 609 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2949,7 +2951,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # (stored, not read from git: shallow clones lack the commit).
   # Codex ship separately credits +601 B VALIDATION, +565 B of initial remediation, and +485 B VALIDATION handoff wiring.
   # Risk-based test planning separately credits 380 B of VALIDATION guidance.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 )) now growth _e entry='' n=0 ref lead
+  # shared-worktree-moves-another-agents-head separately credits 609 B of SKILL_PR write guard.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 609 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

@@ -5185,3 +5185,9 @@
 {"v":1,"ts":"2026-12-09T10:52:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-aai-authored-commits-no-notes","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-09T10:54:07Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":872,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-09T12:14:50Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":874,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-09T16:11:44Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-shared-worktree-moves-another-agents-head/Spec-AC-01","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-09T16:11:44Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-shared-worktree-moves-another-agents-head/Spec-AC-02","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-09T16:11:44Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-shared-worktree-moves-another-agents-head/Spec-AC-03","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-09T16:11:44Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-shared-worktree-moves-another-agents-head/Spec-AC-04","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-09T16:11:45Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-shared-worktree-moves-another-agents-head/Spec-AC-05","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-09T16:11:45Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-shared-worktree-moves-another-agents-head/Spec-AC-06","payload":{"from":"planned","to":"done"}}

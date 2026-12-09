@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-shared-worktree-moves-another-agents-head | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-shared-worktree-moves-another-agents-head.md |
 
 ## Canonical layer (0)
 
@@ -891,7 +892,7 @@ _None._
 
 _None._
 
-## Broken references (666)
+## Broken references (667)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1313,6 +1314,7 @@ _None._
 | tests/skills/test-aai-downstream-autopilot.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/ai/reviews/x.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/issues/CHANGE-9999-does-not-need-to-exist.md | NOT FOUND |
+| tests/skills/test-aai-follow-ups.sh | docs/issues/x.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/specs/SPEC-0042-spec-some-other-frozen-scope.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/specs/SPEC-9999-does-not-need-to-exist.md | NOT FOUND |
 | tests/skills/test-aai-git-hook-templates.sh | docs/a.md | NOT FOUND |
