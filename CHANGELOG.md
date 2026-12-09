@@ -30,6 +30,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: detached validation proof accepts clean, uninitialized submodules
+
+A detached Validation PASS no longer fails on a tracked submodule that is not initialized. The proof and publication checkouts must pin the same commit and both hold an empty directory there. Initialized submodules, differing pins, populated directories and every other wrong shape still refuse.
+
 ## [v2026.12.06] — feat: submit local drafts from AAI Live
 
 Use **Submit to project** on a local draft to open a documentation pull
