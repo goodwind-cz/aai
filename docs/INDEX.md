@@ -12,7 +12,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-aai-authored-commits-no-notes | specs | implementing | 4 planned | docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md |
+| spec-aai-authored-commits-no-notes | specs | implementing | 5 planned | docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md |
 
 ## Canonical layer (0)
 
@@ -889,7 +889,7 @@ _None._
 
 _None._
 
-## Broken references (664)
+## Broken references (665)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -963,6 +963,7 @@ _None._
 | tests/skills/lib/release-notes-docs.test.mjs | docs/ai/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/analysis/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/decisions/x.md | NOT FOUND |
+| tests/skills/lib/release-notes-docs.test.mjs | docs/issues/CHANGE-1-x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/issues/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/knowledge/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/product-notes.md | NOT FOUND |

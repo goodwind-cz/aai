@@ -3,7 +3,7 @@ id: spec-aai-authored-commits-no-notes
 type: spec
 number: null
 status: implementing
-frozen_sha256: 737edcdf3b259a5a21c24b29a9b8ad387aef32ee3c120a3de5df7703e369ee4f
+frozen_sha256: 4ed920e02c44933338e6e774a07afc0f00180c51b03a7fa7d0fd74bddfdc2ce4
 ceremony_level: 2
 mutation_gate: v1
 links:
@@ -46,6 +46,7 @@ SPEC-FROZEN: true
 - D2 Format. The line is its own message paragraph passed as a second `-m`, matching `hasNoNotesReason` in `.aai/scripts/release-notes-gate.mjs` (`^no-notes:[ \t]*\S[^\r\n]*$`, multiline). Subjects stay byte-identical. The DB-07 refusal contract of SPEC-0282 (`REFUSED: git-command — git <args>: <first stderr line>`) is unchanged; its test regex is widened to the new argv.
 - D3 `close-work-item.mjs` never commits (no commit call in the file), so it is not changed and its hash pin is untouched. `aai-update.mjs` never commits either; its `## Next` block is pinned byte-for-byte against the frozen reference by the SPEC-0307 rewrite registry, so it is left unchanged and the vendored update commit an operator makes is recognised by content instead (D4).
 - D4 History. `aaiAuthoredExemption(subject, raw, readPin)` in `release-notes-gate.mjs` decides by changed paths, never by subject alone, and is called once in the unnumbered branch of `release-finish.mjs` `audit()`, after the existing `no-notes:` check. Exempt: (a) a vendored layer update: it changes `.aai/system/AAI_PIN.md`, the pin at that commit carries a sync-stamped `- Template commit: <hex>` line, and every shipped path lies under `.aai/`, `.claude/`, `.codex/`, `.agents/`, `.gemini/`, `.github/` or is a root shim (`AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`); (b) an AAI ceremony commit: subject starts `chore(close): `, `chore(autogen): ` or `docs: submit intake `, and every shipped path is `docs/USER_GUIDE.md` or under `docs/product/`. The source repository's own pin keeps the `<set by sync script>` placeholder, so rule (a) never fires there.
+- D6 Amendment after code review (additive, disclosed; orchestrator direction 2026-12-09). Read-only evidence from the #636 reporter's own history: the downstream gitignores `.aai/`, so the pin is never committed and rule (a) of D4 is inert there; its vendored update commit touches `.claude/skills/**`, `.codex/skills.local/**`, `.gemini/skills.local/**`, `SKILLS.md` plus non-shipped files; its close commits are agent-written `chore(<slug>): close <ID> / <SPEC> (close-work-item)` commits whose only shipped paths are `docs/product/**` and `docs/USER_GUIDE.md` and which add `work_item_closed` events to `docs/ai/EVENTS.jsonl`. `close-work-item.mjs` itself never commits (no commit call; TEST-6431 scans it). Added: (a2) when the pin is not tracked at the commit, the audited checkout's working-tree pin is sync-stamped and every shipped path is under `.aai/`, `.claude/`, `.codex/`, `.agents/`, `.gemini/` or a root shim (`.github/` excluded: a downstream owns its workflows), the commit is a vendored layer update; (b) also exempts a generated-docs-only commit that adds a `work_item_closed` event, whatever its subject. Rule (a) is now (a1), unchanged, and TEST-6434 pins its pin-changed conjunct (review NB-1).
 - D5 Out of scope: prompt-guided commits (SKILL_PR generic mode content commit with no PR body) — recorded as a follow-up; `parseSubject` and `--since` belong to the parallel ride for issue #635.
 
 ## Acceptance Criteria Mapping
@@ -53,6 +54,7 @@ SPEC-FROZEN: true
 - Maps to: intake Expected Behavior 1 and 3. Spec-AC-01 verifies the pinned inventory.
 - Maps to: intake Expected Behavior 1. Spec-AC-02 verifies the release cut commit body, Spec-AC-03 the intake submission commit body.
 - Maps to: intake Expected Behavior 4. Spec-AC-04 verifies the historical exemptions and their negative controls.
+- Maps to: intake Expected Behavior 4 (D6). Spec-AC-05 verifies the gitignored-layer downstream shapes.
 
 ## Constitution deviations
 
@@ -66,6 +68,7 @@ None.
 | Spec-AC-02 | WHEN aai-release cuts a local release the release branch head SHALL have subject chore(release): v9 unchanged and a message body accepted by hasNoNotesReason; the release-finish cut call SHALL pass the same paragraph. | planned | — | — | release-finish is pinned statically by TEST-6431; aai-release behaviourally. |
 | Spec-AC-03 | WHEN intake-doc-submit publishes a draft the pushed branch head SHALL keep subject docs: submit intake plus the id and carry a message body accepted by hasNoNotesReason. | planned | — | — | Its isolated checkout regenerates docs/USER_GUIDE.md, a shipped path. |
 | Spec-AC-04 | WHEN the release audit walks unnumbered commits the system SHALL omit a vendored layer update with a stamped pin and an AAI ceremony commit touching only generated docs, and SHALL still list a ceremony subject that changes .aai code, a layer-only commit whose pin is the unstamped placeholder, a vendored update that also changes README.md, and a non-ceremony subject that changes docs/product. | planned | — | — | Offline audit via release-finish.mjs --audit over a disposable tagged repository. |
+| Spec-AC-05 | WHEN the release audit runs in a downstream checkout whose .aai/ is gitignored and whose working-tree pin is sync-stamped the system SHALL omit an unnumbered commit whose shipped paths are only harness skill trees and root shims and an unnumbered generated-docs-only commit that adds a work_item_closed event, and SHALL still list a product-page edit without a close event, a close commit that also changes a harness skill, a .github-only commit, and the vendored commit once the checkout pin is the unstamped placeholder. | planned | — | — | Added by D6 after code review; synthetic fixture mirroring the reporter's shapes. |
 
 ## Test Plan
 
@@ -77,10 +80,11 @@ Every new case is first run against the pre-change tree and its failing assertio
 | TEST-6432 | Spec-AC-02 | integration | tests/skills/test-aai-release-notes.sh | Selector test_6432 runs the node test named TEST-6432 in tests/skills/lib/release-notes-docs.test.mjs: aai-release.mjs --confirm --no-remote --version v9 in a disposable repository, then reads the release branch head subject and body. | sed:s/no-notes: release/notes: release/ on .aai/scripts/aai-release.mjs | green |
 | TEST-6433 | Spec-AC-03 | integration | tests/skills/test-aai-release-notes.sh | Selector test_6433 runs the node test named TEST-6433 in tests/skills/lib/intake-doc-pr.test.mjs: submits the fixture draft through the stub host and reads the pushed branch head subject and body from the bare remote. | sed:s/no-notes: intake/notes: intake/ on .aai/scripts/intake-doc-submit.mjs | green |
 | TEST-6434 | Spec-AC-04 | integration | tests/skills/test-aai-release-notes.sh | Selector test_6434 runs the node test named TEST-6434 in tests/skills/lib/release-notes-docs.test.mjs: a tagged repository with the exempt and non-exempt shapes, asserting which subjects release-finish.mjs --audit lists. | sed:s/STAMPED_PIN.test\(readPin\(\)\)/true/ on .aai/scripts/release-notes-gate.mjs | green |
+| TEST-6435 | Spec-AC-05 | integration | tests/skills/test-aai-release-notes.sh | Selector test_6435 runs the node test named TEST-6435 in tests/skills/lib/release-notes-docs.test.mjs: a repository that gitignores .aai/ with an untracked stamped pin, the vendored-update and close-work-item close shapes plus four listed controls, audited twice (stamped, then placeholder checkout pin). | sed:s/STAMPED_PIN.test\(read.pinInCheckout\(\)\)/false/ on .aai/scripts/release-notes-gate.mjs | green |
 
 ## Verification
 
-- `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-release-notes.sh` exits 0 (TEST-6431, TEST-6432, TEST-6434 plus the existing cases).
+- `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-release-notes.sh` exits 0 (TEST-6431, TEST-6432, TEST-6434, TEST-6435 plus the existing cases).
 - `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-intake-doc-pr.sh` exits 0 (TEST-6433 plus the existing cases).
 - `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-release-cut.sh` exits 0 (TEST-3522 DB-07 with the widened argv).
 - `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-release.sh` exits 0 (TEST-050 unnumbered-commit audit unchanged).

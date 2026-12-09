@@ -287,6 +287,8 @@ test('TEST-6434 release audit omits vendored layer updates and ceremony commits 
     change('docs: submit intake foo', {'docs/USER_GUIDE.md': 'guide a\n'});
     change('chore(autogen): regenerate', {'docs/USER_GUIDE.md': 'guide b\n'});
     change('docs: change product page', {'docs/product/x.md': 'product page\n'});
+    // Review NB-1: with a tracked pin, a layer-only commit that leaves the pin alone is not a sync.
+    change('chore(sync): hand edit under layer', {'.aai/prompt-d.md': 'd\n'});
     const notes = path.join(dir, '..', `${path.basename(dir)}.audit-notes`);
     fs.writeFileSync(notes, 'nothing relevant\n');
     const r = run(process.execPath, [finish, '--root', dir, '--audit', notes], dir);
@@ -303,7 +305,59 @@ test('TEST-6434 release audit omits vendored layer updates and ceremony commits 
       ['docs: submit intake foo', false],
       ['chore(autogen): regenerate', false],
       ['docs: change product page', true],
+      ['chore(sync): hand edit under layer', true],
     ];
     for (const [subject, want] of expect) assert.equal(listed(subject), want, `${subject}: expected listed=${want}\n${r.stdout}`);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+// Synthetic mirror of a downstream that gitignores .aai/ (the #636 reporter's shape, no private content): the
+// vendored update and close-work-item close commits it records, plus controls that must stay listed.
+test('TEST-6435 release audit omits gitignored-layer vendored updates and close-work-item closes in a downstream', () => {
+  const dir = repo(['.claude/skills/aai-build/SKILL.md', '.codex/skills.local/README.md', 'SKILLS.md', 'README_AAI.md',
+    'docs/INDEX.md', 'docs/USER_GUIDE.md', 'docs/product/x.md', 'docs/ai/EVENTS.jsonl', 'docs/issues/CHANGE-1-x.md',
+    '.github/workflows/ci.yml']);
+  try {
+    put(dir, '.gitignore', '.aai/\n');
+    git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'chore: ignore the vendored layer');
+    git(dir, 'tag', 'v1');
+    const pin = tail => `# AAI Pin\n\n- Source path: /src\n- Version: 1\n- Template commit: ${tail}\n- Canonical repo: x\n`;
+    put(dir, '.aai/system/AAI_PIN.md', pin('0123456789abcdef0123456789abcdef01234567'));
+    const closed = ref => `{"v":1,"ts":"2026-12-01T00:00:00Z","actor":"x","event":"work_item_closed","ref":"${ref}"}\n`;
+    const change = (subject, files) => {
+      for (const [rel, text] of Object.entries(files)) {
+        if (rel === 'docs/ai/EVENTS.jsonl') fs.appendFileSync(path.join(dir, rel), text); else put(dir, rel, text);
+      }
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', subject);
+    };
+    change('chore(aai): update vendored AAI to v2 and re-run bootstrap', {'.claude/skills/aai-build/SKILL.md': 'v2\n',
+      '.codex/skills.local/README.md': 'v2\n', 'SKILLS.md': 'v2\n', '.gitignore': '.aai/\n.aai-cache/\n', 'README_AAI.md': 'v2\n', 'docs/INDEX.md': 'v2\n'});
+    change('chore(widget): close CHANGE-1 / SPEC-1 (close-work-item)', {'docs/product/x.md': 'delivered\n',
+      'docs/USER_GUIDE.md': 'rolled up\n', 'docs/issues/CHANGE-1-x.md': 'status: done\n', 'docs/ai/EVENTS.jsonl': closed('widget')});
+    change('chore(widget): renumber CHANGE-2 in the product page', {'docs/product/x.md': 'renumbered\n'});
+    change('chore(gadget): close CHANGE-3 (close-work-item)', {'docs/product/x.md': 'gadget\n',
+      '.claude/skills/aai-build/SKILL.md': 'hand edit\n', 'docs/ai/EVENTS.jsonl': closed('gadget')});
+    change('ci: tighten the pipeline', {'.github/workflows/ci.yml': 'changed\n'});
+    const notes = path.join(dir, '..', `${path.basename(dir)}.audit-notes`);
+    fs.writeFileSync(notes, 'nothing relevant\n');
+    const audit = () => run(process.execPath, [finish, '--root', dir, '--audit', notes], dir);
+    const r = audit();
+    assert.equal(r.status, 0, r.stderr);
+    const expect = [
+      ['chore(aai): update vendored AAI to v2 and re-run bootstrap', false],
+      ['chore(widget): close CHANGE-1 / SPEC-1 (close-work-item)', false],
+      ['chore(widget): renumber CHANGE-2 in the product page', true],
+      ['chore(gadget): close CHANGE-3 (close-work-item)', true],
+      ['ci: tighten the pipeline', true],
+    ];
+    for (const [subject, want] of expect) assert.equal(r.stdout.includes(subject), want, `${subject}: expected listed=${want}\n${r.stdout}`);
+    // Without a sync-stamped pin in the checkout the repository is not a downstream: the layer commit is listed again.
+    put(dir, '.aai/system/AAI_PIN.md', pin('<set by sync script>'));
+    const source = audit();
+    fs.rmSync(notes, {force: true});
+    assert.equal(source.status, 0, source.stderr);
+    assert.ok(source.stdout.includes('chore(aai): update vendored AAI to v2 and re-run bootstrap'), source.stdout);
+    assert.ok(!source.stdout.includes('chore(widget): close CHANGE-1 / SPEC-1 (close-work-item)'), source.stdout);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });

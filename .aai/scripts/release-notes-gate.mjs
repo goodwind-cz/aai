@@ -20,14 +20,22 @@ export function hasNoNotesReason(body) {
   return typeof body === 'string' && /^no-notes:[ \t]*\S[^\r\n]*$/m.test(body);
 }
 
+const PIN_PATH = '.aai/system/AAI_PIN.md';
 const STAMPED_PIN = /^- Template commit: [0-9a-f]{7,64}$/m;
 const LAYER_PATH = /^(?:\.aai|\.claude|\.codex|\.agents|\.gemini|\.github)\/|^(?:AGENTS|CLAUDE|CODEX|GEMINI|SKILLS)\.md$/;
+// A downstream that gitignores .aai/ owns its .github/ workflows, so they never count as layer there.
+const UNTRACKED_LAYER_PATH = /^(?:\.aai|\.claude|\.codex|\.agents|\.gemini)\/|^(?:AGENTS|CLAUDE|CODEX|GEMINI|SKILLS)\.md$/;
 const CEREMONY_SUBJECT = /^(?:chore\(close\): |chore\(autogen\): |docs: submit intake )/;
+const CLOSE_EVENT = /^\+\{.*"event":"work_item_closed"/m;
 const GENERATED_DOC = /^docs\/USER_GUIDE\.md$|^docs\/product\//;
 
-// History audit: decide by changed paths, never by subject alone. `raw` is the audit's split `git diff --raw -z` array
-// (record, path, record, path, ...). Returns a short reason when AAI itself authored the commit, else ''.
-export function aaiAuthoredExemption(subject, raw, readPin) {
+// History audit for unnumbered commits AAI itself wrote before they carried a no-notes: line. It compares the
+// commit's changed shipped paths, the AAI pin and the commit's added close events; the subject alone never exempts.
+// `raw` is the audit's split `git diff --raw -z` array (record, path, record, path, ...). `read` supplies
+// pinAtCommit() (the pin blob at the commit, null when untracked there), pinInCheckout() (the audited checkout's
+// working-tree pin, '' when absent) and addedEvents() (the commit's patch of docs/ai/EVENTS.jsonl).
+// Returns a short reason when the commit is AAI-authored, else ''.
+export function aaiAuthoredExemption(subject, raw, read) {
   const paths = [];
   const shipped = [];
   for (let i = 0; i < raw.length && raw[i]; i += 2) {
@@ -36,10 +44,22 @@ export function aaiAuthoredExemption(subject, raw, readPin) {
     paths.push(raw[i + 1]);
     if (isShipped(raw[i + 1], modes[1]) || isShipped(raw[i + 1], modes[2])) shipped.push(raw[i + 1]);
   }
-  if (paths.includes('.aai/system/AAI_PIN.md') && shipped.every(p => LAYER_PATH.test(p)) && STAMPED_PIN.test(readPin())) {
+  if (!shipped.length) return '';
+  // (a1) Tracked pin: the commit rewrote the pin and the pin it wrote is sync-stamped.
+  const readPin = () => read.pinAtCommit() ?? '';
+  if (paths.includes(PIN_PATH) && shipped.every(p => LAYER_PATH.test(p)) && STAMPED_PIN.test(readPin())) {
     return 'vendored layer update';
   }
-  if (CEREMONY_SUBJECT.test(subject) && shipped.every(p => GENERATED_DOC.test(p))) return 'AAI ceremony commit';
+  // (a2) Gitignored layer: the pin is not tracked at the commit, the checkout is a sync-stamped downstream,
+  // and every shipped path is a sync-managed harness path or root shim.
+  if (read.pinAtCommit() === null && shipped.every(p => UNTRACKED_LAYER_PATH.test(p)) && STAMPED_PIN.test(read.pinInCheckout())) {
+    return 'vendored layer update';
+  }
+  // (b) Ceremony: only generated docs are shipped, and the commit is a close-work-item close (it adds a
+  // work_item_closed event) or carries a stable AAI ceremony subject.
+  if (shipped.every(p => GENERATED_DOC.test(p)) && (CLOSE_EVENT.test(read.addedEvents()) || CEREMONY_SUBJECT.test(subject))) {
+    return 'AAI ceremony commit';
+  }
   return '';
 }
 
