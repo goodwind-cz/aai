@@ -40,7 +40,7 @@ of its pull request. Only the top-level session may still end its turn while a
 dispatch is in flight. A coordinator that gets "finished" from a ride without a
 PR URL, a HITL block or a refusal treats the ride as stalled, reads its worktree
 STATE and resumes it. The rule lives in `.aai/SUBAGENT_PROTOCOL.md` "Nested
-dispatch" and applies to every harness.
+dispatch" and applies to every harness (ISSUE-0142, SPEC-0352).
 
 ## [unreleased] — fix: release notes audit no longer lists commits AAI wrote itself
 

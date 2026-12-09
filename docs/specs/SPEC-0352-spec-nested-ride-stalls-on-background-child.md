@@ -1,14 +1,14 @@
 ---
 id: spec-nested-ride-stalls-on-background-child
 type: spec
-number: null
-status: implementing
+number: 352
+status: done
 mutation_gate: v1
-frozen_sha256: 563acc0ca15c8f65086353d1aef53bea3cec47177d9fbb739d0dbff88778047c
+frozen_sha256: bcdc4366bbe5cbb96d8edf99f893eced129e178c5640c3784c646986411acc91
 ceremony_level: 2
 links:
   requirement: nested-ride-stalls-on-background-child
-  intake: docs/issues/ISSUE-DRAFT-nested-ride-stalls-on-background-child.md
+  intake: docs/issues/ISSUE-0142-nested-ride-stalls-on-background-child.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-nested-ride-stalls-on-background-child.md` (rides for GitHub issues #635 and #636 stalled for about 8 hours on 2026-12-09).
+- Requirement: `docs/issues/ISSUE-0142-nested-ride-stalls-on-background-child.md` (rides for GitHub issues #635 and #636 stalled for about 8 hours on 2026-12-09).
 - Rules changed: `.aai/SKILL_SHIP.prompt.md` STRICT RULES, END-OF-TURN INVARIANT (e); `.aai/ROLE_COMMON.md` OPERATOR INTERACTION ("in-flight dispatch still end the turn").
 - Canonical home of the new rule: `.aai/SUBAGENT_PROTOCOL.md`, new section `## Nested dispatch`.
 - Other prompts checked: `.aai/SKILL_LOOP.prompt.md` step 4 is the dispatch site a ride uses (pointer added); `.aai/SKILL_ISSUES.prompt.md` step 5 is a ride fan-out coordinator (pointer added); `.aai/ORCHESTRATION_PARALLEL.prompt.md` and `.aai/ORCHESTRATION.prompt.md` carry no end-of-turn exception for an in-flight dispatch (no edit; ORCHESTRATION keeps its 40-line cap untouched).

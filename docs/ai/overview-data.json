@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T12:02:22.487Z",
+  "generatedAt": "2026-12-09T15:04:07.544Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,10 +72,10 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 426,
+    "delivered": 427,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 281851269
+    "tokens_total": 282198117
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -142,6 +142,21 @@
       "spec": "docs/specs/SPEC-0351-spec-azure-release-merge-subject.md",
       "validation": null,
       "review": "docs/ai/reviews/review-azure-release-merge-subject-20261209T105244Z.md"
+    },
+    {
+      "ref": "nested-ride-stalls-on-background-child",
+      "title": "A ride running as a background subagent stalls after its background child returns",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0142-nested-ride-stalls-on-background-child.md",
+      "closed_on": "2026-12-09",
+      "agent_minutes": 142,
+      "token_total": 346848,
+      "spec": "docs/specs/SPEC-0352-spec-nested-ride-stalls-on-background-child.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261209T145907Z-nested-ride-stalls-on-background-child.md"
     },
     {
       "ref": "detached-proof-uninitialized-gitlink",
@@ -6561,6 +6576,21 @@
           "spec": "docs/specs/SPEC-0351-spec-azure-release-merge-subject.md",
           "validation": null,
           "review": "docs/ai/reviews/review-azure-release-merge-subject-20261209T105244Z.md"
+        },
+        {
+          "ref": "nested-ride-stalls-on-background-child",
+          "title": "A ride running as a background subagent stalls after its background child returns",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0142-nested-ride-stalls-on-background-child.md",
+          "closed_on": "2026-12-09",
+          "agent_minutes": 142,
+          "token_total": 346848,
+          "spec": "docs/specs/SPEC-0352-spec-nested-ride-stalls-on-background-child.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261209T145907Z-nested-ride-stalls-on-background-child.md"
         },
         {
           "ref": "detached-proof-uninitialized-gitlink",

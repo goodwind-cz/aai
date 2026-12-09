@@ -1,8 +1,8 @@
 ---
 id: nested-ride-stalls-on-background-child
 type: issue
-number: null
-status: draft
+number: 142
+status: done
 links:
   pr: []
   commits: []
