@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import {readCurrentChecks} from './lib/github-checks.mjs';
 import {resolvePlatform,createAdapter,azureRepoId} from './lib/platform-adapter.mjs';
 import {verifySubmodulePins} from './lib/release-submodule-pins.mjs';
+import {resolvePromotion,promoteRelease,noopLine} from './lib/release-promotion.mjs';
 import {rollup as rollRelease} from './lib/release-rollup.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -86,6 +87,7 @@ function atomicSave(){privateFile(()=>atomicWrite(journal,JSON.stringify(record,
 const fullSha=v=>/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(v||'');
 const exactKeys=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).sort().join()===[...keys].sort().join();
 // Additive journal keys (a journal without them loads unchanged); unknown keys inside either shape make the journal corrupt.
+const promotionShape=o=>exactKeys(o,['repo','ref','from','to','mode'])&&typeof o.repo==='string'&&typeof o.ref==='string'&&fullSha(o.from)&&fullSha(o.to)&&['fast-forward','merge'].includes(o.mode);
 const recutShape=o=>exactKeys(o,['fromBase','fromHead'])&&fullSha(o.fromBase)&&(o.fromHead===null||fullSha(o.fromHead));
 const recutsShape=o=>exactKeys(o,['fromBase','toBase','fromHead','toHead','at'])&&[o.fromBase,o.toBase,o.toHead].every(fullSha)&&(o.fromHead===null||fullSha(o.fromHead))&&typeof o.at==='string'&&!Number.isNaN(Date.parse(o.at));
 function journalShape(value){
@@ -97,8 +99,9 @@ function journalShape(value){
  (value.repositoryId===undefined||typeof value.repositoryId==='string'&&/^[a-f0-9-]{36}$/i.test(value.repositoryId))&&
  (value.superseded===undefined||Array.isArray(value.superseded)&&value.superseded.every(fullSha))&&
  (value.since===undefined||value.since===null||fullSha(value.since))&&
+ (value.promotion===undefined||Array.isArray(value.promotion)&&value.promotion.every(promotionShape))&&
  (value.recut===undefined||value.recut===null||recutShape(value.recut))&&(value.recuts===undefined||Array.isArray(value.recuts)&&value.recuts.every(recutsShape))&&
- ['initialized','recut','worktree','payload','prepared','pushed','pr','merged','workflow','verified','remote-deleted','local-deleted','synced'].includes(value.stage);
+ ['initialized','recut','worktree','payload','prepared','pushed','pr','merged','workflow','verified','promoted','remote-deleted','local-deleted','synced'].includes(value.stage);
 }
 function claimShape(value){return value!==null&&typeof value==='object'&&Number.isSafeInteger(value.pid)&&value.pid>0&&typeof value.host==='string'&&/^[a-f0-9]{32}$/.test(value.token||'')&&value.version===version;}
 function deadOwner(owner){
@@ -700,6 +703,15 @@ async function main(){
  if(isAzure())verifyAzureGitOrigin(repo);
  const common=path.resolve(root,git('rev-parse','--git-common-dir'));journal=path.join(common,'aai/releases',crypto.createHash('sha256').update(version).digest('hex')+'.json');
  const branch=`chore/release-${version}`;
+ // Opt-in promotion (docs/ai/release-config.yaml): validated before any journal, branch or ref write.
+ const promotion=resolvePromotion({root,base:releaseBase().base});
+ if(promotion.state==='on'&&!remoteHead(`refs/heads/${promotion.target}`))refuse('promotion-target-missing',`Target branch ${promotion.target} does not exist on origin; create it or change promote_target in docs/ai/release-config.yaml`);
+ const promote=tagPublished=>{
+  if(promotion.state==='noop')console.log(noopLine(promotion.target,version));
+  if(promotion.state!=='on')return;
+  promoteRelease({root,version,merge:record.merge,source:promotion.source,target:promotion.target,submodules:promotion.submodules,tagPublished,out:l=>console.log(l),progress:e=>{record.promotion=[...(record.promotion||[]),e];atomicSave();}});
+  stage('promoted');
+ };
  claimRun();
  const loaded=loadOrDegrade(journal,{isShape:journalShape});
  if(loaded.status==='corrupt')refuse('journal-corrupt','Release journal is unreadable, malformed or has invalid durable fields; preserve it for recovery');
@@ -851,11 +863,12 @@ async function main(){
  command('git',['fetch','--no-tags','origin',record.base]);
  if(isAzure()){verifyAzureGitOrigin(record.repo);publishAzureTag();}
  else {
-  if(command('git',['cat-file','-e',`${record.merge}:.github/workflows/release.yml`],root,true).status!==0){console.log('- Publication: SKIPPED (no release.yml; manual tagging retained)');console.log(`- Version: ${version}\n- PR: ${pr.url}\n- Merge SHA: ${record.merge}`);return;}
+  if(command('git',['cat-file','-e',`${record.merge}:.github/workflows/release.yml`],root,true).status!==0){console.log('- Publication: SKIPPED (no release.yml; manual tagging retained)');promote(false);console.log(`- Version: ${version}\n- PR: ${pr.url}\n- Merge SHA: ${record.merge}`);return;}
   boundedPoll(()=>hostJson(host.runList({repo,workflow:'release.yml',commit:record.merge,json:'databaseId,headSha,status,conclusion'})),runs=>{if(!Array.isArray(runs)||runs.length>1)refuse('workflow','Ambiguous workflow runs');if(!runs.length)return false;const r=runs[0];if(r.headSha!==record.merge)refuse('workflow','Workflow SHA mismatch');if(r.status!=='completed')return false;if(r.conclusion!=='success')refuse('workflow','Release workflow failed');return true;},'workflow-timeout');stage('workflow');
   const tags=git('ls-remote','--tags','origin',`refs/tags/${version}`,`refs/tags/${version}^{}`).split('\n').filter(Boolean);const peeled=tags.find(l=>l.endsWith(`refs/tags/${version}^{}`));if(!peeled||peeled.split(/\s/)[0]!==record.merge)refuse('tag-mismatch','Peeled remote tag does not equal merged release SHA');
   const release=hostJson(host.releaseView({repo,tag:version,json:'body,url'}));if(typeof release.body!=='string'||trim(release.body)!==trim(record.notes))refuse('notes-mismatch','Published release body differs from rolled notes');if(!/^https:\/\/github\.com\//.test(release.url||''))refuse('release-url','Published release URL is missing');record.releaseUrl=release.url;stage('verified');
  }
+ promote(true);
  const dependents=hostJson(host.prList({repo,base:branch,state:'open',json:'number'}));if(!Array.isArray(dependents)||dependents.length)refuse('dependent-pr','Release branch has dependent PRs');
  if(isAzure())verifyAzureGitOrigin(record.repo);
  const head=remoteHead(`refs/heads/${branch}`);if(head&&head!==record.head&&!(record.superseded||[]).includes(head))refuse('cleanup-head-moved','Release branch moved before deletion');if(head)command('git',['push',`--force-with-lease=refs/heads/${branch}:${head}`,'origin',`:refs/heads/${branch}`]);stage('remote-deleted');

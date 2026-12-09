@@ -41,7 +41,11 @@ step or prompt. `follow-ups.mjs close --correct --why` corrects the recorded
 decision of a closed follow-up through one appended record; it now records the
 established cause of `fu-head-moved-between-commands` (CHANGE-0180).
 
-## [unreleased] — fix: release notes audit no longer lists commits AAI wrote itself
+## [v2026.12.09] — feat: promote a release to a configurable target branch
+
+- `aai-release` can promote a finished release to a target branch that you set in `docs/ai/release-config.yaml` (default `main`; any name, such as `master` or `develop`). It covers the workspace and each submodule that has both branches. The target is fast-forwarded, or a merge commit with a `no-notes:` line is added. A conflict refuses with nothing pushed. Pushes go one branch at a time with a lease, submodules first, and an interrupted run resumes. The dry-run shows the plan. When the target is the release branch itself, nothing happens. Off by default (GitHub issue #637).
+
+## [v2026.12.09] — fix: release notes audit no longer lists commits AAI wrote itself
 
 `aai-release` no longer refuses a release because of AAI's own commits. Release
 cut and intake submission commits now carry a `no-notes:` line. The audit also
@@ -50,11 +54,11 @@ what they change, including in projects that gitignore `.aai/`. Commits that
 change code or other shipped documents are still listed, and every commit the
 audit skips is named in a `NOTE: excluded` line (ISSUE-0140, SPEC-0350; issue 636).
 
-## [unreleased] — fix: detached validation proof accepts clean, uninitialized submodules
+## [v2026.12.09] — fix: detached validation proof accepts clean, uninitialized submodules
 
 A detached Validation PASS no longer fails on a tracked submodule that is not initialized. The proof and publication checkouts must pin the same commit and both hold an empty directory there. Initialized submodules, differing pins, populated directories and every other wrong shape still refuse.
 
-## [unreleased] — fix: Azure merge-commit PR numbers and a --since baseline for /aai-release
+## [v2026.12.09] — fix: Azure merge-commit PR numbers and a --since baseline for /aai-release
 
 On Azure DevOps the release notes audit now reads the merge-commit subject
 `Merge pull request <N> from <source> into <target>` as PR N, so the commits a

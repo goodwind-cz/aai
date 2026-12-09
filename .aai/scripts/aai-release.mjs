@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { main as cutMain } from './release-cut.mjs';
 import { resolvePlatform, createAdapter } from './lib/platform-adapter.mjs';
+import { previewPromotion } from './lib/release-promotion.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FINISH_SCRIPT = 'release-finish.mjs';
@@ -273,7 +274,10 @@ export async function run(argv, deps) {
       if (block) args.push('--gh-block', block);
       else if (platform.resolved.platform === 'azure') args.push('--platform', 'azure');
     }
-    return deps.cut([...args, ...since]);
+    const code = deps.cut([...args, ...since]);
+    // The opt-in promotion plan (docs/ai/release-config.yaml) follows the remote plan; with promotion off it adds nothing.
+    if (code === 0 && !o.noRemote && deps.promotionPreview) for (const l of deps.promotionPreview({ root, base: target, version })) deps.out(l);
+    return code;
   }
   return localCut(o, version, root, target, deps, since);
 }
@@ -290,6 +294,7 @@ function realDeps() {
     // In process: killing the launcher stops the release, as the old exec did.
     finish: async (args) => (await import(pathToFileURL(args[0]).href)).runCli(args.slice(1)),
     cut: (args) => cutMain(args),
+    promotionPreview: (args) => previewPromotion(args),
     adapter: (root) => {
       const resolved = resolvePlatform({ repoRoot: root });
       return { resolved, adapter: resolved.platform ? createAdapter(resolved.platform, { cwd: root }) : null };

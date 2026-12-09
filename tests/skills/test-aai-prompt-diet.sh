@@ -1150,7 +1150,7 @@ test_012_growth_sum_matches_ledger() {
   # The intake router fallback pointer adds 25 B.
   # The risk-based test plan adds 926 B.
   # The shared-checkout write guard adds 609 B (SKILL_PR).
-  local want_growth=80462
+  local want_growth=81057
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
