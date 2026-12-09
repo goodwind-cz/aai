@@ -5313,3 +5313,4 @@
 {"v":1,"ts":"2026-12-09T23:36:44Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-claude-ship-denied-shell","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-09T23:36:44Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-claude-ship-denied-shell","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-09T21:01:26Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-claude-ship-denied-shell","payload":{"head":"addf0582ce2a35030bd5b05d4447510460dbefc6","rc":1,"run_id":"test-20261209-201950"}}
+{"v":1,"ts":"2026-12-09T23:05:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-nested-wait-in-subagent-contract","payload":{"from":"draft","to":"implementing"}}
