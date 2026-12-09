@@ -580,7 +580,7 @@ parity_run() {
 
 # ps1_spelling_to_sh <file> <fixture>: the ps1 flag spellings and the fixture path mapped to the sh ones.
 ps1_spelling_to_sh() {
-  sed -E -e 's/-NoRemote/--no-remote/g; s/-Confirm/--confirm/g; s/-DryRun/--dry-run/g; s/-Version/--version/g; s/-Yes/--yes/g; s/aai-release\.ps1/aai-release.sh/g' -e "s|$2|<FX>|g" -e 's/[0-9a-f]{40}/<SHA>/g; s/(Commit: +)[0-9a-f]{7,}/\1<SHORT>/' "$1"
+  sed -E -e 's/-NoRemote/--no-remote/g; s/-Confirm/--confirm/g; s/-DryRun/--dry-run/g; s/-Version/--version/g; s/-Yes/--yes/g; s/-Since/--since/g; s/aai-release\.ps1/aai-release.sh/g' -e "s|$2|<FX>|g" -e 's/[0-9a-f]{40}/<SHA>/g; s/(Commit: +)[0-9a-f]{7,}/\1<SHORT>/' "$1"
 }
 
 test_3523_launcher_parity() {
@@ -891,6 +891,18 @@ test_5402_azure_exact_head() { run_ar_tests TEST-5402; log_pass "TEST-5402: the 
 test_5403_azure_relative_pin() { run_ar_tests TEST-5403; log_pass "TEST-5403: the Azure release checks relative submodule pins from the merge tree"; }
 test_5404_azure_missing_pin() { run_ar_tests TEST-5404; log_pass "TEST-5404: unavailable nested and top-level pins leave the tag absent"; }
 test_5405_azure_resume() { run_ar_tests TEST-5405; log_pass "TEST-5405: Azure resumes the bound PR and preserves conflicting tags"; }
+test_5411_azure_merge_subject() { run_ar_tests TEST-5411; log_pass "TEST-5411: the Azure merge-commit subject names its PR in the plan"; }
+test_5412_non_azure_merge_subject() { run_ar_tests TEST-5412; log_pass "TEST-5412: off Azure the hashless subject stays unnumbered and GitHub merges keep their PR"; }
+test_5413_since_narrows() { run_ar_tests TEST-5413; log_pass "TEST-5413: --since narrows the audit and a newer tag still bounds it"; }
+test_5414_since_refuses() { run_ar_tests TEST-5414; log_pass "TEST-5414: an unresolvable or unrelated --since refuses and creates no branch"; }
+test_5415_since_journal_resume() { run_ar_tests TEST-5415; log_pass "TEST-5415: the Azure finish journals the baseline, resumes with it and refuses a different one"; }
+test_5416_since_parse_forward() { run_ar_tests TEST-5416; log_pass "TEST-5416: --since parses in every launcher spelling and reaches plan, check and finish"; }
+# TEST-5417 (spec-azure-release-merge-subject): the existing Azure Merged PR audit case must survive the change; reported under its own id.
+test_5417_azure_regression() {
+  local out
+  out="$( (run_ar_tests TEST-5402) 2>&1 )" || { printf '%s\n' "$out" | sed 's/^FAIL: /  inner: /' >&2; log_fail "TEST-5417: the existing Azure Merged PR audit case (TEST-5402) regressed"; }
+  log_pass "TEST-5417: the existing Azure Merged PR audit case still passes"
+}
 
 test_3527_drift_coverage() {
   local spec="" out f
@@ -955,6 +967,13 @@ main() {
   test_5403_azure_relative_pin
   test_5404_azure_missing_pin
   test_5405_azure_resume
+  test_5411_azure_merge_subject
+  test_5412_non_azure_merge_subject
+  test_5413_since_narrows
+  test_5414_since_refuses
+  test_5415_since_journal_resume
+  test_5416_since_parse_forward
+  test_5417_azure_regression
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

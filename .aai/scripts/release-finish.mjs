@@ -26,7 +26,7 @@ export function worktreeBlock(porcelain,wt,platform=process.platform) {
 // Tag shape the publication workflow (release.yml) accepts: v?[0-9][^\s]*
 export function validTagVersion(v) {return /^v?[0-9]\S*$/.test(String(v||''));}
 const here=path.dirname(fileURLToPath(import.meta.url));
-let version='',root=process.cwd(),auditFile='',auditOnly=false,onlineAudit=false,confirmed=false;
+let version='',root=process.cwd(),auditFile='',auditOnly=false,onlineAudit=false,confirmed=false,sinceRef='';
 function parseArgv(argv) {
 for(let i=0;i<argv.length;i++) {
   if(argv[i]==='--version')version=argv[++i];
@@ -34,6 +34,7 @@ for(let i=0;i<argv.length;i++) {
   else if(argv[i]==='--confirm') confirmed=true;
   else if(argv[i]==='--online') onlineAudit=true;
   else if(argv[i]==='--audit') {auditOnly=true;auditFile=argv[++i];}
+  else if(argv[i]==='--since'&&argv[i+1]) sinceRef=argv[++i];
   else throw Error(`Unknown release-finish argument ${argv[i]}`);
 }
 root=root||process.cwd();
@@ -95,6 +96,7 @@ function journalShape(value){
  (value.pr===null||Number.isSafeInteger(value.pr)&&value.pr>0)&&
  (value.repositoryId===undefined||typeof value.repositoryId==='string'&&/^[a-f0-9-]{36}$/i.test(value.repositoryId))&&
  (value.superseded===undefined||Array.isArray(value.superseded)&&value.superseded.every(fullSha))&&
+ (value.since===undefined||value.since===null||fullSha(value.since))&&
  (value.recut===undefined||value.recut===null||recutShape(value.recut))&&(value.recuts===undefined||Array.isArray(value.recuts)&&value.recuts.every(recutsShape))&&
  ['initialized','recut','worktree','payload','prepared','pushed','pr','merged','workflow','verified','remote-deleted','local-deleted','synced'].includes(value.stage);
 }
@@ -194,14 +196,28 @@ function addedRolledNotes(commit,parents,notes){
  const rolled=new Set(notes.split('\n').filter(l=>/^## /.test(l)).map(key));
  return patch.split('\n').some(l=>/^\+## \[unreleased\] — \S/.test(l)&&rolled.has(key(l.slice(1).replace('## [unreleased]',`## [${version}]`))));
 }
-function audit(notes,online,head) {
+// --since <ref>: the operator's audit baseline. It only narrows the audit (commits reachable from it are not audited); a newer release tag still bounds it.
+const AZURE_MERGE_SUBJECT=/^Merge pull request ([1-9]\d*) from \S+ into \S+$/;
+function resolveSince(head){
+ if(!sinceRef)return null;
+ const r=command('git',['rev-parse','--verify','--quiet',`${sinceRef}^{commit}`],root,true);
+ const sinceCommit=r.status===0?r.stdout.trim():'';
+ if(!sinceCommit)refuse('since',`Baseline ${sinceRef} does not resolve to a commit; fetch it or name an existing ref (nothing was changed)`);
+ if(command('git',['merge-base','--is-ancestor',sinceCommit,head],root,true).status!==0)refuse('since',`Baseline ${sinceRef} is not an ancestor of the release base; name a commit on the released history (nothing was changed)`);
+ return sinceCommit;
+}
+function audit(notes,online,head,since=null) {
  const history=historyBoundary(head,online);
- const lines=git('log','--format=%H%x09%s',history.previous?`${history.previous}..${head}`:head).split('\n').filter(Boolean);const missing=[];
+ const exclude=[history.previous,since].filter(Boolean).map(c=>'^'+c);
+ const lines=git('log','--format=%H%x09%s',head,...exclude,'--').split('\n').filter(Boolean);const missing=[];
  const azure=isAzure();
  const parseSubject=subject=>{
   // The host's merge prefix identifies the Azure PR even if its title also contains a PR reference.
   const azureMerge=azure?subject.match(/^Merged PR ([1-9]\d*): (.+)$/):null;
   if(azureMerge)return {id:azureMerge[1],title:azureMerge[2].trim()};
+  // Azure Repos' merge-commit form carries the PR number without a '#'; like GitHub's merge form its subject is the title.
+  const azureMergeCommit=azure?subject.match(AZURE_MERGE_SUBJECT):null;
+  if(azureMergeCommit)return {id:azureMergeCommit[1],title:subject};
   const tokens=[...subject.matchAll(/\((?:[\w.-]+\/[\w.-]+)?#(\d+)\)/g)];
   const last=tokens[tokens.length-1];
   if(last)return {id:last[1],title:subject.slice(0,last.index).trim()};
@@ -465,7 +481,7 @@ function recutRelease(newBase){
  const localHead=local.status===0?local.stdout.trim():'';
  if(localHead&&![record.head,record.baseHead].includes(localHead))refuse('head-moved',`Local ${ref} is ${localHead}, not the journaled ${record.head||record.baseHead}`);
  const rolled=rollup(blob(`${newBase}:CHANGELOG.md`));
- const missing=audit(rolled.notes,true,newBase);if(missing.length)refuse('missing-notes',missing.join('; '));
+ const missing=audit(rolled.notes,true,newBase,record.since||null);if(missing.length)refuse('missing-notes',missing.join('; '));
  if(authoritativeBase(record.base,true)!==newBase)refuse('base-moved','Remote release base moved during notes audit; retry confirmation');
  if(record.worktree){
   if(worktreeBlock(git('worktree','list','--porcelain'),record.worktree))command('git',['worktree','remove','--force',record.worktree]);
@@ -668,7 +684,7 @@ async function main(){
  if(!Number.isFinite(maxWait)||maxWait<0||!Number.isFinite(interval)||interval<0||!Number.isFinite(checksGrace)||checksGrace<0)refuse('arguments','Invalid wait interval');
  if(!Number.isFinite(preflightSeconds)||preflightSeconds<=0)refuse('arguments','Invalid AAI_RELEASE_PREFLIGHT_SECONDS');
  root=git('rev-parse','--show-toplevel');
- if(auditOnly){if(onlineAudit)resolveHost();const local=releaseBase();const head=onlineAudit?authoritativeBase(local.base,false):local.baseHead;const missing=audit(fs.readFileSync(auditFile,'utf8'),onlineAudit,head);for(const item of missing)console.log(item);return;}
+ if(auditOnly){if(onlineAudit)resolveHost();const local=releaseBase();const head=onlineAudit?authoritativeBase(local.base,false):local.baseHead;const missing=audit(fs.readFileSync(auditFile,'utf8'),onlineAudit,head,resolveSince(head));for(const item of missing)console.log(item);return;}
  if(!confirmed)refuse('confirmation','Explicit --confirm is required for release mutations');
  if(!version||command('git',['check-ref-format',`refs/tags/${version}`],root,true).status!==0)refuse('version','Explicit valid tag version is required');
  if(!validTagVersion(version))refuse('version',`Version ${version} does not match the release.yml tag pattern v?[0-9]...; the release would merge but never publish`);
@@ -688,15 +704,19 @@ async function main(){
   record=loaded.data;
   if(record.repo!==repo||record.repositoryId!==repositoryId||record.origin!==origin||record.version!==version||record.branch!==branch)refuse('identity','Journal repository/version/branch mismatch');
   if(!record.pr&&rollup(blob(`${record.baseHead}:CHANGELOG.md`)).content!==record.content)refuse('identity','Journal content differs from the base rollup');
+  // A resume keeps the journaled audit baseline; naming a different one is a different release.
+  const since=resolveSince(record.baseHead);
+  if(since&&record.since!==since)refuse('identity',`Audit baseline ${sinceRef} differs from the journaled baseline ${record.since||'(none)'}; resume without --since or with the same baseline`);
  }else{
   // Preflight before persistent refs, journal, worktree, commit or push.
   const {base,baseRef}=releaseBase();const baseHead=authoritativeBase(base,true);
   if(remoteHead(`refs/heads/${branch}`)||command('git',['rev-parse','--verify',`refs/heads/${branch}`],root,true).status===0)refuse('identity','Release branch exists without durable authorization');
   if(remoteHead(`refs/tags/${version}`)||command('git',['rev-parse','--verify',`refs/tags/${version}`],root,true).status===0)refuse('tag-exists',`Tag ${version} exists without a matching journal`);
-  const rolled=rollup(blob(`${baseHead}:CHANGELOG.md`));const missing=audit(rolled.notes,true,baseHead);if(missing.length)refuse('missing-notes',missing.join('; '));
+  const since=resolveSince(baseHead);
+  const rolled=rollup(blob(`${baseHead}:CHANGELOG.md`));const missing=audit(rolled.notes,true,baseHead,since);if(missing.length)refuse('missing-notes',missing.join('; '));
   if(authoritativeBase(base,true)!==baseHead)refuse('base-moved','Remote release base moved during notes audit; retry confirmation');
   const ambiguous=hostJson(host.prList({repo,head:branch,state:'all',json:fields}));if(Array.isArray(ambiguous)&&ambiguous.length===1&&ambiguous[0].state==='CLOSED')refuse('identity',`Release PR #${ambiguous[0].number} on ${branch} is closed without a matching journal; delete branch ${branch} and re-run this same --version`);if(!Array.isArray(ambiguous)||ambiguous.length)refuse('identity','Existing or ambiguous release PR has no matching journal');
-  record={version,repo,repositoryId,origin,base,baseRef,baseHead,branch,notes:rolled.notes,content:rolled.content,head:null,pr:null,merge:null,stage:'initialized'};
+  record={version,repo,repositoryId,origin,base,baseRef,baseHead,branch,notes:rolled.notes,content:rolled.content,head:null,pr:null,merge:null,since,stage:'initialized'};
   fs.mkdirSync(path.dirname(journal),{recursive:true});atomicSave();
  }
  recutIfMoved();
@@ -839,12 +859,14 @@ async function main(){
  const local=command('git',['rev-parse','--verify',`refs/heads/${branch}`],root,true);if(local.status===0){if(local.stdout.trim()!==record.head)refuse('cleanup-local-head','Local release branch moved');if(git('worktree','list','--porcelain').split('\n').map(l=>l.trimEnd()).includes(`branch refs/heads/${branch}`))refuse('cleanup-worktree','Release branch is checked out');command('git',['update-ref','-d',`refs/heads/${branch}`,record.head]);}stage('local-deleted');
  await syncBase();console.log(`## aai-release — complete\n- Version: ${version}\n- PR: ${pr.url}\n- Merge SHA: ${record.merge}\n- Tag SHA: ${record.merge}\n- ${isAzure()?'Publication: verified Azure Repos Git tag '+version:'Release: '+record.releaseUrl}\n- Branch: deleted`);
 }
+// The baseline a resume must repeat: the journaled one once a journal exists, else the operator's --since.
+function resumeSince(){const s=record?record.since:sinceRef;return s?' --since '+(/^[A-Za-z0-9._/+\-~^]+$/.test(s)?s:shellQuote(s)):'';}
 function shellQuote(value){return "'"+String(value).replaceAll("'",process.platform==='win32'?"''":"'\\''")+"'";}
 const realOrResolve=p=>{try{return fs.realpathSync(p);}catch{return path.resolve(p);}};
 // runCli: the whole command in process (aai-release.mjs imports it, so killing the launcher stops the release); returns the exit code.
 export async function runCli(args=process.argv.slice(2)) {
 parseArgv(args);
-try{await main();}catch(e){console.error(`${e.pending?'PENDING':'REFUSED'}: ${e.causeName||'release'} — ${e.message}`);if(record)console.error(`Completed: stage=${record.stage}; release-head=${record.head||'pending'}; PR=${record.pr||'pending'}; merge=${record.merge||'pending'}`);if(version)console.error(`Resume: node ${shellQuote(path.join(here,'release-finish.mjs'))} --root ${shellQuote(root)} --version ${/^[A-Za-z0-9._/+\-]+$/.test(version)?version:shellQuote(version)} --confirm`);process.exitCode=e.pending?8:20;}finally{try{releaseClaim();}catch(e){console.error('Release claim cleanup failed: '+e.message);process.exitCode=20;}}
+try{await main();}catch(e){console.error(`${e.pending?'PENDING':'REFUSED'}: ${e.causeName||'release'} — ${e.message}`);if(record)console.error(`Completed: stage=${record.stage}; release-head=${record.head||'pending'}; PR=${record.pr||'pending'}; merge=${record.merge||'pending'}`);if(version)console.error(`Resume: node ${shellQuote(path.join(here,'release-finish.mjs'))} --root ${shellQuote(root)} --version ${/^[A-Za-z0-9._/+\-]+$/.test(version)?version:shellQuote(version)} --confirm${resumeSince()}`);process.exitCode=e.pending?8:20;}finally{try{releaseClaim();}catch(e){console.error('Release claim cleanup failed: '+e.message);process.exitCode=20;}}
 return process.exitCode||0;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(realOrResolve(process.argv[1])).href)await runCli();

@@ -6,12 +6,13 @@ Roll root `CHANGELOG.md` `[unreleased]` entries, push
 
 ## Usage
 ```bash
-/aai-release                          # plan only, zero writes
-/aai-release --dry-run                # explicit plan; wins over --confirm
-/aai-release --version v1.2.3         # verbatim version, any scheme
-/aai-release --confirm                # cut and finish this release PR
-/aai-release --version v1.2.3 --confirm # resume this explicit version
-/aai-release --confirm --no-remote    # local cut; remote finish skipped
+/aai-release              # plan only, zero writes
+/aai-release --dry-run    # explicit plan; wins over --confirm
+/aai-release --version v1 # verbatim version, any scheme
+/aai-release --confirm    # cut and finish this release PR
+/aai-release --version v1 --confirm # resume this explicit version
+/aai-release --confirm --no-remote # local cut; remote finish skipped
+/aai-release --since <ref> # audit commits after <ref>
 ```
 
 `--version` defaults to UTC CalVer `vYYYY.MM.DD` (`AAI_RELEASE_DATE` pins

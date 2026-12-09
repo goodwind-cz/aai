@@ -34,6 +34,17 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 A detached Validation PASS no longer fails on a tracked submodule that is not initialized. The proof and publication checkouts must pin the same commit and both hold an empty directory there. Initialized submodules, differing pins, populated directories and every other wrong shape still refuse.
 
+## [unreleased] — fix: Azure merge-commit PR numbers and a --since baseline for /aai-release
+
+On Azure DevOps the release notes audit now reads the merge-commit subject
+`Merge pull request <N> from <source> into <target>` as PR N, so the commits a
+merge-commit PR brings in no longer count as unnumbered work. New
+`--since <ref>` (PowerShell `-Since <ref>`) sets an audit baseline: a first
+release on a repository with existing history audits only commits after it. A
+baseline that does not resolve, or is not on the released history, refuses
+with exit 20 and changes nothing; the remote finish keeps the baseline for
+resume.
+
 ## [v2026.12.06] — feat: submit local drafts from AAI Live
 
 Use **Submit to project** on a local draft to open a documentation pull

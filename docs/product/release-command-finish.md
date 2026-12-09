@@ -13,6 +13,7 @@ delivered_by:
   - release-on-node
   - release-publish-on-node
   - release-azure-remote-finish
+  - azure-release-merge-subject
 spec: docs/specs/SPEC-0233-spec-release-command-finish.md
 updated: 2026-12-04
 ---
@@ -36,6 +37,8 @@ PowerShell uses `powershell -NoProfile -File .aai/scripts/aai-release.ps1 -Versi
 
 Remote preview reads the authoritative base SHA but never fetches missing objects. If its object is unavailable, follow the printed fetch-before-preview remedy, then preview again. Confirm may fetch missing objects without changing tracking refs or FETCH_HEAD, and audits that exact remote snapshot before preparing release mutations. The audit derives its previous-release boundary from authoritative remote tags and their peeled commits, even when local tag refs are absent. Incomplete or unavailable history refuses; a true first release audits the complete shipped history. Genuine unnoted shipped history refuses; CHANGELOG-only history, proven previous release PRs and valid same-line nonempty `no-notes: <reason>` markers are exempt under the existing notes classifier. A shipped PR counts as noted when its `#N` or title is in the rolled notes, or when an `## [unreleased] — <title>` heading it added is present (rewritten to the version) among the rolled headings, so slug-cited headings need no `#N`. Only tags matching `v?[0-9]` are release boundaries; tags that do not peel to a commit are ignored.
 
+`--since <ref>` (PowerShell `-Since <ref>`) sets an audit baseline for a repository that adopts AAI on existing history: commits reachable from the baseline are not audited, so a first release does not need notes for history that predates it. The baseline only narrows the audit; a newer release tag still bounds it. The plan names the baseline and the commit it resolved to. A ref that does not resolve to a commit, or is not an ancestor of the release base, refuses `since` with exit 20 and changes nothing. The remote finish journals the resolved commit, a resume without `--since` reuses it (also when a moved base is re-cut), and a resume naming a different baseline refuses `identity`.
+
 `--no-remote` / `-NoRemote`, or `AAI_RELEASE_NO_REMOTE=1`, makes a local cut with a named remote-finish skip. GitHub repositories without `release.yml` receive a manual-tagging skip after merge.
 
 ## Local paths: plan, dry-run and local cut
@@ -56,6 +59,8 @@ The whole command now runs in `.aai/scripts/aai-release.mjs`; `aai-release.sh` a
 - A release branch with unmerged commits exits 14 (12 stays the malformed-CHANGELOG code); a failing git step of the local cut exits 20 with `REFUSED: git-command`; an interrupt during the local cut removes the worktree and exits 130 or 143 through `aai-release.sh` (the PowerShell launcher keeps pwsh's own exit code on a group SIGINT, as before).
 - A remote `--confirm` on a platform other than GitHub or Azure Repos, or with a platform record that disagrees with the origin, refuses `release-platform` or `platform-mismatch` with exit 20 before any host call; cut locally with `--no-remote`. The plan names these cases in its blocked publish path.
 ## Azure Repos publication
+
+On Azure Repos the remote audit (a plan with an origin, and `--confirm`) attributes both PR subject forms Azure writes, `Merged PR <N>: <title>` and the merge-commit form `Merge pull request <N> from <source> into <target>`, to PR N; the commits such a merge brings in count as that PR. The offline local cut (`--confirm --no-remote`) does not resolve the platform, so it audits those subjects as unnumbered. GitHub subjects are read as before.
 
 Azure Repos checks branch policies when completing the PR. The request names the exact approved source commit and uses squash completion. If a policy keeps the PR open, satisfy it and resume the same version.
 
