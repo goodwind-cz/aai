@@ -3,7 +3,7 @@ id: spec-detached-sweep-test-runs
 type: spec
 number: null
 status: implementing
-frozen_sha256: 57f706ac225ffc15a1d0009892ca219c0ae9d47b4e6fb19edf6eb711ee4ca363
+frozen_sha256: 9cc3189e89ee41a2a4d9c84c0df953868ef12fcd964141fb5b877481f4ddce37
 mutation_gate: v1
 ceremony_level: 2
 links:
@@ -96,8 +96,8 @@ None.
 | Spec-AC-05 | TEST-443 SHALL invoke `follow-ups.mjs list` exactly once per run and still pass on the real ledger. | done | docs/ai/tdd/detached-sweep-test-runs/red-20261209T184547Z.log, docs/ai/tdd/detached-sweep-test-runs/green-20261209T190256Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5483.txt | — | RED first. |
 | Spec-AC-06 | WHEN the registry read exits non-zero or prints unparseable output, TEST-443's reader SHALL fail with a message naming the exit status or byte count and the captured stderr, never a JSON `SyntaxError`, and SHALL NOT retry. | done | docs/ai/tdd/detached-sweep-test-runs/red-20261209T184547Z.log, docs/ai/tdd/detached-sweep-test-runs/green-20261209T190256Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5484.txt | — | RED first. |
 | Spec-AC-07 | TEST-443 SHALL pass on the real ledger, alone and in 12 of 12 bounded parallel stress runs. | done | docs/ai/tdd/detached-sweep-test-runs/green-20261209T190256Z.log, docs/ai/tdd/detached-sweep-test-runs/stress-443-20261209T190759Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-443.txt | — | Stress log under docs/ai/tdd. |
-| Spec-AC-08 | The five ledger-consuming suites named in the mapping SHALL exit 0. | done | docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5109.txt | — | Regression row. |
-| Spec-AC-09 | WHEN publication's tracked `docs/ai/tests/test-runs.jsonl` equals the proof's bytes followed only by whole appended lines, the detached handoff SHALL accept it; WHEN a line is rewritten, a partial line is appended, or the ledger is shorter, it SHALL exit 1 with `E-VALIDATION-PROOF` naming that path. | done | docs/ai/tdd/detached-sweep-test-runs/red-5486-20261209T194442Z.log, docs/ai/tdd/detached-sweep-test-runs/green-5486-20261209T194443Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5486.txt | — | Added by amendment. |
+| Spec-AC-08 | The five ledger-consuming suites named in the mapping SHALL exit 0. | done | docs/ai/tdd/detached-sweep-test-runs/ac08-20261209T215505Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5109.txt | — | Regression row. |
+| Spec-AC-09 | WHEN publication's tracked `docs/ai/tests/test-runs.jsonl` equals the proof's bytes followed only by whole appended lines, the detached handoff SHALL accept it; WHEN a line is rewritten, a partial line is appended, or the ledger is shorter, it SHALL exit 1 with `E-VALIDATION-PROOF` naming that path. | done | docs/ai/tdd/detached-sweep-test-runs/red-5486-20261209T194442Z.log, docs/ai/tdd/detached-sweep-test-runs/green-5486-20261209T194443Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5486.txt, docs/ai/tdd/detached-sweep-test-runs/nb1-mode-mutation-20261209T215454Z.log | — | Added by amendment. |
 
 ## Implementation plan
 
@@ -133,7 +133,7 @@ Every row names a directly executable command. Run suites with `env -u AAI_ROLE`
 | TEST-5484 | Spec-AC-06 | integration | tests/skills/test-aai-follow-ups.sh | `bash tests/skills/test-aai-follow-ups.sh test_5484_failed_registry_read_is_named`; exit-2 stub named with `exited 2` and `boom`; empty exit-0 stub named with `0 bytes`; no `SyntaxError`. RED pre-change. | sed:s/if \[\[ "\$EC" != 0 \]\]; then/if false; then/ in tests/skills/test-aai-follow-ups.sh loses the exit status | green |
 | TEST-443 | Spec-AC-07 | integration | tests/skills/test-aai-follow-ups.sh | `bash tests/skills/test-aai-follow-ups.sh test_032_spec_test_framework_sweep_closure_is_real` exits 0; the bounded stress script runs it 12 times in parallel workers with a cap. | sed:s/done\x7Cdropped\) ;;/done) ;;/ in tests/skills/test-aai-follow-ups.sh rejects the dropped ids | green |
 | TEST-5109 | Spec-AC-08 | integration | tests/skills/test-aai-role-output.sh | `env -u AAI_ROLE bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh --skill aai-suite-isolation --skill aai-role-output --skill aai-follow-ups --skill aai-suite-reuse --skill aai-sweep-parallel` exits 0. | sed:s/!tested\.bytes\.equals\(candidate\.bytes\)/false/ in .aai/scripts/check-role-output.mjs accepts the stale publication suite | green |
-| TEST-5486 | Spec-AC-09 | integration | tests/skills/test-aai-role-output.sh | `bash tests/skills/test-aai-role-output.sh test_5486_publication_ledger_line_append_only`; whole-line append accepted; rewritten line, partial line and truncation refused naming the path. RED on the pre-change checker. | sed:s/tested\.mode === candidate\.mode && isLineAppend\(tested\.bytes, candidate\.bytes\)/true/ in .aai/scripts/check-role-output.mjs accepts any publication ledger | green |
+| TEST-5486 | Spec-AC-09 | integration | tests/skills/test-aai-role-output.sh | `bash tests/skills/test-aai-role-output.sh test_5486_publication_ledger_line_append_only`; whole-line append accepted; rewritten line, partial line, truncation, a mode change and a symlink swap refused naming the path. RED on the pre-change checker. | sed:s/tested\.mode === candidate\.mode && isLineAppend\(tested\.bytes, candidate\.bytes\)/true/ in .aai/scripts/check-role-output.mjs accepts any publication ledger | green |
 
 Mutation patterns use `\x7C` for a literal vertical bar, because a bar would split the table cell; no replacement contains one. Implementation runs each declared `--sed` through `mutation-run.mjs` with the row's `test_*` function as selector, and stores the records under `docs/ai/tdd/spec-detached-sweep-test-runs/`. If a fragment must change, amend the spec before recording.
 
@@ -150,6 +150,8 @@ Residual risks:
 - 2026-12-09, Implementation (signoff none): the registry-scan note naming the open TEST-021 FIFO follow-up moved from `## Registry items closed by this scope` to `## Links`, and that note no longer names the item's id. `verify-closures` reads every id in the closure section as a claim, so the note counted as a false MISS. The closure claims themselves (the two bulleted ids) are unchanged.
 
 - 2026-12-09, Implementation (signoff none): added D5, Spec-AC-09 and TEST-5486, and `.aai/scripts/check-role-output.mjs` joined the review scope. The orchestrator found the defect before the first validation sweep. The validator's selected run in publication, which is on a branch, appended to the tracked run ledger. The checker's publication input comparison would then refuse the handoff at that path, a refusal the old proof-status refusal had masked. Without D5, D1 alone cannot make the detached handoff usable. The proof side stays strict; only whole-line appends in publication are tolerated, with a prefix check.
+
+- 2026-12-09, Code Review remediation (signoff none): review NB-1 added a mode-change case and a symlink-swap case to TEST-5486 (a mutation dropping the mode and symlink clauses now reddens, docs/ai/tdd/detached-sweep-test-runs/nb1-mode-mutation-20261209T215454Z.log). NB-3 put the single exit-0 run of the Spec-AC-08 command (docs/ai/tdd/detached-sweep-test-runs/ac08-20261209T215505Z.log) in that row's evidence cell. No AC text changed.
 
 ## Verification
 

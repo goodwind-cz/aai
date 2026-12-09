@@ -37,8 +37,9 @@ Validation proof checkout or a CI pull-request checkout, now writes its run
 record to the ignored `tests/skills/results/detached-runs.jsonl`. It no longer
 appends to the tracked `docs/ai/tests/test-runs.jsonl`. The detached proof
 handoff (`check-role-output.mjs --proof-root`) no longer refuses a proof
-because of the sweep it requires, and the checker still refuses any other
-change to a tracked file in the proof. In publication, where suites run on a
+because of the sweep it requires. Apart from the long-standing
+`docs/ai/EVENTS.jsonl` append, the checker still refuses any change to a
+tracked file in the proof. In publication, where suites run on a
 branch after the proof is cut, the tracked run ledger may differ from the
 proof only by whole appended lines. A rewritten, partial or shortened ledger
 still refuses. The merge protocol in `.aai/SUBAGENT_PROTOCOL.md`

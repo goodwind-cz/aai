@@ -1471,6 +1471,21 @@ test_5486_publication_ledger_line_append_only() {
   [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a truncated publication ledger expected exit 1, got $GL_RC: $GL_OUT"
   assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
   cp "$GL_PROOF/$led" "$GL_CAND/$led"
+  # A whole-line append does not excuse a mode change or a symlink swap.
+  printf '%s\n' '{"type":"skill_test","run_id":"test-5486-b"}' >> "$GL_CAND/$led"
+  chmod +x "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: an executable publication ledger expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  chmod -x "$GL_CAND/$led"
+  cp "$GL_CAND/$led" "$GL_CAND/$led.target"
+  rm -f "$GL_CAND/$led"
+  ln -s test-runs.jsonl.target "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a symlinked publication ledger expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  rm -f "$GL_CAND/$led" "$GL_CAND/$led.target"
+  cp "$GL_PROOF/$led" "$GL_CAND/$led"
   log_pass "TEST-5486 publication's run ledger is accepted only as the proof's bytes plus whole appended lines"
 }
 

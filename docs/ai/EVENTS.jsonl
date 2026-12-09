@@ -5254,3 +5254,7 @@
 {"v":1,"ts":"2026-12-09T19:09:34Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-detached-sweep-test-runs/Spec-AC-06","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-09T19:09:35Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-detached-sweep-test-runs/Spec-AC-07","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-09T19:09:35Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-detached-sweep-test-runs/Spec-AC-08","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-09T21:17:49Z","actor":"ales_holubec.net","event":"full_sweep","ref":"detached-sweep-test-runs","payload":{"head":"c2edfbe06876a40df87794142cb8c78b05c21078","rc":1,"run_id":"test-20261209-203315"}}
+{"v":1,"ts":"2026-12-09T21:52:46Z","actor":"ales_holubec.net","event":"full_sweep","ref":"detached-sweep-test-runs","payload":{"head":"c2edfbe06876a40df87794142cb8c78b05c21078","rc":0,"run_id":"test-20261209-212250"}}
+{"v":1,"ts":"2026-12-09T21:54:26Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"detached-sweep-test-runs","payload":{"role":"code_review","head":"c2edfbe06876a40df87794142cb8c78b05c21078","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-09T21:54:26Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"detached-sweep-test-runs","payload":{"status":"pass","hash":"4e3c9cfa7127bc3b14910f6e4e681be34190f78996a0ce76991751ecaf1c2d22"}}
