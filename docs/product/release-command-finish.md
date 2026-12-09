@@ -15,8 +15,9 @@ delivered_by:
   - release-azure-remote-finish
   - azure-release-merge-subject
   - release-promote-target
+  - promo-target-side-pin
 spec: docs/specs/SPEC-0233-spec-release-command-finish.md
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 
 # Complete and resume a release
@@ -67,7 +68,7 @@ Refusals exit 20 with a named cause:
 - `promotion-config`: an unknown or repeated key, a value other than on or off, an invalid branch name, or a source that is not the release base. Checked before any release write.
 - `promotion-target-missing`: the target branch does not exist on origin. Checked before any release write.
 - `promotion-conflict`: merging the release into the target conflicts; the paths are named, and nothing is pushed in any repository.
-- `promotion-pin-off-source`: a pin is not on its submodule's source branch.
+- `promotion-pin-off-source`: a pin is on neither its submodule's source nor its target branch. A pin already on the submodule's target, such as a hotfix bump on the target that the workspace merge keeps, is only verified and never pushed.
 - `promotion-pin-unreachable`: a pin is not reachable from its submodule's target branch, for example with `promote_submodules: off`.
 - `promotion-push`: a rejected lease or a host rejection such as branch protection. The message lists the completed and pending branches.
 

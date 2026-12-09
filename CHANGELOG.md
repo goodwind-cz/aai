@@ -43,6 +43,16 @@ Codex ship under workspace-write still cannot write `.git` or reach the
 network, so it does not open a pull request (tracked as
 fu-live-codex-ship-reaches-pr).
 
+## [unreleased] — fix: release promotion accepts a submodule pin that is already on the target branch
+
+Release promotion no longer refuses `promotion-pin-off-source` when the
+workspace promotion merge keeps a submodule pin that a hotfix on the target
+branch introduced. Such a pin is already on the submodule's target branch, so
+it is only verified, never pushed, and the workspace target advances. This also
+holds with `promote_submodules: off`. A pin on neither the submodule's source
+nor its target branch still refuses before any push. Leases, push order and
+resume are unchanged.
+
 ## [unreleased] — fix: the PR ceremony checks its branch before every git write
 
 Two agent sessions in one checkout share one HEAD, so one session's branch
