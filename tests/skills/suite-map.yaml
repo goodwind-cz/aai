@@ -584,6 +584,9 @@ suites:
       - .aai/system/AUTONOMOUS_LOOP.md
       - .aai/ROLE_COMMON.md
       - .aai/AGENTS.md
+      - .aai/SUBAGENT_PROTOCOL.md
+      - .aai/SKILL_LOOP.prompt.md
+      - .aai/SKILL_ISSUES.prompt.md
 
   aai-unattended:
     globs:

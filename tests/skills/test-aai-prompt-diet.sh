@@ -1149,7 +1149,8 @@ test_012_growth_sum_matches_ledger() {
   # Evidence-first intake adds 471 B net.
   # The intake router fallback pointer adds 25 B.
   # The risk-based test plan adds 926 B.
-  local want_growth=79853
+  # Then 79853 -> 80304: nested-ride-stalls-on-background-child (+451 B: SKILL_SHIP +139, SKILL_LOOP +116, SKILL_ISSUES +115, ROLE_COMMON +81; measured against e19768e3; credited 1:1).
+  local want_growth=80304
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1194,6 +1195,7 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 268 ))   # archive-ledger-check adds 268 B to SKILL_WORKTREE Cleanup under its own entry
     rh_now=$(( rh_now - 1118 ))   # codex-ship-operator-experience credits the +1118 B ship delta separately
     rh_now=$(( rh_now - 836 ))   # skill-description-canonical-prompt-pointer adds 836 B to SKILL_SHIP default 2 and STRICT RULES under its own entry
+    rh_now=$(( rh_now - 139 ))   # nested-ride-stalls-on-background-child adds 139 B to SKILL_SHIP exception (e) under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0
@@ -2880,6 +2882,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 106 ))  # form-resubmission-intake credits shared intake prose outside this glob
   growth=$(( growth + 1575 )) # intake-project-rules credits shared intake prose outside this glob
   growth=$(( growth + 40 ))   # intake-documentation-pr credits INTAKE_COMMON outside this glob
+  growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -2988,6 +2991,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 106 ))  # form-resubmission-intake credits shared intake prose outside this glob
   growth=$(( growth + 1575 )) # intake-project-rules credits shared intake prose outside this glob
   growth=$(( growth + 40 ))   # intake-documentation-pr credits INTAKE_COMMON outside this glob
+  growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

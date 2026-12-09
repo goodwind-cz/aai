@@ -28,6 +28,19 @@ An agent MUST NOT spawn subagents when:
   contention inside ONE framework process and has no visibility into a
   separate process's writes, so it does not cover this case.
 
+## Nested dispatch
+
+An agent that is itself a dispatched subagent (a ride a coordinator started, or
+a role that spawns its own helpers)
+dispatches its child roles in the foreground: it waits for each child's result
+block in the same turn and never ends its turn while a child or a sweep it
+started is still running, because nothing resumes it when the child completes. Only the top-level session may end
+its turn waiting on an in-flight dispatch; its harness wakes it when the child
+completes. A coordinator that receives "finished" from a ride with no PR URL, no
+HITL block and no refusal treats the ride as stalled: it reads the ride's
+worktree STATE (`node .aai/scripts/ride-status.mjs` in that worktree), reports
+it, and then resumes the ride.
+
 ## Subagent call contract
 
 Each subagent call MUST specify all of the following:

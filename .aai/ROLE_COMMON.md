@@ -130,7 +130,8 @@ Verified: <last observed result>
 Now: <current action>
 Operator needed: <no, or exact decision>
 Continue every executable step without a status/continue question. The PR
-checkpoint, genuine decision, refusal and in-flight dispatch still end the turn.
+checkpoint, genuine decision, refusal and in-flight dispatch still end the turn,
+the last only in the top-level session (SUBAGENT_PROTOCOL.md "Nested dispatch").
 
 An opted-in Codex hook supplies exact session/turn arguments in additionalContext.
 Before dispatching, waiting, asking a real question, or reporting a checkpoint,

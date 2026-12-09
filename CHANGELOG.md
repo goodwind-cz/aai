@@ -30,6 +30,18 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a ride dispatched as a subagent waits for its own children in the foreground
+
+A ride that runs as a dispatched subagent, for example one of several rides a
+coordinator started from `/aai-issues`, now waits for its Validation, Code
+Review and test sweeps in the same turn instead of ending its turn while they
+run. Nothing resumed such a ride when its child finished, so it stopped short
+of its pull request. Only the top-level session may still end its turn while a
+dispatch is in flight. A coordinator that gets "finished" from a ride without a
+PR URL, a HITL block or a refusal treats the ride as stalled, reads its worktree
+STATE and resumes it. The rule lives in `.aai/SUBAGENT_PROTOCOL.md` "Nested
+dispatch" and applies to every harness.
+
 ## [unreleased] — fix: release notes audit no longer lists commits AAI wrote itself
 
 `aai-release` no longer refuses a release because of AAI's own commits. Release
