@@ -249,7 +249,7 @@ function audit(notes,online,head) {
  }
  if(new RegExp(`(?:#|/)${n}(?![0-9])`).test(notes)||notes.includes(title))continue;
  if(files.includes('CHANGELOG.md')&&addedRolledNotes(commit,parents,notes))continue;
- if(online){if(isAzure())hostJson(host.repoView());const pr=hostJson(host.prView({n:Number(n),json:'body,files'}));if((!isAzure()&&!Array.isArray(pr.files))||typeof pr.body!=='string')refuse('notes-history',`Unknown changed files/body for PR #${n}`);if(hasNoNotesReason(pr.body)){excluded(commit,`#${n} ${title}`,`PR #${n} body: `+pr.body.match(/^no-notes:[ \t]*(\S[^\r\n]*)$/m)[1]);continue;}}
+ if(online){if(isAzure())hostJson(host.repoView());const pr=hostJson(host.prView({n:Number(n),json:'body,files'}));if((!isAzure()&&!Array.isArray(pr.files))||typeof pr.body!=='string')refuse('notes-history',`Unknown changed files/body for PR #${n}`);if(hasNoNotesReason(pr.body)){excluded(commit,subject,`PR #${n} body: `+pr.body.match(/^no-notes:[ \t]*(\S[^\r\n]*)$/m)[1]);continue;}}
  missing.push(`#${n} ${title}`);
  }
  if(online&&git('ls-remote','--tags','origin')!==history.snapshot)refuse('notes-history','Remote release tags moved during audit; retry confirmation');
