@@ -242,7 +242,7 @@ function audit(notes,online,head) {
   // A direct or rebase-merged commit has no PR number: its own added notes or its message body must cover it.
   if(files.includes('CHANGELOG.md')&&addedRolledNotes(commit,parents,notes))continue;
   if(hasNoNotesReason(git('show','-s','--format=%B',commit)))continue;
-  if(aaiAuthoredExemption(subject,raw,{pinAtCommit:()=>{const r=command('git',['cat-file','blob',commit+':.aai/system/AAI_PIN.md'],root,true);return r.status===0?r.stdout:null;},pinInCheckout:()=>{try{return fs.readFileSync(path.join(root,'.aai/system/AAI_PIN.md'),'utf8');}catch{return '';}},addedEvents:()=>command('git',['show','--format=','--no-ext-diff','--no-renames',commit,'--','docs/ai/EVENTS.jsonl'],root,true).stdout||''}))continue;
+  if(aaiAuthoredExemption(subject,raw,{pinAtCommit:()=>{const r=command('git',['cat-file','blob',commit+':.aai/system/AAI_PIN.md'],root,true);return r.status===0?r.stdout:null;},pinInCheckout:()=>{try{return fs.readFileSync(path.join(root,'.aai/system/AAI_PIN.md'),'utf8');}catch{return '';}},addedEvents:()=>command('git',['show','--format=','--no-ext-diff','--no-textconv','--no-color','--no-renames',commit,'--','docs/ai/EVENTS.jsonl'],root,true).stdout||''}))continue;
   missing.push(`${commit.slice(0,12)} ${subject} (no PR number; add notes or a no-notes: line to the commit message)`);continue;
  }
  if(new RegExp(`(?:#|/)${n}(?![0-9])`).test(notes)||notes.includes(title))continue;

@@ -25,11 +25,12 @@ const STAMPED_PIN = /^- Template commit: [0-9a-f]{7,64}$/m;
 const LAYER_PATH = /^(?:\.aai|\.claude|\.codex|\.agents|\.gemini|\.github)\/|^(?:AGENTS|CLAUDE|CODEX|GEMINI|SKILLS)\.md$/;
 // Paths aai-sync and aai-bootstrap themselves write into a downstream (aai-sync.mjs stepSkillTree for .claude/skills
 // and .agents/skills, stepIndex for .codex/skills and .gemini/skills, ROOT_SHIMS' generated SKILLS.md index;
-// aai-bootstrap.mjs OUTPUT_PATHS and its aai-* skills). Template and bootstrap skills are all named aai-*.
+// aai-bootstrap.mjs OUTPUT_PATHS and its aai-* skills). Template and bootstrap skills are all named aai-*; aai-project-*
+// is the name AAI tells projects to give their own skills (aai-sync.mjs conflict text), so it never counts.
 // The instruction shims (CLAUDE.md, AGENTS.md, CODEX.md, GEMINI.md), harness settings, project skills and
 // .github/ often carry project edits, so they never count as sync-written here.
 const SYNC_ROOT_FILES = ['SKILLS.md'];
-const SYNC_MANAGED_PATH = /^\.aai\/|^\.(?:claude|agents)\/skills\/aai-[^/]+\/|^\.claude\/skills\/AAI_DYNAMIC_SKILLS\.md$|^\.(?:codex|gemini)\/skills\/|^\.(?:codex|gemini)\/skills\.local\/README\.md$/;
+const SYNC_MANAGED_PATH = /^\.aai\/|^\.(?:claude|agents)\/skills\/aai-(?!project-)[^/]+\/|^\.claude\/skills\/AAI_DYNAMIC_SKILLS\.md$|^\.(?:codex|gemini)\/skills\/|^\.(?:codex|gemini)\/skills\.local\/README\.md$/;
 const syncWritten = p => SYNC_ROOT_FILES.includes(p) || SYNC_MANAGED_PATH.test(p);
 const CEREMONY_SUBJECT = /^(?:chore\(close\): |chore\(autogen\): |docs: submit intake )/;
 const CLOSE_EVENT = /^\+\{.*"event":"work_item_closed"/m;

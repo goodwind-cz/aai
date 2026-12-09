@@ -365,7 +365,7 @@ test('TEST-6435 release audit omits gitignored-layer vendored updates and close-
 // Review r2 NB-1: in a gitignored-layer downstream only paths aai-sync / aai-bootstrap write are exempt; a vendored
 // update that also carries a hand edit of an instruction shim, harness settings or a project skill stays listed.
 test('TEST-6436 gitignored-layer vendored update stays listed when it also edits a shim, settings or a project skill', () => {
-  const dir = repo(['.claude/skills/aai-build/SKILL.md', '.claude/skills/project-deploy/SKILL.md', '.claude/settings.json',
+  const dir = repo(['.claude/skills/aai-build/SKILL.md', '.claude/skills/project-deploy/SKILL.md', '.claude/skills/aai-project-deploy/SKILL.md', '.claude/settings.json',
     '.agents/skills/aai-loop/SKILL.md', '.gemini/skills/README.md', 'CLAUDE.md', 'AGENTS.md', 'SKILLS.md']);
   try {
     put(dir, '.gitignore', '.aai/\n');
@@ -387,6 +387,8 @@ test('TEST-6436 gitignored-layer vendored update stays listed when it also edits
     update('chore(aai): update vendored AAI to v4 plus CLAUDE.md', ['CLAUDE.md']);
     update('chore(aai): update vendored AAI to v5 plus AGENTS.md', ['AGENTS.md']);
     update('chore(aai): update vendored AAI to v6 plus a project skill', ['.claude/skills/project-deploy/SKILL.md']);
+    // Review r2 BLOCKING-1: AAI tells projects to name their own skills aai-project-<topic>; those are project-owned.
+    update('chore(aai): update vendored AAI to v7 plus an aai-project skill', ['.claude/skills/aai-project-deploy/SKILL.md']);
     const notes = path.join(dir, '..', `${path.basename(dir)}.audit-notes`);
     fs.writeFileSync(notes, 'nothing relevant\n');
     const r = run(process.execPath, [finish, '--root', dir, '--audit', notes], dir);
@@ -398,6 +400,7 @@ test('TEST-6436 gitignored-layer vendored update stays listed when it also edits
       ['chore(aai): update vendored AAI to v4 plus CLAUDE.md', true],
       ['chore(aai): update vendored AAI to v5 plus AGENTS.md', true],
       ['chore(aai): update vendored AAI to v6 plus a project skill', true],
+      ['chore(aai): update vendored AAI to v7 plus an aai-project skill', true],
     ];
     for (const [subject, want] of expect) assert.equal(r.stdout.includes(subject + '\n') || r.stdout.includes(subject + ' ('), want, `${subject}: expected listed=${want}\n${r.stdout}`);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
@@ -410,7 +413,9 @@ test('TEST-6436 gitignored-layer vendored update stays listed when it also edits
   assert.ok(boot.includes("const OUTPUT_PATHS = ['.claude/skills/AAI_DYNAMIC_SKILLS.md', '.codex/skills.local/README.md', '.gemini/skills.local/README.md'];"), 'aai-bootstrap.mjs OUTPUT_PATHS changed');
   for (const tree of ['.claude/skills', '.agents/skills']) {
     for (const name of fs.readdirSync(path.join(root, tree))) {
-      if (fs.statSync(path.join(root, tree, name)).isDirectory()) assert.match(name, /^aai-/, `${tree}/${name} is a template skill not named aai-*`);
+      if (!fs.statSync(path.join(root, tree, name)).isDirectory()) continue;
+      assert.match(name, /^aai-/, `${tree}/${name} is a template skill not named aai-*`);
+      assert.doesNotMatch(name, /^aai-project-/, `${tree}/${name} uses the project-owned aai-project-* prefix`);
     }
   }
 });
