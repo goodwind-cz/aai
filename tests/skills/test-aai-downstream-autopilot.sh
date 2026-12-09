@@ -377,7 +377,8 @@ test_5472_nested_dispatch_pointers() {
 test_5473_changelog_entry() {
   log_info "Test: CHANGELOG.md holds the nested-dispatch entry heading once (TEST-5473)..."
   local n
-  n="$(grep -cxF '## [unreleased] — fix: a ride dispatched as a subagent waits for its own children in the foreground' "$PROJECT_ROOT/CHANGELOG.md" || true)"
+  # Either the unreleased heading or, after a release rolls it, the dated one (one-world: survives a rollup).
+  n="$(grep -cE '^## (\[unreleased\]|\[v?[0-9]{4}\.[0-9]{2}\.[0-9]{2}\]) — fix: a ride dispatched as a subagent waits for its own children in the foreground$' "$PROJECT_ROOT/CHANGELOG.md" || true)"
   [[ "$n" -eq 1 ]] || log_fail "TEST-5473: want exactly one nested-dispatch CHANGELOG heading, got $n"
   log_pass "TEST-5473: CHANGELOG.md holds the heading once"
 }
