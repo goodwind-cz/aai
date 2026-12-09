@@ -47,6 +47,17 @@ now carries that run line from the proof into publication's
 The follow-ups suite's TEST-443 also reads the registry once and names a
 failed read by its exit status and stderr. It used to parse 78 unchecked
 reads, and under load one of them failed as a JSON `SyntaxError`.
+
+## [unreleased] — fix: release promotion accepts a submodule pin that is already on the target branch
+
+Release promotion no longer refuses `promotion-pin-off-source` when the
+workspace promotion merge keeps a submodule pin that a hotfix on the target
+branch introduced. Such a pin is already on the submodule's target branch, so
+it is only verified, never pushed, and the workspace target advances. This also
+holds with `promote_submodules: off`. A pin on neither the submodule's source
+nor its target branch still refuses before any push. Leases, push order and
+resume are unchanged.
+
 ## [unreleased] — fix: the PR ceremony checks its branch before every git write
 
 Two agent sessions in one checkout share one HEAD, so one session's branch

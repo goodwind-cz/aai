@@ -65,7 +65,7 @@ _None._
 | product-docs-enforced | product-docs-enforced | 1 | docs/product/product-docs-enforced.md |
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
 | provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
-| release-command-finish | release-command-finish | 11 | docs/product/release-command-finish.md |
+| release-command-finish | release-command-finish | 12 | docs/product/release-command-finish.md |
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-completion | ride-completion | 1 | docs/product/ride-completion.md |
 | ride-status-and-resume | ride-status-and-resume | 1 | docs/product/ride-status-and-resume.md |
@@ -81,7 +81,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (781)
+## Done (783)
 
 | ID | Type | Path |
 |---|---|---|
@@ -493,6 +493,7 @@ _None._
 | ISSUE-0140 | issues | docs/issues/ISSUE-0140-aai-authored-commits-no-notes.md |
 | ISSUE-0141 | issues | docs/issues/ISSUE-0141-azure-release-merge-subject.md |
 | ISSUE-0142 | issues | docs/issues/ISSUE-0142-nested-ride-stalls-on-background-child.md |
+| ISSUE-0144 | issues | docs/issues/ISSUE-0144-promo-target-side-pin.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -863,6 +864,7 @@ _None._
 | SPEC-0352 | specs | docs/specs/SPEC-0352-spec-nested-ride-stalls-on-background-child.md |
 | SPEC-0353 | specs | docs/specs/SPEC-0353-spec-release-promote-target.md |
 | SPEC-0354 | specs | docs/specs/SPEC-0354-spec-shared-worktree-moves-another-agents-head.md |
+| SPEC-0355 | specs | docs/specs/SPEC-0355-spec-promo-target-side-pin.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
