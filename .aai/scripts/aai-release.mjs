@@ -4,7 +4,7 @@
 // remote --confirm to release-finish.mjs (run in process), prints the plan (release-cut.mjs plan) or runs the local cut (release-cut.mjs check
 // and roll, a release branch in a temporary worktree). Node stdlib only; importing it has no side effect.
 //
-//   aai-release.mjs [--launcher sh|ps1] [--launcher-path P] [--version V] [--dry-run] [--confirm|--yes] [--no-remote] [-h|--help]
+//   aai-release.mjs [--launcher sh|ps1] [--launcher-path P] [--version V] [--dry-run] [--confirm|--yes] [--no-remote] [--since REF] [-h|--help]
 //
 // Exit codes: 0 ok | 1 bad argument or version | 10 not a git repository | 11 no CHANGELOG.md | 14 release branch with unmerged
 //   commits | 20 refused (a failing git step, an interruption keeps 130 or 143) | the exit codes of release-cut.mjs and
@@ -24,8 +24,8 @@ const EXIT = { USAGE: 1, NOT_REPO: 10, NO_CHANGELOG: 11, BRANCH: 14, REFUSED: 20
 const SIGNALS = { SIGINT: 130, SIGTERM: 143 };
 
 const FLAG_NAMES = {
-  sh: { head: 'usage: aai-release.sh [--version <v>] [--dry-run] [--confirm] [--no-remote]', yes: '--yes', nr: '--no-remote' },
-  ps1: { head: 'usage: aai-release.ps1 [-Version <v>] [-DryRun] [-Confirm] [-NoRemote]', yes: '-Yes', nr: '-NoRemote' },
+  sh: { head: 'usage: aai-release.sh [--version <v>] [--dry-run] [--confirm] [--no-remote]', yes: '--yes', nr: '--no-remote', since: '--since' },
+  ps1: { head: 'usage: aai-release.ps1 [-Version <v>] [-DryRun] [-Confirm] [-NoRemote]', yes: '-Yes', nr: '-NoRemote', since: '-Since' },
 };
 
 export function usage(launcher) {
@@ -35,12 +35,15 @@ export function usage(launcher) {
     `  ${f.yes} is the same as the confirm flag (the cut)`,
     '  default version: CalVer vYYYY.MM.DD (UTC); AAI_RELEASE_DATE=YYYY-MM-DD pins the date',
     `  AAI_RELEASE_NO_REMOTE=1 is the same as ${f.nr}`,
+    `  ${f.since} <ref> audits only commits after <ref> (a first release on existing history)`,
     'Exit codes: see .aai/SKILL_RELEASE.prompt.md',
   ];
 }
 
 // PS1_FLAGS: the PowerShell spellings (lower-cased) accepted under --launcher ps1 and the double-dash flag each stands for.
-const PS1_FLAGS = { '-version': '--version', '-dryrun': '--dry-run', '-confirm': '--confirm', '-yes': '--yes', '-noremote': '--no-remote' };
+const PS1_FLAGS = { '-version': '--version', '-dryrun': '--dry-run', '-confirm': '--confirm', '-yes': '--yes', '-noremote': '--no-remote', '-since': '--since' };
+// The PowerShell flags that take a value rather than a switch boolean.
+const VALUE_FLAGS = new Set(['--version', '--since']);
 
 // matchPs1Flag: a PowerShell flag name by its full name or an unambiguous prefix, as the old parameter binder bound it, in any
 // letter case. Returns { flag }, { ambiguous: [names] } for a prefix of more than one flag, or null.
@@ -60,7 +63,7 @@ function ps1Form(a, table) {
   const hit = m && matchPs1Flag(m[1], table);
   if (!hit || hit.ambiguous) return hit;
   if (m[2] === undefined) return hit.flag;
-  if (hit.flag === '--version') return `--version=${m[2]}`;
+  if (VALUE_FLAGS.has(hit.flag)) return `${hit.flag}=${m[2]}`;
   const b = /^\$?(true|false)$/i.exec(m[2]);
   return !b ? null : b[1].toLowerCase() === 'true' ? hit.flag : '';
 }
@@ -76,7 +79,7 @@ export function parseArgs(argv, env = {}, ps1Flags = PS1_FLAGS) {
     // It may also drop the colon (-Switch, then the boolean word): a switch followed by a boolean word takes it as its value.
     else if (o.launcher === 'ps1' && /^-[A-Za-z]+$/.test(orig) && /^\$?(true|false)$/i.test(argv[i + 1] ?? '')) {
       const hit = matchPs1Flag(orig, ps1Flags);
-      if (hit?.flag && hit.flag !== '--version') orig += `:${argv[++i]}`;
+      if (hit?.flag && !VALUE_FLAGS.has(hit.flag)) orig += `:${argv[++i]}`;
     }
     const mapped = o.launcher === 'ps1' ? ps1Form(orig, ps1Flags) : null;
     if (mapped === '') continue;
@@ -95,6 +98,11 @@ export function parseArgs(argv, env = {}, ps1Flags = PS1_FLAGS) {
       if (!v || v.startsWith('-')) return { error: ['REFUSED: --version needs a value.'], code: EXIT.USAGE };
       o.version = v;
       if (a === '--version') i++;
+    } else if (a === '--since' || a.startsWith('--since=')) {
+      const v = a === '--since' ? argv[i + 1] : a.slice('--since='.length);
+      if (!v || v.startsWith('-')) return { error: ['REFUSED: --since needs a value.'], code: EXIT.USAGE };
+      o.since = v;
+      if (a === '--since') i++;
     } else if (a === '--dry-run') o.dryRun = true;
     else if (a === '--confirm' || a === '--yes') o.confirm = true;
     else if (a === '--no-remote') o.noRemote = true;
@@ -180,8 +188,8 @@ function gitStep(deps, args, cwd) {
 }
 
 // localCut: reuse rule for an existing release branch (14 when it holds unmerged work), then the worktree and the commit.
-async function localCut(o, version, root, target, deps) {
-  const check = deps.cut(['check', '--root', root, '--version', version, '--launcher', o.launcher, '--launcher-path', o.launcherPath]);
+async function localCut(o, version, root, target, deps, since) {
+  const check = deps.cut(['check', '--root', root, '--version', version, '--launcher', o.launcher, '--launcher-path', o.launcherPath, ...since]);
   if (check !== 0) return check;
   const branch = `chore/release-${version}`;
   const has = (ref) => deps.git(['rev-parse', '-q', '--verify', ref], root).status === 0;
@@ -253,7 +261,8 @@ export async function run(argv, deps) {
   const bad = deps.git(['check-ref-format', `refs/tags/${version}`], root).status !== 0
     || deps.git(['check-ref-format', '--branch', `chore/release-${version}`], root).status !== 0;
   if (bad) { deps.err(`REFUSED: invalid version '${version}' — not a valid git tag or branch name.`); return EXIT.USAGE; }
-  if (o.confirm && !o.noRemote) return deps.finish([path.join(HERE, FINISH_SCRIPT), '--root', root, '--version', version, '--confirm']);
+  const since = o.since ? ['--since', o.since] : [];
+  if (o.confirm && !o.noRemote) return deps.finish([path.join(HERE, FINISH_SCRIPT), '--root', root, '--version', version, '--confirm', ...since]);
   const target = targetBranch(root, deps);
   if (!o.confirm) {
     const args = ['plan', '--root', root, '--version', version, '--target-branch', target, '--launcher', o.launcher];
@@ -264,9 +273,9 @@ export async function run(argv, deps) {
       if (block) args.push('--gh-block', block);
       else if (platform.resolved.platform === 'azure') args.push('--platform', 'azure');
     }
-    return deps.cut(args);
+    return deps.cut([...args, ...since]);
   }
-  return localCut(o, version, root, target, deps);
+  return localCut(o, version, root, target, deps, since);
 }
 
 function realDeps() {
