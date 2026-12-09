@@ -251,7 +251,7 @@ function main() {
       if (unexpected.length) throw new Error(`isolated checkout has unexpected changes: ${unexpected.join(', ')}`);
       git(wt, ['add', '--', numbered, ...COMPANIONS.filter(tracked)]);
       stagedScope(wt, base, numbered);
-      git(wt, ['commit', '-m', `docs: submit intake ${identity.id}`]);
+      git(wt, ['commit', '-m', `docs: submit intake ${identity.id}`, '-m', 'no-notes: intake document submission; no shipped behaviour change']);
       head = git(wt, ['rev-parse', 'HEAD']).trim();
       guardIntake( {
         cwd:wt, base, head, expectHead:head, intake:numbered

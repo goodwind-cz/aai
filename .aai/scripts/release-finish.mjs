@@ -11,7 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {spawn,spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {isShipped, hasNoNotesReason, hasAddedNotes} from './release-notes-gate.mjs';
+import {isShipped, hasNoNotesReason, hasAddedNotes, aaiAuthoredExemption} from './release-notes-gate.mjs';
 import {atomicWrite,loadOrDegrade,claimExclusive} from './lib/runtime-file.mjs';
 
 // Canonical path identity: Git for Windows prints forward slashes while Node
@@ -242,6 +242,7 @@ function audit(notes,online,head) {
   // A direct or rebase-merged commit has no PR number: its own added notes or its message body must cover it.
   if(files.includes('CHANGELOG.md')&&addedRolledNotes(commit,parents,notes))continue;
   if(hasNoNotesReason(git('show','-s','--format=%B',commit)))continue;
+  if(aaiAuthoredExemption(subject,raw,()=>command('git',['cat-file','blob',commit+':.aai/system/AAI_PIN.md'],root,true).stdout||''))continue;
   missing.push(`${commit.slice(0,12)} ${subject} (no PR number; add notes or a no-notes: line to the commit message)`);continue;
  }
  if(new RegExp(`(?:#|/)${n}(?![0-9])`).test(notes)||notes.includes(title))continue;
@@ -723,7 +724,7 @@ async function main(){
    fs.writeFileSync(path.join(wt,'CHANGELOG.md'),record.content);fs.mkdirSync(path.join(wt,'docs/ai'),{recursive:true});
    fs.writeFileSync(path.join(wt,'docs/ai/AAI_VERSION.md'),`# AAI Version\n\n- Version: ${version}\n\nNotes:\n- Written by the release engines at each cut.\n`);
    stage('payload');
-   command('git',['add','--','CHANGELOG.md','docs/ai/AAI_VERSION.md'],wt);command('git',['commit','-q','-m',`chore(release): ${version}`],wt);
+   command('git',['add','--','CHANGELOG.md','docs/ai/AAI_VERSION.md'],wt);command('git',['commit','-q','-m',`chore(release): ${version}`,'-m','no-notes: release cut rolls up previously recorded entries'],wt);
    const made=sha(command('git',['rev-parse','HEAD'],wt).stdout.trim(),'release');
    // .gitattributes (text/eol/filter) can make `git add` rewrite the bytes; fail closed before the head is journaled or pushed.
    if(blob(made+':CHANGELOG.md')!==record.content)refuse('changelog-normalized','Committed CHANGELOG.md differs from the journaled rollup (git attributes such as eol/text/filter rewrote it); release refused so the byte-exact guarantee is not broken silently');

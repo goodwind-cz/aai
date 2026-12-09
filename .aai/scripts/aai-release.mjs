@@ -215,7 +215,7 @@ async function localCut(o, version, root, target, deps) {
     if (code !== 0) return code;
     deps.writeFile(path.join(wt, 'docs/ai/AAI_VERSION.md'), VERSION_DOC(version));
     gitStep(deps, ['add', '--', 'CHANGELOG.md', 'docs/ai/AAI_VERSION.md'], wt);
-    gitStep(deps, ['commit', '-q', '-m', `chore(release): ${version}`], wt);
+    gitStep(deps, ['commit', '-q', '-m', `chore(release): ${version}`, '-m', 'no-notes: release cut rolls up previously recorded entries'], wt);
     code = await stop();
     if (code) return code;
     const sha = gitStep(deps, ['rev-parse', 'HEAD'], wt);

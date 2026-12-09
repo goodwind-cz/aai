@@ -9,7 +9,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const gate = path.join(root, '.aai/scripts/release-notes-gate.mjs');
 const finish = path.join(root, '.aai/scripts/release-finish.mjs');
-const {isShipped} = await import(pathToFileURL(gate).href);
+const {isShipped, hasNoNotesReason} = await import(pathToFileURL(gate).href);
 
 const SHIPPED_DOCS = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'CODEX.md', 'GEMINI.md', 'SKILLS.md',
   'docs/USER_GUIDE.md', 'docs/product/x.md'];
@@ -177,4 +177,133 @@ test('TEST-2935 SKILL_PR step 3b names user-facing docs as shipped and keeps tes
   assert.ok(block.includes('docs/product/release-notes-gate.md'), 'the exact list is not pointed to');
   assert.match(block, /user-facing docs[^.]*shipped/i);
   assert.match(block, /tests,? evidence[^.]*exempt/i);
+});
+
+// ---- spec-aai-authored-commits-no-notes ------------------------------------------------------------------------
+
+// D1 inventory: every commit call site under .aai/scripts is a no-notes path or an exempt one with a stated reason.
+const INVENTORY = [
+  {file: '.aai/scripts/intake-doc-submit.mjs', match: "['commit', '-m', `docs: submit intake", kind: 'no-notes', reason: 'intake submission commit'},
+  {file: '.aai/scripts/aai-release.mjs', match: "['commit', '-q', '-m', `chore(release)", kind: 'no-notes', reason: 'local release cut'},
+  {file: '.aai/scripts/release-finish.mjs', match: "command('git',['commit','-q','-m'", kind: 'no-notes', reason: 'release-finish cut'},
+  {file: '.aai/scripts/release-finish.mjs', match: "send('commit'", kind: 'exempt', reason: 'worker protocol message, not a git invocation'},
+  {file: '.aai/scripts/allocate-doc-number.mjs', match: "'commit-tree'", kind: 'exempt', reason: 'reservation objects on no branch'},
+  {file: '.aai/scripts/release-dry-run.mjs', match: "'commit','--quiet'", kind: 'exempt', reason: 'disposable rehearsal snapshot'},
+  {file: '.aai/scripts/golden-flow.mjs', match: "git('commit'", kind: 'exempt', reason: 'commits inside its own fixture repository'},
+  {file: '.aai/scripts/golden-flow.mjs', match: "git('merge'", kind: 'exempt', reason: 'merge inside its own fixture repository'},
+  {file: '.aai/scripts/golden-flow.mjs', match: "git(fixture, ['commit'", kind: 'exempt', reason: 'commit inside its own fixture repository'},
+  {file: '.aai/scripts/hook-gate.mjs', match: "const GATES = ['commit'", kind: 'exempt', reason: 'gate name list, not a git invocation'},
+  {file: '.aai/scripts/hook-gate.mjs', match: "c.includes('commit')", kind: 'exempt', reason: 'command matcher, not a git invocation'},
+  {file: '.aai/scripts/hook-gate.mjs', match: "readCommand('commit'", kind: 'exempt', reason: 'gate input reader, not a git invocation'},
+  {file: '.aai/scripts/hook-gate.mjs', match: "gitSubcommand(cmd, 'commit')", kind: 'exempt', reason: 'command matcher, not a git invocation'},
+  {file: '.aai/scripts/aai-update.mjs', match: 'PIN_KEYWORDS', kind: 'exempt', reason: 'pin keyword list, not a git invocation'},
+];
+const SCRIPT_EXT = /\.(?:mjs|js|cjs|sh|ps1|psm1)$/;
+const JS_EXT = /\.(?:mjs|js|cjs)$/;
+const JS_COMMIT = /[\[(,]\s*['"`](?:commit|commit-tree)['"`]\s*[,\])]/;
+const SH_COMMIT = /\bgit(?:\s+-\S+(?:\s+[^\s-]\S*)?)*\s+commit\b/;
+
+// Detect commit call sites in one file's text; comment lines are skipped.
+function detectCommitSites(file, text) {
+  const sites = [];
+  text.split('\n').forEach((line, i) => {
+    if (/^\s*(?:\/\/|#|\*)/.test(line)) return;
+    const hit = JS_EXT.test(file)
+      ? JS_COMMIT.test(line) || (line.includes("'merge'") && line.includes("'-m'"))
+      : SH_COMMIT.test(line);
+    if (hit) sites.push({file, line: i + 1, text: line});
+  });
+  return sites;
+}
+function listScripts(dir) {
+  return fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => e.isDirectory()
+    ? listScripts(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+}
+function scanScripts() {
+  return listScripts(path.join(root, '.aai/scripts')).filter(f => SCRIPT_EXT.test(f)).flatMap(f =>
+    detectCommitSites(path.relative(root, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')));
+}
+const entriesFor = site => INVENTORY.filter(e => e.file === site.file && site.text.includes(e.match));
+
+test('TEST-6431 every commit call site under .aai/scripts is in the pinned inventory and no-notes sites carry a reason', () => {
+  const sites = scanScripts();
+  for (const site of sites) {
+    const hits = entriesFor(site);
+    assert.equal(hits.length, 1, `${site.file}:${site.line} matches ${hits.length} inventory entries (want exactly 1): ${site.text.trim()}`);
+    if (hits[0].kind !== 'no-notes') continue;
+    const literal = /no-notes: [^'"`\n]*\S/.exec(site.text);
+    assert.ok(literal && hasNoNotesReason(literal[0]),
+      `${site.file}:${site.line} is a no-notes commit path without a no-notes: <reason> literal: ${site.text.trim()}`);
+  }
+  for (const entry of INVENTORY) {
+    assert.ok(sites.some(s => s.file === entry.file && s.text.includes(entry.match)), `inventory entry matches no site: ${entry.file} ${entry.match}`);
+  }
+  // an unlisted site is reported with its file and line
+  const fake = detectCommitSites('.aai/scripts/fake.mjs', "const a = 1;\n  run(['commit', '-m', 'x']);\n// ['commit', '-m']\n");
+  assert.deepEqual(fake.map(s => `${s.file}:${s.line}`), ['.aai/scripts/fake.mjs:2']);
+  assert.equal(entriesFor(fake[0]).length, 0);
+  assert.deepEqual(detectCommitSites('x.sh', 'git -C d commit -m x\n# git commit\necho "a commit to branch"\n').map(s => s.line), [1]);
+});
+
+test('TEST-6432 aai-release cut commit keeps its subject and carries a no-notes paragraph', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aai-notes-cut-')));
+  try {
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.email', 'fixture@example.invalid');
+    git(dir, 'config', 'user.name', 'fixture');
+    git(dir, 'config', 'commit.gpgsign', 'false');
+    put(dir, 'CHANGELOG.md', ['# Changelog', '', '## [unreleased]', '', '## [unreleased] — feat: thing', '', 'Body.', ''].join('\n'));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'chore: base');
+    const env = {...process.env, AAI_ROLE: '', AAI_GIT_WRITE: '', AAI_RELEASE_DATE: '', AAI_RELEASE_NO_REMOTE: ''};
+    delete env.NODE_TEST_CONTEXT;
+    const r = spawnSync(process.execPath, [path.join(root, '.aai/scripts/aai-release.mjs'), '--launcher', 'sh', '--confirm', '--no-remote', '--version', 'v9'],
+      {cwd: dir, encoding: 'utf8', env, timeout: 120000});
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(git(dir, 'log', '-1', '--format=%s', 'refs/heads/chore/release-v9'), 'chore(release): v9');
+    const body = git(dir, 'log', '-1', '--format=%B', 'refs/heads/chore/release-v9');
+    assert.ok(hasNoNotesReason(body), `release cut message lacks a no-notes reason: ${JSON.stringify(body)}`);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
+test('TEST-6434 release audit omits vendored layer updates and ceremony commits but lists code-touching shapes', () => {
+  const dir = repo(['README.md', 'docs/USER_GUIDE.md', 'docs/product/x.md', '.aai/scripts/x.mjs', '.aai/system/AAI_PIN.md']);
+  try {
+    git(dir, 'tag', 'v1');
+    const pin = tail => `# AAI Pin\n\n- Source path: /src\n- Version: 1\n- Template commit: ${tail}\n- Canonical repo: x\n`;
+    const stamped = pin('0123456789abcdef0123456789abcdef01234567');
+    const placeholder = pin('<set by sync script>');
+    const change = (subject, files) => {
+      for (const [rel, text] of Object.entries(files)) put(dir, rel, text);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', subject);
+    };
+    change('chore(sync): vendored update stamped', {'.aai/system/AAI_PIN.md': stamped, '.aai/prompt-a.md': 'a\n'});
+    change('chore(sync): layer placeholder pin', {'.aai/system/AAI_PIN.md': placeholder, '.aai/prompt-b.md': 'b\n'});
+    change('chore(sync): vendored plus readme', {'.aai/system/AAI_PIN.md': stamped, '.aai/prompt-c.md': 'c\n', 'README.md': 'changed\n'});
+    change('chore(close): CHANGE-0001 close ceremony (pr #1)', {'docs/product/x.md': 'closed 1\n'});
+    change('chore(close): CHANGE-0002 closed (PR #262, commit 838c8a1)', {'docs/product/x.md': 'closed 2\n'});
+    change('chore(close): sneak', {'.aai/scripts/x.mjs': 'changed\n', 'docs/product/x.md': 'closed 3\n'});
+    change('docs: submit intake foo', {'docs/USER_GUIDE.md': 'guide a\n'});
+    change('chore(autogen): regenerate', {'docs/USER_GUIDE.md': 'guide b\n'});
+    change('docs: change product page', {'docs/product/x.md': 'product page\n'});
+    const notes = path.join(dir, '..', `${path.basename(dir)}.audit-notes`);
+    fs.writeFileSync(notes, 'nothing relevant\n');
+    const r = run(process.execPath, [finish, '--root', dir, '--audit', notes], dir);
+    fs.rmSync(notes, {force: true});
+    assert.equal(r.status, 0, r.stderr);
+    const listed = s => r.stdout.includes(s);
+    const expect = [
+      ['chore(sync): vendored update stamped', false],
+      ['chore(sync): layer placeholder pin', true],
+      ['chore(sync): vendored plus readme', true],
+      ['chore(close): CHANGE-0001 close ceremony (pr #1)', false],
+      ['chore(close): CHANGE-0002 closed (PR #262, commit 838c8a1)', false],
+      ['chore(close): sneak', true],
+      ['docs: submit intake foo', false],
+      ['chore(autogen): regenerate', false],
+      ['docs: change product page', true],
+    ];
+    for (const [subject, want] of expect) assert.equal(listed(subject), want, `${subject}: expected listed=${want}\n${r.stdout}`);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });

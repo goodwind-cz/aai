@@ -20,6 +20,29 @@ export function hasNoNotesReason(body) {
   return typeof body === 'string' && /^no-notes:[ \t]*\S[^\r\n]*$/m.test(body);
 }
 
+const STAMPED_PIN = /^- Template commit: [0-9a-f]{7,64}$/m;
+const LAYER_PATH = /^(?:\.aai|\.claude|\.codex|\.agents|\.gemini|\.github)\/|^(?:AGENTS|CLAUDE|CODEX|GEMINI|SKILLS)\.md$/;
+const CEREMONY_SUBJECT = /^(?:chore\(close\): |chore\(autogen\): |docs: submit intake )/;
+const GENERATED_DOC = /^docs\/USER_GUIDE\.md$|^docs\/product\//;
+
+// History audit: decide by changed paths, never by subject alone. `raw` is the audit's split `git diff --raw -z` array
+// (record, path, record, path, ...). Returns a short reason when AAI itself authored the commit, else ''.
+export function aaiAuthoredExemption(subject, raw, readPin) {
+  const paths = [];
+  const shipped = [];
+  for (let i = 0; i < raw.length && raw[i]; i += 2) {
+    const modes = /^:(\d+) (\d+) \S+ \S+ \S+$/.exec(raw[i]);
+    if (!modes || raw[i + 1] === undefined) return '';
+    paths.push(raw[i + 1]);
+    if (isShipped(raw[i + 1], modes[1]) || isShipped(raw[i + 1], modes[2])) shipped.push(raw[i + 1]);
+  }
+  if (paths.includes('.aai/system/AAI_PIN.md') && shipped.every(p => LAYER_PATH.test(p)) && STAMPED_PIN.test(readPin())) {
+    return 'vendored layer update';
+  }
+  if (CEREMONY_SUBJECT.test(subject) && shipped.every(p => GENERATED_DOC.test(p))) return 'AAI ceremony commit';
+  return '';
+}
+
 function git(args) {
   try {
     return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,

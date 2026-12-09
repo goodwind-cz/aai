@@ -8,7 +8,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const { hasNoNotesReason } = await import(pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.aai/scripts/release-notes-gate.mjs')).href);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const guard = path.join(ROOT, '.aai/scripts/intake-doc-guard.mjs');
 const submit = path.join(ROOT, '.aai/scripts/intake-doc-submit.mjs');
@@ -166,6 +167,15 @@ test('TEST-004 PASS one branch and confirmed open GitHub PR stays draft', t=> {
   const calls = fs.readFileSync(env.HOST_LOG, 'utf8');
   assert.equal(calls.split('\n').filter(l=>l.includes('"create"')).length, 1);
   assert.match(calls, /"--base","main"/);
+});
+test('TEST-6433 PASS submission commit keeps its subject and carries a no-notes paragraph', t=> {
+  const f = fixture(t), env = host(f);
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const subject = git(f.bare, 'log', '-1', '--format=%s', 'refs/heads/codex/intake/example');
+  assert.ok(subject.startsWith('docs: submit intake '), subject);
+  const body = git(f.bare, 'log', '-1', '--format=%B', 'refs/heads/codex/intake/example');
+  assert.ok(hasNoNotesReason(body), 'submission commit lacks a no-notes reason: ' + JSON.stringify(body));
 });
 test('TEST-005 PASS CRLF and self-link retry recovers uncertain create exactly once', t=> {
   const f = fixture(t), env = {

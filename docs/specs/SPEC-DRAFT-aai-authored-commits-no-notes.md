@@ -1,0 +1,92 @@
+---
+id: spec-aai-authored-commits-no-notes
+type: spec
+number: null
+status: implementing
+frozen_sha256: 737edcdf3b259a5a21c24b29a9b8ad387aef32ee3c120a3de5df7703e369ee4f
+ceremony_level: 2
+mutation_gate: v1
+links:
+  requirement: null
+  intake: docs/issues/ISSUE-DRAFT-aai-authored-commits-no-notes.md
+  rfc: null
+  pr: []
+  commits: []
+---
+
+# Commits AAI authors itself carry a no-notes reason the release audit recognises
+
+SPEC-FROZEN: true
+
+## Links
+
+- Intake: docs/issues/ISSUE-DRAFT-aai-authored-commits-no-notes.md (source: https://github.com/goodwind-cz/aai/issues/636)
+- Product page: docs/product/release-notes-gate.md
+- Technology contract: docs/TECHNOLOGY.md
+- Registry items closed by this scope: none.
+
+## Implementation strategy
+
+- Strategy: tdd
+- Rationale: The change alters what a release audit accepts and what three scripts write into history; each behaviour is observable in a disposable Git fixture, so every TEST row is observed failing on the pre-change tree first and the RED output is recorded in the implementation handoff.
+
+## Isolation and review
+
+- Worktree recommendation: recommended
+- Worktree rationale: PR-bound change to release tooling while a parallel ride edits the same audit; the orchestrator already isolated it.
+- User decision: worktree
+- Base ref: origin/main
+- Worktree branch/path: fix/aai-commits-no-notes at /Users/ales/Projects/aai-worktrees/aai-commits-no-notes
+- Inline review scope: .aai/scripts/release-notes-gate.mjs, .aai/scripts/release-finish.mjs, .aai/scripts/aai-release.mjs, .aai/scripts/intake-doc-submit.mjs, tests/skills/lib/release-notes-docs.test.mjs, tests/skills/test-aai-release-notes.sh, tests/skills/lib/intake-doc-pr.test.mjs, tests/skills/lib/aai-release.test.mjs, docs/product/release-notes-gate.md, CHANGELOG.md, this spec and its intake
+- Code review: required.
+
+## Decisions
+
+- D1 Inventory. A commit path is any call site under `.aai/scripts` that runs `git commit`, `git commit-tree` or a merge with a message. Each is either `no-notes` (writes a `no-notes: <reason>` paragraph) or `exempt` with a stated reason. Measured inventory at origin/main 29271bfd: `intake-doc-submit.mjs` (`docs: submit intake`), `aai-release.mjs` and `release-finish.mjs` (`chore(release)`) are no-notes paths; `allocate-doc-number.mjs` (reservation objects on no branch), `release-dry-run.mjs` (disposable rehearsal snapshot), `golden-flow.mjs` (commits inside its own fixture repository) are exempt; `hook-gate.mjs` gate-name list and the `release-finish.mjs` worker `send('commit', ...)` protocol message match the detector but are not git invocations.
+- D2 Format. The line is its own message paragraph passed as a second `-m`, matching `hasNoNotesReason` in `.aai/scripts/release-notes-gate.mjs` (`^no-notes:[ \t]*\S[^\r\n]*$`, multiline). Subjects stay byte-identical. The DB-07 refusal contract of SPEC-0282 (`REFUSED: git-command — git <args>: <first stderr line>`) is unchanged; its test regex is widened to the new argv.
+- D3 `close-work-item.mjs` never commits (no commit call in the file), so it is not changed and its hash pin is untouched. `aai-update.mjs` never commits either; its `## Next` block is pinned byte-for-byte against the frozen reference by the SPEC-0307 rewrite registry, so it is left unchanged and the vendored update commit an operator makes is recognised by content instead (D4).
+- D4 History. `aaiAuthoredExemption(subject, raw, readPin)` in `release-notes-gate.mjs` decides by changed paths, never by subject alone, and is called once in the unnumbered branch of `release-finish.mjs` `audit()`, after the existing `no-notes:` check. Exempt: (a) a vendored layer update: it changes `.aai/system/AAI_PIN.md`, the pin at that commit carries a sync-stamped `- Template commit: <hex>` line, and every shipped path lies under `.aai/`, `.claude/`, `.codex/`, `.agents/`, `.gemini/`, `.github/` or is a root shim (`AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`); (b) an AAI ceremony commit: subject starts `chore(close): `, `chore(autogen): ` or `docs: submit intake `, and every shipped path is `docs/USER_GUIDE.md` or under `docs/product/`. The source repository's own pin keeps the `<set by sync script>` placeholder, so rule (a) never fires there.
+- D5 Out of scope: prompt-guided commits (SKILL_PR generic mode content commit with no PR body) — recorded as a follow-up; `parseSubject` and `--since` belong to the parallel ride for issue #635.
+
+## Acceptance Criteria Mapping
+
+- Maps to: intake Expected Behavior 1 and 3. Spec-AC-01 verifies the pinned inventory.
+- Maps to: intake Expected Behavior 1. Spec-AC-02 verifies the release cut commit body, Spec-AC-03 the intake submission commit body.
+- Maps to: intake Expected Behavior 4. Spec-AC-04 verifies the historical exemptions and their negative controls.
+
+## Constitution deviations
+
+None.
+
+## Acceptance Criteria Status
+
+| Spec-AC | Description | Status | Evidence | Review-By | Notes |
+|---|---|---|---|---|---|
+| Spec-AC-01 | WHEN the commit-path detector scans every script under .aai/scripts the system SHALL match each detected call site to exactly one inventory entry, every no-notes entry SHALL carry a literal no-notes reason accepted by hasNoNotesReason on its call line, every entry SHALL match at least one site, and an unlisted site SHALL fail the test naming its file and line. | planned | — | — | Detector covers commit, commit-tree and merge with -m in JS argv arrays and git commit in sh/ps1, comment lines excluded. |
+| Spec-AC-02 | WHEN aai-release cuts a local release the release branch head SHALL have subject chore(release): v9 unchanged and a message body accepted by hasNoNotesReason; the release-finish cut call SHALL pass the same paragraph. | planned | — | — | release-finish is pinned statically by TEST-6431; aai-release behaviourally. |
+| Spec-AC-03 | WHEN intake-doc-submit publishes a draft the pushed branch head SHALL keep subject docs: submit intake plus the id and carry a message body accepted by hasNoNotesReason. | planned | — | — | Its isolated checkout regenerates docs/USER_GUIDE.md, a shipped path. |
+| Spec-AC-04 | WHEN the release audit walks unnumbered commits the system SHALL omit a vendored layer update with a stamped pin and an AAI ceremony commit touching only generated docs, and SHALL still list a ceremony subject that changes .aai code, a layer-only commit whose pin is the unstamped placeholder, a vendored update that also changes README.md, and a non-ceremony subject that changes docs/product. | planned | — | — | Offline audit via release-finish.mjs --audit over a disposable tagged repository. |
+
+## Test Plan
+
+Every new case is first run against the pre-change tree and its failing assertion and exit code are recorded in the implementation handoff (RED); the same command is then run after the change (GREEN). Fixtures are disposable repositories under the OS temp directory; nothing pushes to a real remote.
+
+| Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
+|---|---|---|---|---|---|---|
+| TEST-6431 | Spec-AC-01, Spec-AC-02 | unit | tests/skills/test-aai-release-notes.sh | Selector test_6431 runs the node test named TEST-6431 in tests/skills/lib/release-notes-docs.test.mjs: it scans .aai/scripts, matches sites against the pinned inventory and checks no-notes literals; a synthetic unlisted line is reported. | sed:s/,'-m','no-notes: [^']*'// on .aai/scripts/release-finish.mjs | green |
+| TEST-6432 | Spec-AC-02 | integration | tests/skills/test-aai-release-notes.sh | Selector test_6432 runs the node test named TEST-6432 in tests/skills/lib/release-notes-docs.test.mjs: aai-release.mjs --confirm --no-remote --version v9 in a disposable repository, then reads the release branch head subject and body. | sed:s/no-notes: release/notes: release/ on .aai/scripts/aai-release.mjs | green |
+| TEST-6433 | Spec-AC-03 | integration | tests/skills/test-aai-release-notes.sh | Selector test_6433 runs the node test named TEST-6433 in tests/skills/lib/intake-doc-pr.test.mjs: submits the fixture draft through the stub host and reads the pushed branch head subject and body from the bare remote. | sed:s/no-notes: intake/notes: intake/ on .aai/scripts/intake-doc-submit.mjs | green |
+| TEST-6434 | Spec-AC-04 | integration | tests/skills/test-aai-release-notes.sh | Selector test_6434 runs the node test named TEST-6434 in tests/skills/lib/release-notes-docs.test.mjs: a tagged repository with the exempt and non-exempt shapes, asserting which subjects release-finish.mjs --audit lists. | sed:s/STAMPED_PIN.test\(readPin\(\)\)/true/ on .aai/scripts/release-notes-gate.mjs | green |
+
+## Verification
+
+- `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-release-notes.sh` exits 0 (TEST-6431, TEST-6432, TEST-6434 plus the existing cases).
+- `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-intake-doc-pr.sh` exits 0 (TEST-6433 plus the existing cases).
+- `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-release-cut.sh` exits 0 (TEST-3522 DB-07 with the widened argv).
+- `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-release.sh` exits 0 (TEST-050 unnumbered-commit audit unchanged).
+
+## Evidence contract
+
+- Implementation records each TEST id with its RED failing assertion and exit code on the pre-change tree and its GREEN exit, plus the scoped diff.
+- Validation reruns the Verification commands and the selected suites, citing one validation report. Code review covers the inline review scope.
+- Residual risk: a downstream vendored update made with an older sync that wrote no `Template commit` line stays listed; the operator adds a `no-notes:` line as before.
