@@ -938,6 +938,24 @@ test_6457_promotion_docs() {
   log_pass "TEST-6457: promotion keys, refusals and pointers are documented; launchers unchanged"
 }
 
+# TEST-6459..6462 (spec-promo-target-side-pin): a submodule pin that only the target branch introduced is verified, not refused.
+test_6459_target_side_pin() { run_ar_tests TEST-6459; log_pass "TEST-6459: a target-side submodule pin is verify-only (up-to-date, no submodule push), with promote_submodules on and off"; }
+test_6460_off_both_refuses() { run_ar_tests TEST-6460; log_pass "TEST-6460: a pin on neither the submodule source nor its target still refuses promotion-pin-off-source before any push"; }
+test_6461_promotion_regression() {
+  local id out
+  for id in TEST-6450 TEST-6451 TEST-6452 TEST-6453 TEST-6454 TEST-6455 TEST-6456 TEST-6458; do
+    out="$( (run_ar_tests "$id") 2>&1 )" || { printf '%s\n' "$out" | sed 's/^FAIL: /  inner: /' >&2; log_fail "TEST-6461: the existing promotion case $id regressed"; }
+  done
+  log_pass "TEST-6461: the existing promotion cases TEST-6450..6456 and TEST-6458 still pass"
+}
+test_6462_off_source_doc() {
+  local g=/usr/bin/grep
+  [[ -x "$g" ]] || g=grep
+  "$g" -qF -- "- \`promotion-pin-off-source\`: a pin is on neither its submodule's source nor its target branch" "$PROJECT_ROOT/docs/product/release-command-finish.md" || log_fail "TEST-6462: the product doc does not say promotion-pin-off-source means neither the source nor the target branch"
+  log_pass "TEST-6462: the product doc names both branches for promotion-pin-off-source"
+}
+
+
 main() {
   echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3462..3478)"
   check_deps
@@ -975,6 +993,10 @@ main() {
   test_3533_wiring
   test_3534_rfc_and_skill
   test_6457_promotion_docs
+  test_6459_target_side_pin
+  test_6460_off_both_refuses
+  test_6461_promotion_regression
+  test_6462_off_source_doc
   test_3535_line_budget
   test_3536_early_close
   test_3537_group_signal

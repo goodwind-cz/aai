@@ -2879,6 +2879,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Complete and resume a release
+
+The release command prepares a release PR, merges its bound head after the host’s checks or branch policies allow it, verifies publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
+
+[Product doc](product/release-command-finish.md) · [Spec](specs/SPEC-0233-spec-release-command-finish.md)
+
 ### Local project control dashboard
 
 The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
@@ -2890,12 +2896,6 @@ The local board groups drafts, active work, decisions, pull requests and complet
 Submit a requirement, issue, or change request as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. The intake stays in draft status so implementation can start independently later.
 
 [Product doc](product/intake-documentation-pr.md) · [Spec](specs/SPEC-0344-spec-intake-documentation-pr.md)
-
-### Complete and resume a release
-
-The release command prepares a release PR, merges its bound head after the host’s checks or branch policies allow it, verifies publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
-
-[Product doc](product/release-command-finish.md) · [Spec](specs/SPEC-0233-spec-release-command-finish.md)
 
 ### Intake decisions from project rules
 

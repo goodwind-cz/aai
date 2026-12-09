@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T16:31:46.005Z",
+  "generatedAt": "2026-12-09T19:29:18.091Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -87,7 +87,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 5,
-    "delivered": 428,
+    "delivered": 429,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 282198117
@@ -187,6 +187,21 @@
       "spec": "docs/specs/SPEC-0352-spec-nested-ride-stalls-on-background-child.md",
       "validation": null,
       "review": "docs/ai/reviews/review-20261209T145907Z-nested-ride-stalls-on-background-child.md"
+    },
+    {
+      "ref": "promo-target-side-pin",
+      "title": "Release promotion refuses a submodule pin that only the target branch introduced",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0144-promo-target-side-pin.md",
+      "closed_on": "2026-12-09",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0355-spec-promo-target-side-pin.md",
+      "validation": null,
+      "review": null
     },
     {
       "ref": "detached-proof-uninitialized-gitlink",
@@ -6636,6 +6651,21 @@
           "spec": "docs/specs/SPEC-0352-spec-nested-ride-stalls-on-background-child.md",
           "validation": null,
           "review": "docs/ai/reviews/review-20261209T145907Z-nested-ride-stalls-on-background-child.md"
+        },
+        {
+          "ref": "promo-target-side-pin",
+          "title": "Release promotion refuses a submodule pin that only the target branch introduced",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0144-promo-target-side-pin.md",
+          "closed_on": "2026-12-09",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0355-spec-promo-target-side-pin.md",
+          "validation": null,
+          "review": null
         },
         {
           "ref": "detached-proof-uninitialized-gitlink",

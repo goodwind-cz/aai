@@ -1828,3 +1828,50 @@ test('TEST-6458 a single-branch project (target equals the release base) is a no
   assert.deepEqual(promoted, [], 'no promotion push');
   assertAzureTag(f);
 });
+
+// ---- TEST-6459..6460: a submodule pin that only the target branch introduced (docs/specs/SPEC-0355-spec-promo-target-side-pin.md) ----
+// The release leaves the pin alone; a hotfix on the workspace master bumps it to `hotfix`, which the merge keeps.
+// `where` names the submodule branch that receives the hotfix commit: master (the target) or a third branch.
+function targetSidePinFixture({ where = 'master', config } = {}) {
+  const f = promotionFixture({ module: true, ...(config ? { config } : {}) });
+  git(f.sub.bare, 'update-ref', 'refs/heads/master', f.sub.pin);
+  fs.writeFileSync(path.join(f.sub.repo, 'HOTFIX.md'), 'hotfix\n');
+  commitAll(f.sub.repo, 'fix: submodule hotfix');
+  const hotfix = git(f.sub.repo, 'rev-parse', 'HEAD').trim();
+  git(f.sub.repo, 'push', '-q', f.sub.bare, `HEAD:refs/heads/${where}`);
+  const side = path.join(scratch('side'), 'side');
+  git(f.server, 'clone', '-q', '-b', 'master', f.bare, side);
+  git(side, 'config', 'user.email', 'fixture@example.invalid'); git(side, 'config', 'user.name', 'fixture');
+  git(side, 'update-index', '--cacheinfo', `160000,${hotfix},vendor/module`);
+  git(side, 'commit', '-q', '-m', 'fix: hotfix bumps the module pin');
+  git(side, 'push', '-q', 'origin', 'master');
+  return { ...f, hotfix };
+}
+const masterPushes = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((a) => a.some((x) => x.endsWith(':refs/heads/master')));
+
+test('TEST-6459 a pin only the target branch introduced is verified on the submodule target, not refused or pushed', () => {
+  for (const config of [undefined, ['promote: on', 'promote_target: master', 'promote_submodules: off']]) {
+    const f = targetSidePinFixture({ config });
+    const log = path.join(f.bin, 'push.log');
+    const r = f.invoke(['--confirm'], { AAI_TEST_PUSH_LOG: log });
+    assert.equal(r.status, 0, finishText(r));
+    assert.doesNotMatch(finishText(r), /promotion-pin-off-source/);
+    assert.match(r.stdout, /^- Promotion vendor\/module: up-to-date master$/m);
+    assert.equal(promoRef(f.sub.bare), f.hotfix, 'the submodule target is left where the hotfix put it');
+    const head = promoRef(f.bare);
+    assert.deepEqual(masterPushes(log).map((a) => a.at(-1).split(':')[0]), [head], 'only the workspace target is pushed');
+    assert.equal(spawnSync('git', ['merge-base', '--is-ancestor', azureMerge(f), head], { cwd: f.bare }).status, 0, 'the workspace target contains the release merge');
+    assert.equal(git(f.bare, 'rev-parse', `${head}:vendor/module`).trim(), f.hotfix, 'the promoted tree keeps the hotfix pin');
+  }
+});
+
+test('TEST-6460 a target-side pin on neither the submodule source nor its target still refuses before any push', () => {
+  const f = targetSidePinFixture({ where: 'feature' });
+  const before = [promoRef(f.bare), promoRef(f.sub.bare)];
+  const log = path.join(f.bin, 'push.log');
+  const r = f.invoke(['--confirm'], { AAI_TEST_PUSH_LOG: log });
+  assert.equal(r.status, 20, finishText(r));
+  assert.match(r.stderr, /REFUSED: promotion-pin-off-source — .*vendor\/module/);
+  assert.deepEqual([promoRef(f.bare), promoRef(f.sub.bare)], before);
+  assert.deepEqual(masterPushes(log), [], 'no promotion push');
+});

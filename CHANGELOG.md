@@ -30,6 +30,16 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: release promotion accepts a submodule pin that is already on the target branch
+
+Release promotion no longer refuses `promotion-pin-off-source` when the
+workspace promotion merge keeps a submodule pin that a hotfix on the target
+branch introduced. Such a pin is already on the submodule's target branch, so
+it is only verified, never pushed, and the workspace target advances. This also
+holds with `promote_submodules: off`. A pin on neither the submodule's source
+nor its target branch still refuses before any push. Leases, push order and
+resume are unchanged.
+
 ## [unreleased] — fix: a ride dispatched as a subagent waits for its own children in the foreground
 
 A ride that runs as a dispatched subagent, for example one of several rides a

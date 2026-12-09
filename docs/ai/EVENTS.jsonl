@@ -5216,3 +5216,17 @@
 {"v":1,"ts":"2026-12-09T15:04:03Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"nested-ride-stalls-on-background-child","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-09T15:04:03Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-nested-ride-stalls-on-background-child","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-09T15:04:03Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-nested-ride-stalls-on-background-child","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-09T17:27:58Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-promo-target-side-pin","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-09T18:03:31Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"promo-target-side-pin","payload":{"role":"validation","head":"3a2fa0eeef79542b0d92e3188be1091644c6e27a","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-09T18:41:45Z","actor":"ales_holubec.net","event":"full_sweep","ref":"promo-target-side-pin","payload":{"head":"806af9b5df8d4cf68e451cea952ad737dfe634c0","rc":1,"run_id":"test-20261209-180357"}}
+{"v":1,"ts":"2026-12-09T18:44:19Z","actor":"ales_holubec.net","event":"check_verdict","ref":"promo-target-side-pin","payload":{"role":"validation","head":"3a2fa0eeef79542b0d92e3188be1091644c6e27a","status":"fail","security_relevant":false}}
+{"v":1,"ts":"2026-12-09T18:44:22Z","actor":"ales_holubec.net","event":"round_reset","ref":"promo-target-side-pin","payload":{"block":"last_validation","from":"fail","forced":true}}
+{"v":1,"ts":"2026-12-09T18:44:27Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"promo-target-side-pin","payload":{"role":"validation","head":"3a2fa0eeef79542b0d92e3188be1091644c6e27a","seen":"run_at:2026-12-09T18:42:42Z"}}
+{"v":1,"ts":"2026-12-09T19:21:25Z","actor":"ales_holubec.net","event":"full_sweep","ref":"promo-target-side-pin","payload":{"head":"cae8affa80e6a059b477870f559f7dde90e860d5","rc":0,"run_id":"test-20261209-184441"}}
+{"v":1,"ts":"2026-12-09T19:21:43Z","actor":"ales_holubec.net","event":"check_verdict","ref":"promo-target-side-pin","payload":{"role":"validation","head":"3a2fa0eeef79542b0d92e3188be1091644c6e27a","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-09T19:21:44Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"promo-target-side-pin","payload":{"role":"code_review","head":"3a2fa0eeef79542b0d92e3188be1091644c6e27a","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-09T19:21:44Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"promo-target-side-pin","payload":{"status":"pass","hash":"b85480ae652481a9c758437a445ab7fe990363f1c4b94be662e1dd4ac8c33006"}}
+{"v":1,"ts":"2026-12-09T19:29:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"promo-target-side-pin","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-09T19:29:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"promo-target-side-pin","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-09T19:29:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-promo-target-side-pin","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-09T19:29:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-promo-target-side-pin","payload":{"validation":"pass","code_review":"pass"}}
