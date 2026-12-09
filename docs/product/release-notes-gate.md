@@ -5,6 +5,7 @@ capability: release-notes-gate
 status: current
 delivered_by:
   - release-notes-gate
+  - aai-authored-commits-no-notes
 spec: docs/specs/SPEC-0229-spec-release-notes-gate.md
 updated: 2026-10-29
 ---
@@ -19,13 +20,24 @@ A pull request that changes a shipped surface must add a new unreleased changelo
 
 `/aai-pr` runs the check on the staged patch and the final proposed pull request body before commit or push. To skip notes, put one line in that body: `no-notes: <reason>`. The reason must contain text after the colon. CI runs the same check on the pull request range and body. The skill-suite aggregate now requires `release notes` to succeed on every PR run, including an eligible body-only edit that reuses source validation. The event body is written to a file and checked against the current base/head range; removing an exemption can fail the current run even when source jobs are skipped. This repository does not change branch protection.
 
+## Commits AAI writes itself
+
+The release audit lists every commit since the last tag that changes a shipped path without a pull request number, unless the commit adds notes or carries a `no-notes:` line. AAI's own scripted commits now carry such a line: the release cut (`chore(release): <version>`) and the intake submission (`docs: submit intake <id>`). A test pins every commit call under `.aai/scripts`, so a new script that commits must either write the line or be named as an exemption.
+
+Commits written before that line existed are recognised by what they change, never by their subject alone:
+
+- A vendored layer update. Either the commit rewrote a sync-stamped `.aai/system/AAI_PIN.md` and changed only layer paths, or the project gitignores `.aai/`, its checkout carries a sync-stamped pin, and the commit changed only harness skill trees and root shims. A project's own `.github/` changes are not counted as layer in the second case.
+- A close-work-item close: it changed only `docs/product/` pages or `docs/USER_GUIDE.md` and added a `work_item_closed` event, or it has a stable AAI ceremony subject (`chore(close):`, `chore(autogen):`, `docs: submit intake`).
+
+Anything that also changes code or another shipped document is still listed.
+
 ## Data model
 
 None.
 
 ## Interfaces and contracts
 
-`node .aai/scripts/release-notes-gate.mjs --staged --body-file <path>` checks the index. `node .aai/scripts/release-notes-gate.mjs --base <sha> --head <sha> --body-file <path>` checks a commit range. Exit 0 prints a PASS line. Exit 1 prints `REFUSED: release-notes` and does not execute the body. `isShipped` and `hasNoNotesReason` are exports of that module.
+`node .aai/scripts/release-notes-gate.mjs --staged --body-file <path>` checks the index. `node .aai/scripts/release-notes-gate.mjs --base <sha> --head <sha> --body-file <path>` checks a commit range. Exit 0 prints a PASS line. Exit 1 prints `REFUSED: release-notes` and does not execute the body. `isShipped`, `hasNoNotesReason` and `aaiAuthoredExemption` are exports of that module.
 
 ## Limits and non-goals
 
