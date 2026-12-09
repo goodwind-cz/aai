@@ -969,6 +969,21 @@ else if (prompt.includes('deny-ship')) {
   });
   setInterval(() => {}, 1000);
   setTimeout(() => process.exit(0), 40000);
+} else if (prompt.includes('late-restart')) {
+  if (!fs.existsSync('first.done')) {
+    fs.writeFileSync('first.done', String(process.pid));
+    process.on('SIGTERM', () => setTimeout(() => {
+      const line = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, session_id: session, result: 'https://github.com/acme/project/pull/77' });
+      process.stdout.write(line + '\\n', () => process.exit(0));
+    }, 2500));
+  } else fs.writeFileSync('second.pid', String(process.pid));
+  setInterval(() => {}, 1000);
+  setTimeout(() => process.exit(0), 40000);
+} else if (prompt.includes('stubborn-term')) {
+  fs.writeFileSync('stubborn.pid', String(process.pid));
+  process.on('SIGTERM', () => {});
+  setInterval(() => {}, 1000);
+  setTimeout(() => process.exit(0), 60000);
 } else if (prompt.includes('stub-hold')) {
   setInterval(() => {}, 1000);
   setTimeout(() => process.exit(0), 40000);
@@ -1272,6 +1287,49 @@ test('TEST-6445: cancel and hand-over end a run, kill its agent, and a late PR r
   assert.equal((await post('/project/cancel', { worktree: tree, ref: 'late-pr', reason: 'handover' })).status, 409);
 });
 
+test('TEST-6463: an aborted job late write cannot land on a re-assigned and restarted run of the same ref', { timeout: 60_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const ref = 'late-restart';
+  await intake(f.checkout, ref);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+  const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.session, 'live run has a session'), ref);
+  const wt = dedicated(f.checkout, ref);
+  assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
+  assert.equal((await post('/project/assign', { worktree: tree, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: tree, ref, mode: 'ship' })).status, 202);
+  await waitFor(() => readFile(join(wt, 'second.pid'), 'utf8').catch(() => ''), value => value, 'second run started');
+  await delay(4_000);
+  const after = taskIn(await get(), ref).run;
+  assert.notEqual(after.state, 'pull-request', 'the aborted first job must not write over the restarted run');
+  assert.equal(after.pr, null);
+  assert.ok(after.owner, 'the restarted run still owns its row');
+  assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202, 'cancel still works on the restarted run');
+  assert.equal(taskIn(await get(), ref).run.state, 'cancelled');
+});
+
+test('TEST-6464: cancel escalates to SIGKILL when the agent ignores SIGTERM', { timeout: 60_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const ref = 'stubborn-term';
+  await intake(f.checkout, ref);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+  const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.session, 'live run has a session'), ref);
+  const pid = Number(await waitFor(() => readFile(join(dedicated(f.checkout, ref), 'stubborn.pid'), 'utf8').catch(() => ''), value => value, 'stub pid'));
+  assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
+  await delay(1_000);
+  assert.equal(gone(pid), false, 'SIGTERM alone does not end this agent');
+  await waitFor(() => gone(pid), value => value, 'the SIGTERM-ignoring agent is killed within the bound', 10_000);
+});
+
 test('TEST-6446: a handed-over run drops its parked decision, refuses an answer, and can be assigned and started again', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
@@ -1390,5 +1448,7 @@ test('TEST-6447: task card offers Cancel run and Hand over for cancellable ship 
   for (const state of ['cancelled', 'handed-over', 'moved']) assert.match(labels[state], /^[^|]+\|[^|]+$/, state);
   const prefs = await readFile(join(scriptDir, 'lib/live-panel-preferences.js'), 'utf8');
   for (const czech of ['Neplatná žádost o ukončení běhu.', 'Běh byl zrušen operátorem.', 'Běh byl předán jinam.', 'Nový běh se nepodařilo převzít.',
-    'Hostitel agentovi odepřel příkazy', 'Příprava pracovní kopie selhala']) assert.ok(prefs.includes(`'${czech}'`), czech);
+    'Hostitel agentovi odepřel příkazy', 'Příprava pracovní kopie selhala',
+    'Příprava pracovní kopie selhala: cesta už existuje a zůstává beze změny',
+    'Příprava pracovní kopie selhala: větev už existuje a zůstává beze změny']) assert.ok(prefs.includes(`'${czech}'`), czech);
 });
