@@ -5210,3 +5210,4 @@
 {"v":1,"ts":"2026-12-09T16:59:49Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":875,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-09T17:14:35Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"shared-worktree-moves-another-agents-head","payload":{"head":"92cc42d6fcfc623b8d4e46c832797e1d13267d2c","clean":false,"flags":1}}
 {"v":1,"ts":"2026-12-09T17:14:39Z","actor":"ales_holubec.net","event":"full_sweep","ref":"shared-worktree-moves-another-agents-head","payload":{"head":"92cc42d6fcfc623b8d4e46c832797e1d13267d2c","rc":1,"run_id":"test-20261209-162441"}}
+{"v":1,"ts":"2026-12-09T17:31:24Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":878,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
