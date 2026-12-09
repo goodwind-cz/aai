@@ -1,8 +1,8 @@
 ---
 id: aai-authored-commits-no-notes
 type: issue
-number: null
-status: draft
+number: 140
+status: done
 capability: release-notes-gate
 user_visible: true
 links:

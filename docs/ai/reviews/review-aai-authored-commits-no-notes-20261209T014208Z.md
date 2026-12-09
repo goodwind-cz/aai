@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: "git show c79c30b1 (branch fix/aai-commits-no-notes; merge b3422a8c brings origin/main only and leaves every reviewed file unchanged)"
-  spec: docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md
+  spec: docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -41,7 +41,7 @@ security_relevant: false
 
 ## Scope and spec
 - Scope: `git show c79c30b1`. `git diff c79c30b1 HEAD` over release-finish.mjs, release-notes-gate.mjs and the test file is empty, so merge b3422a8c changes nothing reviewed.
-- Spec: docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md (frozen, D1-D5); intake docs/issues/ISSUE-DRAFT-aai-authored-commits-no-notes.md.
+- Spec: docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md (frozen, D1-D5); intake docs/issues/ISSUE-0140-aai-authored-commits-no-notes.md.
 - Dispatch note: the dispatch named areas to "look hard at" but did not pre-rate severity or exclude areas. I reviewed the full commit regardless.
 
 ## AC table walk

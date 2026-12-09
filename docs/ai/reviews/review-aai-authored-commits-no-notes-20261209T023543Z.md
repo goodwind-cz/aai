@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: "git diff c79c30b1..dbe9db5f -- . ':!docs/INDEX.md' ':!docs/ai/EVENTS.jsonl' ':!docs/ai/decisions.jsonl', limited to commits 951ae8b5, d079c3d7, dbe9db5f (equal to git diff b3422a8c..dbe9db5f; files from merge b3422a8c of origin/main are out of scope)"
-  spec: docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md (amended D6, D7)
+  spec: docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md (amended D6, D7)
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -44,7 +44,7 @@ security_relevant: false
 
 ## Scope and spec
 - Delta `c79c30b1..dbe9db5f` with the requested exclusions, restricted to commits 951ae8b5, d079c3d7 and dbe9db5f. `git diff b3422a8c..dbe9db5f` gives the same file set. The check-role-output, role-output, suite-reuse and ISSUE/SPEC-0349 files in the wider range come from the origin/main merge and were not reviewed.
-- Spec: docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md, amended by D6 and D7 (spec_amendment records in decisions.jsonl, owner sign-off owed under fu-amend-aai-authored-commits-no-notes).
+- Spec: docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md, amended by D6 and D7 (spec_amendment records in decisions.jsonl, owner sign-off owed under fu-amend-aai-authored-commits-no-notes).
 - Dispatch note: the dispatch named areas to "look hard at" but did not pre-rate severity or exclude any area. I reviewed the full delta.
 
 ## Round-1 findings

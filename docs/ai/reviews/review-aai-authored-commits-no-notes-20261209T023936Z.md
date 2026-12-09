@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: "round 3 remediation delta: git show 0ad02992 (parent dbe9db5f). Overall verdict covers the full ride: c79c30b1 (round 1) + b3422a8c..dbe9db5f (round 2) + 0ad02992 (this round); files from the origin/main merge b3422a8c are out of scope."
-  spec: docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md (amended D6, D7, D7 disclosure 2026-12-09T02:37:29Z)
+  spec: docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md (amended D6, D7, D7 disclosure 2026-12-09T02:37:29Z)
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -37,7 +37,7 @@ security_relevant: false
 ## Scope and spec
 - Remediation commit 0ad02992 (`git show 0ad02992`; parent dbe9db5f). It changes 7 files: release-finish.mjs, release-notes-gate.mjs, decisions.jsonl, the round-2 report, the product page, the spec, and release-notes-docs.test.mjs.
 - The overall verdict covers the full ride: round 1 (c79c30b1), round 2 (951ae8b5, d079c3d7, dbe9db5f) and this commit. The origin/main merge files are excluded, as in round 2.
-- Spec: docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md. `spec-amend list --strict` exits 0, so the re-stamped `frozen_sha256` matches. spec-lint `--path` passes with 0 findings.
+- Spec: docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md. `spec-amend list --strict` exits 0, so the re-stamped `frozen_sha256` matches. spec-lint `--path` passes with 0 findings.
 - Preflight: the worktree is on fix/aai-commits-no-notes and `git status --porcelain` was clean before and after the reviewer runs.
 - Dispatch note: the dispatch named the round-2 findings to verify and suggested the mutation probe. It did not pre-rate severity or exclude any area. I reviewed the full remediation delta.
 

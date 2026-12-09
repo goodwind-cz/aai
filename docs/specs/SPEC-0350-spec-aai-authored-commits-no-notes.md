@@ -1,14 +1,14 @@
 ---
 id: spec-aai-authored-commits-no-notes
 type: spec
-number: null
-status: implementing
-frozen_sha256: af264bb2f4337bfa41fde29044eb3c6089861c2be192c6949f91a659d2fde27d
+number: 350
+status: done
+frozen_sha256: 3ac7c07e6705d443a7cace7a6ddbab0df24cead0f51954077e95551354e87d64
 ceremony_level: 2
 mutation_gate: v1
 links:
   requirement: null
-  intake: docs/issues/ISSUE-DRAFT-aai-authored-commits-no-notes.md
+  intake: docs/issues/ISSUE-0140-aai-authored-commits-no-notes.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Intake: docs/issues/ISSUE-DRAFT-aai-authored-commits-no-notes.md (source: https://github.com/goodwind-cz/aai/issues/636)
+- Intake: docs/issues/ISSUE-0140-aai-authored-commits-no-notes.md (source: https://github.com/goodwind-cz/aai/issues/636)
 - Product page: docs/product/release-notes-gate.md
 - Technology contract: docs/TECHNOLOGY.md
 - Registry items closed by this scope: none.
@@ -66,12 +66,12 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---|---|---|---|---|---|
-| Spec-AC-01 | WHEN the commit-path detector scans every script under .aai/scripts the system SHALL match each detected call site to exactly one inventory entry, every no-notes entry SHALL carry a literal no-notes reason accepted by hasNoNotesReason on its call line, every entry SHALL match at least one site, and an unlisted site SHALL fail the test naming its file and line. | planned | — | — | Detector covers commit, commit-tree and merge with -m in JS argv arrays and git commit in sh/ps1, comment lines excluded. |
-| Spec-AC-02 | WHEN aai-release cuts a local release the release branch head SHALL have subject chore(release): v9 unchanged and a message body accepted by hasNoNotesReason; the release-finish cut call SHALL pass the same paragraph. | planned | — | — | release-finish is pinned statically by TEST-6431; aai-release behaviourally. |
-| Spec-AC-03 | WHEN intake-doc-submit publishes a draft the pushed branch head SHALL keep subject docs: submit intake plus the id and carry a message body accepted by hasNoNotesReason. | planned | — | — | Its isolated checkout regenerates docs/USER_GUIDE.md, a shipped path. |
-| Spec-AC-04 | WHEN the release audit walks unnumbered commits the system SHALL omit a vendored layer update with a stamped pin and an AAI ceremony commit touching only generated docs, and SHALL still list a ceremony subject that changes .aai code, a layer-only commit whose pin is the unstamped placeholder, a vendored update that also changes README.md, and a non-ceremony subject that changes docs/product. | planned | — | — | Offline audit via release-finish.mjs --audit over a disposable tagged repository. |
-| Spec-AC-05 | WHEN the release audit runs in a downstream checkout whose .aai/ is gitignored and whose working-tree pin is sync-stamped the system SHALL omit an unnumbered commit whose shipped paths are only paths aai-sync or aai-bootstrap write (D7) and an unnumbered generated-docs-only commit that adds a work_item_closed event, and SHALL still list a product-page edit without a close event, a close commit that also changes a harness skill, a .github-only commit, and the vendored commit once the checkout pin is the unstamped placeholder. | planned | — | — | Added by D6 after code review; synthetic fixture mirroring the reporter's shapes. |
-| Spec-AC-06 | WHEN a gitignored-layer downstream's unnumbered vendored update also changes .claude/settings.json, CLAUDE.md, AGENTS.md or a project-owned skill the system SHALL list it, while the same update without that edit SHALL be omitted; the exempt path set SHALL match the aai-sync skill and index steps and the aai-bootstrap output paths, and every template skill SHALL be named aai-*. | planned | — | — | Added by D7 after validation round 2. |
+| Spec-AC-01 | WHEN the commit-path detector scans every script under .aai/scripts the system SHALL match each detected call site to exactly one inventory entry, every no-notes entry SHALL carry a literal no-notes reason accepted by hasNoNotesReason on its call line, every entry SHALL match at least one site, and an unlisted site SHALL fail the test naming its file and line. | done | TEST-6431 PASS in full sweep test-20261209-024122; mutation replay reddens; docs/ai/reports/VALIDATION-20261209T030604Z-aai-authored-commits-no-notes.md | — | Detector covers commit, commit-tree and merge with -m in JS argv arrays and git commit in sh/ps1, comment lines excluded. |
+| Spec-AC-02 | WHEN aai-release cuts a local release the release branch head SHALL have subject chore(release): v9 unchanged and a message body accepted by hasNoNotesReason; the release-finish cut call SHALL pass the same paragraph. | done | TEST-6431 and TEST-6432 PASS; aai-release suites PASS in full sweep; docs/ai/reports/VALIDATION-20261209T030604Z-aai-authored-commits-no-notes.md | — | release-finish is pinned statically by TEST-6431; aai-release behaviourally. |
+| Spec-AC-03 | WHEN intake-doc-submit publishes a draft the pushed branch head SHALL keep subject docs: submit intake plus the id and carry a message body accepted by hasNoNotesReason. | done | TEST-6433 PASS (aai-intake-doc-pr) in full sweep; docs/ai/reports/VALIDATION-20261209T030604Z-aai-authored-commits-no-notes.md | — | Its isolated checkout regenerates docs/USER_GUIDE.md, a shipped path. |
+| Spec-AC-04 | WHEN the release audit walks unnumbered commits the system SHALL omit a vendored layer update with a stamped pin and an AAI ceremony commit touching only generated docs, and SHALL still list a ceremony subject that changes .aai code, a layer-only commit whose pin is the unstamped placeholder, a vendored update that also changes README.md, and a non-ceremony subject that changes docs/product. | done | TEST-6434 PASS in full sweep; mutation replay reddens; docs/ai/reports/VALIDATION-20261209T030604Z-aai-authored-commits-no-notes.md | — | Offline audit via release-finish.mjs --audit over a disposable tagged repository. |
+| Spec-AC-05 | WHEN the release audit runs in a downstream checkout whose .aai/ is gitignored and whose working-tree pin is sync-stamped the system SHALL omit an unnumbered commit whose shipped paths are only paths aai-sync or aai-bootstrap write (D7) and an unnumbered generated-docs-only commit that adds a work_item_closed event, and SHALL still list a product-page edit without a close event, a close commit that also changes a harness skill, a .github-only commit, and the vendored commit once the checkout pin is the unstamped placeholder. | done | TEST-6435 PASS in full sweep; hostile-config e2e probe; docs/ai/reports/VALIDATION-20261209T030604Z-aai-authored-commits-no-notes.md | — | Added by D6 after code review; synthetic fixture mirroring the reporter's shapes. |
+| Spec-AC-06 | WHEN a gitignored-layer downstream's unnumbered vendored update also changes .claude/settings.json, CLAUDE.md, AGENTS.md or a project-owned skill the system SHALL list it, while the same update without that edit SHALL be omitted; the exempt path set SHALL match the aai-sync skill and index steps and the aai-bootstrap output paths, and every template skill SHALL be named aai-*. | done | TEST-6436 PASS in full sweep; validator RED product_red r3; docs/ai/reports/VALIDATION-20261209T030604Z-aai-authored-commits-no-notes.md | — | Added by D7 after validation round 2. |
 
 ## Test Plan
 
