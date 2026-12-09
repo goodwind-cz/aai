@@ -186,6 +186,7 @@ const INVENTORY = [
   {file: '.aai/scripts/intake-doc-submit.mjs', match: "['commit', '-m', `docs: submit intake", kind: 'no-notes', reason: 'intake submission commit'},
   {file: '.aai/scripts/aai-release.mjs', match: "['commit', '-q', '-m', `chore(release)", kind: 'no-notes', reason: 'local release cut'},
   {file: '.aai/scripts/release-finish.mjs', match: "command('git',['commit','-q','-m'", kind: 'no-notes', reason: 'release-finish cut'},
+  {file: '.aai/scripts/lib/release-promotion.mjs', match: "'commit-tree', tree", kind: 'no-notes', reason: 'release promotion merge commit'},
   {file: '.aai/scripts/release-finish.mjs', match: "send('commit'", kind: 'exempt', reason: 'worker protocol message, not a git invocation'},
   {file: '.aai/scripts/allocate-doc-number.mjs', match: "'commit-tree'", kind: 'exempt', reason: 'reservation objects on no branch'},
   {file: '.aai/scripts/release-dry-run.mjs', match: "'commit','--quiet'", kind: 'exempt', reason: 'disposable rehearsal snapshot'},

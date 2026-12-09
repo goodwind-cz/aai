@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T15:21:37.198Z",
+  "generatedAt": "2026-12-09T15:40:21.171Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -87,7 +87,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 5,
-    "delivered": 426,
+    "delivered": 427,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 281851269
@@ -128,6 +128,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "release-promote-target",
+      "title": "Promote a finished release to a configurable target branch",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0289-release-promote-target.md",
+      "closed_on": "2026-12-09",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0353-spec-release-promote-target.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "aai-authored-commits-no-notes",
       "title": "Commits AAI authors itself carry a no-notes reason the release audit recognises",
@@ -6547,6 +6562,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "release-promote-target",
+          "title": "Promote a finished release to a configurable target branch",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0289-release-promote-target.md",
+          "closed_on": "2026-12-09",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0353-spec-release-promote-target.md",
+          "validation": null,
+          "review": null
+        },
         {
           "ref": "aai-authored-commits-no-notes",
           "title": "Commits AAI authors itself carry a no-notes reason the release audit recognises",
