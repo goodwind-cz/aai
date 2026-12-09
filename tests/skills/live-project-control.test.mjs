@@ -90,7 +90,7 @@ function stateItem(checkout, ref, phase, status, specPath) {
     ...(specPath ? ['--spec-path', specPath] : []));
 }
 
-async function server(fixture, bin) {
+async function server(fixture, bin, { restrictPath = false } = {}) {
   const socket = createServer();
   await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
   const port = socket.address().port;
@@ -99,7 +99,9 @@ async function server(fixture, bin) {
   const origin = `http://127.0.0.1:${port}`;
   const env = { ...process.env };
   const pathKey = Object.keys(env).find(key => key.toLowerCase() === 'path') ?? 'PATH';
-  env[pathKey] = [bin, env[pathKey]].filter(Boolean).join(delimiter);
+  env[pathKey] = restrictPath
+    ? [bin, dirname(process.execPath), dirname(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/)[0])].join(delimiter)
+    : [bin, env[pathKey]].filter(Boolean).join(delimiter);
   const child = spawn(process.execPath, [join(checkout, '.aai/scripts/aai-live-serve.mjs'),
     '--port', String(port), '--no-live-status'], {
     cwd: checkout, env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
@@ -907,4 +909,129 @@ test('TEST-6421 an open panel renews its read capability after restart without r
   await assert.rejects(request('/project/submit-intake', { ref: 'example' }), /Old session/);
   assert.equal((await request('/project')).tasks.length, 0);
   assert.deepEqual(requests, [['/project/submit-intake', previous], ['/project', previous], ['/', undefined], ['/project', next]]);
+});
+
+async function installClaude(bin) {
+  const standIn = `const fs = require('node:fs');
+const args = process.argv.slice(2);
+const prompt = fs.readFileSync(0, 'utf8');
+const resume = args.indexOf('--resume');
+const fresh = args.indexOf('--session-id');
+const session = resume >= 0 ? args[resume + 1] : args[fresh + 1];
+fs.appendFileSync('agent-turns.jsonl', JSON.stringify({ args, prompt, path: process.cwd(), session }) + '\\n');
+const emit = value => console.log(JSON.stringify(value));
+emit({ type: 'system', subtype: 'init', session_id: session });
+const done = (result, extra = {}) => emit({ type: 'result', subtype: 'success', is_error: false, session_id: session, result, ...extra });
+if (prompt.includes('Classify the required policy')) done('OTHER');
+else if (prompt.includes('deny-ship')) {
+  const long = 'git push origin ' + 'x'.repeat(284);
+  emit({ type: 'system', subtype: 'permission_denied', tool_name: 'Bash', tool_use_id: 'tool-1' });
+  emit({ type: 'system', subtype: 'permission_denied', tool_name: 'Bash', tool_use_id: 'tool-2' });
+  emit({ type: 'system', subtype: 'permission_denied', tool_name: 'Bash', tool_use_id: 'tool-1' });
+  done('Could not finish.', { permission_denials: [
+    { tool_name: 'Bash', tool_use_id: 'tool-1', tool_input: { command: long } },
+    { tool_name: 'Bash', tool_use_id: 'tool-2', tool_input: { command: 'cat secret' } },
+  ] });
+} else if (prompt.includes('quiet-ship')) done('Nothing more to do.');
+else if (prompt.includes('.aai/SKILL_SHIP.prompt.md')) done('https://github.com/acme/project/pull/51');
+else done('Příjem úlohy dokončen.');
+`;
+  await put(bin, 'claude', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
+}
+
+test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep merge denied; other turns are unchanged', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await Promise.all([intake(f.checkout, 'ship-allow'), intake(f.checkout, 'intake-allow')]);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const worktree = (await get()).tasks.find(task => task.ref === 'ship-allow').worktree;
+  const run = async ref => (await get()).tasks.find(task => task.ref === ref)?.run;
+  for (const [ref, mode, final] of [['ship-allow', 'ship', 'pull-request'], ['intake-allow', 'intake', 'done']]) {
+    assert.equal((await post('/project/assign', { worktree, ref, agent: 'claude' })).status, 202);
+    assert.equal((await post('/project/start', { worktree, ref, mode })).status, 202);
+    await waitFor(() => run(ref), item => item?.state === final, `${mode} run`);
+  }
+  const turns = (await readFile(join(f.checkout, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.ok(turns.length >= 3);
+  const rules = ['Bash(node .aai/scripts/*)', 'Bash(bash .aai/scripts/*)', 'Bash(git *)', 'Bash(gh *)'];
+  const head = ['-p', '--output-format', 'stream-json', '--verbose'];
+  const edit = turns.filter(turn => !turn.prompt.includes('Classify the required policy'));
+  const classify = turns.filter(turn => turn.prompt.includes('Classify the required policy'));
+  assert.equal(edit.length, 2);
+  assert.equal(classify.length, 1);
+  for (const turn of edit) {
+    assert.deepEqual(turn.args.slice(0, 13), [...head, '--permission-mode', 'acceptEdits', '--allowedTools',
+      ...rules, '--disallowedTools', 'Bash(gh pr merge *)']);
+    assert.ok(['--session-id', '--resume'].includes(turn.args[13]));
+    assert.equal(turn.args.length, 15);
+    for (const forbidden of ['bypassPermissions', '--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', '--settings']) {
+      assert.ok(!turn.args.includes(forbidden), forbidden);
+    }
+  }
+  assert.deepEqual(classify[0].args.slice(0, 8), [...head, '--tools', '', '--permission-mode', 'dontAsk']);
+  assert.ok(!classify[0].args.includes('--allowedTools'));
+  const { CLAUDE_ALLOWED_TOOLS } = await import(join(f.checkout, '.aai/scripts/lib/live-project-runs.mjs'));
+  assert.deepEqual(CLAUDE_ALLOWED_TOOLS, rules);
+});
+
+test('TEST-6441: host-denied commands are recorded, end a PR-less run blocked, and leave clean runs untouched', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await Promise.all([intake(f.checkout, 'deny-ship'), intake(f.checkout, 'quiet-ship')]);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const worktree = (await get()).tasks.find(task => task.ref === 'deny-ship').worktree;
+  const run = async ref => (await get()).tasks.find(task => task.ref === ref)?.run;
+  for (const ref of ['deny-ship', 'quiet-ship']) {
+    assert.equal((await post('/project/assign', { worktree, ref, agent: 'claude' })).status, 202);
+    assert.equal((await post('/project/start', { worktree, ref, mode: 'ship' })).status, 202);
+    await waitFor(() => run(ref), item => item?.state === 'blocked', `${ref} ends`);
+  }
+  const turns = (await readFile(join(f.checkout, 'agent-turns.jsonl'), 'utf8')).trim();
+  assert.ok(turns.length > 0);
+  const denied = await run('deny-ship');
+  assert.equal(denied.state, 'blocked');
+  assert.match(denied.error, /^Hostitel agentovi odepřel příkazy/);
+  assert.match(denied.error, /\(2\)/);
+  assert.equal(denied.denials.length, 2);
+  assert.deepEqual(denied.denials.map(item => item.tool), ['Bash', 'Bash']);
+  assert.equal(denied.denials[0].command.length, 200);
+  assert.ok(denied.denials[0].command.startsWith('git push origin '));
+  assert.equal(denied.denials[1].command, 'cat secret');
+  assert.ok(denied.error.includes(denied.denials[0].command.slice(0, 30)));
+  const clean = await run('quiet-ship');
+  assert.equal(clean.state, 'blocked');
+  assert.equal(clean.denials, null);
+  assert.equal(clean.error ?? null, null);
+  const preferences = await readFile(join(source, '.aai/scripts/lib/live-panel-preferences.js'), 'utf8');
+  assert.ok(preferences.includes("['Hostitel agentovi odepřel příkazy', "));
+});
+
+test('TEST-6448: drafts list every durable doc identity type and nothing else', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const frontmatter = (id, type, status = 'draft') => `---\nid: ${id}\ntype: ${type}\nnumber: null\nstatus: ${status}\nlinks:\n  commits: []\n---\n\n# ${id}\n\n## Summary\n\n${id}.\n`;
+  const rows = [['requirements', 'PRD', 'requirement'], ['issues', 'CHANGE', 'change'], ['issues', 'ISSUE', 'issue'],
+    ['issues', 'DEBT', 'techdebt'], ['specs', 'RES', 'research'], ['rfc', 'RFC', 'rfc'], ['releases', 'REL', 'release']];
+  const expected = [];
+  for (const [dir, prefix, type] of rows) {
+    const id = `table-${prefix.toLowerCase()}`;
+    expected.push(id);
+    await put(f.checkout, `docs/${dir}/${prefix}-DRAFT-${id}.md`, frontmatter(id, type));
+  }
+  await put(f.checkout, 'docs/specs/SPEC-DRAFT-spec-control.md', frontmatter('spec-control', 'spec'));
+  await put(f.checkout, 'docs/issues/ISSUE-DRAFT-proposed-control.md', frontmatter('proposed-control', 'issue', 'proposed'));
+  await put(f.checkout, 'docs/issues/ISSUE-DRAFT-name-control.md', frontmatter('other-id', 'issue'));
+  const { get } = await server(f, bin, { restrictPath: true });
+  const board = await get();
+  const refs = board.drafts.map(draft => draft.ref).sort();
+  assert.deepEqual(refs, [...expected].sort());
+  assert.equal(new Set(refs).size, refs.length);
+  const local = board.tasks.filter(task => task.documentStatus === 'local-draft').map(task => task.ref).sort();
+  // The board keys a draft by frontmatter id alone; only the identity-checked drafts payload drops the mismatched file.
+  assert.deepEqual(local, [...refs, 'other-id'].sort());
+  for (const control of ['spec-control', 'proposed-control', 'other-id']) assert.ok(!refs.includes(control));
+  assert.ok(!local.includes('spec-control') && !local.includes('proposed-control'));
 });

@@ -7,12 +7,21 @@ import { DatabaseSync } from 'node:sqlite';
 import { localLiveDatabase } from './csv-broker.mjs';
 import { intakeBinding } from './csv-spec.mjs';
 import { parseFrontmatter } from './docs-model.mjs';
+import { intakePath, intakeTypes } from './intake-doc.mjs';
 import { detectLiveAgents } from './live-agent-discovery.mjs';
 import { lookupIntake, projectDraftInput } from './live-project-inventory.mjs';
 import { readScalar, unquoteScalar } from './state-engine.mjs';
 
 const MAX_TURN_MS = 180_000;
 const MAX_SHIP_MS = 90 * 60_000;
+// Rules a Claude ride needs; nothing beyond them is allowed and merging stays denied.
+export const CLAUDE_ALLOWED_TOOLS = Object.freeze([
+  'Bash(node .aai/scripts/*)', 'Bash(bash .aai/scripts/*)', 'Bash(git *)', 'Bash(gh *)',
+]);
+export const CLAUDE_DISALLOWED_TOOLS = 'Bash(gh pr merge *)';
+const MAX_DENIALS = 20;
+const MAX_DENIAL_COMMAND = 200;
+export const DENIAL_ERROR_PREFIX = 'Hostitel agentovi odepřel příkazy';
 const liveRuns = new Map();
 const runKey = (root, ref) => JSON.stringify([root, ref]);
 
@@ -28,20 +37,22 @@ export function projectAgents() {
 
 function readDrafts(root) {
   const drafts = [];
-  for (const [dir, prefix] of [['docs/issues', 'CHANGE'], ['docs/requirements', 'PRD']]) {
+  for (const [prefix, [folder, type]] of Object.entries(intakeTypes())) {
+    const dir = `docs/${folder}`;
     let names;
     try { names = readdirSync(join(root, dir), { withFileTypes: true }); }
     catch (error) { if (error.code === 'ENOENT') continue; throw error; }
     for (const name of names) {
       if (!name.isFile() || !name.name.startsWith(`${prefix}-DRAFT-`) || !name.name.endsWith('.md')) continue;
       const path = `${dir}/${name.name}`;
-      let binding;
-      try { binding = intakeBinding(path, 'csv', root); }
+      let shape;
+      try { shape = intakePath(path, true); }
       catch { continue; }
-      const { ref, spec } = binding;
       const text = readFileSync(join(root, path), 'utf8');
-      if (parseFrontmatter(text)?.status !== 'draft') continue;
-      drafts.push({ ref, path, spec, title: text.match(/^#\s+(.+)$/m)?.[1] ?? ref });
+      const fm = parseFrontmatter(text);
+      if (fm?.status !== 'draft' || fm.id !== shape.id || fm.type !== shape.type) continue;
+      const ref = shape.id;
+      drafts.push({ ref, path, spec: `docs/specs/SPEC-DRAFT-spec-${ref}.md`, title: text.match(/^#\s+(.+)$/m)?.[1] ?? ref });
     }
   }
   return drafts.sort((a, b) => a.title.localeCompare(b.title));
@@ -58,7 +69,7 @@ function withRuns(root, write, use) {
         CREATE TABLE IF NOT EXISTS runs (
           ref TEXT PRIMARY KEY, agent TEXT NOT NULL, state TEXT NOT NULL, owner INTEGER,
           session TEXT, question TEXT, choice TEXT, spec TEXT, result TEXT, error TEXT,
-          mode TEXT NOT NULL DEFAULT 'intake', pr TEXT, decision TEXT, completed_at TEXT, resumed_answer TEXT
+          mode TEXT NOT NULL DEFAULT 'intake', pr TEXT, decision TEXT, completed_at TEXT, resumed_answer TEXT, denials TEXT
         )`);
       const columns = new Set(db.prepare('PRAGMA table_info(runs)').all().map(row => row.name));
       if (!columns.has('mode')) db.exec("ALTER TABLE runs ADD COLUMN mode TEXT NOT NULL DEFAULT 'intake'");
@@ -66,6 +77,7 @@ function withRuns(root, write, use) {
       if (!columns.has('decision')) db.exec('ALTER TABLE runs ADD COLUMN decision TEXT');
       if (!columns.has('completed_at')) db.exec('ALTER TABLE runs ADD COLUMN completed_at TEXT');
       if (!columns.has('resumed_answer')) db.exec('ALTER TABLE runs ADD COLUMN resumed_answer TEXT');
+      if (!columns.has('denials')) db.exec('ALTER TABLE runs ADD COLUMN denials TEXT');
       db.exec('COMMIT');
     }
     return use(db);
@@ -83,7 +95,8 @@ function processAlive(pid) {
 }
 
 function runState(row) {
-  const current = { ...row, pr: row.pr ? JSON.parse(row.pr) : null, decision: row.decision ? JSON.parse(row.decision) : null };
+  const current = { ...row, pr: row.pr ? JSON.parse(row.pr) : null, decision: row.decision ? JSON.parse(row.decision) : null,
+    denials: row.denials ? JSON.parse(row.denials) : null };
   if (row.owner && !processAlive(row.owner)) {
     return { ...current, state: 'interrupted', error: 'Běh skončil před potvrzením výsledku.' };
   }
@@ -157,13 +170,22 @@ async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake
   let session;
   let text;
   let failed = false;
+  const denied = new Map();
+  const noteDenial = (id, tool, command) => {
+    const key = id ?? JSON.stringify([tool, command]);
+    const known = denied.get(key);
+    if (known) { if (!known.command && command) known.command = command; return; }
+    if (denied.size < MAX_DENIALS) denied.set(key, { tool, command });
+  };
   const codex = agent === 'codex';
   const { executable, prefix } = launcher(agent, mode);
   const autonomous = mode === 'ship' || edit;
   const args = codex
     ? ['-a', 'never', '-s', autonomous ? 'workspace-write' : 'read-only', 'exec', ...(resume ? ['resume', '--json', resume] : ['--json']), '-']
     : ['-p', '--output-format', 'stream-json', '--verbose',
-      ...(autonomous ? ['--permission-mode', 'acceptEdits'] : ['--tools', '', '--permission-mode', 'dontAsk']),
+      ...(autonomous
+        ? ['--permission-mode', 'acceptEdits', '--allowedTools', ...CLAUDE_ALLOWED_TOOLS, '--disallowedTools', CLAUDE_DISALLOWED_TOOLS]
+        : ['--tools', '', '--permission-mode', 'dontAsk']),
       ...(resume ? ['--resume', resume] : ['--session-id', randomUUID()])];
   const setSession = value => {
     if (!/^[a-f0-9-]{36}$/i.test(value ?? '') || (resume && resume !== value) || (session && session !== value)) {
@@ -178,16 +200,23 @@ async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake
       if (event.type === 'item.completed' && event.item?.type === 'agent_message') text = event.item.text;
       if (event.type === 'turn.failed') failed = true;
     } else if (event.type === 'system' && event.subtype === 'init') setSession(event.session_id);
+    else if (event.type === 'system' && event.subtype === 'permission_denied') {
+      noteDenial(event.tool_use_id, String(event.tool_name ?? ''), String(event.tool_input?.command ?? ''));
+    }
     else if (event.type === 'result') {
       setSession(event.session_id);
       text = event.result;
+      for (const item of Array.isArray(event.permission_denials) ? event.permission_denials : []) {
+        noteDenial(item?.tool_use_id, String(item?.tool_name ?? ''), String(item?.tool_input?.command ?? ''));
+      }
       failed = event.is_error !== false;
     }
   }, autonomous ? MAX_SHIP_MS : MAX_TURN_MS, controller);
   if (failed || !/^[a-f0-9-]{36}$/i.test(session ?? '') || !text?.trim() || (resume && resume !== session)) {
     throw new Error('Agent nepotvrdil výsledek ve správné relaci.');
   }
-  return { session, text: text.trim() };
+  const denials = [...denied.values()].map(({ tool, command }) => ({ tool, command: command.slice(0, MAX_DENIAL_COMMAND) }));
+  return { session, text: text.trim(), denials };
 }
 
 export async function prepareProjectDraft(root, title, description, children) {
@@ -291,9 +320,13 @@ async function executeWorkflow(root, draft, agent, mode, children, controller, r
   const pr = prUrl ? JSON.stringify({ number: Number(prUrl[1]), url: prUrl[0] }) : null;
   const state = waiting ? 'waiting' : mode === 'intake' ? 'done' : pr ? 'pull-request' : 'blocked';
   const choices = waiting ? reportedChoices(result.text) : null;
-  change(root, 'UPDATE runs SET state = ?, owner = NULL, result = ?, pr = ?, decision = ?, completed_at = ? WHERE ref = ?',
+  const denied = result.denials.length > 0;
+  const error = state === 'blocked' && denied
+    ? `${DENIAL_ERROR_PREFIX} (${result.denials.length}): ${result.denials[0].command || result.denials[0].tool}`.slice(0, 500) : null;
+  change(root, 'UPDATE runs SET state = ?, owner = NULL, result = ?, pr = ?, decision = ?, completed_at = ?, denials = ?, error = ? WHERE ref = ?',
     state, result.text.split('\n').filter(line => !line.startsWith('AAI_OPTIONS ')).join('\n').slice(0, 6_000),
-    pr, choices ? JSON.stringify(choices) : null, state === 'done' ? new Date().toISOString() : null, draft.ref);
+    pr, choices ? JSON.stringify(choices) : null, state === 'done' ? new Date().toISOString() : null,
+    denied ? JSON.stringify(result.denials) : null, error, draft.ref);
   return state;
 }
 

@@ -57,6 +57,7 @@ async function temporary(t, label) {
 
 async function initialize(checkout) {
   await cp(scriptDir, join(checkout, '.aai/scripts'), { recursive: true });
+  await cp(join(source, '.aai/INTAKE_COMMON.md'), join(checkout, '.aai/INTAKE_COMMON.md'));
   await put(checkout, 'docs/ai/STATE.yaml', await readFile(stateTemplate, 'utf8'));
 }
 

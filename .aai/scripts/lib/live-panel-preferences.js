@@ -68,6 +68,7 @@
     ['Nelze přečíst CI po merge', 'Could not load post-merge CI'],
     ['Nelze ověřit cílový repozitář', 'Could not verify the target repository'],
     ['Draft se nepodařilo uložit', 'Could not save the draft'],
+    ['Hostitel agentovi odepřel příkazy', 'The host denied the agent commands'],
   ]);
 
   function read(key) {
