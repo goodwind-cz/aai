@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-detached-sweep-test-runs | specs | implementing | 8 planned | docs/specs/SPEC-DRAFT-spec-detached-sweep-test-runs.md |
 
 ## Canonical layer (0)
 
@@ -864,7 +865,7 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (5)
+## Drafts (6)
 
 | ID | Type | Path |
 |---|---|---|
@@ -872,6 +873,7 @@ _None._
 | CHANGE-0180 | issues | docs/issues/CHANGE-0180-shared-worktree-moves-another-agents-head.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | ISSUE-0143 | issues | docs/issues/ISSUE-0143-live-claude-ship-denied-shell.md |
+| detached-sweep-test-runs (unnumbered draft) | issues | docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

@@ -2202,12 +2202,33 @@ EOF
   # detects until it parses. A lock that cannot be taken is reported, never
   # worked around — appending anyway is the exact failure the lock exists to
   # prevent, and a missing run record is recoverable where a broken line is not.
-  if [[ -d "$PROJECT_ROOT/docs/ai/tests" ]] || mkdir -p "$PROJECT_ROOT/docs/ai/tests" 2>/dev/null; then
-    if ! aai_locked_append "$PROJECT_ROOT/docs/ai/tests/test-runs.jsonl" \
+  #
+  # DETACHED HEAD (spec-detached-sweep-test-runs D1). A checkout whose HEAD is
+  # detached (the Validation proof, a CI pull-request checkout) has no branch
+  # to commit a ledger line to, so appending to the TRACKED ledger there only
+  # dirties a tree the proof handoff requires to stay clean. Such a run writes
+  # the same record, through the same lock, to the ignored
+  # $RESULTS_DIR/detached-runs.jsonl instead; the orchestrator carries that
+  # line into publication's ledger (.aai/SUBAGENT_PROTOCOL.md merge step 1).
+  local ledger_file="$PROJECT_ROOT/docs/ai/tests/test-runs.jsonl"
+  if run_ledger_is_detached; then
+    ledger_file="$RESULTS_DIR/detached-runs.jsonl"
+    log "Run ledger: HEAD is detached, so this run is recorded in tests/skills/results/detached-runs.jsonl (ignored), not the tracked docs/ai/tests/test-runs.jsonl"
+  fi
+  if [[ -d "$(dirname "$ledger_file")" ]] || mkdir -p "$(dirname "$ledger_file")" 2>/dev/null; then
+    if ! aai_locked_append "$ledger_file" \
       "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"type\":\"skill_test\",\"run_id\":\"$RUN_ID\",\"total\":$TOTAL_TESTS,\"passed\":$PASSED_TESTS,\"failed\":$FAILED_TESTS,\"skipped\":$SKIPPED_TESTS,\"reused\":$REUSED_TESTS,\"suites_isolated\":$ISOLATION_ISOLATED,\"suites_degraded\":$ISOLATION_DEGRADED,\"suites_seeded\":$SEEDING_SEEDED,\"suites_partly_seeded\":$SEEDING_PARTIAL,\"suites_seed_skipped\":$SEEDING_SKIPPED,\"parallel_width\":$PARALLEL_WIDTH,\"waves_reattributed\":$WAVES_REATTRIBUTED}"; then
-      log_warn "Run ledger: the append to docs/ai/tests/test-runs.jsonl could not take its lock within ${AAI_APPEND_LOCK_TIMEOUT}s, so THIS RUN IS NOT RECORDED there. Nothing was written unlocked — a missing record is recoverable, an interleaved line is not."
+      log_warn "Run ledger: the append to ${ledger_file#"$PROJECT_ROOT"/} could not take its lock within ${AAI_APPEND_LOCK_TIMEOUT}s, so THIS RUN IS NOT RECORDED there. Nothing was written unlocked — a missing record is recoverable, an interleaved line is not."
     fi
   fi
+}
+
+# run_ledger_is_detached — true only when $PROJECT_ROOT is a Git checkout with a
+# commit whose HEAD is detached (spec-detached-sweep-test-runs D1). Not a
+# checkout, or no commit yet: false, and the tracked ledger is used as before.
+run_ledger_is_detached() {
+  git -C "$PROJECT_ROOT" rev-parse --verify -q HEAD >/dev/null 2>&1 || return 1
+  ! git -C "$PROJECT_ROOT" symbolic-ref -q HEAD >/dev/null 2>&1
 }
 
 # Main execution

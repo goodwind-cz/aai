@@ -93,6 +93,27 @@ run_fu() {  # run_fu <args...>
   ERR="$(cat "$e")"
 }
 
+# fu_read_registry_json -> FU_JSON (spec-detached-sweep-test-runs D4). One
+# checked read of `list --status all --json` through run_fu. Returns 1 with
+# FU_READ_ERR naming the exit status and captured stderr on a non-zero exit, or
+# the byte count and stderr when the output does not parse. Never retries.
+FU_JSON=""
+FU_READ_ERR=""
+fu_read_registry_json() {
+  FU_JSON=""
+  FU_READ_ERR=""
+  run_fu list --status all --json
+  if [[ "$EC" != 0 ]]; then
+    FU_READ_ERR="follow-ups.mjs list --status all --json exited $EC (stderr: ${ERR:-<empty>})"
+    return 1
+  fi
+  if ! printf '%s' "$OUT" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{JSON.parse(d)}catch{process.exitCode=1}})'; then
+    FU_READ_ERR="follow-ups.mjs list --status all --json exited 0 but printed ${#OUT} bytes that do not parse as JSON (stderr: ${ERR:-<empty>})"
+    return 1
+  fi
+  FU_JSON="$OUT"
+}
+
 fsize() {  # fsize <path> -> byte length (portable: node, not stat)
   node -e 'process.stdout.write(String(require("fs").statSync(process.argv[1]).size))' "$1"
 }
@@ -2113,24 +2134,32 @@ test_032_spec_test_framework_sweep_closure_is_real() {
     log_info "TEST-443: the untracked bucket file is absent here (expected in a fresh clone/CI — it is gitignored); the frozen id list is read from the spec's own tracked closed+rejected tables instead, which is now the canonical source"
   fi
 
-  # Every one of the 84 ids is terminal in the REAL ledger, resolved_by this
+  # Every one of the 78 ids is terminal in the REAL ledger, resolved_by this
   # ride — not merely claimed in the spec's own prose.
+  # ONE registry read (spec-detached-sweep-test-runs D4). This loop used to
+  # spawn `list --status all --json 2>/dev/null` once per id and parse it
+  # unchecked; under sweep load one call printed nothing and the suite died on
+  # a JSON SyntaxError with the exit status and stderr thrown away
+  # (fu-follow-ups-test443-empty-json). The read is checked once, and every id
+  # is resolved from that one document in one node process. No retry.
+  fu_read_registry_json || log_fail "TEST-443: $FU_READ_ERR"
+  local rows
+  # shellcheck disable=SC2086 # one argument per id, newline-separated
+  rows="$(printf '%s' "$FU_JSON" | node -e '
+    let d="";process.stdin.on("data",c=>d+=c);
+    process.stdin.on("end",()=>{
+      const j=JSON.parse(d);
+      const items=Array.isArray(j)?j:(j.items||j.followUps||[]);
+      for (const id of process.argv.slice(1)) {
+        const it=items.find(x=>x.id===id);
+        console.log(it?[id,String(it.status),it.resolved_by||"-"].join("\t"):[id,"MISSING","-"].join("\t"));
+      }
+    });' $bucket_ids)" || log_fail "TEST-443: resolving the bucket ids from the registry document failed"
   local id status resolved_by bad_status="" bad_attrib=""
-  while IFS= read -r id; do
+  while IFS=$'\t' read -r id status resolved_by; do
     [[ -n "$id" ]] || continue
-    local row
-    row="$(node "$FU" list --status all --json 2>/dev/null | node -e '
-      const fs=require("fs");
-      let d="";process.stdin.on("data",c=>d+=c);
-      process.stdin.on("end",()=>{
-        const j=JSON.parse(d);
-        const items=Array.isArray(j)?j:(j.items||j.followUps||[]);
-        const it=items.find(x=>x.id===process.argv[1]);
-        console.log(it?JSON.stringify(it):"MISSING");
-      });' "$id")"
-    [[ "$row" != "MISSING" ]] || { bad_status="${bad_status:+$bad_status }$id(missing)"; continue; }
-    status="$(node -e "console.log(JSON.parse(process.argv[1]).status)" "$row" 2>/dev/null)"
-    resolved_by="$(node -e "console.log(JSON.parse(process.argv[1]).resolved_by||'')" "$row" 2>/dev/null)"
+    [[ "$status" != "MISSING" ]] || { bad_status="${bad_status:+$bad_status }$id(missing)"; continue; }
+    [[ "$resolved_by" != "-" ]] || resolved_by=""
     case "$status" in
       done|dropped) ;;
       *) bad_status="${bad_status:+$bad_status }$id($status)" ;;
@@ -2176,7 +2205,7 @@ test_032_spec_test_framework_sweep_closure_is_real() {
       test-framework-sweep|test-framework-sweep-*) ;;
       *) bad_attrib="${bad_attrib:+$bad_attrib }$id($resolved_by)" ;;
     esac
-  done <<< "$bucket_ids"
+  done <<< "$rows"
   [[ -z "$bad_status" ]] \
     || log_fail "TEST-443: id(s) not terminal in the real ledger: $bad_status"
   [[ -z "$bad_attrib" ]] \
@@ -2566,6 +2595,54 @@ test_2938_wcr_reread_followups_closed() {
   log_pass "TEST-2938 all four follow-ups are done with resolved_by watch-ci-reread-refresh-and-p3-cleanup"
 }
 
+# TEST-5483 (spec-detached-sweep-test-runs Spec-AC-05): TEST-443 reads the
+# registry ONCE. It used to spawn `list --status all --json` per frozen id (78
+# times) with stderr discarded and the exit status unread; under sweep load one
+# of those calls printed nothing and the suite died on a JSON SyntaxError with
+# its cause thrown away. A node wrapper in front of the real CLI counts every
+# `list` call while the real TEST-443 runs.
+test_5483_test443_reads_the_registry_once() {
+  log_info "Test: TEST-443 reads the registry through follow-ups.mjs list exactly once (TEST-5483)..."
+  local wrapper="$TEST_DIR/t5483-counting-fu.mjs" count="$TEST_DIR/t5483-list-calls" out rc=0 n
+  : > "$count"
+  cat > "$wrapper" <<'EOF'
+import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+if (process.argv[2] === 'list') fs.appendFileSync(process.env.T5483_COUNT, 'list\n');
+const r = spawnSync(process.execPath, [process.env.T5483_REAL, ...process.argv.slice(2)], { stdio: 'inherit' });
+process.exitCode = r.status === null ? 1 : r.status;
+EOF
+  out="$( (export T5483_COUNT="$count" T5483_REAL="$FU"; FU="$wrapper"; test_032_spec_test_framework_sweep_closure_is_real) 2>&1 )" || rc=$?
+  [[ "$rc" == 0 ]] || log_fail "TEST-5483: TEST-443 through the counting wrapper failed (exit $rc): $out"
+  n="$(wc -l < "$count" | tr -d ' ')"
+  [[ "$n" == 1 ]] || log_fail "TEST-5483: TEST-443 called follow-ups.mjs list $n times, want exactly 1"
+  log_pass "TEST-5483: TEST-443 passes on the real ledger with exactly one follow-ups.mjs list call"
+}
+
+# TEST-5484 (spec-detached-sweep-test-runs Spec-AC-06): a failed registry read
+# is NAMED (exit status or byte count, plus the captured stderr), never a JSON
+# SyntaxError, and never retried.
+test_5484_failed_registry_read_is_named() {
+  log_info "Test: fu_read_registry_json names a non-zero exit and an unparseable exit-0 output instead of a JSON SyntaxError (TEST-5484)..."
+  declare -F fu_read_registry_json >/dev/null || log_fail "TEST-5484: fu_read_registry_json is not defined"
+  local exit2="$TEST_DIR/t5484-exit2.mjs" empty="$TEST_DIR/t5484-empty.mjs" calls="$TEST_DIR/t5484-calls" rc
+  printf '%s\n' "import fs from 'node:fs'; fs.appendFileSync(process.env.T5484_CALLS, 'x\\n'); process.stderr.write('boom\\n'); process.exitCode = 2;" > "$exit2"
+  printf '%s\n' "process.exitCode = 0;" > "$empty"
+  : > "$calls"
+  export T5484_CALLS="$calls"
+  rc=0; FU="$exit2" fu_read_registry_json || rc=$?
+  [[ "$rc" == 1 ]] || log_fail "TEST-5484: an exit-2 read must return 1, got $rc"
+  assert_payload_contains "$FU_READ_ERR" 'exited 2' "TEST-5484: the message must name the exit status: $FU_READ_ERR"
+  assert_payload_contains "$FU_READ_ERR" 'boom' "TEST-5484: the message must carry the captured stderr: $FU_READ_ERR"
+  [[ "$FU_READ_ERR" != *SyntaxError* ]] || log_fail "TEST-5484: the message must not be a JSON SyntaxError: $FU_READ_ERR"
+  [[ "$(wc -l < "$calls" | tr -d ' ')" == 1 ]] || log_fail "TEST-5484: a failed read must not be retried ($(wc -l < "$calls" | tr -d ' ') calls)"
+  rc=0; FU="$empty" fu_read_registry_json || rc=$?
+  [[ "$rc" == 1 ]] || log_fail "TEST-5484: an empty exit-0 read must return 1, got $rc"
+  assert_payload_contains "$FU_READ_ERR" '0 bytes' "TEST-5484: the message must name the byte count: $FU_READ_ERR"
+  [[ "$FU_READ_ERR" != *SyntaxError* ]] || log_fail "TEST-5484: the message must not be a JSON SyntaxError: $FU_READ_ERR"
+  log_pass "TEST-5484: a failed registry read names its exit status or byte count and its stderr, once, with no SyntaxError"
+}
+
 main() {
   echo "Testing $TEST_NAME (SPEC spec-followup-registry TEST-001..005, 008, 009; role-verification-guards TEST-010/Spec-AC-09 N1)"
   echo "  + followups-cli-hardening TEST-011..015,017"
@@ -2603,6 +2680,8 @@ main() {
   test_030_suite_map_glob_and_seam3_regression
   test_031_both_registry_items_closed_for_real
   test_032_spec_test_framework_sweep_closure_is_real
+  test_5483_test443_reads_the_registry_once
+  test_5484_failed_registry_read_is_named
   test_033_reopen_appends_open_status
   test_034_mutation_gate_pin_recut
   test_544_verify_closures_strict_value

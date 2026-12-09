@@ -5216,3 +5216,4 @@
 {"v":1,"ts":"2026-12-09T15:04:03Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"nested-ride-stalls-on-background-child","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-09T15:04:03Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-nested-ride-stalls-on-background-child","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-09T15:04:03Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-nested-ride-stalls-on-background-child","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-09T18:44:20Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-detached-sweep-test-runs","payload":{"from":"draft","to":"implementing"}}

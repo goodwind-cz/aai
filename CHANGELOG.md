@@ -30,6 +30,21 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a full sweep in a detached validation proof no longer dirties the proof
+
+A test-framework run in a checkout whose `HEAD` is detached, such as the
+Validation proof checkout or a CI pull-request checkout, now writes its run
+record to the ignored `tests/skills/results/detached-runs.jsonl`. It no longer
+appends to the tracked `docs/ai/tests/test-runs.jsonl`. The detached proof
+handoff (`check-role-output.mjs --proof-root`) no longer refuses a proof
+because of the sweep it requires, and the checker still refuses any other
+change to a tracked file. The merge protocol in `.aai/SUBAGENT_PROTOCOL.md`
+now carries that run line from the proof into publication's
+`docs/ai/tests/test-runs.jsonl`. A run on a branch records exactly as before.
+The follow-ups suite's TEST-443 also reads the registry once and names a
+failed read by its exit status and stderr. It used to parse 78 unchecked
+reads, and under load one of them failed as a JSON `SyntaxError`.
+
 ## [unreleased] — fix: a ride dispatched as a subagent waits for its own children in the foreground
 
 A ride that runs as a dispatched subagent, for example one of several rides a
