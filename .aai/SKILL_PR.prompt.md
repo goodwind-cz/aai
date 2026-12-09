@@ -384,7 +384,8 @@ PROCESS
    - After ANY `git merge`, VERIFY the merge actually happened before committing
      resolutions: a dirty tree makes `git merge` silently abort (observed once —
      the resolution commit then claimed a merge that never happened). Confirm
-     `.git/MERGE_HEAD` exists (merge in progress) or the commit has 2 parents.
+     `.git/MERGE_HEAD` exists (merge in progress) or the commit has 2 parents;
+     then `<pin-guard> && git commit --no-edit`.
 
 
 5d. POST-OPEN REVIEW SWEEP (CHANGE-0060) — external reviewer bots (Copilot,

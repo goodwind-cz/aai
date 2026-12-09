@@ -813,8 +813,8 @@ test_3278_canon_wording() {
     # 2026-12-02 CHANGE-0280 project rules before asking: -1079 B; CHANGE-0281 risk-based spec tests: +926 B.
     # 2026-12-04 CHANGE-0286 documentation pull requests: +769 B.
     # 2026-12-09 release-promote-target: +595 B (SKILL_RELEASE Promotion section: config keys and refusal causes).
-    # 2026-12-09 CHANGE-0180 shared-checkout write guard: +609 B (SKILL_PR).
-    was=$((was + 1021 + 56 + 423 + 222 + 182 + 290 + 575 + 836 + 2831 + 565 + 859 + 379 - 97 - 1079 + 926 + 769 + 595 + 609))
+    # 2026-12-09 CHANGE-0180 shared-checkout write guard: +658 B (SKILL_PR).
+    was=$((was + 1021 + 56 + 423 + 222 + 182 + 290 + 575 + 836 + 2831 + 565 + 859 + 379 - 97 - 1079 + 926 + 769 + 595 + 658))
     [[ "$now" -le "$was" ]] || log_fail "TEST-3278: cat .aai/*.prompt.md is $now B, baseline $base is $was B"
   else
     log_info "TEST-3278: baseline commit $base is not available here, size comparison skipped"

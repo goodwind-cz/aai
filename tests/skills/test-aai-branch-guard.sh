@@ -1517,6 +1517,15 @@ test_463() {
   run_guard "$nopin" --verify-pin --expect-branch feat/other
   [[ "$RC" -ne 0 ]] || log_fail "TEST-005: an --expect-branch that is not the pinned branch must refuse (got 0)"
   assert_payload_contains "$ERR" "feat/other" "TEST-005: the mismatch refusal must name the expected branch"
+  # A concurrent session re-pinned this checkout on another branch at the
+  # same sha and the ceremony's branch is checked out again: HEAD and sha both
+  # match, so only the pin's own branch can expose it.
+  git -C "$nopin" branch other/repin || log_fail "TEST-005 fixture: other/repin"
+  git -C "$nopin" checkout -q other/repin && run_guard "$nopin" --pin && git -C "$nopin" checkout -q feat/ceremony \
+    || log_fail "TEST-005 fixture: the re-pin on other/repin failed"
+  run_guard "$nopin" --verify-pin --expect-branch feat/ceremony
+  [[ "$RC" -eq 7 ]] || log_fail "TEST-005: a pin re-taken on another branch must refuse with exit 7 (got $RC; stderr: $ERR)"
+  assert_payload_contains "$ERR" "other/repin" "TEST-005: the re-pin refusal must name the pinned branch"
   run_guard "$nopin" --verify-pin --expect-branch ''
   [[ "$RC" -eq 4 ]] || log_fail "TEST-005: an empty --expect-branch must be a usage error (got $RC)"
   log_pass "TEST-463: solo stage, commit and push pass with no refusal and the remote equals HEAD; missing, mismatched and empty pins refuse"
