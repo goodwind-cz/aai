@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T19:30:46.375Z",
+  "generatedAt": "2026-12-09T22:00:07.473Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,7 +72,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 430,
+    "delivered": 431,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 282198117
@@ -202,6 +202,21 @@
       "spec": "docs/specs/SPEC-0355-spec-promo-target-side-pin.md",
       "validation": null,
       "review": "docs/ai/reviews/review-promo-target-side-pin-20261209T192717Z.md"
+    },
+    {
+      "ref": "detached-sweep-test-runs",
+      "title": "A full sweep in a detached proof dirties the tree it must leave clean; TEST-443 parses unchecked output 78 times",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0145-detached-sweep-test-runs.md",
+      "closed_on": "2026-12-09",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0356-spec-detached-sweep-test-runs.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-detached-sweep-test-runs-20261209T212720Z.md"
     },
     {
       "ref": "detached-proof-uninitialized-gitlink",
@@ -6681,6 +6696,21 @@
           "spec": "docs/specs/SPEC-0355-spec-promo-target-side-pin.md",
           "validation": null,
           "review": "docs/ai/reviews/review-promo-target-side-pin-20261209T192717Z.md"
+        },
+        {
+          "ref": "detached-sweep-test-runs",
+          "title": "A full sweep in a detached proof dirties the tree it must leave clean; TEST-443 parses unchecked output 78 times",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0145-detached-sweep-test-runs.md",
+          "closed_on": "2026-12-09",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0356-spec-detached-sweep-test-runs.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-detached-sweep-test-runs-20261209T212720Z.md"
         },
         {
           "ref": "detached-proof-uninitialized-gitlink",

@@ -2787,6 +2787,70 @@ exit 0'
     || log_fail "TEST-4162 a suite without a TMPDIR cache gets a per-run one"
 }
 
+# ---------------------------------------------------------------------------
+# TEST-5480 / TEST-5481 (spec-detached-sweep-test-runs Spec-AC-01/02) — the run
+# record follows the checkout's HEAD. A detached checkout (the Validation proof)
+# has no branch to commit a ledger line to, so the record goes to the ignored
+# tests/skills/results/detached-runs.jsonl and the tree stays clean; a checkout
+# on a branch keeps appending to the TRACKED ledger exactly as before.
+# ledger_fixture <dir> — build_framework_repo with the run ledger TRACKED and
+# committed (the real repository's shape), one passing suite.
+# ---------------------------------------------------------------------------
+ledger_fixture() {
+  local d="$1"
+  build_framework_repo "$d"
+  printf 'tests/skills/results/\n' > "$d/.gitignore"
+  printf '%s\n' '{"seed":1}' > "$d/docs/ai/tests/test-runs.jsonl"
+  write_fixture_suite "$d" "t-ledger" 'exit 0'
+  commit_fixture_repo "$d"
+}
+
+test_5480_detached_run_records_outside_the_tracked_tree() {
+  local d out rc=0 ok=1 rid before status
+  d="$(new_fixture)" || return
+  ledger_fixture "$d" || { log_fail "TEST-5480 fixture repo init failed"; return; }
+  git -C "$d" checkout -q --detach HEAD || { log_fail "TEST-5480 could not detach the fixture HEAD"; return; }
+  before="$(cat "$d/docs/ai/tests/test-runs.jsonl")"
+  out="$(AAI_TEST_ISOLATION=1 bash "$d/tests/skills/test-framework.sh" 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-5480: framework exit=$rc (want 0): $out"; ok=0; }
+  status="$(git -C "$d" status --porcelain=v1 --untracked-files=all)"
+  [[ -z "$status" ]] || { log_info "TEST-5480: the detached checkout is dirty after the run: $status"; ok=0; }
+  [[ "$(cat "$d/docs/ai/tests/test-runs.jsonl")" == "$before" ]] \
+    || { log_info "TEST-5480: the tracked ledger changed in a detached checkout"; ok=0; }
+  rid="$(iso_run_id "$out")"
+  if [[ -z "$rid" ]]; then
+    log_info "TEST-5480: no run id in the output: $out"; ok=0
+  else
+    [[ "$(grep -cF "\"run_id\":\"$rid\"" "$d/tests/skills/results/detached-runs.jsonl" 2>/dev/null || true)" == 1 ]] \
+      || { log_info "TEST-5480: tests/skills/results/detached-runs.jsonl does not hold exactly one record for run_id=$rid"; ok=0; }
+  fi
+  grep -qF 'tests/skills/results/detached-runs.jsonl' <<<"$out" \
+    || { log_info "TEST-5480: the output does not name the file the record went to: $out"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-5480 a detached run records to the ignored tests/skills/results/detached-runs.jsonl, names it, and leaves the tracked ledger and git status untouched" \
+    || log_fail "TEST-5480 a detached run records outside the tracked tree"
+}
+
+test_5481_attached_run_appends_the_tracked_ledger() {
+  local d out rc=0 ok=1 rid
+  d="$(new_fixture)" || return
+  ledger_fixture "$d" || { log_fail "TEST-5481 fixture repo init failed"; return; }
+  out="$(AAI_TEST_ISOLATION=1 bash "$d/tests/skills/test-framework.sh" 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-5481: framework exit=$rc (want 0): $out"; ok=0; }
+  rid="$(iso_run_id "$out")"
+  if [[ -z "$rid" ]]; then
+    log_info "TEST-5481: no run id in the output: $out"; ok=0
+  else
+    [[ "$(grep -cF "\"run_id\":\"$rid\"" "$d/docs/ai/tests/test-runs.jsonl" 2>/dev/null || true)" == 1 ]] \
+      || { log_info "TEST-5481: the tracked ledger does not hold exactly one record for run_id=$rid"; ok=0; }
+  fi
+  [[ "$(wc -l < "$d/docs/ai/tests/test-runs.jsonl" | tr -d ' ')" == 2 ]] \
+    || { log_info "TEST-5481: the tracked ledger did not grow by exactly one line"; ok=0; }
+  [[ ! -e "$d/tests/skills/results/detached-runs.jsonl" ]] \
+    || { log_info "TEST-5481: an attached run created tests/skills/results/detached-runs.jsonl"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-5481 a run on a branch appends its record to the tracked docs/ai/tests/test-runs.jsonl and creates no redirect file" \
+    || log_fail "TEST-5481 an attached run appends the tracked ledger"
+}
+
 main() {
   echo "=== Test: $TEST_NAME (spec-suites-run-in-a-disposable-worktree) ==="
   check_deps
@@ -2839,6 +2903,8 @@ main() {
     test_4131_every_suite_gets_a_private_xdg_cache
     test_4162_no_tmpdir_cache_is_per_run
     test_4132_missing_selected_suite_fails_the_run
+    test_5480_detached_run_records_outside_the_tracked_tree
+    test_5481_attached_run_appends_the_tracked_ledger
   fi
   echo ""
   # Both halves, because either one alone is a lie on some path: FAILED is

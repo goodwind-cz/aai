@@ -177,9 +177,10 @@ fi
 # carries the same tripwire. Here the tripwire is REPORT-ONLY on purpose: this
 # wrapper's exit code is a pinned contract (124 watchdog, the command's real
 # status otherwise), and the canonical whole-suite invocation legitimately
-# appends to the tracked-but-gitignored docs/ai/tests/test-runs.jsonl, so
-# turning dirt into an exit code here would make the most common invocation
-# permanently red. The framework tripwire is the one that fails a run.
+# appends to the tracked docs/ai/tests/test-runs.jsonl on a branch (in a
+# detached checkout it writes the ignored tests/skills/results/detached-runs.jsonl
+# instead), so turning dirt into an exit code here would make the most common
+# invocation permanently red. The framework tripwire is the one that fails a run.
 AAI_TW_ARMED=0
 AAI_TW_WHY=''
 AAI_TW_BEFORE=''

@@ -351,7 +351,10 @@ After all subagents complete, the orchestrator MUST:
    live ride is gated only when the operator adds them. The gates themselves
    are proven by tests/skills/test-aai-planning-probes.sh.
    On detached full-sweep Validation PASS, put the report and its hashed local
-   evidence at the same relative paths in publication. From publication, run
+   evidence at the same relative paths in publication, and append the sweep's
+   run line (its `run_id`) from the proof's ignored
+   `tests/skills/results/detached-runs.jsonl` to publication's
+   `docs/ai/tests/test-runs.jsonl`. From publication, run
    the checker above with `--proof-root <recorded-absolute-path> --proof-head
    <recorded-full-head> --proof-base <recorded-base-sha> --outcome-intake
    <dispatch-intake-path> --outcome-spec <dispatch-spec-path>`. Use your own
