@@ -1308,6 +1308,8 @@ test('TEST-6463: an aborted job late write cannot land on a re-assigned and rest
   assert.notEqual(after.state, 'pull-request', 'the aborted first job must not write over the restarted run');
   assert.equal(after.pr, null);
   assert.ok(after.owner, 'the restarted run still owns its row');
+  const rows = (await get(`/project/progress/${tree}/${ref}`)).rows;
+  assert.ok(!rows.some(row => row.text.includes('pull/77')), `the aborted job late result landed as progress of the restarted run: ${JSON.stringify(rows)}`);
   assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202, 'cancel still works on the restarted run');
   assert.equal(taskIn(await get(), ref).run.state, 'cancelled');
 });
