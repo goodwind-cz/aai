@@ -77,6 +77,15 @@ Azure release confirmation needs Git access and an authenticated Azure CLI with 
 `azure-devops` extension. Pending policies leave the PR open for resume.
 The tag carries the rolled notes. A missing pin leaves the merged PR intact.
 
+## Promotion (opt-in)
+`docs/ai/release-config.yaml`, absent = off: `promote: on|off` (off), `promote_target`
+(main, any branch), `promote_source` (empty = release base), `promote_submodules:
+on|off` (on). After the tag, matching submodules, then the workspace, move to the
+release by fast-forward or a `no-notes:` merge, one leased ref per push; re-run
+resumes. Target equal to the base: no-op. Refusals: `promotion-config`,
+`promotion-target-missing`, `promotion-conflict`, `promotion-pin-off-source`,
+`promotion-pin-unreachable`, `promotion-push`. See docs/product/release-command-finish.md.
+
 ## Exit codes
 - exit 1 = bad arguments
 - exit 10 = not a git repository

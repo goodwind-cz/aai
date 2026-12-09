@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-09T15:04:17.275Z",
+  "generatedAt": "2026-12-09T16:31:59.201Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
     "rides": 293,
-    "delivered": 782,
+    "delivered": 784,
     "active_weeks": 24,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (782 closes vs 293 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 782,
-    "delivered_per_week_avg": 32.6,
+    "note": "\"delivered\" counts every work_item_closed event (784 closes vs 293 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 784,
+    "delivered_per_week_avg": 32.7,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -38,7 +38,7 @@
       "2026-W47": 32,
       "2026-W48": 24,
       "2026-W49": 52,
-      "2026-W50": 8
+      "2026-W50": 10
     },
     "delivered_groups": [
       {
@@ -813,7 +813,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 54,
+        "count": 56,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -867,6 +867,8 @@
           "spec-azure-release-merge-subject",
           "aai-authored-commits-no-notes",
           "spec-aai-authored-commits-no-notes",
+          "release-promote-target",
+          "spec-release-promote-target",
           "nested-ride-stalls-on-background-child",
           "spec-nested-ride-stalls-on-background-child"
         ]
@@ -3995,6 +3997,14 @@
           "lead_time_seconds": null
         },
         {
+          "ref": "release-promote-target",
+          "lead_time_seconds": null
+        },
+        {
+          "ref": "spec-release-promote-target",
+          "lead_time_seconds": null
+        },
+        {
           "ref": "nested-ride-stalls-on-background-child",
           "lead_time_seconds": 8883
         },
@@ -4006,7 +4016,7 @@
       "median_seconds": 8431,
       "mean_seconds": 70171.5,
       "measured": 286,
-      "unmeasurable": 496
+      "unmeasurable": 498
     }
   },
   "speed": {
@@ -8448,7 +8458,7 @@
     },
     {
       "week": "2026-W50",
-      "delivered": 8,
+      "delivered": 10,
       "median_lead_time_seconds": 10035,
       "busy_seconds": 84830,
       "tokens": 828877,
@@ -8457,7 +8467,7 @@
   ],
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 373,
+    "open_count": 378,
     "oldest_age_days": 87,
     "items": [
       {
@@ -9088,7 +9098,7 @@
         "id": "fu-hooks-merge-group-level-keys",
         "ref": "sync-deletes-target-only-hooks",
         "severity": "P2",
-        "age_days": 69,
+        "age_days": 70,
         "what": "the hooks merge proves the group's matcher but not the group's other keys, so a user-added group-level key is lost when a source change moves the hook to a different matcher group",
         "status": "open"
       },
@@ -9176,7 +9186,7 @@
         "id": "fu-measurement-ledger-old-reader",
         "ref": "amendment-signature-asks-the-owner-too-often",
         "severity": "P2",
-        "age_days": 67,
+        "age_days": 68,
         "what": "a layer version predating the measurement class reads a new ledger's measurement records as unsigned-untracked, so list --strict exits 1 on a ledger the shipping code reads as clean",
         "status": "open"
       },
@@ -9392,7 +9402,7 @@
         "id": "fu-record-overlay-tie-order",
         "ref": "classify-same-ts-pair",
         "severity": "P3",
-        "age_days": 59,
+        "age_days": 60,
         "what": "spec-amend fold sorts overlays by ts only: a record-addressed and a pair-addressed overlay in the same second resolve by concat order, not ledger order",
         "status": "open"
       },
@@ -9464,7 +9474,7 @@
         "id": "fu-merge-ledger-reset-window",
         "ref": "merge-cleanup-ride-leftovers",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "a crash between the ride-ledger reset and its reset record makes a later identical ride tail count as moved (kept only in the archive)",
         "status": "open"
       },
@@ -9472,7 +9482,7 @@
         "id": "fu-merge-skip-worktree-hidden-edit",
         "ref": "merge-cleanup-ride-leftovers",
         "severity": "P2",
-        "age_days": 58,
+        "age_days": 59,
         "what": "a ride worktree edit hidden with update-index --skip-worktree is removed without a worktree_dirty refusal",
         "status": "open"
       },
@@ -9536,7 +9546,7 @@
         "id": "fu-platform-adapter-lane-gate",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "lane-gate.mjs calls gh directly; move it onto the platform adapter",
         "status": "open"
       },
@@ -9544,7 +9554,7 @@
         "id": "fu-platform-adapter-merge-policy",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P2",
-        "age_days": 53,
+        "age_days": 54,
         "what": "merge-policy.mjs calls gh directly; move it onto the platform adapter",
         "status": "open"
       },
@@ -9552,7 +9562,7 @@
         "id": "fu-platform-adapter-watch-ci",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P2",
-        "age_days": 53,
+        "age_days": 54,
         "what": "watch-ci.mjs calls gh directly; move it onto lib/platform-adapter.mjs (Azure: az pipelines/policy status)",
         "status": "open"
       },
@@ -9560,7 +9570,7 @@
         "id": "fu-platform-adapter-close-work-item",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P2",
-        "age_days": 53,
+        "age_days": 54,
         "what": "close-work-item.mjs calls gh directly; move it onto the platform adapter",
         "status": "open"
       },
@@ -9568,7 +9578,7 @@
         "id": "fu-platform-adapter-pr-preflight",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P2",
-        "age_days": 53,
+        "age_days": 54,
         "what": "pr-preflight.mjs calls gh directly; move it onto the platform adapter",
         "status": "open"
       },
@@ -9576,7 +9586,7 @@
         "id": "fu-platform-adapter-skill-pr-release",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "SKILL_PR and SKILL_RELEASE prompt text still describe gh-only mechanics; align with the adapter",
         "status": "open"
       },
@@ -9584,7 +9594,7 @@
         "id": "fu-azure-server-pinned-completion",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "Azure completion has a race between our head read and az's own read; measure whether the server refuses a stale head and pin it if possible",
         "status": "open"
       },
@@ -9592,7 +9602,7 @@
         "id": "fu-platform-record-doctor-update-drift",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "aai-doctor and aai-update do not yet report drift between recorded platform and origin",
         "status": "open"
       },
@@ -9648,7 +9658,7 @@
         "id": "fu-release-nested-merge-test",
         "ref": "docs/specs/SPEC-0233-spec-release-command-finish.md",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "No TEST-050 arm covers a numbered merge nested inside a numbered merge range (the !merge half of the covered-skip guard in release-finish.mjs audit); validation r13 mutant mC survives",
         "status": "open"
       },
@@ -9656,7 +9666,7 @@
         "id": "fu-release-pr-lookup-failure-cause",
         "ref": "docs/specs/SPEC-0233-spec-release-command-finish.md",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "When the gh api commits/{sha}/pulls lookup fails (rate limit, network, bad JSON) release-finish reports missing-notes instead of a lookup failure",
         "status": "open"
       },
@@ -9664,7 +9674,7 @@
         "id": "fu-release-issue-ref-as-pr",
         "ref": "docs/specs/SPEC-0233-spec-release-command-finish.md",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "A branch commit inside a merge-commit PR whose subject ends with an issue reference like (#7) is audited as PR #7",
         "status": "open"
       },
@@ -9936,7 +9946,7 @@
         "id": "fu-product-doc-names-removed-sign-merged",
         "ref": "provider-adapter-registry-slice",
         "severity": "P3",
-        "age_days": 44,
+        "age_days": 45,
         "what": "docs/product/directed-merge-and-post-merge-cleanup.md still documents the removed sign-merged and sign-amendments steps",
         "status": "open"
       },
@@ -9944,7 +9954,7 @@
         "id": "fu-shim-list-validated-after-write",
         "ref": "provider-adapter-registry-slice",
         "severity": "P3",
-        "age_days": 44,
+        "age_days": 45,
         "what": "sync-harness-skills.mjs --write validates COPILOT_SHIM_SHIPPED.list only after writing, and a malformed row exits 2 with a stack trace",
         "status": "open"
       },
@@ -10400,7 +10410,7 @@
         "id": "fu-release-azure-remote-finish",
         "ref": "release-publish-on-node",
         "severity": "P3",
-        "age_days": 30,
+        "age_days": 31,
         "what": "an Azure DevOps release group for the platform adapter so the remote release finish runs there",
         "status": "open"
       },
@@ -10416,7 +10426,7 @@
         "id": "fu-hook-gate-empty-target-nogh",
         "ref": "hook-gate-on-node",
         "severity": "P3",
-        "age_days": 29,
+        "age_days": 30,
         "what": "operator-marker merge with no PR target and gh absent is still allowed without a sweep check",
         "status": "open"
       },
@@ -10864,7 +10874,7 @@
         "id": "fu-bootstrap-seed-use-shared-lib",
         "ref": "sync-on-node",
         "severity": "P3",
-        "age_days": 16,
+        "age_days": 17,
         "what": "the bootstrap keeps its own seedRuntimeGitignore instead of lib/gitignore-block.mjs; switching it would also close fu-bootstrap-gitignore-crlf",
         "status": "open"
       },
@@ -10872,7 +10882,7 @@
         "id": "fu-runner-git-env-scrub",
         "ref": "sync-on-node",
         "severity": "P3",
-        "age_days": 16,
+        "age_days": 17,
         "what": "aai-run-tests.sh does not scrub GIT_* variables from the environment of the suites it starts; the installer suites scrub their own since sync-on-node",
         "status": "open"
       },
@@ -10880,7 +10890,7 @@
         "id": "fu-sync-aai-prefix-ignore",
         "ref": "sync-on-node",
         "severity": "P3",
-        "age_days": 16,
+        "age_days": 17,
         "what": "the ^\\.aai/ prefix reading of the .aai ignore line lets an ignore of .aai/cache/ stand for .aai/ (kept for parity with both twins)",
         "status": "open"
       },
@@ -11344,7 +11354,7 @@
         "id": "fu-azure-docnum-release-orphan",
         "ref": "azure-rejects-doc-number-reservation-push",
         "severity": "P3",
-        "age_days": 12,
+        "age_days": 13,
         "what": "a non-collision failure on member k whose release of earlier claims also fails leaves the family's own ref, so --reserve later exits 4; let --reserve recognise its own orphan or renumber",
         "status": "open"
       },
@@ -11442,6 +11452,46 @@
         "severity": "P3",
         "age_days": 0,
         "what": "suites that re-measure prompt-diet ledger entries (merge-cleanup TEST-2923, retired-loop-runner TEST-3410) are not selected by select-suites for a prompt or ledger diff",
+        "status": "open"
+      },
+      {
+        "id": "fu-promo-target-side-pin",
+        "ref": "release-promote-target",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "release-promotion.mjs:213 refuses promotion-pin-off-source for a submodule pin that only the target side of a workspace merge introduced (hotfix on main bumped s); the spec edge case says verify such a pin against the submodule target, not the source",
+        "status": "open"
+      },
+      {
+        "id": "fu-promo-preview-skipped-vs-unknown",
+        "ref": "release-promote-target",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "release-promotion.mjs:290 dry-run says skipped (no source/target branch) when only the submodule checkout local remote-tracking refs are missing; D7 says not-local reads unknown until --confirm",
+        "status": "open"
+      },
+      {
+        "id": "fu-promo-untested-paths",
+        "ref": "release-promote-target",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "no committed tests for: promotion-identity refusal (no user.name/email), GitHub promote(false) without release.yml (release-finish.mjs:866), dry-run verify-only submodule without local objects (release-promotion.mjs:285)",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-nested-ride-stalls-on-ba-43d8e9",
+        "ref": "nested-ride-stalls-on-background-child",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-nested-ride-stalls-on-background-child: Spec-AC-05 and TEST-5473 accept the changelog heading under [unreleased] or its dated release section",
+        "status": "open"
+      },
+      {
+        "id": "fu-promo-spec-d7-and-causes",
+        "ref": "release-promote-target",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "reconcile spec-release-promote-target D7 (preview local-only) with the read-only ls-remote target probe the dry-run needs for BLOCKED promotion-target-missing; document promotion-identity, promotion-verify, promotion-git and promotion-submodule-config in the product doc",
         "status": "open"
       }
     ]

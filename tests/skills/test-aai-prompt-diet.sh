@@ -1149,8 +1149,8 @@ test_012_growth_sum_matches_ledger() {
   # Evidence-first intake adds 471 B net.
   # The intake router fallback pointer adds 25 B.
   # The risk-based test plan adds 926 B.
-  # Then 79853 -> 80304: nested-ride-stalls-on-background-child (+451 B: SKILL_SHIP +139, SKILL_LOOP +116, SKILL_ISSUES +115, ROLE_COMMON +81; measured against e19768e3; credited 1:1).
-  local want_growth=80304
+  # Then 80448 -> 80899: nested-ride-stalls-on-background-child (+451 B: SKILL_SHIP +139, SKILL_LOOP +116, SKILL_ISSUES +115, ROLE_COMMON +81; measured against e19768e3; credited 1:1).
+  local want_growth=80899
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

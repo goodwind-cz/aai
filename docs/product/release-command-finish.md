@@ -14,6 +14,7 @@ delivered_by:
   - release-publish-on-node
   - release-azure-remote-finish
   - azure-release-merge-subject
+  - release-promote-target
 spec: docs/specs/SPEC-0233-spec-release-command-finish.md
 updated: 2026-12-04
 ---
@@ -40,6 +41,37 @@ Remote preview reads the authoritative base SHA but never fetches missing object
 `--since <ref>` (PowerShell `-Since <ref>`) sets an audit baseline for a repository that adopts AAI on existing history: commits reachable from the baseline are not audited, so a first release does not need notes for history that predates it. The baseline only narrows the audit; a newer release tag still bounds it. The plan names the baseline and the commit it resolved to. A ref that does not resolve to a commit, or is not an ancestor of the release base, refuses `since` with exit 20 and changes nothing. The remote finish journals the resolved commit, a resume without `--since` reuses it (also when a moved base is re-cut), and a resume naming a different baseline refuses `identity`.
 
 `--no-remote` / `-NoRemote`, or `AAI_RELEASE_NO_REMOTE=1`, makes a local cut with a named remote-finish skip. GitHub repositories without `release.yml` receive a manual-tagging skip after merge.
+
+## Promote the release to a target branch (opt-in)
+
+A project whose main branch differs from its release branch (for example develop and main) can have each finished release promoted to that target. Promotion is off unless the project-owned file `docs/ai/release-config.yaml` turns it on. AAI never writes that file, and `/aai-update` never touches it. The file holds keys at column 0:
+
+```yaml
+promote: on               # off | on (default off; an absent file is off)
+promote_target: main      # any valid branch name, e.g. master or develop (default main)
+promote_source:           # empty = the release base, the branch the release PR merges into
+promote_submodules: on    # on | off (default on)
+```
+
+When it is on, a confirmed release is merged and tagged on its base as before. Then, in the workspace and in each direct submodule whose remote has both the source and the target branch, the target branch is brought to the released commit:
+- by fast-forward when the target is behind;
+- otherwise by a merge commit `chore(release): promote <version> to <target>` that carries a `no-notes:` line.
+
+Each push carries one branch with `--force-with-lease=refs/heads/<target>:<observed head>`, the same on GitHub and Azure Repos, which has no atomic multi-ref push. Submodules are pushed first. Every matching pin is then verified as reachable from its submodule's target branch, and the workspace is pushed last. The tag stays on the release merge, and the run verifies that the target branch contains it.
+
+The dry-run lists the source and target branches, the mode of each repository (fast-forward, merge, up-to-date, skipped or unknown), the push order and the tag. It uses only local refs and objects.
+
+When the target equals the release base (a single-branch project), the run prints `promotion: target <branch> is the release branch — nothing to promote (tag <version> already on it)`, pushes nothing and exits 0.
+
+Refusals exit 20 with a named cause:
+- `promotion-config`: an unknown or repeated key, a value other than on or off, an invalid branch name, or a source that is not the release base. Checked before any release write.
+- `promotion-target-missing`: the target branch does not exist on origin. Checked before any release write.
+- `promotion-conflict`: merging the release into the target conflicts; the paths are named, and nothing is pushed in any repository.
+- `promotion-pin-off-source`: a pin is not on its submodule's source branch.
+- `promotion-pin-unreachable`: a pin is not reachable from its submodule's target branch, for example with `promote_submodules: off`.
+- `promotion-push`: a rejected lease or a host rejection such as branch protection. The message lists the completed and pending branches.
+
+A refusal leaves the merged and tagged release intact. Rerunning the same `--version --confirm` re-reads the remote branches, skips any that already contain their commit and never overwrites one. Out of scope are promotion through a pull request (for a target that forbids direct pushes) and submodules nested inside submodules (their pins stay covered by the existing pin check).
 
 ## Local paths: plan, dry-run and local cut
 

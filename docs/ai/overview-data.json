@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T15:04:07.544Z",
+  "generatedAt": "2026-12-09T16:31:46.005Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -54,6 +54,21 @@
       "review": null
     },
     {
+      "ref": "live-claude-ship-denied-shell",
+      "title": "A ship run started from AAI Live cannot reach a PR (Claude is denied shell, Codex cannot write .git), and the panel shows no run log",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0143-live-claude-ship-denied-shell.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -71,8 +86,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 427,
+    "drafts": 5,
+    "delivered": 428,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 282198117
@@ -113,6 +128,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "release-promote-target",
+      "title": "Promote a finished release to a configurable target branch",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0289-release-promote-target.md",
+      "closed_on": "2026-12-09",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0353-spec-release-promote-target.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "aai-authored-commits-no-notes",
       "title": "Commits AAI authors itself carry a no-notes reason the release audit recognises",
@@ -6547,6 +6577,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "release-promote-target",
+          "title": "Promote a finished release to a configurable target branch",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0289-release-promote-target.md",
+          "closed_on": "2026-12-09",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0353-spec-release-promote-target.md",
+          "validation": null,
+          "review": null
+        },
         {
           "ref": "aai-authored-commits-no-notes",
           "title": "Commits AAI authors itself carry a no-notes reason the release audit recognises",

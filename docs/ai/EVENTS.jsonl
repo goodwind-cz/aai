@@ -5185,6 +5185,21 @@
 {"v":1,"ts":"2026-12-09T10:52:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-aai-authored-commits-no-notes","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-09T10:54:07Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":872,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-09T12:14:50Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":874,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-08T21:28:27Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-release-promote-target","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-08T21:29:00Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":870,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-08T21:40:35Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":870,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-09T12:57:57Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":876,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-09T13:06:29Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":876,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-09T14:33:04Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"release-promote-target","payload":{"head":"57fd0018b5b46f0a546c36d70854f6d5cf448037","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-09T14:50:52Z","actor":"ales_holubec.net","event":"round_extension","ref":"release-promote-target","payload":{"authority":"standing-a","reason":"round-2 B5: release-suite TEST-109 SKILL_RELEASE size cap broken by the feature's own +595 B prompt growth; not separable from the feature"}}
+{"v":1,"ts":"2026-12-09T15:24:07Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"release-promote-target","payload":{"head":"a3a0cdba715ead55ae41cd1a1f0c15e15e1350e1","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-09T15:24:06Z","actor":"ales_holubec.net","event":"full_sweep","ref":"release-promote-target","payload":{"head":"a3a0cdba715ead55ae41cd1a1f0c15e15e1350e1","rc":0,"run_id":"test-20261209-145435"}}
+{"v":1,"ts":"2026-12-09T15:34:51Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"release-promote-target","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-09T15:34:51Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"release-promote-target","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-09T15:34:51Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-release-promote-target","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-09T15:34:51Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-release-promote-target","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-09T15:36:00Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":876,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-09T15:40:35Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":877,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-09T12:37:35Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-nested-ride-stalls-on-background-child","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-09T13:47:21Z","actor":"ales_holubec.net","event":"phase_confirmed","ref":"nested-ride-stalls-on-background-child","payload":{"phase":"planning","hash":"c9e4fb69951e93d6497e0e7dc80c2d038b063c44ddf99d482f57c1723c551aec"}}
 {"v":1,"ts":"2026-12-09T13:47:24Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"nested-ride-stalls-on-background-child","payload":{"role":"validation","head":"46196ab9caaa53e560695a56cd4b44ff806d3b72","seen":"run_at:null"}}
