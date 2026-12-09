@@ -210,7 +210,9 @@ export function promoteRelease({ root, version, merge, source, target, submodule
       const heads = remoteHeads(cwd, 'origin', [source, target]);
       if (!heads[source] || !heads[target]) { subs.push({ label: link.path, skipped: true }); continue; }
       fetchBranches(cwd, [source, target]);
-      if (!has(cwd, link.pin) || !ancestor(cwd, link.pin, heads[source])) throw promotionError('promotion-pin-off-source', `Submodule ${link.path} pins ${link.pin}, which is not on its ${source} branch; push it there first`);
+      // A pin already on the target (e.g. a hotfix bump the workspace merge kept) is verify-only; otherwise it must come from source.
+      const present = has(cwd, link.pin), onTarget = present && ancestor(cwd, link.pin, heads[target]);
+      if (!present || (!onTarget && !ancestor(cwd, link.pin, heads[source]))) throw promotionError('promotion-pin-off-source', `Submodule ${link.path} pins ${link.pin}, which is on neither its ${source} nor its ${target} branch; push it to ${source} first`);
       const sub = { label: link.path, cwd, remote: 'origin', observed: heads[target], commit: link.pin, mode: modeFor(cwd, heads[target], link.pin) };
       if (sub.mode !== 'up-to-date' && !submodules) throw promotionError('promotion-pin-unreachable', `Submodule ${link.path} pins ${link.pin}, which is not on its ${target} branch and promote_submodules is off`);
       sub.next = sub.mode === 'up-to-date' ? sub.observed : sub.mode === 'fast-forward' ? link.pin : mergeCommit(cwd, link.path, sub.observed, link.pin, message, identity());
