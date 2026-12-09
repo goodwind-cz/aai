@@ -755,7 +755,7 @@ test('TEST-5104 standalone PR step 5 stops on unknown before push or create', ()
   const step = text.split('5. PLATFORM GATE + PUSH + PR:', 2)[1].split('5b. ', 1)[0];
   const command = step.indexOf('`node .aai/scripts/ride-status.mjs probe --retry-unknown`');
   const guard = step.indexOf('`pr_open: unknown`');
-  const push = step.indexOf('`git push -u origin');
+  const push = step.indexOf('`<pin-guard> && git push -u origin');
   const create = step.indexOf('`gh pr create');
   const azureCreate = step.indexOf('`az repos pr create');
   assert.ok(command >= 0 && command < guard && guard < push && push < create && push < azureCreate,

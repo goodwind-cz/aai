@@ -768,6 +768,17 @@ test_408() {
   [[ -z "$ERR" ]] || log_fail "--verify-pin with no pin file must print nothing to stderr (got: $ERR)"
   [[ -z "$OUT" ]] || log_fail "--verify-pin with no pin file must print nothing to stdout (got: $OUT)"
 
+  # CHANGE-0180 Spec-AC-04 (TEST-004): count the git subprocesses of the
+  # absent-pin verification through a PATH shim — zero, not merely silent.
+  local shim count
+  shim="$(mktemp -d "$TMP_ROOT/gitshim.XXXXXX")"
+  printf '#!/bin/sh\necho x >> "%s/calls"\nexec %s "$@"\n' "$shim" "$(command -v git)" > "$shim/git"
+  chmod +x "$shim/git"
+  : > "$shim/calls"
+  ( cd "$repo" && PATH="$shim:$PATH" node "$GUARD" --verify-pin ) || log_fail "--verify-pin with no pin file must exit 0 under the git shim"
+  count="$(wc -l < "$shim/calls" | tr -d ' ')"
+  [[ "$count" == 0 ]] || log_fail "TEST-004: --verify-pin with no pin file ran $count git subprocess(es), want 0"
+
   log_pass "no pin file -> all three ceremony scripts and branch-guard.mjs are byte-identical to their pre-change selves"
 }
 
@@ -1317,7 +1328,228 @@ test_3836() {
   log_pass "TEST-3836: SKILL_PR steps 4 and 5b wire --sync-ready before any merge; VALIDATION carries the evidence-name rule"
 }
 
-ALL_TESTS="001 002 003 004 005 006 007 008 009 010 011 012 013 014 405 406 407 408 450 451 452 453 454 455 459 460 461 3834 3835 3836"
+# --- CHANGE-0180 residual (spec-shared-worktree-moves-another-agents-head):
+#     every git write of the PR ceremony runs behind the pin check ----------
+#
+# pr_writes_helper — writes the node helper both arms below use and prints its
+# path. `audit <doc>` prints OK, or one UNGUARDED/MISSING/DEFINITION line per
+# defect: a git write (or a helper that stages or pushes) may not START a code
+# span or a command line; it must follow `<pin-guard> && ` at the head of its
+# span. Bare verbs in prose (`git merge`) and the forbidden forms the prompt
+# names (`git add -A`, `git add .`, `git commit -a`, `git add -f`) are not commands.
+# `cmd <doc> <kind> <branch> <path> <msgfile>` prints the prompt's own guarded
+# command for <kind> (stage|commit|push), placeholders substituted, with
+# <pin-guard> expanded to "$GUARD" — the command form the arms then execute.
+PIN_GUARD_DEF='`<pin-guard>` means `node .aai/scripts/branch-guard.mjs --verify-pin --expect-branch <branch>`'
+pr_writes_helper() {
+  local h="$TMP_ROOT/pr-writes.mjs"
+  [[ -f "$h" ]] && { echo "$h"; return 0; }
+  cat > "$h" <<'JS'
+import fs from 'node:fs';
+const [mode, doc, ...rest] = process.argv.slice(2);
+const text = fs.readFileSync(doc, 'utf8');
+const lines = text.split('\n');
+const DEF = process.env.PIN_GUARD_DEF;
+const GUARD = '<pin-guard> && ';
+const WRITE = /git (add|commit|push|reset|merge|rm|mv|stash|rebase|cherry-pick|checkout|switch|tag)\b|node \.aai\/scripts\/(reconcile-telemetry|allocate-doc-number)\.mjs/g;
+const FORBIDDEN = new Set(['git add -A', 'git add .', 'git commit -a', 'git add -f']);
+function spanAt(line, i) {
+  const open = line.lastIndexOf('`', i - 1);
+  const ticks = (line.slice(0, i).match(/`/g) || []).length;
+  if (ticks % 2 === 1) {
+    const close = line.indexOf('`', i);
+    return { inSpan: true, head: line.slice(open + 1, i), body: line.slice(open + 1, close < 0 ? line.length : close) };
+  }
+  return { inSpan: false, head: line.slice(0, i).trimStart(), body: line.trimStart() };
+}
+if (mode === 'audit') {
+  const out = [];
+  if (text.split(DEF).length !== 2) out.push('DEFINITION the <pin-guard> definition must appear exactly once');
+  const seen = new Set();
+  lines.forEach((line, n) => {
+    for (const m of line.matchAll(WRITE)) {
+      const i = m.index;
+      const s = spanAt(line, i);
+      const cmd = s.body.slice(s.head.length);
+      if (!s.inSpan && s.head !== '' && !s.head.startsWith(GUARD)) continue;   // prose
+      if (s.inSpan && (cmd === m[0] || FORBIDDEN.has(cmd))) continue;          // bare verb / forbidden form
+      if (!s.inSpan && !/^\s/.test(line) && s.head === '') continue;          // unindented prose line
+      if (s.head === '' || !s.body.startsWith(GUARD)) { out.push(`UNGUARDED ${n + 1}: ${s.body}`); continue; }
+      seen.add(cmd.startsWith('git ') ? cmd.split(' ').slice(0, 2).join(' ') : m[0]);
+      if (/^git commit --amend/.test(cmd) || /&& git commit --amend/.test(s.body)) seen.add('git commit --amend');
+      if (cmd.startsWith('git push -u origin <branch>')) seen.add('push-branch');
+    }
+  });
+  for (const k of ['git add', 'git commit', 'git commit --amend', 'git reset', 'git merge', 'push-branch',
+    'node .aai/scripts/reconcile-telemetry.mjs', 'node .aai/scripts/allocate-doc-number.mjs']) {
+    if (!seen.has(k)) out.push(`MISSING no guarded ${k}`);
+  }
+  console.log(out.length ? out.join('\n') : 'OK');
+} else if (mode === 'cmd') {
+  const [kind, branch, p, msg, guard] = rest;
+  const want = { stage: GUARD + 'git add <path>', commit: GUARD + 'git commit -F <message-file>', push: GUARD + 'git push -u origin <branch>', amend: GUARD + 'git add <path> && git commit --amend' }[kind];
+  const alt = { stage: 'git add <path>', commit: 'git commit -F <message-file>', push: 'git push -u origin <branch>', amend: 'git add <path> && git commit --amend' }[kind];
+  let found = null;
+  for (const line of lines) {
+    for (const span of line.match(/`[^`]+`/g) || []) {
+      const b = span.slice(1, -1);
+      if (b.startsWith(want) || (found === null && b.startsWith(alt))) { found = b; if (b.startsWith(want)) break; }
+    }
+    if (found && found.startsWith(want)) break;
+  }
+  if (!found) { console.error(`no ${kind} command in ${doc}`); process.exit(3); }
+  console.log(found.replaceAll('<pin-guard>', 'node .aai/scripts/branch-guard.mjs --verify-pin --expect-branch <branch>')
+    .replaceAll('node .aai/scripts/branch-guard.mjs', `node ${JSON.stringify(guard)}`)
+    .replaceAll('<branch>', branch).replaceAll('<path>', p).replaceAll('<message-file>', msg));
+}
+JS
+  echo "$h"
+}
+
+# pr_fixture <slug> — a repo on feat/ceremony with a local bare scratch remote
+# carrying main and feat/ceremony, plus a live other/session branch. Prints the
+# repo path; the remote is <repo>.remote.git.
+pr_fixture() {
+  local repo; repo="$(make_repo "$1")"
+  git init -q --bare -b main "$repo.remote.git" || return 1
+  git -C "$repo.remote.git" symbolic-ref HEAD refs/heads/main || return 1
+  git -C "$repo" config user.email t@t && git -C "$repo" config user.name t \
+    && git -C "$repo" config commit.gpgsign false && git -C "$repo" config core.hooksPath "$repo.nohooks" || return 1
+  git -C "$repo" remote add origin "$repo.remote.git" && git -C "$repo" push -q origin main 2>/dev/null || return 1
+  git -C "$repo" checkout -qb other/session && git -C "$repo" checkout -qb feat/ceremony main || return 1
+  printf 'base\n' > "$repo/tracked.txt"
+  git -C "$repo" add tracked.txt && git -C "$repo" commit -qm base && git -C "$repo" push -q origin feat/ceremony 2>/dev/null || return 1
+  printf 'msg\n' > "$repo.msg"
+  echo "$repo"
+}
+
+# pr_storage <repo> — index bytes, local heads and scratch-remote refs.
+pr_storage() {
+  printf 'index=%s\n' "$(cksum < "$1/.git/index")"
+  git -C "$1" for-each-ref --format='%(refname) %(objectname)' refs/heads
+  git -C "$1.remote.git" for-each-ref --format='remote %(refname) %(objectname)' refs/heads
+}
+
+# pr_switch_then <doc> <kind> <repo> — pin on feat/ceremony, a concurrent
+# checkout to other/session, then the prompt's guarded <kind> command. Sets
+# SW_RC, SW_ERR, SW_BEFORE (storage right after the switch) and SW_AFTER.
+SW_RC=0; SW_ERR=""; SW_BEFORE=""; SW_AFTER=""
+pr_switch_then() {
+  local doc="$1" kind="$2" repo="$3" h cmd
+  h="$(pr_writes_helper)"
+  cmd="$(PIN_GUARD_DEF="$PIN_GUARD_DEF" node "$h" cmd "$doc" "$kind" feat/ceremony work.txt "$repo.msg" "$GUARD")" \
+    || log_fail "TEST-002: the PR prompt has no $kind command form"
+  run_guard "$repo" --pin
+  [[ "$RC" -eq 0 ]] || log_fail "TEST-002 fixture: --pin exited $RC: $ERR"
+  printf 'work\n' > "$repo/work.txt"
+  # The commit case carries a STAGED change across the checkout, so an
+  # unguarded commit would land on the wrong branch.
+  [[ "$kind" == commit ]] && { git -C "$repo" add work.txt || log_fail "TEST-002 fixture: could not stage work.txt"; }
+  [[ "$kind" == push ]] && { git -C "$repo" add work.txt && git -C "$repo" commit -qm local || log_fail "TEST-002 fixture: local commit"; }
+  git -C "$repo" checkout -q other/session || log_fail "TEST-002 fixture: the concurrent checkout failed"
+  SW_BEFORE="$(pr_storage "$repo")"
+  local errf; errf="$(mktemp "$TMP_ROOT/err.XXXXXX")"
+  run_out "$repo" bash -c "$cmd" >/dev/null 2>"$errf"; SW_RC=$?
+  SW_ERR="$(cat "$errf")"
+  SW_AFTER="$(pr_storage "$repo")"
+}
+
+# --- TEST-462 (TEST-002, Spec-AC-02) — a branch switch between ceremony steps:
+#     the prompt's own guarded stage, commit and push refuse before writing --
+test_462() {
+  log_info "TEST-462: SKILL_PR guards every write; after a concurrent checkout its guarded stage, commit and push refuse with storage unchanged..."
+  local h audit kind repo
+  h="$(pr_writes_helper)"
+  audit="$(PIN_GUARD_DEF="$PIN_GUARD_DEF" node "$h" audit "$SKILL_PR_DOC")"
+  [[ "$audit" == OK ]] || log_fail "TEST-002: SKILL_PR write order: $audit"
+  for kind in stage commit push; do
+    repo="$(pr_fixture "t462$kind")" || log_fail "TEST-002 fixture setup failed ($kind)"
+    pr_switch_then "$SKILL_PR_DOC" "$kind" "$repo"
+    [[ "$SW_RC" -ne 0 ]] || log_fail "TEST-002: the guarded $kind ran after a concurrent checkout (exit 0)"
+    assert_payload_contains "$SW_ERR" "feat/ceremony" "TEST-002: the $kind refusal must name the expected branch"
+    assert_payload_contains "$SW_ERR" "other/session" "TEST-002: the $kind refusal must name the actual branch"
+    [[ "$SW_AFTER" == "$SW_BEFORE" ]] || log_fail "TEST-002: the refused $kind changed storage (before: [$SW_BEFORE] after: [$SW_AFTER])"
+  done
+
+  # Mutation witnesses, on fixture copies of the prompt. A guard placed AFTER
+  # the push reddens the ordering audit; a commit with its guard removed lands
+  # on the wrong branch and reddens the storage assertion.
+  local mut="$TMP_ROOT/SKILL_PR.mutated.md"
+  sed 's/`<pin-guard> \&\& git push -u origin <branch>`/`git push -u origin <branch> \&\& <pin-guard>`/' "$SKILL_PR_DOC" > "$mut"
+  audit="$(PIN_GUARD_DEF="$PIN_GUARD_DEF" node "$h" audit "$mut")"
+  [[ "$audit" == *UNGUARDED* ]] || log_fail "TEST-002 mutation: a guard after the push must redden the order audit (got: $audit)"
+  sed 's/<pin-guard> \&\& git commit -F <message-file>/git commit -F <message-file>/g' "$SKILL_PR_DOC" > "$mut"
+  repo="$(pr_fixture t462mut)" || log_fail "TEST-002 fixture setup failed (mutation)"
+  pr_switch_then "$mut" commit "$repo"
+  [[ "$SW_RC" -eq 0 && "$SW_AFTER" != "$SW_BEFORE" ]] \
+    || log_fail "TEST-002 mutation: an unguarded commit must land on other/session and change storage (rc $SW_RC)"
+  log_pass "TEST-462: every SKILL_PR write is guarded; a concurrent checkout refuses stage, commit and push with index, heads and remote refs unchanged; both mutations redden"
+}
+
+# --- TEST-463 (TEST-005, Spec-AC-04) — the solo ceremony: guarded stage, a
+#     genuine same-branch commit, then the guarded push all pass -------------
+test_463() {
+  log_info "TEST-463: a solo pinned stage, commit and push pass every guard and the scratch remote equals the new local commit..."
+  local repo h kind cmd before_head after_head
+  h="$(pr_writes_helper)"
+  repo="$(pr_fixture t463)" || log_fail "TEST-005 fixture setup failed"
+  run_guard "$repo" --pin
+  [[ "$RC" -eq 0 ]] || log_fail "TEST-005: --pin exited $RC: $ERR"
+  before_head="$(git -C "$repo" rev-parse HEAD)"
+  printf 'work\n' > "$repo/work.txt"
+  for kind in stage commit push; do
+    cmd="$(PIN_GUARD_DEF="$PIN_GUARD_DEF" node "$h" cmd "$SKILL_PR_DOC" "$kind" feat/ceremony work.txt "$repo.msg" "$GUARD")" \
+      || log_fail "TEST-005: the PR prompt has no $kind command form"
+    run_out "$repo" bash -c "$cmd" >/dev/null 2>"$TMP_ROOT/t463.err" \
+      || log_fail "TEST-005: the solo guarded $kind refused: $(cat "$TMP_ROOT/t463.err")"
+  done
+  after_head="$(git -C "$repo" rev-parse HEAD)"
+  [[ "$after_head" != "$before_head" ]] || log_fail "TEST-005: the solo commit did not advance feat/ceremony"
+  [[ "$(git -C "$repo.remote.git" rev-parse refs/heads/feat/ceremony)" == "$after_head" ]] \
+    || log_fail "TEST-005: the scratch remote feat/ceremony is not the new local commit"
+
+  # A ride resumed after its content commit re-pins there (step 0); the
+  # step-4a remedy then amends that commit. The prompt's amend re-pins, so the
+  # push guard passes (without the re-pin it would exit 7).
+  local rr; rr="$(pr_fixture t463r)" || log_fail "TEST-005 fixture setup failed (resume)"
+  printf 'work\n' > "$rr/work.txt"
+  git -C "$rr" add work.txt && git -C "$rr" commit -qm content || log_fail "TEST-005 fixture: content commit"
+  run_guard "$rr" --pin
+  printf 'fix\n' > "$rr/work.txt"
+  for kind in amend push; do
+    cmd="$(PIN_GUARD_DEF="$PIN_GUARD_DEF" node "$h" cmd "$SKILL_PR_DOC" "$kind" feat/ceremony work.txt "$rr.msg" "$GUARD")" \
+      || log_fail "TEST-005: the PR prompt has no $kind command form"
+    run_out "$rr" bash -c "$cmd" >/dev/null 2>"$TMP_ROOT/t463.err" \
+      || log_fail "TEST-005: the resumed guarded $kind refused: $(cat "$TMP_ROOT/t463.err")"
+  done
+  [[ "$(git -C "$rr.remote.git" rev-parse refs/heads/feat/ceremony)" == "$(git -C "$rr" rev-parse HEAD)" ]] \
+    || log_fail "TEST-005: after the resumed amend the remote is not the amended commit"
+
+  # The opt-in ceremony form refuses a missing pin and a pin of another branch.
+  local nopin; nopin="$(make_repo t463b)"
+  git -C "$nopin" checkout -qb feat/ceremony || log_fail "TEST-005 fixture: feat/ceremony"
+  run_guard "$nopin" --verify-pin --expect-branch feat/ceremony
+  [[ "$RC" -ne 0 ]] || log_fail "TEST-005: --verify-pin --expect-branch with no pin must refuse (got 0)"
+  assert_payload_contains "$ERR" "no HEAD pin" "TEST-005: the missing-pin refusal must say so"
+  run_guard "$nopin" --pin
+  run_guard "$nopin" --verify-pin --expect-branch feat/other
+  [[ "$RC" -ne 0 ]] || log_fail "TEST-005: an --expect-branch that is not the pinned branch must refuse (got 0)"
+  assert_payload_contains "$ERR" "feat/other" "TEST-005: the mismatch refusal must name the expected branch"
+  # A concurrent session re-pinned this checkout on another branch at the
+  # same sha and the ceremony's branch is checked out again: HEAD and sha both
+  # match, so only the pin's own branch can expose it.
+  git -C "$nopin" branch other/repin || log_fail "TEST-005 fixture: other/repin"
+  git -C "$nopin" checkout -q other/repin && run_guard "$nopin" --pin && git -C "$nopin" checkout -q feat/ceremony \
+    || log_fail "TEST-005 fixture: the re-pin on other/repin failed"
+  run_guard "$nopin" --verify-pin --expect-branch feat/ceremony
+  [[ "$RC" -eq 7 ]] || log_fail "TEST-005: a pin re-taken on another branch must refuse with exit 7 (got $RC; stderr: $ERR)"
+  assert_payload_contains "$ERR" "other/repin" "TEST-005: the re-pin refusal must name the pinned branch"
+  run_guard "$nopin" --verify-pin --expect-branch ''
+  [[ "$RC" -eq 4 ]] || log_fail "TEST-005: an empty --expect-branch must be a usage error (got $RC)"
+  log_pass "TEST-463: solo stage, commit and push pass with no refusal and the remote equals HEAD; missing, mismatched and empty pins refuse"
+}
+
+ALL_TESTS="001 002 003 004 005 006 007 008 009 010 011 012 013 014 405 406 407 408 450 451 452 453 454 455 459 460 461 462 463 3834 3835 3836"
 
 main() {
   echo "Testing $TEST_NAME (deterministic branch-per-work-item hygiene guard)"

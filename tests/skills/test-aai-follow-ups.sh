@@ -1530,6 +1530,62 @@ test_023_correct_flag() {
 }
 
 
+# ==================== TEST-006 (spec-shared-worktree-moves-another-agents-head) ====
+# close --correct --why: the established cause corrects a terminal item's
+# decision through one appended status record; the old ledger bytes stay a
+# byte-exact prefix and an identical repeat appends nothing.
+test_035_correct_decision() {
+  log_info "Test: close --correct --why projects a corrected decision on the original id, append-only, and refuses an identical repeat (TEST-006)..."
+  local led; led="$(mk_ledger t035)"
+  printf '%s\n' '{"v":1,"ts":"2026-07-01T00:00:00Z","actor":"a","type":"follow_up","id":"fu-cause-unknown","ref_id":"CHANGE-0100","severity":"P1","finding":"head moved","decision":"The cause is not established","source":"s"}' >> "$led"
+  run_fu close --ledger "$led" --id fu-cause-unknown --resolved-by sweep --source s
+  [[ "$EC" == 0 ]] || log_fail "TEST-006: the initial close must exit 0, got $EC: $ERR"
+  local old="$TEST_DIR/t035.old"; cp "$led" "$old"
+  local before_lines; before_lines="$(nlines "$led")"
+
+  run_fu close --ledger "$led" --id fu-cause-unknown --status done --resolved-by sweep --why "Two sessions shared one checkout." --source docs/issues/x.md --correct
+  [[ "$EC" == 0 ]] || log_fail "TEST-006: a decision correction must exit 0, got $EC: $ERR"
+  [[ "$(nlines "$led")" == "$((before_lines + 1))" ]] || log_fail "TEST-006: exactly one line must be appended"
+  node -e 'const fs=require("fs");const a=fs.readFileSync(process.argv[1]),b=fs.readFileSync(process.argv[2]);process.exit(b.length>a.length&&b.subarray(0,a.length).equals(a)?0:1)' "$old" "$led" \
+    || log_fail "TEST-006: the old ledger bytes are not a byte-exact prefix"
+
+  run_fu list --ledger "$led" --status all --json
+  local got
+  got="$(node -e '
+    const it=JSON.parse(process.argv[1]).items.find(i=>i.id==="fu-cause-unknown");
+    if (!it) { console.log("MISSING"); process.exit(0); }
+    const ok = it.decision==="Two sessions shared one checkout." && it.status==="done" && it.resolved_by==="sweep";
+    console.log(ok ? "OK" : JSON.stringify(it));
+  ' "$OUT")"
+  [[ "$got" == OK ]] || log_fail "TEST-006: the JSON projection does not carry the corrected decision, status and resolver: $got"
+  run_fu list --ledger "$led" --status all
+  assert_payload_contains "$OUT" "fu-cause-unknown" "TEST-006: the text list must show the id"
+  assert_payload_line_matches "$OUT" '^done  fu-cause-unknown  .*  decision: Two sessions shared one checkout\.$' \
+    "TEST-006: the text row must show the corrected decision"
+
+  local size; size="$(fsize "$led")"
+  run_fu close --ledger "$led" --id fu-cause-unknown --status done --resolved-by sweep --why "Two sessions shared one checkout." --source docs/issues/x.md --correct
+  [[ "$EC" == 2 ]] || log_fail "TEST-006: an identical repeat must refuse with exit 2, got $EC"
+  [[ "$(fsize "$led")" == "$size" ]] || log_fail "TEST-006: an identical repeat must append zero bytes"
+  run_fu close --ledger "$led" --id fu-cause-unknown --resolved-by sweep --why "x
+y" --correct
+  [[ "$EC" == 2 && "$(fsize "$led")" == "$size" ]] || log_fail "TEST-006: a multi-line --why must refuse without appending (got $EC)"
+  run_fu close --ledger "$led" --id fu-cause-unknown --resolved-by other --why "z"
+  [[ "$EC" == 2 && "$(fsize "$led")" == "$size" ]] || log_fail "TEST-006: --why without --correct must refuse without appending (got $EC)"
+
+  # The real registry carries the established cause on the original id with
+  # its original closure attribution (the one-time correction this scope made).
+  run_fu list --ledger "$PROJECT_ROOT/docs/ai/decisions.jsonl" --status all --json --ref live-page-shows-dead-heartbeats-not-live-work
+  got="$(node -e '
+    const it=JSON.parse(process.argv[1]).items.find(i=>i.id==="fu-head-moved-between-commands");
+    if (!it) { console.log("MISSING"); process.exit(0); }
+    const ok = /shared one checkout/.test(it.decision) && !/not established/.test(it.decision) && it.status==="done" && it.resolved_by==="test-framework-sweep";
+    console.log(ok ? "OK" : JSON.stringify({decision:it.decision,status:it.status,resolved_by:it.resolved_by}));
+  ' "$OUT")"
+  [[ "$got" == OK ]] || log_fail "TEST-006: the real fu-head-moved-between-commands does not carry the established cause: $got"
+  log_pass "close --correct --why appends one record, keeps the old bytes as a prefix, projects the corrected decision in both formats, and refuses identical, multi-line and uncorrected forms (TEST-006)"
+}
+
 # mk_doc <name> <content> -> echoes a fresh fixture doc path under $TEST_DIR.
 mk_doc() {
   local f="$TEST_DIR/$1.md"
@@ -2571,6 +2627,7 @@ main() {
   echo "  + followups-cli-hardening TEST-011..015,017"
   echo "  + cli-output-survives-a-pipe TEST-018..022"
   echo "  + registry-attribution-correction TEST-023"
+  echo "  + shared-worktree-moves-another-agents-head TEST-006 (test_035)"
   echo "  + spec-adhoc-probes-unisolated-report-only verify-closures TEST-006..013"
   check_deps
   setup_fixture
@@ -2594,6 +2651,7 @@ main() {
   test_021_early_close_is_not_a_failure
   test_022_output_format_is_pinned
   test_023_correct_flag
+  test_035_correct_decision
   test_024_verify_closures_reads_both_claim_shapes
   test_025_four_parse_branches_exact_sets
   test_026_miss_and_attribution_tiers
