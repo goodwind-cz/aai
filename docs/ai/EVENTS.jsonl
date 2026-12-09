@@ -5186,3 +5186,5 @@
 {"v":1,"ts":"2026-12-09T10:54:07Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":872,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-09T12:14:50Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":874,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-09T12:37:35Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-nested-ride-stalls-on-background-child","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-09T13:47:21Z","actor":"ales_holubec.net","event":"phase_confirmed","ref":"nested-ride-stalls-on-background-child","payload":{"phase":"planning","hash":"c9e4fb69951e93d6497e0e7dc80c2d038b063c44ddf99d482f57c1723c551aec"}}
+{"v":1,"ts":"2026-12-09T13:47:24Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"nested-ride-stalls-on-background-child","payload":{"role":"validation","head":"46196ab9caaa53e560695a56cd4b44ff806d3b72","seen":"run_at:null"}}

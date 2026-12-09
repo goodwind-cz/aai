@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 811335e0a6caf54af71d677323508859eaec81d5aba9b5516bceb0c4fd1e9c89
+frozen_sha256: 563acc0ca15c8f65086353d1aef53bea3cec47177d9fbb739d0dbff88778047c
 ceremony_level: 2
 links:
   requirement: nested-ride-stalls-on-background-child
@@ -39,7 +39,7 @@ SPEC-FROZEN: true
 - Worktree rationale: the ride already runs in the dedicated worktree `fix/nested-dispatch-wait` at `/Users/ales/Projects/aai-worktrees/nested-dispatch-wait`.
 - User decision: undecided
 - Base ref: main
-- Inline review scope: `.aai/SUBAGENT_PROTOCOL.md`, `.aai/SKILL_SHIP.prompt.md`, `.aai/ROLE_COMMON.md`, `.aai/SKILL_LOOP.prompt.md`, `.aai/SKILL_ISSUES.prompt.md`, `tests/skills/test-aai-downstream-autopilot.sh`, `tests/skills/suite-map.yaml`, `tests/skills/lib/prompt-diet-ledger.sh`, `tests/skills/test-aai-prompt-diet.sh`, `tests/skills/test-aai-suite-reuse.sh`, `tests/skills/test-aai-retired-loop-runner.sh`, `CHANGELOG.md`, the intake and this spec, against main.
+- Inline review scope: `.aai/SUBAGENT_PROTOCOL.md`, `.aai/SKILL_SHIP.prompt.md`, `.aai/ROLE_COMMON.md`, `.aai/SKILL_LOOP.prompt.md`, `.aai/SKILL_ISSUES.prompt.md`, `tests/skills/test-aai-downstream-autopilot.sh`, `tests/skills/suite-map.yaml`, `tests/skills/lib/prompt-diet-ledger.sh`, `tests/skills/test-aai-prompt-diet.sh`, `tests/skills/test-aai-suite-reuse.sh`, `tests/skills/test-aai-retired-loop-runner.sh`, `tests/skills/test-aai-merge-cleanup.sh`, `CHANGELOG.md`, the intake and this spec, against main.
 - Code review required: true
 
 Ceremony level 2: no touched path is in `protected_paths_l3`, but the change alters ride behavior every consumer project receives, so the full pipeline applies.
@@ -56,7 +56,7 @@ Ceremony level 2: no touched path is in `protected_paths_l3`, but the change alt
 4. `.aai/SKILL_LOOP.prompt.md` step 4 "Preferred: spawn a role subagent" and `.aai/SKILL_ISSUES.prompt.md` step 5 each carry the same pointer.
 5. `tests/skills/suite-map.yaml` row `aai-downstream-autopilot` gains globs for `.aai/SUBAGENT_PROTOCOL.md`, `.aai/SKILL_LOOP.prompt.md` and `.aai/SKILL_ISSUES.prompt.md`.
 6. Companion obligations: the prompt-corpus growth (SKILL_SHIP, SKILL_LOOP, SKILL_ISSUES, ROLE_COMMON) gets one `JUSTIFIED_ADDITIONS` entry with ref `nested-ride-stalls-on-background-child` in `tests/skills/lib/prompt-diet-ledger.sh`, the TEST-012 pin in `tests/skills/test-aai-prompt-diet.sh` is bumped by the same bytes (comment line plus `want_growth`), and TEST-3278 in `tests/skills/test-aai-suite-reuse.sh` gets a dated credit comment and term for the `.aai/*.prompt.md` share (ROLE_COMMON is outside that glob). No new `.aai/**` file, so no PROFILES entry. SUBAGENT_PROTOCOL.md is outside both byte globs.
-   Amendment (implementation, additive): four other budget pins measure the same files and get a matching exclusion or credit, each equal to this ride's measured delta: `tests/skills/test-aai-prompt-diet.sh` ride-state-handoff TEST-013 (SKILL_SHIP +139 B excluded), TEST-2824 and TEST-4134 (ROLE_COMMON +81 B credited outside the glob), and `tests/skills/test-aai-retired-loop-runner.sh` TEST-3410 (SKILL_LOOP baseline +116 B).
+   Amendment (implementation, additive): four other budget pins measure the same files and get a matching exclusion or credit, each equal to this ride's measured delta: `tests/skills/test-aai-prompt-diet.sh` ride-state-handoff TEST-013 (SKILL_SHIP +139 B excluded), TEST-2824 and TEST-4134 (ROLE_COMMON +81 B credited outside the glob), `tests/skills/test-aai-merge-cleanup.sh` TEST-2923 (the same +81 B ROLE_COMMON credit; added after validation round 1, finding F-1), and `tests/skills/test-aai-retired-loop-runner.sh` TEST-3410 (SKILL_LOOP baseline +116 B).
 7. `CHANGELOG.md` gets one entry under its own heading `## [unreleased] — fix: a ride dispatched as a subagent waits for its own children in the foreground`.
 
 Out of scope: any script or harness hook that detects a stalled ride automatically; the Codex Stop hook text in ROLE_COMMON (it already requires all dispatched work to return); ORCHESTRATION and ORCHESTRATION_PARALLEL (no equivalent exception).

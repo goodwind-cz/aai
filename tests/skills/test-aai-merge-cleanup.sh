@@ -4502,6 +4502,7 @@ test_2923_governance() {
   growth=$(( growth + 210 ))   # effort-direct-append credits 210 B of .aai/ROLE_COMMON.md growth, outside this glob
   # Intake credits include shared INTAKE_COMMON.md prose outside the prompt glob.
   growth=$(( growth + 1826 + 106 + 1575 + 40 ))
+  growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
   [[ "$lead" == "$growth" && "$lead" -ge 1 && "$lead" -le 900 ]] || fail TEST-2923 "the ledger credits '$lead' B, the glob grew $growth B over 371301 plus $later B of later credits (want equal, 1..900)"
   want="$(sed -n 's/.*local want_growth=\([0-9][0-9]*\).*/\1/p' "$ROOT/tests/skills/test-aai-prompt-diet.sh")"
   [[ "$want" == "$(( 63094 + lead + later ))" ]] || fail TEST-2923 "the TEST-012 pin is $want, want $(( 63094 + lead + later ))"
