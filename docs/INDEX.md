@@ -12,7 +12,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-aai-authored-commits-no-notes | specs | implementing | 5 planned | docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md |
+| spec-aai-authored-commits-no-notes | specs | implementing | 6 planned | docs/specs/SPEC-DRAFT-aai-authored-commits-no-notes.md |
 
 ## Canonical layer (0)
 

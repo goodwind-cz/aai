@@ -23,8 +23,14 @@ export function hasNoNotesReason(body) {
 const PIN_PATH = '.aai/system/AAI_PIN.md';
 const STAMPED_PIN = /^- Template commit: [0-9a-f]{7,64}$/m;
 const LAYER_PATH = /^(?:\.aai|\.claude|\.codex|\.agents|\.gemini|\.github)\/|^(?:AGENTS|CLAUDE|CODEX|GEMINI|SKILLS)\.md$/;
-// A downstream that gitignores .aai/ owns its .github/ workflows, so they never count as layer there.
-const UNTRACKED_LAYER_PATH = /^(?:\.aai|\.claude|\.codex|\.agents|\.gemini)\/|^(?:AGENTS|CLAUDE|CODEX|GEMINI|SKILLS)\.md$/;
+// Paths aai-sync and aai-bootstrap themselves write into a downstream (aai-sync.mjs stepSkillTree for .claude/skills
+// and .agents/skills, stepIndex for .codex/skills and .gemini/skills, ROOT_SHIMS' generated SKILLS.md index;
+// aai-bootstrap.mjs OUTPUT_PATHS and its aai-* skills). Template and bootstrap skills are all named aai-*.
+// The instruction shims (CLAUDE.md, AGENTS.md, CODEX.md, GEMINI.md), harness settings, project skills and
+// .github/ often carry project edits, so they never count as sync-written here.
+const SYNC_ROOT_FILES = ['SKILLS.md'];
+const SYNC_MANAGED_PATH = /^\.aai\/|^\.(?:claude|agents)\/skills\/aai-[^/]+\/|^\.claude\/skills\/AAI_DYNAMIC_SKILLS\.md$|^\.(?:codex|gemini)\/skills\/|^\.(?:codex|gemini)\/skills\.local\/README\.md$/;
+const syncWritten = p => SYNC_ROOT_FILES.includes(p) || SYNC_MANAGED_PATH.test(p);
 const CEREMONY_SUBJECT = /^(?:chore\(close\): |chore\(autogen\): |docs: submit intake )/;
 const CLOSE_EVENT = /^\+\{.*"event":"work_item_closed"/m;
 const GENERATED_DOC = /^docs\/USER_GUIDE\.md$|^docs\/product\//;
@@ -51,8 +57,8 @@ export function aaiAuthoredExemption(subject, raw, read) {
     return 'vendored layer update';
   }
   // (a2) Gitignored layer: the pin is not tracked at the commit, the checkout is a sync-stamped downstream,
-  // and every shipped path is a sync-managed harness path or root shim.
-  if (read.pinAtCommit() === null && shipped.every(p => UNTRACKED_LAYER_PATH.test(p)) && STAMPED_PIN.test(read.pinInCheckout())) {
+  // and every shipped path is one aai-sync or aai-bootstrap writes.
+  if (read.pinAtCommit() === null && shipped.every(syncWritten) && STAMPED_PIN.test(read.pinInCheckout())) {
     return 'vendored layer update';
   }
   // (b) Ceremony: only generated docs are shipped, and the commit is a close-work-item close (it adds a

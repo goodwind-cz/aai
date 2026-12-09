@@ -26,6 +26,7 @@ test_6431() { run_docs_case TEST-6431; }
 test_6432() { run_docs_case TEST-6432; }
 test_6434() { run_docs_case TEST-6434; }
 test_6435() { run_docs_case TEST-6435; }
+test_6436() { run_docs_case TEST-6436; }
 test_6433() {
   if node --test --test-name-pattern=TEST-6433 "$ROOT/tests/skills/lib/intake-doc-pr.test.mjs"; then
     echo "PASS TEST-6433"
@@ -289,6 +290,6 @@ for (const [label, notes, wanted] of cases) {
 console.log(`comment parser assertions=${cases.length * 2} failures=${failures}`);
 process.exitCode = failures ? 1 : 0;
 JS
-for fn in test_2706 test_2707 test_2708 test_2709 test_2710 test_2935 test_6431 test_6432 test_6433 test_6434 test_6435; do "$fn" || FAILURES=$((FAILURES + 1)); done
+for fn in test_2706 test_2707 test_2708 test_2709 test_2710 test_2935 test_6431 test_6432 test_6433 test_6434 test_6435 test_6436; do "$fn" || FAILURES=$((FAILURES + 1)); done
 printf 'release-notes assertions: failures=%s fixture=%s base=%s head=%s\n' "$FAILURES" "$FIXTURE" "$BASE" "$(git -C "$FIXTURE" rev-parse HEAD)"
 [ "$FAILURES" -eq 0 ]

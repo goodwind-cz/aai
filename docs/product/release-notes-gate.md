@@ -26,8 +26,8 @@ The release audit lists every commit since the last tag that changes a shipped p
 
 Commits written before that line existed are recognised by what they change, never by their subject alone:
 
-- A vendored layer update. Either the commit rewrote a sync-stamped `.aai/system/AAI_PIN.md` and changed only layer paths, or the project gitignores `.aai/`, its checkout carries a sync-stamped pin, and the commit changed only harness skill trees and root shims. A project's own `.github/` changes are not counted as layer in the second case.
-- A close-work-item close: it changed only `docs/product/` pages or `docs/USER_GUIDE.md` and added a `work_item_closed` event, or it has a stable AAI ceremony subject (`chore(close):`, `chore(autogen):`, `docs: submit intake`).
+- A vendored layer update. Either the commit rewrote a sync-stamped `.aai/system/AAI_PIN.md` and changed only layer paths, or the project gitignores `.aai/`, its checkout carries a sync-stamped pin, and the commit changed only files `aai-sync` or `aai-bootstrap` write: the `aai-*` skill folders under `.claude/skills/` and `.agents/skills/`, `.codex/skills/`, `.gemini/skills/`, the dynamic skill indexes and `SKILLS.md`. An update that also edits `CLAUDE.md`, `AGENTS.md`, `CODEX.md`, `GEMINI.md`, harness settings, a project-owned skill or `.github/` is still listed.
+- A close-work-item close. The commit changed no shipped file other than `docs/product/` pages or `docs/USER_GUIDE.md`, and it either added a `work_item_closed` event or carries a stable AAI ceremony subject (`chore(close):`, `chore(autogen):`, `docs: submit intake`). The subject never exempts a commit on its own.
 
 Anything that also changes code or another shipped document is still listed.
 

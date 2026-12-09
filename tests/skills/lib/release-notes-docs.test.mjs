@@ -361,3 +361,56 @@ test('TEST-6435 release audit omits gitignored-layer vendored updates and close-
     assert.ok(!source.stdout.includes('chore(widget): close CHANGE-1 / SPEC-1 (close-work-item)'), source.stdout);
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
+
+// Review r2 NB-1: in a gitignored-layer downstream only paths aai-sync / aai-bootstrap write are exempt; a vendored
+// update that also carries a hand edit of an instruction shim, harness settings or a project skill stays listed.
+test('TEST-6436 gitignored-layer vendored update stays listed when it also edits a shim, settings or a project skill', () => {
+  const dir = repo(['.claude/skills/aai-build/SKILL.md', '.claude/skills/project-deploy/SKILL.md', '.claude/settings.json',
+    '.agents/skills/aai-loop/SKILL.md', '.gemini/skills/README.md', 'CLAUDE.md', 'AGENTS.md', 'SKILLS.md']);
+  try {
+    put(dir, '.gitignore', '.aai/\n');
+    git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'chore: ignore the vendored layer');
+    git(dir, 'tag', 'v1');
+    put(dir, '.aai/system/AAI_PIN.md', '# AAI Pin\n\n- Template commit: 0123456789abcdef0123456789abcdef01234567\n');
+    let n = 0;
+    const update = (subject, extra) => {
+      n++;
+      put(dir, '.claude/skills/aai-build/SKILL.md', `v${n}\n`);
+      put(dir, '.agents/skills/aai-loop/SKILL.md', `v${n}\n`);
+      put(dir, '.gemini/skills/README.md', `v${n}\n`);
+      put(dir, 'SKILLS.md', `v${n}\n`);
+      for (const rel of extra) put(dir, rel, `hand edit ${n}\n`);
+      git(dir, 'add', '-A'); git(dir, 'commit', '-qm', subject);
+    };
+    update('chore(aai): update vendored AAI to v2', []);
+    update('chore(aai): update vendored AAI to v3 plus settings', ['.claude/settings.json']);
+    update('chore(aai): update vendored AAI to v4 plus CLAUDE.md', ['CLAUDE.md']);
+    update('chore(aai): update vendored AAI to v5 plus AGENTS.md', ['AGENTS.md']);
+    update('chore(aai): update vendored AAI to v6 plus a project skill', ['.claude/skills/project-deploy/SKILL.md']);
+    const notes = path.join(dir, '..', `${path.basename(dir)}.audit-notes`);
+    fs.writeFileSync(notes, 'nothing relevant\n');
+    const r = run(process.execPath, [finish, '--root', dir, '--audit', notes], dir);
+    fs.rmSync(notes, {force: true});
+    assert.equal(r.status, 0, r.stderr);
+    const expect = [
+      ['chore(aai): update vendored AAI to v2', false],
+      ['chore(aai): update vendored AAI to v3 plus settings', true],
+      ['chore(aai): update vendored AAI to v4 plus CLAUDE.md', true],
+      ['chore(aai): update vendored AAI to v5 plus AGENTS.md', true],
+      ['chore(aai): update vendored AAI to v6 plus a project skill', true],
+    ];
+    for (const [subject, want] of expect) assert.equal(r.stdout.includes(subject + '\n') || r.stdout.includes(subject + ' ('), want, `${subject}: expected listed=${want}\n${r.stdout}`);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+  // Ratchet: the exempt set mirrors what the writers write; a renamed step or a non-aai template skill fails here.
+  const sync = fs.readFileSync(path.join(root, '.aai/scripts/aai-sync.mjs'), 'utf8');
+  for (const call of ["stepSkillTree(ctx, '.claude/skills')", "stepSkillTree(ctx, '.agents/skills')", "stepIndex(ctx, '.codex/skills'", "stepIndex(ctx, '.gemini/skills'"]) {
+    assert.ok(sync.includes(call), `aai-sync.mjs no longer has ${call}`);
+  }
+  const boot = fs.readFileSync(path.join(root, '.aai/scripts/aai-bootstrap.mjs'), 'utf8');
+  assert.ok(boot.includes("const OUTPUT_PATHS = ['.claude/skills/AAI_DYNAMIC_SKILLS.md', '.codex/skills.local/README.md', '.gemini/skills.local/README.md'];"), 'aai-bootstrap.mjs OUTPUT_PATHS changed');
+  for (const tree of ['.claude/skills', '.agents/skills']) {
+    for (const name of fs.readdirSync(path.join(root, tree))) {
+      if (fs.statSync(path.join(root, tree, name)).isDirectory()) assert.match(name, /^aai-/, `${tree}/${name} is a template skill not named aai-*`);
+    }
+  }
+});
