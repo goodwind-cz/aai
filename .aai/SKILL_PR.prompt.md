@@ -224,8 +224,8 @@ PROCESS
    - Then run `node .aai/scripts/roadmap-edit.mjs advance --ref <slug>` (a
      named no-op without a roadmap or before the documents are done); non-zero:
      STOP and print it (the script already restored the file). When
-     `git status --porcelain -- docs/ai/roadmap.yaml` is non-empty, stage
-     `docs/ai/roadmap.yaml` in the close commit and add it to the
+     `git status --porcelain -- docs/ai/roadmap.yaml` is non-empty, add
+     `docs/ai/roadmap.yaml` to the guarded `git add` below and to the
      `check-committed-scope` CLI path list below.
    - Then run `node .aai/scripts/state.mjs clear-focus --ref <slug>` — a
      closed ride must stop publishing as the in-flight scope
@@ -251,7 +251,8 @@ PROCESS
    `--expect-branch` re-checks step 0's pin (CHANGE-0180 D4); exit 3 means a
    concurrent session moved HEAD — STOP, do not stage/commit/push. Non-zero
    otherwise: STOP and print its message verbatim; re-stage the named paths and
-   amend: `<pin-guard> && git add <path>... && git commit --amend --no-edit`. `git add` handed a path something already renamed aborts
+   amend, re-pinning the replaced commit:
+   `<pin-guard> && git add <path> && git commit --amend --no-edit && node .aai/scripts/branch-guard.mjs --pin`. `git add` handed a path something already renamed aborts
    the WHOLE add, and the commit still looks plausible because other steps stage
    files of their own — `git status` cannot tell that apart from a later edit,
    only the blob can. This step is numbered 4a and placed here deliberately: an

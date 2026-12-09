@@ -1387,8 +1387,8 @@ if (mode === 'audit') {
   console.log(out.length ? out.join('\n') : 'OK');
 } else if (mode === 'cmd') {
   const [kind, branch, p, msg, guard] = rest;
-  const want = { stage: GUARD + 'git add <path>', commit: GUARD + 'git commit -F <message-file>', push: GUARD + 'git push -u origin <branch>' }[kind];
-  const alt = { stage: 'git add <path>', commit: 'git commit -F <message-file>', push: 'git push -u origin <branch>' }[kind];
+  const want = { stage: GUARD + 'git add <path>', commit: GUARD + 'git commit -F <message-file>', push: GUARD + 'git push -u origin <branch>', amend: GUARD + 'git add <path> && git commit --amend' }[kind];
+  const alt = { stage: 'git add <path>', commit: 'git commit -F <message-file>', push: 'git push -u origin <branch>', amend: 'git add <path> && git commit --amend' }[kind];
   let found = null;
   for (const line of lines) {
     for (const span of line.match(/`[^`]+`/g) || []) {
@@ -1398,7 +1398,8 @@ if (mode === 'audit') {
     if (found && found.startsWith(want)) break;
   }
   if (!found) { console.error(`no ${kind} command in ${doc}`); process.exit(3); }
-  console.log(found.replaceAll('<pin-guard>', `node ${JSON.stringify(guard)} --verify-pin --expect-branch <branch>`)
+  console.log(found.replaceAll('<pin-guard>', 'node .aai/scripts/branch-guard.mjs --verify-pin --expect-branch <branch>')
+    .replaceAll('node .aai/scripts/branch-guard.mjs', `node ${JSON.stringify(guard)}`)
     .replaceAll('<branch>', branch).replaceAll('<path>', p).replaceAll('<message-file>', msg));
 }
 JS
@@ -1506,6 +1507,23 @@ test_463() {
   [[ "$after_head" != "$before_head" ]] || log_fail "TEST-005: the solo commit did not advance feat/ceremony"
   [[ "$(git -C "$repo.remote.git" rev-parse refs/heads/feat/ceremony)" == "$after_head" ]] \
     || log_fail "TEST-005: the scratch remote feat/ceremony is not the new local commit"
+
+  # A ride resumed after its content commit re-pins there (step 0); the
+  # step-4a remedy then amends that commit. The prompt's amend re-pins, so the
+  # push guard passes (without the re-pin it would exit 7).
+  local rr; rr="$(pr_fixture t463r)" || log_fail "TEST-005 fixture setup failed (resume)"
+  printf 'work\n' > "$rr/work.txt"
+  git -C "$rr" add work.txt && git -C "$rr" commit -qm content || log_fail "TEST-005 fixture: content commit"
+  run_guard "$rr" --pin
+  printf 'fix\n' > "$rr/work.txt"
+  for kind in amend push; do
+    cmd="$(PIN_GUARD_DEF="$PIN_GUARD_DEF" node "$h" cmd "$SKILL_PR_DOC" "$kind" feat/ceremony work.txt "$rr.msg" "$GUARD")" \
+      || log_fail "TEST-005: the PR prompt has no $kind command form"
+    run_out "$rr" bash -c "$cmd" >/dev/null 2>"$TMP_ROOT/t463.err" \
+      || log_fail "TEST-005: the resumed guarded $kind refused: $(cat "$TMP_ROOT/t463.err")"
+  done
+  [[ "$(git -C "$rr.remote.git" rev-parse refs/heads/feat/ceremony)" == "$(git -C "$rr" rev-parse HEAD)" ]] \
+    || log_fail "TEST-005: after the resumed amend the remote is not the amended commit"
 
   # The opt-in ceremony form refuses a missing pin and a pin of another branch.
   local nopin; nopin="$(make_repo t463b)"
