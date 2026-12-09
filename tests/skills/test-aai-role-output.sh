@@ -1288,6 +1288,8 @@ test_5109_detached_proof_handoff() {
 
 # Fixture for TEST-5440..5443: the TEST-5109 handoff plus a stage-0 gitlink
 # vendor/sub (same pin, empty directory) in both checkouts. Sets GL_* globals.
+# A second argument `ledger` (TEST-5482) also tracks docs/ai/tests/test-runs.jsonl
+# and ignores tests/skills/results/, the shape of this repository.
 GL_PIN=1111111111111111111111111111111111111111
 GL_OTHER_PIN=2222222222222222222222222222222222222222
 gitlink_handoff_fixture() {
@@ -1301,6 +1303,11 @@ gitlink_handoff_fixture() {
   outcome_evidence=tests/fixtures/role-outputs/outcome-evidence.log
   printf '%s\n' "$report" "$outcome_evidence" > "$GL_CAND/.gitignore"
   printf '%s\n' '{"event":"existing","ref":"other"}' > "$GL_CAND/docs/ai/EVENTS.jsonl"
+  if [[ "${2:-}" == ledger ]]; then
+    printf '%s\n' 'tests/skills/results/' >> "$GL_CAND/.gitignore"
+    mkdir -p "$GL_CAND/docs/ai/tests"
+    printf '%s\n' '{"seed":1}' > "$GL_CAND/docs/ai/tests/test-runs.jsonl"
+  fi
   git -C "$GL_CAND" init -q -b main
   git -C "$GL_CAND" add .gitignore tests docs
   git -C "$GL_CAND" update-index --add --cacheinfo "160000,$GL_PIN,vendor/sub"
@@ -1405,6 +1412,83 @@ test_5443_detached_proof_refuses_wrong_gitlink_shape() {
   log_pass "TEST-5443 refused symlink, file, missing and unmerged gitlink shapes in publication"
 }
 
+# TEST-5482 (spec-detached-sweep-test-runs Spec-AC-03): the checker is NOT widened.
+# A run record in the ignored tests/skills/results/detached-runs.jsonl (where a
+# detached sweep now writes) is invisible to the proof's clean check; the same
+# record appended to the TRACKED run ledger still refuses, naming the path.
+test_5482_proof_refuses_tracked_ledger_dirt() {
+  log_info "TEST-5482: detached proof ignores the redirect file and refuses tracked ledger dirt..."
+  gitlink_handoff_fixture t5482 ledger
+  mkdir -p "$GL_PROOF/tests/skills/results"
+  printf '%s\n' '{"type":"skill_test","run_id":"test-5482"}' >> "$GL_PROOF/tests/skills/results/detached-runs.jsonl"
+  [[ -z "$(git -C "$GL_PROOF" status --porcelain --untracked-files=all -- . ':(exclude)docs/ai/EVENTS.jsonl')" ]] ||
+    log_fail "TEST-5482: the redirect file must be ignored in the proof: $(git -C "$GL_PROOF" status --porcelain --untracked-files=all)"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 0 ]] || log_fail "TEST-5482: a record in the ignored redirect file expected exit 0, got $GL_RC: $GL_OUT"
+  printf '%s\n' '{"type":"skill_test","run_id":"test-5482"}' >> "$GL_PROOF/docs/ai/tests/test-runs.jsonl"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5482: tracked ledger dirt in the proof expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" 'E-VALIDATION-PROOF' "TEST-5482: expected proof refusal: $GL_OUT"
+  assert_payload_contains "$GL_OUT" 'docs/ai/tests/test-runs.jsonl' "TEST-5482: refusal must name the tracked ledger: $GL_OUT"
+  log_pass "TEST-5482 the proof handoff accepts the ignored detached-runs record and still refuses tracked run-ledger dirt"
+}
+
+# TEST-5485 (spec-detached-sweep-test-runs Spec-AC-04): the merge-protocol
+# paragraph for the detached handoff carries the sweep's run line from the
+# proof's redirect file into publication's tracked ledger.
+test_5485_protocol_carries_the_detached_run_line() {
+  log_info "TEST-5485: SUBAGENT_PROTOCOL detached handoff paragraph carries the run line..."
+  local para
+  para="$(awk 'BEGIN{RS=""} /--proof-root/ {print; exit}' "$PROTOCOL_DOC")"
+  [[ -n "$para" ]] || log_fail "TEST-5485: no paragraph naming --proof-root in $PROTOCOL_DOC"
+  assert_payload_contains "$para" 'tests/skills/results/detached-runs.jsonl' "TEST-5485: the handoff paragraph must name the proof's redirect file: $para"
+  assert_payload_contains "$para" 'docs/ai/tests/test-runs.jsonl' "TEST-5485: the handoff paragraph must name publication's run ledger: $para"
+  log_pass "TEST-5485 the detached handoff paragraph carries the run line from the proof's detached-runs.jsonl to publication's test-runs.jsonl"
+}
+
+# TEST-5486 (spec-detached-sweep-test-runs Spec-AC-09): in PUBLICATION, suites
+# run on the branch after the proof was cut append whole lines to the tracked
+# run ledger. That exact delta (proof bytes, then whole appended lines) is
+# accepted; a rewritten line, a partial line or a shorter ledger still refuses.
+test_5486_publication_ledger_line_append_only() {
+  log_info "TEST-5486: publication run ledger may only grow by whole appended lines..."
+  local led=docs/ai/tests/test-runs.jsonl
+  gitlink_handoff_fixture t5486 ledger
+  printf '%s\n' '{"type":"skill_test","run_id":"test-5486-a"}' >> "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 0 ]] || log_fail "TEST-5486: whole lines appended in publication expected exit 0, got $GL_RC: $GL_OUT"
+  printf '%s\n' '{"seed":2}' '{"type":"skill_test","run_id":"test-5486-a"}' > "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a rewritten publication ledger line expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  cp "$GL_PROOF/$led" "$GL_CAND/$led"
+  printf '%s' '{"partial":' >> "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a partial appended line expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  : > "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a truncated publication ledger expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  cp "$GL_PROOF/$led" "$GL_CAND/$led"
+  # A whole-line append does not excuse a mode change or a symlink swap.
+  printf '%s\n' '{"type":"skill_test","run_id":"test-5486-b"}' >> "$GL_CAND/$led"
+  chmod +x "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: an executable publication ledger expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  chmod -x "$GL_CAND/$led"
+  cp "$GL_CAND/$led" "$GL_CAND/$led.target"
+  rm -f "$GL_CAND/$led"
+  ln -s test-runs.jsonl.target "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a symlinked publication ledger expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  rm -f "$GL_CAND/$led" "$GL_CAND/$led.target"
+  cp "$GL_PROOF/$led" "$GL_CAND/$led"
+  log_pass "TEST-5486 publication's run ledger is accepted only as the proof's bytes plus whole appended lines"
+}
+
 main() {
   echo "=== AAI Skill Test: $TEST_NAME ==="
   check_deps
@@ -1416,6 +1500,9 @@ main() {
     [[ "$fn" == TEST-5441 ]] && fn=test_5441_detached_proof_refuses_gitlink_pin_mismatch
     [[ "$fn" == TEST-5442 ]] && fn=test_5442_detached_proof_refuses_populated_gitlink_dir
     [[ "$fn" == TEST-5443 ]] && fn=test_5443_detached_proof_refuses_wrong_gitlink_shape
+    [[ "$fn" == TEST-5482 ]] && fn=test_5482_proof_refuses_tracked_ledger_dirt
+    [[ "$fn" == TEST-5485 ]] && fn=test_5485_protocol_carries_the_detached_run_line
+    [[ "$fn" == TEST-5486 ]] && fn=test_5486_publication_ledger_line_append_only
     declare -F "$fn" >/dev/null || log_fail "unknown selector: $fn"
     "$fn"
     echo "=== ALL TESTS PASSED: $TEST_NAME ==="
@@ -1444,6 +1531,9 @@ main() {
   test_5441_detached_proof_refuses_gitlink_pin_mismatch
   test_5442_detached_proof_refuses_populated_gitlink_dir
   test_5443_detached_proof_refuses_wrong_gitlink_shape
+  test_5482_proof_refuses_tracked_ledger_dirt
+  test_5485_protocol_carries_the_detached_run_line
+  test_5486_publication_ledger_line_append_only
   echo "=== ALL TESTS PASSED: $TEST_NAME ==="
 }
 
