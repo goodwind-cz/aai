@@ -1,15 +1,15 @@
 ---
 id: spec-release-promote-target
 type: spec
-number: null
-status: implementing
-frozen_sha256: c7d20731ae1eb490a4038d7c346f360e8e8b8b28a33f01e16103109f60c73c9c
+number: 353
+status: done
+frozen_sha256: cda31e7131f330549823f79616d3d1b909cc735bd14efd59d4d2358a3e9bc6a8
 ceremony_level: 2
 created: 2026-12-08
 updated: 2026-12-08
 links:
   requirement: release-promote-target
-  intake: docs/issues/CHANGE-DRAFT-release-promote-target.md
+  intake: docs/issues/CHANGE-0289-release-promote-target.md
   rfc: null
   pr: []
   commits: []
@@ -21,7 +21,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/CHANGE-DRAFT-release-promote-target.md` (GitHub issue #637).
+- Requirement: `docs/issues/CHANGE-0289-release-promote-target.md` (GitHub issue #637).
 - Technology contract: `docs/TECHNOLOGY.md`.
 - Release adapter contract: `docs/specs/SPEC-0282-spec-release-publish-on-node.md`.
 - Azure finish, the pin gate and the tag publication this builds on: `docs/specs/SPEC-0342-spec-release-azure-remote-finish.md`.
@@ -175,14 +175,14 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN `docs/ai/release-config.yaml` is absent or sets `promote: off`, the dry-run output SHALL be byte-identical to the pre-change output and a confirmed GitHub and Azure finish SHALL push no ref other than those it pushes today and record no `promoted` stage. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt` | — | Off by default (D1). |
-| Spec-AC-02 | WHEN promotion is on, the finish SHALL default the target to main and the source to the release base, accept any valid branch name such as master or develop, and treat source equal to target as a no-op that prints the nothing-to-promote line, pushes nothing and exits 0, and refuse with `promotion-config` (invalid key, value or branch name, source different from the release base) or `promotion-target-missing` (target absent on origin) before any journal, branch or ref write, exit 20. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt` | — | Dry-run shows the same causes as a BLOCKED promotion line (D1). |
-| Spec-AC-03 | WHEN promotion is on, `aai-release --dry-run` SHALL print the promotion block with source, target, a mode per repository (up-to-date, fast-forward, merge, skipped or unknown), the push order with the workspace last, and the tag line, and SHALL leave refs, objects, index and FETCH_HEAD unchanged. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt` | — | D7. |
-| Spec-AC-04 | WHEN a confirmed release finishes with promotion on, the remote workspace target SHALL equal the release merge when it was an ancestor, otherwise SHALL be a new commit with parents old target and release merge whose message carries a `no-notes:` line, and a content conflict SHALL refuse `promotion-conflict` naming the path with no promotion ref pushed in any repository and the merged release and tag unchanged. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt` | — | D2, D4. |
-| Spec-AC-05 | WHEN the new workspace target tree pins direct submodules, each submodule whose remote has both branches SHALL have its target promoted to the pin before the workspace push, every such pin SHALL be verified an ancestor of its remote target before the workspace push, a pin not on the submodule source SHALL refuse `promotion-pin-off-source` before any push, `promote_submodules: off` SHALL push no submodule ref and refuse `promotion-pin-unreachable` when a pin is not on its target, and a submodule lacking either branch SHALL be reported skipped. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt` | — | D5. |
-| Spec-AC-06 | WHEN promotion pushes, each push SHALL carry one ref with `--force-with-lease=refs/heads/<target>:<observed>`, a target moved after observation SHALL refuse `promotion-push` without overwriting it, and a failure injected at the second push SHALL report completed and pending refs plus the Resume line, after which rerunning the same version SHALL finish with the same final refs as an uninterrupted run and no ref pushed twice, on the GitHub and the Azure fixture. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt` | — | D6. |
-| Spec-AC-07 | WHEN promotion completes, the release tag SHALL peel to the release merge, the release merge SHALL be an ancestor of the remote workspace target, and the completion report SHALL name the target, its mode, its new head and the tag reachability. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt` | — | D3. |
-| Spec-AC-08 | The release skill and product doc SHALL document the four keys with their defaults and refusals, CHANGELOG SHALL carry its own unreleased heading for this change, the launchers SHALL stay unchanged, and the prompt-diet ledger and PROFILES classification SHALL cover the new bytes and the new lib file. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt` | — | Companion obligations. |
+| Spec-AC-01 | WHEN `docs/ai/release-config.yaml` is absent or sets `promote: off`, the dry-run output SHALL be byte-identical to the pre-change output and a confirmed GitHub and Azure finish SHALL push no ref other than those it pushes today and record no `promoted` stage. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt`; `docs/ai/reports/VALIDATION-release-promote-target-20261209T152412Z.md` | — | Off by default (D1). |
+| Spec-AC-02 | WHEN promotion is on, the finish SHALL default the target to main and the source to the release base, accept any valid branch name such as master or develop, and treat source equal to target as a no-op that prints the nothing-to-promote line, pushes nothing and exits 0, and refuse with `promotion-config` (invalid key, value or branch name, source different from the release base) or `promotion-target-missing` (target absent on origin) before any journal, branch or ref write, exit 20. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt`; `docs/ai/reports/VALIDATION-release-promote-target-20261209T152412Z.md` | — | Dry-run shows the same causes as a BLOCKED promotion line (D1). |
+| Spec-AC-03 | WHEN promotion is on, `aai-release --dry-run` SHALL print the promotion block with source, target, a mode per repository (up-to-date, fast-forward, merge, skipped or unknown), the push order with the workspace last, and the tag line, and SHALL leave refs, objects, index and FETCH_HEAD unchanged. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt`; `docs/ai/reports/VALIDATION-release-promote-target-20261209T152412Z.md` | — | D7. |
+| Spec-AC-04 | WHEN a confirmed release finishes with promotion on, the remote workspace target SHALL equal the release merge when it was an ancestor, otherwise SHALL be a new commit with parents old target and release merge whose message carries a `no-notes:` line, and a content conflict SHALL refuse `promotion-conflict` naming the path with no promotion ref pushed in any repository and the merged release and tag unchanged. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt`; `docs/ai/reports/VALIDATION-release-promote-target-20261209T152412Z.md` | — | D2, D4. |
+| Spec-AC-05 | WHEN the new workspace target tree pins direct submodules, each submodule whose remote has both branches SHALL have its target promoted to the pin before the workspace push, every such pin SHALL be verified an ancestor of its remote target before the workspace push, a pin not on the submodule source SHALL refuse `promotion-pin-off-source` before any push, `promote_submodules: off` SHALL push no submodule ref and refuse `promotion-pin-unreachable` when a pin is not on its target, and a submodule lacking either branch SHALL be reported skipped. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt`; `docs/ai/reports/VALIDATION-release-promote-target-20261209T152412Z.md` | — | D5. |
+| Spec-AC-06 | WHEN promotion pushes, each push SHALL carry one ref with `--force-with-lease=refs/heads/<target>:<observed>`, a target moved after observation SHALL refuse `promotion-push` without overwriting it, and a failure injected at the second push SHALL report completed and pending refs plus the Resume line, after which rerunning the same version SHALL finish with the same final refs as an uninterrupted run and no ref pushed twice, on the GitHub and the Azure fixture. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt`; `docs/ai/reports/VALIDATION-release-promote-target-20261209T152412Z.md` | — | D6. |
+| Spec-AC-07 | WHEN promotion completes, the release tag SHALL peel to the release merge, the release merge SHALL be an ancestor of the remote workspace target, and the completion report SHALL name the target, its mode, its new head and the tag reachability. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt`; `docs/ai/reports/VALIDATION-release-promote-target-20261209T152412Z.md` | — | D3. |
+| Spec-AC-08 | The release skill and product doc SHALL document the four keys with their defaults and refusals, CHANGELOG SHALL carry its own unreleased heading for this change, the launchers SHALL stay unchanged, and the prompt-diet ledger and PROFILES classification SHALL cover the new bytes and the new lib file. | done | `docs/ai/tdd/release-promote-target/GREEN-node.txt`; `docs/ai/reports/VALIDATION-release-promote-target-20261209T152412Z.md` | — | Companion obligations. |
 
 ## Implementation plan
 

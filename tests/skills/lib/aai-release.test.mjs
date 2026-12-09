@@ -1555,7 +1555,7 @@ test('TEST-5416 --since and -Since parse in every launcher spelling, refuse a mi
   assert.ok(!none.log.finish[0].includes('--since'), 'no baseline flag without --since');
 });
 
-// ---- TEST-6450..6458: release promotion to a configurable target branch (docs/specs/SPEC-DRAFT-spec-release-promote-target.md) ----
+// ---- TEST-6450..6458: release promotion to a configurable target branch (docs/specs/SPEC-0353-spec-release-promote-target.md) ----
 // The Azure fixture releases into main; promotion targets a second branch on the same scratch bare remotes.
 const PROMO_CONFIG = (lines) => lines.join('\n') + '\n';
 function promotionFixture({ config = ['promote: on', 'promote_target: master'], module = false, plain = false, target = 'ff' } = {}) {

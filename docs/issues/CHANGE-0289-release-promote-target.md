@@ -1,8 +1,8 @@
 ---
 id: release-promote-target
 type: change
-number: null
-status: draft
+number: 289
+status: done
 capability: release-command-finish
 user_visible: true
 created: 2026-12-08

@@ -217,7 +217,7 @@ pairs:
   - capability: live-submit-intake
     status: done
   - capability: release-promote-target
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - decision-menu-options-parser
