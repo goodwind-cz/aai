@@ -3,7 +3,7 @@ id: spec-detached-sweep-test-runs
 type: spec
 number: null
 status: implementing
-frozen_sha256: b3a7238e9074f8c8a22bce7507b973d51d91d10126655c152a5ddde9cf529645
+frozen_sha256: f7116a9b4f004e55a583788e4784c1bf21144e94476ce67aea252080b70054d6
 mutation_gate: v1
 ceremony_level: 2
 links:
@@ -24,13 +24,13 @@ SPEC-FROZEN: true
 - Prior art: `docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md` (same proof handoff, TEST-5109/5440 fixtures), `docs/specs/SPEC-0137-spec-suites-must-not-touch-the-shipping-repo.md` (D2/AC-02: the tracked append-only run ledger), `docs/specs/SPEC-0179-spec-test-framework-sweep.md` (TEST-443).
 - Code: `tests/skills/test-framework.sh` (run ledger append), `.aai/scripts/check-role-output.mjs` `verifyValidationProof` (unchanged), `.aai/SUBAGENT_PROTOCOL.md` merge protocol step 1, `tests/skills/test-aai-follow-ups.sh` `test_032_spec_test_framework_sweep_closure_is_real`.
 - Technology contract: `docs/TECHNOLOGY.md` (Bash 3.2 and GNU Bash for suites, Node stdlib only).
+- Registry scan: `node .aai/scripts/follow-ups.mjs list` was scanned for the subjects (run ledger, detached proof, TEST-443). The open TEST-021 FIFO item concerns a different test and mechanism and is not touched here.
 
 ## Registry items closed by this scope
 
 - fu-detached-sweep-test-runs-dirty
 - fu-follow-ups-test443-empty-json
 
-Scanned `node .aai/scripts/follow-ups.mjs list` for the subjects (run ledger, detached proof, TEST-443): `fu-follow-ups-test021-fifo-eintr` concerns TEST-021's FIFO arm, a different test and mechanism, and stays open.
 
 ## Implementation strategy
 
@@ -142,6 +142,7 @@ Residual risks:
 ## Amendments
 
 - 2026-12-09, Implementation (signoff none, autopilot default): the TEST-5482 Mutation cell changed from `sed:s/if \(status\) throw/if (false) throw/` to the patch `docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5482.patch`. The declared sed STAYED GREEN (record `mutation-TEST-5482.txt`). The checker refuses tracked dirt at two layers, the proof status check and the publication input comparison, so disabling the first alone is still refused by the second. The patch exempts the ledger at both layers. That is the widening this scope rejects, and the row must catch it. No Spec-AC, scope or test changed.
+- 2026-12-09, Implementation (signoff none): the registry-scan note naming the open TEST-021 FIFO follow-up moved from `## Registry items closed by this scope` to `## Links`, and that note no longer names the item's id. `verify-closures` reads every id in the closure section as a claim, so the note counted as a false MISS. The closure claims themselves (the two bulleted ids) are unchanged.
 
 ## Verification
 
