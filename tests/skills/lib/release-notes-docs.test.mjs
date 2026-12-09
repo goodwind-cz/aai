@@ -433,6 +433,12 @@ test('TEST-6437 release audit names every commit it skips without notes on stder
     const close = change('chore(close): close scope', 'docs/product/x.md', 'closed\n');
     const explicit = change('docs: reword product page\n\nno-notes: wording only, no behaviour change', 'docs/product/y.md', 'reworded\n');
     const listedSha = change('docs: change readme', 'README.md', 'changed\n');
+    // A cut payload is only shipped when a mode change makes CHANGELOG.md executable; the skip still names it.
+    put(dir, 'CHANGELOG.md', '# Changelog\n\n## [unreleased]\n\n## [v2] — cut\n');
+    git(dir, 'add', 'CHANGELOG.md');
+    git(dir, 'update-index', '--chmod=+x', 'CHANGELOG.md');
+    git(dir, 'commit', '-qm', 'chore(release): v2');
+    const cutSha = git(dir, 'rev-parse', 'HEAD').slice(0, 12);
     const notes = path.join(dir, '..', `${path.basename(dir)}.audit-notes`);
     fs.writeFileSync(notes, 'nothing relevant\n');
     const r = run(process.execPath, [finish, '--root', dir, '--audit', notes], dir);
@@ -440,6 +446,7 @@ test('TEST-6437 release audit names every commit it skips without notes on stder
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, new RegExp(`^NOTE: excluded ${close} chore\\(close\\): close scope \\(AAI ceremony commit\\)$`, 'm'), r.stderr);
     assert.match(r.stderr, new RegExp(`^NOTE: excluded ${explicit} docs: reword product page \\(wording only, no behaviour change\\)$`, 'm'), r.stderr);
+    assert.match(r.stderr, new RegExp(`^NOTE: excluded ${cutSha} chore\\(release\\): v2 \\(previous release cut\\)$`, 'm'), r.stderr);
     assert.doesNotMatch(r.stderr, new RegExp(listedSha), 'a listed commit is not also noted as excluded');
     assert.doesNotMatch(r.stdout, /NOTE:|close scope|reword product page/, 'exclusions stay out of the missing list');
     assert.match(r.stdout, new RegExp(`^${listedSha} docs: change readme `, 'm'), r.stdout);
