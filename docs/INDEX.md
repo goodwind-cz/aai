@@ -898,7 +898,7 @@ _None._
 
 _None._
 
-## Broken references (667)
+## Broken references (670)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -995,12 +995,15 @@ _None._
 | tests/skills/live-project-control.test.mjs | docs/ai/reviews/REVIEW-mismatched.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/issues/CHANGE-0169-delivered.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/issues/CHANGE-DRAFT-indexed-draft.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/issues/ISSUE-DRAFT-name-control.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/issues/ISSUE-DRAFT-proposed-control.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/releases/REL-0001-release.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/releases/REL-DRAFT-next-release.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/rfc/RFC-0012-active.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/specs/RES-0001-research.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/specs/RESEARCH-0002-legacy.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/specs/SPEC-0001-detail.md | NOT FOUND |
+| tests/skills/live-project-control.test.mjs | docs/specs/SPEC-DRAFT-spec-control.md | NOT FOUND |
 | tests/skills/test-aai-branch-guard.sh | docs/issues/CHANGE-0001-t454.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-687.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-sub/687.md | NOT FOUND |

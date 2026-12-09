@@ -1,7 +1,7 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { chmodSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { localLiveDatabase } from './csv-broker.mjs';
@@ -22,6 +22,9 @@ export const CLAUDE_DISALLOWED_TOOLS = 'Bash(gh pr merge *)';
 const MAX_DENIALS = 20;
 const MAX_DENIAL_COMMAND = 200;
 export const DENIAL_ERROR_PREFIX = 'Hostitel agentovi odepřel příkazy';
+export const WORKTREE_ERROR_PREFIX = 'Příprava pracovní kopie selhala';
+const FOCUS_TYPE = { change: 'intake_change', issue: 'intake_issue', requirement: 'intake_prd', research: 'intake_research',
+  rfc: 'intake_rfc', release: 'intake_release', techdebt: 'maintenance' };
 const liveRuns = new Map();
 const runKey = (root, ref) => JSON.stringify([root, ref]);
 
@@ -69,7 +72,7 @@ function withRuns(root, write, use) {
         CREATE TABLE IF NOT EXISTS runs (
           ref TEXT PRIMARY KEY, agent TEXT NOT NULL, state TEXT NOT NULL, owner INTEGER,
           session TEXT, question TEXT, choice TEXT, spec TEXT, result TEXT, error TEXT,
-          mode TEXT NOT NULL DEFAULT 'intake', pr TEXT, decision TEXT, completed_at TEXT, resumed_answer TEXT, denials TEXT
+          mode TEXT NOT NULL DEFAULT 'intake', pr TEXT, decision TEXT, completed_at TEXT, resumed_answer TEXT, denials TEXT, worktree TEXT
         )`);
       const columns = new Set(db.prepare('PRAGMA table_info(runs)').all().map(row => row.name));
       if (!columns.has('mode')) db.exec("ALTER TABLE runs ADD COLUMN mode TEXT NOT NULL DEFAULT 'intake'");
@@ -78,6 +81,7 @@ function withRuns(root, write, use) {
       if (!columns.has('completed_at')) db.exec('ALTER TABLE runs ADD COLUMN completed_at TEXT');
       if (!columns.has('resumed_answer')) db.exec('ALTER TABLE runs ADD COLUMN resumed_answer TEXT');
       if (!columns.has('denials')) db.exec('ALTER TABLE runs ADD COLUMN denials TEXT');
+      if (!columns.has('worktree')) db.exec('ALTER TABLE runs ADD COLUMN worktree TEXT');
       db.exec('COMMIT');
     }
     return use(db);
@@ -278,12 +282,111 @@ async function executeDraft(root, draft, agent, children, controller) {
   return 'done';
 }
 
+function stateLines(root) {
+  try { return readFileSync(join(root, 'docs/ai/STATE.yaml'), 'utf8').replace(/\r\n?/g, '\n').split('\n'); }
+  catch { return null; }
+}
+
 function activeWaiting(root, ref) {
-  let lines;
-  try { lines = readFileSync(join(root, 'docs/ai/STATE.yaml'), 'utf8').replace(/\r\n?/g, '\n').split('\n'); }
-  catch { return false; }
+  const lines = stateLines(root);
+  if (!lines) return false;
   return unquoteScalar(readScalar(lines, 'current_focus', 'ref_id') ?? '') === ref &&
     unquoteScalar(readScalar(lines, 'human_input', 'required') ?? '') === 'true';
+}
+
+const toolEnv = () => {
+  const env = { ...process.env };
+  delete env.AAI_ROLE;
+  return env;
+};
+
+function tool(cwd, executable, args, step) {
+  const run = spawnSync(executable, args, { cwd, env: toolEnv(), encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+  if (run.error || run.status !== 0) {
+    const detail = (run.stderr || run.stdout || run.error?.message || `exit ${run.status}`).trim().split('\n').at(-1);
+    throw new Error(`${step}: ${detail}`.slice(0, 300));
+  }
+  return run.stdout.trim();
+}
+
+const git = (cwd, args, step = `git ${args[0]}`) => tool(cwd, 'git', args, step);
+
+function sameDirectory(a, b) {
+  try { return realpathSync(a) === realpathSync(b); }
+  catch { return false; }
+}
+
+function gitCommonDir(root) {
+  return realpathSync(resolve(root, git(root, ['rev-parse', '--git-common-dir'])));
+}
+
+function isLinkedCheckout(root) {
+  try { return realpathSync(resolve(root, git(root, ['rev-parse', '--absolute-git-dir']))) !== gitCommonDir(root); }
+  catch { return false; }
+}
+
+// A ship run stays where it is only in a linked checkout that was already dedicated to this ref.
+function runsInPlace(root, ref) {
+  const lines = stateLines(root);
+  if (!lines || !isLinkedCheckout(root)) return false;
+  const field = (block, name) => unquoteScalar(readScalar(lines, block, name) ?? '');
+  return field('worktree', 'user_decision') === 'worktree' && field('current_focus', 'ref_id') === ref &&
+    Boolean(field('worktree', 'path')) && sameDirectory(field('worktree', 'path'), root);
+}
+
+// Mirrors SKILL_WORKTREE Setup Worktree. A half-created worktree is never removed here.
+function prepareShipWorktree(root, draft) {
+  const primary = dirname(gitCommonDir(root));
+  const path = join(dirname(primary), `${basename(primary)}-feature-${draft.ref}`);
+  const branch = `feature/${draft.ref}`;
+  const fail = detail => new Error(`${WORKTREE_ERROR_PREFIX}: ${path}: ${detail}`.slice(0, 500));
+  if (existsSync(path)) throw fail('cesta už existuje a zůstává beze změny.');
+  if (spawnSync('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: root, env: toolEnv() }).status === 0) {
+    throw fail(`větev ${branch} už existuje a zůstává beze změny.`);
+  }
+  const head = git(root, ['rev-parse', 'HEAD']);
+  const current = spawnSync('git', ['symbolic-ref', '--short', '-q', 'HEAD'], { cwd: root, env: toolEnv(), encoding: 'utf8' });
+  const base = current.status === 0 && current.stdout.trim() ? current.stdout.trim() : head;
+  const originState = unquoteScalar(readScalar(stateLines(root) ?? [], 'current_focus', 'ref_id') ?? '') === draft.ref;
+  try {
+    git(root, ['worktree', 'add', path, '-b', branch, head], 'git worktree add');
+    const target = realpathSync(path);
+    const node = (cwd, script, args, step) => tool(cwd, process.execPath, [script, ...args], step);
+    node(root, join(root, '.aai/scripts/worktree-seed.mjs'), ['--source', realpathSync(root), '--target', target], 'worktree-seed');
+    mkdirSync(dirname(join(target, draft.path)), { recursive: true });
+    copyFileSync(join(root, draft.path), join(target, draft.path));
+    mkdirSync(join(target, 'docs/ai'), { recursive: true });
+    if (existsSync(join(target, 'docs/ai/STATE.yaml'))) renameSync(join(target, 'docs/ai/STATE.yaml'), join(target, 'docs/ai/STATE.yaml.pre-worktree'));
+    const script = name => join(target, '.aai/scripts', name);
+    node(target, script('check-state.mjs'), ['--repair'], 'check-state --repair');
+    if (originState) {
+      node(root, join(root, '.aai/scripts/ride-handoff.mjs'),
+        ['out', '--ref', draft.ref, '--worktree', target, '--state', join(root, 'docs/ai/STATE.yaml'), '--base-ref', base], 'ride-handoff out');
+    } else {
+      node(target, script('state.mjs'), ['set-focus', '--type', FOCUS_TYPE[draft.type] ?? 'maintenance', '--ref', draft.ref, '--path', draft.path], 'state set-focus');
+    }
+    node(target, script('state.mjs'), ['set-worktree', '--user-decision', 'worktree', '--base-ref', base, '--branch', branch, '--path', target], 'state set-worktree');
+    node(target, script('check-state.mjs'), [], 'check-state');
+    return target;
+  } catch (error) {
+    throw error.message.startsWith(WORKTREE_ERROR_PREFIX) ? error : fail(error.message);
+  }
+}
+
+function relocateShip(root, draft, agent, children, onPark) {
+  let target;
+  try {
+    target = prepareShipWorktree(root, draft);
+    change(target, "INSERT INTO runs (ref, agent, state) VALUES (?, ?, 'assigned')", draft.ref, agent);
+    change(root, "UPDATE runs SET state = 'moved', owner = NULL, worktree = ?, session = NULL, error = NULL, completed_at = ? WHERE ref = ?",
+      target, new Date().toISOString(), draft.ref);
+    if (!claim(target, draft.ref, 'ship', run => run.state === 'assigned', agent)) throw new Error('Nový běh se nepodařilo převzít.');
+  } catch (error) {
+    change(root, "UPDATE runs SET state = 'error', owner = NULL, error = ? WHERE ref = ?",
+      (error.message.startsWith(WORKTREE_ERROR_PREFIX) ? error.message : `${WORKTREE_ERROR_PREFIX}: ${error.message}`).slice(0, 500), draft.ref);
+    return;
+  }
+  launchRun(target, lookupIntake(target, draft.ref), agent, 'ship', children, null, false, onPark);
 }
 
 function reportedChoices(text) {
@@ -374,7 +477,8 @@ export function startDraft(root, ref, children, mode = 'intake', onPark) {
   launcher(current.agent, mode);
   const allowed = run => run.state === 'assigned' || (mode === 'ship' && run.mode === 'intake' && run.state === 'done');
   if (!claim(root, ref, mode, allowed, current.agent)) return false;
-  launchRun(root, draft, current.agent, mode, children, current.session, false, onPark);
+  if (mode === 'ship' && !runsInPlace(root, ref)) relocateShip(root, draft, current.agent, children, onPark);
+  else launchRun(root, draft, current.agent, mode, children, current.session, false, onPark);
   return true;
 }
 
@@ -395,6 +499,8 @@ export function resumeDraft(root, ref, children, { answerId, onPark } = {}) {
   const allowed = run => !processAlive(run.owner) &&
     (afterDecision ? ['waiting', 'interrupted'].includes(run.state) : ['paused', 'interrupted', 'blocked', 'error'].includes(run.state));
   if (!claim(root, ref, current.mode, allowed, current.agent, answerId)) return false;
-  launchRun(root, draft, current.agent, current.mode, children, current.session, afterDecision, onPark);
+  const stays = current.mode !== 'ship' || afterDecision || runsInPlace(root, ref) || (current.session && isLinkedCheckout(root));
+  if (stays) launchRun(root, draft, current.agent, current.mode, children, current.session, afterDecision, onPark);
+  else relocateShip(root, draft, current.agent, children, onPark);
   return true;
 }

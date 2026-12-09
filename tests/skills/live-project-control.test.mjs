@@ -5,7 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, relative } from 'node:path';
+import { basename, delimiter, dirname, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -24,9 +24,16 @@ async function put(root, rel, content, options) {
   return file;
 }
 
+// Live is not a subagent: the tools it launches must not inherit the single-writer refusal.
+const cleanEnv = () => {
+  const env = { ...process.env };
+  delete env.AAI_ROLE;
+  return env;
+};
+
 function command(executable, args, cwd) {
   return execFileSync(executable, args, {
-    cwd, encoding: 'utf8', windowsHide: true, timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd, env: cleanEnv(), encoding: 'utf8', windowsHide: true, timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 
@@ -58,6 +65,10 @@ async function temporary(t, label) {
 async function initialize(checkout) {
   await cp(scriptDir, join(checkout, '.aai/scripts'), { recursive: true });
   await cp(join(source, '.aai/INTAKE_COMMON.md'), join(checkout, '.aai/INTAKE_COMMON.md'));
+  for (const rel of ['AGENTS.md', 'ORCHESTRATION.prompt.md', 'SKILL_WORKTREE.prompt.md', 'templates/STATE_TEMPLATE.yaml', 'system/AAI_PIN.md']) {
+    await mkdir(dirname(join(checkout, '.aai', rel)), { recursive: true });
+    await cp(join(source, '.aai', rel), join(checkout, '.aai', rel));
+  }
   await put(checkout, 'docs/ai/STATE.yaml', await readFile(stateTemplate, 'utf8'));
 }
 
@@ -67,8 +78,11 @@ async function fixture(t) {
   const other = join(scratch.root, 'linked checkout');
   await mkdir(checkout);
   command('git', ['init', '-q'], checkout);
+  // A downstream checkout ignores the installed layer, which worktree-seed requires before it copies it.
+  await put(checkout, '.gitignore', '.aai/\ndocs/ai/\n');
+  command('git', ['add', '.gitignore'], checkout);
   command('git', ['-c', 'user.name=AAI Fixture', '-c', 'user.email=aai@example.test',
-    '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '--no-verify', '-qm', 'Fixture'], checkout);
+    '-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-qm', 'Fixture'], checkout);
   command('git', ['worktree', 'add', '-q', '-b', 'fixture-linked', other], checkout);
   await Promise.all([initialize(checkout), initialize(other)]);
   return { ...scratch, checkout, other };
@@ -90,6 +104,12 @@ function stateItem(checkout, ref, phase, status, specPath) {
     ...(specPath ? ['--spec-path', specPath] : []));
 }
 
+// The dedicated worktree a ship run from `checkout` lands in, and its board identity.
+const dedicated = (checkout, ref) => join(dirname(checkout), `${basename(checkout)}-feature-${ref}`);
+const treeId = (view, ref) => view.worktrees.find(item => item.label === `feature/${ref}`)?.id;
+const taskIn = (view, ref, tree = treeId(view, ref)) => view.tasks.find(task => task.ref === ref && task.worktree === tree);
+const turnLog = async cwd => (await readFile(join(cwd, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+
 async function server(fixture, bin, { restrictPath = false } = {}) {
   const socket = createServer();
   await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve));
@@ -97,7 +117,7 @@ async function server(fixture, bin, { restrictPath = false } = {}) {
   await new Promise((resolve, reject) => socket.close(error => error ? reject(error) : resolve()));
   const { checkout } = fixture;
   const origin = `http://127.0.0.1:${port}`;
-  const env = { ...process.env };
+  const env = cleanEnv();
   const pathKey = Object.keys(env).find(key => key.toLowerCase() === 'path') ?? 'PATH';
   env[pathKey] = restrictPath
     ? [bin, dirname(process.execPath), dirname(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/)[0])].join(delimiter)
@@ -352,25 +372,32 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
     await request('assign', { worktree, ref, agent: 'codex' }, 202);
   }
   const start = (worktree, ref, mode) => post('/project/start', { worktree, ref, mode });
+  // A linked checkout already dedicated to its ref runs the ship in place; a primary checkout never does.
+  state(f.other, 'set-focus', '--type', 'intake_change', '--ref', 'ship-separate', '--path', issue('ship-separate'));
+  state(f.other, 'set-worktree', '--user-decision', 'worktree', '--base-ref', 'main', '--branch', 'fixture-linked', '--path', f.other);
   const duplicate = await Promise.all([start(main, 'ship-primary', 'ship'), start(main, 'ship-primary', 'ship')]);
   assert.deepEqual(duplicate.map(response => response.status).sort(), [202, 409]);
   for (const response of duplicate) await response.json();
-  const running = await waitFor(get, data => data.tasks.find(task => task.ref === 'ship-primary')?.run?.session, 'running ship');
-  const session = running.tasks.find(task => task.ref === 'ship-primary').run.session;
-  const busy = await request('start', { worktree: main, ref: 'second-local', mode: 'ship' }, 400);
-  assert.match(busy.error, /checkoutu/);
+  const running = await waitFor(get, data => taskIn(data, 'ship-primary')?.run?.session, 'running ship');
+  const shipTree = treeId(running, 'ship-primary');
+  const session = taskIn(running, 'ship-primary').run.session;
+  assert.equal(taskIn(running, 'ship-primary', main).run.state, 'moved');
+  await request('start', { worktree: main, ref: 'second-local', mode: 'ship' }, 202);
+  await waitFor(get, data => taskIn(data, 'second-local')?.run?.state === 'pull-request', 'second ship from the same primary checkout');
   await request('start', { worktree: linked, ref: 'ship-separate', mode: 'ship' }, 202);
-  await waitFor(get, data => data.tasks.find(task => task.ref === 'ship-separate')?.run?.state === 'pull-request', 'independent ship');
-  await request('pause', { worktree: main, ref: 'ship-primary' }, 202);
-  await waitFor(get, data => data.tasks.find(task => task.ref === 'ship-primary')?.run?.state === 'paused', 'paused ship');
-  await request('resume', { worktree: main, ref: 'ship-primary' }, 202);
-  const after = await waitFor(get, data => data.tasks.find(task => task.ref === 'ship-primary')?.run?.state === 'pull-request', 'resumed ship');
-  assert.equal(after.tasks.find(task => task.ref === 'ship-primary').run.session, session);
+  await waitFor(get, data => taskIn(data, 'ship-separate', linked)?.run?.state === 'pull-request', 'independent ship');
+  await request('pause', { worktree: shipTree, ref: 'ship-primary' }, 202);
+  await waitFor(get, data => taskIn(data, 'ship-primary')?.run?.state === 'paused', 'paused ship');
+  await request('resume', { worktree: shipTree, ref: 'ship-primary' }, 202);
+  const after = await waitFor(get, data => taskIn(data, 'ship-primary')?.run?.state === 'pull-request', 'resumed ship');
+  assert.equal(taskIn(after, 'ship-primary').run.session, session);
 
   await request('start', { worktree: linked, ref: created.ref, mode: 'intake' }, 202);
   await waitFor(get, data => data.tasks.find(task => task.ref === created.ref)?.run?.state === 'done', 'completed intake');
-  const turns = async cwd => (await readFile(join(cwd, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
-  const mainTurns = await turns(f.checkout);
+  const turns = turnLog;
+  await assert.rejects(readFile(join(f.checkout, 'agent-turns.jsonl')), { code: 'ENOENT' }, 'the primary checkout never hosts a ship agent');
+  const mainTurns = await turns(dedicated(f.checkout, 'ship-primary'));
+  assert.equal((await turns(dedicated(f.checkout, 'second-local'))).length, 1);
   const allOtherTurns = await turns(f.other);
   const preparationTurns = allOtherTurns.filter(turn => turn.prompt.includes('Normalize an AAI dashboard draft'));
   assert.equal(preparationTurns.length, 2);
@@ -382,7 +409,7 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
     assert.equal(first.session, resumed.session);
     assert.ok(resumed.args.includes(first.session));
   }
-  for (const [cwd, entries] of [[f.checkout, mainTurns], [f.other, otherTurns]]) {
+  for (const [cwd, entries] of [[dedicated(f.checkout, 'ship-primary'), mainTurns], [f.other, otherTurns]]) {
     for (const turn of entries) assert.equal(relative(cwd, turn.path), '');
   }
   assert.match(mainTurns[0].prompt, /\.aai\/SKILL_SHIP\.prompt\.md.*docs\/issues\/CHANGE-DRAFT-ship-primary\.md/);
@@ -391,50 +418,51 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
   assert.ok(mainTurns.every(turn => turn.args.includes('workspace-write')));
 });
 
-test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 45_000 }, async t => {
+test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 60_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installAgent(bin);
   await intake(f.checkout, 'park-early');
   await intake(f.checkout, 'ship-transient');
   const { get, post } = await server(f, bin);
-  const worktree = (await get()).tasks.find(task => task.ref === 'park-early').worktree;
-  const target = ref => ({ worktree, ref });
+  const primary = (await get()).tasks.find(task => task.ref === 'park-early').worktree;
   for (const ref of ['park-early', 'ship-transient']) {
-    assert.equal((await post('/project/assign', { ...target(ref), agent: 'codex' })).status, 202);
+    assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'codex' })).status, 202);
   }
-  const run = async ref => (await get()).tasks.find(task => task.ref === ref)?.run;
-  assert.equal((await post('/project/start', { ...target('park-early'), mode: 'ship' })).status, 202);
-  const original = await waitFor(() => run('park-early'), item => item?.state === 'starting' && item.session, 'early run session');
-  stateItem(f.checkout, 'park-early', 'planning', 'blocked');
-  state(f.checkout, 'set-human-input', '--required', 'true', '--question', 'What result should be shown?', '--reason', '[HITL-9] Park early');
-  const answer = { worktree, choice: 'Preserve the previous result' };
+  // Ship runs live in their own dedicated worktree, so every later action addresses that card.
+  const run = async (ref, tree) => taskIn(await get(), ref, tree)?.run;
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'park-early', mode: 'ship' })).status, 202);
+  const parkTree = treeId(await get(), 'park-early');
+  const parkRoot = dedicated(f.checkout, 'park-early');
+  const original = await waitFor(() => run('park-early', parkTree), item => item?.state === 'starting' && item.session, 'early run session');
+  stateItem(parkRoot, 'park-early', 'planning', 'blocked');
+  state(parkRoot, 'set-human-input', '--required', 'true', '--question', 'What result should be shown?', '--reason', '[HITL-9] Park early');
+  const answer = { worktree: parkTree, choice: 'Preserve the previous result' };
   for (const data of [answer, { ...answer, choice: 'A later reply' }]) {
     const response = await post('/project/decisions/HITL-9', data);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).recorded.answer, answer.choice);
   }
-  assert.equal((await run('park-early')).state, 'starting');
-  await put(f.checkout, 'allow-question-park', 'true');
-  const resumed = await waitFor(() => run('park-early'), item => item?.state === 'pull-request', 'same session auto-resumes');
+  assert.equal((await run('park-early', parkTree)).state, 'starting');
+  await put(parkRoot, 'allow-question-park', 'true');
+  const resumed = await waitFor(() => run('park-early', parkTree), item => item?.state === 'pull-request', 'same session auto-resumes');
   assert.equal(resumed.session, original.session);
   assert.equal((await get()).decisions.find(item => item.token === 'HITL-9'), undefined);
 
-  assert.equal((await post('/project/start', { ...target('ship-transient'), mode: 'ship' })).status, 202);
-  const failed = await waitFor(() => run('ship-transient'), item => item?.state === 'error', 'failed ship receipt');
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'ship-transient', mode: 'ship' })).status, 202);
+  const transientTree = treeId(await get(), 'ship-transient');
+  const failed = await waitFor(() => run('ship-transient', transientTree), item => item?.state === 'error', 'failed ship receipt');
   assert.ok(failed.session);
-  assert.equal((await post('/project/resume', target('ship-transient'))).status, 202);
-  const recovered = await waitFor(() => run('ship-transient'), item => item?.state === 'pull-request', 'retried ship');
+  assert.equal((await post('/project/resume', { worktree: transientTree, ref: 'ship-transient' })).status, 202);
+  const recovered = await waitFor(() => run('ship-transient', transientTree), item => item?.state === 'pull-request', 'retried ship');
   assert.equal(recovered.session, failed.session);
-  const turns = (await readFile(join(f.checkout, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
   for (const ref of ['park-early', 'ship-transient']) {
-    const sameTask = turns.filter(turn => turn.prompt.includes(ref));
+    const sameTask = await turnLog(dedicated(f.checkout, ref));
     assert.equal(sameTask.length, 2);
     assert.equal(sameTask[0].session, sameTask[1].session);
     assert.ok(sameTask[1].args.includes(sameTask[0].session));
   }
 });
-
 
 test('TEST-008: dashboard preferences honor browser defaults, persist overrides, and work without storage', async t => {
   const f = await fixture(t);
@@ -946,13 +974,12 @@ test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep me
   await Promise.all([intake(f.checkout, 'ship-allow'), intake(f.checkout, 'intake-allow')]);
   const { get, post } = await server(f, bin, { restrictPath: true });
   const worktree = (await get()).tasks.find(task => task.ref === 'ship-allow').worktree;
-  const run = async ref => (await get()).tasks.find(task => task.ref === ref)?.run;
   for (const [ref, mode, final] of [['ship-allow', 'ship', 'pull-request'], ['intake-allow', 'intake', 'done']]) {
     assert.equal((await post('/project/assign', { worktree, ref, agent: 'claude' })).status, 202);
     assert.equal((await post('/project/start', { worktree, ref, mode })).status, 202);
-    await waitFor(() => run(ref), item => item?.state === final, `${mode} run`);
+    await waitFor(async () => taskIn(await get(), ref, mode === 'ship' ? undefined : worktree)?.run, item => item?.state === final, `${mode} run`);
   }
-  const turns = (await readFile(join(f.checkout, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  const turns = [...await turnLog(f.checkout), ...await turnLog(dedicated(f.checkout, 'ship-allow'))];
   assert.ok(turns.length >= 3);
   const rules = ['Bash(node .aai/scripts/*)', 'Bash(bash .aai/scripts/*)', 'Bash(git *)', 'Bash(gh *)'];
   const head = ['-p', '--output-format', 'stream-json', '--verbose'];
@@ -982,14 +1009,13 @@ test('TEST-6441: host-denied commands are recorded, end a PR-less run blocked, a
   await Promise.all([intake(f.checkout, 'deny-ship'), intake(f.checkout, 'quiet-ship')]);
   const { get, post } = await server(f, bin, { restrictPath: true });
   const worktree = (await get()).tasks.find(task => task.ref === 'deny-ship').worktree;
-  const run = async ref => (await get()).tasks.find(task => task.ref === ref)?.run;
+  const run = async ref => taskIn(await get(), ref)?.run;
   for (const ref of ['deny-ship', 'quiet-ship']) {
     assert.equal((await post('/project/assign', { worktree, ref, agent: 'claude' })).status, 202);
     assert.equal((await post('/project/start', { worktree, ref, mode: 'ship' })).status, 202);
     await waitFor(() => run(ref), item => item?.state === 'blocked', `${ref} ends`);
   }
-  const turns = (await readFile(join(f.checkout, 'agent-turns.jsonl'), 'utf8')).trim();
-  assert.ok(turns.length > 0);
+  for (const ref of ['deny-ship', 'quiet-ship']) assert.ok((await turnLog(dedicated(f.checkout, ref))).length > 0);
   const denied = await run('deny-ship');
   assert.equal(denied.state, 'blocked');
   assert.match(denied.error, /^Hostitel agentovi odepřel příkazy/);
@@ -1034,4 +1060,115 @@ test('TEST-6448: drafts list every durable doc identity type and nothing else', 
   assert.deepEqual(local, [...refs, 'other-id'].sort());
   for (const control of ['spec-control', 'proposed-control', 'other-id']) assert.ok(!refs.includes(control));
   assert.ok(!local.includes('spec-control') && !local.includes('proposed-control'));
+});
+
+function porcelain(checkout) {
+  return [command('git', ['status', '--porcelain', '--untracked-files=all'], checkout), command('git', ['rev-parse', 'HEAD'], checkout)];
+}
+
+function check(root) {
+  return execFileSync(process.execPath, [join(root, '.aai/scripts/check-state.mjs')], { cwd: root, env: cleanEnv(), encoding: 'utf8' });
+}
+
+test('TEST-6442: a primary-checkout ship runs in its own linked worktree and leaves the primary untouched', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await installAgent(bin);
+  await Promise.all([intake(f.checkout, 'ride-one'), intake(f.checkout, 'ride-two'), intake(f.checkout, 'ship-primary-hold')]);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === 'ride-one').worktree;
+  for (const [ref, agent] of [['ride-one', 'claude'], ['ride-two', 'claude'], ['ship-primary-hold', 'codex']]) {
+    assert.equal((await post('/project/assign', { worktree: primary, ref, agent })).status, 202);
+  }
+  const before = porcelain(f.checkout);
+  assert.match(before[0], /docs\/issues\/CHANGE-DRAFT-ride-one\.md/);
+  const draft = await readFile(join(f.checkout, issue('ride-one')));
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'ride-one', mode: 'ship' })).status, 202);
+  const wt = dedicated(f.checkout, 'ride-one');
+  const view = await waitFor(get, data => taskIn(data, 'ride-one')?.run?.state === 'pull-request', 'worktree run reaches a pull request');
+  const turns = await turnLog(wt);
+  assert.ok(turns.length > 0, 'the stub agent ran');
+  assert.equal(await realpath(turns[0].path), wt);
+  await assert.rejects(readFile(join(f.checkout, 'agent-turns.jsonl')), { code: 'ENOENT' });
+  assert.deepEqual(await readFile(join(wt, issue('ride-one'))), draft);
+  assert.equal(command('git', ['branch', '--show-current'], wt).trim(), 'feature/ride-one');
+  assert.equal(command('git', ['rev-parse', 'HEAD'], wt).trim(), before[1].trim());
+  check(wt);
+  const stateText = await readFile(join(wt, 'docs/ai/STATE.yaml'), 'utf8');
+  assert.match(stateText, /user_decision: worktree/);
+  assert.match(stateText, /ref_id: ride-one/);
+  assert.ok(stateText.includes(`path: ${wt}`) || stateText.includes(`path: "${wt}"`));
+  assert.match(stateText, /branch: feature\/ride-one/);
+  const origin = taskIn(view, 'ride-one', primary).run;
+  assert.equal(origin.state, 'moved');
+  assert.equal(origin.worktree, wt);
+  assert.deepEqual(porcelain(f.checkout), before, 'the primary status and HEAD are byte-identical');
+  // Second ship from the same primary is accepted into its own second worktree.
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'ride-two', mode: 'ship' })).status, 202);
+  const second = await waitFor(get, data => taskIn(data, 'ride-two')?.run?.state === 'pull-request', 'second worktree run');
+  assert.notEqual(treeId(second, 'ride-two'), treeId(second, 'ride-one'));
+  assert.ok((await turnLog(dedicated(f.checkout, 'ride-two'))).length > 0);
+  assert.deepEqual(porcelain(f.checkout), before);
+  // Pause and resume on the worktree card keep the same session.
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'ship-primary-hold', mode: 'ship' })).status, 202);
+  const holdTree = treeId(await get(), 'ship-primary-hold');
+  const running = await waitFor(get, data => taskIn(data, 'ship-primary-hold')?.run?.session, 'held run has a session');
+  const session = taskIn(running, 'ship-primary-hold').run.session;
+  assert.equal((await post('/project/pause', { worktree: holdTree, ref: 'ship-primary-hold' })).status, 202);
+  await waitFor(get, data => taskIn(data, 'ship-primary-hold')?.run?.state === 'paused', 'paused');
+  assert.equal((await post('/project/resume', { worktree: holdTree, ref: 'ship-primary-hold' })).status, 202);
+  const resumed = await waitFor(get, data => taskIn(data, 'ship-primary-hold')?.run?.state === 'pull-request', 'resumed');
+  assert.equal(taskIn(resumed, 'ship-primary-hold').run.session, session);
+  assert.deepEqual(porcelain(f.checkout), before);
+});
+
+test('TEST-6443: a path or branch collision starts no agent and changes nothing', { timeout: 60_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await Promise.all([intake(f.checkout, 'path-clash'), intake(f.checkout, 'branch-clash')]);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === 'path-clash').worktree;
+  for (const ref of ['path-clash', 'branch-clash']) assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  const occupied = dedicated(f.checkout, 'path-clash');
+  await put(occupied, 'keep.txt', 'untouched');
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'path-clash', mode: 'ship' })).status, 202);
+  const failed = await waitFor(get, data => taskIn(data, 'path-clash', primary)?.run?.state === 'error', 'path collision ends in error');
+  const error = taskIn(failed, 'path-clash', primary).run.error;
+  assert.ok(error.includes(occupied), error);
+  assert.deepEqual(await readFile(join(occupied, 'keep.txt'), 'utf8'), 'untouched');
+  assert.deepEqual((await Promise.all([readFile(join(f.checkout, 'agent-turns.jsonl')).catch(e => e.code), readFile(join(occupied, 'agent-turns.jsonl')).catch(e => e.code)])), ['ENOENT', 'ENOENT']);
+  assert.equal(command('git', ['branch', '--list', 'feature/path-clash'], f.checkout).trim(), '');
+
+  command('git', ['branch', 'feature/branch-clash'], f.checkout);
+  const tip = command('git', ['rev-parse', 'feature/branch-clash'], f.checkout);
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'branch-clash', mode: 'ship' })).status, 202);
+  const clashed = await waitFor(get, data => taskIn(data, 'branch-clash', primary)?.run?.state === 'error', 'branch collision ends in error');
+  assert.ok(taskIn(clashed, 'branch-clash', primary).run.error.includes(dedicated(f.checkout, 'branch-clash')));
+  assert.equal(command('git', ['rev-parse', 'feature/branch-clash'], f.checkout), tip);
+  await assert.rejects(readFile(join(dedicated(f.checkout, 'branch-clash'), 'agent-turns.jsonl')), { code: 'ENOENT' });
+  await assert.rejects(readFile(join(f.checkout, 'agent-turns.jsonl')), { code: 'ENOENT' });
+});
+
+test('TEST-6444: a ride already in the origin STATE is handed to the worktree instead of a fresh focus', { timeout: 60_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await intake(f.checkout, 'mid-ride');
+  stateItem(f.checkout, 'mid-ride', 'planning', 'in_progress');
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === 'mid-ride').worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref: 'mid-ride', agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref: 'mid-ride', mode: 'ship' })).status, 202);
+  const wt = dedicated(f.checkout, 'mid-ride');
+  await waitFor(get, data => taskIn(data, 'mid-ride')?.run?.state === 'pull-request', 'handed-over ride runs');
+  assert.ok((await turnLog(wt)).length > 0);
+  const text = await readFile(join(wt, 'docs/ai/STATE.yaml'), 'utf8');
+  assert.match(text, /current_focus:[\s\S]*?ref_id: mid-ride/);
+  assert.match(text, /active_work_items:\s*\n\s+- ref_id: mid-ride[\s\S]*?phase: planning/);
+  assert.match(text, /user_decision: worktree/);
+  check(wt);
+  const originText = await readFile(join(f.checkout, 'docs/ai/STATE.yaml'), 'utf8');
+  assert.doesNotMatch(originText, /ref_id: mid-ride/, 'the origin STATE no longer carries the ride');
 });
