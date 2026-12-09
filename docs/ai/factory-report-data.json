@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-09T15:35:04.879Z",
+  "generatedAt": "2026-12-09T16:31:59.201Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 292,
-    "delivered": 782,
+    "rides": 293,
+    "delivered": 784,
     "active_weeks": 24,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (782 closes vs 292 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 782,
-    "delivered_per_week_avg": 32.6,
+    "note": "\"delivered\" counts every work_item_closed event (784 closes vs 293 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 784,
+    "delivered_per_week_avg": 32.7,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -38,7 +38,7 @@
       "2026-W47": 32,
       "2026-W48": 24,
       "2026-W49": 52,
-      "2026-W50": 8
+      "2026-W50": 10
     },
     "delivered_groups": [
       {
@@ -813,7 +813,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 54,
+        "count": 56,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -868,7 +868,9 @@
           "aai-authored-commits-no-notes",
           "spec-aai-authored-commits-no-notes",
           "release-promote-target",
-          "spec-release-promote-target"
+          "spec-release-promote-target",
+          "nested-ride-stalls-on-background-child",
+          "spec-nested-ride-stalls-on-background-child"
         ]
       }
     ],
@@ -4001,24 +4003,32 @@
         {
           "ref": "spec-release-promote-target",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "nested-ride-stalls-on-background-child",
+          "lead_time_seconds": 8883
+        },
+        {
+          "ref": "spec-nested-ride-stalls-on-background-child",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8423,
-      "mean_seconds": 70386.6,
-      "measured": 285,
-      "unmeasurable": 497
+      "median_seconds": 8431,
+      "mean_seconds": 70171.5,
+      "measured": 286,
+      "unmeasurable": 498
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 4740,
-      "mean": 11266,
-      "measured": 290
+      "median": 4777,
+      "mean": 11256.6,
+      "measured": 291
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 622332,
+        "duration_seconds": 626474,
         "tokens": 63814842
       },
       {
@@ -4028,22 +4038,22 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 320188,
-        "tokens": 33699416
+        "duration_seconds": 320388,
+        "tokens": 33818806
       },
       {
         "role": "Remediation",
-        "duration_seconds": 611757,
+        "duration_seconds": 611790,
         "tokens": 27779237
       },
       {
         "role": "Validation",
-        "duration_seconds": 1178602,
-        "tokens": 125388266
+        "duration_seconds": 1182639,
+        "tokens": 125615724
       },
       {
         "role": "Planning",
-        "duration_seconds": 252707,
+        "duration_seconds": 252822,
         "tokens": 20693600
       },
       {
@@ -5512,6 +5522,11 @@
         "ref": "aai-authored-commits-no-notes",
         "busy_seconds": 66478,
         "remediation_runs": 0
+      },
+      {
+        "ref": "nested-ride-stalls-on-background-child",
+        "busy_seconds": 8527,
+        "remediation_runs": 1
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -5521,11 +5536,11 @@
     "usd": null,
     "usd_note": "no USD figure is derivable — tokens_in/out are null across the ledger and the usage marker is an undecomposed total with no in/out split to price",
     "tokens_per_ride": {
-      "median": 647551,
-      "mean": 1824279.1,
-      "measured": 156
+      "median": 647363,
+      "mean": 1814868.7,
+      "measured": 157
     },
-    "tokens_total": 284587533,
+    "tokens_total": 284934381,
     "by_role": [
       {
         "role": "TDD Implementation",
@@ -5537,7 +5552,7 @@
       },
       {
         "role": "Code Review",
-        "tokens": 33699416
+        "tokens": 33818806
       },
       {
         "role": "Remediation",
@@ -5545,7 +5560,7 @@
       },
       {
         "role": "Validation",
-        "tokens": 125388266
+        "tokens": 125615724
       },
       {
         "role": "Planning",
@@ -5557,8 +5572,8 @@
       }
     ],
     "capture_coverage": {
-      "runs_with_marker": 936,
-      "total_runs": 2120,
+      "runs_with_marker": 939,
+      "total_runs": 2126,
       "pct": 44,
       "by_week": [
         {
@@ -5701,9 +5716,9 @@
         },
         {
           "week": "2026-W50",
-          "runs_with_marker": 4,
-          "total_runs": 13,
-          "pct": 31
+          "runs_with_marker": 7,
+          "total_runs": 19,
+          "pct": 37
         }
       ]
     },
@@ -5711,10 +5726,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 313,
+          "runs_total": 314,
           "runs_marked": 170,
           "runs_sentinel": 11,
-          "runs_unmarked": 132,
+          "runs_unmarked": 133,
           "tokens_total": 63814842,
           "median_tokens_per_run": 208060,
           "share_pct": 22
@@ -5731,40 +5746,40 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 419,
-          "runs_marked": 202,
+          "runs_total": 420,
+          "runs_marked": 203,
           "runs_sentinel": 35,
           "runs_unmarked": 182,
-          "tokens_total": 33699416,
-          "median_tokens_per_run": 133393,
+          "tokens_total": 33818806,
+          "median_tokens_per_run": 132952,
           "share_pct": 12
         },
         {
           "role": "Remediation",
-          "runs_total": 393,
+          "runs_total": 394,
           "runs_marked": 146,
           "runs_sentinel": 61,
-          "runs_unmarked": 186,
+          "runs_unmarked": 187,
           "tokens_total": 27779237,
           "median_tokens_per_run": 148426,
           "share_pct": 10
         },
         {
           "role": "Validation",
-          "runs_total": 613,
-          "runs_marked": 282,
+          "runs_total": 615,
+          "runs_marked": 284,
           "runs_sentinel": 65,
           "runs_unmarked": 266,
-          "tokens_total": 125388266,
-          "median_tokens_per_run": 153405,
+          "tokens_total": 125615724,
+          "median_tokens_per_run": 152966,
           "share_pct": 44
         },
         {
           "role": "Planning",
-          "runs_total": 232,
+          "runs_total": 233,
           "runs_marked": 105,
           "runs_sentinel": 23,
-          "runs_unmarked": 104,
+          "runs_unmarked": 105,
           "tokens_total": 20693600,
           "median_tokens_per_run": 160981,
           "share_pct": 7
@@ -6716,8 +6731,8 @@
             },
             {
               "role": "Code Review",
-              "runs_marked": 1,
-              "median_tokens": 112222
+              "runs_marked": 2,
+              "median_tokens": 115806
             },
             {
               "role": "Remediation",
@@ -6726,8 +6741,8 @@
             },
             {
               "role": "Validation",
-              "runs_marked": 1,
-              "median_tokens": 128322
+              "runs_marked": 3,
+              "median_tokens": 120641
             },
             {
               "role": "Planning",
@@ -6747,13 +6762,13 @@
   "quality": {
     "first_pass_clean": {
       "clean": 128,
-      "flagged": 266,
+      "flagged": 267,
       "rate_pct": 48
     },
     "na_reliability": 26,
     "remediation_distribution": {
       "0": 131,
-      "1": 36,
+      "1": 37,
       "2": 36,
       "3": 32,
       "4": 15,
@@ -6768,7 +6783,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 235,
+      "PASS": 236,
       "null": 57
     },
     "review_events": 27,
@@ -6783,7 +6798,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 113,
+    "field_derived": 114,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -8247,6 +8262,11 @@
         "ref": "aai-authored-commits-no-notes",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "nested-ride-stalls-on-background-child",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -8438,16 +8458,16 @@
     },
     {
       "week": "2026-W50",
-      "delivered": 8,
-      "median_lead_time_seconds": 31190,
-      "busy_seconds": 76303,
-      "tokens": 482029,
-      "first_pass_rate": 50
+      "delivered": 10,
+      "median_lead_time_seconds": 10035,
+      "busy_seconds": 84830,
+      "tokens": 828877,
+      "first_pass_rate": 33
     }
   ],
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 376,
+    "open_count": 378,
     "oldest_age_days": 87,
     "items": [
       {
@@ -9078,7 +9098,7 @@
         "id": "fu-hooks-merge-group-level-keys",
         "ref": "sync-deletes-target-only-hooks",
         "severity": "P2",
-        "age_days": 69,
+        "age_days": 70,
         "what": "the hooks merge proves the group's matcher but not the group's other keys, so a user-added group-level key is lost when a source change moves the hook to a different matcher group",
         "status": "open"
       },
@@ -9454,7 +9474,7 @@
         "id": "fu-merge-ledger-reset-window",
         "ref": "merge-cleanup-ride-leftovers",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "a crash between the ride-ledger reset and its reset record makes a later identical ride tail count as moved (kept only in the archive)",
         "status": "open"
       },
@@ -9462,7 +9482,7 @@
         "id": "fu-merge-skip-worktree-hidden-edit",
         "ref": "merge-cleanup-ride-leftovers",
         "severity": "P2",
-        "age_days": 58,
+        "age_days": 59,
         "what": "a ride worktree edit hidden with update-index --skip-worktree is removed without a worktree_dirty refusal",
         "status": "open"
       },
@@ -9638,7 +9658,7 @@
         "id": "fu-release-nested-merge-test",
         "ref": "docs/specs/SPEC-0233-spec-release-command-finish.md",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "No TEST-050 arm covers a numbered merge nested inside a numbered merge range (the !merge half of the covered-skip guard in release-finish.mjs audit); validation r13 mutant mC survives",
         "status": "open"
       },
@@ -9646,7 +9666,7 @@
         "id": "fu-release-pr-lookup-failure-cause",
         "ref": "docs/specs/SPEC-0233-spec-release-command-finish.md",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "When the gh api commits/{sha}/pulls lookup fails (rate limit, network, bad JSON) release-finish reports missing-notes instead of a lookup failure",
         "status": "open"
       },
@@ -9654,7 +9674,7 @@
         "id": "fu-release-issue-ref-as-pr",
         "ref": "docs/specs/SPEC-0233-spec-release-command-finish.md",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "A branch commit inside a merge-commit PR whose subject ends with an issue reference like (#7) is audited as PR #7",
         "status": "open"
       },
@@ -10390,7 +10410,7 @@
         "id": "fu-release-azure-remote-finish",
         "ref": "release-publish-on-node",
         "severity": "P3",
-        "age_days": 30,
+        "age_days": 31,
         "what": "an Azure DevOps release group for the platform adapter so the remote release finish runs there",
         "status": "open"
       },
@@ -10406,7 +10426,7 @@
         "id": "fu-hook-gate-empty-target-nogh",
         "ref": "hook-gate-on-node",
         "severity": "P3",
-        "age_days": 29,
+        "age_days": 30,
         "what": "operator-marker merge with no PR target and gh absent is still allowed without a sweep check",
         "status": "open"
       },
@@ -11334,7 +11354,7 @@
         "id": "fu-azure-docnum-release-orphan",
         "ref": "azure-rejects-doc-number-reservation-push",
         "severity": "P3",
-        "age_days": 12,
+        "age_days": 13,
         "what": "a non-collision failure on member k whose release of earlier claims also fails leaves the family's own ref, so --reserve later exits 4; let --reserve recognise its own orphan or renumber",
         "status": "open"
       },
@@ -11419,11 +11439,19 @@
         "status": "open"
       },
       {
-        "id": "fu-amend-spec-release-promote-target",
-        "ref": "release-promote-target",
+        "id": "fu-nested-wait-in-subagent-contract",
+        "ref": "nested-ride-stalls-on-background-child",
         "severity": "P2",
         "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-release-promote-target: restamp of an UNVERIFIED cause: this frozen spec’s content drifted from its anchor in a shape the allocator’s DRAFT-to-numbered rewrite does not explain",
+        "what": "SUBAGENT_CONTRACT.md and VALIDATION.prompt.md carry no pointer to SUBAGENT_PROTOCOL.md Nested dispatch, so a dispatched role that runs its own sweep never reads the foreground-wait rule",
+        "status": "open"
+      },
+      {
+        "id": "fu-diet-ledger-pins-not-suite-mapped",
+        "ref": "nested-ride-stalls-on-background-child",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "suites that re-measure prompt-diet ledger entries (merge-cleanup TEST-2923, retired-loop-runner TEST-3410) are not selected by select-suites for a prompt or ledger diff",
         "status": "open"
       },
       {
@@ -11448,6 +11476,14 @@
         "severity": "P3",
         "age_days": 0,
         "what": "no committed tests for: promotion-identity refusal (no user.name/email), GitHub promote(false) without release.yml (release-finish.mjs:866), dry-run verify-only submodule without local objects (release-promotion.mjs:285)",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-nested-ride-stalls-on-ba-43d8e9",
+        "ref": "nested-ride-stalls-on-background-child",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-nested-ride-stalls-on-background-child: Spec-AC-05 and TEST-5473 accept the changelog heading under [unreleased] or its dated release section",
         "status": "open"
       },
       {
@@ -15207,6 +15243,40 @@
         "runs_marked": 4,
         "tokens_total": 851257,
         "remediation_runs": 2,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
+        "ref": "nested-ride-stalls-on-background-child",
+        "date_utc": "2026-12-09",
+        "runs_total": 6,
+        "elapsed_wall_seconds": 8691,
+        "agent_seconds": 8527,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 1
+          },
+          {
+            "role": "Remediation",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 2
+          },
+          {
+            "role": "Planning",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 3,
+        "tokens_total": 346848,
+        "remediation_runs": 1,
         "remediation_tokens": null,
         "remediation_share_pct": null
       },

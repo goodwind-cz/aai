@@ -349,7 +349,8 @@ For each tick (1..max_ticks):
      - Capture role_started_utc immediately before invocation from system clock.
      - System prompt / instructions: contents of the dispatched ai/<ROLE>.prompt.md
      - Context: dispatch block (scope, inputs, stop condition), current STATE.yaml
-     - Preferred: spawn a role subagent.
+     - Preferred: spawn a role subagent (in the foreground when this loop itself runs
+       as a dispatched agent: SUBAGENT_PROTOCOL.md "Nested dispatch").
      - Fallback: execute the dispatched prompt directly in this session.
      - VALIDATOR INDEPENDENCE (hard rule for the Validation role): the judge must
        NOT run in the context that produced the implementation — self-evaluation

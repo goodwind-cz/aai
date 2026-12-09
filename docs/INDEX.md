@@ -80,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (777)
+## Done (779)
 
 | ID | Type | Path |
 |---|---|---|
@@ -490,6 +490,7 @@ _None._
 | ISSUE-0139 | issues | docs/issues/ISSUE-0139-detached-proof-uninitialized-gitlink.md |
 | ISSUE-0140 | issues | docs/issues/ISSUE-0140-aai-authored-commits-no-notes.md |
 | ISSUE-0141 | issues | docs/issues/ISSUE-0141-azure-release-merge-subject.md |
+| ISSUE-0142 | issues | docs/issues/ISSUE-0142-nested-ride-stalls-on-background-child.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -857,6 +858,7 @@ _None._
 | SPEC-0349 | specs | docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md |
 | SPEC-0350 | specs | docs/specs/SPEC-0350-spec-aai-authored-commits-no-notes.md |
 | SPEC-0351 | specs | docs/specs/SPEC-0351-spec-azure-release-merge-subject.md |
+| SPEC-0352 | specs | docs/specs/SPEC-0352-spec-nested-ride-stalls-on-background-child.md |
 | SPEC-0353 | specs | docs/specs/SPEC-0353-spec-release-promote-target.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
