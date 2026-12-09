@@ -312,7 +312,7 @@ test_3473_downstream_install() {
   printf '# target\n' > "$tgt/README.md"
   git -C "$tgt" add -A; git -C "$tgt" commit -q -m init
   bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$tgt" --profile core >/dev/null 2>&1 || log_fail "TEST-3473: aai-sync.sh --profile core failed"
-  for f in release-cut.mjs aai-release.sh aai-release.ps1 lib/release-rollup.mjs release-finish.mjs release-notes-gate.mjs lib/release-submodule-pins.mjs; do
+  for f in release-cut.mjs aai-release.sh aai-release.ps1 lib/release-rollup.mjs release-finish.mjs release-notes-gate.mjs lib/release-submodule-pins.mjs lib/release-promotion.mjs; do
     [[ -f "$tgt/.aai/scripts/$f" ]] || log_fail "TEST-3473: the core install lacks .aai/scripts/$f"
   done
   printf '%s\n' '# Changelog' '' '## [unreleased] — feat: target thing' '' 'Body.' '' > "$tgt/CHANGELOG.md"
@@ -758,7 +758,7 @@ test_3531_downstream_install() {
   printf '# target\n' > "$tgt/README.md"
   git -C "$tgt" add -A; git -C "$tgt" commit -q -m init
   bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$tgt" --profile core >/dev/null 2>&1 || log_fail "TEST-3531: aai-sync.sh --profile core failed"
-  for f in aai-release.mjs release-cut.mjs aai-release.sh aai-release.ps1 lib/platform-adapter.mjs pr-platform.mjs release-finish.mjs lib/release-submodule-pins.mjs; do
+  for f in aai-release.mjs release-cut.mjs aai-release.sh aai-release.ps1 lib/platform-adapter.mjs pr-platform.mjs release-finish.mjs lib/release-submodule-pins.mjs lib/release-promotion.mjs; do
     [[ -f "$tgt/.aai/scripts/$f" ]] || log_fail "TEST-3531: the core install lacks .aai/scripts/$f"
   done
   printf '%s\n' '# Changelog' '' '## [unreleased] — feat: target thing' '' 'Body.' '' > "$tgt/CHANGELOG.md"
@@ -920,6 +920,23 @@ test_3527_drift_coverage() {
   log_pass "TEST-3527: every D-DRIFT id begins exactly one test name and no name begins with a missing id"
 }
 
+# TEST-6457 (spec-release-promote-target Spec-AC-08): the promotion setting is documented, classified and needs no launcher change.
+test_6457_promotion_docs() {
+  local g=/usr/bin/grep product="$PROJECT_ROOT/docs/product/release-command-finish.md" key cause
+  [[ -x "$g" ]] || g=grep
+  for key in 'promote:' 'promote_target:' 'promote_source:' 'promote_submodules:' 'docs/ai/release-config.yaml' 'nothing to promote'; do
+    "$g" -qF -- "$key" "$product" || log_fail "TEST-6457: the product doc lacks $key"
+  done
+  for cause in promotion-config promotion-target-missing promotion-conflict promotion-pin-off-source promotion-pin-unreachable promotion-push; do
+    "$g" -qF -- "$cause" "$product" || log_fail "TEST-6457: the product doc lacks the refusal $cause"
+  done
+  "$g" -qF 'docs/ai/release-config.yaml' "$PROJECT_ROOT/.aai/SKILL_RELEASE.prompt.md" || log_fail "TEST-6457: SKILL_RELEASE does not point at docs/ai/release-config.yaml"
+  "$g" -qx -- '## \[unreleased\] — feat: promote a release to a configurable target branch' "$PROJECT_ROOT/CHANGELOG.md" || log_fail "TEST-6457: CHANGELOG lacks its own unreleased heading"
+  "$g" -qxF -- '  - .aai/scripts/lib/release-promotion.mjs' "$PROJECT_ROOT/.aai/system/PROFILES.yaml" || log_fail "TEST-6457: PROFILES does not classify lib/release-promotion.mjs"
+  ! "$g" -qi 'promot' "$PROJECT_ROOT/.aai/scripts/aai-release.sh" "$PROJECT_ROOT/.aai/scripts/aai-release.ps1" || log_fail "TEST-6457: a launcher grew a promotion flag (the setting is config-only)"
+  log_pass "TEST-6457: promotion keys, refusals and pointers are documented; launchers unchanged"
+}
+
 main() {
   echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3462..3478)"
   check_deps
@@ -956,6 +973,7 @@ main() {
   test_3532_callers
   test_3533_wiring
   test_3534_rfc_and_skill
+  test_6457_promotion_docs
   test_3535_line_budget
   test_3536_early_close
   test_3537_group_signal

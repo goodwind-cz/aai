@@ -66,16 +66,16 @@ merge history or publication-prevention guarantee is promised for that race.
 - Azure Repos enforces branch policies and binds squash completion to the
   pushed head. Verify recursive submodule pins from their remotes before
   publishing and verifying an annotated tag on the merge SHA.
-- Delete the remote branch using an
+- Delete the remote branch with an
   expected-head lease and refuse dependent PRs or changed branches. Safely
   fast-forward an available registered base checkout. Preserve unrelated
   dirty/detached/feature caller bytes; never stash/reset/overwrite or prune.
 - `--no-remote` makes a local cut. Report when there is no registered base.
   Failed publication can leave a merged PR or tag. Resume the same version.
 
-Azure release confirmation needs Git access and an authenticated Azure CLI with the
-`azure-devops` extension. Pending policies leave the PR open for resume.
-The tag carries the rolled notes. A missing pin leaves the merged PR intact.
+Azure confirm needs Git access and authenticated Azure CLI (`azure-devops`).
+Pending policies leave the PR open; a missing pin leaves the merged PR intact.
+Opt-in `docs/ai/release-config.yaml` promotes the release to a target branch.
 
 ## Exit codes
 - exit 1 = bad arguments

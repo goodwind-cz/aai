@@ -1058,6 +1058,13 @@ exec "${process.execPath}" "\${0%/*}/az.mjs" "$@"
   fs.writeFileSync(path.join(bin, 'git.mjs'), `import { spawnSync } from 'node:child_process';
 const args = process.argv.slice(2);
 const transport = args.some(a => ['fetch', 'ls-remote', 'push'].includes(a));
+// Promotion cases (TEST-6455): log every push argv; move a remote ref once, just before a push that names it.
+if (args.includes('push') && process.env.AAI_TEST_PUSH_LOG) (await import('node:fs')).appendFileSync(process.env.AAI_TEST_PUSH_LOG, JSON.stringify(args) + '\\n');
+if (args.includes('push') && process.env.AAI_TEST_MOVE_BEFORE_PUSH) {
+  const fs = await import('node:fs');
+  const move = JSON.parse(process.env.AAI_TEST_MOVE_BEFORE_PUSH);
+  if (!fs.existsSync(move.marker) && args.some(a => a.endsWith(':' + move.ref))) { fs.writeFileSync(move.marker, '1'); spawnSync(${JSON.stringify(realGit)}, ['update-ref', move.ref, move.to], { cwd: move.bare }); }
+}
 const config = transport ? ['-c', ${JSON.stringify(`url.file://${server}/.insteadOf=${AZ_ORG}/proj/_git/`)}, '-c', 'protocol.file.allow=always'] : [];
 const result = spawnSync(${JSON.stringify(realGit)}, [...config, ...args], { stdio: 'inherit' });
 process.exit(result.status ?? 1);
@@ -1086,7 +1093,7 @@ exec "${process.execPath}" "\${0%/*}/git.mjs" "$@"
   const state = () => JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   const refs = () => git(bare, 'show-ref', '--head', '--dereference');
   const assertNoTag = () => assert.ok(!refs().includes(AZ_TAG), refs());
-  return { dir, server, bare, log, invoke, publishBase, state, refs, assertNoTag };
+  return { dir, server, bare, bin, log, invoke, publishBase, state, refs, assertNoTag };
 }
 
 function moduleCommit(f, name, { publish = true } = {}) {
@@ -1546,4 +1553,269 @@ test('TEST-5416 --since and -Since parse in every launcher spelling, refuse a mi
   const none = mk();
   await run(['--launcher', 'sh', '--version', 'v9', '--confirm'], none.deps);
   assert.ok(!none.log.finish[0].includes('--since'), 'no baseline flag without --since');
+});
+
+// ---- TEST-6450..6458: release promotion to a configurable target branch (docs/specs/SPEC-DRAFT-spec-release-promote-target.md) ----
+// The Azure fixture releases into main; promotion targets a second branch on the same scratch bare remotes.
+const PROMO_CONFIG = (lines) => lines.join('\n') + '\n';
+function promotionFixture({ config = ['promote: on', 'promote_target: master'], module = false, plain = false, target = 'ff' } = {}) {
+  const f = makeAzureFixture();
+  let sub = null;
+  if (module) {
+    sub = moduleCommit(f, 'module');
+    const old = sub.pin;
+    fs.writeFileSync(path.join(sub.repo, 'NEXT.md'), 'next\n');
+    commitAll(sub.repo, 'feat: next');
+    git(sub.repo, 'push', '-q', sub.bare, 'main');
+    sub.pin = git(sub.repo, 'rev-parse', 'HEAD').trim();
+    git(sub.bare, 'update-ref', 'refs/heads/master', old);
+    addPin(f.dir, 'vendor/module', '../module', sub.pin);
+  }
+  if (plain) {
+    const p = moduleCommit(f, 'plain');
+    addPin(f.dir, 'vendor/plain', '../plain', p.pin);
+  }
+  f.publishBase();
+  const base = git(f.bare, 'rev-parse', 'refs/heads/main').trim();
+  if (target !== 'absent') git(f.bare, 'update-ref', 'refs/heads/master', base);
+  if (target === 'merge' || target === 'conflict') {
+    const side = path.join(scratch('side'), 'side');
+    git(f.server, 'clone', '-q', '-b', 'master', f.bare, side);
+    git(side, 'config', 'user.email', 'fixture@example.invalid'); git(side, 'config', 'user.name', 'fixture');
+    if (target === 'merge') fs.writeFileSync(path.join(side, 'HOTFIX.md'), 'hotfix on master\n');
+    else fs.writeFileSync(path.join(side, 'CHANGELOG.md'), '# Changelog\n\nmaster-only rewrite\n');
+    commitAll(side, 'fix: master only');
+    git(side, 'push', '-q', 'origin', 'master');
+  }
+  if (config) {
+    fs.mkdirSync(path.join(f.dir, 'docs/ai'), { recursive: true });
+    fs.writeFileSync(path.join(f.dir, 'docs/ai/release-config.yaml'), PROMO_CONFIG(config));
+  }
+  return { ...f, sub };
+}
+const promoRef = (bare, ref = 'refs/heads/master') => spawnSync('git', ['rev-parse', '-q', '--verify', ref], { cwd: bare, encoding: 'utf8' }).stdout.trim();
+const azureMerge = (f) => f.state().pr.lastMergeCommit.commitId;
+
+test('TEST-6450 promotion absent or off leaves the dry-run and the Azure finish unchanged', () => {
+  for (const config of [null, ['promote: off', 'promote_target: master']]) {
+    const plainRun = makeAzureFixture();
+    plainRun.publishBase();
+    git(plainRun.bare, 'update-ref', 'refs/heads/master', git(plainRun.bare, 'rev-parse', 'refs/heads/main').trim());
+    const baseline = plainRun.invoke(['--dry-run']);
+    const f = promotionFixture({ config });
+    const before = promoRef(f.bare);
+    const preview = f.invoke(['--dry-run']);
+    assert.equal(preview.status, 0, finishText(preview));
+    assert.equal(preview.stdout.replaceAll(f.dir, '<dir>'), baseline.stdout.replaceAll(plainRun.dir, '<dir>'), 'dry-run byte-identical');
+    assert.doesNotMatch(preview.stdout, /romotion/);
+    const result = f.invoke();
+    assert.equal(result.status, 0, finishText(result));
+    assert.doesNotMatch(finishText(result), /romot/);
+    assert.equal(promoRef(f.bare), before, 'the target branch is never touched');
+    assertAzureTag(f);
+  }
+});
+
+test('TEST-6451 promotion config: defaults, any branch name, and named refusals before any write', () => {
+  const cases = [
+    [['promote: on', 'promote_target: master', 'colour: blue'], /promotion-config.*unknown key "colour"/],
+    [['promote: yes'], /promotion-config.*promote/],
+    [['promote: on', 'promote_target: bad..name'], /promotion-config.*bad\.\.name/],
+    [['promote: on', 'promote_target: master', 'promote_source: develop'], /promotion-config.*develop.*release base main/],
+    [['promote: on', 'promote_target: master', 'promote: on'], /promotion-config.*repeated key "promote"/],
+  ];
+  for (const [config, cause] of cases) {
+    const f = promotionFixture({ config });
+    const refs = f.refs();
+    const preview = f.invoke(['--dry-run']);
+    assert.equal(preview.status, 0, finishText(preview));
+    assert.match(preview.stdout, /- Promotion: BLOCKED \(promotion-config/);
+    const result = f.invoke();
+    assert.equal(result.status, 20, finishText(result));
+    assert.match(result.stderr, cause);
+    assert.equal(f.refs(), refs, 'no ref written');
+    assert.deepEqual(creations(f), []);
+    assert.equal(fs.existsSync(path.join(f.dir, '.git/aai/releases')), false, 'no journal');
+  }
+  const missing = promotionFixture({ target: 'absent' });
+  const refs = missing.refs();
+  const refused = missing.invoke();
+  assert.equal(refused.status, 20, finishText(refused));
+  assert.match(refused.stderr, /REFUSED: promotion-target-missing — .*master/);
+  assert.equal(missing.refs(), refs);
+  assert.equal(fs.existsSync(path.join(missing.dir, '.git/aai/releases')), false);
+  // Defaults: promote on alone targets main; with main as the release base that is the no-op (TEST-6458).
+  const defaults = promotionFixture({ config: ['promote: on'] });
+  const dry = defaults.invoke(['--dry-run']);
+  assert.match(dry.stdout, /promotion: target main is the release branch — nothing to promote/);
+  // Any branch name: develop as the target.
+  const develop = promotionFixture({ config: ['promote: on', 'promote_target: develop'], target: 'absent' });
+  git(develop.bare, 'update-ref', 'refs/heads/develop', git(develop.bare, 'rev-parse', 'refs/heads/main').trim());
+  const ok = develop.invoke();
+  assert.equal(ok.status, 0, finishText(ok));
+  assert.equal(promoRef(develop.bare, 'refs/heads/develop'), azureMerge(develop));
+});
+
+test('TEST-6452 promotion dry-run shows the plan per repository and writes nothing', () => {
+  const f = promotionFixture({ module: true, plain: true, target: 'merge' });
+  git(f.dir, 'fetch', '-q', f.bare, 'master:refs/remotes/origin/master');
+  for (const name of ['module', 'plain']) {
+    const at = path.join(f.dir, 'vendor', name);
+    fs.rmSync(at, { recursive: true, force: true });
+    git(f.dir, 'clone', '-q', path.join(f.server, name), at);
+  }
+  git(path.join(f.dir, 'vendor/module'), 'checkout', '-q', f.sub.pin);
+  const before = snapshot(f.dir);
+  const refs = f.refs();
+  const fetchHead = fs.existsSync(path.join(f.dir, '.git/FETCH_HEAD')) ? fs.readFileSync(path.join(f.dir, '.git/FETCH_HEAD'), 'utf8') : '';
+  const objects = git(f.dir, 'count-objects', '-v');
+  const result = f.invoke(['--dry-run']);
+  assert.equal(result.status, 0, finishText(result));
+  const out = result.stdout;
+  assert.match(out, /^- Promotion: main -> master \(docs\/ai\/release-config\.yaml\)$/m);
+  assert.match(out, /^- Promotion workspace: merge \(conflicts checked at --confirm\)$/m);
+  assert.match(out, /^- Promotion vendor\/module: fast-forward$/m);
+  assert.match(out, /^- Promotion vendor\/plain: skipped \(no main\/master branch\)$/m);
+  assert.match(out, /^- Promotion push order: vendor\/module, workspace$/m);
+  assert.match(out, /^- Promotion tag: v9 stays on the release merge and must be reachable from master$/m);
+  assert.equal(snapshot(f.dir), before);
+  assert.equal(f.refs(), refs);
+  assert.equal(fs.existsSync(path.join(f.dir, '.git/FETCH_HEAD')) ? fs.readFileSync(path.join(f.dir, '.git/FETCH_HEAD'), 'utf8') : '', fetchHead);
+  assert.equal(git(f.dir, 'count-objects', '-v'), objects);
+  // Without local objects the mode is unknown, never guessed.
+  const bare = promotionFixture({ module: true });
+  const unknown = bare.invoke(['--dry-run']);
+  assert.match(unknown.stdout, /^- Promotion workspace: unknown until --confirm \(no fetch in preview\)$/m);
+  assert.match(unknown.stdout, /^- Promotion vendor\/module: unknown until --confirm \(no fetch in preview\)$/m);
+});
+
+test('TEST-6453 promotion fast-forwards, merges with a no-notes line, or refuses a conflict with nothing pushed', async () => {
+  const gate = await import(pathToFileURL(path.join(ROOT, '.aai/scripts/release-notes-gate.mjs')).href);
+  const ff = promotionFixture();
+  const r1 = ff.invoke();
+  assert.equal(r1.status, 0, finishText(r1));
+  assert.equal(promoRef(ff.bare), azureMerge(ff));
+  assert.match(r1.stdout, new RegExp(`^- Promotion workspace: fast-forward master -> ${azureMerge(ff)}$`, 'm'));
+
+  const merge = promotionFixture({ target: 'merge' });
+  const hotfix = promoRef(merge.bare);
+  const r2 = merge.invoke();
+  assert.equal(r2.status, 0, finishText(r2));
+  const head = promoRef(merge.bare);
+  assert.deepEqual(git(merge.bare, 'rev-list', '--parents', '-n', '1', head).trim().split(' ').slice(1), [hotfix, azureMerge(merge)]);
+  const body = git(merge.bare, 'log', '-1', '--format=%B', head);
+  assert.match(body, /^chore\(release\): promote v9 to master$/m);
+  assert.ok(gate.hasNoNotesReason(body), body);
+  assert.match(r2.stdout, new RegExp(`^- Promotion workspace: merge master -> ${head}$`, 'm'));
+  assert.equal(git(merge.dir, 'symbolic-ref', 'refs/remotes/origin/HEAD').trim(), 'refs/remotes/origin/main', 'base detection unchanged');
+
+  const conflict = promotionFixture({ target: 'conflict', module: true });
+  const masterBefore = promoRef(conflict.bare), subBefore = promoRef(conflict.sub.bare);
+  const r3 = conflict.invoke();
+  assert.equal(r3.status, 20, finishText(r3));
+  assert.match(r3.stderr, /REFUSED: promotion-conflict — .*CHANGELOG\.md/);
+  assert.equal(promoRef(conflict.bare), masterBefore);
+  assert.equal(promoRef(conflict.sub.bare), subBefore, 'no submodule push before a workspace conflict');
+  assertAzureTag(conflict);
+});
+
+test('TEST-6454 matching submodules are promoted before the workspace and their pins verified; others are skipped or refused', () => {
+  const f = promotionFixture({ module: true, plain: true });
+  const log = path.join(f.bin, 'push.log');
+  const r = f.invoke(['--confirm'], { AAI_TEST_PUSH_LOG: log });
+  assert.equal(r.status, 0, finishText(r));
+  assert.equal(promoRef(f.sub.bare), f.sub.pin, 'submodule target fast-forwarded to the pin');
+  assert.equal(promoRef(f.bare), azureMerge(f));
+  const pushes = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((a) => a.some((x) => x.endsWith(':refs/heads/master')));
+  assert.deepEqual(pushes.map((a) => a.at(-1).split(':')[0]), [f.sub.pin, azureMerge(f)], 'submodule first, workspace last');
+  assert.match(r.stdout, new RegExp(`^- Promotion vendor/module: fast-forward master -> ${f.sub.pin}$`, 'm'));
+  assert.match(r.stdout, /^- Promotion vendor\/plain: skipped \(no main\/master branch\)$/m);
+  assert.equal(promoRef(path.join(f.server, 'plain')), '', 'a skipped submodule gets no target branch');
+
+  // A pin missing from the submodule's source branch refuses before any push.
+  const off = promotionFixture({ module: true });
+  git(off.sub.bare, 'update-ref', 'refs/heads/main', promoRef(off.sub.bare));
+  const offBefore = [promoRef(off.bare), promoRef(off.sub.bare)];
+  const r2 = off.invoke();
+  assert.equal(r2.status, 20, finishText(r2));
+  assert.match(r2.stderr, /REFUSED: promotion-pin-off-source — .*vendor\/module/);
+  assert.deepEqual([promoRef(off.bare), promoRef(off.sub.bare)], offBefore);
+
+  // promote_submodules off: verify only; a pin not on the submodule target refuses with the workspace target unchanged.
+  const verifyOnly = promotionFixture({ module: true, config: ['promote: on', 'promote_target: master', 'promote_submodules: off'] });
+  const vBefore = [promoRef(verifyOnly.bare), promoRef(verifyOnly.sub.bare)];
+  const r3 = verifyOnly.invoke();
+  assert.equal(r3.status, 20, finishText(r3));
+  assert.match(r3.stderr, /REFUSED: promotion-pin-unreachable — .*vendor\/module/);
+  assert.deepEqual([promoRef(verifyOnly.bare), promoRef(verifyOnly.sub.bare)], vBefore);
+  git(verifyOnly.sub.bare, 'update-ref', 'refs/heads/master', verifyOnly.sub.pin);
+  const r4 = verifyOnly.invoke();
+  assert.equal(r4.status, 0, finishText(r4));
+  assert.match(r4.stdout, /^- Promotion vendor\/module: up-to-date master$/m);
+  assert.equal(promoRef(verifyOnly.bare), azureMerge(verifyOnly));
+});
+
+test('TEST-6455 promotion pushes one leased ref at a time, refuses a moved target and resumes after a failed second push', () => {
+  const f = promotionFixture({ module: true });
+  const log = path.join(f.bin, 'push.log');
+  const hook = path.join(f.bare, 'hooks/pre-receive');
+  const marker = path.join(f.bin, 'rejected-once');
+  fs.writeFileSync(hook, `#!/bin/sh\nwhile read old new ref; do\n  if [ "$ref" = refs/heads/master ] && [ ! -f '${marker}' ]; then : > '${marker}'; echo 'fixture: rejected once' >&2; exit 1; fi\ndone\nexit 0\n`, { mode: 0o755 });
+  const failed = f.invoke(['--confirm'], { AAI_TEST_PUSH_LOG: log });
+  assert.equal(failed.status, 20, finishText(failed));
+  assert.match(failed.stderr, /REFUSED: promotion-push — .*workspace master/);
+  assert.match(failed.stderr, /completed: vendor\/module master; pending: workspace master/);
+  assert.match(failed.stderr, /^Resume: .*--version v9 --confirm/m);
+  assert.equal(promoRef(f.sub.bare), f.sub.pin);
+  const resumed = f.invoke(['--confirm'], { AAI_TEST_PUSH_LOG: log });
+  assert.equal(resumed.status, 0, finishText(resumed));
+  assert.equal(promoRef(f.bare), azureMerge(f));
+  assert.match(resumed.stdout, /^- Promotion vendor\/module: up-to-date master$/m);
+  const pushes = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((a) => a.some((x) => x.endsWith(':refs/heads/master')));
+  for (const a of pushes) {
+    assert.equal(a.filter((x) => x.includes(':refs/heads/')).length, 1, `one ref per push: ${a}`);
+    assert.ok(a.some((x) => /^--force-with-lease=refs\/heads\/master:[0-9a-f]{40}$/.test(x)), `lease on the observed head: ${a}`);
+  }
+  assert.equal(pushes.filter((a) => a.at(-1) === `${f.sub.pin}:refs/heads/master`).length, 1, 'the submodule ref was pushed once');
+  assert.equal(creations(f).length, 1);
+
+  // A target that moves after observation is never overwritten.
+  const moved = promotionFixture();
+  const base = promoRef(moved.bare);
+  const other = git(moved.bare, 'commit-tree', `${base}^{tree}`, '-p', base, '-m', 'fix: pushed by someone else').trim();
+  const r = moved.invoke(['--confirm'], { AAI_TEST_MOVE_BEFORE_PUSH: JSON.stringify({ bare: moved.bare, ref: 'refs/heads/master', to: other, marker: path.join(moved.bin, 'moved') }) });
+  assert.equal(r.status, 20, finishText(r));
+  assert.match(r.stderr, /REFUSED: promotion-push — .*workspace master/);
+  assert.equal(promoRef(moved.bare), other, 'the moved target was not overwritten');
+  assert.doesNotMatch(finishText(r), /file:\/\/|dev\.azure\.com/, 'refusals never echo a remote URL');
+});
+
+test('TEST-6456 a promoted Azure release leaves the tag on the release merge, reachable from the target, and reports it', () => {
+  const f = promotionFixture({ target: 'merge' });
+  const r = f.invoke();
+  assert.equal(r.status, 0, finishText(r));
+  assertAzureTag(f);
+  const merge = azureMerge(f), head = promoRef(f.bare);
+  assert.equal(git(f.bare, 'rev-parse', `${AZ_TAG}^{}`).trim(), merge);
+  assert.equal(spawnSync('git', ['merge-base', '--is-ancestor', merge, head], { cwd: f.bare }).status, 0);
+  assert.match(r.stdout, /^- Promotion tag: v9 reachable from master$/m);
+});
+
+test('TEST-6458 a single-branch project (target equals the release base) is a no-op: nothing to promote, exit 0, no push', () => {
+  const f = promotionFixture({ config: ['promote: on', 'promote_target: main'], module: true });
+  const subBefore = promoRef(f.sub.bare);
+  const line = 'promotion: target main is the release branch — nothing to promote (tag v9 already on it)';
+  const dry = f.invoke(['--dry-run']);
+  assert.equal(dry.status, 0, finishText(dry));
+  assert.ok(dry.stdout.split('\n').includes(line), dry.stdout);
+  assert.doesNotMatch(dry.stdout, /- Promotion /);
+  const log = path.join(f.bin, 'push.log');
+  const r = f.invoke(['--confirm'], { AAI_TEST_PUSH_LOG: log });
+  assert.equal(r.status, 0, finishText(r));
+  assert.ok(r.stdout.split('\n').includes(line), r.stdout);
+  assert.doesNotMatch(r.stdout, /release: promoted/);
+  assert.equal(promoRef(f.sub.bare), subBefore, 'submodules are skipped');
+  const promoted = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((a) => a.some((x) => /^--force-with-lease=refs\/heads\/(main|master):/.test(x)));
+  assert.deepEqual(promoted, [], 'no promotion push');
+  assertAzureTag(f);
 });

@@ -30,6 +30,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: promote a release to a configurable target branch
+
+- `aai-release` can promote a finished release to a target branch that you set in `docs/ai/release-config.yaml` (default `main`; any name, such as `master` or `develop`). It covers the workspace and each submodule that has both branches. The target is fast-forwarded, or a merge commit with a `no-notes:` line is added. A conflict refuses with nothing pushed. Pushes go one branch at a time with a lease, submodules first, and an interrupted run resumes. The dry-run shows the plan. When the target is the release branch itself, nothing happens. Off by default (GitHub issue #637).
+
 ## [unreleased] — fix: release notes audit no longer lists commits AAI wrote itself
 
 `aai-release` no longer refuses a release because of AAI's own commits. Release
