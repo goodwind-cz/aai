@@ -163,7 +163,7 @@ let scrubbed = null;
 function scratchEnv(root) {
   if (scrubbed) return scrubbed;
   const local = run(root, ['rev-parse', '--local-env-vars']).stdout.trim().split(/\s+/);
-  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1' };
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1', GIT_PROTOCOL_FROM_USER: '0' };
   for (const key of [...local, 'GIT_NAMESPACE']) if (!['GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS'].includes(key)) delete env[key];
   return (scrubbed = env);
 }
@@ -281,7 +281,11 @@ export function previewPromotion({ root, base, version }) {
   for (const link of links) {
     const dir = path.join(root, link.path);
     const checkout = fs.existsSync(path.join(dir, '.git')) ? run(dir, ['rev-parse', '--show-toplevel'], { allow: true }).stdout.trim() : '';
-    if (!checkout || path.resolve(checkout) !== path.resolve(dir) || !has(dir, link.pin)) { lines.push(`- Promotion ${link.path}: ${unknown}`); order.push(link.path); continue; }
+    if (!checkout || path.resolve(checkout) !== path.resolve(dir) || !has(dir, link.pin)) {
+      lines.push(`- Promotion ${link.path}: ${unknown}${p.submodules ? '' : ' (verify only; promote_submodules is off)'}`);
+      if (p.submodules) order.push(link.path);
+      continue;
+    }
     const s = verify(dir, `refs/remotes/origin/${source}`), t = verify(dir, `refs/remotes/origin/${target}`);
     if (!s || !t) { lines.push(`- Promotion ${link.path}: skipped (no ${source}/${target} branch)`); continue; }
     const mode = describe(dir, link.pin, t);

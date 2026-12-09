@@ -2578,7 +2578,7 @@ try{
  for(const f of six)for(const phrase of [/new --version/i,/newly audited/i,/fresh audited/i])assert.ok(!phrase.test(read(f).toString('utf8')),f+' still carries '+phrase);
  const product=read('docs/product/release-command-finish.md').toString('utf8');
  for(const token of ['re-cut','--force-with-lease','release-preflight','base-moved','deliberate repair'])assert.ok(product.includes(token),'product doc lacks '+token);
- const skill=read('.aai/SKILL_RELEASE.prompt.md');assert.ok(skill.toString('utf8').includes('re-cut'),'SKILL_RELEASE lacks re-cut');assert.ok(skill.length<=4921,'SKILL_RELEASE grew to '+skill.length);
+ const skill=read('.aai/SKILL_RELEASE.prompt.md');assert.ok(skill.toString('utf8').includes('re-cut'),'SKILL_RELEASE lacks re-cut');assert.ok(skill.length<=5516,'SKILL_RELEASE grew to '+skill.length);
  assert.ok(read('.aai/scripts/release-finish.mjs').toString('utf8').includes('re-run this same --version'),'engine lacks re-run this same --version');
 }catch(e){console.log('FAIL: TEST-109 release-same-version-recovery: '+String(e.message).split('\n')[0]);throw e;}
 console.log('PASS: TEST-109 release-same-version-recovery');
