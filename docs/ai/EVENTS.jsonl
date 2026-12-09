@@ -5231,3 +5231,4 @@
 {"v":1,"ts":"2026-12-09T17:53:04Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"shared-worktree-moves-another-agents-head","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-09T17:53:04Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-shared-worktree-moves-another-agents-head","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-09T17:53:04Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-shared-worktree-moves-another-agents-head","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-09T19:44:18Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-claude-ship-denied-shell","payload":{"from":"draft","to":"implementing"}}
