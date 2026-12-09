@@ -38,8 +38,8 @@ function command(executable, args, cwd) {
   });
 }
 
-async function waitFor(read, predicate, description) {
-  const deadline = Date.now() + 10_000;
+async function waitFor(read, predicate, description, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
   let value;
   while (Date.now() < deadline) {
     value = await read();
@@ -1141,6 +1141,40 @@ test('TEST-6442: a primary-checkout ship runs in its own linked worktree and lea
   assert.deepEqual(porcelain(f.checkout), before);
 });
 
+test('TEST-6450: resuming a sessioned ship in a non-dedicated linked checkout relocates it with a fresh session', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installAgent(bin);
+  await intake(f.other, 'legacy-ship');
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const linked = (await get()).tasks.find(task => task.ref === 'legacy-ship').worktree;
+  assert.equal((await post('/project/assign', { worktree: linked, ref: 'legacy-ship', agent: 'codex' })).status, 202);
+  const runs = new DatabaseSync(join(f.other, 'docs/ai/live/project-runs/decisions.sqlite'));
+  try {
+    runs.prepare("UPDATE runs SET state = 'paused', mode = 'ship', session = 'legacy-session' WHERE ref = 'legacy-ship'").run();
+  } finally { runs.close(); }
+  assert.equal((await post('/project/resume', { worktree: linked, ref: 'legacy-ship' })).status, 202);
+  const wt = dedicated(f.checkout, 'legacy-ship');
+  const view = await waitFor(get, data => taskIn(data, 'legacy-ship')?.run?.state === 'pull-request', 'relocated ship reaches a pull request');
+  assert.equal(taskIn(view, 'legacy-ship', linked).run.state, 'moved');
+  assert.equal(taskIn(view, 'legacy-ship', linked).run.worktree, wt);
+  const turns = await turnLog(wt);
+  assert.ok(turns.length > 0 && turns.every(turn => !turn.args.includes('legacy-session')), 'the old session is never resumed');
+  await assert.rejects(readFile(join(f.other, 'agent-turns.jsonl')), { code: 'ENOENT' });
+});
+
+test('TEST-6451: a checkout without the intake identity table still answers the board with no drafts', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await intake(f.checkout, 'table-less');
+  await rm(join(f.checkout, '.aai/INTAKE_COMMON.md'));
+  const { get } = await server(f, bin, { restrictPath: true });
+  const board = await get();
+  assert.deepEqual(board.drafts, []);
+  assert.ok(Array.isArray(board.tasks));
+});
+
 test('TEST-6443: a path or branch collision starts no agent and changes nothing', { timeout: 60_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
@@ -1229,7 +1263,7 @@ test('TEST-6445: cancel and hand-over end a run, kill its agent, and a late PR r
   assert.equal(ended.decision, null);
   assert.ok(Date.parse(ended.completed_at) > 0);
   assert.match(ended.result, /zrušen/);
-  await waitFor(() => gone(pid), value => value, 'the agent child is terminated');
+  await waitFor(() => gone(pid), value => value, 'the agent child is terminated', 5_000);
   await delay(1_200);
   const later = taskIn(await get(), 'late-pr').run;
   assert.equal(later.state, 'cancelled', 'a late PR result leaves the row cancelled');

@@ -1560,7 +1560,8 @@ Updates do not commit your changes.
 **Claude ship and edit allowlist:** a Claude Code run started from the panel
 gets four allowed shell rules (`node .aai/scripts/*`, `bash .aai/scripts/*`,
 `git *` and `gh *`) and an explicit deny on `gh pr merge`. There is
-no permission bypass and the run cannot write settings files. A command the
+no permission bypass, and Live passes no settings flag and writes no settings
+file itself. A command the
 host denies is recorded and the run ends as blocked; the task card shows up to
 five denied commands under the error.
 
@@ -1576,8 +1577,9 @@ elsewhere. Neither button appears once a run is cancelled, handed over, moved,
 done or has a pull request.
 
 **Progress record:** each run keeps a bounded record of recent rows (kind,
-time, text), readable from the task detail, so a long ship stays inspectable
-without growing without limit.
+time, text), served as JSON on loopback only, so a long ship stays inspectable
+without growing without limit. Showing it in the task panel is follow-up
+`fu-live-run-progress-log-ui`.
 
 **Codex limit:** a Codex ship runs under workspace-write, which cannot write
 `.git` or reach the network, so it can change files but cannot commit, push or

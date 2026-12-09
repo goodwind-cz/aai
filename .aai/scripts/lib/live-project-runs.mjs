@@ -46,7 +46,10 @@ export function projectAgents() {
 
 function readDrafts(root) {
   const drafts = [];
-  for (const [prefix, [folder, type]] of Object.entries(intakeTypes())) {
+  // The table lives in the layer's INTAKE_COMMON.md; a checkout without a readable one lists no drafts rather than failing the board.
+  let table;
+  try { table = Object.entries(intakeTypes()); } catch { return drafts; }
+  for (const [prefix, [folder, type]] of table) {
     const dir = `docs/${folder}`;
     let names;
     try { names = readdirSync(join(root, dir), { withFileTypes: true }); }
@@ -576,7 +579,8 @@ export function resumeDraft(root, ref, children, { answerId, onPark } = {}) {
   const allowed = run => !processAlive(run.owner) &&
     (afterDecision ? ['waiting', 'interrupted'].includes(run.state) : ['paused', 'interrupted', 'blocked', 'error'].includes(run.state));
   if (!claim(root, ref, current.mode, allowed, current.agent, answerId)) return false;
-  const stays = current.mode !== 'ship' || afterDecision || runsInPlace(root, ref) || (current.session && isLinkedCheckout(root));
+  // Same rule as startDraft: a ship stays only in a checkout already dedicated to its ref, whatever its session.
+  const stays = current.mode !== 'ship' || runsInPlace(root, ref);
   if (stays) launchRun(root, draft, current.agent, current.mode, children, current.session, afterDecision, onPark);
   else relocateShip(root, draft, current.agent, children, onPark);
   return true;
