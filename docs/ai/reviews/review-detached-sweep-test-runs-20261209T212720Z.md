@@ -5,7 +5,7 @@ security_relevant: true
 ```yaml
 review:
   scope: "git diff origin/main...HEAD (base 87042ff3, head c2edfbe06876a40df87794142cb8c78b05c21078, branch fix/detached-sweep-test-runs)"
-  spec: docs/specs/SPEC-DRAFT-spec-detached-sweep-test-runs.md
+  spec: docs/specs/SPEC-0356-spec-detached-sweep-test-runs.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -27,7 +27,7 @@ review:
       - { rank: NON-BLOCKING, file: CHANGELOG.md, line: 40,
           issue: "'the checker still refuses any other change to a tracked file in the proof' overstates the rule. The proof status check still excludes docs/ai/EVENTS.jsonl, where a prefix-preserving append is accepted.",
           failure_scenario: "A reader appends to EVENTS.jsonl in a proof and, from the release note, expects a refusal. It is accepted, as it was before this change." }
-      - { rank: NON-BLOCKING, file: docs/specs/SPEC-DRAFT-spec-detached-sweep-test-runs.md, line: 99,
+      - { rank: NON-BLOCKING, file: docs/specs/SPEC-0356-spec-detached-sweep-test-runs.md, line: 99,
           issue: "The Spec-AC-08 Evidence cell cites only mutation-TEST-5109.txt. The exit-0 run of the named five-suite command is not stored as one log; the evidence is spread over two selected-run logs.",
           failure_scenario: "A closeout auditor follows the evidence cell and finds no run of the five suites together that exits 0." }
   cannot_verify:

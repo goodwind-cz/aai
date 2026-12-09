@@ -1,14 +1,14 @@
 ---
 id: spec-detached-sweep-test-runs
 type: spec
-number: null
-status: implementing
-frozen_sha256: 9cc3189e89ee41a2a4d9c84c0df953868ef12fcd964141fb5b877481f4ddce37
+number: 356
+status: done
+frozen_sha256: f4c0e5fec9a1a9e71b7c9f4f7584166b690ee065e81e9db906fda361a04d2182
 mutation_gate: v1
 ceremony_level: 2
 links:
   requirement: detached-sweep-test-runs
-  intake: docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md
+  intake: docs/issues/ISSUE-0145-detached-sweep-test-runs.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md` (follow-ups `fu-detached-sweep-test-runs-dirty`, `fu-follow-ups-test443-empty-json`).
+- Requirement: `docs/issues/ISSUE-0145-detached-sweep-test-runs.md` (follow-ups `fu-detached-sweep-test-runs-dirty`, `fu-follow-ups-test443-empty-json`).
 - Prior art: `docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md` (same proof handoff, TEST-5109/5440 fixtures), `docs/specs/SPEC-0137-spec-suites-must-not-touch-the-shipping-repo.md` (D2/AC-02: the tracked append-only run ledger), `docs/specs/SPEC-0179-spec-test-framework-sweep.md` (TEST-443).
 - Code: `tests/skills/test-framework.sh` (run ledger append), `.aai/scripts/check-role-output.mjs` `verifyValidationProof` (proof side unchanged; publication-side ledger rule added by amendment, D5), `.aai/SUBAGENT_PROTOCOL.md` merge protocol step 1, `tests/skills/test-aai-follow-ups.sh` `test_032_spec_test_framework_sweep_closure_is_real`.
 - Technology contract: `docs/TECHNOLOGY.md` (Bash 3.2 and GNU Bash for suites, Node stdlib only).
@@ -44,7 +44,7 @@ SPEC-FROZEN: true
 - User decision: undecided
 - Base ref: main
 - Worktree branch/path: `fix/detached-sweep-test-runs` at `/Users/ales/Projects/aai-worktrees/detached-sweep-test-runs`.
-- Inline review scope: `.aai/scripts/check-role-output.mjs`, `tests/skills/test-framework.sh`, `.aai/scripts/aai-run-tests.sh`, `.aai/SUBAGENT_PROTOCOL.md`, `tests/skills/test-aai-suite-isolation.sh`, `tests/skills/test-aai-role-output.sh`, `tests/skills/test-aai-follow-ups.sh`, `CHANGELOG.md`, `docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md`, `docs/specs/SPEC-DRAFT-spec-detached-sweep-test-runs.md`, against main.
+- Inline review scope: `.aai/scripts/check-role-output.mjs`, `tests/skills/test-framework.sh`, `.aai/scripts/aai-run-tests.sh`, `.aai/SUBAGENT_PROTOCOL.md`, `tests/skills/test-aai-suite-isolation.sh`, `tests/skills/test-aai-role-output.sh`, `tests/skills/test-aai-follow-ups.sh`, `CHANGELOG.md`, `docs/issues/ISSUE-0145-detached-sweep-test-runs.md`, `docs/specs/SPEC-0356-spec-detached-sweep-test-runs.md`, against main.
 - Code review required: true
 
 Ceremony level 2: no touched path is in `protected_paths_l3` (docs/ai/docs-audit.yaml). The change alters where the canonical sweep writes and what the merge protocol carries, so the full pipeline applies.

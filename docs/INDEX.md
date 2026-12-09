@@ -6,13 +6,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-detached-sweep-test-runs | specs | implementing | 9 done | docs/specs/SPEC-DRAFT-spec-detached-sweep-test-runs.md |
 
 ## Canonical layer (0)
 
@@ -81,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (783)
+## Done (785)
 
 | ID | Type | Path |
 |---|---|---|
@@ -494,6 +493,7 @@ _None._
 | ISSUE-0141 | issues | docs/issues/ISSUE-0141-azure-release-merge-subject.md |
 | ISSUE-0142 | issues | docs/issues/ISSUE-0142-nested-ride-stalls-on-background-child.md |
 | ISSUE-0144 | issues | docs/issues/ISSUE-0144-promo-target-side-pin.md |
+| ISSUE-0145 | issues | docs/issues/ISSUE-0145-detached-sweep-test-runs.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -865,18 +865,18 @@ _None._
 | SPEC-0353 | specs | docs/specs/SPEC-0353-spec-release-promote-target.md |
 | SPEC-0354 | specs | docs/specs/SPEC-0354-spec-shared-worktree-moves-another-agents-head.md |
 | SPEC-0355 | specs | docs/specs/SPEC-0355-spec-promo-target-side-pin.md |
+| SPEC-0356 | specs | docs/specs/SPEC-0356-spec-detached-sweep-test-runs.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (5)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0176 | issues | docs/issues/CHANGE-0176-decision-menu-options-parser.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | ISSUE-0143 | issues | docs/issues/ISSUE-0143-live-claude-ship-denied-shell.md |
-| detached-sweep-test-runs (unnumbered draft) | issues | docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

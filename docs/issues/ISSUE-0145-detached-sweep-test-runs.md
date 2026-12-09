@@ -1,8 +1,8 @@
 ---
 id: detached-sweep-test-runs
 type: issue
-number: null
-status: draft
+number: 145
+status: done
 links:
   pr: []
   commits: []
