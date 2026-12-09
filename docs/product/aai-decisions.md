@@ -7,8 +7,9 @@ delivered_by:
   - CHANGE-0142
   - followups-cli-hardening
   - adhoc-probes-unisolated-report-only
+  - shared-worktree-moves-another-agents-head
 spec: docs/specs/SPEC-0129-spec-followup-registry.md
-updated: 2026-09-01
+updated: 2026-12-09
 ---
 
 # Follow-up registry on the decision ledger
@@ -69,7 +70,11 @@ the same command with `--correct`: it appends a NEW `follow_up_status` record
 that becomes the id's latest fold (the append-only ledger is never rewritten),
 and refuses at exit 2 both on an item that is not yet closed and on a
 `--correct` that would not actually change `resolved_by` or `status` — a
-correction must be a real correction, not a second identical close. The close
+correction must be a real correction, not a second identical close. If the
+recorded DECISION was wrong (for example a cause later established), add
+`--why "<corrected decision, one line>"` to `--correct`: the appended record
+carries it, `list` shows it as the item's decision (the text row ends with
+`decision: ...`), and an identical repeat refuses without appending. The close
 ceremony (`close-work-item.mjs`) is deliberately NOT wired to
 this ledger: its rollback arm truncates a telemetry file by byte length, and a
 bug in a second such arm would delete decision history to save one typed

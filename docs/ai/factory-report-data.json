@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-09T19:29:26.950Z",
+  "generatedAt": "2026-12-09T19:31:00.985Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
     "rides": 293,
-    "delivered": 786,
+    "delivered": 788,
     "active_weeks": 24,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (786 closes vs 293 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 786,
+    "note": "\"delivered\" counts every work_item_closed event (788 closes vs 293 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 788,
     "delivered_per_week_avg": 32.8,
     "delivered_by_week": {
       "2026-W27": 7,
@@ -38,7 +38,7 @@
       "2026-W47": 32,
       "2026-W48": 24,
       "2026-W49": 52,
-      "2026-W50": 12
+      "2026-W50": 14
     },
     "delivered_groups": [
       {
@@ -813,7 +813,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 58,
+        "count": 60,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -871,6 +871,8 @@
           "spec-release-promote-target",
           "nested-ride-stalls-on-background-child",
           "spec-nested-ride-stalls-on-background-child",
+          "shared-worktree-moves-another-agents-head",
+          "spec-shared-worktree-moves-another-agents-head",
           "promo-target-side-pin",
           "spec-promo-target-side-pin"
         ]
@@ -4015,6 +4017,14 @@
           "lead_time_seconds": null
         },
         {
+          "ref": "shared-worktree-moves-another-agents-head",
+          "lead_time_seconds": null
+        },
+        {
+          "ref": "spec-shared-worktree-moves-another-agents-head",
+          "lead_time_seconds": null
+        },
+        {
           "ref": "promo-target-side-pin",
           "lead_time_seconds": null
         },
@@ -4026,7 +4036,7 @@
       "median_seconds": 8431,
       "mean_seconds": 70171.5,
       "measured": 286,
-      "unmeasurable": 500
+      "unmeasurable": 502
     }
   },
   "speed": {
@@ -8468,7 +8478,7 @@
     },
     {
       "week": "2026-W50",
-      "delivered": 12,
+      "delivered": 14,
       "median_lead_time_seconds": 10035,
       "busy_seconds": 84830,
       "tokens": 828877,

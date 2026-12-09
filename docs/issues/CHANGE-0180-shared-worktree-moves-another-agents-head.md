@@ -2,7 +2,7 @@
 id: shared-worktree-moves-another-agents-head
 number: 180
 type: change
-status: draft
+status: done
 blocks: standardized-backlog-drain
 links:
   pr: []

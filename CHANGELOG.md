@@ -40,6 +40,17 @@ holds with `promote_submodules: off`. A pin on neither the submodule's source
 nor its target branch still refuses before any push. Leases, push order and
 resume are unchanged.
 
+## [unreleased] — fix: the PR ceremony checks its branch before every git write
+
+Two agent sessions in one checkout share one HEAD, so one session's branch
+switch could send the other's staging, commit or push to the wrong branch.
+The PR ceremony now runs `branch-guard.mjs --verify-pin --expect-branch
+<branch>` in the same command as each git write, and a moved, detached or
+renamed HEAD stops the write before it happens. A solo ceremony sees no new
+step or prompt. `follow-ups.mjs close --correct --why` corrects the recorded
+decision of a closed follow-up through one appended record; it now records the
+established cause of `fu-head-moved-between-commands` (CHANGE-0180).
+
 ## [unreleased] — fix: a ride dispatched as a subagent waits for its own children in the foreground
 
 A ride that runs as a dispatched subagent, for example one of several rides a

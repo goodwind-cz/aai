@@ -24,8 +24,11 @@ PRECONDITIONS (all must hold before any git write)
   `node .aai/scripts/state.mjs set-focus --type <type> --ref <ref-id> --path <primary-path>`.
   Restart PRECONDITIONS after initialization; never repair a refused checkout.
   On exit 0, also run `node .aai/scripts/branch-guard.mjs --pin` (CHANGE-0180
-  D4): records this session's branch+HEAD so steps 4a/4c/5 can re-check below
-  that no concurrent session moved it before each write. Also claim the
+  D4): records this session's branch+HEAD; carry the branch it prints as
+  `<branch>`. WRITE GUARD: `<pin-guard>` means `node .aai/scripts/branch-guard.mjs --verify-pin --expect-branch <branch>`;
+  each git write below runs as `<pin-guard> && <write>` in one command, so a
+  HEAD moved by a concurrent session writes nothing. Non-zero: STOP, print its
+  stderr, no retry. Also claim the
   session lock (D5's other half — the shared-EXISTING-checkout case the
   2026-09-06 incident actually was, which Setup Worktree's own acquire never
   covers): `node .aai/scripts/lib/session-lock.mjs status`; a `pid` already
@@ -83,7 +86,7 @@ PROCESS
      base ref (never a working-tree guess — the RFC-0007 collision bug). Run the
      allocator once PER in-scope draft with an explicit `--path` (never a blanket
      `--all`, which would pull in out-of-scope `*-DRAFT-*.md` left behind):
-       node .aai/scripts/allocate-doc-number.mjs --path docs/<type>/<TYPE>-DRAFT-<slug>.md --base-ref origin/<base>
+       <pin-guard> && node .aai/scripts/allocate-doc-number.mjs --path docs/<type>/<TYPE>-DRAFT-<slug>.md --base-ref origin/<base>
      It renames to `<TYPE>-000N-<slug>.md`, stamps `number: N` (slug `id`
      unchanged), rewrites references, and regenerates docs/INDEX.md,
      docs/ai/overview.html + overview-data.json and docs/USER_GUIDE.md.
@@ -124,14 +127,14 @@ PROCESS
    list (step 3 treats it as an expected companion); the agent still never merges.
 
 2. STAGE — stage ONLY in-scope paths:
-   - `git add <path>` per in-scope file. NEVER use `git add -A` or `git add .`
+   - `<pin-guard> && git add <path>` per in-scope file. NEVER use `git add -A` or `git add .`
      (both are forbidden — they are exactly how unrelated in-flight files get
      bundled into a feature commit).
 
 2b. RECONCILE WORKTREE TELEMETRY (CHANGE-0039 / SPEC-0055) — after staging,
    BEFORE the step-3 audit. Rationale: see `.aai/scripts/reconcile-telemetry.mjs`
    header PURPOSE. Run the deterministic helper from the scope tree:
-       node .aai/scripts/reconcile-telemetry.mjs --ref <ref>
+       <pin-guard> && node .aai/scripts/reconcile-telemetry.mjs --ref <ref>
    - Detects sibling worktrees via `git worktree list --porcelain` (no STATE
      read); for an INLINE scope (no sibling) or nothing stranded for this
      ref, it is a verified no-op — proceed.
@@ -146,7 +149,7 @@ PROCESS
 3. AUDIT — staged-vs-scope audit (MANDATORY before commit):
    - Run `git diff --cached --name-only` and compare against the scope list.
    - Any staged path NOT in the scope list ⇒ ABORT: print the offending paths,
-     `git reset` them, and re-run the audit until staged == scope.
+     `<pin-guard> && git reset -q -- <path>` them, and re-run the audit until staged == scope.
    - Files auto-staged by the AAI pre-commit hook (docs/INDEX.md,
      docs/INDEX.violations.md) are expected companions, not violations.
    - The scope's code-review report artifacts under docs/ai/reviews/ are
@@ -161,7 +164,8 @@ PROCESS
 3b. RELEASE NOTES — shipped surfaces require newly added, nonempty rollable
    unreleased notes in root `CHANGELOG.md`, or a final PR body line
    `no-notes: <nonempty reason>`. User-facing docs are shipped (list: docs/product/release-notes-gate.md); tests, evidence and other docs are exempt.
-   Use the entry shape stated in CHANGELOG.md's own preamble; stage its notes.
+   Use the entry shape stated in CHANGELOG.md's own preamble; stage its notes
+   (`<pin-guard> && git add CHANGELOG.md`).
    Write the final proposed PR body to `<pr-body-file>` in private temporary
    storage, then run before commit or push:
      node .aai/scripts/release-notes-gate.mjs --staged --body-file <pr-body-file>
@@ -220,13 +224,14 @@ PROCESS
    - Then run `node .aai/scripts/roadmap-edit.mjs advance --ref <slug>` (a
      named no-op without a roadmap or before the documents are done); non-zero:
      STOP and print it (the script already restored the file). When
-     `git status --porcelain -- docs/ai/roadmap.yaml` is non-empty, stage
-     `docs/ai/roadmap.yaml` in the close commit and add it to the
+     `git status --porcelain -- docs/ai/roadmap.yaml` is non-empty, add
+     `docs/ai/roadmap.yaml` to the guarded `git add` below and to the
      `check-committed-scope` CLI path list below.
    - Then run `node .aai/scripts/state.mjs clear-focus --ref <slug>` — a
      closed ride must stop publishing as the in-flight scope
      (fu-overview-shows-closed-ride-inflight).
-   - Stage the mutated doc(s) + docs/ai/EVENTS.jsonl into the index so their
+   - Stage the mutated doc(s) + docs/ai/EVENTS.jsonl
+     (`<pin-guard> && git add <doc>... docs/ai/EVENTS.jsonl`) so their
      closure is committed directly as part of step 4's single content commit
      (Spec-AC-05 / DEBT-0014: zero ceremony commits added after content).
    - Merge boundary unchanged: this step never merges, and never pushes.
@@ -237,7 +242,8 @@ PROCESS
      project's `git log` history.
    - Reference the ref id (e.g. CHANGE-0007 / SPEC-0013) in the subject or body.
    - Commit only after the step-3 audit passes and the PRECONDITIONS hold.
-   - Before committing, note `git rev-parse HEAD` as <pre-commit-head>.
+   - Before committing, note `git rev-parse HEAD` as <pre-commit-head>, then
+     `<pin-guard> && git commit -F <message-file>`.
 
 4a. VERIFY THE COMMITTED BLOB (spec-lessons-that-must-hold-downstream-are-guards
    D3) — AFTER the commit above and BEFORE the push, run
@@ -245,7 +251,8 @@ PROCESS
    `--expect-branch` re-checks step 0's pin (CHANGE-0180 D4); exit 3 means a
    concurrent session moved HEAD — STOP, do not stage/commit/push. Non-zero
    otherwise: STOP and print its message verbatim; re-stage the named paths and
-   `git commit --amend`. `git add` handed a path something already renamed aborts
+   amend, re-pinning the replaced commit:
+   `<pin-guard> && git add <path> && git commit --amend --no-edit && node .aai/scripts/branch-guard.mjs --pin`. `git add` handed a path something already renamed aborts
    the WHOLE add, and the commit still looks plausible because other steps stage
    files of their own — `git status` cannot tell that apart from a later edit,
    only the blob can. This step is numbered 4a and placed here deliberately: an
@@ -303,7 +310,7 @@ PROCESS
      platforms. Report the reason and release the step-0 session lock.
      Only `pr_open: not_done` allows creation. Platform `unknown` or `none`
      continues to GENERIC MODE below.
-   - `github`/`azure`/`unknown` with a remote: `git push -u origin <branch>`.
+   - `github`/`azure`/`unknown` with a remote: `<pin-guard> && git push -u origin <branch>`.
      `none`: skip the push entirely and go straight to GENERIC MODE below.
    - Branch on the value the step-5 platform probe printed — NEVER guess:
      - `github` -> `gh pr create --title "<conventional title>" --body <body>`,
@@ -365,6 +372,7 @@ PROCESS
 5b. MERGE-CONFLICT RESOLUTION + VERIFY MERGE (when syncing the branch with base):
    - Before any `git merge` of base run `node .aai/scripts/branch-guard.mjs --sync-ready --pre-commit-head <pre-commit-head>`
      (drop the flag if this session ran no step 4); non-zero: STOP, print its stderr.
+     Then `<pin-guard> && git merge origin/<base>`.
    - Resolve conflicts by file class:
        docs/INDEX.md        → NEVER hand-merge; take either side, then regenerate:
                               node .aai/scripts/generate-docs-index.mjs
@@ -372,12 +380,13 @@ PROCESS
                               branch entry on top)
        docs/ai/EVENTS.jsonl → union merge: append-only log (RFC-0001), keep
                               BOTH sides' lines
-   - Before `git add` of ANY resolved file: `grep -n '^<<<<<<<' <file>` must
+   - Before `<pin-guard> && git add <file>` of ANY resolved file: `grep -n '^<<<<<<<' <file>` must
      return nothing — no conflict marker may survive.
    - After ANY `git merge`, VERIFY the merge actually happened before committing
      resolutions: a dirty tree makes `git merge` silently abort (observed once —
      the resolution commit then claimed a merge that never happened). Confirm
-     `.git/MERGE_HEAD` exists (merge in progress) or the commit has 2 parents.
+     `.git/MERGE_HEAD` exists (merge in progress) or the commit has 2 parents;
+     then `<pin-guard> && git commit --no-edit`.
 
 
 5d. POST-OPEN REVIEW SWEEP (CHANGE-0060) — external reviewer bots (Copilot,
@@ -418,7 +427,7 @@ PROCESS
      real/stale/duplicate/disputed, RED-proofed regression per real code
      finding, inline reply per thread citing the fixing commit, push +
      re-review) — never improvise a lighter triage path here. Scope-only
-     staging discipline of steps 2-4 is unchanged for remediation commits.
+     staging and the write guard of steps 2-5 are unchanged for remediation commits.
    - REVIEWER-FALLBACK CONTRACT (no external bots): IF the platform has no
      external reviewer bots (Azure default; GitHub with none installed;
      detectable = zero bot-authored threads AND `reviewer_bots != expected`,
