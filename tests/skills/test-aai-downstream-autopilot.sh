@@ -312,6 +312,77 @@ test_4138_park_command_blocks_the_ride() {
   log_pass "TEST-4138: the park command blocks the ride and ride-status reads it back"
 }
 
+# Corpus scanner (spec-nested-ride-stalls-on-background-child): split each file into
+# paragraphs and list items, join continuation lines, and print FILE<TAB>UNIT for every
+# unit that names an in-flight dispatch as a turn end. Shared by the live corpus and the
+# planted fixture so both run one code path.
+in_flight_exception_units() {
+  awk '
+    function flush() { if (u != "" && tolower(u) ~ /in-flight[[:space:]]+dispatch/ && tolower(u) ~ /turn/) print FILENAME "\t" u; u = "" }
+    FNR == 1 { flush() }
+    /^[[:space:]]*$/ { flush(); next }
+    /^[[:space:]]*([-*]|[0-9]+[.)])[[:space:]]/ { flush() }
+    { line = $0; sub(/^[[:space:]]+/, "", line); u = (u == "" ? line : u " " line) }
+    END { flush() }
+  ' "$@"
+}
+
+# Spec-AC-01: every in-flight-dispatch end-of-turn exception is limited to the top-level session.
+test_5470_in_flight_exception_top_level_only() {
+  log_info "Test: every in-flight-dispatch end-of-turn exception names the top-level session (TEST-5470)..."
+  local units bad n planted
+  units="$(in_flight_exception_units "$PROJECT_ROOT"/.aai/*.md "$PROJECT_ROOT"/.aai/system/*.md)"
+  n="$(printf '%s\n' "$units" | awk 'NF { c++ } END { print c + 0 }')"
+  bad="$(printf '%s\n' "$units" | awk 'NF && index($0, "top-level session") == 0 { sub(/\t.*/, ""); print }')"
+  [[ -z "$bad" ]] || log_fail "TEST-5470: an in-flight-dispatch turn end is not limited to the top-level session in: $bad"
+  [[ "$n" -ge 3 ]] || log_fail "TEST-5470: want at least 3 exception units (SKILL_SHIP, ROLE_COMMON, SUBAGENT_PROTOCOL), got $n"
+  planted="$TEST_DIR/planted.md"
+  printf 'Intro.\n\n- A turn may end while\n  an in-flight dispatch runs.\n- Unrelated item.\n' > "$planted"
+  units="$(in_flight_exception_units "$planted")"
+  [[ "$units" == *"in-flight dispatch runs."* && "$units" != *"Unrelated"* ]] || log_fail "TEST-5470: negative control: the scanner must flag exactly the planted unit, got: $units"
+  log_pass "TEST-5470: $n in-flight-dispatch exception units, each limited to the top-level session; planted unit flagged"
+}
+
+# Spec-AC-02: SUBAGENT_PROTOCOL states the nested-dispatch foreground rule, harness-neutral.
+test_5471_protocol_nested_dispatch_rule() {
+  log_info "Test: SUBAGENT_PROTOCOL holds the Nested dispatch foreground rule (TEST-5471)..."
+  local sec w
+  sec="$(awk '/^## Nested dispatch/ { p = 1; print; next } p && /^## / { exit } p { print }' "$PROJECT_ROOT/.aai/SUBAGENT_PROTOCOL.md" | tr '\n' ' ' | tr -s ' ')"
+  [[ -n "$sec" ]] || log_fail "TEST-5471: SUBAGENT_PROTOCOL.md has no '## Nested dispatch' section"
+  for w in 'dispatches its child roles in the foreground' 'same turn' 'never ends its turn' 'a child or a sweep' 'top-level session' 'stalled' 'PR URL' 'HITL block' 'refusal' 'STATE' 'resumes'; do
+    has "$sec" "$w" || log_fail "TEST-5471: the Nested dispatch section lacks [$w]"
+  done
+  for w in 'run_in_background' 'spawn_agent' 'SendMessage' 'Agent tool' 'Task tool'; do
+    has "$sec" "$w" && log_fail "TEST-5471: the Nested dispatch section names a harness tool [$w]"
+  done
+  log_pass "TEST-5471: the Nested dispatch rule is present and harness-neutral"
+}
+
+# Spec-AC-03: the prompts that dispatch or coordinate rides point to the one rule; the suite map selects this suite.
+test_5472_nested_dispatch_pointers() {
+  log_info "Test: SKILL_SHIP, ROLE_COMMON, SKILL_LOOP and SKILL_ISSUES point to Nested dispatch (TEST-5472)..."
+  local f ff sel
+  for f in SKILL_SHIP.prompt.md ROLE_COMMON.md SKILL_LOOP.prompt.md SKILL_ISSUES.prompt.md; do
+    grep -qF 'SUBAGENT_PROTOCOL.md "Nested dispatch"' "$PROJECT_ROOT/.aai/$f" || log_fail "TEST-5472: .aai/$f lacks the pointer to SUBAGENT_PROTOCOL.md \"Nested dispatch\""
+  done
+  ff="$TEST_DIR/changed-5472.txt"
+  printf '.aai/SUBAGENT_PROTOCOL.md\n' > "$ff"
+  ( cd "$PROJECT_ROOT" && node .aai/scripts/select-suites.mjs --files-from "$ff" ) > "$TEST_DIR/sel-5472.out" 2>&1 || log_fail "TEST-5472: select-suites failed: $(cat "$TEST_DIR/sel-5472.out")"
+  sel="$(cat "$TEST_DIR/sel-5472.out")"
+  has "$sel" 'SELECTED aai-downstream-autopilot' || log_fail "TEST-5472: a SUBAGENT_PROTOCOL diff must select aai-downstream-autopilot: $sel"
+  log_pass "TEST-5472: four pointers present; a SUBAGENT_PROTOCOL diff selects this suite"
+}
+
+# Spec-AC-05: the consumer-visible change carries one CHANGELOG heading.
+test_5473_changelog_entry() {
+  log_info "Test: CHANGELOG.md holds the nested-dispatch entry heading once (TEST-5473)..."
+  local n
+  # Either the unreleased heading or, after a release rolls it, the dated one (one-world: survives a rollup).
+  n="$(grep -cE '^## (\[unreleased\]|\[v?[0-9]{4}\.[0-9]{2}\.[0-9]{2}\]) — fix: a ride dispatched as a subagent waits for its own children in the foreground$' "$PROJECT_ROOT/CHANGELOG.md" || true)"
+  [[ "$n" -eq 1 ]] || log_fail "TEST-5473: want exactly one nested-dispatch CHANGELOG heading, got $n"
+  log_pass "TEST-5473: CHANGELOG.md holds the heading once"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   test_1207_dispatch_gate_agrees_with_cli_gate
@@ -323,6 +394,10 @@ main() {
   test_1216_suite_map_row_selects_this_suite
   test_4137_ship_end_of_turn_invariant
   test_4138_park_command_blocks_the_ride
+  test_5470_in_flight_exception_top_level_only
+  test_5471_protocol_nested_dispatch_rule
+  test_5472_nested_dispatch_pointers
+  test_5473_changelog_entry
   echo ""
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

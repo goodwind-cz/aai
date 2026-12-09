@@ -41,6 +41,18 @@ step or prompt. `follow-ups.mjs close --correct --why` corrects the recorded
 decision of a closed follow-up through one appended record; it now records the
 established cause of `fu-head-moved-between-commands` (CHANGE-0180).
 
+## [unreleased] — fix: a ride dispatched as a subagent waits for its own children in the foreground
+
+A ride that runs as a dispatched subagent, for example one of several rides a
+coordinator started from `/aai-issues`, now waits for its Validation, Code
+Review and test sweeps in the same turn instead of ending its turn while they
+run. Nothing resumed such a ride when its child finished, so it stopped short
+of its pull request. Only the top-level session may still end its turn while a
+dispatch is in flight. A coordinator that gets "finished" from a ride without a
+PR URL, a HITL block or a refusal treats the ride as stalled, reads its worktree
+STATE and resumes it. The rule lives in `.aai/SUBAGENT_PROTOCOL.md` "Nested
+dispatch" and applies to every harness (ISSUE-0142, SPEC-0352).
+
 ## [v2026.12.09] — feat: promote a release to a configurable target branch
 
 - `aai-release` can promote a finished release to a target branch that you set in `docs/ai/release-config.yaml` (default `main`; any name, such as `master` or `develop`). It covers the workspace and each submodule that has both branches. The target is fast-forwarded, or a merge commit with a `no-notes:` line is added. A conflict refuses with nothing pushed. Pushes go one branch at a time with a lease, submodules first, and an interrupted run resumes. The dry-run shows the plan. When the target is the release branch itself, nothing happens. Off by default (GitHub issue #637).
