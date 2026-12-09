@@ -1,7 +1,7 @@
 #!/bin/sh
 # AAI release-cut launcher for /aai-release; the whole command lives in aai-release.mjs (RFC-0017 phase 5).
 # Usage (run from anywhere inside the target repo):
-#   ./.aai/scripts/aai-release.sh [--version <v>] [--dry-run] [--confirm] [--no-remote] [-h]
+#   ./.aai/scripts/aai-release.sh [--version <v>] [--dry-run] [--confirm] [--no-remote] [--since <ref>] [-h]
 # Flags, environment variables and exit codes: see .aai/SKILL_RELEASE.prompt.md (run with --help for the usage).
 case "$0" in */*) DIR="${0%/*}" ;; *) DIR=. ;; esac
 MODULE="$DIR/aai-release.mjs"

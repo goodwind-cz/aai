@@ -277,7 +277,7 @@ test('TEST-3522 DB-07 a failing git step of the cut refuses with git-command, ex
   assert.equal(r.status, 20, `${r.stdout}${r.stderr}`);
   const err = lines(r.stderr);
   assert.equal(err.length, 1, r.stderr);
-  assert.match(err[0], /^REFUSED: git-command — git commit -q -m chore\(release\): v9: .+/);
+  assert.match(err[0], /^REFUSED: git-command — git commit -q -m chore\(release\): v9 -m no-notes: release [^:]*: .+/);
   assert.equal(r.stdout, '');
   assert.equal(git(dir, 'worktree', 'list').trim().split('\n').length, 1, 'only the main worktree is left');
 });
@@ -1368,4 +1368,182 @@ test('B-02 TEST-5402 Windows Azure release plus-sign lookup and cleanup retain e
   f.setPage(() => [pull(1, 'safe/branch', 'main')]);
   assert.equal(f.release.prList({ head: 'safe/branch', state: 'open' }).status, 0);
   assert.equal(f.calls.at(-1).includes('--source-branch'), true, 'safe filters should stay server-side');
+});
+
+// ---- azure-release-merge-subject (GitHub issue #635): Azure merge-commit subjects and the --since audit baseline ----
+const shipped = (dir, name) => {
+  const scripts = path.join(dir, '.aai/scripts');
+  fs.mkdirSync(scripts, { recursive: true });
+  fs.writeFileSync(path.join(scripts, `${name}.mjs`), `export const ${name.replace(/\W/g, '_')} = 1;\n`);
+};
+const addNotes = (dir, heading) => fs.appendFileSync(path.join(dir, 'CHANGELOG.md'), `\n## [unreleased] — ${heading}\n\nNotes.\n`);
+// mergeBranch: one shipped commit on a side branch, merged with --no-ff under the given subject.
+function mergeBranch(dir, branch, file, commitSubject, mergeSubject) {
+  git(dir, 'checkout', '-q', '-b', branch);
+  shipped(dir, file);
+  commitAll(dir, commitSubject);
+  git(dir, 'checkout', '-q', 'main');
+  git(dir, 'merge', '-q', '--no-ff', branch, '-m', mergeSubject);
+}
+const headSha = (dir) => git(dir, 'rev-parse', 'HEAD').trim();
+const hasBranch = (dir, ref) => spawnSync('git', ['rev-parse', '-q', '--verify', ref], { cwd: dir }).status === 0;
+const plan = (dir, extra = []) => cli(['--launcher', 'sh', '--version', 'v9', '--no-remote', ...extra], { cwd: dir });
+const localCut = (dir, extra = []) => cli(['--launcher', 'sh', '--version', 'v9', '--confirm', '--no-remote', ...extra], { cwd: dir });
+
+test('TEST-5411 Azure plan attributes a "Merge pull request N from src into target" merge commit and a Merged PR squash to their PRs', () => {
+  const f = makeAzureFixture();
+  addNotes(f.dir, 'Azure merge-commit work (#7, #8)');
+  commitAll(f.dir, 'docs: record release notes');
+  mergeBranch(f.dir, 'feature/x', 'azure-merge-7', 'feat: unnumbered work on the branch', 'Merge pull request 7 from feature/x into main');
+  shipped(f.dir, 'azure-squash-8');
+  commitAll(f.dir, 'Merged PR 8: feat: squash');
+  f.publishBase();
+  const result = f.invoke(['--dry-run']);
+  assert.equal(result.status, 0, finishText(result));
+  assert.doesNotMatch(result.stdout, /NAMED|unnumbered work/, result.stdout);
+  assert.match(result.stdout, /- none — ready to cut with --confirm/);
+  assert.equal(f.log('gh'), '');
+});
+
+test('TEST-5412 off Azure the hashless merge subject stays unnumbered and GitHub "Merge pull request #N from" still yields N', () => {
+  const dir = fixture();
+  mergeBranch(dir, 'feature/x', 'hidden-7', 'feat: hidden work', 'Merge pull request 7 from feature/x into main');
+  mergeBranch(dir, 'feature/y', 'github-9', 'feat: github work', 'Merge pull request #9 from owner/feature-y');
+  const notes = path.join(scratch('notes'), 'notes.md');
+  fs.writeFileSync(notes, '## [v9] — thing (#7, #9)\n');
+  const r = spawnSync(process.execPath, [FINISH, '--root', dir, '--audit', notes], { cwd: dir, encoding: 'utf8', env: HOST_FREE() });
+  assert.equal(r.status, 0, r.stderr);
+  const missing = lines(r.stdout);
+  assert.equal(missing.length, 1, r.stdout);
+  assert.match(missing[0], /feat: hidden work \(no PR number/);
+  assert.doesNotMatch(r.stdout, /github work|#9/);
+});
+
+test('TEST-5413 --since narrows a first-release audit for the plan and the local cut; a newer release tag still bounds it', () => {
+  const dir = fixture();
+  shipped(dir, 'legacy');
+  commitAll(dir, 'feat: legacy work');
+  const baseline = headSha(dir);
+  git(dir, 'tag', 'aai-adopt');
+  shipped(dir, 'fresh');
+  addNotes(dir, 'fresh work (#12)');
+  commitAll(dir, 'feat: fresh work (#12)');
+
+  const without = plan(dir);
+  assert.equal(without.status, 0, without.stderr);
+  assert.match(without.stdout, /NAMED \(not blocking\): 1 PR/);
+  assert.match(without.stdout, /feat: legacy work/);
+  const narrowed = plan(dir, ['--since', 'aai-adopt']);
+  assert.equal(narrowed.status, 0, narrowed.stderr);
+  assert.doesNotMatch(narrowed.stdout, /NAMED|legacy work/);
+  assert.match(narrowed.stdout, /- none — ready to cut with --confirm/);
+  assert.match(narrowed.stdout, new RegExp(`audit baseline: aai-adopt \\(${baseline.slice(0, 12)}`));
+
+  const refused = localCut(dir);
+  assert.equal(refused.status, 20, refused.stdout + refused.stderr);
+  assert.match(refused.stderr, /REFUSED: missing-notes — .*feat: legacy work/);
+  assert.equal(hasBranch(dir, 'refs/heads/chore/release-v9'), false);
+  const cut = localCut(dir, ['--since', baseline]);
+  assert.equal(cut.status, 0, cut.stdout + cut.stderr);
+  assert.equal(hasBranch(dir, 'refs/heads/chore/release-v9'), true);
+
+  // A baseline older than the previous release tag never widens the audit past that tag.
+  const tagged = fixture();
+  shipped(tagged, 'old');
+  commitAll(tagged, 'feat: before the baseline');
+  git(tagged, 'tag', 'aai-adopt');
+  shipped(tagged, 'pretag');
+  commitAll(tagged, 'feat: released before v1');
+  git(tagged, 'tag', 'v1');
+  shipped(tagged, 'after');
+  addNotes(tagged, 'after v1 (#21)');
+  commitAll(tagged, 'feat: after v1 (#21)');
+  const bounded = plan(tagged, ['--since', 'aai-adopt']);
+  assert.equal(bounded.status, 0, bounded.stderr);
+  assert.doesNotMatch(bounded.stdout, /NAMED|released before v1|before the baseline/);
+});
+
+test('TEST-5414 an unresolvable or unrelated --since refuses loudly and the local cut creates no release branch', () => {
+  const dir = fixture();
+  shipped(dir, 'work');
+  addNotes(dir, 'work (#3)');
+  commitAll(dir, 'feat: work (#3)');
+  git(dir, 'checkout', '-q', '--orphan', 'unrelated');
+  commitAll(dir, 'chore: unrelated root');
+  git(dir, 'checkout', '-q', 'main');
+
+  for (const run of [plan, localCut]) {
+    const missing = run(dir, ['--since', 'no-such-ref']);
+    assert.equal(missing.status, 20, missing.stdout + missing.stderr);
+    assert.match(missing.stderr, /REFUSED: since — Baseline no-such-ref does not resolve to a commit/);
+    const foreign = run(dir, ['--since', 'unrelated']);
+    assert.equal(foreign.status, 20, foreign.stdout + foreign.stderr);
+    assert.match(foreign.stderr, /REFUSED: since — Baseline unrelated is not an ancestor of the release base/);
+  }
+  assert.equal(hasBranch(dir, 'refs/heads/chore/release-v9'), false);
+});
+
+test('TEST-5415 an Azure remote confirm journals the --since baseline; resume reuses it on a re-cut and refuses a different one', () => {
+  const f = makeAzureFixture();
+  shipped(f.dir, 'legacy');
+  commitAll(f.dir, 'feat: legacy work');
+  const baseline = headSha(f.dir);
+  shipped(f.dir, 'fresh');
+  addNotes(f.dir, 'fresh work (#12)');
+  commitAll(f.dir, 'Merged PR 12: feat: fresh work');
+  f.publishBase();
+
+  // Before a journal exists the printed Resume line carries the operator's --since verbatim.
+  const early = f.invoke(['--confirm', '--since', 'no-such-ref']);
+  assert.equal(early.status, 20, finishText(early));
+  assert.match(early.stderr, /^Resume: .* --confirm --since no-such-ref$/m);
+
+  const stopped = f.invoke(['--confirm', '--since', baseline], { AAI_RELEASE_TEST_STOP_AFTER: 'pushed' });
+  assert.equal(stopped.status, 20, finishText(stopped));
+  assert.match(stopped.stderr, /REFUSED: interrupted/);
+  assert.match(stopped.stderr, new RegExp(`^Resume: .* --confirm --since ${baseline}$`, 'm'));
+  const journals = path.join(f.dir, '.git/aai/releases');
+  const journal = JSON.parse(fs.readFileSync(path.join(journals, fs.readdirSync(journals).find((n) => n.endsWith('.json'))), 'utf8'));
+  assert.equal(journal.since, baseline);
+
+  const other = f.invoke(['--confirm', '--since', `${baseline}~1`]);
+  assert.equal(other.status, 20, finishText(other));
+  assert.match(other.stderr, /REFUSED: identity — .*baseline/i);
+  // Once journaled, the Resume line names the journaled baseline, not the differing one just passed.
+  assert.match(other.stderr, new RegExp(`^Resume: .* --confirm --since ${baseline}$`, 'm'));
+
+  // Move the base so the resume re-cuts and re-audits: only the journaled baseline keeps legacy work out of the audit.
+  shipped(f.dir, 'later');
+  addNotes(f.dir, 'later work (#13)');
+  commitAll(f.dir, 'Merged PR 13: feat: later work');
+  git(f.dir, 'push', '-q', f.bare, 'main');
+  const resumed = f.invoke(['--confirm']);
+  assert.equal(resumed.status, 0, finishText(resumed));
+  assertAzureTag(f);
+});
+
+test('TEST-5416 --since and -Since parse in every launcher spelling, refuse a missing value, appear in the usage and reach plan, check and finish', async () => {
+  for (const argv of [['--since', 'abc'], ['--since=abc']]) assert.equal(parse(['--launcher', 'sh', ...argv]).since, 'abc', argv.join(' '));
+  for (const argv of [['-Since', 'abc'], ['-since:abc'], ['-SINCE', 'abc'], ['-Since:', 'abc'], ['--since', 'abc']]) assert.equal(parse(['--launcher', 'ps1', ...argv]).since, 'abc', argv.join(' '));
+  for (const argv of [['--since'], ['--since', '--confirm'], ['--since=']]) {
+    const o = parse(['--launcher', 'sh', ...argv]);
+    assert.equal(o.code, 1, argv.join(' '));
+    assert.match(o.error[0], /--since needs a value/);
+  }
+  assert.match(M.usage('sh').join('\n'), /^  --since <ref> audits only commits after <ref>/m);
+  assert.match(M.usage('ps1').join('\n'), /^  -Since <ref> audits only commits after <ref>/m);
+
+  const remote = mk();
+  assert.equal(await run(['--launcher', 'sh', '--version', 'v9', '--confirm', '--since', 'abc'], remote.deps), 0);
+  assert.deepEqual(remote.log.finish[0].slice(1), ['--root', '/repo', '--version', 'v9', '--confirm', '--since', 'abc']);
+  const planned = mk();
+  await run(['--launcher', 'sh', '--version', 'v9', '--since', 'abc'], planned.deps);
+  assert.deepEqual(planned.log.cut[0].slice(-2), ['--since', 'abc']);
+  const local = mk();
+  await run(['--launcher', 'sh', '--version', 'v9', '--confirm', '--no-remote', '--since', 'abc'], local.deps);
+  assert.equal(local.log.cut[0][0], 'check');
+  assert.deepEqual(local.log.cut[0].slice(-2), ['--since', 'abc']);
+  const none = mk();
+  await run(['--launcher', 'sh', '--version', 'v9', '--confirm'], none.deps);
+  assert.ok(!none.log.finish[0].includes('--since'), 'no baseline flag without --since');
 });
