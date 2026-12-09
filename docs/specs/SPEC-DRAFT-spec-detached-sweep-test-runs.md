@@ -3,7 +3,7 @@ id: spec-detached-sweep-test-runs
 type: spec
 number: null
 status: implementing
-frozen_sha256: f7116a9b4f004e55a583788e4784c1bf21144e94476ce67aea252080b70054d6
+frozen_sha256: 57f706ac225ffc15a1d0009892ca219c0ae9d47b4e6fb19edf6eb711ee4ca363
 mutation_gate: v1
 ceremony_level: 2
 links:
@@ -22,7 +22,7 @@ SPEC-FROZEN: true
 
 - Requirement: `docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md` (follow-ups `fu-detached-sweep-test-runs-dirty`, `fu-follow-ups-test443-empty-json`).
 - Prior art: `docs/specs/SPEC-0349-spec-detached-proof-uninitialized-gitlink.md` (same proof handoff, TEST-5109/5440 fixtures), `docs/specs/SPEC-0137-spec-suites-must-not-touch-the-shipping-repo.md` (D2/AC-02: the tracked append-only run ledger), `docs/specs/SPEC-0179-spec-test-framework-sweep.md` (TEST-443).
-- Code: `tests/skills/test-framework.sh` (run ledger append), `.aai/scripts/check-role-output.mjs` `verifyValidationProof` (unchanged), `.aai/SUBAGENT_PROTOCOL.md` merge protocol step 1, `tests/skills/test-aai-follow-ups.sh` `test_032_spec_test_framework_sweep_closure_is_real`.
+- Code: `tests/skills/test-framework.sh` (run ledger append), `.aai/scripts/check-role-output.mjs` `verifyValidationProof` (proof side unchanged; publication-side ledger rule added by amendment, D5), `.aai/SUBAGENT_PROTOCOL.md` merge protocol step 1, `tests/skills/test-aai-follow-ups.sh` `test_032_spec_test_framework_sweep_closure_is_real`.
 - Technology contract: `docs/TECHNOLOGY.md` (Bash 3.2 and GNU Bash for suites, Node stdlib only).
 - Registry scan: `node .aai/scripts/follow-ups.mjs list` was scanned for the subjects (run ledger, detached proof, TEST-443). The open TEST-021 FIFO item concerns a different test and mechanism and is not touched here.
 
@@ -44,7 +44,7 @@ SPEC-FROZEN: true
 - User decision: undecided
 - Base ref: main
 - Worktree branch/path: `fix/detached-sweep-test-runs` at `/Users/ales/Projects/aai-worktrees/detached-sweep-test-runs`.
-- Inline review scope: `tests/skills/test-framework.sh`, `.aai/scripts/aai-run-tests.sh`, `.aai/SUBAGENT_PROTOCOL.md`, `tests/skills/test-aai-suite-isolation.sh`, `tests/skills/test-aai-role-output.sh`, `tests/skills/test-aai-follow-ups.sh`, `CHANGELOG.md`, `docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md`, `docs/specs/SPEC-DRAFT-spec-detached-sweep-test-runs.md`, against main.
+- Inline review scope: `.aai/scripts/check-role-output.mjs`, `tests/skills/test-framework.sh`, `.aai/scripts/aai-run-tests.sh`, `.aai/SUBAGENT_PROTOCOL.md`, `tests/skills/test-aai-suite-isolation.sh`, `tests/skills/test-aai-role-output.sh`, `tests/skills/test-aai-follow-ups.sh`, `CHANGELOG.md`, `docs/issues/ISSUE-DRAFT-detached-sweep-test-runs.md`, `docs/specs/SPEC-DRAFT-spec-detached-sweep-test-runs.md`, against main.
 - Code review required: true
 
 Ceremony level 2: no touched path is in `protected_paths_l3` (docs/ai/docs-audit.yaml). The change alters where the canonical sweep writes and what the merge protocol carries, so the full pipeline applies.
@@ -53,13 +53,15 @@ Ceremony level 2: no touched path is in `protected_paths_l3` (docs/ai/docs-audit
 
 D1 (run ledger destination). At the end of a run, `tests/skills/test-framework.sh` chooses the ledger file once. When `$PROJECT_ROOT` is a Git checkout with a commit and its `HEAD` is detached (`git rev-parse --verify -q HEAD` succeeds and `git symbolic-ref -q HEAD` fails), the record goes to `$RESULTS_DIR/detached-runs.jsonl` (that is `tests/skills/results/detached-runs.jsonl`, already gitignored), through the same `aai_locked_append`, with the same bytes, and the framework logs one line naming that file and why. Otherwise the record goes to `docs/ai/tests/test-runs.jsonl` exactly as today. The decision lives in one function, `run_ledger_is_detached`. The file name must not start with `test-` (run directories are picked by sorting `tests/skills/results/test-*`).
 
-D2 (checker unchanged). `check-role-output.mjs` is not edited. Its clean-status pathspec keeps excluding only `docs/ai/EVENTS.jsonl`. A tracked ledger edit in a proof still refuses. The redirect file is ignored by Git, so it never appears in the proof's status.
+D2 (proof side unchanged). The checker's clean-status pathspec keeps excluding only `docs/ai/EVENTS.jsonl`. A tracked ledger edit in a proof still refuses. The redirect file is ignored by Git, so it never appears in the proof's status.
 
 D3 (carry). In `.aai/SUBAGENT_PROTOCOL.md` merge protocol step 1, the sentence that puts the report and evidence into publication also carries the sweep's run line (the line with its `run_id`) from the proof's `tests/skills/results/detached-runs.jsonl` to publication's `docs/ai/tests/test-runs.jsonl`. The comment in `.aai/scripts/aai-run-tests.sh` that says the canonical invocation appends to the tracked ledger is corrected for the detached case.
 
 D4 (TEST-443 read). `tests/skills/test-aai-follow-ups.sh` gains `fu_read_registry_json`. It runs `run_fu list --status all --json` once and sets `FU_JSON`. When the exit status is non-zero it returns 1 with `FU_READ_ERR` naming the exit status and the captured stderr. When the output does not parse as JSON it returns 1 with `FU_READ_ERR` naming the byte count and stderr. TEST-443 calls it once, before the id loop, fails with `FU_READ_ERR` on a non-zero return, and resolves every id's status and resolved_by from `FU_JSON` in one `node` process. The existing per-id rules (terminal status, attribution, the three named carve-outs) are unchanged. There is no retry.
 
-Out of scope: widening any checker exclusion, changing `follow-ups.mjs`, and TEST-021.
+D5 (publication side, added by amendment). Suites run in publication after the proof was cut sit on a branch, so they append to publication's tracked `docs/ai/tests/test-runs.jsonl`. The input comparison then refused with `publication input differs from proof` at that path. The proof-status refusal had masked this until D1 removed it. For that one path only, and only in the publication-versus-proof input comparison, the checker accepts publication bytes that equal the proof's bytes followed by whole appended lines: the proof bytes are a byte prefix ending on a newline or empty, and the suffix ends in a newline. The mode must match, and symlinks are excluded. A rewritten line, a partial line or a shorter ledger still refuses and names the path. The proof's own copy stays under the unchanged clean-status rule.
+
+Out of scope: widening the proof's clean-status exclusions, changing `follow-ups.mjs`, and TEST-021.
 
 Changelog: one entry `## [unreleased] — fix: a full sweep in a detached validation proof no longer dirties the proof`.
 
@@ -76,6 +78,7 @@ Companion obligations: none. `.aai/SUBAGENT_PROTOCOL.md` is outside the `.aai/*.
 | Expected behavior (2), one read | Spec-AC-05 | `bash tests/skills/test-aai-follow-ups.sh test_5483_test443_reads_the_registry_once` | TEST-443 run with `FU` pointing at a counting wrapper of the real `follow-ups.mjs` passes and records exactly one `list` invocation. RED pre-change: 78. |
 | Expected behavior (2), failed read named | Spec-AC-06 | `bash tests/skills/test-aai-follow-ups.sh test_5484_failed_registry_read_is_named` | `fu_read_registry_json` against a stub that prints `boom` to stderr and exits 2 returns 1 with `FU_READ_ERR` containing `exited 2` and `boom`; against a stub that prints nothing and exits 0 it returns 1 with `FU_READ_ERR` containing `0 bytes`; no `SyntaxError` appears. RED pre-change: helper absent. |
 | Expected behavior (2), TEST-443 still holds | Spec-AC-07 | `bash tests/skills/test-aai-follow-ups.sh test_032_spec_test_framework_sweep_closure_is_real` | Exit 0 on the real ledger; a bounded stress run of the same selector (4 parallel workers, 3 runs each, 600-second cap) records 12 of 12 passes. |
+| Amendment: publication ledger may only grow by whole lines | Spec-AC-09 | `bash tests/skills/test-aai-role-output.sh test_5486_publication_ledger_line_append_only` | Whole lines appended to publication's tracked ledger: exit 0. A rewritten line, a partial appended line, or a truncated ledger: exit 1 naming `docs/ai/tests/test-runs.jsonl`. RED on the pre-change checker: exit 1 `publication input differs from proof`. |
 | No regression in ledger consumers | Spec-AC-08 | `env -u AAI_ROLE bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh --skill aai-suite-isolation --skill aai-role-output --skill aai-follow-ups --skill aai-suite-reuse --skill aai-sweep-parallel` | Exit 0 for all five suites, including TEST-3272 (attached fixture ledger grows) and TEST-5109. |
 
 ## Constitution deviations
@@ -94,6 +97,7 @@ None.
 | Spec-AC-06 | WHEN the registry read exits non-zero or prints unparseable output, TEST-443's reader SHALL fail with a message naming the exit status or byte count and the captured stderr, never a JSON `SyntaxError`, and SHALL NOT retry. | done | docs/ai/tdd/detached-sweep-test-runs/red-20261209T184547Z.log, docs/ai/tdd/detached-sweep-test-runs/green-20261209T190256Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5484.txt | — | RED first. |
 | Spec-AC-07 | TEST-443 SHALL pass on the real ledger, alone and in 12 of 12 bounded parallel stress runs. | done | docs/ai/tdd/detached-sweep-test-runs/green-20261209T190256Z.log, docs/ai/tdd/detached-sweep-test-runs/stress-443-20261209T190759Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-443.txt | — | Stress log under docs/ai/tdd. |
 | Spec-AC-08 | The five ledger-consuming suites named in the mapping SHALL exit 0. | done | docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5109.txt | — | Regression row. |
+| Spec-AC-09 | WHEN publication's tracked `docs/ai/tests/test-runs.jsonl` equals the proof's bytes followed only by whole appended lines, the detached handoff SHALL accept it; WHEN a line is rewritten, a partial line is appended, or the ledger is shorter, it SHALL exit 1 with `E-VALIDATION-PROOF` naming that path. | done | docs/ai/tdd/detached-sweep-test-runs/red-5486-20261209T194442Z.log, docs/ai/tdd/detached-sweep-test-runs/green-5486-20261209T194443Z.log, docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5486.txt | — | Added by amendment. |
 
 ## Implementation plan
 
@@ -129,6 +133,7 @@ Every row names a directly executable command. Run suites with `env -u AAI_ROLE`
 | TEST-5484 | Spec-AC-06 | integration | tests/skills/test-aai-follow-ups.sh | `bash tests/skills/test-aai-follow-ups.sh test_5484_failed_registry_read_is_named`; exit-2 stub named with `exited 2` and `boom`; empty exit-0 stub named with `0 bytes`; no `SyntaxError`. RED pre-change. | sed:s/if \[\[ "\$EC" != 0 \]\]; then/if false; then/ in tests/skills/test-aai-follow-ups.sh loses the exit status | green |
 | TEST-443 | Spec-AC-07 | integration | tests/skills/test-aai-follow-ups.sh | `bash tests/skills/test-aai-follow-ups.sh test_032_spec_test_framework_sweep_closure_is_real` exits 0; the bounded stress script runs it 12 times in parallel workers with a cap. | sed:s/done\x7Cdropped\) ;;/done) ;;/ in tests/skills/test-aai-follow-ups.sh rejects the dropped ids | green |
 | TEST-5109 | Spec-AC-08 | integration | tests/skills/test-aai-role-output.sh | `env -u AAI_ROLE bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh --skill aai-suite-isolation --skill aai-role-output --skill aai-follow-ups --skill aai-suite-reuse --skill aai-sweep-parallel` exits 0. | sed:s/!tested\.bytes\.equals\(candidate\.bytes\)/false/ in .aai/scripts/check-role-output.mjs accepts the stale publication suite | green |
+| TEST-5486 | Spec-AC-09 | integration | tests/skills/test-aai-role-output.sh | `bash tests/skills/test-aai-role-output.sh test_5486_publication_ledger_line_append_only`; whole-line append accepted; rewritten line, partial line and truncation refused naming the path. RED on the pre-change checker. | sed:s/tested\.mode === candidate\.mode && isLineAppend\(tested\.bytes, candidate\.bytes\)/true/ in .aai/scripts/check-role-output.mjs accepts any publication ledger | green |
 
 Mutation patterns use `\x7C` for a literal vertical bar, because a bar would split the table cell; no replacement contains one. Implementation runs each declared `--sed` through `mutation-run.mjs` with the row's `test_*` function as selector, and stores the records under `docs/ai/tdd/spec-detached-sweep-test-runs/`. If a fragment must change, amend the spec before recording.
 
@@ -144,6 +149,8 @@ Residual risks:
 - 2026-12-09, Implementation (signoff none, autopilot default): the TEST-5482 Mutation cell changed from `sed:s/if \(status\) throw/if (false) throw/` to the patch `docs/ai/tdd/spec-detached-sweep-test-runs/mutation-TEST-5482.patch`. The declared sed STAYED GREEN (record `mutation-TEST-5482.txt`). The checker refuses tracked dirt at two layers, the proof status check and the publication input comparison, so disabling the first alone is still refused by the second. The patch exempts the ledger at both layers. That is the widening this scope rejects, and the row must catch it. No Spec-AC, scope or test changed.
 - 2026-12-09, Implementation (signoff none): the registry-scan note naming the open TEST-021 FIFO follow-up moved from `## Registry items closed by this scope` to `## Links`, and that note no longer names the item's id. `verify-closures` reads every id in the closure section as a claim, so the note counted as a false MISS. The closure claims themselves (the two bulleted ids) are unchanged.
 
+- 2026-12-09, Implementation (signoff none): added D5, Spec-AC-09 and TEST-5486, and `.aai/scripts/check-role-output.mjs` joined the review scope. The orchestrator found the defect before the first validation sweep. The validator's selected run in publication, which is on a branch, appended to the tracked run ledger. The checker's publication input comparison would then refuse the handoff at that path, a refusal the old proof-status refusal had masked. Without D5, D1 alone cannot make the detached handoff usable. The proof side stays strict; only whole-line appends in publication are tolerated, with a prefix check.
+
 ## Verification
 
 - RED: TEST-5480, TEST-5483, TEST-5484 and TEST-5485 by selector on the pre-change tree, logs under `docs/ai/tdd/detached-sweep-test-runs/`.
@@ -157,7 +164,7 @@ Residual risks:
 
 - Implementation: RED and GREEN logs under `docs/ai/tdd/detached-sweep-test-runs/`, mutation records under `docs/ai/tdd/spec-detached-sweep-test-runs/`, the stress log, and reconciled status tables.
 - Validation: independent re-run of every selector and the Spec-AC-08 command; an independent probe that a framework run in a detached clone of this repository leaves `git status --porcelain` empty; one `VALIDATION-*.md` report with an admissible `aai-outcome-v1` block.
-- Review: AC walk over the inline review scope; confirm the checker is byte-unchanged and that no path but a detached HEAD diverts the record.
+- Review: AC walk over the inline review scope; confirm the checker's proof-side rules are unchanged, that the D5 tolerance applies to the one ledger path in publication only, and that no path but a detached HEAD diverts the record.
 
 ### Evidence by strategy
 

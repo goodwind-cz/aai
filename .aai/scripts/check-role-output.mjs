@@ -770,7 +770,21 @@ function isBackedBlocking(entry) {
 }
 
 const EVENTS_REL = 'docs/ai/EVENTS.jsonl';
+// The append-only run ledger (spec-detached-sweep-test-runs D5). The proof's
+// copy must be clean (the status check above); in publication, suites run on a
+// branch after the proof was cut keep appending whole lines to it, so its bytes
+// may be the proof's bytes plus appended lines and nothing else.
+const RUN_LEDGER_REL = 'docs/ai/tests/test-runs.jsonl';
 const GITLINK_MODE = '160000';
+
+// True when `after` is `before` followed only by whole appended lines: a byte
+// prefix that ends on a line boundary (or is empty), and a suffix ending in a newline.
+function isLineAppend(before, after) {
+  if (after.length < before.length || !after.subarray(0, before.length).equals(before)) return false;
+  if (after.length === before.length) return true;
+  if (before.length > 0 && before[before.length - 1] !== 0x0a) return false;
+  return after[after.length - 1] === 0x0a;
+}
 
 function readProofInput(root, rel) {
   const file = path.join(root, rel);
@@ -890,6 +904,7 @@ function verifyValidationProof(parsed, proof, intake, spec) {
     }
     const tested = readProofInput(root, rel);
     const candidate = readProofInput(publication, rel);
+    if (rel === RUN_LEDGER_REL && tested.mode !== 'link' && tested.mode === candidate.mode && isLineAppend(tested.bytes, candidate.bytes)) continue;
     if (tested.mode !== candidate.mode || !tested.bytes.equals(candidate.bytes)) {
       throw new Error(`publication input differs from proof at ${rel}`);
     }

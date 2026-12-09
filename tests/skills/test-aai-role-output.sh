@@ -1446,6 +1446,34 @@ test_5485_protocol_carries_the_detached_run_line() {
   log_pass "TEST-5485 the detached handoff paragraph carries the run line from the proof's detached-runs.jsonl to publication's test-runs.jsonl"
 }
 
+# TEST-5486 (spec-detached-sweep-test-runs Spec-AC-09): in PUBLICATION, suites
+# run on the branch after the proof was cut append whole lines to the tracked
+# run ledger. That exact delta (proof bytes, then whole appended lines) is
+# accepted; a rewritten line, a partial line or a shorter ledger still refuses.
+test_5486_publication_ledger_line_append_only() {
+  log_info "TEST-5486: publication run ledger may only grow by whole appended lines..."
+  local led=docs/ai/tests/test-runs.jsonl
+  gitlink_handoff_fixture t5486 ledger
+  printf '%s\n' '{"type":"skill_test","run_id":"test-5486-a"}' >> "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 0 ]] || log_fail "TEST-5486: whole lines appended in publication expected exit 0, got $GL_RC: $GL_OUT"
+  printf '%s\n' '{"seed":2}' '{"type":"skill_test","run_id":"test-5486-a"}' > "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a rewritten publication ledger line expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  cp "$GL_PROOF/$led" "$GL_CAND/$led"
+  printf '%s' '{"partial":' >> "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a partial appended line expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  : > "$GL_CAND/$led"
+  gitlink_handoff_check
+  [[ "$GL_RC" -eq 1 ]] || log_fail "TEST-5486: a truncated publication ledger expected exit 1, got $GL_RC: $GL_OUT"
+  assert_payload_contains "$GL_OUT" "$led" "TEST-5486: refusal must name the ledger: $GL_OUT"
+  cp "$GL_PROOF/$led" "$GL_CAND/$led"
+  log_pass "TEST-5486 publication's run ledger is accepted only as the proof's bytes plus whole appended lines"
+}
+
 main() {
   echo "=== AAI Skill Test: $TEST_NAME ==="
   check_deps
@@ -1459,6 +1487,7 @@ main() {
     [[ "$fn" == TEST-5443 ]] && fn=test_5443_detached_proof_refuses_wrong_gitlink_shape
     [[ "$fn" == TEST-5482 ]] && fn=test_5482_proof_refuses_tracked_ledger_dirt
     [[ "$fn" == TEST-5485 ]] && fn=test_5485_protocol_carries_the_detached_run_line
+    [[ "$fn" == TEST-5486 ]] && fn=test_5486_publication_ledger_line_append_only
     declare -F "$fn" >/dev/null || log_fail "unknown selector: $fn"
     "$fn"
     echo "=== ALL TESTS PASSED: $TEST_NAME ==="
@@ -1489,6 +1518,7 @@ main() {
   test_5443_detached_proof_refuses_wrong_gitlink_shape
   test_5482_proof_refuses_tracked_ledger_dirt
   test_5485_protocol_carries_the_detached_run_line
+  test_5486_publication_ledger_line_append_only
   echo "=== ALL TESTS PASSED: $TEST_NAME ==="
 }
 
