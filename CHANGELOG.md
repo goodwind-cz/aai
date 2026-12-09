@@ -36,7 +36,8 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 cut and intake submission commits now carry a `no-notes:` line. The audit also
 recognises older vendored AAI updates and close-work-item close commits by
 what they change, including in projects that gitignore `.aai/`. Commits that
-change code or other shipped documents are still listed (ISSUE-0140, SPEC-0350; issue 636).
+change code or other shipped documents are still listed, and every commit the
+audit skips is named in a `NOTE: excluded` line (ISSUE-0140, SPEC-0350; issue 636).
 
 ## [unreleased] — fix: detached validation proof accepts clean, uninitialized submodules
 

@@ -194,6 +194,8 @@ function addedRolledNotes(commit,parents,notes){
  const rolled=new Set(notes.split('\n').filter(l=>/^## /.test(l)).map(key));
  return patch.split('\n').some(l=>/^\+## \[unreleased\] — \S/.test(l)&&rolled.has(key(l.slice(1).replace('## [unreleased]',`## [${version}]`))));
 }
+// Degrade-with-NOTE: every commit the audit skips without notes is named on stderr, apart from the missing list on stdout.
+function excluded(commit,subject,reason){console.error(`NOTE: excluded ${commit.slice(0,12)} ${subject} (${reason})`);}
 function audit(notes,online,head) {
  const history=historyBoundary(head,online);
  const lines=git('log','--format=%H%x09%s',history.previous?`${history.previous}..${head}`:head).split('\n').filter(Boolean);const missing=[];
@@ -230,7 +232,7 @@ function audit(notes,online,head) {
  }
  if(!shipped)continue;
  // A preceding release cut has no new shipped behavior; validate its payload.
- if(/^chore\(release\): /.test(subject)&&files.every(f=>['CHANGELOG.md','docs/ai/AAI_VERSION.md'].includes(f)))continue;
+ if(/^chore\(release\): /.test(subject)&&files.every(f=>['CHANGELOG.md','docs/ai/AAI_VERSION.md'].includes(f))){excluded(commit,subject,'previous release cut');continue;}
  if(!n&&online&&!azure&&parents.length===2){
   // A rebase-merged PR leaves unnumbered commits; GitHub knows which merged PR each belongs to.
   const r=host.api({endpoint:'repos/{owner}/{repo}/commits/'+commit+'/pulls'});
@@ -241,8 +243,8 @@ function audit(notes,online,head) {
  if(!n){
   // A direct or rebase-merged commit has no PR number: its own added notes or its message body must cover it.
   if(files.includes('CHANGELOG.md')&&addedRolledNotes(commit,parents,notes))continue;
-  if(hasNoNotesReason(git('show','-s','--format=%B',commit)))continue;
-  if(aaiAuthoredExemption(subject,raw,{pinAtCommit:()=>{const r=command('git',['cat-file','blob',commit+':.aai/system/AAI_PIN.md'],root,true);return r.status===0?r.stdout:null;},pinInCheckout:()=>{try{return fs.readFileSync(path.join(root,'.aai/system/AAI_PIN.md'),'utf8');}catch{return '';}},addedEvents:()=>command('git',['show','--format=','--no-ext-diff','--no-textconv','--no-color','--no-renames',commit,'--','docs/ai/EVENTS.jsonl'],root,true).stdout||''}))continue;
+  const body=git('show','-s','--format=%B',commit);if(hasNoNotesReason(body)){excluded(commit,subject,body.match(/^no-notes:[ \t]*(\S[^\r\n]*)$/m)[1]);continue;}
+  const aai=aaiAuthoredExemption(subject,raw,{pinAtCommit:()=>{const r=command('git',['cat-file','blob',commit+':.aai/system/AAI_PIN.md'],root,true);return r.status===0?r.stdout:null;},pinInCheckout:()=>{try{return fs.readFileSync(path.join(root,'.aai/system/AAI_PIN.md'),'utf8');}catch{return '';}},addedEvents:()=>command('git',['show','--format=','--no-ext-diff','--no-textconv','--no-color','--no-renames',commit,'--','docs/ai/EVENTS.jsonl'],root,true).stdout||''});if(aai){excluded(commit,subject,aai);continue;}
   missing.push(`${commit.slice(0,12)} ${subject} (no PR number; add notes or a no-notes: line to the commit message)`);continue;
  }
  if(new RegExp(`(?:#|/)${n}(?![0-9])`).test(notes)||notes.includes(title))continue;

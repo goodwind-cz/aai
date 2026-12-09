@@ -889,7 +889,7 @@ _None._
 
 _None._
 
-## Broken references (665)
+## Broken references (666)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -968,6 +968,7 @@ _None._
 | tests/skills/lib/release-notes-docs.test.mjs | docs/knowledge/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/product-notes.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/product/x.md | NOT FOUND |
+| tests/skills/lib/release-notes-docs.test.mjs | docs/product/y.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/rfc/x.md | NOT FOUND |
 | tests/skills/lib/release-notes-docs.test.mjs | docs/specs/x.md | NOT FOUND |
 | tests/skills/lib/ride-handoff.test.mjs | docs/ai/briefs/ride-demo.md | NOT FOUND |

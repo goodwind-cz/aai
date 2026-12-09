@@ -31,6 +31,8 @@ Commits written before that line existed are recognised by what they change, nev
 
 Anything that also changes code or another shipped document is still listed.
 
+The audit never skips a commit silently. Each commit it skips without notes is printed on stderr as `NOTE: excluded <sha> <subject> (<reason>)`, and `/aai-release` shows those lines in its plan and check output. The reason is the `no-notes:` text, `previous release cut`, `vendored layer update` or `AAI ceremony commit`.
+
 ## Data model
 
 None.

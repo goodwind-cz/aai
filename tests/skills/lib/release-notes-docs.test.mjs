@@ -419,3 +419,54 @@ test('TEST-6436 gitignored-layer vendored update stays listed when it also edits
     }
   }
 });
+
+test('TEST-6437 release audit names every commit it skips without notes on stderr, apart from the missing list', () => {
+  const dir = repo(['docs/product/x.md', 'docs/product/y.md', 'README.md']);
+  try {
+    git(dir, 'tag', 'v1');
+    const change = (message, rel, text) => {
+      put(dir, rel, text);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', message);
+      return git(dir, 'rev-parse', 'HEAD').slice(0, 12);
+    };
+    const close = change('chore(close): close scope', 'docs/product/x.md', 'closed\n');
+    const explicit = change('docs: reword product page\n\nno-notes: wording only, no behaviour change', 'docs/product/y.md', 'reworded\n');
+    const listedSha = change('docs: change readme', 'README.md', 'changed\n');
+    const notes = path.join(dir, '..', `${path.basename(dir)}.audit-notes`);
+    fs.writeFileSync(notes, 'nothing relevant\n');
+    const r = run(process.execPath, [finish, '--root', dir, '--audit', notes], dir);
+    fs.rmSync(notes, {force: true});
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, new RegExp(`^NOTE: excluded ${close} chore\\(close\\): close scope \\(AAI ceremony commit\\)$`, 'm'), r.stderr);
+    assert.match(r.stderr, new RegExp(`^NOTE: excluded ${explicit} docs: reword product page \\(wording only, no behaviour change\\)$`, 'm'), r.stderr);
+    assert.doesNotMatch(r.stderr, new RegExp(listedSha), 'a listed commit is not also noted as excluded');
+    assert.doesNotMatch(r.stdout, /NOTE:|close scope|reword product page/, 'exclusions stay out of the missing list');
+    assert.match(r.stdout, new RegExp(`^${listedSha} docs: change readme `, 'm'), r.stdout);
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+test('TEST-6438 aai-release relays the audit NOTE lines on plan and check, and keeps other audit stderr private', async () => {
+  const cut = await import(pathToFileURL(path.join(root, '.aai/scripts/release-cut.mjs')).href);
+  const NOTE = 'NOTE: excluded 0123456789ab chore(close): close scope (AAI ceremony commit)';
+  const fake = () => {
+    const files = new Map([[path.join('/fake-root', 'CHANGELOG.md'), Buffer.from('# C\n\n## [unreleased] — a\n\nA\n')]]);
+    const log = {out: [], err: []};
+    const deps = {
+      readFile: p => { if (!files.has(p)) throw Object.assign(new Error('ENOENT'), {code: 'ENOENT'}); return files.get(p); },
+      writeFile: (p, d) => files.set(p, Buffer.from(String(d))), rename: () => {}, rm: p => files.delete(p),
+      tmpdir: () => '/fake-tmp', git: () => ({status: 1, stdout: '', stderr: ''}),
+      audit: () => ({status: 0, stdout: '', stderr: `${NOTE}\nchild debug chatter\n`}),
+      out: l => log.out.push(l), err: l => log.err.push(l),
+    };
+    return {deps, log};
+  };
+  const plan = fake();
+  assert.equal(cut.run(['plan', '--root', '/fake-root', '--version', 'v9', '--target-branch', 'main', '--launcher', 'sh'], plan.deps), 0);
+  assert.deepEqual(plan.log.err, [NOTE]);
+  const check = fake();
+  assert.equal(cut.run(['check', '--root', '/fake-root', '--version', 'v9', '--launcher', 'sh', '--launcher-path', '/p/aai-release'], check.deps), 0);
+  assert.deepEqual([check.log.out, check.log.err], [[], [NOTE]]);
+});
