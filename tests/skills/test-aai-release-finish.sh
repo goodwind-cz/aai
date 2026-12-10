@@ -116,7 +116,12 @@ test_6462_off_source_doc() {
 # TEST-6560..6565 (spec-release-promotion-followups): the preview says unknown when it cannot tell, three paths are pinned,
 # and the docs and SPEC-0353 D7 match the code. TEST-6563 is a GitHub case in tests/skills/test-aai-release.sh; TEST-6565
 # reads the release notes, so it lives in tests/skills/test-aai-release-cut.sh (this suite is no dry-run reader).
-test_6560_preview_unknown_not_skipped() { run_ar_tests TEST-6560; log_pass "TEST-6560: a submodule checkout without a local tracking ref reads unknown in the preview, never skipped, and --confirm decides"; }
+# One statement per line: the degenerate-pass ratchet (tests/skills/lib/degenerate-pass-ratchet.sh) reads a log_pass line
+# that also holds this function's name as a pass message saying "skipped".
+test_6560_preview_unknown_not_skipped() {
+  run_ar_tests TEST-6560
+  log_pass "TEST-6560: a submodule checkout without a local tracking ref reads unknown in the preview and --confirm decides"
+}
 test_6561_verify_only_without_objects() { run_ar_tests TEST-6561; log_pass "TEST-6561: a verify-only submodule without local objects reads unknown with the verify-only note"; }
 test_6562_identity_refusal() { run_ar_tests TEST-6562; log_pass "TEST-6562: no configured identity refuses promotion-identity before any push; config or the committer pair succeed"; }
 test_6564_promotion_docs_reconciled() {
