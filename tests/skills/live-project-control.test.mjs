@@ -1605,8 +1605,10 @@ test('TEST-6511: the panel keeps a free-text form beside option buttons and reco
   });
   const render = runInNewContext('(' + panel.slice(panel.indexOf('function renderDecision('), panel.indexOf('  function makeDialog(')).trim() + ')', {
     node: makeNode, button: (label, fn, className) => makeNode('button', label, className), t: en => en,
-    displayAgent: id => id, act() {}, writtenAnswers: new Map(), project: { tasks: [] },
+    displayAgent: id => id, act: (...args) => acts.push(args), writtenAnswers: new Map(), project: { tasks: [] },
   });
+  const acts = [];
+  const find = (item, tag) => item?.tag === tag ? item : (item?.children || []).map(child => find(child, tag)).find(Boolean);
   const tags = card => {
     const out = [];
     const walk = item => { if (item && typeof item === 'object') { out.push(item.tag); (item.children || []).forEach(walk); } };
@@ -1614,14 +1616,19 @@ test('TEST-6511: the panel keeps a free-text form beside option buttons and reco
     return out;
   };
   const choices = [{ id: '1', label: 'A', recommended: true }, { id: '2', label: 'B' }, { id: '3', label: 'C' }];
-  const hitl = tags(render({ token: 'HITL-5', ref: 'r', prompt: 'Pick?', choices, choice: null }));
+  const hitlCard = render({ token: 'HITL-5', ref: 'r', prompt: 'Pick?', choices, choice: null, worktree: 'w' });
+  const hitl = tags(hitlCard);
+  const form = find(hitlCard, 'form');
+  find(form, 'input').value = '1';
+  form.listeners.submit({ preventDefault() {} });
+  assert.deepEqual(JSON.parse(JSON.stringify(acts.at(-1)[2])), { text: '1', worktree: 'w' }, 'the free-text form posts typed text as text, never as an option id');
   assert.equal(hitl.filter(tag => tag === 'button').length, 3 + 1, 'three option buttons and the send button');
   assert.ok(hitl.includes('form') && hitl.includes('input'), 'a HITL decision with options keeps the free-text form');
   const intakeCard = tags(render({ token: 'a'.repeat(64), ref: 'r', prompt: 'Pick?', choices, choice: null }));
   assert.ok(!intakeCard.includes('form'), 'an intake-card decision keeps its option-only shape');
   const { f, live, decision } = await parkWithOptions(t, 'typed-menu', 'HITL-8', ['Go', 'Stop']);
-  const typed = await live.post('/project/decisions/HITL-8', { worktree: decision.worktree, choice: 'Go, but after the release' });
+  const typed = await live.post('/project/decisions/HITL-8', { worktree: decision.worktree, text: '1' });
   assert.equal(typed.status, 200, await typed.clone().text());
   const records = (await readFile(join(f.other, 'docs/ai/hitl-answers.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
-  assert.deepEqual(records.map(({ answer }) => answer), ['Go, but after the release']);
+  assert.deepEqual(records.map(({ answer }) => answer), ['1'], 'typed text equal to an option id is recorded as typed, not as that option');
 });

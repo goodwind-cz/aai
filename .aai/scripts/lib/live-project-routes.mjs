@@ -111,7 +111,11 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       if (first?.ts) resumeDraft(checkout, ref, children, { answerId: `${waiting.token}/${first.ts}`, onPark: resumeAccepted });
     } catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
   }
-  async function answer(checkout, token, value) {
+  // `choice` is an option id from a button; `text` is what the operator typed
+  // and is recorded as typed, even when it equals an option id.
+  async function answer(checkout, token, choice, typedText) {
+    const typed = typeof typedText === 'string';
+    const value = typed ? typedText : choice;
     if (typeof value !== 'string') throw new Error('Zadej odpověď.');
     if (/^[a-f0-9]{64}$/.test(token)) return answerDashboardIntake(checkout, token, value);
     const waiting = getWaiting(checkout);
@@ -125,7 +129,7 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     const run = readProjectRuns(checkout).find(item => item.ref === waiting.ref);
     // An option id records that option's label; anything else is the operator's
     // own answer — the free-text box stays next to the options.
-    const option = decisionChoices(waiting, run).find(item => item.id === value);
+    const option = typed ? undefined : decisionChoices(waiting, run).find(item => item.id === value);
     const text = sanitizeBody(option?.label ?? value);
     if (!text) throw new Error('Zadej odpověď.');
     const record = appendProjectAnswer(checkout, waiting, text);
@@ -206,7 +210,7 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       }
       const decision = /^\/project\/decisions\/([a-f0-9]{64}|HITL-\d+)$/.exec(route);
       if (decision) {
-        const result = await answer(target.root, decision[1], data.choice);
+        const result = await answer(target.root, decision[1], data.choice, data.text);
         return result ? send(200, result) : send(409, { error: 'Tato otázka už není dostupná.' });
       }
       if (typeof data.ref !== 'string') return send(400, { error: 'Vyber úlohu.' });

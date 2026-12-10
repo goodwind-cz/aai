@@ -676,7 +676,7 @@
       form.append(input, send);
       form.addEventListener('submit', event => {
         event.preventDefault();
-        if (input.value.trim()) void act(send, route, { choice: input.value.trim(), worktree: decision.worktree }, key, () => writtenAnswers.delete(key), localStatus);
+        if (input.value.trim()) void act(send, route, { text: input.value.trim(), worktree: decision.worktree }, key, () => writtenAnswers.delete(key), localStatus);
       });
       card.append(form);
     }
