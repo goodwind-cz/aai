@@ -6,6 +6,7 @@ import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } fro
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { basename, delimiter, dirname, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -150,7 +151,8 @@ async function server(fixture, bin, { restrictPath = false } = {}) {
       body: JSON.stringify(data),
     });
   }
-  return { origin, get, post, child, closed };
+  const diagnostics = () => `server exit=${child.exitCode} signal=${child.signalCode} stderr=${stderr.slice(-2000)}`;
+  return { origin, get, post, child, closed, diagnostics };
 }
 
 test('TEST-001: project board and task detail use linked checkout state and matching evidence', { timeout: 45_000 }, async t => {
@@ -1049,7 +1051,7 @@ test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep me
   }
   assert.deepEqual(classify[0].args.slice(0, 8), [...head, '--tools', '', '--permission-mode', 'dontAsk']);
   assert.ok(!classify[0].args.includes('--allowedTools'));
-  const { CLAUDE_ALLOWED_TOOLS } = await import(join(f.checkout, '.aai/scripts/lib/live-project-runs.mjs'));
+  const { CLAUDE_ALLOWED_TOOLS } = await import(pathToFileURL(join(f.checkout, '.aai/scripts/lib/live-project-runs.mjs')).href);
   assert.deepEqual(CLAUDE_ALLOWED_TOOLS, rules);
 });
 
@@ -1476,40 +1478,52 @@ test('TEST-6449: progress keeps a bounded, output-free record and serves it only
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
   await intake(f.checkout, 'flood-ship');
-  const { get, post, origin } = await server(f, bin, { restrictPath: true });
-  const ref = 'flood-ship';
-  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
-  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
-  assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
-  const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.state === 'blocked', 'flood run ends'), ref);
-  assert.ok((await turnLog(dedicated(f.checkout, ref))).length > 0, 'the stub agent ran');
-  const route = `/project/progress/${tree}/${ref}`;
-  const rows = (await get(route)).rows;
-  assert.equal(rows.length, 200);
-  assert.deepEqual(rows.at(-1).kind, 'result');
-  assert.equal(rows.at(-2).kind, 'denial');
-  assert.equal(rows.at(-3).kind, 'message');
-  assert.equal(rows[0].kind, 'tool');
-  assert.ok(rows[0].text.startsWith('Bash: echo 63 '), rows[0].text.slice(0, 30));
-  assert.ok(rows.every(row => row.text.length <= 500 && Date.parse(row.ts) > 0));
-  assert.ok(rows.every((row, i) => i === 0 || rows[i - 1].ts <= row.ts));
-  assert.ok(!JSON.stringify(rows).includes('SECRET-OUTPUT'));
-  const dbText = await readFile(join(dedicated(f.checkout, ref), 'docs/ai/live/project-runs/decisions.sqlite'));
-  assert.ok(!dbText.includes('SECRET-OUTPUT'));
+  const { get, post, origin, diagnostics } = await server(f, bin, { restrictPath: true });
+  let step = 'start';
+  try {
+    const ref = 'flood-ship';
+    const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+    step = 'assign and run';
+    assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+    assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+    const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.state === 'blocked', 'flood run ends'), ref);
+    assert.ok((await turnLog(dedicated(f.checkout, ref))).length > 0, 'the stub agent ran');
+    step = 'read progress';
+    const route = `/project/progress/${tree}/${ref}`;
+    const rows = (await get(route)).rows;
+    assert.equal(rows.length, 200);
+    assert.deepEqual(rows.at(-1).kind, 'result');
+    assert.equal(rows.at(-2).kind, 'denial');
+    assert.equal(rows.at(-3).kind, 'message');
+    assert.equal(rows[0].kind, 'tool');
+    assert.ok(rows[0].text.startsWith('Bash: echo 63 '), rows[0].text.slice(0, 30));
+    assert.ok(rows.every(row => row.text.length <= 500 && Date.parse(row.ts) > 0));
+    assert.ok(rows.every((row, i) => i === 0 || rows[i - 1].ts <= row.ts));
+    assert.ok(!JSON.stringify(rows).includes('SECRET-OUTPUT'));
+    const dbText = await readFile(join(dedicated(f.checkout, ref), 'docs/ai/live/project-runs/decisions.sqlite'));
+    assert.ok(!dbText.includes('SECRET-OUTPUT'));
 
-  assert.equal((await fetch(origin + route)).status, 403);
-  const forged = await new Promise((resolve, reject) => {
-    const url = new URL(origin + route);
-    const req = httpRequest({ host: '127.0.0.1', port: url.port, path: route, headers: { host: 'evil.example:' + url.port, 'x-aai-live-token': 'x' } }, res => { res.resume(); resolve(res.statusCode); });
-    req.on('error', reject);
-    req.end();
-  });
-  assert.equal(forged, 403);
+    step = 'tokenless progress';
+    assert.equal((await fetch(origin + route)).status, 403);
+    step = 'forged host';
+    const forged = await new Promise((resolve, reject) => {
+      const url = new URL(origin + route);
+      const req = httpRequest({ host: '127.0.0.1', port: url.port, path: route, headers: { host: 'evil.example:' + url.port, 'x-aai-live-token': 'x' } }, res => { res.resume(); resolve(res.statusCode); });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(forged, 403);
 
-  assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
-  assert.equal(taskIn(await get(), ref).run.state, 'cancelled');
-  assert.equal((await get(route)).rows.length, 200, 'rows survive a cancel');
-  assert.equal((await get(`/project/progress/${tree}/unknown-ref`)).rows.length, 0);
+    step = 'cancel and reread';
+    assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
+    assert.equal(taskIn(await get(), ref).run.state, 'cancelled');
+    assert.equal((await get(route)).rows.length, 200, 'rows survive a cancel');
+    step = 'unknown ref';
+    assert.equal((await get(`/project/progress/${tree}/unknown-ref`)).rows.length, 0);
+  } catch (error) {
+    // Names the failing step and the server's state, so a network-level failure is not anonymous.
+    throw new Error(`TEST-6449 failed at "${step}": ${error.message}; ${diagnostics()}`, { cause: error });
+  }
 });
 
 test('TEST-6447: task card offers Cancel run and Hand over for cancellable ship runs and shows denials', async () => {
