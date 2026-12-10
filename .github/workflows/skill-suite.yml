@@ -56,9 +56,9 @@ name: skill-suite
 # selection does not otherwise narrow smoke coverage.
 #
 # DOCS-ONLY SKIP (CHANGE docs-only-pr-ci-skip / spec-docs-only-pr-ci-skip).
-# A pull request whose diff is documentation only cannot break the release
-# dry-run (~16 min) or the self-hosting smoke (~6 min), yet the required gate
-# used to wait for both. The `select` job's `docs-only` step asks
+# A pull request whose diff is documentation only changes no code the release
+# dry-run (~16 min) or the self-hosting smoke (~6 min) executes, yet the
+# required gate used to wait for both. The `select` job's `docs-only` step asks
 # `select-suites.mjs --docs-only` (suite-map.yaml `docs_only_globs`: intake,
 # spec, RFC, decision, analysis and product docs, the generated pages and the
 # append-only telemetry ledgers; never CHANGELOG.md, .aai/, .github/, tests/ or
@@ -66,8 +66,13 @@ name: skill-suite
 # pull_request without the `ci-full` label whose selector exits 0 with exactly
 # one `DOCS_ONLY true` line gets `docs_only=true`; everything else, a selector
 # error included, is `false` and both jobs run. On `true` the gate requires both
-# jobs to be skipped. TRADEOFF: the dry-run runs on pull requests only, so a
-# documentation change that breaks it surfaces on the next non-documentation PR.
+# jobs to be skipped. TRADEOFF: a few tests read docs/product or docs/analysis
+# pages (a changelog reader, and lib tests the smoke's Node 22 lane reruns).
+# Their Node 24 runs stay selected on the PR; a break only under the rolled
+# CHANGELOG or Node 22 surfaces later: smoke on the push to main, the dry-run
+# (pull requests only) on the next non-documentation PR. A docs-only run also
+# skips smoke, so it never anchors body reuse; a later body edit re-runs the
+# selected suites instead.
 #
 # fetch-depth: 0 is required on every job that runs tests/skills/ or the
 # selector: tests/skills/test-aai-layer-profiles.sh probes full git history,

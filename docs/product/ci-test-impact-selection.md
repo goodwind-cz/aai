@@ -146,9 +146,9 @@ profile, the closeout migration map and every sample.
 
 ## Documentation-only pull requests
 
-A pull request that changes only documentation skips the two longest jobs it
-cannot break: the release dry-run (about 16 minutes) and the self-hosting smoke
-(about 6 minutes). Docs PR #658 waited about 22 minutes on them while its
+A pull request that changes only documentation skips the two longest jobs,
+which execute no code it changes: the release dry-run (about 16 minutes) and the
+self-hosting smoke (about 6 minutes). Docs PR #658 waited about 22 minutes on them while its
 selected suites took 2m20s.
 
 Documentation only means every changed path matches `docs_only_globs` in
@@ -164,10 +164,14 @@ without the `ci-full` label whose selector answers `DOCS_ONLY true` cleanly gets
 any selector error give `false`. On `true` the required gate checks that both
 jobs were skipped; otherwise it still requires both to succeed.
 
-Tradeoff: the release dry-run runs on pull requests only. A documentation
-change that breaks it is caught by the next non-documentation pull request.
-Every tracked changelog reader the dry-run executes lives under `tests/`, so a
-documentation-only diff never changes one.
+Tradeoff: every tracked changelog reader the dry-run executes lives under
+`tests/`, so a documentation-only diff never changes one, but a few tests read
+product or analysis pages. Their ordinary Node 24 runs stay selected on the pull
+request. A break that shows only under the rolled CHANGELOG or under Node 22 is
+caught later: the smoke's Node 22 lane on the push to main, and the release
+dry-run, which runs on pull requests only, on the next non-documentation pull
+request. A docs-only run also skips the smoke, so it never anchors body reuse:
+editing that pull request's title or body re-runs its selected suites.
 
 ## How to use it
 
