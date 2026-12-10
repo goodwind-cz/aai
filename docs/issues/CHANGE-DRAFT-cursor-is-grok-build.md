@@ -3,7 +3,7 @@ id: cursor-is-grok-build
 type: change
 number: null
 status: implementing
-frozen_sha256: 7440f3667eda30c5d3bdf328ca27227384e82bf06b73c4de4310c581831aa3d4
+frozen_sha256: 42176dbf741ed683e563b2d897bdd4339c98b2ef9e35500e74d73f468ff77b0f
 ceremony_level: 0
 links:
   pr: []
@@ -62,7 +62,7 @@ Wording rule: the first mention in each edited passage says "Grok Build (formerl
 - No shipped, current-tense text calls the product only "Cursor"; it says "Grok Build (formerly Cursor)" at first mention, and the harness value stays `cursor`.
 - The harness.mjs header tells the next reader which signals are verified and that the TUI is a known gap.
 
-## Acceptance Criteria
+## Requirement acceptance criteria
 - AC-001: `.aai/routines/ROUTING_REFRESH.routine.md` and the `pricing_meta` comments of `.aai/system/PRICING.yaml` cite the docs.grok.com URLs and no longer cite `cursor.com/docs/models-and-pricing` or `docs.x.ai/developers/models` in current-tense text; each new URL resolved with HTTP 200 before it was written.
 - AC-002: The user-facing files in scope say "Grok Build (formerly Cursor)"; the harness value `cursor`, `HARNESS_VALUES` and the `detectHarness` logic are byte-unchanged.
 - AC-003: The `.aai/scripts/lib/harness.mjs` header records the `CURSOR_AGENT`, `CURSOR_TRACE_ID` and `grok` TUI facts, and follow-up `fu-grok-terminal-ui-harness` (P3) is open in `docs/ai/decisions.jsonl`.
@@ -118,3 +118,4 @@ None.
 - Rule (project): ".aai/routines/ROUTING_REFRESH.routine.md:74-76: A `sources:` URL that moved is updated to the vendor's current page in the same change, and a retired page is never cited." The `sources:` entries of PRICING.yaml were already moved on 2026-12-10 (chore/routing-refresh-2026-12); this change finishes the comments and the routine body.
 - The $60B acquisition price appears only in press coverage and is not used.
 - Autopilot defaults (/aai-ship): human_time_minutes null; Planning decides the strategy.
+- Amendment 2026-12-10 (after validation round 1, B-2): the intake bullet heading `## Acceptance Criteria` was renamed `## Requirement acceptance criteria`, because `validation-outcome-check.mjs` reads the first `## Acceptance Criteria` heading and found no Spec-AC ids there. No criterion, test or scope changed. Recorded with `spec-amend.mjs add --signoff none`; the owner signs on merge.
