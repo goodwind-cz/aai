@@ -889,6 +889,7 @@ _None._
 
 | ID | Type | Path |
 |---|---|---|
+| CHANGE-0290 | issues | docs/issues/CHANGE-0290-aai-attribution-footer.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | azure-pr-write-transport (unnumbered draft) | issues | docs/issues/ISSUE-DRAFT-azure-pr-write-transport.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
