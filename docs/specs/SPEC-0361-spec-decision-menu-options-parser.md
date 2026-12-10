@@ -4,7 +4,7 @@ type: spec
 number: 361
 status: done
 mutation_gate: v1
-frozen_sha256: e4ca33940e8ffcd7e9dbe3d52125e22424271e8e9a115d4f745771e4106bcf24
+frozen_sha256: 0540766922762f650bc48ab9999547a795e04d0a1c87685a333ee4fd4834abe6
 ceremony_level: 3
 links:
   requirement: decision-menu-options-parser
@@ -69,7 +69,7 @@ D4 Reader. A new library `.aai/scripts/lib/live-waiting.mjs` owns the line-level
 
 D5 Legacy `AAI_OPTIONS`. The convention comes from `.aai/scripts/lib/live-project-runs.mjs` (PR #624/#649): Live told a ship agent to print one `AAI_OPTIONS <json>` line in its final reply, which Live stores in the run row's `decision` column. A Codex ship run (HITL-6, 2026-12-09) instead put the marker inside `--question`, so STATE carried a folded question ending in `AAI_OPTIONS [...]`, which no reader parsed. Migration: (a) Live's agent direction now names `--option` and no longer asks for `AAI_OPTIONS`; (b) when STATE has no structured list, the reader accepts exactly one trailing `AAI_OPTIONS <json array>` on the question (1 to 10 objects, each with a non-empty string `label`, optional string `detail`, optional boolean `recommended`, at most one recommended), returns those options with their detail, and strips the marker from the displayed question; malformed JSON leaves the question unchanged and yields no options; (c) the panel uses a run row's stored `decision` only when STATE yields no options. A structured list always wins. Removing (b) and (c) is tracked as follow-up `fu-live-aai-options-legacy-removal`.
 
-D6 Rendering. The classic page (`/`) renders one button per option (label text, recommended mark) and always keeps the free-text box. The project panel takes a HITL decision's choices from the same reader, renders the buttons, and now also keeps the free-text form under them for `HITL-n` decisions. `POST /project/decisions/HITL-n` records the label when the choice is an option id and the sanitized text otherwise; it no longer refuses free text when options exist. Intake-card decisions (64-hex tokens) are unchanged.
+D6 Rendering. The classic page (`/`) renders one button per option (label text, recommended mark) and always keeps the free-text box. The project panel takes a HITL decision's choices from the same reader, renders the buttons, and now also keeps the free-text form under them for `HITL-n` decisions. `POST /project/decisions/HITL-n` records the label when the choice is an option id and the sanitized text otherwise; it no longer refuses free text when options exist. The panel's free-text form sends its answer as `text`, which is always recorded as typed, even when it equals an option id; only a button's `choice` is resolved to an option. Intake-card decisions (64-hex tokens) are unchanged.
 
 D7 Producers. `.aai/ORCHESTRATION_HITL.prompt.md` (STATE WRITEBACK), `.aai/SKILL_SHIP.prompt.md` (the HITL-7 park and the END-OF-TURN park), `.aai/SKILL_LOOP.prompt.md` (STATE-WRITE NOTE) and `.aai/ORCHESTRATION_PARALLEL.prompt.md` (the setter usage line) tell a parking role to pass each option as `--option` and never inside `--question`. `.aai/SKILL_HITL.prompt.md` STEP 2 lists `human_input.options` first, the recommended one marked.
 
@@ -162,6 +162,7 @@ Residual risks:
 
 ## Amendments
 
+- 2026-12-10, post-open (signoff none, class contract): D6 adds that the panel free-text form sends `text`, recorded as typed even when it equals an option id, and only a button `choice` resolves to an option (review NB-2 / Codex P2, fixed in a9d81cd5). Additive; no Spec-AC text changed.
 - 2026-12-10, Implementation (signoff none, autopilot default, class measurement): the TEST-6500 description says nine labels covering the 13 character classes instead of 13 labels, because Spec-AC-01 caps a list at 10 options; the Spec-AC is unchanged. The File path cells of TEST-6502 and TEST-6511 name `tests/skills/test-aai-live-serve.sh`, the bash suite whose wrapper function runs the node test, because mutation-gate.mjs binds a record to the suite it ran; the tests, assertions and Spec-AC are unchanged.
 
 ## Evidence contract
