@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-10T04:31:34.621Z",
+  "generatedAt": "2026-12-10T06:32:55.828Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 296,
-    "delivered": 796,
+    "rides": 297,
+    "delivered": 798,
     "active_weeks": 24,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (796 closes vs 296 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 796,
-    "delivered_per_week_avg": 33.2,
+    "note": "\"delivered\" counts every work_item_closed event (798 closes vs 297 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 798,
+    "delivered_per_week_avg": 33.3,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -38,7 +38,7 @@
       "2026-W47": 32,
       "2026-W48": 24,
       "2026-W49": 52,
-      "2026-W50": 22
+      "2026-W50": 24
     },
     "delivered_groups": [
       {
@@ -813,7 +813,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 68,
+        "count": 70,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -882,7 +882,9 @@
           "release-cut-suite-split",
           "spec-release-cut-suite-split",
           "nested-wait-in-subagent-contract",
-          "spec-nested-wait-in-subagent-contract"
+          "spec-nested-wait-in-subagent-contract",
+          "tripwire-rc-and-test008-base",
+          "spec-tripwire-rc-and-test008-base"
         ]
       }
     ],
@@ -4071,24 +4073,32 @@
         {
           "ref": "spec-nested-wait-in-subagent-contract",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "tripwire-rc-and-test008-base",
+          "lead_time_seconds": 5026
+        },
+        {
+          "ref": "spec-tripwire-rc-and-test008-base",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8439,
-      "mean_seconds": 69552,
-      "measured": 289,
-      "unmeasurable": 507
+      "median_seconds": 8431,
+      "mean_seconds": 69329.5,
+      "measured": 290,
+      "unmeasurable": 508
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 4785,
-      "mean": 11242.4,
-      "measured": 294
+      "median": 4792,
+      "mean": 11244.6,
+      "measured": 295
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 631913,
+        "duration_seconds": 635877,
         "tokens": 63814842
       },
       {
@@ -4098,7 +4108,7 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 322235,
+        "duration_seconds": 322594,
         "tokens": 34378597
       },
       {
@@ -4108,12 +4118,12 @@
       },
       {
         "role": "Validation",
-        "duration_seconds": 1199562,
+        "duration_seconds": 1202186,
         "tokens": 126428808
       },
       {
         "role": "Planning",
-        "duration_seconds": 253925,
+        "duration_seconds": 258849,
         "tokens": 20904894
       },
       {
@@ -5602,6 +5612,11 @@
         "ref": "nested-wait-in-subagent-contract",
         "busy_seconds": 11749,
         "remediation_runs": 0
+      },
+      {
+        "ref": "tripwire-rc-and-test008-base",
+        "busy_seconds": 11871,
+        "remediation_runs": 0
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -5648,7 +5663,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 957,
-      "total_runs": 2154,
+      "total_runs": 2158,
       "pct": 44,
       "by_week": [
         {
@@ -5792,8 +5807,8 @@
         {
           "week": "2026-W50",
           "runs_with_marker": 25,
-          "total_runs": 47,
-          "pct": 53
+          "total_runs": 51,
+          "pct": 49
         }
       ]
     },
@@ -5801,10 +5816,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 315,
+          "runs_total": 316,
           "runs_marked": 170,
           "runs_sentinel": 11,
-          "runs_unmarked": 134,
+          "runs_unmarked": 135,
           "tokens_total": 63814842,
           "median_tokens_per_run": 208060,
           "share_pct": 22
@@ -5821,10 +5836,10 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 426,
+          "runs_total": 427,
           "runs_marked": 207,
           "runs_sentinel": 35,
-          "runs_unmarked": 184,
+          "runs_unmarked": 185,
           "tokens_total": 34378597,
           "median_tokens_per_run": 133833,
           "share_pct": 12
@@ -5841,20 +5856,20 @@
         },
         {
           "role": "Validation",
-          "runs_total": 624,
+          "runs_total": 625,
           "runs_marked": 289,
           "runs_sentinel": 65,
-          "runs_unmarked": 270,
+          "runs_unmarked": 271,
           "tokens_total": 126428808,
           "median_tokens_per_run": 153122,
           "share_pct": 44
         },
         {
           "role": "Planning",
-          "runs_total": 235,
+          "runs_total": 236,
           "runs_marked": 106,
           "runs_sentinel": 23,
-          "runs_unmarked": 106,
+          "runs_unmarked": 107,
           "tokens_total": 20904894,
           "median_tokens_per_run": 161128,
           "share_pct": 7
@@ -6836,13 +6851,13 @@
   },
   "quality": {
     "first_pass_clean": {
-      "clean": 128,
-      "flagged": 270,
-      "rate_pct": 47
+      "clean": 129,
+      "flagged": 271,
+      "rate_pct": 48
     },
     "na_reliability": 26,
     "remediation_distribution": {
-      "0": 132,
+      "0": 133,
       "1": 38,
       "2": 36,
       "3": 32,
@@ -6858,7 +6873,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 239,
+      "PASS": 240,
       "null": 57
     },
     "review_events": 27,
@@ -6873,7 +6888,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 117,
+    "field_derived": 118,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -8357,6 +8372,11 @@
         "ref": "nested-wait-in-subagent-contract",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "tripwire-rc-and-test008-base",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -8548,11 +8568,11 @@
     },
     {
       "week": "2026-W50",
-      "delivered": 22,
-      "median_lead_time_seconds": 11089,
-      "busy_seconds": 114425,
+      "delivered": 24,
+      "median_lead_time_seconds": 10035,
+      "busy_seconds": 126296,
       "tokens": 3243697,
-      "first_pass_rate": 17
+      "first_pass_rate": 29
     }
   ],
   "follow_ups": {
@@ -8948,7 +8968,7 @@
         "id": "fu-labellist-parse-failure-untested",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "existingLabels' malformed-JSON and non-array branches now carry the gh result and render through the same refusal path, but no test exercises that rendering for a label list that exits 0 with unparseable output",
         "status": "open"
       },
@@ -9132,7 +9152,7 @@
         "id": "fu-agents-md-ceiling-unpinned",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P3",
-        "age_days": 72,
+        "age_days": 73,
         "what": "AGENTS_MD_CEILING is a bare constant with no pin and no ledger cost, so it can be raised silently; its slack is 4.4 percent against the glob's 0.67 percent",
         "status": "open"
       },
@@ -9140,7 +9160,7 @@
         "id": "fu-wall-scan-misses-lib-dir",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P3",
-        "age_days": 72,
+        "age_days": 73,
         "what": "the wall-shape scan (Spec-AC-05) does not reach tests/skills/lib/ — the identical equality planted there leaves TEST-770 green, proven by validation round 1",
         "status": "open"
       },
@@ -9148,7 +9168,7 @@
         "id": "fu-wall-scan-evaded-two-sided",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P3",
-        "age_days": 72,
+        "age_days": 73,
         "what": "the wall-shape scan (SPEC-0189 Spec-AC-05) misses a byte-identical wall written as a two-sided inequality (less-than OR greater-than against the same pair), and also misses a path held in a variable or reached through one extra variable hop",
         "status": "open"
       },
@@ -9332,7 +9352,7 @@
         "id": "fu-merge-policy-glob-unicode-question",
         "ref": "configurable-merge-policy-lanes",
         "severity": "P2",
-        "age_days": 65,
+        "age_days": 66,
         "what": "globToRegExp compiles without the u flag, so ? matches one UTF-16 unit, not one character",
         "status": "open"
       },
@@ -10252,7 +10272,7 @@
         "id": "fu-reuse-record-max-age",
         "ref": "precise-suite-evidence-reuse",
         "severity": "P3",
-        "age_days": 38,
+        "age_days": 39,
         "what": "reuse records never expire; identity has no clock component",
         "status": "open"
       },
@@ -10756,7 +10776,7 @@
         "id": "fu-recovery-in-flight-non-focus",
         "ref": "recover-archived-state-runs",
         "severity": "P3",
-        "age_days": 24,
+        "age_days": 25,
         "what": "--recover-archives skips only the --state focus ref; an in-flight ride that is not the focus (parallel worktree) and whose runs are all recovered later flushes RESUME-only with no PASS line",
         "status": "open"
       },
@@ -10764,7 +10784,7 @@
         "id": "fu-restamp-misses-slug-intake-link",
         "ref": "recover-archived-state-runs",
         "severity": "P3",
-        "age_days": 24,
+        "age_days": 25,
         "what": "spec-amend restamp at close records an UNVERIFIED-cause contract amendment when the spec names its intake by slug (links.requirement) instead of a numbered basename, although the drift is the allocator rename",
         "status": "open"
       },
@@ -10924,7 +10944,7 @@
         "id": "fu-update-ps51-trailing-backslash-arg",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "aai-update.ps1:9 under Windows PowerShell 5.1 and pwsh 7.0-7.2 (legacy native argument passing): a spaced -Repo value with a trailing backslash is quoted as \"...\\\" which the C runtime reads as an escaped quote",
         "status": "open"
       },
@@ -10932,7 +10952,7 @@
         "id": "fu-update-ps1-non-console-host",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "aai-update.ps1:8 passes the host process path as the sync runner and D-RUNNER refuses any basename other than pwsh or powershell",
         "status": "open"
       },
@@ -11396,7 +11416,7 @@
         "id": "fu-pcc-3454-baseline-sigpipe-flake",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "TEST-3454 compares against the 3e6b52d5 baseline script, whose CHECK 1 runs echo | grep -q under pipefail",
         "status": "open"
       },
@@ -16665,6 +16685,36 @@
         "remediation_share_pct": null
       },
       {
+        "ref": "tripwire-rc-and-test008-base",
+        "date_utc": "2026-12-10",
+        "runs_total": 4,
+        "elapsed_wall_seconds": 4924,
+        "agent_seconds": 11871,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 1
+          },
+          {
+            "role": "Planning",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 0,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
         "ref": "doc-number-origin-reservation",
         "date_utc": "2026-07-17",
         "runs_total": 6,
@@ -20608,9 +20658,9 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 138 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 139 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 9 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
-    "NOTE 57 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
+    "NOTE 58 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"
   ]
 }

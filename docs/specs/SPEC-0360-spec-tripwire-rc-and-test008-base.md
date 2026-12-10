@@ -1,14 +1,14 @@
 ---
 id: spec-tripwire-rc-and-test008-base
 type: spec
-number: null
-status: implementing
+number: 360
+status: done
 mutation_gate: v1
-frozen_sha256: d88961faa18c47eb82ff3ada42cfa4664c05d156b335e02253221b06db4bd6d4
+frozen_sha256: 469adc3c2dee9124aa9284e597e2a9ee3e933b4b4e8cef3aa76425488e6f36ed
 ceremony_level: 2
 links:
   requirement: tripwire-rc-and-test008-base
-  intake: docs/issues/ISSUE-DRAFT-tripwire-rc-and-test008-base.md
+  intake: docs/issues/ISSUE-0148-tripwire-rc-and-test008-base.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-tripwire-rc-and-test008-base.md` (found by the validator of PR #651 on 2026-12-10; reproduced in this worktree on `5785b2b7`).
+- Requirement: `docs/issues/ISSUE-0148-tripwire-rc-and-test008-base.md` (found by the validator of PR #651 on 2026-12-10; reproduced in this worktree on `5785b2b7`).
 - Canon this scope keeps: `docs/specs/SPEC-0137-spec-suites-must-not-touch-the-shipping-repo.md` D2 (the framework fails the run; the wrapper reports) and fact 3 (the framework's own append to the tracked `docs/ai/tests/test-runs.jsonl`); `docs/specs/SPEC-0159-spec-adhoc-probes-unisolated-report-only.md` D3 and D5 (kind-correct report; opt-in teeth `AAI_SHIPPING_WRITE_FATAL=1`, exit 12).
 - Technology contract: `docs/TECHNOLOGY.md`.
 - Registry items closed by this scope: `fu-tripwire-fail-with-rc0` and `fu-spec-amend-test008-moving-base` (both P2, filed with the intake). `node .aai/scripts/follow-ups.mjs list` holds no other open item on the wrapper tripwire marker or on the TEST-008 base.

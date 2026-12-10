@@ -1,8 +1,8 @@
 ---
 id: tripwire-rc-and-test008-base
 type: issue
-number: null
-status: draft
+number: 148
+status: done
 links:
   pr: []
   commits: []
