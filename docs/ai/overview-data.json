@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T08:54:47.335Z",
+  "generatedAt": "2026-12-10T11:17:31.931Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -57,7 +57,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 3,
-    "delivered": 436,
+    "delivered": 437,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284612937
@@ -155,6 +155,21 @@
       "agent_minutes": 399,
       "token_total": null,
       "spec": "docs/specs/SPEC-0362-spec-release-promotion-followups.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-release-promotion-followups-r2-20261210T085239Z.md"
+    },
+    {
+      "ref": "pr-sweep-blob-maxbuffer",
+      "title": "The merge gates read a ledger blob over 1 MiB as a failure or as an absent file",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 64,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0363-spec-pr-sweep-blob-maxbuffer.md",
       "validation": null,
       "review": null
     },
@@ -6724,6 +6739,21 @@
           "agent_minutes": 399,
           "token_total": null,
           "spec": "docs/specs/SPEC-0362-spec-release-promotion-followups.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-release-promotion-followups-r2-20261210T085239Z.md"
+        },
+        {
+          "ref": "pr-sweep-blob-maxbuffer",
+          "title": "The merge gates read a ledger blob over 1 MiB as a failure or as an absent file",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 64,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0363-spec-pr-sweep-blob-maxbuffer.md",
           "validation": null,
           "review": null
         },

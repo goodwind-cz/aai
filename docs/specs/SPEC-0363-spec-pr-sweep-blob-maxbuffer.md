@@ -1,14 +1,14 @@
 ---
 id: spec-pr-sweep-blob-maxbuffer
 type: spec
-number: null
-status: implementing
+number: 363
+status: done
 mutation_gate: v1
-frozen_sha256: e3a1908e962e115d0d997c93bea484a3afac8c86e4720538dbb5e1bfa12a345b
+frozen_sha256: 0044a16104c8b7898fe259c61b5f59faf8bacdee92e208aa6082b5e1be6b4aeb
 ceremony_level: 1
 links:
   requirement: pr-sweep-blob-maxbuffer
-  intake: docs/issues/ISSUE-DRAFT-pr-sweep-blob-maxbuffer.md
+  intake: docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-pr-sweep-blob-maxbuffer.md` (reproduced in this worktree on `0bcc21ef`).
+- Requirement: `docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md` (reproduced in this worktree on `0bcc21ef`).
 - Code: `.aai/scripts/lib/pr-sweep.mjs` (`readGitBlob`, `isStaleHeadSafeDelta`), `.aai/scripts/merge-policy.mjs` (`readAtBase`, `getChangedFiles`).
 - Sibling buffers: `.aai/scripts/suite-reuse.mjs` (`1 << 28`), `.aai/scripts/lib/check-binding.mjs` (64 MiB), `.aai/scripts/lib/docs-audit-core.mjs` (`1 << 30`).
 - Technology contract: `docs/TECHNOLOGY.md` (Node stdlib only, Bash 3.2 compatible suites).
@@ -74,9 +74,9 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN `isStaleHeadSafeDelta` compares two commits whose only change is `docs/ai/EVENTS.jsonl` and the ledger at the record commit is over 1 MiB THEN it SHALL return true for a byte-exact append and false for a rewrite that leaves the ledger under 1 MiB, AND with `{ maxBuffer: 1024 }` over an append to a 4 KiB ledger it SHALL return false. | done | docs/ai/tdd/pr-sweep-blob-maxbuffer/red-6580.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-6580.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/red-r2-6580.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-r2-6580-1.log, docs/ai/tdd/spec-pr-sweep-blob-maxbuffer/mutation-TEST-6580.txt, docs/ai/tdd/pr-sweep-blob-maxbuffer/live-after.log | — | |
-| Spec-AC-02 | WHEN `readAtBase` reads `docs/ai/decisions.jsonl` over 1 MiB at a commit THEN it SHALL return the full content, AND with `{ maxBuffer: 1024 }` over a 4 KiB file it SHALL throw, AND it SHALL still return null for a path absent at the commit and throw code `base_unavailable` for an unknown commit. | done | docs/ai/tdd/pr-sweep-blob-maxbuffer/red-6581.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-6581.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/red-r2-6581.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-r2-6581-1.log, docs/ai/tdd/spec-pr-sweep-blob-maxbuffer/mutation-TEST-6581.txt, docs/ai/tdd/pr-sweep-blob-maxbuffer/live-after.log | — | |
-| Spec-AC-03 | `tests/skills/suite-map.yaml` row `aai-merge-policy` SHALL list `.aai/scripts/lib/pr-sweep.mjs`; each `execFileSync('git', ...)` call in `readGitBlob`, `isStaleHeadSafeDelta`, `readAtBase` and `getChangedFiles` that captures stdout SHALL pass a `maxBuffer`; AND `CHANGELOG.md` SHALL contain exactly one line `## [unreleased] — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record`, or after a release rollup the same title under its dated heading. | done | docs/ai/tdd/pr-sweep-blob-maxbuffer/red-6582.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-6582.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-r2-6582-1.log, docs/ai/tdd/spec-pr-sweep-blob-maxbuffer/mutation-TEST-6582.txt | — | One-world: accepts the rolled form. |
+| Spec-AC-01 | WHEN `isStaleHeadSafeDelta` compares two commits whose only change is `docs/ai/EVENTS.jsonl` and the ledger at the record commit is over 1 MiB THEN it SHALL return true for a byte-exact append and false for a rewrite that leaves the ledger under 1 MiB, AND with `{ maxBuffer: 1024 }` over an append to a 4 KiB ledger it SHALL return false. | done | docs/ai/reports/VALIDATION-20261210T111700Z-pr-sweep-blob-maxbuffer.md, docs/ai/tdd/pr-sweep-blob-maxbuffer/red-6580.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-6580.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/red-r2-6580.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-r2-6580-1.log, docs/ai/tdd/spec-pr-sweep-blob-maxbuffer/mutation-TEST-6580.txt, docs/ai/tdd/pr-sweep-blob-maxbuffer/live-after.log | — | |
+| Spec-AC-02 | WHEN `readAtBase` reads `docs/ai/decisions.jsonl` over 1 MiB at a commit THEN it SHALL return the full content, AND with `{ maxBuffer: 1024 }` over a 4 KiB file it SHALL throw, AND it SHALL still return null for a path absent at the commit and throw code `base_unavailable` for an unknown commit. | done | docs/ai/reports/VALIDATION-20261210T111700Z-pr-sweep-blob-maxbuffer.md, docs/ai/tdd/pr-sweep-blob-maxbuffer/red-6581.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-6581.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/red-r2-6581.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-r2-6581-1.log, docs/ai/tdd/spec-pr-sweep-blob-maxbuffer/mutation-TEST-6581.txt, docs/ai/tdd/pr-sweep-blob-maxbuffer/live-after.log | — | |
+| Spec-AC-03 | `tests/skills/suite-map.yaml` row `aai-merge-policy` SHALL list `.aai/scripts/lib/pr-sweep.mjs`; each `execFileSync('git', ...)` call in `readGitBlob`, `isStaleHeadSafeDelta`, `readAtBase` and `getChangedFiles` that captures stdout SHALL pass a `maxBuffer`; AND `CHANGELOG.md` SHALL contain exactly one line `## [unreleased] — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record`, or after a release rollup the same title under its dated heading. | done | docs/ai/reports/VALIDATION-20261210T111700Z-pr-sweep-blob-maxbuffer.md, docs/ai/tdd/pr-sweep-blob-maxbuffer/red-6582.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-6582.log, docs/ai/tdd/pr-sweep-blob-maxbuffer/green-r2-6582-1.log, docs/ai/tdd/spec-pr-sweep-blob-maxbuffer/mutation-TEST-6582.txt | — | One-world: accepts the rolled form. |
 
 ## Implementation plan
 
