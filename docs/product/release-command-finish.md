@@ -16,8 +16,9 @@ delivered_by:
   - azure-release-merge-subject
   - release-promote-target
   - promo-target-side-pin
+  - azure-pr-write-transport
 spec: docs/specs/SPEC-0233-spec-release-command-finish.md
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Complete and resume a release

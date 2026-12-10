@@ -1,14 +1,14 @@
 ---
 id: spec-azure-pr-write-transport
 type: spec
-number: null
-status: implementing
-frozen_sha256: b728860f2ddbcc32f3753e95f61994fea60a521f3bce0b5c6c1d795da47fff94
+number: 364
+status: done
+frozen_sha256: 11a03d1d2548b1e7b79044128e9c5cbe438f5e8e5649247b13b00d963754c358
 mutation_gate: v1
 ceremony_level: 2
 links:
   requirement: azure-pr-write-transport
-  intake: docs/issues/ISSUE-DRAFT-azure-pr-write-transport.md
+  intake: docs/issues/ISSUE-0151-azure-pr-write-transport.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-azure-pr-write-transport.md` (GitHub issue #656).
+- Requirement: `docs/issues/ISSUE-0151-azure-pr-write-transport.md` (GitHub issue #656).
 - Specs whose Azure release write path this scope changes: `docs/specs/SPEC-0342-spec-release-azure-remote-finish.md`, `docs/specs/SPEC-0351-spec-azure-release-merge-subject.md`. Their decisions about head binding, squash completion and policy handling stay as they are; only the transport changes.
 - Product doc: `docs/product/release-command-finish.md` (section "Azure Repos publication").
 - Technology contract: `docs/TECHNOLOGY.md`.

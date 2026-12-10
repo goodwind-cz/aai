@@ -6,13 +6,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-azure-pr-write-transport | specs | implementing | 5 done | docs/specs/SPEC-DRAFT-azure-pr-write-transport.md |
 
 ## Canonical layer (0)
 
@@ -65,7 +64,7 @@ _None._
 | product-docs-enforced | product-docs-enforced | 1 | docs/product/product-docs-enforced.md |
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
 | provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
-| release-command-finish | release-command-finish | 12 | docs/product/release-command-finish.md |
+| release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-completion | ride-completion | 1 | docs/product/ride-completion.md |
 | ride-status-and-resume | ride-status-and-resume | 1 | docs/product/ride-status-and-resume.md |
@@ -81,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (799)
+## Done (801)
 
 | ID | Type | Path |
 |---|---|---|
@@ -502,6 +501,7 @@ _None._
 | ISSUE-0148 | issues | docs/issues/ISSUE-0148-tripwire-rc-and-test008-base.md |
 | ISSUE-0149 | issues | docs/issues/ISSUE-0149-release-promotion-followups.md |
 | ISSUE-0150 | issues | docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md |
+| ISSUE-0151 | issues | docs/issues/ISSUE-0151-azure-pr-write-transport.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -881,6 +881,7 @@ _None._
 | SPEC-0361 | specs | docs/specs/SPEC-0361-spec-decision-menu-options-parser.md |
 | SPEC-0362 | specs | docs/specs/SPEC-0362-spec-release-promotion-followups.md |
 | SPEC-0363 | specs | docs/specs/SPEC-0363-spec-pr-sweep-blob-maxbuffer.md |
+| SPEC-0364 | specs | docs/specs/SPEC-0364-spec-azure-pr-write-transport.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
@@ -891,7 +892,6 @@ _None._
 |---|---|---|
 | CHANGE-0290 | issues | docs/issues/CHANGE-0290-aai-attribution-footer.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
-| azure-pr-write-transport (unnumbered draft) | issues | docs/issues/ISSUE-DRAFT-azure-pr-write-transport.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

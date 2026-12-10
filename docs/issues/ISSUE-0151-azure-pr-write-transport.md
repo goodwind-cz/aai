@@ -1,8 +1,8 @@
 ---
 id: azure-pr-write-transport
 type: issue
-number: null
-status: draft
+number: 151
+status: done
 capability: release-command-finish
 user_visible: true
 links:
