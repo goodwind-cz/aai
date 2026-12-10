@@ -5360,3 +5360,8 @@
 {"v":1,"ts":"2026-12-10T08:13:05Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"release-promotion-followups","payload":{"head":"83fdb7aad577d835ca8d9ced9bc3b3a84962de60","clean":false,"flags":1}}
 {"v":1,"ts":"2026-12-10T08:20:06Z","actor":"ales_holubec.net","event":"round_reset","ref":"release-promotion-followups","payload":{"block":"last_validation","from":"fail","forced":false}}
 {"v":1,"ts":"2026-12-10T08:44:26Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"release-promotion-followups","payload":{"head":"a6c3da8b1d61af9f12987da191452f31b243e9d7","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-10T08:54:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"release-promotion-followups","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-10T08:54:12Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"release-promotion-followups","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-10T08:54:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-release-promotion-followups","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-10T08:54:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-release-promotion-followups","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-10T08:54:26Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":893,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}

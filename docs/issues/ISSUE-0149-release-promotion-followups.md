@@ -1,8 +1,8 @@
 ---
 id: release-promotion-followups
 type: issue
-number: null
-status: draft
+number: 149
+status: done
 links:
   pr: []
   commits: []

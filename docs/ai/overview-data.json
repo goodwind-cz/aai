@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T06:32:49.516Z",
+  "generatedAt": "2026-12-10T08:54:47.335Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -57,7 +57,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 3,
-    "delivered": 435,
+    "delivered": 436,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284612937
@@ -142,6 +142,21 @@
       "spec": "docs/specs/SPEC-0360-spec-tripwire-rc-and-test008-base.md",
       "validation": null,
       "review": "docs/ai/reviews/review-tripwire-rc-and-test008-base-20261210T0630Z.md"
+    },
+    {
+      "ref": "release-promotion-followups",
+      "title": "Release promotion: the dry-run says skipped when it cannot tell, three paths have no test, and the spec and docs lag the code",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0149-release-promotion-followups.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 399,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0362-spec-release-promotion-followups.md",
+      "validation": null,
+      "review": null
     },
     {
       "ref": "shared-worktree-moves-another-agents-head",
@@ -6696,6 +6711,21 @@
           "spec": "docs/specs/SPEC-0360-spec-tripwire-rc-and-test008-base.md",
           "validation": null,
           "review": "docs/ai/reviews/review-tripwire-rc-and-test008-base-20261210T0630Z.md"
+        },
+        {
+          "ref": "release-promotion-followups",
+          "title": "Release promotion: the dry-run says skipped when it cannot tell, three paths have no test, and the spec and docs lag the code",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0149-release-promotion-followups.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 399,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0362-spec-release-promotion-followups.md",
+          "validation": null,
+          "review": null
         },
         {
           "ref": "shared-worktree-moves-another-agents-head",

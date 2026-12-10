@@ -1,14 +1,14 @@
 ---
 id: spec-release-promotion-followups
 type: spec
-number: null
-status: implementing
+number: 362
+status: done
 mutation_gate: v1
-frozen_sha256: 2ac24148bf0912614b3deea91825426f210bb428f8159a2220bc28462d40c6ba
+frozen_sha256: c1a65a058ed6f05d3a151e9b7e04ca98cd85fab0038329cc589bf0d42cfc657d
 ceremony_level: 2
 links:
   requirement: release-promotion-followups
-  intake: docs/issues/ISSUE-DRAFT-release-promotion-followups.md
+  intake: docs/issues/ISSUE-0149-release-promotion-followups.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-release-promotion-followups.md`.
+- Requirement: `docs/issues/ISSUE-0149-release-promotion-followups.md`.
 - The spec this scope amends: `docs/specs/SPEC-0353-spec-release-promote-target.md` (D7, and the TEST-6452 row), through `node .aai/scripts/spec-amend.mjs add`.
 - Product doc: `docs/product/release-command-finish.md`.
 - Technology contract: `docs/TECHNOLOGY.md`.
