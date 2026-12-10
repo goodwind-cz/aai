@@ -1052,6 +1052,8 @@ main() {
   test_6506_reader_refuses_two_recommended
   test_6509_legacy_aai_options_question
   test_6510_producers_pass_options
+  test_6502_panel_choices_from_state
+  test_6511_panel_keeps_free_text
   node --test "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
