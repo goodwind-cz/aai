@@ -170,8 +170,14 @@ recommendation when project rules leave a choice open. The same choice can
 be sent in the original chat. The applied rule stays with the original
 specification. Open **Detail** and choose **Specifikace** to read it.
 
-Parked workflow decisions appear with the requesting task. A recorded menu
-shows its options. A question without stored options offers a text answer.
+Parked workflow decisions appear with the requesting task. Their options come
+only from the list the parking role stored with
+`state.mjs set-human-input --option "<label>" ... [--recommended <n>]`: one
+button per option, at most one marked recommended, and a text answer under
+them. The question text is never searched for options, so a question without
+stored options shows only the text answer. A question from an older agent that
+ends in `AAI_OPTIONS [json]` is still read for one release, shown without the
+marker.
 
 ## Pull requests
 
@@ -188,7 +194,9 @@ one workflow focus per checkout, so the dashboard admits one browser-run at a
 time per checkout. A linked checkout can run its own task. A run row also
 records the denied commands, the dedicated worktree a ship moved to, the
 serving port and a per-claim run id. Progress rows sit beside the run rows in
-the same gitignored ledger.
+the same gitignored ledger. A parked decision's options live in STATE as
+`human_input.options`, one item per option with `label` and `recommended`; the
+dashboard reads them and never writes STATE.
 
 ## Interfaces and contracts
 
@@ -211,4 +219,5 @@ views, deployment, and authenticated remote access.
 - Workflow progress: `docs/specs/SPEC-0339-spec-live-workflow-progress.md`
 - Live panel and answer channel: `docs/specs/SPEC-0167-spec-live-agent-dashboard-served-locally.md`
 - Ship permissions, worktree and cancel: `docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md`
+- Decision options: `docs/specs/SPEC-0361-spec-decision-menu-options-parser.md`
 - Intake rules: `docs/product/intake-project-rules.md`

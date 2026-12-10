@@ -131,7 +131,7 @@ OUTPUT FORMAT
   writer — PRIMARY PATH is the transactional CLI, SPEC-0012):
     node .aai/scripts/state.mjs set-focus --type <t> --ref <REF-ID> --path <p>
     node .aai/scripts/state.mjs set-phase --ref <REF-ID> --phase <p> [--status <s>]
-    node .aai/scripts/state.mjs set-human-input --required <true|false> [--question <t>] [--reason <t>]
+    node .aai/scripts/state.mjs set-human-input --required <true|false> [--question <t>] [--reason <t>] [--option <label>]... [--recommended <n>]
   (each bumps the real `updated_at_utc` itself)
   FALLBACK — if .aai/scripts/state.mjs is absent: read .aai/STATE_FALLBACK.md and follow it.
 

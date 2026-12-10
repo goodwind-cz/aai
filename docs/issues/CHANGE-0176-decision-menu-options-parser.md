@@ -2,7 +2,7 @@
 id: decision-menu-options-parser
 number: 176
 type: change
-status: draft
+status: done
 capability: live-agent-dashboard
 links:
   pr: []

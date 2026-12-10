@@ -41,7 +41,9 @@ STATE WRITEBACK (MANDATORY)
   set `blocking_reason`, set `updated_at_utc`. `blocking_reason` MUST be
   prefixed with the literal `[HITL-<n>]` token for the firing trigger (n = the
   trigger number above) so `.aai/SKILL_HITL.prompt.md` resolves the target
-  field unambiguously instead of inferring it from free text.
+  field unambiguously instead of inferring it from free text. Pass each
+  option as `set-human-input --option "<label>"` (`--recommended <n>` marks
+  one), never inside the question text.
 - ASYNC CHANNEL (best-effort): after stamping the token, if the scope has a
   linked GitHub thread (frontmatter `links.pr` or an /aai-issues issue ref),
   post the question + options ONCE, then PARK, via

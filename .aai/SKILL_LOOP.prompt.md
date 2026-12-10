@@ -475,7 +475,8 @@ To keep ticks cheap:
 
 STATE-WRITE NOTE (SPEC-0012)
 Every human_input write above uses `node .aai/scripts/state.mjs
-set-human-input` as the primary path.
+set-human-input` as the primary path; a menu passes each option as
+`--option "<label>"` (`--recommended <n>` marks one), never in --question.
 FALLBACK — if .aai/scripts/state.mjs is absent: read .aai/STATE_FALLBACK.md and follow it.
 
 STRICT RULES

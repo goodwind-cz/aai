@@ -275,7 +275,7 @@ test_3410_diet() {
   amount="$(sed -n 's/^JUSTIFIED_ADDITIONS+=( "\(-[0-9][0-9]*\) retire-shell-loop-runner RECLAIMED .*/\1/p' "$ledger")"
   [[ -n "$amount" ]] || log_fail "TEST-3410: the retire-shell-loop-runner ledger entry is not a negative RECLAIMED entry"
   size=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_LOOP.prompt.md") + $(wc -c < "$PROJECT_ROOT/.aai/BOOTSTRAP_DIFF.prompt.md") ))
-  local baseline=$((33947 + 60 + 116))   # The detached-proof pointer adds 60 B and the Nested dispatch pointer 116 B to SKILL_LOOP, credited separately.
+  local baseline=$((33947 + 60 + 116 + 104))   # The detached-proof pointer adds 60 B, the Nested dispatch pointer 116 B and the decision-menu-options-parser STATE-WRITE note 104 B to SKILL_LOOP, credited separately.
   want=$((size - baseline))  # 33947 already includes +459 B model-effort-routing and +56 B effort-direct-append.
   [[ "$amount" == "$want" ]] || log_fail "TEST-3410: the ledger amount is $amount, expected $want ($size minus $baseline)"
   out="$(env -u AAI_ROLE bash "$PROJECT_ROOT/tests/skills/test-aai-prompt-diet.sh" test_010_audit_and_reduction 2>&1)" || rc=$?

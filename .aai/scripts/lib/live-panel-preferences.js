@@ -13,7 +13,6 @@
     ['Evidence odpovědí musí být místní soubor.', 'The answer ledger must be a local file.'],
     ['Pracovní kopie není součástí tohoto projektu.', 'This checkout does not belong to the project.'],
     ['Zadej odpověď.', 'Enter an answer.'],
-    ['Vyber jednu z navržených možností.', 'Choose one of the proposed options.'],
     ['Tento PR není doložený u vybrané úlohy.', 'This PR is not recorded on the selected task.'],
     ['Načti aktuální stav a potvrď přesný commit PR.', 'Refresh the PR status and confirm the exact commit.'],
     ['Začlenění už probíhá.', 'A merge is already in progress.'],

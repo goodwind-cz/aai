@@ -49,7 +49,7 @@ Source:          <question_ref or "direct blocking_reason">
 <Full question text from question_ref file, or blocking_reason if no file>
 
 Options (choose one or provide your own answer):
-  <List options from the question document, if any. Otherwise omit this section.>
+  <List human_input.options (mark the recommended one), else options from the question document, if any. Otherwise omit this section.>
 
 Your answer:
 ---
