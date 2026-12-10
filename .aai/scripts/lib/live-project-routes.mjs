@@ -50,6 +50,11 @@ function projectAnswer(root, waiting) {
   return { file, first: records.find(record => typeof record.answer === 'string' && !resolved.has(record.ts)) };
 }
 
+// A HITL decision's buttons: the options STATE carries (human_input.options, or
+// the legacy AAI_OPTIONS question suffix — both read by lib/live-waiting.mjs),
+// else the legacy run-row choices a ship agent reported before the list existed.
+const decisionChoices = (waiting, run) => waiting.options?.length ? waiting.options : (run?.decision ?? []);
+
 function appendProjectAnswer(root, waiting, answer) {
   const { file, first } = projectAnswer(root, waiting);
   if (first) return first;
@@ -80,7 +85,7 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
     if (saved && ['waiting', 'interrupted'].includes(run?.state)) resumeAccepted(checkout, run.ref);
     return [...decisions, { token: waiting.token, ref: waiting.ref, prompt: waiting.question, citations: [],
-      agent: run?.agent, session: run?.session, choices: run?.decision ?? [], choice: saved?.answer ?? null, applied: false }];
+      agent: run?.agent, session: run?.session, choices: decisionChoices(waiting, run), choice: saved?.answer ?? null, applied: false }];
   }
   function board() {
     const model = projectInventory(root, { readRuns: readProjectRuns, readDecisions: decisionsFor,
@@ -118,8 +123,9 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       return { recorded: saved };
     }
     const run = readProjectRuns(checkout).find(item => item.ref === waiting.ref);
-    const option = run?.decision?.find(item => item.id === value);
-    if (run?.decision?.length && !option) throw new Error('Vyber jednu z navržených možností.');
+    // An option id records that option's label; anything else is the operator's
+    // own answer — the free-text box stays next to the options.
+    const option = decisionChoices(waiting, run).find(item => item.id === value);
     const text = sanitizeBody(option?.label ?? value);
     if (!text) throw new Error('Zadej odpověď.');
     const record = appendProjectAnswer(checkout, waiting, text);

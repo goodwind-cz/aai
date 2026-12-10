@@ -40,6 +40,23 @@ long command in the foreground and wait within the turn, using bounded polls
 for a sweep that can take 70 minutes. The Validation full-sweep step points at
 it, and the suite map runs the autopilot suite when either file changes.
 
+## [unreleased] — feat: a parked decision carries its options as a list, and AAI Live renders buttons only from it
+
+`state.mjs set-human-input` takes a repeatable `--option "<label>"` and one
+`--recommended <n>`, and stores them as a `human_input.options` list in STATE,
+in argument order. It refuses before writing when options come without a
+question, more than 10 options, an empty, duplicate or over-500-character
+label, or a second or out-of-range `--recommended`. A new question without
+options, or an unblock, clears an old list. AAI Live's classic page and
+project panel render one button per stored option, mark at most one as
+recommended, and keep the free-text box under them; the question text is
+never parsed for options, so prose stays prose. ORCHESTRATION_HITL,
+SKILL_SHIP, SKILL_LOOP and ORCHESTRATION_PARALLEL tell a parking role to pass
+options this way, and SKILL_HITL lists them. Migration: a question that ends in
+the older `AAI_OPTIONS [json]` marker is still read for one release and shown
+without the marker; Live no longer asks agents for that marker. The widening of
+the protected `state.mjs` was approved by the owner.
+
 ## [v2026.12.10] — fix: AAI Live ship runs use a narrow Claude allowlist and their own worktree
 
 A ship started from the AAI Live panel with Claude Code used to stop on the

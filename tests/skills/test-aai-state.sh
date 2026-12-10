@@ -3628,6 +3628,155 @@ t76_flags_for() {
   esac
 }
 
+# --- decision-menu-options-parser (SPEC-DRAFT-spec-decision-menu-options-parser) ---
+# The options of a parked question are their own STATE list, written by
+# set-human-input --option and read by lib/live-waiting.mjs; the rows below
+# produce with the real CLI and assert through the real reader.
+
+# t65_node <state-file> <js body>: run a module snippet with STATE_SCRIPT,
+# STATE_PATH, WAITING_LIB and a `run(args)` helper (returns {status, stdout, stderr}).
+t65_node() {
+  local s="$1" body="$2"
+  (cd "$PROJECT_ROOT" && env -u AAI_ROLE STATE_PATH="$s" node --input-type=module -e "
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const STATE_SCRIPT = '.aai/scripts/state.mjs';
+const STATE_PATH = process.env.STATE_PATH;
+const run = args => spawnSync(process.execPath, [STATE_SCRIPT, '--state', STATE_PATH, ...args], { encoding: 'utf8' });
+const { readWaiting } = await import('./.aai/scripts/lib/live-waiting.mjs');
+$body
+")
+}
+
+test_6500_options_written_in_order() {  # TEST-6500 / Spec-AC-01
+  log_info "Test: set-human-input writes N --option labels as an ordered list that the Live reader returns exactly (TEST-6500)..."
+  local s="$TEST_DIR/t6500-state.yaml"
+  write_state_fixture "$s"
+  t65_node "$s" "
+// Thirteen character classes in nine labels (the list holds at most ten).
+const labels = ['Is it ready?', '- leading dash, then Ship it - now', 'See https://example.test/a?b=1#frag',
+  'Run \`node x.mjs --flag\` \u2014 today', 'Say \"yes\" or Back\\\\slash', 'Note #hash and Key: value',
+  'two\nlines', 'sep\u2028arator', '\u010ce\u0161tina'];
+const r = run(['set-human-input', '--required', 'true', '--question', 'Which way?', '--reason', '[HITL-3] scope',
+  ...labels.flatMap(label => ['--option', label]), '--recommended', '3']);
+assert.equal(r.status, 0, 'set-human-input with options must exit 0: ' + r.stderr);
+const ck = spawnSync(process.execPath, ['.aai/scripts/check-state.mjs', STATE_PATH], { encoding: 'utf8' });
+assert.equal(ck.status, 0, 'check-state must accept the options list: ' + ck.stdout + ck.stderr);
+const { waiting } = readWaiting(STATE_PATH);
+assert.deepEqual(waiting.options.map(option => option.label), labels, 'labels must round-trip exactly and in order');
+assert.deepEqual(waiting.options.map(option => option.recommended), labels.map((_, i) => i === 2));
+assert.deepEqual(waiting.options.map(option => option.id), labels.map((_, i) => String(i + 1)));
+assert.equal(waiting.question, 'Which way?');
+const ten = Array.from({ length: 10 }, (_, i) => 'choice ' + (i + 1));
+const t = run(['set-human-input', '--required', 'true', '--question', 'Ten?', ...ten.flatMap(label => ['--option', label])]);
+assert.equal(t.status, 0, 'ten options are the boundary and must be accepted: ' + t.stderr);
+assert.deepEqual(readWaiting(STATE_PATH).waiting.options.map(option => option.label), ten);
+" || log_fail "TEST-6500: options must be written as an exact ordered list"
+  log_pass "TEST-6500: nine adversarial labels (13 character classes) and the 10-option boundary round-trip through state.mjs and the Live reader"
+}
+
+test_6504_repark_clears_stale_options() {  # TEST-6504 / Spec-AC-02
+  log_info "Test: a re-park without --option and an unblock clear the earlier park's options; a STATE without options gains no key (TEST-6504)..."
+  local s="$TEST_DIR/t6504-state.yaml" plain="$TEST_DIR/t6504-plain.yaml"
+  write_state_fixture "$s"
+  st "$s" "$TEST_DIR/t6504-a.log" set-human-input --required true --question "First?" --reason "[HITL-1] a" --option "Alpha" --option "Beta" \
+    || log_fail "TEST-6504: the first park must exit 0: $(cat "$TEST_DIR/t6504-a.log")"
+  grep -qF '    - label: "Beta"' "$s" || log_fail "TEST-6504: the first park must write its options"
+  st "$s" "$TEST_DIR/t6504-b.log" set-human-input --required true --question "Second, open question?" --reason "[HITL-2] b" \
+    || log_fail "TEST-6504: the re-park must exit 0: $(cat "$TEST_DIR/t6504-b.log")"
+  grep -qxF '  options: []' "$s" || log_fail "TEST-6504: a re-park without --option must clear the earlier options: $(cat "$s")"
+  grep -qF 'Alpha' "$s" && log_fail "TEST-6504: the earlier park's labels must be gone"
+  st "$s" "$TEST_DIR/t6504-c.log" set-human-input --required true --question "Third?" --option "Gamma" \
+    || log_fail "TEST-6504: the third park must exit 0: $(cat "$TEST_DIR/t6504-c.log")"
+  st "$s" "$TEST_DIR/t6504-d.log" set-human-input --required false \
+    || log_fail "TEST-6504: the unblock must exit 0: $(cat "$TEST_DIR/t6504-d.log")"
+  grep -qxF '  options: []' "$s" || log_fail "TEST-6504: --required false must clear the options"
+  ck "$s" "$TEST_DIR/t6504-ck.log" || log_fail "TEST-6504: check-state after the cycle: $(cat "$TEST_DIR/t6504-ck.log")"
+  write_state_fixture "$plain"
+  st "$plain" "$TEST_DIR/t6504-e.log" set-human-input --required true --question "No menu?" --reason "x" \
+    || log_fail "TEST-6504: a park without options must exit 0"
+  st "$plain" "$TEST_DIR/t6504-f.log" set-human-input --required false || log_fail "TEST-6504: unblock must exit 0"
+  grep -q '^  options:' "$plain" && log_fail "TEST-6504: a STATE that never had options must not gain an options key: $(cat "$plain")"
+  log_pass "TEST-6504: stale options are cleared by a re-park and an unblock; untouched STATE gains no key"
+}
+
+test_6505_recommended_at_most_one() {  # TEST-6505 / Spec-AC-03
+  log_info "Test: --recommended k marks exactly option k; repeated, orphan and out-of-range marks exit 2 with STATE byte-identical (TEST-6505)..."
+  local s="$TEST_DIR/t6505-state.yaml" snap="$TEST_DIR/t6505-snap.yaml" ec case_name
+  write_state_fixture "$s"
+  st "$s" "$TEST_DIR/t6505-a.log" set-human-input --required true --question "Pick?" --option "One" --option "Two" --option "Three" --recommended 2 \
+    || log_fail "TEST-6505: --recommended 2 must exit 0: $(cat "$TEST_DIR/t6505-a.log")"
+  [[ "$(grep -c '^      recommended: true$' "$s")" == 1 ]] || log_fail "TEST-6505: exactly one option must be recommended: $(cat "$s")"
+  grep -A1 -F '    - label: "Two"' "$s" | qgrep -qxF '      recommended: true' || log_fail "TEST-6505: option 2 must be the recommended one"
+  cp "$s" "$snap"
+  for case_name in twice orphan zero over word; do
+    ec=0
+    case "$case_name" in
+      twice) st "$s" "$TEST_DIR/t6505-$case_name.log" set-human-input --required true --question "P?" --option A --option B --recommended 1 --recommended 2 || ec=$? ;;
+      orphan) st "$s" "$TEST_DIR/t6505-$case_name.log" set-human-input --required true --question "P?" --recommended 1 || ec=$? ;;
+      zero) st "$s" "$TEST_DIR/t6505-$case_name.log" set-human-input --required true --question "P?" --option A --option B --recommended 0 || ec=$? ;;
+      over) st "$s" "$TEST_DIR/t6505-$case_name.log" set-human-input --required true --question "P?" --option A --option B --recommended 3 || ec=$? ;;
+      word) st "$s" "$TEST_DIR/t6505-$case_name.log" set-human-input --required true --question "P?" --option A --option B --recommended x || ec=$? ;;
+    esac
+    [[ "$ec" == 2 ]] || log_fail "TEST-6505: --recommended case '$case_name' must exit 2, got $ec: $(cat "$TEST_DIR/t6505-$case_name.log")"
+    cmp -s "$s" "$snap" || log_fail "TEST-6505: refused case '$case_name' must leave STATE byte-identical"
+  done
+  log_pass "TEST-6505: one recommended option at most; every invalid mark refused before any write"
+}
+
+test_6507_option_refusals_before_write() {  # TEST-6507 / Spec-AC-04
+  log_info "Test: every --option refusal exits 2 and leaves STATE byte-identical; a 500-character label is accepted (TEST-6507)..."
+  local s="$TEST_DIR/t6507-state.yaml" snap="$TEST_DIR/t6507-snap.yaml" ec case_name long500 long501 eleven=() i
+  write_state_fixture "$s"
+  cp "$s" "$snap"
+  long500="$(printf 'a%.0s' $(seq 1 500))"
+  long501="${long500}b"
+  for i in 1 2 3 4 5 6 7 8 9 10 11; do eleven+=(--option "o$i"); done
+  for case_name in noquestion notrequired empty blank long eleven duplicate novalue; do
+    ec=0
+    case "$case_name" in
+      noquestion) st "$s" "$TEST_DIR/t6507-$case_name.log" set-human-input --required true --option A || ec=$? ;;
+      notrequired) st "$s" "$TEST_DIR/t6507-$case_name.log" set-human-input --required false --question "Q?" --option A || ec=$? ;;
+      empty) st "$s" "$TEST_DIR/t6507-$case_name.log" set-human-input --required true --question "Q?" --option "" || ec=$? ;;
+      blank) st "$s" "$TEST_DIR/t6507-$case_name.log" set-human-input --required true --question "Q?" --option "   " || ec=$? ;;
+      long) st "$s" "$TEST_DIR/t6507-$case_name.log" set-human-input --required true --question "Q?" --option "$long501" || ec=$? ;;
+      eleven) st "$s" "$TEST_DIR/t6507-$case_name.log" set-human-input --required true --question "Q?" "${eleven[@]}" || ec=$? ;;
+      duplicate) st "$s" "$TEST_DIR/t6507-$case_name.log" set-human-input --required true --question "Q?" --option Same --option Same || ec=$? ;;
+      novalue) st "$s" "$TEST_DIR/t6507-$case_name.log" set-human-input --required true --question "Q?" --option || ec=$? ;;
+    esac
+    [[ "$ec" == 2 ]] || log_fail "TEST-6507: refusal '$case_name' must exit 2, got $ec: $(cat "$TEST_DIR/t6507-$case_name.log")"
+    cmp -s "$s" "$snap" || log_fail "TEST-6507: refusal '$case_name' must leave STATE byte-identical"
+  done
+  st "$s" "$TEST_DIR/t6507-ok.log" set-human-input --required true --question "Q?" --option "$long500" \
+    || log_fail "TEST-6507: a 500-character label is the boundary and must be accepted: $(cat "$TEST_DIR/t6507-ok.log")"
+  log_pass "TEST-6507: eight refusals exit 2 before any write; the 500-character boundary is accepted"
+}
+
+test_6508_l3_widening_is_owner_signed() {  # TEST-6508 / Spec-AC-04
+  log_info "Test: the ride's L3 diff stays inside the owner-approved state engine files and the owner decision is on the ledger (TEST-6508)..."
+  local ledger="$PROJECT_ROOT/docs/ai/decisions.jsonl" base changed protected p
+  node -e '
+    const rows = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean)
+      .map(line => { try { return JSON.parse(line); } catch { return null; } });
+    const ok = rows.some(r => r && r.type === "hitl_decision" && r.ref_id === "decision-menu-options-parser"
+      && r.actor === "owner" && r.answer === "Schvaluju L3 (Recommended)");
+    process.exit(ok ? 0 : 1);' "$ledger" || log_fail "TEST-6508: docs/ai/decisions.jsonl must hold the owner hitl_decision approving the state.mjs widening"
+  base="$(git -C "$PROJECT_ROOT" merge-base HEAD origin/main 2>/dev/null || true)"
+  if [[ -z "$base" ]]; then
+    log_info "TEST-6508: no merge base with origin/main reachable here, L3 diff check skipped"
+  else
+    changed="$(git -C "$PROJECT_ROOT" diff --name-only "$base" -- 2>/dev/null || true)"
+    protected="$(awk '/^protected_paths_l3:/ {p=1; next} p && /^  - / {sub(/^  - /, ""); print; next} p {exit}' "$PROJECT_ROOT/docs/ai/docs-audit.yaml")"
+    while IFS= read -r p; do
+      [[ -n "$p" ]] || continue
+      case "$p" in .aai/scripts/state.mjs|.aai/scripts/lib/state-engine.mjs|.aai/scripts/lib/state-core.mjs) continue ;; esac
+      if printf '%s\n' "$changed" | qgrep -qxF "$p"; then log_fail "TEST-6508: $p is protected and outside the owner's approval"; fi
+    done <<< "$protected"
+  fi
+  log_pass "TEST-6508: the L3 widening is limited to the approved files and carries the owner's decision"
+}
+
 main() {
   echo "Testing $TEST_NAME (transactional STATE CLI — SPEC-0012 TEST-001..025 + SPEC-0014 additions)"
   check_deps
@@ -3715,6 +3864,11 @@ main() {
   test_081_strategy_unbound_refused
   test_082_untested_rationale_and_legacy_ref
   test_083_intake_ref_binds_when_focus_unset
+  test_6500_options_written_in_order
+  test_6504_repark_clears_stale_options
+  test_6505_recommended_at_most_one
+  test_6507_option_refusals_before_write
+  test_6508_l3_widening_is_owner_signed
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

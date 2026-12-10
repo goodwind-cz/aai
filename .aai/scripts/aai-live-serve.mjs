@@ -40,6 +40,7 @@ import { readCheckStateLines } from './lib/check-binding.mjs';
 import { sanitizeBody as sanitizeAnswer } from './hitl-channel.mjs';
 import { projectRoutes } from './lib/live-project-routes.mjs';
 import { signalAgent } from './lib/live-project-runs.mjs';
+import { readWaiting } from './lib/live-waiting.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
@@ -63,13 +64,10 @@ const ANSWER_MAX_BYTES = 4096;  // D4: a decision is a sentence, not an upload
 const DEFAULT_ANSWERS = 'docs/ai/hitl-answers.jsonl';
 const SWEEP_RESULTS_DIR = 'tests/skills/results';
 
-// SPLIT (validation round 2, under the owner's two-round cap). The option
-// parser left this scope and ships as its own ride. Round 1 caught it
-// fabricating buttons out of prose; the round-1 anchor fix then silently
-// DROPPED real options phrased as questions — and the operator contract's own
-// shape is "a question is a menu". Two rounds is the cap, so the page serves
-// the free-text box here, which is D5's documented no-options fallback and
-// needs no new code.
+// OPTIONS (decision-menu-options-parser, after the CHANGE-0175 split). Buttons
+// come only from the structured human_input.options list that state.mjs
+// set-human-input --option writes, read by lib/live-waiting.mjs; the question
+// text is never parsed for options. The free-text box always stays.
 
 // AC-004 says the SAME predicate as the GitHub path, so `sanitizeAnswer` is
 // IMPORTED (top of file) rather than re-typed: a copy is two predicates that
@@ -138,62 +136,9 @@ function readRoles(heartbeatDir) {
   };
 }
 
-// --- waiting: the human_input block of STATE.yaml, line-level, no YAML lib ------
-// Only the three keys the block defines are read; anything else is ignored.
-function focusRef(stateText) {
-  const m = /^current_focus:\n(?:[ \t]+.*\n)*?[ \t]+ref_id:[ \t]*(.+)$/m.exec(stateText);
-  return m ? m[1].trim().replace(/^["']|["']$/g, '') : null;
-}
-function readWaiting(statePath) {
-  let text; let stat;
-  try { stat = fs.statSync(statePath); if (!stat.isFile() || stat.size > SWEEP_READ_CAP) throw new Error('not a small regular file'); text = fs.readFileSync(statePath, 'utf8'); } catch { return { waiting: null, degraded: [`STATE not readable: ${statePath}`] }; }
-  // CRLF-tolerant: a Windows-edited STATE must not silently read as "no wait".
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  const start = lines.findIndex((l) => /^human_input:\s*$/.test(l));
-  if (start < 0) return { waiting: null, degraded: [] };
-  const block = {};
-  for (let i = start + 1; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (/^\S/.test(line)) break;                       // next top-level key
-    const m = /^  ([a-z_]+):\s*(.*)$/.exec(line);
-    if (!m) continue;
-    let v = m[2].trim();
-    // Block scalars. `state.mjs set-human-input` writes `question: >-` (folded,
-    // strip) and the continuation lines carry the text; reading only the header
-    // line rendered every real HITL as ">-". `>`/`>-` fold with spaces, `|`/`|-`
-    // keep newlines; the chomping indicator only affects a trailing newline.
-    const bm = /^([>|])([+-]?)$/.exec(v);
-    if (bm) {
-      const parts = [];
-      let j = i + 1;
-      while (j < lines.length && (/^    /.test(lines[j]) || lines[j].trim() === '')) { parts.push(lines[j].replace(/^    /, '')); j += 1; }
-      while (parts.length && parts[parts.length - 1].trim() === '') parts.pop();
-      v = bm[1] === '>' ? parts.join(' ').replace(/ {2,}/g, ' ').trim() : parts.join('\n');
-      i = j - 1;
-    } else if (v === 'null' || v === '') v = null;
-    else if (v === 'true') v = true; else if (v === 'false') v = false;
-    else if (/^".*"$/.test(v) || /^'.*'$/.test(v)) v = v.slice(1, -1);
-    block[m[1]] = v;
-  }
-  if (block.required !== true) {
-    const unparsed = block.required === undefined && lines.slice(start + 1).some((l) => /^  \S/.test(l));
-    return { waiting: null, degraded: unparsed ? ['human_input block present but its `required` key could not be read — treated as no wait'] : [] };
-  }
-  return {
-    waiting: {
-      question: block.question, blocking_reason: block.blocking_reason,
-      options: [],   // see the SPLIT note above
-      // ORCHESTRATION_HITL stamps the token into blocking_reason as [HITL-<n>];
-      // the ref is the focus the block belongs to. Both may be absent (a
-      // hand-written block), and POST /answer only ENFORCES a match when the
-      // live block actually carries one.
-      token: ((/\[(HITL-\d+)\]/.exec(`${block.blocking_reason || ''} ${block.question || ''}`) || [])[1]) || null,
-      ref: focusRef(text),
-      since: stat.mtime.toISOString(), since_source: 'STATE.yaml mtime (rewritten by every tick — an upper bound on the wait, not the wait itself)',
-    },
-    degraded: [],
-  };
-}
+// --- waiting: the human_input block of STATE.yaml — lib/live-waiting.mjs --------
+// readWaiting/focusRef live in the shared reader so the classic page, the
+// project panel routes and the tests read one parser (decision-menu-options-parser).
 
 // Read-only projection. Corrupt state degrades this card, never the HTTP server.
 function readProgress(statePath, roles) {
@@ -523,7 +468,7 @@ function render(d){
     const prior=w.querySelector('#answer-text')?.value;
     w.className='card wait';
     w.innerHTML='<b>'+esc(d.waiting.question)+'</b>'+(d.waiting.blocking_reason?esc(d.waiting.blocking_reason)+' · ':'')+esc(t('waiting', 'čeká'))+' '+ago(since)+' <span class="muted">('+esc(t('since', 'od'))+' '+esc(d.waiting.since_source)+')</span>'
-      +(opts.length?'<div id="opts">'+opts.map((o,i)=>'<button class="opt'+(o.recommended?' rec':'')+'" data-i="'+i+'">'+esc(o.text)+(o.recommended?' <span class="recmark">'+esc(t('recommended', 'doporučeno'))+'</span>':'')+'</button>').join('')+'</div>':'')
+      +(opts.length?'<div id="opts">'+opts.map((o,i)=>'<button class="opt'+(o.recommended?' rec':'')+'" data-i="'+i+'">'+esc(o.label)+(o.recommended?' <span class="recmark">'+esc(t('recommended', 'doporučeno'))+'</span>':'')+'</button>').join('')+'</div>':'')
       +'<div id="freeform"><input id="answer-text" type="text" placeholder="'+esc(t('or type an answer…', 'nebo napiš odpověď…'))+'" maxlength="4000"><button id="answer-send">'+esc(t('Send', 'Odeslat'))+'</button></div>'
       +'<div id="answer-status" class="small muted"></div>';
     const post=async(text)=>{
@@ -533,7 +478,7 @@ function render(d){
         st.textContent=r.ok?(t('recorded — the loop picks it up on its next poll: ', 'uloženo · úloha odpověď převezme při další kontrole: ')+j.recorded.answer):(t('refused: ', 'odmítnuto: ')+j.error);
         st.className='small'+(r.ok?'':' stale');}
       catch(e){st.className='small stale';st.textContent=t('could not reach the server', 'server je nedostupný');}};
-    opts.forEach((o,i)=>{const b=w.querySelector('button.opt[data-i="'+i+'"]');if(b)b.onclick=()=>post(o.text);});
+    opts.forEach((o,i)=>{const b=w.querySelector('button.opt[data-i="'+i+'"]');if(b)b.onclick=()=>post(o.label);});
     const send=document.getElementById('answer-send'),inp=document.getElementById('answer-text');
     if(inp && prior && w.dataset?.token===d.waiting.token) inp.value=prior;
     if(w.dataset) w.dataset.token=d.waiting.token;

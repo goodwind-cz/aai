@@ -660,7 +660,9 @@
         options.append(pick);
       }
       card.append(options);
-    } else if (decision.token) {
+    }
+    // A HITL decision keeps its free-text form under the options; an intake card stays option-only.
+    if (decision.token && (!decision.choices?.length || decision.token.startsWith('HITL-'))) {
       const form = node('form', undefined, 'control-actions');
       const input = node('input');
       input.required = true;

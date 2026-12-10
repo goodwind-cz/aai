@@ -1569,3 +1569,59 @@ test('TEST-6447: task card offers Cancel run and Hand over for cancellable ship 
     'Příprava pracovní kopie selhala: cesta už existuje a zůstává beze změny',
     'Příprava pracovní kopie selhala: větev už existuje a zůstává beze změny']) assert.ok(prefs.includes(`'${czech}'`), czech);
 });
+
+// decision-menu-options-parser: a parked decision's options come from STATE's
+// human_input.options list (state.mjs set-human-input --option), never from prose.
+async function parkWithOptions(t, ref, token, labels) {
+  const f = await fixture(t);
+  await intake(f.other, ref, { status: 'implementing' });
+  stateItem(f.other, ref, 'planning', 'blocked');
+  state(f.other, 'set-human-input', '--required', 'true', '--question', 'Which way - is it ready?', '--reason', `[${token}] menu`,
+    ...labels.flatMap(label => ['--option', label]), '--recommended', '1');
+  const live = await server(f, join(f.root, 'no bin'));
+  const decision = await waitFor(() => live.get(), view => view.decisions.find(item => item.ref === ref), 'parked decision')
+    .then(view => view.decisions.find(item => item.ref === ref));
+  return { f, live, decision };
+}
+
+test('TEST-6502: the panel lists STATE options as a decision\'s choices and records the chosen label', { timeout: 60_000 }, async t => {
+  const labels = ['Resume - is it safe?', 'See https://example.test/a?b=1 `x`', 'Hold — for now'];
+  const { f, live, decision } = await parkWithOptions(t, 'linked-menu', 'HITL-5', labels);
+  assert.deepEqual(decision.choices.map(choice => [choice.id, choice.label, choice.recommended]),
+    [['1', labels[0], true], ['2', labels[1], false], ['3', labels[2], false]]);
+  const answer = await live.post('/project/decisions/HITL-5', { worktree: decision.worktree, choice: '2' });
+  assert.equal(answer.status, 200, await answer.clone().text());
+  assert.equal((await answer.json()).recorded.answer, labels[1]);
+  const records = (await readFile(join(f.other, 'docs/ai/hitl-answers.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.map(({ ref, token, answer: text }) => [ref, token, text]), [['linked-menu', 'HITL-5', labels[1]]]);
+});
+
+test('TEST-6511: the panel keeps a free-text form beside option buttons and records typed text as typed', { timeout: 60_000 }, async t => {
+  const panel = await readFile(join(scriptDir, 'lib/live-project-panel.js'), 'utf8');
+  const makeNode = (tag, text, className) => ({
+    tag, text, className, children: [], listeners: {}, classList: { toggle() {} },
+    append(...children) { this.children.push(...children); }, setAttribute() {},
+    addEventListener(name, fn) { this.listeners[name] = fn; },
+  });
+  const render = runInNewContext('(' + panel.slice(panel.indexOf('function renderDecision('), panel.indexOf('  function makeDialog(')).trim() + ')', {
+    node: makeNode, button: (label, fn, className) => makeNode('button', label, className), t: en => en,
+    displayAgent: id => id, act() {}, writtenAnswers: new Map(), project: { tasks: [] },
+  });
+  const tags = card => {
+    const out = [];
+    const walk = item => { if (item && typeof item === 'object') { out.push(item.tag); (item.children || []).forEach(walk); } };
+    walk(card);
+    return out;
+  };
+  const choices = [{ id: '1', label: 'A', recommended: true }, { id: '2', label: 'B' }, { id: '3', label: 'C' }];
+  const hitl = tags(render({ token: 'HITL-5', ref: 'r', prompt: 'Pick?', choices, choice: null }));
+  assert.equal(hitl.filter(tag => tag === 'button').length, 3 + 1, 'three option buttons and the send button');
+  assert.ok(hitl.includes('form') && hitl.includes('input'), 'a HITL decision with options keeps the free-text form');
+  const intakeCard = tags(render({ token: 'a'.repeat(64), ref: 'r', prompt: 'Pick?', choices, choice: null }));
+  assert.ok(!intakeCard.includes('form'), 'an intake-card decision keeps its option-only shape');
+  const { f, live, decision } = await parkWithOptions(t, 'typed-menu', 'HITL-8', ['Go', 'Stop']);
+  const typed = await live.post('/project/decisions/HITL-8', { worktree: decision.worktree, choice: 'Go, but after the release' });
+  assert.equal(typed.status, 200, await typed.clone().text());
+  const records = (await readFile(join(f.other, 'docs/ai/hitl-answers.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(records.map(({ answer }) => answer), ['Go, but after the release']);
+});

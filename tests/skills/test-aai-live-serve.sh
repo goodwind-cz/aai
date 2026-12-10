@@ -2,8 +2,9 @@
 #
 # Test: SPEC live-agent-dashboard-served-locally — a loopback-only HTTP server
 # that shows every agent's heartbeat, what waits on the owner, and ages.
-# (.aai/scripts/aai-live-serve.mjs), TEST-001..012. The option parser is a
-# separate ride (validation round 2 split); TEST-008 pins the free-text fallback.
+# (.aai/scripts/aai-live-serve.mjs), TEST-001..012. Options come only from the
+# structured human_input.options list (decision-menu-options-parser, TEST-65xx);
+# TEST-008 pins that a menu written as prose stays the free-text fallback.
 #
 # Fixtures only: heartbeat slots go to a temp --heartbeat-dir, STATE to a temp
 # --state, and the transcript scan is disabled with --no-live-status. The server
@@ -308,9 +309,9 @@ test_007_escape_and_freshness() {
 }
 
 # --- TEST-008 (Spec-AC-01, narrowed by the split): the free-text box, always ---
-# The option parser left this scope (validation round 2). What remains is D5's
-# documented fallback: `options` is always empty and the page always offers the
-# free-text box. Asserted on the RENDERED block, not on the static template —
+# A menu written into the question text is prose: no option is ever parsed out
+# of it (decision-menu-options-parser), `options` stays empty and the page
+# offers the free-text box. Asserted on the RENDERED block, not on the static template —
 # the input is in the template whether or not anything pends, so grepping the
 # page source would pass with `waiting: null`.
 test_008_free_text_always() {
@@ -322,7 +323,7 @@ test_008_free_text_always() {
   start_server_answers
   curl -s --max-time 2 -o "$TEST_DIR/data.json" "http://127.0.0.1:$PORT/data.json"
   [ "$(json_get "$TEST_DIR/data.json" 'd.waiting.options.length')" = "0" ] \
-    || log_fail "TEST-008: this scope ships no parsed options — the parser is a separate ride: $(cat "$TEST_DIR/data.json")"
+    || log_fail "TEST-008: a menu written as prose must yield no options: $(cat "$TEST_DIR/data.json")"
   [ "$(json_get "$TEST_DIR/data.json" 'd.waiting.token')" = '"HITL-7"' ] || log_fail "TEST-008: the [HITL-n] stamp must reach the page"
   [ "$(json_get "$TEST_DIR/data.json" 'd.waiting.ref')" = '"a-ride"' ] || log_fail "TEST-008: the focus ref must reach the page"
   curl -s --max-time 2 -o "$TEST_DIR/index.html" "http://127.0.0.1:$PORT/"
@@ -340,7 +341,7 @@ test_008_free_text_always() {
     new Function("d","esc","ago","document", m[1])(d, esc, ago, global.document);
     const w=(store["waiting-body"]||{}).innerHTML||"";
     if(!/id="answer-text"/.test(w)){console.error("no free-text box in the rendered waiting block: "+w.slice(0,200));process.exit(1);}
-    if(/class="opt/.test(w)){console.error("this scope must render NO option buttons: "+w.slice(0,200));process.exit(1);}
+    if(/class="opt/.test(w)){console.error("a prose menu must render NO option buttons: "+w.slice(0,200));process.exit(1);}
   ' "$TEST_DIR/index.html" "$TEST_DIR/data.json" \
     || log_fail "TEST-008: the rendered waiting block must carry the free-text box and no option buttons"
   stop_server
@@ -839,6 +840,190 @@ YAML
   log_pass 'workflow scope, liveness bindings, recorded checks and degraded reads (TEST-015/016)'
 }
 
+# --- decision-menu-options-parser (SPEC-DRAFT-spec-decision-menu-options-parser) ---
+# Buttons come only from human_input.options, written by state.mjs set-human-input
+# --option and read by lib/live-waiting.mjs. Every row below produces STATE with
+# the real CLI (or, for the hand-edit and legacy rows, a literal fixture).
+STATE_CLI="$PROJECT_ROOT/.aai/scripts/state.mjs"
+WAITING_LIB="$PROJECT_ROOT/.aai/scripts/lib/live-waiting.mjs"
+
+base_state() { # a minimal STATE the CLI can edit
+  printf 'project_status: active\ncurrent_focus:\n  type: intake_change\n  ref_id: a-ride\n' > "$TEST_DIR/STATE.yaml"
+}
+state_cli() { (cd "$PROJECT_ROOT" && env -u AAI_ROLE node "$STATE_CLI" --state "$TEST_DIR/STATE.yaml" "$@" > "$TEST_DIR/state-cli.log" 2>&1); }
+
+# render_waiting <page html> <data.json>: run the page's own render() and print the waiting block.
+render_waiting() {
+  node -e '
+    const fs=require("fs");
+    const html=fs.readFileSync(process.argv[1],"utf8");
+    const d=JSON.parse(fs.readFileSync(process.argv[2],"utf8"));
+    const m=/function render\(d\)\{([\s\S]*?)\n\}/.exec(html);
+    if(!m){console.error("render() not found");process.exit(1);}
+    const el=(id)=>({id,className:"",set innerHTML(v){this._h=v;},get innerHTML(){return this._h||"";},set textContent(v){this._h=v;},get textContent(){return this._h||"";},hidden:false,querySelector:()=>null,removeAttribute(){},setAttribute(){}});
+    const store={};
+    global.document={getElementById:(id)=>(store[id]=store[id]||el(id)),querySelector:()=>null};
+    const esc=(s)=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+    const ago=(s)=>s+" s";
+    try { new Function("d","esc","ago","document", m[1])(d, esc, ago, global.document); } catch (e) { if (!(store["waiting-body"]||{})._h) throw e; }
+    process.stdout.write((store["waiting-body"]||{}).innerHTML||"");
+  ' "$1" "$2"
+}
+
+test_6501_options_round_trip_to_page() {  # TEST-6501 / Spec-AC-01
+  log_info "Test: options written by state.mjs reach /data.json exactly and render as buttons beside the free-text box (TEST-6501)..."
+  mkdir -p "$TEST_DIR/hb"; : > "$TEST_DIR/answers.jsonl"
+  base_state
+  state_cli set-human-input --required true --question "Which way?" --reason "[HITL-7] scope" \
+    --option "Ship it - is it ready?" --option 'See https://example.test/x?y=1 and `code` — now' --option 'Say "no" \ hold' --recommended 1 \
+    || log_fail "TEST-6501: set-human-input with options must exit 0: $(cat "$TEST_DIR/state-cli.log")"
+  start_server_answers
+  curl -s --max-time 2 -o "$TEST_DIR/data.json" "http://127.0.0.1:$PORT/data.json"
+  [ "$(json_get "$TEST_DIR/data.json" 'd.waiting.options.map(o=>o.label)')" = '["Ship it - is it ready?","See https://example.test/x?y=1 and `code` — now","Say \"no\" \\ hold"]' ] \
+    || log_fail "TEST-6501: /data.json must carry the three labels exactly: $(cat "$TEST_DIR/data.json")"
+  [ "$(json_get "$TEST_DIR/data.json" 'd.waiting.question')" = '"Which way?"' ] || log_fail "TEST-6501: the question must be served as written"
+  curl -s --max-time 2 -o "$TEST_DIR/index.html" "http://127.0.0.1:$PORT/"
+  local w; w="$(render_waiting "$TEST_DIR/index.html" "$TEST_DIR/data.json")" || log_fail "TEST-6501: the page's render() failed"
+  [ "$(printf '%s' "$w" | grep -o 'class="opt' | wc -l | tr -d ' ')" = "3" ] || log_fail "TEST-6501: the page must render three option buttons: $w"
+  printf '%s' "$w" | grep -qF 'See https://example.test/x?y=1 and `code` — now' || log_fail "TEST-6501: a button must carry its label text: $w"
+  printf '%s' "$w" | grep -q 'id="answer-text"' || log_fail "TEST-6501: the free-text box must stay next to the buttons: $w"
+  stop_server
+  log_pass "TEST-6501: three options round-trip from state.mjs to /data.json and to three buttons, free text kept"
+}
+
+test_6503_prose_corpus_yields_no_options() {  # TEST-6503 / Spec-AC-02
+  log_info "Test: every real HITL question and the round-1/round-2 examples, written without --option, yield zero options (TEST-6503)..."
+  (cd "$PROJECT_ROOT" && env -u AAI_ROLE TEST_DIR="$TEST_DIR" node --input-type=module -e '
+    import fs from "node:fs";
+    import { spawnSync } from "node:child_process";
+    const { readWaiting } = await import(process.argv[1]);
+    const rows = fs.readFileSync("docs/ai/decisions.jsonl", "utf8").split("\n").filter(Boolean)
+      .map(line => { try { return JSON.parse(line); } catch { return null; } })
+      .filter(r => r && (r.type === "hitl_decision" || r.type === "hitl") && typeof r.question === "string" && r.question.trim());
+    const corpus = rows.map(r => ["ledger " + r.type, r.question]);
+    corpus.push(
+      ["round 1", "The reaper flake - a CI-load artefact, not a bug - should we re-run or investigate?"],
+      ["round 1", "Approve https://github.com/goodwind-cz/aai/pull/999 - the roadmap-driven ride? - approve - reject"],
+      ["round 2", "Choose: - is it a? - b - c"],
+      ["round 2", "Choose: - alpha - is it b? - gamma"],
+      ["TEST-008", "Merge PR 999 or hold?\n- hold it\n- merge now (recommended)"],
+    );
+    const state = process.env.TEST_DIR + "/corpus-STATE.yaml";
+    const fold = s => s.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join(" ").replace(/ {2,}/g, " ").trim();
+    const bad = [];
+    console.log("| # | source | options | question |");
+    console.log("| --- | --- | --- | --- |");
+    corpus.forEach(([source, q], i) => {
+      fs.writeFileSync(state, "project_status: active\ncurrent_focus:\n  type: intake_change\n  ref_id: a-ride\n");
+      const r = spawnSync(process.execPath, [".aai/scripts/state.mjs", "--state", state, "set-human-input", "--required", "true",
+        "--question", q, "--reason", "[HITL-1] corpus"], { encoding: "utf8" });
+      if (r.status !== 0) { bad.push(`row ${i + 1}: set-human-input exit ${r.status}: ${r.stderr}`); return; }
+      const w = readWaiting(state).waiting;
+      const n = w ? w.options.length : -1;
+      console.log(`| ${i + 1} | ${source} | ${n} | ${fold(q).slice(0, 90).replace(/\x7C/g, "/")} |`);
+      if (n !== 0) bad.push(`row ${i + 1} (${source}) yielded ${n} options: ${q}`);
+      if (!w || w.question !== fold(q)) bad.push(`row ${i + 1} (${source}) displayed ${JSON.stringify(w && w.question)}`);
+    });
+    if (corpus.length < 30) bad.push(`corpus holds ${corpus.length} rows, expected at least 30`);
+    if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+    console.log(`corpus rows: ${corpus.length}`);
+  ' "$WAITING_LIB") > "$TEST_DIR/corpus.out" 2>&1 || log_fail "TEST-6503: a prose question yielded options or changed: $(tail -20 "$TEST_DIR/corpus.out")"
+  cat "$TEST_DIR/corpus.out"
+  log_pass "TEST-6503: $(tail -1 "$TEST_DIR/corpus.out"), every one with zero options and its question intact"
+}
+
+test_6506_reader_refuses_two_recommended() {  # TEST-6506 / Spec-AC-03
+  log_info "Test: a list with two recommended items serves no options and a degraded note; one recommended renders one mark (TEST-6506)..."
+  mkdir -p "$TEST_DIR/hb"; : > "$TEST_DIR/answers.jsonl"
+  cat > "$TEST_DIR/STATE.yaml" <<'YAML'
+project_status: active
+current_focus:
+  type: intake_change
+  ref_id: a-ride
+human_input:
+  required: true
+  question: >-
+    Pick one?
+  blocking_reason: "[HITL-7] hand-edited"
+  options:
+    - label: "First"
+      recommended: true
+    - label: "Second"
+      recommended: true
+YAML
+  start_server_answers
+  curl -s --max-time 2 -o "$TEST_DIR/data.json" "http://127.0.0.1:$PORT/data.json"
+  [ "$(json_get "$TEST_DIR/data.json" 'd.waiting.options.length')" = "0" ] || log_fail "TEST-6506: two recommended items must serve no options: $(cat "$TEST_DIR/data.json")"
+  json_get "$TEST_DIR/data.json" 'd.degraded.join(" ")' | grep -q 'human_input.options' || log_fail "TEST-6506: the refusal must be NAMED in degraded: $(cat "$TEST_DIR/data.json")"
+  stop_server
+  base_state
+  state_cli set-human-input --required true --question "Pick one?" --reason "[HITL-7] x" --option A --option B --option C --recommended 2 \
+    || log_fail "TEST-6506: set-human-input must exit 0: $(cat "$TEST_DIR/state-cli.log")"
+  start_server_answers
+  curl -s --max-time 2 -o "$TEST_DIR/data.json" "http://127.0.0.1:$PORT/data.json"
+  curl -s --max-time 2 -o "$TEST_DIR/index.html" "http://127.0.0.1:$PORT/"
+  local w; w="$(render_waiting "$TEST_DIR/index.html" "$TEST_DIR/data.json")" || log_fail "TEST-6506: render() failed"
+  [ "$(printf '%s' "$w" | grep -o 'class="recmark"' | wc -l | tr -d ' ')" = "1" ] || log_fail "TEST-6506: exactly one recommended mark expected: $w"
+  printf '%s' "$w" | grep -q 'data-i="1">B <span class="recmark"' || log_fail "TEST-6506: option B must carry the mark: $w"
+  stop_server
+  log_pass "TEST-6506: a double-recommended list is refused whole and named; a single mark renders once"
+}
+
+test_6509_legacy_aai_options_question() {  # TEST-6509 / Spec-AC-05
+  log_info "Test: a legacy AAI_OPTIONS question suffix is read as JSON and stripped; malformed JSON and a structured list win the right way (TEST-6509)..."
+  (cd "$PROJECT_ROOT" && TEST_DIR="$TEST_DIR" node --input-type=module -e '
+    import fs from "node:fs";
+    import assert from "node:assert/strict";
+    const { readWaiting } = await import(process.argv[1]);
+    const file = process.env.TEST_DIR + "/legacy-STATE.yaml";
+    const park = (question, extra = "") => { fs.writeFileSync(file, "project_status: active\nhuman_input:\n  required: true\n  question: >-\n    " + question + "\n  blocking_reason: >-\n    [HITL-6] takeover\n" + extra); return readWaiting(file).waiting; };
+    const json = JSON.stringify([{ label: "Resume in approved checkout", detail: "Provide a writable checkout.", recommended: true }, { label: "Keep the ride parked", detail: "Wait.", recommended: false }]);
+    let w = park("Can the operator resume CHANGE-0180? AAI_OPTIONS " + json);
+    assert.equal(w.question, "Can the operator resume CHANGE-0180?");
+    assert.deepEqual(w.options.map(o => [o.label, o.detail, o.recommended]), [["Resume in approved checkout", "Provide a writable checkout.", true], ["Keep the ride parked", "Wait.", false]]);
+    assert.equal(w.options_source, "legacy-aai-options");
+    w = park("Resume? AAI_OPTIONS [{\"label\": \"broken\"");
+    assert.equal(w.question, "Resume? AAI_OPTIONS [{\"label\": \"broken\"");
+    assert.equal(w.options.length, 0);
+    w = park("Resume? AAI_OPTIONS " + json, "  options:\n    - label: \"Structured\"\n      recommended: false\n");
+    assert.deepEqual(w.options.map(o => o.label), ["Structured"]);
+    w = park("Resume? AAI_OPTIONS " + json, "  options: []\n");
+    assert.equal(w.options.length, 2, "an emptied list is no menu; the legacy suffix still applies");
+    const runs = fs.readFileSync(".aai/scripts/lib/live-project-runs.mjs", "utf8");
+    assert.match(runs, /--option/, "the Live ship direction must name --option");
+    assert.doesNotMatch(runs, /include one line AAI_OPTIONS/, "the Live ship direction must no longer ask for an AAI_OPTIONS line");
+  ' "$WAITING_LIB") > "$TEST_DIR/legacy.out" 2>&1 || log_fail "TEST-6509: legacy AAI_OPTIONS migration: $(cat "$TEST_DIR/legacy.out")"
+  log_pass "TEST-6509: the legacy suffix is read strictly, malformed JSON stays prose, a structured list wins, Live names --option"
+}
+
+test_6510_producers_pass_options() {  # TEST-6510 / Spec-AC-06
+  log_info "Test: the HITL producers pass options with --option, never inside the question (TEST-6510)..."
+  local f
+  for f in ORCHESTRATION_HITL.prompt.md SKILL_SHIP.prompt.md SKILL_LOOP.prompt.md ORCHESTRATION_PARALLEL.prompt.md; do
+    grep -qF -- '--option' "$PROJECT_ROOT/.aai/$f" || log_fail "TEST-6510: .aai/$f must name --option for a park with a menu"
+  done
+  grep -F -A2 -- '[HITL-7] worktree decision' "$PROJECT_ROOT/.aai/SKILL_SHIP.prompt.md" | grep -qF -- '--option worktree --option inline --option waived' \
+    || log_fail "TEST-6510: SKILL_SHIP's HITL-7 park must offer worktree, inline and waived as options"
+  awk '/^STEP 2 /{p=1} /^STEP 3 /{p=0} p' "$PROJECT_ROOT/.aai/SKILL_HITL.prompt.md" | grep -qF 'human_input.options' \
+    || log_fail "TEST-6510: SKILL_HITL STEP 2 must list human_input.options"
+  log_pass "TEST-6510: ORCHESTRATION_HITL, SKILL_SHIP, SKILL_LOOP and ORCHESTRATION_PARALLEL name --option; SKILL_HITL surfaces human_input.options"
+}
+
+# Panel rows live in the node suite; these wrappers make them selectable by name.
+test_6502_panel_choices_from_state() {  # TEST-6502 / Spec-AC-01
+  node --test --test-name-pattern '^TEST-6502' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t6502.out" 2>&1 \
+    || log_fail "TEST-6502: panel choices from STATE: $(tail -40 "$TEST_DIR/t6502.out")"
+  grep -q '^# pass 1$' "$TEST_DIR/t6502.out" || log_fail "TEST-6502: the node test did not run: $(tail -20 "$TEST_DIR/t6502.out")"
+  log_pass "TEST-6502: the panel lists STATE options as choices and records the chosen label"
+}
+
+test_6511_panel_keeps_free_text() {  # TEST-6511 / Spec-AC-07
+  node --test --test-name-pattern '^TEST-6511' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t6511.out" 2>&1 \
+    || log_fail "TEST-6511: panel free text next to options: $(tail -40 "$TEST_DIR/t6511.out")"
+  grep -q '^# pass 1$' "$TEST_DIR/t6511.out" || log_fail "TEST-6511: the node test did not run: $(tail -20 "$TEST_DIR/t6511.out")"
+  log_pass "TEST-6511: the panel keeps a free-text form beside the option buttons"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$ENGINE" ] || log_fail "engine missing: $ENGINE"
@@ -862,6 +1047,11 @@ main() {
   test_013_stale_slots_withheld
   test_014_live_sessions_rendered
   test_015_workflow_progress
+  test_6501_options_round_trip_to_page
+  test_6503_prose_corpus_yields_no_options
+  test_6506_reader_refuses_two_recommended
+  test_6509_legacy_aai_options_question
+  test_6510_producers_pass_options
   node --test "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="

@@ -816,7 +816,8 @@ test_3278_canon_wording() {
     # 2026-12-09 nested-ride-stalls-on-background-child: +370 B (SKILL_SHIP +139, SKILL_LOOP +116, SKILL_ISSUES +115; ROLE_COMMON +81 is outside this glob).
     # 2026-12-09 CHANGE-0180 shared-checkout write guard: +736 B (SKILL_PR).
     # 2026-12-10 nested-wait-in-subagent-contract: +54 B (VALIDATION step 5 c2 foreground-wait pointer; SUBAGENT_CONTRACT +282 B is outside this glob).
-    was=$((was + 1021 + 56 + 423 + 222 + 182 + 290 + 575 + 836 + 2831 + 565 + 859 + 379 - 97 - 1079 + 926 + 769 + 595 + 370 + 736 + 54))
+    # 2026-12-10 decision-menu-options-parser: +404 B (HITL parks pass --option: ORCHESTRATION_HITL, SKILL_LOOP, SKILL_SHIP, SKILL_HITL, ORCHESTRATION_PARALLEL).
+    was=$((was + 1021 + 56 + 423 + 222 + 182 + 290 + 575 + 836 + 2831 + 565 + 859 + 379 - 97 - 1079 + 926 + 769 + 595 + 370 + 736 + 54 + 404))
     [[ "$now" -le "$was" ]] || log_fail "TEST-3278: cat .aai/*.prompt.md is $now B, baseline $base is $was B"
   else
     log_info "TEST-3278: baseline commit $base is not available here, size comparison skipped"

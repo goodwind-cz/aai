@@ -1540,6 +1540,16 @@ wrangler login
 - Agents: ride, role, last heartbeat message, age (stale after 120 s, never hidden)
 - Sessions and spend from the existing live-status data
 
+**Decision options:** a parked decision shows one button per option only when
+the parking role passed them structurally:
+`state.mjs set-human-input --required true --question "<q>" --option "<label>" ... [--recommended <n>]`
+(1 to 10 options, at most one recommended). They are stored as the
+`human_input.options` list in STATE. The page never guesses options out of
+the question text, and the free-text box always stays under the buttons, on
+the classic page and in the project panel. A question written by an older
+agent that ends in `AAI_OPTIONS [json]` is still read for one release and
+shown without the marker (follow-up `fu-live-aai-options-legacy-removal`).
+
 **Update AAI from the catalog:** Open **Run a skill** (**Spustit skill**),
 choose the primary checkout and select **/aai-update**. The catalog checks
 the source recorded in `.aai/system/AAI_PIN.md` and shows the installed and
