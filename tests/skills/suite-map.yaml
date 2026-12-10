@@ -1903,6 +1903,24 @@ suites:
       - .claude/skills/**
       - docs/product/hermes-agent-skill-discovery.md
 
+  aai-attribution:
+    globs:
+      - tests/skills/test-aai-attribution.sh
+      - .aai/scripts/attribution.mjs
+      - .aai/scripts/lib/attribution.mjs
+      - .aai/scripts/lib/project-config.mjs
+      - .aai/scripts/lib/harness.mjs
+      - .aai/scripts/intake-doc-submit.mjs
+      - .aai/scripts/aai-release.mjs
+      - .aai/scripts/release-finish.mjs
+      - .aai/AGENTS.md
+      - .aai/SKILL_PR.prompt.md
+      - .aai/SKILL_SHIP.prompt.md
+      - .aai/SKILL_ISSUES.prompt.md
+      - .aai/system/PROFILES.yaml
+      - tests/skills/lib/prompt-diet-ledger.sh
+      - docs/product/aai-attribution-footer.md
+
   aai-project-config:
     globs:
       - tests/skills/test-aai-project-config.sh

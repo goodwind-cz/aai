@@ -6,21 +6,23 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-aai-attribution-footer | specs | implementing | 7 planned | docs/specs/SPEC-DRAFT-spec-aai-attribution-footer.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (58)
+## Product (59)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
+| aai-attribution-footer | aai-attribution-footer | 1 | docs/product/aai-attribution-footer.md |
 | aai-dashboard | aai-dashboard | 2 | docs/product/aai-dashboard.md |
 | aai-decisions | aai-decisions | 4 | docs/product/aai-decisions.md |
 | aai-deslop | aai-deslop | 2 | docs/product/aai-deslop.md |
@@ -920,7 +922,7 @@ _None._
 
 _None._
 
-## Broken references (670)
+## Broken references (672)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1026,6 +1028,8 @@ _None._
 | tests/skills/live-project-control.test.mjs | docs/specs/RESEARCH-0002-legacy.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/specs/SPEC-0001-detail.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/specs/SPEC-DRAFT-spec-control.md | NOT FOUND |
+| tests/skills/test-aai-attribution.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
+| tests/skills/test-aai-attribution.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
 | tests/skills/test-aai-branch-guard.sh | docs/issues/CHANGE-0001-t454.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-687.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-sub/687.md | NOT FOUND |

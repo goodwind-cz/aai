@@ -14,6 +14,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {isShipped, hasNoNotesReason, hasAddedNotes, aaiAuthoredExemption} from './release-notes-gate.mjs';
 import {atomicWrite,loadOrDegrade,claimExclusive} from './lib/runtime-file.mjs';
+import {resolveAttribution} from './lib/attribution.mjs';
 
 // Canonical path identity: Git for Windows prints forward slashes while Node
 // realpaths use backslashes (and win32 paths are case-insensitive).
@@ -692,6 +693,8 @@ async function main(){
  root=git('rev-parse','--show-toplevel');
  if(auditOnly){if(onlineAudit)resolveHost();const local=releaseBase();const head=onlineAudit?authoritativeBase(local.base,false):local.baseHead;const missing=audit(fs.readFileSync(auditFile,'utf8'),onlineAudit,head,resolveSince(head));for(const item of missing)console.log(item);return;}
  if(!confirmed)refuse('confirmation','Explicit --confirm is required for release mutations');
+ // The AAI attribution of the project on the release commit and PR body (spec-aai-attribution-footer D6).
+ const attr=resolveAttribution({root});for(const n of attr.notes)console.error('NOTE '+n);
  if(!version||command('git',['check-ref-format',`refs/tags/${version}`],root,true).status!==0)refuse('version','Explicit valid tag version is required');
  if(!validTagVersion(version))refuse('version',`Version ${version} does not match the release.yml tag pattern v?[0-9]...; the release would merge but never publish`);
  resolveHost();
@@ -758,7 +761,7 @@ async function main(){
    fs.writeFileSync(path.join(wt,'CHANGELOG.md'),record.content);fs.mkdirSync(path.join(wt,'docs/ai'),{recursive:true});
    fs.writeFileSync(path.join(wt,'docs/ai/AAI_VERSION.md'),`# AAI Version\n\n- Version: ${version}\n\nNotes:\n- Written by the release engines at each cut.\n`);
    stage('payload');
-   command('git',['add','--','CHANGELOG.md','docs/ai/AAI_VERSION.md'],wt);command('git',['commit','-q','-m',`chore(release): ${version}`,'-m','no-notes: release cut rolls up previously recorded entries'],wt);
+   command('git',['add','--','CHANGELOG.md','docs/ai/AAI_VERSION.md'],wt);command('git',['commit','-q','-m',`chore(release): ${version}`,'-m','no-notes: release cut rolls up previously recorded entries',...attr.commitArgs],wt);
    const made=sha(command('git',['rev-parse','HEAD'],wt).stdout.trim(),'release');
    // .gitattributes (text/eol/filter) can make `git add` rewrite the bytes; fail closed before the head is journaled or pushed.
    if(blob(made+':CHANGELOG.md')!==record.content)refuse('changelog-normalized','Committed CHANGELOG.md differs from the journaled rollup (git attributes such as eol/text/filter rewrote it); release refused so the byte-exact guarantee is not broken silently');
@@ -796,7 +799,7 @@ async function main(){
    }else{record.stage='pr';atomicSave();}
   }else{
   const edited=path.join(path.dirname(journal),'body-'+crypto.randomBytes(6).toString('hex')+'.md');
-  try{fs.writeFileSync(edited,`Automated release cut for ${version}.\n\nBound release: ${repo} ${branch} ${record.head}.\n\nno-notes: release rollup contains the previously recorded entries.\n`+record.recuts.map(e=>`\nRe-cut: ${e.fromHead} on ${e.fromBase} -> ${e.toHead} on ${e.toBase}.\n`).join(''));hostText(host.prEdit({repo,n:record.pr,bodyFile:edited}));}finally{fs.unlinkSync(edited);}
+  try{fs.writeFileSync(edited,attr.footer(`Automated release cut for ${version}.\n\nBound release: ${repo} ${branch} ${record.head}.\n\nno-notes: release rollup contains the previously recorded entries.\n`+record.recuts.map(e=>`\nRe-cut: ${e.fromHead} on ${e.fromBase} -> ${e.toHead} on ${e.toBase}.\n`).join('')));hostText(host.prEdit({repo,n:record.pr,bodyFile:edited}));}finally{fs.unlinkSync(edited);}
   record.stage='pr';atomicSave();
   }
  }
@@ -809,7 +812,7 @@ async function main(){
   if(!head)pushRelease();stage('pushed');
   const body=path.join(path.dirname(journal),'body-'+crypto.randomBytes(6).toString('hex')+'.md');
   try{
-   fs.writeFileSync(body,`Automated release cut for ${version}.\n\nBound release: ${repo} ${branch} ${record.head}.\n\nno-notes: release rollup contains the previously recorded entries.\n`);
+   fs.writeFileSync(body,attr.footer(`Automated release cut for ${version}.\n\nBound release: ${repo} ${branch} ${record.head}.\n\nno-notes: release rollup contains the previously recorded entries.\n`));
    const url=hostText(host.prCreate({repo,base:record.base,head:branch,title:`chore(release): ${version}`,bodyFile:body}));
    if(isAzure()?!validPrUrl(url):!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(url))refuse('empty-pr-url','PR creation did not return a valid URL');
    if(isAzure()){
