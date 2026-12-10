@@ -5,7 +5,8 @@
 #  docs/specs/SPEC-0351-spec-azure-release-merge-subject.md, TEST-5401..5405 and TEST-5411..5417;
 #  docs/specs/SPEC-0353-spec-release-promote-target.md and
 #  docs/specs/SPEC-0355-spec-promo-target-side-pin.md, TEST-6457 and TEST-6459..6462;
-#  docs/specs/SPEC-0359-spec-release-cut-suite-split.md, TEST-6482)
+#  docs/specs/SPEC-0359-spec-release-cut-suite-split.md, TEST-6482;
+#  spec-release-promotion-followups, TEST-6560..6562 and TEST-6564)
 #
 # The release-finish cases split out of tests/skills/test-aai-release-cut.sh so that each release
 # dry-run reader stays under its per-reader bound. Moved cases keep their names, TEST ids and bodies.
@@ -112,6 +113,28 @@ test_6462_off_source_doc() {
   log_pass "TEST-6462: the product doc names both branches for promotion-pin-off-source"
 }
 
+# TEST-6560..6565 (spec-release-promotion-followups): the preview says unknown when it cannot tell, three paths are pinned,
+# and the docs and SPEC-0353 D7 match the code. TEST-6563 is a GitHub case in tests/skills/test-aai-release.sh; TEST-6565
+# reads the release notes, so it lives in tests/skills/test-aai-release-cut.sh (this suite is no dry-run reader).
+test_6560_preview_unknown_not_skipped() { run_ar_tests TEST-6560; log_pass "TEST-6560: a submodule checkout without a local tracking ref reads unknown in the preview, never skipped, and --confirm decides"; }
+test_6561_verify_only_without_objects() { run_ar_tests TEST-6561; log_pass "TEST-6561: a verify-only submodule without local objects reads unknown with the verify-only note"; }
+test_6562_identity_refusal() { run_ar_tests TEST-6562; log_pass "TEST-6562: no configured identity refuses promotion-identity before any push; config or the committer pair succeed"; }
+test_6564_promotion_docs_reconciled() {
+  local g=/usr/bin/grep product="$PROJECT_ROOT/docs/product/release-command-finish.md" skill="$PROJECT_ROOT/.aai/SKILL_RELEASE.prompt.md" spec cause phrase
+  [[ -x "$g" ]] || g=grep
+  for cause in promotion-config promotion-target-missing promotion-conflict promotion-pin-off-source promotion-pin-unreachable promotion-push promotion-identity promotion-submodule-config promotion-git promotion-verify; do
+    "$g" -qF -- "- \`$cause\`:" "$product" || log_fail "TEST-6564: the product doc has no refusal bullet for $cause"
+    "$g" -qF -- "\`$cause\`" "$skill" || log_fail "TEST-6564: SKILL_RELEASE does not name $cause"
+  done
+  for phrase in 'git ls-remote' 'unknown until --confirm' 'auto-detected'; do
+    "$g" -qF -- "$phrase" "$product" || log_fail "TEST-6564: the product doc lacks '$phrase'"
+  done
+  ! "$g" -qF -- 'It uses only local refs and objects.' "$product" || log_fail "TEST-6564: the product doc still says the dry-run uses only local refs and objects"
+  spec="$(ls "$PROJECT_ROOT"/docs/specs/SPEC-0353-*.md)"
+  "$g" -qF -- 'git ls-remote --heads origin refs/heads/<target>' "$spec" || log_fail "TEST-6564: SPEC-0353 D7 does not name the read-only target probe"
+  log_pass "TEST-6564: the product doc and SKILL_RELEASE name all ten refusals; the dry-run's reads are documented in both the doc and SPEC-0353"
+}
+
 # TEST-6482 (spec-release-cut-suite-split Spec-AC-03): this suite is wired like the suite it split from.
 test_6482_finish_wiring() {
   local f out n tsv="$PROJECT_ROOT/tests/skills/suite-weights.tsv" nsl="$PROJECT_ROOT/tests/skills/lib/nested-suite-lint.mjs" g=/usr/bin/grep
@@ -159,6 +182,10 @@ main() {
   test_6460_off_both_refuses
   test_6461_promotion_regression
   test_6462_off_source_doc
+  test_6560_preview_unknown_not_skipped
+  test_6561_verify_only_without_objects
+  test_6562_identity_refusal
+  test_6564_promotion_docs_reconciled
   test_6482_finish_wiring
   echo ""
   log_pass "All $TEST_NAME tests passed"

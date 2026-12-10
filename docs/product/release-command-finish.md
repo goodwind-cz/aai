@@ -60,7 +60,7 @@ When it is on, a confirmed release is merged and tagged on its base as before. T
 
 Each push carries one branch with `--force-with-lease=refs/heads/<target>:<observed head>`, the same on GitHub and Azure Repos, which has no atomic multi-ref push. Submodules are pushed first. Every matching pin is then verified as reachable from its submodule's target branch, and the workspace is pushed last. The tag stays on the release merge, and the run verifies that the target branch contains it.
 
-The dry-run lists the source and target branches, the mode of each repository (fast-forward, merge, up-to-date, skipped or unknown), the push order and the tag. It uses only local refs and objects.
+The dry-run lists the source and target branches, the mode of each repository (fast-forward, merge, up-to-date or unknown), the push order and the tag. It reads local refs and objects, plus one read-only `git ls-remote` of the target branch on origin. That probe is what shows a missing target as `- Promotion: BLOCKED (promotion-target-missing — …)`; if it fails (for example offline), the dry-run falls back to local data. The dry-run fetches nothing and writes no ref, object or FETCH_HEAD. A submodule whose mode local data cannot show reads `unknown until --confirm (no fetch in preview)`. That covers a submodule without a checkout or without the pinned commit, and a checkout with no local `origin/<source>` or `origin/<target>` ref (a single-branch clone, or a branch created after the last fetch). Whether a submodule is skipped is decided only by `--confirm`, which reads its remote's branches.
 
 When the target equals the release base (a single-branch project), the run prints `promotion: target <branch> is the release branch — nothing to promote (tag <version> already on it)`, pushes nothing and exits 0.
 
@@ -71,6 +71,10 @@ Refusals exit 20 with a named cause:
 - `promotion-pin-off-source`: a pin is on neither its submodule's source nor its target branch. A pin already on the submodule's target, such as a hotfix bump on the target that the workspace merge keeps, is only verified and never pushed.
 - `promotion-pin-unreachable`: a pin is not reachable from its submodule's target branch, for example with `promote_submodules: off`.
 - `promotion-push`: a rejected lease or a host rejection such as branch protection. The message lists the completed and pending branches.
+- `promotion-identity`: a promotion merge commit is needed, but no Git identity is configured: neither `user.name` and `user.email` (at any config level) nor `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`. Git would fall back to an auto-detected host identity such as `user@host.local`; promotion refuses instead, because the merge lands on a shared branch. Checked before any push.
+- `promotion-submodule-config`: a pinned submodule has a missing or ambiguous `.gitmodules` URL in the promoted tree, or a relative URL climbs above the origin URL. Checked before any push; the dry-run shows it as a BLOCKED line.
+- `promotion-git`: a Git step of the promotion failed, for example `ls-remote` or `fetch` against an unreachable remote. The first error line is printed with URLs redacted.
+- `promotion-verify`: after the pushes, the remote target does not contain the release merge, or the published tag does not peel to it.
 
 A refusal leaves the merged and tagged release intact. Rerunning the same `--version --confirm` re-reads the remote branches, skips any that already contain their commit and never overwrites one. Out of scope are promotion through a pull request (for a target that forbids direct pushes) and submodules nested inside submodules (their pins stay covered by the existing pin check).
 

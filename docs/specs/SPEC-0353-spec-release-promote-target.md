@@ -3,7 +3,7 @@ id: spec-release-promote-target
 type: spec
 number: 353
 status: done
-frozen_sha256: cda31e7131f330549823f79616d3d1b909cc735bd14efd59d4d2358a3e9bc6a8
+frozen_sha256: 332a5ec63c4b6c2ca5437d5114fecad489dffbcfd620d3d4022bc2c3aeec39a7
 ceremony_level: 2
 created: 2026-12-08
 updated: 2026-12-08
@@ -149,11 +149,15 @@ Failure handling:
 
 With promotion on, the plan gains one block:
 - the source and target branches, and the config path;
-- one line per repository (workspace and each direct submodule) with its mode: up-to-date, fast-forward, merge, skipped or unknown;
+- one line per repository (workspace and each direct submodule) with its mode: up-to-date, fast-forward, merge or unknown;
 - the push order;
 - the tag line.
 
-The block is computed only from objects and refs already available locally: the remote-tracking refs, and the submodule checkouts or `.git/modules`. A repository whose objects are not local reports `unknown until --confirm (no fetch in preview)`.
+The block is computed from objects and refs already available locally: the remote-tracking refs, and the submodule checkouts or `.git/modules`. A repository whose objects are not local reports `unknown until --confirm (no fetch in preview)`.
+
+Amended 2026-12-10 (spec-release-promotion-followups, disclosed with `spec-amend.mjs add`):
+- The dry-run makes exactly one remote read: a read-only `git ls-remote --heads origin refs/heads/<target>` in the workspace. An absent target prints `- Promotion: BLOCKED (promotion-target-missing — …)`. A failed probe falls back to local data. The probe writes no ref, object or FETCH_HEAD.
+- The preview never reports `skipped`. A submodule checkout with no local `origin/<source>` or `origin/<target>` ref reads `unknown until --confirm (no fetch in preview)`, because a missing local ref does not show that the remote lacks the branch. `skipped` (D5) is decided at `--confirm` from the remote's branch list.
 
 Conflicts in a merge are checked at `--confirm`, because the preview writes no objects. The dry-run says so on the merge line.
 
@@ -220,7 +224,7 @@ All cases live in `tests/skills/lib/aai-release.test.mjs`, which `tests/skills/t
 | TEST-6450 | Spec-AC-01 | integration | tests/skills/lib/aai-release.test.mjs | With no config file and with promote off, capture the dry-run stdout and the full GitHub and Azure finish ref log. Assert stdout byte-equal to the baseline, the remote target ref unchanged, and no promoted stage in the journal history. | green |
 | TEST-6451 | Spec-AC-02 | integration | tests/skills/lib/aai-release.test.mjs | One representative per invalid class (unknown key, bad value, bad branch name, source not the base, missing remote target) refuses with the named cause, exit 20, and no journal, branch or ref change. A target named master and one named develop are accepted. Defaults resolve to main and the base. | green |
 | TEST-6458 | Spec-AC-02 | integration | tests/skills/lib/aai-release.test.mjs | Single-branch project: promote on with target equal to the release base (main). The dry-run prints the nothing-to-promote line with the tag and exits 0. A confirmed GitHub and Azure finish exits 0, pushes no ref beyond today's set, records no promoted stage and prints the same line. Submodules are skipped. | green |
-| TEST-6452 | Spec-AC-03 | integration | tests/skills/lib/aai-release.test.mjs | Dry-run with promotion on over a fast-forward workspace, a merge-needing submodule, a skipped submodule and a submodule without local objects. Assert each mode line, the push order with the workspace last, the tag line, and unchanged refs, objects, index and FETCH_HEAD. | green |
+| TEST-6452 | Spec-AC-03 | integration | tests/skills/lib/aai-release.test.mjs | Dry-run with promotion on over a fast-forward workspace, a merge-needing submodule, a submodule whose remote lacks the target (unknown in the preview, amended 2026-12-10) and a submodule without local objects. Assert each mode line, the push order with the workspace last, the tag line, and unchanged refs, objects, index and FETCH_HEAD. | green |
 | TEST-6453 | Spec-AC-04 | integration | tests/skills/lib/aai-release.test.mjs | Three runs. Target is an ancestor: the remote target equals the merge. Target has its own commit: a two-parent merge with a `no-notes:` line. Conflicting edit on the target: refuses promotion-conflict naming the path, no promotion ref pushed anywhere, tag and base unchanged. | green |
 | TEST-6454 | Spec-AC-05 | integration | tests/skills/lib/aai-release.test.mjs | A matching submodule is promoted before the workspace (push order recorded). A pin absent from the submodule source refuses before any push. Submodules off with the pin not on the target refuses promotion-pin-unreachable with the workspace target unchanged. A submodule without the branches is reported skipped. | green |
 | TEST-6455 | Spec-AC-06 | integration | tests/skills/lib/aai-release.test.mjs | Record the push argv: one ref per push, each with its lease. Move the target between observation and push: promotion-push, target not overwritten. Fail the second push through a pre-receive hook on the scratch remote: report lists completed and pending refs and the Resume line, and a rerun reaches the uninterrupted final refs with no ref pushed twice. Run on the GitHub and the Azure fixture. | green |
