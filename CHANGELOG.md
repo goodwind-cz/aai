@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — docs: Cursor is now Grok Build
+## [v2026.12.11] — docs: Cursor is now Grok Build
 
 Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old
 `cursor.com/docs` pages redirect to `docs.grok.com`.
@@ -46,7 +46,7 @@ Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old
   Terminal UI documents only `GROK_*` variables, so it most likely reports
   the harness as `unknown`; a live check is pending.
 
-## [unreleased] — chore: owner rebinds of the Gemini mechanical and Codex premium models (2026-12)
+## [v2026.12.11] — chore: owner rebinds of the Gemini mechanical and Codex premium models (2026-12)
 
 Two routing changes in `.aai/system/MODEL_ROUTING.yaml`, both decided by the
 owner on 2026-12-10. No list price changed.
@@ -59,7 +59,7 @@ owner on 2026-12-10. No list price changed.
   standard-tier model. The validator alternate stays `gpt-6-sol`, so a
   Codex validator still runs on a different model from the standard tier.
 
-## [unreleased] — chore: refresh model routing and pricing tables (2026-12)
+## [v2026.12.11] — chore: refresh model routing and pricing tables (2026-12)
 
 Every row of `.aai/system/PRICING.yaml` was re-read against the vendors' own
 pricing and deprecation pages on 2026-12-10 and both tables were re-stamped.
@@ -91,7 +91,7 @@ Price changes that affect routed or recorded costs:
 - The xAI and Cursor price sources moved to `docs.grok.com`. The old URLs
   redirect there.
 
-## [unreleased] — feat: commits, PR bodies and issue comments carry an AAI attribution, set per project
+## [v2026.12.11] — feat: commits, PR bodies and issue comments carry an AAI attribution, set per project
 
 Commits, pull request bodies and issue write-back comments that AAI writes now
 end with `Powered by AAI (<model>, <harness>)`, or the commit trailer
@@ -107,7 +107,7 @@ that commit or open a pull request themselves (`intake-doc-submit.mjs`,
 take the model from `AAI_MODEL`; an unknown model or harness is left out, never
 guessed.
 
-## [unreleased] — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record
+## [v2026.12.11] — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record
 
 `lib/pr-sweep.mjs` (the stale-head check behind `lane-gate.mjs --sweep-check`
 and the hook gate) and `merge-policy.mjs` read committed ledgers with
@@ -120,7 +120,7 @@ absent file: the stale-head check denies and `merge-policy.mjs` denies with
 `base_unavailable`. An unknown base commit now also denies as
 `base_unavailable` instead of reading as "no policy".
 
-## [unreleased] — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint
+## [v2026.12.11] — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint
 
 On Azure Repos, `/aai-release --confirm` refused at PR creation with
 `REFUSED: azure-command — az devops invoke --area did not succeed` (GitHub
@@ -136,7 +136,7 @@ a policy bypass. Writes use the `az login` session; with only an
 now names `az login`. Reads and repository discovery are unchanged.
 
 
-## [unreleased] — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell
+## [v2026.12.11] — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell
 
 With `promote: on` in `docs/ai/release-config.yaml`, the release dry-run said
 a submodule was `skipped (no <source>/<target> branch)` when its checkout only
@@ -151,7 +151,7 @@ doc states the dry-run's one read-only `git ls-remote` of the target branch. A
 promotion merge still refuses without a configured Git identity rather than
 using Git's auto-detected one.
 
-## [unreleased] — fix: a tripwire FAIL line from the test wrapper now always means a non-zero exit
+## [v2026.12.11] — fix: a tripwire FAIL line from the test wrapper now always means a non-zero exit
 
 `aai-run-tests.sh` reports a write to the shipping repository but keeps the
 wrapped command's own exit code (report-only by design). It still printed
@@ -163,7 +163,7 @@ run exits non-zero: in the framework's own tripwire, and in the wrapper when
 The spec-amend suite's TEST-008 now compares the ledger against the branch's
 merge-base, resolved once at suite start, instead of the moving `origin/main`.
 
-## [unreleased] — fix: a dispatched role waits for its own sweep in the foreground
+## [v2026.12.11] — fix: a dispatched role waits for its own sweep in the foreground
 
 The foreground-wait rule of `SUBAGENT_PROTOCOL.md` "Nested dispatch" reached
 only the orchestrator, so a dispatched Validation role could put its full sweep
@@ -173,7 +173,7 @@ long command in the foreground and wait within the turn, using bounded polls
 for a sweep that can take 70 minutes. The Validation full-sweep step points at
 it, and the suite map runs the autopilot suite when either file changes.
 
-## [unreleased] — feat: a parked decision carries its options as a list, and AAI Live renders buttons only from it
+## [v2026.12.11] — feat: a parked decision carries its options as a list, and AAI Live renders buttons only from it
 
 `state.mjs set-human-input` takes a repeatable `--option "<label>"` and one
 `--recommended <n>`, and stores them as a `human_input.options` list in STATE,
