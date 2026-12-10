@@ -35,6 +35,16 @@
 //   - any model name
 export const HARNESS_VALUES = Object.freeze(['claude', 'codex', 'gemini', 'cursor', 'unknown']);
 
+// Display label per detected harness, for the AAI attribution line
+// (spec-aai-attribution-footer D3). `unknown` has no label: an unknown part
+// is omitted from the attribution, never guessed.
+export const HARNESS_LABELS = Object.freeze({
+  claude: 'Claude Code',
+  codex: 'Codex',
+  gemini: 'Gemini CLI',
+  cursor: 'Cursor',
+});
+
 function isSet(v) {
   return typeof v === 'string' && v !== '';
 }

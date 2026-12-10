@@ -2917,6 +2917,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### AAI attribution on commits, pull requests and issue comments
+
+Commits, pull request bodies and issue write-back comments that AAI writes in a project now end with an AAI attribution. It replaces the harness default "Generated with Claude Code" footer and the `Co-Authored-By: Claude` and `Claude-Session` commit trailers. The line names the factory, then the model and the harness: `Powered by AAI (claude-opus-5-5, Claude Code)` on a pull request or issue comment, and the git trailer `Powered-by: AAI (claude-opus-5-5, Claude Code)` on a commit. A project can change the text or turn it off with one config key, for example for licensing reasons.
+
+[Product doc](product/aai-attribution-footer.md) · [Spec](specs/SPEC-0366-spec-aai-attribution-footer.md)
+
 ### Complete and resume a release
 
 The release command prepares a release PR, merges its bound head after the host’s checks or branch policies allow it, verifies publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.

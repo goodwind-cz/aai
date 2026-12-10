@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T17:22:43.812Z",
+  "generatedAt": "2026-12-10T17:46:56.188Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -8,21 +8,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "aai-attribution-footer",
-      "title": "CHANGE: AAI attribution for commits, PR bodies and issue comments",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0290-aai-attribution-footer.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
     {
       "ref": "open-work-age",
       "title": "CHANGE DRAFT: show how long open work has been open",
@@ -86,8 +71,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
-    "delivered": 441,
+    "drafts": 4,
+    "delivered": 442,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284776223
@@ -142,6 +127,21 @@
       "spec": "docs/specs/SPEC-0361-spec-decision-menu-options-parser.md",
       "validation": null,
       "review": "docs/ai/reviews/review-decision-menu-options-parser-r2-20261210T075000Z.md"
+    },
+    {
+      "ref": "aai-attribution-footer",
+      "title": "CHANGE: AAI attribution for commits, PR bodies and issue comments",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0290-aai-attribution-footer.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 115,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0366-spec-aai-attribution-footer.md",
+      "validation": null,
+      "review": null
     },
     {
       "ref": "docs-only-pr-ci-skip",
@@ -6786,6 +6786,21 @@
           "spec": "docs/specs/SPEC-0361-spec-decision-menu-options-parser.md",
           "validation": null,
           "review": "docs/ai/reviews/review-decision-menu-options-parser-r2-20261210T075000Z.md"
+        },
+        {
+          "ref": "aai-attribution-footer",
+          "title": "CHANGE: AAI attribution for commits, PR bodies and issue comments",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0290-aai-attribution-footer.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 115,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0366-spec-aai-attribution-footer.md",
+          "validation": null,
+          "review": null
         },
         {
           "ref": "docs-only-pr-ci-skip",

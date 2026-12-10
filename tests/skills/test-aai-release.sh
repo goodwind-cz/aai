@@ -1538,7 +1538,7 @@ else if(a[0]==='pr'&&a[1]==='create') {
  const journal=path.join(fs.realpathSync(path.resolve(repo,git('rev-parse','--git-common-dir'))),'aai/releases');
  if(!eq(expected)||!body||path.dirname(body)!==journal||!/^body-[a-f0-9]{12}\.md$/.test(path.basename(body)))die('bad create argv');
  const branch=get('--head'), sha=git('ls-remote','origin','refs/heads/'+branch).split(/\s/)[0];
- if(fs.readFileSync(body,'utf8')!==('Automated release cut for v1.\n\nBound release: test/release '+branch+' '+sha+'.\n\nno-notes: release rollup contains the previously recorded entries.\n'))die('bad bound PR body'); if(!/^[a-f0-9]{40}$/.test(sha))die('unpushed head');
+ const bodyText=fs.readFileSync(body,'utf8');s.createBodies=s.createBodies||[];s.createBodies.push(bodyText);if(bodyText.replace(/\n\nPowered by [^\n]*\n$/,'\n')!==('Automated release cut for v1.\n\nBound release: test/release '+branch+' '+sha+'.\n\nno-notes: release rollup contains the previously recorded entries.\n'))die('bad bound PR body'); if(!/^[a-f0-9]{40}$/.test(sha))die('unpushed head');
  const p={number:1,url:'https://github.com/test/release/pull/1',title:get('--title'),baseRefName:'main',headRefName:branch,headRefOid:sha,state:'OPEN',mergeCommit:null,headRepository:{nameWithOwner:'test/release'},isCrossRepository:false};s.prs.push(p);save();out(p.url);
 } else if(a[0]==='pr'&&a[1]==='checks') {
  const boundRequired=eq(['pr','checks','1','--repo','test/release','--required','--json','name,bucket,link']);
@@ -2192,7 +2192,7 @@ check('TEST-015',()=>{
  const f=fixture();historical(f,220,'.aai/scripts/unnoted.mjs');
  const scripts=path.join(f.repo,'.aai/scripts'),lib=path.join(scripts,'lib');fs.mkdirSync(lib,{recursive:true});
  for(const name of ['aai-release.sh','aai-release.ps1','aai-release.mjs','release-finish.mjs','release-notes-gate.mjs','release-cut.mjs','pr-platform.mjs'])fs.copyFileSync(path.join(root,'.aai/scripts',name),path.join(scripts,name));
- for(const name of ['runtime-file.mjs','github-checks.mjs','release-rollup.mjs','platform-adapter.mjs','cli-pipe-guard.mjs','docs-model.mjs','release-submodule-pins.mjs','release-promotion.mjs'])fs.copyFileSync(path.join(root,'.aai/scripts/lib',name),path.join(lib,name));
+ for(const name of ['runtime-file.mjs','github-checks.mjs','release-rollup.mjs','platform-adapter.mjs','cli-pipe-guard.mjs','docs-model.mjs','release-submodule-pins.mjs','release-promotion.mjs','attribution.mjs','project-config.mjs','harness.mjs','pricing.mjs'])fs.copyFileSync(path.join(root,'.aai/scripts/lib',name),path.join(lib,name));
  const copied=path.join(scripts,'release-finish.mjs'),gate=path.join(scripts,'release-notes-gate.mjs'),notes=path.join(f.d,'audit-notes');fs.writeFileSync(notes,'unrelated notes');
  const audit=()=>spawnSync('node',[copied,'--root',f.repo,'--audit',notes,'--online'],{cwd:f.repo,env:{...process.env,...f.env},encoding:'utf8'});
  const normal=audit();assert.equal(normal.status,0,normal.stderr);assert.match(normal.stdout,/#220 feat: shipped 220/);assert.equal(f.transport().calls.filter(a=>a[0]==='pr'&&a[1]==='view'&&a[2]==='220').length,1,'real historical metadata read');
@@ -2253,6 +2253,19 @@ function sameVersionRecut(engine){
  return {f,first,base,moved,j};
 }
 recutCase('TEST-101',()=>{sameVersionRecut('sh');if(hasPwsh)sameVersionRecut('ps');});
+// spec-aai-attribution-footer TEST-6621: the release PR body the engine creates, and the one it rewrites on a re-cut, end with the AAI attribution line.
+recutCase('TEST-6621',()=>{
+ const saved={h:process.env.AAI_HARNESS,m:process.env.AAI_MODEL};process.env.AAI_HARNESS='codex';process.env.AAI_MODEL='gpt-test';
+ try{
+  const {f}=firstCut();moveBase(f,301);const r=f.invoke();assert.equal(r.status,0,r.stdout+r.stderr);
+  const t=f.transport(),want='Powered by AAI (gpt-test, Codex)';
+  assert.equal((t.createBodies||[]).length,1,'one create body recorded');assert.equal(t.edits.length,1,'one re-cut edit recorded');
+  for(const [kind,text] of [['create',t.createBodies[0]],['edit',t.edits[0].body]]){
+   const lines=text.trimEnd().split('\n');assert.equal(lines[lines.length-1],want,kind+' body: '+JSON.stringify(text));assert.equal(lines[lines.length-2],'',kind+' body lacks the blank line before the attribution');
+   assert.match(text,/^no-notes: release rollup contains the previously recorded entries\.$/m,kind+' body lost its no-notes line');
+  }
+ }finally{for(const [k,v] of [['AAI_HARNESS',saved.h],['AAI_MODEL',saved.m]]){if(v===undefined)delete process.env[k];else process.env[k]=v;}}
+});
 recutCase('TEST-102',()=>{
  const {f,first}=firstCut();const before=journalOf(f).data;assert.ok(!('recut' in before)&&!('recuts' in before),'a pre-change journal carries neither key');
  moveBase(f,301);const r=f.invoke();assert.equal(r.status,0,r.stdout+r.stderr);
@@ -2515,6 +2528,10 @@ JS
 test_6563_manual_tagging_promotion() {
   RELEASE_FINISH_CASE=TEST-6563 test_700_one_command_finish
 }
+test_6621_release_pr_body_attribution() {
+  RELEASE_FINISH_CASE=none RELEASE_RECUT_CASE=TEST-6621 test_700_one_command_finish
+}
+
 test_731_recut_after_red_ci() {
   RELEASE_FINISH_CASE=none RELEASE_RECUT_CASE=TEST-101 test_700_one_command_finish
 }
@@ -2881,6 +2898,7 @@ main() {
   test_729_finish_cases_run_once
   test_730_ruleset_pages_read
   test_731_recut_after_red_ci
+  test_6621_release_pr_body_attribution
   test_732_recut_lease_and_record
   test_733_recut_refusals
   test_734_recut_foreign_head

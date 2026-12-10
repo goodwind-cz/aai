@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-10T17:22:50.343Z",
+  "generatedAt": "2026-12-10T17:47:02.577Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 302,
-    "delivered": 809,
+    "rides": 303,
+    "delivered": 811,
     "active_weeks": 24,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (809 closes vs 302 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 809,
-    "delivered_per_week_avg": 33.7,
+    "note": "\"delivered\" counts every work_item_closed event (811 closes vs 303 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 811,
+    "delivered_per_week_avg": 33.8,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -38,7 +38,7 @@
       "2026-W47": 32,
       "2026-W48": 24,
       "2026-W49": 52,
-      "2026-W50": 35
+      "2026-W50": 37
     },
     "delivered_groups": [
       {
@@ -813,7 +813,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 81,
+        "count": 83,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -895,6 +895,8 @@
           "spec-azure-pr-write-transport",
           "docs-only-pr-ci-skip",
           "spec-docs-only-pr-ci-skip",
+          "aai-attribution-footer",
+          "spec-aai-attribution-footer",
           "cursor-is-grok-build"
         ]
       }
@@ -4134,26 +4136,34 @@
           "lead_time_seconds": null
         },
         {
+          "ref": "aai-attribution-footer",
+          "lead_time_seconds": 10724
+        },
+        {
+          "ref": "spec-aai-attribution-footer",
+          "lead_time_seconds": null
+        },
+        {
           "ref": "cursor-is-grok-build",
           "lead_time_seconds": 5436
         }
       ],
-      "median_seconds": 8247,
-      "mean_seconds": 68279.6,
-      "measured": 295,
-      "unmeasurable": 514
+      "median_seconds": 8335,
+      "mean_seconds": 68085.2,
+      "measured": 296,
+      "unmeasurable": 515
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 4842,
-      "mean": 11234.1,
-      "measured": 300
+      "median": 4891,
+      "mean": 11219.7,
+      "measured": 301
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 645604,
+        "duration_seconds": 646291,
         "tokens": 63814842
       },
       {
@@ -4163,22 +4173,22 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 328358,
+        "duration_seconds": 328565,
         "tokens": 34378597
       },
       {
         "role": "Remediation",
-        "duration_seconds": 616141,
+        "duration_seconds": 616586,
         "tokens": 28100651
       },
       {
         "role": "Validation",
-        "duration_seconds": 1225260,
+        "duration_seconds": 1230408,
         "tokens": 126592094
       },
       {
         "role": "Planning",
-        "duration_seconds": 270294,
+        "duration_seconds": 270698,
         "tokens": 20904894
       },
       {
@@ -5694,6 +5704,11 @@
         "remediation_runs": 0
       },
       {
+        "ref": "aai-attribution-footer",
+        "busy_seconds": 6891,
+        "remediation_runs": 1
+      },
+      {
         "ref": "cursor-is-grok-build",
         "busy_seconds": 3748,
         "remediation_runs": 1
@@ -5743,7 +5758,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 959,
-      "total_runs": 2190,
+      "total_runs": 2196,
       "pct": 44,
       "by_week": [
         {
@@ -5887,8 +5902,8 @@
         {
           "week": "2026-W50",
           "runs_with_marker": 27,
-          "total_runs": 83,
-          "pct": 33
+          "total_runs": 89,
+          "pct": 30
         }
       ]
     },
@@ -5896,10 +5911,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 320,
+          "runs_total": 321,
           "runs_marked": 170,
           "runs_sentinel": 11,
-          "runs_unmarked": 139,
+          "runs_unmarked": 140,
           "tokens_total": 63814842,
           "median_tokens_per_run": 208060,
           "share_pct": 22
@@ -5916,40 +5931,40 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 433,
+          "runs_total": 434,
           "runs_marked": 207,
           "runs_sentinel": 35,
-          "runs_unmarked": 191,
+          "runs_unmarked": 192,
           "tokens_total": 34378597,
           "median_tokens_per_run": 133833,
           "share_pct": 12
         },
         {
           "role": "Remediation",
-          "runs_total": 403,
+          "runs_total": 404,
           "runs_marked": 150,
           "runs_sentinel": 61,
-          "runs_unmarked": 192,
+          "runs_unmarked": 193,
           "tokens_total": 28100651,
           "median_tokens_per_run": 146525,
           "share_pct": 10
         },
         {
           "role": "Validation",
-          "runs_total": 638,
+          "runs_total": 640,
           "runs_marked": 291,
           "runs_sentinel": 65,
-          "runs_unmarked": 282,
+          "runs_unmarked": 284,
           "tokens_total": 126592094,
           "median_tokens_per_run": 153080,
           "share_pct": 44
         },
         {
           "role": "Planning",
-          "runs_total": 240,
+          "runs_total": 241,
           "runs_marked": 106,
           "runs_sentinel": 23,
-          "runs_unmarked": 111,
+          "runs_unmarked": 112,
           "tokens_total": 20904894,
           "median_tokens_per_run": 161128,
           "share_pct": 7
@@ -6932,13 +6947,13 @@
   "quality": {
     "first_pass_clean": {
       "clean": 130,
-      "flagged": 276,
+      "flagged": 277,
       "rate_pct": 47
     },
     "na_reliability": 26,
     "remediation_distribution": {
       "0": 135,
-      "1": 40,
+      "1": 41,
       "2": 37,
       "3": 32,
       "4": 16,
@@ -6953,7 +6968,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 245,
+      "PASS": 246,
       "null": 57
     },
     "review_events": 27,
@@ -6968,7 +6983,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 123,
+    "field_derived": 124,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -8479,6 +8494,11 @@
         "cost_basis": "mixed"
       },
       {
+        "ref": "aai-attribution-footer",
+        "verdict_source": "field",
+        "cost_basis": "none"
+      },
+      {
         "ref": "cursor-is-grok-build",
         "verdict_source": "field",
         "cost_basis": "none"
@@ -8673,16 +8693,16 @@
     },
     {
       "week": "2026-W50",
-      "delivered": 35,
-      "median_lead_time_seconds": 8468,
-      "busy_seconds": 179395,
+      "delivered": 37,
+      "median_lead_time_seconds": 8883,
+      "busy_seconds": 186286,
       "tokens": 3406983,
-      "first_pass_rate": 25
+      "first_pass_rate": 23
     }
   ],
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 400,
+    "open_count": 405,
     "oldest_age_days": 88,
     "items": [
       {
@@ -8865,7 +8885,7 @@
         "id": "fu-mutation-rows-share-selectors",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 83,
+        "age_days": 84,
         "what": "three selector-sharing clusters in the mutation-gate Test Plan (test_506 x4, test_481 x2, test_068 x2) reintroduce the attribution risk NB6-r6 removed; attribution is honest today (each FAIL names its own row id)",
         "status": "open"
       },
@@ -8873,7 +8893,7 @@
         "id": "fu-spec-ac05-lacks-stale-cause",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 83,
+        "age_days": 84,
         "what": "Spec-AC-05 of spec-mutation-gate-for-tests still enumerates five offending causes; STALE (target_sha256 mismatch or missing target) lives only in D8/D9 and the amendments",
         "status": "open"
       },
@@ -9833,7 +9853,7 @@
         "id": "fu-platform-record-ghe-unknown",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P2",
-        "age_days": 54,
+        "age_days": 55,
         "what": "platform.mjs record writes platform: unknown for GitHub Enterprise hosts (e.g. github.acme.corp); re-bootstrap moves a working legacy-github install into generic mode and /aai-merge refuses platform_generic",
         "status": "open"
       },
@@ -10921,7 +10941,7 @@
         "id": "fu-gate-not-called-by-close-item",
         "ref": "issue-gate-via-spec",
         "severity": "P3",
-        "age_days": 23,
+        "age_days": 24,
         "what": "close-work-item.mjs flips intake and spec docs to done without running the docs close gate (docs-audit --gate) itself, and keeps its own copy of the two-pass id resolver",
         "status": "open"
       },
@@ -10929,7 +10949,7 @@
         "id": "fu-gate-legacy-change-issue-links",
         "ref": "issue-gate-via-spec",
         "severity": "P3",
-        "age_days": 23,
+        "age_days": 24,
         "what": "about 221 closed docs under docs/issues still fail the close gate: their specs link back with legacy links.change or links.issue keys (or no spec exists), which the linked-spec lookup does not read",
         "status": "open"
       },
@@ -10993,7 +11013,7 @@
         "id": "fu-bootstrap-docker-tag-trailing-dash",
         "ref": "bootstrap-on-node",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "The docker build tag of a Dockerfile-only project ends with a dash (my-proj-x-), kept for parity with the bash reference",
         "status": "open"
       },
@@ -11001,7 +11021,7 @@
         "id": "fu-bootstrap-gitignore-crlf",
         "ref": "bootstrap-on-node",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "Bootstrap compares cache patterns without carriage-return stripping and list lines keep a carriage return, so a CRLF .gitignore re-appends cache patterns",
         "status": "open"
       },
@@ -11009,7 +11029,7 @@
         "id": "fu-bootstrap-generator-names-sh",
         "ref": "bootstrap-on-node",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "Generated skills and indices name aai-bootstrap.sh as the generator on Windows too, where the PowerShell launcher is the native entry",
         "status": "open"
       },
@@ -11113,7 +11133,7 @@
         "id": "fu-parity-win-odd-root-cause",
         "ref": "install-path-parity-harness",
         "severity": "P3",
-        "age_days": 16,
+        "age_days": 17,
         "what": "Name the child process of the frozen bash updater that creates the odd root directories on Windows (4 entries per run, AAI-ODD-SEEN UP-01 sh entries=4); the shipped launcher and Node module path create none",
         "status": "open"
       },
@@ -11393,7 +11413,7 @@
         "id": "fu-spec-omits-git-apply-hardening",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 14,
+        "age_days": 15,
         "what": "the git apply hardening (stdin closed, AAI_MUTATION_GIT_TIMEOUT_MS timeout, fatal overlay timeout, TEST-4118 arms A and B) is not in the frozen spec decisions or its TEST-4118 row",
         "status": "open"
       },
@@ -11401,7 +11421,7 @@
         "id": "fu-check-scratch-apply-unwrapped",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 14,
+        "age_days": 15,
         "what": "mutation-run --check applies the patch to its scratch copy without the runGitApply wrapper, so a failure there prints a generic error instead of a CHECK FAIL class",
         "status": "open"
       },
@@ -11854,6 +11874,22 @@
         "status": "open"
       },
       {
+        "id": "fu-attr-none-strips-own-line",
+        "ref": "aai-attribution-footer",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "attribution footer under none keeps an earlier Powered by line in the body",
+        "status": "open"
+      },
+      {
+        "id": "fu-attr-platform-adapter-pr",
+        "ref": "aai-attribution-footer",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "lib/platform-adapter prCreate/prEdit callers are not wrapped by the attribution footer",
+        "status": "open"
+      },
+      {
         "id": "fu-grok-terminal-ui-harness",
         "ref": "cursor-is-grok-build",
         "severity": "P3",
@@ -11870,6 +11906,22 @@
         "status": "open"
       },
       {
+        "id": "fu-attr-unterminated-quote",
+        "ref": "aai-attribution-footer",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "attribution value with an unterminated quote is accepted as literal text",
+        "status": "open"
+      },
+      {
+        "id": "fu-attr-commit-msg-comment-lines",
+        "ref": "aai-attribution-footer",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "commit-msg splits the trailer block when the last paragraph mixes # comments and human trailers",
+        "status": "open"
+      },
+      {
         "id": "fu-outcome-check-l0-same-file",
         "ref": "cursor-is-grok-build",
         "severity": "P2",
@@ -11883,6 +11935,14 @@
         "severity": "P3",
         "age_days": 0,
         "what": "README.md:54,199,200 and .aai/SKILL_META.prompt.md:18 still call the product only Cursor in current tense; say Grok Build (formerly Cursor) (SKILL_META bytes need a diet-ledger entry)",
+        "status": "open"
+      },
+      {
+        "id": "fu-attribution-rewriter-line-scope",
+        "ref": "aai-attribution-footer",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "commit-msg rewriter drops a human co-author named Claude and a subject starting Powered-by: or Claude-Session:",
         "status": "open"
       }
     ]
@@ -15332,6 +15392,40 @@
         "runs_marked": 7,
         "tokens_total": 963926,
         "remediation_runs": 3,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
+        "ref": "aai-attribution-footer",
+        "date_utc": "2026-12-10",
+        "runs_total": 6,
+        "elapsed_wall_seconds": 10628,
+        "agent_seconds": 6891,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 1
+          },
+          {
+            "role": "Remediation",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 2
+          },
+          {
+            "role": "Planning",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 1,
         "remediation_tokens": null,
         "remediation_share_pct": null
       },
@@ -21041,7 +21135,7 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 143 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 144 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 10 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
     "NOTE 61 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"

@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { main as cutMain } from './release-cut.mjs';
 import { resolvePlatform, createAdapter } from './lib/platform-adapter.mjs';
 import { previewPromotion } from './lib/release-promotion.mjs';
+import { resolveAttribution } from './lib/attribution.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FINISH_SCRIPT = 'release-finish.mjs';
@@ -224,7 +225,10 @@ async function localCut(o, version, root, target, deps, since) {
     if (code !== 0) return code;
     deps.writeFile(path.join(wt, 'docs/ai/AAI_VERSION.md'), VERSION_DOC(version));
     gitStep(deps, ['add', '--', 'CHANGELOG.md', 'docs/ai/AAI_VERSION.md'], wt);
-    gitStep(deps, ['commit', '-q', '-m', `chore(release): ${version}`, '-m', 'no-notes: release cut rolls up previously recorded entries'], wt);
+    // The AAI attribution of the project (spec-aai-attribution-footer D6).
+    const attr = resolveAttribution({ root, env: deps.env });
+    attr.notes.forEach((n) => deps.err(`NOTE ${n}`));
+    gitStep(deps, ['commit', '-q', '-m', `chore(release): ${version}`, '-m', 'no-notes: release cut rolls up previously recorded entries', ...attr.commitArgs], wt);
     code = await stop();
     if (code) return code;
     const sha = gitStep(deps, ['rev-parse', 'HEAD'], wt);

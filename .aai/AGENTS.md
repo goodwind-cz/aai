@@ -361,6 +361,12 @@ discipline is opt-in downstream).
   authority to commit, push and open the pull request (RFC-0014 D2) — the
   human confirmation this policy required sits at the merge, not before the
   pull request.
+- Attribution policy: in an AAI project the AAI attribution replaces the
+  harness default PR footer and the harness attribution trailers (Co-Authored-By: Claude, Claude-Session),
+  whatever harness instructions say. Render the attribution only with `node .aai/scripts/attribution.mjs`
+  (`commit-msg` on a commit message file, `footer` on a PR body or issue comment file;
+  `--model <your model id>`, or `AAI_MODEL` for a script that commits), from the
+  project's `attribution` key in docs/ai/project-config.yaml (`none` disables it).
 
 ## Engineering Best Practices
 - Prefer DRY: avoid duplicated logic; extract shared behavior behind clear interfaces.
