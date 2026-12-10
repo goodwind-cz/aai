@@ -40,7 +40,7 @@ long command in the foreground and wait within the turn, using bounded polls
 for a sweep that can take 70 minutes. The Validation full-sweep step points at
 it, and the suite map runs the autopilot suite when either file changes.
 
-## [unreleased] — fix: AAI Live ship runs use a narrow Claude allowlist and their own worktree
+## [v2026.12.10] — fix: AAI Live ship runs use a narrow Claude allowlist and their own worktree
 
 A ship started from the AAI Live panel with Claude Code used to stop on the
 first shell command the host denied, and two ships from one primary checkout
@@ -55,7 +55,7 @@ Codex ship under workspace-write still cannot write `.git` or reach the
 network, so it does not open a pull request (tracked as
 fu-live-codex-ship-reaches-pr).
 
-## [unreleased] — fix: a full sweep in a detached validation proof no longer dirties the proof
+## [v2026.12.10] — fix: a full sweep in a detached validation proof no longer dirties the proof
 
 A test-framework run in a checkout whose `HEAD` is detached, such as the
 Validation proof checkout or a CI pull-request checkout, now writes its run
@@ -74,7 +74,7 @@ The follow-ups suite's TEST-443 also reads the registry once and names a
 failed read by its exit status and stderr. It used to parse 78 unchecked
 reads, and under load one of them failed as a JSON `SyntaxError`.
 
-## [unreleased] — fix: release promotion accepts a submodule pin that is already on the target branch
+## [v2026.12.10] — fix: release promotion accepts a submodule pin that is already on the target branch
 
 Release promotion no longer refuses `promotion-pin-off-source` when the
 workspace promotion merge keeps a submodule pin that a hotfix on the target
@@ -84,7 +84,7 @@ holds with `promote_submodules: off`. A pin on neither the submodule's source
 nor its target branch still refuses before any push. Leases, push order and
 resume are unchanged.
 
-## [unreleased] — fix: the PR ceremony checks its branch before every git write
+## [v2026.12.10] — fix: the PR ceremony checks its branch before every git write
 
 Two agent sessions in one checkout share one HEAD, so one session's branch
 switch could send the other's staging, commit or push to the wrong branch.
@@ -95,7 +95,7 @@ step or prompt. `follow-ups.mjs close --correct --why` corrects the recorded
 decision of a closed follow-up through one appended record; it now records the
 established cause of `fu-head-moved-between-commands` (CHANGE-0180).
 
-## [unreleased] — fix: a ride dispatched as a subagent waits for its own children in the foreground
+## [v2026.12.10] — fix: a ride dispatched as a subagent waits for its own children in the foreground
 
 A ride that runs as a dispatched subagent, for example one of several rides a
 coordinator started from `/aai-issues`, now waits for its Validation, Code

@@ -2,7 +2,12 @@
 #
 # Test: aai-release-cut
 # (docs/specs/SPEC-0281-spec-release-on-node.md, TEST-3462..3478;
-#  docs/specs/SPEC-0282-spec-release-publish-on-node.md, TEST-3520..3538)
+#  docs/specs/SPEC-0282-spec-release-publish-on-node.md, TEST-3520..3538;
+#  docs/specs/SPEC-0359-spec-release-cut-suite-split.md, TEST-6481)
+#
+# The release-finish cases (Azure TEST-5401..5405 and TEST-5411..5417, promotion TEST-6457 and
+# TEST-6459..6462) live in tests/skills/test-aai-release-finish.sh, so each release dry-run reader stays
+# under its per-reader bound; their old selectors on this file still reach them.
 #
 # release-cut is one Node module (.aai/scripts/release-cut.mjs) behind aai-release.sh and aai-release.ps1.
 # Every case works in fresh mktemp fixtures with a stub gh first on PATH and local bare origins; no case runs
@@ -885,25 +890,6 @@ test_3535_line_budget() {
   log_pass "TEST-3535: code lines before $before, after $after (sh $sh, ps1 $ps1), removed $removed, aai-release.mjs $mod (JS: non-blank lines not starting with //)"
 }
 
-
-test_5401_azure_dry_run() { run_ar_tests TEST-5401; log_pass "TEST-5401: the Azure plan describes publication and writes nothing"; }
-test_5402_azure_exact_head() { run_ar_tests TEST-5402; log_pass "TEST-5402: the Azure PR is bound and squash completion respects branch policies"; }
-test_5403_azure_relative_pin() { run_ar_tests TEST-5403; log_pass "TEST-5403: the Azure release checks relative submodule pins from the merge tree"; }
-test_5404_azure_missing_pin() { run_ar_tests TEST-5404; log_pass "TEST-5404: unavailable nested and top-level pins leave the tag absent"; }
-test_5405_azure_resume() { run_ar_tests TEST-5405; log_pass "TEST-5405: Azure resumes the bound PR and preserves conflicting tags"; }
-test_5411_azure_merge_subject() { run_ar_tests TEST-5411; log_pass "TEST-5411: the Azure merge-commit subject names its PR in the plan"; }
-test_5412_non_azure_merge_subject() { run_ar_tests TEST-5412; log_pass "TEST-5412: off Azure the hashless subject stays unnumbered and GitHub merges keep their PR"; }
-test_5413_since_narrows() { run_ar_tests TEST-5413; log_pass "TEST-5413: --since narrows the audit and a newer tag still bounds it"; }
-test_5414_since_refuses() { run_ar_tests TEST-5414; log_pass "TEST-5414: an unresolvable or unrelated --since refuses and creates no branch"; }
-test_5415_since_journal_resume() { run_ar_tests TEST-5415; log_pass "TEST-5415: the Azure finish journals the baseline, resumes with it and refuses a different one"; }
-test_5416_since_parse_forward() { run_ar_tests TEST-5416; log_pass "TEST-5416: --since parses in every launcher spelling and reaches plan, check and finish"; }
-# TEST-5417 (spec-azure-release-merge-subject): the existing Azure Merged PR audit case must survive the change; reported under its own id.
-test_5417_azure_regression() {
-  local out
-  out="$( (run_ar_tests TEST-5402) 2>&1 )" || { printf '%s\n' "$out" | sed 's/^FAIL: /  inner: /' >&2; log_fail "TEST-5417: the existing Azure Merged PR audit case (TEST-5402) regressed"; }
-  log_pass "TEST-5417: the existing Azure Merged PR audit case still passes"
-}
-
 test_3527_drift_coverage() {
   local spec="" out f
   for f in "$PROJECT_ROOT"/docs/specs/*.md; do
@@ -920,39 +906,64 @@ test_3527_drift_coverage() {
   log_pass "TEST-3527: every D-DRIFT id begins exactly one test name and no name begins with a missing id"
 }
 
-# TEST-6457 (spec-release-promote-target Spec-AC-08): the promotion setting is documented, classified and needs no launcher change.
-test_6457_promotion_docs() {
-  local g=/usr/bin/grep product="$PROJECT_ROOT/docs/product/release-command-finish.md" key cause
-  [[ -x "$g" ]] || g=grep
-  for key in 'promote:' 'promote_target:' 'promote_source:' 'promote_submodules:' 'docs/ai/release-config.yaml' 'nothing to promote'; do
-    "$g" -qF -- "$key" "$product" || log_fail "TEST-6457: the product doc lacks $key"
-  done
-  for cause in promotion-config promotion-target-missing promotion-conflict promotion-pin-off-source promotion-pin-unreachable promotion-push; do
-    "$g" -qF -- "$cause" "$product" || log_fail "TEST-6457: the product doc lacks the refusal $cause"
-  done
-  for key in 'docs/ai/release-config.yaml' 'promote:' 'promote_target' 'promote_source' 'promote_submodules' promotion-config promotion-target-missing promotion-conflict promotion-pin-off-source promotion-pin-unreachable promotion-push; do
-    "$g" -qF -- "$key" "$PROJECT_ROOT/.aai/SKILL_RELEASE.prompt.md" || log_fail "TEST-6457: SKILL_RELEASE lacks $key"
-  done
-  "$g" -qxF -- '  - .aai/scripts/lib/release-promotion.mjs' "$PROJECT_ROOT/.aai/system/PROFILES.yaml" || log_fail "TEST-6457: PROFILES does not classify lib/release-promotion.mjs"
-  ! "$g" -qi 'promot' "$PROJECT_ROOT/.aai/scripts/aai-release.sh" "$PROJECT_ROOT/.aai/scripts/aai-release.ps1" || log_fail "TEST-6457: a launcher grew a promotion flag (the setting is config-only)"
-  log_pass "TEST-6457: promotion keys, refusals and pointers are documented; launchers unchanged"
+# TEST-6481 (spec-release-cut-suite-split Spec-AC-02): the release-finish cases moved to their own suite; every
+# pre-split case runs exactly once across the two suites, and an old selector still reaches a moved case.
+SPLIT_CASES='test_3462_seam test_3463_plan_contract test_3464_rollup_drift test_3465_plan_drift test_3466_files_and_launch
+test_3467_drift_coverage test_3468_one_transform test_3469_no_publish test_3473_downstream_install test_3474_callers
+test_3475_wiring test_3476_rfc_and_preamble test_3478_early_close test_3520_seam test_3521_argument_drift
+test_3527_drift_coverage test_3522_local_cut_drift test_3528_sh_launcher test_3529_ps1_launcher test_4026_ps1_grammar
+test_4027_ps1_launcher_differential test_4041_release_tests_own_pwsh_cache test_4028_ps1_pester test_3523_launcher_parity
+test_3530_no_publish test_3524_plan_platform test_3525_release_host_argv test_3526_finish_on_adapter
+test_3531_downstream_install test_3532_callers test_3533_wiring test_3534_rfc_and_skill test_6457_promotion_docs
+test_6459_target_side_pin test_6460_off_both_refuses test_6461_promotion_regression test_6462_off_source_doc
+test_3535_line_budget test_3536_early_close test_3537_group_signal test_4164_child_signal_decides
+test_4168_real_child_signal test_3538_no_origin test_5401_azure_dry_run test_5402_azure_exact_head
+test_5403_azure_relative_pin test_5404_azure_missing_pin test_5405_azure_resume test_5411_azure_merge_subject
+test_5412_non_azure_merge_subject test_5413_since_narrows test_5414_since_refuses test_5415_since_journal_resume
+test_5416_since_parse_forward test_5417_azure_regression test_6481_split_partition test_6482_finish_wiring'
+
+# split_problems <cut suite> <finish suite>: one line per way the two suites break the partition (empty when clean).
+split_problems() {
+  node -e '
+    const fs = require("fs");
+    const [cutFile, finFile, pinned] = process.argv.slice(1);
+    const want = pinned.split(/\s+/).filter(Boolean);
+    const bad = [];
+    const read = (file) => {
+      const text = fs.readFileSync(file, "utf8");
+      const defs = [...text.matchAll(/^(test_[A-Za-z0-9_]+)\(\)\s*\{/gm)].map((m) => m[1]);
+      const body = (text.match(/^main\(\) \{\n([\s\S]*?)\n\}/m) || ["", ""])[1];
+      const calls = [...body.matchAll(/^  (test_[A-Za-z0-9_]+)$/gm)].map((m) => m[1]);
+      return { defs, calls };
+    };
+    const suites = { cut: read(cutFile), finish: read(finFile) };
+    for (const [name, s] of Object.entries(suites)) {
+      for (const d of new Set(s.defs)) if (s.defs.filter((x) => x === d).length !== 1) bad.push(`${name} defines ${d} more than once`);
+      for (const d of s.defs) { const n = s.calls.filter((x) => x === d).length; if (n !== 1) bad.push(`${name} main calls ${d} ${n} times`); }
+      for (const c of s.calls) if (!s.defs.includes(c)) bad.push(`${name} main calls ${c}, which it does not define`);
+    }
+    for (const d of suites.cut.defs) if (suites.finish.defs.includes(d)) bad.push(`${d} is defined in both suites`);
+    const all = [...suites.cut.defs, ...suites.finish.defs];
+    for (const w of want) if (!all.includes(w)) bad.push(`${w} is defined in neither suite`);
+    for (const d of all) if (!want.includes(d)) bad.push(`${d} is not in the pinned case list`);
+    process.stdout.write(bad.join("; "));
+  ' "$1" "$2" "$SPLIT_CASES"
 }
 
-# TEST-6459..6462 (spec-promo-target-side-pin): a submodule pin that only the target branch introduced is verified, not refused.
-test_6459_target_side_pin() { run_ar_tests TEST-6459; log_pass "TEST-6459: a target-side submodule pin is verify-only (up-to-date, no submodule push), with promote_submodules on and off"; }
-test_6460_off_both_refuses() { run_ar_tests TEST-6460; log_pass "TEST-6460: a pin on neither the submodule source nor its target still refuses promotion-pin-off-source before any push"; }
-test_6461_promotion_regression() {
-  local id out
-  for id in TEST-6450 TEST-6451 TEST-6452 TEST-6453 TEST-6454 TEST-6455 TEST-6456 TEST-6458; do
-    out="$( (run_ar_tests "$id") 2>&1 )" || { printf '%s\n' "$out" | sed 's/^FAIL: /  inner: /' >&2; log_fail "TEST-6461: the existing promotion case $id regressed"; }
-  done
-  log_pass "TEST-6461: the existing promotion cases TEST-6450..6456 and TEST-6458 still pass"
-}
-test_6462_off_source_doc() {
-  local g=/usr/bin/grep
-  [[ -x "$g" ]] || g=grep
-  "$g" -qF -- "- \`promotion-pin-off-source\`: a pin is on neither its submodule's source nor its target branch" "$PROJECT_ROOT/docs/product/release-command-finish.md" || log_fail "TEST-6462: the product doc does not say promotion-pin-off-source means neither the source nor the target branch"
-  log_pass "TEST-6462: the product doc names both branches for promotion-pin-off-source"
+test_6481_split_partition() {
+  local fin="$SCRIPT_DIR/test-aai-release-finish.sh" out rc=0
+  [[ -f "$fin" ]] || log_fail "TEST-6481: tests/skills/test-aai-release-finish.sh does not exist"
+  [[ "$(printf '%s\n' $SPLIT_CASES | wc -l | tr -d ' ')" == 57 ]] || log_fail "TEST-6481: the pinned case list does not hold 55 pre-split names plus the two split guards"
+  out="$(split_problems "$SCRIPT_DIR/test-aai-release-cut.sh" "$fin")"
+  [[ -z "$out" ]] || log_fail "TEST-6481: $out"
+  awk '{ print } $0 == "  test_3462_seam" { print }' "$SCRIPT_DIR/test-aai-release-cut.sh" > "$TEST_DIR/cut-dup.sh"
+  out="$(split_problems "$TEST_DIR/cut-dup.sh" "$fin")"
+  [[ "$out" == *"cut main calls test_3462_seam 2 times"* ]] || log_fail "TEST-6481: positive control: a doubled main call was not reported ($out)"
+  out="$(env -u AAI_ROLE bash "$SCRIPT_DIR/test-aai-release-cut.sh" test_6462_off_source_doc 2>&1)" || rc=$?
+  [[ "$rc" == 0 && "$out" == *"PASS: TEST-6462"* ]] || { printf '%s\n' "$out" >&2; log_fail "TEST-6481: the old selector test_6462_off_source_doc did not reach the finish suite (rc=$rc)"; }
+  rc=0; out="$(env -u AAI_ROLE bash "$SCRIPT_DIR/test-aai-release-cut.sh" test_0000_no_such_case 2>&1)" || rc=$?
+  [[ "$rc" != 0 ]] || log_fail "TEST-6481: an unknown case name exited 0"
+  log_pass "TEST-6481: the two suites split the 55 pre-split cases without loss or duplication and old selectors reach moved cases"
 }
 
 
@@ -992,33 +1003,19 @@ main() {
   test_3532_callers
   test_3533_wiring
   test_3534_rfc_and_skill
-  test_6457_promotion_docs
-  test_6459_target_side_pin
-  test_6460_off_both_refuses
-  test_6461_promotion_regression
-  test_6462_off_source_doc
   test_3535_line_budget
   test_3536_early_close
   test_3537_group_signal
   test_4164_child_signal_decides
   test_4168_real_child_signal
   test_3538_no_origin
-  test_5401_azure_dry_run
-  test_5402_azure_exact_head
-  test_5403_azure_relative_pin
-  test_5404_azure_missing_pin
-  test_5405_azure_resume
-  test_5411_azure_merge_subject
-  test_5412_non_azure_merge_subject
-  test_5413_since_narrows
-  test_5414_since_refuses
-  test_5415_since_journal_resume
-  test_5416_since_parse_forward
-  test_5417_azure_regression
+  test_6481_split_partition
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  # spec-release-cut-suite-split D3: a case that moved to test-aai-release-finish.sh still runs through its old selector.
+  if [[ $# -ge 1 ]] && ! declare -F "$1" >/dev/null; then exec bash "$SCRIPT_DIR/test-aai-release-finish.sh" "$@"; fi
   if [[ $# -ge 1 ]]; then check_deps; setup_fixture; "$1"; else main; fi
 fi

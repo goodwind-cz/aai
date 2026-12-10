@@ -283,6 +283,8 @@ aai-git-hook-templates	59
 aai-pre-commit-checks	64
 # sample aai-release-cut measured count=5 runs=47141802039,47110087006,46999033932,46990623392,46964045747 seconds=341,335,572,443,353
 aai-release-cut	353
+# sample aai-release-finish fallback unsampled (new suite; no successful hosted observation)
+aai-release-finish	512
 # sample aai-hook-gate measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=117,106,90,94,86
 aai-hook-gate	94
 # sample aai-install-parity measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=198,160,148,149,190

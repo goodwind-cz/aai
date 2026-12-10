@@ -80,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (789)
+## Done (791)
 
 | ID | Type | Path |
 |---|---|---|
@@ -496,6 +496,7 @@ _None._
 | ISSUE-0144 | issues | docs/issues/ISSUE-0144-promo-target-side-pin.md |
 | ISSUE-0145 | issues | docs/issues/ISSUE-0145-detached-sweep-test-runs.md |
 | ISSUE-0146 | issues | docs/issues/ISSUE-0146-nested-wait-in-subagent-contract.md |
+| ISSUE-0147 | issues | docs/issues/ISSUE-0147-release-cut-suite-split.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -870,6 +871,7 @@ _None._
 | SPEC-0356 | specs | docs/specs/SPEC-0356-spec-detached-sweep-test-runs.md |
 | SPEC-0357 | specs | docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md |
 | SPEC-0358 | specs | docs/specs/SPEC-0358-spec-nested-wait-in-subagent-contract.md |
+| SPEC-0359 | specs | docs/specs/SPEC-0359-spec-release-cut-suite-split.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
@@ -896,9 +898,11 @@ _None._
 | ISSUE-0043 | issues | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | issues | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 
-## Deferred items (per-AC, across all specs) (0)
+## Deferred items (per-AC, across all specs) (1)
 
-_None._
+| Source Doc | AC | Review-By | Notes |
+|---|---|---|---|
+| SPEC-0359 | Spec-AC-04 | 2026-12-17 | Checked on the PR head before merge. |
 
 ## Blocked items (per-AC, across all specs) (0)
 
