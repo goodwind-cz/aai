@@ -30,6 +30,18 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a tripwire FAIL line from the test wrapper now always means a non-zero exit
+
+`aai-run-tests.sh` reports a write to the shipping repository but keeps the
+wrapped command's own exit code (report-only by design). It still printed
+`AAI-TRIPWIRE FAIL:`, the same marker the test framework uses when it fails a
+run, so a green sweep in a fresh checkout read as red. The report-only block
+now says `AAI-TRIPWIRE WARNING:`. `AAI-TRIPWIRE FAIL:` appears only where the
+run exits non-zero: in the framework's own tripwire, and in the wrapper when
+`AAI_SHIPPING_WRITE_FATAL=1` makes an ad-hoc write exit 12. No exit code changed.
+The spec-amend suite's TEST-008 now compares the ledger against the branch's
+merge-base, resolved once at suite start, instead of the moving `origin/main`.
+
 ## [unreleased] — fix: a dispatched role waits for its own sweep in the foreground
 
 The foreground-wait rule of `SUBAGENT_PROTOCOL.md` "Nested dispatch" reached

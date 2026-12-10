@@ -30,12 +30,16 @@
 #   aai_tripwire_state <before_file> <after_file>
 #       Echoes exactly one of: clean | dirty | unavailable. Always returns 0 so
 #       a `set -e` caller can capture it.
-#   aai_tripwire_report <before_file> <after_file> <label> <prefix> [remediation]
+#   aai_tripwire_report <before_file> <after_file> <label> <prefix> [remediation] [verb]
 #       Prints the named, human-readable difference (what changed, not merely
 #       that something did). The CALLER decides the exit-code consequence.
 #       [remediation] is OPTIONAL and defaults to the suite sentence below —
 #       every caller that omits it prints a byte-identical block to before
 #       this parameter existed (D3, spec-adhoc-probes-unisolated-report-only).
+#       An empty [remediation] also takes that default.
+#       [verb] is OPTIONAL and defaults to FAIL. A caller whose exit code does
+#       NOT go non-zero on this report passes WARNING, so a FAIL line always
+#       means a non-zero run (spec-tripwire-rc-and-test008-base).
 #   aai_tripwire_changed_paths <before_file> <after_file>
 #       Echoes one repository-relative path per line, one per status line that
 #       appears on only one side, for a caller that must decide WHICH paths
@@ -160,6 +164,7 @@ aai_tripwire_state() {
 
 aai_tripwire_report() {
   # $1 = before file, $2 = after file, $3 = label, $4 = line prefix,
+  # $6 = OPTIONAL verb (default FAIL; WARNING for a report-only caller),
   # $5 = OPTIONAL trailing remediation line (D3,
   # spec-adhoc-probes-unisolated-report-only). Defaulted to today's sentence so
   # every EXISTING caller (test-framework.sh, and this wrapper's own suite/
@@ -170,7 +175,8 @@ aai_tripwire_report() {
   tw_label="$3"
   tw_prefix="$4"
   tw_remediation="${5:-A suite must run against a fixture, never against PROJECT_ROOT.}"
-  printf '%s FAIL: %s changed the shipping repository.\n' "$tw_prefix" "$tw_label"
+  tw_verb="${6:-FAIL}"
+  printf '%s %s: %s changed the shipping repository.\n' "$tw_prefix" "$tw_verb" "$tw_label"
   tw_hb=$(head -n 1 "$tw_before")
   tw_ha=$(head -n 1 "$tw_after")
   tw_hb=${tw_hb#HEAD }

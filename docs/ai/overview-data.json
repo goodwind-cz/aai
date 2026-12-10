@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T04:31:28.048Z",
+  "generatedAt": "2026-12-10T06:32:49.516Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -57,7 +57,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 3,
-    "delivered": 434,
+    "delivered": 435,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284612937
@@ -127,6 +127,21 @@
       "spec": "docs/specs/SPEC-0359-spec-release-cut-suite-split.md",
       "validation": null,
       "review": "docs/ai/reviews/review-release-cut-suite-split-20261210T032826Z.md"
+    },
+    {
+      "ref": "tripwire-rc-and-test008-base",
+      "title": "The test wrapper prints a tripwire FAIL at exit 0, and spec-amend TEST-008 compares against a moving origin/main",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0148-tripwire-rc-and-test008-base.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 198,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0360-spec-tripwire-rc-and-test008-base.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-tripwire-rc-and-test008-base-20261210T0630Z.md"
     },
     {
       "ref": "shared-worktree-moves-another-agents-head",
@@ -6666,6 +6681,21 @@
           "spec": "docs/specs/SPEC-0359-spec-release-cut-suite-split.md",
           "validation": null,
           "review": "docs/ai/reviews/review-release-cut-suite-split-20261210T032826Z.md"
+        },
+        {
+          "ref": "tripwire-rc-and-test008-base",
+          "title": "The test wrapper prints a tripwire FAIL at exit 0, and spec-amend TEST-008 compares against a moving origin/main",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0148-tripwire-rc-and-test008-base.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 198,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0360-spec-tripwire-rc-and-test008-base.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-tripwire-rc-and-test008-base-20261210T0630Z.md"
         },
         {
           "ref": "shared-worktree-moves-another-agents-head",

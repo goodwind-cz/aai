@@ -2284,14 +2284,16 @@ exit "${1:-0}"'
   # dirt actually reaches the shipping tree, carries exactly one suite
   # sentence and its whole tripwire block is byte-identical to the pre-change
   # capture (SEAM-1) — captured against the UNMODIFIED wrapper+library before
-  # this scope's D1-D5 changes landed.
+  # this scope's D1-D5 changes landed. spec-tripwire-rc-and-test008-base
+  # changed exactly one word of it: the report-only wrapper says WARNING, not
+  # FAIL, because it exits with the command's own code (fu-tripwire-fail-with-rc0).
   rc=0
   out="$(cd "$d" && AAI_TEST_ISOLATION=0 AAI_FRICTION_CAPTURE=0 bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-wsuite.sh 0 2>&1 >/dev/null)" || rc=$?
   sentence_count="$(grep -cF 'A suite must run against a fixture, never against PROJECT_ROOT.' <<<"$out")"
   [[ "$sentence_count" -eq 1 ]] || { log_info "TEST-303(b): expected exactly one suite sentence, got $sentence_count: $out"; ok=0; }
   block="$(tail -n 4 <<<"$out")"
   expected="$(cat <<'BLOCK'
-AAI-TRIPWIRE FAIL: the wrapped command [bash tests/skills/test-aai-wsuite.sh 0] changed the shipping repository.
+AAI-TRIPWIRE WARNING: the wrapped command [bash tests/skills/test-aai-wsuite.sh 0] changed the shipping repository.
 AAI-TRIPWIRE   now:  M tracked.txt
 AAI-TRIPWIRE   now: ?? untracked-dirt.txt
 AAI-TRIPWIRE   A suite must run against a fixture, never against PROJECT_ROOT.

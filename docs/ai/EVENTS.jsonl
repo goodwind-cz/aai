@@ -5343,6 +5343,12 @@
 {"v":1,"ts":"2026-12-10T02:21:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"nested-wait-in-subagent-contract","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-10T02:21:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-nested-wait-in-subagent-contract","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-10T02:21:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-nested-wait-in-subagent-contract","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-10T05:14:27Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-tripwire-rc-and-test008-base","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-10T06:21:59Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"tripwire-rc-and-test008-base","payload":{"head":"043597fc70bb994a23b3352673570b2c91d028cf","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-10T06:32:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"tripwire-rc-and-test008-base","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-10T06:32:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"tripwire-rc-and-test008-base","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-10T06:32:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-tripwire-rc-and-test008-base","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-10T06:32:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-tripwire-rc-and-test008-base","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-10T04:42:18Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-decision-menu-options-parser","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-10T04:54:33Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-decision-menu-options-parser/Spec-AC-01","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-10T04:54:33Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-decision-menu-options-parser/Spec-AC-02","payload":{"from":"planned","to":"done"}}
