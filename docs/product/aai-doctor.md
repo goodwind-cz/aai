@@ -131,7 +131,8 @@ line naming each active `routing_override@<harness>` row (for example
 section (no harness suffix or a harness outside claude, codex, gemini and
 cursor) or an override whose model id is not priced in `PRICING.yaml` prints a
 `CAT-22 WARN` line with the reason; a malformed file means no override is
-applied. CAT-22 also reports the project's `pricing:` section: a project price
+applied. The harness `cursor` is Grok Build (formerly Cursor); the value keeps
+the old name. CAT-22 also reports the project's `pricing:` section: a project price
 older than the `PRICING.yaml` cadence (or `AAI_TABLES_HORIZON_DAYS`) prints the
 project price freshness WARN (`<id> verified <date> age=<n>d > <h>d`), a project
 price the shipped table also prices is named shadowed, a row carrying

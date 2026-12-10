@@ -18,9 +18,9 @@ pricing_meta:
   default_effective_region: global
   last_updated_utc: "2026-12-10T14:14:39Z"
   # CHANGE-0197 catalog families with no public list price (verified 2026-09-29; re-checked 2026-11-14):
-  # composer-2.5 — https://cursor.com/docs/models-and-pricing — 2026-11-14 (bind PR): priced below at the Cursor rate card's $0.50/$2.50 per 1M (Fast $3/$15); no longer omitted.
-  # cursor-grok-4.6 — https://cursor.com/docs/models-and-pricing — 2026-11-14: Cursor now lists Grok 4.6 at $2/$6 per 1M, so the row below is priced (it was null-priced until this refresh).
-  # muse-spark-1.3 — https://cursor.com/docs/models-and-pricing — 2026-11-14 (bind PR): the Cursor rate card lists Muse Spark 1.3 at $1.25/$4.25 per 1M, so it is priced below; no longer omitted.
+  # composer-2.5 — https://docs.grok.com/build/agents-window/models-and-pricing — 2026-11-14 (bind PR): priced below at the Grok Build (formerly Cursor) rate card's $0.50/$2.50 per 1M (Fast $3/$15); no longer omitted.
+  # cursor-grok-4.6 — https://docs.grok.com/build/agents-window/models-and-pricing — 2026-11-14: Grok Build (formerly Cursor) now lists Grok 4.6 at $2/$6 per 1M, so the row below is priced (it was null-priced until this refresh).
+  # muse-spark-1.3 — https://docs.grok.com/build/agents-window/models-and-pricing — 2026-11-14 (bind PR): the Grok Build (formerly Cursor) rate card lists Muse Spark 1.3 at $1.25/$4.25 per 1M, so it is priced below; no longer omitted.
   # CHANGE-0198 (verified 2026-09-30): gpt-6.1-astra — https://developers.openai.com/api/docs/pricing — no separate model row; only gpt-6-astra and gpt-6.1-sol appear on the flagship table (do not invent a gpt-6.1-astra key).
   # Owner 2026-09-29: gpt-6.1-sol added below (OpenAI flagship); MODEL_ROUTING.yaml unchanged in this change.
   # First refresh 2026-11-13 (routing-tables-have-an-owner-and-a-seam): rates and ids re-read on the vendor pages in sources: below; claude-opus-5-5 5/25 -> 4/20, claude-sonnet-5(-5) 3/15 -> 2/10; added claude-haiku-5-5, claude-fable-5-2 (priced only), gpt-6.1-terra, gemini-3.1-pro-preview.
@@ -337,20 +337,20 @@ models:
     output_usd_per_m: 6.00
     source_ref: cursor-pricing
     last_verified_utc: "2026-12-10T14:14:39Z"
-    notes: "Cursor model rate for Grok 4.6 (standard, not Fast) on the Cursor models-and-pricing page, per 1M tokens; Fast is $4/$12. Runtime ids such as cursor-grok-4.6-high resolve here by longest prefix."
+    notes: "Grok Build (formerly Cursor) model rate for Grok 4.6 (standard, not Fast) on the Grok Build models-and-pricing page, per 1M tokens; Fast is $4/$12. Runtime ids such as cursor-grok-4.6-high resolve here by longest prefix."
 
   composer-2.5:
     input_usd_per_m: 0.50
     output_usd_per_m: 2.50
     source_ref: cursor-pricing
     last_verified_utc: "2026-12-10T14:14:39Z"
-    notes: "Cursor's own model rate on the Cursor models-and-pricing page (standard, not Fast; Fast is $3/$15), per 1M tokens; applies to usage beyond the weekly pool."
+    notes: "Composer is the own model of Grok Build (formerly Cursor); rate on the Grok Build models-and-pricing page (standard, not Fast; Fast is $3/$15), per 1M tokens; applies to usage beyond the weekly pool."
   muse-spark-1.3:
     input_usd_per_m: 1.25
     output_usd_per_m: 4.25
     source_ref: cursor-pricing
     last_verified_utc: "2026-12-10T14:14:39Z"
-    notes: "Cursor rate card for Muse Spark 1.3 (Meta), per 1M tokens; cached input $0.15, no long-context surcharge. 2026-12-10: listed under older models (superseded by Muse Wonder) and still billed at these rates."
+    notes: "Grok Build (formerly Cursor) rate card for Muse Spark 1.3 (Meta), per 1M tokens; cached input $0.15, no long-context surcharge. 2026-12-10: listed under older models (superseded by Muse Wonder) and still billed at these rates."
 
   grok-4.7:
     input_usd_per_m: 2.00

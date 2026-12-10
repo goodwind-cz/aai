@@ -222,6 +222,8 @@ pairs:
     status: done
   - capability: decision-menu-options-parser
     status: done
+  - capability: cursor-is-grok-build
+    status: active
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

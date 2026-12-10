@@ -68,9 +68,11 @@ Read current model ids and list prices from PRIMARY vendor sources only: the
 `sources:` URLs in PRICING.yaml and the vendors' own model-list pages. Every
 provider listed under `sources:` is in scope, not only the three routed
 vendors: `anthropic`, `openai`, `google`, `deepseek` and `xai` today (read the
-list from the file, do not trust this sentence), plus the Cursor rate card
-(`https://cursor.com/docs/models-and-pricing`) for the `cursor` rows. The xAI
-model and price page is `https://docs.x.ai/developers/models`. A `sources:`
+list from the file, do not trust this sentence), plus the
+Grok Build (formerly Cursor) rate card
+(`https://docs.grok.com/build/agents-window/models-and-pricing`) for the
+`cursor` rows. The xAI model and price page is
+`https://docs.grok.com/developers/models`. A `sources:`
 URL that moved is updated to the vendor's current page in the same change,
 and a retired page is never cited. The vendor pricing pages are
 `https://platform.claude.com/docs/en/about-claude/pricing`,

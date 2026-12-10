@@ -14,6 +14,14 @@
 //   5. GEMINI_HOME non-empty -> "gemini"
 //   6. otherwise -> "unknown"
 //
+// Grok Build (formerly Cursor, renamed 2026-11-30; cursor-is-grok-build): the
+// harness value stays "cursor". The Grok Build Agents Window still sets
+// CURSOR_AGENT (docs.grok.com/build/agents-window/agent/tools/terminal, read
+// 2026-12-10). CURSOR_TRACE_ID is unverified: the current docs no longer name
+// it, and it stays only as a harmless second signal. The `grok` Terminal UI
+// documents only GROK_* variables (GROK_HOME, GROK_AGENT), so it resolves to
+// "unknown" until a live check (follow-up fu-grok-terminal-ui-harness).
+//
 // Deliberately EXCLUDED from every probe (measured, not assumed — D3):
 //   - GEMINI_CLI_IDE_* (measured present INSIDE a Claude Code session: an
 //     IDE-companion leak, not evidence of which harness is running)

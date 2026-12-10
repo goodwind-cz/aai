@@ -5422,3 +5422,5 @@
 {"v":1,"ts":"2026-12-10T13:40:32Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"azure-pr-write-transport","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-10T13:40:32Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-azure-pr-write-transport","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-10T13:40:32Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-azure-pr-write-transport","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-10T15:26:04Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"cursor-is-grok-build","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-10T15:26:20Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"cursor-is-grok-build","payload":{"role":"validation","head":"3694490e1ab874ea49cf4f2aad53f361321d7f9c","seen":"run_at:null"}}

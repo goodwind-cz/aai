@@ -16,10 +16,10 @@ updated: 2026-10-31
 
 Every coding agent AAI supports reads its own small instruction file in the
 project root: `CLAUDE.md`, `AGENTS.md`, `CODEX.md`, `GEMINI.md`,
-`.github/copilot-instructions.md` and `.cursor/rules/aai.mdc`. Each one only
-points the agent at the canonical guide in `.aai/`. They used to be kept by
-hand, and they drifted: the Copilot file still listed 20 of the 42 skills,
-one of them already renamed.
+`.github/copilot-instructions.md` and `.cursor/rules/aai.mdc`, which
+Grok Build (formerly Cursor) reads. Each one only points the agent at the
+canonical guide in `.aai/`. They used to be kept by hand, and they drifted:
+the Copilot file still listed 20 of the 42 skills, one of them already renamed.
 
 These six files are now generated from one registry, the same way the skill
 mirror trees (`.agents/skills`, `.codex/skills`, `.gemini/skills`) already
