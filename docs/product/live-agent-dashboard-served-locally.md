@@ -108,7 +108,10 @@ yet.
 
 **Cancel run** (**Zrušit běh**) and **Hand over** (**Předat jinam**) end a
 running or parked ship with a reason. The agent's process group receives
-SIGTERM and, after a short grace, SIGKILL. A late result from that agent never
+SIGTERM and, after a short grace, SIGKILL; on Windows, which has neither, the
+agent's whole process tree is force-ended at once (`taskkill /T /F`). Until the
+ended agent has exited, a new start or resume in that checkout is refused
+(409, **Předchozí agent se v tomto checkoutu ještě ukončuje.**). A late result from that agent never
 overwrites a later run of the same task. A parked question of an ended run
 disappears and can no longer resume it. **Přiřadit** starts the task again.
 A run owned by another live Live server is refused with that server's port

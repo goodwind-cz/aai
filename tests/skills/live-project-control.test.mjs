@@ -973,10 +973,18 @@ else if (prompt.includes('deny-ship')) {
   if (!fs.existsSync('first.done')) {
     fs.writeFileSync('first.done', String(process.pid));
     process.on('SIGTERM', () => setTimeout(() => {
+      fs.writeFileSync('replacement.txt', 'cancelled agent');
       const line = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, session_id: session, result: 'https://github.com/acme/project/pull/77' });
       process.stdout.write(line + '\\n', () => process.exit(0));
     }, 2500));
-  } else fs.writeFileSync('second.pid', String(process.pid));
+  } else {
+    // Records whether the cancelled first agent was still alive when this replacement launched.
+    const first = Number(fs.readFileSync('first.done', 'utf8'));
+    let firstAlive = true;
+    try { process.kill(first, 0); } catch (error) { firstAlive = error.code === 'EPERM'; }
+    fs.writeFileSync('replacement.txt', 'replacement');
+    fs.writeFileSync('second.pid', JSON.stringify({ pid: process.pid, firstAlive }));
+  }
   setInterval(() => {}, 1000);
   setTimeout(() => process.exit(0), 40000);
 } else if (prompt.includes('group-grandchild')) {
@@ -1003,7 +1011,11 @@ else if (prompt.includes('deny-ship')) {
 else if (prompt.includes('.aai/SKILL_SHIP.prompt.md')) done('https://github.com/acme/project/pull/51');
 else done('Příjem úlohy dokončen.');
 `;
-  await put(bin, 'claude', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
+  // Windows discovery runs a Claude npm shim through its node entry, as for Codex.
+  if (process.platform === 'win32') {
+    await put(bin, 'claude.cmd', '@exit /b 127\r\n');
+    await put(bin, 'node_modules/@anthropic-ai/claude-code/cli.js', standIn);
+  } else await put(bin, 'claude', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
 }
 
 test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep merge denied; other turns are unchanged', { timeout: 45_000 }, async t => {
@@ -1246,6 +1258,12 @@ test('TEST-6444: a ride already in the origin STATE is handed to the worktree in
   assert.doesNotMatch(originText, /ref_id: mid-ride/, 'the origin STATE no longer carries the ride');
 });
 
+// A start right after a cancel may meet the cancelled agent still exiting (409); it is accepted once that agent is gone.
+async function startWhenStopped(post, body) {
+  const response = await waitFor(() => post('/project/start', body), res => res.status !== 409, 'the previous agent has stopped');
+  assert.equal(response.status, 202);
+}
+
 const gone = pid => {
   try { process.kill(pid, 0); return false; } catch (error) { return error.code === 'ESRCH'; }
 };
@@ -1333,7 +1351,6 @@ test('TEST-6465: a second Live server refuses to cancel a run another live serve
 });
 
 test('TEST-6466: cancel terminates the agent process group, so a grandchild does not outlive the run', { timeout: 60_000 }, async t => {
-  if (process.platform === 'win32') return;
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1366,11 +1383,23 @@ test('TEST-6463: an aborted job late write cannot land on a re-assigned and rest
   assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
   const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.session, 'live run has a session'), ref);
   const wt = dedicated(f.checkout, ref);
+  const first = Number(await waitFor(() => readFile(join(wt, 'first.done'), 'utf8').catch(() => ''), value => value, 'first run started'));
   assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
   assert.equal((await post('/project/assign', { worktree: tree, ref, agent: 'claude' })).status, 202);
-  assert.equal((await post('/project/start', { worktree: tree, ref, mode: 'ship' })).status, 202);
-  await waitFor(() => readFile(join(wt, 'second.pid'), 'utf8').catch(() => ''), value => value, 'second run started');
+  if (process.platform !== 'win32') {
+    // POSIX: the first agent traps SIGTERM and keeps running 2.5 s, so the checkout is still held.
+    const early = await post('/project/start', { worktree: tree, ref, mode: 'ship' });
+    assert.equal(early.status, 409);
+    assert.equal((await early.json()).error, 'Předchozí agent se v tomto checkoutu ještě ukončuje.');
+    assert.equal(taskIn(await get(), ref).run.state, 'assigned', 'the refused start leaves the row assigned');
+    assert.equal(gone(first), false);
+  }
+  await startWhenStopped(post, { worktree: tree, ref, mode: 'ship' });
+  const second = JSON.parse(await waitFor(() => readFile(join(wt, 'second.pid'), 'utf8').catch(() => ''), value => value, 'second run started'));
+  assert.equal(second.firstAlive, false, 'the replacement launched only after the cancelled agent exited');
+  assert.ok(gone(first));
   await delay(4_000);
+  assert.equal(await readFile(join(wt, 'replacement.txt'), 'utf8'), 'replacement', 'the cancelled agent never wrote over the replacement');
   const after = taskIn(await get(), ref).run;
   assert.notEqual(after.state, 'pull-request', 'the aborted first job must not write over the restarted run');
   assert.equal(after.pr, null);
@@ -1394,6 +1423,11 @@ test('TEST-6464: cancel escalates to SIGKILL when the agent ignores SIGTERM', { 
   const tree = treeId(await waitFor(get, data => taskIn(data, ref)?.run?.session, 'live run has a session'), ref);
   const pid = Number(await waitFor(() => readFile(join(dedicated(f.checkout, ref), 'stubborn.pid'), 'utf8').catch(() => ''), value => value, 'stub pid'));
   assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
+  if (process.platform === 'win32') {
+    // Windows has no catchable SIGTERM: cancel force-ends the agent tree at once, so there is nothing to escalate.
+    await waitFor(() => gone(pid), value => value, 'the agent is force-ended at once on Windows', 5_000);
+    return;
+  }
   await delay(1_000);
   assert.equal(gone(pid), false, 'SIGTERM alone does not end this agent');
   await waitFor(() => gone(pid), value => value, 'the SIGTERM-ignoring agent is killed within the bound', 10_000);
@@ -1432,7 +1466,7 @@ test('TEST-6446: a handed-over run drops its parked decision, refuses an answer,
   const reset = taskIn(await get(), ref).run;
   assert.equal(reset.state, 'assigned');
   for (const column of ['session', 'decision', 'result', 'error', 'pr', 'completed_at', 'owner']) assert.equal(reset[column] ?? null, null, column);
-  assert.equal((await post('/project/start', { worktree: tree, ref, mode: 'ship' })).status, 202);
+  await startWhenStopped(post, { worktree: tree, ref, mode: 'ship' });
   await waitFor(() => turnLog(wt), rows => rows.length === turns + 1, 'second turn starts');
   assert.equal((await post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202);
 });

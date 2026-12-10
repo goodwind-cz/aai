@@ -148,6 +148,7 @@ let servingPort = null;
 export function setServingPort(port) { servingPort = Number.isInteger(port) ? port : null; }
 
 export const FOREIGN_OWNER_ERROR_PREFIX = 'Běh vlastní jiný server Live';
+export const STOPPING_ERROR = 'Předchozí agent se v tomto checkoutu ještě ukončuje.';
 
 function processAlive(pid) {
   if (!pid) return false;
@@ -199,14 +200,19 @@ export function assignDraft(root, ref, agent) {
     WHERE state IN ('assigned', 'cancelled', 'handed-over')`, draft.ref, agent) > 0;
 }
 
-// On POSIX the agent leads its own process group, so a signal reaches whatever it spawned too;
-// Windows has no groups and keeps signalling the direct child.
+// On POSIX the agent leads its own process group, so a signal reaches whatever it spawned too.
+// Windows has neither groups nor a catchable SIGTERM: any signal force-ends the agent's whole
+// process tree (taskkill /T /F, by absolute path because PATH may lack System32).
 const GROUPS = process.platform !== 'win32';
 
 export function signalAgent(child, signal) {
   if (GROUPS && child.pid) {
     try { process.kill(-child.pid, signal); return; }
     catch { /* Not a group leader (or already gone): fall back to the direct child. */ }
+  }
+  if (!GROUPS && child.pid && child.exitCode === null && child.signalCode === null) {
+    const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+    if (spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).status === 0) return;
   }
   child.kill(signal);
 }
@@ -217,8 +223,33 @@ function groupAlive(child) {
   catch (error) { return error.code === 'EPERM'; }
 }
 
+// Agents told to stop, per checkout, until they (and on POSIX their process group) have exited.
+// Keyed on exit rather than on the signal, so it holds where a signal is forceful (Windows) too.
+const stopping = new Map();
+const checkoutKey = root => { try { return realpathSync(root); } catch { return resolve(root); } };
+
+function stoppingIn(root) {
+  return (stopping.get(checkoutKey(root))?.size ?? 0) > 0;
+}
+
+function markStopping(root, child) {
+  const key = checkoutKey(root);
+  const set = stopping.get(key) ?? new Set();
+  stopping.set(key, set);
+  set.add(child);
+  const release = () => { set.delete(child); if (!set.size && stopping.get(key) === set) stopping.delete(key); };
+  const settle = () => {
+    if (!groupAlive(child)) return release();
+    const poll = setInterval(() => { if (!groupAlive(child)) { clearInterval(poll); release(); } }, 100);
+    poll.unref();
+  };
+  if (child.exitCode !== null || child.signalCode !== null) settle();
+  else child.once('exit', settle);
+}
+
 // SIGTERM first; an agent (or anything it left behind) that ignores it is killed once the grace period passes.
-function terminate(child) {
+function terminate(child, root) {
+  if (root) markStopping(root, child);
   signalAgent(child, 'SIGTERM');
   const force = setTimeout(() => {
     if (GROUPS ? groupAlive(child) : child.exitCode === null && child.signalCode === null) signalAgent(child, 'SIGKILL');
@@ -234,14 +265,14 @@ async function consume(children, root, command, args, input, onEvent, timeout, c
   delete env.CODEX_THREAD_ID;
   const child = spawn(command, args, { cwd: root, env, windowsHide: true, detached: GROUPS, stdio: ['pipe', 'pipe', 'ignore'] });
   children.add(child);
-  const interrupt = () => terminate(child);
+  const interrupt = () => terminate(child, root);
   controller?.signal.addEventListener('abort', interrupt, { once: true });
   if (controller?.signal.aborted) interrupt();
   const closed = new Promise(resolve => {
     child.once('error', error => resolve({ error }));
     child.once('close', (code, signal) => resolve({ code, signal }));
   });
-  const cancel = timeout && setTimeout(() => terminate(child), timeout);
+  const cancel = timeout && setTimeout(() => terminate(child, root), timeout);
   const lines = createInterface({ input: child.stdout });
   child.stdin.on('error', () => { /* An early child exit is reported by close. */ });
   child.stdin.end(input);
@@ -254,7 +285,7 @@ async function consume(children, root, command, args, input, onEvent, timeout, c
     clearTimeout(cancel);
     controller?.signal.removeEventListener('abort', interrupt);
     lines.close();
-    if (child.exitCode === null && child.signalCode === null) terminate(child);
+    if (child.exitCode === null && child.signalCode === null) terminate(child, root);
     children.delete(child);
   }
 }
@@ -547,6 +578,8 @@ async function executeWorkflow(root, runId, draft, agent, mode, children, contro
 }
 
 function claim(root, ref, mode, allowed, agent, answerId = null) {
+  // A cancelled agent may still be inside its termination grace: no replacement shares its checkout until it has exited.
+  if (stoppingIn(root)) throw Object.assign(new Error(STOPPING_ERROR), { status: 409 });
   return withRuns(root, true, db => {
     db.exec('BEGIN IMMEDIATE');
     try {

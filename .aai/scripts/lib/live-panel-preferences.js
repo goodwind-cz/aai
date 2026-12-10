@@ -66,6 +66,7 @@
     ['Neplatná žádost o ukončení běhu.', 'Invalid request to end the run.'],
     ['Běh byl zrušen operátorem.', 'The run was cancelled by the operator.'],
     ['Běh byl předán jinam.', 'The run was handed over elsewhere.'],
+    ['Předchozí agent se v tomto checkoutu ještě ukončuje.', 'The previous agent in this checkout is still stopping.'],
   ]);
   const diagnosticPrefixes = new Map([
     ['Nelze přečíst stav PR', 'Could not load PR status'],

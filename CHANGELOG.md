@@ -39,6 +39,8 @@ allowlist, records the commands the host denied and shows up to five of them
 under the error, and prepares a dedicated linked worktree for every ship.
 A task card offers Cancel run and Hand over for a live ship, which end the run
 as cancelled or handed over, and each run keeps a bounded progress record.
+A new start in that checkout is refused until the cancelled agent has exited,
+and on Windows cancel ends the agent's whole process tree.
 Codex ship under workspace-write still cannot write `.git` or reach the
 network, so it does not open a pull request (tracked as
 fu-live-codex-ship-reaches-pr).
