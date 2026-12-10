@@ -5427,3 +5427,11 @@
 {"v":1,"ts":"2026-12-10T15:21:20Z","actor":"ales_holubec.net","event":"check_verdict","ref":"aai-attribution-footer","payload":{"role":"validation","head":"2814cad37b5ec5d4eafb4be4a77dafdb18b30c9a","status":"fail","security_relevant":false}}
 {"v":1,"ts":"2026-12-10T15:21:34Z","actor":"ales_holubec.net","event":"round_reset","ref":"aai-attribution-footer","payload":{"block":"last_validation","from":"fail","forced":false}}
 {"v":1,"ts":"2026-12-10T15:21:34Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"aai-attribution-footer","payload":{"role":"validation","head":"b5437a42698d5eb4b763083f7f09d564df5a4106","seen":"run_at:2026-12-10T15:13:17Z"}}
+{"v":1,"ts":"2026-12-10T16:21:20Z","actor":"ales_holubec.net","event":"check_verdict","ref":"aai-attribution-footer","payload":{"role":"validation","head":"b5437a42698d5eb4b763083f7f09d564df5a4106","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-10T16:21:20Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"aai-attribution-footer","payload":{"role":"code_review","head":"335bd4790d7e979aac06ba5b12a9c76156179865","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-10T16:21:20Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"aai-attribution-footer","payload":{"status":"pass","hash":"b20c8e0dc347e86c7286b7054873d29d002b9862650ecb4149ae375432c2a8cc"}}
+{"v":1,"ts":"2026-12-10T16:34:02Z","actor":"ales_holubec.net","event":"check_verdict","ref":"aai-attribution-footer","payload":{"role":"code_review","head":"335bd4790d7e979aac06ba5b12a9c76156179865","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-10T16:35:38Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"aai-attribution-footer","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-10T16:35:38Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"aai-attribution-footer","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-10T16:35:38Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-aai-attribution-footer","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-10T16:35:38Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-aai-attribution-footer","payload":{"validation":"pass","code_review":"pass"}}

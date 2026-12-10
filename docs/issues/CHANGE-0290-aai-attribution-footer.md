@@ -2,7 +2,7 @@
 id: aai-attribution-footer
 type: change
 number: 290
-status: draft
+status: done
 links:
   spec: null
   pr: []

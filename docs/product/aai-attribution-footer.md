@@ -5,7 +5,7 @@ capability: aai-attribution-footer
 status: current
 delivered_by:
   - aai-attribution-footer
-spec: docs/specs/SPEC-DRAFT-spec-aai-attribution-footer.md
+spec: docs/specs/SPEC-0366-spec-aai-attribution-footer.md
 updated: 2026-12-10
 ---
 
@@ -89,5 +89,5 @@ valid `none` stays in force even when another section of the file has an error.
 ## Links
 
 - Request: docs/issues/CHANGE-0290-aai-attribution-footer.md
-- Spec: docs/specs/SPEC-DRAFT-spec-aai-attribution-footer.md
+- Spec: docs/specs/SPEC-0366-spec-aai-attribution-footer.md
 - Validation evidence: docs/ai/reports/ (validation report for aai-attribution-footer)
