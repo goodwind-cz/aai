@@ -122,6 +122,39 @@ else
   BASE_REF="main"
 fi
 
+# t008_resolve_base <repo> <ref> — the commit TEST-008's live arm compares
+# against: the merge-base of HEAD and <ref>, as a 40-hex sha. With no
+# merge-base (a shallow checkout) it falls back to <ref>'s own commit; with
+# neither it prints nothing and the arm fails closed. Resolved ONCE, below, at
+# suite start (fu-spec-amend-test008-moving-base): linked worktrees share refs,
+# so a symbolic `origin/main` read when TEST-008 runs moves with any fetch in
+# any checkout, and every merge appends to docs/ai/decisions.jsonl.
+t008_resolve_base() {
+  local mb
+  mb="$(git -C "$1" merge-base HEAD "$2" 2>/dev/null || true)"
+  if [[ -z "$mb" ]]; then
+    mb="$(git -C "$1" rev-parse --verify -q "$2^{commit}" 2>/dev/null || true)"
+  fi
+  printf '%s' "$mb"
+}
+T008_BASE_SHA="$(t008_resolve_base "$PROJECT_ROOT" "$BASE_REF")"
+
+# t008_prefix_verdict <base_file> <head_file> — SHORTER by <n> | DIVERGES at
+# byte offset <i> | PREFIX-OK base_lines=<n> appended_bytes=<m>.
+t008_prefix_verdict() {
+  node -e '
+    const fs=require("fs");
+    const base=fs.readFileSync(process.argv[1]);
+    const head=fs.readFileSync(process.argv[2]);
+    if (head.length < base.length) { console.log("SHORTER by "+(base.length-head.length)); process.exit(0); }
+    const prefix=head.subarray(0, base.length);
+    const t008Same=prefix.equals(base);
+    if (!t008Same) { let i=0; while (i<base.length && prefix[i]===base[i]) i+=1; console.log("DIVERGES at byte offset "+i); process.exit(0); }
+    const baseLines=base.toString("utf8").split("\n").filter(l=>l.trim()!=="").length;
+    console.log("PREFIX-OK base_lines="+baseLines+" appended_bytes="+(head.length-base.length));
+  ' "$1" "$2"
+}
+
 cleanup() {
   if [[ -n "${KEEP_TEST_DIR:-}" ]]; then echo "INFO: keeping fixture at $TEST_DIR"; return 0; fi
   if [[ -n "${TEST_DIR:-}" && -d "$TEST_DIR" ]]; then rm -rf "$TEST_DIR"; fi
@@ -830,23 +863,17 @@ test_008_append_only() {
   grep -qF "DIVERGES" <<<"$mutverdict" \
     || log_fail "TEST-008: mutation control failed — a planted in-place rewrite was accepted as a pure append ($mutverdict)"
 
-  # The LIVE ledger, against the base commit: this scope's own backfill must be
-  # appended lines and nothing else.
-  if git -C "$PROJECT_ROOT" show "$BASE_REF:docs/ai/decisions.jsonl" > "$TEST_DIR/t008-base.jsonl" 2>/dev/null; then
+  # The LIVE ledger, against the branch's base: the merge-base of HEAD and
+  # $BASE_REF, resolved once at suite start (T008_BASE_SHA). Comparing against
+  # the moving tip made a sweep red whenever main moved or the branch was
+  # behind it (fu-spec-amend-test008-moving-base).
+  if [[ -n "$T008_BASE_SHA" ]] \
+    && git -C "$PROJECT_ROOT" show "$T008_BASE_SHA:docs/ai/decisions.jsonl" > "$TEST_DIR/t008-base.jsonl" 2>/dev/null; then
     local live_verdict
-    live_verdict="$(node -e '
-      const fs=require("fs");
-      const base=fs.readFileSync(process.argv[1]);
-      const head=fs.readFileSync(process.argv[2]);
-      if (head.length < base.length) { console.log("SHORTER by "+(base.length-head.length)); process.exit(0); }
-      const prefix=head.subarray(0, base.length);
-      if (!prefix.equals(base)) { let i=0; while (i<base.length && prefix[i]===base[i]) i+=1; console.log("DIVERGES at byte offset "+i); process.exit(0); }
-      const baseLines=base.toString("utf8").split("\n").filter(l=>l.trim()!=="").length;
-      console.log("PREFIX-OK base_lines="+baseLines+" appended_bytes="+(head.length-base.length));
-    ' "$TEST_DIR/t008-base.jsonl" "$LIVE_LEDGER")"
+    live_verdict="$(t008_prefix_verdict "$TEST_DIR/t008-base.jsonl" "$LIVE_LEDGER")"
     grep -qF "PREFIX-OK" <<<"$live_verdict" \
-      || log_fail "TEST-008: the live ledger is not a pure append over $BASE_REF — $live_verdict"
-    log_info "TEST-008: live ledger vs $BASE_REF — $live_verdict"
+      || log_fail "TEST-008: the live ledger is not a pure append over $T008_BASE_SHA (merge-base with $BASE_REF) — $live_verdict"
+    log_info "TEST-008: live ledger vs $T008_BASE_SHA (merge-base with $BASE_REF) — $live_verdict"
   else
     # R2-1 (validation round 2): a missing base ref used to soft-skip this
     # arm (log_info, ok left unset) — the live ledger's append-only claim
@@ -855,13 +882,99 @@ test_008_append_only() {
     # version of this branch. FAILS CLOSED: the live-append-only claim cannot
     # be demonstrated without the base ref, so it is refused and named rather
     # than silently skipped.
-    log_info "TEST-008: base ref $BASE_REF has no docs/ai/decisions.jsonl — the live append-only arm cannot be verified here; FAILING CLOSED (this is a missing ref, NOT a detected rewrite)"
+    log_info "TEST-008: base ref $BASE_REF (resolved: '${T008_BASE_SHA:-unresolvable}') has no docs/ai/decisions.jsonl — the live append-only arm cannot be verified here; FAILING CLOSED (this is a missing ref, NOT a detected rewrite)"
     ok=0
   fi
 
   [[ $ok -eq 1 ]] \
     && log_pass "TEST-008 both write paths append only; the pre-change bytes survive byte-exact and a planted rewrite is rejected" \
     || log_fail "TEST-008 the live append-only arm is UNCOVERED (base ref unresolvable) — see the INFO line above"
+}
+
+# --- TEST-6533 / TEST-6534 (spec-tripwire-rc-and-test008-base) -----------------
+# fu-spec-amend-test008-moving-base: TEST-008's live arm used to read the base
+# ledger from the SYMBOLIC `origin/main` at the moment it ran. Linked worktrees
+# share refs, so a fetch anywhere moved the base mid-sweep, and every merge
+# appends to docs/ai/decisions.jsonl — a branch cut before the merge then read
+# SHORTER. The append-only claim is about the branch's own base: the merge-base,
+# resolved ONCE at suite start (T008_BASE_SHA). These two arms drive the two
+# helpers the live arm uses, in a scratch repository.
+
+# t8_scratch_repo <dir> — base commit with a two-line ledger on `main`, then a
+# `topic` branch checked out. Echoes nothing; fails on any git error.
+t8_scratch_repo() {
+  local r="$1"
+  [[ -n "$r" && "$r" == /* ]] || return 1
+  mkdir -p "$r" || return 1
+  (
+    cd "$r" &&
+    git init -q -b main &&
+    git config user.email 'spec-amend-test@example.com' &&
+    git config user.name 'spec-amend-test' &&
+    printf '{"n":1,"v":"alpha"}\n{"n":2,"v":"beta"}\n' > ledger.jsonl &&
+    git add ledger.jsonl &&
+    git commit -q -m base &&
+    git checkout -q -b topic
+  )
+}
+
+test_6533_t008_base_is_fixed_at_suite_start() {
+  log_info "Test: TEST-008's base is the fork point resolved once, so main moving afterwards cannot change the verdict (TEST-6533)..."
+  local r="$TEST_DIR/t6533" fork resolved v_resolved v_moved
+  t8_scratch_repo "$r" || log_fail "TEST-6533: scratch repository setup failed"
+  fork="$(git -C "$r" rev-parse HEAD)"
+  printf '{"n":3,"v":"branch"}\n' >> "$r/ledger.jsonl"
+  git -C "$r" commit -q -am branch-append || log_fail "TEST-6533: branch commit failed"
+
+  # Resolved at "suite start", BEFORE main moves.
+  resolved="$(t008_resolve_base "$r" main)"
+  [[ "$resolved" =~ ^[0-9a-f]{40}$ ]] || log_fail "TEST-6533: t008_resolve_base must print a 40-hex commit, got '$resolved'"
+  [[ "$resolved" == "$fork" ]] || log_fail "TEST-6533: the resolved base must be the fork point $fork, got $resolved"
+
+  # main moves: another ride merges and appends its own ledger line.
+  ( cd "$r" && git checkout -q main && printf '{"n":3,"v":"other-ride"}\n' >> ledger.jsonl && git commit -q -am main-moves && git checkout -q topic ) \
+    || log_fail "TEST-6533: moving main failed"
+  # A branch that is now BEHIND main still resolves to its fork point, never
+  # to the tip (the same false red fired without any mid-run move).
+  [[ "$(t008_resolve_base "$r" main)" == "$fork" ]] \
+    || log_fail "TEST-6533: with main ahead of the branch the base must still be the fork point $fork, got $(t008_resolve_base "$r" main)"
+
+  git -C "$r" show "$resolved:ledger.jsonl" > "$TEST_DIR/t6533-base.jsonl"
+  v_resolved="$(t008_prefix_verdict "$TEST_DIR/t6533-base.jsonl" "$r/ledger.jsonl")"
+  grep -qF "PREFIX-OK" <<<"$v_resolved" \
+    || log_fail "TEST-6533: against the resolved base the branch ledger must be a pure append — $v_resolved"
+
+  # Control: the moved tip is what the old code compared against, and it is red.
+  git -C "$r" show "main:ledger.jsonl" > "$TEST_DIR/t6533-moved.jsonl"
+  v_moved="$(t008_prefix_verdict "$TEST_DIR/t6533-moved.jsonl" "$r/ledger.jsonl")"
+  [[ "$v_moved" == SHORTER* || "$v_moved" == DIVERGES* ]] \
+    || log_fail "TEST-6533 control: the moved tip must NOT read as a clean base (else the move was not real) — $v_moved"
+
+  log_pass "TEST-6533 the TEST-008 base is the fork point fixed at suite start; a later move of main leaves the verdict PREFIX-OK"
+}
+
+test_6534_t008_still_catches_a_rewrite() {
+  log_info "Test: against the fixed base, a rewrite of a base ledger line still reads DIVERGES, and TEST-008 uses the shared helpers (TEST-6534)..."
+  local r="$TEST_DIR/t6534" resolved v body
+  t8_scratch_repo "$r" || log_fail "TEST-6534: scratch repository setup failed"
+  # The branch rewrites one byte of a line that exists at the base, then appends.
+  printf '{"n":1,"v":"alphA"}\n{"n":2,"v":"beta"}\n{"n":3,"v":"branch"}\n' > "$r/ledger.jsonl"
+  git -C "$r" commit -q -am branch-rewrite || log_fail "TEST-6534: branch commit failed"
+
+  resolved="$(t008_resolve_base "$r" main)"
+  [[ "$resolved" =~ ^[0-9a-f]{40}$ ]] || log_fail "TEST-6534: t008_resolve_base must print a 40-hex commit, got '$resolved'"
+  git -C "$r" show "$resolved:ledger.jsonl" > "$TEST_DIR/t6534-base.jsonl"
+  v="$(t008_prefix_verdict "$TEST_DIR/t6534-base.jsonl" "$r/ledger.jsonl")"
+  [[ "$v" == DIVERGES* ]] || log_fail "TEST-6534: a rewritten base line must read DIVERGES, got '$v'"
+
+  # The live arm must judge the live ledger through the same two pieces.
+  body="$(declare -f test_008_append_only)"
+  grep -qF 'T008_BASE_SHA' <<<"$body" \
+    || log_fail "TEST-6534: TEST-008's live arm does not read the base resolved at suite start (T008_BASE_SHA)"
+  grep -qF 't008_prefix_verdict' <<<"$body" \
+    || log_fail "TEST-6534: TEST-008's live arm does not judge through t008_prefix_verdict"
+
+  log_pass "TEST-6534 a rewrite of a base ledger line still reads DIVERGES against the fixed base, and TEST-008 uses the shared helpers"
 }
 
 # --- TEST-009 (Spec-AC-07) — post-backfill live state + SEAM-4 ---------------
@@ -5774,6 +5887,8 @@ main() {
   test_006_seam1_survives_the_rename
   test_007_both_strict_arms
   test_008_append_only
+  test_6533_t008_base_is_fixed_at_suite_start
+  test_6534_t008_still_catches_a_rewrite
   test_009_live_backfill_and_whole_ledger_readers
   test_010_spec0132_canon_guard
   test_013_refusal_names_a_reachable_fixed_point

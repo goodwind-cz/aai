@@ -181,6 +181,11 @@ fi
 # detached checkout it writes the ignored tests/skills/results/detached-runs.jsonl
 # instead), so turning dirt into an exit code here would make the most common
 # invocation permanently red. The framework tripwire is the one that fails a run.
+# Because this report does not change the exit code, it says WARNING, never
+# FAIL: an `AAI-TRIPWIRE FAIL` line always means a non-zero run. The one
+# exception is the opt-in AAI_SHIPPING_WRITE_FATAL=1 path for an ad-hoc
+# command, which exits 12 and so says FAIL (spec-tripwire-rc-and-test008-base,
+# fu-tripwire-fail-with-rc0: a sweep printed FAIL at exit 0).
 AAI_TW_ARMED=0
 AAI_TW_WHY=''
 AAI_TW_BEFORE=''
@@ -1129,6 +1134,12 @@ if [ "$AAI_TW_ARMED" -eq 1 ]; then
   AAI_TW_STATE=$(aai_tripwire_state "$AAI_TW_BEFORE" "$AAI_TW_AFTER")
   case "$AAI_TW_STATE" in
     dirty)
+      # The verb follows the exit code: FAIL only where this report makes the
+      # run non-zero (the opt-in ad-hoc teeth below), WARNING everywhere else.
+      AAI_TW_VERB='WARNING'
+      if [ "$AAI_INVOCATION_KIND" = 'ad-hoc' ] && [ "${AAI_SHIPPING_WRITE_FATAL:-0}" = "1" ]; then
+        AAI_TW_VERB='FAIL'
+      fi
       if [ "$AAI_INVOCATION_KIND" = 'ad-hoc' ]; then
         # D3: the trailing remediation line names the REAL remedy for an
         # ad-hoc invocation (a disposable checkout is not made for this kind,
@@ -1136,7 +1147,8 @@ if [ "$AAI_TW_ARMED" -eq 1 ]; then
         # sends the reader looking for a fixture that does not exist here.
         aai_tripwire_report "$AAI_TW_BEFORE" "$AAI_TW_AFTER" \
           "the wrapped command [$AAI_CMD_DESC]" "AAI-TRIPWIRE" \
-          "This command's working tree was the shipping repository, not a disposable checkout. Set AAI_SHIPPING_WRITE_FATAL=1 to fail this exit code the next time an ad-hoc command writes to it." >&2
+          "This command's working tree was the shipping repository, not a disposable checkout. Set AAI_SHIPPING_WRITE_FATAL=1 to fail this exit code the next time an ad-hoc command writes to it." \
+          "$AAI_TW_VERB" >&2
         # Spec-AC-01/D1: exactly one line naming the shipping repository path
         # as this command's working tree, printed only here - a clean ad-hoc
         # run (Spec-AC-02) and a suite/framework run (D3) never print it.
@@ -1151,7 +1163,7 @@ if [ "$AAI_TW_ARMED" -eq 1 ]; then
         fi
       else
         aai_tripwire_report "$AAI_TW_BEFORE" "$AAI_TW_AFTER" \
-          "the wrapped command [$AAI_CMD_DESC]" "AAI-TRIPWIRE" >&2
+          "the wrapped command [$AAI_CMD_DESC]" "AAI-TRIPWIRE" "" "$AAI_TW_VERB" >&2
       fi
       ;;
     unavailable)

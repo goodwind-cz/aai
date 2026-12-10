@@ -480,8 +480,12 @@ test_007_wrapper_reports_the_same_violation() {
   rc=0
   out="$(bash "$d/.aai/scripts/aai-run-tests.sh" bash "$d/dirty.sh" 0 2>&1)" || rc=$?
   [[ "$rc" -eq 0 ]] || { log_info "TEST-007(b): exit=$rc (want the command's own 0 — the wrapper contract is report-only)"; ok=0; }
-  grep -qF 'AAI-TRIPWIRE FAIL: the wrapped command' <<<"$out" \
-    || { log_info "TEST-007(b): the wrapper did not report the violation: $out"; ok=0; }
+  # fu-tripwire-fail-with-rc0: this path is report-only, so it must not say
+  # FAIL — a FAIL line next to exit 0 made a green sweep read as red.
+  grep -qF 'AAI-TRIPWIRE WARNING: the wrapped command' <<<"$out" \
+    || { log_info "TEST-007(b): the wrapper did not report the violation as a WARNING: $out"; ok=0; }
+  grep -qF 'AAI-TRIPWIRE FAIL' <<<"$out" \
+    && { log_info "TEST-007(b): a report-only run at exit 0 printed a FAIL line: $out"; ok=0; }
   grep -qF 'AAI-TRIPWIRE   now:  M tracked.txt' <<<"$out" \
     || { log_info "TEST-007(b): the wrapper report does not name the changed path: $out"; ok=0; }
 
@@ -489,8 +493,10 @@ test_007_wrapper_reports_the_same_violation() {
   rc=0
   out="$(bash "$d/.aai/scripts/aai-run-tests.sh" bash "$d/dirty.sh" 7 2>&1)" || rc=$?
   [[ "$rc" -eq 7 ]] || { log_info "TEST-007(c): exit=$rc (want the command's own 7)"; ok=0; }
-  grep -qF 'AAI-TRIPWIRE FAIL: the wrapped command' <<<"$out" \
-    || { log_info "TEST-007(c): the wrapper did not report the violation: $out"; ok=0; }
+  grep -qF 'AAI-TRIPWIRE WARNING: the wrapped command' <<<"$out" \
+    || { log_info "TEST-007(c): the wrapper did not report the violation as a WARNING: $out"; ok=0; }
+  grep -qF 'AAI-TRIPWIRE FAIL' <<<"$out" \
+    && { log_info "TEST-007(c): the tripwire did not set this exit code, so it must not claim a FAIL: $out"; ok=0; }
 
   # (d) library missing: the wrapper says it is unarmed instead of staying
   # silent, and still runs the command with its own exit code.
@@ -1268,6 +1274,96 @@ test_019_full_run_leaves_no_temp_directory_behind() {
   log_pass "TEST-437 every one of the $held directories the registry names (including one made through a command substitution) is gone after drain_workdirs, the function the EXIT trap runs"
 }
 
+# ---------------------------------------------------------------------------
+# TEST-6530 (spec-tripwire-rc-and-test008-base Spec-AC-01) — the measured case
+# behind fu-tripwire-fail-with-rc0. The real framework under the real wrapper
+# dirties nothing but its OWN end-of-run append to a TRACKED
+# docs/ai/tests/test-runs.jsonl (SPEC-0137 fact 3). The wrapper is report-only
+# there (SPEC-0137 D2), so it exits 0 — and before this scope it still printed
+# `AAI-TRIPWIRE FAIL:`, a marker that elsewhere means exit 1. It must say
+# WARNING, name the ledger, and print no FAIL line. aai-run-tests.ps1 has no
+# tripwire of its own (it delegates here), pinned so a future PowerShell-side
+# report has to choose its marker deliberately.
+# ---------------------------------------------------------------------------
+test_6530_framework_ledger_append_is_a_warning_not_a_fail() {
+  local d out rc=0 ok=1 ps1_count
+  d="$(new_fixture)" || return
+  build_framework_repo "$d"
+  cp "$WRAPPER" "$d/.aai/scripts/aai-run-tests.sh"
+  # Track the run ledger exactly as the real repository does.
+  printf 'tests/skills/results/\n' > "$d/.gitignore"
+  : > "$d/docs/ai/tests/test-runs.jsonl"
+  write_fixture_suite "$d" t-clean6530 'echo "clean fixture: writes nothing"; exit 0'
+  commit_fixture_repo "$d" || { log_fail "TEST-6530 fixture repo init failed"; return; }
+
+  out="$(cd "$d" && AAI_FRICTION_CAPTURE=0 bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-6530: exit=$rc (want 0 — a clean suite and a report-only wrapper): $out"; ok=0; }
+  if [[ -z "$(git -C "$d" status --porcelain=v1 -- docs/ai/tests/test-runs.jsonl 2>/dev/null)" ]]; then
+    log_info "TEST-6530: the framework did not dirty the tracked run ledger, so this arm proves nothing: $out"; ok=0
+  fi
+  grep -qF 'AAI-TRIPWIRE WARNING: the wrapped command' <<<"$out" \
+    || { log_info "TEST-6530: the report-only block is not a WARNING: $out"; ok=0; }
+  grep -qF 'docs/ai/tests/test-runs.jsonl' <<<"$out" \
+    || { log_info "TEST-6530: the report does not name the run ledger: $out"; ok=0; }
+  grep -qF 'AAI-TRIPWIRE FAIL' <<<"$out" \
+    && { log_info "TEST-6530: a run that exits 0 printed an AAI-TRIPWIRE FAIL line: $out"; ok=0; }
+
+  ps1_count="$(/usr/bin/grep -c 'AAI-TRIPWIRE' "$PROJECT_ROOT/.aai/scripts/aai-run-tests.ps1" 2>/dev/null || true)"
+  [[ "$ps1_count" == 0 ]] \
+    || { log_info "TEST-6530: aai-run-tests.ps1 carries $ps1_count AAI-TRIPWIRE occurrence(s) — a PowerShell-side tripwire must pick its marker under the same FAIL-means-non-zero rule"; ok=0; }
+
+  [[ $ok -eq 1 ]] && log_pass "TEST-6530 the framework's own run-ledger append under the wrapper is a WARNING at exit 0, never a FAIL" \
+    || log_fail "TEST-6530 framework ledger append is a warning, not a fail"
+}
+
+# ---------------------------------------------------------------------------
+# TEST-6531 (spec-tripwire-rc-and-test008-base Spec-AC-02) — the ONE wrapper
+# path the tripwire makes non-zero is an ad-hoc command under
+# AAI_SHIPPING_WRITE_FATAL=1 (SPEC-0159 D5, exit 12). That path, and only that
+# path, says FAIL. With the flag unset the same command is a WARNING at exit 0.
+# ---------------------------------------------------------------------------
+test_6531_adhoc_fatal_is_the_only_wrapper_fail() {
+  local d out rc=0 ok=1 n
+  d="$(new_fixture)" || return
+  mkdir -p "$d/.aai/scripts/lib"
+  cp "$WRAPPER" "$d/.aai/scripts/aai-run-tests.sh"
+  cp "$TRIPWIRE_LIB" "$d/.aai/scripts/lib/repo-tripwire.sh"
+  printf 'baseline\n' > "$d/tracked.txt"
+  commit_fixture_repo "$d" || { log_fail "TEST-6531 fixture repo init failed"; return; }
+
+  # (a) flag set: exit 12 and exactly one FAIL line.
+  out="$(cd "$d" && AAI_SHIPPING_WRITE_FATAL=1 AAI_FRICTION_CAPTURE=0 bash .aai/scripts/aai-run-tests.sh sh -c 'printf x > stray-6531a.txt; exit 0' 2>&1)" || rc=$?
+  [[ "$rc" -eq 12 ]] || { log_info "TEST-6531(a): exit=$rc (want 12): $out"; ok=0; }
+  n="$(/usr/bin/grep -c '^AAI-TRIPWIRE FAIL: the wrapped command' <<<"$out" || true)"
+  [[ "$n" == 1 ]] || { log_info "TEST-6531(a): want exactly one FAIL line on the exit-12 path, got $n: $out"; ok=0; }
+  grep -qF 'AAI-TRIPWIRE WARNING' <<<"$out" \
+    && { log_info "TEST-6531(a): the exit-12 path printed a WARNING: $out"; ok=0; }
+
+  # (b) flag unset: exit 0, WARNING, no FAIL.
+  rc=0
+  out="$(cd "$d" && env -u AAI_SHIPPING_WRITE_FATAL AAI_FRICTION_CAPTURE=0 bash .aai/scripts/aai-run-tests.sh sh -c 'printf x > stray-6531b.txt; exit 0' 2>&1)" || rc=$?
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-6531(b): exit=$rc (want 0): $out"; ok=0; }
+  grep -qF 'AAI-TRIPWIRE WARNING: the wrapped command' <<<"$out" \
+    || { log_info "TEST-6531(b): the report-only ad-hoc block is not a WARNING: $out"; ok=0; }
+  grep -qF 'AAI-TRIPWIRE FAIL' <<<"$out" \
+    && { log_info "TEST-6531(b): a report-only ad-hoc run at exit 0 printed a FAIL line: $out"; ok=0; }
+
+  [[ $ok -eq 1 ]] && log_pass "TEST-6531 the wrapper says FAIL only on its exit-12 path, and WARNING at exit 0" \
+    || log_fail "TEST-6531 ad-hoc fatal is the only wrapper fail"
+}
+
+# ---------------------------------------------------------------------------
+# TEST-6535 (spec-tripwire-rc-and-test008-base Spec-AC-06) — the consumer-
+# visible change is recorded once. Accepts the rolled `[vYYYY.MM.DD]` form so a
+# release cut does not turn this row red.
+# ---------------------------------------------------------------------------
+test_6535_changelog_entry() {
+  local n
+  n="$(/usr/bin/grep -cE '^## (\[unreleased\]|\[v?[0-9]{4}\.[0-9]{2}\.[0-9]{2}\]) — fix: a tripwire FAIL line from the test wrapper now always means a non-zero exit$' "$PROJECT_ROOT/CHANGELOG.md" || true)"
+  [[ "$n" == 1 ]] && log_pass "TEST-6535 CHANGELOG records the wrapper tripwire marker fix exactly once" \
+    || log_fail "TEST-6535 want exactly one CHANGELOG heading for the wrapper tripwire marker fix, got $n"
+}
+
 main() {
   echo "=== Test: $TEST_NAME (spec-suites-must-not-touch-the-shipping-repo) ==="
   check_deps
@@ -1336,6 +1432,9 @@ exit 7'
   test_017_tripwire_lost_kind_still_dumps_the_log_tail
   test_018_tripwire_allowed_accounts_for_pre_dirty_and_degrade_is_on_the_suite_line
   test_019_full_run_leaves_no_temp_directory_behind
+  test_6530_framework_ledger_append_is_a_warning_not_a_fail
+  test_6531_adhoc_fatal_is_the_only_wrapper_fail
+  test_6535_changelog_entry
   echo ""
   if [[ $FAILED -eq 0 ]]; then
     echo "All tests passed!"

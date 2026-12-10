@@ -12,7 +12,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-tripwire-rc-and-test008-base | specs | implementing | 6 planned | docs/specs/SPEC-DRAFT-tripwire-rc-and-test008-base.md |
+| spec-tripwire-rc-and-test008-base | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-tripwire-rc-and-test008-base.md |
 
 ## Canonical layer (0)
 
