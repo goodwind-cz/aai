@@ -173,10 +173,12 @@ function isIndexMdRegenOnlySafe(before, after) {
 //
 // Node's execFileSync buffer defaults to 1 MiB and the append-only ledgers
 // outgrew it (EVENTS.jsonl passed 1 MiB on 2026-12-10), so every read sets
-// GIT_READ_MAX_BUFFER. A failure with no numeric exit status (ENOBUFS past
-// the buffer, ENOENT, a signal) means git never answered: it is rethrown as a
-// read failure, never classified as "path absent" (which would read the
-// record side as an empty ledger, and any rewrite as an append).
+// GIT_READ_MAX_BUFFER. A failure that is not a plain git exit -- an
+// error code (ENOBUFS past the buffer, ENOENT, ETIMEDOUT) or no numeric exit
+// status -- is rethrown as a read failure, never classified as "path absent"
+// (which would read the record side as an empty ledger, and any rewrite as an
+// append). The code check matters: when git exits before Node kills it on
+// overflow, the error carries code ENOBUFS AND status 0.
 const GIT_READ_MAX_BUFFER = 1 << 28;
 
 function readGitBlob(repoRoot, ref, path, maxBuffer = GIT_READ_MAX_BUFFER) {
@@ -185,7 +187,7 @@ function readGitBlob(repoRoot, ref, path, maxBuffer = GIT_READ_MAX_BUFFER) {
       cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer,
     });
   } catch (err) {
-    if (typeof err?.status !== 'number') throw err; // pr-sweep: no exit status, a read failure
+    if (err?.code || typeof err?.status !== 'number') throw err; // pr-sweep: not a git exit, a read failure
     // git show exits non-zero both for "path missing at this ref" (fine,
     // treat as empty) and for a genuine failure (bad ref, not a repo --
     // must NOT be swallowed the same way). Distinguish the only way

@@ -840,8 +840,10 @@ export function validatePolicy(policy, decisionsText) {
 // resolved (P3, P6).
 // Node's execFileSync buffer defaults to 1 MiB and docs/ai/decisions.jsonl
 // outgrew it, so every git read here sets GIT_READ_MAX_BUFFER. A failure
-// with no numeric exit status (ENOBUFS past the buffer, ENOENT, a signal) is
-// a read failure and is rethrown; it never reads as "path absent". A full
+// that is not a plain git exit -- an error code (ENOBUFS past the buffer,
+// ENOENT, ETIMEDOUT; an overflow whose git already exited carries code
+// ENOBUFS with status 0) or no numeric exit status -- is a read failure and
+// is rethrown; it never reads as "path absent". A full
 // 40-hex oid that is not in the object store makes git report the PATH
 // missing, so the commit is checked separately before null is returned.
 // `opts.maxBuffer` exists for tests only; production callers omit it.
@@ -859,7 +861,7 @@ export function readAtBase(root, oid, relPath, { maxBuffer = GIT_READ_MAX_BUFFER
       cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer,
     });
   } catch (err) {
-    if (typeof err?.status !== 'number') throw err; // merge-policy: no exit status, a read failure
+    if (err?.code || typeof err?.status !== 'number') throw err; // merge-policy: not a git exit, a read failure
     const stderr = String((err && err.stderr) || '');
     if (/invalid object name|bad object|unknown revision|bad revision/i.test(stderr)) throw baseUnavailable();
     try {

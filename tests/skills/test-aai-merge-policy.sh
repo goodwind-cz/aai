@@ -5434,14 +5434,20 @@ mbx_ledger() {
   ' "$1" "$2" "${3:-}"
 }
 
-# mbx_safe <repo> <before> <after> [maxBuffer] — print isStaleHeadSafeDelta.
+# mbx_safe <repo> <before> <after> [maxBuffer] [repeat] — print
+# isStaleHeadSafeDelta; with [repeat] > 1 print "true" if ANY call returned
+# true. A forced overflow races: git may exit before Node kills it, and the
+# error then carries code ENOBUFS with status 0. Repeating the call makes
+# that shape show up in one run instead of one run in ten.
 mbx_safe() {
   node --input-type=module -e '
-    const [mod, repo, before, after, mb] = process.argv.slice(1);
+    const [mod, repo, before, after, mb, rep] = process.argv.slice(1);
     const { isStaleHeadSafeDelta } = await import(mod);
     const opts = mb ? { maxBuffer: Number(mb) } : undefined;
-    console.log(String(isStaleHeadSafeDelta(repo, before, after, opts)));
-  ' "file://$PROJECT_ROOT/.aai/scripts/lib/pr-sweep.mjs" "$1" "$2" "$3" "${4:-}" 2>&1
+    let any = false;
+    for (let i = 0; i < Number(rep || 1); i++) any = isStaleHeadSafeDelta(repo, before, after, opts) || any;
+    console.log(String(any));
+  ' "file://$PROJECT_ROOT/.aai/scripts/lib/pr-sweep.mjs" "$1" "$2" "$3" "${4:-}" "${5:-1}" 2>&1
 }
 
 test_6580_stale_head_reads_ledger_over_1mib() {
@@ -5476,14 +5482,14 @@ test_6580_stale_head_reads_ledger_over_1mib() {
   mbx_ledger "$repo2/docs/ai/EVENTS.jsonl" 1024 c
   commit_all "$repo2" "rewrite small"
   local s2; s2="$(head_sha "$repo2")"
-  out="$(mbx_safe "$repo2" "$r2" "$s2" 2048)"
+  out="$(mbx_safe "$repo2" "$r2" "$s2" 2048 60)"
   [[ "$out" == "false" ]] || { log_fail "TEST-6580(c): a record-side read over the buffer reads as an absent ledger: $out"; ok=0; }
   # (d) both sides overflow a forced buffer on a pure append: still deny.
   mbx_ledger "$repo2/docs/ai/EVENTS.jsonl" 1024 c
   printf '{"event":"appended"}\n' >> "$repo2/docs/ai/EVENTS.jsonl"
   commit_all "$repo2" "append small"
   local a2; a2="$(head_sha "$repo2")"
-  out="$(mbx_safe "$repo2" "$s2" "$a2" 512)"
+  out="$(mbx_safe "$repo2" "$s2" "$a2" 512 60)"
   [[ "$out" == "false" ]] || { log_fail "TEST-6580(d): an append read over a forced buffer is safe: $out"; ok=0; }
 
   [[ $ok -eq 1 ]] && log_pass "TEST-6580: the stale-head check reads ledgers over 1 MiB and fails closed on a failed read"
@@ -5505,8 +5511,13 @@ test_6581_read_at_base_reads_ledger_over_1mib() {
     const r = [];
     const t = readAtBase(repo, base, "docs/ai/decisions.jsonl");
     r.push("big=" + (t === null ? "null" : t.length));
-    try { const s = readAtBase(repo, base, "docs/ai/small.jsonl", { maxBuffer: 1024 }); r.push("forced=" + (s === null ? "null" : s.length)); }
-    catch { r.push("forced=threw"); }
+    // 60 forced overflows: every one must throw (an ENOBUFS whose git
+    // already exited carries status 0 and must still throw).
+    let notThrown = 0;
+    for (let i = 0; i < 60; i++) {
+      try { readAtBase(repo, base, "docs/ai/small.jsonl", { maxBuffer: 1024 }); notThrown++; } catch {}
+    }
+    r.push("forced=" + (notThrown === 0 ? "threw" : notThrown + "/60-returned"));
     r.push("absent=" + String(readAtBase(repo, base, "docs/ai/none.jsonl")));
     try { readAtBase(repo, "0123456789012345678901234567890123456789", "docs/ai/decisions.jsonl"); r.push("bad=returned"); }
     catch (e) { r.push("bad=" + e.code); }
@@ -5521,8 +5532,10 @@ test_6582_wiring_and_changelog() {
   log_info "TEST-6582: the merge-policy suite row names lib/pr-sweep.mjs, each gate git read sets maxBuffer, one changelog heading"
   local ok=1 n
   local map="$PROJECT_ROOT/tests/skills/suite-map.yaml"
-  awk '/^  aai-merge-policy:/{f=1;next} /^  [a-z]/{f=0} f' "$map" | grep -qxF '      - .aai/scripts/lib/pr-sweep.mjs' \
-    || { log_fail "TEST-6582: suite-map row aai-merge-policy does not list .aai/scripts/lib/pr-sweep.mjs"; ok=0; }
+  local row
+  row="$(awk '/^  aai-merge-policy:/{f=1;next} /^  [a-z]/{f=0} f' "$map")"
+  assert_payload_has_line "$row" '      - .aai/scripts/lib/pr-sweep.mjs' \
+    "TEST-6582: suite-map row aai-merge-policy does not list .aai/scripts/lib/pr-sweep.mjs" || ok=0
   n="$(node -e '
     const fs = require("fs");
     const [sweep, mp] = process.argv.slice(1);
@@ -5533,7 +5546,7 @@ test_6582_wiring_and_changelog() {
     console.log(want.length + " " + bad.length);
   ' "$PROJECT_ROOT/.aai/scripts/lib/pr-sweep.mjs" "$MP")"
   [[ "$n" == "4 0" ]] || { log_fail "TEST-6582: git show/diff reads with maxBuffer (total unbuffered): $n, want '4 0'"; ok=0; }
-  n="$(grep -cE '^## (\[unreleased\]|\[v?[0-9]{4}\.[0-9]{2}\.[0-9]{2}\]) — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record$' "$PROJECT_ROOT/CHANGELOG.md" || true)"
+  n="$(grep -cE '^## (\[unreleased\]|\[v?[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?\]) — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record$' "$PROJECT_ROOT/CHANGELOG.md" || true)"
   [[ "$n" == "1" ]] || { log_fail "TEST-6582: changelog heading count $n, want 1"; ok=0; }
   [[ $ok -eq 1 ]] && log_pass "TEST-6582: suite wiring, read buffers and the changelog heading are in place"
 }
