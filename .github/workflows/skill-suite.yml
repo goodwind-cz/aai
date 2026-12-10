@@ -335,7 +335,9 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.select.outputs.selected_shard_ids) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 26: the aai-attribution fallback weight (512 s) raised the worst modelled
+    # shard to w2=1254 s; TEST-4039 requires w2 + 300 s within this bound.
+    timeout-minutes: 26
     env:
       AAI_TEST_PARALLEL: '4'
     steps:

@@ -10,6 +10,7 @@ import { claimExclusive } from './lib/runtime-file.mjs';
 import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId } from './lib/platform-adapter.mjs';
 import { extractHost, githubApiHost } from './pr-platform.mjs';
 import { git, documentIdentity, intakePath, COMPANIONS, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
+import { resolveAttribution } from './lib/attribution.mjs';
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const fields = 'number,state,headRefOid,headRefName,baseRefName,url,headRepository,body,isCrossRepository';
 function json(result, label) {
@@ -129,6 +130,9 @@ function main() {
     if (process.env[key]) throw new Error(`unset ${key} before submitting from the repository root`);
   }
   const cwd = process.cwd(), rel = args[1];
+  // The AAI attribution of the project (spec-aai-attribution-footer D6).
+  const attr = resolveAttribution({ root: cwd });
+  for (const n of attr.notes) console.error(`NOTE ${n}`);
   const identity = intakePath(rel, true);
   const branch = `codex/intake/${identity.id}`;
   let content;
@@ -251,7 +255,7 @@ function main() {
       if (unexpected.length) throw new Error(`isolated checkout has unexpected changes: ${unexpected.join(', ')}`);
       git(wt, ['add', '--', numbered, ...COMPANIONS.filter(tracked)]);
       stagedScope(wt, base, numbered);
-      git(wt, ['commit', '-m', `docs: submit intake ${identity.id}`, '-m', 'no-notes: intake document submission; no shipped behaviour change']);
+      git(wt, ['commit', '-m', `docs: submit intake ${identity.id}`, '-m', 'no-notes: intake document submission; no shipped behaviour change', ...attr.commitArgs]);
       head = git(wt, ['rev-parse', 'HEAD']).trim();
       guardIntake( {
         cwd:wt, base, head, expectHead:head, intake:numbered
@@ -276,7 +280,7 @@ function main() {
     const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-intake-body-'));
     try {
       const bodyFile = path.join(temporary, 'body.md');
-      fs.writeFileSync(bodyFile, `AAI intake: ${identity.id}\n\nDocumentation intake ${numbered}. Status remains draft.\n`);
+      fs.writeFileSync(bodyFile, attr.footer(`AAI intake: ${identity.id}\n\nDocumentation intake ${numbered}. Status remains draft.\n`));
       // Claim permanently BEFORE the POST. A crash, timeout, empty host lookup
       // or concurrent retry cannot safely prove that this request never landed.
       const attempt = claimExclusive(receipts.attempted, JSON.stringify(record()));

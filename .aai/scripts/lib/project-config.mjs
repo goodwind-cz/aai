@@ -1,9 +1,10 @@
 // Consumer-owned project config reader (spec-consumer-config-routing-override).
 //
 // docs/ai/project-config.yaml is written by the consumer only; no AAI script
-// writes it and /aai-update never touches it. Its one tenant today is the
-// `routing_override@<harness>:` section (role -> model id) and the `pricing:`
-// section (project price rows, a cost fallback behind the shipped table).
+// writes it and /aai-update never touches it. Its tenants are the
+// `routing_override@<harness>:` section (role -> model id), the `pricing:`
+// section (project price rows, a cost fallback behind the shipped table) and
+// the top-level scalar `attribution:` (spec-aai-attribution-footer D1/D2).
 // Line-based parse, no YAML library, ALL OR NOTHING: any error means no
 // override and no price from the file.
 //
@@ -64,6 +65,36 @@ const HEADER_RE = /^routing_override(?:@([^:\s]*))?:\s*$/;
 const ROW_RE = /^ {2}(\S[^:#]*):\s*(\S+)\s*$/;
 const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]*$/;
 
+// The model-id grammar every reader of this file shares; the attribution
+// renderer omits a model id that fails it.
+export function isModelId(v) {
+  return typeof v === 'string' && v.toLowerCase() !== 'null' && MODEL_RE.test(v);
+}
+
+// `attribution: <value>` (spec-aai-attribution-footer D1). Absent = the
+// default; `none` = no attribution; anything else is a template whose only
+// braces are {model} and {harness}. Strict: an error fails closed (no
+// attribution), and it also marks the file malformed like any other error.
+export const ATTRIBUTION_DISABLE = 'none';
+export const ATTRIBUTION_MAX = 200;
+const ATTRIBUTION_RE = /^attribution:(.*)$/;
+const ABSENT_ATTRIBUTION = Object.freeze({ state: 'absent', template: null, error: null });
+
+// parseAttributionValue(raw) -> { state: none | template | invalid, template, error }
+export function parseAttributionValue(raw) {
+  const trimmed = String(raw ?? '').trim();
+  const bad = (error) => ({ state: 'invalid', template: null, error });
+  const quoted = /^(['"]).*\1$/.test(trimmed);
+  if (!quoted && /\s#/.test(trimmed)) return bad('inline comment; quote the value');
+  const v = unquote(trimmed);
+  if (v === ATTRIBUTION_DISABLE) return { state: 'none', template: null, error: null };
+  if (v.trim() === '') return bad('empty value');
+  if (v.length > ATTRIBUTION_MAX) return bad(`value longer than ${ATTRIBUTION_MAX} characters`);
+  if (/[\u0000-\u001f\u007f]/.test(v)) return bad('control character');
+  if (/[{}]/.test(v.replace(/\{model\}|\{harness\}/g, ''))) return bad('unknown placeholder or stray brace (only {model} and {harness})');
+  return { state: 'template', template: v, error: null };
+}
+
 function unquote(v) {
   const m = v.match(/^(['"])(.*)\1$/);
   return m ? m[2] : v;
@@ -81,6 +112,7 @@ export function parseProjectConfig(text) {
   const seenPriceIds = new Set();
   let section = null; // { kind: 'active' | 'ignored' | 'unknown' | 'pricing', harness, roles }
   let entry = null;   // current pricing entry (dead: true when its header already errored)
+  let attribution = ABSENT_ATTRIBUTION;
   const closeEntry = () => {
     if (entry && !entry.dead) {
       const missing = PRICE_REQUIRED.find((f) => entry.seen[f] === undefined);
@@ -98,6 +130,18 @@ export function parseProjectConfig(text) {
 
     if (!/^\s/.test(raw)) {
       closeEntry();
+      const am = raw.match(ATTRIBUTION_RE);
+      if (am) {
+        if (attribution.state !== 'absent') {
+          errors.push(`line ${n}: repeated key "attribution"`);
+          attribution = { state: 'invalid', template: null, error: 'repeated key' };
+        } else {
+          attribution = parseAttributionValue(am[1]);
+          if (attribution.state === 'invalid') errors.push(`line ${n}: invalid attribution (${attribution.error})`);
+        }
+        section = { kind: 'attribution', roles: Object.create(null) };
+        continue;
+      }
       const header = raw.replace(/\s+$/, '');
       if (header === PRICING_HEADER) {
         if (seenHeaders.has(header)) {
@@ -140,6 +184,11 @@ export function parseProjectConfig(text) {
     // Indented, non-comment line: a row.
     if (!section) { errors.push(`line ${n}: row outside a section`); continue; }
     if (section.kind === 'unknown') continue; // the header already errored
+    if (section.kind === 'attribution') {
+      errors.push(`line ${n}: row under the scalar key "attribution"`);
+      attribution = { state: 'invalid', template: null, error: 'row under the scalar key' };
+      continue;
+    }
     if (section.kind === 'pricing') {
       const em = raw.match(PRICE_ENTRY_RE);
       if (em) {
@@ -194,8 +243,10 @@ export function parseProjectConfig(text) {
   }
 
   closeEntry();
-  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), notes, errors };
-  return { ok: true, overrides, prices, notes, errors };
+  // `attribution` is returned whether or not the rest of the file parses: an
+  // unrelated error never turns a valid `none` back into the default (D2).
+  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, notes, errors };
+  return { ok: true, overrides, prices, attribution, notes, errors };
 }
 
 // loadProjectConfig(root) -> { status: absent | ok | malformed, file, overrides, notes, errors }
@@ -207,12 +258,13 @@ export function loadProjectConfig(root) {
     // an unreadable file) is a config the consumer meant to have and cannot
     // be read: malformed, so dispatch NOTEs it and CAT-22 WARNs, never silence.
     if (error && error.code === 'ENOENT') {
-      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), notes: [], errors: [] };
+      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, notes: [], errors: [] };
     }
-    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), notes: [], errors: [`unreadable (${(error && error.code) || 'read error'})`] };
+    const unreadable = `unreadable (${(error && error.code) || 'read error'})`;
+    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, notes: [], errors: [unreadable] };
   }
   const r = parseProjectConfig(text);
-  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, notes: r.notes, errors: r.errors };
+  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, notes: r.notes, errors: r.errors };
 }
 
 // loadCostPricing(root, pricingPath, cfg) -> the shipped pricing with the

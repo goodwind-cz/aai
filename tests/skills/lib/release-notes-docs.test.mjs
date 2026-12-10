@@ -267,6 +267,28 @@ test('TEST-6432 aai-release cut commit keeps its subject and carries a no-notes 
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
+test('TEST-6628 aai-release cut commit carries the AAI attribution trailer and its no-notes reason', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aai-notes-attr-')));
+  try {
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.email', 'fixture@example.invalid');
+    git(dir, 'config', 'user.name', 'fixture');
+    git(dir, 'config', 'commit.gpgsign', 'false');
+    put(dir, 'CHANGELOG.md', ['# Changelog', '', '## [unreleased]', '', '## [unreleased] — feat: thing', '', 'Body.', ''].join('\n'));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'chore: base');
+    const env = {...process.env, AAI_ROLE: '', AAI_GIT_WRITE: '', AAI_RELEASE_DATE: '', AAI_RELEASE_NO_REMOTE: '', AAI_HARNESS: 'codex', AAI_MODEL: 'gpt-test'};
+    delete env.NODE_TEST_CONTEXT;
+    const r = spawnSync(process.execPath, [path.join(root, '.aai/scripts/aai-release.mjs'), '--launcher', 'sh', '--confirm', '--no-remote', '--version', 'v9'],
+      {cwd: dir, encoding: 'utf8', env, timeout: 120000});
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const body = git(dir, 'log', '-1', '--format=%B', 'refs/heads/chore/release-v9');
+    assert.ok(hasNoNotesReason(body), `release cut message lacks a no-notes reason: ${JSON.stringify(body)}`);
+    const parsed = spawnSync('git', ['interpret-trailers', '--parse'], {input: body, encoding: 'utf8'});
+    assert.equal(parsed.stdout.trim(), 'Powered-by: AAI (gpt-test, Codex)', JSON.stringify(body));
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
 test('TEST-6434 release audit omits vendored layer updates and ceremony commits but lists code-touching shapes', () => {
   const dir = repo(['README.md', 'docs/USER_GUIDE.md', 'docs/product/x.md', '.aai/scripts/x.mjs', '.aai/system/AAI_PIN.md']);
   try {

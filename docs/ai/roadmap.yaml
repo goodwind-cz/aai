@@ -224,6 +224,8 @@ pairs:
     status: done
   - capability: docs-only-pr-ci-skip
     status: done
+  - capability: aai-attribution-footer
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

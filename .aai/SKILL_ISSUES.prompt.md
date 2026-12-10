@@ -60,6 +60,7 @@ invocation-only.
 
 6. WRITE-BACK CONTRACT — do not shortcut: comment on the issue with the PR
    link and close it ONLY AFTER its ride's PR has MERGED — never before.
+   End the comment with `node .aai/scripts/attribution.mjs footer --body-file <comment-file>`.
    Azure: transition the work item's state instead of a repo close. Generic
    mode (unknown/none platform): there is no write-back API — record the
    disposition in the intake doc only.

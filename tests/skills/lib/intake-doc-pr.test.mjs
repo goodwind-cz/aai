@@ -86,7 +86,7 @@ if (a[0]==='api')console.log(JSON.stringify({data:{repository:{pullRequest:{revi
 else if (a[0]==='repo'&&a[1]==='view')console.log(JSON.stringify({nameWithOwner:'acme/project'}));
 else if (a[0]==='pr'&&a[1]==='list'){if(process.env.FAIL_LOOKUP)process.exit(1);console.log(!process.env.HIDE_PR&&fs.existsSync(process.env.HOST_STATE)?JSON.stringify([pr()]):'[]');}
 else if (a[0]==='pr'&&a[1]==='view')console.log(JSON.stringify(pr()));
-else if (a[0]==='pr'&&a[1]==='create'){fs.writeFileSync(process.env.HOST_STATE,String(process.ppid));console.log(pr().url);if (process.env.HOLD_CREATE) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5000);if (process.env.UNCERTAIN_CREATE)process.exit(1);}
+else if (a[0]==='pr'&&a[1]==='create'){if(process.env.BODY_COPY)fs.copyFileSync(a[a.indexOf('--body-file')+1],process.env.BODY_COPY);fs.writeFileSync(process.env.HOST_STATE,String(process.ppid));console.log(pr().url);if (process.env.HOLD_CREATE) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5000);if (process.env.UNCERTAIN_CREATE)process.exit(1);}
 else process.exit(1);`;
   fs.writeFileSync(path.join(bin, 'gh'), fake, {
     mode:0o755
@@ -176,6 +176,22 @@ test('TEST-6433 PASS submission commit keeps its subject and carries a no-notes 
   assert.ok(subject.startsWith('docs: submit intake '), subject);
   const body = git(f.bare, 'log', '-1', '--format=%B', 'refs/heads/codex/intake/example');
   assert.ok(hasNoNotesReason(body), 'submission commit lacks a no-notes reason: ' + JSON.stringify(body));
+});
+test('TEST-6627 PASS submission commit and PR body carry the AAI attribution', t=> {
+  const f = fixture(t), env = {
+    ...host(f), AAI_HARNESS:'codex', AAI_MODEL:'gpt-test', BODY_COPY:path.join(f.root, 'pr-body.md')
+  };
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const body = git(f.bare, 'log', '-1', '--format=%B', 'refs/heads/codex/intake/example');
+  assert.ok(hasNoNotesReason(body), 'submission commit lacks a no-notes reason: ' + JSON.stringify(body));
+  const parsed = spawnSync('git', ['interpret-trailers', '--parse'], {
+    input: body, encoding:'utf8'
+  });
+  assert.equal(parsed.stdout.trim(), 'Powered-by: AAI (gpt-test, Codex)', JSON.stringify(body));
+  const pr = fs.readFileSync(env.BODY_COPY, 'utf8');
+  assert.match(pr, /^AAI intake: example$/m);
+  assert.equal(pr.trimEnd().split('\n').pop(), 'Powered by AAI (gpt-test, Codex)', JSON.stringify(pr));
 });
 test('TEST-005 PASS CRLF and self-link retry recovers uncertain create exactly once', t=> {
   const f = fixture(t), env = {

@@ -57,6 +57,11 @@ pricing:
 `routing_override@codex:` and `routing_override@gemini:` work exactly like the
 claude section above; each applies only on its own harness.
 
+The same file holds the project's AAI attribution: `attribution: none`, or a
+template such as `attribution: "ACME ({model}, {harness})"`, sets the line that
+commits, pull request bodies and issue comments end with (see
+`docs/product/aai-attribution-footer.md`).
+
 ## Data model
 
 - File: `docs/ai/project-config.yaml`, outside `.aai/`, tracked by the project.

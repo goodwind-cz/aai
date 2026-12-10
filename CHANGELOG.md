@@ -75,6 +75,22 @@ Price changes that affect routed or recorded costs:
 - The xAI and Cursor price sources moved to `docs.grok.com`. The old URLs
   redirect there.
 
+## [unreleased] — feat: commits, PR bodies and issue comments carry an AAI attribution, set per project
+
+Commits, pull request bodies and issue write-back comments that AAI writes now
+end with `Powered by AAI (<model>, <harness>)`, or the commit trailer
+`Powered-by: AAI (<model>, <harness>)`. This replaces the harness default
+"Generated with Claude Code" footer and the `Co-Authored-By: Claude` and
+`Claude-Session` trailers. The new `.aai/scripts/attribution.mjs`
+(`line`, `trailer`, `footer --body-file`, `commit-msg --message-file`) renders
+it. The canon (AGENTS.md, SKILL_PR, SKILL_SHIP, SKILL_ISSUES) and the scripts
+that commit or open a pull request themselves (`intake-doc-submit.mjs`,
+`aai-release.mjs`, `release-finish.mjs`) use it. A project changes the text with
+`attribution: "<template with {model} and {harness}>"` in
+`docs/ai/project-config.yaml`, or turns it off with `attribution: none`. Scripts
+take the model from `AAI_MODEL`; an unknown model or harness is left out, never
+guessed.
+
 ## [unreleased] — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record
 
 `lib/pr-sweep.mjs` (the stale-head check behind `lane-gate.mjs --sweep-check`

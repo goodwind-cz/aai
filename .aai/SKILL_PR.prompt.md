@@ -241,6 +241,8 @@ PROCESS
      (feat / fix / docs / chore / test / refactor), consistent with the
      project's `git log` history.
    - Reference the ref id (e.g. CHANGE-0007 / SPEC-0013) in the subject or body.
+   - Attribution (AGENTS.md): `node .aai/scripts/attribution.mjs commit-msg
+     --message-file <message-file> --model <your model id>` before committing.
    - Commit only after the step-3 audit passes and the PRECONDITIONS hold.
    - Before committing, note `git rev-parse HEAD` as <pre-commit-head>, then
      `<pin-guard> && git commit -F <message-file>`.
@@ -368,6 +370,8 @@ PROCESS
      ## Links
      <change doc>, <spec doc>
      ```
+     Then `node .aai/scripts/attribution.mjs footer --body-file <body-file> --model
+     <your model id>` ends the body with the attribution line.
 
 5b. MERGE-CONFLICT RESOLUTION + VERIFY MERGE (when syncing the branch with base):
    - Before any `git merge` of base run `node .aai/scripts/branch-guard.mjs --sync-ready --pre-commit-head <pre-commit-head>`

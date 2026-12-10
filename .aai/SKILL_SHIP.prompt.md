@@ -114,7 +114,8 @@ RUN
    the same ref captured at intake or resume; the probe retries unknown once. Stop
    with its reason if still unknown. No duplicate create on unknown. Report the PR URL.
 6. MERGE CHECKPOINT (the one human gate, at the merge) — save the detailed
-   evidence in the PR body before the checkpoint. Preserve every field below;
+   evidence in the PR body before the checkpoint, keeping SKILL_PR's
+   attribution line last. Preserve every field below;
    keep these details out of the user-facing checkpoint:
    - scope: ref_id + one-line outcome
    - diff stat (files/insertions/deletions) and the branch name
