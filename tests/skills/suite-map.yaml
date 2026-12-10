@@ -1305,11 +1305,33 @@ suites:
       - .github/workflows/ps1-quality.yml
       - docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md
       - tests/skills/test-aai-release-cut.sh
+      - tests/skills/test-aai-release-finish.sh
       - tests/skills/lib/release-cut.test.mjs
       - tests/skills/lib/aai-release.test.mjs
       - tests/skills/release-cut.Tests.ps1
       - tests/skills/lib/nested-suite-lint.mjs
       - tests/skills/lib/nested-suite-allowlist.tsv
+      - tests/skills/suite-map.yaml
+      - tests/skills/suite-weights.tsv
+
+  aai-release-finish:
+    globs:
+      - .aai/scripts/aai-release.mjs
+      - .aai/scripts/aai-release.sh
+      - .aai/scripts/aai-release.ps1
+      - .aai/system/PROFILES.yaml
+      - .aai/scripts/release-finish.mjs
+      - .aai/scripts/release-cut.mjs
+      - .aai/scripts/lib/platform-adapter.mjs
+      - .aai/scripts/pr-platform.mjs
+      - .aai/scripts/lib/release-rollup.mjs
+      - .aai/scripts/lib/release-submodule-pins.mjs
+      - .aai/scripts/lib/release-promotion.mjs
+      - .aai/SKILL_RELEASE.prompt.md
+      - docs/product/release-command-finish.md
+      - tests/skills/lib/aai-release.test.mjs
+      - tests/skills/test-aai-release-finish.sh
+      - tests/skills/test-aai-release-cut.sh
       - tests/skills/suite-map.yaml
       - tests/skills/suite-weights.tsv
 

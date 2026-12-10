@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T23:36:48.272Z",
+  "generatedAt": "2026-12-10T03:44:30.422Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -57,7 +57,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 3,
-    "delivered": 432,
+    "delivered": 433,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284612937
@@ -98,6 +98,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "release-cut-suite-split",
+      "title": "The release-cut suite exceeds the release dry-run per-reader bound",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0147-release-cut-suite-split.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 71,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0359-spec-release-cut-suite-split.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "shared-worktree-moves-another-agents-head",
       "title": "One agent's branch switch moves another agent's HEAD mid-ceremony",
@@ -186,7 +201,7 @@
       "token_total": 2414820,
       "spec": "docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-live-claude-ship-denied-shell-20261209T233258Z.md"
     },
     {
       "ref": "promo-target-side-pin",
@@ -6608,6 +6623,21 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "release-cut-suite-split",
+          "title": "The release-cut suite exceeds the release dry-run per-reader bound",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0147-release-cut-suite-split.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 71,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0359-spec-release-cut-suite-split.md",
+          "validation": null,
+          "review": null
+        },
+        {
           "ref": "shared-worktree-moves-another-agents-head",
           "title": "One agent's branch switch moves another agent's HEAD mid-ceremony",
           "type": "change",
@@ -6695,7 +6725,7 @@
           "token_total": 2414820,
           "spec": "docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-live-claude-ship-denied-shell-20261209T233258Z.md"
         },
         {
           "ref": "promo-target-side-pin",
