@@ -5343,3 +5343,4 @@
 {"v":1,"ts":"2026-12-10T02:21:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"nested-wait-in-subagent-contract","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-10T02:21:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-nested-wait-in-subagent-contract","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-10T02:21:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-nested-wait-in-subagent-contract","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-10T05:14:27Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-tripwire-rc-and-test008-base","payload":{"from":"draft","to":"implementing"}}
