@@ -16,8 +16,9 @@ delivered_by:
   - azure-release-merge-subject
   - release-promote-target
   - promo-target-side-pin
+  - azure-pr-write-transport
 spec: docs/specs/SPEC-0233-spec-release-command-finish.md
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Complete and resume a release
@@ -100,6 +101,8 @@ The whole command now runs in `.aai/scripts/aai-release.mjs`; `aai-release.sh` a
 On Azure Repos the remote audit (a plan with an origin, and `--confirm`) attributes both PR subject forms Azure writes, `Merged PR <N>: <title>` and the merge-commit form `Merge pull request <N> from <source> into <target>`, to PR N; the commits such a merge brings in count as that PR. The offline local cut (`--confirm --no-remote`) does not resolve the platform, so it audits those subjects as unnumbered. GitHub subjects are read as before.
 
 Azure Repos checks branch policies when completing the PR. The request names the exact approved source commit and uses squash completion. If a policy keeps the PR open, satisfy it and resume the same version.
+
+The command creates, edits and completes the PR through `az rest` on the repository-scoped Pull Requests endpoint, `https://dev.azure.com/<org>/<project id>/_apis/git/repositories/<repository id>/pullrequests`, built only from the ids it bound for the origin. `az devops invoke --resource pullRequests` is not used for writes, because the Azure CLI can resolve it to the project-level location, which accepts only GET. `az rest` signs in with the `az login` (Microsoft Entra ID) session. The release checks no Azure sign-in before it pushes: with only an `az devops login` personal access token, the reads succeed, the release branch is pushed, and the PR write refuses `azure-command`, naming `az login`. Run `az login` and resume the same version. Reads and repository discovery still use `az repos` and GET requests.
 
 After merge, the release command reads the gitlinks and submodule URLs from the merge commit. It checks each pin in fresh Git storage, following relative URLs and nested submodules. If a remote cannot supply a pin, the command reports the path and commit and stops before creating a tag. Publish the missing submodule commit, then resume the same version.
 

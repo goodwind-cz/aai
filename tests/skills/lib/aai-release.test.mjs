@@ -944,6 +944,7 @@ const AZ_PROJECT_ID = '8d43e86a-37ab-456e-a18b-5157818f9cbc';
 const AZ_REPO_ID = '7c0e8ba6-1c35-4987-b6a4-9084b6379fb7';
 const AZ_BRANCH = 'refs/heads/chore/release-v9';
 const AZ_TAG = 'refs/tags/v9';
+const AZ_DEVOPS_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798';
 
 function azureTransport() {
   const args = process.argv.slice(2);
@@ -951,13 +952,14 @@ function azureTransport() {
   const stateFile = process.env.AAI_TEST_AZ_STATE;
   const origin = process.env.AAI_TEST_AZ_BARE;
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-  const bodyFile = value('--in-file');
+  const bodyArg = value('--body');
+  const bodyFile = bodyArg?.startsWith('@') ? bodyArg.slice(1) : value('--in-file');
   const body = bodyFile ? JSON.parse(fs.readFileSync(bodyFile, 'utf8')) : null;
   state.calls.push({ args, body });
   const save = () => fs.writeFileSync(stateFile, JSON.stringify(state));
   const respond = (data) => { save(); console.log(JSON.stringify(data)); };
   const fail = (message) => { save(); throw new Error(message); };
-  if (value('--org') !== AZ_ORG) fail('Azure org did not match the fixture');
+  if (args[0] !== 'rest' && value('--org') !== AZ_ORG) fail('Azure org did not match the fixture');
   const gitBare = (...argv) => git(origin, ...argv).trim();
   const repo = { id: AZ_REPO_ID, project: { id: AZ_PROJECT_ID, name: 'proj' }, name: 'repo', webUrl: AZ_REPO, remoteUrl: AZ_REPO };
   const fixturePr = (id, fields = {}) => ({
@@ -996,9 +998,17 @@ function azureTransport() {
       return;
     }
   }
-  if (service !== 'devops' || command !== 'invoke' || value('--area') !== 'git' || value('--resource').toLowerCase() !== 'pullrequests') fail('Unknown Azure operation');
-  if (!args.includes(`project=${AZ_PROJECT_ID}`) || !args.includes(`repositoryId=${AZ_REPO_ID}`)) fail('Azure mutation not scoped to the fixture');
-  if (value('--http-method') === 'POST') {
+  // spec-azure-pr-write-transport D4: like the real CLI, `devops invoke --resource pullRequests` lands on the
+  // project-level location, which serves GET only; a write must name the repository-scoped URL through `az rest`.
+  const method = String((service === 'rest' ? value('--method') : value('--http-method')) ?? 'GET').toUpperCase();
+  if (service === 'devops' && command === 'invoke' && method !== 'GET') fail(`The requested resource does not support http method '${method}'.`);
+  if (service !== 'rest') fail('Unknown Azure operation');
+  if (state.mode === 'unauthenticated') fail("Please run 'az login' to setup account.");
+  if (/\/_apis\/git\/pullrequests(?:\/|$)/i.test(value('--url') ?? '') && method !== 'GET') fail(`The requested resource does not support http method '${method}'.`);
+  if (value('--resource') !== AZ_DEVOPS_RESOURCE || value('--url-parameters') !== 'api-version=7.1') fail('az rest request lacks the Azure DevOps token resource or api-version');
+  const pulls = `${AZ_ORG}/${AZ_PROJECT_ID}/_apis/git/repositories/${AZ_REPO_ID}/pullrequests`;
+  if (method === 'POST') {
+    if (value('--url') !== pulls) fail('Azure mutation not scoped to the fixture');
     if (state.pr) fail('Duplicate release PR');
     if (body.sourceRefName !== AZ_BRANCH || body.targetRefName !== 'refs/heads/main') fail('Wrong release refs');
     const source = state.mode === 'head' ? '1'.repeat(40) : gitBare('rev-parse', AZ_BRANCH);
@@ -1009,7 +1019,7 @@ function azureTransport() {
     respond(state.pr);
     return;
   }
-  if (value('--http-method') !== 'PATCH' || !args.includes('pullRequestId=1') || !state.pr) fail('PR update was not bound to the fixture');
+  if (method !== 'PATCH' || value('--url') !== `${pulls}/1` || !state.pr) fail('PR update was not bound to the fixture');
   if (body.status === 'completed') {
     const source = gitBare('rev-parse', AZ_BRANCH);
     const target = gitBare('rev-parse', 'refs/heads/main');
@@ -1041,7 +1051,7 @@ function makeAzureFixture(mode = 'clean') {
   fs.writeFileSync(stateFile, JSON.stringify({ mode, calls: [] }));
   // Reuse the same Git helper in the transport subprocess so every operation
   // remains an argv call, including paths containing spaces.
-  const vars = { AZ_ORG, AZ_REPO, AZ_PROJECT_ID, AZ_REPO_ID, AZ_BRANCH };
+  const vars = { AZ_ORG, AZ_REPO, AZ_PROJECT_ID, AZ_REPO_ID, AZ_BRANCH, AZ_DEVOPS_RESOURCE };
   fs.writeFileSync(path.join(bin, 'az.mjs'), `import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 const { ${Object.keys(vars).join(', ')} } = ${JSON.stringify(vars)};
@@ -1118,7 +1128,7 @@ function addPin(repo, location, url, pin) {
 }
 
 const completions = (f) => f.state().calls.filter(({ body }) => body?.status === 'completed');
-const creations = (f) => f.state().calls.filter(({ args }) => args.includes('POST'));
+const creations = (f) => f.state().calls.filter(({ args }) => args.some((a) => String(a).toUpperCase() === 'POST'));
 const finishText = ({ stdout, stderr }) => stdout + stderr;
 
 function assertAzureTag(f) {
@@ -1221,7 +1231,7 @@ test('TEST-5402 Azure release requests exact-head squash completion without poli
   assert.equal(snapshot(rewritten.dir), checkoutBefore, 'no local branch or tag mutation');
   assert.equal(rewritten.refs(), intendedBefore);
   assert.equal(git(unrelated, 'show-ref', '--head', '--dereference'), unrelatedBefore, 'no unintended branch or tag publication');
-  assert.equal(rewritten.state().calls.some(({ args }) => args.includes('pr') || args.includes('invoke')), false, 'identity refusal precedes hosted mutation');
+  assert.equal(rewritten.state().calls.some(({ args }) => args.includes('pr') || args.includes('invoke') || args[0] === 'rest'), false, 'identity refusal precedes hosted mutation');
 
   const divergent = makeAzureFixture();
   divergent.publishBase();
@@ -1234,7 +1244,7 @@ test('TEST-5402 Azure release requests exact-head squash completion without poli
   assert.match(resultWithPushUrl.stderr, /REFUSED: identity.*one origin fetch URL and push URL/);
   assert.equal(divergent.refs(), before);
   assert.equal(git(other, 'for-each-ref', '--format=%(refname)'), '');
-  assert.equal(divergent.state().calls.some(({ args }) => args.includes('pr') || args.includes('invoke')), false);
+  assert.equal(divergent.state().calls.some(({ args }) => args.includes('pr') || args.includes('invoke') || args[0] === 'rest'), false);
 });
 
 test('TEST-5403 Azure checks a relative submodule URL against the release tree before publishing', () => {
@@ -1393,6 +1403,122 @@ function mergeBranch(dir, branch, file, commitSubject, mergeSubject) {
   git(dir, 'merge', '-q', '--no-ff', branch, '-m', mergeSubject);
 }
 const headSha = (dir) => git(dir, 'rev-parse', 'HEAD').trim();
+// spec-azure-pr-write-transport D4: an in-process double of the Azure CLI's location choice. `devops invoke --resource
+// pullRequests` lands on the project-level location, which serves GET only; `az rest` writes only to the bound
+// repository-scoped Pull Requests URL with the Azure DevOps token resource.
+function azureLocationDouble({ repository, pr, calls, platform }) {
+  return (cmd, argv, options) => {
+    const args = platform === 'win32' ? argv.slice(4) : argv;
+    if (platform === 'win32') {
+      assert.equal(cmd, process.env.ComSpec || 'cmd.exe');
+      assert.deepEqual(argv.slice(0, 4), ['/d', '/s', '/c', 'az']);
+      assert.equal(A.azSpawnSpec(args, 'win32').refused, undefined, `win32 launcher refused ${JSON.stringify(args)}`);
+    } else assert.equal(cmd, 'az');
+    const value = (flag) => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+    const bodyArg = value('--body');
+    const body = bodyArg?.startsWith('@') ? JSON.parse(fs.readFileSync(path.join(options.cwd, bodyArg.slice(1)), 'utf8')) : null;
+    calls.push({ args, body });
+    const refuse = (method) => ({ status: 1, stdout: '', stderr: `ERROR: The requested resource does not support http method '${method}'.\n` });
+    if (args[0] === 'repos' && args[1] === 'show') return { status: 0, stdout: JSON.stringify(repository) };
+    if (args[0] === 'devops' && args[1] === 'invoke') {
+      const method = String(value('--http-method') ?? 'GET').toUpperCase();
+      if (String(value('--resource')).toLowerCase() === 'pullrequests' && method !== 'GET') return refuse(method);
+      return { status: 0, stdout: JSON.stringify(pr) };
+    }
+    if (args[0] === 'rest') {
+      const method = String(value('--method')).toUpperCase();
+      const url = String(value('--url'));
+      if (/\/_apis\/git\/pullrequests(?:\/|$)/i.test(url) && method !== 'GET') return refuse(method);
+      const pulls = `https://dev.azure.com/acme/${repository.project.id}/_apis/git/repositories/${repository.id}/pullrequests`;
+      const scoped = (method === 'POST' && url === pulls) || (method === 'PATCH' && url === `${pulls}/${pr.pullRequestId}`);
+      if (scoped && value('--resource') === AZ_DEVOPS_RESOURCE && value('--url-parameters') === 'api-version=7.1') {
+        return { status: 0, stdout: JSON.stringify({ ...pr, ...body }) };
+      }
+      return { status: 1, stdout: '', stderr: 'ERROR: unexpected az rest request\n' };
+    }
+    return { status: 1, stdout: '', stderr: 'ERROR: unexpected az call\n' };
+  };
+}
+
+test('TEST-6590 the Azure release writes reach the repository-scoped Pull Requests URL through az rest, head-bound, on both launchers', () => {
+  for (const platform of ['linux', 'win32']) {
+    const webUrl = 'https://dev.azure.com/acme/proj/_git/repo';
+    const cwd = fixture({ origin: webUrl });
+    const repository = { id: AZ_REPO_ID, name: 'repo', webUrl, remoteUrl: webUrl, project: { id: AZ_PROJECT_ID, name: 'proj' } };
+    const pr = { pullRequestId: 7, status: 'active', title: 'chore(release): v9', description: '', isDraft: false,
+      sourceRefName: AZ_BRANCH, targetRefName: 'refs/heads/main', repository: { id: AZ_REPO_ID, project: { id: AZ_PROJECT_ID } } };
+    const calls = [];
+    const release = A.createAdapter('azure', { cwd, hostPlatform: platform, runner: azureLocationDouble({ repository, pr, calls, platform }) }).release;
+    assert.equal(release.repoView().status, 0, platform);
+    const bodyFile = path.join(scratch('azure-write-body'), 'body.md');
+    fs.writeFileSync(bodyFile, 'Release notes\n');
+    const created = release.prCreate({ base: 'main', head: 'chore/release-v9', title: 'chore(release): v9', bodyFile });
+    assert.equal(created.status, 0, `${platform} create: ${created.stderr}`);
+    assert.equal(created.stdout, 'https://dev.azure.com/acme/proj/_git/repo/pullrequest/7');
+    const edited = release.prEdit({ n: 7, bodyFile });
+    assert.equal(edited.status, 0, `${platform} edit: ${edited.stderr}`);
+    const head = 'a'.repeat(40);
+    const merged = release.prMerge({ n: 7, head });
+    assert.equal(merged.status, 0, `${platform} merge: ${merged.stderr}`);
+    const pulls = `https://dev.azure.com/acme/${AZ_PROJECT_ID}/_apis/git/repositories/${AZ_REPO_ID}/pullrequests`;
+    const argv = (method, url) => ['rest', '--method', method, '--url', url, '--url-parameters', 'api-version=7.1',
+      '--resource', AZ_DEVOPS_RESOURCE, '--headers', 'Content-Type=application/json', '--body', '@request.json', '--output', 'json'];
+    const writes = calls.filter(({ args }) => args[0] === 'rest');
+    assert.deepEqual(writes.map(({ args }) => args), [argv('post', pulls), argv('patch', `${pulls}/7`), argv('patch', `${pulls}/7`)], platform);
+    assert.deepEqual(writes[0].body, { sourceRefName: AZ_BRANCH, targetRefName: 'refs/heads/main', title: 'chore(release): v9', description: 'Release notes\n' });
+    assert.deepEqual(writes[1].body, { description: 'Release notes\n' });
+    assert.deepEqual(writes[2].body, { status: 'completed', lastMergeSourceCommit: { commitId: head },
+      completionOptions: { mergeStrategy: 'squash', bypassPolicy: false, deleteSourceBranch: false } });
+    assert.equal(calls.some(({ args }) => args[0] === 'devops'), false, `${platform}: a write went through devops invoke`);
+    const spawned = calls.length;
+    for (const n of [0, -1, 1.5, '7', null, undefined, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.notEqual(release.prEdit({ n, bodyFile }).status, 0, `${platform} prEdit n=${String(n)}`);
+      assert.notEqual(release.prMerge({ n, head }).status, 0, `${platform} prMerge n=${String(n)}`);
+    }
+    assert.equal(calls.length, spawned, `${platform}: an invalid PR id reached the CLI`);
+  }
+});
+
+test('TEST-6591 a confirmed Azure release creates and completes its PR through az rest on repository-scoped URLs, bound to the branch head', () => {
+  const f = makeAzureFixture();
+  f.publishBase();
+  const result = f.invoke();
+  assert.equal(result.status, 0, finishText(result));
+  const { calls, pr } = f.state();
+  const value = (args, flag) => args[args.indexOf(flag) + 1];
+  const pulls = `${AZ_ORG}/${AZ_PROJECT_ID}/_apis/git/repositories/${AZ_REPO_ID}/pullrequests`;
+  const writes = calls.filter(({ body }) => body);
+  assert.ok(writes.length >= 2, JSON.stringify(calls.map(({ args }) => args.slice(0, 3))));
+  for (const { args } of writes) {
+    assert.equal(args[0], 'rest', `a write left az rest: ${JSON.stringify(args)}`);
+    assert.equal(value(args, '--resource'), AZ_DEVOPS_RESOURCE);
+  }
+  assert.deepEqual(creations(f).map(({ args }) => [value(args, '--method'), value(args, '--url')]), [['post', pulls]]);
+  const [complete] = completions(f);
+  assert.equal(completions(f).length, 1);
+  assert.deepEqual([value(complete.args, '--method'), value(complete.args, '--url')], ['patch', `${pulls}/1`]);
+  assert.equal(complete.body.lastMergeSourceCommit.commitId, pr.lastMergeSourceCommit.commitId);
+  assert.equal(git(f.bare, 'rev-parse', `${pr.lastMergeCommit.commitId}^{tree}`).trim(),
+    git(f.bare, 'rev-parse', `${complete.body.lastMergeSourceCommit.commitId}^{tree}`).trim(), 'the squash carries the bound head tree');
+  for (const { args } of calls.filter(({ args }) => args[0] === 'devops')) assert.equal(value(args, '--http-method'), 'GET');
+  assertAzureTag(f);
+
+  // Only an `az devops login` token: the reads pass, the write refuses after the push and names az login; a resume finishes.
+  const signedOut = makeAzureFixture('unauthenticated');
+  signedOut.publishBase();
+  const refused = signedOut.invoke();
+  assert.equal(refused.status, 20, finishText(refused));
+  assert.match(refused.stderr, /^REFUSED: azure-command — az rest --method post did not succeed; check az login, the Azure DevOps CLI extension and repository access$/m);
+  assert.equal(signedOut.state().pr, undefined);
+  assert.equal(completions(signedOut).length, 0);
+  signedOut.assertNoTag();
+  fs.writeFileSync(path.join(signedOut.bin, 'state.json'), JSON.stringify({ ...signedOut.state(), mode: 'clean' }));
+  const resumed = signedOut.invoke();
+  assert.equal(resumed.status, 0, finishText(resumed));
+  assert.equal(completions(signedOut).length, 1);
+  assertAzureTag(signedOut);
+});
+
 const hasBranch = (dir, ref) => spawnSync('git', ['rev-parse', '-q', '--verify', ref], { cwd: dir }).status === 0;
 const plan = (dir, extra = []) => cli(['--launcher', 'sh', '--version', 'v9', '--no-remote', ...extra], { cwd: dir });
 const localCut = (dir, extra = []) => cli(['--launcher', 'sh', '--version', 'v9', '--confirm', '--no-remote', ...extra], { cwd: dir });

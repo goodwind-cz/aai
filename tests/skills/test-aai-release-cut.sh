@@ -922,7 +922,8 @@ test_5403_azure_relative_pin test_5404_azure_missing_pin test_5405_azure_resume 
 test_5412_non_azure_merge_subject test_5413_since_narrows test_5414_since_refuses test_5415_since_journal_resume
 test_5416_since_parse_forward test_5417_azure_regression test_6481_split_partition test_6482_finish_wiring
 test_6560_preview_unknown_not_skipped test_6561_verify_only_without_objects test_6562_identity_refusal
-test_6564_promotion_docs_reconciled test_6565_changelog_entry'
+test_6564_promotion_docs_reconciled test_6565_changelog_entry test_6590_adapter_write_contract
+test_6591_azure_release_rest_writes test_6592_intake_doc_azure_rest test_6593_azure_transport_doc test_6594_changelog_entry'
 
 # split_problems <cut suite> <finish suite>: one line per way the two suites break the partition (empty when clean).
 split_problems() {
@@ -955,8 +956,9 @@ split_problems() {
 test_6481_split_partition() {
   local fin="$SCRIPT_DIR/test-aai-release-finish.sh" out rc=0
   [[ -f "$fin" ]] || log_fail "TEST-6481: tests/skills/test-aai-release-finish.sh does not exist"
-  # 55 pre-split names, the two split guards, then the five spec-release-promotion-followups cases (TEST-6560..6562, 6564, 6565).
-  [[ "$(printf '%s\n' $SPLIT_CASES | wc -l | tr -d ' ')" == 62 ]] || log_fail "TEST-6481: the pinned case list does not hold 55 pre-split names, the two split guards and the five later cases"
+  # 55 pre-split names, the two split guards, the five spec-release-promotion-followups cases (TEST-6560..6562, 6564, 6565),
+  # then the five spec-azure-pr-write-transport cases (TEST-6590..6594).
+  [[ "$(printf '%s\n' $SPLIT_CASES | wc -l | tr -d ' ')" == 67 ]] || log_fail "TEST-6481: the pinned case list does not hold 55 pre-split names, the two split guards and the ten later cases"
   out="$(split_problems "$SCRIPT_DIR/test-aai-release-cut.sh" "$fin")"
   [[ -z "$out" ]] || log_fail "TEST-6481: $out"
   awk '{ print } $0 == "  test_3462_seam" { print }' "$SCRIPT_DIR/test-aai-release-cut.sh" > "$TEST_DIR/cut-dup.sh"
@@ -972,11 +974,18 @@ test_6481_split_partition() {
 # TEST-6565 (spec-release-promotion-followups Spec-AC-06): the fix carries its own changelog heading, unreleased or rolled.
 test_6565_changelog_entry() {
   local n
-  n="$(LC_ALL=C awk '/^## (\[unreleased\]|\[v?[0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]\]) — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell$/{c++} END{print c+0}' "$PROJECT_ROOT/CHANGELOG.md")"
+  n="$(LC_ALL=C awk '/^## (\[unreleased\]|\[v?[0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9](\.[0-9]+)?\]) — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell$/{c++} END{print c+0}' "$PROJECT_ROOT/CHANGELOG.md")"
   [[ "$n" == 1 ]] || log_fail "TEST-6565: CHANGELOG.md holds $n headings for this fix, expected 1 (unreleased or rolled)"
   log_pass "TEST-6565: CHANGELOG.md carries the fix heading once"
 }
 
+# TEST-6594 (spec-azure-pr-write-transport Spec-AC-05): the fix carries its own changelog heading, unreleased or rolled.
+test_6594_changelog_entry() {
+  local n
+  n="$(LC_ALL=C awk '/^## (\[unreleased\]|\[v?[0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9](\.[0-9]+)?\]) — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint$/{c++} END{print c+0}' "$PROJECT_ROOT/CHANGELOG.md")"
+  [[ "$n" == 1 ]] || log_fail "TEST-6594: CHANGELOG.md holds $n headings for this fix, expected 1 (unreleased or rolled)"
+  log_pass "TEST-6594: CHANGELOG.md carries the fix heading once"
+}
 
 main() {
   echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3462..3478)"
@@ -1021,6 +1030,7 @@ main() {
   test_4168_real_child_signal
   test_3538_no_origin
   test_6565_changelog_entry
+  test_6594_changelog_entry
   test_6481_split_partition
   echo ""
   log_pass "All $TEST_NAME tests passed"

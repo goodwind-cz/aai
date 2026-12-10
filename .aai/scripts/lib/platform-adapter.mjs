@@ -261,6 +261,9 @@ function normalizeAzurePr(pr, n) {
   };
 }
 
+// The Entra resource id of Azure DevOps: `az rest` requests its token for this resource, not for ARM.
+const AZURE_DEVOPS_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798';
+
 const azureId = (id) => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
 
 function azureRelease({ cwd, run, hostPlatform }) {
@@ -350,27 +353,30 @@ function azureRelease({ cwd, run, hostPlatform }) {
     if (pull.number !== n) throw new Error('Azure PR read did not return the requested pull request');
     return pull;
   });
+  // `az devops invoke --resource pullRequests` may resolve to the project-level location, which serves GET
+  // only (#656), so writes name the repository-scoped URL. A create has no PR id; every other write needs one.
   const write = (method, n, payload) => {
+    if (method === 'post' ? n !== null : !(Number.isSafeInteger(n) && n > 0)) return fail({ args: ['rest', '--method', method] }, 'Azure PR id is invalid');
     const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-azure-release-'));
     try {
       const input = 'request.json';
       fs.writeFileSync(path.join(temporary, input), JSON.stringify(payload), { mode: 0o600 });
-      return az(['devops', 'invoke', '--area', 'git', '--resource', 'pullRequests', '--route-parameters',
-        `project=${bound.projectId}`, `repositoryId=${bound.repositoryId}`, ...(n ? [`pullRequestId=${n}`] : []),
-        '--org', bound.orgUrl, '--api-version', '7.1', '--http-method', method, '--in-file', input, '--output', 'json'], { cwd: temporary });
+      const url = `${bound.orgUrl}/${bound.projectId}/_apis/git/repositories/${bound.repositoryId}/pullrequests${n ? `/${n}` : ''}`;
+      return az(['rest', '--method', method, '--url', url, '--url-parameters', 'api-version=7.1',
+        '--resource', AZURE_DEVOPS_RESOURCE, '--headers', 'Content-Type=application/json', '--body', `@${input}`, '--output', 'json'], { cwd: temporary });
     } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
   };
   return {
     repoView, prList, prView,
     prCreate({ base, head, title, bodyFile }) {
-      const result = write('POST', null, { sourceRefName: `refs/heads/${head}`, targetRefName: `refs/heads/${base}`, title, description: fs.readFileSync(bodyFile, 'utf8') });
+      const result = write('post', null, { sourceRefName: `refs/heads/${head}`, targetRefName: `refs/heads/${base}`, title, description: fs.readFileSync(bodyFile, 'utf8') });
       const normalized = json(result, (pr) => normalize(pr).url);
       if (!normalized.error && normalized.status === 0) normalized.stdout = JSON.parse(normalized.stdout);
       return normalized;
     },
-    prEdit({ n, bodyFile }) { return write('PATCH', n, { description: fs.readFileSync(bodyFile, 'utf8') }); },
+    prEdit({ n, bodyFile }) { return write('patch', n, { description: fs.readFileSync(bodyFile, 'utf8') }); },
     prMerge({ n, head }) {
-      return write('PATCH', n, { status: 'completed', lastMergeSourceCommit: { commitId: head },
+      return write('patch', n, { status: 'completed', lastMergeSourceCommit: { commitId: head },
         completionOptions: { mergeStrategy: 'squash', bypassPolicy: false, deleteSourceBranch: false } });
     },
   };

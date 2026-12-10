@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T14:19:32.739Z",
+  "generatedAt": "2026-12-10T14:43:40.115Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -87,7 +87,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 5,
-    "delivered": 438,
+    "delivered": 439,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284612937
@@ -217,6 +217,21 @@
       "spec": "docs/specs/SPEC-0363-spec-pr-sweep-blob-maxbuffer.md",
       "validation": null,
       "review": "docs/ai/reviews/review-pr-sweep-blob-maxbuffer-20261210T105615Z.md"
+    },
+    {
+      "ref": "azure-pr-write-transport",
+      "title": "Azure release: PR create, edit and complete go through a GET-only location, so the release PR can never be opened or merged",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0151-azure-pr-write-transport.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0364-spec-azure-pr-write-transport.md",
+      "validation": null,
+      "review": null
     },
     {
       "ref": "shared-worktree-moves-another-agents-head",
@@ -6816,6 +6831,21 @@
           "spec": "docs/specs/SPEC-0363-spec-pr-sweep-blob-maxbuffer.md",
           "validation": null,
           "review": "docs/ai/reviews/review-pr-sweep-blob-maxbuffer-20261210T105615Z.md"
+        },
+        {
+          "ref": "azure-pr-write-transport",
+          "title": "Azure release: PR create, edit and complete go through a GET-only location, so the release PR can never be opened or merged",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0151-azure-pr-write-transport.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0364-spec-azure-pr-write-transport.md",
+          "validation": null,
+          "review": null
         },
         {
           "ref": "shared-worktree-moves-another-agents-head",
