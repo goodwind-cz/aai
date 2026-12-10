@@ -5365,3 +5365,4 @@
 {"v":1,"ts":"2026-12-10T08:54:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-release-promotion-followups","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-10T08:54:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-release-promotion-followups","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-10T08:54:26Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":893,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-10T10:13:54Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-sweep-blob-maxbuffer","payload":{"from":"draft","to":"implementing"}}
