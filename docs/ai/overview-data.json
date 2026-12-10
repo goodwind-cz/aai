@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T14:43:40.115Z",
+  "generatedAt": "2026-12-10T15:29:33.873Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -87,10 +87,10 @@
   "local_drafts": [],
   "counts": {
     "drafts": 5,
-    "delivered": 439,
+    "delivered": 440,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 284612937
+    "tokens_total": 284776223
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -142,6 +142,21 @@
       "spec": "docs/specs/SPEC-0361-spec-decision-menu-options-parser.md",
       "validation": null,
       "review": "docs/ai/reviews/review-decision-menu-options-parser-r2-20261210T075000Z.md"
+    },
+    {
+      "ref": "docs-only-pr-ci-skip",
+      "title": "A documentation-only pull request skips the release dry-run and the self-hosting smoke",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 134,
+      "token_total": 163286,
+      "spec": "docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261210T151035Z-docs-only-pr-ci-skip.md"
     },
     {
       "ref": "nested-wait-in-subagent-contract",
@@ -6756,6 +6771,21 @@
           "spec": "docs/specs/SPEC-0361-spec-decision-menu-options-parser.md",
           "validation": null,
           "review": "docs/ai/reviews/review-decision-menu-options-parser-r2-20261210T075000Z.md"
+        },
+        {
+          "ref": "docs-only-pr-ci-skip",
+          "title": "A documentation-only pull request skips the release dry-run and the self-hosting smoke",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 134,
+          "token_total": 163286,
+          "spec": "docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261210T151035Z-docs-only-pr-ci-skip.md"
         },
         {
           "ref": "nested-wait-in-subagent-contract",

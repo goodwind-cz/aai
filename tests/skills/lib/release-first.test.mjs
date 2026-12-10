@@ -280,6 +280,7 @@ test('TEST-006 PR workflow aggregate executes every mode and all three languages
         'github.event_name':'pull_request',
         'needs.select.result':'success',
         'needs.select.outputs.mode':mode,
+        'needs.select.outputs.docs_only':'false',
         'needs.select.outputs.selected_runners':'1',
         'needs.release-notes.result':'success',
         'needs.release-dry-run.result':result,

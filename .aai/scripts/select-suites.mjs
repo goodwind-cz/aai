@@ -93,6 +93,19 @@
 // On a degrade it prints `SHARD_FALLBACK reason=<...>` and NO `SHARD` line.
 // Exit is always 0, like the selection modes. With no `--shards` flag, every
 // existing mode is byte-for-byte unchanged.
+//
+// DOCS-ONLY MODE (CHANGE docs-only-pr-ci-skip / spec-docs-only-pr-ci-skip):
+//   node .aai/scripts/select-suites.mjs --docs-only (--base-ref <ref> | --files-from <path|->)
+//     [--repo-root <dir>] [--map <path>] [--docs-audit <path>]
+//
+// Decides whether a pull request is documentation only, so skill-suite.yml can
+// skip the release dry-run and the self-hosting smoke. Same map, glob matcher,
+// protected-L3 list and diff seam as selection. Prints exactly one line, exit 0:
+//   DOCS_ONLY true reason=all-docs paths=<n>
+//   DOCS_ONLY false reason=<protected-l3 path=<p>|not-docs path=<p>|empty-diff|
+//     no-docs-only-globs|internal-error path=<detail>>
+// true needs a non-empty diff, no protected-L3 path, and every path matching
+// suite-map.yaml `docs_only_globs`. Every doubt, error included, answers false.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, readdirSync, realpathSync } from 'node:fs';
@@ -111,6 +124,7 @@ function parseArgs(argv) {
   const out = {
     baseRef: null, filesFrom: null, repoRoot: null, mapPath: null, auditPath: null,
     shards: null, weightsPath: null, deltaBase: null, head: null, orderFrom: null, selectedPlanFrom: null,
+    docsOnly: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -125,6 +139,7 @@ function parseArgs(argv) {
     else if (a === '--weights') out.weightsPath = argv[++i];
     else if (a === '--delta-base') out.deltaBase = argv[++i];
     else if (a === '--head') out.head = argv[++i];
+    else if (a === '--docs-only') out.docsOnly = true;
     // Unknown flags are ignored on purpose — a CLI usage slip must never
     // fail the build; it degrades to FULL_RUN via the normal fail-open path
     // below when it leaves required inputs missing.
@@ -409,9 +424,10 @@ function parseSuiteMap(text) {
   const sharedLibGlobs = [];
   const inertGlobs = [];
   const carryGlobs = [];
+  const docsOnlyGlobs = [];
   const suites = {}; // name -> { globs: [], companions: [] }, insertion-ordered
 
-  let section = null; // 'core' | 'shared' | 'suites' | 'inert' | 'carry'
+  let section = null; // 'core' | 'shared' | 'suites' | 'inert' | 'carry' | 'docs'
   let currentSuite = null;
   let inGlobs = false;
   let inCompanions = false;
@@ -428,6 +444,7 @@ function parseSuiteMap(text) {
       if (trimmed === 'suites:') { section = 'suites'; currentSuite = null; inGlobs = false; continue; }
       if (trimmed === 'inert_globs:') { section = 'inert'; currentSuite = null; inGlobs = false; continue; }
       if (trimmed === 'carry_forward_globs:') { section = 'carry'; currentSuite = null; inGlobs = false; continue; }
+      if (trimmed === 'docs_only_globs:') { section = 'docs'; currentSuite = null; inGlobs = false; continue; }
       section = null; currentSuite = null; inGlobs = false;
       continue;
     }
@@ -446,8 +463,9 @@ function parseSuiteMap(text) {
       continue;
     }
 
-    if (section === 'inert' || section === 'carry') {
-      if (trimmed.startsWith('- ')) (section === 'inert' ? inertGlobs : carryGlobs).push(trimmed.slice(2).trim());
+    if (section === 'inert' || section === 'carry' || section === 'docs') {
+      const list = section === 'inert' ? inertGlobs : section === 'carry' ? carryGlobs : docsOnlyGlobs;
+      if (trimmed.startsWith('- ')) list.push(trimmed.slice(2).trim());
       continue;
     }
 
@@ -491,7 +509,7 @@ function parseSuiteMap(text) {
     }
   }
 
-  return { core, sharedLibGlobs, inertGlobs, carryGlobs, suites };
+  return { core, sharedLibGlobs, inertGlobs, carryGlobs, docsOnlyGlobs, suites };
 }
 
 // ---- docs-audit.yaml protected_paths_l3 reader (live, never duplicated) ----
@@ -510,19 +528,21 @@ function parseProtectedPathsL3(text) {
   return out;
 }
 
-function getChangedFiles(opts) {
+// getChangedFiles <opts> [fail] — `fail(reason, path)` reports an input error
+// and exits; FULL_RUN by default, a DOCS_ONLY false line in docs-only mode.
+function getChangedFiles(opts, fail = fullRun) {
   if (opts.filesFrom) {
     let text;
     try {
       text = opts.filesFrom === '-' ? readFileSync(0, 'utf8') : readFileSync(opts.filesFrom, 'utf8');
     } catch (err) {
-      fullRun('internal-error', `--files-from unreadable: ${String(err.message || err).slice(0, 200)}`);
+      fail('internal-error', `--files-from unreadable: ${String(err.message || err).slice(0, 200)}`);
       return [];
     }
     return text.split('\n').map((s) => s.trim()).filter(Boolean);
   }
   if (!opts.baseRef) {
-    fullRun('internal-error', 'no --base-ref or --files-from supplied');
+    fail('internal-error', 'no --base-ref or --files-from supplied');
     return [];
   }
   try {
@@ -536,7 +556,7 @@ function getChangedFiles(opts) {
     });
     return out.split('\n').map((s) => s.trim()).filter(Boolean);
   } catch (err) {
-    fullRun('internal-error', `git diff --name-only --no-renames ${opts.baseRef}...HEAD failed: ${String(err.message || err).slice(0, 160)}`);
+    fail('internal-error', `git diff --name-only --no-renames ${opts.baseRef}...HEAD failed: ${String(err.message || err).slice(0, 160)}`);
     return [];
   }
 }
@@ -560,7 +580,7 @@ function loadContext(opts) {
   } catch (err) {
     return { fail: `suite-map malformed: ${String(err.message || err).slice(0, 160)}` };
   }
-  const { core, sharedLibGlobs, inertGlobs, carryGlobs, suites } = parsedMap;
+  const { core, sharedLibGlobs, inertGlobs, carryGlobs, docsOnlyGlobs, suites } = parsedMap;
   if (core.length === 0 || Object.keys(suites).length === 0) {
     return { fail: `suite-map empty or malformed: ${mapPath}` };
   }
@@ -599,7 +619,7 @@ function loadContext(opts) {
       return { fail: `docs-audit.yaml unreadable: ${auditPath}` };
     }
   }
-  return { ctx: { core, sharedLibGlobs, inertGlobs, carryGlobs, suites, protectedL3 } };
+  return { ctx: { core, sharedLibGlobs, inertGlobs, carryGlobs, docsOnlyGlobs, suites, protectedL3 } };
 }
 
 // classifyPaths <changed> <ctx> — pure classification of a non-empty path list.
@@ -745,6 +765,32 @@ function deltaMain(opts) {
   printSelection(ctx, result.selected);
 }
 
+// ---- docs-only mode (docs-only-pr-ci-skip) ----
+
+function docsVerdict(value, reason, path, count) {
+  // One line always: an error detail (git's message) may carry newlines.
+  const detail = (path === undefined ? '' : ` path=${String(path).replace(/\s+/g, ' ')}`)
+    + (count === undefined ? '' : ` paths=${count}`);
+  console.log(`DOCS_ONLY ${value} reason=${reason}${detail}`);
+  exit(0);
+}
+
+function docsOnlyMain(opts) {
+  const loaded = loadContext(opts);
+  if (loaded.fail) return docsVerdict(false, 'internal-error', loaded.fail);
+  const { ctx } = loaded;
+  if (ctx.docsOnlyGlobs.length === 0) return docsVerdict(false, 'no-docs-only-globs');
+  const changed = getChangedFiles(opts, (reason, path) => docsVerdict(false, reason, path));
+  if (changed.length === 0) return docsVerdict(false, 'empty-diff');
+  // The selector's own priority-1 class: a protected-L3 path is never docs-only.
+  const cls = classifyPaths(changed, ctx);
+  if (cls.full && cls.full.reason === 'protected-l3') return docsVerdict(false, 'protected-l3', cls.full.path);
+  for (const p of changed) {
+    if (!ctx.docsOnlyGlobs.some((g) => matchesGlob(p, g))) return docsVerdict(false, 'not-docs', p);
+  }
+  return docsVerdict(true, 'all-docs', undefined, changed.length);
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   opts.repoRoot = resolve(opts.repoRoot || DEFAULT_REPO_ROOT);
@@ -752,6 +798,7 @@ function main() {
   if (opts.orderFrom !== null) return orderMain(opts);
   if (opts.shards !== null) return shardMain(opts);
   if (opts.deltaBase !== null) return deltaMain(opts);
+  if (opts.docsOnly) return docsOnlyMain(opts);
 
   const loaded = loadContext(opts);
   if (loaded.fail) return fullRun('internal-error', loaded.fail);
@@ -780,6 +827,7 @@ if (isMain) runMain(() => main(), {
   onError(err) {
     try {
       if (process.argv.includes('--delta-base')) deltaRefuse('internal-error');
+      if (process.argv.includes('--docs-only')) docsVerdict(false, 'internal-error', String((err && err.message) || err).slice(0, 200));
       fullRun('internal-error', String((err && err.message) || err).slice(0, 200));
     } catch (e) {
       if (e instanceof ExitSignal) { process.exitCode = e.code; return; }
