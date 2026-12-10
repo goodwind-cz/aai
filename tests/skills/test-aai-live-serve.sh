@@ -885,8 +885,8 @@ test_6501_options_round_trip_to_page() {  # TEST-6501 / Spec-AC-01
   curl -s --max-time 2 -o "$TEST_DIR/index.html" "http://127.0.0.1:$PORT/"
   local w; w="$(render_waiting "$TEST_DIR/index.html" "$TEST_DIR/data.json")" || log_fail "TEST-6501: the page's render() failed"
   [ "$(printf '%s' "$w" | grep -o 'class="opt' | wc -l | tr -d ' ')" = "3" ] || log_fail "TEST-6501: the page must render three option buttons: $w"
-  printf '%s' "$w" | grep -qF 'See https://example.test/x?y=1 and `code` — now' || log_fail "TEST-6501: a button must carry its label text: $w"
-  printf '%s' "$w" | grep -q 'id="answer-text"' || log_fail "TEST-6501: the free-text box must stay next to the buttons: $w"
+  printf '%s' "$w" | qgrep -qF 'See https://example.test/x?y=1 and `code` — now' || log_fail "TEST-6501: a button must carry its label text: $w"
+  printf '%s' "$w" | qgrep -q 'id="answer-text"' || log_fail "TEST-6501: the free-text box must stay next to the buttons: $w"
   stop_server
   log_pass "TEST-6501: three options round-trip from state.mjs to /data.json and to three buttons, free text kept"
 }
@@ -954,7 +954,7 @@ YAML
   start_server_answers
   curl -s --max-time 2 -o "$TEST_DIR/data.json" "http://127.0.0.1:$PORT/data.json"
   [ "$(json_get "$TEST_DIR/data.json" 'd.waiting.options.length')" = "0" ] || log_fail "TEST-6506: two recommended items must serve no options: $(cat "$TEST_DIR/data.json")"
-  json_get "$TEST_DIR/data.json" 'd.degraded.join(" ")' | grep -q 'human_input.options' || log_fail "TEST-6506: the refusal must be NAMED in degraded: $(cat "$TEST_DIR/data.json")"
+  json_get "$TEST_DIR/data.json" 'd.degraded.join(" ")' | qgrep -q 'human_input.options' || log_fail "TEST-6506: the refusal must be NAMED in degraded: $(cat "$TEST_DIR/data.json")"
   stop_server
   base_state
   state_cli set-human-input --required true --question "Pick one?" --reason "[HITL-7] x" --option A --option B --option C --recommended 2 \
@@ -964,7 +964,7 @@ YAML
   curl -s --max-time 2 -o "$TEST_DIR/index.html" "http://127.0.0.1:$PORT/"
   local w; w="$(render_waiting "$TEST_DIR/index.html" "$TEST_DIR/data.json")" || log_fail "TEST-6506: render() failed"
   [ "$(printf '%s' "$w" | grep -o 'class="recmark"' | wc -l | tr -d ' ')" = "1" ] || log_fail "TEST-6506: exactly one recommended mark expected: $w"
-  printf '%s' "$w" | grep -q 'data-i="1">B <span class="recmark"' || log_fail "TEST-6506: option B must carry the mark: $w"
+  printf '%s' "$w" | qgrep -q 'data-i="1">B <span class="recmark"' || log_fail "TEST-6506: option B must carry the mark: $w"
   stop_server
   log_pass "TEST-6506: a double-recommended list is refused whole and named; a single mark renders once"
 }
@@ -1002,9 +1002,9 @@ test_6510_producers_pass_options() {  # TEST-6510 / Spec-AC-06
   for f in ORCHESTRATION_HITL.prompt.md SKILL_SHIP.prompt.md SKILL_LOOP.prompt.md ORCHESTRATION_PARALLEL.prompt.md; do
     grep -qF -- '--option' "$PROJECT_ROOT/.aai/$f" || log_fail "TEST-6510: .aai/$f must name --option for a park with a menu"
   done
-  grep -F -A2 -- '[HITL-7] worktree decision' "$PROJECT_ROOT/.aai/SKILL_SHIP.prompt.md" | grep -qF -- '--option worktree --option inline --option waived' \
+  grep -F -A2 -- '[HITL-7] worktree decision' "$PROJECT_ROOT/.aai/SKILL_SHIP.prompt.md" | qgrep -qF -- '--option worktree --option inline --option waived' \
     || log_fail "TEST-6510: SKILL_SHIP's HITL-7 park must offer worktree, inline and waived as options"
-  awk '/^STEP 2 /{p=1} /^STEP 3 /{p=0} p' "$PROJECT_ROOT/.aai/SKILL_HITL.prompt.md" | grep -qF 'human_input.options' \
+  awk '/^STEP 2 /{p=1} /^STEP 3 /{p=0} p' "$PROJECT_ROOT/.aai/SKILL_HITL.prompt.md" | qgrep -qF 'human_input.options' \
     || log_fail "TEST-6510: SKILL_HITL STEP 2 must list human_input.options"
   log_pass "TEST-6510: ORCHESTRATION_HITL, SKILL_SHIP, SKILL_LOOP and ORCHESTRATION_PARALLEL name --option; SKILL_HITL surfaces human_input.options"
 }
