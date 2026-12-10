@@ -222,6 +222,8 @@ pairs:
     status: done
   - capability: decision-menu-options-parser
     status: done
+  - capability: docs-only-pr-ci-skip
+    status: done
   - capability: cursor-is-grok-build
     status: done
 wave_2:

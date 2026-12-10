@@ -144,6 +144,35 @@ more and are reported, not gated. See the
 [analysis note](../analysis/docs-audit-suite-speed.md) for the per-function
 profile, the closeout migration map and every sample.
 
+## Documentation-only pull requests
+
+A pull request that changes only documentation skips the two longest jobs,
+which execute no code it changes: the release dry-run (about 16 minutes) and the
+self-hosting smoke (about 6 minutes). Docs PR #658 waited about 22 minutes on them while its
+selected suites took 2m20s.
+
+Documentation only means every changed path matches `docs_only_globs` in
+`tests/skills/suite-map.yaml` and none is a protected-L3 path. The list holds
+intake docs, specs, RFCs, decisions, analyses and product docs, the generated
+pages (`docs/INDEX.md`, the overview, the factory report, the skill catalog)
+and the append-only telemetry ledgers. `CHANGELOG.md`, `.aai/`, `.github/`,
+`tests/`, `scripts/`, root files and every other path keep both jobs running.
+
+The `select` job prints `docs_only=<true|false> reason=...`. Only a pull request
+without the `ci-full` label whose selector answers `DOCS_ONLY true` cleanly gets
+`true`. A push to main, the nightly run, a manual run, the `ci-full` label and
+any selector error give `false`. On `true` the required gate checks that both
+jobs were skipped; otherwise it still requires both to succeed.
+
+Tradeoff: every tracked changelog reader the dry-run executes lives under
+`tests/`, so a documentation-only diff never changes one, but a few tests read
+product or analysis pages. Their ordinary Node 24 runs stay selected on the pull
+request. A break that shows only under the rolled CHANGELOG or under Node 22 is
+caught later: the smoke's Node 22 lane on the push to main, and the release
+dry-run, which runs on pull requests only, on the next non-documentation pull
+request. A docs-only run also skips the smoke, so it never anchors body reuse:
+editing that pull request's title or body re-runs its selected suites.
+
 ## How to use it
 
 Nothing is required for a normal PR — selection is automatic:
@@ -183,6 +212,9 @@ Nothing is required for a normal PR — selection is automatic:
   naming the shared-library fail-open trigger. A fixed, hand-authored
   schema — not general YAML (its own header documents the exact
   indentation contract).
+- `tests/skills/suite-map.yaml` `docs_only_globs` — the closed list of
+  documentation paths for the docs-only decision. It selects no suite. An
+  absent list answers `false`.
 - `docs/ai/docs-audit.yaml` `protected_paths_l3` — read live by the selector
   as one of the three fail-open trigger classes (checked FIRST, before
   shared-lib and unmapped); never duplicated into the suite map.
@@ -207,6 +239,14 @@ Nothing is required for a normal PR — selection is automatic:
   and its source/base/checkout/workflow identity. The required `gate` job
   accepts only the successful path for that mode and requires the current
   `release notes` result on PRs.
+- `.aai/scripts/select-suites.mjs --docs-only --base-ref <ref>` (or
+  `--files-from <path|->`) — prints exactly one line and exits 0:
+  `DOCS_ONLY true reason=all-docs paths=<n>`, or `DOCS_ONLY false reason=<r>`
+  with `r` one of `protected-l3 path=<p>`, `not-docs path=<p>`, `empty-diff`,
+  `no-docs-only-globs` or `internal-error path=<detail>`.
+- `.github/workflows/skill-suite.yml` — the `select` job also exposes
+  `docs_only: true|false`. `release-dry-run` and `self-hosting-smoke` run only
+  when it is not `true`, and the `gate` job then requires them to be skipped.
 - `.aai/scripts/select-suites.mjs --selected-plan-from <file>` — reads
   newline-separated selected names and emits `SHARD` lines, `SHARDS` count
   and a `SELECTED_DECISION` record with the model inputs, predicted wall and

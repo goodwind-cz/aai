@@ -1,0 +1,4 @@
+docs/INDEX.md
+docs/ai/overview-data.json
+docs/ai/overview.html
+docs/issues/CHANGE-0290-aai-attribution-footer.md
