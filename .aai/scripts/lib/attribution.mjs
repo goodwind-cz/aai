@@ -35,6 +35,8 @@ const HARNESS_FOOTER_RE = /^\s*(?:\u{1F916}\s*)?Generated with (?:\[Claude Code\
 const HARNESS_TRAILER_RE = /^(?:co-authored-by:\s*claude\b.*|claude-session:.*)$/i;
 const OWN_TRAILER_RE = new RegExp(`^${TRAILER_KEY}:`, 'i');
 const TRAILER_LINE_RE = /^[A-Za-z0-9][A-Za-z0-9-]*:\s/;
+// A folded trailer value continues on lines that start with whitespace.
+const CONTINUATION_RE = /^\s+\S/;
 
 // renderTemplate(template, { model, harness }) -> text with unknown parts
 // omitted and the brackets they leave tidied.
@@ -81,15 +83,22 @@ export function applyFooter(text, line) {
 // trailers or an earlier Powered-by line, ending with `trailer` in the
 // trailer block (never in the subject paragraph); idempotent.
 export function applyTrailer(text, trailer) {
-  let lines = String(text).replace(/\r\n/g, '\n').split('\n')
-    .filter((l) => !HARNESS_TRAILER_RE.test(l))
-    .filter((l) => !OWN_TRAILER_RE.test(l));
+  // A removed trailer takes its folded continuation lines with it.
+  let lines = [];
+  let dropping = false;
+  for (const l of String(text).replace(/\r\n/g, '\n').split('\n')) {
+    if (dropping && CONTINUATION_RE.test(l)) continue;
+    const keep = !HARNESS_TRAILER_RE.test(l) && !OWN_TRAILER_RE.test(l);
+    dropping = !keep;
+    if (keep) lines.push(l);
+  }
   lines = trimTrailingBlank(lines);
   if (trailer) {
     let start = lines.length;
     while (start > 0 && lines[start - 1].trim() !== '') start--;
     const last = lines.slice(start);
-    const joins = start > 0 && last.length > 0 && last.every((l) => TRAILER_LINE_RE.test(l));
+    const joins = start > 0 && last.length > 0 && TRAILER_LINE_RE.test(last[0])
+      && last.every((l) => TRAILER_LINE_RE.test(l) || CONTINUATION_RE.test(l));
     if (joins || lines.length === 0) lines.push(trailer);
     else lines.push('', trailer);
   }

@@ -320,6 +320,12 @@ test_6626_commit_msg_trailer() {
   parsed="$(git interpret-trailers --parse < "$m")"
   [[ "$parsed" == "Co-Authored-By: Jane Doe <jane@example.test>"$'\n'"$want" ]] || log_fail "TEST-6626: human co-author case parsed '$parsed'"
 
+  # A folded trailer (continuation line) still joins the block (PR #666 Codex review).
+  printf 'feat(x): subject\n\nBody.\n\nCo-Authored-By: Jane Doe\n <jane@example.test>\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n' > "$m"
+  att "$d" claude commit-msg --message-file "$m" --model claude-opus-5-5
+  parsed="$(git interpret-trailers --parse < "$m")"
+  [[ "$parsed" == "Co-Authored-By: Jane Doe <jane@example.test>"$'\n'"$want" ]] || log_fail "TEST-6626: folded co-author case parsed '$parsed'"
+
   printf 'fix: thing\n' > "$m"
   att "$d" claude commit-msg --message-file "$m" --model claude-opus-5-5
   [[ "$(cat "$m")" == "fix: thing"$'\n\n'"$want" ]] || log_fail "TEST-6626: subject-only message became '$(cat "$m")'"
