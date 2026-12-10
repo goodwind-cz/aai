@@ -989,11 +989,15 @@ test_6509_legacy_aai_options_question() {  # TEST-6509 / Spec-AC-05
     assert.deepEqual(w.options.map(o => o.label), ["Structured"]);
     w = park("Resume? AAI_OPTIONS " + json, "  options: []\n");
     assert.equal(w.options.length, 2, "an emptied list is no menu; the legacy suffix still applies");
+    const started = Date.now();
+    w = park("Resume?" + " AAI_OPTIONS [".repeat(40000));
+    assert.equal(w.options.length, 0);
+    assert.ok(Date.now() - started < 3000, "a question full of unclosed markers must be read in linear time, took " + (Date.now() - started) + " ms");
     const runs = fs.readFileSync(".aai/scripts/lib/live-project-runs.mjs", "utf8");
     assert.match(runs, /--option/, "the Live ship direction must name --option");
     assert.doesNotMatch(runs, /include one line AAI_OPTIONS/, "the Live ship direction must no longer ask for an AAI_OPTIONS line");
   ' "$WAITING_LIB") > "$TEST_DIR/legacy.out" 2>&1 || log_fail "TEST-6509: legacy AAI_OPTIONS migration: $(cat "$TEST_DIR/legacy.out")"
-  log_pass "TEST-6509: the legacy suffix is read strictly, malformed JSON stays prose, a structured list wins, Live names --option"
+  log_pass "TEST-6509: the legacy suffix is read strictly and in linear time, malformed JSON stays prose, a structured list wins, Live names --option"
 }
 
 test_6510_producers_pass_options() {  # TEST-6510 / Spec-AC-06

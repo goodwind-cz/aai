@@ -23,7 +23,7 @@ import fs from 'node:fs';
 const READ_CAP = 1 << 20;
 const OPTIONS_MAX = 10;
 const LABEL_MAX = 500;
-const LEGACY_MARKER = /(?:^|\s)AAI_OPTIONS (\[.*\])\s*$/;
+const LEGACY_MARKER = 'AAI_OPTIONS ';
 
 export function focusRef(stateText) {
   const m = /^current_focus:\n(?:[ \t]+.*\n)*?[ \t]+ref_id:[ \t]*(.+)$/m.exec(stateText);
@@ -68,10 +68,15 @@ function structuredOptions(lines, start) {
 // The legacy `AAI_OPTIONS <json>` suffix of a question. -> { question, options } or null.
 function legacyMenu(question) {
   if (typeof question !== 'string') return null;
-  const m = LEGACY_MARKER.exec(question);
-  if (!m) return null;
+  // The last marker, at the start or after whitespace, followed by a one-line
+  // JSON array to the end. Found with lastIndexOf, not a regex, so a question
+  // full of unclosed markers is still read in linear time.
+  const at = question.lastIndexOf(LEGACY_MARKER);
+  if (at < 0 || (at > 0 && !/\s/.test(question[at - 1]))) return null;
+  const tail = question.slice(at + LEGACY_MARKER.length).trimEnd();
+  if (!tail.startsWith('[') || !tail.endsWith(']') || /[\r\n]/.test(tail)) return null;
   let parsed;
-  try { parsed = JSON.parse(m[1]); } catch { return null; }
+  try { parsed = JSON.parse(tail); } catch { return null; }
   if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > OPTIONS_MAX) return null;
   const options = [];
   for (const entry of parsed) {
@@ -82,7 +87,7 @@ function legacyMenu(question) {
       detail: (entry.detail ?? '').slice(0, LABEL_MAX), recommended: entry.recommended === true });
   }
   if (options.filter(option => option.recommended).length > 1) return null;
-  return { question: question.slice(0, m.index).trim(), options };
+  return { question: question.slice(0, at).trim(), options };
 }
 
 // The menu of a pending decision: the structured list, else the legacy suffix.
