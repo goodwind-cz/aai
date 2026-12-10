@@ -101,6 +101,33 @@ carry_forward_globs:
   - docs/decisions/**
   - CHANGELOG.md
 
+# docs-only-pr-ci-skip (spec-docs-only-pr-ci-skip D1): the closed set of
+# documentation paths for `select-suites.mjs --docs-only`. A pull request whose
+# every changed path matches one of these, none protected-L3, is documentation
+# only: skill-suite.yml then skips release-dry-run and self-hosting-smoke. It
+# decides nothing about suite selection. CHANGELOG.md is deliberately absent
+# (the release dry-run rolls it), and so is every tests/ path (each tracked
+# changelog reader lives there, pinned by TEST-6593). An absent list is empty,
+# which answers false.
+docs_only_globs:
+  - docs/issues/**
+  - docs/specs/**
+  - docs/rfc/**
+  - docs/decisions/**
+  - docs/analysis/**
+  - docs/product/**
+  - docs/INDEX.md
+  - docs/ai/overview.html
+  - docs/ai/overview-data.json
+  - docs/ai/factory-report.html
+  - docs/ai/factory-report-data.json
+  - docs/SKILL_CATALOG.html
+  - docs/skill-catalog-data.json
+  - docs/ai/EVENTS.jsonl
+  - docs/ai/METRICS.jsonl
+  - docs/ai/decisions.jsonl
+  - docs/ai/tests/test-runs.jsonl
+
 full_run_triggers:
   shared_lib_globs:
     - .aai/scripts/lib/**

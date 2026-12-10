@@ -2539,6 +2539,267 @@ test_4048_cleanup_wiring() {  # Spec-AC-12 / TEST-4048
   log_pass "TEST-4048 (heading, four changes, spec-amend list --strict exit 0, nine D-AMEND records)"
 }
 
+# ---- docs-only PR CI skip (CHANGE docs-only-pr-ci-skip / SPEC
+# spec-docs-only-pr-ci-skip), TEST-6590..6595 -------------------------------
+# A documentation-only PR skips release-dry-run and self-hosting-smoke. The
+# decision is select-suites.mjs --docs-only over suite-map.yaml docs_only_globs;
+# every doubt answers false so both jobs run.
+
+# docs_map <dir> — small_map plus a three-entry docs_only_globs list.
+docs_map() {
+  small_map "$1"
+  cat >> "$1/tests/skills/suite-map.yaml" <<'YAML'
+
+docs_only_globs:
+  - docs/issues/**
+  - docs/specs/**
+  - docs/INDEX.md
+YAML
+}
+
+# run_docs <root> <files...> — --docs-only over a newline list; $OUT/$CODE.
+run_docs() {
+  local dir="$1"; shift
+  printf '%s\n' "$@" > "$TEST_DIR/docs-list.txt"
+  CODE=0
+  OUT="$(node "$SELECTOR" --docs-only --repo-root "$dir" --files-from "$TEST_DIR/docs-list.txt" 2>&1)" || CODE=$?
+}
+
+PR658_FIXTURE="$PROJECT_ROOT/tests/fixtures/select-suites/pr-658.txt"
+
+test_6590_docs_only_true() {  # Spec-AC-01 / TEST-6590
+  log_info "Test: a docs-only list answers DOCS_ONLY true, fixture map and real map (TEST-6590)..."
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-suite-select.XXXXXX")"
+  local fx="$TEST_DIR/fx"
+  docs_map "$fx"
+  run_docs "$fx" docs/issues/CHANGE-0001-x.md docs/specs/SPEC-0001-x.md docs/INDEX.md
+  [[ "$CODE" -eq 0 && "$OUT" == "DOCS_ONLY true reason=all-docs paths=3" ]] \
+    || log_fail "TEST-6590: fixture docs-only list must answer true, rc=$CODE: $OUT"
+  [[ -f "$PR658_FIXTURE" ]] || log_fail "TEST-6590: missing manifest $PR658_FIXTURE"
+  CODE=0
+  OUT="$(node "$SELECTOR" --docs-only --repo-root "$PROJECT_ROOT" --files-from "$PR658_FIXTURE" 2>&1)" || CODE=$?
+  [[ "$CODE" -eq 0 && "$OUT" == "DOCS_ONLY true reason=all-docs paths=4" ]] \
+    || log_fail "TEST-6590: the PR #658 manifest must answer true on the real map, rc=$CODE: $OUT"
+  run_docs "$PROJECT_ROOT" docs/rfc/RFC-0001-x.md docs/decisions/DEC-0001-x.md docs/analysis/a.md \
+    docs/product/p.md docs/ai/factory-report.html docs/ai/factory-report-data.json docs/SKILL_CATALOG.html \
+    docs/skill-catalog-data.json docs/ai/EVENTS.jsonl docs/ai/METRICS.jsonl docs/ai/decisions.jsonl \
+    docs/ai/tests/test-runs.jsonl
+  [[ "$CODE" -eq 0 && "$OUT" == "DOCS_ONLY true reason=all-docs paths=12" ]] \
+    || log_fail "TEST-6590: every docs-only class must answer true on the real map, rc=$CODE: $OUT"
+  log_pass "TEST-6590: docs-only lists answer DOCS_ONLY true on the fixture and the real map"
+}
+
+test_6591_docs_only_false_names_path() {  # Spec-AC-02 / TEST-6591
+  log_info "Test: any non-docs path or protected-L3 path answers DOCS_ONLY false naming it (TEST-6591)..."
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-suite-select.XXXXXX")"
+  local p
+  for p in CHANGELOG.md .aai/scripts/x.mjs .github/workflows/skill-suite.yml tests/skills/test-aai-x.sh \
+    scripts/x.sh package.json README.md docs/ai/docs-audit.yaml docs/USER_GUIDE.md docs/project-sessions/x.md \
+    docs/ai/reviews/x.md; do
+    run_docs "$PROJECT_ROOT" docs/INDEX.md docs/issues/CHANGE-0001-x.md "$p"
+    [[ "$CODE" -eq 0 && "$OUT" == "DOCS_ONLY false reason=not-docs path=$p" ]] \
+      || log_fail "TEST-6591: $p must answer false naming it, rc=$CODE: $OUT"
+  done
+  run_docs "$PROJECT_ROOT" docs/INDEX.md docs/CONSTITUTION.md
+  [[ "$CODE" -eq 0 && "$OUT" == "DOCS_ONLY false reason=protected-l3 path=docs/CONSTITUTION.md" ]] \
+    || log_fail "TEST-6591: the real protected-L3 docs path must answer false, rc=$CODE: $OUT"
+  local fx="$TEST_DIR/fx"
+  docs_map "$fx"
+  mkdir -p "$fx/docs/ai"
+  printf 'protected_paths_l3:\n  - docs/specs/SPEC-0001-x.md\n' > "$fx/docs/ai/docs-audit.yaml"
+  run_docs "$fx" docs/issues/CHANGE-0001-x.md docs/specs/SPEC-0001-x.md
+  [[ "$CODE" -eq 0 && "$OUT" == "DOCS_ONLY false reason=protected-l3 path=docs/specs/SPEC-0001-x.md" ]] \
+    || log_fail "TEST-6591: a protected-L3 path inside the docs list must answer false, rc=$CODE: $OUT"
+  log_pass "TEST-6591: non-docs and protected-L3 paths answer DOCS_ONLY false naming the path"
+}
+
+test_6592_docs_only_errors_fail_closed() {  # Spec-AC-03 / TEST-6592
+  log_info "Test: every selector error answers one DOCS_ONLY false line, exit 0 (TEST-6592)..."
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-suite-select.XXXXXX")"
+  local fx="$TEST_DIR/fx" label
+  expect_false() {  # <label> [expected exact line]
+    [[ "$CODE" -eq 0 ]] || log_fail "TEST-6592 $1: exit must be 0, got $CODE: $OUT"
+    [[ "$OUT" == "DOCS_ONLY false reason="* && "$OUT" != *$'\n'* ]] \
+      || log_fail "TEST-6592 $1: must print exactly one DOCS_ONLY false line: $OUT"
+    if [[ -n "${2:-}" && "$OUT" != "$2" ]]; then log_fail "TEST-6592 $1: want '$2', got: $OUT"; fi
+    return 0
+  }
+  mkdir -p "$TEST_DIR/empty"
+  run_docs "$TEST_DIR/empty" docs/INDEX.md; expect_false missing-map
+  [[ "$OUT" == "DOCS_ONLY false reason=internal-error path=suite-map unreadable"* ]] || log_fail "TEST-6592 missing-map reason: $OUT"
+  mkdir -p "$TEST_DIR/ghost/tests/skills"
+  printf 'core:\n  - aai-ghost\n\nsuites:\n  aai-alpha:\n    globs:\n      - src/**\n\ndocs_only_globs:\n  - docs/**\n' \
+    > "$TEST_DIR/ghost/tests/skills/suite-map.yaml"
+  run_docs "$TEST_DIR/ghost" docs/INDEX.md; expect_false ghost-core \
+    "DOCS_ONLY false reason=internal-error path=core entry has no suites row: aai-ghost"
+  small_map "$TEST_DIR/nolist"
+  run_docs "$TEST_DIR/nolist" docs/INDEX.md; expect_false no-list "DOCS_ONLY false reason=no-docs-only-globs"
+  docs_map "$fx"
+  CODE=0; OUT="$(node "$SELECTOR" --docs-only --repo-root "$fx" --files-from "$TEST_DIR/absent.txt" 2>&1)" || CODE=$?
+  expect_false unreadable-list
+  [[ "$OUT" == "DOCS_ONLY false reason=internal-error path=--files-from unreadable"* ]] || log_fail "TEST-6592 unreadable-list reason: $OUT"
+  : > "$TEST_DIR/empty.txt"
+  CODE=0; OUT="$(node "$SELECTOR" --docs-only --repo-root "$fx" --files-from "$TEST_DIR/empty.txt" 2>&1)" || CODE=$?
+  expect_false empty-list "DOCS_ONLY false reason=empty-diff"
+  CODE=0; OUT="$(node "$SELECTOR" --docs-only --repo-root "$fx" 2>&1)" || CODE=$?
+  expect_false no-input "DOCS_ONLY false reason=internal-error path=no --base-ref or --files-from supplied"
+  git -C "$fx" init -q || log_fail "TEST-6592: git init failed"
+  git -C "$fx" -c user.name=Fixture -c user.email=fixture@local commit -q --allow-empty -m base \
+    || log_fail "TEST-6592: fixture commit failed"
+  # stdout is the contract (the workflow step reads stdout only); git's own
+  # complaint goes to stderr, which the job log keeps.
+  CODE=0; OUT="$(node "$SELECTOR" --docs-only --repo-root "$fx" --base-ref origin/no-such-ref 2>/dev/null)" || CODE=$?
+  expect_false bad-base-ref
+  [[ "$OUT" == "DOCS_ONLY false reason=internal-error path=git diff"* ]] || log_fail "TEST-6592 bad-base-ref reason: $OUT"
+  # The same diff seam answers empty-diff on a real git repository with no change.
+  CODE=0; OUT="$(node "$SELECTOR" --docs-only --repo-root "$fx" --base-ref HEAD 2>&1)" || CODE=$?
+  expect_false empty-git-diff "DOCS_ONLY false reason=empty-diff"
+  # Default mode is unchanged by the new list: same output with and without it.
+  local with without
+  printf '%s\n' docs/core-a.md src/alpha/x.js > "$TEST_DIR/default.txt"
+  with="$(node "$SELECTOR" --repo-root "$fx" --files-from "$TEST_DIR/default.txt" 2>&1)"
+  without="$(node "$SELECTOR" --repo-root "$TEST_DIR/nolist" --files-from "$TEST_DIR/default.txt" 2>&1)"
+  [[ -n "$with" && "$with" == "$without" ]] || log_fail "TEST-6592: default output changed by docs_only_globs: '$with' vs '$without'"
+  log_pass "TEST-6592: every error answers one DOCS_ONLY false line with exit 0; default mode unchanged"
+}
+
+test_6593_no_reader_is_docs_only() {  # Spec-AC-04 / TEST-6593
+  log_info "Test: no tracked changelog reader matches docs_only_globs on the real repository (TEST-6593)..."
+  node --input-type=module - "$PROJECT_ROOT" <<'JS' || log_fail "TEST-6593: a changelog reader is docs-only, or the list is empty"
+import fs from 'node:fs';
+const root = process.argv[2];
+const { parseSuiteMap, matchesGlob } = await import(root + '/.aai/scripts/select-suites.mjs');
+const { discover } = await import(root + '/.aai/scripts/release-dry-run.mjs');
+const map = parseSuiteMap(fs.readFileSync(root + '/tests/skills/suite-map.yaml', 'utf8'));
+const globs = map.docsOnlyGlobs || [];
+if (globs.length === 0) { console.error('docs_only_globs is empty'); process.exit(1); }
+const outside = globs.filter((g) => !g.startsWith('docs/'));
+if (outside.length) { console.error('entries outside docs/: ' + outside.join(', ')); process.exit(1); }
+const inv = discover(root);
+const paths = [...inv.readers, ...inv.owners.map((o) => o.helper), ...inv.owners.map((o) => o.owner), 'CHANGELOG.md'];
+if (inv.readers.length === 0) { console.error('discover() found no readers'); process.exit(1); }
+const hits = paths.filter((p) => globs.some((g) => matchesGlob(p, g)));
+if (hits.length) { console.error('docs-only readers: ' + hits.join(', ')); process.exit(1); }
+console.log('readers=' + inv.readers.length + ' globs=' + globs.length);
+JS
+  log_pass "TEST-6593: no changelog reader, helper owner or CHANGELOG.md is docs-only"
+}
+
+# docs_only_step_script — the real run: block of the select job's docs-only step.
+docs_only_step_script() {
+  node - "$WORKFLOW_FILE" <<'JS'
+const fs = require('fs');
+const wf = fs.readFileSync(process.argv[2], 'utf8');
+const select = wf.split('\n  select:\n')[1].split(/\n  [a-z][a-z-]*:\n/)[0];
+const step = (select.split('\n      - id: docs-only\n')[1] || '').split('\n      - ')[0];
+const run = step.split('        run: |\n')[1];
+if (!run) { process.exit(1); }
+process.stdout.write(run.split('\n').map((l) => l.startsWith('          ') ? l.slice(10) : l).join('\n'));
+JS
+}
+
+test_6594_select_job_docs_only_step() {  # Spec-AC-05 / TEST-6594
+  log_info "Test: the select job's docs-only step prints its decision and fails closed (TEST-6594)..."
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-suite-select.XXXXXX")"
+  grep -qF '      docs_only: ${{ steps.docs-only.outputs.docs_only }}' "$WORKFLOW_FILE" \
+    || log_fail "TEST-6594: the select job must expose docs_only from step docs-only"
+  local script
+  script="$(docs_only_step_script)" || log_fail "TEST-6594: no docs-only step with a run block in the select job"
+  [[ "$script" != *'${{'* ]] || log_fail "TEST-6594: the step must read its inputs from env:, not inline expressions"
+  printf '%s\n' "$script" > "$TEST_DIR/step.sh"
+  # step_run <dir> <event> <ci-full> — runs the real step; $STEP_STDOUT / $STEP_OUTPUT.
+  step_run() {
+    : > "$TEST_DIR/gh-output"
+    STEP_STDOUT="$(cd "$1" && EVENT_NAME="$2" CI_FULL_LABEL="$3" BASE_REF=main GITHUB_OUTPUT="$TEST_DIR/gh-output" \
+      bash "$TEST_DIR/step.sh" 2>/dev/null)" || log_fail "TEST-6594: the step itself must not fail (event=$2): $STEP_STDOUT"
+    STEP_OUTPUT="$(cat "$TEST_DIR/gh-output")"
+  }
+  expect_step() {  # <want true|false> <label>
+    [[ "$STEP_OUTPUT" == "docs_only=$1" ]] || log_fail "TEST-6594 $2: GITHUB_OUTPUT must be docs_only=$1, got: $STEP_OUTPUT"
+    [[ "$STEP_STDOUT" == "docs_only=$1 reason="* && "$STEP_STDOUT" != *$'\n'* ]] \
+      || log_fail "TEST-6594 $2: must print one line docs_only=$1 reason=..., got: $STEP_STDOUT"
+    return 0
+  }
+  # Real seam: the real selector over a real git diff against origin/main.
+  local repo="$TEST_DIR/repo"
+  mkdir -p "$repo/.aai/scripts/lib" "$repo/tests/skills" "$repo/docs/ai" "$repo/docs/issues"
+  cp "$SELECTOR" "$repo/.aai/scripts/select-suites.mjs"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/cli-pipe-guard.mjs" "$repo/.aai/scripts/lib/"
+  cp "$PROJECT_ROOT/tests/skills/suite-map.yaml" "$repo/tests/skills/"
+  cp "$PROJECT_ROOT/docs/ai/docs-audit.yaml" "$repo/docs/ai/"
+  local g=(git -C "$repo" -c user.name=Fixture -c user.email=fixture@local)
+  git init -q "$repo" || log_fail "TEST-6594: git init failed"
+  "${g[@]}" add -A && "${g[@]}" commit -qm base || log_fail "TEST-6594: base commit failed"
+  git -C "$repo" update-ref refs/remotes/origin/main HEAD || log_fail "TEST-6594: origin/main ref failed"
+  printf 'x\n' > "$repo/docs/issues/CHANGE-0001-x.md"
+  "${g[@]}" add -A && "${g[@]}" commit -qm docs || log_fail "TEST-6594: docs commit failed"
+  step_run "$repo" pull_request false; expect_step true git-docs-only
+  [[ "$STEP_STDOUT" == *"DOCS_ONLY true reason=all-docs paths=1"* ]] || log_fail "TEST-6594: the reason must carry the selector line: $STEP_STDOUT"
+  step_run "$repo" push false; expect_step false git-push-event
+  step_run "$repo" pull_request true; expect_step false git-ci-full
+  printf 'x\n' > "$repo/CHANGELOG.md"
+  "${g[@]}" add -A && "${g[@]}" commit -qm changelog || log_fail "TEST-6594: changelog commit failed"
+  step_run "$repo" pull_request false; expect_step false git-changelog
+  [[ "$STEP_STDOUT" == *"not-docs path=CHANGELOG.md"* ]] || log_fail "TEST-6594: the reason must name CHANGELOG.md: $STEP_STDOUT"
+  # Stub selector: the step's own parse of what the selector printed.
+  local stub="$TEST_DIR/stub"
+  mkdir -p "$stub/.aai/scripts"
+  printf '%s\n' 'process.stdout.write(process.env.STUB_OUT || ""); process.exit(Number(process.env.STUB_RC || 0));' \
+    > "$stub/.aai/scripts/select-suites.mjs"
+  local t='DOCS_ONLY true reason=all-docs paths=1'
+  STUB_OUT="$t"$'\n' STUB_RC=0 step_run "$stub" pull_request false; expect_step true stub-true
+  STUB_OUT="$t" STUB_RC=1 step_run "$stub" pull_request false; expect_step false stub-rc1
+  STUB_OUT="$t"$'\n'"$t" STUB_RC=0 step_run "$stub" pull_request false; expect_step false stub-two-lines
+  STUB_OUT='DOCS_ONLY false reason=not-docs path=x' STUB_RC=0 step_run "$stub" pull_request false; expect_step false stub-false
+  STUB_OUT='' STUB_RC=0 step_run "$stub" pull_request false; expect_step false stub-empty
+  STUB_OUT='FULL_RUN reason=internal-error path=x' STUB_RC=0 step_run "$stub" pull_request false; expect_step false stub-full-run
+  STUB_OUT="$t" STUB_RC=0 step_run "$stub" workflow_dispatch false; expect_step false stub-dispatch
+  STUB_OUT="$t" STUB_RC=0 step_run "$stub" schedule false; expect_step false stub-schedule
+  rm -f "$stub/.aai/scripts/select-suites.mjs"
+  step_run "$stub" pull_request false; expect_step false stub-missing-selector
+  log_pass "TEST-6594: the docs-only step writes true only for a clean docs-only selector answer on a PR"
+}
+
+test_6595_jobs_and_gate_docs_only() {  # Spec-AC-06 / TEST-6595
+  log_info "Test: both jobs skip on docs_only=true and the gate accepts only a consistent skip (TEST-6595)..."
+  node - "$WORKFLOW_FILE" <<'JS' || log_fail "TEST-6595: job conditions or gate truth table wrong"
+const fs = require('fs'), cp = require('child_process'), assert = require('assert');
+const wf = fs.readFileSync(process.argv[2], 'utf8');
+const block = (id) => (wf.split('\n  ' + id + ':\n')[1] || '').split(/\n  [a-z][a-z-]*:\n/)[0];
+const rdr = block('release-dry-run'), smoke = block('self-hosting-smoke');
+assert(rdr.split('\n').includes('    needs: select'), 'release-dry-run must need select');
+assert(rdr.split('\n').includes("    if: github.event_name == 'pull_request' && needs.select.outputs.docs_only != 'true'"), 'release-dry-run if:');
+assert(smoke.split('\n').includes("    if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'"), 'self-hosting-smoke if:');
+const gate = wf.split('  gate:\n')[1].split('\n  self-hosting-smoke:')[0];
+const script = gate.split('        run: |\n')[1].split('\n').map((l) => l.startsWith('          ') ? l.slice(10) : l).join('\n');
+const run = (d) => cp.spawnSync('bash', ['-c', script.replace(/\$\{\{ needs\.([^} ]+) \}\}/g, (_, k) => d[k] ?? '')
+  .replace(/\$\{\{ github\.event_name \}\}/g, d['github.event_name'] ?? '')], { encoding: 'utf8' });
+const base = { 'github.event_name': 'pull_request', 'select.result': 'success', 'select.outputs.mode': 'selected',
+  'select.outputs.selected_runners': '1', 'skills-selected.result': 'success', 'skills-selected-sharded.result': 'skipped',
+  'skills-full.result': 'skipped', 'native-worktree-seed.result': 'success', 'tracked-ignored.result': 'success',
+  'release-notes.result': 'success' };
+const docs = { ...base, 'select.outputs.docs_only': 'true', 'release-dry-run.result': 'skipped', 'self-hosting-smoke.result': 'skipped' };
+const ok = run(docs);
+assert.equal(ok.status, 0, 'docs-only with both skipped must pass: ' + ok.stdout + ok.stderr);
+assert.match(ok.stdout, /^docs_only=true$/m, 'the gate must print the decision');
+assert.equal(run({ ...docs, 'select.outputs.mode': 'full', 'skills-selected.result': 'skipped', 'skills-full.result': 'success' }).status, 0, 'docs-only full mode');
+for (const [k, v] of [['release-dry-run.result', 'success'], ['release-dry-run.result', 'failure'], ['self-hosting-smoke.result', 'success'],
+  ['self-hosting-smoke.result', 'failure'], ['self-hosting-smoke.result', 'cancelled']]) {
+  assert.notEqual(run({ ...docs, [k]: v }).status, 0, 'docs-only must reject ' + k + '=' + v);
+}
+assert.notEqual(run({ ...docs, 'github.event_name': 'push', 'release-notes.result': 'skipped' }).status, 0, 'docs_only=true outside a PR');
+for (const flag of ['false', '', 'TRUE', 'yes']) {
+  const full = { ...base, 'select.outputs.docs_only': flag, 'release-dry-run.result': 'success', 'self-hosting-smoke.result': 'success' };
+  assert.equal(run(full).status, 0, 'docs_only=' + flag + ' with both run must pass');
+  for (const k of ['release-dry-run.result', 'self-hosting-smoke.result']) for (const v of ['skipped', 'failure', '']) {
+    assert.notEqual(run({ ...full, [k]: v }).status, 0, 'docs_only=' + flag + ' must reject ' + k + '=' + v);
+  }
+}
+console.log('gate truth table ok');
+JS
+  log_pass "TEST-6595: both if: lines pinned; the gate accepts only a consistent docs-only skip"
+}
+
 main() {
   echo "Testing $TEST_NAME (ci-test-impact-selection / spec-ci-test-impact-selection)"
   check_deps
@@ -2623,6 +2884,12 @@ main() {
   test_4038_no_placeholder_pins
   test_4039_selected_sharded_bound
   test_4048_cleanup_wiring
+  test_6590_docs_only_true
+  test_6591_docs_only_false_names_path
+  test_6592_docs_only_errors_fail_closed
+  test_6593_no_reader_is_docs_only
+  test_6594_select_job_docs_only_step
+  test_6595_jobs_and_gate_docs_only
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

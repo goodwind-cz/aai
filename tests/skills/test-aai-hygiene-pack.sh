@@ -6144,7 +6144,7 @@ const has = (s) => blk.includes(s);
 for (const s of [
   "    name: self-hosting smoke (separate job — bootstraps + re-validates a full copy, ~2-3 min)",
   "    needs: select",
-  "    if: needs.select.outputs.mode != 'body-reuse'",
+  "    if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'",
   "    runs-on: ubuntu-latest",
   "    timeout-minutes: 10",
 ]) if (!has(s)) bad.push("missing job line: " + s.trim());
