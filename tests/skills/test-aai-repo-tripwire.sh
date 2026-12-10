@@ -1296,7 +1296,7 @@ test_6530_framework_ledger_append_is_a_warning_not_a_fail() {
   write_fixture_suite "$d" t-clean6530 'echo "clean fixture: writes nothing"; exit 0'
   commit_fixture_repo "$d" || { log_fail "TEST-6530 fixture repo init failed"; return; }
 
-  out="$(cd "$d" && AAI_FRICTION_CAPTURE=0 bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh 2>&1 | strip_ansi)" || rc=$?
+  out="$(AAI_FRICTION_CAPTURE=0 bash "$d/.aai/scripts/aai-run-tests.sh" bash "$d/tests/skills/test-framework.sh" 2>&1 | strip_ansi)" || rc=$?
   [[ "$rc" -eq 0 ]] || { log_info "TEST-6530: exit=$rc (want 0 — a clean suite and a report-only wrapper): $out"; ok=0; }
   if [[ -z "$(git -C "$d" status --porcelain=v1 -- docs/ai/tests/test-runs.jsonl 2>/dev/null)" ]]; then
     log_info "TEST-6530: the framework did not dirty the tracked run ledger, so this arm proves nothing: $out"; ok=0
@@ -1332,7 +1332,7 @@ test_6531_adhoc_fatal_is_the_only_wrapper_fail() {
   commit_fixture_repo "$d" || { log_fail "TEST-6531 fixture repo init failed"; return; }
 
   # (a) flag set: exit 12 and exactly one FAIL line.
-  out="$(cd "$d" && AAI_SHIPPING_WRITE_FATAL=1 AAI_FRICTION_CAPTURE=0 bash .aai/scripts/aai-run-tests.sh sh -c 'printf x > stray-6531a.txt; exit 0' 2>&1)" || rc=$?
+  out="$(AAI_SHIPPING_WRITE_FATAL=1 AAI_FRICTION_CAPTURE=0 bash "$d/.aai/scripts/aai-run-tests.sh" sh -c "printf x > '$d/stray-6531a.txt'; exit 0" 2>&1)" || rc=$?
   [[ "$rc" -eq 12 ]] || { log_info "TEST-6531(a): exit=$rc (want 12): $out"; ok=0; }
   n="$(/usr/bin/grep -c '^AAI-TRIPWIRE FAIL: the wrapped command' <<<"$out" || true)"
   [[ "$n" == 1 ]] || { log_info "TEST-6531(a): want exactly one FAIL line on the exit-12 path, got $n: $out"; ok=0; }
@@ -1341,7 +1341,7 @@ test_6531_adhoc_fatal_is_the_only_wrapper_fail() {
 
   # (b) flag unset: exit 0, WARNING, no FAIL.
   rc=0
-  out="$(cd "$d" && env -u AAI_SHIPPING_WRITE_FATAL AAI_FRICTION_CAPTURE=0 bash .aai/scripts/aai-run-tests.sh sh -c 'printf x > stray-6531b.txt; exit 0' 2>&1)" || rc=$?
+  out="$(env -u AAI_SHIPPING_WRITE_FATAL AAI_FRICTION_CAPTURE=0 bash "$d/.aai/scripts/aai-run-tests.sh" sh -c "printf x > '$d/stray-6531b.txt'; exit 0" 2>&1)" || rc=$?
   [[ "$rc" -eq 0 ]] || { log_info "TEST-6531(b): exit=$rc (want 0): $out"; ok=0; }
   grep -qF 'AAI-TRIPWIRE WARNING: the wrapped command' <<<"$out" \
     || { log_info "TEST-6531(b): the report-only ad-hoc block is not a WARNING: $out"; ok=0; }
