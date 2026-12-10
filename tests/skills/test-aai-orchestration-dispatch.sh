@@ -2627,7 +2627,7 @@ test_038_confirm_record_failure_falls_back() {
   [[ "$EC" == 0 ]] || log_fail "NB-1: an unrecordable codex confirm must fall back to a DISPATCH exit 0 (got $EC): $(cat "$OUT" "$ERR")"
   jassert "$OUT" 'o.reasons.indexOf("confirm_record_failed_fallback_dispatch") >= 0'
   jassert "$OUT" '"harness" in o && o.harness === "codex"'
-  jassert "$OUT" 'o.suggested_model === "gpt-6.1-sol"'
+  jassert "$OUT" 'o.suggested_model === "gpt-6.2-sol"'
   jassert "$OUT" '!/^claude-/.test(o.suggested_model)'
 
   log_pass "an unrecordable --confirm falls back to a real dispatch with a stderr note, carrying harness + suggested_model like any other dispatch (claude AND codex, NB-1); a SKIPPED (idempotent) append does not (CHANGE-0120 TEST-038)"
