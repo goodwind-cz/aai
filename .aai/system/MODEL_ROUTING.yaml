@@ -128,7 +128,7 @@
 # column-0 key ends the active section); it never changes model or effort
 # resolution. Whoever changes a routed id re-stamps it in the same change.
 routing_meta:
-  last_updated_utc: "2026-11-14T22:14:29Z"
+  last_updated_utc: "2026-12-10T14:14:39Z"
   cadence_days: 30
 
 # --- claude -------------------------------------------------------------
@@ -169,9 +169,18 @@ validation_alternate@claude: claude-opus-5-5
 
 # Owner binding 2026-11-14: mechanical gpt-6.1-terra -> gpt-5.6-luna
 # ($0.20/$1.20 vs $1.00/$5.00; served, no shutdown date on openai-deprecations).
+# Refresh 2026-12-10 (owner-directed): standard gpt-6.1-sol -> gpt-6.2-sol.
+# GA 2026-11-17, "an efficient, versatile model for everyday work"
+# (openai.com/index/introducing-gpt-6-2-astra-sol); openai-deprecations now
+# names gpt-6.2-sol (not gpt-6.1-sol) as the replacement for gpt-5, o3, gpt-5.1
+# and gpt-5.3-codex; same $2/$10 list price, so no cost delta. Premium,
+# Planning, Code Review and the validator alternate stay gpt-6-sol (served, no
+# shutdown date): the stronger gpt-6.2-astra costs $8/$40 vs $2/$10, so it is
+# flagged for the owner, not bound. Validator independence holds:
+# validation_alternate (gpt-6-sol) differs from the standard id (gpt-6.2-sol).
 tiers@codex:
   mechanical: gpt-5.6-luna
-  standard: gpt-6.1-sol
+  standard: gpt-6.2-sol
   premium: gpt-6-sol
 
 roles@codex:
@@ -183,7 +192,7 @@ validation_alternate@codex: gpt-6-sol
 
 # --- gemini -----------------------------------------------------------------
 
-# Mechanical and standard bind the SAME id (gemini-3.6-flash): the Gemini
+# Mechanical and standard bind the SAME id (gemini-3.8-flash): the Gemini
 # lineup bound here has one Flash member and one reasoning flagship — the
 # mechanical-vs-standard distinction survives on the harness-independent
 # effort axis (effort_tiers/effort_roles below).
@@ -196,15 +205,26 @@ validation_alternate@codex: gpt-6-sol
 # speed variant, $1.50/$7.50) are priced in PRICING.yaml as swap candidates.
 # Validator independence holds: validation_alternate (gemini-4-carbon)
 # differs from the standard-tier id a Validation routes to.
+# Refresh 2026-12-10 (owner-directed): mechanical, standard and Metrics Flush
+# gemini-3.6-flash -> gemini-3.8-flash. google-ai-pricing now calls 3.6 Flash
+# "Our previous generation Flash model" and 3.8 Flash (GA 2026-09-02) "Our most
+# intelligent Flash model"; both list $0.75/$3.75 through 2026-12-31 and
+# $1.50/$7.50 from 2027-01-01, so no cost delta; 3.8 Flash is also where Google
+# routes gemini-2.5-pro since 2026-12-01. Premium stays gemini-4-carbon, still
+# "Our most capable reasoning model", now at $4/$20 (the scheduled rise from
+# $2/$10 took effect 2026-12-01); gemini-4-argon (same price) is deprecated and
+# routes to carbon from 2026-12-15. Validator independence holds:
+# validation_alternate (gemini-4-carbon) differs from the standard id
+# (gemini-3.8-flash).
 tiers@gemini:
-  mechanical: gemini-3.6-flash
-  standard: gemini-3.6-flash
+  mechanical: gemini-3.8-flash
+  standard: gemini-3.8-flash
   premium: gemini-4-carbon
 
 roles@gemini:
   Planning: gemini-4-carbon
   Code Review: gemini-4-carbon
-  Metrics Flush: gemini-3.6-flash
+  Metrics Flush: gemini-3.8-flash
 
 validation_alternate@gemini: gemini-4-carbon
 

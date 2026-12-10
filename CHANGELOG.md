@@ -30,6 +30,38 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — chore: refresh model routing and pricing tables (2026-12)
+
+Every row of `.aai/system/PRICING.yaml` was re-read against the vendors' own
+pricing and deprecation pages on 2026-12-10 and both tables were re-stamped.
+
+Routing changes:
+
+- Gemini mechanical, standard and Metrics Flush move from `gemini-3.6-flash`
+  to `gemini-3.8-flash`. Google now calls 3.6 Flash its previous-generation
+  Flash model. Both cost $0.75/$3.75 per 1M tokens until 2026-12-31 and
+  $1.50/$7.50 from 2027-01-01.
+- Codex standard moves from `gpt-6.1-sol` to `gpt-6.2-sol` (GA 2026-11-17,
+  same $2/$10). OpenAI now names `gpt-6.2-sol` as the replacement for its
+  retiring models.
+- Claude bindings are unchanged.
+
+Price changes that affect routed or recorded costs:
+
+- `gemini-4-carbon`, the Gemini premium, Planning and Code Review model, and
+  `gemini-4-argon` go from $2/$10 to $4/$20. Google's scheduled increase took
+  effect on 2026-12-01. `gemini-4-argon` is deprecated and routes to carbon
+  from 2026-12-15.
+- `gpt-5.6-sol` goes from $4/$20 to $5/$30 (OpenAI pricing page).
+- New rows: `gemini-4-neon` ($3/$15), `gemini-3.5-flash-lite` ($0.30/$2.50),
+  `gpt-6.2-sol` ($2/$10) and `gpt-6.2-astra` ($8/$40). Runs of `gpt-6.2-sol`
+  already in the metrics were costed as unknown.
+- `gemini-2.5-pro` and `gemini-2.5-flash` shut down on 2026-12-01, and
+  `claude-sonnet-4-5` retired on 2026-11-30. These rows keep their last rates
+  and are marked `unverified_utc`.
+- The xAI and Cursor price sources moved to `docs.grok.com`. The old URLs
+  redirect there.
+
 ## [unreleased] — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record
 
 `lib/pr-sweep.mjs` (the stale-head check behind `lane-gate.mjs --sweep-check`
