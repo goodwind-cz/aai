@@ -6,7 +6,8 @@
 #  docs/specs/SPEC-0353-spec-release-promote-target.md and
 #  docs/specs/SPEC-0355-spec-promo-target-side-pin.md, TEST-6457 and TEST-6459..6462;
 #  docs/specs/SPEC-0359-spec-release-cut-suite-split.md, TEST-6482;
-#  spec-release-promotion-followups, TEST-6560..6562 and TEST-6564)
+#  spec-release-promotion-followups, TEST-6560..6562 and TEST-6564;
+#  spec-azure-pr-write-transport, TEST-6590..6593)
 #
 # The release-finish cases split out of tests/skills/test-aai-release-cut.sh so that each release
 # dry-run reader stays under its per-reader bound. Moved cases keep their names, TEST ids and bodies.
@@ -140,6 +141,27 @@ test_6564_promotion_docs_reconciled() {
   log_pass "TEST-6564: the product doc and SKILL_RELEASE name all ten refusals; the dry-run's reads are documented in both the doc and SPEC-0353"
 }
 
+# TEST-6590..6594 (spec-azure-pr-write-transport): Azure PR writes go through az rest to the repository-scoped URL, because
+# `az devops invoke --resource pullRequests` can land on the GET-only project-level location. TEST-6594 reads the
+# release notes, so it lives in tests/skills/test-aai-release-cut.sh.
+test_6590_adapter_write_contract() { run_ar_tests TEST-6590; log_pass "TEST-6590: the adapter's exact write argv reaches the repository-scoped URL through az rest on both launchers, head-bound"; }
+test_6591_azure_release_rest_writes() { run_ar_tests TEST-6591; log_pass "TEST-6591: a confirmed Azure release creates and completes its PR through az rest, bound to the branch head"; }
+test_6592_intake_doc_azure_rest() {
+  local out rc=0
+  out="$(env -u AAI_ROLE node --test --test-name-pattern TEST-6592 "$PROJECT_ROOT/tests/skills/lib/intake-doc-pr.test.mjs" 2>&1)" || rc=$?
+  [[ "$rc" == 0 ]] || { printf '%s\n' "$out" >&2; log_fail "TEST-6592: node --test exited $rc"; }
+  [[ "$out" =~ pass\ [1-9] ]] || { printf '%s\n' "$out" >&2; log_fail "TEST-6592: node --test reported zero passing tests for the pattern"; }
+  log_pass "TEST-6592: the intake documentation PR on Azure is created through az rest"
+}
+test_6593_azure_transport_doc() {
+  local g=/usr/bin/grep product="$PROJECT_ROOT/docs/product/release-command-finish.md" key
+  [[ -x "$g" ]] || g=grep
+  for key in 'through `az rest`' '_apis/git/repositories/' '`az login`' '`az devops login`'; do
+    "$g" -qF -- "$key" "$product" || log_fail "TEST-6593: the product doc's Azure section lacks $key"
+  done
+  log_pass "TEST-6593: the product doc names the az rest transport, the repository-scoped path and the az login need"
+}
+
 # TEST-6482 (spec-release-cut-suite-split Spec-AC-03): this suite is wired like the suite it split from.
 test_6482_finish_wiring() {
   local f out n tsv="$PROJECT_ROOT/tests/skills/suite-weights.tsv" nsl="$PROJECT_ROOT/tests/skills/lib/nested-suite-lint.mjs" g=/usr/bin/grep
@@ -191,6 +213,10 @@ main() {
   test_6561_verify_only_without_objects
   test_6562_identity_refusal
   test_6564_promotion_docs_reconciled
+  test_6590_adapter_write_contract
+  test_6591_azure_release_rest_writes
+  test_6592_intake_doc_azure_rest
+  test_6593_azure_transport_doc
   test_6482_finish_wiring
   echo ""
   log_pass "All $TEST_NAME tests passed"

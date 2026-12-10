@@ -101,6 +101,8 @@ On Azure Repos the remote audit (a plan with an origin, and `--confirm`) attribu
 
 Azure Repos checks branch policies when completing the PR. The request names the exact approved source commit and uses squash completion. If a policy keeps the PR open, satisfy it and resume the same version.
 
+The command creates, edits and completes the PR through `az rest` on the repository-scoped Pull Requests endpoint, `https://dev.azure.com/<org>/<project id>/_apis/git/repositories/<repository id>/pullrequests`, built only from the ids it bound for the origin. `az devops invoke --resource pullRequests` is not used for writes, because the Azure CLI can resolve it to the project-level location, which accepts only GET. `az rest` signs in with the `az login` session that the Azure preflight already requires; an `az devops login` token alone lets the command read but not write. Reads and repository discovery still use `az repos` and GET requests.
+
 After merge, the release command reads the gitlinks and submodule URLs from the merge commit. It checks each pin in fresh Git storage, following relative URLs and nested submodules. If a remote cannot supply a pin, the command reports the path and commit and stops before creating a tag. Publish the missing submodule commit, then resume the same version.
 
 Azure publication is an annotated Git tag with the rolled release notes. The command creates it only when the remote has no tag for the version, then verifies that it points to the exact merge commit. A resume verifies any existing tag against the same merge and notes before cleanup. The Azure integration tests exercise real Git remotes with a simulated Azure CLI.

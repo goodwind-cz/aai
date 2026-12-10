@@ -30,6 +30,21 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint
+
+On Azure Repos, `/aai-release --confirm` refused at PR creation with
+`REFUSED: azure-command — az devops invoke --area did not succeed` (GitHub
+issue #656), and the intake documentation PR failed the same way. The
+`az devops invoke --resource pullRequests` call could resolve to the
+project-level Pull Requests location, which serves GET only. The release now
+creates, edits and completes its PR with `az rest` on
+`https://dev.azure.com/<org>/<project id>/_apis/git/repositories/<repository id>/pullrequests`,
+built only from the bound repository's ids. The completion still names the
+exact approved source commit (`lastMergeSourceCommit`) and uses squash without
+a policy bypass. Writes use the `az login` session that the Azure preflight
+already requires; an `az devops login` token alone cannot write. Reads and
+repository discovery are unchanged.
+
 ## [unreleased] — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell
 
 With `promote: on` in `docs/ai/release-config.yaml`, the release dry-run said

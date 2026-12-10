@@ -200,7 +200,7 @@ test('TEST-005 PASS CRLF and self-link retry recovers uncertain create exactly o
   }
   assert.equal(fs.readFileSync(env.HOST_LOG, 'utf8').split('\n').filter(l=>l.includes('"create"')).length, 1);
 });
-test('TEST-006 PASS Azure adapter publication, unknown host and failed authentication', t => {
+test('TEST-006 TEST-6592 PASS Azure adapter publication, unknown host and failed authentication', t => {
   const f = fixture(t), env = host(f, 'https://dev.azure.com/acme/project/_git/repo');
   const bin = env.PATH.split(path.delimiter)[0];
   const az = `#!/usr/bin/env node
@@ -209,10 +209,14 @@ if (a[0]==='account'||a[0]==='extension')process.exit(0);
 const repository={id:'11111111-1111-1111-1111-111111111111',name:'repo',project:{id:'22222222-2222-2222-2222-222222222222',name:'project'},webUrl:'https://dev.azure.com/acme/project/_git/repo'};
 const head=()=>cp.execFileSync('git',['rev-parse','refs/heads/codex/intake/example'],{cwd:process.env.FIXTURE_BARE,encoding:'utf8'}).trim();
 const pr=()=>({pullRequestId:7,status:'active',sourceRefName:'refs/heads/codex/intake/example',targetRefName:'refs/heads/main',lastMergeSourceCommit:{commitId:head()},repository,description:'AAI intake: example'});
+const v=f=>a.includes(f)?a[a.indexOf(f)+1]:undefined;
+const pulls='https://dev.azure.com/acme/22222222-2222-2222-2222-222222222222/_apis/git/repositories/11111111-1111-1111-1111-111111111111/pullrequests';
+// spec-azure-pr-write-transport D4: devops invoke --resource pullRequests is the GET-only project-level location.
 if (a[0]==='repos'&&a[1]==='show')console.log(JSON.stringify(repository));
 else if (a[0]==='repos'&&a[1]==='pr'&&a[2]==='list')console.log(fs.existsSync(process.env.HOST_STATE)?JSON.stringify([pr()]):'[]');
 else if (a[0]==='repos'&&a[1]==='pr'&&a[2]==='show')console.log(JSON.stringify(pr()));
-else if (a[0]==='devops'&&a.includes('POST')){fs.writeFileSync(process.env.HOST_STATE,'1');console.log(JSON.stringify(pr()));}
+else if (a[0]==='devops'&&String(v('--resource')).toLowerCase()==='pullrequests'&&String(v('--http-method')||'GET').toUpperCase()!=='GET'){process.stderr.write('ERROR: The requested resource does not support http method '+v('--http-method'));process.exit(1);}
+else if (a[0]==='rest'&&v('--method')==='post'&&v('--url')===pulls&&v('--resource')==='499b84ac-1321-427f-aa17-267ca6975798'&&v('--url-parameters')==='api-version=7.1'){fs.writeFileSync(process.env.HOST_STATE,'1');console.log(JSON.stringify(pr()));}
 else process.exit(1);`;
   fs.writeFileSync(path.join(bin, 'az'), az, {
     mode:0o755
@@ -220,7 +224,9 @@ else process.exit(1);`;
   const azure = send(f, env);
   assert.equal(azure.status, 0, azure.stderr + azure.stdout);
   assert.match(azure.stdout, /dev.azure.com.*pullrequest\/7/);
-  assert.match(fs.readFileSync(env.HOST_LOG, 'utf8'), /"--http-method","POST"/);
+  const hostLog = fs.readFileSync(env.HOST_LOG, 'utf8');
+  assert.equal(hostLog.split('\n').filter(l => l.startsWith('["rest","--method","post","--url","https://dev.azure.com/acme/22222222-2222-2222-2222-222222222222/_apis/git/repositories/11111111-1111-1111-1111-111111111111/pullrequests"')).length, 1, hostLog);
+  assert.doesNotMatch(hostLog, /"--http-method","POST"/);
   for (const mode of ['unknown', 'auth', 'missing']) {
     const other = fixture(t), otherEnv = host(other);
     if (mode === 'unknown') put(other.repo, 'docs/ai/pr-config.yaml', 'platform: unknown\n');
