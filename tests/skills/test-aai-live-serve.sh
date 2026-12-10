@@ -840,7 +840,7 @@ YAML
   log_pass 'workflow scope, liveness bindings, recorded checks and degraded reads (TEST-015/016)'
 }
 
-# --- decision-menu-options-parser (SPEC-DRAFT-spec-decision-menu-options-parser) ---
+# --- decision-menu-options-parser (SPEC-0361-spec-decision-menu-options-parser) ---
 # Buttons come only from human_input.options, written by state.mjs set-human-input
 # --option and read by lib/live-waiting.mjs. Every row below produces STATE with
 # the real CLI (or, for the hand-edit and legacy rows, a literal fixture).

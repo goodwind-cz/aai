@@ -219,5 +219,5 @@ views, deployment, and authenticated remote access.
 - Workflow progress: `docs/specs/SPEC-0339-spec-live-workflow-progress.md`
 - Live panel and answer channel: `docs/specs/SPEC-0167-spec-live-agent-dashboard-served-locally.md`
 - Ship permissions, worktree and cancel: `docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md`
-- Decision options: `docs/specs/SPEC-DRAFT-spec-decision-menu-options-parser.md`
+- Decision options: `docs/specs/SPEC-0361-spec-decision-menu-options-parser.md`
 - Intake rules: `docs/product/intake-project-rules.md`

@@ -3628,7 +3628,7 @@ t76_flags_for() {
   esac
 }
 
-# --- decision-menu-options-parser (SPEC-DRAFT-spec-decision-menu-options-parser) ---
+# --- decision-menu-options-parser (SPEC-0361-spec-decision-menu-options-parser) ---
 # The options of a parked question are their own STATE list, written by
 # set-human-input --option and read by lib/live-waiting.mjs; the rows below
 # produce with the real CLI and assert through the real reader.

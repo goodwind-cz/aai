@@ -67,7 +67,7 @@ SKILL_SHIP, SKILL_LOOP and ORCHESTRATION_PARALLEL tell a parking role to pass
 options this way, and SKILL_HITL lists them. Migration: a question that ends in
 the older `AAI_OPTIONS [json]` marker is still read for one release and shown
 without the marker; Live no longer asks agents for that marker. The widening of
-the protected `state.mjs` was approved by the owner.
+the protected `state.mjs` was approved by the owner (CHANGE-0176 / SPEC-0361).
 
 ## [v2026.12.10] — fix: AAI Live ship runs use a narrow Claude allowlist and their own worktree
 

@@ -1,8 +1,8 @@
 ---
 id: spec-decision-menu-options-parser
 type: spec
-number: null
-status: implementing
+number: 361
+status: done
 mutation_gate: v1
 frozen_sha256: e4ca33940e8ffcd7e9dbe3d52125e22424271e8e9a115d4f745771e4106bcf24
 ceremony_level: 3

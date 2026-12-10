@@ -221,7 +221,7 @@ pairs:
   - capability: shared-worktree-moves-another-agents-head
     status: done
   - capability: decision-menu-options-parser
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest
