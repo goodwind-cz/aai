@@ -5315,3 +5315,5 @@
 {"v":1,"ts":"2026-12-09T21:01:26Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-claude-ship-denied-shell","payload":{"head":"addf0582ce2a35030bd5b05d4447510460dbefc6","rc":1,"run_id":"test-20261209-201950"}}
 {"v":1,"ts":"2026-12-09T23:05:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-nested-wait-in-subagent-contract","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-10T00:37:46Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"nested-wait-in-subagent-contract","payload":{"role":"validation","head":"cc60332bce20a0285c3e15608cf0e53be962a7d6","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-10T01:29:28Z","actor":"ales_holubec.net","event":"check_verdict","ref":"nested-wait-in-subagent-contract","payload":{"role":"validation","head":"cc60332bce20a0285c3e15608cf0e53be962a7d6","status":"fail","security_relevant":false}}
+{"v":1,"ts":"2026-12-10T01:29:33Z","actor":"ales_holubec.net","event":"round_reset","ref":"nested-wait-in-subagent-contract","payload":{"block":"last_validation","from":"fail","forced":false}}
