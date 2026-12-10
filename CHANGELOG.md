@@ -30,6 +30,16 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a dispatched role waits for its own sweep in the foreground
+
+The foreground-wait rule of `SUBAGENT_PROTOCOL.md` "Nested dispatch" reached
+only the orchestrator, so a dispatched Validation role could put its full sweep
+in the background and end its turn, stalling the ride. `SUBAGENT_CONTRACT.md`,
+which every dispatched role receives, now carries one line: run every sweep and
+long command in the foreground and wait within the turn, using bounded polls
+for a sweep that can take 70 minutes. The Validation full-sweep step points at
+it, and the suite map runs the autopilot suite when either file changes.
+
 ## [unreleased] — fix: AAI Live ship runs use a narrow Claude allowlist and their own worktree
 
 A ship started from the AAI Live panel with Claude Code used to stop on the

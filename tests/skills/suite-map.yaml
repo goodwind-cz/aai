@@ -587,6 +587,8 @@ suites:
       - .aai/SUBAGENT_PROTOCOL.md
       - .aai/SKILL_LOOP.prompt.md
       - .aai/SKILL_ISSUES.prompt.md
+      - .aai/SUBAGENT_CONTRACT.md
+      - .aai/VALIDATION.prompt.md
 
   aai-unattended:
     globs:

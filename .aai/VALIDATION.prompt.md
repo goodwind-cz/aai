@@ -206,7 +206,7 @@ PROCESS
       clean, then run the sweep there once with
       `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh`,
       POSIX; `powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1 bash tests/skills/test-framework.sh`,
-      Windows. Record it there with `node .aai/scripts/append-event.mjs --event full_sweep --ref <REF-ID> --head <sha> --rc <rc> --run-id <the framework's test-<id>>`
+      Windows; wait for it in the foreground (SUBAGENT_CONTRACT.md). Record it there with `node .aai/scripts/append-event.mjs --event full_sweep --ref <REF-ID> --head <sha> --rc <rc> --run-id <the framework's test-<id>>`
       and check the outcome report in the proof. Return its relative path and keep
       the checkout and hashed evidence for the orchestrator's checked handoff and
       independent review. Other sweep-plan outcomes are reuse (cite the run id) and

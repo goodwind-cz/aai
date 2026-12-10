@@ -1151,7 +1151,8 @@ test_012_growth_sum_matches_ledger() {
   # The risk-based test plan adds 926 B.
   # Then 80448 -> 80899: nested-ride-stalls-on-background-child (+451 B: SKILL_SHIP +139, SKILL_LOOP +116, SKILL_ISSUES +115, ROLE_COMMON +81; measured against e19768e3; credited 1:1).
   # Then 80899 -> 81635: shared-worktree-moves-another-agents-head (+736 B SKILL_PR write guard, credited 1:1).
-  local want_growth=81635
+  # Then 81635 -> 81689: nested-wait-in-subagent-contract (+54 B VALIDATION step 5 c2 foreground-wait pointer, credited 1:1; SUBAGENT_CONTRACT +282 B is outside the glob).
+  local want_growth=81689
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2955,7 +2956,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # Codex ship separately credits +601 B VALIDATION, +565 B of initial remediation, and +485 B VALIDATION handoff wiring.
   # Risk-based test planning separately credits 380 B of VALIDATION guidance.
   # shared-worktree-moves-another-agents-head separately credits 736 B of SKILL_PR write guard.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 )) now growth _e entry='' n=0 ref lead
+  # nested-wait-in-subagent-contract separately credits 54 B of VALIDATION foreground-wait pointer.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
