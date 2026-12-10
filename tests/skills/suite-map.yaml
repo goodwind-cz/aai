@@ -1075,6 +1075,7 @@ suites:
     globs:
       - .aai/scripts/merge-policy.mjs
       - .aai/scripts/lane-gate.mjs
+      - .aai/scripts/lib/pr-sweep.mjs
       - .aai/scripts/claude-hook-gate.sh
       - .aai/scripts/hook-gate.mjs
       - docs/ai/merge-policy.yaml

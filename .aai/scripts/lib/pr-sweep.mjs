@@ -170,12 +170,24 @@ function isIndexMdRegenOnlySafe(before, after) {
 // no git, not a repo) throws, so the caller's catch-all can fail closed
 // (deny) rather than silently reading a missing blob as an empty-and-safe
 // ledger.
-function readGitBlob(repoRoot, ref, path) {
+//
+// Node's execFileSync buffer defaults to 1 MiB and the append-only ledgers
+// outgrew it (EVENTS.jsonl passed 1 MiB on 2026-12-10), so every read sets
+// GIT_READ_MAX_BUFFER. A failure that is not a plain git exit -- an
+// error code (ENOBUFS past the buffer, ENOENT, ETIMEDOUT) or no numeric exit
+// status -- is rethrown as a read failure, never classified as "path absent"
+// (which would read the record side as an empty ledger, and any rewrite as an
+// append). The code check matters: when git exits before Node kills it on
+// overflow, the error carries code ENOBUFS AND status 0.
+const GIT_READ_MAX_BUFFER = 1 << 28;
+
+function readGitBlob(repoRoot, ref, path, maxBuffer = GIT_READ_MAX_BUFFER) {
   try {
     return execFileSync('git', ['show', `${ref}:${path}`], {
-      cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+      cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer,
     });
   } catch (err) {
+    if (err?.code || typeof err?.status !== 'number') throw err; // pr-sweep: not a git exit, a read failure
     // git show exits non-zero both for "path missing at this ref" (fine,
     // treat as empty) and for a genuine failure (bad ref, not a repo --
     // must NOT be swallowed the same way). Distinguish the only way
@@ -204,11 +216,13 @@ function readGitBlob(repoRoot, ref, path) {
 // non-ledger path. Any git failure denies too (returns false): this
 // predicate only ever ADDS an ALLOW on top of the pre-existing stale-head
 // deny, never invents a new false ALLOW out of a tool error.
-export function isStaleHeadSafeDelta(repoRoot, recordHead, currentHead) {
+// `opts.maxBuffer` exists for tests only (forcing an overflow without a
+// 256 MiB fixture); every production caller omits it.
+export function isStaleHeadSafeDelta(repoRoot, recordHead, currentHead, { maxBuffer = GIT_READ_MAX_BUFFER } = {}) {
   let changed;
   try {
     const out = execFileSync('git', ['diff', '--name-only', `${recordHead}..${currentHead}`], {
-      cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+      cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer,
     });
     changed = out.split('\n').map((s) => s.trim()).filter(Boolean);
   } catch {
@@ -222,8 +236,8 @@ export function isStaleHeadSafeDelta(repoRoot, recordHead, currentHead) {
     let before;
     let after;
     try {
-      before = readGitBlob(repoRoot, recordHead, path) ?? '';
-      after = readGitBlob(repoRoot, currentHead, path);
+      before = readGitBlob(repoRoot, recordHead, path, maxBuffer) ?? '';
+      after = readGitBlob(repoRoot, currentHead, path, maxBuffer);
     } catch {
       return false;
     }
