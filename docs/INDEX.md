@@ -6,11 +6,10 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
-| cursor-is-grok-build | issues | implementing | 4 planned | docs/issues/CHANGE-DRAFT-cursor-is-grok-build.md |
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
 
@@ -81,7 +80,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (801)
+## Done (802)
 
 | ID | Type | Path |
 |---|---|---|
@@ -371,6 +370,7 @@ _None._
 | CHANGE-0287 | issues | docs/issues/CHANGE-0287-live-update-catalog.md |
 | CHANGE-0288 | issues | docs/issues/CHANGE-0288-live-submit-intake.md |
 | CHANGE-0289 | issues | docs/issues/CHANGE-0289-release-promote-target.md |
+| CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |

@@ -1,8 +1,8 @@
 ---
 id: cursor-is-grok-build
 type: change
-number: null
-status: implementing
+number: 294
+status: done
 frozen_sha256: 42176dbf741ed683e563b2d897bdd4339c98b2ef9e35500e74d73f468ff77b0f
 ceremony_level: 0
 links:
@@ -91,21 +91,21 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | The ROUTING_REFRESH routine as rendered SHALL cite `https://docs.grok.com/build/agents-window/models-and-pricing` and `https://docs.grok.com/developers/models` and SHALL NOT cite `https://cursor.com/docs/models-and-pricing` or `https://docs.x.ai/developers/models`; `.aai/system/PRICING.yaml` SHALL contain zero occurrences of `cursor.com/docs/models-and-pricing`. | planned | | | |
-| Spec-AC-02 | The `cursor-rule` fragment, the HARNESS_SKILLS.yaml D2/D3 comments, the three product docs and the three `cursor-pricing` row notes SHALL each contain `Grok Build (formerly Cursor)`; `HARNESS_VALUES` SHALL still equal claude, codex, gemini, cursor, unknown and `detectHarness` SHALL still map `CURSOR_AGENT` to `cursor`. | planned | | | |
-| Spec-AC-03 | The header comment of `.aai/scripts/lib/harness.mjs` SHALL name `CURSOR_AGENT` as set by the Grok Build Agents Window, `CURSOR_TRACE_ID` as unverified and the `grok` Terminal UI as resolving to `unknown`; `docs/ai/decisions.jsonl` SHALL hold an open follow-up `fu-grok-terminal-ui-harness` with severity P3. | planned | | | |
-| Spec-AC-04 | TEST-3001 SHALL pass with `D2_CURSOR` equal to the sha256 of the regenerated `.cursor/rules/aai.mdc`, and TEST-3704 SHALL pass with the new URL needles and the two old URLs listed as retired. | planned | | | |
+| Spec-AC-01 | The ROUTING_REFRESH routine as rendered SHALL cite `https://docs.grok.com/build/agents-window/models-and-pricing` and `https://docs.grok.com/developers/models` and SHALL NOT cite `https://cursor.com/docs/models-and-pricing` or `https://docs.x.ai/developers/models`; `.aai/system/PRICING.yaml` SHALL contain zero occurrences of `cursor.com/docs/models-and-pricing`. | done | docs/ai/reports/VALIDATION-20261210T165323Z-cursor-is-grok-build.md (TEST-002, TEST-003) | — | |
+| Spec-AC-02 | The `cursor-rule` fragment, the HARNESS_SKILLS.yaml D2/D3 comments, the three product docs and the three `cursor-pricing` row notes SHALL each contain `Grok Build (formerly Cursor)`; `HARNESS_VALUES` SHALL still equal claude, codex, gemini, cursor, unknown and `detectHarness` SHALL still map `CURSOR_AGENT` to `cursor`. | done | docs/ai/reports/VALIDATION-20261210T165323Z-cursor-is-grok-build.md (TEST-001, TEST-004, TEST-005) | — | |
+| Spec-AC-03 | The header comment of `.aai/scripts/lib/harness.mjs` SHALL name `CURSOR_AGENT` as set by the Grok Build Agents Window, `CURSOR_TRACE_ID` as unverified and the `grok` Terminal UI as resolving to `unknown`; `docs/ai/decisions.jsonl` SHALL hold an open follow-up `fu-grok-terminal-ui-harness` with severity P3. | done | docs/ai/reports/VALIDATION-20261210T165323Z-cursor-is-grok-build.md (TEST-006) | — | |
+| Spec-AC-04 | TEST-3001 SHALL pass with `D2_CURSOR` equal to the sha256 of the regenerated `.cursor/rules/aai.mdc`, and TEST-3704 SHALL pass with the new URL needles and the two old URLs listed as retired. | done | docs/ai/reports/VALIDATION-20261210T165323Z-cursor-is-grok-build.md (TEST-001, TEST-002; full sweep 148/149 pass, 1 env skip) | — | |
 
 ## Test Plan
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Status |
 |---------|---------|------|----------------------|-------------|--------|
-| TEST-001 | Spec-AC-02, Spec-AC-04 | integration | tests/skills/test-aai-harness-shims.sh | `env -u AAI_ROLE bash tests/skills/test-aai-harness-shims.sh --test TEST-3001`: the six shims regenerate from the registry and `.cursor/rules/aai.mdc` hashes to the moved `D2_CURSOR`. Red on the edited fragment before the pin moves. | pending |
-| TEST-002 | Spec-AC-01, Spec-AC-04 | integration | tests/skills/test-aai-routine.sh | `env -u AAI_ROLE bash tests/skills/test-aai-routine.sh test_3704_routing_refresh_full_table`: the rendered routine for four harnesses names the new URLs and no retired one. Red on the pre-change routine once the needles move. | pending |
-| TEST-003 | Spec-AC-01 | inspection | .aai/system/PRICING.yaml | `node -e "const s=require('fs').readFileSync('.aai/system/PRICING.yaml','utf8'); if (s.includes('cursor.com/docs/models-and-pricing')) process.exit(1)"` exits 0. Red on the pre-change file. | pending |
-| TEST-004 | Spec-AC-02 | inspection | docs/product/consumer-config.md | `node -e "const fs=require('fs'); const fl=['.aai/system/HARNESS_SHIMS.md','.cursor/rules/aai.mdc','.aai/system/HARNESS_SKILLS.yaml','docs/product/provider-adapter-registry.md','docs/product/consumer-config.md','docs/product/aai-doctor.md','.aai/system/PRICING.yaml']; for (const f of fl) if (!fs.readFileSync(f,'utf8').includes('Grok Build (formerly Cursor)')) { console.error(f); process.exit(1) }"` exits 0. Red on the pre-change tree. | pending |
-| TEST-005 | Spec-AC-02, Spec-AC-04 | unit | tests/skills/test-aai-orchestration-dispatch.sh | `env -u AAI_ROLE bash tests/skills/test-aai-orchestration-dispatch.sh test_048_pure_detect_harness_ladder`: the detection ladder, `CURSOR_AGENT` and `CURSOR_TRACE_ID` to `cursor` included, is unchanged. | pending |
-| TEST-006 | Spec-AC-03 | inspection | .aai/scripts/lib/harness.mjs | `node -e "const fs=require('fs'); const h=fs.readFileSync('.aai/scripts/lib/harness.mjs','utf8'); const l=fs.readFileSync('docs/ai/decisions.jsonl','utf8'); for (const n of ['Agents Window','CURSOR_TRACE_ID is unverified','GROK_','fu-grok-terminal-ui-harness']) if (!h.includes(n)) process.exit(1); if (!l.includes('fu-grok-terminal-ui-harness')) process.exit(2)"` exits 0, and `node .aai/scripts/follow-ups.mjs list --ref cursor-is-grok-build` shows the item open at P3. Red on the pre-change tree. | pending |
+| TEST-001 | Spec-AC-02, Spec-AC-04 | integration | tests/skills/test-aai-harness-shims.sh | `env -u AAI_ROLE bash tests/skills/test-aai-harness-shims.sh --test TEST-3001`: the six shims regenerate from the registry and `.cursor/rules/aai.mdc` hashes to the moved `D2_CURSOR`. Red on the edited fragment before the pin moves. | green |
+| TEST-002 | Spec-AC-01, Spec-AC-04 | integration | tests/skills/test-aai-routine.sh | `env -u AAI_ROLE bash tests/skills/test-aai-routine.sh test_3704_routing_refresh_full_table`: the rendered routine for four harnesses names the new URLs and no retired one. Red on the pre-change routine once the needles move. | green |
+| TEST-003 | Spec-AC-01 | inspection | .aai/system/PRICING.yaml | `node -e "const s=require('fs').readFileSync('.aai/system/PRICING.yaml','utf8'); if (s.includes('cursor.com/docs/models-and-pricing')) process.exit(1)"` exits 0. Red on the pre-change file. | green |
+| TEST-004 | Spec-AC-02 | inspection | docs/product/consumer-config.md | `node -e "const fs=require('fs'); const fl=['.aai/system/HARNESS_SHIMS.md','.cursor/rules/aai.mdc','.aai/system/HARNESS_SKILLS.yaml','docs/product/provider-adapter-registry.md','docs/product/consumer-config.md','docs/product/aai-doctor.md','.aai/system/PRICING.yaml']; for (const f of fl) if (!fs.readFileSync(f,'utf8').includes('Grok Build (formerly Cursor)')) { console.error(f); process.exit(1) }"` exits 0. Red on the pre-change tree. | green |
+| TEST-005 | Spec-AC-02, Spec-AC-04 | unit | tests/skills/test-aai-orchestration-dispatch.sh | `env -u AAI_ROLE bash tests/skills/test-aai-orchestration-dispatch.sh test_048_pure_detect_harness_ladder`: the detection ladder, `CURSOR_AGENT` and `CURSOR_TRACE_ID` to `cursor` included, is unchanged. | green |
+| TEST-006 | Spec-AC-03 | inspection | .aai/scripts/lib/harness.mjs | `node -e "const fs=require('fs'); const h=fs.readFileSync('.aai/scripts/lib/harness.mjs','utf8'); const l=fs.readFileSync('docs/ai/decisions.jsonl','utf8'); for (const n of ['Agents Window','CURSOR_TRACE_ID is unverified','GROK_','fu-grok-terminal-ui-harness']) if (!h.includes(n)) process.exit(1); if (!l.includes('fu-grok-terminal-ui-harness')) process.exit(2)"` exits 0, and `node .aai/scripts/follow-ups.mjs list --ref cursor-is-grok-build` shows the item open at P3. Red on the pre-change tree. | green |
 
 ## Constraints / Risks
 - The harness value must not change: it matches the `CURSOR_AGENT` env var and the `.cursor/` paths the vendor still documents (research, Evidence table).

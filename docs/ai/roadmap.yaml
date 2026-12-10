@@ -223,7 +223,7 @@ pairs:
   - capability: decision-menu-options-parser
     status: done
   - capability: cursor-is-grok-build
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

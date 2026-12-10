@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T14:43:40.115Z",
+  "generatedAt": "2026-12-10T16:55:24.252Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -87,7 +87,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 5,
-    "delivered": 439,
+    "delivered": 440,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284612937
@@ -142,6 +142,21 @@
       "spec": "docs/specs/SPEC-0361-spec-decision-menu-options-parser.md",
       "validation": null,
       "review": "docs/ai/reviews/review-decision-menu-options-parser-r2-20261210T075000Z.md"
+    },
+    {
+      "ref": "cursor-is-grok-build",
+      "title": "Cursor is now Grok Build: source URLs and wording",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0294-cursor-is-grok-build.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 62,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
     },
     {
       "ref": "nested-wait-in-subagent-contract",
@@ -6756,6 +6771,21 @@
           "spec": "docs/specs/SPEC-0361-spec-decision-menu-options-parser.md",
           "validation": null,
           "review": "docs/ai/reviews/review-decision-menu-options-parser-r2-20261210T075000Z.md"
+        },
+        {
+          "ref": "cursor-is-grok-build",
+          "title": "Cursor is now Grok Build: source URLs and wording",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0294-cursor-is-grok-build.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 62,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null
         },
         {
           "ref": "nested-wait-in-subagent-contract",
