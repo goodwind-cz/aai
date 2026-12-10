@@ -838,17 +838,34 @@ export function validatePolicy(policy, decisionsText) {
 // null when the path is genuinely absent at that commit; throws a
 // base_unavailable-coded error when the commit object itself cannot be
 // resolved (P3, P6).
-export function readAtBase(root, oid, relPath) {
+// Node's execFileSync buffer defaults to 1 MiB and docs/ai/decisions.jsonl
+// outgrew it, so every git read here sets GIT_READ_MAX_BUFFER. A failure
+// with no numeric exit status (ENOBUFS past the buffer, ENOENT, a signal) is
+// a read failure and is rethrown; it never reads as "path absent". A full
+// 40-hex oid that is not in the object store makes git report the PATH
+// missing, so the commit is checked separately before null is returned.
+// `opts.maxBuffer` exists for tests only; production callers omit it.
+const GIT_READ_MAX_BUFFER = 1 << 28;
+
+function baseUnavailable() {
+  const e = new Error('base_unavailable');
+  e.code = 'base_unavailable';
+  return e;
+}
+
+export function readAtBase(root, oid, relPath, { maxBuffer = GIT_READ_MAX_BUFFER } = {}) {
   try {
     return execFileSync('git', ['show', oid + ':' + relPath], {
-      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer,
     });
   } catch (err) {
+    if (typeof err?.status !== 'number') throw err; // merge-policy: no exit status, a read failure
     const stderr = String((err && err.stderr) || '');
-    if (/invalid object name|bad object|unknown revision|bad revision/i.test(stderr)) {
-      const e = new Error('base_unavailable');
-      e.code = 'base_unavailable';
-      throw e;
+    if (/invalid object name|bad object|unknown revision|bad revision/i.test(stderr)) throw baseUnavailable();
+    try {
+      execFileSync('git', ['cat-file', '-e', oid + '^{commit}'], { cwd: root, stdio: ['ignore', 'ignore', 'ignore'] });
+    } catch {
+      throw baseUnavailable();
     }
     return null; // path absent at this commit
   }
@@ -1475,7 +1492,7 @@ function getMergeQueueEnabled(root, pr) {
 // real-bytes-corruption bug in a different shape.
 function getChangedFiles(root, base, head) {
   const out = execFileSync('git', ['diff', '-z', '--name-only', '--no-renames', `${base}...${head}`], {
-    cwd: root, encoding: 'utf8',
+    cwd: root, encoding: 'utf8', maxBuffer: GIT_READ_MAX_BUFFER,
   });
   const files = out.split('\u0000').filter(Boolean);
   return files.length ? files : ['-'];
