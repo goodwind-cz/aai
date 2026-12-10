@@ -84,7 +84,9 @@ on|off` (on). After the tag, matching submodules, then the workspace, move to th
 release by fast-forward or a `no-notes:` merge, one leased ref per push; re-run
 resumes. Target equal to the base: no-op. Refusals: `promotion-config`,
 `promotion-target-missing`, `promotion-conflict`, `promotion-pin-off-source`,
-`promotion-pin-unreachable`, `promotion-push`. See docs/product/release-command-finish.md.
+`promotion-pin-unreachable`, `promotion-push`, `promotion-identity`,
+`promotion-submodule-config`, `promotion-git`, `promotion-verify`. See
+docs/product/release-command-finish.md.
 
 ## Exit codes
 - exit 1 = bad arguments

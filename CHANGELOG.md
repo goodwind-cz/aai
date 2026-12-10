@@ -30,6 +30,21 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell
+
+With `promote: on` in `docs/ai/release-config.yaml`, the release dry-run said
+a submodule was `skipped (no <source>/<target> branch)` when its checkout only
+lacked a local remote-tracking ref, as in a single-branch clone. Its remote could
+still have both branches, and `--confirm` then promoted it. The dry-run now says
+`unknown until --confirm (no fetch in preview)` whenever local data cannot show
+the mode; only `--confirm`, which reads the remote's branches, reports a
+submodule as skipped. The product doc and the release skill now name all ten
+promotion refusal causes (adding `promotion-identity`,
+`promotion-submodule-config`, `promotion-git` and `promotion-verify`), and the
+doc states the dry-run's one read-only `git ls-remote` of the target branch. A
+promotion merge still refuses without a configured Git identity rather than
+using Git's auto-detected one.
+
 ## [unreleased] — fix: a tripwire FAIL line from the test wrapper now always means a non-zero exit
 
 `aai-run-tests.sh` reports a write to the shipping repository but keeps the

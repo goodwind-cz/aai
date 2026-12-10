@@ -257,7 +257,9 @@ export function promoteRelease({ root, version, merge, source, target, submodule
   }
 }
 
-// previewPromotion: the dry-run block, from local refs and objects only (no fetch, no object or ref write).
+// previewPromotion: the dry-run block, from local refs and objects plus one read-only `ls-remote` of the workspace target
+// (an absent target is BLOCKED promotion-target-missing; a failed probe falls back to local data). No fetch, no object or
+// ref write. A submodule whose mode local data cannot show reads unknown; skipped is decided only at --confirm.
 export function previewPromotion({ root, base, version }) {
   let p;
   try { p = resolvePromotion({ root, base }); } catch (e) { return [`- Promotion: BLOCKED (${e.causeName} — ${e.message})`]; }
@@ -269,7 +271,6 @@ export function previewPromotion({ root, base, version }) {
   const lines = [`- Promotion: ${source} -> ${target} (${RELEASE_CONFIG_REL})`];
   const unknown = 'unknown until --confirm (no fetch in preview)';
   const describe = (cwd, s, t) => {
-    if (!s || !t) return unknown;
     const m = modeFor(cwd, t, s);
     return m === 'merge' ? 'merge (conflicts checked at --confirm)' : m;
   };
@@ -283,13 +284,15 @@ export function previewPromotion({ root, base, version }) {
   for (const link of links) {
     const dir = path.join(root, link.path);
     const checkout = fs.existsSync(path.join(dir, '.git')) ? run(dir, ['rev-parse', '--show-toplevel'], { allow: true }).stdout.trim() : '';
-    if (!checkout || path.resolve(checkout) !== path.resolve(dir) || !has(dir, link.pin)) {
+    const local = !!checkout && path.resolve(checkout) === path.resolve(dir) && has(dir, link.pin);
+    const t = local ? verify(dir, `refs/remotes/origin/${target}`) : '';
+    // No pin object, or no local origin/<source> or origin/<target> ref (a single-branch clone, a branch created after the
+    // last fetch): local data cannot tell the mode, nor that the remote lacks a branch. Unknown, never skipped; --confirm decides.
+    if (!t || !verify(dir, `refs/remotes/origin/${source}`)) {
       lines.push(`- Promotion ${link.path}: ${unknown}${p.submodules ? '' : ' (verify only; promote_submodules is off)'}`);
       if (p.submodules) order.push(link.path);
       continue;
     }
-    const s = verify(dir, `refs/remotes/origin/${source}`), t = verify(dir, `refs/remotes/origin/${target}`);
-    if (!s || !t) { lines.push(`- Promotion ${link.path}: skipped (no ${source}/${target} branch)`); continue; }
     const mode = describe(dir, link.pin, t);
     lines.push(`- Promotion ${link.path}: ${p.submodules || mode === 'up-to-date' ? mode : `verify only (${mode} needed; promote_submodules is off)`}`);
     if (mode !== 'up-to-date' && p.submodules) order.push(link.path);

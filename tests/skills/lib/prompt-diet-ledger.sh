@@ -297,6 +297,7 @@ JUSTIFIED_ADDITIONS+=( "451 nested-ride-stalls-on-background-child limit the in-
 JUSTIFIED_ADDITIONS+=( "736 shared-worktree-moves-another-agents-head SKILL_PR defines <pin-guard> once and chains it before each git write of the ceremony; measured against e19768e3: SKILL_PR +736 B credited 1:1" )
 JUSTIFIED_ADDITIONS+=( "54 nested-wait-in-subagent-contract VALIDATION.prompt.md 27655 -> 27709: step 5 c2 gains a pointer so the role that runs the 70-minute full sweep waits for it in the foreground (SUBAGENT_CONTRACT.md); measured growth 54 B (wc -c), credited 1:1; SUBAGENT_CONTRACT.md +282 B is outside the prompt glob and carries no ledger cost" )
 JUSTIFIED_ADDITIONS+=( "404 decision-menu-options-parser HITL parks pass each option as set-human-input --option instead of prose in the question; measured against 19a4cd7b: ORCHESTRATION_HITL +126 B, SKILL_LOOP +104 B, SKILL_SHIP +79 B, SKILL_HITL +53 B, ORCHESTRATION_PARALLEL +42 B; total +404 B credited 1:1" )
+JUSTIFIED_ADDITIONS+=( "89 release-promotion-followups SKILL_RELEASE Promotion refusal list gains the four causes the code already raises (promotion-identity, promotion-submodule-config, promotion-git, promotion-verify), spec-release-promotion-followups Spec-AC-05; measured 5516 -> 5605 B (wc -c), credited 1:1" )
 JUSTIFIED_GROWTH_BYTES=0
 for _entry in "${JUSTIFIED_ADDITIONS[@]}"; do
   JUSTIFIED_GROWTH_BYTES=$(( JUSTIFIED_GROWTH_BYTES + ${_entry%% *} ))
