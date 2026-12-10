@@ -30,6 +30,19 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record
+
+`lib/pr-sweep.mjs` (the stale-head check behind `lane-gate.mjs --sweep-check`
+and the hook gate) and `merge-policy.mjs` read committed ledgers with
+`git show` at Node's default 1 MiB buffer. `docs/ai/EVENTS.jsonl` and
+`docs/ai/decisions.jsonl` are now larger, so the read overflowed: every PR
+whose sweep record was committed after the sweep was refused as stale-head,
+and every merge-policy lane was denied as `policy_invalid`. Both modules now
+read with a 256 MiB buffer. A read that still fails is a failure, never an
+absent file: the stale-head check denies and `merge-policy.mjs` denies with
+`base_unavailable`. An unknown base commit now also denies as
+`base_unavailable` instead of reading as "no policy".
+
 ## [unreleased] — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell
 
 With `promote: on` in `docs/ai/release-config.yaml`, the release dry-run said
