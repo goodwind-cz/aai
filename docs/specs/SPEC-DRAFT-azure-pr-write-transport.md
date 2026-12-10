@@ -3,7 +3,7 @@ id: spec-azure-pr-write-transport
 type: spec
 number: null
 status: implementing
-frozen_sha256: e8b7fb6ed0448789e81fae253501741155dbe52bb77894504b5ce8ee4cde46ec
+frozen_sha256: b728860f2ddbcc32f3753e95f61994fea60a521f3bce0b5c6c1d795da47fff94
 mutation_gate: v1
 ceremony_level: 2
 links:
@@ -38,7 +38,7 @@ SPEC-FROZEN: true
 - User decision: worktree (caller-provided)
 - Base ref: main
 - Inline review scope: `origin/main...fix/azure-pr-write-transport`. In scope:
-  - `.aai/scripts/lib/platform-adapter.mjs`
+  - `.aai/scripts/lib/platform-adapter.mjs`, `.aai/scripts/release-finish.mjs` (the Azure refusal hint)
   - `tests/skills/lib/aai-release.test.mjs`, `tests/skills/lib/intake-doc-pr.test.mjs`
   - `tests/skills/test-aai-release-finish.sh`, `tests/skills/test-aai-release-cut.sh`
   - `docs/product/release-command-finish.md`, `CHANGELOG.md`
@@ -76,8 +76,8 @@ Rejected:
 ### D3: what does not change
 
 - Discovery and reads: `az repos show`, the organization-level `devops invoke --resource repositories` GET used for names the Windows launcher cannot carry, `az repos pr list`, `az repos pr show`, and the `pullRequestThreads` GET in `reviewThreads`.
-- The refusals. A failed write still returns a non-zero status, and `release-finish.mjs` still refuses `azure-command`. Its message now names `az rest --method <method>` instead of `az devops invoke --area`.
-- Authentication. `az rest` uses the `az login` session. The Azure preflight already requires `az account show` to succeed (`authStatus('azure')`), so the precondition is the same. A setup that has only an `az devops login` personal access token could read but not write before this change, and still cannot write; the product doc says so.
+- The refusals. A failed write still returns a non-zero status, and `release-finish.mjs` still refuses `azure-command`. Its message now names `az rest --method <method>` instead of `az devops invoke --area`, and its hint names `az login` before the extension and repository access (amended after review NB-1).
+- Authentication. `az rest` uses the `az login` session. The release finish runs no Azure sign-in check before its push (`release-finish.mjs` calls `authStatus` only off Azure), so a setup with only an `az devops login` personal access token passes the reads, pushes the release branch, and then refuses `azure-command` at the PR write. The refusal fails closed and the same version resumes after `az login`; the hint names `az login`, and the product doc says so. An Azure sign-in check before the push is left to a follow-up (amended after review NB-1).
 
 ### D4: the test doubles model the location choice
 
@@ -85,7 +85,7 @@ Both Azure fixtures that answer the adapter's writes now behave like the CLI: `d
 
 ## Scope
 
-1. `.aai/scripts/lib/platform-adapter.mjs`: `azureRelease().write()` per D2, with the Azure DevOps resource id as a named constant and a one-line comment that names the location trap.
+1. `.aai/scripts/lib/platform-adapter.mjs`: `azureRelease().write()` per D2, with the Azure DevOps resource id as a named constant and a one-line comment that names the location trap. `.aai/scripts/release-finish.mjs`: the Azure `azure-command` hint names `az login` (D3).
 2. `tests/skills/lib/aai-release.test.mjs`:
    - `azureTransport` models the location choice (D4) and reads the request body from `--body @file`;
    - the `creations` helper reads the method from either transport;
@@ -118,10 +118,10 @@ None.
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
 | Spec-AC-01 | WHEN the Azure release adapter's `prCreate`, `prEdit` and `prMerge` run against a CLI double that refuses every non-GET request on the project-level `pullRequests` location THEN each SHALL exit 0, each argv SHALL equal `rest --method <post or patch> --url https://dev.azure.com/<org>/<projectId>/_apis/git/repositories/<repositoryId>/pullrequests[/<n>] --url-parameters api-version=7.1 --resource 499b84ac-1321-427f-aa17-267ca6975798 --headers Content-Type=application/json --body @request.json --output json`, the complete body SHALL carry `lastMergeSourceCommit.commitId` equal to the given head with squash, no policy bypass and no source-branch delete, no non-GET `devops invoke` SHALL be spawned, every argument SHALL pass the win32 launcher, AND a PR id that is not a positive integer SHALL fail with no spawn. | done | docs/ai/tdd/azure-pr-write-transport/red-6590.log, docs/ai/tdd/azure-pr-write-transport/green-6590.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-6590.txt | — | D2, D4. |
-| Spec-AC-02 | WHEN a confirmed Azure release runs against the release fixture's CLI double (D4) THEN it SHALL exit 0 with one create and one complete, both sent with `az rest` to repository-scoped URLs, the complete body's `lastMergeSourceCommit` SHALL equal the release branch head the fixture holds, every `devops invoke` call SHALL use GET, AND the existing Azure release cases (TEST-5401 to TEST-5405, TEST-5411, TEST-5415, TEST-6456) SHALL pass against the same double. | done | docs/ai/tdd/azure-pr-write-transport/red-6591.log, docs/ai/tdd/azure-pr-write-transport/green-6591.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-6591.txt, docs/ai/tdd/azure-pr-write-transport/red-5402.log, docs/ai/tdd/azure-pr-write-transport/green-5402.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-5402.txt | — | D3. |
+| Spec-AC-02 | WHEN a confirmed Azure release runs against the release fixture's CLI double (D4) THEN it SHALL exit 0 with one create and one complete, both sent with `az rest` to repository-scoped URLs, the complete body's `lastMergeSourceCommit` SHALL equal the release branch head the fixture holds, every `devops invoke` call SHALL use GET, AND the existing Azure release cases (TEST-5401 to TEST-5405, TEST-5411, TEST-5415, TEST-6456) SHALL pass against the same double; WHEN the double refuses every `az rest` call as signed out THEN the release SHALL exit 20 with `REFUSED: azure-command — az rest --method post did not succeed; check az login, the Azure DevOps CLI extension and repository access`, create no PR and no tag, AND a resume after sign-in SHALL finish with exit 0. | done | docs/ai/tdd/azure-pr-write-transport/red-6591.log, docs/ai/tdd/azure-pr-write-transport/green-6591.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-6591.txt, docs/ai/tdd/azure-pr-write-transport/red-5402.log, docs/ai/tdd/azure-pr-write-transport/green-5402.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-5402.txt | — | D3. |
 | Spec-AC-03 | WHEN the intake documentation PR is submitted on an Azure origin against a CLI double that refuses non-GET `devops invoke` on `pullRequests` THEN it SHALL exit 0, print the Azure PR URL, and its host log SHALL hold one `rest` call with method `post` and no `--http-method POST`. | done | docs/ai/tdd/azure-pr-write-transport/red-6592.log, docs/ai/tdd/azure-pr-write-transport/green-6592.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-6592.txt | — | Second consumer of `prCreate`. |
 | Spec-AC-04 | The product doc's Azure section SHALL name `az rest`, the repository-scoped path `_apis/git/repositories/`, and that writes need the `az login` session rather than an `az devops login` token alone. | done | docs/ai/tdd/azure-pr-write-transport/red-6593.log, docs/ai/tdd/azure-pr-write-transport/green-6593.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-6593.txt | — | D3. |
-| Spec-AC-05 | `CHANGELOG.md` SHALL contain exactly one line `## [unreleased] — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint`, or, after a release rollup, the same title under a dated `## [vYYYY.MM.DD]` heading. | done | docs/ai/tdd/azure-pr-write-transport/red-6594.log, docs/ai/tdd/azure-pr-write-transport/green-6594.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-6594.txt | — | Accepts the rolled form. |
+| Spec-AC-05 | `CHANGELOG.md` SHALL contain exactly one line `## [unreleased] — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint`, or, after a release rollup, the same title under a dated `## [vYYYY.MM.DD]` heading, with or without a same-day `.N` suffix. | done | docs/ai/tdd/azure-pr-write-transport/red-6594.log, docs/ai/tdd/azure-pr-write-transport/green-6594.log, docs/ai/tdd/spec-azure-pr-write-transport/mutation-TEST-6594.txt | — | Accepts the rolled form. |
 
 ## Implementation plan
 
@@ -132,7 +132,7 @@ Test design:
 - TEST-6591 runs `makeAzureFixture()` with `--confirm`. It asserts exit 0, one create and one complete in the double's call log, both `rest` with repository-scoped URLs (`.../pullrequests` for create, `.../pullrequests/1` for complete), the complete body's `lastMergeSourceCommit.commitId` equal to the bare repository's release branch head before the merge, and only GET among `devops invoke` calls. RED on the pre-change tree: exit 20 with `REFUSED: azure-command`.
 - TEST-6592 is TEST-006 of `intake-doc-pr.test.mjs` with the D4 double. RED on the pre-change tree: the submission fails.
 - TEST-6593 greps the product doc for `az rest`, `_apis/git/repositories/` and `az login`.
-- TEST-6594 counts the changelog heading, unreleased or rolled.
+- TEST-6594 counts the changelog heading, unreleased or rolled, including a same-day `.N` suffix (the sibling TEST-6565 gets the same widening).
 
 ## Test Plan
 

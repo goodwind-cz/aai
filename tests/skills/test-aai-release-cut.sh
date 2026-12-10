@@ -974,7 +974,7 @@ test_6481_split_partition() {
 # TEST-6565 (spec-release-promotion-followups Spec-AC-06): the fix carries its own changelog heading, unreleased or rolled.
 test_6565_changelog_entry() {
   local n
-  n="$(LC_ALL=C awk '/^## (\[unreleased\]|\[v?[0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]\]) — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell$/{c++} END{print c+0}' "$PROJECT_ROOT/CHANGELOG.md")"
+  n="$(LC_ALL=C awk '/^## (\[unreleased\]|\[v?[0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9](\.[0-9]+)?\]) — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell$/{c++} END{print c+0}' "$PROJECT_ROOT/CHANGELOG.md")"
   [[ "$n" == 1 ]] || log_fail "TEST-6565: CHANGELOG.md holds $n headings for this fix, expected 1 (unreleased or rolled)"
   log_pass "TEST-6565: CHANGELOG.md carries the fix heading once"
 }
@@ -982,7 +982,7 @@ test_6565_changelog_entry() {
 # TEST-6594 (spec-azure-pr-write-transport Spec-AC-05): the fix carries its own changelog heading, unreleased or rolled.
 test_6594_changelog_entry() {
   local n
-  n="$(LC_ALL=C awk '/^## (\[unreleased\]|\[v?[0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]\]) — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint$/{c++} END{print c+0}' "$PROJECT_ROOT/CHANGELOG.md")"
+  n="$(LC_ALL=C awk '/^## (\[unreleased\]|\[v?[0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9](\.[0-9]+)?\]) — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint$/{c++} END{print c+0}' "$PROJECT_ROOT/CHANGELOG.md")"
   [[ "$n" == 1 ]] || log_fail "TEST-6594: CHANGELOG.md holds $n headings for this fix, expected 1 (unreleased or rolled)"
   log_pass "TEST-6594: CHANGELOG.md carries the fix heading once"
 }

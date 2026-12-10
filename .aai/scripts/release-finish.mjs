@@ -72,7 +72,7 @@ function resolveHost(){
 }
 function hostText(r){
  if(r.error||r.status!==0){
-  if(isAzure())refuse('azure-command',`az ${r.args.slice(0,3).join(' ')} did not succeed; check the Azure DevOps CLI extension and repository access`);
+  if(isAzure())refuse('azure-command',`az ${r.args.slice(0,3).join(' ')} did not succeed; check az login, the Azure DevOps CLI extension and repository access`);
   refuse('github-command',`gh ${r.args.join(' ')}: ${r.error?.message||r.stderr?.trim()||`exit ${r.status}`}`);
  }
  return r.stdout.trim();

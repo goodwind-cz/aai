@@ -1003,6 +1003,7 @@ function azureTransport() {
   const method = String((service === 'rest' ? value('--method') : value('--http-method')) ?? 'GET').toUpperCase();
   if (service === 'devops' && command === 'invoke' && method !== 'GET') fail(`The requested resource does not support http method '${method}'.`);
   if (service !== 'rest') fail('Unknown Azure operation');
+  if (state.mode === 'unauthenticated') fail("Please run 'az login' to setup account.");
   if (/\/_apis\/git\/pullrequests(?:\/|$)/i.test(value('--url') ?? '') && method !== 'GET') fail(`The requested resource does not support http method '${method}'.`);
   if (value('--resource') !== AZ_DEVOPS_RESOURCE || value('--url-parameters') !== 'api-version=7.1') fail('az rest request lacks the Azure DevOps token resource or api-version');
   const pulls = `${AZ_ORG}/${AZ_PROJECT_ID}/_apis/git/repositories/${AZ_REPO_ID}/pullrequests`;
@@ -1501,6 +1502,21 @@ test('TEST-6591 a confirmed Azure release creates and completes its PR through a
     git(f.bare, 'rev-parse', `${complete.body.lastMergeSourceCommit.commitId}^{tree}`).trim(), 'the squash carries the bound head tree');
   for (const { args } of calls.filter(({ args }) => args[0] === 'devops')) assert.equal(value(args, '--http-method'), 'GET');
   assertAzureTag(f);
+
+  // Only an `az devops login` token: the reads pass, the write refuses after the push and names az login; a resume finishes.
+  const signedOut = makeAzureFixture('unauthenticated');
+  signedOut.publishBase();
+  const refused = signedOut.invoke();
+  assert.equal(refused.status, 20, finishText(refused));
+  assert.match(refused.stderr, /^REFUSED: azure-command — az rest --method post did not succeed; check az login, the Azure DevOps CLI extension and repository access$/m);
+  assert.equal(signedOut.state().pr, undefined);
+  assert.equal(completions(signedOut).length, 0);
+  signedOut.assertNoTag();
+  fs.writeFileSync(path.join(signedOut.bin, 'state.json'), JSON.stringify({ ...signedOut.state(), mode: 'clean' }));
+  const resumed = signedOut.invoke();
+  assert.equal(resumed.status, 0, finishText(resumed));
+  assert.equal(completions(signedOut).length, 1);
+  assertAzureTag(signedOut);
 });
 
 const hasBranch = (dir, ref) => spawnSync('git', ['rev-parse', '-q', '--verify', ref], { cwd: dir }).status === 0;

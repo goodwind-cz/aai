@@ -54,9 +54,9 @@ creates, edits and completes its PR with `az rest` on
 `https://dev.azure.com/<org>/<project id>/_apis/git/repositories/<repository id>/pullrequests`,
 built only from the bound repository's ids. The completion still names the
 exact approved source commit (`lastMergeSourceCommit`) and uses squash without
-a policy bypass. Writes use the `az login` session that the Azure preflight
-already requires; an `az devops login` token alone cannot write. Reads and
-repository discovery are unchanged.
+a policy bypass. Writes use the `az login` session; with only an
+`az devops login` token the write refuses `azure-command`, and the refusal
+now names `az login`. Reads and repository discovery are unchanged.
 
 
 ## [unreleased] — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell
