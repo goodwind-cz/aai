@@ -765,13 +765,17 @@ test_refresh_live_tables() {
   # codex and gemini binding per the refresh decision
   local cx ge
   cx="$(section_block "$ROUTING_FILE" '^# --- codex ---' '^# --- gemini ---')"
-  for want in '  mechanical: gpt-5.6-luna' '  standard: gpt-6.2-sol' '  premium: gpt-6-sol' \
-    '  Planning: gpt-6-sol' '  Code Review: gpt-6-sol' '  Metrics Flush: gpt-5.6-luna' 'validation_alternate@codex: gpt-6-sol'; do
+  # Owner decision 2026-12-10 (routing-rebind-2026-12-owner): codex premium,
+  # Planning and Code Review -> gpt-6.2-sol; the validator alternate stays gpt-6-sol.
+  for want in '  mechanical: gpt-5.6-luna' '  standard: gpt-6.2-sol' '  premium: gpt-6.2-sol' \
+    '  Planning: gpt-6.2-sol' '  Code Review: gpt-6.2-sol' '  Metrics Flush: gpt-5.6-luna' 'validation_alternate@codex: gpt-6-sol'; do
     [[ $'\n'"$cx"$'\n' == *$'\n'"$want"$'\n'* ]] || log_fail "codex section lacks the row '$want'"
   done
   ge="$(section_block "$ROUTING_FILE" '^# --- gemini ---' '^# --- cursor ---')"
-  for want in '  mechanical: gemini-3.8-flash' '  standard: gemini-3.8-flash' '  premium: gemini-4-carbon' \
-    '  Planning: gemini-4-carbon' '  Code Review: gemini-4-carbon' '  Metrics Flush: gemini-3.8-flash' 'validation_alternate@gemini: gemini-4-carbon'; do
+  # Owner decision 2026-12-10 (routing-rebind-2026-12-owner): gemini mechanical
+  # and Metrics Flush -> gemini-3.5-flash-lite; standard stays gemini-3.8-flash.
+  for want in '  mechanical: gemini-3.5-flash-lite' '  standard: gemini-3.8-flash' '  premium: gemini-4-carbon' \
+    '  Planning: gemini-4-carbon' '  Code Review: gemini-4-carbon' '  Metrics Flush: gemini-3.5-flash-lite' 'validation_alternate@gemini: gemini-4-carbon'; do
     [[ $'\n'"$ge"$'\n' == *$'\n'"$want"$'\n'* ]] || log_fail "gemini section lacks the row '$want'"
   done
   log_pass "shipped tables pass routed --since the routing_meta stamp date, stamps current, claude/codex/gemini bind the refreshed ids (TEST-3668)"

@@ -46,6 +46,19 @@ Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old
   Terminal UI sets only `GROK_*` variables, so it most likely reports the
   harness as `unknown`; a live check is pending.
 
+## [unreleased] — chore: owner rebinds of the Gemini mechanical and Codex premium models (2026-12)
+
+Two routing changes in `.aai/system/MODEL_ROUTING.yaml`, both decided by the
+owner on 2026-12-10. No list price changed.
+
+- Gemini mechanical tier and Metrics Flush move from `gemini-3.8-flash` to
+  `gemini-3.5-flash-lite` ($0.30/$2.50). `gemini-3.8-flash` rises to
+  $1.50/$7.50 on 2027-01-01. The standard tier stays `gemini-3.8-flash`.
+- Codex premium tier, Planning and Code Review move from `gpt-6-sol` to
+  `gpt-6.2-sol` (same $2/$10), because `gpt-6-sol` is now older than the
+  standard-tier model. The validator alternate stays `gpt-6-sol`, so a
+  Codex validator still runs on a different model from the standard tier.
+
 ## [unreleased] — chore: refresh model routing and pricing tables (2026-12)
 
 Every row of `.aai/system/PRICING.yaml` was re-read against the vendors' own
