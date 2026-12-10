@@ -5440,3 +5440,4 @@
 {"v":1,"ts":"2026-12-10T15:29:29Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-docs-only-pr-ci-skip","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-10T16:06:53Z","actor":"ales_holubec.net","event":"full_sweep","ref":"docs-only-pr-ci-skip","payload":{"head":"99ed350e3a1b7b49046b3288be480588e1592433","rc":0,"run_id":"test-20261210-153028"}}
 {"v":1,"ts":"2026-12-10T16:07:06Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"docs-only-pr-ci-skip","payload":{"pr":664,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"99ed350e3a1b7b49046b3288be480588e1592433"}}
+{"v":1,"ts":"2026-12-10T16:27:31Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"docs-only-pr-ci-skip","payload":{"pr":664,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"851976100bc93d96014f71f5168a5827718cce73"}}
