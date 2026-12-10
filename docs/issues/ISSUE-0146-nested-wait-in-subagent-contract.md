@@ -1,8 +1,8 @@
 ---
 id: nested-wait-in-subagent-contract
 type: issue
-number: null
-status: draft
+number: 146
+status: done
 links:
   pr: []
   commits: []

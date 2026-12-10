@@ -1,14 +1,14 @@
 ---
 id: spec-nested-wait-in-subagent-contract
 type: spec
-number: null
-status: implementing
+number: 358
+status: done
 mutation_gate: v1
-frozen_sha256: b73551801aeadea004d51156a8a76024b6eec2528e0da20d289e302b1cc60e09
+frozen_sha256: 8cf4a9c89a0e0d8866e3d5c35993390795296c754f45991ecd2658dc046a7407
 ceremony_level: 2
 links:
   requirement: nested-wait-in-subagent-contract
-  intake: docs/issues/ISSUE-DRAFT-nested-wait-in-subagent-contract.md
+  intake: docs/issues/ISSUE-0146-nested-wait-in-subagent-contract.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-nested-wait-in-subagent-contract.md` (live recurrence 2026-12-09: the Validation child of the aai-live ride backgrounded its full sweep and ended its turn).
+- Requirement: `docs/issues/ISSUE-0146-nested-wait-in-subagent-contract.md` (live recurrence 2026-12-09: the Validation child of the aai-live ride backgrounded its full sweep and ended its turn).
 - Canonical rule this scope carries to every dispatched role: `.aai/SUBAGENT_PROTOCOL.md` `## Nested dispatch` (SPEC-0352, PR #642).
 - Precedent for shape and companion obligations: `docs/specs/SPEC-0352-spec-nested-ride-stalls-on-background-child.md`, commit 3a2fa0ee.
 - Technology contract: `docs/TECHNOLOGY.md`.
