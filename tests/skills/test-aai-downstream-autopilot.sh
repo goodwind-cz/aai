@@ -383,6 +383,99 @@ test_5473_changelog_entry() {
   log_pass "TEST-5473: CHANGELOG.md holds the heading once"
 }
 
+# Spec-AC-01: the per-dispatch contract carries the foreground-wait line, as a plain line and not a hazard bullet.
+test_5474_contract_foreground_wait_line() {
+  log_info "Test: SUBAGENT_CONTRACT.md holds the foreground-wait line once (TEST-5474)..."
+  local c="$PROJECT_ROOT/.aai/SUBAGENT_CONTRACT.md" hits line n w
+  hits="$(grep -F 'bounded foreground polls' "$c" || true)"
+  [[ -n "$hits" ]] || log_fail "TEST-5474: no contract line holds 'bounded foreground polls'"
+  [[ "$(printf '%s\n' "$hits" | wc -l | tr -d ' ')" -eq 1 ]] || log_fail "TEST-5474: want exactly one such contract line"
+  line="$hits"
+  for w in 'in the foreground' 'within this turn' 'never end your turn while a command or child you started is still running' '70 minutes' 'SUBAGENT_PROTOCOL.md "Nested dispatch"'; do
+    has "$line" "$w" || log_fail "TEST-5474: the contract line lacks [$w]"
+  done
+  [[ "$line" != "- "* ]] || log_fail "TEST-5474: the contract line must not be a bullet"
+  n="$(wc -l < "$c" | tr -d ' ')"
+  [[ "$n" -le 84 ]] || log_fail "TEST-5474: contract has $n lines, cap is 84"
+  n="$(grep -c '^- HAZ-' "$c" || true)"
+  [[ "$n" -eq 5 ]] || log_fail "TEST-5474: want 5 HAZ lines, got $n"
+  for w in 'run_in_background' 'spawn_agent' 'SendMessage' 'Agent tool' 'Task tool'; do
+    has "$line" "$w" && log_fail "TEST-5474: the contract line names a harness tool [$w]"
+  done
+  n="$(grep -rlF 'never end your turn while a command or child you started is still running' "$PROJECT_ROOT/.aai/" | sed "s|^$PROJECT_ROOT/||" | tr '\n' ' ')"
+  [[ "$n" == ".aai/SUBAGENT_CONTRACT.md " ]] || log_fail "TEST-5474: the phrase must live only in the contract, got: $n"
+  log_pass "TEST-5474: the contract line is present, plain, harness-neutral and single-sourced"
+}
+
+# Spec-AC-02: VALIDATION c2 points at the contract right where the full sweep runs.
+test_5475_validation_c2_points_at_contract() {
+  log_info "Test: VALIDATION c2 points at the contract after the sweep command (TEST-5475)..."
+  local unit pa pp
+  unit="$(awk '/^   c2\)/{f=1} /^   c3\)/{f=0} f' "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr '\n' ' ')"
+  [[ -n "$unit" ]] || log_fail "TEST-5475: c2 unit not found"
+  has "$unit" 'wait for it in the foreground (SUBAGENT_CONTRACT.md)' || log_fail "TEST-5475: c2 lacks the foreground-wait pointer"
+  pa="$(awk -v s="$unit" 'BEGIN{print index(s,"aai-run-tests.sh bash tests/skills/test-framework.sh")}')"
+  pp="$(awk -v s="$unit" 'BEGIN{print index(s,"wait for it in the foreground (SUBAGENT_CONTRACT.md)")}')"
+  [[ "$pa" -gt 0 && "$pp" -gt "$pa" ]] || log_fail "TEST-5475: the pointer must follow the sweep command (cmd at $pa, pointer at $pp)"
+  log_pass "TEST-5475: c2 carries the pointer after the sweep command"
+}
+
+# Spec-AC-03: the line reaches every role payload through the real build.
+test_5476_every_role_payload_carries_wait_line() {
+  log_info "Test: every role payload carries the wait line exactly once (TEST-5476)..."
+  local roles r out n cnt=0
+  roles="$(awk '/^roles:/{f=1;next} f && /^  [^ ]/{sub(/:.*/,"");sub(/^  /,"");print;next} f && /^[^ ]/{f=0}' "$PROJECT_ROOT/.aai/system/CANON.yaml")"
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    cnt=$((cnt + 1))
+    out="$TEST_DIR/payload-5476-$cnt.txt"
+    ( cd "$PROJECT_ROOT" && node .aai/scripts/canon.mjs build --role "$r" --ref x ) > "$out" 2>&1 || log_fail "TEST-5476: canon build failed for [$r]: $(head -c 300 "$out")"
+    n="$(grep -cF 'never end your turn while a command or child you started is still running' "$out" || true)"
+    [[ "$n" -eq 1 ]] || log_fail "TEST-5476: role [$r] payload holds the line $n times, want 1"
+  done <<< "$roles"
+  [[ "$cnt" -ge 6 ]] || log_fail "TEST-5476: found only $cnt roles in CANON.yaml"
+  log_pass "TEST-5476: $cnt role payloads carry the line once each"
+}
+
+# Spec-AC-04: a later edit of either file runs this suite.
+test_5477_suite_map_selects_for_contract_and_validation() {
+  log_info "Test: the selector picks this suite for a contract or VALIDATION diff (TEST-5477)..."
+  local f ff sel i=0
+  for f in .aai/SUBAGENT_CONTRACT.md .aai/VALIDATION.prompt.md; do
+    i=$((i + 1))
+    ff="$TEST_DIR/changed-5477-$i.txt"
+    printf '%s\n' "$f" > "$ff"
+    ( cd "$PROJECT_ROOT" && node .aai/scripts/select-suites.mjs --files-from "$ff" ) > "$TEST_DIR/sel-5477-$i.out" 2>&1 || log_fail "TEST-5477: select-suites failed: $(cat "$TEST_DIR/sel-5477-$i.out")"
+    sel="$(cat "$TEST_DIR/sel-5477-$i.out")"
+    has "$sel" 'SELECTED aai-downstream-autopilot' || log_fail "TEST-5477: a $f diff must select aai-downstream-autopilot: $sel"
+  done
+  log_pass "TEST-5477: both single-file diffs select this suite"
+}
+
+# Spec-AC-05: guard — no role prompt allows backgrounding a sweep.
+scan_background_wording() { grep -n -i -E 'background|without waiting' "$@" || true; }
+test_5478_role_prompts_never_allow_background_sweep() {
+  log_info "Test: role prompts hold no backgrounding wording (TEST-5478)..."
+  local f files=() hits fx
+  for f in IMPLEMENTATION REMEDIATION SKILL_CODE_REVIEW SKILL_TDD VALIDATION; do files+=("$PROJECT_ROOT/.aai/$f.prompt.md"); done
+  hits="$(scan_background_wording "${files[@]}")"
+  [[ -z "$hits" ]] || log_fail "TEST-5478: backgrounding wording in a role prompt: $hits"
+  fx="$TEST_DIR/fixture-5478.txt"
+  printf 'Run the sweep in the background.\nA neutral line.\n' > "$fx"
+  hits="$(scan_background_wording "$fx")"
+  [[ "$(printf '%s\n' "$hits" | grep -c .)" -eq 1 ]] || log_fail "TEST-5478: the scanner must hit the planted fixture once, got: $hits"
+  log_pass "TEST-5478: no backgrounding wording; the scanner bites on a planted line"
+}
+
+# Spec-AC-07: the consumer-visible change carries one CHANGELOG heading.
+test_5479_changelog_entry() {
+  log_info "Test: CHANGELOG.md holds the foreground-wait entry heading once (TEST-5479)..."
+  local n
+  n="$(grep -cE '^## (\[unreleased\]|\[v?[0-9]{4}\.[0-9]{2}\.[0-9]{2}\]) — fix: a dispatched role waits for its own sweep in the foreground$' "$PROJECT_ROOT/CHANGELOG.md" || true)"
+  [[ "$n" -eq 1 ]] || log_fail "TEST-5479: want exactly one foreground-wait CHANGELOG heading, got $n"
+  log_pass "TEST-5479: CHANGELOG.md holds the heading once"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   test_1207_dispatch_gate_agrees_with_cli_gate
@@ -398,6 +491,12 @@ main() {
   test_5471_protocol_nested_dispatch_rule
   test_5472_nested_dispatch_pointers
   test_5473_changelog_entry
+  test_5474_contract_foreground_wait_line
+  test_5475_validation_c2_points_at_contract
+  test_5476_every_role_payload_carries_wait_line
+  test_5477_suite_map_selects_for_contract_and_validation
+  test_5478_role_prompts_never_allow_background_sweep
+  test_5479_changelog_entry
   echo ""
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

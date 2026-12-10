@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T03:44:30.422Z",
+  "generatedAt": "2026-12-10T04:31:28.048Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -57,7 +57,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 3,
-    "delivered": 433,
+    "delivered": 434,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284612937
@@ -99,6 +99,21 @@
   ],
   "delivered": [
     {
+      "ref": "nested-wait-in-subagent-contract",
+      "title": "A dispatched role still backgrounds its sweep and ends its turn",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0146-nested-wait-in-subagent-contract.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 196,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0358-spec-nested-wait-in-subagent-contract.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-nested-wait-in-subagent-contract-20261210T021837Z.md"
+    },
+    {
       "ref": "release-cut-suite-split",
       "title": "The release-cut suite exceeds the release dry-run per-reader bound",
       "type": "issue",
@@ -111,7 +126,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0359-spec-release-cut-suite-split.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-release-cut-suite-split-20261210T032826Z.md"
     },
     {
       "ref": "shared-worktree-moves-another-agents-head",
@@ -6623,6 +6638,21 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "nested-wait-in-subagent-contract",
+          "title": "A dispatched role still backgrounds its sweep and ends its turn",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0146-nested-wait-in-subagent-contract.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 196,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0358-spec-nested-wait-in-subagent-contract.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-nested-wait-in-subagent-contract-20261210T021837Z.md"
+        },
+        {
           "ref": "release-cut-suite-split",
           "title": "The release-cut suite exceeds the release dry-run per-reader bound",
           "type": "issue",
@@ -6635,7 +6665,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0359-spec-release-cut-suite-split.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-release-cut-suite-split-20261210T032826Z.md"
         },
         {
           "ref": "shared-worktree-moves-another-agents-head",
