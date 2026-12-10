@@ -75,10 +75,10 @@
 # absence of .cursor/skills/.
 #
 # D3 — the duplicate offering is NAMED here, not resolved, because it cannot
-# be resolved from this repo. Grok Build (formerly Cursor) loads
-# .agents/skills/, .claude/skills/ and .codex/skills/, and this repo ships
-# all three, so every one of the skill names in .claude/skills is offered to
-# Grok Build three times. Its documentation states no dedup rule and no
+# be resolved from this repo. The Agents Window of
+# Grok Build (formerly Cursor) loads .agents/skills/, .claude/skills/ and
+# .codex/skills/, and this repo ships all three, so every one of the skill
+# names in .claude/skills is offered to Grok Build three times. Its documentation states no dedup rule and no
 # precedence order across those three directories, so which copy a user
 # actually sees is undefined by the vendor. What normalization CAN do, and
 # does, is make the three copies agree: an identical `name` and an identical

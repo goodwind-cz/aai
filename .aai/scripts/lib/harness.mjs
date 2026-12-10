@@ -19,8 +19,9 @@
 // CURSOR_AGENT (docs.grok.com/build/agents-window/agent/tools/terminal, read
 // 2026-12-10). CURSOR_TRACE_ID is unverified: the current docs no longer name
 // it, and it stays only as a harmless second signal. The `grok` Terminal UI
-// documents only GROK_* variables (GROK_HOME, GROK_AGENT), so it resolves to
-// "unknown" until a live check (follow-up fu-grok-terminal-ui-harness).
+// documents only GROK_* variables (GROK_HOME, GROK_AGENT), so it most likely
+// resolves to "unknown"; unverified until a live check (follow-up
+// fu-grok-terminal-ui-harness).
 //
 // Deliberately EXCLUDED from every probe (measured, not assumed — D3):
 //   - GEMINI_CLI_IDE_* (measured present INSIDE a Claude Code session: an

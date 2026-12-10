@@ -43,8 +43,8 @@ Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old
 - Nothing to do in your project: the harness value `cursor`, the
   `routing_override@cursor` section and the `.cursor/` paths stay the same,
   because the Grok Build Agents Window still sets `CURSOR_AGENT`. The `grok`
-  Terminal UI sets only `GROK_*` variables, so it most likely reports the
-  harness as `unknown`; a live check is pending.
+  Terminal UI documents only `GROK_*` variables, so it most likely reports
+  the harness as `unknown`; a live check is pending.
 
 ## [unreleased] — chore: owner rebinds of the Gemini mechanical and Codex premium models (2026-12)
 
