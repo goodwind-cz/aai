@@ -5371,3 +5371,4 @@
 {"v":1,"ts":"2026-12-10T07:51:35Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"decision-menu-options-parser","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-10T07:51:35Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-decision-menu-options-parser","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-10T07:51:35Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-decision-menu-options-parser","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-10T08:42:01Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"decision-menu-options-parser","payload":{"pr":654,"lane":"heavy","reviewer_bots":"expected","threads_seen":2,"threads_unresolved":0,"outcome":"swept","head_sha":"773e68de0d0e228c150b81489864b137dcb2f5b8"}}
