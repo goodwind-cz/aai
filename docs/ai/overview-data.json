@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T13:01:26.629Z",
+  "generatedAt": "2026-12-10T13:13:16.490Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -10,7 +10,7 @@
   "drafts": [
     {
       "ref": "aai-attribution-footer",
-      "title": "CHANGE DRAFT: AAI attribution footer for PR bodies and issue comments",
+      "title": "CHANGE: AAI attribution for commits, PR bodies and issue comments",
       "type": "change",
       "status": "draft",
       "documentStatus": "draft",
