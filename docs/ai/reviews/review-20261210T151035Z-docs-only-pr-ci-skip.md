@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "git diff 2814cad37b5ec5d4eafb4be4a77dafdb18b30c9a..2516457997fc9732df314baf7177f8d015e85496 (branch fix/docs-only-pr-ci-skip)"
-  spec: docs/specs/SPEC-DRAFT-spec-docs-only-pr-ci-skip.md
+  spec: docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -45,7 +45,7 @@ security_relevant: false
 ## Scope
 
 - Diff: `2814cad37b5ec5d4eafb4be4a77dafdb18b30c9a..2516457997fc9732df314baf7177f8d015e85496` in worktree `/Users/ales/Projects/aai-worktrees/docs-only-pr-ci-skip`.
-- Frozen spec: `docs/specs/SPEC-DRAFT-spec-docs-only-pr-ci-skip.md`. Intake: `docs/issues/CHANGE-DRAFT-docs-only-pr-ci-skip.md`.
+- Frozen spec: `docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md`. Intake: `docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md`.
 - Also in the diff, outside the named review scope: `docs/ai/EVENTS.jsonl` (two appended ceremony lines, base kept as a prefix), `docs/ai/roadmap.yaml` (ride entry `active`), `docs/INDEX.md` (regenerated). This is ride bookkeeping, not a scope deviation.
 - Dispatch note (anti-gaming): the dispatch named focus questions (fail-open inputs, non-PR events, gate consistency, the `needs: select` effect) and relayed the validator's one finding. It did not pre-rate severity or exclude any area. It is recorded here, and the full scope was reviewed.
 

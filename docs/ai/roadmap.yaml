@@ -223,7 +223,7 @@ pairs:
   - capability: decision-menu-options-parser
     status: done
   - capability: docs-only-pr-ci-skip
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

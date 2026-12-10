@@ -2,8 +2,8 @@
 id: docs-only-pr-ci-skip
 type: change
 capability: ci-test-impact-selection
-number: null
-status: draft
+number: 293
+status: done
 links:
   pr: []
   commits: []
