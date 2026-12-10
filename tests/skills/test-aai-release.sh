@@ -1655,7 +1655,7 @@ function remoteCommit(f,number,file,body='') {
  return run('git',['rev-parse','HEAD'],clone);
 }
 const selected=process.env.RELEASE_FINISH_CASE||'all';
-const ownSelector=/^TEST-0[6-8][0-9]$/;
+const ownSelector=/^(TEST-0[6-8][0-9]|TEST-6563)$/;
 function check(id,fn){if(selected!=='all'&&selected!==id)return;if(selected==='all'&&ownSelector.test(id))return;try{fn();}catch(e){console.log('FAIL: '+id+' release-command-finish: '+String(e.message).split('\n')[0]);throw e;}console.log('PASS: '+id+' release-command-finish');}
 check('TEST-004',()=>{const f=fixture();historical(f,201,'CHANGELOG.md');historical(f,202,'docs/ai/AAI_VERSION.md');historical(f,203,'.aai/scripts/exempt.mjs','no-notes: internal refactor');historical(f,101,'.aai/scripts/noted.mjs');const r=spawnSync('bash',[sh,'--version','v1','--dry-run'],{cwd:f.repo,env:{...process.env,...f.env},encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.ok(!r.stdout.includes('NAMED'),r.stdout);
  // SPEC-0350 D8: the online audit names a PR it skips for a no-notes body on stderr, never silently.
@@ -1796,6 +1796,8 @@ check('TEST-008',()=>{const f=fixture(),r=f.invoke();assert.equal(r.status,0,r.s
 check('TEST-6456',()=>{const f=fixture();f.git('push','-q','origin','main:refs/heads/stable');fs.mkdirSync(path.join(f.repo,'docs/ai'),{recursive:true});fs.writeFileSync(path.join(f.repo,'docs/ai/release-config.yaml'),'promote: on\npromote_target: stable\n');const r=f.invoke();assert.equal(r.status,0,r.stdout+r.stderr);const merge=f.transport().prs[0].mergeCommit.oid;assert.equal(f.git('ls-remote','origin','refs/heads/stable').split(/\s/)[0],merge);assert.equal(f.git('ls-remote','origin','refs/tags/v1^{}').split(/\s/)[0],merge);assert.match(r.stdout,new RegExp('^- Promotion workspace: fast-forward stable -> '+merge+'$','m'));assert.match(r.stdout,/^- Promotion tag: v1 reachable from stable$/m);const argv=fs.readFileSync(path.join(f.d,'git-argv.log'),'utf8').split('--END--\n').map(b=>b.trimEnd().split('\n')).filter(a=>a[0]==='push'&&a.some(x=>x.endsWith(':refs/heads/stable')));assert.equal(argv.length,1,'one promotion push');assert.ok(argv[0].some(x=>/^--force-with-lease=refs\/heads\/stable:[0-9a-f]{40}$/.test(x)),'leased on the observed head');const off=fixture(),o=off.invoke();assert.equal(o.status,0,o.stderr);assert.doesNotMatch(o.stdout+o.stderr,/romot/);});
 check('TEST-6458',()=>{const f=fixture();fs.mkdirSync(path.join(f.repo,'docs/ai'),{recursive:true});fs.writeFileSync(path.join(f.repo,'docs/ai/release-config.yaml'),'promote: on\n');const r=f.invoke();assert.equal(r.status,0,r.stdout+r.stderr);assert.ok(r.stdout.split('\n').includes('promotion: target main is the release branch — nothing to promote (tag v1 already on it)'),r.stdout);const argv=fs.readFileSync(path.join(f.d,'git-argv.log'),'utf8').split('--END--\n').map(b=>b.trimEnd().split('\n'));assert.ok(!argv.some(a=>a[0]==='push'&&a.some(x=>x.startsWith('--force-with-lease=refs/heads/main:'))),'no promotion push');});
 check('TEST-6455',()=>{const f=fixture();f.git('push','-q','origin','main:refs/heads/stable');fs.mkdirSync(path.join(f.repo,'docs/ai'),{recursive:true});fs.writeFileSync(path.join(f.repo,'docs/ai/release-config.yaml'),'promote: on\npromote_target: stable\n');const marker=path.join(f.d,'rejected-once');fs.writeFileSync(path.join(f.origin,'hooks/pre-receive'),'#!/bin/sh\nwhile read old new ref; do\n  if [ "$ref" = refs/heads/stable ] && [ ! -f \''+marker+'\' ]; then : > \''+marker+'\'; echo rejected >&2; exit 1; fi\ndone\nexit 0\n',{mode:0o755});const r=f.invoke();assert.equal(r.status,20,r.stdout+r.stderr);assert.match(r.stderr,/REFUSED: promotion-push — push of workspace stable failed/);assert.match(r.stderr,/^Resume: .*--version v1 --confirm/m);const again=f.invoke();assert.equal(again.status,0,again.stdout+again.stderr);const merge=f.transport().prs[0].mergeCommit.oid;assert.equal(f.git('ls-remote','origin','refs/heads/stable').split(/\s/)[0],merge);assert.equal(f.transport().prs.length,1,'one release PR across the resume');});
+// TEST-6563 (spec-release-promotion-followups Spec-AC-04): a GitHub release without release.yml still promotes (promote(false)), says the tag is manual and journals the promoted stage.
+check('TEST-6563',()=>{const f=fixture();f.git('rm','-q','.github/workflows/release.yml');f.git('commit','-qm','manual tagging','-m','no-notes: fixture drops the publication workflow');f.git('push','-q','origin','main');f.git('push','-q','origin','main:refs/heads/stable');fs.mkdirSync(path.join(f.repo,'docs/ai'),{recursive:true});fs.writeFileSync(path.join(f.repo,'docs/ai/release-config.yaml'),'promote: on\npromote_target: stable\n');const r=f.invoke();assert.equal(r.status,0,r.stdout+r.stderr);const merge=f.transport().prs[0].mergeCommit.oid;assert.match(r.stdout,/^- Publication: SKIPPED \(no release\.yml; manual tagging retained\)$/m);assert.match(r.stdout,new RegExp('^- Promotion workspace: fast-forward stable -> '+merge+'$','m'));assert.match(r.stdout,/^- Promotion tag: manual \(no published tag to verify\); stable contains the release merge$/m);assert.equal(f.git('ls-remote','origin','refs/heads/stable').split(/\s/)[0],merge);assert.equal(Object.keys(f.transport().releases).length,0,'no release published');const journal=path.join(f.repo,'.git/aai/releases',crypto.createHash('sha256').update('v1').digest('hex')+'.json');const record=JSON.parse(fs.readFileSync(journal,'utf8'));assert.equal(record.stage,'promoted');assert.equal(record.promotion.length,1,JSON.stringify(record.promotion));assert.deepEqual([record.promotion[0].ref,record.promotion[0].to,record.promotion[0].mode],['refs/heads/stable',merge,'fast-forward']);});
 check('TEST-009',()=>{const f=fixture();f.git('checkout','--detach','-q');fs.writeFileSync(path.join(f.repo,'keep.txt'),'owner dirty\n');const head=f.git('rev-parse','HEAD'),bytes=fs.readFileSync(path.join(f.repo,'keep.txt'));const r=f.invoke();assert.equal(r.status,0,r.stderr);assert.equal(f.git('rev-parse','HEAD'),head);assert.deepEqual(fs.readFileSync(path.join(f.repo,'keep.txt')),bytes);assert.match(r.stdout,/SKIPPED.*base checkout/);const d=fixture();fs.appendFileSync(path.join(d.repo,'CHANGELOG.md'),'dirty\n');const b=d.invoke();assert.notEqual(b.status,0);assert.match(b.stderr,/REFUSED: base-dirty-overlap/);
  const work=fixture(),feature=path.join(work.d,'feature');work.git('worktree','add','-q','-b','feature',feature);fs.writeFileSync(path.join(feature,'keep.txt'),'feature owner dirty\n');fs.writeFileSync(path.join(feature,'untracked.txt'),'owner untracked\n');const featureHead=run('git',['rev-parse','HEAD'],feature),featureStatus=run('git',['status','--porcelain'],feature);const cut=work.invoke([],'sh',feature);assert.equal(cut.status,0,cut.stderr);assert.equal(work.git('rev-parse','HEAD'),work.transport().prs.find(p=>p.headRefName==='chore/release-v1').mergeCommit.oid);assert.equal(run('git',['rev-parse','HEAD'],feature),featureHead);assert.equal(run('git',['status','--porcelain'],feature),featureStatus);assert.equal(fs.readFileSync(path.join(feature,'keep.txt'),'utf8'),'feature owner dirty\n');assert.equal(fs.readFileSync(path.join(feature,'untracked.txt'),'utf8'),'owner untracked\n');
  const hidden=fixture();hidden.git('update-index','--assume-unchanged','CHANGELOG.md');fs.appendFileSync(path.join(hidden.repo,'CHANGELOG.md'),'hidden owner bytes\n');const hiddenBytes=fs.readFileSync(path.join(hidden.repo,'CHANGELOG.md'));const hiddenCut=hidden.invoke();assert.equal(hiddenCut.status,20,hiddenCut.stderr);assert.match(hiddenCut.stderr,/base-hidden-edits/);assert.deepEqual(fs.readFileSync(path.join(hidden.repo,'CHANGELOG.md')),hiddenBytes);
@@ -2000,7 +2002,7 @@ check('TEST-084',()=>{
  const product=fs.readFileSync(path.join(root,'docs/product/release-command-finish.md'),'utf8');
  assert.equal(product.split('PENDING: merge-policy').length-1,1,'PENDING: merge-policy count');assert.ok(product.includes('UNREADABLE'));assert.ok(product.includes('AAI_GIT_WRITE'));assert.ok(!product.includes('fu-release-required-contexts-unreported'));
  const bytes=fs.readFileSync(path.join(root,'.aai/SKILL_RELEASE.prompt.md'));const line=bytes.toString('utf8').split('\n').find(l=>/^- exit 8 /.test(l));
- assert.ok(line&&line.includes('branch policy'),'exit 8 line: '+line);assert.ok(bytes.length<=5516,'SKILL_RELEASE grew to '+bytes.length);
+ assert.ok(line&&line.includes('branch policy'),'exit 8 line: '+line);assert.ok(bytes.length<=5605,'SKILL_RELEASE grew to '+bytes.length);
 });
 check('TEST-085',()=>{
  const source=fs.readFileSync(path.join(root,'tests/skills/test-aai-release.sh'),'utf8');
@@ -2509,6 +2511,10 @@ JS
 }
 
 
+# TEST-6563 (spec-release-promotion-followups Spec-AC-04): its own selector, so a mutation run or a reviewer can run it alone.
+test_6563_manual_tagging_promotion() {
+  RELEASE_FINISH_CASE=TEST-6563 test_700_one_command_finish
+}
 test_731_recut_after_red_ci() {
   RELEASE_FINISH_CASE=none RELEASE_RECUT_CASE=TEST-101 test_700_one_command_finish
 }
@@ -2578,7 +2584,7 @@ try{
  for(const f of six)for(const phrase of [/new --version/i,/newly audited/i,/fresh audited/i])assert.ok(!phrase.test(read(f).toString('utf8')),f+' still carries '+phrase);
  const product=read('docs/product/release-command-finish.md').toString('utf8');
  for(const token of ['re-cut','--force-with-lease','release-preflight','base-moved','deliberate repair'])assert.ok(product.includes(token),'product doc lacks '+token);
- const skill=read('.aai/SKILL_RELEASE.prompt.md');assert.ok(skill.toString('utf8').includes('re-cut'),'SKILL_RELEASE lacks re-cut');assert.ok(skill.length<=5516,'SKILL_RELEASE grew to '+skill.length);
+ const skill=read('.aai/SKILL_RELEASE.prompt.md');assert.ok(skill.toString('utf8').includes('re-cut'),'SKILL_RELEASE lacks re-cut');assert.ok(skill.length<=5605,'SKILL_RELEASE grew to '+skill.length);
  assert.ok(read('.aai/scripts/release-finish.mjs').toString('utf8').includes('re-run this same --version'),'engine lacks re-run this same --version');
 }catch(e){console.log('FAIL: TEST-109 release-same-version-recovery: '+String(e.message).split('\n')[0]);throw e;}
 console.log('PASS: TEST-109 release-same-version-recovery');
@@ -2816,6 +2822,7 @@ main() {
   fi
 
   test_700_one_command_finish
+  test_6563_manual_tagging_promotion
   test_001_dry_run_plan_only
   test_002_bare_invocation_plan_only
   test_003_cut_rolls_changelog

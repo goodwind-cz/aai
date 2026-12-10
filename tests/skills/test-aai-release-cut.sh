@@ -865,7 +865,7 @@ test_3534_rfc_and_skill() {
   grep -qxF -- '- exit 14 = release branch exists with unmerged commits.' "$prompt" || log_fail "TEST-3534: SKILL_RELEASE lacks the exit 14 line"
   ! grep -q -- '^- exit 16 = ' "$prompt" || log_fail "TEST-3534: SKILL_RELEASE still has an exit 16 line"
   bytes="$(wc -c < "$prompt" | tr -d ' ')"
-  [[ "$bytes" -le 5516 ]] || log_fail "TEST-3534: SKILL_RELEASE is $bytes bytes, expected at most 5516 (release-promote-target +595 B)"
+  [[ "$bytes" -le 5605 ]] || log_fail "TEST-3534: SKILL_RELEASE is $bytes bytes, expected at most 5605 (release-promote-target +595 B, release-promotion-followups +89 B)"
   rc=0
   out="$(env -u AAI_ROLE bash "$SCRIPT_DIR/test-aai-release.sh" test_034_exit_codes_documented 2>&1)" || rc=$?
   [[ "$rc" == 0 ]] || { printf '%s\n' "$out" | tail -n 10 >&2; log_fail "TEST-3534: test_034_exit_codes_documented exited $rc"; }
@@ -920,7 +920,9 @@ test_3535_line_budget test_3536_early_close test_3537_group_signal test_4164_chi
 test_4168_real_child_signal test_3538_no_origin test_5401_azure_dry_run test_5402_azure_exact_head
 test_5403_azure_relative_pin test_5404_azure_missing_pin test_5405_azure_resume test_5411_azure_merge_subject
 test_5412_non_azure_merge_subject test_5413_since_narrows test_5414_since_refuses test_5415_since_journal_resume
-test_5416_since_parse_forward test_5417_azure_regression test_6481_split_partition test_6482_finish_wiring'
+test_5416_since_parse_forward test_5417_azure_regression test_6481_split_partition test_6482_finish_wiring
+test_6560_preview_unknown_not_skipped test_6561_verify_only_without_objects test_6562_identity_refusal
+test_6564_promotion_docs_reconciled test_6565_changelog_entry'
 
 # split_problems <cut suite> <finish suite>: one line per way the two suites break the partition (empty when clean).
 split_problems() {
@@ -953,7 +955,8 @@ split_problems() {
 test_6481_split_partition() {
   local fin="$SCRIPT_DIR/test-aai-release-finish.sh" out rc=0
   [[ -f "$fin" ]] || log_fail "TEST-6481: tests/skills/test-aai-release-finish.sh does not exist"
-  [[ "$(printf '%s\n' $SPLIT_CASES | wc -l | tr -d ' ')" == 57 ]] || log_fail "TEST-6481: the pinned case list does not hold 55 pre-split names plus the two split guards"
+  # 55 pre-split names, the two split guards, then the five spec-release-promotion-followups cases (TEST-6560..6562, 6564, 6565).
+  [[ "$(printf '%s\n' $SPLIT_CASES | wc -l | tr -d ' ')" == 62 ]] || log_fail "TEST-6481: the pinned case list does not hold 55 pre-split names, the two split guards and the five later cases"
   out="$(split_problems "$SCRIPT_DIR/test-aai-release-cut.sh" "$fin")"
   [[ -z "$out" ]] || log_fail "TEST-6481: $out"
   awk '{ print } $0 == "  test_3462_seam" { print }' "$SCRIPT_DIR/test-aai-release-cut.sh" > "$TEST_DIR/cut-dup.sh"
@@ -964,6 +967,14 @@ test_6481_split_partition() {
   rc=0; out="$(env -u AAI_ROLE bash "$SCRIPT_DIR/test-aai-release-cut.sh" test_0000_no_such_case 2>&1)" || rc=$?
   [[ "$rc" != 0 ]] || log_fail "TEST-6481: an unknown case name exited 0"
   log_pass "TEST-6481: the two suites split the 55 pre-split cases without loss or duplication and old selectors reach moved cases"
+}
+
+# TEST-6565 (spec-release-promotion-followups Spec-AC-06): the fix carries its own changelog heading, unreleased or rolled.
+test_6565_changelog_entry() {
+  local n
+  n="$(LC_ALL=C awk '/^## (\[unreleased\]|\[v?[0-9][0-9][0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]\]) — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell$/{c++} END{print c+0}' "$PROJECT_ROOT/CHANGELOG.md")"
+  [[ "$n" == 1 ]] || log_fail "TEST-6565: CHANGELOG.md holds $n headings for this fix, expected 1 (unreleased or rolled)"
+  log_pass "TEST-6565: CHANGELOG.md carries the fix heading once"
 }
 
 
@@ -1009,6 +1020,7 @@ main() {
   test_4164_child_signal_decides
   test_4168_real_child_signal
   test_3538_no_origin
+  test_6565_changelog_entry
   test_6481_split_partition
   echo ""
   log_pass "All $TEST_NAME tests passed"

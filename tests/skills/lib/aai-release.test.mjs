@@ -1679,8 +1679,9 @@ test('TEST-6452 promotion dry-run shows the plan per repository and writes nothi
   assert.match(out, /^- Promotion: main -> master \(docs\/ai\/release-config\.yaml\)$/m);
   assert.match(out, /^- Promotion workspace: merge \(conflicts checked at --confirm\)$/m);
   assert.match(out, /^- Promotion vendor\/module: fast-forward$/m);
-  assert.match(out, /^- Promotion vendor\/plain: skipped \(no main\/master branch\)$/m);
-  assert.match(out, /^- Promotion push order: vendor\/module, workspace$/m);
+  // vendor/plain has no local origin/master: the preview cannot tell whether its remote lacks the branch (spec-release-promotion-followups D1).
+  assert.match(out, /^- Promotion vendor\/plain: unknown until --confirm \(no fetch in preview\)$/m);
+  assert.match(out, /^- Promotion push order: vendor\/module, vendor\/plain, workspace$/m);
   assert.match(out, /^- Promotion tag: v9 stays on the release merge and must be reachable from master$/m);
   assert.equal(snapshot(f.dir), before);
   assert.equal(f.refs(), refs);
@@ -1874,4 +1875,97 @@ test('TEST-6460 a target-side pin on neither the submodule source nor its target
   assert.match(r.stderr, /REFUSED: promotion-pin-off-source — .*vendor\/module/);
   assert.deepEqual([promoRef(f.bare), promoRef(f.sub.bare)], before);
   assert.deepEqual(masterPushes(log), [], 'no promotion push');
+});
+
+// ---- TEST-6560..6562: release promotion follow-ups (spec-release-promotion-followups) ----
+// The preview says unknown whenever local data cannot tell (D1); the identity rule is stricter than Git's auto-detection (D2).
+const fetchHeadOf = (dir) => (fs.existsSync(path.join(dir, '.git/FETCH_HEAD')) ? fs.readFileSync(path.join(dir, '.git/FETCH_HEAD'), 'utf8') : '');
+
+test('TEST-6560 a submodule checkout without a local tracking ref reads unknown in the preview, never skipped, and --confirm decides', () => {
+  const f = promotionFixture({ module: true, plain: true });
+  git(f.dir, 'fetch', '-q', f.bare, 'master:refs/remotes/origin/master');
+  const moduleAt = path.join(f.dir, 'vendor/module'), plainAt = path.join(f.dir, 'vendor/plain');
+  // The module's remote has main and master; a single-branch clone of main has the pin but no origin/master.
+  fs.rmSync(moduleAt, { recursive: true, force: true });
+  git(f.dir, 'clone', '-q', '--single-branch', '-b', 'main', path.join(f.server, 'module'), moduleAt);
+  assert.equal(git(f.sub.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads').trim().split('\n').sort().join(' '), 'refs/heads/main refs/heads/master');
+  assert.equal(spawnSync('git', ['rev-parse', '-q', '--verify', 'refs/remotes/origin/master'], { cwd: moduleAt }).status, 1, 'the checkout has no origin/master');
+  // The plain module's remote has main only; its full clone cannot show that either.
+  fs.rmSync(plainAt, { recursive: true, force: true });
+  git(f.dir, 'clone', '-q', path.join(f.server, 'plain'), plainAt);
+  const before = snapshot(f.dir), refs = f.refs(), fetchHead = fetchHeadOf(f.dir), objects = git(f.dir, 'count-objects', '-v');
+  const dry = f.invoke(['--dry-run']);
+  assert.equal(dry.status, 0, finishText(dry));
+  assert.match(dry.stdout, /^- Promotion vendor\/module: unknown until --confirm \(no fetch in preview\)$/m);
+  assert.match(dry.stdout, /^- Promotion vendor\/plain: unknown until --confirm \(no fetch in preview\)$/m);
+  assert.match(dry.stdout, /^- Promotion push order: vendor\/module, vendor\/plain, workspace$/m);
+  assert.doesNotMatch(dry.stdout, /skipped/, 'the preview never claims an absence it cannot see');
+  assert.equal(snapshot(f.dir), before);
+  assert.equal(f.refs(), refs);
+  assert.equal(fetchHeadOf(f.dir), fetchHead);
+  assert.equal(git(f.dir, 'count-objects', '-v'), objects);
+  // --confirm reads the remotes: the module the old preview called skipped is promoted; the plain one is skipped.
+  const r = f.invoke();
+  assert.equal(r.status, 0, finishText(r));
+  assert.match(r.stdout, new RegExp(`^- Promotion vendor/module: fast-forward master -> ${f.sub.pin}$`, 'm'));
+  assert.match(r.stdout, /^- Promotion vendor\/plain: skipped \(no main\/master branch\)$/m);
+  assert.equal(promoRef(f.sub.bare), f.sub.pin);
+});
+
+test('TEST-6561 a verify-only submodule without local objects reads unknown with the verify-only note and stays out of the push order', () => {
+  const f = promotionFixture({ module: true, config: ['promote: on', 'promote_target: master', 'promote_submodules: off'] });
+  assert.equal(fs.existsSync(path.join(f.dir, 'vendor/module/.git')), false, 'no submodule checkout');
+  const dry = f.invoke(['--dry-run']);
+  assert.equal(dry.status, 0, finishText(dry));
+  assert.match(dry.stdout, /^- Promotion vendor\/module: unknown until --confirm \(no fetch in preview\) \(verify only; promote_submodules is off\)$/m);
+  assert.match(dry.stdout, /^- Promotion push order: workspace$/m);
+});
+
+test('TEST-6562 a promotion merge without a configured identity refuses promotion-identity before any push; config or the committer pair alone succeed', () => {
+  const empty = path.join(scratch('no-identity'), 'gitconfig');
+  fs.writeFileSync(empty, '');
+  const bare = { GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1', GIT_COMMITTER_NAME: '', GIT_COMMITTER_EMAIL: '', GIT_AUTHOR_NAME: '', GIT_AUTHOR_EMAIL: '', EMAIL: '' };
+  const journalOf = (f) => {
+    const dir = path.join(f.dir, '.git/aai/releases');
+    const files = fs.readdirSync(dir).filter((n) => n.endsWith('.json'));
+    assert.equal(files.length, 1, files.join(','));
+    return JSON.parse(fs.readFileSync(path.join(dir, files[0]), 'utf8'));
+  };
+  const committer = (f) => git(f.bare, 'log', '-1', '--format=%cn <%ce>', promoRef(f.bare)).trim();
+  const prepare = () => {
+    const f = promotionFixture({ module: true, target: 'merge' });
+    // The release is merged and tagged with the fixture identity; the run stops before promotion.
+    const first = f.invoke(['--confirm'], { AAI_RELEASE_TEST_STOP_AFTER: 'verified' });
+    assert.equal(first.status, 20, finishText(first));
+    assert.match(first.stderr, /REFUSED: interrupted/);
+    assertAzureTag(f);
+    git(f.dir, 'config', '--unset', 'user.name');
+    git(f.dir, 'config', '--unset', 'user.email');
+    // Git alone would auto-detect a host identity here; AAI's rule reads configuration only (D2).
+    const probe = spawnSync('git', ['config', '--get', 'user.name'], { cwd: f.dir, env: { ...process.env, ...bare }, encoding: 'utf8' });
+    assert.equal(probe.status, 1, `no user.name is configured in the test environment: ${probe.stdout}`);
+    return f;
+  };
+
+  const f = prepare();
+  const before = [promoRef(f.bare), promoRef(f.sub.bare)];
+  const refused = f.invoke(['--confirm'], bare);
+  assert.equal(refused.status, 20, finishText(refused));
+  assert.match(refused.stderr, /^REFUSED: promotion-identity — No Git identity/m);
+  assert.deepEqual([promoRef(f.bare), promoRef(f.sub.bare)], before, 'no promotion ref moved in the workspace or the submodule');
+  assert.equal(journalOf(f).promotion, undefined, 'no promotion entry journaled');
+  // The committer pair alone is enough.
+  const env = f.invoke(['--confirm'], { ...bare, GIT_COMMITTER_NAME: 'Env Promoter', GIT_COMMITTER_EMAIL: 'env@example.invalid' });
+  assert.equal(env.status, 0, finishText(env));
+  assert.equal(git(f.bare, 'rev-list', '--parents', '-n', '1', promoRef(f.bare)).trim().split(' ').length, 3, 'a two-parent promotion merge');
+  assert.equal(committer(f), 'Env Promoter <env@example.invalid>');
+  assert.equal(promoRef(f.sub.bare), f.sub.pin);
+
+  // Configuration restored in the workspace is enough too.
+  const g = prepare();
+  git(g.dir, 'config', 'user.name', 'Config Promoter');
+  git(g.dir, 'config', 'user.email', 'config@example.invalid');
+  const cfg = g.invoke(['--confirm'], bare);
+  assert.equal(cfg.status, 0, finishText(cfg));
+  assert.equal(committer(g), 'Config Promoter <config@example.invalid>');
 });

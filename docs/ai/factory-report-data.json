@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-10T06:32:55.828Z",
+  "generatedAt": "2026-12-10T08:54:22.059Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
     "rides": 297,
-    "delivered": 798,
+    "delivered": 800,
     "active_weeks": 24,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (798 closes vs 297 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 798,
+    "note": "\"delivered\" counts every work_item_closed event (800 closes vs 297 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 800,
     "delivered_per_week_avg": 33.3,
     "delivered_by_week": {
       "2026-W27": 7,
@@ -38,7 +38,7 @@
       "2026-W47": 32,
       "2026-W48": 24,
       "2026-W49": 52,
-      "2026-W50": 24
+      "2026-W50": 26
     },
     "delivered_groups": [
       {
@@ -813,7 +813,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 70,
+        "count": 72,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -884,7 +884,9 @@
           "nested-wait-in-subagent-contract",
           "spec-nested-wait-in-subagent-contract",
           "tripwire-rc-and-test008-base",
-          "spec-tripwire-rc-and-test008-base"
+          "spec-tripwire-rc-and-test008-base",
+          "release-promotion-followups",
+          "spec-release-promotion-followups"
         ]
       }
     ],
@@ -4081,12 +4083,20 @@
         {
           "ref": "spec-tripwire-rc-and-test008-base",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "release-promotion-followups",
+          "lead_time_seconds": null
+        },
+        {
+          "ref": "spec-release-promotion-followups",
+          "lead_time_seconds": null
         }
       ],
       "median_seconds": 8431,
       "mean_seconds": 69329.5,
       "measured": 290,
-      "unmeasurable": 508
+      "unmeasurable": 510
     }
   },
   "speed": {
@@ -8568,7 +8578,7 @@
     },
     {
       "week": "2026-W50",
-      "delivered": 24,
+      "delivered": 26,
       "median_lead_time_seconds": 10035,
       "busy_seconds": 126296,
       "tokens": 3243697,
@@ -8688,7 +8698,7 @@
         "id": "fu-follow-ups-test021-fifo-eintr",
         "ref": "CHANGE-0185",
         "severity": "P3",
-        "age_days": 86,
+        "age_days": 87,
         "what": "test-aai-follow-ups.sh TEST-021 (FIFO arm) fails under 4-way parallel load with 'Interrupted system call' / 'Bad file descriptor' and passes standalone",
         "status": "open"
       },
@@ -8800,7 +8810,7 @@
         "id": "fu-sweep-check-not-a-required-check",
         "ref": "close-ceremony-sweep",
         "severity": "P2",
-        "age_days": 82,
+        "age_days": 83,
         "what": "the report-only sweep-check job in .github/workflows/docs-numbering.yml (Spec-AC-34) is not a required GitHub check",
         "status": "open"
       },
@@ -8912,7 +8922,7 @@
         "id": "fu-duplicate-message-collides-mutation",
         "ref": "update-installs-ref-guard-undisclosed",
         "severity": "P3",
-        "age_days": 76,
+        "age_days": 77,
         "what": "new code that echoes an EXISTING refusal or disclosure sentence verbatim gives a recorded mutation a second, unmutated copy, so the sed hits whichever comes first in file order and the row silently stops proving its property",
         "status": "open"
       },
@@ -8976,7 +8986,7 @@
         "id": "fu-friction-loop-has-no-scheduler",
         "ref": "friction-channel-sweep",
         "severity": "P2",
-        "age_days": 75,
+        "age_days": 76,
         "what": "nothing in the factory runs aai-feedback-status.mjs or the triage engine except /aai-wrap-up",
         "status": "open"
       },
@@ -8984,7 +8994,7 @@
         "id": "fu-runtests-ps1-captures-no-friction",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "aai-run-tests.ps1 has no capture point at all, so a Windows-only failure never reaches the friction channel",
         "status": "open"
       },
@@ -8992,7 +9002,7 @@
         "id": "fu-672-identity-is-squeeze-bound",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "TEST-672's byte-identical comparison runs over tr -s ' ' output and truncates the create side at the literal string \" - failure_class:\"",
         "status": "open"
       },
@@ -9000,7 +9010,7 @@
         "id": "fu-672-no-second-read-assertion",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "spec row and Amendment 2 both claim TEST-672 pins the comment body coming from the blockquote rather than a second independent read of rep.summary; it does not",
         "status": "open"
       },
@@ -9008,7 +9018,7 @@
         "id": "fu-673-elapsed-threshold-headroom",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "TEST-673 asserts elapsed -le 5 seconds against a close ceremony that runs git, docs-audit and four regen passes",
         "status": "open"
       },
@@ -9016,7 +9026,7 @@
         "id": "fu-amendment-rule-not-rule-applied",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "an amendment corrects and does not rewrite is contradicted by the same diff, which rewrote three Registry section headings from prose subheadings to the NOT CLOSED vocabulary",
         "status": "open"
       },
@@ -9024,7 +9034,7 @@
         "id": "fu-backlog-timeout-can-be-weakened",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "AAI_FRICTION_BACKLOG_TIMEOUT_MS accepts a finite value like 999999999 which silently disables the outer bound for practical purposes",
         "status": "open"
       },
@@ -9032,7 +9042,7 @@
         "id": "fu-diet-ledger-plan-qualifier-wrong",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "the prompt-diet ledger entry for this ride reads +1022 B, inside the spec's declared ~900 B plan",
         "status": "open"
       },
@@ -9040,7 +9050,7 @@
         "id": "fu-note-not-what-hung-gh-produces",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "Amendment 2 and the close comment associate a hung backlog step's degrade-to-NOTE with a hung gh call specifically",
         "status": "open"
       },
@@ -9048,7 +9058,7 @@
         "id": "fu-two-prompt-files-still-stale",
         "ref": "friction-channel-sweep",
         "severity": "P2",
-        "age_days": 75,
+        "age_days": 76,
         "what": "the frozen plan named three corpus files whose text describes behaviour this scope changes; only one was corrected, and Amendment 2 speaks of that file and the dropped plan item in the singular",
         "status": "open"
       },
@@ -9056,7 +9066,7 @@
         "id": "fu-merge-needs-paired-flag",
         "ref": "friction-channel-sweep",
         "severity": "P2",
-        "age_days": 75,
+        "age_days": 76,
         "what": "carried from round 1, still true: the close must pass --paired hand-authored-friction-is-second-class or six of the seven docs-audit reds survive the merge",
         "status": "open"
       },
@@ -9064,7 +9074,7 @@
         "id": "fu-comment-fail-no-retry-exit0",
         "ref": "friction-channel-sweep",
         "severity": "P2",
-        "age_days": 75,
+        "age_days": 76,
         "what": ".aai/scripts/aai-feedback-upsert.mjs:739-752 analysis comment is an effect with no record and no retry",
         "status": "open"
       },
@@ -9072,7 +9082,7 @@
         "id": "fu-mutating-flag-dead-assertion",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": ".aai/scripts/aai-feedback-upsert.mjs:173/180 'mutating' is destructured and documented as the confirmed path's safety assertion, but is never read",
         "status": "open"
       },
@@ -9080,7 +9090,7 @@
         "id": "fu-test655-promote-spelling-pin",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "tests/skills/test-aai-friction-capture-points.sh:208-215 TEST-655's headline property is pinned by literal spelling, not structure",
         "status": "open"
       },
@@ -9088,7 +9098,7 @@
         "id": "fu-ledger-merge-byte-prefix-edge",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": ".aai/scripts/ledger-merge.mjs:119-140 the refusal is a BYTE-prefix test, not a line boundary",
         "status": "open"
       },
@@ -9096,7 +9106,7 @@
         "id": "fu-learned-header-format-stale",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 75,
+        "age_days": 76,
         "what": "docs/knowledge/LEARNED.md:36 the header's Format comment still documents lowercase '(source: ...)' with no 76-char wrap",
         "status": "open"
       },
@@ -9176,7 +9186,7 @@
         "id": "fu-sweep-denial-did-not-stop-merge",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P2",
-        "age_days": 72,
+        "age_days": 73,
         "what": "on 2026-09-28 lane-gate.mjs --sweep-check DENIED PR #400 (the recorded sweep named an older commit than the one merging) and the merge went through seconds later anyway, because the check is not required in branch protection and the operator ran both commands in one block without conditioning the merge on the gate's exit status",
         "status": "open"
       },
@@ -9360,7 +9370,7 @@
         "id": "fu-ride-select-c1-escape",
         "ref": "roadmap-maintenance-budget-advisory",
         "severity": "P3",
-        "age_days": 64,
+        "age_days": 65,
         "what": "reportDegraded leaves C1 controls (NEL, 8-bit CSI) raw and does not escape backslash, so two different paths can print the same stderr reason",
         "status": "open"
       },
@@ -9368,7 +9378,7 @@
         "id": "fu-ride-select-ledger-code-dup",
         "ref": "roadmap-maintenance-budget-advisory",
         "severity": "P3",
-        "age_days": 64,
+        "age_days": 65,
         "what": "ride-select ledger-unreadable messages still print the error code twice (ride-select.mjs ~465, ~584); degrade tests assume chmod 000 blocks reads (fails under root)",
         "status": "open"
       },
@@ -9424,7 +9434,7 @@
         "id": "fu-msys-direct-run-misses-exec-grandkids",
         "ref": "ci-windows-leg-waits-and-ps1-path-filter",
         "severity": "P3",
-        "age_days": 61,
+        "age_days": 62,
         "what": "Running aai-run-tests.sh directly from Git Bash (no PowerShell dispatcher) has no Job Object, so exec'd grandchildren can survive a timeout",
         "status": "open"
       },
@@ -9432,7 +9442,7 @@
         "id": "fu-msys-reap-fallback-foreign-pid",
         "ref": "ci-windows-leg-waits-and-ps1-path-filter",
         "severity": "P3",
-        "age_days": 61,
+        "age_days": 62,
         "what": "aai-run-tests.sh always-reap path force-kills taskkill //PID <msys-pid> //T //F when winpid is gone, which can hit an unrelated Windows process",
         "status": "open"
       },
@@ -9440,7 +9450,7 @@
         "id": "fu-ps1-derive-misses-backslash-joinpath",
         "ref": "ci-windows-leg-waits-and-ps1-path-filter",
         "severity": "P3",
-        "age_days": 61,
+        "age_days": 62,
         "what": "ps1 path-filter derivation misses lib\\x backslash paths, Join-Path 'lib' 'x' and lib helpers sourcing other lib files",
         "status": "open"
       },
@@ -9904,7 +9914,7 @@
         "id": "fu-closure-none-label-before-list",
         "ref": "docs-audit-suite-speed",
         "severity": "P3",
-        "age_days": 47,
+        "age_days": 48,
         "what": "verify-closures reads 'Registry items closed by this scope: none.' followed by a blank line and a bullet list as closure claims over the list",
         "status": "open"
       },
@@ -10424,7 +10434,7 @@
         "id": "fu-delete-retired-shell-loop-runner",
         "ref": "retire-shell-loop-runner",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "Delete the retired shell loop runner launchers .aai/scripts/autonomous-loop.sh and .aai/scripts/autonomous-loop.ps1 in the release after the one that ships the retirement, with their two .aai/system/PROFILES.yaml core lines, tests/skills/test-aai-retired-loop-runner.sh with tests/skills/retired-loop-runner.Tests.ps1 (and its suite-map and suite-weights rows) and the USER_GUIDE section Shell loop runners (retired)",
         "status": "open"
       },
@@ -10864,7 +10874,7 @@
         "id": "fu-tree-lsof-unbounded",
         "ref": "test-residue-files-and-processes",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "aai-run-tests.sh runs the residue lsof calls after the watchdog has stopped and with no time limit; a hung network mount could hold the wrapper",
         "status": "open"
       },
@@ -10872,7 +10882,7 @@
         "id": "fu-tree-mount-check-gaps",
         "ref": "test-residue-files-and-processes",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "the mount-table check before a temp root is removed passes when mount is absent or fails, does not match a mount exactly at the root, and misses Linux space-escaped paths; the find -xdev walk is then the only mount guard",
         "status": "open"
       },
@@ -10880,7 +10890,7 @@
         "id": "fu-tree-mount-walk-unbounded",
         "ref": "test-residue-files-and-processes",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "the mount check before a temp root is removed runs a plain find over the root, which walks a filesystem mounted inside it with no time bound after the watchdog has stopped",
         "status": "open"
       },
@@ -11424,7 +11434,7 @@
         "id": "fu-consumer-pointer-check-after-sync",
         "ref": "skill-description-canonical-prompt-pointer",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "No consumer-side step runs sync-harness-skills --check (pointer arm) automatically after aai-sync",
         "status": "open"
       },
@@ -11541,30 +11551,6 @@
         "status": "open"
       },
       {
-        "id": "fu-promo-preview-skipped-vs-unknown",
-        "ref": "release-promote-target",
-        "severity": "P3",
-        "age_days": 0,
-        "what": "release-promotion.mjs:290 dry-run says skipped (no source/target branch) when only the submodule checkout local remote-tracking refs are missing; D7 says not-local reads unknown until --confirm",
-        "status": "open"
-      },
-      {
-        "id": "fu-promo-untested-paths",
-        "ref": "release-promote-target",
-        "severity": "P3",
-        "age_days": 0,
-        "what": "no committed tests for: promotion-identity refusal (no user.name/email), GitHub promote(false) without release.yml (release-finish.mjs:866), dry-run verify-only submodule without local objects (release-promotion.mjs:285)",
-        "status": "open"
-      },
-      {
-        "id": "fu-promo-spec-d7-and-causes",
-        "ref": "release-promote-target",
-        "severity": "P3",
-        "age_days": 0,
-        "what": "reconcile spec-release-promote-target D7 (preview local-only) with the read-only ls-remote target probe the dry-run needs for BLOCKED promotion-target-missing; document promotion-identity, promotion-verify, promotion-git and promotion-submodule-config in the product doc",
-        "status": "open"
-      },
-      {
         "id": "fu-live-codex-ship-reaches-pr",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P1",
@@ -11658,6 +11644,30 @@
         "severity": "P3",
         "age_days": 0,
         "what": "re-measure the aai-release-cut and aai-release-finish suite weights from hosted runs after the split",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-release-promote-target-2-c87ea8",
+        "ref": "release-promotion-followups",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-release-promote-target: D7 names the dry-run's one read-only ls-remote target probe and says the preview never reports skipped (a missing local tracking ref reads unknown); the TEST-6452 row text follows the changed assertion",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-release-promote-target-2-ae799b",
+        "ref": "release-promotion-followups",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-release-promote-target: Spec-AC-03 lists the dry-run modes as up-to-date, fast-forward, merge or unknown; skipped is decided only at --confirm",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-release-promotion-followups",
+        "ref": "release-promotion-followups",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-release-promotion-followups: D2 says the identity name and email resolve per field (env, else config); D4 says the dry-run shows only a missing or ambiguous .gitmodules URL as BLOCKED, the relative-URL climb only at --confirm",
         "status": "open"
       }
     ]
