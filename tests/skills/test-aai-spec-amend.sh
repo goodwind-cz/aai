@@ -901,14 +901,15 @@ test_008_append_only() {
 # helpers the live arm uses, in a scratch repository.
 
 # t8_scratch_repo <dir> — base commit with a two-line ledger on `main`, then a
-# `topic` branch checked out. Echoes nothing; fails on any git error.
+# `topic` branch checked out. The trunk is named `trunk`, not `main`, so no
+# line here reads like a bare-main pin against the real repository. Echoes nothing; fails on any git error.
 t8_scratch_repo() {
   local r="$1"
   [[ -n "$r" && "$r" == /* ]] || return 1
   mkdir -p "$r" || return 1
   (
     cd "$r" &&
-    git init -q -b main &&
+    git init -q -b trunk &&
     git config user.email 'spec-amend-test@example.com' &&
     git config user.name 'spec-amend-test' &&
     printf '{"n":1,"v":"alpha"}\n{"n":2,"v":"beta"}\n' > ledger.jsonl &&
@@ -927,17 +928,17 @@ test_6533_t008_base_is_fixed_at_suite_start() {
   git -C "$r" commit -q -am branch-append || log_fail "TEST-6533: branch commit failed"
 
   # Resolved at "suite start", BEFORE main moves.
-  resolved="$(t008_resolve_base "$r" main)"
+  resolved="$(t008_resolve_base "$r" trunk)"
   [[ "$resolved" =~ ^[0-9a-f]{40}$ ]] || log_fail "TEST-6533: t008_resolve_base must print a 40-hex commit, got '$resolved'"
   [[ "$resolved" == "$fork" ]] || log_fail "TEST-6533: the resolved base must be the fork point $fork, got $resolved"
 
   # main moves: another ride merges and appends its own ledger line.
-  ( cd "$r" && git checkout -q main && printf '{"n":3,"v":"other-ride"}\n' >> ledger.jsonl && git commit -q -am main-moves && git checkout -q topic ) \
-    || log_fail "TEST-6533: moving main failed"
+  ( cd "$r" && git checkout -q trunk && printf '{"n":3,"v":"other-ride"}\n' >> ledger.jsonl && git commit -q -am main-moves && git checkout -q topic ) \
+    || log_fail "TEST-6533: moving the trunk failed"
   # A branch that is now BEHIND main still resolves to its fork point, never
   # to the tip (the same false red fired without any mid-run move).
-  [[ "$(t008_resolve_base "$r" main)" == "$fork" ]] \
-    || log_fail "TEST-6533: with main ahead of the branch the base must still be the fork point $fork, got $(t008_resolve_base "$r" main)"
+  [[ "$(t008_resolve_base "$r" trunk)" == "$fork" ]] \
+    || log_fail "TEST-6533: with main ahead of the branch the base must still be the fork point $fork, got $(t008_resolve_base "$r" trunk)"
 
   git -C "$r" show "$resolved:ledger.jsonl" > "$TEST_DIR/t6533-base.jsonl"
   v_resolved="$(t008_prefix_verdict "$TEST_DIR/t6533-base.jsonl" "$r/ledger.jsonl")"
@@ -945,7 +946,7 @@ test_6533_t008_base_is_fixed_at_suite_start() {
     || log_fail "TEST-6533: against the resolved base the branch ledger must be a pure append — $v_resolved"
 
   # Control: the moved tip is what the old code compared against, and it is red.
-  git -C "$r" show "main:ledger.jsonl" > "$TEST_DIR/t6533-moved.jsonl"
+  git -C "$r" show "trunk:ledger.jsonl" > "$TEST_DIR/t6533-moved.jsonl"
   v_moved="$(t008_prefix_verdict "$TEST_DIR/t6533-moved.jsonl" "$r/ledger.jsonl")"
   [[ "$v_moved" == SHORTER* || "$v_moved" == DIVERGES* ]] \
     || log_fail "TEST-6533 control: the moved tip must NOT read as a clean base (else the move was not real) — $v_moved"
@@ -961,7 +962,7 @@ test_6534_t008_still_catches_a_rewrite() {
   printf '{"n":1,"v":"alphA"}\n{"n":2,"v":"beta"}\n{"n":3,"v":"branch"}\n' > "$r/ledger.jsonl"
   git -C "$r" commit -q -am branch-rewrite || log_fail "TEST-6534: branch commit failed"
 
-  resolved="$(t008_resolve_base "$r" main)"
+  resolved="$(t008_resolve_base "$r" trunk)"
   [[ "$resolved" =~ ^[0-9a-f]{40}$ ]] || log_fail "TEST-6534: t008_resolve_base must print a 40-hex commit, got '$resolved'"
   git -C "$r" show "$resolved:ledger.jsonl" > "$TEST_DIR/t6534-base.jsonl"
   v="$(t008_prefix_verdict "$TEST_DIR/t6534-base.jsonl" "$r/ledger.jsonl")"
