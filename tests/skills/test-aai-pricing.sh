@@ -191,6 +191,8 @@ const catalog = [
   // swap candidates, and the two Cursor families that gained a published rate.
   'gemini-3.6-flash', 'gemini-4-carbon', 'gemini-4-argon', 'gemini-4-hydrogen', 'gpt-5.6-luna',
   'composer-2.5', 'muse-spark-1.3',
+  // Refresh 2026-12-10: new vendor ids priced from the primary pages.
+  'gemini-4-neon', 'gemini-3.5-flash-lite', 'gpt-6.2-sol', 'gpt-6.2-astra',
 ];
 const omitted = [];
 const pricingText = fs.readFileSync(pricingPath, 'utf8');
@@ -763,13 +765,13 @@ test_refresh_live_tables() {
   # codex and gemini binding per the refresh decision
   local cx ge
   cx="$(section_block "$ROUTING_FILE" '^# --- codex ---' '^# --- gemini ---')"
-  for want in '  mechanical: gpt-5.6-luna' '  standard: gpt-6.1-sol' '  premium: gpt-6-sol' \
+  for want in '  mechanical: gpt-5.6-luna' '  standard: gpt-6.2-sol' '  premium: gpt-6-sol' \
     '  Planning: gpt-6-sol' '  Code Review: gpt-6-sol' '  Metrics Flush: gpt-5.6-luna' 'validation_alternate@codex: gpt-6-sol'; do
     [[ $'\n'"$cx"$'\n' == *$'\n'"$want"$'\n'* ]] || log_fail "codex section lacks the row '$want'"
   done
   ge="$(section_block "$ROUTING_FILE" '^# --- gemini ---' '^# --- cursor ---')"
-  for want in '  mechanical: gemini-3.6-flash' '  standard: gemini-3.6-flash' '  premium: gemini-4-carbon' \
-    '  Planning: gemini-4-carbon' '  Code Review: gemini-4-carbon' '  Metrics Flush: gemini-3.6-flash' 'validation_alternate@gemini: gemini-4-carbon'; do
+  for want in '  mechanical: gemini-3.8-flash' '  standard: gemini-3.8-flash' '  premium: gemini-4-carbon' \
+    '  Planning: gemini-4-carbon' '  Code Review: gemini-4-carbon' '  Metrics Flush: gemini-3.8-flash' 'validation_alternate@gemini: gemini-4-carbon'; do
     [[ $'\n'"$ge"$'\n' == *$'\n'"$want"$'\n'* ]] || log_fail "gemini section lacks the row '$want'"
   done
   log_pass "shipped tables pass routed --since the routing_meta stamp date, stamps current, claude/codex/gemini bind the refreshed ids (TEST-3668)"
@@ -826,7 +828,7 @@ test_refresh_pins() {
   [[ "$ec" == 0 ]] || log_fail "pricing contract failed (exit $ec)"
   assert_payload_line_matches "$out" '^CONTRACT: all pricing lookup assertions hold$' "contract did not complete"
   local f="$PROJECT_ROOT/tests/skills/test-aai-orchestration-dispatch.sh" id
-  for id in claude-haiku-5-5 claude-sonnet-5-5 claude-opus-5-5 gpt-6.1-sol; do
+  for id in claude-haiku-5-5 claude-sonnet-5-5 claude-opus-5-5 gpt-6.2-sol; do
     /usr/bin/grep -q "$id" "$f" || log_fail "dispatch suite does not pin $id"
   done
   local n
