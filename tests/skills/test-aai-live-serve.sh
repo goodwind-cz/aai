@@ -1015,14 +1015,14 @@ test_6510_producers_pass_options() {  # TEST-6510 / Spec-AC-06
 
 # Panel rows live in the node suite; these wrappers make them selectable by name.
 test_6502_panel_choices_from_state() {  # TEST-6502 / Spec-AC-01
-  node --test --test-name-pattern '^TEST-6502' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t6502.out" 2>&1 \
+  node --test --test-reporter=tap --test-name-pattern '^TEST-6502' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t6502.out" 2>&1 \
     || log_fail "TEST-6502: panel choices from STATE: $(tail -40 "$TEST_DIR/t6502.out")"
   grep -q '^# pass 1$' "$TEST_DIR/t6502.out" || log_fail "TEST-6502: the node test did not run: $(tail -20 "$TEST_DIR/t6502.out")"
   log_pass "TEST-6502: the panel lists STATE options as choices and records the chosen label"
 }
 
 test_6511_panel_keeps_free_text() {  # TEST-6511 / Spec-AC-07
-  node --test --test-name-pattern '^TEST-6511' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t6511.out" 2>&1 \
+  node --test --test-reporter=tap --test-name-pattern '^TEST-6511' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t6511.out" 2>&1 \
     || log_fail "TEST-6511: panel free text next to options: $(tail -40 "$TEST_DIR/t6511.out")"
   grep -q '^# pass 1$' "$TEST_DIR/t6511.out" || log_fail "TEST-6511: the node test did not run: $(tail -20 "$TEST_DIR/t6511.out")"
   log_pass "TEST-6511: the panel keeps a free-text form beside the option buttons"
