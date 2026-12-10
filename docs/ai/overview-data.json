@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T17:24:01.526Z",
+  "generatedAt": "2026-12-10T17:46:56.188Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,7 +72,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 441,
+    "delivered": 442,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284776223
@@ -157,6 +157,21 @@
       "spec": "docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md",
       "validation": null,
       "review": "docs/ai/reviews/review-20261210T151035Z-docs-only-pr-ci-skip.md"
+    },
+    {
+      "ref": "cursor-is-grok-build",
+      "title": "Cursor is now Grok Build: source URLs and wording",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0294-cursor-is-grok-build.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 62,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
     },
     {
       "ref": "nested-wait-in-subagent-contract",
@@ -6801,6 +6816,21 @@
           "spec": "docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md",
           "validation": null,
           "review": "docs/ai/reviews/review-20261210T151035Z-docs-only-pr-ci-skip.md"
+        },
+        {
+          "ref": "cursor-is-grok-build",
+          "title": "Cursor is now Grok Build: source URLs and wording",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0294-cursor-is-grok-build.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 62,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null
         },
         {
           "ref": "nested-wait-in-subagent-contract",

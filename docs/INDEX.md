@@ -81,7 +81,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (805)
+## Done (806)
 
 | ID | Type | Path |
 |---|---|---|
@@ -373,6 +373,7 @@ _None._
 | CHANGE-0289 | issues | docs/issues/CHANGE-0289-release-promote-target.md |
 | CHANGE-0290 | issues | docs/issues/CHANGE-0290-aai-attribution-footer.md |
 | CHANGE-0293 | issues | docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md |
+| CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |

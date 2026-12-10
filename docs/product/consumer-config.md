@@ -67,7 +67,8 @@ commits, pull request bodies and issue comments end with (see
 - File: `docs/ai/project-config.yaml`, outside `.aai/`, tracked by the project.
   Comments, a BOM and CRLF line ends are accepted.
 - Section: `routing_override@<harness>:` where the harness is one of `claude`,
-  `codex`, `gemini` or `cursor`. A section with no harness suffix or another
+  `codex`, `gemini` or `cursor`. `cursor` is Grok Build (formerly Cursor);
+  the value keeps the old name. A section with no harness suffix or another
   suffix is ignored with one NOTE; other sections still apply.
 - Rows: `  <Role>: <model-id>` (two-space indent), with the role names the
   dispatch already uses (Planning, Code Review, TDD Implementation and so on).
@@ -91,9 +92,9 @@ commits, pull request bodies and issue comments end with (see
   its date and its age; it never fails the run.
 - Cross-vendor rule: an override whose model belongs to another vendor than the
   running harness is still applied, with one dispatch NOTE and a cross-vendor
-  mention in CAT-22. Same-vendor overrides, cursor and models of unknown vendor
-  print no such NOTE; add `provider:` to a project price to make the check
-  apply to it.
+  mention in CAT-22. Same-vendor overrides, `cursor` (Grok Build) and models
+  of unknown vendor print no such NOTE; add `provider:` to a project price to
+  make the check apply to it.
 - Effort is not overridable: `suggested_effort` and `harness_effort` are the
   shipped values with or without the file.
 - Absence means no change: dispatch output is byte-identical without the file.

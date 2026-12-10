@@ -229,7 +229,8 @@ D2_CLAUDE=88b51794d66f6d318280dc3e143a5e7af4771001ae068f91f6939733a0cf378d
 D2_AGENTS=97cb53da3daf45356f4a82409c2260b2c895e20de7a62ed72e227ca244d7d1bd
 D2_CODEX=f2267f46ff8981fece24da469f096586fa9dfa94e83d06c23a0b2589ea645828
 D2_GEMINI=4369b639ddbb3aee36ba5c8b5aef0a358bf21e1aa8c84cd3e83088672b2efc2c
-D2_CURSOR=f88343f60b8d95a5675fb344a662528816308c58bf997306e30fa711ec7290ad
+# D2_CURSOR moved 2026-12-10 (cursor-is-grok-build): the cursor-rule fragment says Grok Build (formerly Cursor).
+D2_CURSOR=21882730846ad55ab87cfb99b9eebd974da8e31c7877e461fb9ba4b2de2d55a4
 
 # --- TEST-3001 -----------------------------------------------------------------
 test_3001_shims_render_from_registry() {

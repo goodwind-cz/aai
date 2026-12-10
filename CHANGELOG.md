@@ -30,6 +30,22 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — docs: Cursor is now Grok Build
+
+Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old
+`cursor.com/docs` pages redirect to `docs.grok.com`.
+
+- The ROUTING_REFRESH routine and the `.aai/system/PRICING.yaml` comments now
+  cite `https://docs.grok.com/build/agents-window/models-and-pricing` and
+  `https://docs.grok.com/developers/models`.
+- The Cursor rule (`.cursor/rules/aai.mdc`), the product docs and the pricing
+  notes say "Grok Build (formerly Cursor)".
+- Nothing to do in your project: the harness value `cursor`, the
+  `routing_override@cursor` section and the `.cursor/` paths stay the same,
+  because the Grok Build Agents Window still sets `CURSOR_AGENT`. The `grok`
+  Terminal UI documents only `GROK_*` variables, so it most likely reports
+  the harness as `unknown`; a live check is pending.
+
 ## [unreleased] — chore: owner rebinds of the Gemini mechanical and Codex premium models (2026-12)
 
 Two routing changes in `.aai/system/MODEL_ROUTING.yaml`, both decided by the

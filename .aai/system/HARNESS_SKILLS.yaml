@@ -63,25 +63,27 @@
 #   arms in tests/skills/test-aai-hygiene-pack.sh and the node generator can
 #   read it without a YAML dependency. Keep the exact indentation below.
 #
-# D2 — this repo does NOT ship .cursor/skills/, now or later. Cursor loads
+# D2 — this repo does NOT ship .cursor/skills/, now or later. Grok Build
+# (formerly Cursor; its Agents Window keeps the .cursor/ paths) loads
 # project skills from four paths: .agents/skills/, .cursor/skills/ and, for
 # compatibility, .claude/skills/ and .codex/skills/. This repo already ships
 # three of those four. A .cursor/skills/ copy would add a fourth place to
-# drift and zero additional skills visible to Cursor, because everything it
+# drift and zero additional skills visible to Grok Build, because everything it
 # could offer is already offered by .agents/skills/ — see
 # docs/specs/SPEC-0154-spec-harness-surfaces-drift-unguarded.md D2 for the full
 # rationale; this paragraph exists so the next reader does not "fix" the
 # absence of .cursor/skills/.
 #
 # D3 — the duplicate offering is NAMED here, not resolved, because it cannot
-# be resolved from this repo. Cursor loads .agents/skills/, .claude/skills/
-# and .codex/skills/, and this repo ships all three, so every one of the
-# skill names in .claude/skills is offered to Cursor three times. Cursor's
-# documentation states no dedup rule and no precedence order across those
-# three directories, so which copy a Cursor user actually sees is undefined
-# by the vendor. What normalization CAN do, and does, is make the three
-# copies agree: an identical `name` and an identical `description` in every
-# tree, so whichever one wins, the user reads the same sentence.
+# be resolved from this repo. The Agents Window of
+# Grok Build (formerly Cursor) loads .agents/skills/, .claude/skills/ and
+# .codex/skills/, and this repo ships all three, so every one of the skill
+# names in .claude/skills is offered to Grok Build three times. Its documentation states no dedup rule and no
+# precedence order across those three directories, so which copy a user
+# actually sees is undefined by the vendor. What normalization CAN do, and
+# does, is make the three copies agree: an identical `name` and an identical
+# `description` in every tree, so whichever one wins, the user reads the same
+# sentence.
 
 trees:
   - .agents/skills|carry|no
