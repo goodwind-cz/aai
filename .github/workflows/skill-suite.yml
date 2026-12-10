@@ -55,6 +55,20 @@ name: skill-suite
 # directly cites the matching successful source run instead. Ordinary suite
 # selection does not otherwise narrow smoke coverage.
 #
+# DOCS-ONLY SKIP (CHANGE docs-only-pr-ci-skip / spec-docs-only-pr-ci-skip).
+# A pull request whose diff is documentation only cannot break the release
+# dry-run (~16 min) or the self-hosting smoke (~6 min), yet the required gate
+# used to wait for both. The `select` job's `docs-only` step asks
+# `select-suites.mjs --docs-only` (suite-map.yaml `docs_only_globs`: intake,
+# spec, RFC, decision, analysis and product docs, the generated pages and the
+# append-only telemetry ledgers; never CHANGELOG.md, .aai/, .github/, tests/ or
+# a protected-L3 path) and prints `docs_only=<true|false> reason=...`. Only a
+# pull_request without the `ci-full` label whose selector exits 0 with exactly
+# one `DOCS_ONLY true` line gets `docs_only=true`; everything else, a selector
+# error included, is `false` and both jobs run. On `true` the gate requires both
+# jobs to be skipped. TRADEOFF: the dry-run runs on pull requests only, so a
+# documentation change that breaks it surfaces on the next non-documentation PR.
+#
 # fetch-depth: 0 is required on every job that runs tests/skills/ or the
 # selector: tests/skills/test-aai-layer-profiles.sh probes full git history,
 # and the selector's `--base-ref` diff needs the merge-base with main.
@@ -148,6 +162,7 @@ jobs:
       checkout_sha: ${{ steps.identity.outputs.sha }}
       source_identity: ${{ steps.identity.outputs.source_identity }}
       body_proof: ${{ steps.select.outputs.body_proof }}
+      docs_only: ${{ steps.docs-only.outputs.docs_only }}
       selected_plan: ${{ steps.selected-plan.outputs.selected_plan }}
       selected_shard_ids: ${{ steps.selected-plan.outputs.shard_ids }}
       selected_runners: ${{ steps.selected-plan.outputs.runners }}
@@ -211,6 +226,31 @@ jobs:
             SUITES="$(echo "$OUT" | grep -E '^(SELECTED|CORE) ' | awk '{print $2}' | sort -u | tr '\n' ' ')"
             echo "suites=$SUITES" >> "$GITHUB_OUTPUT"
           fi
+
+      - id: docs-only
+        name: Decide docs_only (PR only; any doubt is false and both long jobs run)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CI_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci-full') }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set +e
+          docs_only=false
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            reason="non-PR event ($EVENT_NAME)"
+          elif [[ "$CI_FULL_LABEL" == "true" ]]; then
+            reason="ci-full label present"
+          else
+            OUT="$(node .aai/scripts/select-suites.mjs --docs-only --base-ref "origin/$BASE_REF")"
+            rc=$?
+            if [[ "$rc" -eq 0 && "$OUT" == "DOCS_ONLY true "* && "$OUT" != *$'\n'* ]]; then
+              docs_only=true
+            fi
+            reason="selector exit $rc: ${OUT:-no output}"
+            reason="${reason//$'\n'/ | }"
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only reason=$reason"
 
       - name: ${{ steps.identity.outputs.source_identity }}
         run: |
@@ -380,7 +420,8 @@ jobs:
 
   release-dry-run:
     name: release dry-run (complete tracked changelog readers)
-    if: github.event_name == 'pull_request'
+    needs: select
+    if: github.event_name == 'pull_request' && needs.select.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -506,6 +547,7 @@ jobs:
         run: |
           set -e
           echo "select=${{ needs.select.result }} mode=${{ needs.select.outputs.mode }} selected=${{ needs.skills-selected.result }} full=${{ needs.skills-full.result }}"
+          echo "docs_only=${{ needs.select.outputs.docs_only }}"
           if [ "${{ needs.select.result }}" != "success" ]; then
             echo "select job did not succeed"; exit 1
           fi
@@ -515,13 +557,18 @@ jobs:
           if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ needs.release-notes.result }}" != "skipped" ]; then
             echo "unexpected release notes result"; exit 1
           fi
-          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ needs.release-dry-run.result }}" != "success" ]; then
+          if [ "${{ needs.select.outputs.docs_only }}" = "true" ]; then
+            [ "${{ github.event_name }}" = "pull_request" ] || { echo "docs_only=true outside a pull_request"; exit 1; }
+            [ "${{ needs.release-dry-run.result }}" = "skipped" ] || { echo "docs-only PR ran the release dry-run"; exit 1; }
+            [ "${{ needs.self-hosting-smoke.result }}" = "skipped" ] || { echo "docs-only PR ran the self-hosting smoke"; exit 1; }
+          fi
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ needs.select.outputs.docs_only }}" != "true" ] && [ "${{ needs.release-dry-run.result }}" != "success" ]; then
             echo "release dry-run did not succeed"; exit 1
           fi
           if [ "${{ needs.select.outputs.mode }}" != "body-reuse" ] && [ "${{ needs.native-worktree-seed.result }}" != "success" ]; then
             echo "native Windows worktree seed job did not succeed"; exit 1
           fi
-          if [ "${{ needs.select.outputs.mode }}" != "body-reuse" ] && [ "${{ needs.self-hosting-smoke.result }}" != "success" ]; then
+          if [ "${{ needs.select.outputs.mode }}" != "body-reuse" ] && [ "${{ needs.select.outputs.docs_only }}" != "true" ] && [ "${{ needs.self-hosting-smoke.result }}" != "success" ]; then
             echo "self-hosting smoke job did not succeed"; exit 1
           fi
           if [ "${{ needs.tracked-ignored.result }}" != "success" ]; then
@@ -547,7 +594,7 @@ jobs:
   self-hosting-smoke:
     name: self-hosting smoke (separate job — bootstraps + re-validates a full copy, ~2-3 min)
     needs: select
-    if: needs.select.outputs.mode != 'body-reuse'
+    if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

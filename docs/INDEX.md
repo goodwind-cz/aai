@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-docs-only-pr-ci-skip | specs | implementing | 6 planned | docs/specs/SPEC-DRAFT-spec-docs-only-pr-ci-skip.md |
 
 ## Canonical layer (0)
 
@@ -884,11 +885,12 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0290 | issues | docs/issues/CHANGE-0290-aai-attribution-footer.md |
+| docs-only-pr-ci-skip (unnumbered draft) | issues | docs/issues/CHANGE-DRAFT-docs-only-pr-ci-skip.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
@@ -916,7 +918,7 @@ _None._
 
 _None._
 
-## Broken references (670)
+## Broken references (673)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1564,11 +1566,14 @@ _None._
 | tests/skills/test-aai-suite-select.sh | docs/ai/reports/r.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/ai/reports/x.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/ai/reviews/review-fixture.md | NOT FOUND |
+| tests/skills/test-aai-suite-select.sh | docs/ai/reviews/x.md | NOT FOUND |
+| tests/skills/test-aai-suite-select.sh | docs/analysis/a.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/c.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/core-a.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/core-b.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/decisions/DEC-0001-x.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/issues/CHANGE-0001-x.md | NOT FOUND |
+| tests/skills/test-aai-suite-select.sh | docs/product/p.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/project-sessions/x.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/rfc/RFC-0001-x.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/specs/SPEC-0001-x.md | NOT FOUND |
