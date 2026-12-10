@@ -116,22 +116,39 @@ function own(root, runId, sql, ...args) {
   return change(root, `${sql} AND owner = ? AND run_id = ?`, ...args, process.pid, runId);
 }
 
-function recordProgress(root, runId, ref, kind, text) {
-  const clipped = String(text ?? '').slice(0, MAX_PROGRESS_TEXT);
-  try {
-    withRuns(root, true, db => {
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        const added = db.prepare(`INSERT INTO progress (ref, ts, kind, text)
-          SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM runs WHERE ref = ? AND owner = ? AND run_id = ?)`)
-          .run(ref, new Date().toISOString(), kind, clipped, ref, process.pid, runId);
-        if (Number(added.changes) > 0) {
+// Progress rows are buffered and written in one transaction per batch: a database open and commit
+// per agent event stalls the server on a slow filesystem (Windows). Each row keeps its own time, and
+// the owner and run fence is checked when the batch is written, so a late batch of an ended run is dropped.
+const PROGRESS_FLUSH_MS = 250;
+
+function progressRecorder(root, runId, ref) {
+  let rows = [];
+  let timer = null;
+  const flush = () => {
+    clearTimeout(timer);
+    timer = null;
+    if (!rows.length) return;
+    const batch = rows;
+    rows = [];
+    try {
+      withRuns(root, true, db => {
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          if (!db.prepare('SELECT 1 FROM runs WHERE ref = ? AND owner = ? AND run_id = ?').get(ref, process.pid, runId)) return;
+          const insert = db.prepare('INSERT INTO progress (ref, ts, kind, text) VALUES (?, ?, ?, ?)');
+          for (const row of batch) insert.run(ref, row.ts, row.kind, row.text);
           db.prepare('DELETE FROM progress WHERE ref = ? AND id NOT IN (SELECT id FROM progress WHERE ref = ? ORDER BY id DESC LIMIT ?)')
             .run(ref, ref, MAX_PROGRESS_ROWS);
-        }
-      } finally { db.exec('COMMIT'); }
-    });
-  } catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
+        } finally { db.exec('COMMIT'); }
+      });
+    } catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
+  };
+  const add = (kind, text) => {
+    rows.push({ ts: new Date().toISOString(), kind, text: String(text ?? '').slice(0, MAX_PROGRESS_TEXT) });
+    if (rows.length > MAX_PROGRESS_ROWS) rows = rows.slice(-MAX_PROGRESS_ROWS);
+    timer ??= setTimeout(flush, PROGRESS_FLUSH_MS);
+  };
+  return { add, flush };
 }
 
 export function readProgress(root, ref) {
@@ -558,10 +575,14 @@ async function executeWorkflow(root, runId, draft, agent, mode, children, contro
     'Do not bypass any host approval or workspace permission. Report a blocker clearly when required.',
     'When you park a question in the canonical AAI state, ensure a HITL token is present and include one line AAI_OPTIONS followed by a JSON array with up to three label, detail, and recommended properties when meaningful options are available.',
   ].filter(Boolean).join('\n');
-  const result = await agentTurn(children, root, agent, direction, resume, {
-    mode, edit: true, controller, onSession: value => own(root, runId, 'UPDATE runs SET session = ? WHERE ref = ?', value, draft.ref),
-    onProgress: (kind, text) => recordProgress(root, runId, draft.ref, kind, text),
-  });
+  const progress = progressRecorder(root, runId, draft.ref);
+  let result;
+  try {
+    result = await agentTurn(children, root, agent, direction, resume, {
+      mode, edit: true, controller, onSession: value => own(root, runId, 'UPDATE runs SET session = ? WHERE ref = ?', value, draft.ref),
+      onProgress: progress.add,
+    });
+  } finally { progress.flush(); }
   const waiting = activeWaiting(root, draft.ref);
   const prUrl = mode === 'ship' && result.text.match(/https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/);
   const pr = prUrl ? JSON.stringify({ number: Number(prUrl[1]), url: prUrl[0] }) : null;
