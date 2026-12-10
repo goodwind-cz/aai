@@ -5417,6 +5417,140 @@ test_3857_delegated_docs_strings() {
   log_pass "TEST-3857: docs and CHANGELOG name the delegated-approver key, the relay line and the trust wording"
 }
 
+# --- TEST-6580..6582 (spec-pr-sweep-blob-maxbuffer) -------------------------
+# The merge gates read committed ledgers with `git show`. Node's default
+# execFileSync buffer is 1 MiB and the live ledgers are larger, so a read
+# overflowed (ENOBUFS) and was classified as "path absent". These fixtures
+# use a ledger of 1,200,000 bytes; a forced { maxBuffer } proves that a read
+# which still fails is a failure, never an absent file.
+
+# mbx_ledger <file> <bytes> [fill] — write <bytes> bytes of 100-byte lines.
+mbx_ledger() {
+  node -e '
+    const [file, bytes, fill] = process.argv.slice(1);
+    const line = (fill || "a").repeat(99) + "\n";
+    const n = Math.ceil(Number(bytes) / line.length);
+    require("fs").writeFileSync(file, line.repeat(n).slice(0, Number(bytes)));
+  ' "$1" "$2" "${3:-}"
+}
+
+# mbx_safe <repo> <before> <after> [maxBuffer] [repeat] — print
+# isStaleHeadSafeDelta; with [repeat] > 1 print "true" if ANY call returned
+# true. A forced overflow races: git may exit before Node kills it, and the
+# error then carries code ENOBUFS with status 0. Repeating the call makes
+# that shape show up in one run instead of one run in ten.
+mbx_safe() {
+  node --input-type=module -e '
+    const [mod, repo, before, after, mb, rep] = process.argv.slice(1);
+    const { isStaleHeadSafeDelta } = await import(mod);
+    const opts = mb ? { maxBuffer: Number(mb) } : undefined;
+    let any = false;
+    for (let i = 0; i < Number(rep || 1); i++) any = isStaleHeadSafeDelta(repo, before, after, opts) || any;
+    console.log(String(any));
+  ' "file://$PROJECT_ROOT/.aai/scripts/lib/pr-sweep.mjs" "$1" "$2" "$3" "${4:-}" "${5:-1}" 2>&1
+}
+
+test_6580_stale_head_reads_ledger_over_1mib() {
+  log_info "TEST-6580: isStaleHeadSafeDelta reads an EVENTS ledger over 1 MiB; a rewrite or a forced overflow still denies"
+  mk
+  local repo="$TEST_DIR/repo" ok=1 out
+  new_repo "$repo"
+  mkdir -p "$repo/docs/ai"
+  mbx_ledger "$repo/docs/ai/EVENTS.jsonl" 1200000
+  commit_all "$repo" "record head"
+  local record; record="$(head_sha "$repo")"
+  printf '{"event":"appended"}\n' >> "$repo/docs/ai/EVENTS.jsonl"
+  commit_all "$repo" "append"
+  local appended; appended="$(head_sha "$repo")"
+  out="$(mbx_safe "$repo" "$record" "$appended")"
+  [[ "$out" == "true" ]] || { log_fail "TEST-6580(a): an append to a ledger over 1 MiB is not safe: $out"; ok=0; }
+
+  mbx_ledger "$repo/docs/ai/EVENTS.jsonl" 4096 b
+  commit_all "$repo" "rewrite and shrink"
+  local shrunk; shrunk="$(head_sha "$repo")"
+  out="$(mbx_safe "$repo" "$record" "$shrunk")"
+  [[ "$out" == "false" ]] || { log_fail "TEST-6580(b): a rewrite shrinking the ledger below 1 MiB reads safe: $out"; ok=0; }
+
+  # (c) before overflows a forced 2048-byte buffer, after fits: a failed read
+  # of the record side must deny, never read as an empty (absent) ledger.
+  local repo2="$TEST_DIR/repo2"
+  new_repo "$repo2"
+  mkdir -p "$repo2/docs/ai"
+  mbx_ledger "$repo2/docs/ai/EVENTS.jsonl" 4096
+  commit_all "$repo2" "record head"
+  local r2; r2="$(head_sha "$repo2")"
+  mbx_ledger "$repo2/docs/ai/EVENTS.jsonl" 1024 c
+  commit_all "$repo2" "rewrite small"
+  local s2; s2="$(head_sha "$repo2")"
+  out="$(mbx_safe "$repo2" "$r2" "$s2" 2048 60)"
+  [[ "$out" == "false" ]] || { log_fail "TEST-6580(c): a record-side read over the buffer reads as an absent ledger: $out"; ok=0; }
+  # (d) both sides overflow a forced buffer on a pure append: still deny.
+  mbx_ledger "$repo2/docs/ai/EVENTS.jsonl" 1024 c
+  printf '{"event":"appended"}\n' >> "$repo2/docs/ai/EVENTS.jsonl"
+  commit_all "$repo2" "append small"
+  local a2; a2="$(head_sha "$repo2")"
+  out="$(mbx_safe "$repo2" "$s2" "$a2" 512 60)"
+  [[ "$out" == "false" ]] || { log_fail "TEST-6580(d): an append read over a forced buffer is safe: $out"; ok=0; }
+
+  [[ $ok -eq 1 ]] && log_pass "TEST-6580: the stale-head check reads ledgers over 1 MiB and fails closed on a failed read"
+}
+
+test_6581_read_at_base_reads_ledger_over_1mib() {
+  log_info "TEST-6581: readAtBase returns a decisions ledger over 1 MiB; a forced overflow throws; absent and bad-commit keep their meaning"
+  mk
+  local repo="$TEST_DIR/repo" ok=1 out
+  new_repo "$repo"
+  mkdir -p "$repo/docs/ai"
+  mbx_ledger "$repo/docs/ai/decisions.jsonl" 1200000
+  mbx_ledger "$repo/docs/ai/small.jsonl" 4096
+  commit_all "$repo" "base"
+  local base; base="$(head_sha "$repo")"
+  out="$(node --input-type=module -e '
+    const [mod, repo, base] = process.argv.slice(1);
+    const { readAtBase } = await import(mod);
+    const r = [];
+    const t = readAtBase(repo, base, "docs/ai/decisions.jsonl");
+    r.push("big=" + (t === null ? "null" : t.length));
+    // 60 forced overflows: every one must throw (an ENOBUFS whose git
+    // already exited carries status 0 and must still throw).
+    let notThrown = 0;
+    for (let i = 0; i < 60; i++) {
+      try { readAtBase(repo, base, "docs/ai/small.jsonl", { maxBuffer: 1024 }); notThrown++; } catch {}
+    }
+    r.push("forced=" + (notThrown === 0 ? "threw" : notThrown + "/60-returned"));
+    r.push("absent=" + String(readAtBase(repo, base, "docs/ai/none.jsonl")));
+    try { readAtBase(repo, "0123456789012345678901234567890123456789", "docs/ai/decisions.jsonl"); r.push("bad=returned"); }
+    catch (e) { r.push("bad=" + e.code); }
+    console.log(r.join(" "));
+  ' "file://$MP" "$repo" "$base" 2>&1)"
+  [[ "$out" == "big=1200000 forced=threw absent=null bad=base_unavailable" ]] \
+    || { log_fail "TEST-6581: readAtBase answered: $out"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-6581: readAtBase reads ledgers over 1 MiB and never reads a failed read as absent"
+}
+
+test_6582_wiring_and_changelog() {
+  log_info "TEST-6582: the merge-policy suite row names lib/pr-sweep.mjs, each gate git read sets maxBuffer, one changelog heading"
+  local ok=1 n
+  local map="$PROJECT_ROOT/tests/skills/suite-map.yaml"
+  local row
+  row="$(awk '/^  aai-merge-policy:/{f=1;next} /^  [a-z]/{f=0} f' "$map")"
+  assert_payload_has_line "$row" '      - .aai/scripts/lib/pr-sweep.mjs' \
+    "TEST-6582: suite-map row aai-merge-policy does not list .aai/scripts/lib/pr-sweep.mjs" || ok=0
+  n="$(node -e '
+    const fs = require("fs");
+    const [sweep, mp] = process.argv.slice(1);
+    const calls = (src) => [...src.matchAll(/execFileSync\(\x27git\x27,[\s\S]*?\}\)/g)].map((m) => m[0]);
+    const want = [...calls(fs.readFileSync(sweep, "utf8")), ...calls(fs.readFileSync(mp, "utf8"))]
+      .filter((c) => /\[\x27(show|diff)\x27/.test(c));
+    const bad = want.filter((c) => !/maxBuffer/.test(c));
+    console.log(want.length + " " + bad.length);
+  ' "$PROJECT_ROOT/.aai/scripts/lib/pr-sweep.mjs" "$MP")"
+  [[ "$n" == "4 0" ]] || { log_fail "TEST-6582: git show/diff reads with maxBuffer (total unbuffered): $n, want '4 0'"; ok=0; }
+  n="$(grep -cE '^## (\[unreleased\]|\[v?[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?\]) — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record$' "$PROJECT_ROOT/CHANGELOG.md" || true)"
+  [[ "$n" == "1" ]] || { log_fail "TEST-6582: changelog heading count $n, want 1"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-6582: suite wiring, read buffers and the changelog heading are in place"
+}
+
 main() {
   echo "Testing: $TEST_NAME"
   echo "===================="
@@ -5498,6 +5632,9 @@ main() {
   test_3855_delegated_validation_codes
   test_3856_delegated_canonical_position
   test_3857_delegated_docs_strings
+  test_6580_stale_head_reads_ledger_over_1mib
+  test_6581_read_at_base_reads_ledger_over_1mib
+  test_6582_wiring_and_changelog
   # 1523 last: it asserts over its OWN gh-argv log, built from calls this
   # function makes itself (standalone-runnable), not a suite-wide shared log.
   test_1523_gh_argv_only_pr_view

@@ -47,7 +47,8 @@ AUTOPILOT DEFAULTS (recorded, never silent)
    - recommended            -> worktree (mid-ride: ride-handoff.mjs out)
    - required OR ceremony L3 -> park, not a silent stop: `state.mjs
      set-human-input --required true --reason "[HITL-7] worktree decision"
-     --question "worktree, inline or waived?"`, print the HITL block, STOP;
+     --question "worktree, inline or waived?"
+     --option worktree --option inline --option waived`, print the HITL block, STOP;
      a human decides (autopilot never records this decision itself).
    Record rationale "autopilot default" with every auto decision.
 3. Clarifications: prefer explicit assumptions in the intake doc over
@@ -148,7 +149,7 @@ STRICT RULES
   dispatch to return, in the top-level session only (its `next decision` is that dispatch: never re-dispatch it;
   a ride that is itself a dispatched agent waits in the foreground: SUBAGENT_PROTOCOL.md "Nested dispatch"). Before ending any other way
   run `node .aai/scripts/ride-status.mjs`; on `blocker: none` continue at its `next decision`, or park with
-  `node .aai/scripts/state.mjs set-human-input --required true --reason "<why>" --question "<what to decide>"`
+  `node .aai/scripts/state.mjs set-human-input --required true --reason "<why>" --question "<what to decide>" [--option "<label>"]...`
   and print the HITL block. A dispatched subagent that has not returned is not a park.
 - Every autopilot decision is written to STATE with its rationale.
 - HITL questions above the unattended quality boundary (scope, cost,

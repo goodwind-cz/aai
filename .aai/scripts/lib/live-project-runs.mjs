@@ -549,6 +549,9 @@ function relocateShip(root, draft, agent, children, onPark) {
   launchRun(target, runId, lookupIntake(target, draft.ref), agent, 'ship', children, null, false, onPark);
 }
 
+// LEGACY (fu-live-aai-options-legacy-removal): an agent briefed before the
+// --option list may still print an AAI_OPTIONS line; it is kept as the run
+// row's choices, which the panel uses only when STATE carries no options.
 function reportedChoices(text) {
   const line = text.split('\n').find(value => value.startsWith('AAI_OPTIONS '));
   if (!line) return null;
@@ -573,7 +576,7 @@ async function executeWorkflow(root, runId, draft, agent, mode, children, contro
     afterDecision ? 'Read the accepted local answer via the canonical AAI HITL procedure, then continue.' : '',
     'The browser operator is the only merge authority. Stop before merging even if a policy would otherwise allow a merge.',
     'Do not bypass any host approval or workspace permission. Report a blocker clearly when required.',
-    'When you park a question in the canonical AAI state, ensure a HITL token is present and include one line AAI_OPTIONS followed by a JSON array with up to three label, detail, and recommended properties when meaningful options are available.',
+    'When you park a question in the canonical AAI state, ensure a HITL token is present and pass each meaningful option to state.mjs set-human-input as --option "<label>" (mark one with --recommended <n>), never inside the question text.',
   ].filter(Boolean).join('\n');
   const progress = progressRecorder(root, runId, draft.ref);
   let result;

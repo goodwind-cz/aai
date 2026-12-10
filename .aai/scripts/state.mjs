@@ -45,6 +45,13 @@
 //   set-tdd-cycle --status <IDLE|RED|GREEN|REFACTOR_COMPLETE> [--test-id ...]
 //                 [--spec-path ...] [--test-path ...] [--red ...] [--green ...] [--refactor ...]
 //   set-human-input --required <true|false> [--question <t>] [--reason <t>]
+//                   [--option <label>]... [--recommended <n>]
+//                  (decision-menu-options-parser: each --option becomes one item
+//                  of the structured human_input.options list, in argument
+//                  order; --recommended marks option n (1-based). Options need
+//                  --question and --required true in the same call; a new
+//                  --question without --option, or --required false, clears
+//                  an existing list to `options: []`.)
 //   append-run --ref <ID> --role <R> --model <id> --started <ISO-UTC>
 //              [--note <t>] [--tokens-in N] [--tokens-out N] [--tdd-tests N]
 //              [--prompt-hash <12-64 lowercase hex>]
@@ -211,7 +218,9 @@ function fail(msg, code = 2) {
 // `clear` accumulates like evidence/report (review-20260707T081303Z W1):
 // last-wins would silently DROP a whole clear instruction, the exact silent-drop
 // class the W5 strict-flag hardening exists to prevent.
-const MULTI_FLAGS = new Set(['evidence', 'report', 'clear']);
+// `option` and `recommended` accumulate too: a repeated --recommended must be
+// REFUSED (at most one recommended option), not silently last-wins.
+const MULTI_FLAGS = new Set(['evidence', 'report', 'clear', 'option', 'recommended']);
 
 function parseArgs(argv) {
   const pos = [];
@@ -250,7 +259,7 @@ const CMD_FLAGS = {
   'set-strategy': ['selected', 'source', 'rationale', 'ref'],
   'set-worktree': ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale', 'clear'],
   'set-tdd-cycle': ['status', 'test_id', 'spec_path', 'test_path', 'red', 'green', 'refactor'],
-  'set-human-input': ['required', 'question', 'reason'],
+  'set-human-input': ['required', 'question', 'reason', 'option', 'recommended'],
   'append-run': ['ref', 'role', 'model', 'started', 'note', 'tokens_in', 'tokens_out', 'tdd_tests', 'prompt_hash',
     'harness', 'tokens_total', 'verdict', 'requested_model', 'actual_model',
     'requested_effort', 'effort_applied', 'cache_read', 'cache_creation'],
@@ -342,6 +351,8 @@ const CMD_FLAG_META = {
     required: { required: true, enum: BOOLS },
     question: {},
     reason: {},
+    option: {},
+    recommended: {},
   },
   'append-run': {
     ref: { required: true },
@@ -1183,10 +1194,74 @@ function cmdSetTddCycle(state, flags) {
   return `set-tdd-cycle: status=${status}`;
 }
 
+// decision-menu-options-parser (CHANGE-0176): the options of a parked question
+// are written as their OWN list, so no reader ever has to guess them out of the
+// folded question text (two heuristic rounds failed in opposite directions).
+const HUMAN_INPUT_OPTIONS_MAX = 10;
+const HUMAN_INPUT_LABEL_MAX = 500;
+
+// A YAML double-quoted scalar accepts every JSON string escape. JSON.stringify
+// leaves a few code points raw that YAML 1.1 readers treat as line breaks
+// (U+0085, U+2028, U+2029) or refuse as non-printable, so those are escaped too.
+function yamlQuoted(text) {
+  return JSON.stringify(text).replace(/[\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/g,
+    ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
+// Validates --option/--recommended BEFORE any write (exit 2 on refusal) and
+// returns the list to write, or null when the call carries no options.
+function humanInputOptions(flags, required, question) {
+  const labels = Array.isArray(flags.option) ? flags.option : [];
+  const marks = Array.isArray(flags.recommended) ? flags.recommended : [];
+  if (marks.length > 1) fail('set-human-input: --recommended given more than once — at most one option is recommended');
+  if (labels.length === 0) {
+    if (marks.length === 1) fail('set-human-input: --recommended needs at least one --option');
+    return null;
+  }
+  if (question === undefined) fail('set-human-input: --option needs --question in the same call — options belong to the question they answer');
+  if (required !== 'true') fail('set-human-input: --option needs --required true');
+  if (labels.length > HUMAN_INPUT_OPTIONS_MAX) {
+    fail(`set-human-input: ${labels.length} options given — at most ${HUMAN_INPUT_OPTIONS_MAX}`);
+  }
+  for (const label of labels) {
+    if (typeof label !== 'string' || label.trim() === '') fail('set-human-input: --option needs a non-empty label');
+    if (label.length > HUMAN_INPUT_LABEL_MAX) {
+      fail(`set-human-input: an --option label is ${label.length} characters — at most ${HUMAN_INPUT_LABEL_MAX}`);
+    }
+    if (!label.isWellFormed()) fail('set-human-input: an --option label is not well-formed text (lone surrogate)');
+  }
+  if (new Set(labels).size !== labels.length) fail('set-human-input: two options share a label — each option needs its own');
+  let recommended = 0;
+  if (marks.length === 1) {
+    const mark = String(marks[0]);
+    if (!/^[1-9][0-9]*$/.test(mark) || Number(mark) > labels.length) {
+      fail(`set-human-input: --recommended must be an option number from 1 to ${labels.length}, got ${JSON.stringify(marks[0])}`);
+    }
+    recommended = Number(mark);
+  }
+  return labels.map((label, index) => ({ label, recommended: index + 1 === recommended }));
+}
+
+function optionFieldLines(options) {
+  const out = ['  options:'];
+  for (const option of options) {
+    out.push(`    - label: ${yamlQuoted(option.label)}`, `      recommended: ${option.recommended}`);
+  }
+  return out;
+}
+
+// Options belong to the question they answer: a new question without options,
+// or an unblock, empties an existing list. An absent field stays absent, so a
+// STATE that never carried options stays byte-identical.
+function clearOptionsIfPresent(bl) {
+  if (bl.some(line => fieldRe(2, 'options').test(line))) setField(bl, 2, 'options', [scalarLine(2, 'options', '[]')]);
+}
+
 function cmdSetHumanInput(state, flags) {
   const required = enumFlag(flags, 'required', BOOLS, 'set-human-input', { required: true });
   const question = strFlag(flags, 'question', 'set-human-input');
   const reason = strFlag(flags, 'reason', 'set-human-input');
+  const options = humanInputOptions(flags, required, question);
   editBlock(state.lines, 'human_input', bl => {
     setField(bl, 2, 'required', [scalarLine(2, 'required', required)]);
     if (question !== undefined) setField(bl, 2, 'question', textFieldLines(2, 'question', question));
@@ -1196,9 +1271,11 @@ function cmdSetHumanInput(state, flags) {
       nullFieldIfPresent(bl, 2, 'question');
       nullFieldIfPresent(bl, 2, 'blocking_reason');
     }
+    if (options) setField(bl, 2, 'options', optionFieldLines(options));
+    else if (question !== undefined || required === 'false') clearOptionsIfPresent(bl);
     return bl;
   });
-  return `set-human-input: required=${required}`;
+  return options ? `set-human-input: required=${required} options=${options.length}` : `set-human-input: required=${required}`;
 }
 
 function cmdAppendRun(state, flags) {

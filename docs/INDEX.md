@@ -81,7 +81,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (795)
+## Done (799)
 
 | ID | Type | Path |
 |---|---|---|
@@ -259,6 +259,7 @@ _None._
 | CHANGE-0173 | issues | docs/issues/CHANGE-0173-live-agent-dashboard-served-locally.md |
 | CHANGE-0174 | issues | docs/issues/CHANGE-0174-roadmap-driven-ride-selection-with-budget.md |
 | CHANGE-0175 | issues | docs/issues/CHANGE-0175-decisions-as-menus-in-dashboard.md |
+| CHANGE-0176 | issues | docs/issues/CHANGE-0176-decision-menu-options-parser.md |
 | CHANGE-0177 | issues | docs/issues/CHANGE-0177-lessons-that-must-hold-downstream-are-guards.md |
 | CHANGE-0178 | issues | docs/issues/CHANGE-0178-live-page-shows-dead-heartbeats-not-live-work.md |
 | CHANGE-0179 | issues | docs/issues/CHANGE-0179-friction-issues-arrive-without-a-description.md |
@@ -500,6 +501,7 @@ _None._
 | ISSUE-0147 | issues | docs/issues/ISSUE-0147-release-cut-suite-split.md |
 | ISSUE-0148 | issues | docs/issues/ISSUE-0148-tripwire-rc-and-test008-base.md |
 | ISSUE-0149 | issues | docs/issues/ISSUE-0149-release-promotion-followups.md |
+| ISSUE-0150 | issues | docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -876,16 +878,17 @@ _None._
 | SPEC-0358 | specs | docs/specs/SPEC-0358-spec-nested-wait-in-subagent-contract.md |
 | SPEC-0359 | specs | docs/specs/SPEC-0359-spec-release-cut-suite-split.md |
 | SPEC-0360 | specs | docs/specs/SPEC-0360-spec-tripwire-rc-and-test008-base.md |
+| SPEC-0361 | specs | docs/specs/SPEC-0361-spec-decision-menu-options-parser.md |
 | SPEC-0362 | specs | docs/specs/SPEC-0362-spec-release-promotion-followups.md |
+| SPEC-0363 | specs | docs/specs/SPEC-0363-spec-pr-sweep-blob-maxbuffer.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (4)
+## Drafts (3)
 
 | ID | Type | Path |
 |---|---|---|
-| CHANGE-0176 | issues | docs/issues/CHANGE-0176-decision-menu-options-parser.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | azure-pr-write-transport (unnumbered draft) | issues | docs/issues/ISSUE-DRAFT-azure-pr-write-transport.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |

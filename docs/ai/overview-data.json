@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T08:54:47.335Z",
+  "generatedAt": "2026-12-10T11:42:58.215Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -8,21 +8,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "decision-menu-options-parser",
-      "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0176-decision-menu-options-parser.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
     {
       "ref": "merged-worktrees-linger-after-close",
       "title": "A merged ride leaves its worktree and branch behind, and nothing says so",
@@ -56,8 +41,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
-    "delivered": 436,
+    "drafts": 2,
+    "delivered": 438,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284612937
@@ -98,6 +83,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "decision-menu-options-parser",
+      "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0176-decision-menu-options-parser.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 225,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0361-spec-decision-menu-options-parser.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-decision-menu-options-parser-r2-20261210T075000Z.md"
+    },
     {
       "ref": "nested-wait-in-subagent-contract",
       "title": "A dispatched role still backgrounds its sweep and ends its turn",
@@ -156,7 +156,22 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0362-spec-release-promotion-followups.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-release-promotion-followups-r2-20261210T085239Z.md"
+    },
+    {
+      "ref": "pr-sweep-blob-maxbuffer",
+      "title": "The merge gates read a ledger blob over 1 MiB as a failure or as an absent file",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md",
+      "closed_on": "2026-12-10",
+      "agent_minutes": 64,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0363-spec-pr-sweep-blob-maxbuffer.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-pr-sweep-blob-maxbuffer-20261210T105615Z.md"
     },
     {
       "ref": "shared-worktree-moves-another-agents-head",
@@ -6668,6 +6683,21 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "decision-menu-options-parser",
+          "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0176-decision-menu-options-parser.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 225,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0361-spec-decision-menu-options-parser.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-decision-menu-options-parser-r2-20261210T075000Z.md"
+        },
+        {
           "ref": "nested-wait-in-subagent-contract",
           "title": "A dispatched role still backgrounds its sweep and ends its turn",
           "type": "issue",
@@ -6725,7 +6755,22 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0362-spec-release-promotion-followups.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-release-promotion-followups-r2-20261210T085239Z.md"
+        },
+        {
+          "ref": "pr-sweep-blob-maxbuffer",
+          "title": "The merge gates read a ledger blob over 1 MiB as a failure or as an absent file",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md",
+          "closed_on": "2026-12-10",
+          "agent_minutes": 64,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0363-spec-pr-sweep-blob-maxbuffer.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-pr-sweep-blob-maxbuffer-20261210T105615Z.md"
         },
         {
           "ref": "shared-worktree-moves-another-agents-head",

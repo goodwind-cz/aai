@@ -30,6 +30,19 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the merge gates read a ledger over 1 MiB instead of refusing every PR that carries its sweep record
+
+`lib/pr-sweep.mjs` (the stale-head check behind `lane-gate.mjs --sweep-check`
+and the hook gate) and `merge-policy.mjs` read committed ledgers with
+`git show` at Node's default 1 MiB buffer. `docs/ai/EVENTS.jsonl` and
+`docs/ai/decisions.jsonl` are now larger, so the read overflowed: every PR
+whose sweep record was committed after the sweep was refused as stale-head,
+and every merge-policy lane was denied as `policy_invalid`. Both modules now
+read with a 256 MiB buffer. A read that still fails is a failure, never an
+absent file: the stale-head check denies and `merge-policy.mjs` denies with
+`base_unavailable`. An unknown base commit now also denies as
+`base_unavailable` instead of reading as "no policy".
+
 ## [unreleased] — fix: Azure release PRs are created, edited and completed through the repository-scoped REST endpoint
 
 On Azure Repos, `/aai-release --confirm` refused at PR creation with
@@ -44,6 +57,7 @@ exact approved source commit (`lastMergeSourceCommit`) and uses squash without
 a policy bypass. Writes use the `az login` session that the Azure preflight
 already requires; an `az devops login` token alone cannot write. Reads and
 repository discovery are unchanged.
+
 
 ## [unreleased] — fix: the release promotion dry-run says unknown, not skipped, when it cannot tell
 
@@ -81,6 +95,23 @@ which every dispatched role receives, now carries one line: run every sweep and
 long command in the foreground and wait within the turn, using bounded polls
 for a sweep that can take 70 minutes. The Validation full-sweep step points at
 it, and the suite map runs the autopilot suite when either file changes.
+
+## [unreleased] — feat: a parked decision carries its options as a list, and AAI Live renders buttons only from it
+
+`state.mjs set-human-input` takes a repeatable `--option "<label>"` and one
+`--recommended <n>`, and stores them as a `human_input.options` list in STATE,
+in argument order. It refuses before writing when options come without a
+question, more than 10 options, an empty, duplicate or over-500-character
+label, or a second or out-of-range `--recommended`. A new question without
+options, or an unblock, clears an old list. AAI Live's classic page and
+project panel render one button per stored option, mark at most one as
+recommended, and keep the free-text box under them; the question text is
+never parsed for options, so prose stays prose. ORCHESTRATION_HITL,
+SKILL_SHIP, SKILL_LOOP and ORCHESTRATION_PARALLEL tell a parking role to pass
+options this way, and SKILL_HITL lists them. Migration: a question that ends in
+the older `AAI_OPTIONS [json]` marker is still read for one release and shown
+without the marker; Live no longer asks agents for that marker. The widening of
+the protected `state.mjs` was approved by the owner (CHANGE-0176 / SPEC-0361).
 
 ## [v2026.12.10] — fix: AAI Live ship runs use a narrow Claude allowlist and their own worktree
 

@@ -163,6 +163,7 @@ core:
   - .aai/scripts/lib/live-project-skills.mjs
   - .aai/scripts/lib/live-project-skill-worker.mjs
   - .aai/scripts/lib/live-spec-preview.mjs
+  - .aai/scripts/lib/live-waiting.mjs
   - .aai/scripts/ride-select.mjs
   # core: the read-only ride status view and already-done probe
   # (spec-ride-status-and-resume); SKILL_SHIP/SKILL_PR/SKILL_LOOP (all core) name

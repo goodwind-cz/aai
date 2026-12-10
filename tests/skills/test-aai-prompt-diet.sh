@@ -1152,8 +1152,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 80448 -> 80899: nested-ride-stalls-on-background-child (+451 B: SKILL_SHIP +139, SKILL_LOOP +116, SKILL_ISSUES +115, ROLE_COMMON +81; measured against e19768e3; credited 1:1).
   # Then 80899 -> 81635: shared-worktree-moves-another-agents-head (+736 B SKILL_PR write guard, credited 1:1).
   # Then 81635 -> 81689: nested-wait-in-subagent-contract (+54 B VALIDATION step 5 c2 foreground-wait pointer, credited 1:1; SUBAGENT_CONTRACT +282 B is outside the glob).
-  # Then 81689 -> 81778: release-promotion-followups (+89 B SKILL_RELEASE Promotion refusal list: four causes the code already raises; credited 1:1).
-  local want_growth=81778
+  # Then 81689 -> 82093: decision-menu-options-parser (+404 B: HITL parks pass --option; measured against 19a4cd7b; credited 1:1).
+  # Then 82093 -> 82182: release-promotion-followups (+89 B SKILL_RELEASE Promotion refusal list: four causes the code already raises; credited 1:1).
+  local want_growth=82182
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1199,6 +1200,7 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 1118 ))   # codex-ship-operator-experience credits the +1118 B ship delta separately
     rh_now=$(( rh_now - 836 ))   # skill-description-canonical-prompt-pointer adds 836 B to SKILL_SHIP default 2 and STRICT RULES under its own entry
     rh_now=$(( rh_now - 139 ))   # nested-ride-stalls-on-background-child adds 139 B to SKILL_SHIP exception (e) under its own entry
+    rh_now=$(( rh_now - 79 ))   # decision-menu-options-parser adds 79 B to SKILL_SHIP (HITL-7 and END-OF-TURN parks pass --option) under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0

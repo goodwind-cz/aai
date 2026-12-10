@@ -660,7 +660,9 @@
         options.append(pick);
       }
       card.append(options);
-    } else if (decision.token) {
+    }
+    // A HITL decision keeps its free-text form under the options; an intake card stays option-only.
+    if (decision.token && (!decision.choices?.length || decision.token.startsWith('HITL-'))) {
       const form = node('form', undefined, 'control-actions');
       const input = node('input');
       input.required = true;
@@ -674,7 +676,7 @@
       form.append(input, send);
       form.addEventListener('submit', event => {
         event.preventDefault();
-        if (input.value.trim()) void act(send, route, { choice: input.value.trim(), worktree: decision.worktree }, key, () => writtenAnswers.delete(key), localStatus);
+        if (input.value.trim()) void act(send, route, { text: input.value.trim(), worktree: decision.worktree }, key, () => writtenAnswers.delete(key), localStatus);
       });
       card.append(form);
     }
