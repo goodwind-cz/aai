@@ -699,6 +699,8 @@ Apply the current CSV policy.
   const origin = `http://127.0.0.1:${port}`;
   const scripts = join(f.dir, '.aai/scripts');
   await cp(join(root, '.aai/scripts'), scripts, { recursive: true });
+  // The draft list reads the intake identity table that ships beside the scripts.
+  await cp(join(root, '.aai/INTAKE_COMMON.md'), join(f.dir, '.aai/INTAKE_COMMON.md'));
   const bin = join(f.dir, 'bin');
   await mkdir(bin);
   const sessionId = 'c1103c26-77ed-4148-87cb-18e912beeeba';

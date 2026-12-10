@@ -23,6 +23,7 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const EVENT_CHUNK_BYTES = 64 * 1024;
 const ACTIVE_RUN = new Set(['starting', 'intake', 'running', 'waiting', 'finishing', 'resuming']);
 const BLOCKED_RUN = new Set(['paused', 'interrupted', 'error', 'blocked']);
+const ENDED_RUN = new Set(['cancelled', 'handed-over', 'moved']);
 const closeIndexCache = new Map();
 const cleanScalar = value => value == null ? null : unquoteScalar(value);
 const worktreeKey = root => createHash('sha256').update(root).digest('hex').slice(0, 16);
@@ -230,9 +231,11 @@ function criteriaFor(doc, spec) {
 
 function taskStatus(doc, item, run, decision, pr) {
   if (pr?.state === 'MERGED') return 'done';
-  if ((decision && !decision.choice && !decision.applied) || run?.state === 'waiting') return 'waiting';
-  if (BLOCKED_RUN.has(run?.state) || item?.status === 'blocked') return 'blocked';
-  if (ACTIVE_RUN.has(run?.state) || item?.status === 'in_progress') return 'running';
+  if (!ENDED_RUN.has(run?.state)) {
+    if ((decision && !decision.choice && !decision.applied) || run?.state === 'waiting') return 'waiting';
+    if (BLOCKED_RUN.has(run?.state) || item?.status === 'blocked') return 'blocked';
+    if (ACTIVE_RUN.has(run?.state) || item?.status === 'in_progress') return 'running';
+  }
   if (pr?.state === 'OPEN' || (pr && !pr.state && doc.status !== 'done')) return 'pull-request';
   if (doc.status === 'done') return 'done';
   return 'draft';
@@ -249,7 +252,7 @@ function taskFor(doc, docs, tree, state, item, run, decision, completions = new 
   return {
     ref: doc.ref, title: doc.title, path: doc.path, spec: spec?.path ?? null, type: doc.type,
     worktree: tree.id, worktreeLabel: tree.label, status, documentStatus: placement?.group ?? null,
-    statusOrigin: placement?.origin ?? 'runtime', attention: decision && !decision.choice && !decision.applied ? 'waiting' : BLOCKED_RUN.has(run?.state) || placement?.group !== 'done' && item?.status === 'blocked' ? 'blocked' : null, phase: run?.phase ?? item?.phase ?? null, activity,
+    statusOrigin: placement?.origin ?? 'runtime', attention: decision && !decision.choice && !decision.applied ? 'waiting' : !ENDED_RUN.has(run?.state) && (BLOCKED_RUN.has(run?.state) || placement?.group !== 'done' && item?.status === 'blocked') ? 'blocked' : null, phase: run?.phase ?? item?.phase ?? null, activity,
     run: run ?? null, completedAt: closeTime ? new Date(closeTime).toISOString() : null, progress: { done: criteria.filter(row => row.status === 'done').length, total: criteria.length }, pr,
   };
 }

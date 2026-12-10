@@ -1,8 +1,9 @@
 ---
 id: live-claude-ship-denied-shell
 type: issue
+capability: live-agent-dashboard-served-locally
 number: 143
-status: draft
+status: done
 links:
   pr: []
   commits: []

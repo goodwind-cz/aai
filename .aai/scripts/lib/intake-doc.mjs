@@ -7,7 +7,7 @@ import { changedGitlinks } from './merge-outcomes.mjs';
 export const COMPANIONS = ['docs/INDEX.md', 'docs/INDEX.violations.md', 'docs/ai/overview.html', 'docs/ai/overview-data.json', 'docs/USER_GUIDE.md'];
 // Read the installed canonical type table rather than inventing another mapping.
 let types;
-function intakeTypes() {
+export function intakeTypes() {
   if (!types) {
     const common = fs.readFileSync(new URL('../../INTAKE_COMMON.md', import.meta.url), 'utf8');
     types = Object.fromEntries([...common.matchAll(/^\| [a-z]+ \| ([a-z]+) \| docs\/([a-z]+) \| ([A-Z]+) \|$/gm)]

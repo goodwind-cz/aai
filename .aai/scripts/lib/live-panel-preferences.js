@@ -26,6 +26,7 @@
     ['Stav úlohy už tuto akci neumožňuje.', 'The task no longer permits this action.'],
     ['Zvolený agent nebo akce nejsou dostupné.', 'The selected agent or action is unavailable.'],
     ['Běh skončil před potvrzením výsledku.', 'The run stopped before confirming its result.'],
+    ['Nový běh se nepodařilo převzít.', 'The new run could not be claimed.'],
     ['V projektu musí být právě jeden odpovídající draft.', 'The project must contain exactly one matching draft.'],
     ['Tento běh ještě nemá uloženou specifikaci.', 'This run has no saved specification yet.'],
     ['Agent se připojil k nesprávné relaci.', 'The agent joined the wrong session.'],
@@ -62,12 +63,21 @@
     ['Pokyn k merge byl odeslán, ale GitHub zatím nepotvrdil jeho výsledek. Načti stav PR.', 'The merge was requested. Refresh the PR status to check the GitHub result.'],
     ['GitHub po odeslání hlásí jiný commit PR. Merge původního commitu nelze potvrdit.', 'GitHub returned a different head after the merge request. The original head cannot be verified.'],
     ['GitHub nevrátil ověřitelný commit po merge. Načti znovu stav PR.', 'GitHub did not return a verifiable merge commit. Refresh the PR status.'],
+    ['Neplatná žádost o ukončení běhu.', 'Invalid request to end the run.'],
+    ['Běh byl zrušen operátorem.', 'The run was cancelled by the operator.'],
+    ['Běh byl předán jinam.', 'The run was handed over elsewhere.'],
+    ['Předchozí agent se v tomto checkoutu ještě ukončuje.', 'The previous agent in this checkout is still stopping.'],
   ]);
   const diagnosticPrefixes = new Map([
     ['Nelze přečíst stav PR', 'Could not load PR status'],
     ['Nelze přečíst CI po merge', 'Could not load post-merge CI'],
     ['Nelze ověřit cílový repozitář', 'Could not verify the target repository'],
     ['Draft se nepodařilo uložit', 'Could not save the draft'],
+    ['Běh vlastní jiný server Live', 'The run is owned by another Live server'],
+    ['Hostitel agentovi odepřel příkazy', 'The host denied the agent commands'],
+    ['Příprava pracovní kopie selhala: cesta už existuje a zůstává beze změny', 'Could not prepare the worktree: the path already exists and is left unchanged'],
+    ['Příprava pracovní kopie selhala: větev už existuje a zůstává beze změny', 'Could not prepare the worktree: the branch already exists and is left unchanged'],
+    ['Příprava pracovní kopie selhala', 'Could not prepare the worktree'],
   ]);
 
   function read(key) {

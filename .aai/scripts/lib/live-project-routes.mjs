@@ -2,7 +2,7 @@ import { appendFileSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerDashboardIntake, dashboardIntakeCards } from './csv-broker.mjs';
 import { sanitizeBody } from '../hitl-channel.mjs';
-import { assignDraft, pauseDraft, prepareProjectDraft, projectAgents, projectRuns, projectRunSpec, readProjectRuns, resumeDraft, startDraft } from './live-project-runs.mjs';
+import { assignDraft, cancelDraft, ENDED_RUN_STATES, pauseDraft, prepareProjectDraft, projectAgents, projectRuns, projectRunSpec, readProgress, readProjectRuns, resumeDraft, setServingPort, startDraft } from './live-project-runs.mjs';
 import { createProjectDraft, discoverProjectWorktrees, projectInventory, projectTaskDetail, projectTaskEvidence } from './live-project-inventory.mjs';
 import { mergeProjectPr, readProjectPr } from './live-project-platform.mjs';
 import { discoverProjectUpdate } from './live-project-update.mjs';
@@ -59,6 +59,7 @@ function appendProjectAnswer(root, waiting, answer) {
 }
 
 export function projectRoutes({ root, port, capability, children, getWaiting }) {
+  setServingPort(port);
   const remotePrs = new Map();
   const mergeInProgress = new Set();
   const keyOf = (worktree, ref) => JSON.stringify([worktree, ref]);
@@ -73,6 +74,7 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     const waiting = getWaiting(checkout);
     if (!waiting?.token || !waiting.ref || !waiting.question || decisions.some(decision => decision.ref === waiting.ref && !decision.applied)) return decisions;
     const run = readProjectRuns(checkout).find(item => item.ref === waiting.ref);
+    if (ENDED_RUN_STATES.includes(run?.state)) return decisions;
     let saved;
     try { saved = projectAnswer(checkout, waiting).first; }
     catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
@@ -109,6 +111,7 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     if (/^[a-f0-9]{64}$/.test(token)) return answerDashboardIntake(checkout, token, value);
     const waiting = getWaiting(checkout);
     if (!waiting?.ref || waiting.token !== token) return null;
+    if (ENDED_RUN_STATES.includes(readProjectRuns(checkout).find(item => item.ref === waiting.ref)?.state)) return null;
     const saved = projectAnswer(checkout, waiting).first;
     if (saved) {
       resumeAccepted(checkout, waiting.ref);
@@ -173,6 +176,8 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
         if (detail) return send(200, projectTaskDetail(worktree(detail[1]).root, detail[2]));
         const evidence = /^\/project\/evidence\/([a-f0-9]{16})\/([a-z0-9-]+)\/(validation|review)\/(\d{1,4})$/i.exec(route);
         if (evidence) return send(200, projectTaskEvidence(worktree(evidence[1]).root, evidence[2], evidence[3], Number(evidence[4])));
+        const progress = /^\/project\/progress\/([a-f0-9]{16})\/([a-z0-9-]+)$/i.exec(route);
+        if (progress) return send(200, { rows: readProgress(worktree(progress[1]).root, progress[2]) });
         const spec = /^\/project\/spec\/([a-z0-9-]+)$/.exec(route);
         if (spec) {
           const value = projectRunSpec(root, spec[1]);
@@ -210,12 +215,17 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
       let accepted;
       if (route === '/project/assign') accepted = assignDraft(target.root, data.ref, data.agent);
       else if (route === '/project/start') accepted = startDraft(target.root, data.ref, children, data.mode, resumeAccepted);
-      else if (route === '/project/pause') accepted = pauseDraft(target.root, data.ref);
+      else if (route === '/project/cancel') {
+        if (Object.keys(data).sort().join() !== 'reason,ref,worktree' || !['cancel', 'handover'].includes(data.reason)) {
+          return send(400, { error: 'Neplatná žádost o ukončení běhu.' });
+        }
+        accepted = cancelDraft(target.root, data.ref, data.reason);
+      } else if (route === '/project/pause') accepted = pauseDraft(target.root, data.ref);
       else if (route === '/project/resume') accepted = resumeDraft(target.root, data.ref, children, { onPark: resumeAccepted });
       else return send(404, { error: 'Neznámá akce.' });
       return accepted ? send(202, { accepted }) : send(409, { error: 'Stav úlohy už tuto akci neumožňuje.' });
     } catch (error) {
-      send(400, { error: error.message });
+      send(error.status === 409 ? 409 : 400, { error: error.message });
     }
   };
 }
