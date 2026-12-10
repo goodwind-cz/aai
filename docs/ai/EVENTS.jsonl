@@ -5358,3 +5358,5 @@
 {"v":1,"ts":"2026-12-10T07:15:56Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-release-promotion-followups/Spec-AC-05","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-10T07:15:56Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-release-promotion-followups/Spec-AC-06","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-10T08:13:05Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"release-promotion-followups","payload":{"head":"83fdb7aad577d835ca8d9ced9bc3b3a84962de60","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-10T08:20:06Z","actor":"ales_holubec.net","event":"round_reset","ref":"release-promotion-followups","payload":{"block":"last_validation","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-10T08:44:26Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"release-promotion-followups","payload":{"head":"a6c3da8b1d61af9f12987da191452f31b243e9d7","clean":false,"flags":1}}

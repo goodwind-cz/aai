@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 15b8afb3d4f8a8630cce8b24682cf29ed630f54df2d4a7ce2e9634e172f00cb8
+frozen_sha256: 2ac24148bf0912614b3deea91825426f210bb428f8159a2220bc28462d40c6ba
 ceremony_level: 2
 links:
   requirement: release-promotion-followups
@@ -61,7 +61,7 @@ Ceremony level 2: no touched path is in `protected_paths_l3` (`docs/ai/docs-audi
 
 ### D2: the identity rule stays stricter than Git
 
-`identityEnv` takes the identity from `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`, else from `git config --get user.name` and `user.email` (any config level). Without both a name and an email it refuses with `promotion-identity`. Git itself falls back to a host-derived identity in that case. On 2026-12-10, `git var GIT_COMMITTER_IDENT` and `git commit-tree` both exited 0 with `ales@<host>.local` under an empty global config. A promotion merge is pushed to a shared branch, so it must not carry an identity nobody configured. The rule is kept and pinned:
+`identityEnv` takes the name from `GIT_COMMITTER_NAME`, else `git config --get user.name`, and the email from `GIT_COMMITTER_EMAIL`, else `user.email` (any config level), each field on its own. Without both a name and an email it refuses with `promotion-identity`. Git itself falls back to a host-derived identity in that case. On 2026-12-10, `git var GIT_COMMITTER_IDENT` and `git commit-tree` both exited 0 with `ales@<host>.local` under an empty global config. A promotion merge is pushed to a shared branch, so it must not carry an identity nobody configured. The rule is kept and pinned:
 - The test proves the precondition with `git config --get user.name` exiting 1 in the test's own environment. It does not use `git var`, which would report the auto-detected identity.
 - The test asserts that the refusal happens before any push, in the workspace and in a submodule that would otherwise be pushed first.
 - It also asserts both accepted sources: config, and the `GIT_COMMITTER_*` pair alone.
@@ -76,7 +76,7 @@ Since #644, the dry-run runs `git ls-remote --heads origin refs/heads/<target>` 
 
 The product doc and SKILL_RELEASE name the four causes they omit today. Each one is described from the code:
 - `promotion-identity`: a promotion merge commit is needed, but no identity is configured (D2). Raised before any push.
-- `promotion-submodule-config`: a pinned submodule has a missing or ambiguous `.gitmodules` URL in the promoted tree, or a relative URL climbs above the origin URL. Raised before any push. The dry-run shows it as a BLOCKED line.
+- `promotion-submodule-config`: a pinned submodule has a missing or ambiguous `.gitmodules` URL in the promoted tree, or a relative URL climbs above the origin URL. Raised before any push. The dry-run shows a missing or ambiguous URL as a BLOCKED line; the relative-URL climb is found only at `--confirm`, because the preview resolves no submodule URL.
 - `promotion-git`: a Git step of the promotion failed, for example `ls-remote` or `fetch` against an unreachable remote. The first error line is printed, with URLs redacted.
 - `promotion-verify`: after the pushes, the remote target does not contain the release merge, or the published tag does not peel to it.
 
