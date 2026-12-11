@@ -388,12 +388,18 @@ function parseArgs(argv) {
     if (a === '--ref') {
       opts.refGiven = true;
       opts.ref = i + 1 < argv.length ? argv[i + 1] : null;
+      if (opts.ref !== null && opts.ref.startsWith('--')) {
+        throw new Refused('--ref needs a ride ref, not a flag (usage: ride-sweep.mjs --ref <ride ref> [--apply] [--json] [--origin <name>])', 2);
+      }
       i += 1;
     } else if (a === '--apply') {
       opts.apply = true;
     } else if (a === '--json') {
       opts.json = true;
     } else if (a === '--origin') {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) {
+        throw new Refused('--origin needs a name, not a flag (usage: ride-sweep.mjs --ref <ride ref> [--apply] [--json] [--origin <name>])', 2);
+      }
       i += 1;
     } else {
       throw new Refused('unknown argument ' + JSON.stringify(a), 2);

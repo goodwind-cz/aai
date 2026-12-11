@@ -24,9 +24,10 @@
 set -uo pipefail
 
 TEST_NAME="aai-ride-sweep"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-cd "$PROJECT_ROOT"
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+SCRIPT_DIR="$PWD"
+cd "$SCRIPT_DIR/../.." || exit 1
+PROJECT_ROOT="$PWD"
 
 SWEEP="$PROJECT_ROOT/.aai/scripts/ride-sweep.mjs"
 STEP_LIB="$PROJECT_ROOT/.aai/scripts/lib/ride-sweep-step.mjs"
@@ -53,7 +54,9 @@ log_fail() { echo "FAIL $*" >&2; FAILED=1; }
 log_skip() { echo "SKIP $*"; exit 42; }
 
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/aai-ride-sweep.XXXXXX")" || { echo "FAIL $TEST_NAME: no scratch directory" >&2; exit 1; }
-SCRATCH="$(cd "$SCRATCH" && pwd -P)" || { echo "FAIL $TEST_NAME: scratch directory unreadable" >&2; exit 1; }
+cd "$SCRATCH" || { echo "FAIL $TEST_NAME: scratch directory unreadable" >&2; exit 1; }
+SCRATCH="$(pwd -P)"
+cd "$PROJECT_ROOT" || exit 1
 case "$SCRATCH" in
   /*/aai-ride-sweep.*) : ;;
   *) echo "FAIL $TEST_NAME: unsafe scratch directory '$SCRATCH'" >&2; exit 1 ;;
@@ -316,6 +319,18 @@ test_4703_refused_refs() {
     if [[ $RC -ne 2 || "$ERR" != *REFUSED* ]]; then ok=0; echo "  ref '$r': rc=$RC err=$ERR" >&2; fi
     if [[ -s "$STUBDIR/calls.log" ]]; then ok=0; echo "  ref '$r': a CLI call was made" >&2; fi
   done
+  # a flag-shaped value for --origin or --ref is a usage error, never swallowed
+  local fa
+  for fa in "--origin --apply" "--origin --json" "--origin" "--ref --apply"; do
+    : > "$STUBDIR/calls.log"
+    # shellcheck disable=SC2086
+    case "$fa" in
+      "--ref --apply") run_sweep $fa ;;
+      *) run_sweep --ref "$R" $fa ;;
+    esac
+    if [[ $RC -ne 2 || "$ERR" != *REFUSED* ]]; then ok=0; echo "  flag-shaped value '$fa': rc=$RC err=$ERR" >&2; fi
+    if [[ -s "$STUBDIR/calls.log" ]]; then ok=0; echo "  flag-shaped value '$fa': a CLI call was made" >&2; fi
+  done
   # positive control: a valid ref is not refused
   run_sweep --ref "$R"
   [[ $RC -eq 0 ]] || { ok=0; echo "  valid ref refused: rc=$RC $ERR" >&2; }
@@ -422,9 +437,9 @@ scan_clean() { # <file>
   body="$(grep -v -E '^[[:space:]]*//' "$f")"
   local pat
   for pat in 'prune' 'compose' '--all' 'rmSync' 'rmdirSync' 'unlinkSync'; do
-    if printf '%s\n' "$body" | grep -q -F -- "$pat"; then bad=1; echo "  $f holds $pat" >&2; fi
+    if grep -q -F -- "$pat" <<<"$body"; then bad=1; echo "  $f holds $pat" >&2; fi
   done
-  if printf '%s\n' "$body" | grep -q -E '(^|[^A-Za-z])system([^A-Za-z]|$)'; then bad=1; echo "  $f holds system" >&2; fi
+  if grep -q -E '(^|[^A-Za-z])system([^A-Za-z]|$)' <<<"$body"; then bad=1; echo "  $f holds system" >&2; fi
   [[ $bad -eq 0 ]]
 }
 test_4707_single_object_verbs_only() {
@@ -541,6 +556,9 @@ bytes_of() { # <dir>: sum of the sizes of its files (flat or nested)
   done < <(find "$1" -type f)
   printf '%s' "$t"
 }
+snap_in() { # <dir> -> the same listing, taken from inside <dir> (the cd lives in a subshell function, not a substitution)
+  ( cd "$1" && snap . )
+}
 snap() { # <dir> -> listing plus a checksum of every file
   (cd "$1" && find . | LC_ALL=C sort && find . -type f | LC_ALL=C sort | while IFS= read -r f; do printf '%s ' "$f"; cksum < "$f"; done)
 }
@@ -574,7 +592,7 @@ test_4710_root_matrix() {
   printf '{"ride":"%s","run":null,"start":null,"owner":null,"root":"%s","at":"2026-11-19T12:00:00Z"}\n' "$R" "$SCRATCH/outside-$SEQ/aai-tr-11111118" > "$SB/aai-ride/runs.jsonl"
   local before_outside before_rest
   before_outside=$(snap "$SCRATCH/outside-$SEQ")
-  before_rest=$(cd "$SB" && snap . | grep -v -F 'aai-tr-aaaaaaa1' || true)
+  before_rest=$(snap_in "$SB" | grep -v -F 'aai-tr-aaaaaaa1' || true)
   n=$(bytes_of "$a")
   run_sweep --ref "$R" --apply
   [[ $RC -eq 0 ]] || { ok=0; echo "  rc=$RC err=$ERR" >&2; }
@@ -585,7 +603,7 @@ test_4710_root_matrix() {
   [[ "$OUT" != *ride-other* && "$OUT" != *aai-tr-bbbbbbb2* ]] || { ok=0; echo "  another ride's root was mentioned" >&2; }
   [[ "$OUT" == *"ride-sweep $R: deleted 1, skipped 0, failed 0, kept 3 temp root(s), reclaimed $n B"* ]] || { ok=0; echo "  summary: $OUT" >&2; }
   [[ "$(snap "$SCRATCH/outside-$SEQ")" == "$before_outside" ]] || { ok=0; echo "  ledger root outside the sandbox changed" >&2; }
-  [[ "$(cd "$SB" && snap . | grep -v -F 'aai-tr-aaaaaaa1' || true)" == "$before_rest" ]] || { ok=0; echo "  another root changed" >&2; }
+  [[ "$(snap_in "$SB" | grep -v -F 'aai-tr-aaaaaaa1' || true)" == "$before_rest" ]] || { ok=0; echo "  another root changed" >&2; }
   [[ -d "$b" && -d "$c" && -d "$d" && -d "$e" && -L "$SB/aai-tr-fffffff6" && -d "$g" ]] || { ok=0; echo "  a kept root is gone" >&2; }
 
   # no sandbox named in a test context: nothing considered, no sh spawned
@@ -678,13 +696,16 @@ make_fx() {
   esac
 }
 # wrap <extra env assignment or ->  <command...>: sets WOUT (stdout+stderr), WRC
+wrap_in_fx() { # runs `env <args>` from inside $FX; the cd lives in a subshell function, not a substitution
+  ( cd "$FX" && env "$@" )
+}
 wrap() {
   local extra="$1"
   shift
   local ea=(AAI_RESIDUE_IN_TEST=1 "AAI_RESIDUE_SANDBOX=$SB" "TMPDIR=$SB" AAI_TEST_DOCKER=1 "AAI_RESIDUE_DOCKER=$STUB_CLI" "AAI_STUB_DIR=$STUBDIR" "REC_LOG=$REC_LOG")
   [[ "$extra" == "-" ]] || ea+=("$extra")
   WRC=0
-  WOUT="$(cd "$FX" && env -u AAI_TEST_OWNER -u AAI_TEST_OWNER_START -u AAI_TEST_RUN_ID -u AAI_TEST_RUN_START -u AAI_RIDE_REF -u AAI_RESIDUE_DRY_RUN "${ea[@]}" bash .aai/scripts/aai-run-tests.sh "$@" 2>&1)" || WRC=$?
+  WOUT="$(wrap_in_fx -u AAI_TEST_OWNER -u AAI_TEST_OWNER_START -u AAI_TEST_RUN_ID -u AAI_TEST_RUN_START -u AAI_RIDE_REF -u AAI_RESIDUE_DRY_RUN "${ea[@]}" bash .aai/scripts/aai-run-tests.sh "$@" 2>&1)" || WRC=$?
 }
 SEEN_CMD='printf "SEEN ref=%s run=%s start=%s tmp=%s\n" "${AAI_RIDE_REF-UNSET}" "$AAI_TEST_RUN_ID" "$AAI_TEST_RUN_START" "$TMPDIR"; cp "$TMPDIR/.aai-test-run" "$AAI_RESIDUE_SANDBOX/marker.copy"'
 ledger_lines() { if [[ -f "$SB/aai-ride/runs.jsonl" ]]; then wc -l < "$SB/aai-ride/runs.jsonl" | tr -d ' '; else echo 0; fi; }
@@ -884,7 +905,7 @@ test_4714_worktree_cleanup_sub_step() {
   if [[ $ok -eq 1 ]]; then
     [[ "$rm_line" -lt "$step3b_line" && "$step3b_line" -lt "$l1" && "$l1" -lt "$l2" && "$l2" -lt "$step4_line" ]] || { ok=0; echo "  3b out of order" >&2; }
   fi
-  printf '%s\n' "$sec" | grep -q -F 'current_focus' || { ok=0; echo "  3b does not read current_focus from the archive" >&2; }
+  grep -q -F 'current_focus' <<<"$sec" || { ok=0; echo "  3b does not read current_focus from the archive" >&2; }
   if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
 }
 
@@ -896,7 +917,7 @@ test_4718_companions() {
   for f in .aai/scripts/ride-sweep.mjs .aai/scripts/lib/ride-sweep-step.mjs; do
     n=$(grep -c -x -F -- "  - $f" "$prof" || true)
     [[ "${n:-0}" -eq 1 ]] || { ok=0; echo "  PROFILES lists $f $n times" >&2; }
-    printf '%s\n' "$core" | grep -q -x -F -- "  - $f" || { ok=0; echo "  $f not under core" >&2; }
+    grep -q -x -F -- "  - $f" <<<"$core" || { ok=0; echo "  $f not under core" >&2; }
   done
   local t
   for t in AAI_RIDE_REF 'aai.ride=' ride-sweep.mjs; do
@@ -904,11 +925,13 @@ test_4718_companions() {
   done
   local para
   para="$(awk '/Ride label and ride sweep/ { f = 1 } f && /^## / { exit } f' "$PROJECT_ROOT/docs/TECHNOLOGY.md")"
+  local para_flat
+  para_flat="$(tr '\n' ' ' <<<"$para")"
   for t in 'Exit codes: 0' '; 2 refused' '; 3 refused' '; 4 refused'; do
-    printf '%s\n' "$para" | tr '\n' ' ' | grep -q -F -- "$t" || { ok=0; echo "  TECHNOLOGY exit code text lacks '$t'" >&2; }
+    grep -q -F -- "$t" <<<"$para_flat" || { ok=0; echo "  TECHNOLOGY exit code text lacks '$t'" >&2; }
   done
-  printf '%s\n' "$para" | tr '\n' ' ' | grep -q -F 'never attributed and never removed' || { ok=0; echo "  TECHNOLOGY lacks the outside-wrapper rule" >&2; }
-  printf '%s\n' "$para" | tr '\n' ' ' | grep -q -F 'sandbox ledger records only runs' || { ok=0; echo "  TECHNOLOGY lacks the sandbox ledger rule" >&2; }
+  grep -q -F 'never attributed and never removed' <<<"$para_flat" || { ok=0; echo "  TECHNOLOGY lacks the outside-wrapper rule" >&2; }
+  grep -q -F 'sandbox ledger records only runs' <<<"$para_flat" || { ok=0; echo "  TECHNOLOGY lacks the sandbox ledger rule" >&2; }
   grep -q -x -F '  aai-ride-sweep:' "$PROJECT_ROOT/tests/skills/suite-map.yaml" || { ok=0; echo "  suite-map has no aai-ride-sweep entry" >&2; }
   n=$(awk -F'\t' '$1 == "aai-ride-sweep" && $2 ~ /^[1-9][0-9]*$/ { c++ } END { print c + 0 }' "$PROJECT_ROOT/tests/skills/suite-weights.tsv")
   [[ "$n" -eq 1 ]] || { ok=0; echo "  suite-weights holds $n aai-ride-sweep rows" >&2; }

@@ -225,8 +225,8 @@
   second line `ride=<ref>`, and the wrapper appends one line (ride, run id,
   start, owner, root) to the ride ledger `aai-ride/runs.jsonl` (under the git
   common dir; under `AAI_RESIDUE_SANDBOX` in a test; nothing when the temp
-  mode is off). The sandbox ledger records only runs that minted a run id or
-  made a temp root. `node .aai/scripts/ride-sweep.mjs --ref <ref>` (dry run;
+  mode is off). The sandbox ledger records only runs that minted a run id (real mode
+  records a root alone). `node .aai/scripts/ride-sweep.mjs --ref <ref>` (dry run;
   `--apply` removes, `--json` prints one object) removes, for that one ref,
   the containers, volumes, networks and images labelled `aai.ride=<ref>` (or,
   except images, labelled with a recorded run id of the ref and created at or
