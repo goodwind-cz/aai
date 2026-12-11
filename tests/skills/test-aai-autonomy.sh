@@ -414,7 +414,12 @@ test_7308_loop_hitl_profiles_wiring() {
   [[ "$split" == *'spec-amend.mjs add'* ]] || log_fail "TEST-7308: ROUND-CAP SPLIT must name spec-amend.mjs add"
   [[ "$split" == *'--signoff none'* ]] || log_fail "TEST-7308: ROUND-CAP SPLIT must name --signoff none"
   grep -q '\.aai/scripts/autonomy\.mjs' "$prof" || log_fail "TEST-7308: PROFILES must classify .aai/scripts/autonomy.mjs"
-  log_pass "TEST-7308: SKILL_LOOP relays autonomy_high_split to SKILL_HITL ROUND-CAP SPLIT; PROFILES classifies autonomy.mjs"
+  # The standalone entrypoint must perform the split too, or its one stop
+  # would log the pick and spend the cap's only auto-split (PR #692 review).
+  local orch
+  orch="$(grep 'review_round_cap' "$PROJECT_ROOT/.aai/ORCHESTRATION.prompt.md")"
+  [[ "$orch" == *'autonomy_high_split'*'ROUND-CAP SPLIT'* ]] || log_fail "TEST-7308: ORCHESTRATION step 3 must relay autonomy_high_split to ROUND-CAP SPLIT"
+  log_pass "TEST-7308: SKILL_LOOP and ORCHESTRATION relay autonomy_high_split to SKILL_HITL ROUND-CAP SPLIT; PROFILES classifies autonomy.mjs"
 }
 
 main() {
