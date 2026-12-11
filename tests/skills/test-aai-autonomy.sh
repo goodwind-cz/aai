@@ -318,7 +318,7 @@ test_7304_intake_optional_and_prompt_wiring() {
   grep -q 'autonomy.mjs decide --stop intake_optional' "$intake" || log_fail "TEST-7304: SKILL_INTAKE must name autonomy.mjs decide --stop intake_optional"
   grep -q 'no menu' "$intake" || log_fail "TEST-7304: SKILL_INTAKE must say no menu is shown under autonomy: high"
   grep -q 'autonomy.mjs decide --stop l3_worktree' "$ship" || log_fail "TEST-7304: SKILL_SHIP must name autonomy.mjs decide --stop l3_worktree"
-  log_pass "TEST-7304: intake optional questions are skipped and logged under high; SKILL_INTAKE and SKILL_SHIP are wired"
+  log_pass "TEST-7304: intake optional questions take their defaults and are logged under high; SKILL_INTAKE and SKILL_SHIP are wired"
 }
 
 test_7305_merge_release_stay_human() {
@@ -399,8 +399,10 @@ test_7308_loop_hitl_profiles_wiring() {
   grep -q 'autonomy_high_split' "$loop" || log_fail "TEST-7308: SKILL_LOOP must name autonomy_high_split"
   grep -q 'ROUND-CAP SPLIT' "$loop" || log_fail "TEST-7308: SKILL_LOOP must point at ROUND-CAP SPLIT"
   grep -q 'ROUND-CAP SPLIT' "$hitl" || log_fail "TEST-7308: SKILL_HITL must define ROUND-CAP SPLIT"
-  grep -A8 'ROUND-CAP SPLIT' "$hitl" | grep -q 'spec-amend.mjs add' || log_fail "TEST-7308: ROUND-CAP SPLIT must name spec-amend.mjs add"
-  grep -A8 'ROUND-CAP SPLIT' "$hitl" | grep -q -- '--signoff none' || log_fail "TEST-7308: ROUND-CAP SPLIT must name --signoff none"
+  local split
+  split="$(grep -A8 'ROUND-CAP SPLIT' "$hitl")"
+  [[ "$split" == *'spec-amend.mjs add'* ]] || log_fail "TEST-7308: ROUND-CAP SPLIT must name spec-amend.mjs add"
+  [[ "$split" == *'--signoff none'* ]] || log_fail "TEST-7308: ROUND-CAP SPLIT must name --signoff none"
   grep -q '\.aai/scripts/autonomy\.mjs' "$prof" || log_fail "TEST-7308: PROFILES must classify .aai/scripts/autonomy.mjs"
   log_pass "TEST-7308: SKILL_LOOP relays autonomy_high_split to SKILL_HITL ROUND-CAP SPLIT; PROFILES classifies autonomy.mjs"
 }
