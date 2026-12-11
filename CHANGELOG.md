@@ -30,6 +30,25 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: a lean pull-request path for one existing, tested commit, and a stated lane for every ride
+
+`/aai-pr` on a checkout with no STATE now asks `lane-gate.mjs --existing-commit`
+whether the change is one commit ahead of the base, clean, small, free of
+protected paths and backed by a passing test-framework run for exactly its
+tree. If so the ride records ceremony level 1 with a generated
+`Ceremony justification:` line and takes the level-1 path (validation still
+re-runs the tests on the PR head, one review still runs); otherwise nothing
+changes.
+
+- Test-framework run records in `docs/ai/tests/test-runs.jsonl` gain a `tree`
+  field (`null` when the run started on a dirty checkout).
+- The lane gate prints `ceremony_source=<declared|existing-commit|fail-closed-default> level=<n>`,
+  and `--record --ref <slug>` appends one `lane_decision` line to
+  `docs/ai/EVENTS.jsonl`; the PR body `## Lane` section names lane, level and
+  source.
+- Nothing to do in your project. Without the AAI test framework and a suite
+  map the qualification answers `DOES-NOT-QUALIFY`, so rides keep level 2.
+
 ## [unreleased] — fix: a pull request no longer stops for audit findings already on the base branch
 
 `/aai-pr`'s nothing-left-behind gate ran the docs audit over the whole
