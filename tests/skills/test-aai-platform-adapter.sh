@@ -840,7 +840,7 @@ test_076_canon_and_governance() {
 PR_LIMIT_TESTS="$ROOT/tests/skills/lib/pr-description-limit.test.mjs"
 run_pr_limit() {
   local id="$1" out rc=0
-  out="$("$NODE_BIN" --test --test-name-pattern "^$id " "$PR_LIMIT_TESTS" 2>&1)" || rc=$?
+  out="$("$NODE_BIN" --test --test-reporter=tap --test-name-pattern "^$id " "$PR_LIMIT_TESTS" 2>&1)" || rc=$?
   [[ "$rc" -eq 0 ]] || fail "$id" "exit $rc: $out"
   case "$out" in *"# pass 1"*|*"# skipped 1"*) ;; *) fail "$id" "want exactly one case run: $out" ;; esac
   echo "PASS: $id"
