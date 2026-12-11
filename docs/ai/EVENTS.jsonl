@@ -5500,3 +5500,4 @@
 {"v":1,"ts":"2026-12-11T19:46:45Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"azure-pr-description-over-limit","payload":{"status":"pass","hash":"c7f1a85d4706f67cfb3428bff2cde87662c8712dfb88fe71da015975c8a0b867"}}
 {"v":1,"ts":"2026-12-11T20:00:56Z","actor":"ales_holubec.net","event":"round_reset","ref":"azure-pr-description-over-limit","payload":{"block":"code_review","from":"fail","forced":false}}
 {"v":1,"ts":"2026-12-11T20:00:57Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"azure-pr-description-over-limit","payload":{"role":"validation","head":"daf0685bd4edc96abf19a0d817ee2647246d74b2","seen":"run_at:2026-12-11T19:46:44Z"}}
+{"v":1,"ts":"2026-12-11T20:36:44Z","actor":"ales_holubec.net","event":"full_sweep","ref":"azure-pr-description-over-limit","payload":{"head":"daf0685bd4edc96abf19a0d817ee2647246d74b2","rc":1,"run_id":"test-20261211-200129"}}
