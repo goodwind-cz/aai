@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-azure-pr-description-over-limit | specs | implementing | 9 planned | docs/specs/SPEC-DRAFT-spec-azure-pr-description-over-limit.md |
 
 ## Canonical layer (0)
 
@@ -57,7 +58,7 @@ _None._
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
 | orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
-| platform-portable-pr | platform-portable-pr | 2 | docs/product/platform-portable-pr.md |
+| platform-portable-pr | platform-portable-pr | 3 | docs/product/platform-portable-pr.md |
 | pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
 | pre-commit-secrets-gate | pre-commit-secrets-gate | 1 | docs/product/pre-commit-secrets-gate.md |
 | precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
@@ -934,7 +935,7 @@ _None._
 
 _None._
 
-## Broken references (675)
+## Broken references (678)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -986,6 +987,9 @@ _None._
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-example.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-other.md | NOT FOUND |
 | tests/skills/lib/migrate-state-to-local.test.mjs | docs/ai/.session-context.md | NOT FOUND |
+| tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
+| tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reviews/REVIEW-x.md | NOT FOUND |
+| tests/skills/lib/pr-description-limit.test.mjs | docs/specs/SPEC-0367-spec-azure-pr-description-over-limit.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-replay.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-variants/V2-PLANNING.md | NOT FOUND |
 | tests/skills/lib/recheck-measure.mjs | docs/ai/reports/VALIDATION-1.md | NOT FOUND |

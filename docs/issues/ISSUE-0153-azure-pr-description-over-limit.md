@@ -2,6 +2,7 @@
 id: azure-pr-description-over-limit
 type: issue
 number: 153
+capability: platform-portable-pr
 status: draft
 links:
   issue: https://github.com/goodwind-cz/aai/issues/674
