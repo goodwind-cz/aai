@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T16:49:14.078Z",
+  "generatedAt": "2026-12-11T18:59:34.973Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -144,21 +144,6 @@
       "review": null
     },
     {
-      "ref": "pr-docs-audit-blocks-on-base-findings",
-      "title": "aai-pr blocks on docs-audit findings that already exist on the base branch in documents the PR does not touch",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
       "ref": "azure-pr-description-over-limit",
       "title": "aai-pr writes PR descriptions longer than Azure Repos accepts (4000 characters), so the description update is rejected",
       "type": "issue",
@@ -206,11 +191,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 13,
-    "delivered": 442,
+    "drafts": 12,
+    "delivered": 443,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 284776223
+    "tokens_total": 285186085
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -248,6 +233,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "pr-docs-audit-blocks-on-base-findings",
+      "title": "aai-pr blocks on docs-audit findings that already exist on the base branch in documents the PR does not touch",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md",
+      "closed_on": "2026-12-11",
+      "agent_minutes": 112,
+      "token_total": 409862,
+      "spec": "docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-pr-docs-audit-blocks-on-base-findings-20261211T185301Z.md"
+    },
     {
       "ref": "decision-menu-options-parser",
       "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",
@@ -6907,6 +6907,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "pr-docs-audit-blocks-on-base-findings",
+          "title": "aai-pr blocks on docs-audit findings that already exist on the base branch in documents the PR does not touch",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md",
+          "closed_on": "2026-12-11",
+          "agent_minutes": 112,
+          "token_total": 409862,
+          "spec": "docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-pr-docs-audit-blocks-on-base-findings-20261211T185301Z.md"
+        },
         {
           "ref": "decision-menu-options-parser",
           "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",

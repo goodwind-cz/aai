@@ -2,7 +2,7 @@
 id: pr-docs-audit-blocks-on-base-findings
 type: issue
 number: 152
-status: draft
+status: done
 links:
   issue: https://github.com/goodwind-cz/aai/issues/670
   pr: []
