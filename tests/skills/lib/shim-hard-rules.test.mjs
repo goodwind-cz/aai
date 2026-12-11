@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -313,6 +313,21 @@ describe('TEST-6643 the size cap and the invalid file refuse before any write', 
       rmSync(path.join(t, RULES_REL));
     }
     assert.deepEqual(snapshot(t), before.filter((row) => !row.startsWith(`${RULES_REL}\t`)), 'no refusal wrote anything');
+    // an untraversable override directory is refused, never read as "no hard rules" (POSIX, not as root)
+    if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+      write(path.join(t, RULES_REL), RULES);
+      const dir = path.join(t, path.dirname(RULES_REL));
+      chmodSync(dir, 0o000);
+      let rPerm;
+      try {
+        rPerm = sync(root, src, t);
+      } finally {
+        chmodSync(dir, 0o755);
+      }
+      assert.equal(rPerm.status, 1, rPerm.stdout);
+      assert.match(rPerm.stderr, /cannot be read \(EACCES\)[^\n]*nothing was written/);
+      rmSync(path.join(t, RULES_REL));
+    }
     write(path.join(t, RULES_REL), '\n  \n');
     const r2 = sync(root, src, t);
     assert.equal(r2.status, 0, r2.stderr);

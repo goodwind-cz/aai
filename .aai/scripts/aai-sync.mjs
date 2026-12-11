@@ -924,9 +924,15 @@ const isMarkerLine = (line) => line.startsWith(HARD_RULES_START_PREFIX) || line 
 // lines removed.
 export function loadHardRules(target) {
   const file = path.join(target, HARD_RULES_REL);
-  const st = lstatOrNull(file);
-  if (st === null) return { state: 'absent' };
   const refused = (why) => ({ state: 'refused', line: `ERROR: ${HARD_RULES_REL} ${why}; nothing was written.` });
+  let st;
+  try {
+    st = fs.lstatSync(file);
+  } catch (e) {
+    // only a missing path is "no hard rules"; a permission or other error must not drop rendered rules
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return { state: 'absent' };
+    return refused(`cannot be read (${e.code || e.message})`);
+  }
   if (!st.isFile()) return refused('is not a regular file');
   if (st.size > HARD_RULES_MAX_BYTES) {
     return refused(`is ${st.size} bytes; the cap is ${HARD_RULES_MAX_BYTES} bytes because it is rendered into every agent shim. Keep only the non-negotiable rules there (the reasons belong in docs/knowledge/LEARNED.md) and re-run`);
