@@ -81,7 +81,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (806)
+## Done (808)
 
 | ID | Type | Path |
 |---|---|---|
@@ -506,6 +506,7 @@ _None._
 | ISSUE-0149 | issues | docs/issues/ISSUE-0149-release-promotion-followups.md |
 | ISSUE-0150 | issues | docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md |
 | ISSUE-0151 | issues | docs/issues/ISSUE-0151-azure-pr-write-transport.md |
+| ISSUE-0152 | issues | docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -888,18 +889,18 @@ _None._
 | SPEC-0364 | specs | docs/specs/SPEC-0364-spec-azure-pr-write-transport.md |
 | SPEC-0365 | specs | docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md |
 | SPEC-0366 | specs | docs/specs/SPEC-0366-spec-aai-attribution-footer.md |
+| SPEC-0368 | specs | docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (5)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
-| ISSUE-0152 | issues | docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -926,7 +927,7 @@ _None._
 
 _None._
 
-## Broken references (675)
+## Broken references (678)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1363,6 +1364,9 @@ _None._
 | tests/skills/test-aai-git-hook-templates.sh | docs/specs/SPEC-9999-big.md | NOT FOUND |
 | tests/skills/test-aai-git-hook-templates.sh | docs/specs/SPEC-DRAFT-rename-gate.md | NOT FOUND |
 | tests/skills/test-aai-git-ref-guard.sh | docs/rfc/RFC-DRAFT-t306.md | NOT FOUND |
+| tests/skills/test-aai-golden-flow.sh | docs/issues/CHANGE-DRAFT-elsewhere.md | NOT FOUND |
+| tests/skills/test-aai-golden-flow.sh | docs/issues/CHANGE-DRAFT-other-ride.md | NOT FOUND |
+| tests/skills/test-aai-golden-flow.sh | docs/issues/sub/CHANGE-DRAFT-other-ride.md | NOT FOUND |
 | tests/skills/test-aai-harness-shims.sh | docs/ai/reports/x.md | NOT FOUND |
 | tests/skills/test-aai-hitl-propagation.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
 | tests/skills/test-aai-hitl-propagation.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
