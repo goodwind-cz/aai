@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (59)
+## Product (60)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -58,6 +58,7 @@ _None._
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
 | orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
 | platform-portable-pr | platform-portable-pr | 2 | docs/product/platform-portable-pr.md |
+| pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
 | pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
 | pre-commit-secrets-gate | pre-commit-secrets-gate | 1 | docs/product/pre-commit-secrets-gate.md |
 | precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
@@ -81,7 +82,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (806)
+## Done (808)
 
 | ID | Type | Path |
 |---|---|---|
@@ -374,6 +375,7 @@ _None._
 | CHANGE-0290 | issues | docs/issues/CHANGE-0290-aai-attribution-footer.md |
 | CHANGE-0293 | issues | docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md |
 | CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
+| CHANGE-0296 | issues | docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -888,17 +890,17 @@ _None._
 | SPEC-0364 | specs | docs/specs/SPEC-0364-spec-azure-pr-write-transport.md |
 | SPEC-0365 | specs | docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md |
 | SPEC-0366 | specs | docs/specs/SPEC-0366-spec-aai-attribution-footer.md |
+| SPEC-0369 | specs | docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (13)
+## Drafts (12)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
-| CHANGE-0296 | issues | docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md |
 | CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
 | CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
 | CHANGE-0299 | issues | docs/issues/CHANGE-0299-shim-hard-rules-survive-compaction.md |
@@ -934,7 +936,7 @@ _None._
 
 _None._
 
-## Broken references (675)
+## Broken references (676)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1404,6 +1406,7 @@ _None._
 | tests/skills/test-aai-lightweight-lane.sh | docs/e.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/renamed-state.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/x.md | NOT FOUND |
+| tests/skills/test-aai-lightweight-lane.sh | docs/y.md | NOT FOUND |
 | tests/skills/test-aai-merge-cleanup.sh | docs/ai/reports/report.md | NOT FOUND |
 | tests/skills/test-aai-merge-cleanup.sh | docs/ai/validation/v.md | NOT FOUND |
 | tests/skills/test-aai-merge-cleanup.sh | docs/issues/ISSUE-0001-foo.md | NOT FOUND |

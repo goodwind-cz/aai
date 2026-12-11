@@ -8,7 +8,8 @@
 //   check_dispatched, check_verdict (spec-cheap-transitions-slice D4),
 //   round_extension (spec-factory-round-cap D-EXT), full_sweep (D-SWEEP),
 //   evidence_digest (spec-model-effort-routing D-DIGEST; written by evidence-digest.mjs run --record),
-//   pr_sweep (Spec-AC-33, CHANGE-0060 step 5d mechanization / GitHub issue 338).
+//   pr_sweep (Spec-AC-33, CHANGE-0060 step 5d mechanization / GitHub issue 338),
+//   lane_decision (CHANGE pr-fast-lane-existing-commit; written by lane-gate.mjs --record).
 // Required: --event, --ref. Auto-filled: v=1, ts (ISO UTC), actor (git slug).
 //
 // Examples:
@@ -35,7 +36,10 @@ import { PR_SWEEP_OUTCOMES, sweepContradictions, parseSweepCount } from './lib/p
 
 const EVENTS_PATH = path.join(process.cwd(), 'docs/ai/EVENTS.jsonl');
 const SCHEMA_VERSION = 1;
-const EVENT_TYPES = new Set(['ac_status', 'ac_evidence', 'defer_extended', 'doc_lifecycle', 'docs_audit', 'work_item_closed', 'code_review_completed', 'phase_confirmed', 'spec_scope_edited', 'validation_verdict', 'pr_sweep', 'check_dispatched', 'check_verdict', 'round_extension', 'full_sweep', 'evidence_digest']);
+const EVENT_TYPES = new Set(['ac_status', 'ac_evidence', 'defer_extended', 'doc_lifecycle', 'docs_audit', 'work_item_closed', 'code_review_completed', 'phase_confirmed', 'spec_scope_edited', 'validation_verdict', 'pr_sweep', 'check_dispatched', 'check_verdict', 'round_extension', 'full_sweep', 'evidence_digest', 'lane_decision']);
+// lane_decision (CHANGE pr-fast-lane-existing-commit): written by
+// lane-gate.mjs --record, one line per PR ride.
+const LANE_LEVEL_SOURCES = new Set(['declared', 'existing-commit', 'fail-closed-default']);
 const CHECK_ROLES = new Set(['validation', 'code_review']);
 const HEAD_SHA_RE = /^[0-9a-f]{40}$/;
 // PR_SWEEP_OUTCOMES / sweepContradictions live in lib/pr-sweep.mjs — the SAME
@@ -238,6 +242,21 @@ function main() {
         && typeof args.flags === 'string' && /^\d+$/.test(args.flags);
       if (!digestOk) fail('evidence_digest requires --head <40-hex sha>, --clean true|false and --flags <non-negative integer>', 1);
       entry.payload = { head: args.head, clean: args.clean === 'true', flags: Number(args.flags) };
+      break;
+    }
+    case 'lane_decision': {
+      // CHANGE pr-fast-lane-existing-commit D4 — which lane a PR ride took and
+      // why: --lane fast|heavy --level 0..3 --level-source <declared|
+      // existing-commit|fail-closed-default> --first-failing <predicate|none>.
+      // A malformed record is refused whole and writes nothing.
+      const laneOk = args.lane === 'fast' || args.lane === 'heavy';
+      const levelOk = typeof args.level === 'string' && /^[0-3]$/.test(args.level);
+      const sourceOk = LANE_LEVEL_SOURCES.has(args.level_source);
+      const failingOk = typeof args.first_failing === 'string' && /^[a-z][a-z0-9_-]*$/.test(args.first_failing);
+      if (!(laneOk && levelOk && sourceOk && failingOk)) {
+        fail(`lane_decision requires --lane fast|heavy, --level 0|1|2|3, --level-source ${[...LANE_LEVEL_SOURCES].join('|')} and --first-failing <predicate|none>`, 1);
+      }
+      entry.payload = { lane: args.lane, level: Number(args.level), level_source: args.level_source, first_failing: args.first_failing };
       break;
     }
     case 'pr_sweep': {

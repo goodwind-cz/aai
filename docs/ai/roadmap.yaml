@@ -228,6 +228,8 @@ pairs:
     status: done
   - capability: cursor-is-grok-build
     status: done
+  - capability: pr-fast-lane-existing-commit
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

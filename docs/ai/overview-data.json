@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T16:49:14.078Z",
+  "generatedAt": "2026-12-11T19:34:22.770Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -31,21 +31,6 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "pr-fast-lane-existing-commit",
-      "title": "A lean path to a pull request for one change that is already committed and tested",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -206,11 +191,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 13,
-    "delivered": 442,
+    "drafts": 12,
+    "delivered": 443,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 284776223
+    "tokens_total": 285186240
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -248,6 +233,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "pr-fast-lane-existing-commit",
+      "title": "A lean path to a pull request for one change that is already committed and tested",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md",
+      "closed_on": "2026-12-11",
+      "agent_minutes": 137,
+      "token_total": 410017,
+      "spec": "docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "decision-menu-options-parser",
       "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",
@@ -6907,6 +6907,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "pr-fast-lane-existing-commit",
+          "title": "A lean path to a pull request for one change that is already committed and tested",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md",
+          "closed_on": "2026-12-11",
+          "agent_minutes": 137,
+          "token_total": 410017,
+          "spec": "docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md",
+          "validation": null,
+          "review": null
+        },
         {
           "ref": "decision-menu-options-parser",
           "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",

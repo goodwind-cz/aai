@@ -29,6 +29,21 @@
 //     [--max-files <N>] [--select-suites <path>] [--map <path>]
 //     [--docs-audit <path>] [--json]
 //
+//     [--record --ref <ref>]   (append one lane_decision EVENTS line)
+//
+//   node .aai/scripts/lane-gate.mjs --existing-commit --base-ref <ref>
+//     [--repo-root <dir>] [--max-files <N>] [--select-suites <path>] [--map <path>]
+//   (CHANGE pr-fast-lane-existing-commit.) Does ONE existing, tested commit
+//   qualify for ceremony level 1? Prints `QUALIFIES level=1` or
+//   `DOES-NOT-QUALIFY reason=<first failing predicate>`, one line per
+//   predicate, and on a qualification the `Ceremony justification:` line the
+//   lean spec carries verbatim. Writes nothing; exit 0 always; any error
+//   answers DOES-NOT-QUALIFY. See the header above computeExistingCommit.
+//
+//   node .aai/scripts/lane-gate.mjs --tree-if-clean [--repo-root <dir>]
+//   Prints HEAD's tree hash when the checkout is clean apart from the
+//   telemetry ledgers, else `null` (the run ledger's `tree` field).
+//
 //   node .aai/scripts/lane-gate.mjs --sweep-check --pr <N> [--repo-root <dir>]
 //     [--spec <spec.md>] [--intake <intake.md>] [--state <STATE.yaml>]
 //     [--base-ref <ref> | --files-from <path|->]
@@ -60,7 +75,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
-import { sweepContradictions, isStaleHeadSafeDelta } from './lib/pr-sweep.mjs';
+import { sweepContradictions, isStaleHeadSafeDelta, STALE_HEAD_SAFE_LEDGERS } from './lib/pr-sweep.mjs';
 
 // ---- --sweep-check --pr <N> (Spec-AC-34, GitHub issue 338 mechanization) --
 // Verifies a `pr_sweep` event (Spec-AC-33, append-event.mjs) exists for the
@@ -93,6 +108,9 @@ const SELF_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = resolve(SELF_DIR, '..', '..');
 
 const FAST_STRATEGIES = new Set(['direct', 'untested', 'loop']);
+// Which mode is running, for runMain's onError (each fails closed in its own
+// output vocabulary).
+let MODE = 'lane';
 const DEFAULT_MAX_FILES = 5;
 
 function parseArgs(argv) {
@@ -100,6 +118,7 @@ function parseArgs(argv) {
     spec: null, intake: null, state: null, baseRef: null, filesFrom: null, repoRoot: null,
     maxFiles: DEFAULT_MAX_FILES, selectSuites: null, mapPath: null,
     auditPath: null, json: false, sweepCheck: false, pr: null,
+    existingCommit: false, treeIfClean: false, record: false, ref: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -116,6 +135,10 @@ function parseArgs(argv) {
     else if (a === '--json') out.json = true;
     else if (a === '--sweep-check') out.sweepCheck = true;
     else if (a === '--pr') out.pr = argv[++i];
+    else if (a === '--existing-commit') out.existingCommit = true;
+    else if (a === '--tree-if-clean') out.treeIfClean = true;
+    else if (a === '--record') out.record = true;
+    else if (a === '--ref') out.ref = argv[++i];
     // Unknown flags ignored on purpose — a CLI slip must never fail the
     // ceremony; it degrades to HEAVY via the normal fail-closed path.
   }
@@ -152,7 +175,32 @@ function readCeremonyLevel(specPath, intakePath) {
   const primary = specPath ?? null;
   const fallback = !primary && intakePath && existsSync(intakePath) ? intakePath : null;
   const source = primary ?? fallback;
-  return { ...readCeremonyFrom(source), source: source === null ? null : (primary ? 'spec' : 'intake') };
+  return { ...readCeremonyFrom(source), source: source === null ? null : (primary ? 'spec' : 'intake'), path: source };
+}
+
+// ---- level source (CHANGE pr-fast-lane-existing-commit, D3) ----
+// Where the level the dispatch acts on came from, for the PR body `## Lane`
+// section and the lane_decision record: `fail-closed-default` (absent or
+// invalid -> level 2, WORKFLOW Ceremony levels), `existing-commit` (a valid
+// level whose document carries the justification --existing-commit prints),
+// or `declared` (any other valid level). A label, never a gate: it changes no
+// verdict, and claiming `existing-commit` by hand buys nothing a declared
+// level does not already buy.
+const EXISTING_COMMIT_JUSTIFICATION = 'Ceremony justification: existing-commit qualification';
+
+function ceremonySource(ceremony) {
+  if (typeof ceremony.value !== 'number') return 'fail-closed-default';
+  let body = '';
+  try {
+    body = readFileSync(ceremony.path, 'utf8').replace(/\r\n?/g, '\n');
+  } catch { /* unreadable after a successful level read: plain declared */ }
+  if (body.split('\n').some((l) => l.startsWith(EXISTING_COMMIT_JUSTIFICATION))) return 'existing-commit';
+  return 'declared';
+}
+
+// The level the dispatch acts on: the declared one when valid, else 2.
+function effectiveLevel(ceremony) {
+  return typeof ceremony.value === 'number' ? ceremony.value : 2;
 }
 
 function readCeremonyFrom(specPath) {
@@ -360,6 +408,9 @@ function computeLaneVerdict(opts) {
   // Predicate lines (AC-007 auditability) — always emitted, fast or heavy.
   const lines = [];
   lines.push(`ceremony_level=${ceremony.value ?? 'absent'}${ceremony.source ? ` source=${ceremony.source}` : ''} ${ceremony.ok ? 'ok' : 'need=0|1'}`);
+  const levelSource = ceremonySource(ceremony);
+  const level = effectiveLevel(ceremony);
+  lines.push(`ceremony_source=${levelSource} level=${level}`);
   lines.push(`strategy=${strategy.value ?? 'absent'} ${strategy.ok ? 'ok' : 'need=direct|untested|loop'}`);
   lines.push(`protected_config=${protectedCfgOk ? 'present ok' : 'MISSING (docs/ai/docs-audit.yaml) fail-closed'}`);
 
@@ -384,7 +435,176 @@ function computeLaneVerdict(opts) {
   else if (!surface.ok) reason = 'diff_surface';
 
   const fast = reason === null;
-  return { ceremony, strategy, protectedCfgOk, suite, surface, lines, reason, fast, lane: fast ? 'fast' : 'heavy' };
+  return { ceremony, levelSource, level, strategy, protectedCfgOk, suite, surface, lines, reason, fast, lane: fast ? 'fast' : 'heavy' };
+}
+
+// ---- --record: the lane decision ledger line (CHANGE pr-fast-lane-existing-commit, D4) ----
+// One `lane_decision` EVENTS line per ride: lane, effective level, its
+// source and the first failing predicate. Written through append-event.mjs
+// (the one EVENTS writer, which validates the record) with cwd = repo root.
+// A record that cannot be written is REPORTED, never an exit code: this gate
+// must not fail the ceremony.
+function recordLaneDecision(opts, v) {
+  if (!opts.ref) return 'NOT-RECORDED reason=missing-ref';
+  const args = [
+    resolve(SELF_DIR, 'append-event.mjs'),
+    '--event', 'lane_decision', '--ref', String(opts.ref),
+    '--lane', v.lane, '--level', String(v.level), '--level-source', v.levelSource,
+    '--first-failing', v.reason ?? 'none',
+  ];
+  try {
+    execFileSync('node', args, { cwd: opts.repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    return 'recorded';
+  } catch (err) {
+    const why = String((err && (err.stderr || err.message)) || err).trim().split('\n')[0].slice(0, 160);
+    return `NOT-RECORDED reason=${why || 'append-event-failed'}`;
+  }
+}
+
+// ---- --existing-commit (CHANGE pr-fast-lane-existing-commit, D1/D2) ----
+// The lean path for a change that was finished outside a ride: exactly one
+// commit ahead of the base, a clean tree, the existing diff-size and
+// diff-class limits, no protected-L3 path, and a passing run of the test
+// framework recorded for THAT commit's tree (docs/ai/tests/test-runs.jsonl
+// `tree`, written by tests/skills/test-framework.sh via --tree-if-clean). A
+// free-text claim never qualifies; a forged ledger line could, which is why
+// the level-1 path still re-runs Validation on the PR head.
+//
+// Clean means: no tracked change, no untracked file, outside the telemetry
+// ledgers a ride appends to (STALE_HEAD_SAFE_LEDGERS — the same closed set
+// --sweep-check trusts not to change reviewed code). The test run itself
+// appends to one of them, so excluding them is what lets the run and the
+// qualification both see the same tree.
+const TEST_RUNS_REL = 'docs/ai/tests/test-runs.jsonl';
+
+function git(args, cwd) {
+  return execFileSync('git', args, {
+    cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
+  }).trim();
+}
+
+// cleanTreeHash(root) -> { tree, dirty }. Throws on a git failure.
+function cleanTreeHash(root) {
+  const out = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'], {
+    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
+  });
+  const dirty = out.split('\0').filter(Boolean).map((e) => e.slice(3))
+    .filter((p) => !STALE_HEAD_SAFE_LEDGERS.has(p));
+  if (dirty.length > 0) return { tree: null, dirty };
+  return { tree: git(['rev-parse', 'HEAD^{tree}'], root), dirty };
+}
+
+// findTestedRun(root, tree) -> the newest passing record for `tree`, or null.
+// A missing ledger is "no record"; an unreadable one THROWS (fail-closed via
+// the caller's internal-error verdict). Unparseable lines are skipped.
+function findTestedRun(root, tree) {
+  const abs = resolve(root, TEST_RUNS_REL);
+  if (!existsSync(abs)) return null;
+  let found = null;
+  for (const line of readFileSync(abs, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    let rec;
+    try { rec = JSON.parse(line); } catch { continue; }
+    // Counts must be JSON integers: null, strings and fractions are not a
+    // passing run (Number(null) would read as 0 failures).
+    if (rec && rec.tree === tree && rec.failed === 0
+      && Number.isInteger(rec.passed) && rec.passed > 0) found = rec;
+  }
+  return found;
+}
+
+// protected_paths_l3 from docs/ai/docs-audit.yaml, or null when the file is
+// unreadable or has no protected_paths_l3 key (an absent list is unknown,
+// not "nothing is protected").
+function readProtectedL3(root) {
+  let text;
+  try {
+    text = readFileSync(resolve(root, 'docs/ai/docs-audit.yaml'), 'utf8');
+  } catch {
+    return null;
+  }
+  const out = [];
+  let inList = false;
+  let sawKey = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^protected_paths_l3:\s*$/.test(line)) { inList = true; sawKey = true; continue; }
+    if (!inList || /^\s*(#.*)?$/.test(line)) continue; // blank and comment lines
+    if (/^\S/.test(line) && !line.startsWith('-')) { inList = false; continue; }
+    // Strict item shape only: an unindented item or a trailing comment is a
+    // list this reader cannot trust, so the whole list is unknown (fail-closed).
+    const m = line.match(/^\s+-\s+(\S+)\s*$/);
+    if (!m) return null;
+    out.push(m[1].replace(/^['"]|['"]$/g, ''));
+  }
+  return sawKey ? out : null;
+}
+
+function computeExistingCommit(opts) {
+  const root = opts.repoRoot;
+  const lines = [];
+  let reason = null;
+  const check = (name, ok, line) => {
+    lines.push(line);
+    if (!ok && reason === null) reason = name;
+  };
+
+  let baseSha = null;
+  if (opts.baseRef) {
+    try { baseSha = git(['rev-parse', '--verify', '--quiet', `${opts.baseRef}^{commit}`], root); } catch { baseSha = null; }
+  }
+  check('base', Boolean(baseSha), `base=${opts.baseRef ?? 'absent'} ${baseSha ? 'ok' : 'unresolved'}`);
+  if (!baseSha) return { qualifies: false, reason, lines };
+
+  const ahead = Number(git(['rev-list', '--count', `${baseSha}..HEAD`], root));
+  check('commits_ahead', ahead === 1, `commits_ahead=${ahead} ${ahead === 1 ? 'ok' : 'need=1'}`);
+
+  const clean = cleanTreeHash(root);
+  check('clean_tree', clean.tree !== null, clean.tree !== null ? 'clean_tree=yes ok' : `clean_tree=no first_dirty=${clean.dirty[0]}`);
+
+  // The changed paths come from git only: a caller's --files-from could hide a
+  // protected or core path from every predicate below.
+  const changed = getChangedFiles({ ...opts, baseRef: baseSha, filesFrom: null });
+  if (changed === null) throw new Error(`git diff ${opts.baseRef}...HEAD failed`);
+  const protectedL3 = readProtectedL3(root);
+  const hit = protectedL3 === null ? null : changed.find((p) => protectedL3.includes(p));
+  check('protected_l3', protectedL3 !== null && !hit,
+    protectedL3 === null ? 'protected_l3=unknown (docs/ai/docs-audit.yaml unreadable or without protected_paths_l3) fail-closed'
+      : `protected_l3=${hit ?? 'none'} ${hit ? 'protected' : 'ok'}`);
+
+  const suite = runSelectSuites(opts, changed);
+  check('full_run', suite.mode !== 'full', `suite_selection=${suite.mode} ${suite.mode === 'full' ? `full_run=${suite.detail}` : 'ok'}`);
+
+  const surface = evaluateDiffSurface(changed, opts.maxFiles, root);
+  const countOk = surface.count >= 1 && surface.count < opts.maxFiles;
+  check('changed_files', countOk, `changed_files=${surface.count} max=${opts.maxFiles} ${countOk ? 'ok' : 'need=1..' + (opts.maxFiles - 1)}`);
+  check('diff_surface', surface.ok, `diff_classes=${surface.classes.join(',') || 'none'} ${surface.ok ? 'ok' : `blocked=${surface.detail}`}`);
+
+  const headTree = git(['rev-parse', 'HEAD^{tree}'], root);
+  const run = findTestedRun(root, headTree);
+  check('tested_tree', run !== null,
+    run !== null ? `tested_tree=${headTree} run=${run.run_id ?? 'unknown'} ok`
+      : `tested_tree=${headTree} no passing run recorded in ${TEST_RUNS_REL}`);
+
+  const justification = `${EXISTING_COMMIT_JUSTIFICATION} (lane-gate.mjs --existing-commit against ${opts.baseRef}): `
+    + `one commit ahead, clean tree, no protected-L3 path, suite selection not FULL_RUN, `
+    + `${surface.count} changed files (max ${opts.maxFiles}), diff classes ${surface.classes.join(',')}, `
+    + `passing test run ${run ? run.run_id : 'none'} on tree ${headTree}.`;
+  return { qualifies: reason === null, reason, lines, justification };
+}
+
+function runExistingCommit(opts) {
+  const r = computeExistingCommit(opts);
+  console.log(r.qualifies ? 'QUALIFIES level=1' : `DOES-NOT-QUALIFY reason=${r.reason}`);
+  for (const l of r.lines) console.log(l);
+  if (r.qualifies) console.log(r.justification);
+  exit(0);
+}
+
+function runTreeIfClean(opts) {
+  let tree = null;
+  try { tree = cleanTreeHash(opts.repoRoot).tree; } catch { tree = null; }
+  console.log(tree ?? 'null');
+  exit(0);
 }
 
 // ---- pr_sweep record lookup (Spec-AC-34) -----------------------------------
@@ -580,8 +800,19 @@ function main() {
     runSweepCheck(opts);
     return;
   }
+  if (opts.existingCommit) {
+    MODE = 'existing-commit';
+    runExistingCommit(opts);
+    return;
+  }
+  if (opts.treeIfClean) {
+    MODE = 'tree-if-clean';
+    runTreeIfClean(opts);
+    return;
+  }
 
   const v = computeLaneVerdict(opts);
+  const recorded = opts.record ? recordLaneDecision(opts, v) : null;
 
   if (opts.json) {
     console.log(JSON.stringify({
@@ -589,17 +820,20 @@ function main() {
       reason: v.reason,
       predicates: {
         ceremony_level: { value: v.ceremony.value, ok: v.ceremony.ok, source: v.ceremony.source ?? null },
+        ceremony_source: { value: v.levelSource, level: v.level },
         strategy: { value: v.strategy.value, ok: v.strategy.ok },
         protected_config: { ok: v.protectedCfgOk },
         suite_selection: { mode: v.suite.mode, detail: v.suite.detail },
         diff_surface: { count: v.surface.count, classes: v.surface.classes, ok: v.surface.ok, detail: v.surface.detail },
       },
+      ...(recorded === null ? {} : { lane_decision: recorded }),
     }, null, 2));
     exit(0);
   }
 
   console.log(v.fast ? 'LANE fast' : `LANE heavy reason=${v.reason}`);
   for (const l of v.lines) console.log(l);
+  if (recorded !== null) console.log(`lane_decision=${recorded}`);
   exit(0);
 }
 
@@ -607,8 +841,15 @@ runMain(() => main(), {
   onError(err) {
     // Any unexpected internal error -> ALLOW/HEAVY, exit 0 (never fail the
     // ceremony, and never manufacture a --sweep-check DENY out of an adapter
-    // error — see the header note above runSweepCheck).
-    console.log('LANE heavy reason=internal-error');
+    // error — see the header note above runSweepCheck). The two
+    // pr-fast-lane-existing-commit modes fail closed in their own vocabulary:
+    // an error never qualifies, and an unknown tree is null.
+    if (MODE === 'tree-if-clean') {
+      console.log('null');
+      process.exitCode = 0;
+      return;
+    }
+    console.log(MODE === 'existing-commit' ? 'DOES-NOT-QUALIFY reason=internal-error' : 'LANE heavy reason=internal-error');
     console.log(`internal_error=${String((err && err.message) || err).slice(0, 160)}`);
     process.exitCode = 0;
   },
