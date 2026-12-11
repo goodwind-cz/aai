@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T19:55:11.862Z",
+  "generatedAt": "2026-12-11T21:58:06.288Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -129,21 +129,6 @@
       "review": null
     },
     {
-      "ref": "azure-pr-description-over-limit",
-      "title": "aai-pr writes PR descriptions longer than Azure Repos accepts (4000 characters), so the description update is rejected",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0153-azure-pr-description-over-limit.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
       "ref": "overview-project-identity-from-folder",
       "title": "generate-overview takes the project name from the checkout folder when the origin URL does not give a usable name",
       "type": "issue",
@@ -176,11 +161,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 11,
-    "delivered": 444,
+    "drafts": 10,
+    "delivered": 445,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 285596102
+    "tokens_total": 286106831
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -247,6 +232,21 @@
       "spec": "docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md",
       "validation": null,
       "review": "docs/ai/reviews/review-pr-docs-audit-blocks-on-base-findings-20261211T185301Z.md"
+    },
+    {
+      "ref": "azure-pr-description-over-limit",
+      "title": "aai-pr writes PR descriptions longer than Azure Repos accepts (4000 characters), so the description update is rejected",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0153-azure-pr-description-over-limit.md",
+      "closed_on": "2026-12-11",
+      "agent_minutes": 388,
+      "token_total": 510729,
+      "spec": "docs/specs/SPEC-0370-spec-azure-pr-description-over-limit.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-azure-pr-description-over-limit-r2-20261211T200515Z.md"
     },
     {
       "ref": "decision-menu-options-parser",
@@ -6936,6 +6936,21 @@
           "spec": "docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md",
           "validation": null,
           "review": "docs/ai/reviews/review-pr-docs-audit-blocks-on-base-findings-20261211T185301Z.md"
+        },
+        {
+          "ref": "azure-pr-description-over-limit",
+          "title": "aai-pr writes PR descriptions longer than Azure Repos accepts (4000 characters), so the description update is rejected",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0153-azure-pr-description-over-limit.md",
+          "closed_on": "2026-12-11",
+          "agent_minutes": 388,
+          "token_total": 510729,
+          "spec": "docs/specs/SPEC-0370-spec-azure-pr-description-over-limit.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-azure-pr-description-over-limit-r2-20261211T200515Z.md"
         },
         {
           "ref": "decision-menu-options-parser",
