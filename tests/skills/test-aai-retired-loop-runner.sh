@@ -196,10 +196,12 @@ test_3406_launchers_thin() {
 }
 
 # stale_lines <newline list of tracked files> <root>: lines that name autonomous-loop outside the allowed set.
+# The list goes in on stdin: the tracked-file list outgrew Linux's 128 KiB cap on one argv string.
 stale_lines() {
-  node -e '
+  printf '%s' "$1" | node -e '
     const fs = require("fs");
-    const [list, root] = process.argv.slice(1);
+    const [root] = process.argv.slice(1);
+    const list = fs.readFileSync(0, "utf8");
     const allowed = new Set([".aai/scripts/autonomous-loop.sh", ".aai/scripts/autonomous-loop.ps1", ".aai/system/PROFILES.yaml"]);
     const keepDocs = new Set(["docs/USER_GUIDE.md", "docs/TECHNOLOGY.md"]);
     const out = [];
@@ -209,7 +211,7 @@ stale_lines() {
       t.split("\n").forEach((l, i) => { if (/autonomous-loop/.test(l) && !/retired/.test(l)) out.push(f + ":" + (i + 1)); });
     }
     process.stdout.write(out.join(" "));
-  ' "$1" "$2"
+  ' "$2"
 }
 
 test_3407_no_stale_instruction() {
