@@ -4,6 +4,7 @@
 # Batch B: TEST-066 (adapter shapes), TEST-067 (generic skips), TEST-069 (az Windows spawn),
 #          TEST-075 (no direct platform calls).
 # Batch D: TEST-071 (Azure merge executor), TEST-076 (canon and governance).
+# spec-azure-pr-description-over-limit: TEST-6740..TEST-6748 (PR description limits).
 # Every fixture lives under ONE private absolute scratch root; gh and az are
 # deny-by-default stubs that log every call; PATH holds only stubs plus node and git.
 # Usage: test-aai-platform-adapter.sh [test_xxx | TEST-xxx]
@@ -833,6 +834,27 @@ test_076_canon_and_governance() {
   echo "PASS: TEST-076 canon and governance (Spec-AC-14)"
 }
 
+# --- spec-azure-pr-description-over-limit (ISSUE-0153): TEST-6740..TEST-6748 -------
+# Each wrapper runs one case of tests/skills/lib/pr-description-limit.test.mjs; every host
+# there is an injected runner double or a PATH holding only a gh stub, node and git.
+PR_LIMIT_TESTS="$ROOT/tests/skills/lib/pr-description-limit.test.mjs"
+run_pr_limit() {
+  local id="$1" out rc=0
+  out="$("$NODE_BIN" --test --test-reporter=tap --test-name-pattern "^$id " "$PR_LIMIT_TESTS" 2>&1)" || rc=$?
+  [[ "$rc" -eq 0 ]] || fail "$id" "exit $rc: $out"
+  case "$out" in *"# pass 1"*|*"# skipped 1"*) ;; *) fail "$id" "want exactly one case run: $out" ;; esac
+  echo "PASS: $id"
+}
+test_6740_limits_table() { run_pr_limit TEST-6740; }
+test_6741_under_limit_unchanged() { run_pr_limit TEST-6741; }
+test_6742_azure_fit_keeps_sections() { run_pr_limit TEST-6742; }
+test_6743_azure_overflow_thread() { run_pr_limit TEST-6743; }
+test_6744_github_overflow_comment() { run_pr_limit TEST-6744; }
+test_6745_refuse_before_host() { run_pr_limit TEST-6745; }
+test_6746_edit_fits() { run_pr_limit TEST-6746; }
+test_6747_cli_route() { run_pr_limit TEST-6747; }
+test_6748_docs_and_changelog() { run_pr_limit TEST-6748; }
+
 if [[ $# -gt 1 ]]; then echo 'Usage: test-aai-platform-adapter.sh [test_xxx | TEST-xxx]' >&2; exit 2; fi
 case "${1:-}" in
   TEST-062) set -- test_062_record_matrix ;;
@@ -844,6 +866,15 @@ case "${1:-}" in
   TEST-075) set -- test_075_no_direct_platform_calls ;;
   TEST-071) set -- test_071_azure_merge_head_match ;;
   TEST-076) set -- test_076_canon_and_governance ;;
+  TEST-6740) set -- test_6740_limits_table ;;
+  TEST-6741) set -- test_6741_under_limit_unchanged ;;
+  TEST-6742) set -- test_6742_azure_fit_keeps_sections ;;
+  TEST-6743) set -- test_6743_azure_overflow_thread ;;
+  TEST-6744) set -- test_6744_github_overflow_comment ;;
+  TEST-6745) set -- test_6745_refuse_before_host ;;
+  TEST-6746) set -- test_6746_edit_fits ;;
+  TEST-6747) set -- test_6747_cli_route ;;
+  TEST-6748) set -- test_6748_docs_and_changelog ;;
 esac
 if [[ $# -gt 0 ]]; then
   declare -F "$1" >/dev/null || { echo "Unknown selector: $1" >&2; exit 2; }
@@ -859,4 +890,13 @@ test_069_az_windows_spawn_spec
 test_075_no_direct_platform_calls
 test_071_azure_merge_head_match
 test_076_canon_and_governance
+test_6740_limits_table
+test_6741_under_limit_unchanged
+test_6742_azure_fit_keeps_sections
+test_6743_azure_overflow_thread
+test_6744_github_overflow_comment
+test_6745_refuse_before_host
+test_6746_edit_fits
+test_6747_cli_route
+test_6748_docs_and_changelog
 echo "All platform adapter tests passed"

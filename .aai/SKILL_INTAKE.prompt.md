@@ -78,6 +78,8 @@ Skip by default. Only on explicit request, apply the METRICS and
 IMPLEMENTATION MODE CHOICE blocks from .aai/INTAKE_COMMON.md in ONE menu
 for the requested, unanswered fields. Record an explicit choice via `state.mjs set-strategy --source intake --ref <this intake's ref_id>`;
 otherwise do nothing (Planning decides).
+Under `autonomy: high` (`node .aai/scripts/autonomy.mjs status`) show no menu
+even on request: run `node .aai/scripts/autonomy.mjs decide --stop intake_optional --ref <ref_id>`.
 
 STEP 3 — CONFIRM ARTIFACT
 After the intake artifact is saved, output:

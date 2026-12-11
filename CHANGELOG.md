@@ -30,6 +30,27 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: an autonomy setting under which routine stops take the recommended option and log it
+
+`docs/ai/project-config.yaml` takes two new keys. `autonomy: high` lets three
+routine stops take the option they already mark as recommended instead of
+waiting for the owner: the review round cap (the ride is split), the worktree
+decision of a ceremony level 3 ride (unless the recommendation is
+`required`), and the optional closing questions of an intake. `round_budget:`
+(1 to 10, default 2) sets the base of the review round cap; `round_extension`
+events still add to it. The merge, the release, the level 3 checkpoint before
+merge and the level 3 review waiver stay with the owner at every setting.
+
+- New `.aai/scripts/autonomy.mjs` (`status`, `decide`, `list`): the one writer
+  of auto-picked decisions. Each pick appends one `autonomy_decision` line to
+  `docs/ai/decisions.jsonl` and prints one `AUTO-PICKED` line; a stop outside
+  the closed set exits 2.
+- Dispatch at the round cap under `autonomy: high` adds the reason
+  `autonomy_high_split` and returns the `autonomy.mjs decide` command instead
+  of `set-human-input`; a second arrival at the same cap stops for the owner.
+- `ride-status.mjs` prints an `auto-picked:` line when the ride has picks.
+- An invalid value falls back to the defaults with one NOTE naming the key.
+
 ## [unreleased] — feat: a lean pull-request path for one existing, tested commit, and a stated lane for every ride
 
 `/aai-pr` on a checkout with no STATE now asks `lane-gate.mjs --existing-commit`
@@ -70,6 +91,19 @@ already on the base branch in documents the pull request never touched
 - `docs-audit.mjs --changed-from <ref>` does the split. Without the flag its
   output is unchanged. CI's repository-wide audit is unchanged.
 - Nothing to do in your project: run `/aai-update`.
+
+## [unreleased] — fix: PR descriptions are fitted to the host limit (Azure 4000 characters) and moved sections go to one PR thread
+
+A PR description that Azure Repos would reject (over 4000 characters) is no
+longer sent as is and shortened by hand. Every PR create and description edit
+through the platform adapter is fitted to the host limit first (Azure 4000,
+GitHub 65536 characters): the Summary, Review status, Lane, Links and the
+attribution footer stay, and the Test evidence, Spec-AC / TEST evidence and
+Scope sections move, whole and in that order, to one PR thread (Azure) or
+comment (GitHub) that the description names. A body that cannot fit is
+refused before any host call. `/aai-pr` on Azure now creates and edits the PR
+with `node .aai/scripts/platform.mjs pr-create` and `pr-edit`
+(GitHub issue #674).
 
 ## [v2026.12.11] — docs: Cursor is now Grok Build
 
