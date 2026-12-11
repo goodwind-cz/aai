@@ -5472,3 +5472,8 @@
 {"v":1,"ts":"2026-12-10T16:55:20Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"cursor-is-grok-build","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-11T16:49:19Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":915,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-11T16:59:22Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-azure-pr-description-over-limit","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-11T17:08:59Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"azure-pr-description-over-limit","payload":{"role":"validation","head":"9f2c9acb763f81114e56803ef8b8c37ed43c8d6e","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-11T17:15:31Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":916,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-11T18:10:43Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":916,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-11T18:11:30Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":916,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-11T18:12:33Z","actor":"ales_holubec.net","event":"full_sweep","ref":"azure-pr-description-over-limit","payload":{"head":"9f2c9acb763f81114e56803ef8b8c37ed43c8d6e","rc":124,"run_id":"test-20261211-171020"}}

@@ -208,6 +208,11 @@ test('TEST-6742 a 4500-character Azure body is sent within 4000 with the kept se
   // 2100 emoji are 4200 UTF-16 code units but 2100 code points: counting code points would leave the body unfitted.
   const emoji = templateBody(4300, { ch: '😀' });
   assert.ok([...emoji].length < 4000 && emoji.length > 4000, 'the fixture straddles the two counts');
+  // A `## ` line inside a fenced block of a movable section is text: the section still moves whole.
+  const fenced = templateBody(4500).replace('## Test evidence\n', '## Test evidence\n```text\n## not a heading\n```\n');
+  const fencedFit = A.fitPrBody(fenced, 'azure');
+  assert.equal(fencedFit.refused, undefined, 'a fenced heading made the section unmovable');
+  assert.ok(!fencedFit.body.includes('## not a heading') && fencedFit.overflow.includes('## not a heading'));
   const fit = A.fitPrBody(emoji, 'azure');
   assert.ok(fit.moved.includes('Test evidence'), 'the emoji body was not fitted');
   assert.ok(fit.body.length <= 4000);
@@ -321,7 +326,7 @@ test('TEST-6747 platform.mjs pr-create and pr-edit route /aai-pr through the ada
     '  "repo view") echo \'{"nameWithOwner":"acme/foo"}\' ;;',
     `  "pr create") echo "${GH_PR}" ;;`,
     `  "pr comment") echo "${GH_COMMENT}" ;;`,
-    `  "pr edit") echo "${GH_PR}" ;;`,
+    `  "pr edit") [ -n "$GH_EDIT_FAIL" ] && exit 1; echo "${GH_PR}" ;;`,
     '  *) echo "STUB-DENY gh $*" >&2; exit 1 ;;',
     'esac',
     '',
@@ -336,6 +341,14 @@ test('TEST-6747 platform.mjs pr-create and pr-edit route /aai-pr through the ada
   assert.match(created.stdout, new RegExp(`^PR ${GH_PR}$`, 'm'));
   assert.match(created.stdout, new RegExp(`^OVERFLOW posted ${GH_COMMENT.replace(/[.#]/g, '\\$&')}$`, 'm'));
   assert.deepEqual(lines().map((l) => l.split(' ').slice(0, 2).join(' ')), ['repo view', 'pr create', 'pr comment', 'pr edit']);
+
+  // The overflow posts but the final description edit fails: the stale pending pointer is not reported as done.
+  fs.rmSync(log, { force: true });
+  env.GH_EDIT_FAIL = '1';
+  const stale = cli('pr-create', '--title', 'fix: t', '--base', 'main', '--head', 'fix/x', '--body-file', writeBody(templateBody(70000)));
+  delete env.GH_EDIT_FAIL;
+  assert.equal(stale.status, 1, stale.stdout + stale.stderr);
+  assert.match(stale.stderr, /description_not_updated/);
 
   fs.rmSync(log, { force: true });
   const edited = cli('pr-edit', '--pr', '7', '--body-file', writeBody('Small body\n'));

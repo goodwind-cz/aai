@@ -21,7 +21,8 @@
 //   node .aai/scripts/platform.mjs pr-create --title <t> --base <b> --head <h> --body-file <f> [--repo-root <dir>]
 //   node .aai/scripts/platform.mjs pr-edit --pr <n> --body-file <f> [--repo-root <dir>]
 // They print `PR <url>` or `EDITED <n>`, then `OVERFLOW posted <location>` or
-// `OVERFLOW not_posted <reason>` when sections moved; exit 1 = the host write failed.
+// `OVERFLOW not_posted <reason>` when sections moved; exit 1 = a host write failed
+// (including the final description edit after the overflow was posted).
 //
 // Exit codes: 0 recorded / unchanged / would-record / MERGED / written, 1 PR write
 // failed, 2 usage, 3 refused (no merge or write happened), 4 completion_pending,
@@ -258,6 +259,10 @@ function runPrWrite(sub, args) {
   console.log(sub === 'pr-create' ? `PR ${String(result.stdout).trim().split('\n').pop().trim()}` : `EDITED ${n}`);
   if (result.overflow) {
     console.log(result.overflow.posted ? `OVERFLOW posted ${result.overflow.location}` : `OVERFLOW not_posted ${result.overflow.reason}`);
+    if (result.overflow.described === false) {
+      console.error('platform: description_not_updated the PR description still says the text is being posted; re-run pr-edit with the same body');
+      exit(1);
+    }
   }
   exit(0);
 }

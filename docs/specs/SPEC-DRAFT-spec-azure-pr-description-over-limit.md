@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 5f81666c2da203902655bc3b86cca7300b6b774732317de307ddb2b2f74785f7
+frozen_sha256: 2afdbb5782d36aab2a2c9b5270878a75129aafe00e0a5d1348d5597327c9f50d
 ceremony_level: 2
 links:
   requirement: azure-pr-description-over-limit
@@ -40,7 +40,7 @@ SPEC-FROZEN: true
 - Inline review scope: `origin/main...fix/azure-pr-description-limit`. In scope:
   - `.aai/scripts/lib/platform-adapter.mjs`, `.aai/scripts/platform.mjs`
   - `.aai/SKILL_PR.prompt.md` (step 5 Azure create and body-edit route)
-  - `tests/skills/lib/pr-description-limit.test.mjs` (new), `tests/skills/test-aai-platform-adapter.sh`, `tests/skills/suite-map.yaml`
+  - `tests/skills/lib/pr-description-limit.test.mjs` (new), `tests/skills/test-aai-platform-adapter.sh`, `tests/skills/suite-map.yaml`, `tests/skills/test-aai-attribution.sh` (amended)
   - `tests/skills/lib/prompt-diet-ledger.sh`, `tests/skills/test-aai-prompt-diet.sh`, `tests/skills/test-aai-pr-preflight.sh` (ledger true-up for the SKILL_PR bytes; amended, see Amendments)
   - `docs/product/platform-portable-pr.md`, `CHANGELOG.md`
   - the intake (frontmatter `capability:`) and this spec
@@ -60,7 +60,7 @@ Azure DevOps is a .NET service; its description check counts `String.Length`, wh
 
 ### D3: what is kept and what moves
 
-A body is split at lines that start with `## `. The attribution footer is the trailing part that starts at the last line beginning with `Powered by ` (`LINE_PREFIX` of `.aai/scripts/lib/attribution.mjs`); it is always kept.
+A body is split at lines that start with `## `, outside fenced code blocks (amended after validation round 1). The attribution footer is the trailing part that starts at the last line beginning with `Powered by ` (`LINE_PREFIX` of `.aai/scripts/lib/attribution.mjs`); it is always kept.
 
 - Movable sections, moved whole in this order until the body fits: `## Test evidence`, `## Spec-AC / TEST evidence`, `## Scope` (intake D2: section boundaries).
 - Everything else is kept: the text before the first heading, `## Summary`, `## Review status`, `## Lane` (reviewers read it), `## Contract amendments`, `## Links`, any section the template does not name, any `no-notes:` line (the release-notes gate reads it), and the footer.
@@ -87,7 +87,7 @@ node .aai/scripts/platform.mjs pr-create --title <t> --base <b> --head <h> --bod
 node .aai/scripts/platform.mjs pr-edit --pr <n> --body-file <f> [--repo-root <dir>]
 ```
 
-They resolve the platform as `merge` does (a mismatch or a generic platform refuses, exit 3), fit the body first (a refusal exits 3 before any host call), bind the repository with the adapter's `repoView`, write, and print `PR <url>` (create) or `EDITED <n>` (edit), then `OVERFLOW posted <location>` or `OVERFLOW not_posted <reason>` when sections moved. Exit 1: the host write failed. `SKILL_PR.prompt.md` step 5 names them for Azure create and for every later description edit; GitHub keeps `gh pr create` (its limit is 65536).
+They resolve the platform as `merge` does (a mismatch or a generic platform refuses, exit 3), fit the body first (a refusal exits 3 before any host call), bind the repository with the adapter's `repoView`, write, and print `PR <url>` (create) or `EDITED <n>` (edit), then `OVERFLOW posted <location>` or `OVERFLOW not_posted <reason>` when sections moved. Exit 1: the host write failed, or the overflow was posted but the final description edit failed (`platform: description_not_updated`; amended). `SKILL_PR.prompt.md` step 5 names them for Azure create and for every later description edit; GitHub keeps `gh pr create` (its limit is 65536).
 
 ## Scope
 
@@ -106,6 +106,8 @@ Out of scope:
 ## Amendments
 
 - 2026-12-11, additive with disclosure: `tests/skills/test-aai-pr-preflight.sh` joins the scope. Its TEST-008 pins the SKILL_PR byte growth since its own baseline as a sum of named later credits, and TEST-076 (Spec-AC-09) runs it; the SKILL_PR edit of this scope (+233 B) is added to that sum. No AC, decision or test row changes.
+- 2026-12-11, additive with disclosure (validation round 1, B1 and NB1): `tests/skills/test-aai-attribution.sh` joins the scope; its TEST-6625 call-site inventory excludes `platform.mjs`, whose `pr-create` and `pr-edit` send the caller's body file as is (the caller ends it with `attribution.mjs footer`). D6 gains one exit rule: when the overflow was posted but the final description edit failed, `pr-create` exits 1 with `platform: description_not_updated`; TEST-6747 asserts it. `tests/skills/test-aai-prompt-diet.sh` TEST-2936 and TEST-3837 credit the same +233 B (B2).
+- 2026-12-11, additive with disclosure (validation round 1, NB2): a `## ` line inside a fenced code block is not a section boundary (D3), so a movable section with such a block still moves whole; TEST-6742 asserts it.
 
 ## Acceptance Criteria Mapping
 

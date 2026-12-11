@@ -137,9 +137,13 @@ function splitBody(body) {
   let footerAt = -1;
   lines.forEach((line, i) => { if (line.startsWith(ATTRIBUTION_PREFIX)) footerAt = i; });
   const chunks = [];
+  let fence = null; // a `## ` line inside a fenced code block is text, not a heading
   lines.forEach((line, i) => {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    const inFence = fence !== null;
+    if (marker && (fence === null || (marker[0] === fence[0] && marker.length >= fence.length))) fence = fence === null ? marker : null;
     if (i === footerAt) chunks.push({ heading: null, footer: true, text: line });
-    else if (line.startsWith('## ') && (footerAt < 0 || i < footerAt)) chunks.push({ heading: line.slice(3).trim(), text: line });
+    else if (!inFence && line.startsWith('## ') && (footerAt < 0 || i < footerAt)) chunks.push({ heading: line.slice(3).trim(), text: line });
     else if (chunks.length) chunks.at(-1).text += line;
     else chunks.push({ heading: null, text: line });
   });
