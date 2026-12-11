@@ -25,7 +25,6 @@ import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-eng
 import { parseFrontmatter } from './lib/docs-model.mjs';
 import { resolvePlatform, createAdapter } from './lib/platform-adapter.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
-import { readLedger as readAutonomyLedger } from './autonomy.mjs';
 import { loadOrDegrade, isStale } from './lib/runtime-file.mjs';
 
 function usage(msg) {
@@ -166,13 +165,26 @@ function gather(o) {
           user_decision: readScalar(lines, 'worktree', 'user_decision'), ref_binding: 'none',
         },
         // spec-autonomy-setting-auto-picks-recommended D5: the focus ref's auto-picked decisions.
-        auto_picked: focusRef
-          ? readAutonomyLedger(path.join(root, 'docs/ai/decisions.jsonl'))
-            .filter((r) => r.ref_id === focusRef).map((r) => ({ stop: r.stop, picked: r.picked, ts: r.ts }))
-          : [],
+        auto_picked: focusRef ? autoPicked(root, focusRef) : [],
       },
     },
   };
+}
+
+// spec-autonomy-setting-auto-picks-recommended D5 — the autonomy_decision lines autonomy.mjs wrote
+// for the ref. Read here, not imported, so ride-status keeps its import closure.
+function autoPicked(root, ref) {
+  let raw;
+  try { raw = fs.readFileSync(path.join(root, 'docs/ai/decisions.jsonl'), 'utf8'); } catch { return []; }
+  const out = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.includes('autonomy_decision')) continue;
+    try {
+      const r = JSON.parse(line);
+      if (r && r.type === 'autonomy_decision' && r.ref_id === ref) out.push({ stop: r.stop, picked: r.picked, ts: r.ts });
+    } catch { /* not a record */ }
+  }
+  return out;
 }
 
 // D4: closed, first match.

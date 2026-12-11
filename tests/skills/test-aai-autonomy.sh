@@ -376,20 +376,20 @@ test_7307_ride_status_lists_auto_picks() {
   new_tmp
   local d="$TMP_ROOT/r" out n rc
   mk_dispatch_root "$d" fail not_run validation
-  rc=0; out="$(cd "$d" && node "$RIDE_STATUS" 2>/dev/null)" || rc=$?
+  rc=0; out="$(node "$RIDE_STATUS" --root "$d" --state "$d/docs/ai/STATE.yaml" 2>/dev/null)" || rc=$?
   n="$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
   [[ "$n" == 6 ]] || log_fail "TEST-7307: without a decision the status must keep six lines, got $n: $out"
   [[ "$out" != *'auto-picked:'* ]] || log_fail "TEST-7307: no decision must print no auto-picked line"
   config "$d" 'autonomy: high'
   (cd "$d" && node "$AUTONOMY" decide --stop review_round_cap --ref CHANGE-0001 --round 2/2 >/dev/null 2>&1) || log_fail "TEST-7307: decide failed"
   (cd "$d" && node "$AUTONOMY" decide --stop review_round_cap --ref OTHER --round 2/2 >/dev/null 2>&1) || log_fail "TEST-7307: decide for OTHER failed"
-  out="$(cd "$d" && node "$RIDE_STATUS" 2>/dev/null)" || true
+  out="$(node "$RIDE_STATUS" --root "$d" --state "$d/docs/ai/STATE.yaml" 2>/dev/null)" || true
   [[ "$(printf '%s\n' "$out" | /usr/bin/grep -c '^auto-picked: review_round_cap -> (1) split the ride')" == 1 ]] || log_fail "TEST-7307: status must list the focus ref's auto-pick: $out"
   [[ "$out" != *'OTHER'* ]] || log_fail "TEST-7307: another ref's decision must not be listed"
-  out="$(cd "$d" && node "$RIDE_STATUS" --json 2>/dev/null)" || true
+  out="$(node "$RIDE_STATUS" --json --root "$d" --state "$d/docs/ai/STATE.yaml" 2>/dev/null)" || true
   node -e 'const o=JSON.parse(process.argv[1]);const a=o.decisions.auto_picked;process.exit(Array.isArray(a)&&a.length===1&&a[0].stop==="review_round_cap"&&a[0].picked.startsWith("(1)")?0:1)' "$out" \
     || log_fail "TEST-7307: --json must carry decisions.auto_picked: $out"
-  out="$(cd "$d" && node "$AUTONOMY" list --ref CHANGE-0001)"
+  out="$(node "$AUTONOMY" list --ref CHANGE-0001 --root "$d")"
   [[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" == 1 && "$out" == *'review_round_cap'* ]] || log_fail "TEST-7307: list must print one line for the ref: $out"
   log_pass "TEST-7307: ride-status and autonomy.mjs list show the focus ref's auto-picked decisions"
 }

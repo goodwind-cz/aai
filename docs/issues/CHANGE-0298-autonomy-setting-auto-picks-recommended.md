@@ -2,7 +2,7 @@
 id: autonomy-setting-auto-picks-recommended
 type: change
 number: 298
-status: draft
+status: implementing
 user_visible: true
 capability: autonomy-setting
 links:

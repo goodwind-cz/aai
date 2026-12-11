@@ -6,10 +6,11 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (4)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
+| CHANGE-0298 | issues | implementing | — | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
 | spec-autonomy-setting-auto-picks-recommended | specs | implementing | 9 done | docs/specs/SPEC-DRAFT-spec-autonomy-setting-auto-picks-recommended.md |
@@ -899,14 +900,13 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (11)
+## Drafts (10)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
-| CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
 | CHANGE-0299 | issues | docs/issues/CHANGE-0299-shim-hard-rules-survive-compaction.md |
 | CHANGE-0300 | issues | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
 | CHANGE-0301 | issues | docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md |

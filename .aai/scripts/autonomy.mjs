@@ -170,8 +170,6 @@ function main(argv) {
   return runList(flags, ledger);
 }
 
-export { STOPS, readLedger };
-
 const realOrResolve = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
