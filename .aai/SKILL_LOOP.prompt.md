@@ -346,6 +346,8 @@ For each tick (1..max_ticks):
      - Expected result: docs/ai/STATE.yaml updated and a DISPATCH block produced.
 
   4. RUN DISPATCHED ROLE based on step 3:
+     - No role, reason `autonomy_high_split` (its `autonomy.mjs decide` ran and printed
+       AUTO-PICKED): apply .aai/SKILL_HITL.prompt.md ROUND-CAP SPLIT here, then step 6; no HITL block.
      - Capture role_started_utc immediately before invocation from system clock.
      - System prompt / instructions: contents of the dispatched ai/<ROLE>.prompt.md
      - Context: dispatch block (scope, inputs, stop condition), current STATE.yaml

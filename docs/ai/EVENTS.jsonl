@@ -5506,3 +5506,4 @@
 {"v":1,"ts":"2026-12-11T19:34:17Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-fast-lane-existing-commit","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-11T19:34:17Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-pr-fast-lane-existing-commit","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-11T19:35:45Z","actor":"ales_holubec.net","event":"lane_decision","ref":"pr-fast-lane-existing-commit","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-11T20:23:11Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-autonomy-setting-auto-picks-recommended","payload":{"from":"draft","to":"implementing"}}

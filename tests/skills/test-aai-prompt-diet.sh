@@ -1157,7 +1157,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 82182 -> 82624: aai-attribution-footer (+442 B: SKILL_PR +302, SKILL_ISSUES +95, SKILL_SHIP +45; measured against 2814cad3; credited 1:1).
   # Then 82624 -> 82844: pr-docs-audit-blocks-on-base-findings (+220 B SKILL_PR NOTHING-LEFT-BEHIND GATE outside-diff sentence; measured against f32ab4cd; credited 1:1).
   # Then 82844 -> 83597: pr-fast-lane-existing-commit (+753 B SKILL_PR existing-commit qualification, --record, ## Lane level source and the step-5 LANE timing wording; measured against f32ab4cd; credited 1:1).
-  local want_growth=83597
+  # Then 83597 -> 84894: autonomy-setting-auto-picks-recommended (+1297 B: SKILL_SHIP +226, SKILL_INTAKE +178, SKILL_LOOP +191, SKILL_HITL +702; measured against 93d428f4; credited 1:1).
+  local want_growth=84894
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1205,6 +1206,7 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 139 ))   # nested-ride-stalls-on-background-child adds 139 B to SKILL_SHIP exception (e) under its own entry
     rh_now=$(( rh_now - 79 ))   # decision-menu-options-parser adds 79 B to SKILL_SHIP (HITL-7 and END-OF-TURN parks pass --option) under its own entry
     rh_now=$(( rh_now - 45 ))   # aai-attribution-footer adds 45 B to SKILL_SHIP step 6 (attribution line last) under its own entry
+    rh_now=$(( rh_now - 226 ))   # autonomy-setting-auto-picks-recommended adds 226 B to SKILL_SHIP default 2 under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0

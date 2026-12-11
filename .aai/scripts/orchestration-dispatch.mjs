@@ -65,7 +65,7 @@ import { computeEffectivePromptHash, componentHashes, shortHash } from './lib/pr
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { detectHarness, HARNESS_VALUES } from './lib/harness.mjs';
 import { isMetricsFlushRecord, isRecoveryRecord } from './lib/metrics-flush-record.mjs';
-import { roundsUsed, roundCap, standingAExtensions, roundMenu } from './round-budget.mjs';
+import { roundsUsed, roundCap, standingAExtensions, roundMenu, configuredBase, ROUND_CAP_BASE } from './round-budget.mjs';
 import { loadProjectConfig, overrideFor, projectConfigNotes, describeOverride, isPricedModel, loadCostPricing, overrideVendor, PROJECT_CONFIG_REL } from './lib/project-config.mjs';
 import { recheckMode, planCheckStamps, tokenOfRole, RECHECK_ROLES, RECHECK_PROMPT } from './lib/recheck.mjs';
 
@@ -277,9 +277,32 @@ function roundCapState(snapshot) {
   return { reached: !!rb && rb.used >= rb.cap, rb };
 }
 
+// spec-autonomy-setting-auto-picks-recommended D3 — has autonomy.mjs already logged the split of
+// this ref at this round? One cap yields at most one auto-split.
+function autoSplitLogged(root, ref, round) {
+  let raw;
+  try { raw = fs.readFileSync(path.resolve(root, 'docs/ai/decisions.jsonl'), 'utf8'); } catch { return false; }
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.includes('autonomy_decision')) continue;
+    try {
+      const r = JSON.parse(line);
+      if (r.type === 'autonomy_decision' && r.stop === 'review_round_cap' && r.ref_id === ref && r.round === round) return true;
+    } catch { /* not a record */ }
+  }
+  return false;
+}
+
 function roundCapStop(rule, snapshot, rb) {
   const ref = snapshot.focus.ref_id;
-  const out = noAction(rule, snapshot, rb.standing_a ? ['review_round_cap'] : ['review_round_cap', 'standing_a_available']);
+  const base = rb.standing_a ? ['review_round_cap'] : ['review_round_cap', 'standing_a_available'];
+  if (rb.autonomy === 'high' && !rb.auto_split_logged) {
+    const auto = noAction(rule, snapshot, [...base, 'autonomy_high_split']);
+    auto.state_update_commands = [
+      `node .aai/scripts/autonomy.mjs decide --stop review_round_cap --ref ${ref} --round ${rb.used}/${rb.cap}`,
+    ];
+    return auto;
+  }
+  const out = noAction(rule, snapshot, base);
   const reason = `review-round-cap: ${rb.used}/${rb.cap} rounds used for ${ref}`;
   out.state_update_commands = [
     `node .aai/scripts/state.mjs set-human-input --required true --reason "${reason}" --question "${roundMenu(ref)}"`,
@@ -1175,12 +1198,19 @@ export function buildSnapshot(statePath, root) {
   };
   // factory-round-cap D-CAP — the round counter is NON-ENUMERABLE on the snapshot: decide() reads
   // it, but state_summary (the snapshot, JSON-stringified) stays byte-identical below the cap.
-  Object.defineProperty(snapshot, 'round_budget', {
-    enumerable: false,
-    value: focusRef
-      ? { used: roundsUsed(roundEvents, focusRef), cap: roundCap(roundEvents, focusRef), standing_a: standingAExtensions(roundEvents, focusRef) > 0 }
-      : null,
-  });
+  // spec-autonomy-setting-auto-picks-recommended D2/D3 — the base and the autonomy setting come from
+  // the project config, read only when the ref has round lines (no line: no cap can be reached).
+  let roundBudget = null;
+  if (focusRef) {
+    const cfg = roundEvents.length > 0 ? configuredBase(root) : { base: ROUND_CAP_BASE, autonomy: 'standard' };
+    const used = roundsUsed(roundEvents, focusRef);
+    const cap = roundCap(roundEvents, focusRef, cfg.base);
+    roundBudget = {
+      used, cap, standing_a: standingAExtensions(roundEvents, focusRef) > 0, autonomy: cfg.autonomy,
+      auto_split_logged: cfg.autonomy === 'high' && used >= cap && autoSplitLogged(root, focusRef, `${used}/${cap}`),
+    };
+  }
+  Object.defineProperty(snapshot, 'round_budget', { enumerable: false, value: roundBudget });
   return { snapshot, problems: [], validationRunAtUtc };
 }
 

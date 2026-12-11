@@ -3,6 +3,8 @@ id: autonomy-setting-auto-picks-recommended
 type: change
 number: 298
 status: draft
+user_visible: true
+capability: autonomy-setting
 links:
   issue: https://github.com/goodwind-cz/aai/issues/673
   pr: []

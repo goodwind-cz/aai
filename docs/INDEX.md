@@ -6,18 +6,19 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-autonomy-setting-auto-picks-recommended | specs | implementing | 9 done | docs/specs/SPEC-DRAFT-spec-autonomy-setting-auto-picks-recommended.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (60)
+## Product (61)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -29,6 +30,7 @@ _None._
 | aai-update | aai-update | 7 | docs/product/aai-update.md |
 | async-hitl-platform-comments | async-hitl-platform-comments | 1 | docs/product/async-hitl-platform-comments.md |
 | auto-update-config | auto-update-config | 1 | docs/product/auto-update-config.md |
+| autonomy-setting | autonomy-setting | 1 | docs/product/autonomy-setting.md |
 | azure-rejects-doc-number-reservation-push | azure-rejects-doc-number-reservation-push | 1 | docs/product/azure-rejects-doc-number-reservation-push.md |
 | bootstrap-on-node | bootstrap-on-node | 1 | docs/product/bootstrap-on-node.md |
 | ci-test-impact-selection | ci-test-impact-selection | 4 | docs/product/ci-test-impact-selection.md |
@@ -937,7 +939,7 @@ _None._
 
 _None._
 
-## Broken references (679)
+## Broken references (681)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1045,6 +1047,8 @@ _None._
 | tests/skills/live-project-control.test.mjs | docs/specs/SPEC-DRAFT-spec-control.md | NOT FOUND |
 | tests/skills/test-aai-attribution.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
 | tests/skills/test-aai-attribution.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
+| tests/skills/test-aai-autonomy.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
+| tests/skills/test-aai-autonomy.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
 | tests/skills/test-aai-branch-guard.sh | docs/issues/CHANGE-0001-t454.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-687.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-sub/687.md | NOT FOUND |

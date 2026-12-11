@@ -25,6 +25,7 @@ import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-eng
 import { parseFrontmatter } from './lib/docs-model.mjs';
 import { resolvePlatform, createAdapter } from './lib/platform-adapter.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { readLedger as readAutonomyLedger } from './autonomy.mjs';
 import { loadOrDegrade, isStale } from './lib/runtime-file.mjs';
 
 function usage(msg) {
@@ -164,6 +165,11 @@ function gather(o) {
           recommendation: readScalar(lines, 'worktree', 'recommendation'),
           user_decision: readScalar(lines, 'worktree', 'user_decision'), ref_binding: 'none',
         },
+        // spec-autonomy-setting-auto-picks-recommended D5: the focus ref's auto-picked decisions.
+        auto_picked: focusRef
+          ? readAutonomyLedger(path.join(root, 'docs/ai/decisions.jsonl'))
+            .filter((r) => r.ref_id === focusRef).map((r) => ({ stop: r.stop, picked: r.picked, ts: r.ts }))
+          : [],
       },
     },
   };
@@ -215,14 +221,18 @@ function renderStatus(v) {
   const n = v.next_decision;
   const s = v.decisions.strategy;
   const w = v.decisions.worktree;
-  return [
+  const lines = [
     v.ref_id ? `ride: ${v.ref_id} (${orNone(v.focus_type)}) spec=${orNone(v.spec_path)} ceremony=${orNone(v.ceremony_level)}` : 'ride: none (no current focus)',
     `current action: phase=${orNone(a.phase)} status=${orNone(a.status)}; dispatcher: ${a.verdict} rule ${orNone(a.rule)} -> ${orNone(a.role)}${reasons}`,
     `evidence: ${valPart}; ${revPart}; tdd=${e.tdd.status} mutation_records=${e.tdd.mutation_records}; pr=${e.pr.length > 0 ? e.pr.join(',') : 'none'}`,
     `blocker: ${b.kind}${b.detail ? `: ${b.detail}` : ''}`,
     `next decision: ${n.actor}: ${n.command} - ${n.why}`,
     `decisions: strategy=${orNone(s.selected)} ref=${orNone(s.ref_id)} reused=${s.reused}; worktree=${orNone(w.recommendation)}/${orNone(w.user_decision)} ref_binding=${w.ref_binding}`,
-  ].join('\n');
+  ];
+  if (v.decisions.auto_picked.length > 0) {
+    lines.push(`auto-picked: ${v.decisions.auto_picked.map((a) => `${a.stop} -> ${a.picked}`).join('; ')}`);
+  }
+  return lines.join('\n');
 }
 
 // --- probe (D7) ---
