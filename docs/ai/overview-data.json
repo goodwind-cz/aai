@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T17:46:56.188Z",
+  "generatedAt": "2026-12-11T16:47:05.731Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -31,6 +31,21 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
+    },
+    {
+      "ref": "stale-state-work-items-warning",
+      "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0300-stale-state-work-items-warning.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -71,7 +86,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
+    "drafts": 5,
     "delivered": 442,
     "in_progress": 2,
     "releases": 1,
