@@ -308,6 +308,9 @@ PROCESS
      registry_self_items) and clear each item before pushing — an untracked
      file, a doc still `draft`, an audit finding or a follow-up this ride
      filed about its own ceremony is what a merged ride leaves behind.
+     `audit_findings` counts only documents this branch changed against
+     its base; `audit_findings_outside_diff` items are reported, not fixed,
+     in this ride. Edit such a document and the ride owns its findings.
    - SHARED-PAGE PUSH CHECK (Spec-AC-30): `node .aai/scripts/pr-platform.mjs
      --check-shared-page-conflicts` (github only, else SKIP, never blocks).
      Non-zero: STOP, coordinate with the named open PR(s) before pushing.

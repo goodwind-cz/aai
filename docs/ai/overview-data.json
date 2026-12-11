@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T19:34:22.770Z",
+  "generatedAt": "2026-12-11T19:55:11.862Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -129,21 +129,6 @@
       "review": null
     },
     {
-      "ref": "pr-docs-audit-blocks-on-base-findings",
-      "title": "aai-pr blocks on docs-audit findings that already exist on the base branch in documents the PR does not touch",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
       "ref": "azure-pr-description-over-limit",
       "title": "aai-pr writes PR descriptions longer than Azure Repos accepts (4000 characters), so the description update is rejected",
       "type": "issue",
@@ -191,11 +176,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 12,
-    "delivered": 443,
+    "drafts": 11,
+    "delivered": 444,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 285186240
+    "tokens_total": 285596102
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -246,7 +231,22 @@
       "token_total": 410017,
       "spec": "docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-pr-fast-lane-existing-commit-20261211T184500Z.md"
+    },
+    {
+      "ref": "pr-docs-audit-blocks-on-base-findings",
+      "title": "aai-pr blocks on docs-audit findings that already exist on the base branch in documents the PR does not touch",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md",
+      "closed_on": "2026-12-11",
+      "agent_minutes": 112,
+      "token_total": 409862,
+      "spec": "docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-pr-docs-audit-blocks-on-base-findings-20261211T185301Z.md"
     },
     {
       "ref": "decision-menu-options-parser",
@@ -6920,7 +6920,22 @@
           "token_total": 410017,
           "spec": "docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-pr-fast-lane-existing-commit-20261211T184500Z.md"
+        },
+        {
+          "ref": "pr-docs-audit-blocks-on-base-findings",
+          "title": "aai-pr blocks on docs-audit findings that already exist on the base branch in documents the PR does not touch",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md",
+          "closed_on": "2026-12-11",
+          "agent_minutes": 112,
+          "token_total": 409862,
+          "spec": "docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-pr-docs-audit-blocks-on-base-findings-20261211T185301Z.md"
         },
         {
           "ref": "decision-menu-options-parser",

@@ -49,6 +49,28 @@ changes.
 - Nothing to do in your project. Without the AAI test framework and a suite
   map the qualification answers `DOES-NOT-QUALIFY`, so rides keep level 2.
 
+## [unreleased] — fix: a pull request no longer stops for audit findings already on the base branch
+
+`/aai-pr`'s nothing-left-behind gate ran the docs audit over the whole
+repository and stopped the push for every finding, including ones that were
+already on the base branch in documents the pull request never touched
+(GitHub issue #670; ISSUE-0152, SPEC-0368).
+
+- The gate's `audit_findings` now counts only findings in documents the ride
+  changed against its base: committed on the branch since the merge base,
+  modified, or untracked. A renamed document counts under its new path.
+- Every other finding is listed under `audit_findings_outside_diff
+  (non-blocking)` and never changes the exit code. `--json` adds
+  `audit_findings_outside_diff`, its items, `audit_base_ref` and
+  `audit_scope_note`; `audit_findings` keeps its meaning.
+- The base is `worktree.base_ref` from STATE (default `main`), tried as
+  `origin/<base>` then `<base>`; `--base-ref <ref>` overrides it. With no
+  resolvable base, no merge base, or HEAD on the base branch itself, every
+  finding blocks as before and one NOTE line names the reason.
+- `docs-audit.mjs --changed-from <ref>` does the split. Without the flag its
+  output is unchanged. CI's repository-wide audit is unchanged.
+- Nothing to do in your project: run `/aai-update`.
+
 ## [v2026.12.11] — docs: Cursor is now Grok Build
 
 Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old
