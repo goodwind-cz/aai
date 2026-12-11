@@ -292,10 +292,15 @@ function autoSplitLogged(root, ref, round) {
   return false;
 }
 
+const SPLIT_SAFE_REF = /^(?:[A-Z]+-\d+|[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+
 function roundCapStop(rule, snapshot, rb) {
   const ref = snapshot.focus.ref_id;
   const base = rb.standing_a ? ['review_round_cap'] : ['review_round_cap', 'standing_a_available'];
-  if (rb.autonomy === 'high' && !rb.auto_split_logged) {
+  // The ref is interpolated into a shell command line: only a ref of the
+  // shape state.mjs writes (ID-NNNN or a lowercase kebab slug) gets the
+  // auto-split; any other ref falls back to the human stop below.
+  if (rb.autonomy === 'high' && !rb.auto_split_logged && SPLIT_SAFE_REF.test(String(ref))) {
     const auto = noAction(rule, snapshot, [...base, 'autonomy_high_split']);
     auto.state_update_commands = [
       `node .aai/scripts/autonomy.mjs decide --stop review_round_cap --ref ${ref} --round ${rb.used}/${rb.cap}`,

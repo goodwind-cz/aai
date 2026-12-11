@@ -267,6 +267,16 @@ test_7302_high_auto_splits_at_cap() {
     grep -q 'already logged' "$TMP_ROOT/d2$rule.log" || log_fail "TEST-7302: a repeated decide must say already logged: $(cat "$TMP_ROOT/d2$rule.log")"
     [[ "$(wc -l < "$led" | tr -d ' ')" == 1 ]] || log_fail "TEST-7302: a repeated decide appended a line"
   done
+  # A focus ref outside the shapes state.mjs writes never reaches the
+  # auto-split command line: the stop falls back to the human stop.
+  d="$TMP_ROOT/unsafe"
+  mk_dispatch_root "$d" fail not_run validation
+  config "$d" 'autonomy: high'
+  node -e 'const f=process.argv[1],fs=require("fs");fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(/ref_id: CHANGE-0001/g,"ref_id: a-b;touch-PWNED"))' "$d/docs/ai/STATE.yaml"
+  { reset_line 'a-b;touch-PWNED'; reset_line 'a-b;touch-PWNED'; } > "$d/docs/ai/EVENTS.jsonl"
+  rc="$(dispatch_rc "$d" "$TMP_ROOT/hu.json")"
+  jcheck "$TMP_ROOT/hu.json" 'o.reasons.includes("review_round_cap")&&!o.reasons.includes("autonomy_high_split")&&!o.state_update_commands.some(c=>c.includes("autonomy.mjs"))' \
+    || log_fail "TEST-7302: an unsafe focus ref must not reach the autonomy command line: $(cat "$TMP_ROOT/hu.json")"
   log_pass "TEST-7302: autonomy: high turns the round-cap stop into one logged split, once per cap"
 }
 
