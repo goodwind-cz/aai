@@ -5484,3 +5484,5 @@
 {"v":1,"ts":"2026-12-11T19:46:45Z","actor":"ales_holubec.net","event":"check_verdict","ref":"azure-pr-description-over-limit","payload":{"role":"validation","head":"a4841a256f844e5bd2ca6c47c908a552750306c0","status":"pass","security_relevant":false}}
 {"v":1,"ts":"2026-12-11T19:46:45Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"azure-pr-description-over-limit","payload":{"role":"code_review","head":"a4841a256f844e5bd2ca6c47c908a552750306c0","seen":"reports:0"}}
 {"v":1,"ts":"2026-12-11T19:46:45Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"azure-pr-description-over-limit","payload":{"status":"pass","hash":"c7f1a85d4706f67cfb3428bff2cde87662c8712dfb88fe71da015975c8a0b867"}}
+{"v":1,"ts":"2026-12-11T20:00:56Z","actor":"ales_holubec.net","event":"round_reset","ref":"azure-pr-description-over-limit","payload":{"block":"code_review","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-11T20:00:57Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"azure-pr-description-over-limit","payload":{"role":"validation","head":"daf0685bd4edc96abf19a0d817ee2647246d74b2","seen":"run_at:2026-12-11T19:46:44Z"}}
