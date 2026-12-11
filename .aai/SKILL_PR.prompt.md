@@ -22,6 +22,11 @@ PRECONDITIONS (all must hold before any git write)
   missing STATE is initialized only after readiness succeeds:
   `node .aai/scripts/check-state.mjs --repair`, then
   `node .aai/scripts/state.mjs set-focus --type <type> --ref <ref-id> --path <primary-path>`.
+  Then run `node .aai/scripts/lane-gate.mjs --existing-commit --base-ref origin/<base>`.
+  On `QUALIFIES level=1`, write the lean spec with `ceremony_level: 1`, its printed
+  `Ceremony justification:` line verbatim and strategy `direct`, freeze it, and take
+  /aai-loop's level-1 path: Validation still re-runs the tests on the PR head, then
+  one review. `DOES-NOT-QUALIFY`: nothing changes (fail-closed level 2).
   Restart PRECONDITIONS after initialization; never repair a refused checkout.
   On exit 0, also run `node .aai/scripts/branch-guard.mjs --pin` (CHANGE-0180
   D4): records this session's branch+HEAD; carry the branch it prints as
@@ -274,14 +279,16 @@ PROCESS
      repo-local `docs/ai/pr-config.yaml` knob; absent == `none`, assume-none).
      Step 5d branches on it so a GitHub repo with NO reviewer bots never waits
      for Copilot/Codex comments that will never arrive.
-   - LANE (CHANGE lightweight-e2e-lane) — once the branch is pushed and the
-     final diff is known, classify the ride with the deterministic gate
+   - LANE (CHANGE lightweight-e2e-lane) — after the content commit and before
+     the push (the final diff is known), classify the ride with the deterministic gate
      (NO agent judgment — a bad or inflated declaration can only ever pick the
      HEAVY lane, fail-closed). The lane verdict that governs step 5d is the one
      computed over the branch diff:
        node .aai/scripts/lane-gate.mjs --spec <frozen spec path> \
          --intake <intake CHANGE doc path> \
-         --state docs/ai/STATE.yaml --base-ref origin/<base>
+         --state docs/ai/STATE.yaml --base-ref origin/<base> --record --ref <slug>
+     `--record` appends one `lane_decision` EVENTS line; before the push, fold it in:
+     `<pin-guard> && git add docs/ai/EVENTS.jsonl && git commit --amend --no-edit && node .aai/scripts/branch-guard.mjs --pin`.
      Spec-less L0/L1 rides: pass the intake doc — its frontmatter
      `ceremony_level:` is the fallback source (a present spec always wins).
      It prints `LANE fast` ONLY when ALL four predicates hold (ceremony_level
@@ -362,7 +369,8 @@ PROCESS
      absent bot layer" here per the 5d fallback contract.)
 
      ## Lane
-     <LANE fast|heavy + the predicate lines printed by lane-gate.mjs>
+     <LANE fast|heavy + the predicate lines printed by lane-gate.mjs, incl.
+     ceremony_source=<declared|existing-commit|fail-closed-default> level=<n>>
 
      ## Test evidence
      <suite names + real counts + exit codes>

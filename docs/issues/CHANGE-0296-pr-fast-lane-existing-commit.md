@@ -2,7 +2,8 @@
 id: pr-fast-lane-existing-commit
 type: change
 number: 296
-status: draft
+status: done
+user_visible: true
 links:
   issue: https://github.com/goodwind-cz/aai/issues/669
   pr: []

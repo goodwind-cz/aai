@@ -1156,7 +1156,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 82093 -> 82182: release-promotion-followups (+89 B SKILL_RELEASE Promotion refusal list: four causes the code already raises; credited 1:1).
   # Then 82182 -> 82624: aai-attribution-footer (+442 B: SKILL_PR +302, SKILL_ISSUES +95, SKILL_SHIP +45; measured against 2814cad3; credited 1:1).
   # Then 82624 -> 82844: pr-docs-audit-blocks-on-base-findings (+220 B SKILL_PR NOTHING-LEFT-BEHIND GATE outside-diff sentence; measured against f32ab4cd; credited 1:1).
-  local want_growth=82844
+  # Then 82844 -> 83597: pr-fast-lane-existing-commit (+753 B SKILL_PR existing-commit qualification, --record, ## Lane level source and the step-5 LANE timing wording; measured against f32ab4cd; credited 1:1).
+  local want_growth=83597
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2931,7 +2932,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # shared-worktree-moves-another-agents-head adds 736 B (the write guard, credited by its own entry).
   # aai-attribution-footer adds 302 B (steps 4 and 5 attribution, credited by its own entry).
   # pr-docs-audit-blocks-on-base-findings adds 220 B (step 5 outside-diff sentence, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 )) now growth _e entry='' n=0 lead
+  # pr-fast-lane-existing-commit adds 753 B (existing-commit qualification, --record, ## Lane source, LANE timing; credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2967,7 +2969,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # nested-wait-in-subagent-contract separately credits 54 B of VALIDATION foreground-wait pointer.
   # aai-attribution-footer separately credits 302 B of SKILL_PR attribution steps.
   # pr-docs-audit-blocks-on-base-findings separately credits 220 B of SKILL_PR step 5 outside-diff sentence.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 )) now growth _e entry='' n=0 ref lead
+  # pr-fast-lane-existing-commit separately credits 753 B of SKILL_PR existing-commit and lane-decision wiring.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

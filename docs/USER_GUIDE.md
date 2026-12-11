@@ -2917,6 +2917,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### A lean path to a pull request for one commit that is already tested, and a stated reason for every lane
+
+A fix that someone already committed and tested outside a ride used to enter `/aai-pr` with no spec, so it got the full level-2 ceremony: planning, full validation, review and the full sweep. Now `/aai-pr` first checks whether that change is one well-defined shape: exactly one commit ahead of the base, a clean working tree, a small diff that touches no protected file, and a passing test-framework run recorded for exactly that commit's tree. If it is, the ride records ceremony level 1 with a generated justification and takes the existing level-1 path. Validation still re-runs the tests on the pull request head, and one review still runs. If it is not, nothing changes.
+
+[Product doc](product/pr-fast-lane-existing-commit.md) · [Spec](specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md)
+
 ### AAI attribution on commits, pull requests and issue comments
 
 Commits, pull request bodies and issue write-back comments that AAI writes in a project now end with an AAI attribution. It replaces the harness default "Generated with Claude Code" footer and the `Co-Authored-By: Claude` and `Claude-Session` commit trailers. The line names the factory, then the model and the harness: `Powered by AAI (claude-opus-5-5, Claude Code)` on a pull request or issue comment, and the git trailer `Powered-by: AAI (claude-opus-5-5, Claude Code)` on a commit. A project can change the text or turn it off with one config key, for example for licensing reasons.
