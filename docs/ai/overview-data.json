@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T17:46:56.188Z",
+  "generatedAt": "2026-12-11T16:47:54.610Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -31,6 +31,21 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
+    },
+    {
+      "ref": "feedback-upsert-agent-drafted-description",
+      "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -71,7 +86,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
+    "drafts": 5,
     "delivered": 442,
     "in_progress": 2,
     "releases": 1,
