@@ -11,9 +11,18 @@
 //                         every modified, staged or untracked path is one item
 //                         (fu-index-regen-eats-untracked: an untracked file
 //                         leaking into docs/INDEX.md is exactly this class).
-//   audit_findings        `docs-audit.mjs --check --strict --no-event` — the
-//                         NEEDS-TRIAGE count of its verdict line, plus one item
-//                         when it hard-fails without a triage count.
+//   audit_findings        `docs-audit.mjs --check --strict --no-event
+//                         --changed-from <base>` — the NEEDS-TRIAGE count of
+//                         its verdict line, plus one item when it hard-fails
+//                         without a triage count. Scoped to the documents the
+//                         ride changed against its base (pr-docs-audit-blocks-
+//                         on-base-findings): every other finding is listed
+//                         under the NON-BLOCKING audit_findings_outside_diff
+//                         and never changes the exit code. The base is
+//                         --base-ref, else STATE worktree.base_ref (default
+//                         main) as origin/<base> or <base>. Unscoped, with one
+//                         NOTE, when no base resolves, there is no merge base,
+//                         or HEAD is on the base branch itself.
 //   docs_open             over the corpus docs-audit itself scans
 //                         (`scanAuditDocs`, so the two never disagree about
 //                         which directories are in scope): the ride's own
@@ -35,7 +44,7 @@
 //                         one file).
 //
 // Usage:
-//   node .aai/scripts/nothing-left-behind.mjs --ref <slug> [--root <dir>] [--json]
+//   node .aai/scripts/nothing-left-behind.mjs --ref <slug> [--root <dir>] [--base-ref <ref>] [--json]
 //
 // Exit codes:
 //   0  all four classes empty; prints `CLEAN`
@@ -43,6 +52,7 @@
 //   2  usage error (missing --ref, unreadable root)
 //
 // `--json` prints one object {ref, root, files_left, docs_open, audit_findings,
+// audit_findings_outside_diff, audit_base_ref, audit_scope_note,
 // registry_self_items, clean, items:{...}} — the golden flow reads its three
 // gate fields from here and never recomputes them (Spec-AC-04). The exit code
 // is the same in both modes. Runs from the repository root by default
@@ -241,16 +251,20 @@ function roadmapPairedOpen(root, slug, docs) {
 
 function usage(msg) {
   process.stderr.write(`nothing-left-behind: ${msg}\n`);
-  process.stderr.write('usage: node .aai/scripts/nothing-left-behind.mjs --ref <slug> [--root <dir>] [--json]\n');
+  process.stderr.write('usage: node .aai/scripts/nothing-left-behind.mjs --ref <slug> [--root <dir>] [--base-ref <ref>] [--json]\n');
   exit(2);
 }
 
 function parseArgs(argv) {
-  const out = { ref: null, root: null, json: false };
+  const out = { ref: null, root: null, json: false, baseRef: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--ref') out.ref = argv[++i];
     else if (a === '--root') out.root = argv[++i];
+    else if (a === '--base-ref') {
+      out.baseRef = argv[++i];
+      if (!out.baseRef || !out.baseRef.trim()) usage('--base-ref requires a non-empty value');
+    }
     else if (a === '--json') out.json = true;
     else usage(`unknown argument ${a}`);
   }
@@ -273,9 +287,50 @@ function filesLeft(root) {
 }
 
 // ---- class 2: docs-audit -----------------------------------------------------
-function auditFindings(root) {
-  const r = run(process.execPath, [DOCS_AUDIT, '--check', '--strict', '--no-event'], root);
+// The base the audit is scoped against (pr-docs-audit-blocks-on-base-findings
+// D5): the SAME base /aai-pr uses — STATE worktree.base_ref, default main —
+// read-only through the engine imported above. Returns { ref, note }: a null
+// ref with a note means "do not scope" (every finding blocks).
+function stateBaseRef(root) {
+  let text;
+  try { text = fs.readFileSync(path.join(root, 'docs', 'ai', 'STATE.yaml'), 'utf8'); } catch { return null; }
+  const v = readScalar(splitLines(text).lines, 'worktree', 'base_ref');
+  return v && String(v).trim() ? String(v).trim() : null;
+}
+
+function resolvesToCommit(root, ref) {
+  return run('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root).code === 0;
+}
+
+function resolveAuditBase(root, explicit) {
+  const base = explicit ?? stateBaseRef(root) ?? 'main';
+  const branch = run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], root);
+  const current = branch.code === 0 ? branch.stdout.trim() : null;
+  if (current && current === base.replace(/^origin\//, '')) {
+    return { ref: null, note: `HEAD is on the base branch ${current}` };
+  }
+  if (explicit) return { ref: explicit, note: null }; // docs-audit names an unresolvable one
+  const candidates = base.startsWith('origin/') ? [base] : [`origin/${base}`, base];
+  const ref = candidates.find((c) => resolvesToCommit(root, c));
+  return ref ? { ref, note: null } : { ref: null, note: `base ref ${base} does not resolve (tried ${candidates.join(', ')})` };
+}
+
+function auditFindings(root, base) {
+  const args = [DOCS_AUDIT, '--check', '--strict', '--no-event'];
+  if (base.ref) args.push('--changed-from', base.ref);
+  const r = run(process.execPath, args, root);
   const text = `${r.stdout}\n${r.stderr}`;
+  // docs-audit's own fallback (no merge base, unresolvable ref) is relayed as
+  // the gate's ONE scope note, never printed twice.
+  const auditNote = text.match(/^NOTE: --changed-from \S+: (.+); every finding counts toward the verdict$/m);
+  const scopeNote = base.note ?? (auditNote ? auditNote[1] : null);
+  // Rows docs-audit placed outside the diff: listed, never counted.
+  const outside = [];
+  let inOutside = false;
+  for (const line of text.split('\n')) {
+    if (/^### /.test(line)) { inOutside = /^### Outside the changed paths/.test(line); continue; }
+    if (inOutside && /^- /.test(line)) outside.push(line.slice(2).trim());
+  }
   const items = [];
   const verdict = text.match(/^### Verdict: (.+)$/m);
   const triage = verdict ? verdict[1].match(/NEEDS-TRIAGE \((\d+) items?\)/) : null;
@@ -284,7 +339,7 @@ function auditFindings(root) {
     // Name the rows of every counted section (a table row or a list bullet
     // under a `### <Section>: N` heading with N > 0), skipping the report-only
     // sections that never feed the verdict.
-    const reportOnly = /^### (Rollout progress|Closeout candidates|Open decisions on done docs|Near-miss AC tables|Review-By claims|Missing close telemetry|Pending commit|Annotations)/;
+    const reportOnly = /^### (Rollout progress|Closeout candidates|Open decisions on done docs|Near-miss AC tables|Review-By claims|Missing close telemetry|Pending commit|Annotations|Outside the changed paths)/;
     let inCounted = false;
     for (const line of text.split('\n')) {
       const h = line.match(/^### (.+?): (\d+)$/);
@@ -299,7 +354,10 @@ function auditFindings(root) {
     if (r.error) items.push(`docs-audit could not run: ${r.error.message}`);
   }
   const n = Math.max(count, (r.code !== 0 && count === 0) ? 1 : 0);
-  return { count: n, items, verdict: verdict ? verdict[1] : (r.error ? 'unavailable' : `exit ${r.code}`) };
+  return {
+    count: n, items, outside, baseRef: base.ref, scopeNote,
+    verdict: verdict ? verdict[1] : (r.error ? 'unavailable' : `exit ${r.code}`),
+  };
 }
 
 // ---- class 3: the ride's own docs ------------------------------------------
@@ -375,9 +433,9 @@ function registrySelfItems(root, refIdentity) {
 }
 
 // ---- main ------------------------------------------------------------------
-export function runGate(root, slug) {
+export function runGate(root, slug, { baseRef = null } = {}) {
   const files = filesLeft(root);
-  const audit = auditFindings(root);
+  const audit = auditFindings(root, resolveAuditBase(root, baseRef));
   const docs = listDocs(root);
   const docsOpenItems = docsOpen(docs, slug);
   const pairedOpen = roadmapPairedOpen(root, slug, docs);
@@ -392,12 +450,16 @@ export function runGate(root, slug) {
     files_left: files.length,
     docs_open: docsOpenAll.length,
     audit_findings: audit.count,
+    audit_findings_outside_diff: audit.outside.length,
+    audit_base_ref: audit.baseRef,
+    audit_scope_note: audit.scopeNote,
     registry_self_items: registry.items.length,
     ref_mismatch: refMismatchItems.length,
     clean: files.length + docsOpenAll.length + audit.count + registry.items.length + refMismatchItems.length === 0,
     audit_verdict: audit.verdict,
     items: {
       files_left: files, docs_open: docsOpenAll, audit_findings: audit.items,
+      audit_findings_outside_diff: audit.outside,
       registry_self_items: registry.items, ref_mismatch: refMismatchItems,
     },
     notes: [registry.note].filter(Boolean),
@@ -408,7 +470,7 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const root = path.resolve(args.root ?? process.cwd());
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) usage(`root is not a directory: ${root}`);
-  const result = runGate(root, args.ref);
+  const result = runGate(root, args.ref, { baseRef: args.baseRef });
   if (args.json) {
     process.stdout.write(JSON.stringify(result) + '\n');
   } else {
@@ -416,6 +478,11 @@ function main() {
     for (const cls of ['files_left', 'docs_open', 'audit_findings', 'registry_self_items', 'ref_mismatch']) {
       lines.push(`## ${cls}: ${result[cls]}`);
       for (const it of result.items[cls]) lines.push(`- ${it}`);
+      if (cls === 'audit_findings') {
+        lines.push(`## audit_findings_outside_diff (non-blocking): ${result.audit_findings_outside_diff}`);
+        for (const it of result.items.audit_findings_outside_diff) lines.push(`- ${it}`);
+        if (result.audit_scope_note) lines.push(`NOTE: audit_findings not scoped to the diff: ${result.audit_scope_note}; every finding blocks`);
+      }
     }
     for (const n of result.notes) lines.push(`note: ${n}`);
     const total = result.files_left + result.docs_open + result.audit_findings + result.registry_self_items + result.ref_mismatch;

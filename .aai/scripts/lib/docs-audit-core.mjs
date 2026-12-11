@@ -1670,10 +1670,10 @@ export function runAudit(root, { quick = false, scopePath = null, today = new Da
   // fails --check in enforced OR --strict mode (mirroring the violations gate),
   // and stays a report-only digest signal otherwise. Empty canonical => zero
   // findings => no effect (this repo stays CLEAN).
-  const hardFail = (mode === 'enforced' && (orphansNew.length > 0 || violations.length > 0))
-    || (strict && bodyLint.length > 0)
-    || (strict && counts.nearMissBlocking > 0)
-    || ((mode === 'enforced' || strict) && provenanceDrift.length > 0);
+  const hardFail = computeHardFail({
+    mode, strict, orphansNew, violations, bodyLint,
+    nearMissBlocking: counts.nearMissBlocking, provenanceDrift,
+  });
 
   return {
     mode, config, docs, orphansNew, orphansLegacy, drift, violations,
@@ -1682,6 +1682,107 @@ export function runAudit(root, { quick = false, scopePath = null, today = new Da
     reviewClaimUnbacked, missingCloseTelemetry, bodyLint, provenanceDrift,
     docsAiNonCanon, counts, hardFail, vanished,
   };
+}
+
+// The --check hard-fail rule, ONE copy: runAudit uses it for the whole
+// corpus and scopeFindingsToPaths uses it for the in-diff subset, so the two
+// can never disagree about what promotes a finding to a failed check.
+export function computeHardFail({ mode, strict, orphansNew, violations, bodyLint, nearMissBlocking, provenanceDrift }) {
+  return (mode === 'enforced' && (orphansNew.length > 0 || violations.length > 0))
+    || (strict && bodyLint.length > 0)
+    || (strict && nearMissBlocking > 0)
+    || ((mode === 'enforced' || strict) && provenanceDrift.length > 0);
+}
+
+// pr-docs-audit-blocks-on-base-findings D2 — the paths a ride changed against
+// `ref`: the diff from the merge base to the working tree (committed, staged
+// and unstaged; a rename contributes its new path) plus untracked files, as
+// repository-relative POSIX paths (the form every finding's `rel` uses).
+// Every case where the set cannot be computed returns ok:false with the
+// reason, and the caller falls back to the unscoped audit (when in doubt,
+// every finding blocks).
+export function changedPathsSince(root, ref) {
+  const unscoped = (reason) => {
+    return { ok: false, paths: null, reason };
+  };
+  const git = (args) => {
+    try {
+      return execFileSync('git', ['-C', root, ...args], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28,
+      });
+    } catch { return null; }
+  };
+  if (git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]) === null) return unscoped(`base ref ${ref} does not resolve`);
+  const mb = git(['merge-base', ref, 'HEAD']);
+  if (mb === null || !mb.trim()) return unscoped(`no merge base between ${ref} and HEAD`);
+  const diff = git(['diff', '--name-only', '--no-renames', '-z', '--relative', mb.trim()]);
+  const untracked = git(['ls-files', '--others', '--exclude-standard', '-z']);
+  if (diff === null || untracked === null) return unscoped(`git could not list the changes against ${ref}`);
+  const paths = new Set();
+  for (const p of `${diff}\0${untracked}`.split('\0')) if (p) paths.add(toPosix(p));
+  return { ok: true, paths, mergeBase: mb.trim(), reason: null };
+}
+
+// pr-docs-audit-blocks-on-base-findings D3 — split runAudit's result into the
+// findings in documents the ride changed (`view`, rendered and gated exactly
+// like an unscoped result) and every other finding (`outside`, listed, never
+// counted). Only the classes that feed the verdict or hardFail (plus type
+// warnings, and only the blocking subset of near-miss tables) are split;
+// report-only classes pass through untouched. A
+// duplicate-id group is in the diff when ANY of its paths is.
+export function scopeFindingsToPaths(result, changed, { strict = false } = {}) {
+  const inDiff = (rel) => changed.has(toPosix(rel));
+  const outside = [];
+  const split = (items, relOf, describe) => {
+    const kept = [];
+    for (const it of items) {
+      const rels = [].concat(relOf(it));
+      if (rels.some(inDiff)) kept.push(it);
+      else outside.push({ rel: rels.join(' + '), ...describe(it) });
+    }
+    return kept;
+  };
+  const reasons = (d) => (d.reasons ?? []).join('; ');
+  const orphansNew = split(result.orphansNew, (d) => d.rel, (d) => ({ kind: 'orphan', detail: reasons(d) }));
+  const orphansLegacy = split(result.orphansLegacy, (d) => d.rel, (d) => ({ kind: 'orphan (legacy)', detail: reasons(d) }));
+  const drift = split(result.drift, (d) => d.rel, (d) => ({ kind: d.verdict, detail: reasons(d) }));
+  const obsolete = split(result.docs.filter((d) => d.cls === 'obsolete'), (d) => d.rel, (d) => ({ kind: 'obsolete', detail: reasons(d) }));
+  const violations = split(result.violations, (v) => v.rel, (v) => ({ kind: 'schema violation', detail: v.msg }));
+  const typeWarnings = split(result.typeWarnings, (w) => w.rel, (w) => ({ kind: 'type warning', detail: w.msg }));
+  const duplicateDocIds = split(result.duplicateDocIds, (g) => g.paths, (g) => ({ kind: 'duplicate doc id', detail: g.id }));
+  const bodyLint = split(result.bodyLint, (f) => f.rel, (f) => ({ kind: 'body lint', detail: `line ${f.line} [${f.rule}] ${f.detail}` }));
+  // A terminal doc's near-miss table is report-only even under --strict, so
+  // it stays where it is; only the blocking (non-terminal) subset is split.
+  const nearMissWarnings = [
+    ...result.nearMissWarnings.filter((d) => d.terminal),
+    ...split(result.nearMissWarnings.filter((d) => !d.terminal), (d) => d.rel, (d) => ({ kind: 'near-miss AC table', detail: d.warnings.map((w) => w.kind).join('; ') })),
+  ];
+  const provenanceDrift = split(result.provenanceDrift, (p) => p.rel, (p) => ({ kind: p.kind, detail: `${p.reqId}: ${p.detail}` }));
+  const nearMissBlocking = nearMissWarnings.filter((w) => !w.terminal).length;
+  const counts = {
+    ...result.counts,
+    orphans: orphansNew.length + orphansLegacy.length,
+    orphansNew: orphansNew.length,
+    drifted: drift.length,
+    stale: drift.filter((d) => d.verdict === 'probable-stale-open').length,
+    falseOpen: drift.filter((d) => d.verdict === 'probable-false-open').length,
+    obsolete: obsolete.length,
+    violations: violations.length,
+    typeWarnings: typeWarnings.length,
+    duplicateDocId: duplicateDocIds.length,
+    nearMiss: nearMissWarnings.length,
+    nearMissBlocking,
+    bodyLint: bodyLint.length,
+    provenanceDrift: provenanceDrift.length,
+  };
+  const hardFail = computeHardFail({
+    mode: result.mode, strict, orphansNew, violations, bodyLint, nearMissBlocking, provenanceDrift,
+  });
+  const view = {
+    ...result, orphansNew, orphansLegacy, drift, violations, typeWarnings,
+    duplicateDocIds, bodyLint, nearMissWarnings, provenanceDrift, counts, hardFail,
+  };
+  return { view, outside };
 }
 
 // True iff the doc body declares a `## Rollout Status` roadmap with at least one
