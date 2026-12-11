@@ -16,6 +16,7 @@
 // Usage:
 //   node .aai/scripts/aai-feedback-upsert.mjs [--report <p>] [--spool <p>] [--config <p>]
 //   node .aai/scripts/aai-feedback-upsert.mjs --publish <fingerprint> --confirm [--description <file>] [...]
+//   node .aai/scripts/aai-feedback-upsert.mjs --propose <fingerprint> --description <file> [...]
 //   node .aai/scripts/aai-feedback-upsert.mjs --help
 //
 // A filed issue carries ONE certified human-written description as its leading
@@ -25,10 +26,17 @@
 // record with no certified description is NOT filed -- prepare marks it
 // blocked_no_description, publish refuses with exit 2 BEFORE any gh call.
 //
+// The agent may DRAFT that line (spec-feedback-upsert-agent-drafted-
+// description): `--propose <fp> --description <file>` certifies the drafted
+// line with the same redactor, stores it next to the pending draft and prints
+// it verbatim with the exact approve command. It makes no gh call. Only the
+// human approves, by running `--publish <fp> --confirm --description <file>`.
+//
 // Node stdlib only. `gh` is invoked via a single runGh() seam (mockable on PATH).
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { redactSummary } from './lib/aai-redact.mjs';
@@ -66,6 +74,7 @@ const HELP = `aai-feedback-upsert — RFC-0012 Phase 2c review-mode upsert (appr
 Usage:
   node .aai/scripts/aai-feedback-upsert.mjs [--report <p>] [--spool <p>] [--config <p>]
   node .aai/scripts/aai-feedback-upsert.mjs --publish <fingerprint> --confirm [--description <file>] [...]
+  node .aai/scripts/aai-feedback-upsert.mjs --propose <fingerprint> --description <file> [...]
   node .aai/scripts/aai-feedback-upsert.mjs --help
 
 A plain run is PREPARE-ONLY: it writes transmit-redacted, deduplicated,
@@ -88,6 +97,16 @@ naming the missing field (a maintainer cannot act on structured fields alone).
 A description the redactor refuses is refused the same way, naming the
 redactor's reason class.
 
+The agent may draft the line: --propose <fingerprint> --description <file>
+certifies the drafted line with the same redactor, stores it next to the
+pending draft as <draft>.description.txt and prints it verbatim with the exact
+approve command. It makes no GitHub call. A refused line prints only its
+reason class, and the record stays blocked_no_description. Only the human
+approves: run --publish <fingerprint> --confirm --description <that file>
+(edit the file first to change the line, delete it to reject it). The upsert
+ledger records description_provenance: agent-drafted-owner-approved for an
+unchanged agent line, owner-written otherwise.
+
 On a confirmed publish the engine prints the filed issue's URL and posts the
 certified description as the analysis comment. Mechanism, reproduction steps
 and anything naming a path or quoting output stay a hand-written follow-up:
@@ -106,17 +125,28 @@ function parseArgs(argv) {
     const t = argv[i];
     if (t === '--help' || t === '-h') { a.help = true; i += 1; continue; }
     if (t === '--confirm') { a.confirm = true; i += 1; continue; }
-    if (t === '--report' || t === '--spool' || t === '--config' || t === '--publish' || t === '--description') {
+    if (t === '--report' || t === '--spool' || t === '--config' || t === '--publish' || t === '--description' || t === '--propose') {
       const v = argv[i + 1];
       if (v === undefined) throw new UsageError(`${t} requires an argument`);
       a[t.slice(2)] = v; i += 2; continue;
     }
     throw new UsageError(`unrecognized argument: ${t}`);
   }
+  // --propose is the offline agent-draft step: it never publishes, so it
+  // cannot carry the publish flags, and it needs the drafted line.
+  if (a.propose !== undefined) {
+    if (a.publish !== undefined || a.confirm) {
+      throw new UsageError('--propose cannot be combined with --publish or --confirm (the owner approves by running the printed --publish command)');
+    }
+    if (a.description === undefined) {
+      throw new UsageError('--propose <fingerprint> requires --description <file> (the drafted line)');
+    }
+    return a;
+  }
   // --description supplies the publish-time description (argv-only); on a
   // prepare run it would silently do nothing, so it is a usage error there.
   if (a.description !== undefined && a.publish === undefined) {
-    throw new UsageError('--description <file> is only valid together with --publish <fingerprint> --confirm');
+    throw new UsageError('--description <file> is only valid together with --publish <fingerprint> --confirm, or with --propose <fingerprint>');
   }
   return a;
 }
@@ -506,12 +536,19 @@ function representative(rows, fp) {
 //   source 'summary'     -- the spool summary did not certify (reason = class)
 //   reason 'no_description' -- neither exists. The caller decides what to do
 // with ok:false; this function never prints and never calls gh.
+// One join rule for every description file: lines joined by one space, CR
+// stripped, trimmed. The propose step and the publish path both use it, so
+// the line the owner approves is the line that is filed.
+function joinDescription(text) {
+  return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(' ').trim();
+}
+
 function certifiedDescription(rep, args) {
   if (args && args.description !== undefined) {
     let text;
     try { text = readFileSync(args.description, 'utf8'); }
     catch (e) { return { ok: false, reason: 'unreadable', source: 'description', path: args.description, code: e && e.code ? e.code : 'unreadable' }; }
-    const joined = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(' ').trim();
+    const joined = joinDescription(text);
     const cert = redactSummary(joined);
     if (!cert.ok) {
       return { ok: false, reason: cert.reason, source: 'description' };
@@ -523,6 +560,52 @@ function certifiedDescription(rep, args) {
     return r.ok ? { ok: true, value: r.value, source: 'summary' } : { ok: false, reason: r.reason, source: 'summary' };
   }
   return { ok: false, reason: 'no_description', source: null };
+}
+
+// The agent-drafted proposal for a fingerprint, stored next to its pending
+// draft. readProposal() returns null when there is none, else the same
+// { ok, value | reason } shape as certifiedDescription with source 'proposal'
+// -- the stored line is certified again on every read, so an owner edit that
+// the redactor refuses is never shown as approvable.
+function draftBase(fp) { return fp.replace(/[^A-Za-z0-9]/g, '_'); }
+function proposalPathFor(fp) { return join(PENDING_DIR, `${draftBase(fp)}.description.txt`); }
+function readProposal(fp) {
+  const path = proposalPathFor(fp);
+  if (!existsSync(path)) return null;
+  let text;
+  try { text = readFileSync(path, 'utf8'); }
+  catch (e) { return { ok: false, reason: e && e.code ? e.code : 'unreadable', source: 'proposal', path }; }
+  const r = redactSummary(joinDescription(text));
+  return r.ok ? { ok: true, value: r.value, source: 'proposal', path } : { ok: false, reason: r.reason, source: 'proposal', path };
+}
+function sha256(v) { return createHash('sha256').update(v, 'utf8').digest('hex'); }
+
+// The approval block (spec D3): the certified line verbatim and the one
+// command that approves it. Printed by --propose and by a prepare run.
+function approvalBlock(fp, value, file, ov, indent = '') {
+  return [
+    `${indent}proposed description for ${fp} (agent-drafted, certified by the redactor), awaiting owner approval:`,
+    `  > ${value}`,
+    `${indent}approve and file it exactly as shown (the redaction and budget checks re-run first):`,
+    `  node .aai/scripts/aai-feedback-upsert.mjs${ov} --publish ${fp} --confirm --description ${file}`,
+    `${indent}to change it, edit ${file} (it is certified again at publish); to reject it, delete the file.`,
+  ].join('\n') + '\n';
+}
+
+// Provenance of the description a publish files (spec D5). Only a
+// --description whose certified value equals a line the propose step logged
+// for this fingerprint is the agent's; every other source is the owner's.
+function descriptionProvenance(fp, desc) {
+  if (!desc || desc.source !== 'description') return 'owner-written';
+  const want = sha256(desc.value);
+  for (const line of readLedgerOrRefuse().split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const rec = JSON.parse(line);
+      if (rec && rec.event === 'description_proposed' && rec.fingerprint === fp && rec.sha256 === want) return 'agent-drafted-owner-approved';
+    } catch { /* a malformed line credits nothing */ }
+  }
+  return 'owner-written';
 }
 
 // The D3 refusal text for a description that is missing, unreadable or
@@ -653,6 +736,14 @@ function newIssuesLast7d(nowMs) {
 
 function ensureDir(d) { if (!existsSync(d)) mkdirSync(d, { recursive: true }); }
 
+// The draft header names the description's provenance when there is one.
+function renderDraft(payload, status, refusal, desc) {
+  const prov = !desc || !desc.ok ? ''
+    : desc.source === 'proposal' ? ' | description: agent-drafted, awaiting owner approval'
+    : ' | description: owner-written';
+  return `# ${payload.title}\n\n<!-- status: ${status} | redaction: ${payload.redaction_status}${prov} -->\n\n${refusal ? `${refusal}\n` : ''}${payload.body}${DRAFT_FOLLOWUP_SKELETON}`;
+}
+
 function prepare(args, cfg) {
   const report = readJson(args.report, { clusters: [] });
   const rows = readSpool(args.spool);
@@ -670,7 +761,12 @@ function prepare(args, cfg) {
     // certify here. A cluster with none is written as a draft (so the operator
     // can read what is missing) but marked blocked and never offered a
     // --publish line (spec-friction-issues-arrive-without-a-description D3).
-    const desc = certifiedDescription(rep, {});
+    // With no certifying summary, an agent-drafted proposal (spec D4) is the
+    // description the draft shows -- but it is only ever offered for the
+    // owner's approval, never as a plain `new` publish line.
+    const own = certifiedDescription(rep, {});
+    const proposal = own.ok ? null : readProposal(fp);
+    const desc = proposal && proposal.ok ? proposal : own;
     const hasDescription = desc.ok;
     const payload = buildPayload(rep, cluster, fp, desc);
     const ds = dedupSearch(cfg.destination, fp);
@@ -680,16 +776,16 @@ function prepare(args, cfg) {
       : ds.exists ? 'update_existing'
       : overBudget ? 'deferred_budget'
       : !hasDescription ? 'blocked_no_description'
+      : desc.source === 'proposal' ? 'awaiting_approval'
       : 'new';
     // Spec-AC-12: when the dedup search could not run, say what it DID. Both
     // surfaces a prepare run produces -- the console line and the draft on
     // disk -- carry the same rendered refusal, so a file read tomorrow cannot
     // disagree with a console read today.
     const refusal = status === 'blocked_dedup_unavailable' ? dedupUnavailableLine(ds) : '';
-    const draftPath = join(PENDING_DIR, `${fp.replace(/[^A-Za-z0-9]/g, '_')}.md`);
-    writeFileSync(draftPath,
-      `# ${payload.title}\n\n<!-- status: ${status} | redaction: ${payload.redaction_status} -->\n\n${refusal ? `${refusal}\n` : ''}${payload.body}${DRAFT_FOLLOWUP_SKELETON}`);
-    prepared.push({ fingerprint: fp, status, draftPath, refusal });
+    const draftPath = join(PENDING_DIR, `${draftBase(fp)}.md`);
+    writeFileSync(draftPath, renderDraft(payload, status, refusal, desc));
+    prepared.push({ fingerprint: fp, status, draftPath, refusal, desc, proposal });
   }
   return prepared;
 }
@@ -700,7 +796,7 @@ const BLOCK_REASON = {
   blocked_dedup_unavailable: 'the dedup search could not run, so a create would be refused (fail-closed)',
   update_existing: 'an issue already carries this fingerprint marker',
   deferred_budget: 'the 7-day new-issue budget is exhausted',
-  blocked_no_description: 'no description — write one line (expected, observed, where) and pass --description <file> to --publish',
+  blocked_no_description: 'no description — the agent drafts one line (expected, observed, where) and runs --propose <fingerprint> --description <file> for the owner to approve, or the owner passes their own --description <file> to --publish',
 };
 
 // Spec-AC-12 (rider 3): `blocked_dedup_unavailable` used to render as the
@@ -727,6 +823,63 @@ function dedupUnavailableLine(ds) {
   return ghRefusalLine(BLOCK_REASON.blocked_dedup_unavailable, ds.ghResult || GH_RESULT_UNKNOWN);
 }
 
+// Non-default --config/--report/--spool, carried into every advertised
+// command so copy/paste targets the same inputs (PR review).
+function overridesOf(args) {
+  const overrides = [
+    args.config !== DEFAULT_CONFIG ? `--config ${args.config}` : '',
+    args.report !== DEFAULT_REPORT ? `--report ${args.report}` : '',
+    args.spool !== DEFAULT_SPOOL ? `--spool ${args.spool}` : '',
+  ].filter(Boolean).join(' ');
+  return overrides ? ` ${overrides}` : '';
+}
+
+// --propose <fp> --description <file> (spec D1-D3): the agent's drafted line
+// is certified, stored and shown for the owner's approval. OFFLINE: no gh
+// call of any kind -- the dedup, budget and auth checks belong to the publish
+// the owner runs, which re-runs them immediately before the write.
+function proposeDescription(args, cfg) {
+  const refuse = (msg) => { process.stderr.write(`aai-feedback-upsert: ${msg}\n`); process.exit(2); };
+  if (cfg.mode !== 'review' || !cfg.destination) refuse('propose requires mode=review and a configured destination');
+  const fp = safeFingerprint(args.propose);
+  if (!fp) refuse(`${args.propose} is not a valid fingerprint (expected v1:<32-hex>)`);
+  const report = readJson(args.report, { clusters: [] });
+  const cluster = (report.clusters || []).find((c) => c.fingerprint === fp && c.decision === 'review_candidate');
+  const rep = cluster && representative(readSpool(args.spool), fp);
+  if (!rep) refuse(`${fp} is not a current review_candidate`);
+  if (certifiedDescription(rep, {}).ok) refuse(`${fp} already carries a certified description (the record's own summary); nothing to propose`);
+  let text;
+  try { text = readFileSync(args.description, 'utf8'); }
+  catch (e) { refuse(`--description ${args.description} could not be read (${e && e.code ? e.code : 'unreadable'})`); }
+  const proposed = redactSummary(joinDescription(text));
+  if (!proposed.ok) {
+    // The refused text is never echoed: only its reason class.
+    refuse(`proposed description for ${fp} refused by the redactor (reason: ${proposed.reason}) — not offered for approval; ${fp} stays blocked_no_description. Draft a line in plain ASCII prose without paths, addresses or tokens.`);
+  }
+  const cert = proposed;
+  const proposalPath = proposalPathFor(fp);
+  ensureDir(PENDING_DIR);
+  writeFileSync(proposalPath, cert.value + '\n');
+  const nowMs = Number(process.env.AAI_NOW_MS) || Date.now();
+  try {
+    appendFileSync(LEDGER, JSON.stringify({ event: 'description_proposed', fingerprint: fp, ts_ms: nowMs, destination: cfg.destination, provenance: 'agent-drafted', sha256: sha256(cert.value) }) + '\n');
+  } catch (e) {
+    process.stderr.write(`aai-feedback-upsert: stored the proposal in ${proposalPath}, but could not record it in ${LEDGER} (${e && e.code ? e.code : 'write failed'}); its publish would be recorded as owner-written\n`);
+    process.exit(1);
+  }
+  // A draft that reads blocked_no_description was cleared of every other gate
+  // by its prepare run (dedup searched, no existing issue, budget open), so
+  // awaiting_approval is its faithful successor. Any other draft is left as is.
+  const draftPath = join(PENDING_DIR, `${draftBase(fp)}.md`);
+  let draft = null;
+  try { draft = readFileSync(draftPath, 'utf8'); } catch { /* no draft yet */ }
+  if (draft !== null && draft.includes('<!-- status: blocked_no_description ')) {
+    writeFileSync(draftPath, renderDraft(buildPayload(rep, cluster, fp, cert), 'awaiting_approval', '', { ok: true, source: 'proposal' }));
+  }
+  process.stdout.write(approvalBlock(fp, cert.value, proposalPath, overridesOf(args)));
+  process.exit(0);
+}
+
 function main() {
   const argv = process.argv.slice(2);
   let args; try { args = parseArgs(argv); }
@@ -735,6 +888,8 @@ function main() {
 
   const cfg = loadConfig(args.config);
   if (cfg.mode === 'auto') { process.stderr.write('aai-feedback-upsert: mode=auto is refused (locked until a later slice)\n'); process.exit(2); }
+
+  if (args.propose !== undefined) proposeDescription(args, cfg);
 
   // --- confirmed publish path: the ONLY mutating write --------------------
   if (args.publish) {
@@ -807,6 +962,7 @@ function main() {
       process.exit(0);
     }
     const payload = buildPayload(rep, cluster, fp, desc);
+    const provenance = descriptionProvenance(fp, desc);
     const ghArgs = ['issue', 'create', '--repo', cfg.destination, '--title', payload.title, '--body', payload.body];
     // Label degrade (never fail the write over a label). Each drop is NAMED, so a
     // missing label is visible to the operator rather than silently swallowed.
@@ -838,7 +994,7 @@ function main() {
     // exit non-zero — a silent success here is the worst outcome available.
     try {
       ensureDir(FRICTION_DIR);
-      appendFileSync(LEDGER, JSON.stringify({ event: 'issue_created', fingerprint: fp, ts_ms: nowMs, destination: cfg.destination }) + '\n');
+      appendFileSync(LEDGER, JSON.stringify({ event: 'issue_created', fingerprint: fp, ts_ms: nowMs, destination: cfg.destination, description_provenance: provenance }) + '\n');
     } catch (e) {
       process.stderr.write(`aai-feedback-upsert: FILED the issue for ${fp} in ${cfg.destination}, but could not record it in ${LEDGER} (${e && e.code ? e.code : 'write failed'}). The local duplicate guard is now blind to this fingerprint — record it by hand before publishing again.\n`);
       process.exit(1);
@@ -887,6 +1043,7 @@ function main() {
       followup.push('the certified description could not be posted as a comment because the issue URL was not certified -- post it by hand:');
       followup.push(`gh issue comment ${parsed.certified ? parsed.number : '<issue-number>'} --repo ${cfg.destination} --body-file <file>`);
     }
+    followup.push(`description_provenance: ${provenance}`);
     process.stdout.write(`filed issue for ${fp} in ${cfg.destination}\n${followup.join('\n')}\n`);
     process.exit(0);
   }
@@ -904,14 +1061,7 @@ function main() {
   if (prepAuth !== 'ready') {
     process.stdout.write(`note: ${ghAuthHint(prepAuth)} — drafts are prepared, but publishing will need it\n`);
   }
-  // Preserve any non-default --config/--report/--spool overrides in the advertised
-  // confirmed-write command, so copy/paste targets the same inputs (PR review).
-  const overrides = [
-    args.config !== DEFAULT_CONFIG ? `--config ${args.config}` : '',
-    args.report !== DEFAULT_REPORT ? `--report ${args.report}` : '',
-    args.spool !== DEFAULT_SPOOL ? `--spool ${args.spool}` : '',
-  ].filter(Boolean).join(' ');
-  const ov = overrides ? ` ${overrides}` : '';
+  const ov = overridesOf(args);
   process.stdout.write(`prepared ${prepared.length} issue draft(s) in ${PENDING_DIR} (mode=review, dest=${cfg.destination}):\n`);
   for (const p of prepared) {
     // Only a cluster the engine actually cleared gets a runnable command. A
@@ -919,6 +1069,11 @@ function main() {
     // to refuse — an instruction the tool would not honour.
     if (p.status === 'new') {
       process.stdout.write(`  ${p.status.padEnd(24)} ${p.fingerprint}  -> review then: node .aai/scripts/aai-feedback-upsert.mjs${ov} --publish ${p.fingerprint} --confirm\n`);
+    } else if (p.status === 'awaiting_approval') {
+      process.stdout.write(`  ${p.status.padEnd(24)} ${p.fingerprint}  -> the owner approves or edits the agent-drafted line:\n`);
+      process.stdout.write(approvalBlock(p.fingerprint, p.desc.value, p.desc.path, ov, '    '));
+    } else if (p.status === 'blocked_no_description' && p.proposal && !p.proposal.ok) {
+      process.stdout.write(`  ${p.status.padEnd(24)} ${p.fingerprint}  -> not offered: the proposed description ${p.proposal.path} was refused by the redactor (reason: ${p.proposal.reason}) — rewrite it or delete it\n`);
     } else if (p.refusal) {
       // Already newline-terminated by the renderer (and multi-line when the
       // rate-limit hint fires), so it is written as-is rather than re-wrapped.

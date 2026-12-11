@@ -6,18 +6,19 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-feedback-upsert-agent-drafted-description | specs | implementing | 7 done | docs/specs/SPEC-DRAFT-spec-feedback-upsert-agent-drafted-description.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (61)
+## Product (62)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -43,6 +44,7 @@ _None._
 | docs-index-regeneration | docs-index-regeneration | 1 | docs/product/docs-index-regeneration.md |
 | downstream-autopilot | downstream-autopilot | 1 | docs/product/downstream-autopilot.md |
 | factory-performance-report | factory-performance-report | 4 | docs/product/factory-performance-report.md |
+| feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 1 | docs/product/feedback-upsert-agent-drafted-description.md |
 | friction-capture-default-on | friction-capture-default-on | 1 | docs/product/friction-capture-default-on.md |
 | harness-skill-discovery | harness-skill-discovery | 1 | docs/product/harness-skill-discovery.md |
 | hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
