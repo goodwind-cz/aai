@@ -2377,7 +2377,10 @@ test_767_diet_credit_verdict_arithmetic() {
 # ceiling replaces it. Measured 22991 B at base 69b585ba (roadmap-takes-
 # direction run 3); headroom follows TEST-011's WRAPPER_LINE_CEILING style —
 # a fixed constant with room for ordinary growth, not the raw current size.
-AGENTS_MD_CEILING=24000
+# Raised 24000 -> 25000 by spec-shim-hard-rules (2026-12-11): the canon section
+# "Project hard rules" (+563 B, 23865 -> 24428 B) holds the two rules every agent
+# must re-read after a context compaction; the shim region points at it.
+AGENTS_MD_CEILING=25000
 
 # agents_md_ceiling_ok <bytes> — the one comparison guarding the ceiling,
 # factored so the synthetic fixture in TEST-769 exercises the EXACT same

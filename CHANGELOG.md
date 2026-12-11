@@ -30,6 +30,42 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: project hard rules rendered into every agent shim and kept across syncs
+
+After a context compaction some harnesses re-inject only the root shim
+(`AGENTS.md` and friends), so the canonical guide and `LEARNED.md` drop out of
+context and later ad-hoc requests bypass the workflow. A project can now keep
+its few non-negotiable rules in one project-owned file,
+`docs/ai/project-overrides/hard-rules.md` (at most 3072 bytes).
+
+- `aai-sync` (install and `/aai-update`) renders the file into a marked region
+  between `<!-- AAI-HARD-RULES:START ... -->` and `<!-- AAI-HARD-RULES:END -->`
+  right after the title of `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`,
+  `.github/copilot-instructions.md` and `.cursor/rules/aai.mdc`, under three
+  generic lines: re-read `.aai/AGENTS.md` and `LEARNED.md` after a compaction or
+  a new ad-hoc request, route every repository change through the AAI path, and
+  carry the block into sub-agent briefs.
+- The region is rebuilt on every sync and is not reported as a local change;
+  the Copilot project-overrides region keeps working beside it.
+- A file over 3072 bytes, a file that is not a regular UTF-8 text file, or one
+  that holds a NUL byte or a marker line stops the sync before it writes
+  anything, with one ERROR line.
+  An empty file renders nothing and prints a NOTE.
+- Without the file the shims stay exactly as shipped. A region left from an
+  earlier sync is removed with a NOTE.
+- `.aai/AGENTS.md` states the re-read and AAI-path rules for every project, and
+  `.aai/SUBAGENT_PROTOCOL.md` tells dispatchers to put the hard rules at the top
+  of every sub-agent brief.
+
+Migration: a project that pasted rules into its shims by hand moves them into
+`docs/ai/project-overrides/hard-rules.md` (without its own copy of the three
+generic lines) and runs `/aai-update`. In `AGENTS.md`, `CLAUDE.md`, `CODEX.md`
+and `GEMINI.md` the next sync replaces the hand-pasted blocks and records them
+once as local changes in the sync advisory. In the Copilot shim, hand-pasted
+text is a Copilot project override, which the sync keeps: delete it from
+`docs/ai/project-overrides/copilot-instructions.project.md` and from the
+`AAI-PROJECT-OVERRIDES` region of the shim, or the rules appear twice.
+
 ## [v2026.12.11] — docs: Cursor is now Grok Build
 
 Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old

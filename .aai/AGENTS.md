@@ -288,6 +288,12 @@ Project discussion continuity belongs in `docs/project-sessions/`.
 Use that folder for human-readable narrative rationale and session resume context.
 Do not use it as a substitute for specs, decisions, facts, or validation evidence.
 
+### Project hard rules (survive context compaction)
+
+- After context compaction, and whenever a new ad-hoc request arrives, re-read .aai/AGENTS.md and docs/knowledge/LEARNED.md before acting.
+- Any repository change, however it is phrased ("fix it", "commit it"), goes through the AAI path (intake, the loop, `/aai-pr`).
+- A project's non-negotiable rules live in `docs/ai/project-overrides/hard-rules.md` (at most 3072 bytes). `aai-sync` renders them into the `AAI-HARD-RULES` region right after the title of every agent shim: edit the file, never that region.
+
 ### Operator contract
 
 Owner decisions of 2026-09-05 (`hitl_decision` records: internal-work-without-asking,
