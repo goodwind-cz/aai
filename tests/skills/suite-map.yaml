@@ -1181,6 +1181,10 @@ suites:
       - tests/skills/lib/prompt-diet-ledger.sh
       - tests/skills/test-aai-prompt-diet.sh
       - tests/skills/lib/platform-direct-calls.mjs
+      - tests/skills/lib/pr-description-limit.test.mjs
+      - .aai/SKILL_PR.prompt.md
+      - docs/product/platform-portable-pr.md
+      - CHANGELOG.md
 
   aai-pr-platform:
     globs:

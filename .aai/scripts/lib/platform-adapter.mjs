@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { classify, extractHost, readOriginUrl } from '../pr-platform.mjs';
+import { LINE_PREFIX as ATTRIBUTION_PREFIX } from './attribution.mjs';
 
 export const PLATFORM_VALUES = ['github', 'azure', 'unknown', 'none'];
 const KNOWN_DETECTED = ['github', 'azure', 'none'];
@@ -108,6 +109,113 @@ export function authStatus(platform, { runner, hostPlatform } = {}) {
   return 'skipped';
 }
 
+// ---- PR description limits (spec-azure-pr-description-over-limit) ----------
+// D1/D2: the host limits, counted in UTF-16 code units (a JavaScript string length; Azure's .NET String.Length).
+export const PR_DESCRIPTION_LIMITS = Object.freeze({ azure: 4000, github: 65536 });
+const OVERFLOW_LIMIT = 65536; // one PR thread or comment
+const WHERE_MAX = 400; // the pointer's location text is cut here, so the reserve below always holds
+// D3: the sections moved whole, in this order, until the body fits. Everything else is kept.
+const MOVABLE_SECTIONS = ['Test evidence', 'Spec-AC / TEST evidence', 'Scope'];
+
+// The final pointer paragraph: where the moved text is, or why it is not on the pull request.
+export const overflowWhere = {
+  pending: () => 'Posting the full text as one PR thread.',
+  posted: (location) => `Full text: ${location}.`,
+  failed: (reason) => `The full text could not be posted (${reason}); it is not on this pull request.`,
+};
+
+const truncate = (text, max, note) => {
+  if (text.length <= max) return text;
+  let cut = text.slice(0, max - note(text.length).length - 1);
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  return `${cut}\n${note(text.length - cut.length)}`;
+};
+
+// Split a body into chunks at `## ` headings; the attribution footer (from the last `Powered by ` line) is its own chunk.
+function splitBody(body) {
+  const lines = body.split(/(?<=\n)/);
+  let footerAt = -1;
+  lines.forEach((line, i) => { if (line.startsWith(ATTRIBUTION_PREFIX)) footerAt = i; });
+  const chunks = [];
+  let fence = null; // a `## ` line inside a fenced code block is text, not a heading
+  lines.forEach((line, i) => {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    const inFence = fence !== null;
+    if (marker && (fence === null || (marker[0] === fence[0] && marker.length >= fence.length))) fence = fence === null ? marker : null;
+    if (i === footerAt) chunks.push({ heading: null, footer: true, text: line });
+    else if (!inFence && line.startsWith('## ') && (footerAt < 0 || i < footerAt)) chunks.push({ heading: line.slice(3).trim(), text: line });
+    else if (chunks.length) chunks.at(-1).text += line;
+    else chunks.push({ heading: null, text: line });
+  });
+  return chunks;
+}
+
+// D1/D3/D5: fit `body` to the platform's limit. Returns { limit, body, moved, overflow, render(where) }, plus
+// `refused` (a message) when the kept sections alone are over the limit. A body within the limit, or a platform
+// without a limit, comes back unchanged with nothing moved.
+export function fitPrBody(text, platform) {
+  const limit = PR_DESCRIPTION_LIMITS[platform];
+  const unchanged = { limit: limit ?? null, body: text, moved: [], overflow: '', render: () => text };
+  if (!limit) return unchanged;
+  if (text.length <= limit) return unchanged;
+  const chunks = splitBody(text);
+  const moved = [];
+  const pointer = (where) => `> ${moved.join(', ')} moved out of this description (${platform} accepts at most ${limit} characters). `
+    + truncate(where, WHERE_MAX, () => '…');
+  // A `no-notes:` line is read by the release-notes gate from the description, so it never moves with its section.
+  const NO_NOTES = /^no-notes:/;
+  const movedChunks = () => chunks.filter((c) => moved.includes(c.heading));
+  const render = (where) => {
+    const keptChunks = chunks.filter((c) => !moved.includes(c.heading));
+    const at = keptChunks.findIndex((c) => c.footer);
+    const notes = movedChunks().flatMap((c) => c.text.split(/(?<=\n)/).filter((l) => NO_NOTES.test(l)))
+      .map((l) => (l.endsWith('\n') ? l : `${l}\n`)).join('');
+    const para = `${notes ? `${notes}\n` : ''}${pointer(where)}\n\n`;
+    const parts = keptChunks.map((c) => c.text);
+    if (at >= 0) parts.splice(at, 0, para);
+    else parts.push(`${parts.length && !parts.at(-1).endsWith('\n') ? '\n' : ''}\n${para.trimEnd()}\n`);
+    return parts.join('');
+  };
+  let kept = text.length;
+  for (const name of MOVABLE_SECTIONS) {
+    if (!chunks.some((c) => c.heading === name)) continue;
+    moved.push(name);
+    kept = render('x'.repeat(WHERE_MAX)).length;
+    if (kept <= limit) break;
+  }
+  const refused = `PR description over the ${platform} limit: ${platform} accepts at most ${limit} characters; `
+    + `the body has ${text.length}, and ${kept} remain after moving every movable section`;
+  if (kept > limit) return { ...unchanged, refused };
+  const header = `AAI: sections moved out of the PR description (${platform} accepts at most ${limit} characters).\n\n`;
+  const movedText = movedChunks().map((c) => c.text.split(/(?<=\n)/).filter((l) => !NO_NOTES.test(l)).join('')).join('');
+  const overflow = truncate(header + movedText,
+    OVERFLOW_LIMIT, (n) => `… truncated: ${n} characters not shown.\n`);
+  return { limit, body: render(overflowWhere.pending()), moved: [...moved], overflow, render };
+}
+
+// The non-zero result a refused write returns, shaped like a spawn result; nothing was spawned.
+const refusedWrite = (fit) => ({ status: 1, stdout: '', stderr: `${fit.refused}\n`, args: [], refused: 'description_over_limit' });
+
+// The fit of a body file; an unreadable file is passed through unfitted, so the host CLI reports it as before.
+function fitWrite(bodyFile, platform) {
+  try { return fitPrBody(fs.readFileSync(bodyFile, 'utf8'), platform); } catch { return { moved: [] }; }
+}
+const pointerWhere = (overflow) => (overflow.posted ? overflowWhere.posted(overflow.location) : overflowWhere.failed(overflow.reason));
+const exitText = (res) => `exit ${res.status ?? res.error?.code ?? 'unknown'}`;
+
+// Run `fn(file)` with a private directory; `file(text)` writes one new body file there. Removed afterwards.
+function withBodyFiles(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-pr-body-'));
+  let n = 0;
+  try {
+    return fn((text) => {
+      const f = path.join(dir, `body-${n++}.md`);
+      fs.writeFileSync(f, text, { mode: 0o600 });
+      return f;
+    });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
 // ---- host operations (D6 to D8, D10) ---------------------------------------
 export const PR_FIELDS = 'number,state,isDraft,headRefOid,headRefName,baseRefName,mergeStateStatus,statusCheckRollup,mergeCommit,url,isCrossRepository';
 const AZ_STATE = { active: 'OPEN', completed: 'MERGED', abandoned: 'CLOSED' };
@@ -170,13 +278,44 @@ const CHECKS_MAX_BUFFER = 32 * 1024 * 1024;
 function githubRelease({ cwd, runner }) {
   const gh = (args) => ({ ...(runner || spawnSync)('gh', args, { cwd, ...RELEASE_GH_OPTIONS, env: process.env }), args });
   const repo = (r) => ['--repo', r];
+  const comment = (r, n, fit, file) => {
+    const res = gh(['pr', 'comment', String(n), ...repo(r), '--body-file', file(fit.overflow)]);
+    if (res.error || res.status !== 0) return { moved: fit.moved, posted: false, reason: `gh pr comment ${exitText(res)}` };
+    const url = String(res.stdout).trim().split('\n').pop().trim();
+    return { moved: fit.moved, posted: true, location: url || `a comment on PR #${n}` };
+  };
   return {
     authStatus: () => gh(['auth', 'status']),
     repoView: () => gh(['repo', 'view', '--json', 'nameWithOwner']),
     prList: ({ repo: r, head, base, state, json }) => gh(['pr', 'list', ...repo(r), ...(head ? ['--head', head] : ['--base', base]), '--state', state, '--json', json]),
     prView: ({ n, repo: r, json }) => gh(['pr', 'view', String(n), ...(r ? repo(r) : []), '--json', json]),
-    prCreate: ({ repo: r, base, head, title, bodyFile }) => gh(['pr', 'create', ...repo(r), '--base', base, '--head', head, '--title', title, '--body-file', bodyFile]),
-    prEdit: ({ repo: r, n, bodyFile }) => gh(['pr', 'edit', String(n), ...repo(r), '--body-file', bodyFile]),
+    // spec-azure-pr-description-over-limit D4: an over-limit body is created with a pending pointer, its moved
+    // sections become one comment, and the description is then edited once to name that comment.
+    prCreate({ repo: r, base, head, title, bodyFile }) {
+      const fit = fitWrite(bodyFile, 'github');
+      if (fit.refused) return refusedWrite(fit);
+      const create = (file) => gh(['pr', 'create', ...repo(r), '--base', base, '--head', head, '--title', title, '--body-file', file]);
+      if (!fit.moved.length) return create(bodyFile);
+      return withBodyFiles((file) => {
+        const created = create(file(fit.body));
+        if (created.error || created.status !== 0) return created;
+        const n = /\/pull\/(\d+)/.exec(String(created.stdout))?.[1];
+        if (!n) return { ...created, overflow: { moved: fit.moved, posted: false, reason: 'the created PR number is unreadable', described: false } };
+        const overflow = comment(r, n, fit, file);
+        const edited = gh(['pr', 'edit', n, ...repo(r), '--body-file', file(fit.render(pointerWhere(overflow)))]);
+        return { ...created, overflow: { ...overflow, described: !edited.error && edited.status === 0 } };
+      });
+    },
+    prEdit({ repo: r, n, bodyFile }) {
+      const fit = fitWrite(bodyFile, 'github');
+      if (fit.refused) return refusedWrite(fit);
+      const edit = (file) => gh(['pr', 'edit', String(n), ...repo(r), '--body-file', file]);
+      if (!fit.moved.length) return edit(bodyFile);
+      return withBodyFiles((file) => {
+        const overflow = comment(r, n, fit, file);
+        return { ...edit(file(fit.render(pointerWhere(overflow)))), overflow };
+      });
+    },
     prMerge: ({ repo: r, n, head }) => gh(['pr', 'merge', String(n), ...repo(r), '--squash', '--match-head-commit', head]),
     api: ({ endpoint, paged }) => gh(paged ? ['api', '--paginate', '--slurp', `${endpoint}?per_page=100`] : ['api', endpoint]),
     runList: ({ repo: r, workflow, commit, json }) => gh(['run', 'list', ...repo(r), '--workflow', workflow, '--commit', commit, '--json', json]),
@@ -355,26 +494,50 @@ function azureRelease({ cwd, run, hostPlatform }) {
   });
   // `az devops invoke --resource pullRequests` may resolve to the project-level location, which serves GET
   // only (#656), so writes name the repository-scoped URL. A create has no PR id; every other write needs one.
-  const write = (method, n, payload) => {
-    if (method === 'post' ? n !== null : !(Number.isSafeInteger(n) && n > 0)) return fail({ args: ['rest', '--method', method] }, 'Azure PR id is invalid');
+  const write = (method, n, payload, sub = '') => {
+    if (method === 'post' && !sub ? n !== null : !(Number.isSafeInteger(n) && n > 0)) return fail({ args: ['rest', '--method', method] }, 'Azure PR id is invalid');
     const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-azure-release-'));
     try {
       const input = 'request.json';
       fs.writeFileSync(path.join(temporary, input), JSON.stringify(payload), { mode: 0o600 });
-      const url = `${bound.orgUrl}/${bound.projectId}/_apis/git/repositories/${bound.repositoryId}/pullrequests${n ? `/${n}` : ''}`;
+      const url = `${bound.orgUrl}/${bound.projectId}/_apis/git/repositories/${bound.repositoryId}/pullrequests${n ? `/${n}` : ''}${sub ? `/${sub}` : ''}`;
       return az(['rest', '--method', method, '--url', url, '--url-parameters', 'api-version=7.1',
         '--resource', AZURE_DEVOPS_RESOURCE, '--headers', 'Content-Type=application/json', '--body', `@${input}`, '--output', 'json'], { cwd: temporary });
     } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
   };
+  // spec-azure-pr-description-over-limit D4: the moved sections become one closed thread (reviewThreads counts
+  // only active and pending ones, so it never blocks a merge gate), which the description then names.
+  const thread = (n, fit) => {
+    const res = write('post', n, { comments: [{ parentCommentId: 0, content: fit.overflow, commentType: 1 }], status: 'closed' }, 'threads');
+    if (res.error || res.status !== 0) return { moved: fit.moved, posted: false, reason: `az rest ${exitText(res)}` };
+    let id;
+    try { id = JSON.parse(res.stdout).id; } catch { /* no id */ }
+    if (!Number.isSafeInteger(id)) return { moved: fit.moved, posted: false, reason: 'the thread write returned no thread id' };
+    return { moved: fit.moved, posted: true, location: `PR thread ${id} (${bound.webUrl}/pullrequest/${n}?discussionId=${id})` };
+  };
   return {
     repoView, prList, prView,
     prCreate({ base, head, title, bodyFile }) {
-      const result = write('post', null, { sourceRefName: `refs/heads/${head}`, targetRefName: `refs/heads/${base}`, title, description: fs.readFileSync(bodyFile, 'utf8') });
-      const normalized = json(result, (pr) => normalize(pr).url);
-      if (!normalized.error && normalized.status === 0) normalized.stdout = JSON.parse(normalized.stdout);
-      return normalized;
+      const fit = fitWrite(bodyFile, 'azure');
+      if (fit.refused) return refusedWrite(fit);
+      const description = fit.moved.length ? fit.body : fs.readFileSync(bodyFile, 'utf8');
+      let created = null;
+      const result = write('post', null, { sourceRefName: `refs/heads/${head}`, targetRefName: `refs/heads/${base}`, title, description });
+      const normalized = json(result, (pr) => { created = normalize(pr); return created.url; });
+      if (normalized.error || normalized.status !== 0) return normalized;
+      normalized.stdout = JSON.parse(normalized.stdout);
+      if (!fit.moved.length) return normalized;
+      const overflow = thread(created.number, fit);
+      const described = write('patch', created.number, { description: fit.render(pointerWhere(overflow)) });
+      return { ...normalized, overflow: { ...overflow, described: !described.error && described.status === 0 } };
     },
-    prEdit({ n, bodyFile }) { return write('patch', n, { description: fs.readFileSync(bodyFile, 'utf8') }); },
+    prEdit({ n, bodyFile }) {
+      const fit = fitWrite(bodyFile, 'azure'); // edit
+      if (fit.refused) return refusedWrite(fit);
+      if (!fit.moved.length) return write('patch', n, { description: fs.readFileSync(bodyFile, 'utf8') });
+      const overflow = thread(n, fit);
+      return { ...write('patch', n, { description: fit.render(pointerWhere(overflow)) }), overflow };
+    },
     prMerge({ n, head }) {
       return write('patch', n, { status: 'completed', lastMergeSourceCommit: { commitId: head },
         completionOptions: { mergeStrategy: 'squash', bypassPolicy: false, deleteSourceBranch: false } });

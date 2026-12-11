@@ -71,6 +71,19 @@ already on the base branch in documents the pull request never touched
   output is unchanged. CI's repository-wide audit is unchanged.
 - Nothing to do in your project: run `/aai-update`.
 
+## [unreleased] — fix: PR descriptions are fitted to the host limit (Azure 4000 characters) and moved sections go to one PR thread
+
+A PR description that Azure Repos would reject (over 4000 characters) is no
+longer sent as is and shortened by hand. Every PR create and description edit
+through the platform adapter is fitted to the host limit first (Azure 4000,
+GitHub 65536 characters): the Summary, Review status, Lane, Links and the
+attribution footer stay, and the Test evidence, Spec-AC / TEST evidence and
+Scope sections move, whole and in that order, to one PR thread (Azure) or
+comment (GitHub) that the description names. A body that cannot fit is
+refused before any host call. `/aai-pr` on Azure now creates and edits the PR
+with `node .aai/scripts/platform.mjs pr-create` and `pr-edit`
+(GitHub issue #674).
+
 ## [v2026.12.11] — docs: Cursor is now Grok Build
 
 Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old

@@ -15,9 +15,18 @@
 // sha, completes the PR exactly once (`az repos pr update --status completed`),
 // then re-reads it to prove which head was merged.
 //
-// Exit codes: 0 recorded / unchanged / would-record / MERGED, 2 usage,
-// 3 refused (no merge happened), 4 completion_pending, 5 head_race_lost,
-// 6 MISMATCH.
+// pr-create and pr-edit (spec-azure-pr-description-over-limit D6) write a PR
+// description through the adapter: the body is fitted to the host limit first
+// (Azure 4000, GitHub 65536 characters) and moved sections go to one PR thread.
+//   node .aai/scripts/platform.mjs pr-create --title <t> --base <b> --head <h> --body-file <f> [--repo-root <dir>]
+//   node .aai/scripts/platform.mjs pr-edit --pr <n> --body-file <f> [--repo-root <dir>]
+// They print `PR <url>` or `EDITED <n>`, then `OVERFLOW posted <location>` or
+// `OVERFLOW not_posted <reason>` when sections moved; exit 1 = a host write failed
+// (including the final description edit after the overflow was posted).
+//
+// Exit codes: 0 recorded / unchanged / would-record / MERGED / written, 1 PR write
+// failed, 2 usage, 3 refused (no merge or write happened), 4 completion_pending,
+// 5 head_race_lost, 6 MISMATCH.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,11 +35,13 @@ import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { sanitize } from './pr-platform.mjs';
 import {
   PR_CONFIG_REL, authStatus, azSpawnSpec, createAdapter, detectPlatform, isMismatch,
-  readRecordedPlatform, resolvePlatform,
+  fitPrBody, readRecordedPlatform, resolvePlatform,
 } from './lib/platform-adapter.mjs';
 
 const USAGE = 'Usage: node platform.mjs record [--repo-root <dir>] [--remote-url <url>] [--force] [--dry-run]\n'
-  + '       node platform.mjs merge --pr <n> --expect-head <sha> --operator-merge [--repo-root <dir>]';
+  + '       node platform.mjs merge --pr <n> --expect-head <sha> --operator-merge [--repo-root <dir>]\n'
+  + '       node platform.mjs pr-create --title <t> --base <b> --head <h> --body-file <f> [--repo-root <dir>]\n'
+  + '       node platform.mjs pr-edit --pr <n> --body-file <f> [--repo-root <dir>]';
 const NEW_FILE_HEADER = [
   '# AAI PR-ceremony policy (docs/ai/pr-config.yaml). Parsed by a COLUMN-0 line scan; keep keys at column 0.',
   '# platform: github | azure | unknown | none -- the git host, recorded by',
@@ -203,11 +214,69 @@ function runMerge(args) {
   refuse('merge_rejected', `PR #${n} is ${after.state} after completion`);
 }
 
+const PR_WRITE_FLAGS = { 'pr-create': ['--title', '--base', '--head', '--body-file', '--repo-root'], 'pr-edit': ['--pr', '--body-file', '--repo-root'] };
+
+function parsePrWriteArgs(sub, args) {
+  const opts = {};
+  for (let i = 0; i < args.length; i += 2) {
+    if (!PR_WRITE_FLAGS[sub].includes(args[i])) usageError(`unknown flag "${args[i]}"`);
+    if (args[i + 1] === undefined) usageError(`${args[i]} requires a value`);
+    opts[args[i].slice(2)] = args[i + 1];
+  }
+  for (const flag of PR_WRITE_FLAGS[sub]) if (flag !== '--repo-root' && opts[flag.slice(2)] === undefined) usageError(`${flag} is required`);
+  if (sub === 'pr-edit' && !/^[1-9][0-9]*$/.test(opts.pr)) usageError('--pr <n> must be a positive integer');
+  return opts;
+}
+
+// D6: the /aai-pr create and description edit, through the adapter's fitted release writes.
+function runPrWrite(sub, args) {
+  const opts = parsePrWriteArgs(sub, args);
+  const repoRoot = path.resolve(opts['repo-root'] || gitToplevel() || process.cwd());
+  const eff = resolvePlatform({ repoRoot });
+  if (eff.mismatch) {
+    console.log(`REFUSE platform_mismatch recorded=${eff.recorded} detected=${eff.detected} re-record: node .aai/scripts/platform.mjs record --force`);
+    exit(3);
+  }
+  if (eff.platform !== 'github' && eff.platform !== 'azure') refuse('platform_generic', `effective platform is ${eff.platform}; open the pull request on your git host`);
+  opts['body-file'] = path.resolve(opts['body-file']); // the fitted file and the file the host CLI sends are one file
+  let text;
+  try { text = fs.readFileSync(opts['body-file'], 'utf8'); } catch (e) { usageError(`cannot read --body-file (${e.code || e.message})`); }
+  const fit = fitPrBody(text, eff.platform);
+  if (fit.refused) refuse('description_over_limit', fit.refused);
+  const release = createAdapter(eff.platform, { cwd: repoRoot }).release;
+  const view = release.repoView();
+  let repo;
+  try { repo = JSON.parse(view.stdout).nameWithOwner; } catch { /* below */ }
+  if (view.error || view.status !== 0 || !repo) refuse('repo_unreadable', String(view.stderr || view.error?.message || '').split(/\r?\n/)[0]);
+  const n = Number(opts.pr);
+  const result = sub === 'pr-create'
+    ? release.prCreate({ repo, base: opts.base, head: opts.head, title: opts.title, bodyFile: opts['body-file'] })
+    : release.prEdit({ repo, n, bodyFile: opts['body-file'] });
+  if (result.refused) refuse(result.refused, String(result.stderr).trim());
+  const overflowLine = (o) => (o.posted ? `OVERFLOW posted ${o.location}` : `OVERFLOW not_posted ${o.reason}`);
+  if (result.error || result.status !== 0) {
+    if (result.overflow) console.log(overflowLine(result.overflow));
+    console.error(`platform: pr_write_failed ${String(result.stderr || result.error?.message || '').split(/\r?\n/).find((l) => l.trim()) || `exit ${result.status}`}`);
+    exit(1);
+  }
+  console.log(sub === 'pr-create' ? `PR ${String(result.stdout).trim().split('\n').pop().trim()}` : `EDITED ${n}`);
+  if (result.overflow) {
+    console.log(overflowLine(result.overflow));
+    if (result.overflow.described === false) {
+      console.error('platform: description_not_updated the PR description still says the text is being posted; re-run pr-edit with the same body');
+      exit(1);
+    }
+  }
+  exit(0);
+}
+
 function main() {
   const [sub, ...rest] = process.argv.slice(2);
   if (sub === '-h' || sub === '--help') { console.log(USAGE); exit(0); }
   if (sub === 'record') runRecord(rest);
   if (sub === 'merge') runMerge(rest);
+  if (sub === 'pr-create') runPrWrite(sub, rest);
+  if (sub === 'pr-edit') runPrWrite(sub, rest);
   usageError(sub === undefined ? 'a subcommand is required' : `unknown subcommand "${sub}"`);
 }
 

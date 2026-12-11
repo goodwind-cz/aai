@@ -329,8 +329,11 @@ PROCESS
        then `node .aai/scripts/watch-ci.mjs --pr <n>` to poll CI to
        settlement before step 5d (exit 0 pass, 5 fail, 3 degraded — a
        degrade is never a pass).
-     - `azure` -> `az repos pr create --title "<title>" --description <body>
-       --source-branch <branch> --target-branch <base>`; add reviewers with
+     - `azure` -> `node .aai/scripts/platform.mjs pr-create --title "<title>"
+       --base <base> --head <branch> --body-file <body-file>` (not `az repos pr create`:
+       it fits the body to Azure's 4000 characters and moves long sections to one
+       PR thread; exit 3 refuses before any host call; edit the body later only
+       with `platform.mjs pr-edit --pr <n> --body-file <f>`); add reviewers with
        `az repos pr reviewer add --id <pr-id> --reviewers <email>`; step 5d's
        thread polling uses PR-thread REST via `az devops invoke --area git
        --resource pullRequestThreads` (NOTE: `az repos pr` has no `thread`
@@ -350,8 +353,7 @@ PROCESS
        "platform PR API unavailable — internal review substituted, merge is yours."
        Merge stays with the owner's process; the merge boundary (step 6) is
        unchanged.
-   - PR body template (fill every section; `az repos pr create` maps this to
-     `--description`):
+   - PR body template (fill every section; on Azure it is the description):
      ```
      ## Summary
      <what and why, 2-4 lines, linking the change doc and spec>
