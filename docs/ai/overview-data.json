@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T17:46:56.188Z",
+  "generatedAt": "2026-12-11T15:54:51.549Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,7 +72,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 442,
+    "delivered": 443,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 284776223
@@ -113,6 +113,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "shim-hard-rules",
+      "title": "Project hard rules rendered into every agent shim, kept across syncs",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0295-shim-hard-rules.md",
+      "closed_on": "2026-12-11",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0367-spec-shim-hard-rules.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261211T153439Z-shim-hard-rules.md"
+    },
     {
       "ref": "decision-menu-options-parser",
       "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",
@@ -6772,6 +6787,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "shim-hard-rules",
+          "title": "Project hard rules rendered into every agent shim, kept across syncs",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0295-shim-hard-rules.md",
+          "closed_on": "2026-12-11",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0367-spec-shim-hard-rules.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261211T153439Z-shim-hard-rules.md"
+        },
         {
           "ref": "decision-menu-options-parser",
           "title": "The dashboard turns a pending decision's options into buttons — reliably in both directions",

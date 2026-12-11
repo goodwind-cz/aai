@@ -847,10 +847,16 @@ function stepRootShims(ctx) {
   for (const name of ROOT_SHIMS) {
     const srcFile = path.join(src, name);
     const dstFile = path.join(roots.target, name);
-    if (isFile(srcFile) && isFile(dstFile) && fileDiffers(srcFile, dstFile)) {
+    const carriesRules = HARD_RULES_SHIMS.includes(name);
+    const had = carriesRules && hasHardRulesRegion(dstFile);
+    const differs = carriesRules ? shimDiffersOutsideRegion(srcFile, dstFile) : fileDiffers(srcFile, dstFile);
+    if (isFile(srcFile) && isFile(dstFile) && differs) {
       conflictOf(ctx, name, `Target file contains local changes. Use AI agent to merge project-specific instructions into docs/ai/project-overrides/${name} and keep synced shim concise.`);
     }
-    if (isFile(srcFile)) copyReplace(srcFile, dstFile, roots);
+    if (isFile(srcFile)) {
+      copyReplace(srcFile, dstFile, roots);
+      if (carriesRules) applyHardRules(ctx, name, had);
+    }
   }
   const readme = path.join(src, 'README.md');
   const readmeAai = path.join(roots.target, 'README_AAI.md');
@@ -886,6 +892,165 @@ function stepGitignore(ctx) {
     targetList: path.join(roots.target, '.aai', 'system', 'RUNTIME_IGNORE.list'),
     out,
   });
+}
+
+// --- the project hard rules in the agent shims (spec-shim-hard-rules) -------------------------------------------------
+//
+// A project keeps its few non-negotiable rules in one project-owned file, docs/ai/project-overrides/hard-rules.md. The sync
+// renders it, under two generic AAI lines, into a marked region right after the title of every agent instruction shim
+// (after the frontmatter title of the Cursor rule), because after a context compaction the harness re-injects the shim and
+// little else. The region is rebuilt on every sync from the file, so a hand edit inside it is replaced and the shim around
+// it stays the shipped bytes. No file (or an empty one) renders no region: the shims are exactly the shipped ones, and a
+// region left from an earlier sync is removed with a NOTE. A file over the cap, a file that is not UTF-8 text or one that
+// holds a marker line refuses the whole sync before any write.
+
+export const HARD_RULES_REL = 'docs/ai/project-overrides/hard-rules.md';
+export const HARD_RULES_MAX_BYTES = 3072;
+const HARD_RULES_START_PREFIX = '<!-- AAI-HARD-RULES:START';
+export const HARD_RULES_START = `${HARD_RULES_START_PREFIX} (rendered by aai-sync from ${HARD_RULES_REL}; edit that file, then run /aai-update) -->`;
+export const HARD_RULES_END = '<!-- AAI-HARD-RULES:END -->';
+const HARD_RULES_SHIMS = ['AGENTS.md', 'CLAUDE.md', 'CODEX.md', 'GEMINI.md', '.github/copilot-instructions.md', '.cursor/rules/aai.mdc'];
+const HARD_RULES_PREAMBLE = [
+  '## Hard rules (project-owned; read first, re-read after context compaction)',
+  '- After context compaction, and whenever a new ad-hoc request arrives, re-read .aai/AGENTS.md and docs/knowledge/LEARNED.md before acting.',
+  '- Any repository change, however it is phrased ("fix it", "commit it", "deploy it"), goes through the AAI path: intake, the loop, then /aai-pr.',
+  '- Carry this block verbatim into every sub-agent brief.',
+];
+
+const isMarkerLine = (line) => line.startsWith(HARD_RULES_START_PREFIX) || line === HARD_RULES_END;
+
+// loadHardRules(target): { state: 'absent' } | { state: 'empty' } | { state: 'ok', body, bytes } |
+// { state: 'refused', line } for the project file of the target. The body has its CRs and its leading and trailing blank
+// lines removed.
+export function loadHardRules(target) {
+  const file = path.join(target, HARD_RULES_REL);
+  const st = lstatOrNull(file);
+  if (st === null) return { state: 'absent' };
+  const refused = (why) => ({ state: 'refused', line: `ERROR: ${HARD_RULES_REL} ${why}; nothing was written.` });
+  if (!st.isFile()) return refused('is not a regular file');
+  if (st.size > HARD_RULES_MAX_BYTES) {
+    return refused(`is ${st.size} bytes; the cap is ${HARD_RULES_MAX_BYTES} bytes because it is rendered into every agent shim. Keep only the non-negotiable rules there (the reasons belong in docs/knowledge/LEARNED.md) and re-run`);
+  }
+  let bytes;
+  try {
+    bytes = fs.readFileSync(file);
+  } catch (e) {
+    return refused(`cannot be read (${e.code || e.message})`);
+  }
+  const text = bytes.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(bytes)) return refused('is not UTF-8 text');
+  if (text.includes('\0')) return refused('holds a NUL byte');
+  const body = text.replace(/^\uFEFF/, '').replace(/\r/g, '').replace(/^(?:[ \t]*\n)+/, '').replace(/\s+$/, '');
+  if (body.split('\n').some(isMarkerLine)) return refused('holds an AAI-HARD-RULES marker line');
+  if (body === '') return { state: 'empty' };
+  return { state: 'ok', body, bytes: bytes.length };
+}
+
+// renderHardRulesRegion(body): the region the shims carry: the START line, the generic lines, a blank line, the body and the
+// END line, each ended by LF.
+export function renderHardRulesRegion(body) {
+  return `${HARD_RULES_START}\n${HARD_RULES_PREAMBLE.join('\n')}\n\n${body}\n${HARD_RULES_END}\n`;
+}
+
+// lineSpans(text): every line of text with its start and the start of the next line (a final line without LF included).
+function lineSpans(text) {
+  const spans = [];
+  let at = 0;
+  while (at < text.length) {
+    const lf = text.indexOf('\n', at);
+    const next = lf === -1 ? text.length : lf + 1;
+    spans.push({ at, next, line: text.slice(at, lf === -1 ? text.length : lf).replace(/\r$/, '') });
+    at = next;
+  }
+  return spans;
+}
+
+// stripHardRulesRegion(bytes): bytes without any region (each START line through the first END line after it) and without
+// the one blank line that follows each region. A START with no END after it is left as it is. Works on the bytes (one
+// character per byte), so text around the region keeps its exact bytes.
+export function stripHardRulesRegion(bytes) {
+  const text = bytes.toString('latin1');
+  const spans = lineSpans(text);
+  let out = '';
+  let i = 0;
+  while (i < spans.length) {
+    const s = spans[i];
+    const end = s.line.startsWith(HARD_RULES_START_PREFIX) ? spans.findIndex((e, j) => j > i && e.line === HARD_RULES_END) : -1;
+    if (end === -1) {
+      out += text.slice(s.at, s.next);
+      i += 1;
+      continue;
+    }
+    i = end + 1;
+    if (i < spans.length && spans[i].line === '') i += 1;
+  }
+  return Buffer.from(out, 'latin1');
+}
+
+// insertHardRulesRegion(bytes, region): bytes with any old region removed and the region inserted, followed by one blank
+// line: after an opening frontmatter block (--- ... ---) and the blank lines after it, then after a first `# ` title line
+// and the blank line after it; with no title there, at that point.
+export function insertHardRulesRegion(bytes, region) {
+  const text = stripHardRulesRegion(bytes).toString('latin1');
+  const spans = lineSpans(text);
+  let i = 0;
+  if (spans.length > 0 && spans[0].line === '---') {
+    const close = spans.findIndex((s, j) => j > 0 && s.line === '---');
+    if (close !== -1) {
+      i = close + 1;
+      while (i < spans.length && spans[i].line === '') i += 1;
+    }
+  }
+  if (i < spans.length && spans[i].line.startsWith('# ')) {
+    i += 1;
+    if (i < spans.length && spans[i].line === '') i += 1;
+  }
+  const cut = i < spans.length ? spans[i].at : text.length;
+  const head = Buffer.from(text.slice(0, cut), 'latin1');
+  const sep = cut > 0 && !text.slice(0, cut).endsWith('\n') ? '\n' : '';
+  return Buffer.concat([head, Buffer.from(`${sep}${region}\n`, 'utf8'), Buffer.from(text.slice(cut), 'latin1')]);
+}
+
+// hasHardRulesRegion(file): the file is a regular file holding a START line and an END line after it.
+function hasHardRulesRegion(file) {
+  if (!isFile(file)) return false;
+  try {
+    const bytes = fs.readFileSync(file);
+    return !stripHardRulesRegion(bytes).equals(bytes);
+  } catch {
+    return false;
+  }
+}
+
+// shimDiffersOutsideRegion(src, dst): fileDiffers with the target's hard-rules region left out of the comparison.
+function shimDiffersOutsideRegion(src, dst) {
+  if (!isFile(src) || !isFile(dst)) return true;
+  try {
+    return !fs.readFileSync(src).equals(stripHardRulesRegion(fs.readFileSync(dst)));
+  } catch {
+    return false;
+  }
+}
+
+// applyHardRules(ctx, rel, had): after the shim at rel was written from the source, the region is inserted when the project
+// has hard rules; when it has none and the target held a region before this sync, a NOTE names the removal.
+function applyHardRules(ctx, rel, had) {
+  const { roots, out } = ctx;
+  const dst = path.join(roots.target, rel);
+  if (!ctx.hardRules) {
+    if (had) out(`  NOTE removed the hard-rules block from ${rel} (${HARD_RULES_REL} is absent or empty)\n`);
+    return;
+  }
+  writeManaged(roots, dst, insertHardRulesRegion(fs.readFileSync(dst), ctx.hardRules.region));
+  out(`  HARD-RULES ${rel} (${ctx.hardRules.bytes} bytes from ${HARD_RULES_REL})\n`);
+}
+
+// stepCursorRule(ctx): the Cursor rule is copy-replaced as before, then carries the region.
+function stepCursorRule(ctx) {
+  const rel = '.cursor/rules/aai.mdc';
+  const had = hasHardRulesRegion(path.join(ctx.roots.target, rel));
+  stepFile(ctx, rel, `SYNC ${rel}`);
+  if (isFile(path.join(ctx.src, rel))) applyHardRules(ctx, rel, had);
 }
 
 // --- the Copilot shim and the session hooks (D-SURFACES, D-HOOKS) -------------------------------------------------------
@@ -954,17 +1119,21 @@ function stepCopilot(ctx) {
   const srcShim = path.join(src, '.github', 'copilot-instructions.md');
   if (!isFile(srcShim)) return;
   const dstShim = path.join(roots.target, '.github', 'copilot-instructions.md');
-  if (!(isFile(dstShim) && fileDiffers(srcShim, dstShim))) {
+  const rel = '.github/copilot-instructions.md';
+  const had = hasHardRulesRegion(dstShim);
+  if (!(isFile(dstShim) && shimDiffersOutsideRegion(srcShim, dstShim))) {
     copyReplace(srcShim, dstShim, roots);
+    applyHardRules(ctx, rel, had);
     return;
   }
   const overrideDir = path.join(roots.target, 'docs', 'ai', 'project-overrides');
   const overrideFile = path.join(overrideDir, 'copilot-instructions.project.md');
-  let overrides = extractCopilotOverrides(fs.readFileSync(dstShim, 'latin1'));
+  let overrides = extractCopilotOverrides(stripHardRulesRegion(fs.readFileSync(dstShim)).toString('latin1'));
   if (overrides === '' && isFile(overrideFile)) overrides = stripTrailingLf(fs.readFileSync(overrideFile, 'latin1'));
   if (shippedBytes(overrides, path.join(src, '.aai', 'system', 'COPILOT_SHIM_SHIPPED.list'))) {
     copyReplace(srcShim, dstShim, roots);
     out('  SYNC .github/copilot-instructions.md (unmodified shipped shim replaced, no project overrides)\n');
+    applyHardRules(ctx, rel, had);
     return;
   }
   makeDir(roots, overrideDir);
@@ -975,6 +1144,7 @@ function stepCopilot(ctx) {
   ]);
   writeManaged(roots, dstShim, merged);
   out(`  MERGE preserved project overrides in: ${overrideFile}\n`);
+  applyHardRules(ctx, rel, had);
 }
 
 // mergeRegistration(ctx, name): hooks/<name> merged in process (the library throws before it writes); the MERGE line and the
@@ -1273,6 +1443,13 @@ async function runSteps(argv, io) {
     return EXIT_FAIL;
   }
   const citationDegraded = proof === null && (hasLedger || needsCitationProof(roots.src, coreSet));
+  const rules = loadHardRules(roots.target);
+  if (rules.state === 'refused') {
+    err(`${rules.line}\n`);
+    return EXIT_FAIL;
+  }
+  if (rules.state === 'empty') out(`  NOTE ${HARD_RULES_REL} is empty; no hard-rules block is rendered\n`);
+  ctx.hardRules = rules.state === 'ok' ? { region: renderHardRulesRegion(rules.body), bytes: rules.bytes } : null;
   for (const dir of DIRS_UP_FRONT) makeDir(roots, path.join(roots.target, dir));
   makeDir(roots, path.join(roots.target, '.aai'));
   if (profile === 'core') stepCore(ctx);
@@ -1287,7 +1464,7 @@ async function runSteps(argv, io) {
   stepSkillTree(ctx, '.agents/skills');
   stepFile(ctx, '.claude-plugin/plugin.json', 'SYNC .claude-plugin/plugin.json');
   stepHooks(ctx);
-  stepFile(ctx, '.cursor/rules/aai.mdc', 'SYNC .cursor/rules/aai.mdc');
+  stepCursorRule(ctx);
   stepGitignore(ctx);
   stepReport(ctx, io, profile, { sourceCommit, proof, citationDegraded });
   if (citationDegraded) {

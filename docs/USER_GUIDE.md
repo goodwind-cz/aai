@@ -2917,6 +2917,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Project hard rules in every agent shim
+
+A project can keep its few non-negotiable rules in one project-owned file, `docs/ai/project-overrides/hard-rules.md`. The AAI sync (install and `/aai-update`) writes those rules into a marked block right after the title of every agent instruction shim: `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/aai.mdc`. After a context compaction some harnesses keep only that shim in context, so the rules stay in front of the agent. The block also tells the agent to re-read `.aai/AGENTS.md` and `docs/knowledge/LEARNED.md` after a compaction or a new ad-hoc request, to route every repository change through the AAI path, and to carry the block into sub-agent briefs. Every sync rebuilds the block from the file, so it is never lost.
+
+[Product doc](product/shim-hard-rules.md) · [Spec](specs/SPEC-0367-spec-shim-hard-rules.md)
+
 ### AAI attribution on commits, pull requests and issue comments
 
 Commits, pull request bodies and issue write-back comments that AAI writes in a project now end with an AAI attribution. It replaces the harness default "Generated with Claude Code" footer and the `Co-Authored-By: Claude` and `Claude-Session` commit trailers. The line names the factory, then the model and the harness: `Powered by AAI (claude-opus-5-5, Claude Code)` on a pull request or issue comment, and the git trailer `Powered-by: AAI (claude-opus-5-5, Claude Code)` on a commit. A project can change the text or turn it off with one config key, for example for licensing reasons.

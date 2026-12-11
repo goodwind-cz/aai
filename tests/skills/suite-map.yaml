@@ -1948,6 +1948,28 @@ suites:
       - tests/skills/lib/prompt-diet-ledger.sh
       - docs/product/aai-attribution-footer.md
 
+  aai-shim-hard-rules:
+    globs:
+      - tests/skills/test-aai-shim-hard-rules.sh
+      - tests/skills/lib/shim-hard-rules.test.mjs
+      - tests/skills/lib/sync-reference.mjs
+      - .aai/scripts/aai-sync.*
+      - .aai/scripts/lib/resolve-base.mjs
+      - .aai/scripts/lib/gitignore-block.mjs
+      - .aai/scripts/lib/merge-hooks-json.mjs
+      - .aai/scripts/lib/owner-decision-citations.mjs
+      - .aai/system/HARNESS_SHIMS.md
+      - .aai/system/COPILOT_SHIM_SHIPPED.list
+      - .aai/AGENTS.md
+      - .aai/SUBAGENT_PROTOCOL.md
+      - AGENTS.md
+      - CLAUDE.md
+      - CODEX.md
+      - GEMINI.md
+      - .github/copilot-instructions.md
+      - .cursor/rules/aai.mdc
+      - docs/product/shim-hard-rules.md
+
   aai-project-config:
     globs:
       - tests/skills/test-aai-project-config.sh
