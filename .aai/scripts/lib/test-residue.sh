@@ -268,6 +268,113 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
+# RIDE REF, MARKER LINE 2 AND LEDGER (ride-cleanup-labelled-resources).
+# A ride is the work item named by STATE current_focus.ref_id. The wrapper that
+# owns a run derives the ref once, exports it as AAI_RIDE_REF, writes it as
+# line 2 of the temp-root marker and appends one line to a local ledger that
+# .aai/scripts/ride-sweep.mjs reads. Nothing here changes a return code of any
+# function above or the wrapper's exit code.
+
+# aai_residue_ride_valid <ref> — 0 for the state.mjs ref grammar (an id like
+# CHANGE-0297 or a 3-53 character slug) that is not a YAML keyword.
+aai_residue_ride_valid() {
+  case "${1:-}" in
+    '' | null | true | false | yes | off | *[!A-Za-z0-9-]*) return 1 ;;
+  esac
+  if grep -Eqx '[A-Z]+-[0-9]+' <<RIDE_EOF
+$1
+RIDE_EOF
+  then
+    return 0
+  fi
+  [ "${#1}" -ge 3 ] && [ "${#1}" -le 53 ] || return 1
+  grep -Eqx '[a-z0-9]+(-[a-z0-9]+)*' <<RIDE_EOF
+$1
+RIDE_EOF
+}
+
+# aai_residue_ride_ref <project root> — print the ride ref: the inherited
+# AAI_RIDE_REF when valid (one NOTE when a set value is malformed), else the
+# current_focus.ref_id of <root>/docs/ai/STATE.yaml when valid; return 1 and
+# print nothing when there is none.
+aai_residue_ride_ref() {
+  if [ -n "${AAI_RIDE_REF:-}" ]; then
+    if aai_residue_ride_valid "$AAI_RIDE_REF"; then
+      printf '%s\n' "$AAI_RIDE_REF"
+      return 0
+    fi
+    aai_residue_say "NOTE - the inherited AAI_RIDE_REF is not a valid ride ref; it was ignored."
+  fi
+  rr_val=$(awk '
+    /^current_focus:/ { b = 1; next }
+    b && /^[^ \t#]/ { exit }
+    b && /^[ \t]+ref_id:/ {
+      v = $0
+      sub(/^[ \t]+ref_id:[ \t]*/, "", v)
+      sub(/[ \t]*(#.*)?$/, "", v)
+      gsub(/^["\047]|["\047]$/, "", v)
+      print v
+      exit
+    }' "${1:-.}/docs/ai/STATE.yaml" 2>/dev/null) || rr_val=''
+  aai_residue_ride_valid "$rr_val" || return 1
+  printf '%s\n' "$rr_val"
+}
+
+# aai_residue_ride_json <value> <kind> — a JSON scalar: null unless the value
+# passes its kind's check (run | owner | int | path).
+aai_residue_ride_json() {
+  rj_ok=0
+  case "$2" in
+    run | owner) aai_residue_runid_valid "$1" && rj_ok=1 ;;
+    int) case "$1" in '' | *[!0-9]*) : ;; *) rj_ok=1 ;; esac ;;
+    path) case "$1" in /?* ) case "$1" in *[!A-Za-z0-9/._-]*) : ;; *) rj_ok=1 ;; esac ;; esac ;;
+  esac
+  if [ "$rj_ok" -eq 1 ]; then
+    case "$2" in
+      int) printf '%s' "$1" ;;
+      *) printf '"%s"' "$1" ;;
+    esac
+  else
+    printf 'null'
+  fi
+}
+
+# aai_residue_ride_record <ride> <run id> <run start> <owner id> <temp root>
+#   <caller's AAI_RESIDUE_IN_TEST> <project root> — append one ledger line.
+# Ledger: real mode <git common dir>/aai-ride/runs.jsonl, sandbox mode
+# $AAI_RESIDUE_SANDBOX/aai-ride/runs.jsonl (only for a run that minted a run
+# id), off: nothing. An unwritable ledger
+# prints one NOTE; the return code is always 0.
+aai_residue_ride_record() {
+  aai_residue_ride_valid "${1:-}" || return 0
+  [ -n "${2:-}" ] || [ -n "${5:-}" ] || return 0
+  rl_mode=$(AAI_RESIDUE_IN_TEST="${6:-}" aai_residue_tree_mode)
+  case "$rl_mode" in
+    sandbox)
+      # A sandbox ledger is for runs that minted a run id (AAI_TEST_DOCKER=1);
+      # a root-only record would leave a file behind in every sandboxed run.
+      [ -n "${2:-}" ] || return 0
+      rl_dir="$AAI_RESIDUE_SANDBOX/aai-ride"
+      ;;
+    real)
+      rl_common=$(git -C "${7:-.}" rev-parse --git-common-dir 2>/dev/null) || rl_common=''
+      [ -n "$rl_common" ] || { aai_residue_say "NOTE - no git directory for the ride ledger; this run was not recorded."; return 0; }
+      case "$rl_common" in /*) : ;; *) rl_common="${7:-.}/$rl_common" ;; esac
+      rl_dir="$rl_common/aai-ride"
+      ;;
+    *) return 0 ;;
+  esac
+  rl_line=$(printf '{"ride":"%s","run":%s,"start":%s,"owner":%s,"root":%s,"at":"%s"}' \
+    "$1" "$(aai_residue_ride_json "${2:-}" run)" "$(aai_residue_ride_json "${3:-}" int)" \
+    "$(aai_residue_ride_json "${4:-}" owner)" "$(aai_residue_ride_json "${5:-}" path)" \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+  if ! { mkdir -p -- "$rl_dir" && printf '%s\n' "$rl_line" >> "$rl_dir/runs.jsonl"; } 2>/dev/null; then
+    aai_residue_say "NOTE - the ride ledger $rl_dir/runs.jsonl is not writable; this run was not recorded."
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------
 # RUN TEMP ROOT AND LEFTOVER PROCESSES (test-residue-files-and-processes).
 # The wrapper that owns a run (no inherited AAI_TEST_OWNER) gives its command
 # a private temp root, <base>/aai-tr-<8 hex>, holding a marker file, and the
@@ -314,8 +421,10 @@ aai_residue_is_home() {
   [ -n "$ih_phys" ] && [ "$1" = "$ih_phys" ]
 }
 
-# aai_residue_tmp_create <owner id> <start> <base> — make <base>/aai-tr-<tail>
-# (mode 700, never an existing path) with its marker; print the root.
+# aai_residue_tmp_create <owner id> <start> <base> [<ride ref>] — make
+# <base>/aai-tr-<tail> (mode 700, never an existing path) with its marker
+# (line 1 "<owner id> <start>", line 2 "ride=<ref>" when a ref is given); print
+# the root.
 aai_residue_tmp_create() {
   aai_residue_runid_valid "${1:-}" || return 2
   case "${2:-}" in '' | *[!0-9]*) return 2 ;; esac
@@ -324,9 +433,11 @@ aai_residue_tmp_create() {
   case "${3:-}" in /?*) : ;; *) return 2 ;; esac
   ! aai_residue_is_home "$3" || return 2
   [ "$(cd "$3" 2>/dev/null && pwd -P)" = "$3" ] || return 2
+  # Optional fourth argument: the ride ref, written as marker line 2.
+  [ -z "${4:-}" ] || aai_residue_ride_valid "$4" || return 2
   tc_new="$3/aai-tr-$(aai_residue_suffix "$1")"
   (umask 077 && mkdir -- "$tc_new") 2>/dev/null || return 1
-  if ! printf '%s %s\n' "$1" "$2" > "$tc_new/.aai-test-run"; then
+  if ! { printf '%s %s\n' "$1" "$2" && { [ -z "${4:-}" ] || printf 'ride=%s\n' "$4"; }; } > "$tc_new/.aai-test-run"; then
     # roll back only what this call just made: the marker file and the empty root
     rm -f -- "$tc_new/.aai-test-run" 2>/dev/null
     rmdir -- "$tc_new" 2>/dev/null

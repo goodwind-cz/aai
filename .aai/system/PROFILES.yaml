@@ -219,6 +219,8 @@ core:
   - .aai/scripts/merge-cleanup.mjs
   - .aai/scripts/lib/merge-outcomes.mjs
   - .aai/scripts/ride-handoff.mjs
+  - .aai/scripts/ride-sweep.mjs
+  - .aai/scripts/lib/ride-sweep-step.mjs
   - .aai/scripts/platform.mjs
   - .aai/scripts/lib/append-lock.mjs
   - .aai/scripts/lib/append-lock.sh

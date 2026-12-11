@@ -5485,3 +5485,5 @@
 {"v":1,"ts":"2026-12-11T18:57:05Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"pr-docs-audit-blocks-on-base-findings","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-11T18:57:05Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-docs-audit-blocks-on-base-findings","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-11T18:57:05Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-pr-docs-audit-blocks-on-base-findings","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-11T20:05:35Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-ride-cleanup-labelled-resources","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-11T21:11:33Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"ride-cleanup-labelled-resources","payload":{"role":"validation","head":"14f9219fe8231999eea1c7147a9f156998876e1b","seen":"run_at:null"}}
