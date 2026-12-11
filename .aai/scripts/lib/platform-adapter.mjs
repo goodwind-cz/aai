@@ -162,10 +162,15 @@ export function fitPrBody(text, platform) {
   const moved = [];
   const pointer = (where) => `> ${moved.join(', ')} moved out of this description (${platform} accepts at most ${limit} characters). `
     + truncate(where, WHERE_MAX, () => '…');
+  // A `no-notes:` line is read by the release-notes gate from the description, so it never moves with its section.
+  const NO_NOTES = /^no-notes:/;
+  const movedChunks = () => chunks.filter((c) => moved.includes(c.heading));
   const render = (where) => {
     const keptChunks = chunks.filter((c) => !moved.includes(c.heading));
     const at = keptChunks.findIndex((c) => c.footer);
-    const para = `${pointer(where)}\n\n`;
+    const notes = movedChunks().flatMap((c) => c.text.split(/(?<=\n)/).filter((l) => NO_NOTES.test(l)))
+      .map((l) => (l.endsWith('\n') ? l : `${l}\n`)).join('');
+    const para = `${notes ? `${notes}\n` : ''}${pointer(where)}\n\n`;
     const parts = keptChunks.map((c) => c.text);
     if (at >= 0) parts.splice(at, 0, para);
     else parts.push(`${parts.length && !parts.at(-1).endsWith('\n') ? '\n' : ''}\n${para.trimEnd()}\n`);
@@ -182,7 +187,8 @@ export function fitPrBody(text, platform) {
     + `the body has ${text.length}, and ${kept} remain after moving every movable section`;
   if (kept > limit) return { ...unchanged, refused };
   const header = `AAI: sections moved out of the PR description (${platform} accepts at most ${limit} characters).\n\n`;
-  const overflow = truncate(header + chunks.filter((c) => moved.includes(c.heading)).map((c) => c.text).join(''),
+  const movedText = movedChunks().map((c) => c.text.split(/(?<=\n)/).filter((l) => !NO_NOTES.test(l)).join('')).join('');
+  const overflow = truncate(header + movedText,
     OVERFLOW_LIMIT, (n) => `… truncated: ${n} characters not shown.\n`);
   return { limit, body: render(overflowWhere.pending()), moved: [...moved], overflow, render };
 }
@@ -294,7 +300,7 @@ function githubRelease({ cwd, runner }) {
         const created = create(file(fit.body));
         if (created.error || created.status !== 0) return created;
         const n = /\/pull\/(\d+)/.exec(String(created.stdout))?.[1];
-        if (!n) return { ...created, overflow: { moved: fit.moved, posted: false, reason: 'the created PR number is unreadable' } };
+        if (!n) return { ...created, overflow: { moved: fit.moved, posted: false, reason: 'the created PR number is unreadable', described: false } };
         const overflow = comment(r, n, fit, file);
         const edited = gh(['pr', 'edit', n, ...repo(r), '--body-file', file(fit.render(pointerWhere(overflow)))]);
         return { ...created, overflow: { ...overflow, described: !edited.error && edited.status === 0 } };

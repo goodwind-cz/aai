@@ -213,6 +213,13 @@ test('TEST-6742 a 4500-character Azure body is sent within 4000 with the kept se
   const fencedFit = A.fitPrBody(fenced, 'azure');
   assert.equal(fencedFit.refused, undefined, 'a fenced heading made the section unmovable');
   assert.ok(!fencedFit.body.includes('## not a heading') && fencedFit.overflow.includes('## not a heading'));
+  // A no-notes: line inside a moved section stays in the description (the release-notes gate reads it there).
+  const notes = templateBody(4500).replace('## Test evidence\n', '## Test evidence\nno-notes: tests only\n');
+  const notesFit = A.fitPrBody(notes, 'azure');
+  assert.ok(notesFit.moved.length >= 1);
+  assert.match(notesFit.body, /^no-notes: tests only$/m, 'the no-notes: line left the description');
+  assert.ok(notesFit.body.length <= 4000);
+  assert.ok(!notesFit.overflow.includes('no-notes:'), 'the no-notes: line was also moved');
   const fit = A.fitPrBody(emoji, 'azure');
   assert.ok(fit.moved.includes('Test evidence'), 'the emoji body was not fitted');
   assert.ok(fit.body.length <= 4000);
@@ -351,10 +358,16 @@ test('TEST-6747 platform.mjs pr-create and pr-edit route /aai-pr through the ada
   assert.match(stale.stderr, /description_not_updated/);
 
   fs.rmSync(log, { force: true });
-  const edited = cli('pr-edit', '--pr', '7', '--body-file', writeBody('Small body\n'));
+  // A relative --body-file is resolved against the caller's directory, so the fitted file is the file gh sends.
+  const sub = path.join(repo, 'sub');
+  fs.mkdirSync(sub);
+  fs.writeFileSync(path.join(sub, 'body.md'), 'Small body\n');
+  const edited = spawnSync(process.execPath, [PLATFORM_CLI, 'pr-edit', '--pr', '7', '--body-file', 'body.md', '--repo-root', repo],
+    { cwd: sub, env, encoding: 'utf8' });
   assert.equal(edited.status, 0, edited.stderr);
   assert.match(edited.stdout, /^EDITED 7$/m);
   assert.deepEqual(lines().map((l) => l.split(' ').slice(0, 3).join(' ')), ['repo view --json', 'pr edit 7']);
+  assert.ok(lines()[1].endsWith(`--body-file ${path.join(fs.realpathSync(sub), 'body.md')}`), `gh got ${lines()[1]}`);
 
   fs.rmSync(log, { force: true });
   const refused = cli('pr-create', '--title', 'fix: t', '--base', 'main', '--head', 'fix/x',

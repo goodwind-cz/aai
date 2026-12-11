@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 2afdbb5782d36aab2a2c9b5270878a75129aafe00e0a5d1348d5597327c9f50d
+frozen_sha256: 8b4140f51ce70d0cac059c3a10e6f02dbf2504a3bfa95422af0d887472eed69f
 ceremony_level: 2
 links:
   requirement: azure-pr-description-over-limit
@@ -107,6 +107,7 @@ Out of scope:
 
 - 2026-12-11, additive with disclosure: `tests/skills/test-aai-pr-preflight.sh` joins the scope. Its TEST-008 pins the SKILL_PR byte growth since its own baseline as a sum of named later credits, and TEST-076 (Spec-AC-09) runs it; the SKILL_PR edit of this scope (+233 B) is added to that sum. No AC, decision or test row changes.
 - 2026-12-11, additive with disclosure (validation round 1, B1 and NB1): `tests/skills/test-aai-attribution.sh` joins the scope; its TEST-6625 call-site inventory excludes `platform.mjs`, whose `pr-create` and `pr-edit` send the caller's body file as is (the caller ends it with `attribution.mjs footer`). D6 gains one exit rule: when the overflow was posted but the final description edit failed, `pr-create` exits 1 with `platform: description_not_updated`; TEST-6747 asserts it. `tests/skills/test-aai-prompt-diet.sh` TEST-2936 and TEST-3837 credit the same +233 B (B2).
+- 2026-12-11, additive with disclosure (code review round 1, B1 and NB1-NB2): a `no-notes:` line inside a moved section is kept in the description, just before the pointer, and left out of the overflow (D3 conformance; TEST-6742). D6: `--body-file` is resolved against the caller's directory before fitting, so the fitted file is the file the host CLI sends (TEST-6747); a failed description write after a posted overflow also prints the `OVERFLOW` line; a GitHub create whose PR number is unreadable reports `described: false`.
 - 2026-12-11, additive with disclosure (validation round 1, NB2): a `## ` line inside a fenced code block is not a section boundary (D3), so a movable section with such a block still moves whole; TEST-6742 asserts it.
 
 ## Acceptance Criteria Mapping
