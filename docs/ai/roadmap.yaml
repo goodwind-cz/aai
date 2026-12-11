@@ -228,6 +228,8 @@ pairs:
     status: done
   - capability: cursor-is-grok-build
     status: done
+  - capability: pr-fast-lane-existing-commit
+    status: done
   - capability: ride-cleanup-labelled-resources
     status: active
 wave_2:

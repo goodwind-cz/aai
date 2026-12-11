@@ -2853,6 +2853,72 @@ test_5481_attached_run_appends_the_tracked_ledger() {
     || log_fail "TEST-5481 an attached run appends the tracked ledger"
 }
 
+# ---------------------------------------------------------------------------
+# TEST-6697 (CHANGE pr-fast-lane-existing-commit, Spec-AC-08) — the run-ledger
+# record binds the tree it tested. A run that starts on a clean checkout
+# records `"tree":"<HEAD^{tree}>"` and `lane-gate.mjs --existing-commit` in that
+# same checkout finds it (the seam: the real framework writes, the real gate
+# reads); a run that starts with a modified tracked file records `"tree":null`,
+# because HEAD's tree is not what it tested.
+# ---------------------------------------------------------------------------
+LANE_GATE="$PROJECT_ROOT/.aai/scripts/lane-gate.mjs"
+
+# tree_ledger_fixture <dir> — ledger_fixture plus byte copies of lane-gate.mjs
+# and the two libraries it imports, committed as the base, with
+# refs/remotes/origin/main at that base and ONE more commit on top.
+tree_ledger_fixture() {
+  local d="$1"
+  build_framework_repo "$d"
+  printf 'tests/skills/results/\n' > "$d/.gitignore"
+  printf '%s\n' '{"seed":1}' > "$d/docs/ai/tests/test-runs.jsonl"
+  write_fixture_suite "$d" "t-ledger" 'exit 0'
+  cp "$LANE_GATE" "$d/.aai/scripts/lane-gate.mjs" || return 1
+  cp "$PROJECT_ROOT/.aai/scripts/lib/cli-pipe-guard.mjs" "$d/.aai/scripts/lib/cli-pipe-guard.mjs" || return 1
+  cp "$PROJECT_ROOT/.aai/scripts/lib/pr-sweep.mjs" "$d/.aai/scripts/lib/pr-sweep.mjs" || return 1
+  commit_fixture_repo "$d" || return 1
+  git -C "$d" update-ref refs/remotes/origin/main "$(git -C "$d" rev-parse HEAD)" || return 1
+  mkdir -p "$d/docs" && printf 'fix\n' > "$d/docs/x.md" || return 1
+  (cd "$d" && git add -A && git commit -q -m 'the existing commit') || return 1
+}
+
+# tree_of_record <line> — the "tree" value of one record: a quoted hash, null,
+# or nothing when the field is absent.
+tree_of_record() {
+  sed -nE 's/.*"tree":("[0-9a-f]+"|null).*/\1/p' <<<"$1"
+}
+
+test_6697_run_ledger_binds_tested_tree() {
+  local d out rc ok=1 rid line got want
+  d="$(new_fixture)" || return
+  tree_ledger_fixture "$d" || { log_fail "TEST-6697 fixture repo init failed"; return; }
+
+  rc=0
+  out="$(AAI_TEST_ISOLATION=1 bash "$d/tests/skills/test-framework.sh" 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-6697(clean): framework exit=$rc (want 0): $out"; ok=0; }
+  rid="$(iso_run_id "$out")"
+  line="$(iso_ledger_line "$d" "$rid")"
+  want="\"$(git -C "$d" rev-parse 'HEAD^{tree}')\""
+  got="$(tree_of_record "$line")"
+  [[ -n "$rid" && "$got" == "$want" ]] \
+    || { log_info "TEST-6697(clean): record for run_id=${rid:-<none>} carries tree=${got:-<absent>}, want $want: $line"; ok=0; }
+  out="$(node "$d/.aai/scripts/lane-gate.mjs" --existing-commit --repo-root "$d" --base-ref origin/main 2>&1)" || true
+  grep -qE '^tested_tree=[0-9a-f]+ run=.* ok$' <<<"$out" \
+    || { log_info "TEST-6697(seam): the gate did not find the framework's own record: $out"; ok=0; }
+
+  printf 'dirty\n' >> "$d/tracked.txt"
+  rc=0
+  out="$(AAI_TEST_ISOLATION=1 bash "$d/tests/skills/test-framework.sh" 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-6697(dirty): framework exit=$rc (want 0): $out"; ok=0; }
+  rid="$(iso_run_id "$out")"
+  line="$(iso_ledger_line "$d" "$rid")"
+  got="$(tree_of_record "$line")"
+  [[ -n "$rid" && "$got" == "null" ]] \
+    || { log_info "TEST-6697(dirty): record for run_id=${rid:-<none>} carries tree=${got:-<absent>}, want null: $line"; ok=0; }
+
+  [[ $ok -eq 1 ]] && log_pass "TEST-6697 a clean run records HEAD's tree and the qualification reads it; a dirty run records null" \
+    || log_fail "TEST-6697 the run ledger binds the tested tree"
+}
+
 main() {
   echo "=== Test: $TEST_NAME (spec-suites-run-in-a-disposable-worktree) ==="
   check_deps
@@ -2907,6 +2973,7 @@ main() {
     test_4132_missing_selected_suite_fails_the_run
     test_5480_detached_run_records_outside_the_tracked_tree
     test_5481_attached_run_appends_the_tracked_ledger
+    test_6697_run_ledger_binds_tested_tree
   fi
   echo ""
   # Both halves, because either one alone is a lie on some path: FAILED is
