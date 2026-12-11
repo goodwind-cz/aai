@@ -1157,9 +1157,10 @@ test_012_growth_sum_matches_ledger() {
   # Then 82182 -> 82624: aai-attribution-footer (+442 B: SKILL_PR +302, SKILL_ISSUES +95, SKILL_SHIP +45; measured against 2814cad3; credited 1:1).
   # Then 82624 -> 82844: pr-docs-audit-blocks-on-base-findings (+220 B SKILL_PR NOTHING-LEFT-BEHIND GATE outside-diff sentence; measured against f32ab4cd; credited 1:1).
   # Then 82844 -> 83597: pr-fast-lane-existing-commit (+753 B SKILL_PR existing-commit qualification, --record, ## Lane level source and the step-5 LANE timing wording; measured against f32ab4cd; credited 1:1).
-  # Then 83597 -> 84894: autonomy-setting-auto-picks-recommended (+1297 B: SKILL_SHIP +226, SKILL_INTAKE +178, SKILL_LOOP +191, SKILL_HITL +702; measured against 93d428f4; credited 1:1).
-  # Then 84894 -> 84975: autonomy-setting-auto-picks-recommended ORCHESTRATION step 3 autonomy_high_split relay (+81 B; one line grown, 45 lines kept; credited 1:1).
-  local want_growth=84975
+  # Then 83597 -> 83830: azure-pr-description-over-limit (+233 B SKILL_PR step 5 Azure create and body edit through platform.mjs pr-create/pr-edit; measured against f32ab4cd; credited 1:1).
+  # Then 83830 -> 85127: autonomy-setting-auto-picks-recommended (+1297 B: SKILL_SHIP +226, SKILL_INTAKE +178, SKILL_LOOP +191, SKILL_HITL +702; measured against 93d428f4; credited 1:1).
+  # Then 85127 -> 85208: autonomy-setting-auto-picks-recommended ORCHESTRATION step 3 autonomy_high_split relay (+81 B; one line grown, 45 lines kept; credited 1:1).
+  local want_growth=85208
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2936,7 +2937,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # aai-attribution-footer adds 302 B (steps 4 and 5 attribution, credited by its own entry).
   # pr-docs-audit-blocks-on-base-findings adds 220 B (step 5 outside-diff sentence, credited by its own entry).
   # pr-fast-lane-existing-commit adds 753 B (existing-commit qualification, --record, ## Lane source, LANE timing; credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 )) now growth _e entry='' n=0 lead
+  # azure-pr-description-over-limit adds 233 B (step 5 Azure create through platform.mjs pr-create, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2973,7 +2975,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # aai-attribution-footer separately credits 302 B of SKILL_PR attribution steps.
   # pr-docs-audit-blocks-on-base-findings separately credits 220 B of SKILL_PR step 5 outside-diff sentence.
   # pr-fast-lane-existing-commit separately credits 753 B of SKILL_PR existing-commit and lane-decision wiring.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 )) now growth _e entry='' n=0 ref lead
+  # azure-pr-description-over-limit separately credits 233 B of SKILL_PR step 5 Azure create and edit.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

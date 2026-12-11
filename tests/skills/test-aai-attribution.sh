@@ -287,7 +287,9 @@ test_6625_harness_footer_removed_and_inventory() {
   files="${files//$PROJECT_ROOT\//}"
   [[ "$files" == ".aai/scripts/lib/attribution.mjs" ]] || log_fail "TEST-6625: files under .aai containing 'Generated with': ${files:-none}"
 
-  excl=" .aai/scripts/golden-flow.mjs .aai/scripts/release-dry-run.mjs .aai/scripts/migrate-state-to-local.mjs .aai/scripts/allocate-doc-number.mjs .aai/scripts/aai-feedback-upsert.mjs .aai/scripts/hitl-channel.mjs "
+  # platform.mjs pr-create/pr-edit (spec-azure-pr-description-over-limit D6) send the caller's body file as is;
+  # the caller has already ended it with `attribution.mjs footer` (SKILL_PR step 5), so it composes no text itself.
+  excl=" .aai/scripts/platform.mjs .aai/scripts/golden-flow.mjs .aai/scripts/release-dry-run.mjs .aai/scripts/migrate-state-to-local.mjs .aai/scripts/allocate-doc-number.mjs .aai/scripts/aai-feedback-upsert.mjs .aai/scripts/hitl-channel.mjs "
   files="$(grep -lE "'commit', *'-| commit -m|\.pr(Create|Edit)\(|'issue', *'(comment|close)'|gh issue (comment|close)" "$PROJECT_ROOT"/.aai/scripts/*.mjs "$PROJECT_ROOT"/.aai/scripts/lib/*.mjs || true)"
   files="${files//$PROJECT_ROOT\//}"
   [[ -n "$files" ]] || log_fail "TEST-6625: inventory grep found no call site at all"

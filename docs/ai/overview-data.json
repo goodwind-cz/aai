@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T22:09:04.978Z",
+  "generatedAt": "2026-12-11T22:48:50.928Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -114,21 +114,6 @@
       "review": null
     },
     {
-      "ref": "azure-pr-description-over-limit",
-      "title": "aai-pr writes PR descriptions longer than Azure Repos accepts (4000 characters), so the description update is rejected",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0153-azure-pr-description-over-limit.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
       "ref": "overview-project-identity-from-folder",
       "title": "generate-overview takes the project name from the checkout folder when the origin URL does not give a usable name",
       "type": "issue",
@@ -161,11 +146,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 10,
-    "delivered": 445,
+    "drafts": 9,
+    "delivered": 446,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 285999048
+    "tokens_total": 286509777
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -231,7 +216,7 @@
       "token_total": 402946,
       "spec": "docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-autonomy-setting-auto-picks-recommended-20261211T214535Z.md"
     },
     {
       "ref": "pr-docs-audit-blocks-on-base-findings",
@@ -247,6 +232,21 @@
       "spec": "docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md",
       "validation": null,
       "review": "docs/ai/reviews/review-pr-docs-audit-blocks-on-base-findings-20261211T185301Z.md"
+    },
+    {
+      "ref": "azure-pr-description-over-limit",
+      "title": "aai-pr writes PR descriptions longer than Azure Repos accepts (4000 characters), so the description update is rejected",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0153-azure-pr-description-over-limit.md",
+      "closed_on": "2026-12-11",
+      "agent_minutes": 388,
+      "token_total": 510729,
+      "spec": "docs/specs/SPEC-0370-spec-azure-pr-description-over-limit.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-azure-pr-description-over-limit-r2-20261211T200515Z.md"
     },
     {
       "ref": "decision-menu-options-parser",
@@ -6935,7 +6935,7 @@
           "token_total": 402946,
           "spec": "docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-autonomy-setting-auto-picks-recommended-20261211T214535Z.md"
         },
         {
           "ref": "pr-docs-audit-blocks-on-base-findings",
@@ -6951,6 +6951,21 @@
           "spec": "docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md",
           "validation": null,
           "review": "docs/ai/reviews/review-pr-docs-audit-blocks-on-base-findings-20261211T185301Z.md"
+        },
+        {
+          "ref": "azure-pr-description-over-limit",
+          "title": "aai-pr writes PR descriptions longer than Azure Repos accepts (4000 characters), so the description update is rejected",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0153-azure-pr-description-over-limit.md",
+          "closed_on": "2026-12-11",
+          "agent_minutes": 388,
+          "token_total": 510729,
+          "spec": "docs/specs/SPEC-0370-spec-azure-pr-description-over-limit.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-azure-pr-description-over-limit-r2-20261211T200515Z.md"
         },
         {
           "ref": "decision-menu-options-parser",
