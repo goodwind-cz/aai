@@ -50,6 +50,9 @@ AUTOPILOT DEFAULTS (recorded, never silent)
      --question "worktree, inline or waived?"
      --option worktree --option inline --option waived`, print the HITL block, STOP;
      a human decides (autopilot never records this decision itself).
+     Under `autonomy: high` a park from ceremony L3 alone first runs
+     `node .aai/scripts/autonomy.mjs decide --stop l3_worktree --ref <ref>
+     --recommendation <rec>`: exit 0 recorded and logged it, continue; else park.
    Record rationale "autopilot default" with every auto decision.
 3. Clarifications: prefer explicit assumptions in the intake doc over
    questions; only a blocking ambiguity (HITL-1..6) stops the ride.

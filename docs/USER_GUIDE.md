@@ -2917,6 +2917,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### An autonomy setting under which routine stops take the recommended option and log it
+
+A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.
+
+[Product doc](product/autonomy-setting.md) · [Spec](specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md)
+
 ### A lean path to a pull request for one commit that is already tested, and a stated reason for every lane
 
 A fix that someone already committed and tested outside a ride used to enter `/aai-pr` with no spec, so it got the full level-2 ceremony: planning, full validation, review and the full sweep. Now `/aai-pr` first checks whether that change is one well-defined shape: exactly one commit ahead of the base, a clean working tree, a small diff that touches no protected file, and a passing test-framework run recorded for exactly that commit's tree. If it is, the ride records ceremony level 1 with a generated justification and takes the existing level-1 path. Validation still re-runs the tests on the pull request head, and one review still runs. If it is not, nothing changes.

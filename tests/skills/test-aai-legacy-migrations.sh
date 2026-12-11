@@ -403,10 +403,12 @@ test_3391_skill_notice() {
 }
 
 # stale_names <newline list of tracked files> <root>: tracked files outside the allowed set that name a retired script file.
+# The list goes in on stdin: the tracked-file list outgrew Linux's 128 KiB cap on one argv string.
 stale_names() {
-  node -e '
+  printf '%s' "$1" | node -e '
     const fs = require("fs");
-    const [list, root] = process.argv.slice(1);
+    const [root] = process.argv.slice(1);
+    const list = fs.readFileSync(0, "utf8");
     const re = /aai-canonicalize\.(sh|ps1)|migrate-yaml-to-jsonl\.(sh|ps1)/;
     const allowed = new Set([".aai/scripts/aai-canonicalize.sh", ".aai/scripts/aai-canonicalize.ps1", ".aai/scripts/migrate-yaml-to-jsonl.sh", ".aai/scripts/migrate-yaml-to-jsonl.ps1", ".aai/system/PROFILES.yaml"]);
     const keepDocs = new Set(["docs/USER_GUIDE.md", "docs/SKILL_CATALOG.html", "docs/skill-catalog-data.json"]);
@@ -417,7 +419,7 @@ stale_names() {
       if (re.test(t)) out.push(f);
     }
     process.stdout.write(out.join(" "));
-  ' "$1" "$2"
+  ' "$2"
 }
 
 test_3392_no_stale_instruction() {
