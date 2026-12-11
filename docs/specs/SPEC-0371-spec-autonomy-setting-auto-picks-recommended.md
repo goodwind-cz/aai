@@ -1,8 +1,8 @@
 ---
 id: spec-autonomy-setting-auto-picks-recommended
 type: spec
-number: null
-status: implementing
+number: 371
+status: done
 mutation_gate: v1
 frozen_sha256: dc02ff59da18a4d989a787acb086c0b4e73a6ab4c8363f9ea928f8b6419074b7
 ceremony_level: 2

@@ -5,7 +5,7 @@ capability: autonomy-setting
 status: current
 delivered_by:
   - autonomy-setting-auto-picks-recommended
-spec: docs/specs/SPEC-DRAFT-spec-autonomy-setting-auto-picks-recommended.md
+spec: docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md
 updated: 2026-12-11
 ---
 
@@ -53,5 +53,5 @@ Two new keys in `docs/ai/project-config.yaml`: `autonomy` and `round_budget`.
 ## Links
 
 - Request: docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md
-- Spec: docs/specs/SPEC-DRAFT-spec-autonomy-setting-auto-picks-recommended.md
+- Spec: docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md
 - Validation evidence: docs/ai/validation/

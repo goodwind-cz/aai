@@ -2921,7 +2921,7 @@ read its gate warning) to see which section is missing.
 
 A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.
 
-[Product doc](product/autonomy-setting.md) · [Spec](specs/SPEC-DRAFT-spec-autonomy-setting-auto-picks-recommended.md)
+[Product doc](product/autonomy-setting.md) · [Spec](specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md)
 
 ### A lean path to a pull request for one commit that is already tested, and a stated reason for every lane
 

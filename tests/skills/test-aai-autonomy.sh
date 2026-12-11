@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Test: aai-autonomy
-# (docs/specs/SPEC-DRAFT-spec-autonomy-setting-auto-picks-recommended.md, TEST-7300..7308)
+# (docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md, TEST-7300..7308)
 #
 # The `autonomy:` and `round_budget:` keys of docs/ai/project-config.yaml: the
 # configurable round cap (round-budget.mjs, dispatch, state.mjs reset-block), the

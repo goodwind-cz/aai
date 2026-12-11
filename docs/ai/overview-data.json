@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T19:55:11.862Z",
+  "generatedAt": "2026-12-11T22:09:04.978Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -46,21 +46,6 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "autonomy-setting-auto-picks-recommended",
-      "title": "An autonomy setting under which routine stops take the recommended option and log the decision",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -176,11 +161,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 11,
-    "delivered": 444,
+    "drafts": 10,
+    "delivered": 445,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 285596102
+    "tokens_total": 285999048
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -232,6 +217,21 @@
       "spec": "docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md",
       "validation": null,
       "review": "docs/ai/reviews/review-pr-fast-lane-existing-commit-20261211T184500Z.md"
+    },
+    {
+      "ref": "autonomy-setting-auto-picks-recommended",
+      "title": "An autonomy setting under which routine stops take the recommended option and log the decision",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md",
+      "closed_on": "2026-12-11",
+      "agent_minutes": 112,
+      "token_total": 402946,
+      "spec": "docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md",
+      "validation": null,
+      "review": null
     },
     {
       "ref": "pr-docs-audit-blocks-on-base-findings",
@@ -6921,6 +6921,21 @@
           "spec": "docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md",
           "validation": null,
           "review": "docs/ai/reviews/review-pr-fast-lane-existing-commit-20261211T184500Z.md"
+        },
+        {
+          "ref": "autonomy-setting-auto-picks-recommended",
+          "title": "An autonomy setting under which routine stops take the recommended option and log the decision",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md",
+          "closed_on": "2026-12-11",
+          "agent_minutes": 112,
+          "token_total": 402946,
+          "spec": "docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md",
+          "validation": null,
+          "review": null
         },
         {
           "ref": "pr-docs-audit-blocks-on-base-findings",

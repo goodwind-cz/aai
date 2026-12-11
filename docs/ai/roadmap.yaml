@@ -231,7 +231,7 @@ pairs:
   - capability: pr-fast-lane-existing-commit
     status: done
   - capability: autonomy-setting-auto-picks-recommended
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest
