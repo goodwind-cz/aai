@@ -4,7 +4,7 @@ type: spec
 number: 375
 status: done
 mutation_gate: v1
-frozen_sha256: f848d225c0d648b5155104dd62130a26d038f96219bd59b7b4ea3b9f3baed40f
+frozen_sha256: 0b8c4ca0c159814f785e620711080dfe6b643ed4d55b2be89aeaf9b4a17cd7dc
 ceremony_level: 3
 links:
   requirement: ride-cleanup-labelled-resources
@@ -77,7 +77,7 @@ SPEC-FROZEN: true
 - D8 (`/aai-merge` hook). `merge-cleanup.mjs` gains the step `ride-sweep` between `delete-branch` and `report` (STEP_IDS becomes `... 'remove-worktree', 'delete-branch', 'ride-sweep', 'report'`). Its handler lives in the new `.aai/scripts/lib/ride-sweep-step.mjs`; `merge-cleanup.mjs` grows by at most three lines (one import, one `HANDLERS` entry, one `PLANNERS` entry). The refs are `mergedRefs(ctx)` (the ids of the intake docs this merge provably flipped to done). For each ref the step spawns `process.execPath .aai/scripts/ride-sweep.mjs --ref <ref> --apply --json --origin <origin>` (one child per ref; no shell). Results:
   - no ref: `noop` with detail `no_ride_ref`, no child spawned;
   - `remove-worktree` retained (the ride worktree is still there): `retained` with detail `kept_with_worktree`, no child spawned;
-  - every child exit 0: `done` when anything was deleted, else `noop`; detail `<ref>: deleted <n>, skipped <m>, failed <k>, reclaimed <bytes> B` per ref, joined by `; `;
+  - every child exit 0: `done` when anything was deleted, else `noop`; detail `<ref>: deleted <n>, skipped <m>, failed <k>, reclaimed <bytes> B` per ref, joined by `; ` (amended post-freeze after PR #697 review: a child whose JSON reports `list_failed` above 0, a container-CLI listing that did not answer, makes the step `retained` and appends `, listing failed <n>` to that ref's detail; the sweep itself names those filters in one NOTE and adds `list_failed` to its JSON, so a daemon that does not answer is never reported as a clean sweep);
   - any child exit other than 0: `retained` with detail `ride_sweep_refused <ref> exit <code>` plus the child's REFUSED line (amended post-freeze: relayed as `(<reason>)` without the leading word `REFUSED`, because the engine's callers grep its output for `REFUSE` lines and a retained step must not look like an engine refusal). A refusal of one ref does not stop the sweep of the other refs (amended post-freeze after code review: every ref gets its child and its detail; the step is `retained` when any child refused). A refusal never raises an outcome, never stops the run, never changes the engine's exit code and never undoes an earlier step.
   - `plan` mode lists `ride-sweep --ref <ref>` per ref as targets and spawns nothing.
   The existing pins that enumerate the step ids or cap the engine's size are re-pinned in this scope: `test_075_reconcile_origin_step` (step list), `test_058_merge_cleanup_line_ceiling` and `test_2923_governance` line ceilings (1490 -> 1493), and `test_013_second_apply_is_noop` only if its no-op count changes. Each re-pin is listed in the Implementation hand-off.

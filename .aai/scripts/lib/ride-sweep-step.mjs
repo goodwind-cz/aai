@@ -44,7 +44,9 @@ export function rideSweepStep({ refs, origin, worktreeKept, scriptDir }) {
     }
     const j = res.j;
     deleted += j.deleted;
-    parts.push(`${ref}: deleted ${j.deleted}, skipped ${j.skipped}, failed ${j.failed}, reclaimed ${j.reclaimed_bytes} B`);
+    const lf = Number.isInteger(j.list_failed) && j.list_failed > 0 ? `, listing failed ${j.list_failed}` : '';
+    if (lf) retained = true;  // a listing the CLI did not answer left that ride's objects in place
+    parts.push(`${ref}: deleted ${j.deleted}, skipped ${j.skipped}, failed ${j.failed}, reclaimed ${j.reclaimed_bytes} B${lf}`);
   }
   return { status: retained ? 'retained' : deleted > 0 ? 'done' : 'noop', detail: parts.join('; ') };
 }

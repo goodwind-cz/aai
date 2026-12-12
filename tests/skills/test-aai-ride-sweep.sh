@@ -130,6 +130,11 @@ remove() {
   grep -qxF 'rm=fail' "$f" && { echo "Error response from daemon: removal failed" >&2; exit 1; }
   rm -f -- "$f"
 }
+if [ -f "$S/listfail" ]; then
+  case "$1 ${2:-}" in
+    "ps -a"|"network ls"|"volume ls"|"image ls") echo "Cannot connect to the Docker daemon" >&2; exit 1 ;;
+  esac
+fi
 case "$1 ${2:-}" in
   "ps -a") list container ;;
   "network ls") list network ;;
@@ -597,6 +602,34 @@ test_4716_dry_run_is_the_default() {
   if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
 }
 
+# --- TEST-4716 (listing failure is named, not a clean sweep; PR #697 review) ---
+test_4716_failed_listing_is_named() {
+  local name="TEST-4716 a failed listing is named in a NOTE and in the JSON, never reported as a clean sweep"
+  new_stub
+  local c ok=1
+  c=$(hexid 61)
+  stub_add container "$c" "label.aai.ride=$R" "created=$AFTER"
+  touch "$STUBDIR/listfail"
+  run_sweep --ref "$R" --apply
+  [[ $RC -eq 0 ]] || { ok=0; echo "  rc=$RC $ERR" >&2; }
+  [[ "$OUT$ERR" == *"NOTE - listing failed for 4 filter(s)"* ]] || { ok=0; echo "  no listing NOTE: $OUT $ERR" >&2; }
+  has_obj container "$c" || ok=0
+  run_sweep --ref "$R" --apply --json
+  [[ "$OUT" == *'"list_failed":4'* ]] || { ok=0; echo "  json: $OUT" >&2; }
+  local d="$SCRATCH/step-lf-$SEQ" lib="${RS_STEP_LIB:-$STEP_LIB}" res
+  mkdir -p "$d"
+  cat > "$d/ride-sweep.mjs" <<'FAKE'
+process.stdout.write(JSON.stringify({ deleted: 0, skipped: 0, failed: 0, reclaimed_bytes: 0, list_failed: 4 }) + '\n');
+FAKE
+  res=$(node -e '
+    import(process.argv[1]).then((m) => {
+      const r = m.rideSweepStep({ refs: ["aa-ref"], origin: "origin", worktreeKept: false, scriptDir: process.argv[2] });
+      process.stdout.write(r.status + "|" + r.detail + "\n");
+    });' "$lib" "$d")
+  [[ "$res" == 'retained|aa-ref: deleted 0, skipped 0, failed 0, reclaimed 0 B, listing failed 4' ]] || { ok=0; echo "  step result: $res" >&2; }
+  if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
+}
+
 # --- temp roots and the wrapper (TEST-4708 to TEST-4711, TEST-4717, root halves
 # of TEST-4715 and TEST-4716) ---------------------------------------------------
 DEAD_PID="$(sh -c 'echo $$')"
@@ -1037,6 +1070,7 @@ main() {
   test_4707_single_object_verbs_only
   test_4715_cap_of_fifty
   test_4716_dry_run_is_the_default
+  test_4716_failed_listing_is_named
   test_4710_root_matrix
   test_4711_live_owner_is_kept
   test_4715_roots_cap

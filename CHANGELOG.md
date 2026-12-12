@@ -43,6 +43,9 @@ exports it), and the end of a ride sweeps exactly those objects.
   a test context without the AAI stub refuses (exit 3); over the cap refuses
   (exit 4). A running container is never removed, and containers are removed
   without `-f`.
+- A listing the daemon does not answer is named in a NOTE and in the JSON
+  (`list_failed`), and `/aai-merge` reports the step as retained, never as a
+  clean sweep.
 - `/aai-merge` runs it as the step `ride-sweep`; `/aai-worktree cleanup` runs
   it as sub-step 3b. See `docs/product/ride-cleanup-labelled-resources.md`.
 

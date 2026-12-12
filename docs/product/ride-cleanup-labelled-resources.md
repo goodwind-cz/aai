@@ -32,7 +32,8 @@ A ride now leaves nothing behind on the machine. The test wrapper tags every run
 - Ownership: an object whose inspected `aai.ride` label equals the ref, or (not images) whose `aai.test.run` label is a recorded run of the ref and was created at or after that run's start. Labels inherited from an image count.
 - Removal: one object at a time, re-inspected by id; containers with plain `docker rm` (no `-f`); a running container is skipped with the reason `running`; an unreadable running state skips it.
 - Env var `AAI_RIDE_REF` exported by the wrapper; label `aai.ride=<ref>`.
-- `/aai-merge` engine step `ride-sweep` between `delete-branch` and `report`; a refusal is reported as retained and never changes the engine's exit code.
+- A listing the container CLI does not answer (daemon down) is named in a NOTE and counted in the JSON field `list_failed`; it is never reported as a clean sweep.
+- `/aai-merge` engine step `ride-sweep` between `delete-branch` and `report`; a refusal or a failed listing is reported as retained and never changes the engine's exit code.
 
 ## Limits and non-goals
 

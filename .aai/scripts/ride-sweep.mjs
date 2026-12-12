@@ -429,6 +429,7 @@ function sweep(argv) {
   }
   const out = [];
   const notes = [];
+  const listFailed = [];
   const emit = (line) => out.push(line);
   const items = [];
   const counts = { deleted: 0, skipped: 0, failed: 0, reclaimed: 0 };
@@ -457,7 +458,11 @@ function sweep(argv) {
     let answered = false;
     const collect = (kind, key, value) => {
       const ids = listIds(kind, key, value);
-      if (ids === null) return;
+      if (ids === null) {
+        // A listing the CLI did not answer is not an empty listing: name it.
+        listFailed.push(kind + ' ' + key + '=' + value);
+        return;
+      }
       answered = true;
       for (const id of ids) wanted.set(kind + ' ' + id, { kind, id });
     };
@@ -526,6 +531,9 @@ function sweep(argv) {
         }
       }
     }
+    if (listFailed.length > 0) {
+      notes.push('listing failed for ' + listFailed.length + ' filter(s) (' + listFailed.slice(0, 4).join(', ') + '); those objects were not swept - check that the container daemon answers');
+    }
     if (answered) {
       notes.push('build cache cannot be attributed to a ride by label and is not removed; inspect it with docker builder du');
     }
@@ -571,7 +579,7 @@ function sweep(argv) {
   if (opts.json) {
     process.stdout.write(JSON.stringify({
       ref, apply, deleted: counts.deleted, skipped: counts.skipped, failed: counts.failed,
-      kept_roots: keptRoots, unattributed_roots: roots.unattributed.length, reclaimed_bytes: counts.reclaimed, items,
+      kept_roots: keptRoots, unattributed_roots: roots.unattributed.length, reclaimed_bytes: counts.reclaimed, list_failed: listFailed.length, items,
     }) + '\n');
     for (const n of notes) process.stderr.write('NOTE - ' + n + '\n');
   } else {
