@@ -575,6 +575,7 @@ suites:
   aai-ride-status:
     globs:
       - .aai/scripts/ride-status.mjs
+      - .aai/scripts/autonomy.mjs
       - .aai/scripts/orchestration-dispatch.mjs
       - .aai/SKILL_SHIP.prompt.md
       - .aai/SKILL_PR.prompt.md
@@ -1928,6 +1929,29 @@ suites:
       - .aai/SKILL_VERIFY.prompt.md
       - .aai/ORCHESTRATION.prompt.md
       - tests/fixtures/round-history/**
+
+  # aai-autonomy (spec-autonomy-setting-auto-picks-recommended): the autonomy and
+  # round_budget keys, autonomy.mjs, the round-cap auto-split and the prompt wiring.
+  aai-autonomy:
+    globs:
+      - .aai/scripts/autonomy.mjs
+      - .aai/scripts/round-budget.mjs
+      - .aai/scripts/lib/project-config.mjs
+      - .aai/scripts/orchestration-dispatch.mjs
+      - .aai/scripts/ride-status.mjs
+      - .aai/scripts/state.mjs
+      - .aai/SKILL_SHIP.prompt.md
+      - .aai/SKILL_INTAKE.prompt.md
+      - .aai/SKILL_LOOP.prompt.md
+      - .aai/SKILL_HITL.prompt.md
+      - .aai/SKILL_MERGE.prompt.md
+      - .aai/SKILL_RELEASE.prompt.md
+      - .aai/scripts/merge-policy.mjs
+      - .aai/scripts/merge-cleanup.mjs
+      - .aai/scripts/release-*.mjs
+      - .aai/scripts/aai-release.mjs
+      - .aai/scripts/unattended-gate.mjs
+      - .aai/system/PROFILES.yaml
 
   aai-hermes-skills:
     globs:

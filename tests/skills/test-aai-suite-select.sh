@@ -2463,7 +2463,7 @@ for (const line of text.split('\n')) {
     for (const id of ids) assert(want.includes(id), 'TEST-4037: unexpected original-window run ' + id + ' for ' + m[1]);
   }
 }
-assert.deepEqual(fallback.sort(), ['aai-attribution', 'aai-hermes-skills', 'aai-intake-doc-pr', 'aai-release-finish', 'aai-rolled-docs', 'aai-stale-work-items', 'aai-state'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
+assert.deepEqual(fallback.sort(), ['aai-attribution', 'aai-autonomy', 'aai-hermes-skills', 'aai-intake-doc-pr', 'aai-release-finish', 'aai-rolled-docs', 'aai-stale-work-items', 'aai-state'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
 JS
   log_pass "TEST-4037 (auditWeights passes over every suite; historical and recent timing windows verified, with five unsampled suites at the measured maximum)"
 }

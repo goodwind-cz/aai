@@ -168,7 +168,8 @@ Implementation strategy guide:
 Worktree and review policy:
 
 - Planning recommends worktree isolation as `not_needed`, `optional`, `recommended`, or `required`.
-- `recommended` and `required` are human decision gates. The agent must ask before creating a worktree.
+- `recommended` and `required` are human decision gates. The agent must ask before creating a worktree,
+  unless /aai-ship's defaults or `autonomy: high` (owner-set) record it.
 - The user may choose inline mode even when worktree is required; record the override and rationale.
 - Code review does not require a worktree. It requires an explicit clean diff scope.
 - Inline mode must establish `worktree.inline_review_scope` before implementation and before review.
@@ -333,7 +334,7 @@ discipline is opt-in downstream).
 - Do not claim PASS without executable evidence.
 - Do not invent technologies: read docs/TECHNOLOGY.md first.
 - Do not start implementation with `implementation_strategy.selected: undecided`.
-- Do not create a worktree without explicit user confirmation.
+- Do not create a worktree without explicit user confirmation (exceptions: Worktree and review policy).
 - Do not block code review solely because no worktree exists; review the clean diff scope instead.
 - Do not claim merge/PR readiness when required code review is missing or failed.
 - Archived analyses are read-only; new knowledge goes into FACTS.md, PATTERNS.md, and UI_MAP.md.

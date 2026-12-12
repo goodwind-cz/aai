@@ -297,6 +297,8 @@ aai-install-parity	160
 aai-rolled-docs	512
 # sample aai-round-budget measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=80,65,61,60,69
 aai-round-budget	65
+# sample aai-autonomy fallback unsampled (new suite; no successful hosted observation)
+aai-autonomy	512
 # sample aai-model-effort measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=58,67,79,61,54
 aai-model-effort	61
 # sample aai-project-config measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=61,46,53,54,62

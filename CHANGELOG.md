@@ -49,6 +49,27 @@ old item (GitHub issue #676; CHANGE-0300).
 - Set `stale_work_item_days: <n>` in `docs/ai/project-config.yaml` to change
   the threshold. Nothing else to do in your project.
 
+## [unreleased] — feat: an autonomy setting under which routine stops take the recommended option and log it
+
+`docs/ai/project-config.yaml` takes two new keys. `autonomy: high` lets three
+routine stops take the option they already mark as recommended instead of
+waiting for the owner: the review round cap (the ride is split), the worktree
+decision of a ceremony level 3 ride (unless the recommendation is
+`required`), and the optional closing questions of an intake. `round_budget:`
+(1 to 10, default 2) sets the base of the review round cap; `round_extension`
+events still add to it. The merge, the release, the level 3 checkpoint before
+merge and the level 3 review waiver stay with the owner at every setting.
+
+- New `.aai/scripts/autonomy.mjs` (`status`, `decide`, `list`): the one writer
+  of auto-picked decisions. Each pick appends one `autonomy_decision` line to
+  `docs/ai/decisions.jsonl` and prints one `AUTO-PICKED` line; a stop outside
+  the closed set exits 2.
+- Dispatch at the round cap under `autonomy: high` adds the reason
+  `autonomy_high_split` and returns the `autonomy.mjs decide` command instead
+  of `set-human-input`; a second arrival at the same cap stops for the owner.
+- `ride-status.mjs` prints an `auto-picked:` line when the ride has picks.
+- An invalid value falls back to the defaults with one NOTE naming the key.
+
 ## [unreleased] — feat: a lean pull-request path for one existing, tested commit, and a stated lane for every ride
 
 `/aai-pr` on a checkout with no STATE now asks `lane-gate.mjs --existing-commit`

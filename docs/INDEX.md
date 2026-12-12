@@ -19,7 +19,7 @@ _None._
 
 _None._
 
-## Product (61)
+## Product (62)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -31,6 +31,7 @@ _None._
 | aai-update | aai-update | 7 | docs/product/aai-update.md |
 | async-hitl-platform-comments | async-hitl-platform-comments | 1 | docs/product/async-hitl-platform-comments.md |
 | auto-update-config | auto-update-config | 1 | docs/product/auto-update-config.md |
+| autonomy-setting | autonomy-setting | 1 | docs/product/autonomy-setting.md |
 | azure-rejects-doc-number-reservation-push | azure-rejects-doc-number-reservation-push | 1 | docs/product/azure-rejects-doc-number-reservation-push.md |
 | bootstrap-on-node | bootstrap-on-node | 1 | docs/product/bootstrap-on-node.md |
 | ci-test-impact-selection | ci-test-impact-selection | 4 | docs/product/ci-test-impact-selection.md |
@@ -85,7 +86,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (812)
+## Done (814)
 
 | ID | Type | Path |
 |---|---|---|
@@ -379,6 +380,7 @@ _None._
 | CHANGE-0293 | issues | docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md |
 | CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
 | CHANGE-0296 | issues | docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md |
+| CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -898,19 +900,18 @@ _None._
 | SPEC-0368 | specs | docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md |
 | SPEC-0369 | specs | docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md |
 | SPEC-0370 | specs | docs/specs/SPEC-0370-spec-azure-pr-description-over-limit.md |
+| SPEC-0371 | specs | docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (9)
+## Drafts (7)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
-| CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
-| CHANGE-0299 | issues | docs/issues/CHANGE-0299-shim-hard-rules-survive-compaction.md |
 | CHANGE-0301 | issues | docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
@@ -940,7 +941,7 @@ _None._
 
 _None._
 
-## Broken references (683)
+## Broken references (685)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1051,6 +1052,8 @@ _None._
 | tests/skills/live-project-control.test.mjs | docs/specs/SPEC-DRAFT-spec-control.md | NOT FOUND |
 | tests/skills/test-aai-attribution.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
 | tests/skills/test-aai-attribution.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
+| tests/skills/test-aai-autonomy.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
+| tests/skills/test-aai-autonomy.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
 | tests/skills/test-aai-branch-guard.sh | docs/issues/CHANGE-0001-t454.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-687.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-sub/687.md | NOT FOUND |
@@ -1628,11 +1631,12 @@ _None._
 | tests/skills/test-aai-userguide-rollup.sh | docs/specs/SPEC-9999-spec-widget-export.md | NOT FOUND |
 | tests/skills/test-aai-win-fallback.sh | docs/a.md | NOT FOUND |
 
-## Rejected / Superseded (26)
+## Rejected / Superseded (27)
 
 | ID | Type | Status | Path |
 |---|---|---|---|
 | CHANGE-0231 | issues | superseded | docs/issues/CHANGE-0231-release-passes-first-time.md |
+| CHANGE-0299 | issues | superseded | docs/issues/CHANGE-0299-shim-hard-rules-survive-compaction.md |
 | ISSUE-0050 | issues | superseded | docs/issues/ISSUE-0050-contract-prefix-order-unenforced.md |
 | ISSUE-0051 | issues | superseded | docs/issues/ISSUE-0051-dispatch-prompt-coaching-bias.md |
 | ISSUE-0052 | issues | superseded | docs/issues/ISSUE-0052-docsaudit-idmention-probe-per-doc.md |

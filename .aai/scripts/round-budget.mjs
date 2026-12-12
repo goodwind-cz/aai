@@ -2,8 +2,9 @@
 // round-budget.mjs — the counted review round cap (SPEC-DRAFT spec-factory-round-cap D-COUNT, D-CAP, D-STATUS).
 //
 // One module owns the count. A round is one `state.mjs reset-block` call that changed a block; it is
-// recorded as one `round_reset` EVENTS line. The cap is ROUND_CAP_BASE plus the `round_extension`
-// lines of the same ref. state.mjs, orchestration-dispatch.mjs and append-event.mjs import this module
+// recorded as one `round_reset` EVENTS line. The cap is the base (ROUND_CAP_BASE, or `round_budget:`
+// in docs/ai/project-config.yaml, spec-autonomy-setting-auto-picks-recommended D2) plus the
+// `round_extension` lines of the same ref. state.mjs, orchestration-dispatch.mjs and append-event.mjs import this module
 // and keep no copy of the count.
 //
 // CLI:
@@ -22,8 +23,9 @@ import { execSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { nowIso } from './lib/iso-time.mjs';
 import { parseSuiteMap, matchesGlob } from './select-suites.mjs';
+import { loadProjectConfig, autonomySettings, ROUND_BUDGET_DEFAULT, PROJECT_CONFIG_REL } from './lib/project-config.mjs';
 
-export const ROUND_CAP_BASE = 2;
+export const ROUND_CAP_BASE = ROUND_BUDGET_DEFAULT;
 export const ROUND_CAP_EXIT = 5;
 export const REUSE_GLOBS = ['tests/**', 'docs/**', '**/*.md', '.github/**', 'CHANGELOG.md'];
 export function roundMenu(ref) {
@@ -61,17 +63,37 @@ export function roundsUsed(events, ref) {
   return forRef(events, ref, 'round_reset').filter(e => e.payload?.same_round !== true).length;
 }
 
-export function roundCap(events, ref) {
+export function roundCap(events, ref, base = ROUND_CAP_BASE) {
   const extensions = forRef(events, ref, 'round_extension').length;
-  return ROUND_CAP_BASE + extensions;
+  return base + extensions;
+}
+
+// The configured base of a project root: `round_budget:` when the config file is valid, else
+// ROUND_CAP_BASE. `notes` are the reader's NOTE texts for the two autonomy keys.
+export function configuredBase(root) {
+  const settings = autonomySettings(loadProjectConfig(root));
+  const base = settings.round_budget;
+  return { base, autonomy: settings.autonomy, notes: settings.notes };
+}
+
+// The project root of an EVENTS file that sits in <root>/docs/ai/, else null.
+function rootOfEvents(eventsPath) {
+  const dir = path.dirname(path.resolve(eventsPath));
+  if (path.basename(dir) !== 'ai' || path.basename(path.dirname(dir)) !== 'docs') return null;
+  return path.dirname(path.dirname(dir));
 }
 
 export function standingAExtensions(events, ref) {
   return forRef(events, ref, 'round_extension').filter(e => e.payload?.authority === 'standing-a').length;
 }
 
-// The gate reset-block asks before it changes a block.
-export function resetGate(eventsPath, ref) {
+// The gate reset-block asks before it changes a block. The base defaults from the project config
+// beside the EVENTS file (state.mjs passes none).
+export function resetGate(eventsPath, ref, base = null) {
+  if (base === null) {
+    const root = rootOfEvents(eventsPath);
+    base = root === null ? ROUND_CAP_BASE : configuredBase(root).base;
+  }
   let events;
   try { ({ events } = readEvents(eventsPath)); } catch (err) {
     return {
@@ -84,7 +106,7 @@ export function resetGate(eventsPath, ref) {
     };
   }
   const used = roundsUsed(events, ref);
-  const cap = roundCap(events, ref);
+  const cap = roundCap(events, ref, base);
   return {
     refused: used >= cap,
     used,
@@ -116,14 +138,14 @@ export function appendRoundReset(eventsPath, ref, payloads) {
   fs.appendFileSync(eventsPath, lines.join(''));
 }
 
-export function statusOf(events, ref) {
+export function statusOf(events, ref, base = ROUND_CAP_BASE) {
   const resets = forRef(events, ref, 'round_reset');
   const sweeps = forRef(events, ref, 'full_sweep');
   const last = sweeps[sweeps.length - 1];
   return {
     ref,
     used: roundsUsed(events, ref),
-    cap: roundCap(events, ref),
+    cap: roundCap(events, ref, base),
     extensions: forRef(events, ref, 'round_extension').length,
     validation: resets.filter(e => e.payload?.block === 'last_validation').length,
     code_review: resets.filter(e => e.payload?.block === 'code_review').length,
@@ -236,7 +258,9 @@ function main(argv) {
     console.log(sweepLine(sweepPlan(events, flags.ref, root, eventsError)));
     return 0;
   }
-  const s = statusOf(events, flags.ref);
+  const cfg = configuredBase(root);
+  for (const note of cfg.notes) console.error(`NOTE: ${PROJECT_CONFIG_REL} ${note}`);
+  const s = statusOf(events, flags.ref, cfg.base);
   if (flags.json === true) {
     console.log(JSON.stringify(s));
   } else {
