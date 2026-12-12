@@ -2,7 +2,7 @@
 id: ride-cleanup-labelled-resources
 type: change
 number: 297
-status: draft
+status: done
 links:
   issue: https://github.com/goodwind-cz/aai/issues/672
   pr: []

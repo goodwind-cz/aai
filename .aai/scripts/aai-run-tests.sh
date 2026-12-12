@@ -70,6 +70,16 @@
 #                      nested wrapper's cleanup refuses any CLI but the test
 #                      stub. A refusal of the cleanup itself (malformed run id,
 #                      non-stub CLI in a test) turns the command's 0 into 13.
+#   AAI_RIDE_REF       (CHANGE ride-cleanup-labelled-resources) the ride the run
+#                      belongs to: an inherited valid value, else STATE
+#                      current_focus.ref_id of this checkout; unset when there
+#                      is none. The wrapper that owns the run exports it to the
+#                      command (tests label what they create aai.ride=<ref>),
+#                      writes it as line 2 of the temp-root marker and appends
+#                      (ride, run id, start, root) to the ride ledger
+#                      (<git dir>/aai-ride/runs.jsonl, or the sandbox's) that
+#                      `node .aai/scripts/ride-sweep.mjs --ref <ref>` reads.
+#                      Never changes the exit code.
 #   AAI_TEST_OWNER     (CHANGE test-residue-files-and-processes) set by the
 #                      wrapper that owns the run (none inherited, not in a
 #                      test unless AAI_RESIDUE_SANDBOX names one, not Git
@@ -850,6 +860,22 @@ fi
 AAI_RESIDUE_IN_TEST=1
 export AAI_RESIDUE_IN_TEST
 
+# --- RIDE REF (ride-cleanup-labelled-resources) ------------------------------
+# The wrapper that owns the run derives the ride ref once: the inherited
+# AAI_RIDE_REF when valid, else STATE current_focus.ref_id of this checkout.
+AAI_RIDE_DERIVED=''
+if { [ -z "${AAI_TEST_OWNER:-}" ] || [ "$AAI_RES_OWN" -eq 1 ]; } && [ "$DEGRADED_MSYS" -eq 0 ] && [ -n "$AAI_SELF_DIR" ] && [ -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; then
+  # shellcheck source=lib/test-residue.sh
+  command -v aai_residue_ride_ref >/dev/null 2>&1 || . "$AAI_SELF_DIR/lib/test-residue.sh"
+  AAI_RIDE_DERIVED=$(aai_residue_ride_ref "$AAI_SELF_DIR/../..") || AAI_RIDE_DERIVED=''
+  if [ -n "$AAI_RIDE_DERIVED" ]; then
+    AAI_RIDE_REF="$AAI_RIDE_DERIVED"
+    export AAI_RIDE_REF
+  else
+    unset AAI_RIDE_REF
+  fi
+fi
+
 # --- RUN TEMP ROOT AND LEFTOVER PROCESSES (test-residue-files-and-processes) --
 # The wrapper that does not inherit AAI_TEST_OWNER owns the run's temp root and
 # processes; the mode comes from its OWN test context (real, sandbox or off).
@@ -873,7 +899,7 @@ if [ -z "${AAI_TEST_OWNER:-}" ] && [ "$DEGRADED_MSYS" -eq 0 ] && [ -n "$AAI_SELF
     export AAI_TEST_OWNER AAI_TEST_OWNER_START
     AAI_TREE_BASE=$(cd "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P) || AAI_TREE_BASE=''
     if [ -n "$AAI_TREE_BASE" ]; then
-      AAI_TREE_ROOT=$(aai_residue_tmp_create "$AAI_TEST_OWNER" "$AAI_TEST_OWNER_START" "$AAI_TREE_BASE") || AAI_TREE_ROOT=''
+      AAI_TREE_ROOT=$(aai_residue_tmp_create "$AAI_TEST_OWNER" "$AAI_TEST_OWNER_START" "$AAI_TREE_BASE" "$AAI_RIDE_DERIVED") || AAI_TREE_ROOT=''
     fi
     # Pin the created root (and its marker) now, before the command can touch
     # them: the cleanup removes only a root that is still this very directory.
@@ -898,6 +924,15 @@ if [ -z "${AAI_TEST_OWNER:-}" ] && [ "$DEGRADED_MSYS" -eq 0 ] && [ -n "$AAI_SELF
       echo "AAI-RESIDUE: NOTE - no temp root could be made under ${TMPDIR:-/tmp}; temp files and leftover processes of this run will not be cleaned." >&2
     fi
   fi
+fi
+
+# Record (ride, run id, start, root) in the local ride ledger for ride-sweep.mjs.
+if [ -n "$AAI_RIDE_DERIVED" ] && { [ "$AAI_RES_OWN" -eq 1 ] || [ "$AAI_TREE_OWN" -eq 1 ]; }; then
+  AAI_RIDE_RUN=''
+  AAI_RIDE_RUN_START=''
+  [ "$AAI_RES_OWN" -ne 1 ] || AAI_RIDE_RUN="$AAI_TEST_RUN_ID"
+  [ "$AAI_RES_OWN" -ne 1 ] || AAI_RIDE_RUN_START="$AAI_TEST_RUN_START"
+  aai_residue_ride_record "$AAI_RIDE_DERIVED" "$AAI_RIDE_RUN" "$AAI_RIDE_RUN_START" "${AAI_TEST_OWNER:-}" "$AAI_TREE_ROOT" "$AAI_RES_CALLER_IN_TEST" "$AAI_SELF_DIR/../.."
 fi
 
 # aai_tree_finish — once: terminate this run's leftover processes, report temp

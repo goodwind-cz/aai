@@ -12,11 +12,14 @@ Describe 'merge cleanup PowerShell parity' {
     $script:Pr = 433
     $script:Branch = 'ride/foo'
     $script:Saved = @{}
-    foreach ($name in 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'AAI_MERGE_CLEANUP_GH_NODE', 'AAI_MERGE_CLEANUP_TEST_SEAMS', 'AAI_DIRECTION', 'AAI_DECIDE', 'GH_STUB_DIR', 'AAI_PR', 'AAI_GIT_WRITE') {
+    foreach ($name in 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'AAI_MERGE_CLEANUP_GH_NODE', 'AAI_MERGE_CLEANUP_TEST_SEAMS', 'AAI_DIRECTION', 'AAI_DECIDE', 'GH_STUB_DIR', 'AAI_PR', 'AAI_GIT_WRITE', 'AAI_RESIDUE_IN_TEST', 'DOCKER_HOST') {
       $script:Saved[$name] = [Environment]::GetEnvironmentVariable($name)
     }
     $env:GIT_AUTHOR_NAME = 'AAI Fixture'; $env:GIT_COMMITTER_NAME = 'AAI Fixture'
     $env:GIT_AUTHOR_EMAIL = 'fixture@example.invalid'; $env:GIT_COMMITTER_EMAIL = 'fixture@example.invalid'
+    # The engine's ride-sweep step may spawn the sweep: mark the run a test and point the daemon nowhere (restored in AfterAll).
+    $env:AAI_RESIDUE_IN_TEST = '1'
+    $env:DOCKER_HOST = 'unix:///nonexistent/aai-test-no-docker.sock'
 
     function Assert-Native { param([string]$Exe, [string[]]$NativeArgs)
       & $Exe @NativeArgs

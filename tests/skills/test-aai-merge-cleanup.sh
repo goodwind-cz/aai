@@ -41,6 +41,24 @@ export GIT_AUTHOR_NAME='AAI Fixture' GIT_AUTHOR_EMAIL='fixture@example.invalid'
 export GIT_COMMITTER_NAME='AAI Fixture' GIT_COMMITTER_EMAIL='fixture@example.invalid'
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
+# C1 (spec-ride-cleanup-labelled-resources): the engine's ride-sweep step spawns ride-sweep.mjs, which may call a
+# container CLI. No case of this suite may reach a real daemon: the daemon variables point nowhere, the suite is a
+# test context, and a recorder named docker (no sentinel, logs its arguments) is first on PATH.
+NO_DOCKER_SOCK='unix:///nonexistent/aai-test-no-docker.sock'
+export DOCKER_HOST="$NO_DOCKER_SOCK" CONTAINER_HOST="$NO_DOCKER_SOCK" CONTAINERD_ADDRESS='/nonexistent/aai-test-no-containerd.sock' DOCKER_CONTEXT=default
+export AAI_RESIDUE_IN_TEST=1
+mkdir -p "$SCRATCH/rec-bin"
+cat > "$SCRATCH/rec-bin/docker" <<'RECDOCKER'
+#!/bin/sh
+printf '%s\n' "$*" >> "${AAI_REC_LOG:-/dev/null}"
+exit 0
+RECDOCKER
+chmod +x "$SCRATCH/rec-bin/docker"
+export AAI_REC_LOG="$SCRATCH/rec-docker.log"
+: > "$AAI_REC_LOG"
+export PATH="$SCRATCH/rec-bin:$PATH"
+unset AAI_RESIDUE_DOCKER AAI_RESIDUE_SANDBOX
+
 HELPER_PIDS=()
 stop_helper() { kill "$1" 2>/dev/null || true; wait "$1" 2>/dev/null || true; }
 cleanup() {
@@ -715,7 +733,7 @@ test_011_worktree_refusals() {
 
 STATE_REL='docs/ai/STATE.yaml'
 ACTION_STEPS='archive-runtime sync-base reconcile-origin remove-worktree delete-branch report'
-ALL_STEPS='resolve plan archive-drafts archive-runtime sync-base reconcile-origin remove-worktree delete-branch report'
+ALL_STEPS='resolve plan archive-drafts archive-runtime sync-base reconcile-origin remove-worktree delete-branch ride-sweep report'
 
 # seed_state [ref]: the real check-state.mjs creates the origin STATE; with a
 # ref the real state.mjs puts that ref in focus with an in-progress work item.
@@ -2892,8 +2910,8 @@ test_057_codebase_reduction_and_green_suite() {
 test_058_merge_cleanup_line_ceiling() {
   local count
   count="$(wc -l < "$ROOT/.aai/scripts/merge-cleanup.mjs" | tr -d ' ')"
-  [[ "$count" -le 1490 ]] || fail TEST-058 "merge-cleanup.mjs has $count lines, want <= 1490"
-  echo "PASS: TEST-058 codebase reduction verified (line count $count <= 1490)"
+  [[ "$count" -le 1493 ]] || fail TEST-058 "merge-cleanup.mjs has $count lines, want <= 1493"
+  echo "PASS: TEST-058 codebase reduction verified (line count $count <= 1493)"
 }
 
 test_059_lane_gate_passes_without_pr_sweep() {
@@ -3246,7 +3264,7 @@ test_075_reconcile_origin_step() {
   [[ "$ENG_RC" -eq 0 ]] || fail TEST-075 "ride-handoff TEST-011 apply exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
   rep="$ENG_OUT"
   steps="$(json_get "$rep" 'j.steps.map(s=>s.id).join(" ")')"
-  [[ "$steps" == 'resolve plan archive-drafts archive-runtime sync-base reconcile-origin remove-worktree delete-branch report' ]] || fail TEST-075 "ride-handoff TEST-011 step list is: $steps"
+  [[ "$steps" == 'resolve plan archive-drafts archive-runtime sync-base reconcile-origin remove-worktree delete-branch ride-sweep report' ]] || fail TEST-075 "ride-handoff TEST-011 step list is: $steps"
   [[ "$(step_status "$rep" reconcile-origin)" == done ]] || fail TEST-075 "ride-handoff TEST-011 reconcile-origin reported $(step_status "$rep" reconcile-origin), want done"
   journal="$(cat "$ORIGIN/docs/ai/archive/merge-cleanup/pr-$PR/journal.jsonl")"
   want TEST-075 "$journal" '"step":"reconcile-origin"'
@@ -4507,7 +4525,7 @@ test_2923_governance() {
   want="$(sed -n 's/.*local want_growth=\([0-9][0-9]*\).*/\1/p' "$ROOT/tests/skills/test-aai-prompt-diet.sh")"
   [[ "$want" == "$(( 63094 + lead + later ))" ]] || fail TEST-2923 "the TEST-012 pin is $want, want $(( 63094 + lead + later ))"
   bash "$ROOT/tests/skills/test-aai-prompt-diet.sh" test_010_audit_and_reduction >"$SCRATCH/diet.out" 2>&1 || fail TEST-2923 "TEST-010 does not pass: $(cat "$SCRATCH/diet.out")"
-  [[ "$(wc -l < "$ENGINE" | tr -d ' ')" -le 1490 ]] || fail TEST-2923 'merge-cleanup.mjs is over 1490 lines'
+  [[ "$(wc -l < "$ENGINE" | tr -d ' ')" -le 1493 ]] || fail TEST-2923 'merge-cleanup.mjs is over 1493 lines'
   [[ "$(wc -l < "$LIB" | tr -d ' ')" -le 520 ]] || fail TEST-2923 'lib/merge-outcomes.mjs is over 520 lines'
   echo 'PASS: TEST-2923 the library is in the profile and the suite map, the diet credit is the measured deficit'
 }
@@ -5113,6 +5131,178 @@ test_6148_inline_switch_failure() {
   echo 'PASS: TEST-6148 failed switch after HEAD changed retains source, then retry completes'
 }
 
+# ---------------------------------------------------------------------------
+# spec-ride-cleanup-labelled-resources: the ride-sweep step (TEST-4712, TEST-4713).
+# Every case runs against RS_STUB (sentinel stub, objects are files) or a recorder without the sentinel; the
+# suite-wide isolation above keeps every other case away from a daemon.
+
+RS_STUB_BODY() {
+  cat <<'RSSTUB'
+#!/bin/sh
+# AAI-RESIDUE-STUB-SENTINEL-v1
+S="${AAI_STUB_DIR:?AAI_STUB_DIR unset}"
+printf '%s\n' "$*" >> "$S/calls.log"
+filter=''; prev=''; last=''
+for a in "$@"; do
+  case "$prev" in --filter) filter="$a" ;; esac
+  prev="$a"; last="$a"
+done
+list() {
+  for f in "$S/obj/$1"/*; do
+    [ -f "$f" ] || continue
+    if [ -n "$filter" ]; then
+      want="${filter#label=}"
+      grep -qxF -- "label.$want" "$f" || continue
+    fi
+    printf '%s\n' "${f##*/}"
+  done
+}
+inspect() {
+  f="$S/obj/$1/$2"
+  [ -f "$f" ] || { echo "Error: No such object: $2" >&2; exit 1; }
+  labels=$(awk '/^label\./ { k = substr($0, 7, index($0, "=") - 7); v = substr($0, index($0, "=") + 1); s = s (n++ ? "," : "") "\"" k "\":\"" v "\"" } END { if (n) printf "{%s}", s; else printf "null" }' "$f")
+  c=$(sed -n 's/^created=//p' "$f")
+  printf '%s\t%s\t%s\n' "$labels" "$c" "$([ "$1" = container ] && echo false)"
+}
+remove() { f="$S/obj/$1/$2"; [ -f "$f" ] || exit 1; rm -f -- "$f"; }
+case "$1 ${2:-}" in
+  "ps -a") list container ;;
+  "network ls") list network ;;
+  "volume ls") list volume ;;
+  "image ls") list image ;;
+  "container inspect") inspect container "$last" ;;
+  "network inspect") inspect network "$last" ;;
+  "volume inspect") inspect volume "$last" ;;
+  "image inspect") inspect image "$last" ;;
+  "rm -f") remove container "$last" ;;
+  "rm "*) remove container "$last" ;;
+  "network rm") remove network "$last" ;;
+  "volume rm") remove volume "$last" ;;
+  "image rm") remove image "$last" ;;
+  *) echo "stub: unsupported call: $*" >&2; exit 64 ;;
+esac
+RSSTUB
+}
+RS_CT1="$(printf '%064x' 4712)"
+RS_CT2="$(printf '%064x' 4713)"
+
+# rs_fixture <name>: a sentinel stub directory with objects of ride foo and of OTHER, and a sandbox temp root of
+# foo (dead owner) and of OTHER. Sets RS_DIR, RS_STUB, RS_SBX.
+rs_fixture() {
+  RS_DIR="$SCRATCH/rs-$1"; RS_SBX="$RS_DIR/sandbox"; RS_STUB="$RS_DIR/stub-docker"
+  [[ -n "$RS_DIR" && "$RS_DIR" = /* ]] || fail SETUP 'rs dir'
+  run mkdir -p "$RS_DIR/obj/container" "$RS_DIR/obj/volume" "$RS_DIR/obj/network" "$RS_DIR/obj/image" "$RS_SBX"
+  RS_STUB_BODY > "$RS_STUB"
+  run chmod +x "$RS_STUB"
+  : > "$RS_DIR/calls.log"
+  printf 'label.aai.ride=foo\ncreated=2026-11-19T12:30:00Z\n' > "$RS_DIR/obj/container/$RS_CT1"
+  printf 'label.aai.ride=foo\ncreated=2026-11-19T12:30:00Z\n' > "$RS_DIR/obj/volume/vol-foo"
+  printf 'label.aai.ride=OTHER\ncreated=2026-11-19T12:30:00Z\n' > "$RS_DIR/obj/container/$RS_CT2"
+  printf 'label.aai.ride=OTHER\ncreated=2026-11-19T12:30:00Z\n' > "$RS_DIR/obj/volume/vol-other"
+  local dead
+  ( exit 0 ) & dead=$!
+  wait "$dead" || true
+  RS_DEAD="$dead"
+  run mkdir -p "$RS_SBX/aai-tr-aaaa0001" "$RS_SBX/aai-tr-bbbb0002"
+  printf 'aai-1795089600-%s-aaaa0001 1795089600\nride=foo\n' "$RS_DEAD" > "$RS_SBX/aai-tr-aaaa0001/.aai-test-run"
+  printf 'aai-1795089600-%s-bbbb0002 1795089600\nride=OTHER\n' "$RS_DEAD" > "$RS_SBX/aai-tr-bbbb0002/.aai-test-run"
+}
+rs_env_on() { export AAI_RESIDUE_DOCKER="$RS_STUB" AAI_STUB_DIR="$RS_DIR" AAI_RESIDUE_SANDBOX="$RS_SBX"; }
+rs_env_off() { unset AAI_RESIDUE_DOCKER AAI_STUB_DIR AAI_RESIDUE_SANDBOX; }
+
+test_4712_ride_sweep_step_runs_and_is_idempotent() {
+  build_world ridesweep
+  rs_fixture 4712
+  local rep steps want_steps='resolve plan archive-drafts archive-runtime sync-base reconcile-origin remove-worktree delete-branch ride-sweep report'
+  rs_env_on
+
+  # plan mode names the ref and makes no container call
+  run_engine plan --pr "$PR" --pid 4242 --json
+  [[ "$ENG_RC" -eq 0 ]] || { rs_env_off; fail TEST-4712 "plan exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"; }
+  want TEST-4712 "$(json_get "$ENG_OUT" 'j.steps.find(s=>s.id==="ride-sweep").targets')" 'ride-sweep --ref foo'
+  [[ ! -s "$RS_DIR/calls.log" ]] || { rs_env_off; fail TEST-4712 "plan made a container call: $(cat "$RS_DIR/calls.log")"; }
+  [[ -d "$RS_SBX/aai-tr-aaaa0001" ]] || { rs_env_off; fail TEST-4712 'plan removed a temp root'; }
+
+  run_engine apply --pr "$PR" --pid 4242 --json
+  rs_env_off
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-4712 "apply exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
+  rep="$ENG_OUT"
+  steps="$(json_get "$rep" 'j.steps.map(s=>s.id).join(" ")')"
+  [[ "$steps" == "$want_steps" ]] || fail TEST-4712 "step list is: $steps"
+  [[ "$(step_status "$rep" ride-sweep)" == done ]] || fail TEST-4712 "ride-sweep reported $(step_status "$rep" ride-sweep), want done"
+  want TEST-4712 "$(json_get "$rep" 'j.steps.find(s=>s.id==="ride-sweep").detail')" 'foo: deleted 3, skipped 0, failed 0, reclaimed '
+  [[ ! -e "$RS_DIR/obj/container/$RS_CT1" && ! -e "$RS_DIR/obj/volume/vol-foo" ]] || fail TEST-4712 "an object of ride foo is still in the stub"
+  [[ ! -e "$RS_SBX/aai-tr-aaaa0001" ]] || fail TEST-4712 'the temp root of ride foo is still there'
+  [[ -f "$RS_DIR/obj/container/$RS_CT2" && -f "$RS_DIR/obj/volume/vol-other" && -d "$RS_SBX/aai-tr-bbbb0002" ]] || fail TEST-4712 'an object or root of OTHER was removed'
+  want TEST-4712 "$(cat "$ORIGIN/docs/ai/archive/merge-cleanup/pr-$PR/journal.jsonl")" '"step":"ride-sweep","status":"done"'
+  [[ "$(step_status "$rep" remove-worktree)" == done && "$(step_status "$rep" delete-branch)" == done ]] || fail TEST-4712 'an earlier step is not done'
+
+  # second apply: noop, nothing more removed
+  rs_env_on
+  run_engine apply --pr "$PR" --pid 4242 --json
+  rs_env_off
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-4712 "second apply exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
+  [[ "$(step_status "$ENG_OUT" ride-sweep)" == noop ]] || fail TEST-4712 "second apply ride-sweep reported $(step_status "$ENG_OUT" ride-sweep), want noop"
+  [[ -f "$RS_DIR/obj/container/$RS_CT2" && -f "$RS_DIR/obj/volume/vol-other" ]] || fail TEST-4712 'the second apply removed an object of OTHER'
+
+  # human output carries exactly one ride-sweep line (fresh world)
+  build_world ridesweep_human
+  rs_fixture 4712h
+  rs_env_on
+  run_engine apply --pr "$PR" --pid 4242
+  rs_env_off
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-4712 "human apply exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
+  [[ "$(printf '%s\n' "$ENG_OUT" | grep -c '^  ride-sweep: done (foo: deleted 3' || true)" == 1 ]] || fail TEST-4712 "human output lacks exactly one ride-sweep line: $ENG_OUT"
+
+  # no merged doc, no ref: noop no_ride_ref, no container call
+  ISSUE_STATUS=implementing build_world ridesweep_noref
+  rs_fixture 4712n
+  rs_env_on
+  run_engine apply --pr "$PR" --pid 4242 --json
+  rs_env_off
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-4712 "no-ref apply exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
+  [[ "$(step_status "$ENG_OUT" ride-sweep)" == noop ]] || fail TEST-4712 "no-ref ride-sweep reported $(step_status "$ENG_OUT" ride-sweep), want noop"
+  want TEST-4712 "$(json_get "$ENG_OUT" 'j.steps.find(s=>s.id==="ride-sweep").detail')" 'no_ride_ref'
+  [[ ! -s "$RS_DIR/calls.log" ]] || fail TEST-4712 "no-ref run made a container call"
+  echo 'PASS: TEST-4712 ride-sweep step is done, journalled, idempotent, planned without a call and a noop without a ref'
+}
+
+test_4713_refused_sweep_is_retained_not_fatal() {
+  build_world ridesweep_refused
+  rs_fixture 4713
+  local rec="$RS_DIR/recorder-docker" reclog="$RS_DIR/rec.log" rep
+  printf '#!/bin/sh\nprintf '"'"'%%s\\n'"'"' "$*" >> "%s"\nexit 0\n' "$reclog" > "$rec"
+  run chmod +x "$rec"
+  : > "$reclog"
+  # recorder CLI without the sentinel in a test context: the sweep refuses with exit 3
+  export AAI_RESIDUE_DOCKER="$rec" AAI_STUB_DIR="$RS_DIR" AAI_RESIDUE_SANDBOX="$RS_SBX"
+  run_engine apply --pr "$PR" --pid 4242 --json
+  rs_env_off
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-4713 "apply exited $ENG_RC, want 0 (out: $ENG_OUT $ENG_ERR)"
+  rep="$ENG_OUT"
+  [[ "$(step_status "$rep" ride-sweep)" == retained ]] || fail TEST-4713 "ride-sweep reported $(step_status "$rep" ride-sweep), want retained"
+  want TEST-4713 "$(json_get "$rep" 'j.steps.find(s=>s.id==="ride-sweep").detail')" 'ride_sweep_refused foo exit 3'
+  [[ "$(step_status "$rep" remove-worktree)" == done && "$(step_status "$rep" delete-branch)" == done ]] || fail TEST-4713 'a refusal changed an earlier step'
+  [[ "$(step_status "$rep" report)" != '' ]] || fail TEST-4713 'the report step did not run'
+  [[ ! -s "$reclog" && ! -s "$RS_DIR/calls.log" && ! -s "$AAI_REC_LOG" ]] || fail TEST-4713 'the recorder saw a call'
+  [[ -d "$RS_SBX/aai-tr-aaaa0001" && -f "$RS_DIR/obj/volume/vol-foo" ]] || fail TEST-4713 'a refused sweep removed something'
+
+  # remove-worktree retained: the sweep is retained kept_with_worktree and nothing is spawned
+  build_world ridesweep_kept
+  rs_fixture 4713k
+  printf 'uncommitted\n' > "$RIDE/stray.txt"
+  rs_env_on
+  run_engine apply --pr "$PR" --pid 4242 --json
+  rs_env_off
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-4713 "kept-worktree apply exited $ENG_RC (out: $ENG_OUT $ENG_ERR)"
+  [[ "$(step_status "$ENG_OUT" remove-worktree)" == retained ]] || fail TEST-4713 'the dirty worktree was not retained'
+  [[ "$(step_status "$ENG_OUT" ride-sweep)" == retained ]] || fail TEST-4713 "kept-worktree ride-sweep reported $(step_status "$ENG_OUT" ride-sweep), want retained"
+  want TEST-4713 "$(json_get "$ENG_OUT" 'j.steps.find(s=>s.id==="ride-sweep").detail')" 'kept_with_worktree'
+  [[ ! -s "$RS_DIR/calls.log" ]] || fail TEST-4713 "a kept worktree still reached the container CLI"
+  [[ -d "$RS_SBX/aai-tr-aaaa0001" ]] || fail TEST-4713 'a kept worktree still swept a temp root'
+  echo 'PASS: TEST-4713 a refusing sweep is retained with its exit code and never stops the run; a kept worktree keeps the sweep'
+}
+
 case "$SELECTED" in
   '') test_6141_inline_squash; test_6142_inline_dirty; test_6143_inline_moved; test_6144_inline_destination; test_6145_inline_resume; test_6146_inline_proofs; test_6147_inline_submodules; test_6148_inline_switch_failure; test_005_apply_readback_gate;
      test_008_base_sync_preserves_work; test_009_base_sync_refusals; test_010_worktree_and_branch_cleanup; test_011_worktree_refusals
@@ -5136,7 +5326,7 @@ case "$SELECTED" in
      test_056_historical_journal_tolerance; test_057_codebase_reduction_and_green_suite; test_058_merge_cleanup_line_ceiling; test_059_lane_gate_passes_without_pr_sweep; test_060_skill_pr_prompt_free_of_pr_sweep; test_061_prompt_diet_passes
      test_068_generic_refuses_with_manual; test_070_azure_preflight_ready_and_refusals; test_072_azure_apply_cleanup
      test_073_platform_mismatch_refuses_before_any_read; test_074_github_recorded_and_legacy_unchanged
-     test_075_reconcile_origin_step
+     test_075_reconcile_origin_step; test_4712_ride_sweep_step_runs_and_is_idempotent; test_4713_refused_sweep_is_retained_not_fatal
      test_2901_outcome_table_complete; test_2902_outcome_lines_from_real_runs; test_2903_pr485_parent_child_roadmap; test_2904_unrepresented_roadmap_decides; test_2905_absent_links_pr_proven_by_merge_commit; test_2906_conflicting_or_old_identity_not_proven; test_2907_superseded_draft_archived; test_2908_divergent_draft_menu; test_2909_unproven_drafts_untouched; test_2910_generated_projection_taken; test_2911_decide_channel; test_2912_router_resumes_in_one_interaction; test_2914_worktree_protections_kept; test_2915_sync_protections_kept; test_2916_preflight_gates_hold; test_2917_archive_verification_and_no_new_primitive; test_2918_next_attempt; test_2919_retry_chain_terminates; test_2920_interrupted_recovery_converges; test_2921_plain_summary; test_2922_skill_and_engine_agree; test_2923_governance; test_2924_amended_prior_arms; test_2925_preflight_retry_is_bounded; test_2926_unactionable_clash_choices_not_offered; test_2927_locally_deleted_files_sync_cleanly; test_2928_recovery_waits_for_protection_check; test_2929_null_identity_never_matches; test_2930_symlink_overlap_never_written_through
      test_3753_archive_runtime_writes_missing_runs; test_3754_flushed_state_changes_nothing; test_3755_plan_names_the_recovery_read_only; test_3756_unwritable_ledger_kept_with_command
      test_3759_interrupted_cleanup_writes_once; test_3760_run_in_main_ledger_not_rewritten; test_3761_run_merged_on_base_not_yet_pulled
@@ -5207,6 +5397,8 @@ case "$SELECTED" in
   TEST-073|test_073_platform_mismatch_refuses_before_any_read) test_073_platform_mismatch_refuses_before_any_read ;;
   TEST-074|test_074_github_recorded_and_legacy_unchanged) test_074_github_recorded_and_legacy_unchanged ;;
   TEST-075|test_075_reconcile_origin_step) test_075_reconcile_origin_step ;;
+  TEST-4712|test_4712_ride_sweep_step_runs_and_is_idempotent) test_4712_ride_sweep_step_runs_and_is_idempotent ;;
+  TEST-4713|test_4713_refused_sweep_is_retained_not_fatal) test_4713_refused_sweep_is_retained_not_fatal ;;
   TEST-2901|test_2901_outcome_table_complete) test_2901_outcome_table_complete ;;
   TEST-2902|test_2902_outcome_lines_from_real_runs) test_2902_outcome_lines_from_real_runs ;;
   TEST-2903|test_2903_pr485_parent_child_roadmap) test_2903_pr485_parent_child_roadmap ;;

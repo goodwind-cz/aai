@@ -2449,6 +2449,7 @@ const recent = ['47141802039', '47110087006', '46999033932', '46990623392', '469
 const recalibrated = new Set(['aai-follow-ups', 'aai-metrics', 'aai-operator-experience', 'aai-release-cut', 'aai-sync-seed']);
 const got = [...text.matchAll(/^# source run ([0-9]+) head SHA [0-9a-f]{40} /gm)].map((m) => m[1]);
 assert.deepEqual([...got].sort(), [...want, ...recent].sort(), 'TEST-4037: the source run lines do not match the two named timing windows: ' + got.join(','));
+// aai-ride-sweep (ride-cleanup-labelled-resources) is a new suite with no hosted observation yet: fallback unsampled.
 const fallback = [];
 for (const line of text.split('\n')) {
   const m = line.match(/^# sample (aai-\S+) (fallback|measured)\b/);
@@ -2463,9 +2464,9 @@ for (const line of text.split('\n')) {
     for (const id of ids) assert(want.includes(id), 'TEST-4037: unexpected original-window run ' + id + ' for ' + m[1]);
   }
 }
-assert.deepEqual(fallback.sort(), ['aai-attribution', 'aai-autonomy', 'aai-hermes-skills', 'aai-intake-doc-pr', 'aai-release-finish', 'aai-rolled-docs', 'aai-stale-work-items', 'aai-state'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
+assert.deepEqual(fallback.sort(), ['aai-attribution', 'aai-autonomy', 'aai-hermes-skills', 'aai-intake-doc-pr', 'aai-release-finish', 'aai-ride-sweep', 'aai-rolled-docs', 'aai-stale-work-items', 'aai-state'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
 JS
-  log_pass "TEST-4037 (auditWeights passes over every suite; historical and recent timing windows verified, with five unsampled suites at the measured maximum)"
+  log_pass "TEST-4037 (auditWeights passes over every suite; historical and recent timing windows verified, with nine unsampled suites at the measured maximum)"
 }
 
 # node-first-cleanup D-PINS: no placeholder weight is pinned by a test.

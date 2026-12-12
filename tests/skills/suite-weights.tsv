@@ -321,3 +321,5 @@ aai-sync-node	450
 aai-sync-docs	8
 # sample aai-phase5-closeout measured count=1 runs=45459216102 seconds=35
 aai-phase5-closeout	35
+# sample aai-ride-sweep fallback unsampled (new suite; no successful hosted observation)
+aai-ride-sweep	512

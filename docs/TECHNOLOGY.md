@@ -217,6 +217,34 @@
   the marker and the process check stay). `AAI_RESIDUE_DRY_RUN=1` reports
   only; the exit code never changes.
 
+  Ride label and ride sweep (CHANGE ride-cleanup-labelled-resources): the
+  wrapper that owns a run exports `AAI_RIDE_REF` (the inherited valid value,
+  else `current_focus.ref_id` of the project's `docs/ai/STATE.yaml`). Tests
+  that create containers, volumes, networks or images label them
+  `aai.ride=$AAI_RIDE_REF` next to `aai.test.run`. The temp-root marker gets a
+  second line `ride=<ref>`, and the wrapper appends one line (ride, run id,
+  start, owner, root) to the ride ledger `aai-ride/runs.jsonl` (under the git
+  common dir; under `AAI_RESIDUE_SANDBOX` in a test; nothing when the temp
+  mode is off). The sandbox ledger records only runs that minted a run id (real mode
+  records a root alone). `node .aai/scripts/ride-sweep.mjs --ref <ref>` (dry run;
+  `--apply` removes, `--json` prints one object) removes, for that one ref,
+  the containers, volumes, networks and images labelled `aai.ride=<ref>` (or,
+  except images, labelled with a recorded run id of the ref and created at or
+  after that run's start; every object is re-inspected by id and removed by a
+  single-object verb, never more than 50) and the temp roots whose marker
+  names the ref (through the pinned `aai_residue_tmp_cleanup`). Exit codes: 0
+  done, dry run or no-op; 2 refused (ref or filter value empty or malformed,
+  usage), nothing called; 3 refused (test context without the AAI test stub),
+  nothing called; 4 refused (over the cap), nothing deleted. `/aai-merge`
+  runs it as the engine step `ride-sweep` and `/aai-worktree cleanup` as
+  sub-step 3b. A container is attributed by its inspected `aai.ride=<ref>`
+  label or by a recorded run label created at or after that run's start;
+  inspected labels include labels inherited from an image, so a container
+  started from a ride-labelled image is attributed to that ride. A running
+  container is never removed (reported `skipped ... - running`); only a
+  stopped labelled container is. A container with neither label is
+  never attributed and never removed.
+
 ## Tooling
 
 - Package manager(s): none — no `package.json` or lockfile exists; zero npm

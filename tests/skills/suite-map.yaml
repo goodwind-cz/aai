@@ -1792,9 +1792,28 @@ suites:
       - .codex/skills/aai-merge/**
       - .gemini/skills/aai-merge/**
       - .agents/skills/aai-merge/**
+      - .aai/scripts/ride-sweep.mjs
+      - .aai/scripts/lib/ride-sweep-step.mjs
       - .aai/system/PROFILES.yaml
       - tests/skills/test-aai-merge-cleanup.sh
       - tests/skills/aai-merge-cleanup.Tests.ps1
+
+  # aai-ride-sweep (spec-ride-cleanup-labelled-resources): the ride-level sweep, its /aai-merge step, the wrapper's
+  # ride ref, marker line and ledger, the /aai-worktree cleanup sub-step 3b and the label contract.
+  aai-ride-sweep:
+    globs:
+      - .aai/scripts/ride-sweep.mjs
+      - .aai/scripts/lib/ride-sweep-step.mjs
+      - .aai/scripts/lib/test-residue.sh
+      - .aai/scripts/aai-run-tests.sh
+      - .aai/scripts/merge-cleanup.mjs
+      - .aai/SKILL_WORKTREE.prompt.md
+      - .aai/system/PROFILES.yaml
+      - docs/TECHNOLOGY.md
+      - tests/skills/lib/prompt-diet-ledger.sh
+      - tests/skills/suite-map.yaml
+      - tests/skills/suite-weights.tsv
+      - tests/skills/test-aai-ride-sweep.sh
 
   aai-ride-handoff:
     globs:

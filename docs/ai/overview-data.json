@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T03:56:05.922Z",
+  "generatedAt": "2026-12-12T08:27:57.110Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -31,21 +31,6 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "ride-cleanup-labelled-resources",
-      "title": "Ride cleanup: label what a ride creates with its ref, and remove only labelled resources when the ride ends",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -86,11 +71,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
-    "delivered": 449,
+    "drafts": 4,
+    "delivered": 450,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 286954248
+    "tokens_total": 290000732
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -128,6 +113,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "ride-cleanup-labelled-resources",
+      "title": "Ride cleanup: label what a ride creates with its ref, and remove only labelled resources when the ride ends",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md",
+      "closed_on": "2026-12-12",
+      "agent_minutes": 878,
+      "token_total": 3046484,
+      "spec": "docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261212T051828Z-ride-cleanup-labelled-resources-r3.md"
+    },
     {
       "ref": "stale-state-work-items-warning",
       "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",
@@ -6892,6 +6892,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "ride-cleanup-labelled-resources",
+          "title": "Ride cleanup: label what a ride creates with its ref, and remove only labelled resources when the ride ends",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md",
+          "closed_on": "2026-12-12",
+          "agent_minutes": 878,
+          "token_total": 3046484,
+          "spec": "docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261212T051828Z-ride-cleanup-labelled-resources-r3.md"
+        },
         {
           "ref": "stale-state-work-items-warning",
           "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",

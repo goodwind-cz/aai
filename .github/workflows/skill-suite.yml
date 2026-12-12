@@ -340,7 +340,9 @@ jobs:
     # w2=1318 s; TEST-4039 requires w2 + 300 s within this bound.
     # 29: the aai-stale-work-items fallback weight (512 s) raised it to w2=1382 s
     # (1682 s needs 29 minutes).
-    timeout-minutes: 29
+    # 30: the aai-ride-sweep fallback weight (512 s, ride-cleanup-labelled-resources)
+    # raised it to w2=1446 s (1746 s needs 30 minutes).
+    timeout-minutes: 30
     env:
       AAI_TEST_PARALLEL: '4'
     steps:

@@ -22,6 +22,7 @@ import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { status as lockStatus, release as lockRelease } from './lib/session-lock.mjs';
 import { parseFrontmatter } from './lib/docs-model.mjs';
 import { recoverStateCopy } from './lib/metrics-flush-record.mjs';
+import { rideSweepStep, rideSweepTargets } from './lib/ride-sweep-step.mjs';
 import { createAdapter, resolvePlatform, githubRepoSlug } from './lib/platform-adapter.mjs';
 import {
   classify, outcomeLine, nextAttempt, choiceFor, parseDecide, compareDraft, representedChanges, summaryLines, keptLine,
@@ -41,7 +42,7 @@ exit: 0 complete or kept, 2 usage, 3 refused, 4 stopped mid-way, 6 decision pend
 `;
 const STEP_IDS = [
   'resolve', 'plan', 'archive-drafts', 'archive-runtime', 'sync-base', 'reconcile-origin',
-  'remove-worktree', 'delete-branch', 'report',
+  'remove-worktree', 'delete-branch', 'ride-sweep', 'report',
 ];
 const DRAFT_BASENAME_RE = /^[A-Z]+(?:-[A-Z]+)*-DRAFT-.+\.md$/;
 const BASE_NAME_RE = /^[A-Za-z0-9._/-]+$/;
@@ -1274,6 +1275,7 @@ const HANDLERS = {
   'reconcile-origin': reconcileOrigin,
   'remove-worktree': removeWorktree,
   'delete-branch': deleteBranch,
+  'ride-sweep': (ctx) => rideSweepStep({ refs: [...mergedRefs(ctx)], origin: ctx.origin, worktreeKept: notDone(ctx, 'remove-worktree'), scriptDir: SCRIPT_DIR }),
 };
 
 // plan mode: the concrete targets of each action step, derived without executing it.
@@ -1329,6 +1331,7 @@ const PLANNERS = {
     }
     return targets;
   },
+  'ride-sweep': (ctx) => rideSweepTargets(mergedRefs(ctx)),
 };
 
 // Every file any run of this PR archived, read from the durable manifest so an interrupted
