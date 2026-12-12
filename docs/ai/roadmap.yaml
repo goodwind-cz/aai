@@ -230,6 +230,8 @@ pairs:
     status: done
   - capability: pr-fast-lane-existing-commit
     status: done
+  - capability: stale-state-work-items-warning
+    status: active
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

@@ -9,7 +9,9 @@
 //   round_extension (spec-factory-round-cap D-EXT), full_sweep (D-SWEEP),
 //   evidence_digest (spec-model-effort-routing D-DIGEST; written by evidence-digest.mjs run --record),
 //   pr_sweep (Spec-AC-33, CHANGE-0060 step 5d mechanization / GitHub issue 338),
-//   lane_decision (CHANGE pr-fast-lane-existing-commit; written by lane-gate.mjs --record).
+//   lane_decision (CHANGE pr-fast-lane-existing-commit; written by lane-gate.mjs --record),
+//   work_item_stale (CHANGE stale-state-work-items-warning; written by
+//   check-state.mjs --repair --close-stale/--park-stale).
 // Required: --event, --ref. Auto-filled: v=1, ts (ISO UTC), actor (git slug).
 //
 // Examples:
@@ -36,7 +38,13 @@ import { PR_SWEEP_OUTCOMES, sweepContradictions, parseSweepCount } from './lib/p
 
 const EVENTS_PATH = path.join(process.cwd(), 'docs/ai/EVENTS.jsonl');
 const SCHEMA_VERSION = 1;
-const EVENT_TYPES = new Set(['ac_status', 'ac_evidence', 'defer_extended', 'doc_lifecycle', 'docs_audit', 'work_item_closed', 'code_review_completed', 'phase_confirmed', 'spec_scope_edited', 'validation_verdict', 'pr_sweep', 'check_dispatched', 'check_verdict', 'round_extension', 'full_sweep', 'evidence_digest', 'lane_decision']);
+const EVENT_TYPES = new Set(['ac_status', 'ac_evidence', 'defer_extended', 'doc_lifecycle', 'docs_audit', 'work_item_closed', 'code_review_completed', 'phase_confirmed', 'spec_scope_edited', 'validation_verdict', 'pr_sweep', 'check_dispatched', 'check_verdict', 'round_extension', 'full_sweep', 'evidence_digest', 'lane_decision', 'work_item_stale']);
+// work_item_stale (spec-stale-state-work-items-warning D5): one line per
+// close or park of a stale STATE work item. The reason is derived from the
+// action so the two can never disagree.
+const STALE_ACTION_REASONS = Object.freeze({ close: 'stale-close', park: 'parked-stale' });
+const STALE_OPEN_STATUSES = new Set(['planned', 'in_progress', 'blocked']);
+const STALE_PHASES = new Set(['planning', 'preparation', 'implementation', 'validation', 'code_review', 'remediation', 'closed']);
 // lane_decision (CHANGE pr-fast-lane-existing-commit): written by
 // lane-gate.mjs --record, one line per PR ride.
 const LANE_LEVEL_SOURCES = new Set(['declared', 'existing-commit', 'fail-closed-default']);
@@ -257,6 +265,24 @@ function main() {
         fail(`lane_decision requires --lane fast|heavy, --level 0|1|2|3, --level-source ${[...LANE_LEVEL_SOURCES].join('|')} and --first-failing <predicate|none>`, 1);
       }
       entry.payload = { lane: args.lane, level: Number(args.level), level_source: args.level_source, first_failing: args.first_failing };
+      break;
+    }
+    case 'work_item_stale': {
+      const reason = Object.prototype.hasOwnProperty.call(STALE_ACTION_REASONS, args.action) ? STALE_ACTION_REASONS[args.action] : null;
+      const ageOk = typeof args.age_days === 'string' && /^(?:[0-9]+|unknown)$/.test(args.age_days);
+      const statusOk = STALE_OPEN_STATUSES.has(args.status_before);
+      const phaseOk = STALE_PHASES.has(args.phase_before);
+      if (!(reason && ageOk && statusOk && phaseOk)) {
+        fail('work_item_stale requires --action close|park, --age-days <whole number|unknown>, '
+          + `--status-before ${[...STALE_OPEN_STATUSES].join('|')} and --phase-before ${[...STALE_PHASES].join('|')}`, 1);
+      }
+      entry.payload = {
+        action: args.action,
+        reason,
+        age_days: args.age_days === 'unknown' ? null : Number(args.age_days),
+        status_before: args.status_before,
+        phase_before: args.phase_before,
+      };
       break;
     }
     case 'pr_sweep': {

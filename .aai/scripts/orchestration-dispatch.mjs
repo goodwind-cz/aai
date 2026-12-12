@@ -67,6 +67,7 @@ import { detectHarness, HARNESS_VALUES } from './lib/harness.mjs';
 import { isMetricsFlushRecord, isRecoveryRecord } from './lib/metrics-flush-record.mjs';
 import { roundsUsed, roundCap, standingAExtensions, roundMenu } from './round-budget.mjs';
 import { loadProjectConfig, overrideFor, projectConfigNotes, describeOverride, isPricedModel, loadCostPricing, overrideVendor, PROJECT_CONFIG_REL } from './lib/project-config.mjs';
+import { scanStaleWorkItems, formatStaleBlock } from './lib/stale-work-items.mjs';
 import { recheckMode, planCheckStamps, tokenOfRole, RECHECK_ROLES, RECHECK_PROMPT } from './lib/recheck.mjs';
 
 // --- closed sets (mirror state.mjs / check-state semantics) --------------------
@@ -116,6 +117,7 @@ const RULES = [
   { id: '4', when: '.aai/workflow/WORKFLOW.md missing', then: 'dispatch Bootstrap (.aai/BOOTSTRAP.prompt.md)' },
   { id: '4a', when: 'focus work item done/absent AND focus ref flushed to METRICS.jsonl (spec-dispatch-new-intake-after-completed-scope D1) AND no recorded fail verdict (validation.status !== fail AND review.status !== fail; CHANGE-0036 fail-verdict precedence guard — abstains so decide() falls through to rule 10/12 Remediation instead of burying the failure); exactly one open mappable docs/issues intake (draft/implementing, no done work item) -> retarget; zero -> no_action scope_complete_no_open_intake; 2+/unmappable/scan-failure -> needs_llm named reasons', then: 'dispatch Planning retarget (.aai/PLANNING.prompt.md) to the open intake, or no_action/needs_llm per candidate count' },
   { id: '4b', when: 'focus work item done/absent AND focus ref NOT flushed to METRICS.jsonl AND a committed work_item_closed event for the focus ref exists in docs/ai/EVENTS.jsonl (close ceremony ran — possibly in another session/clone whose local STATE verdicts never traveled) AND no recorded fail verdict AND no unsatisfied required review; closes the close->flush->retarget autonomy gap: without this arm a closed-but-unflushed focus falls to rule 5 and re-offers Planning for a finished scope; a focus with ZERO recorded agent_runs (absent metrics row or agent_runs: []) is not flushable by any arm, so it reports needs_llm closed_focus_unflushable_no_flushable_metrics naming metrics-flush.mjs --release instead of dispatching', then: 'dispatch Metrics Flush (.aai/METRICS_FLUSH.prompt.md); after the flush lands, rule 4a retargets or reports scope_complete_no_open_intake' },
+  { id: '4p', when: 'focus work item parked (status blocked AND its newest work_item_stale EVENTS line is a park, written by check-state.mjs --repair --park-stale; spec-stale-state-work-items-warning D6)', then: 'no action required (focus_work_item_parked): resume with state.mjs set-phase --status in_progress, or retarget the focus' },
   { id: '5', when: 'focus spec_path null or spec file missing; spec-close-leaves-state-stale D7 — a CLOSED focus (close_event_present AND NOT close_event_superseded_by_reopen) never gets Planning here: needs_llm closed_focus_stale_state instead (STATE stayed stale after a close, D8 re-open lane excepted)', then: 'dispatch Planning, or needs_llm closed_focus_stale_state on a closed focus' },
   { id: '6', when: 'spec not frozen (no SPEC-FROZEN: true) or frontmatter status not draft/implementing; ceremony L0 (RFC-0009) prunes the status arm (tech-note doc), never the marker arm; spec-close-leaves-state-stale D7 — same closed-focus guard as rule 5', then: 'dispatch Planning, or needs_llm closed_focus_stale_state on a closed focus' },
   { id: '7', when: 'implementation_strategy.selected missing or undecided', then: 'dispatch Planning' },
@@ -443,6 +445,9 @@ function decideRuleTable(snapshot, opts = {}) {
   if (!s.workflow_present) return dispatchFor('Bootstrap', s, '4');
   // Ref-consuming rules need a focus ref; inferring one is LLM work (auto-init).
   if (!s.focus || s.focus.ref_id == null) return needsLlm(s, ['no_focus_ref']);
+  // Rule 4p (spec-stale-state-work-items-warning D6) — a parked focus is
+  // never routed to a role until it is resumed or the focus moves.
+  if (s.work_item && s.work_item.parked === true) return noAction('4p', s, ['focus_work_item_parked']);
   // Rule 4a (spec-dispatch-new-intake-after-completed-scope D1) — retarget off
   // a terminally complete focus, evaluated before any spec/strategy/worktree
   // rule can re-offer the CLOSED scope. Fires only when the focus work item is
@@ -730,7 +735,7 @@ function parseIntakeFrontmatter(rawBody) {
 // this bridges mixed ref conventions (number-based CHANGE-0027 vs slug ids).
 // Returns null on a directory scan failure (fail-closed: the CLI degrades to
 // needs_llm open_intake_scan_failed).
-function buildOpenIntakes(root, focusRef, workItems) {
+function buildOpenIntakes(root, focusRef, workItems, parkedRefs = new Set()) {
   const dir = path.resolve(root, 'docs/issues');
   let files;
   try {
@@ -764,6 +769,7 @@ function buildOpenIntakes(root, focusRef, workItems) {
       || filenamePrefix === focusRef;
     if (isFocusDoc) continue;
     if (matchedItem && matchedItem.status === 'done') continue; // false-open, not plannable
+    if (matchedItem && parkedRefs.has(matchedItem.ref_id)) continue; // parked (D6), not plannable until resumed
 
     const refId = matchedItem ? matchedItem.ref_id : id;
     const focusType = OPEN_INTAKE_DOC_TYPES[type] ?? null;
@@ -964,6 +970,26 @@ function computeTreeHash(root) {
 
 // buildSnapshot(statePath, root) -> { snapshot, problems[] }
 // problems non-empty => the CLI degrades fail-closed (exit 4, needs_llm).
+// The focus work item as decide() sees it; `parked` is non-enumerable so
+// state_summary keeps its shape (spec-stale-state-work-items-warning D6).
+function workItemView(item, parkedRefs) {
+  const view = { phase: item.phase, status: item.status };
+  Object.defineProperty(view, 'parked', { enumerable: false, value: parkedRefs.has(item.ref_id) });
+  return view;
+}
+
+// rideHasTick(root, ref) -> true when docs/ai/LOOP_TICKS.jsonl already holds
+// a tick for this ref: the ride has started, the stale block was shown (D7).
+function rideHasTick(root, ref) {
+  let text;
+  try { text = fs.readFileSync(path.resolve(root, 'docs/ai/LOOP_TICKS.jsonl'), 'utf8'); } catch { return false; }
+  for (const line of text.split('\n')) {
+    if (!line.includes(ref == null ? '"scope"' : ref)) continue;
+    try { if (JSON.parse(line).scope === ref) return true; } catch { /* skip */ }
+  }
+  return false;
+}
+
 export function buildSnapshot(statePath, root) {
   const problems = [];
   if (!fs.existsSync(statePath)) {
@@ -1140,7 +1166,11 @@ export function buildSnapshot(statePath, root) {
   // never be "superseded".
   const closeEventSupersededByReopen = lastWorkItemClosedIdx !== -1 && lastReopenFromDoneIdx > lastWorkItemClosedIdx;
   const runs = focusRef ? agentRunsFor(lines, focusRef) : [];
-  const openIntakes = buildOpenIntakes(root, focusRef, items);
+  // spec-stale-state-work-items-warning D6: one scan (EVENTS + METRICS read
+  // once) gives the parked set and the ride-start stale list.
+  const staleScan = scanStaleWorkItems({ root, statePath });
+  const parkedRefs = new Set(staleScan.parked);
+  const openIntakes = buildOpenIntakes(root, focusRef, items, parkedRefs);
   const snapshot = {
     project_status: projectStatus,
     human_input_required: parseBool(humanRequired) === true,
@@ -1148,7 +1178,7 @@ export function buildSnapshot(statePath, root) {
     workflow_present: fs.existsSync(path.resolve(root, '.aai/workflow/WORKFLOW.md')),
     locks_present: fs.existsSync(path.resolve(root, '.aai/system/LOCKS.md')),
     focus,
-    work_item: item ? { phase: item.phase, status: item.status } : null,
+    work_item: item ? workItemView(item, parkedRefs) : null,
     spec,
     strategy_selected: strategySelected,
     worktree,
@@ -1175,6 +1205,9 @@ export function buildSnapshot(statePath, root) {
   };
   // factory-round-cap D-CAP — the round counter is NON-ENUMERABLE on the snapshot: decide() reads
   // it, but state_summary (the snapshot, JSON-stringified) stays byte-identical below the cap.
+  // The stale scan is NON-ENUMERABLE like round_budget: main() prints it at
+  // ride start, state_summary stays byte-identical.
+  Object.defineProperty(snapshot, 'stale', { enumerable: false, value: staleScan });
   Object.defineProperty(snapshot, 'round_budget', {
     enumerable: false,
     value: focusRef
@@ -1753,8 +1786,10 @@ function main() {
   const root = path.resolve(process.cwd(), opts.root);
   let out;
   let routing = null;
+  let rideStart = null; // { stale, focusRef } for the D7 ride-start block
   try {
     const { snapshot, problems, validationRunAtUtc } = buildSnapshot(statePath, root);
+    if (snapshot && snapshot.stale) rideStart = { stale: snapshot.stale, focusRef: snapshot.focus ? snapshot.focus.ref_id : null };
     if (problems.length > 0) {
       out = needsLlm(snapshot, problems);
       out.state_summary = snapshot ?? {};
@@ -1951,6 +1986,11 @@ function main() {
   }
   console.log(JSON.stringify(out));
   if (opts.human) humanBlock(out, routing);
+  // spec-stale-state-work-items-warning D7 — ride start: the stale block once,
+  // on the ride's first tick; never changes the verdict or the exit code.
+  if (opts.human && rideStart && rideStart.stale.stale.length > 0 && !rideHasTick(root, rideStart.focusRef)) {
+    console.error(['=== STALE WORK ITEMS (ride start; close, park or keep) ===', ...formatStaleBlock(rideStart.stale)].join('\n'));
+  }
   exit(out.verdict === 'dispatch' ? 0 : out.verdict === 'no_action' ? 3 : 4);
 }
 

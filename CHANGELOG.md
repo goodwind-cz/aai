@@ -30,6 +30,25 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: ride start lists STATE work items untouched for N days, with a one-step close or park
+
+Work items in `docs/ai/STATE.yaml` could stay `in_progress` for months, and a
+later `/aai-pr` ride had to reset its scope by hand so it would not package an
+old item (GitHub issue #676; CHANGE-0300).
+
+- `node .aai/scripts/check-state.mjs --stale` lists every open work item with
+  no `docs/ai/EVENTS.jsonl` or `docs/ai/METRICS.jsonl` activity for 14 days
+  (or none at all) as `WARN [INV-15]`, with a recommended action and the
+  command for it. It never writes.
+- `check-state.mjs --repair --close-stale <ref>` closes one item and
+  `--park-stale <ref>` parks it (`blocked`); each writes one `work_item_stale`
+  EVENTS line. A parked item is skipped by the orchestration tick (new rule
+  `4p`), the next-intake choice and the `/aai-pr` scope check until resumed.
+- The orchestration tick (`--human`) prints the list on the ride's first tick,
+  and `/aai-pr` relays it as a close, park or keep menu; neither stops.
+- Set `stale_work_item_days: <n>` in `docs/ai/project-config.yaml` to change
+  the threshold. Nothing else to do in your project.
+
 ## [unreleased] — feat: a lean pull-request path for one existing, tested commit, and a stated lane for every ride
 
 `/aai-pr` on a checkout with no STATE now asks `lane-gate.mjs --existing-commit`

@@ -337,7 +337,8 @@ jobs:
     runs-on: ubuntu-latest
     # 26: the aai-attribution fallback weight (512 s) raised the worst modelled
     # shard to w2=1254 s; TEST-4039 requires w2 + 300 s within this bound.
-    timeout-minutes: 26
+    # 27: the aai-stale-work-items fallback weight (512 s) raised it to w2=1318 s.
+    timeout-minutes: 27
     env:
       AAI_TEST_PARALLEL: '4'
     steps:

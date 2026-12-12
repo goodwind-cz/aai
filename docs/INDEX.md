@@ -6,18 +6,20 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (4)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
+| CHANGE-0300 | issues | implementing | — | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-stale-state-work-items-warning | specs | implementing | 7 implementing | docs/specs/SPEC-DRAFT-spec-stale-state-work-items-warning.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (60)
+## Product (61)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -74,6 +76,7 @@ _None._
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
 | routing-table-freshness | routing-table-freshness | 1 | docs/product/routing-table-freshness.md |
+| stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
 | telemetry | telemetry | 6 | docs/product/telemetry.md |
 | test-residue-safe-cleanup | test-residue-safe-cleanup | 2 | docs/product/test-residue-safe-cleanup.md |
@@ -899,7 +902,7 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (10)
+## Drafts (9)
 
 | ID | Type | Path |
 |---|---|---|
@@ -908,7 +911,6 @@ _None._
 | CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
 | CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
 | CHANGE-0299 | issues | docs/issues/CHANGE-0299-shim-hard-rules-survive-compaction.md |
-| CHANGE-0300 | issues | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
 | CHANGE-0301 | issues | docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
@@ -938,7 +940,7 @@ _None._
 
 _None._
 
-## Broken references (682)
+## Broken references (683)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1558,6 +1560,7 @@ _None._
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0102-dual.md | NOT FOUND |
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0200-lean.md | NOT FOUND |
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0201-done.md | NOT FOUND |
+| tests/skills/test-aai-stale-work-items.sh | docs/x.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/a.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/b.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/fresh.md | NOT FOUND |
@@ -1661,4 +1664,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-11 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-12 — counts above use this date for overdue checks.

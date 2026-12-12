@@ -986,6 +986,15 @@ suites:
       - .aai/scripts/select-suites.mjs
       - .aai/SKILL_PR.prompt.md
 
+  aai-stale-work-items:
+    globs:
+      - .aai/scripts/check-state.mjs
+      - .aai/scripts/check-committed-scope.mjs
+      - .aai/scripts/orchestration-dispatch.mjs
+      - .aai/scripts/append-event.mjs
+      - .aai/SKILL_CHECK_STATE.prompt.md
+      - .aai/SKILL_PR.prompt.md
+
   aai-layer-drift:
     globs:
       - .aai/scripts/layer-drift.mjs

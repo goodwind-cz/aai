@@ -130,6 +130,7 @@
 3	tests/skills/test-aai-spec-amend.sh
 10	tests/skills/test-aai-spec-lint.sh
 10	tests/skills/test-aai-spec-tools.sh
+2	tests/skills/test-aai-stale-work-items.sh
 3	tests/skills/test-aai-state.sh
 26	tests/skills/test-aai-suite-isolation.sh
 3	tests/skills/test-aai-suite-select.sh

@@ -227,6 +227,8 @@ aai-spec-amend	188
 aai-spec-lint	44
 # sample aai-spec-tools measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=8,7,8,7,5
 aai-spec-tools	7
+# sample aai-stale-work-items fallback unsampled (new suite; no successful hosted observation)
+aai-stale-work-items	512
 # sample aai-state fallback unsampled (SKIP-only on the hosted runner; no successful observation)
 aai-state	512
 # sample aai-suite-isolation measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=63,56,43,61,53
