@@ -91,6 +91,16 @@ INVARIANT CHECKS (run all, report each)
          list under the single top-level `metrics:` key (full write-safety rules:
          .aai/STATE_FALLBACK.md).
 
+  [INV-15] stale work item
+    Run `node .aai/scripts/check-state.mjs --stale`; it never writes.
+    WARN per printed line: an open item with no EVENTS or METRICS activity
+         for N days (default 14, `stale_work_item_days` in docs/ai/project-config.yaml)
+         or none at all. PASS when it prints nothing. Offer close, park or keep
+         per item, recommended action first; the caller picks, never automatic.
+    REPAIR one item: `check-state.mjs --repair --close-stale <ref>` (done, closed)
+         or `--park-stale <ref>` (blocked; dispatch and /aai-pr skip it until
+         resumed with state.mjs set-phase --status in_progress).
+
 OUTPUT FORMAT
 
 ---
@@ -113,6 +123,7 @@ Invariant results:
   [INV-12] worktree gate        : PASS | FAIL | WARN — <detail if not PASS>
   [INV-13] code review status   : PASS | FAIL | WARN — <detail if not PASS>
   [INV-14] no duplicate top-key : PASS | FAIL — <name the duplicated key(s) if not PASS>
+  [INV-15] stale work items     : PASS | WARN — <ref, age, recommended action per item>
 
 Overall: HEALTHY | DEGRADED | BROKEN
   HEALTHY  = all PASS

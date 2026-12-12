@@ -255,6 +255,9 @@ core:
   - .aai/scripts/lib/runtime-file.mjs
   - .aai/scripts/lib/session-lock.mjs
   - .aai/scripts/lib/spec-contract-hash.mjs
+  # core: check-state.mjs, orchestration-dispatch.mjs and check-committed-scope.mjs
+  # (all core) import it (spec-stale-state-work-items-warning).
+  - .aai/scripts/lib/stale-work-items.mjs
   - .aai/scripts/lib/state-core.mjs
   - .aai/scripts/lib/state-engine.mjs
   # core: sourced by aai-run-tests.sh (core) for the opted-in container

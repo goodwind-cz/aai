@@ -73,6 +73,10 @@ PRECONDITIONS (all must hold before any git write)
   Exit 0 means repository read_verified or the named GENERIC MODE fallback;
   create_permission stays unknown. This observation is valid at invocation
   time only; do not write it into STATE or reuse it as create authorization.
+- STALE WORK ITEMS — run `node .aai/scripts/check-state.mjs --stale` once. A
+  non-empty block is relayed as a close, park or keep menu per item (recommended
+  action first) and never stops the PR. A parked item is never in scope; a
+  parked focus stops here until resumed.
 If any precondition fails, STOP and report which gate is open.
 
 PROCESS

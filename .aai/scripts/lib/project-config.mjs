@@ -4,9 +4,11 @@
 // writes it and /aai-update never touches it. Its tenants are the
 // `routing_override@<harness>:` section (role -> model id), the `pricing:`
 // section (project price rows, a cost fallback behind the shipped table), the
-// top-level scalar `attribution:` (spec-aai-attribution-footer D1/D2) and the
+// top-level scalar `attribution:` (spec-aai-attribution-footer D1/D2), the
 // top-level scalars `autonomy:` and `round_budget:`
-// (spec-autonomy-setting-auto-picks-recommended D1).
+// (spec-autonomy-setting-auto-picks-recommended D1) and the top-level scalar
+// `stale_work_item_days:` (spec-stale-state-work-items-warning D3; judged by
+// lib/stale-work-items.mjs, never an error of the file).
 // Line-based parse, no YAML library, ALL OR NOTHING: any error means no
 // override and no price from the file.
 //
@@ -82,6 +84,14 @@ export const ATTRIBUTION_MAX = 200;
 const ATTRIBUTION_RE = /^attribution:(.*)$/;
 const ABSENT_ATTRIBUTION = Object.freeze({ state: 'absent', template: null, error: null });
 
+// `stale_work_item_days: <n>` (spec-stale-state-work-items-warning D3). The raw
+// value is returned as is; lib/stale-work-items.mjs decides whether it is a
+// valid threshold. A bad, repeated or nested value is `invalid` there (one
+// NOTE and the default), never an error that would drop the routing
+// overrides, prices or attribution of the same file.
+const STALE_DAYS_RE = /^stale_work_item_days:(.*)$/;
+const ABSENT_STALE_DAYS = Object.freeze({ state: 'absent', raw: null });
+
 // parseAttributionValue(raw) -> { state: none | template | invalid, template, error }
 export function parseAttributionValue(raw) {
   const trimmed = String(raw ?? '').trim();
@@ -134,6 +144,7 @@ export function parseProjectConfig(text) {
   let section = null; // { kind: 'active' | 'ignored' | 'unknown' | 'pricing', harness, roles }
   let entry = null;   // current pricing entry (dead: true when its header already errored)
   let attribution = ABSENT_ATTRIBUTION;
+  let staleWorkItemDays = ABSENT_STALE_DAYS;
   const settings = Object.create(null); // key -> { value, raw } (value null = invalid)
   const closeEntry = () => {
     if (entry && !entry.dead) {
@@ -162,6 +173,15 @@ export function parseProjectConfig(text) {
           if (attribution.state === 'invalid') errors.push(`line ${n}: invalid attribution (${attribution.error})`);
         }
         section = { kind: 'attribution', roles: Object.create(null) };
+        continue;
+      }
+      const dm = raw.match(STALE_DAYS_RE);
+      if (dm) {
+        const value = dm[1].replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '');
+        staleWorkItemDays = staleWorkItemDays.state === 'absent'
+          ? { state: 'ok', raw: value }
+          : { state: 'invalid', raw: value };
+        section = { kind: 'stale_days', roles: Object.create(null) };
         continue;
       }
       const sm = raw.match(SETTING_RE);
@@ -219,6 +239,10 @@ export function parseProjectConfig(text) {
     // Indented, non-comment line: a row.
     if (!section) { errors.push(`line ${n}: row outside a section`); continue; }
     if (section.kind === 'unknown') continue; // the header already errored
+    if (section.kind === 'stale_days') {
+      staleWorkItemDays = { state: 'invalid', raw: staleWorkItemDays.raw };
+      continue;
+    }
     if (section.kind === 'setting') {
       errors.push(`line ${n}: row under the scalar key "${section.key}"`);
       settings[section.key] = { value: null, raw: 'row under the scalar key' };
@@ -285,8 +309,8 @@ export function parseProjectConfig(text) {
   closeEntry();
   // `attribution` is returned whether or not the rest of the file parses: an
   // unrelated error never turns a valid `none` back into the default (D2).
-  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, settings, notes, errors };
-  return { ok: true, overrides, prices, attribution, settings, notes, errors };
+  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, settings, staleWorkItemDays, notes, errors };
+  return { ok: true, overrides, prices, attribution, settings, staleWorkItemDays, notes, errors };
 }
 
 // loadProjectConfig(root) -> { status: absent | ok | malformed, file, overrides, notes, errors }
@@ -298,13 +322,13 @@ export function loadProjectConfig(root) {
     // an unreadable file) is a config the consumer meant to have and cannot
     // be read: malformed, so dispatch NOTEs it and CAT-22 WARNs, never silence.
     if (error && error.code === 'ENOENT') {
-      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, settings: Object.create(null), notes: [], errors: [] };
+      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, notes: [], errors: [] };
     }
     const unreadable = `unreadable (${(error && error.code) || 'read error'})`;
-    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, settings: Object.create(null), notes: [], errors: [unreadable] };
+    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, notes: [], errors: [unreadable] };
   }
   const r = parseProjectConfig(text);
-  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, settings: r.settings, notes: r.notes, errors: r.errors };
+  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, settings: r.settings, staleWorkItemDays: r.staleWorkItemDays, notes: r.notes, errors: r.errors };
 }
 
 // autonomySettings(cfg) -> { autonomy, round_budget, notes }. The parsed values

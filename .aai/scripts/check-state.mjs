@@ -11,7 +11,18 @@
 //   node .aai/scripts/check-state.mjs [<path>]            # detect, exit 1 on dup
 //   node .aai/scripts/check-state.mjs --repair [<path>]   # merge dup metrics blocks
 //
+//   node .aai/scripts/check-state.mjs --stale [--json] [<path>]   # INV-15, never writes
+//   node .aai/scripts/check-state.mjs --repair --close-stale <ref> [<path>]
+//   node .aai/scripts/check-state.mjs --repair --park-stale <ref> [<path>]
+//
 // Default path: docs/ai/STATE.yaml
+//
+// --stale (spec-stale-state-work-items-warning D4) lists open work items with
+// no EVENTS or METRICS activity for N days (lib/stale-work-items.mjs) and the
+// one-step command for each; exit 0 whenever STATE is readable. The close and
+// park repairs (D5) change exactly one item through state.mjs (the sole STATE
+// writer) and append one work_item_stale line through append-event.mjs, both
+// run in the current working directory (the project root).
 //
 // --repair merges duplicate top-level `metrics:` blocks into ONE, with zero data
 // loss: work_items are unioned and, for a ref present in more than one block, its
@@ -31,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 // transactional writer .aai/scripts/state.mjs — no logic fork.
 import { TOP_KEY_RE, duplicateKeys, inlineChildConflicts, splitLines, topBlockRanges } from './lib/state-core.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { spawnSync } from 'node:child_process';
 
 // Report the "child lines under an inline-valued top-level header" corruption
 // (e.g. `metrics: {}` followed by indented `work_items:` — a mapping value
@@ -47,7 +59,22 @@ function failOnInlineChildConflicts(lines) {
 
 const ARGV = process.argv.slice(2);
 const REPAIR = ARGV.includes('--repair');
-const target = ARGV.find(a => !a.startsWith('--')) ?? 'docs/ai/STATE.yaml';
+const STALE = ARGV.includes('--stale');
+const JSON_OUT = ARGV.includes('--json');
+// Flags that take a value: the value is never the target path.
+const VALUE_FLAGS = new Set(['--close-stale', '--park-stale']);
+const staleActions = [];
+const positional = [];
+for (let i = 0; i < ARGV.length; i += 1) {
+  if (VALUE_FLAGS.has(ARGV[i])) {
+    const v = ARGV[i + 1];
+    staleActions.push({ flag: ARGV[i], ref: v !== undefined && !v.startsWith('--') ? v : null });
+    if (v !== undefined && !v.startsWith('--')) i += 1;
+    continue;
+  }
+  if (!ARGV[i].startsWith('--')) positional.push(ARGV[i]);
+}
+const target = positional[0] ?? 'docs/ai/STATE.yaml';
 
 // --- structural list-indent lint (ISSUE-0007 / Spec-AC-02) -------------------
 //
@@ -348,8 +375,116 @@ function createFromTemplate(abs) {
   exit(0);
 }
 
-function main() {
+// --- stale work items (spec-stale-state-work-items-warning D4/D5) ----------
+
+const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+// Loaded only by the stale modes, so the default validation and the metrics
+// repair keep working from a copy of this file alone (several suites and the
+// doctor vendor check-state.mjs without its lib/ directory).
+async function loadStaleLib() {
+  return import('./lib/stale-work-items.mjs');
+}
+
+async function runStaleList(abs) {
+  const { scanStaleWorkItems, formatStaleBlock } = await loadStaleLib();
+  const result = scanStaleWorkItems({ root: process.cwd(), statePath: abs });
+  if (JSON_OUT) {
+    console.log(JSON.stringify({ days: result.days, note: result.note, stale: result.stale, parked: result.parked, read_errors: result.readErrors }));
+  } else {
+    for (const line of formatStaleBlock(result)) console.log(line);
+  }
+  exit(0);
+}
+
+function itemLine(item) {
+  return `${item.ref_id} status=${item.status ?? 'null'} phase=${item.phase ?? 'null'}`;
+}
+
+// current_focus.ref_id, or null.
+function focusRefOf(lines) {
+  const start = lines.findIndex(l => /^current_focus:/.test(l));
+  if (start < 0) return null;
+  for (let i = start + 1; i < lines.length && /^(\s|$)/.test(lines[i]); i += 1) {
+    const m = lines[i].match(/^ {2}ref_id:\s*(.*)$/);
+    if (m) return m[1].trim().replace(/^["']|["']$/g, '') || null;
+  }
+  return null;
+}
+
+function runNode(script, args) {
+  return spawnSync(process.execPath, [path.join(SCRIPTS_DIR, script), ...args], { cwd: process.cwd(), encoding: 'utf8' });
+}
+
+async function runStaleRepair(abs) {
+  const { scanStaleWorkItems, parseActiveWorkItems, OPEN_STATUSES } = await loadStaleLib();
+  if (staleActions.length !== 1) {
+    console.error('ERROR: give exactly one of --close-stale <ref> or --park-stale <ref>; nothing written');
+    exit(2);
+  }
+  const { flag, ref } = staleActions[0];
+  const action = flag === '--close-stale' ? 'close' : 'park';
+  if (!ref) {
+    console.error(`ERROR: ${flag} needs a work item ref; nothing written`);
+    exit(2);
+  }
+  const lines = splitLines(fs.readFileSync(abs, 'utf8')).lines;
+  const item = parseActiveWorkItems(lines).find(it => it.ref_id === ref);
+  if (!item) {
+    console.error(`ERROR: ${ref} is not in active_work_items of ${target}; nothing written`);
+    exit(2);
+  }
+  if (!OPEN_STATUSES.includes(item.status)) {
+    console.error(`ERROR: ${ref} has status ${item.status ?? 'null'}; only planned, in_progress or blocked items can be closed or parked; nothing written`);
+    exit(2);
+  }
+  if (!item.phase) {
+    console.error(`ERROR: ${ref} has no phase; set one with state.mjs set-phase first; nothing written`);
+    exit(2);
+  }
+  const scan = scanStaleWorkItems({ root: process.cwd(), statePath: abs });
+  // The age is recorded whether or not the item is over the threshold.
+  const age = scan.ages.has(ref) ? scan.ages.get(ref) : null;
+  const ageArg = age === null ? 'unknown' : String(age);
+  const focus = focusRefOf(lines);
+  console.log(`before: ${itemLine(item)}`);
+  const stateArgs = ['--state', abs];
+  const write = action === 'close'
+    ? (focus === ref
+      ? ['clear-focus', '--ref', ref]
+      : ['set-phase', '--ref', ref, '--phase', 'closed', '--status', 'done'])
+    : ['set-phase', '--ref', ref, '--phase', item.phase, '--status', 'blocked'];
+  const w = runNode('state.mjs', [...stateArgs, ...write]);
+  if (w.status !== 0) {
+    process.stderr.write(w.stderr || '');
+    console.error(`ERROR: state.mjs ${write[0]} failed (exit ${w.status}); see above`);
+    exit(1);
+  }
+  const after = parseActiveWorkItems(splitLines(fs.readFileSync(abs, 'utf8')).lines).find(it => it.ref_id === ref);
+  console.log(`after:  ${after ? itemLine(after) : `${ref} (no longer in active_work_items)`}`);
+  const ev = runNode('append-event.mjs', ['--event', 'work_item_stale', '--ref', ref, '--action', action,
+    '--age-days', ageArg, '--status-before', item.status, '--phase-before', item.phase]);
+  if (ev.status !== 0) {
+    process.stderr.write(ev.stderr || '');
+    console.error('WARN: STATE changed but the work_item_stale event was not written');
+    exit(1);
+  }
+  console.log(`${action === 'close' ? 'CLOSED' : 'PARKED'}: ${ref} (reason ${action === 'close' ? 'stale-close' : 'parked-stale'}); one work_item_stale line appended to docs/ai/EVENTS.jsonl`);
+  exit(0);
+}
+
+async function main() {
   const abs = path.resolve(process.cwd(), target);
+  if (staleActions.length > 0 && !REPAIR) {
+    console.error('ERROR: --close-stale and --park-stale are repair actions; add --repair');
+    exit(2);
+  }
+  if (STALE && fs.existsSync(abs)) await runStaleList(abs);
+  if (REPAIR && staleActions.length > 0 && fs.existsSync(abs)) await runStaleRepair(abs);
+  if ((STALE || staleActions.length > 0) && !fs.existsSync(abs)) {
+    console.error(`ERROR: STATE file not found: ${target}`);
+    exit(2);
+  }
   if (!fs.existsSync(abs)) {
     if (REPAIR) createFromTemplate(abs);   // never returns (process.exit)
     console.error(`ERROR: STATE file not found: ${target}`);
