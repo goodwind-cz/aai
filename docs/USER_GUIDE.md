@@ -2929,6 +2929,12 @@ A fix that someone already committed and tested outside a ride used to enter `/a
 
 [Product doc](product/pr-fast-lane-existing-commit.md) · [Spec](specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md)
 
+### Ride start lists STATE work items nobody has touched for two weeks, and one command closes or parks each
+
+Work items in `docs/ai/STATE.yaml` used to stay `in_progress` for months, and a later `/aai-pr` ride had to reset its scope by hand so it would not package an old item. Now every open work item (status `planned`, `in_progress` or `blocked`) gets an age: the days since its last recorded activity, read from `docs/ai/EVENTS.jsonl` and `docs/ai/METRICS.jsonl`. An item older than the threshold (14 days by default), or with no activity at all, is listed once at ride start with a recommended action and the one command for it. You choose close, park or keep; nothing is closed or parked on its own.
+
+[Product doc](product/stale-state-work-items-warning.md) · [Spec](specs/SPEC-0373-spec-stale-state-work-items-warning.md)
+
 ### AAI attribution on commits, pull requests and issue comments
 
 Commits, pull request bodies and issue write-back comments that AAI writes in a project now end with an AAI attribution. It replaces the harness default "Generated with Claude Code" footer and the `Co-Authored-By: Claude` and `Claude-Session` commit trailers. The line names the factory, then the model and the harness: `Powered by AAI (claude-opus-5-5, Claude Code)` on a pull request or issue comment, and the git trailer `Powered-by: AAI (claude-opus-5-5, Claude Code)` on a commit. A project can change the text or turn it off with one config key, for example for licensing reasons.

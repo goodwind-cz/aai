@@ -5,7 +5,7 @@ capability: stale-state-work-items-warning
 status: current
 delivered_by:
   - stale-state-work-items-warning
-spec: docs/specs/SPEC-DRAFT-spec-stale-state-work-items-warning.md
+spec: docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md
 updated: 2026-12-11
 ---
 
@@ -69,5 +69,5 @@ stale_work_item_days: 30
 ## Links
 
 - Request: docs/issues/CHANGE-0300-stale-state-work-items-warning.md (GitHub issue 676)
-- Spec: docs/specs/SPEC-DRAFT-spec-stale-state-work-items-warning.md
+- Spec: docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md
 - Validation evidence: docs/ai/reports/ (the ride's VALIDATION report)

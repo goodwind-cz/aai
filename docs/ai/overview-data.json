@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T01:02:44.548Z",
+  "generatedAt": "2026-12-12T02:44:01.957Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -46,21 +46,6 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "stale-state-work-items-warning",
-      "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0300-stale-state-work-items-warning.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -131,8 +116,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 8,
-    "delivered": 446,
+    "drafts": 7,
+    "delivered": 447,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 286509777
@@ -173,6 +158,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "stale-state-work-items-warning",
+      "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0300-stale-state-work-items-warning.md",
+      "closed_on": "2026-12-12",
+      "agent_minutes": 438,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "pr-fast-lane-existing-commit",
       "title": "A lean path to a pull request for one change that is already committed and tested",
@@ -6892,6 +6892,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "stale-state-work-items-warning",
+          "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0300-stale-state-work-items-warning.md",
+          "closed_on": "2026-12-12",
+          "agent_minutes": 438,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md",
+          "validation": null,
+          "review": null
+        },
         {
           "ref": "pr-fast-lane-existing-commit",
           "title": "A lean path to a pull request for one change that is already committed and tested",
