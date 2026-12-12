@@ -2413,6 +2413,17 @@ test_7320_propose_writes_certified_file() {
   assert_payload_contains "$draft" "description: agent-drafted, awaiting owner approval" "TEST-7320: the draft header must name the provenance"
   assert_payload_contains "$draft" "> $PROPOSAL7320_LINE" "TEST-7320: the draft must carry the proposal as its blockquote"
   [ "$(ledger_lines '"event":"description_proposed"')" = "1" ] || log_fail "TEST-7320: exactly one description_proposed ledger line expected"
+  # a second proposal replaces the first in the draft too (review NB-1): the
+  # draft must never show a line other than the one the approve command files
+  printf 'expected the second draft line to replace the first\n' > "$TEST_DIR/agent-draft2.txt"
+  reset_calls
+  code="$(RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft2.txt")"
+  [ "$code" = "0" ] || log_fail "TEST-7320: a second --propose must exit 0 (got $code, err=$(cat "$TEST_DIR/err"))"
+  draft="$(cat "$(draft_path)")"
+  assert_payload_contains "$draft" "> expected the second draft line to replace the first" "TEST-7320: a second proposal must replace the draft's blockquote"
+  assert_payload_not_contains "$draft" "$PROPOSAL7320_LINE" "TEST-7320: the draft must not keep the first proposal"
+  assert_payload_contains "$draft" "status: awaiting_approval" "TEST-7320: the re-rendered draft must still read awaiting_approval"
+  [ ! -s "$GH_CALLS" ] || log_fail "TEST-7320: the second --propose must make no gh call; recorded: $(cat "$GH_CALLS")"
   # seam: aai-feedback-status counts drafts by *.md, so the .txt is not a second draft
   local st; st="$(AAI_GH_BIN="$TEST_DIR/bin/gh" AAI_FRICTION_DIR="$TEST_DIR/friction" node "$PROJECT_ROOT/.aai/scripts/aai-feedback-status.mjs" --json)"
   assert_payload_contains "$st" '"drafts": 1' "TEST-7320: aai-feedback-status must still count exactly one pending draft"

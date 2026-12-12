@@ -19,7 +19,7 @@
 //   node .aai/scripts/aai-feedback-upsert.mjs --propose <fingerprint> --description <file> [...]
 //   node .aai/scripts/aai-feedback-upsert.mjs --help
 //
-// A filed issue carries ONE certified human-written description as its leading
+// A filed issue carries ONE certified description as its leading
 // blockquote (spec-friction-issues-arrive-without-a-description D1/D3): the
 // record's own `summary` (written under `record --promote`) or a publish-time
 // `--description <file>`, both certified by the same fail-closed redactor. A
@@ -869,11 +869,13 @@ function proposeDescription(args, cfg) {
   }
   // A draft that reads blocked_no_description was cleared of every other gate
   // by its prepare run (dedup searched, no existing issue, budget open), so
-  // awaiting_approval is its faithful successor. Any other draft is left as is.
+  // awaiting_approval is its faithful successor. A draft already awaiting
+  // approval is re-rendered with the new line, so it never shows a line other
+  // than the one the approve command files. Any other draft is left as is.
   const draftPath = join(PENDING_DIR, `${draftBase(fp)}.md`);
   let draft = null;
   try { draft = readFileSync(draftPath, 'utf8'); } catch { /* no draft yet */ }
-  if (draft !== null && draft.includes('<!-- status: blocked_no_description ')) {
+  if (draft !== null && (draft.includes('<!-- status: blocked_no_description ') || draft.includes('<!-- status: awaiting_approval '))) {
     writeFileSync(draftPath, renderDraft(buildPayload(rep, cluster, fp, cert), 'awaiting_approval', '', { ok: true, source: 'proposal' }));
   }
   process.stdout.write(approvalBlock(fp, cert.value, proposalPath, overridesOf(args)));
