@@ -902,14 +902,13 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (9)
+## Drafts (8)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
-| CHANGE-0299 | issues | docs/issues/CHANGE-0299-shim-hard-rules-survive-compaction.md |
 | CHANGE-0300 | issues | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
 | CHANGE-0301 | issues | docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
@@ -1629,11 +1628,12 @@ _None._
 | tests/skills/test-aai-userguide-rollup.sh | docs/specs/SPEC-9999-spec-widget-export.md | NOT FOUND |
 | tests/skills/test-aai-win-fallback.sh | docs/a.md | NOT FOUND |
 
-## Rejected / Superseded (26)
+## Rejected / Superseded (27)
 
 | ID | Type | Status | Path |
 |---|---|---|---|
 | CHANGE-0231 | issues | superseded | docs/issues/CHANGE-0231-release-passes-first-time.md |
+| CHANGE-0299 | issues | superseded | docs/issues/CHANGE-0299-shim-hard-rules-survive-compaction.md |
 | ISSUE-0050 | issues | superseded | docs/issues/ISSUE-0050-contract-prefix-order-unenforced.md |
 | ISSUE-0051 | issues | superseded | docs/issues/ISSUE-0051-dispatch-prompt-coaching-bias.md |
 | ISSUE-0052 | issues | superseded | docs/issues/ISSUE-0052-docsaudit-idmention-probe-per-doc.md |
@@ -1665,4 +1665,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-11 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-12 — counts above use this date for overdue checks.
