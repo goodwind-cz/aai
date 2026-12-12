@@ -1161,8 +1161,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 83830 -> 85127: autonomy-setting-auto-picks-recommended (+1297 B: SKILL_SHIP +226, SKILL_INTAKE +178, SKILL_LOOP +191, SKILL_HITL +702; measured against 93d428f4; credited 1:1).
   # Then 85127 -> 85208: autonomy-setting-auto-picks-recommended ORCHESTRATION step 3 autonomy_high_split relay (+81 B; one line grown, 45 lines kept; credited 1:1).
   # Then 85208 -> 85835: feedback-upsert-agent-drafted-description (+627 B SKILL_FEEDBACK_UPSERT Safety model --propose agent-draft rule and Run block; measured against ebf67230; credited 1:1).
-  # Then 85835 -> 86240: ride-cleanup-labelled-resources (+405 B SKILL_WORKTREE Cleanup Worktree sub-step 3b, block-bounded ref read after review NB-3; measured against 93d428f4 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=86240
+  # Then 85835 -> 86848: stale-state-work-items-warning (+1013 B: SKILL_CHECK_STATE +737 INV-15 and report row, SKILL_PR +276 STALE WORK ITEMS precondition; measured against ca113e6e; credited 1:1).
+  # Then 86848 -> 87253: ride-cleanup-labelled-resources (+405 B SKILL_WORKTREE Cleanup Worktree sub-step 3b, block-bounded ref read after review NB-3; measured against 93d428f4 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=87253
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2941,7 +2942,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # pr-docs-audit-blocks-on-base-findings adds 220 B (step 5 outside-diff sentence, credited by its own entry).
   # pr-fast-lane-existing-commit adds 753 B (existing-commit qualification, --record, ## Lane source, LANE timing; credited by its own entry).
   # azure-pr-description-over-limit adds 233 B (step 5 Azure create through platform.mjs pr-create, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 )) now growth _e entry='' n=0 lead
+  # stale-state-work-items-warning adds 276 B (STALE WORK ITEMS precondition, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2979,7 +2981,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # pr-docs-audit-blocks-on-base-findings separately credits 220 B of SKILL_PR step 5 outside-diff sentence.
   # pr-fast-lane-existing-commit separately credits 753 B of SKILL_PR existing-commit and lane-decision wiring.
   # azure-pr-description-over-limit separately credits 233 B of SKILL_PR step 5 Azure create and edit.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 )) now growth _e entry='' n=0 ref lead
+  # stale-state-work-items-warning separately credits 276 B of SKILL_PR STALE WORK ITEMS precondition.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

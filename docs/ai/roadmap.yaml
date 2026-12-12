@@ -234,6 +234,8 @@ pairs:
     status: done
   - capability: feedback-upsert-agent-drafted-description
     status: done
+  - capability: stale-state-work-items-warning
+    status: done
   - capability: ride-cleanup-labelled-resources
     status: active
 wave_2:

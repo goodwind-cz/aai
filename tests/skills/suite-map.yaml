@@ -512,6 +512,7 @@ suites:
   aai-factory-report:
     globs:
       - .aai/scripts/generate-factory-report.mjs
+      - .aai/scripts/lib/project-identity.mjs
       - .aai/scripts/close-work-item.mjs
       - .aai/scripts/follow-ups.mjs
       - .aai/scripts/validation-waiver.mjs
@@ -989,6 +990,15 @@ suites:
       - .aai/scripts/select-suites.mjs
       - .aai/SKILL_PR.prompt.md
 
+  aai-stale-work-items:
+    globs:
+      - .aai/scripts/check-state.mjs
+      - .aai/scripts/check-committed-scope.mjs
+      - .aai/scripts/orchestration-dispatch.mjs
+      - .aai/scripts/append-event.mjs
+      - .aai/SKILL_CHECK_STATE.prompt.md
+      - .aai/SKILL_PR.prompt.md
+
   aai-layer-drift:
     globs:
       - .aai/scripts/layer-drift.mjs
@@ -1156,6 +1166,7 @@ suites:
   aai-overview:
     globs:
       - .aai/scripts/generate-overview.mjs
+      - .aai/scripts/lib/project-identity.mjs
       - .aai/scripts/metrics-report.mjs
       - docs/product/**
       - docs/ai/overview.html

@@ -31,7 +31,6 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import {
   extractUsageTotal, hasUsageSentinel, CANONICAL_ROLES, normalizeRole,
 } from './lib/usage-note.mjs';
@@ -48,52 +47,21 @@ import { loadRegistry } from './follow-ups.mjs';
 // never hide inside the operator total.
 import { scanWaivers, normalizeWaiverRecord } from './validation-waiver.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { resolveProjectIdentity } from './lib/project-identity.mjs';
 import { isMetricsFlushRecord, foldRideSegments } from './lib/metrics-flush-record.mjs';
 
 const ROOT = process.cwd();
 
-// readOriginUrl() -> the `origin` remote URL, or null on any failure (not a git
-// repo, no origin, git missing). Mirrors pr-platform.mjs (uses the same
-// execFileSync/stdio contract), read as `git config --get remote.origin.url`.
-function readOriginUrl() {
-  try {
-    const out = execFileSync('git', ['config', '--get', 'remote.origin.url'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return out === '' ? null : out;
-  } catch {
-    return null;
-  }
-}
+// The report's project identity comes from lib/project-identity.mjs
+// (configuration, hosted remote, committed page, checkout folder). A hosted
+// remote keeps the report's `owner/repo` form (the slug); every other step
+// publishes the plain name. Its NOTEs go to stderr in main().
+let identityNotes = [];
 
-// remoteSlug(url) -> 'owner/repo' from a git remote URL, or null when it cannot
-// be parsed. Parsing style follows pr-platform.mjs: strip HTTPS basic-auth
-// userinfo, then take the last two path segments of either an scheme:// URL or an
-// scp-like `git@host:owner/repo(.git)` form, dropping a trailing `.git`.
-function remoteSlug(remoteUrl) {
-  if (!remoteUrl) return null;
-  const clean = remoteUrl.replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^/]*@/, '$1');
-  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(clean);
-  let pathPart;
-  if (hasScheme) {
-    try { pathPart = new URL(clean).pathname; } catch { return null; }
-  } else {
-    const m = clean.match(/^(?:[^@/:]+@)?[^:/]+:(.+)$/);
-    if (!m) return null;
-    pathPart = m[1];
-  }
-  const parts = pathPart.replace(/\.git$/, '').split('/').filter(Boolean);
-  if (parts.length < 2) return null;
-  return parts.slice(-2).join('/');
-}
-
-// projectLabel() -> a STABLE report identity. Derived from the origin remote
-// slug (owner/repo) so the committed artifact does not embed the throwaway
-// working-directory basename (a git worktree is named e.g. agent-a1b…). Falls
-// back to the cwd basename only when no remote slug is resolvable.
 function projectLabel() {
-  return remoteSlug(readOriginUrl()) ?? path.basename(ROOT);
+  const id = resolveProjectIdentity(ROOT, { committedDataRel: 'docs/ai/factory-report-data.json' });
+  identityNotes = id.notes;
+  return id.source === 'remote' ? (id.slug ?? id.name) : id.name;
 }
 
 // CANONICAL_ROLES + normalizeRole now live in lib/usage-note.mjs (the single
@@ -1080,6 +1048,7 @@ ${notesHtml}
 function main() {
   const args = parseArgs(process.argv);
   const model = buildModel(args);
+  for (const note of identityNotes) console.error(`generate-factory-report: ${note}`);
   const dataPath = path.resolve(ROOT, path.join(path.dirname(args.outputPath), 'factory-report-data.json'));
   fs.mkdirSync(path.dirname(dataPath), { recursive: true });
   fs.writeFileSync(dataPath, `${JSON.stringify(model, null, 2)}\n`);

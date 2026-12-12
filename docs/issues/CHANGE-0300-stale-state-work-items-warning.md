@@ -2,7 +2,7 @@
 id: stale-state-work-items-warning
 type: change
 number: 300
-status: draft
+status: done
 links:
   issue: https://github.com/goodwind-cz/aai/issues/676
   pr: []

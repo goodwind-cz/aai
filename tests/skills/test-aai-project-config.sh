@@ -1294,6 +1294,91 @@ test_3707_distribution() {
   log_pass "TEST-3707: suite reach and vendored deps clean"
 }
 
+# --- TEST-6757 (spec-overview-project-identity-from-folder Spec-AC-07) -------
+test_6757_project_name_tenant() {
+  CUR_TEST="TEST-6757"
+  log_info "TEST-6757: project_name tenant parses and leaves the other tenants alone..."
+  local got
+  got="$(run_mjs '
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+const lib = await import(pathToFileURL(process.argv[2]).href);
+const base = "routing_override@claude:\n  Code Review: acme-model-1\npricing:\n  acme-model-1:\n    input_usd_per_m: 2.00\n    output_usd_per_m: 8\n    source_url: https://acme.example/pricing\n    last_verified_utc: 2026-11-14T06:00:00Z\nattribution: none\n";
+const withName = lib.parseProjectConfig(base + "project_name: demo\n");
+const without = lib.parseProjectConfig(base);
+assert.equal(withName.ok, true, "four-tenant file refused: " + JSON.stringify(withName.errors));
+assert.equal(withName.projectName, "demo");
+assert.equal(without.projectName, null);
+for (const k of ["overrides", "prices", "attribution", "notes"]) assert.deepEqual(withName[k], without[k], "tenant " + k + " changed");
+assert.equal(lib.parseProjectConfig("project_name: \"demo app\"\n").projectName, "demo app");
+assert.equal(lib.parseProjectConfig("project_name: " + "x".repeat(100) + "\n").ok, true, "100 characters is the valid boundary");
+assert.equal(lib.isProjectName("demo"), true);
+assert.equal(lib.isProjectName("  "), false);
+assert.equal(lib.isProjectName(5), false);
+const bad = {
+  empty: "project_name:\n",
+  null: "project_name: null\n",
+  tilde: "project_name: ~\n",
+  long: "project_name: " + "x".repeat(101) + "\n",
+  control: "project_name: a\u0001b\n",
+  comment: "project_name: a # b\n",
+  repeated: "project_name: demo\nproject_name: other\n",
+  indented: "project_name: demo\n  row: x\n",
+};
+for (const [label, txt] of Object.entries(bad)) {
+  const r = lib.parseProjectConfig(txt);
+  assert.equal(r.ok, false, label + ": must be malformed");
+  assert.equal(r.projectName, null, label + ": projectName must be null");
+  assert.equal(r.errors.length, 1, label + ": one error expected, got " + JSON.stringify(r.errors));
+  assert.match(r.errors[0], /^line \d+:/, label + ": error must name the line");
+}
+assert.equal(lib.loadProjectConfig(process.argv[3]).projectName, null, "absent file");
+console.log("ok");
+' "$LIB" "$TEST_DIR/t6757-absent" 2>&1)" || log_fail "TEST-6757: $got"
+  local d; d="$(mk_root t6757)"
+  printf 'project_name: demo\n' > "$d/docs/ai/project-config.yaml"
+  got="$(run_mjs '
+import { pathToFileURL } from "node:url";
+const lib = await import(pathToFileURL(process.argv[2]).href);
+const r = lib.loadProjectConfig(process.argv[3]);
+console.log(r.status + ":" + r.projectName);
+' "$LIB" "$d" 2>&1)" || log_fail "TEST-6757: loadProjectConfig failed: $got"
+  [[ "$got" == "ok:demo" ]] || log_fail "TEST-6757: loadProjectConfig must return ok:demo, got $got"
+  printf 'project_name: demo\nother_section:\n' > "$d/docs/ai/project-config.yaml"
+  got="$(run_mjs '
+import { pathToFileURL } from "node:url";
+const lib = await import(pathToFileURL(process.argv[2]).href);
+const r = lib.loadProjectConfig(process.argv[3]);
+console.log(r.status + ":" + r.projectName);
+' "$LIB" "$d" 2>&1)" || log_fail "TEST-6757: loadProjectConfig failed: $got"
+  [[ "$got" == "malformed:null" ]] || log_fail "TEST-6757: a malformed file must give projectName null, got $got"
+  log_pass "TEST-6757: project_name tenant parses; other tenants unchanged"
+}
+
+# --- TEST-6761 (spec-overview-project-identity-from-folder Spec-AC-09) -------
+test_6761_project_name_docs() {
+  CUR_TEST="TEST-6761"
+  log_info "TEST-6761: product doc and CHANGELOG name project_name and the resolution order..."
+  local doc="$PROJECT_ROOT/docs/product/consumer-config.md" cl="$PROJECT_ROOT/CHANGELOG.md" got
+  grep -qF 'project_name:' "$doc" || log_fail "TEST-6761: consumer-config.md must name project_name:"
+  got="$(node --input-type=module -e '
+import fs from "node:fs";
+const t = fs.readFileSync(process.argv[1], "utf8").toLowerCase();
+const at = (w) => t.indexOf(w, Math.max(0, t.indexOf("project_name:")));
+const i = [at("configuration"), at("hosted remote"), at("committed page"), at("checkout folder")];
+console.log(i.every((n) => n >= 0) && i.every((n, k) => k === 0 || n > i[k - 1]) ? "ordered" : "bad:" + i.join(","));
+' "$doc" 2>&1)"
+  [[ "$got" == "ordered" ]] || log_fail "TEST-6761: consumer-config.md must name configuration, hosted remote, committed page, checkout folder in that order after project_name: ($got)"
+  got="$(node --input-type=module -e '
+import fs from "node:fs";
+const t = fs.readFileSync(process.argv[1], "utf8");
+const parts = t.split(/^(?=## )/m).filter((p) => /^## \[(unreleased|v[0-9][^\]]*)\] — /.test(p));
+console.log(parts.some((p) => p.includes("project_name")) ? "ok" : "none");
+' "$cl" 2>&1)"
+  [[ "$got" == "ok" ]] || log_fail "TEST-6761: CHANGELOG.md needs an '## [unreleased] — ' (or, after a release rollup, '## [vYYYY.MM.DD] — ') entry naming project_name"
+  log_pass "TEST-6761: docs name project_name and the order"
+}
+
 main() {
   check_deps
   test_3681_resolution_matrix
@@ -1320,6 +1405,8 @@ main() {
   test_3702_cross_vendor_override
   test_3706_docs_pricing
   test_3707_distribution
+  test_6757_project_name_tenant
+  test_6761_project_name_docs
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

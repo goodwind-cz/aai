@@ -30,6 +30,43 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the generated pages name the project from `project_name`, a hosted remote or the committed page, not from the checkout folder
+
+The overview and the factory report now share one resolver
+(`.aai/scripts/lib/project-identity.mjs`) and name the project in this order:
+`project_name:` in `docs/ai/project-config.yaml`, the first hosted git remote,
+the `project` already committed in the page's data file, then the checkout
+folder.
+
+- New optional key `project_name:` in `docs/ai/project-config.yaml` (see
+  `docs/product/consumer-config.md`); a project whose folder name differs from
+  its repository name sets it once.
+- Behaviour change: a local-path `origin` no longer names the project (it used
+  to publish the path's last segment); another hosted remote is used instead,
+  else the committed name is kept. A folder-derived name now prints a
+  `NOTE project name` line on stderr.
+- Hosted remotes keep their forms: the overview publishes `repo`, the factory
+  report `owner/repo`; a configured name is published identically by both.
+
+## [unreleased] — feat: ride start lists STATE work items untouched for N days, with a one-step close or park
+
+Work items in `docs/ai/STATE.yaml` could stay `in_progress` for months, and a
+later `/aai-pr` ride had to reset its scope by hand so it would not package an
+old item (GitHub issue #676; CHANGE-0300).
+
+- `node .aai/scripts/check-state.mjs --stale` lists every open work item with
+  no `docs/ai/EVENTS.jsonl` or `docs/ai/METRICS.jsonl` activity for 14 days
+  (or none at all) as `WARN [INV-15]`, with a recommended action and the
+  command for it. It never writes.
+- `check-state.mjs --repair --close-stale <ref>` closes one item and
+  `--park-stale <ref>` parks it (`blocked`); each writes one `work_item_stale`
+  EVENTS line. A parked item is skipped by the orchestration tick (new rule
+  `4p`), the next-intake choice and the `/aai-pr` scope check until resumed.
+- The orchestration tick (`--human`) prints the list on the ride's first tick,
+  and `/aai-pr` relays it as a close, park or keep menu; neither stops.
+- Set `stale_work_item_days: <n>` in `docs/ai/project-config.yaml` to change
+  the threshold. Nothing else to do in your project.
+
 ## [unreleased] — feat: aai-feedback-upsert --propose: the agent drafts the issue description, the owner approves it
 
 Filing a friction issue no longer needs the owner to type the one-line

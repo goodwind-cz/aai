@@ -18,7 +18,7 @@ _None._
 
 _None._
 
-## Product (62)
+## Product (63)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -77,6 +77,7 @@ _None._
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
 | routing-table-freshness | routing-table-freshness | 1 | docs/product/routing-table-freshness.md |
+| stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
 | telemetry | telemetry | 6 | docs/product/telemetry.md |
 | test-residue-safe-cleanup | test-residue-safe-cleanup | 2 | docs/product/test-residue-safe-cleanup.md |
@@ -85,7 +86,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (816)
+## Done (820)
 
 | ID | Type | Path |
 |---|---|---|
@@ -380,6 +381,7 @@ _None._
 | CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
 | CHANGE-0296 | issues | docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md |
 | CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
+| CHANGE-0300 | issues | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
 | CHANGE-0301 | issues | docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
@@ -515,6 +517,7 @@ _None._
 | ISSUE-0151 | issues | docs/issues/ISSUE-0151-azure-pr-write-transport.md |
 | ISSUE-0152 | issues | docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md |
 | ISSUE-0153 | issues | docs/issues/ISSUE-0153-azure-pr-description-over-limit.md |
+| ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -902,20 +905,20 @@ _None._
 | SPEC-0370 | specs | docs/specs/SPEC-0370-spec-azure-pr-description-over-limit.md |
 | SPEC-0371 | specs | docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md |
 | SPEC-0372 | specs | docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md |
+| SPEC-0373 | specs | docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md |
+| SPEC-0374 | specs | docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (7)
+## Drafts (5)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
-| CHANGE-0300 | issues | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
-| ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -942,7 +945,7 @@ _None._
 
 _None._
 
-## Broken references (684)
+## Broken references (685)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1564,6 +1567,7 @@ _None._
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0102-dual.md | NOT FOUND |
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0200-lean.md | NOT FOUND |
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0201-done.md | NOT FOUND |
+| tests/skills/test-aai-stale-work-items.sh | docs/x.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/a.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/b.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/fresh.md | NOT FOUND |

@@ -335,11 +335,14 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.select.outputs.selected_shard_ids) }}
     runs-on: ubuntu-latest
-    # 29: the aai-attribution fallback weight (512 s) raised the worst modelled
-    # shard to w2=1254 s, the aai-autonomy fallback weight (512 s) to w2=1318 s,
-    # and the aai-ride-sweep fallback weight (512 s, ride-cleanup-labelled-resources)
-    # to w2=1382 s; TEST-4039 requires w2 + 300 s within this bound.
-    timeout-minutes: 29
+    # 27: the aai-attribution fallback weight (512 s) raised the worst modelled
+    # shard to w2=1254 s, and the aai-autonomy fallback weight (512 s) to
+    # w2=1318 s; TEST-4039 requires w2 + 300 s within this bound.
+    # 29: the aai-stale-work-items fallback weight (512 s) raised it to w2=1382 s
+    # (1682 s needs 29 minutes).
+    # 30: the aai-ride-sweep fallback weight (512 s, ride-cleanup-labelled-resources)
+    # raised it to w2=1446 s (1746 s needs 30 minutes).
+    timeout-minutes: 30
     env:
       AAI_TEST_PARALLEL: '4'
     steps:

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T02:06:43.127Z",
+  "generatedAt": "2026-12-12T03:56:05.922Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -54,21 +54,6 @@
       "review": null
     },
     {
-      "ref": "stale-state-work-items-warning",
-      "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0300-stale-state-work-items-warning.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
       "ref": "merged-worktrees-linger-after-close",
       "title": "A merged ride leaves its worktree and branch behind, and nothing says so",
       "type": "issue",
@@ -76,21 +61,6 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "overview-project-identity-from-folder",
-      "title": "generate-overview takes the project name from the checkout folder when the origin URL does not give a usable name",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0154-overview-project-identity-from-folder.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -116,8 +86,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 7,
-    "delivered": 447,
+    "drafts": 5,
+    "delivered": 449,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 286954248
@@ -159,6 +129,21 @@
   ],
   "delivered": [
     {
+      "ref": "stale-state-work-items-warning",
+      "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0300-stale-state-work-items-warning.md",
+      "closed_on": "2026-12-12",
+      "agent_minutes": 438,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-stale-state-work-items-warning-20261212T013548Z.md"
+    },
+    {
       "ref": "feedback-upsert-agent-drafted-description",
       "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
       "type": "change",
@@ -172,6 +157,21 @@
       "spec": "docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md",
       "validation": null,
       "review": null
+    },
+    {
+      "ref": "overview-project-identity-from-folder",
+      "title": "generate-overview takes the project name from the checkout folder when the origin URL does not give a usable name",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0154-overview-project-identity-from-folder.md",
+      "closed_on": "2026-12-12",
+      "agent_minutes": 594,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-overview-project-identity-from-folder-20261212T035011Z.md"
     },
     {
       "ref": "pr-fast-lane-existing-commit",
@@ -6893,6 +6893,21 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "stale-state-work-items-warning",
+          "title": "Warn at ride start about STATE work items untouched for N days, with a one-step close or park",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0300-stale-state-work-items-warning.md",
+          "closed_on": "2026-12-12",
+          "agent_minutes": 438,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-stale-state-work-items-warning-20261212T013548Z.md"
+        },
+        {
           "ref": "feedback-upsert-agent-drafted-description",
           "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
           "type": "change",
@@ -6906,6 +6921,21 @@
           "spec": "docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md",
           "validation": null,
           "review": null
+        },
+        {
+          "ref": "overview-project-identity-from-folder",
+          "title": "generate-overview takes the project name from the checkout folder when the origin URL does not give a usable name",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0154-overview-project-identity-from-folder.md",
+          "closed_on": "2026-12-12",
+          "agent_minutes": 594,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-overview-project-identity-from-folder-20261212T035011Z.md"
         },
         {
           "ref": "pr-fast-lane-existing-commit",
