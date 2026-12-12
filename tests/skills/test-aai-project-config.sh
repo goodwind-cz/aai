@@ -1372,10 +1372,10 @@ console.log(i.every((n) => n >= 0) && i.every((n, k) => k === 0 || n > i[k - 1])
   got="$(node --input-type=module -e '
 import fs from "node:fs";
 const t = fs.readFileSync(process.argv[1], "utf8");
-const parts = t.split(/^(?=## )/m).filter((p) => /^## \[unreleased\] — /.test(p));
+const parts = t.split(/^(?=## )/m).filter((p) => /^## \[(unreleased|v[0-9][^\]]*)\] — /.test(p));
 console.log(parts.some((p) => p.includes("project_name")) ? "ok" : "none");
 ' "$cl" 2>&1)"
-  [[ "$got" == "ok" ]] || log_fail "TEST-6761: CHANGELOG.md needs an '## [unreleased] — ' entry naming project_name"
+  [[ "$got" == "ok" ]] || log_fail "TEST-6761: CHANGELOG.md needs an '## [unreleased] — ' (or, after a release rollup, '## [vYYYY.MM.DD] — ') entry naming project_name"
   log_pass "TEST-6761: docs name project_name and the order"
 }
 
