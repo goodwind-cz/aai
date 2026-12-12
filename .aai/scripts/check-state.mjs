@@ -390,7 +390,7 @@ async function runStaleList(abs) {
   const { scanStaleWorkItems, formatStaleBlock } = await loadStaleLib();
   const result = scanStaleWorkItems({ root: process.cwd(), statePath: abs });
   if (JSON_OUT) {
-    console.log(JSON.stringify({ days: result.days, note: result.note, stale: result.stale, parked: result.parked }));
+    console.log(JSON.stringify({ days: result.days, note: result.note, stale: result.stale, parked: result.parked, read_errors: result.readErrors }));
   } else {
     for (const line of formatStaleBlock(result)) console.log(line);
   }

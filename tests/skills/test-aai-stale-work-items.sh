@@ -265,6 +265,21 @@ test_7004_parked_not_picked_up() {  # TEST-7004 / Spec-AC-05
   [[ $rc -ne 0 ]] || log_fail "TEST-7004: check-committed-scope --strict must fail on a parked focus"
   grep -qF "parked work item" "$out" || log_fail "TEST-7004: scope check must name the parked focus: $(cat "$out")"
 
+  # An unreadable EVENTS ledger is named, never read as empty: --stale warns,
+  # and the scope check fails closed because it cannot see a park.
+  local r3; r3="$(mk_root t7004c)"
+  add_item "$r3" item-g in_progress implementation
+  set_focus "$r3" item-g
+  (cd "$r3" && env -u AAI_ROLE node "$STATE_CLI" --state docs/ai/STATE.yaml set-code-review --scope "docs/x.md" >/dev/null 2>&1) || log_fail "TEST-7004: fixture scope (r3)"
+  rm -f "$r3/docs/ai/EVENTS.jsonl"; mkdir -p "$r3/docs/ai/EVENTS.jsonl"
+  stale_out "$r3" > "$out" || true
+  [[ "$(count_lines "$out" "WARN: could not read docs/ai/EVENTS.jsonl")" -eq 1 ]] || log_fail "TEST-7004: --stale must name the unreadable EVENTS ledger: $(cat "$out")"
+  git init -q "$r3" || log_fail "TEST-7004: git init failed (r3)"
+  rc=0
+  (cd "$r3" && node "$SCOPE_CLI" --from-state --state docs/ai/STATE.yaml --strict > "$out" 2>&1) || rc=$?
+  [[ $rc -ne 0 ]] || log_fail "TEST-7004: check-committed-scope --strict must fail closed on an unreadable EVENTS ledger"
+  grep -qF "EVENTS.jsonl could not be read" "$out" || log_fail "TEST-7004: scope check must name the unreadable EVENTS ledger: $(cat "$out")"
+
   # Open-intake candidate: blocked without a park event is listed; parked is not.
   local r2; r2="$(mk_root t7004b)"
   add_item "$r2" focus2 done closed

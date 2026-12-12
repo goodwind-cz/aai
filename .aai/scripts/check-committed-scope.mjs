@@ -165,7 +165,15 @@ function scopeFromState(statePath) {
   const focusNow = readNestedScalar(lines, 'current_focus', 'ref_id');
   if (focusNow !== null) {
     const root = path.resolve(path.dirname(statePath), '..', '..');
-    const { parked } = scanStaleWorkItems({ root, statePath });
+    const { parked, readErrors } = scanStaleWorkItems({ root, statePath });
+    // Fail closed: an unreadable EVENTS ledger hides a park.
+    const eventsErr = readErrors.find((e) => e.file === 'docs/ai/EVENTS.jsonl');
+    if (eventsErr) {
+      return {
+        paths: [],
+        degraded: [`docs/ai/EVENTS.jsonl could not be read (${eventsErr.code}); cannot tell whether ${focusNow} is parked; nothing checked`],
+      };
+    }
     if (parked.includes(focusNow)) {
       return {
         paths: [],

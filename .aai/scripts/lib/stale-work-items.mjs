@@ -39,8 +39,13 @@ export function resolveStaleDays(root) {
   };
 }
 
-function readLines(file) {
-  try { return fs.readFileSync(file, 'utf8').split('\n'); } catch { return []; }
+// A missing ledger is empty; any other read failure is recorded in errors as
+// { file, code } so the caller can say which input it could not see.
+function readLines(file, rel, errors) {
+  try { return fs.readFileSync(file, 'utf8').split('\n'); } catch (err) {
+    if (!err || err.code !== 'ENOENT') errors.push({ file: rel, code: (err && err.code) || 'read error' });
+    return [];
+  }
 }
 
 function parseTime(v) {
@@ -78,7 +83,8 @@ export function readActivity(root, refs) {
   const lastStale = new Map(); // ref -> { t, action }
   const bump = (ref, t) => { if (t !== null && (!last.has(ref) || t > last.get(ref))) last.set(ref, t); };
   const wanted = new Set(refs);
-  for (const line of readLines(path.join(root, 'docs/ai/EVENTS.jsonl'))) {
+  const readErrors = [];
+  for (const line of readLines(path.join(root, 'docs/ai/EVENTS.jsonl'), 'docs/ai/EVENTS.jsonl', readErrors)) {
     if (line.trim() === '') continue;
     let ev;
     try { ev = JSON.parse(line); } catch { continue; }
@@ -97,7 +103,7 @@ export function readActivity(root, refs) {
       if (!prev || t >= prev.t) lastStale.set(id, { t, parked: payload.action === 'park' });
     }
   }
-  for (const line of readLines(path.join(root, 'docs/ai/METRICS.jsonl'))) {
+  for (const line of readLines(path.join(root, 'docs/ai/METRICS.jsonl'), 'docs/ai/METRICS.jsonl', readErrors)) {
     if (line.trim() === '') continue;
     let row;
     try { row = JSON.parse(line); } catch { continue; }
@@ -110,17 +116,17 @@ export function readActivity(root, refs) {
     }
     bump(row.ref_id, best !== null ? best : parseTime(row.date_utc));
   }
-  return { last, lastStale };
+  return { last, lastStale, readErrors };
 }
 
 // scanStaleWorkItems({ root, statePath, now }) ->
-//   { days, note, items, stale: [...], parked: [ref...], ages: Map }
+//   { days, note, items, stale: [...], parked: [ref...], ages: Map, readErrors: [{ file, code }] }
 export function scanStaleWorkItems({ root, statePath, now = Date.now() }) {
   const { days, note } = resolveStaleDays(root);
   let lines;
   try { lines = splitLines(fs.readFileSync(statePath, 'utf8')).lines; } catch { lines = []; }
   const items = parseActiveWorkItems(lines);
-  const { last, lastStale } = readActivity(root, items.map((it) => it.ref_id));
+  const { last, lastStale, readErrors } = readActivity(root, items.map((it) => it.ref_id));
   const ages = new Map(); // ref -> whole days since the last activity, null when none
   const stale = [];
   const parked = [];
@@ -141,13 +147,16 @@ export function scanStaleWorkItems({ root, statePath, now = Date.now() }) {
       recommended: it.status === 'planned' && age === null ? 'close' : 'park',
     });
   }
-  return { days, note, items, stale, parked, ages };
+  return { days, note, items, stale, parked, ages, readErrors };
 }
 
 // formatStaleBlock(result) -> lines (empty when nothing is stale and no note).
 export function formatStaleBlock(result) {
   const out = [];
   if (result.note) out.push(result.note);
+  for (const e of result.readErrors || []) {
+    out.push(`WARN: could not read ${e.file} (${e.code}); ages and parks recorded there are unknown`);
+  }
   for (const s of result.stale) {
     const age = s.age_days === null ? 'unknown' : `${s.age_days} days`;
     out.push(`WARN [INV-15] stale work item ${s.ref_id} status=${s.status} phase=${s.phase ?? 'null'} age=${age} (threshold ${result.days}) recommended=${s.recommended}`);
