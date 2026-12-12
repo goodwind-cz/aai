@@ -2425,7 +2425,13 @@ test_7321_approval_block_and_prepare() {
   seed_blocked_with_agent_draft
   RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt" >/dev/null
   local pf; pf="$(proposal_path)"
-  local want_cmd="node .aai/scripts/aai-feedback-upsert.mjs --config $TEST_DIR/fb.yaml --report $TEST_DIR/friction/triage-report.json --spool $TEST_DIR/friction/observations.jsonl --publish $FP7320 --confirm --description $pf"
+  # The engine carries --report/--spool into the command only when the argv
+  # string differs from its default (join() of AAI_FRICTION_DIR), which it
+  # does exactly when $TEST_DIR holds a `//` (a TMPDIR with a trailing slash).
+  local rep="$TEST_DIR/friction/triage-report.json" spl="$TEST_DIR/friction/observations.jsonl" ov="--config $TEST_DIR/fb.yaml"
+  [ "$rep" = "$(printf '%s' "$rep" | tr -s '/')" ] || ov="$ov --report $rep"
+  [ "$spl" = "$(printf '%s' "$spl" | tr -s '/')" ] || ov="$ov --spool $spl"
+  local want_cmd="node .aai/scripts/aai-feedback-upsert.mjs $ov --publish $FP7320 --confirm --description $pf"
   local out; out="$(cat "$TEST_DIR/out")"
   assert_payload_has_line "$out" "  > $PROPOSAL7320_LINE" "TEST-7321: the propose stdout must show the certified line verbatim"
   assert_payload_has_line "$out" "  $want_cmd" "TEST-7321: the propose stdout must carry the exact approve command"
