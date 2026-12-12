@@ -12,7 +12,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-ride-cleanup-running-container-guard | specs | implementing | 7 planned | docs/specs/SPEC-DRAFT-spec-ride-cleanup-running-container-guard.md |
+| spec-ride-cleanup-running-container-guard | specs | implementing | 7 done | docs/specs/SPEC-DRAFT-spec-ride-cleanup-running-container-guard.md |
 
 ## Canonical layer (0)
 
