@@ -30,6 +30,22 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the test cleaner never kills a running container the run did not provably start
+
+With `AAI_TEST_DOCKER=1` the test wrapper's cleanup used `docker rm -f` on
+every container labelled with the run id. Containers inherit their image's
+labels, so a container started by hand from an image the test run built was
+killed and removed while it ran.
+
+- A stopped container of the run is removed with plain `docker rm <id>`; the
+  daemon refuses one that started running meanwhile (reported as FAILED).
+- A running container is removed only when its image does not carry the run
+  label, which proves the label was set when the container was created.
+  Otherwise, or when its state or image cannot be read, it is skipped and
+  reported with the reason, never stopped.
+- The ride sweep's running-container guard and its plain `rm` are now
+  mutation-tested (no behaviour change there).
+
 ## [unreleased] — feat: a ride removes only the Docker objects and temp folders labelled with its ref, when it is merged or abandoned
 
 Tests label what they create with `aai.ride=$AAI_RIDE_REF` (the wrapper now

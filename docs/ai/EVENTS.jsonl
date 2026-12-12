@@ -5652,3 +5652,4 @@
 {"v":1,"ts":"2026-12-12T08:27:53Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-ride-cleanup-labelled-resources","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-12T08:27:53Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-ride-cleanup-labelled-resources","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-12T08:29:19Z","actor":"ales_holubec.net","event":"lane_decision","ref":"ride-cleanup-labelled-resources","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-12T10:31:34Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-ride-cleanup-running-container-guard","payload":{"from":"draft","to":"implementing"}}

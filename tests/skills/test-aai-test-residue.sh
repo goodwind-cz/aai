@@ -76,6 +76,11 @@ check_deps() {
 #   created=<RFC 3339 time>
 #   inspect=fail    (inspection by id fails)
 #   rm=fail         (removal fails)
+#   state=running   (a container that runs: plain rm refuses it, rm -f removes it)
+#   state=races     (inspects as not running, then starts: plain rm refuses it)
+#   state=garbled   (the running state inspects as an unreadable value)
+#   image=<id>      (a container's image id; default: 64 zeros)
+# Images live at $AAI_STUB_DIR/obj/image/<id> with an optional label= line.
 # Flags in $AAI_STUB_DIR: `lie` (listings ignore their filter), `down` (every
 # call fails as if the daemon did not answer). Every call is appended to
 # $AAI_STUB_DIR/calls.log, one line, arguments joined by spaces.
@@ -97,17 +102,19 @@ if [ -f "$S/down" ]; then
   echo "Cannot connect to the Docker daemon at unix:///stub.sock. Is the docker daemon running?" >&2
   exit 1
 fi
-mkdir -p "$S/obj/container" "$S/obj/volume" "$S/obj/network"
+mkdir -p "$S/obj/container" "$S/obj/volume" "$S/obj/network" "$S/obj/image"
 newid() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 now() { date -u +%Y-%m-%dT%H:%M:%S.123456789Z; }
 filter=''
 label=''
+fmt=''
 prev=''
 last=''
 for a in "$@"; do
   case "$prev" in
     --filter) filter="$a" ;;
     --label) label="$a" ;;
+    --format) fmt="$a" ;;
   esac
   prev="$a"
   last="$a"
@@ -128,6 +135,21 @@ inspect() {
   [ -f "$f" ] || { echo "Error: No such object: $2" >&2; exit 1; }
   grep -qxF 'inspect=fail' "$f" && { echo "Error response from daemon: inspect failed" >&2; exit 1; }
   l=$(sed -n 's/^label=//p' "$f")
+  if [ "$1" = image ]; then
+    # {{index .Config.Labels "aai.test.run"}}: the label value, empty when none
+    printf '%s\n' "$l"
+    return 0
+  fi
+  case "$fmt" in
+    *State.Running*)
+      z=false
+      grep -qxF 'state=running' "$f" && z=true
+      grep -qxF 'state=garbled' "$f" && z=maybe
+      i=$(sed -n 's/^image=//p' "$f")
+      printf '%s %s\n' "$z" "${i:-sha256:0000000000000000000000000000000000000000000000000000000000000000}"
+      return 0
+      ;;
+  esac
   c=$(sed -n 's/^created=//p' "$f")
   # A missing label inspects as an empty string, as on real docker and podman.
   printf '%s "%s"\n' "$l" "$c"
@@ -150,7 +172,15 @@ case "$1 ${2:-}" in
   "container inspect") inspect container "$last" ;;
   "volume inspect") inspect volume "$last" ;;
   "network inspect") inspect network "$last" ;;
+  "image inspect") inspect image "$last" ;;
   "rm -f") remove container "$last" ;;
+  "rm "*)
+    # like the daemon: plain rm refuses a running container
+    if grep -qxE 'state=(running|races)' "$S/obj/container/$last" 2>/dev/null; then
+      echo "Error response from daemon: cannot remove container $last: container is running" >&2
+      exit 1
+    fi
+    remove container "$last" ;;
   "volume rm") remove volume "$last" ;;
   "network rm") remove network "$last" ;;
   "run "*) create container "$(newid)" ;;
@@ -187,7 +217,7 @@ STUB_SEQ=0
 new_stub() {
   STUB_SEQ=$((STUB_SEQ + 1))
   local d="$TR_TMP/stub-$STUB_SEQ-$RANDOM"
-  mkdir -p "$d/obj/container" "$d/obj/volume" "$d/obj/network"
+  mkdir -p "$d/obj/container" "$d/obj/volume" "$d/obj/network" "$d/obj/image"
   : > "$d/calls.log"
   printf '%s\n' "$d"
 }
@@ -284,7 +314,9 @@ test_3900_per_object_ownership_survives_a_lying_listing() {
   command grep -qF "skipped volume '-rf' - the listing returned something that is not an id" <<<"$LIB_OUT" \
     || { log_fail "TEST-3900 no skipped line for the option-shaped token: $LIB_OUT"; ok=0; }
   i="$(command grep -cE '^(container|volume|network) inspect ' "$s/calls.log")"
-  [[ "$i" -eq 7 ]] || { log_fail "TEST-3900 want 7 inspections by id (one per id-shaped candidate), got $i"; ok=0; }
+  # 7 ownership inspections (one per id-shaped candidate) plus the running-state
+  # inspection of the one owned container (spec-ride-cleanup-running-container-guard D4).
+  [[ "$i" -eq 8 ]] || { log_fail "TEST-3900 want 8 inspections by id (one per id-shaped candidate, plus the owned container's running state), got $i"; ok=0; }
   # The per-object check validates its own inputs: with an empty run id an
   # unlabelled object (empty label) must still be refused (validation NB-1).
   local vout vrc
@@ -354,7 +386,7 @@ test_3903_single_object_verbs_only() {
   stub_add "$s" network "$(hexid 8)" "$RID" "$AFTER"
   lib_run "$s" "$RID" "$START"
   calls="$(mutating_calls "$s")"
-  want="rm -f $(hexid 7)
+  want="rm $(hexid 7)
 volume rm own-vol
 network rm $(hexid 8)"
   [[ "$calls" == "$want" ]] || { log_fail "TEST-3903 mutating calls were [$calls], want exactly [$want]"; ok=0; }
@@ -362,15 +394,16 @@ network rm $(hexid 8)"
     code="$(command grep -vE '^[[:space:]]*#' "$LIB")"
     command grep -nE 'prune|compose|--all|[[:space:]]system[[:space:]]' <<<"$code" \
       && { log_fail "TEST-3903 the library carries a bulk verb (lines above)"; ok=0; }
+    # rm, rm -f, volume rm, network rm (spec-ride-cleanup-running-container-guard D4)
     n="$(command grep -cE '"\$AAI_RESIDUE_DOCKER" (rm|volume rm|network rm) ' <<<"$code")"
-    [[ "$n" -eq 3 ]] || { log_fail "TEST-3903 want exactly 3 mutating call lines in the library, got $n"; ok=0; }
+    [[ "$n" -eq 4 ]] || { log_fail "TEST-3903 want exactly 4 mutating call lines in the library, got $n"; ok=0; }
     # Every line that runs the CLI (a `command -v` lookup runs nothing).
     n="$(command grep -E '"\$AAI_RESIDUE_DOCKER" ' <<<"$code" | command grep -cvF 'command -v')"
-    [[ "$n" -eq 9 ]] || { log_fail "TEST-3903 want exactly 9 CLI call lines (3 listings, 3 inspections, 3 removals), got $n"; ok=0; }
+    [[ "$n" -eq 12 ]] || { log_fail "TEST-3903 want exactly 12 CLI call lines (3 listings, 3 ownership inspections, 1 running-state and 1 image inspection, 4 removals), got $n"; ok=0; }
   else
     log_fail "TEST-3903 library not found: $LIB"; ok=0
   fi
-  [[ $ok -eq 1 ]] && log_pass "TEST-3903 removals are exactly rm -f <id>, volume rm <name>, network rm <id>; no prune, compose, --all or system in the library"
+  [[ $ok -eq 1 ]] && log_pass "TEST-3903 removals are exactly rm <id> (a stopped container), volume rm <name>, network rm <id>; no prune, compose, --all or system in the library"
 }
 
 # --- TEST-3904 (Spec-AC-04, D) -----------------------------------------------
@@ -1307,6 +1340,118 @@ test_3935_malformed_ps_sample_fails_closed() {
   [[ $ok -eq 1 ]] && log_pass "TEST-3935 only a well-formed [[dd-]hh:]mm:ss elapsed time converts; a blank, weekday or out-of-range field, or a shifted start time, leaves the process unverified and unsignalled"
 }
 
+# --- TEST-6780..6786 (spec-ride-cleanup-running-container-guard) ---------------
+# A container inherits its image's labels, so a container someone starts by
+# hand from an image this run built carries the run label too. Every case
+# below runs against the sentinel stub only.
+
+# names_in_mutating <stub> <id> — 0 when a rm, stop or kill call names <id>.
+names_in_mutating() {
+  command grep -E "^(rm|stop|kill|container rm|container stop|container kill)( .*)? $2\$" "$1/calls.log" >/dev/null 2>&1
+}
+
+test_6780_running_inherited_label_is_skipped() {
+  local ok=1 s img id
+  s="$(new_stub)"
+  img="sha256:$(hexid 60)"
+  stub_add "$s" image "$img" "$RID" "$AFTER"
+  stub_add "$s" container "$(hexid 61)" "$RID" "$AFTER" "state=running" "image=$img"
+  stub_add "$s" container "$(hexid 62)" "$RID" "$AFTER" "state=garbled" "image=$img"
+  stub_add "$s" container "$(hexid 63)" "$RID" "$AFTER" "state=running" "image=not-an-id"
+  stub_add "$s" container "$(hexid 64)" "$RID" "$AFTER" "state=running" "image=sha256:$(hexid 65)"
+  lib_run "$s" "$RID" "$START"
+  [[ "$LIB_RC" -eq 0 ]] || { log_fail "TEST-6780 cleanup exit $LIB_RC (want 0): $LIB_OUT"; ok=0; }
+  for id in 61 62 63 64; do
+    has_obj "$s" container "$(hexid $id)" || { log_fail "TEST-6780 running container $(hexid $id) was removed: $LIB_OUT"; ok=0; }
+    command grep -qF "skipped container $(hexid $id) - " <<<"$LIB_OUT" || { log_fail "TEST-6780 no skipped line for $(hexid $id): $LIB_OUT"; ok=0; }
+    names_in_mutating "$s" "$(hexid $id)" && { log_fail "TEST-6780 a mutating call named $(hexid $id): $(cat "$s/calls.log")"; ok=0; }
+  done
+  command grep -qF "skipped container $(hexid 61) - running, and its image carries the same aai.test.run label, so the label may be inherited" <<<"$LIB_OUT" \
+    || { log_fail "TEST-6780 the inherited-label skip does not name the reason: $LIB_OUT"; ok=0; }
+  command grep -qF "skipped container $(hexid 62) - running state 'maybe' is unreadable" <<<"$LIB_OUT" \
+    || { log_fail "TEST-6780 the unreadable-state skip does not name the value: $LIB_OUT"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-6780 a running container whose run label may be inherited from its image, or whose state or image is unreadable, is skipped with its reason and never named by a mutating call"
+}
+
+test_6781_stopped_container_plain_rm() {
+  local ok=1 s
+  s="$(new_stub)"
+  stub_add "$s" container "$(hexid 66)" "$RID" "$AFTER"
+  stub_add "$s" container "$(hexid 67)" "$RID" "$AFTER" "state=races"
+  lib_run "$s" "$RID" "$START"
+  [[ "$LIB_RC" -eq 0 ]] || { log_fail "TEST-6781 cleanup exit $LIB_RC (want 0): $LIB_OUT"; ok=0; }
+  has_obj "$s" container "$(hexid 66)" && { log_fail "TEST-6781 the stopped owned container survived: $LIB_OUT"; ok=0; }
+  command grep -qxF "rm $(hexid 66)" "$s/calls.log" || { log_fail "TEST-6781 the stopped container was not removed by plain rm <id>: $(cat "$s/calls.log")"; ok=0; }
+  has_obj "$s" container "$(hexid 67)" || { log_fail "TEST-6781 the container that started after its inspection was removed: $LIB_OUT"; ok=0; }
+  command grep -qF "FAILED to delete container $(hexid 67)" <<<"$LIB_OUT" || { log_fail "TEST-6781 no FAILED line for the racing container: $LIB_OUT"; ok=0; }
+  command grep -qE '^rm -f ' "$s/calls.log" && { log_fail "TEST-6781 a stopped container was force-removed: $(cat "$s/calls.log")"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-6781 a stopped owned container is removed by plain rm <id>; one that starts running after its inspection is refused by the daemon and kept"
+}
+
+test_6782_running_create_time_label_is_removed() {
+  local ok=1 s img0 img1
+  s="$(new_stub)"
+  img0="sha256:$(hexid 70)"; img1="sha256:$(hexid 71)"
+  stub_add "$s" image "$img0" - "$AFTER"
+  stub_add "$s" image "$img1" "$OTHER_RID" "$AFTER"
+  stub_add "$s" container "$(hexid 72)" "$RID" "$AFTER" "state=running" "image=$img0"
+  stub_add "$s" container "$(hexid 73)" "$RID" "$AFTER" "state=running" "image=$img1"
+  AAI_RESIDUE_DRY_RUN=1 lib_run "$s" "$RID" "$START"
+  has_obj "$s" container "$(hexid 72)" && has_obj "$s" container "$(hexid 73)" \
+    || { log_fail "TEST-6782 the dry run removed a container: $LIB_OUT"; ok=0; }
+  [[ -z "$(mutating_calls "$s")" ]] || { log_fail "TEST-6782 the dry run made a removal call: $(mutating_calls "$s")"; ok=0; }
+  command grep -qF "would delete container $(hexid 72) (label and creation time match this run; running, its run label was set when it was created)" <<<"$LIB_OUT" \
+    || { log_fail "TEST-6782 no would-delete line naming the create-time label: $LIB_OUT"; ok=0; }
+  lib_run "$s" "$RID" "$START"
+  local id
+  for id in 72 73; do
+    has_obj "$s" container "$(hexid $id)" && { log_fail "TEST-6782 the run's own running container $(hexid $id) survived: $LIB_OUT"; ok=0; }
+    command grep -qxF "rm -f $(hexid $id)" "$s/calls.log" || { log_fail "TEST-6782 no rm -f call for $(hexid $id): $(cat "$s/calls.log")"; ok=0; }
+    command grep -qF "deleted container $(hexid $id) (label and creation time match this run; running, its run label was set when it was created)" <<<"$LIB_OUT" \
+      || { log_fail "TEST-6782 no deleted line naming the create-time label for $(hexid $id): $LIB_OUT"; ok=0; }
+  done
+  [[ $ok -eq 1 ]] && log_pass "TEST-6782 a running container whose image does not carry the run id was labelled when created and is removed; the dry run only reports it"
+}
+
+test_6783_wrapper_keeps_a_hand_started_running_container() {
+  local ok=1 s run_id kept
+  s="$(new_stub)"
+  wrap_optin "$s" sh -c '
+    "$AAI_RESIDUE_DOCKER" run -d --label "aai.test.run=$AAI_TEST_RUN_ID" busybox >/dev/null
+    img="sha256:6783000000000000000000000000000000000000000000000000000000000000"
+    printf "label=%s\ncreated=%s\n" "$AAI_TEST_RUN_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$AAI_STUB_DIR/obj/image/$img"
+    printf "label=%s\ncreated=%s\nstate=running\nimage=%s\n" "$AAI_TEST_RUN_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$img" \
+      > "$AAI_STUB_DIR/obj/container/6783aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    exit 3'
+  kept=6783aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  [[ "$W_RC" -eq 3 ]] || { log_fail "TEST-6783 wrapper exit $W_RC (want the command's 3): $W_OUT"; ok=0; }
+  [[ "$(count_obj "$s" container)" -eq 1 ]] && has_obj "$s" container "$kept" \
+    || { log_fail "TEST-6783 want only the hand-started running container left, have $(ls "$s/obj/container"): $W_OUT"; ok=0; }
+  command grep -qF "skipped container $kept - running, and its image carries the same aai.test.run label" <<<"$W_OUT" \
+    || { log_fail "TEST-6783 no skipped line for the running container: $W_OUT"; ok=0; }
+  names_in_mutating "$s" "$kept" && { log_fail "TEST-6783 a mutating call named the running container: $(cat "$s/calls.log")"; ok=0; }
+  [[ "$(command grep -cE '^rm [0-9a-f]{64}$' "$s/calls.log")" -eq 1 ]] \
+    || { log_fail "TEST-6783 want exactly one plain rm <id> for the stopped container: $(cat "$s/calls.log")"; ok=0; }
+  command grep -qE '^rm -f ' "$s/calls.log" && { log_fail "TEST-6783 a force removal was made: $(cat "$s/calls.log")"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-6783 the real wrapper keeps the command's exit 3, removes the stopped container it made with plain rm, and keeps a hand-started running container from its image"
+}
+
+test_6786_docs_and_library_shape() {
+  local ok=1 code n
+  code="$(command grep -vE '^[[:space:]]*#' "$LIB")"
+  n="$(command grep -cE '"\$AAI_RESIDUE_DOCKER" rm -f ' <<<"$code")"
+  [[ "$n" -eq 1 ]] || { log_fail "TEST-6786 want exactly one rm -f CLI line in the library, got $n"; ok=0; }
+  command grep -qE '^[[:space:]]*container-running\) "\$AAI_RESIDUE_DOCKER" rm -f "\$2"' <<<"$code" \
+    || { log_fail "TEST-6786 the rm -f line is not the container-running branch"; ok=0; }
+  command grep -qF 'does not carry the run label' docs/TECHNOLOGY.md \
+    || { log_fail "TEST-6786 docs/TECHNOLOGY.md does not state the running container rule"; ok=0; }
+  command grep -qF 'plain `rm <id>`' docs/product/test-residue-safe-cleanup.md && command grep -qF 'may be inherited' docs/product/test-residue-safe-cleanup.md \
+    || { log_fail "TEST-6786 the product doc does not name plain rm and the inherited skip"; ok=0; }
+  command grep -qE '^## \[(unreleased|v[0-9]{4}\.[0-9]{2}\.[0-9]{2})\] — .*running container' CHANGELOG.md \
+    || { log_fail "TEST-6786 CHANGELOG.md has no heading entry naming the running container rule"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-6786 the library force-removes only in the container-running branch; TECHNOLOGY, the product doc and CHANGELOG state the rule"
+}
+
 main() {
   echo "=== Test: $TEST_NAME (spec-test-residue-safe-cleanup) ==="
   check_deps
@@ -1344,6 +1489,11 @@ main() {
   test_3932_tmpdir_opt_out_keeps_caller_tmpdir
   test_3933_outside_scan_failure_and_no_lsof
   test_3935_malformed_ps_sample_fails_closed
+  test_6780_running_inherited_label_is_skipped
+  test_6781_stopped_container_plain_rm
+  test_6782_running_create_time_label_is_removed
+  test_6783_wrapper_keeps_a_hand_started_running_container
+  test_6786_docs_and_library_shape
   if [[ -s "$AAI_NO_CLI_LOG" ]]; then
     log_fail "$TEST_NAME a bare container CLI was invoked during the run: $(cat "$AAI_NO_CLI_LOG")"
   fi

@@ -13,8 +13,12 @@
 #   2. every listed object is re-inspected BY ID right before its removal and
 #      removed only when its label equals the run id exactly AND it was
 #      created at or after the recorded run start (A);
-#   3. only single-object verbs exist: `rm -f <id>`, `volume rm <name>`,
-#      `network rm <id>`; no prune, no --all, no compose (C);
+#   3. only single-object verbs exist: `rm <id>`, `rm -f <id>`, `volume rm
+#      <name>`, `network rm <id>`; no prune, no --all, no compose (C). A
+#      stopped container is removed with plain `rm` (the daemon refuses one
+#      that started running after the inspection); a running one only with
+#      `rm -f` and only when its run label cannot have come from its image
+#      (aai_residue_container_verb); any other running container is skipped;
 #   4. more than AAI_RESIDUE_CAP candidates removes nothing (D);
 #   5. inside a test (AAI_RESIDUE_IN_TEST set) the CLI must be the AAI test
 #      stub, recognised by the sentinel line in its first lines, or nothing
@@ -157,11 +161,52 @@ aai_residue_verify() {
   return 0
 }
 
-# aai_residue_rm <kind> <id> — the three single-object removals; nothing else
-# in this file mutates a daemon.
+# aai_residue_container_verb <id> <run id> — decide how ONE container that
+# aai_residue_verify already accepted may be removed
+# (fu-in-run-cleaner-rm-force-running). Prints `stopped` or `proven-running`
+# and returns 0, or prints the reason to skip it and returns 1.
+# A container inherits its image's labels, so a container someone starts by
+# hand from an image this run built carries this run's label too. Image
+# labels are fixed for an image id, so when the image does NOT carry the run
+# id, the run id on the container was set when the container was created.
+# Only then is a running container removed; otherwise it is skipped.
+aai_residue_container_verb() {
+  cv_out=$("$AAI_RESIDUE_DOCKER" container inspect --format '{{.State.Running}} {{.Image}}' "$1" </dev/null 2>/dev/null) || { echo "inspect of the running state failed"; return 1; }
+  case "$cv_out" in
+    *'
+'*) echo "running state inspection returned more than one line"; return 1 ;;
+  esac
+  cv_running=${cv_out%% *}
+  cv_image=${cv_out#* }
+  case "$cv_running" in
+    false) echo stopped; return 0 ;;
+    true) : ;;
+    *) echo "running state '$cv_running' is unreadable"; return 1 ;;
+  esac
+  if ! printf '%s\n' "$cv_image" | grep -Eqx '(sha256:)?[0-9a-f]{64}'; then
+    echo "running, and its image id '$cv_image' is unreadable"
+    return 1
+  fi
+  cv_img_label=$("$AAI_RESIDUE_DOCKER" image inspect --format '{{index .Config.Labels "aai.test.run"}}' "$cv_image" </dev/null 2>/dev/null) || { echo "running, and its image $cv_image could not be inspected"; return 1; }
+  case "$cv_img_label" in
+    *'
+'*) echo "running, and the inspection of its image returned more than one line"; return 1 ;;
+  esac
+  if [ "$cv_img_label" = "$2" ]; then
+    echo "running, and its image carries the same aai.test.run label, so the label may be inherited; not proven started by this run"
+    return 1
+  fi
+  echo proven-running
+  return 0
+}
+
+# aai_residue_rm <kind> <id> — the single-object removals; nothing else in
+# this file mutates a daemon. `container` is a stopped container (plain rm),
+# `container-running` one aai_residue_container_verb proved this run started.
 aai_residue_rm() {
   case "$1" in
-    container) "$AAI_RESIDUE_DOCKER" rm -f "$2" </dev/null >/dev/null 2>&1 ;;
+    container) "$AAI_RESIDUE_DOCKER" rm "$2" </dev/null >/dev/null 2>&1 ;;
+    container-running) "$AAI_RESIDUE_DOCKER" rm -f "$2" </dev/null >/dev/null 2>&1 ;;
     volume) "$AAI_RESIDUE_DOCKER" volume rm "$2" </dev/null >/dev/null 2>&1 ;;
     network) "$AAI_RESIDUE_DOCKER" network rm "$2" </dev/null >/dev/null 2>&1 ;;
     *) return 1 ;;
@@ -244,13 +289,26 @@ EOF
       rc_skip=$((rc_skip + 1))
       continue
     fi
+    rc_verb=$rc_kind
+    rc_note=''
+    if [ "$rc_kind" = container ]; then
+      if ! rc_state=$(aai_residue_container_verb "$rc_obj" "$rc_id"); then
+        aai_residue_say "skipped container $rc_obj - $rc_state"
+        rc_skip=$((rc_skip + 1))
+        continue
+      fi
+      if [ "$rc_state" = proven-running ]; then
+        rc_verb=container-running
+        rc_note='; running, its run label was set when it was created'
+      fi
+    fi
     if [ "${AAI_RESIDUE_DRY_RUN:-0}" = "1" ]; then
-      aai_residue_say "would delete $rc_kind $rc_obj (label and creation time match this run)"
+      aai_residue_say "would delete $rc_kind $rc_obj (label and creation time match this run$rc_note)"
       rc_del=$((rc_del + 1))
       continue
     fi
-    if aai_residue_rm "$rc_kind" "$rc_obj"; then
-      aai_residue_say "deleted $rc_kind $rc_obj (label and creation time match this run)"
+    if aai_residue_rm "$rc_verb" "$rc_obj"; then
+      aai_residue_say "deleted $rc_kind $rc_obj (label and creation time match this run$rc_note)"
       rc_del=$((rc_del + 1))
     else
       aai_residue_say "FAILED to delete $rc_kind $rc_obj"
