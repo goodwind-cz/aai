@@ -1161,7 +1161,7 @@ test_012_growth_sum_matches_ledger() {
   # Then 83830 -> 85127: autonomy-setting-auto-picks-recommended (+1297 B: SKILL_SHIP +226, SKILL_INTAKE +178, SKILL_LOOP +191, SKILL_HITL +702; measured against 93d428f4; credited 1:1).
   # Then 85127 -> 85208: autonomy-setting-auto-picks-recommended ORCHESTRATION step 3 autonomy_high_split relay (+81 B; one line grown, 45 lines kept; credited 1:1).
   # Then 85208 -> 85475: ride-cleanup-labelled-resources (+267 B SKILL_WORKTREE Cleanup Worktree sub-step 3b; measured against 93d428f4 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=85475
+  local want_growth=85613
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1210,7 +1210,7 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 79 ))   # decision-menu-options-parser adds 79 B to SKILL_SHIP (HITL-7 and END-OF-TURN parks pass --option) under its own entry
     rh_now=$(( rh_now - 45 ))   # aai-attribution-footer adds 45 B to SKILL_SHIP step 6 (attribution line last) under its own entry
     rh_now=$(( rh_now - 226 ))   # autonomy-setting-auto-picks-recommended adds 226 B to SKILL_SHIP default 2 under its own entry
-    rh_now=$(( rh_now - 267 ))   # ride-cleanup-labelled-resources adds 267 B to SKILL_WORKTREE Cleanup sub-step 3b under its own entry
+    rh_now=$(( rh_now - 405 ))   # ride-cleanup-labelled-resources adds 405 B to SKILL_WORKTREE Cleanup sub-step 3b under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0

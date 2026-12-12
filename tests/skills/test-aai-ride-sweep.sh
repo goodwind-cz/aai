@@ -61,7 +61,7 @@ case "$SCRATCH" in
   /*/aai-ride-sweep.*) : ;;
   *) echo "FAIL $TEST_NAME: unsafe scratch directory '$SCRATCH'" >&2; exit 1 ;;
 esac
-cleanup() { rm -rf "${SCRATCH:?}"; }
+cleanup() { chmod -R u+w "${SCRATCH:?}" 2>/dev/null || true; rm -rf "${SCRATCH:?}"; }
 trap cleanup EXIT
 
 check_deps() {
@@ -112,11 +112,19 @@ list() {
 }
 inspect() {
   f="$S/obj/$1/$2"
+  if [ "$1" = image ] && [ ! -f "$f" ] && [ "$2" = "sha256:0000000000000000000000000000000000000000000000000000000000000000" ]; then
+    printf 'null\t2026-01-01T00:00:00Z\t0\n'
+    return 0
+  fi
   [ -f "$f" ] || { echo "Error: No such object: $2" >&2; exit 1; }
   grep -qxF 'inspect=fail' "$f" && { echo "Error response from daemon: inspect failed" >&2; exit 1; }
   labels=$(awk '/^label\./ { k = substr($0, 7, index($0, "=") - 7); v = substr($0, index($0, "=") + 1); s = s (n++ ? "," : "") "\"" k "\":\"" v "\"" } END { if (n) printf "{%s}", s; else printf "null" }' "$f")
   c=$(sed -n 's/^created=//p' "$f")
   z=$(sed -n 's/^size=//p' "$f")
+  if [ "$1" = container ]; then
+    z=$(sed -n 's/^image=//p' "$f")
+    [ -n "$z" ] || z="sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  fi
   printf '%s\t%s\t%s\n' "$labels" "$c" "$z"
 }
 remove() {
@@ -270,6 +278,59 @@ test_4701_lie_mode_removes_exactly_owned() {
   [[ "$sk" -eq 9 ]] || { ok=0; echo "  expected 9 skipped lines, saw $sk" >&2; }
   [[ "$(count_lines '^deleted ' "$OUT")" -eq 4 ]] || ok=0
   listings_filtered || { ok=0; echo "  a listing call carried no label filter" >&2; }
+  if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
+}
+
+# --- TEST-4701 (image-label inheritance) ---------------------------------------
+test_4701_inherited_image_label_is_not_ownership() {
+  local name="TEST-4701 a container whose ride label came from its image is not attributed by it"
+  new_stub
+  ledger_add "$R" "$RID" "$START"
+  local img img2 ca cb cc cd
+  img="sha256:$(hexid 41)"; img2="sha256:$(hexid 42)"
+  ca=$(hexid 31); cb=$(hexid 32); cc=$(hexid 33); cd=$(hexid 34)
+  stub_add image "$img" "label.aai.ride=$R" "created=$AFTER" "size=10"
+  stub_add image "$img2" "created=$AFTER" "size=10"
+  # a: ride label inherited from a ride-labelled image, no run label -> stays
+  stub_add container "$ca" "label.aai.ride=$R" "created=$AFTER" "image=$img"
+  # b: same image, with a recorded run label created in the run -> removed by the run label
+  stub_add container "$cb" "label.aai.ride=$R" "label.aai.test.run=$RID" "created=$AFTER" "image=$img"
+  # c: explicit ride label on an unlabelled image -> removed by the ride label
+  stub_add container "$cc" "label.aai.ride=$R" "created=$AFTER" "image=$img2"
+  # d: ride label whose image cannot be inspected -> stays (fail safe)
+  stub_add container "$cd" "label.aai.ride=$R" "created=$AFTER" "image=sha256:$(hexid 43)"
+  run_sweep --ref "$R" --apply
+  local ok=1
+  [[ $RC -eq 0 ]] || { ok=0; echo "  exit $RC: $ERR" >&2; }
+  has_obj container "$ca" || { ok=0; echo "  inherited-label container removed" >&2; }
+  has_obj container "$cb" && { ok=0; echo "  run-labelled container stays" >&2; }
+  has_obj container "$cc" && { ok=0; echo "  explicit-label container stays" >&2; }
+  has_obj container "$cd" || { ok=0; echo "  container with unreadable image removed" >&2; }
+  [[ "$OUT" == *"skipped container $ca - aai.ride label inherited from its image"* ]] || { ok=0; echo "  no inherited skip line: $OUT" >&2; }
+  [[ "$OUT" == *"deleted container $cb (run label $RID)"* ]] || { ok=0; echo "  b not removed by run label: $OUT" >&2; }
+  [[ "$OUT" == *"deleted container $cc (aai.ride label)"* ]] || { ok=0; echo "  c not removed by ride label: $OUT" >&2; }
+  if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
+}
+
+# --- TEST-4713 (step: every ref is swept and recorded) ---------------------------
+test_4713_step_sweeps_every_ref() {
+  local name="TEST-4713 a refusing ref does not stop the other refs or drop their details"
+  new_stub
+  local d="$SCRATCH/step-$SEQ" lib="${RS_STEP_LIB:-$STEP_LIB}"
+  mkdir -p "$d"
+  cat > "$d/ride-sweep.mjs" <<'FAKE'
+const i = process.argv.indexOf('--ref');
+const ref = process.argv[i + 1];
+if (ref === 'aa-ref') { process.stderr.write('REFUSED - over the cap\n'); process.exit(4); }
+process.stdout.write(JSON.stringify({ deleted: 2, skipped: 1, failed: 0, reclaimed_bytes: 7 }) + '\n');
+FAKE
+  local res ok=1
+  res=$(node -e '
+    import(process.argv[1]).then((m) => {
+      const r = m.rideSweepStep({ refs: ["bb-ref", "aa-ref", "cc-ref"], origin: "origin", worktreeKept: false, scriptDir: process.argv[2] });
+      process.stdout.write(r.status + "|" + r.detail + "\n");
+    });' "$lib" "$d")
+  [[ "$res" == 'retained|ride_sweep_refused aa-ref exit 4 (over the cap); bb-ref: deleted 2, skipped 1, failed 0, reclaimed 7 B; cc-ref: deleted 2, skipped 1, failed 0, reclaimed 7 B' ]] || { ok=0; echo "  step result: $res" >&2; }
   if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
 }
 
@@ -621,6 +682,20 @@ test_4710_root_matrix() {
   [[ $RC -eq 0 ]] || { ok=0; echo "  no-sandbox rc=$RC" >&2; }
   [[ -d "$a" ]] || { ok=0; echo "  no-sandbox run touched a root" >&2; }
   [[ ! -s "$SH_REC_LOG" ]] || { ok=0; echo "  no-sandbox run spawned sh" >&2; }
+
+  # a pinned removal that fails after the move-aside is a failure, never "deleted"
+  new_stub
+  MKBASE=''
+  a=$(mk_root 0123abcd "$DEAD_PID" "$R" '' 10)
+  mkdir "$a/ro"
+  printf 'payload-bytes\n' > "$a/ro/file"
+  chmod 555 "$a/ro"
+  run_sweep --ref "$R" --apply
+  [[ $RC -eq 0 ]] || { ok=0; echo "  read-only root rc=$RC" >&2; }
+  [[ "$OUT" == *"FAILED to delete temp root $a (left at $a.removing."* ]] || { ok=0; echo "  no FAILED line for the read-only root: $OUT" >&2; }
+  [[ "$OUT" != *"deleted temp root"* ]] || { ok=0; echo "  read-only root reported deleted: $OUT" >&2; }
+  [[ "$OUT" == *"ride-sweep $R: deleted 0, skipped 0, failed 1, kept 0 temp root(s), reclaimed 0 B"* ]] || { ok=0; echo "  read-only summary: $OUT" >&2; }
+  chmod -R u+w "$SB" 2>/dev/null || true
   if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
 }
 
@@ -944,6 +1019,8 @@ main() {
   check_deps
   [[ -f "$SWEEP" ]] || { log_fail "$TEST_NAME: $SWEEP does not exist"; }
   test_4701_lie_mode_removes_exactly_owned
+  test_4701_inherited_image_label_is_not_ownership
+  test_4713_step_sweeps_every_ref
   test_4702_run_label_creation_time_boundaries
   test_4703_refused_refs
   test_4704_listids_refuses_on_its_own

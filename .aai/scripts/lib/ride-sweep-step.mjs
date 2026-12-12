@@ -16,6 +16,17 @@ export function rideSweepTargets(refs) {
   return [...refs].sort().map((ref) => `ride-sweep --ref ${ref}`);
 }
 
+// One child for one ref: { status: 'ok', j } with the child's JSON, or { status: 'retained', detail }.
+function sweepOne(SWEEP, ref, origin) {
+  const args = [SWEEP, '--ref', ref, '--apply', '--json', '--origin', origin];
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
+  if (r.status !== 0) return { status: 'retained', detail: refusalDetail(ref, r) };
+  let j;
+  try { j = JSON.parse(r.stdout); } catch { j = null; }
+  if (!j) return { status: 'retained', detail: `ride_sweep_unreadable ${ref}` };
+  return { status: 'ok', j };
+}
+
 export function rideSweepStep({ refs, origin, worktreeKept, scriptDir }) {
   const list = [...refs].sort();
   if (list.length === 0) return { status: 'noop', detail: 'no_ride_ref' };
@@ -25,12 +36,13 @@ export function rideSweepStep({ refs, origin, worktreeKept, scriptDir }) {
   let deleted = 0;
   let retained = false;
   for (const ref of list) {
-    const args = [SWEEP, '--ref', ref, '--apply', '--json', '--origin', origin];
-    const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
-    if (r.status !== 0) return { status: 'retained', detail: refusalDetail(ref, r) };
-    let j;
-    try { j = JSON.parse(r.stdout); } catch { j = null; }
-    if (!j) { retained = true; parts.push(`ride_sweep_unreadable ${ref}`); continue; }
+    const res = sweepOne(SWEEP, ref, origin);
+    if (res.status !== 'ok') {
+      if (res.status === 'retained') retained = true;
+      parts.push(res.detail);
+      continue;
+    }
+    const j = res.j;
     deleted += j.deleted;
     parts.push(`${ref}: deleted ${j.deleted}, skipped ${j.skipped}, failed ${j.failed}, reclaimed ${j.reclaimed_bytes} B`);
   }

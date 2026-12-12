@@ -237,8 +237,11 @@
   usage), nothing called; 3 refused (test context without the AAI test stub),
   nothing called; 4 refused (over the cap), nothing deleted. `/aai-merge`
   runs it as the engine step `ride-sweep` and `/aai-worktree cleanup` as
-  sub-step 3b. Containers started outside the wrapper, or by a test that does
-  not apply the labels, are never attributed and never removed.
+  sub-step 3b. A container is attributed only by its own `aai.ride=<ref>`
+  label, which it must not merely share with its image (Docker copies image
+  labels into containers; the image is inspected and a shared label does not
+  count), or by a recorded run label created at or after that run's start; a
+  container with neither is never attributed and never removed.
 
 ## Tooling
 

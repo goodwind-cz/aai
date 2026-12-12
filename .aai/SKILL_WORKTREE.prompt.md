@@ -311,7 +311,8 @@ Remove a completed or abandoned worktree. A merged ride: `/aai-merge <n>`
 
 3b. **Sweep Ride Resources** (dry run first; a null ref refuses)
    ```bash
-   ref=$(awk '/^current_focus:/{f=1;next} f&&/ref_id:/{print $2;exit}' "$a")
+   a=docs/ai/archive/worktrees/STATE-[task-name]-[timestamp].yaml
+   ref=$(awk '/^current_focus:/{b=1;next} b&&/^[^ \t#]/{exit} b&&/^[ \t]+ref_id:/{gsub(/^[ \t]+ref_id:[ \t]*|["\047]|[ \t]*$/,"");print;exit}' "$a")
    node .aai/scripts/ride-sweep.mjs --ref "$ref"
    node .aai/scripts/ride-sweep.mjs --ref "$ref" --apply
    ```

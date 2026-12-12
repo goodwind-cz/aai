@@ -5157,12 +5157,16 @@ list() {
     printf '%s\n' "${f##*/}"
   done
 }
+ZIMG=sha256:0000000000000000000000000000000000000000000000000000000000000000
 inspect() {
   f="$S/obj/$1/$2"
+  if [ "$1" = image ] && [ ! -f "$f" ] && [ "$2" = "$ZIMG" ]; then printf 'null\t2026-01-01T00:00:00Z\t0\n'; return 0; fi
   [ -f "$f" ] || { echo "Error: No such object: $2" >&2; exit 1; }
   labels=$(awk '/^label\./ { k = substr($0, 7, index($0, "=") - 7); v = substr($0, index($0, "=") + 1); s = s (n++ ? "," : "") "\"" k "\":\"" v "\"" } END { if (n) printf "{%s}", s; else printf "null" }' "$f")
   c=$(sed -n 's/^created=//p' "$f")
-  printf '%s\t%s\t%s\n' "$labels" "$c" ''
+  z=''
+  [ "$1" = container ] && z="$ZIMG"
+  printf '%s\t%s\t%s\n' "$labels" "$c" "$z"
 }
 remove() { f="$S/obj/$1/$2"; [ -f "$f" ] || exit 1; rm -f -- "$f"; }
 case "$1 ${2:-}" in

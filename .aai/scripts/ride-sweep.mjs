@@ -48,7 +48,7 @@ const LIST_ARGS = {
   image: ['image', 'ls', '-q', '--no-trunc'],
 };
 const INSPECT_ARGS = {
-  container: ['container', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}'],
+  container: ['container', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}{{.Image}}'],
   network: ['network', 'inspect', '--format', '{{json .Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}'],
   volume: ['volume', 'inspect', '--format', '{{json .Labels}}{{"\\t"}}{{.CreatedAt}}{{"\\t"}}'],
   image: ['image', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}{{.Size}}'],
@@ -195,7 +195,7 @@ function inspectObject(cli, kind, id) {
   if (labels === null) labels = {};
   if (typeof labels !== 'object' || Array.isArray(labels)) return { error: 'labels unparseable' };
   const size = /^[0-9]+$/.test(parts[2]) ? Number(parts[2]) : null;
-  return { labels, created: parts[1], size };
+  return { labels, created: parts[1], size, image: parts[2] };
 }
 
 function ledgerPath(env = process.env) {
@@ -368,8 +368,18 @@ function removeRoot(entry, apply) {
     } catch {
       gone = true;
     }
-    if (gone) return { state: 'deleted', bytes };
-    if (text.some((l) => l.startsWith('FAILED to delete'))) return { state: 'failed', bytes: 0 };
+    let sibling = null;
+    try {
+      const n = fs.readdirSync(entry.base).find((x) => x.startsWith(entry.name + '.removing.'));
+      if (n) sibling = path.join(entry.base, n);
+    } catch { /* base unreadable: no sibling seen */ }
+    const lib = text.find((l) => /^(kept|FAILED) /.test(l));
+    if (gone && !sibling && !lib) return { state: 'deleted', bytes };
+    if (gone || (lib && lib.startsWith('FAILED'))) {
+      const m = lib ? /\((.*)\)$/.exec(lib) : null;
+      const reason = lib ? (m ? m[1] : lib.replace(/^kept \S+ - /, '')) : 'a moved-aside remainder is left';
+      return { state: 'failed', bytes: 0, detail: 'left at ' + (sibling || entry.root) + ': ' + reason };
+    }
   }
   const kept = text.find((l) => /^kept /.test(l));
   const why = kept ? kept.replace(/^kept (temp root )?\S+ - /, '') : 'the library kept it';
@@ -477,9 +487,29 @@ function sweep(argv) {
           emit('skipped ' + kind + ' ' + c.id + ' - ' + info.error);
           continue;
         }
-        const why = ownedBy(info.labels, info.created, ref, kind === 'image' ? [] : runs);
+        let labels = info.labels;
+        let inherited = false;
+        if (kind === 'container' && ownedBy(labels, info.created, ref, runs)) {
+          // Docker copies an image's labels into the containers made from it, so
+          // a ride label a container shares with its image is not the ride's own.
+          const img = ID_SHAPE.image.test(info.image) ? inspectObject(cli, 'image', info.image) : { error: 'image id not understood' };
+          if (img.error) {
+            counts.skipped += 1;
+            items.push({ kind, id: c.id, action: 'skipped', why: 'its image could not be inspected' });
+            emit('skipped ' + kind + ' ' + c.id + ' - its image could not be inspected');
+            continue;
+          }
+          labels = { ...labels };
+          for (const key of ['aai.ride', 'aai.test.run']) {
+            if (Object.prototype.hasOwnProperty.call(img.labels, key) && img.labels[key] === labels[key]) {
+              delete labels[key];
+              inherited = true;
+            }
+          }
+        }
+        const why = ownedBy(labels, info.created, ref, kind === 'image' ? [] : runs);
         if (!why) {
-          const reason = skipReason(info.labels, info.created, kind === 'image' ? [] : runs);
+          const reason = inherited ? 'aai.ride label inherited from its image' : skipReason(labels, info.created, kind === 'image' ? [] : runs);
           counts.skipped += 1;
           items.push({ kind, id: c.id, action: 'skipped', why: reason });
           emit('skipped ' + kind + ' ' + c.id + ' - ' + reason);
@@ -532,8 +562,8 @@ function sweep(argv) {
         emit(verb + ' temp root ' + e.root + ' (' + res.bytes + ' B)');
       } else if (res.state === 'failed') {
         counts.failed += 1;
-        items.push({ kind: 'temp_root', id: e.root, action: 'failed', why: 'marker names the ride' });
-        emit('FAILED to delete temp root ' + e.root);
+        items.push({ kind: 'temp_root', id: e.root, action: 'failed', why: res.detail || 'marker names the ride' });
+        emit('FAILED to delete temp root ' + e.root + (res.detail ? ' (' + res.detail + ')' : ''));
       } else {
         keptRoots += 1;
         items.push({ kind: 'temp_root', id: e.root, action: 'kept', why: res.why });
