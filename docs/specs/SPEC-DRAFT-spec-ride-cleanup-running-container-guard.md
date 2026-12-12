@@ -3,7 +3,7 @@ id: spec-ride-cleanup-running-container-guard
 type: spec
 number: null
 status: implementing
-frozen_sha256: 8ed88fdfcc96e891cd7b6eaede986449198ded3a0aa92ed445b681573077dc2d
+frozen_sha256: 6afbebaa9bd89e0d9b3e79b7d404aaf2c3f5f872c4be5dd1832993095cea25b3
 mutation_gate: v1
 ceremony_level: 2
 links:
@@ -26,7 +26,8 @@ SPEC-FROZEN: true
 - Prior specs: `docs/specs/SPEC-0303-spec-test-residue-safe-cleanup.md` (Spec-AC-03 pins `rm -f <id>`; amended here, see D4), `docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md` (the ride sweep, D5 and the review round 2 B-2 decision that a container's inspected labels include its image's).
 - Technology contract: `docs/TECHNOLOGY.md` (POSIX sh library, Bash 3.2 compatible suites, Node stdlib only).
 - Incident: 2026-11-19, a mutation of an earlier cleanup ran without a label filter against the owner's real daemon and removed every container and volume. No test, mutation run or replay of this ride reaches a real daemon (C1).
-- Registry items closed by this scope: `fu-ride-sweep-running-guard-mutation` and `fu-in-run-cleaner-rm-force-running` (both P2, ref `ride-cleanup-labelled-resources`). Related open items not closed: `fu-ride-sweep-windows-docker-exe` and `fu-ride-sweep-no-cli-clean-noop` (P3, CLI resolution and journaling of the sweep, not removal safety).
+- Registry items closed by this scope: `fu-ride-sweep-running-guard-mutation` and `fu-in-run-cleaner-rm-force-running` (both P2, ref `ride-cleanup-labelled-resources`).
+- Related open items left open: `fu-ride-sweep-windows-docker-exe` and `fu-ride-sweep-no-cli-clean-noop` (P3, CLI resolution and journaling of the sweep, not removal safety).
 
 ## Implementation strategy
 

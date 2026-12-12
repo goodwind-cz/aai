@@ -1370,7 +1370,7 @@ test_6780_running_inherited_label_is_skipped() {
     || { log_fail "TEST-6780 the inherited-label skip does not name the reason: $LIB_OUT"; ok=0; }
   command grep -qF "skipped container $(hexid 62) - running state 'maybe' is unreadable" <<<"$LIB_OUT" \
     || { log_fail "TEST-6780 the unreadable-state skip does not name the value: $LIB_OUT"; ok=0; }
-  [[ $ok -eq 1 ]] && log_pass "TEST-6780 a running container whose run label may be inherited from its image, or whose state or image is unreadable, is skipped with its reason and never named by a mutating call"
+  [[ $ok -eq 1 ]] && log_pass "TEST-6780 a running container whose run label may be inherited from its image, or whose state or image is unreadable, is left in place with a line naming its reason and never named by a mutating call"
 }
 
 test_6781_stopped_container_plain_rm() {
