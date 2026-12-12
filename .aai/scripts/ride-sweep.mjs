@@ -48,7 +48,7 @@ const LIST_ARGS = {
   image: ['image', 'ls', '-q', '--no-trunc'],
 };
 const INSPECT_ARGS = {
-  container: ['container', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}{{.Image}}'],
+  container: ['container', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}'],
   network: ['network', 'inspect', '--format', '{{json .Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}'],
   volume: ['volume', 'inspect', '--format', '{{json .Labels}}{{"\\t"}}{{.CreatedAt}}{{"\\t"}}'],
   image: ['image', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}{{.Size}}'],
@@ -195,7 +195,7 @@ function inspectObject(cli, kind, id) {
   if (labels === null) labels = {};
   if (typeof labels !== 'object' || Array.isArray(labels)) return { error: 'labels unparseable' };
   const size = /^[0-9]+$/.test(parts[2]) ? Number(parts[2]) : null;
-  return { labels, created: parts[1], size, image: parts[2] };
+  return { labels, created: parts[1], size };
 }
 
 function ledgerPath(env = process.env) {
@@ -487,29 +487,9 @@ function sweep(argv) {
           emit('skipped ' + kind + ' ' + c.id + ' - ' + info.error);
           continue;
         }
-        let labels = info.labels;
-        let inherited = false;
-        if (kind === 'container' && ownedBy(labels, info.created, ref, runs)) {
-          // Docker copies an image's labels into the containers made from it, so
-          // a ride label a container shares with its image is not the ride's own.
-          const img = ID_SHAPE.image.test(info.image) ? inspectObject(cli, 'image', info.image) : { error: 'image id not understood' };
-          if (img.error) {
-            counts.skipped += 1;
-            items.push({ kind, id: c.id, action: 'skipped', why: 'its image could not be inspected' });
-            emit('skipped ' + kind + ' ' + c.id + ' - its image could not be inspected');
-            continue;
-          }
-          labels = { ...labels };
-          for (const key of ['aai.ride', 'aai.test.run']) {
-            if (Object.prototype.hasOwnProperty.call(img.labels, key) && img.labels[key] === labels[key]) {
-              delete labels[key];
-              inherited = true;
-            }
-          }
-        }
-        const why = ownedBy(labels, info.created, ref, kind === 'image' ? [] : runs);
+        const why = ownedBy(info.labels, info.created, ref, kind === 'image' ? [] : runs);
         if (!why) {
-          const reason = inherited ? 'aai.ride label inherited from its image' : skipReason(labels, info.created, kind === 'image' ? [] : runs);
+          const reason = skipReason(info.labels, info.created, kind === 'image' ? [] : runs);
           counts.skipped += 1;
           items.push({ kind, id: c.id, action: 'skipped', why: reason });
           emit('skipped ' + kind + ' ' + c.id + ' - ' + reason);

@@ -112,19 +112,11 @@ list() {
 }
 inspect() {
   f="$S/obj/$1/$2"
-  if [ "$1" = image ] && [ ! -f "$f" ] && [ "$2" = "sha256:0000000000000000000000000000000000000000000000000000000000000000" ]; then
-    printf 'null\t2026-01-01T00:00:00Z\t0\n'
-    return 0
-  fi
   [ -f "$f" ] || { echo "Error: No such object: $2" >&2; exit 1; }
   grep -qxF 'inspect=fail' "$f" && { echo "Error response from daemon: inspect failed" >&2; exit 1; }
   labels=$(awk '/^label\./ { k = substr($0, 7, index($0, "=") - 7); v = substr($0, index($0, "=") + 1); s = s (n++ ? "," : "") "\"" k "\":\"" v "\"" } END { if (n) printf "{%s}", s; else printf "null" }' "$f")
   c=$(sed -n 's/^created=//p' "$f")
   z=$(sed -n 's/^size=//p' "$f")
-  if [ "$1" = container ]; then
-    z=$(sed -n 's/^image=//p' "$f")
-    [ -n "$z" ] || z="sha256:0000000000000000000000000000000000000000000000000000000000000000"
-  fi
   printf '%s\t%s\t%s\n' "$labels" "$c" "$z"
 }
 remove() {
@@ -281,34 +273,25 @@ test_4701_lie_mode_removes_exactly_owned() {
   if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
 }
 
-# --- TEST-4701 (image-label inheritance) ---------------------------------------
-test_4701_inherited_image_label_is_not_ownership() {
-  local name="TEST-4701 a container whose ride label came from its image is not attributed by it"
+# --- TEST-4701 (a container's inspected labels are compared, inherited ones included) ---
+test_4701_container_sharing_labels_with_its_image_is_the_rides_own() {
+  local name="TEST-4701 a container labelled like its ride-labelled image is the ride's own and is removed"
   new_stub
   ledger_add "$R" "$RID" "$START"
-  local img img2 ca cb cc cd
+  local img img2 ca cb
   img="sha256:$(hexid 41)"; img2="sha256:$(hexid 42)"
-  ca=$(hexid 31); cb=$(hexid 32); cc=$(hexid 33); cd=$(hexid 34)
-  stub_add image "$img" "label.aai.ride=$R" "created=$AFTER" "size=10"
+  ca=$(hexid 31); cb=$(hexid 32)
+  # the label contract: a test labels what it builds and what it runs with the same two labels
+  stub_add image "$img" "label.aai.ride=$R" "label.aai.test.run=$RID" "created=$AFTER" "size=10"
   stub_add image "$img2" "created=$AFTER" "size=10"
-  # a: ride label inherited from a ride-labelled image, no run label -> stays
-  stub_add container "$ca" "label.aai.ride=$R" "created=$AFTER" "image=$img"
-  # b: same image, with a recorded run label created in the run -> removed by the run label
-  stub_add container "$cb" "label.aai.ride=$R" "label.aai.test.run=$RID" "created=$AFTER" "image=$img"
-  # c: explicit ride label on an unlabelled image -> removed by the ride label
-  stub_add container "$cc" "label.aai.ride=$R" "created=$AFTER" "image=$img2"
-  # d: ride label whose image cannot be inspected -> stays (fail safe)
-  stub_add container "$cd" "label.aai.ride=$R" "created=$AFTER" "image=sha256:$(hexid 43)"
+  stub_add container "$ca" "label.aai.ride=$R" "label.aai.test.run=$RID" "created=$AFTER"
+  # an explicit ride label on an unlabelled image
+  stub_add container "$cb" "label.aai.ride=$R" "created=$AFTER"
   run_sweep --ref "$R" --apply
   local ok=1
   [[ $RC -eq 0 ]] || { ok=0; echo "  exit $RC: $ERR" >&2; }
-  has_obj container "$ca" || { ok=0; echo "  inherited-label container removed" >&2; }
-  has_obj container "$cb" && { ok=0; echo "  run-labelled container stays" >&2; }
-  has_obj container "$cc" && { ok=0; echo "  explicit-label container stays" >&2; }
-  has_obj container "$cd" || { ok=0; echo "  container with unreadable image removed" >&2; }
-  [[ "$OUT" == *"skipped container $ca - aai.ride label inherited from its image"* ]] || { ok=0; echo "  no inherited skip line: $OUT" >&2; }
-  [[ "$OUT" == *"deleted container $cb (run label $RID)"* ]] || { ok=0; echo "  b not removed by run label: $OUT" >&2; }
-  [[ "$OUT" == *"deleted container $cc (aai.ride label)"* ]] || { ok=0; echo "  c not removed by ride label: $OUT" >&2; }
+  has_obj container "$ca" && { ok=0; echo "  the ride's own container (same labels as its image) stays: $OUT" >&2; }
+  has_obj container "$cb" && { ok=0; echo "  explicit-label container stays: $OUT" >&2; }
   if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
 }
 
@@ -1019,7 +1002,7 @@ main() {
   check_deps
   [[ -f "$SWEEP" ]] || { log_fail "$TEST_NAME: $SWEEP does not exist"; }
   test_4701_lie_mode_removes_exactly_owned
-  test_4701_inherited_image_label_is_not_ownership
+  test_4701_container_sharing_labels_with_its_image_is_the_rides_own
   test_4713_step_sweeps_every_ref
   test_4702_run_label_creation_time_boundaries
   test_4703_refused_refs
