@@ -114,13 +114,14 @@ export function readActivity(root, refs) {
 }
 
 // scanStaleWorkItems({ root, statePath, now }) ->
-//   { days, note, items, stale: [...], parked: [ref...] }
+//   { days, note, items, stale: [...], parked: [ref...], ages: Map }
 export function scanStaleWorkItems({ root, statePath, now = Date.now() }) {
   const { days, note } = resolveStaleDays(root);
   let lines;
   try { lines = splitLines(fs.readFileSync(statePath, 'utf8')).lines; } catch { lines = []; }
   const items = parseActiveWorkItems(lines);
   const { last, lastStale } = readActivity(root, items.map((it) => it.ref_id));
+  const ages = new Map(); // ref -> whole days since the last activity, null when none
   const stale = [];
   const parked = [];
   for (const it of items) {
@@ -130,6 +131,7 @@ export function scanStaleWorkItems({ root, statePath, now = Date.now() }) {
     if (!OPEN_STATUSES.includes(it.status)) continue;
     const t = last.has(it.ref_id) ? last.get(it.ref_id) : null;
     const age = t === null ? null : Math.max(0, Math.floor((now - t) / DAY_MS));
+    ages.set(it.ref_id, age);
     if (age !== null && !(age >= days)) continue;
     stale.push({
       ref_id: it.ref_id,
@@ -139,7 +141,7 @@ export function scanStaleWorkItems({ root, statePath, now = Date.now() }) {
       recommended: it.status === 'planned' && age === null ? 'close' : 'park',
     });
   }
-  return { days, note, items, stale, parked };
+  return { days, note, items, stale, parked, ages };
 }
 
 // formatStaleBlock(result) -> lines (empty when nothing is stale and no note).

@@ -443,8 +443,9 @@ async function runStaleRepair(abs) {
     exit(2);
   }
   const scan = scanStaleWorkItems({ root: process.cwd(), statePath: abs });
-  const found = scan.stale.find(s => s.ref_id === ref);
-  const ageArg = found ? (found.age_days === null ? 'unknown' : String(found.age_days)) : 'unknown';
+  // The age is recorded whether or not the item is over the threshold.
+  const age = scan.ages.has(ref) ? scan.ages.get(ref) : null;
+  const ageArg = age === null ? 'unknown' : String(age);
   const focus = focusRefOf(lines);
   console.log(`before: ${itemLine(item)}`);
   const stateArgs = ['--state', abs];

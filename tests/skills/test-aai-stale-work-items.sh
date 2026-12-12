@@ -236,6 +236,12 @@ test_7003_park_stale_one_item() {  # TEST-7003 / Spec-AC-04
   stale_out "$r" --json > "$out" || true
   node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!o.parked.includes("item-a"))process.exit(1)' "$out" \
     || log_fail "TEST-7003: --json must name item-a as parked: $(cat "$out")"
+  # A hand-parked item under the threshold still records its known age.
+  add_item "$r" item-c in_progress implementation
+  add_event "$r" item-c 3
+  (cd "$r" && env -u AAI_ROLE node "$CHECK" --repair --park-stale item-c docs/ai/STATE.yaml > "$out" 2>&1) || log_fail "TEST-7003: parking item-c failed: $(cat "$out")"
+  tail -1 "$ev" | node -e 'const e=JSON.parse(require("fs").readFileSync(0,"utf8"));if(!(e.ref==="item-c"&&e.payload.age_days===3))process.exit(1)' \
+    || log_fail "TEST-7003: a known age must be recorded even under the threshold: $(tail -1 "$ev")"
   log_pass "TEST-7003: --park-stale blocks one item, writes one event, and the next scan omits it"
 }
 
