@@ -6,9 +6,10 @@
 // section (project price rows, a cost fallback behind the shipped table), the
 // top-level scalar `attribution:` (spec-aai-attribution-footer D1/D2), the
 // top-level scalars `autonomy:` and `round_budget:`
-// (spec-autonomy-setting-auto-picks-recommended D1) and the top-level scalar
+// (spec-autonomy-setting-auto-picks-recommended D1), the top-level scalar
 // `stale_work_item_days:` (spec-stale-state-work-items-warning D3; judged by
-// lib/stale-work-items.mjs, never an error of the file).
+// lib/stale-work-items.mjs, never an error of the file) and the top-level
+// scalar `project_name:` (spec-overview-project-identity-from-folder D1).
 // Line-based parse, no YAML library, ALL OR NOTHING: any error means no
 // override and no price from the file.
 //
@@ -131,7 +132,39 @@ function unquote(v) {
   return m ? m[2] : v;
 }
 
-// parseProjectConfig(text) -> { ok, overrides, prices, notes, errors }
+// `project_name: <value>` (spec-overview-project-identity-from-folder D1): the
+// name the generated pages publish. Strict like `attribution:`; an error marks
+// the whole file malformed and the name is then not applied.
+export const PROJECT_NAME_MAX = 100;
+const PROJECT_NAME_RE = /^project_name:(.*)$/;
+
+// projectNameProblem(v) -> an error text, or null when v is a usable name.
+function projectNameProblem(v) {
+  if (typeof v !== 'string' || v.trim() === '') return 'empty value';
+  if (v.length > PROJECT_NAME_MAX) return `value longer than ${PROJECT_NAME_MAX} characters`;
+  if (/[\u0000-\u001f\u007f]/.test(v)) return 'control character';
+  return null;
+}
+
+// isProjectName(v) -> true when v is a usable project name (also the rule for
+// the committed data file's `project`, D3).
+export function isProjectName(v) {
+  return projectNameProblem(v) === null;
+}
+
+// parseProjectNameValue(raw) -> { state: ok | invalid, value, error }
+export function parseProjectNameValue(raw) {
+  const trimmed = String(raw ?? '').trim();
+  const bad = (error) => ({ state: 'invalid', value: null, error });
+  const quoted = /^(['"]).*\1$/.test(trimmed);
+  if (!quoted && /\s#/.test(trimmed)) return bad('inline comment; quote the value');
+  const v = unquote(trimmed);
+  if (v === 'null' || v === '~') return bad('null value');
+  const problem = projectNameProblem(v);
+  return problem ? bad(problem) : { state: 'ok', value: v, error: null };
+}
+
+// parseProjectConfig(text) -> { ok, overrides, prices, attribution, projectName, notes, errors }
 export function parseProjectConfig(text) {
   const overrides = Object.create(null);
   const prices = Object.create(null);
@@ -144,6 +177,8 @@ export function parseProjectConfig(text) {
   let section = null; // { kind: 'active' | 'ignored' | 'unknown' | 'pricing', harness, roles }
   let entry = null;   // current pricing entry (dead: true when its header already errored)
   let attribution = ABSENT_ATTRIBUTION;
+  let projectName = null;
+  let projectNameSeen = false;
   let staleWorkItemDays = ABSENT_STALE_DAYS;
   const settings = Object.create(null); // key -> { value, raw } (value null = invalid)
   const closeEntry = () => {
@@ -173,6 +208,19 @@ export function parseProjectConfig(text) {
           if (attribution.state === 'invalid') errors.push(`line ${n}: invalid attribution (${attribution.error})`);
         }
         section = { kind: 'attribution', roles: Object.create(null) };
+        continue;
+      }
+      const pm = raw.match(PROJECT_NAME_RE);
+      if (pm) {
+        if (projectNameSeen) {
+          errors.push(`line ${n}: repeated key "project_name"`);
+        } else {
+          projectNameSeen = true;
+          const parsed = parseProjectNameValue(pm[1]);
+          if (parsed.state === 'invalid') errors.push(`line ${n}: invalid project_name (${parsed.error})`);
+          else projectName = parsed.value;
+        }
+        section = { kind: 'project_name', roles: Object.create(null) };
         continue;
       }
       const dm = raw.match(STALE_DAYS_RE);
@@ -253,6 +301,10 @@ export function parseProjectConfig(text) {
       attribution = { state: 'invalid', template: null, error: 'row under the scalar key' };
       continue;
     }
+    if (section.kind === 'project_name') {
+      errors.push(`line ${n}: row under the scalar key "project_name"`);
+      continue;
+    }
     if (section.kind === 'pricing') {
       const em = raw.match(PRICE_ENTRY_RE);
       if (em) {
@@ -309,11 +361,11 @@ export function parseProjectConfig(text) {
   closeEntry();
   // `attribution` is returned whether or not the rest of the file parses: an
   // unrelated error never turns a valid `none` back into the default (D2).
-  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, settings, staleWorkItemDays, notes, errors };
-  return { ok: true, overrides, prices, attribution, settings, staleWorkItemDays, notes, errors };
+  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, projectName: null, settings, staleWorkItemDays, notes, errors };
+  return { ok: true, overrides, prices, attribution, projectName, settings, staleWorkItemDays, notes, errors };
 }
 
-// loadProjectConfig(root) -> { status: absent | ok | malformed, file, overrides, notes, errors }
+// loadProjectConfig(root) -> { status: absent | ok | malformed, file, overrides, prices, attribution, projectName, settings, staleWorkItemDays, notes, errors }
 export function loadProjectConfig(root) {
   const file = path.join(root, PROJECT_CONFIG_REL);
   let text;
@@ -322,13 +374,13 @@ export function loadProjectConfig(root) {
     // an unreadable file) is a config the consumer meant to have and cannot
     // be read: malformed, so dispatch NOTEs it and CAT-22 WARNs, never silence.
     if (error && error.code === 'ENOENT') {
-      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, notes: [], errors: [] };
+      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, projectName: null, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, notes: [], errors: [] };
     }
     const unreadable = `unreadable (${(error && error.code) || 'read error'})`;
-    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, notes: [], errors: [unreadable] };
+    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, projectName: null, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, notes: [], errors: [unreadable] };
   }
   const r = parseProjectConfig(text);
-  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, settings: r.settings, staleWorkItemDays: r.staleWorkItemDays, notes: r.notes, errors: r.errors };
+  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, projectName: r.projectName, settings: r.settings, staleWorkItemDays: r.staleWorkItemDays, notes: r.notes, errors: r.errors };
 }
 
 // autonomySettings(cfg) -> { autonomy, round_budget, notes }. The parsed values

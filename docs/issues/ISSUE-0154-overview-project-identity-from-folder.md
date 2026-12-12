@@ -2,7 +2,7 @@
 id: overview-project-identity-from-folder
 type: issue
 number: 154
-status: draft
+status: done
 links:
   issue: https://github.com/goodwind-cz/aai/issues/675
   pr: []

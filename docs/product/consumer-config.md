@@ -62,6 +62,22 @@ template such as `attribution: "ACME ({model}, {harness})"`, sets the line that
 commits, pull request bodies and issue comments end with (see
 `docs/product/aai-attribution-footer.md`).
 
+The same file can name the project for the generated pages (the overview and
+the factory report): `project_name: demo` is a single-line scalar of 1 to 100
+characters, quoted when it holds spaces (`project_name: "demo app"`). The name
+is resolved in this order, the first step that gives one wins:
+
+1. configuration: `project_name:` in `docs/ai/project-config.yaml`;
+2. a hosted remote: `origin` first, then the other remotes, skipping a local
+   filesystem path (the overview shows the repository name, the factory report
+   `owner/repo`);
+3. the committed page: the `project` of the page's data file as committed at
+   `HEAD` (`docs/ai/overview-data.json`, `docs/ai/factory-report-data.json`);
+4. the checkout folder (the main checkout for a linked worktree).
+
+Steps 3 and 4 print a `NOTE project name` line on stderr, so a folder-derived
+name is never silent; set `project_name:` to pin the name.
+
 ## Data model
 
 - File: `docs/ai/project-config.yaml`, outside `.aai/`, tracked by the project.
