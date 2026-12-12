@@ -30,6 +30,24 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the generated pages name the project from `project_name`, a hosted remote or the committed page, not from the checkout folder
+
+The overview and the factory report now share one resolver
+(`.aai/scripts/lib/project-identity.mjs`) and name the project in this order:
+`project_name:` in `docs/ai/project-config.yaml`, the first hosted git remote,
+the `project` already committed in the page's data file, then the checkout
+folder.
+
+- New optional key `project_name:` in `docs/ai/project-config.yaml` (see
+  `docs/product/consumer-config.md`); a project whose folder name differs from
+  its repository name sets it once.
+- Behaviour change: a local-path `origin` no longer names the project (it used
+  to publish the path's last segment); another hosted remote is used instead,
+  else the committed name is kept. A folder-derived name now prints a
+  `NOTE project name` line on stderr.
+- Hosted remotes keep their forms: the overview publishes `repo`, the factory
+  report `owner/repo`; a configured name is published identically by both.
+
 ## [unreleased] — feat: ride start lists STATE work items untouched for N days, with a one-step close or park
 
 Work items in `docs/ai/STATE.yaml` could stay `in_progress` for months, and a

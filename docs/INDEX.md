@@ -85,7 +85,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (818)
+## Done (820)
 
 | ID | Type | Path |
 |---|---|---|
@@ -516,6 +516,7 @@ _None._
 | ISSUE-0151 | issues | docs/issues/ISSUE-0151-azure-pr-write-transport.md |
 | ISSUE-0152 | issues | docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md |
 | ISSUE-0153 | issues | docs/issues/ISSUE-0153-azure-pr-description-over-limit.md |
+| ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -904,11 +905,12 @@ _None._
 | SPEC-0371 | specs | docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md |
 | SPEC-0372 | specs | docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md |
 | SPEC-0373 | specs | docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md |
+| SPEC-0374 | specs | docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (6)
+## Drafts (5)
 
 | ID | Type | Path |
 |---|---|---|
@@ -916,7 +918,6 @@ _None._
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
-| ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

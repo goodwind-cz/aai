@@ -406,6 +406,7 @@ extended:
   # same precedent as every other scripts/lib/*.mjs entry classified with its
   # only importers.
   - .aai/scripts/lib/friction-spool.mjs
+  - .aai/scripts/lib/project-identity.mjs
   - .aai/scripts/lib/test-canon-core.mjs
   - .aai/scripts/live-parsers/claude-code.mjs
   - .aai/scripts/live-parsers/codex.mjs

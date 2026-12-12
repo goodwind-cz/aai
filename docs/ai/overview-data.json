@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T02:58:06.313Z",
+  "generatedAt": "2026-12-12T03:56:05.922Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -69,21 +69,6 @@
       "review": null
     },
     {
-      "ref": "overview-project-identity-from-folder",
-      "title": "generate-overview takes the project name from the checkout folder when the origin URL does not give a usable name",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0154-overview-project-identity-from-folder.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -101,8 +86,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 6,
-    "delivered": 448,
+    "drafts": 5,
+    "delivered": 449,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 286954248
@@ -172,6 +157,21 @@
       "spec": "docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md",
       "validation": null,
       "review": null
+    },
+    {
+      "ref": "overview-project-identity-from-folder",
+      "title": "generate-overview takes the project name from the checkout folder when the origin URL does not give a usable name",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0154-overview-project-identity-from-folder.md",
+      "closed_on": "2026-12-12",
+      "agent_minutes": 594,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-overview-project-identity-from-folder-20261212T035011Z.md"
     },
     {
       "ref": "pr-fast-lane-existing-commit",
@@ -6921,6 +6921,21 @@
           "spec": "docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md",
           "validation": null,
           "review": null
+        },
+        {
+          "ref": "overview-project-identity-from-folder",
+          "title": "generate-overview takes the project name from the checkout folder when the origin URL does not give a usable name",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0154-overview-project-identity-from-folder.md",
+          "closed_on": "2026-12-12",
+          "agent_minutes": 594,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-overview-project-identity-from-folder-20261212T035011Z.md"
         },
         {
           "ref": "pr-fast-lane-existing-commit",
