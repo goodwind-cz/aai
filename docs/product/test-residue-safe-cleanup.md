@@ -6,6 +6,7 @@ status: current
 delivered_by:
   - test-residue-safe-cleanup
   - test-residue-files-and-processes
+  - ride-cleanup-running-container-guard
 spec: docs/specs/SPEC-0303-spec-test-residue-safe-cleanup.md
 updated: 2026-12-12
 ---

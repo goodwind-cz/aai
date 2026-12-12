@@ -5661,3 +5661,12 @@
 {"v":1,"ts":"2026-12-12T10:45:14Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-ride-cleanup-running-container-guard/Spec-AC-06","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-12T10:45:14Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-ride-cleanup-running-container-guard/Spec-AC-07","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-12T11:14:24Z","actor":"ales_holubec.net","event":"full_sweep","ref":"ride-cleanup-running-container-guard","payload":{"head":"c8abe02682c601df565f85ae1e244b695ca86ec5","rc":1,"run_id":"test-20261212-104800"}}
+{"v":1,"ts":"2026-12-12T11:42:10Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"ride-cleanup-running-container-guard","payload":{"head":"dff9e11295f8e35c612c860ea4085f8f9283814e","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-12T11:42:59Z","actor":"ales_holubec.net","event":"full_sweep","ref":"ride-cleanup-running-container-guard","payload":{"head":"dff9e11295f8e35c612c860ea4085f8f9283814e","rc":0,"run_id":"test-20261212-111855"}}
+{"v":1,"ts":"2026-12-12T11:43:00Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"ride-cleanup-running-container-guard","payload":{"role":"code_review","head":"dff9e11295f8e35c612c860ea4085f8f9283814e","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-12T11:43:00Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"ride-cleanup-running-container-guard","payload":{"status":"pass","hash":"ff91511e264dd351f5b2f22ba1976b62171ff52c8f70ff27d88c0585c9d4ba63"}}
+{"v":1,"ts":"2026-12-12T11:48:26Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"ride-cleanup-running-container-guard","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-12T11:48:26Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"ride-cleanup-running-container-guard","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-12T11:48:26Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-ride-cleanup-running-container-guard","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-12T11:48:26Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-ride-cleanup-running-container-guard","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-12T11:49:26Z","actor":"ales_holubec.net","event":"lane_decision","ref":"ride-cleanup-running-container-guard","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

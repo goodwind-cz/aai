@@ -1,8 +1,8 @@
 ---
 id: ride-cleanup-running-container-guard
 type: issue
-number: null
-status: draft
+number: 155
+status: done
 links:
   pr: []
   commits: []

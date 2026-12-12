@@ -1,14 +1,14 @@
 ---
 id: spec-ride-cleanup-running-container-guard
 type: spec
-number: null
-status: implementing
-frozen_sha256: 6afbebaa9bd89e0d9b3e79b7d404aaf2c3f5f872c4be5dd1832993095cea25b3
+number: 376
+status: done
+frozen_sha256: 3e577ae78c5491a345de3ee80868cffd9d441367229ec1021f5fa39843a0369f
 mutation_gate: v1
 ceremony_level: 2
 links:
   requirement: ride-cleanup-running-container-guard
-  intake: docs/issues/ISSUE-DRAFT-ride-cleanup-running-container-guard.md
+  intake: docs/issues/ISSUE-0155-ride-cleanup-running-container-guard.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-ride-cleanup-running-container-guard.md` (closes two P2 follow-ups of CHANGE-0297 / SPEC-0375, PR #697).
+- Requirement: `docs/issues/ISSUE-0155-ride-cleanup-running-container-guard.md` (closes two P2 follow-ups of CHANGE-0297 / SPEC-0375, PR #697).
 - Code: `.aai/scripts/lib/test-residue.sh` (`aai_residue_verify`, `aai_residue_rm`, `aai_residue_cleanup`), `.aai/scripts/ride-sweep.mjs` (`INSPECT_ARGS`, `RM_ARGS`, the per-object loop with the running guard).
 - Tests: `tests/skills/test-aai-test-residue.sh` (stub CLI, TEST-3900, TEST-3903, TEST-3913), `tests/skills/test-aai-ride-sweep.sh` (stub CLI, TEST-4701, TEST-4707).
 - Prior specs: `docs/specs/SPEC-0303-spec-test-residue-safe-cleanup.md` (Spec-AC-03 pins `rm -f <id>`; amended here, see D4), `docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md` (the ride sweep, D5 and the review round 2 B-2 decision that a container's inspected labels include its image's).
