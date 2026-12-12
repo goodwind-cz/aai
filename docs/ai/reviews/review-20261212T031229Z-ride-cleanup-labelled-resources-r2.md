@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "round-1 scope (git diff ebf672303d54610372f77e12899772a8c5a76ccc...HEAD, ride changes only) re-reviewed at HEAD 3bcf9aa82f79d748a4b616595d65288cce2ebe0c; delta = remediation commit d2e73c2b + merge 3bcf9aa8 resolution of tests/skills/lib/prompt-diet-ledger.sh and tests/skills/test-aai-prompt-diet.sh"
-  spec: docs/specs/SPEC-DRAFT-spec-ride-cleanup-labelled-resources.md
+  spec: docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -44,7 +44,7 @@ security_relevant: true
 ## Scope
 
 - Same review scope as round 1 (base `ebf67230`, the ride's own paths), re-reviewed at HEAD `3bcf9aa8`. The delta is the remediation commit `d2e73c2b` and the main-merge `3bcf9aa8` (resolution of `prompt-diet-ledger.sh` and `test-aai-prompt-diet.sh`).
-- Spec: `docs/specs/SPEC-DRAFT-spec-ride-cleanup-labelled-resources.md`, with three new post-freeze amendments (D5, D6, D8), each unsigned and tracked by `fu-amend-ride-cleanup-labelled-resources`.
+- Spec: `docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md`, with three new post-freeze amendments (D5, D6, D8), each unsigned and tracked by `fu-amend-ride-cleanup-labelled-resources`.
 - Coaching check: the dispatch listed focus questions but did not pre-rate severity or exclude any area. I reviewed the full delta.
 
 ## Evidence run

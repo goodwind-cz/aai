@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "git diff ebf672303d54610372f77e12899772a8c5a76ccc...c71f466968d21621c5cf607c4c82e5861351aec7 (ride paths only); delta this round = c71f4669 (B-2 fix); 5b50d5bc and 3aba669d have the same trees as the round-2 commits d2e73c2b and 3bcf9aa8"
-  spec: docs/specs/SPEC-DRAFT-spec-ride-cleanup-labelled-resources.md
+  spec: docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -40,7 +40,7 @@ security_relevant: true
 ## Scope
 
 - Review scope: `git diff ebf67230...c71f4669`, limited to this ride's 19 paths. This round's change is c71f4669.
-- Spec: `docs/specs/SPEC-DRAFT-spec-ride-cleanup-labelled-resources.md` (L3; `frozen_sha256` re-stamped for the D5 withdrawal).
+- Spec: `docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md` (L3; `frozen_sha256` re-stamped for the D5 withdrawal).
 - Coaching check: the dispatch gave verification targets but no severity ratings and no excluded areas. I reviewed the full delta and re-walked the whole scope.
 
 ## Evidence run

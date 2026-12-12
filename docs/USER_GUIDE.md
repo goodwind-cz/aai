@@ -2931,6 +2931,12 @@ A friction issue filed upstream carries one certified line describing the proble
 
 [Product doc](product/feedback-upsert-agent-drafted-description.md) · [Spec](specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md)
 
+### Ride cleanup: remove only what a ride labelled
+
+A ride now leaves nothing behind on the machine. The test wrapper tags every run with the ride's ref, tests label the Docker containers, volumes, networks and images they create with `aai.ride=<ref>`, and temporary test folders carry the ref in their marker. When the ride ends (`/aai-merge` after a merge, or `/aai-worktree cleanup` for an abandoned ride) a sweep removes exactly those labelled resources and nothing else. An empty or malformed ref refuses before any Docker call, so a sweep can never mean "everything". A running container is never removed.
+
+[Product doc](product/ride-cleanup-labelled-resources.md) · [Spec](specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md)
+
 ### An autonomy setting under which routine stops take the recommended option and log it
 
 A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.

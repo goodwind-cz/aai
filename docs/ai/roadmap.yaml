@@ -237,7 +237,7 @@ pairs:
   - capability: stale-state-work-items-warning
     status: done
   - capability: ride-cleanup-labelled-resources
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

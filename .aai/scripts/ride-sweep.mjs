@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ride-sweep - remove the container objects one ride's test runs left behind
-// (spec: docs/specs/SPEC-DRAFT-spec-ride-cleanup-labelled-resources.md).
+// (spec: docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md).
 //
 //   node .aai/scripts/ride-sweep.mjs --ref <ride ref> [--apply] [--json] [--origin <name>]
 //

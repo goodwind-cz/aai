@@ -30,6 +30,22 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: a ride removes only the Docker objects and temp folders labelled with its ref, when it is merged or abandoned
+
+Tests label what they create with `aai.ride=$AAI_RIDE_REF` (the wrapper now
+exports it), and the end of a ride sweeps exactly those objects.
+
+- New `node .aai/scripts/ride-sweep.mjs --ref <ref>` (dry run by default,
+  `--apply` removes, `--json`): containers, volumes, networks and images
+  labelled for the ride, plus temp folders whose marker names it; one object
+  at a time, re-inspected by id, at most 50, never a prune or bulk verb.
+- Safety: an empty or malformed ref refuses before any Docker call (exit 2);
+  a test context without the AAI stub refuses (exit 3); over the cap refuses
+  (exit 4). A running container is never removed, and containers are removed
+  without `-f`.
+- `/aai-merge` runs it as the step `ride-sweep`; `/aai-worktree cleanup` runs
+  it as sub-step 3b. See `docs/product/ride-cleanup-labelled-resources.md`.
+
 ## [unreleased] — fix: the generated pages name the project from `project_name`, a hosted remote or the committed page, not from the checkout folder
 
 The overview and the factory report now share one resolver

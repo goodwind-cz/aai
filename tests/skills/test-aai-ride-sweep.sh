@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Test: a ride's cleanup removes exactly the Docker objects labelled for that
-# ride and nothing else (docs/specs/SPEC-DRAFT-spec-ride-cleanup-labelled-resources.md,
+# ride and nothing else (docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md,
 # TEST-4701 to TEST-4719; the wrapper, temp-root, merge-engine and prompt cases
 # are added by the later batches of the same scope).
 #

@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "git diff ebf672303d54610372f77e12899772a8c5a76ccc...b88520cc71464b2378640091f1133b7ff5ed24da (feat/ride-cleanup-labelled-resources; two main merges excluded, ride changes only)"
-  spec: docs/specs/SPEC-DRAFT-spec-ride-cleanup-labelled-resources.md
+  spec: docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -52,7 +52,7 @@ security_relevant: true
 ## Scope
 
 - Diff: `git diff ebf67230...b88520cc` on `feat/ride-cleanup-labelled-resources`. I reviewed only this ride's changes, not the two merges of main.
-- Spec: `docs/specs/SPEC-DRAFT-spec-ride-cleanup-labelled-resources.md` (frozen, L3). Intake: `docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md`.
+- Spec: `docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md` (frozen, L3). Intake: `docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md`.
 - No coaching was found in the dispatch. The focus list is a request for depth. It does not pre-rate severity or exclude any area.
 
 ## Evidence I ran
