@@ -535,6 +535,8 @@ suites:
       - aai-prompt-diet
     globs:
       - .aai/scripts/aai-feedback-upsert.mjs
+      # TEST-7326 and TEST-1312 assert on the prompt text.
+      - .aai/SKILL_FEEDBACK_UPSERT.prompt.md
 
   aai-learned-routing:
     globs:

@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-12T02:44:10.329Z",
+  "generatedAt": "2026-12-12T02:58:12.846Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 308,
-    "delivered": 821,
+    "rides": 309,
+    "delivered": 823,
     "active_weeks": 24,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (821 closes vs 308 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 821,
-    "delivered_per_week_avg": 34.2,
+    "note": "\"delivered\" counts every work_item_closed event (823 closes vs 309 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 823,
+    "delivered_per_week_avg": 34.3,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -38,7 +38,7 @@
       "2026-W47": 32,
       "2026-W48": 24,
       "2026-W49": 52,
-      "2026-W50": 47
+      "2026-W50": 49
     },
     "delivered_groups": [
       {
@@ -813,7 +813,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 93,
+        "count": 95,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -906,6 +906,8 @@
           "spec-azure-pr-description-over-limit",
           "autonomy-setting-auto-picks-recommended",
           "spec-autonomy-setting-auto-picks-recommended",
+          "feedback-upsert-agent-drafted-description",
+          "spec-feedback-upsert-agent-drafted-description",
           "stale-state-work-items-warning",
           "spec-stale-state-work-items-warning"
         ]
@@ -4190,6 +4192,14 @@
           "lead_time_seconds": null
         },
         {
+          "ref": "feedback-upsert-agent-drafted-description",
+          "lead_time_seconds": 9218
+        },
+        {
+          "ref": "spec-feedback-upsert-agent-drafted-description",
+          "lead_time_seconds": null
+        },
+        {
           "ref": "stale-state-work-items-warning",
           "lead_time_seconds": 14382
         },
@@ -4198,22 +4208,22 @@
           "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8423,
-      "mean_seconds": 67141.9,
-      "measured": 301,
-      "unmeasurable": 520
+      "median_seconds": 8431,
+      "mean_seconds": 66950.1,
+      "measured": 302,
+      "unmeasurable": 521
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 4922,
-      "mean": 11269.1,
-      "measured": 306
+      "median": 4927,
+      "mean": 11262.5,
+      "measured": 307
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 649145,
+        "duration_seconds": 649547,
         "tokens": 63814842
       },
       {
@@ -4223,22 +4233,22 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 336877,
-        "tokens": 34862678
+        "duration_seconds": 337019,
+        "tokens": 34973414
       },
       {
         "role": "Remediation",
-        "duration_seconds": 623664,
+        "duration_seconds": 623878,
         "tokens": 28100651
       },
       {
         "role": "Validation",
-        "duration_seconds": 1281376,
-        "tokens": 127841567
+        "duration_seconds": 1289200,
+        "tokens": 128175302
       },
       {
         "role": "Planning",
-        "duration_seconds": 272710,
+        "duration_seconds": 273352,
         "tokens": 20904894
       },
       {
@@ -5784,6 +5794,11 @@
         "remediation_runs": 1
       },
       {
+        "ref": "feedback-upsert-agent-drafted-description",
+        "busy_seconds": 9224,
+        "remediation_runs": 2
+      },
+      {
         "ref": "stale-state-work-items-warning",
         "busy_seconds": 26266,
         "remediation_runs": 1
@@ -5796,11 +5811,11 @@
     "usd": null,
     "usd_note": "no USD figure is derivable — tokens_in/out are null across the ledger and the usage marker is an undecomposed total with no in/out split to price",
     "tokens_per_ride": {
-      "median": 618627,
-      "mean": 1774515.6,
-      "measured": 163
+      "median": 618562,
+      "mean": 1766405.6,
+      "measured": 164
     },
-    "tokens_total": 289246041,
+    "tokens_total": 289690512,
     "by_role": [
       {
         "role": "TDD Implementation",
@@ -5812,7 +5827,7 @@
       },
       {
         "role": "Code Review",
-        "tokens": 34862678
+        "tokens": 34973414
       },
       {
         "role": "Remediation",
@@ -5820,7 +5835,7 @@
       },
       {
         "role": "Validation",
-        "tokens": 127841567
+        "tokens": 128175302
       },
       {
         "role": "Planning",
@@ -5832,8 +5847,8 @@
       }
     ],
     "capture_coverage": {
-      "runs_with_marker": 971,
-      "total_runs": 2232,
+      "runs_with_marker": 975,
+      "total_runs": 2240,
       "pct": 44,
       "by_week": [
         {
@@ -5976,9 +5991,9 @@
         },
         {
           "week": "2026-W50",
-          "runs_with_marker": 39,
-          "total_runs": 125,
-          "pct": 31
+          "runs_with_marker": 43,
+          "total_runs": 133,
+          "pct": 32
         }
       ]
     },
@@ -5986,10 +6001,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 326,
+          "runs_total": 327,
           "runs_marked": 170,
           "runs_sentinel": 11,
-          "runs_unmarked": 145,
+          "runs_unmarked": 146,
           "tokens_total": 63814842,
           "median_tokens_per_run": 208060,
           "share_pct": 22
@@ -6006,40 +6021,40 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 440,
-          "runs_marked": 211,
+          "runs_total": 441,
+          "runs_marked": 212,
           "runs_sentinel": 35,
           "runs_unmarked": 194,
-          "tokens_total": 34862678,
-          "median_tokens_per_run": 132952,
+          "tokens_total": 34973414,
+          "median_tokens_per_run": 132807,
           "share_pct": 12
         },
         {
           "role": "Remediation",
-          "runs_total": 411,
+          "runs_total": 413,
           "runs_marked": 150,
           "runs_sentinel": 61,
-          "runs_unmarked": 200,
+          "runs_unmarked": 202,
           "tokens_total": 28100651,
           "median_tokens_per_run": 146525,
           "share_pct": 10
         },
         {
           "role": "Validation",
-          "runs_total": 653,
-          "runs_marked": 299,
+          "runs_total": 656,
+          "runs_marked": 302,
           "runs_sentinel": 65,
           "runs_unmarked": 289,
-          "tokens_total": 127841567,
-          "median_tokens_per_run": 153080,
+          "tokens_total": 128175302,
+          "median_tokens_per_run": 152790,
           "share_pct": 44
         },
         {
           "role": "Planning",
-          "runs_total": 246,
+          "runs_total": 247,
           "runs_marked": 106,
           "runs_sentinel": 23,
-          "runs_unmarked": 117,
+          "runs_unmarked": 118,
           "tokens_total": 20904894,
           "median_tokens_per_run": 161128,
           "share_pct": 7
@@ -6991,8 +7006,8 @@
             },
             {
               "role": "Code Review",
-              "runs_marked": 10,
-              "median_tokens": 126776
+              "runs_marked": 11,
+              "median_tokens": 123428
             },
             {
               "role": "Remediation",
@@ -7001,8 +7016,8 @@
             },
             {
               "role": "Validation",
-              "runs_marked": 18,
-              "median_tokens": 144974
+              "runs_marked": 21,
+              "median_tokens": 132420
             },
             {
               "role": "Planning",
@@ -7022,14 +7037,14 @@
   "quality": {
     "first_pass_clean": {
       "clean": 130,
-      "flagged": 282,
+      "flagged": 283,
       "rate_pct": 46
     },
     "na_reliability": 26,
     "remediation_distribution": {
       "0": 135,
       "1": 44,
-      "2": 39,
+      "2": 40,
       "3": 32,
       "4": 16,
       "5": 6,
@@ -7043,7 +7058,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 251,
+      "PASS": 252,
       "null": 57
     },
     "review_events": 27,
@@ -7058,7 +7073,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 129,
+    "field_derived": 130,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -8599,6 +8614,11 @@
         "cost_basis": "mixed"
       },
       {
+        "ref": "feedback-upsert-agent-drafted-description",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
+      },
+      {
         "ref": "stale-state-work-items-warning",
         "verdict_source": "field",
         "cost_basis": "mixed"
@@ -8793,11 +8813,11 @@
     },
     {
       "week": "2026-W50",
-      "delivered": 47,
-      "median_lead_time_seconds": 9250,
-      "busy_seconds": 257510,
-      "tokens": 5140537,
-      "first_pass_rate": 17
+      "delivered": 49,
+      "median_lead_time_seconds": 9218,
+      "busy_seconds": 266734,
+      "tokens": 5585008,
+      "first_pass_rate": 16
     }
   ],
   "follow_ups": {
@@ -15992,6 +16012,40 @@
         "remediation_share_pct": 26
       },
       {
+        "ref": "feedback-upsert-agent-drafted-description",
+        "date_utc": "2026-12-12",
+        "runs_total": 8,
+        "elapsed_wall_seconds": 9091,
+        "agent_seconds": 9224,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 1
+          },
+          {
+            "role": "Remediation",
+            "runs": 2
+          },
+          {
+            "role": "Validation",
+            "runs": 3
+          },
+          {
+            "role": "Planning",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 4,
+        "tokens_total": 444471,
+        "remediation_runs": 2,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
         "ref": "ci-body-only-rechecks",
         "date_utc": "2026-10-21",
         "runs_total": 8,
@@ -21439,7 +21493,7 @@
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
     "NOTE 145 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 12 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
-    "NOTE 64 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
+    "NOTE 65 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"
   ]
 }

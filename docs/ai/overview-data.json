@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T02:44:01.957Z",
+  "generatedAt": "2026-12-12T02:58:06.313Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -46,21 +46,6 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "feedback-upsert-agent-drafted-description",
-      "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -116,11 +101,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 7,
-    "delivered": 447,
+    "drafts": 6,
+    "delivered": 448,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 286509777
+    "tokens_total": 286954248
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -170,6 +155,21 @@
       "agent_minutes": 438,
       "token_total": null,
       "spec": "docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-stale-state-work-items-warning-20261212T013548Z.md"
+    },
+    {
+      "ref": "feedback-upsert-agent-drafted-description",
+      "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md",
+      "closed_on": "2026-12-12",
+      "agent_minutes": 154,
+      "token_total": 444471,
+      "spec": "docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md",
       "validation": null,
       "review": null
     },
@@ -6904,6 +6904,21 @@
           "agent_minutes": 438,
           "token_total": null,
           "spec": "docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-stale-state-work-items-warning-20261212T013548Z.md"
+        },
+        {
+          "ref": "feedback-upsert-agent-drafted-description",
+          "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md",
+          "closed_on": "2026-12-12",
+          "agent_minutes": 154,
+          "token_total": 444471,
+          "spec": "docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md",
           "validation": null,
           "review": null
         },

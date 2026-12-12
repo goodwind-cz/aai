@@ -2,7 +2,9 @@
 id: feedback-upsert-agent-drafted-description
 type: change
 number: 301
-status: draft
+status: done
+user_visible: true
+capability: feedback-upsert-agent-drafted-description
 links:
   issue: https://github.com/goodwind-cz/aai/issues/677
   pr: []
