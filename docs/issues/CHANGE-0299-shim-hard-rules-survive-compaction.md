@@ -2,7 +2,7 @@
 id: shim-hard-rules-survive-compaction
 type: change
 number: 299
-status: draft
+status: superseded
 links:
   issue: https://github.com/goodwind-cz/aai/issues/671
   pr: []
@@ -86,3 +86,7 @@ links:
 - Source: friction report filed from a downstream project on AAI pin v2026.12.09, harness claude, macOS, Node 22.
 - Implementation mode: TDD.
 - Human intake time: null.
+
+## Superseded (2026-12-12)
+
+Duplicate of CHANGE-0295 (`docs/issues/CHANGE-0295-shim-hard-rules.md`, SPEC-0367). Another session already implements issue #671 in PR #678: project hard rules in `docs/ai/project-overrides/hard-rules.md`, rendered by `aai-sync` into every agent shim and kept across syncs. The owner decided (2026-12-12) to mark this intake as a duplicate and leave #678 and the closing of #671 to that session.
