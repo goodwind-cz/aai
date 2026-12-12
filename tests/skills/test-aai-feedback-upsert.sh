@@ -2452,6 +2452,23 @@ test_7321_approval_block_and_prepare() {
   assert_payload_has_line "$out" "  > $PROPOSAL7320_LINE" "TEST-7321: a plain prepare must show the certified line verbatim"
   assert_payload_has_line "$out" "  $want_cmd" "TEST-7321: a plain prepare must carry the exact approve command"
   grep -qF "status: awaiting_approval" "$(draft_path)" || log_fail "TEST-7321: the prepared draft must read awaiting_approval"
+  # The printed approve command must run as printed when the friction dir
+  # path holds a space (PR #694 review): copy the store under "spaced dir",
+  # propose there, then execute the printed line verbatim against the stub gh.
+  local sp="$TEST_DIR/spaced dir" cmd rc
+  rm -rf "$TEST_DIR/spaced dir"; mkdir -p "$sp"; cp -R "$TEST_DIR/friction" "$sp/friction"
+  rm -f "$sp/friction/pending-issues/v1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.description.txt"
+  (cd "$PROJECT_ROOT" && AAI_GH_BIN="$TEST_DIR/bin/gh" AAI_FRICTION_DIR="$sp/friction" AAI_NOW_MS=1000000000000 \
+    node "$SCRIPT" --config "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt") > "$TEST_DIR/out" 2> "$TEST_DIR/err" \
+    || log_fail "TEST-7321: --propose under a spaced friction dir must exit 0 (err=$(cat "$TEST_DIR/err"))"
+  cmd="$(awk '/^  node \.aai\/scripts\/aai-feedback-upsert\.mjs /{sub(/^  /, ""); print; exit}' "$TEST_DIR/out")"
+  [ -n "$cmd" ] || log_fail "TEST-7321: the spaced propose printed no approve command: $(cat "$TEST_DIR/out")"
+  reset_calls
+  rc=0; (cd "$PROJECT_ROOT" && AAI_GH_BIN="$TEST_DIR/bin/gh" AAI_FRICTION_DIR="$sp/friction" AAI_NOW_MS=1000000000000 \
+    eval "$cmd") > "$TEST_DIR/out" 2> "$TEST_DIR/err" || rc=$?
+  [ "$rc" = "0" ] || log_fail "TEST-7321: the printed approve command must run as printed under a spaced path (rc=$rc, err=$(cat "$TEST_DIR/err"))"
+  [ "$(creates)" = "1" ] || log_fail "TEST-7321: the printed approve command must file exactly one issue (creates=$(creates))"
+  rm -rf "$TEST_DIR/spaced dir"
   # without a proposal: still no --publish line, and the reason names --propose
   seed_blocked_with_agent_draft
   reset_calls; RUN "$TEST_DIR/fb.yaml" >/dev/null

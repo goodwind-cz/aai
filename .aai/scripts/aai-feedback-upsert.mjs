@@ -582,12 +582,18 @@ function sha256(v) { return createHash('sha256').update(v, 'utf8').digest('hex')
 
 // The approval block (spec D3): the certified line verbatim and the one
 // command that approves it. Printed by --propose and by a prepare run.
+// POSIX-shell quoting for a path printed inside a command the owner copies:
+// a plain path stays bare, anything else is single-quoted (PR #694 review).
+function shq(s) {
+  return /^[A-Za-z0-9_\/.,:=+@%-]+$/.test(s) ? s : `'${String(s).replace(/'/g, `'\\''`)}'`;
+}
+
 function approvalBlock(fp, value, file, ov, indent = '') {
   return [
     `${indent}proposed description for ${fp} (agent-drafted, certified by the redactor), awaiting owner approval:`,
     `  > ${value}`,
     `${indent}approve and file it exactly as shown (the redaction and budget checks re-run first):`,
-    `  node .aai/scripts/aai-feedback-upsert.mjs${ov} --publish ${fp} --confirm --description ${file}`,
+    `  node .aai/scripts/aai-feedback-upsert.mjs${ov} --publish ${fp} --confirm --description ${shq(file)}`,
     `${indent}to change it, edit ${file} (it is certified again at publish); to reject it, delete the file.`,
   ].join('\n') + '\n';
 }
@@ -827,9 +833,9 @@ function dedupUnavailableLine(ds) {
 // command so copy/paste targets the same inputs (PR review).
 function overridesOf(args) {
   const overrides = [
-    args.config !== DEFAULT_CONFIG ? `--config ${args.config}` : '',
-    args.report !== DEFAULT_REPORT ? `--report ${args.report}` : '',
-    args.spool !== DEFAULT_SPOOL ? `--spool ${args.spool}` : '',
+    args.config !== DEFAULT_CONFIG ? `--config ${shq(args.config)}` : '',
+    args.report !== DEFAULT_REPORT ? `--report ${shq(args.report)}` : '',
+    args.spool !== DEFAULT_SPOOL ? `--spool ${shq(args.spool)}` : '',
   ].filter(Boolean).join(' ');
   return overrides ? ` ${overrides}` : '';
 }
