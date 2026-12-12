@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: the test cleaner never kills a running container the run did not provably start
+## [v2026.12.12] — fix: the test cleaner never kills a running container the run did not provably start
 
 With `AAI_TEST_DOCKER=1` the test wrapper's cleanup used `docker rm -f` on
 every container labelled with the run id. Containers inherit their image's
@@ -46,7 +46,7 @@ killed and removed while it ran.
 - The ride sweep's running-container guard and its plain `rm` are now
   mutation-tested (no behaviour change there).
 
-## [unreleased] — feat: a ride removes only the Docker objects and temp folders labelled with its ref, when it is merged or abandoned
+## [v2026.12.12] — feat: a ride removes only the Docker objects and temp folders labelled with its ref, when it is merged or abandoned
 
 Tests label what they create with `aai.ride=$AAI_RIDE_REF` (the wrapper now
 exports it), and the end of a ride sweeps exactly those objects.
@@ -65,7 +65,7 @@ exports it), and the end of a ride sweeps exactly those objects.
 - `/aai-merge` runs it as the step `ride-sweep`; `/aai-worktree cleanup` runs
   it as sub-step 3b. See `docs/product/ride-cleanup-labelled-resources.md`.
 
-## [unreleased] — fix: the generated pages name the project from `project_name`, a hosted remote or the committed page, not from the checkout folder
+## [v2026.12.12] — fix: the generated pages name the project from `project_name`, a hosted remote or the committed page, not from the checkout folder
 
 The overview and the factory report now share one resolver
 (`.aai/scripts/lib/project-identity.mjs`) and name the project in this order:
@@ -83,7 +83,7 @@ folder.
 - Hosted remotes keep their forms: the overview publishes `repo`, the factory
   report `owner/repo`; a configured name is published identically by both.
 
-## [unreleased] — feat: ride start lists STATE work items untouched for N days, with a one-step close or park
+## [v2026.12.12] — feat: ride start lists STATE work items untouched for N days, with a one-step close or park
 
 Work items in `docs/ai/STATE.yaml` could stay `in_progress` for months, and a
 later `/aai-pr` ride had to reset its scope by hand so it would not package an
@@ -102,7 +102,7 @@ old item (GitHub issue #676; CHANGE-0300).
 - Set `stale_work_item_days: <n>` in `docs/ai/project-config.yaml` to change
   the threshold. Nothing else to do in your project.
 
-## [unreleased] — feat: aai-feedback-upsert --propose: the agent drafts the issue description, the owner approves it
+## [v2026.12.12] — feat: aai-feedback-upsert --propose: the agent drafts the issue description, the owner approves it
 
 Filing a friction issue no longer needs the owner to type the one-line
 description by hand. For a record marked `blocked_no_description`, the agent
@@ -125,7 +125,7 @@ or deletes it to reject the line.
 - `.aai/SKILL_FEEDBACK_UPSERT.prompt.md` no longer forbids an agent from writing
   the line; only the human approves it, through `--confirm`.
 
-## [unreleased] — feat: an autonomy setting under which routine stops take the recommended option and log it
+## [v2026.12.12] — feat: an autonomy setting under which routine stops take the recommended option and log it
 
 `docs/ai/project-config.yaml` takes two new keys. `autonomy: high` lets three
 routine stops take the option they already mark as recommended instead of
@@ -146,7 +146,7 @@ merge and the level 3 review waiver stay with the owner at every setting.
 - `ride-status.mjs` prints an `auto-picked:` line when the ride has picks.
 - An invalid value falls back to the defaults with one NOTE naming the key.
 
-## [unreleased] — feat: a lean pull-request path for one existing, tested commit, and a stated lane for every ride
+## [v2026.12.12] — feat: a lean pull-request path for one existing, tested commit, and a stated lane for every ride
 
 `/aai-pr` on a checkout with no STATE now asks `lane-gate.mjs --existing-commit`
 whether the change is one commit ahead of the base, clean, small, free of
@@ -165,7 +165,7 @@ changes.
 - Nothing to do in your project. Without the AAI test framework and a suite
   map the qualification answers `DOES-NOT-QUALIFY`, so rides keep level 2.
 
-## [unreleased] — fix: a pull request no longer stops for audit findings already on the base branch
+## [v2026.12.12] — fix: a pull request no longer stops for audit findings already on the base branch
 
 `/aai-pr`'s nothing-left-behind gate ran the docs audit over the whole
 repository and stopped the push for every finding, including ones that were
@@ -187,7 +187,7 @@ already on the base branch in documents the pull request never touched
   output is unchanged. CI's repository-wide audit is unchanged.
 - Nothing to do in your project: run `/aai-update`.
 
-## [unreleased] — fix: PR descriptions are fitted to the host limit (Azure 4000 characters) and moved sections go to one PR thread
+## [v2026.12.12] — fix: PR descriptions are fitted to the host limit (Azure 4000 characters) and moved sections go to one PR thread
 
 A PR description that Azure Repos would reject (over 4000 characters) is no
 longer sent as is and shortened by hand. Every PR create and description edit
