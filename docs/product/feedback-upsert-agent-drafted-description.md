@@ -5,7 +5,7 @@ capability: feedback-upsert-agent-drafted-description
 status: current
 delivered_by:
   - feedback-upsert-agent-drafted-description
-spec: docs/specs/SPEC-DRAFT-spec-feedback-upsert-agent-drafted-description.md
+spec: docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md
 updated: 2026-12-12
 ---
 
@@ -55,5 +55,5 @@ A friction issue filed upstream carries one certified line describing the proble
 ## Links
 
 - Request: docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md
-- Spec: docs/specs/SPEC-DRAFT-spec-feedback-upsert-agent-drafted-description.md
+- Spec: docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md
 - Validation evidence: docs/ai/reports/ (the ride's VALIDATION report)

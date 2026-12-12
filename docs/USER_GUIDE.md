@@ -2925,6 +2925,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### The agent drafts a friction issue's description; the owner approves it
+
+A friction issue filed upstream carries one certified line describing the problem. Before this change the owner had to type that line by hand, within the redactor's ASCII-only character set. Now the agent drafts it from the cluster's own fields and hands it to the engine, which certifies it with the same fail-closed redactor, stores it next to the pending draft and shows it verbatim with the exact command that files it. The owner approves by running that command, edits the stored line first, or deletes it to reject it. Nothing is published without the owner's `--confirm`, and the redactor and its allow-list are unchanged.
+
+[Product doc](product/feedback-upsert-agent-drafted-description.md) · [Spec](specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md)
+
 ### An autonomy setting under which routine stops take the recommended option and log it
 
 A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.

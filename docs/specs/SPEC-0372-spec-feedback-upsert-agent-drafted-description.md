@@ -1,8 +1,8 @@
 ---
 id: spec-feedback-upsert-agent-drafted-description
 type: spec
-number: null
-status: implementing
+number: 372
+status: done
 mutation_gate: v1
 frozen_sha256: f7cd17a02131b459f783888d044601a47ebcf3b577cc65dc48c8e273b959cb5c
 ceremony_level: 2

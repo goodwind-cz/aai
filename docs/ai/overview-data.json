@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T01:02:44.548Z",
+  "generatedAt": "2026-12-12T02:06:43.127Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -69,21 +69,6 @@
       "review": null
     },
     {
-      "ref": "feedback-upsert-agent-drafted-description",
-      "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
       "ref": "merged-worktrees-linger-after-close",
       "title": "A merged ride leaves its worktree and branch behind, and nothing says so",
       "type": "issue",
@@ -131,11 +116,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 8,
-    "delivered": 446,
+    "drafts": 7,
+    "delivered": 447,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 286509777
+    "tokens_total": 286954248
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -173,6 +158,21 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "feedback-upsert-agent-drafted-description",
+      "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md",
+      "closed_on": "2026-12-12",
+      "agent_minutes": 154,
+      "token_total": 444471,
+      "spec": "docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md",
+      "validation": null,
+      "review": null
+    },
     {
       "ref": "pr-fast-lane-existing-commit",
       "title": "A lean path to a pull request for one change that is already committed and tested",
@@ -6892,6 +6892,21 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "feedback-upsert-agent-drafted-description",
+          "title": "aai-feedback-upsert: the agent drafts the issue description, the redactor certifies it, the owner only approves",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md",
+          "closed_on": "2026-12-12",
+          "agent_minutes": 154,
+          "token_total": 444471,
+          "spec": "docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md",
+          "validation": null,
+          "review": null
+        },
         {
           "ref": "pr-fast-lane-existing-commit",
           "title": "A lean path to a pull request for one change that is already committed and tested",
