@@ -1160,7 +1160,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 83597 -> 83830: azure-pr-description-over-limit (+233 B SKILL_PR step 5 Azure create and body edit through platform.mjs pr-create/pr-edit; measured against f32ab4cd; credited 1:1).
   # Then 83830 -> 85127: autonomy-setting-auto-picks-recommended (+1297 B: SKILL_SHIP +226, SKILL_INTAKE +178, SKILL_LOOP +191, SKILL_HITL +702; measured against 93d428f4; credited 1:1).
   # Then 85127 -> 85208: autonomy-setting-auto-picks-recommended ORCHESTRATION step 3 autonomy_high_split relay (+81 B; one line grown, 45 lines kept; credited 1:1).
-  local want_growth=85208
+  # Then 85208 -> 85835: feedback-upsert-agent-drafted-description (+627 B SKILL_FEEDBACK_UPSERT Safety model --propose agent-draft rule and Run block; measured against ebf67230; credited 1:1).
+  local want_growth=85835
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

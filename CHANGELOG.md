@@ -30,6 +30,29 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: aai-feedback-upsert --propose: the agent drafts the issue description, the owner approves it
+
+Filing a friction issue no longer needs the owner to type the one-line
+description by hand. For a record marked `blocked_no_description`, the agent
+drafts the line and runs `node .aai/scripts/aai-feedback-upsert.mjs --propose
+<fingerprint> --description <file>`. The engine certifies the line with the
+same fail-closed redactor (unchanged, ASCII allow-list kept), stores it next to
+the draft as `<draft>.description.txt`, and prints it verbatim with the exact
+approve command. It makes no GitHub call. The owner approves by running
+`--publish <fingerprint> --confirm --description <file>`, edits the file first,
+or deletes it to reject the line.
+
+- A refused line prints only its redactor reason class; the record stays
+  `blocked_no_description` and nothing is written.
+- A plain prepare run shows a stored proposal as `awaiting_approval` with the
+  same approval block; an owner edit the redactor refuses is shown with its
+  reason class.
+- The upsert ledger's `issue_created` line gains `description_provenance`:
+  `agent-drafted-owner-approved` for an unchanged agent line, `owner-written`
+  otherwise. Proposals do not count against the 7-day budget.
+- `.aai/SKILL_FEEDBACK_UPSERT.prompt.md` no longer forbids an agent from writing
+  the line; only the human approves it, through `--confirm`.
+
 ## [unreleased] — feat: an autonomy setting under which routine stops take the recommended option and log it
 
 `docs/ai/project-config.yaml` takes two new keys. `autonomy: high` lets three

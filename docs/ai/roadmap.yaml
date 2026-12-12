@@ -232,6 +232,8 @@ pairs:
     status: done
   - capability: autonomy-setting-auto-picks-recommended
     status: done
+  - capability: feedback-upsert-agent-drafted-description
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

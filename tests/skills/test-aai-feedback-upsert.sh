@@ -2364,6 +2364,268 @@ test_1312_surfaces_state_the_contract() {
   log_pass "the four surfaces and the CHANGELOG state the contract; stale sentence gone; cap 500; prompt-diet is a companion (TEST-1312)"
 }
 
+# ---------------------------------------------------------------------------
+# CHANGE-0301 / spec-feedback-upsert-agent-drafted-description: the agent
+# drafts the one-line description with --propose, the unchanged redactor
+# certifies it, and the owner approves it with --publish <fp> --confirm
+# --description <file>. Every case runs against the stub gh above.
+# ---------------------------------------------------------------------------
+FP7320="v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+PROPOSAL7320_LINE="expected the gate to refuse a dirty tree; observed it passed and the ride went on"
+# The engine prints the path node's join() built, which collapses the `//` a
+# trailing-slash TMPDIR leaves in $TEST_DIR, so the expected path does too.
+proposal_path() { local p="$TEST_DIR/friction/pending-issues/v1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.description.txt"; printf '%s' "$p" | tr -s '/'; }
+draft_path() { printf '%s' "$TEST_DIR/friction/pending-issues/v1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.md"; }
+# A prose-free candidate, its blocked draft written by a plain prepare, and the
+# agent's two-line draft in a scratch file. No proposal file, a clean ledger.
+seed_blocked_with_agent_draft() {
+  seed_prose_free_candidate
+  # earlier cases leave drafts for other fingerprints behind; start empty
+  rm -rf "${TEST_DIR:?}/friction/pending-issues"
+  reset_calls; RUN "$TEST_DIR/fb.yaml" >/dev/null
+  printf 'expected the gate to refuse a dirty tree;\nobserved it passed and the ride went on\n' > "$TEST_DIR/agent-draft.txt"
+  reset_calls
+}
+ledger_lines() { local n; n="$(grep -c "$1" "$TEST_DIR/friction/upsert-ledger.jsonl" 2>/dev/null)"; echo "${n:-0}"; }
+
+# --- TEST-7320 (Spec-AC-01): --propose writes the certified proposal file ----
+test_7320_propose_writes_certified_file() {
+  log_info "Test: --propose stores the certified joined line next to the draft, re-renders the blocked draft, makes no gh call (TEST-7320)..."
+  seed_blocked_with_agent_draft
+  grep -qF "status: blocked_no_description" "$(draft_path)" || log_fail "TEST-7320 precondition: the plain prepare must leave the draft blocked_no_description"
+  local code; code="$(RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt")"
+  [ "$code" = "0" ] || log_fail "TEST-7320: --propose with a clean draft must exit 0 (got $code, err=$(cat "$TEST_DIR/err"))"
+  [ ! -s "$GH_CALLS" ] || log_fail "TEST-7320: --propose must make no gh call at all; recorded: $(cat "$GH_CALLS")"
+  local pf; pf="$(proposal_path)"
+  [ -f "$pf" ] || log_fail "TEST-7320: the proposal file must be written next to the draft: $pf"
+  [ "$(cat "$pf")" = "$PROPOSAL7320_LINE" ] || log_fail "TEST-7320: the proposal file must hold exactly the joined line, got: $(cat "$pf")"
+  [ "$(wc -l < "$pf" | tr -d ' ')" = "1" ] || log_fail "TEST-7320: the proposal file must be one line"
+  # certified by the REAL redactor module, 1..500 characters
+  PF="$pf" node --input-type=module -e "
+    import { redactSummary } from '$PROJECT_ROOT/.aai/scripts/lib/aai-redact.mjs';
+    import { readFileSync } from 'node:fs';
+    const t = readFileSync(process.env.PF, 'utf8').replace(/\n$/, '');
+    const r = redactSummary(t);
+    if (!r.ok || r.value !== t || t.length < 1 || t.length > 500) process.exit(1);
+  " || log_fail "TEST-7320: the stored line must certify under redactSummary unchanged and be 1..500 characters"
+  local draft; draft="$(cat "$(draft_path)")"
+  assert_payload_contains "$draft" "status: awaiting_approval" "TEST-7320: the blocked draft must be re-rendered as awaiting_approval"
+  assert_payload_contains "$draft" "description: agent-drafted, awaiting owner approval" "TEST-7320: the draft header must name the provenance"
+  assert_payload_contains "$draft" "> $PROPOSAL7320_LINE" "TEST-7320: the draft must carry the proposal as its blockquote"
+  [ "$(ledger_lines '"event":"description_proposed"')" = "1" ] || log_fail "TEST-7320: exactly one description_proposed ledger line expected"
+  # a second proposal replaces the first in the draft too (review NB-1): the
+  # draft must never show a line other than the one the approve command files
+  printf 'expected the second draft line to replace the first\n' > "$TEST_DIR/agent-draft2.txt"
+  reset_calls
+  code="$(RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft2.txt")"
+  [ "$code" = "0" ] || log_fail "TEST-7320: a second --propose must exit 0 (got $code, err=$(cat "$TEST_DIR/err"))"
+  draft="$(cat "$(draft_path)")"
+  assert_payload_contains "$draft" "> expected the second draft line to replace the first" "TEST-7320: a second proposal must replace the draft's blockquote"
+  assert_payload_not_contains "$draft" "$PROPOSAL7320_LINE" "TEST-7320: the draft must not keep the first proposal"
+  assert_payload_contains "$draft" "status: awaiting_approval" "TEST-7320: the re-rendered draft must still read awaiting_approval"
+  [ ! -s "$GH_CALLS" ] || log_fail "TEST-7320: the second --propose must make no gh call; recorded: $(cat "$GH_CALLS")"
+  # seam: aai-feedback-status counts drafts by *.md, so the .txt is not a second draft
+  local st; st="$(AAI_GH_BIN="$TEST_DIR/bin/gh" AAI_FRICTION_DIR="$TEST_DIR/friction" node "$PROJECT_ROOT/.aai/scripts/aai-feedback-status.mjs" --json)"
+  assert_payload_contains "$st" '"drafts": 1' "TEST-7320: aai-feedback-status must still count exactly one pending draft"
+  log_pass "--propose stores the certified line, re-renders the draft, logs the proposal, no gh call; status counts one draft (TEST-7320)"
+}
+
+# --- TEST-7321 (Spec-AC-02): the approval block, on propose and on prepare ----
+test_7321_approval_block_and_prepare() {
+  log_info "Test: the approval block shows the certified line verbatim and the exact approve command, on propose and on a later prepare (TEST-7321)..."
+  seed_blocked_with_agent_draft
+  RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt" >/dev/null
+  local pf; pf="$(proposal_path)"
+  # The engine carries --report/--spool into the command only when the argv
+  # string differs from its default (join() of AAI_FRICTION_DIR), which it
+  # does exactly when $TEST_DIR holds a `//` (a TMPDIR with a trailing slash).
+  local rep="$TEST_DIR/friction/triage-report.json" spl="$TEST_DIR/friction/observations.jsonl" ov="--config $TEST_DIR/fb.yaml"
+  [ "$rep" = "$(printf '%s' "$rep" | tr -s '/')" ] || ov="$ov --report $rep"
+  [ "$spl" = "$(printf '%s' "$spl" | tr -s '/')" ] || ov="$ov --spool $spl"
+  local want_cmd="node .aai/scripts/aai-feedback-upsert.mjs $ov --publish $FP7320 --confirm --description $pf"
+  local out; out="$(cat "$TEST_DIR/out")"
+  assert_payload_has_line "$out" "  > $PROPOSAL7320_LINE" "TEST-7321: the propose stdout must show the certified line verbatim"
+  assert_payload_has_line "$out" "  $want_cmd" "TEST-7321: the propose stdout must carry the exact approve command"
+  reset_calls; RUN "$TEST_DIR/fb.yaml" >/dev/null
+  out="$(cat "$TEST_DIR/out")"
+  assert_payload_contains "$out" "awaiting_approval" "TEST-7321: a plain prepare must report the cluster awaiting_approval"
+  assert_payload_has_line "$out" "  > $PROPOSAL7320_LINE" "TEST-7321: a plain prepare must show the certified line verbatim"
+  assert_payload_has_line "$out" "  $want_cmd" "TEST-7321: a plain prepare must carry the exact approve command"
+  grep -qF "status: awaiting_approval" "$(draft_path)" || log_fail "TEST-7321: the prepared draft must read awaiting_approval"
+  # The printed approve command must run as printed when the friction dir
+  # path holds a space (PR #694 review): copy the store under "spaced dir",
+  # propose there, then execute the printed line verbatim against the stub gh.
+  local sp="$TEST_DIR/spaced dir" cmd rc
+  rm -rf "$TEST_DIR/spaced dir"; mkdir -p "$sp"; cp -R "$TEST_DIR/friction" "$sp/friction"
+  rm -f "$sp/friction/pending-issues/v1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.description.txt"
+  (cd "$PROJECT_ROOT" && AAI_GH_BIN="$TEST_DIR/bin/gh" AAI_FRICTION_DIR="$sp/friction" AAI_NOW_MS=1000000000000 \
+    node "$SCRIPT" --config "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt") > "$TEST_DIR/out" 2> "$TEST_DIR/err" \
+    || log_fail "TEST-7321: --propose under a spaced friction dir must exit 0 (err=$(cat "$TEST_DIR/err"))"
+  cmd="$(awk '/^  node \.aai\/scripts\/aai-feedback-upsert\.mjs /{sub(/^  /, ""); print; exit}' "$TEST_DIR/out")"
+  [ -n "$cmd" ] || log_fail "TEST-7321: the spaced propose printed no approve command: $(cat "$TEST_DIR/out")"
+  reset_calls
+  rc=0; (cd "$PROJECT_ROOT" && AAI_GH_BIN="$TEST_DIR/bin/gh" AAI_FRICTION_DIR="$sp/friction" AAI_NOW_MS=1000000000000 \
+    eval "$cmd") > "$TEST_DIR/out" 2> "$TEST_DIR/err" || rc=$?
+  [ "$rc" = "0" ] || log_fail "TEST-7321: the printed approve command must run as printed under a spaced path (rc=$rc, err=$(cat "$TEST_DIR/err"))"
+  [ "$(creates)" = "1" ] || log_fail "TEST-7321: the printed approve command must file exactly one issue (creates=$(creates))"
+  rm -rf "$TEST_DIR/spaced dir"
+  # without a proposal: still no --publish line, and the reason names --propose
+  seed_blocked_with_agent_draft
+  reset_calls; RUN "$TEST_DIR/fb.yaml" >/dev/null
+  out="$(cat "$TEST_DIR/out")"
+  assert_payload_contains "$out" "blocked_no_description" "TEST-7321: no proposal keeps blocked_no_description"
+  assert_payload_contains "$out" "--propose" "TEST-7321: the blocked reason must name --propose"
+  assert_payload_not_contains "$out" "--publish $FP7320" "TEST-7321: a cluster with no proposal must not be offered a --publish line"
+  log_pass "approval block on propose and on prepare; a blocked cluster names --propose and is offered no publish (TEST-7321)"
+}
+
+# --- TEST-7322 (Spec-AC-03): a refused proposal stays blocked ----------------
+test_7322_refused_proposal_stays_blocked() {
+  log_info "Test: a proposal the redactor refuses exits 2 with its class, writes nothing, stays blocked_no_description (TEST-7322)..."
+  local bad cls code err draft_before
+  for bad in "nonascii" "path" "secret"; do
+    seed_blocked_with_agent_draft
+    case "$bad" in
+      nonascii) printf 'the gate p\303\241ssed on a dirty tree\n' > "$TEST_DIR/bad.txt"; cls="unsafe_char" ;;
+      path) printf 'the gate passed under a/b/c on a dirty tree\n' > "$TEST_DIR/bad.txt"; cls="unsafe_char" ;;
+      secret) printf 'leaked AKIAABCDEFGHIJKLMNOP in the log\n' > "$TEST_DIR/bad.txt"; cls="secret_aws" ;;
+    esac
+    draft_before="$(cat "$(draft_path)")"
+    code="$(RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/bad.txt")"
+    [ "$code" = "2" ] || log_fail "TEST-7322 ($bad): a refused proposal must exit 2 (got $code, out=$(cat "$TEST_DIR/out"))"
+    err="$(cat "$TEST_DIR/err")"
+    assert_payload_contains "$err" "refused by the redactor (reason: $cls)" "TEST-7322 ($bad): the refusal must name the reason class"
+    assert_payload_contains "$err" "blocked_no_description" "TEST-7322 ($bad): the refusal must say the record stays blocked_no_description"
+    assert_payload_not_contains "$err$(cat "$TEST_DIR/out")" "dirty tree" "TEST-7322 ($bad): the refused text must never be echoed"
+    assert_payload_not_contains "$err$(cat "$TEST_DIR/out")" "AKIA" "TEST-7322 ($bad): the refused text must never be echoed"
+    [ ! -f "$(proposal_path)" ] || log_fail "TEST-7322 ($bad): no proposal file may be written"
+    [ "$(ledger_lines description_proposed)" = "0" ] || log_fail "TEST-7322 ($bad): nothing may be appended to the ledger"
+    [ "$(cat "$(draft_path)")" = "$draft_before" ] || log_fail "TEST-7322 ($bad): the draft must be left untouched"
+    grep -qF "status: blocked_no_description" "$(draft_path)" || log_fail "TEST-7322 ($bad): the draft must still read blocked_no_description"
+    [ ! -s "$GH_CALLS" ] || log_fail "TEST-7322 ($bad): no gh call; recorded: $(cat "$GH_CALLS")"
+  done
+  # POSITIVE CONTROL: a clean line on the same fixture is accepted
+  seed_blocked_with_agent_draft
+  code="$(RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt")"
+  [ "$code" = "0" ] || log_fail "TEST-7322 POSITIVE CONTROL: a clean line must be accepted (got $code, err=$(cat "$TEST_DIR/err"))"
+  # an owner edit of the stored proposal that the redactor refuses: prepare shows the class
+  printf 'the gate p\303\241ssed\n' > "$(proposal_path)"
+  reset_calls; RUN "$TEST_DIR/fb.yaml" >/dev/null
+  local out; out="$(cat "$TEST_DIR/out")"
+  assert_payload_contains "$out" "blocked_no_description" "TEST-7322 (edited): a refused proposal file keeps blocked_no_description"
+  assert_payload_contains "$out" "$(proposal_path)" "TEST-7322 (edited): prepare must name the refused proposal file"
+  assert_payload_contains "$out" "reason: unsafe_char" "TEST-7322 (edited): prepare must name the reason class"
+  assert_payload_not_contains "$out" "--publish $FP7320" "TEST-7322 (edited): a refused proposal is not offered for publish"
+  grep -qF "status: blocked_no_description" "$(draft_path)" || log_fail "TEST-7322 (edited): the draft must read blocked_no_description"
+  log_pass "refused proposals exit 2 by class, write nothing and stay blocked; an edited refused proposal is shown with its class (TEST-7322)"
+}
+
+# --- TEST-7323 (Spec-AC-04): the approved line is filed byte for byte --------
+test_7323_approved_line_filed_byte_for_byte() {
+  log_info "Test: running the printed approve command files the proposal line byte for byte (TEST-7323)..."
+  seed_blocked_with_agent_draft
+  RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt" >/dev/null
+  local pf; pf="$(proposal_path)"
+  local approved; approved="$(cat "$pf")"
+  reset_calls
+  local code; code="$(RUN "$TEST_DIR/fb.yaml" --publish "$FP7320" --confirm --description "$pf")"
+  [ "$code" = "0" ] || log_fail "TEST-7323: the approve command must file (exit $code, err=$(cat "$TEST_DIR/err"))"
+  [ "$(creates)" = "1" ] || log_fail "TEST-7323: exactly one create expected (made $(creates))"
+  local line; line="$(grep '^issue create' "$GH_CALLS" | qhead -1)"
+  case "$line" in
+    *"--body  > $approved  - failure_class: "*) ;;
+    *) log_fail "TEST-7323: the filed body must open with the approved line as its blockquote: $line" ;;
+  esac
+  local cline; cline="$(grep '^issue comment' "$GH_CALLS" | qhead -1)"
+  local body="${cline#*--body }"
+  [ "$body" = "$approved" ] || log_fail "TEST-7323: the posted comment body must equal the approved line byte for byte (got '$body')"
+  log_pass "the approved proposal line is the filed blockquote and the comment body, byte for byte (TEST-7323)"
+}
+
+# --- TEST-7324 (Spec-AC-05): description_provenance in the ledger ------------
+test_7324_ledger_provenance() {
+  log_info "Test: the issue_created ledger line names description_provenance; proposals do not spend the budget (TEST-7324)..."
+  local led="$TEST_DIR/friction/upsert-ledger.jsonl" code
+  # (a) unchanged proposal
+  seed_blocked_with_agent_draft
+  RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt" >/dev/null
+  code="$(RUN "$TEST_DIR/fb.yaml" --publish "$FP7320" --confirm --description "$(proposal_path)")"
+  [ "$code" = "0" ] || log_fail "TEST-7324 (a): publish must file (err=$(cat "$TEST_DIR/err"))"
+  assert_payload_contains "$(grep '"event":"issue_created"' "$led" || true)" '"description_provenance":"agent-drafted-owner-approved"' "TEST-7324 (a): an unchanged proposal must record agent-drafted-owner-approved"
+  assert_payload_contains "$(cat "$TEST_DIR/out")" "description_provenance: agent-drafted-owner-approved" "TEST-7324 (a): stdout must name the provenance"
+  # (b) a hand-written --description file
+  seed_blocked_with_agent_draft
+  printf 'the owner wrote this line by hand\n' > "$TEST_DIR/own.txt"
+  code="$(RUN "$TEST_DIR/fb.yaml" --publish "$FP7320" --confirm --description "$TEST_DIR/own.txt")"
+  [ "$code" = "0" ] || log_fail "TEST-7324 (b): publish must file (err=$(cat "$TEST_DIR/err"))"
+  assert_payload_contains "$(grep '"event":"issue_created"' "$led" || true)" '"description_provenance":"owner-written"' "TEST-7324 (b): a hand-written file must record owner-written"
+  # (c) an edited proposal
+  seed_blocked_with_agent_draft
+  RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt" >/dev/null
+  printf 'the owner rewrote the agent line\n' > "$(proposal_path)"
+  code="$(RUN "$TEST_DIR/fb.yaml" --publish "$FP7320" --confirm --description "$(proposal_path)")"
+  [ "$code" = "0" ] || log_fail "TEST-7324 (c): publish must file (err=$(cat "$TEST_DIR/err"))"
+  assert_payload_contains "$(grep '"event":"issue_created"' "$led" || true)" '"description_provenance":"owner-written"' "TEST-7324 (c): an edited proposal must record owner-written"
+  # (d) the record's own summary
+  seed_single_candidate
+  code="$(RUN "$TEST_DIR/fb.yaml" --publish "$FP7320" --confirm)"
+  [ "$code" = "0" ] || log_fail "TEST-7324 (d): publish must file (err=$(cat "$TEST_DIR/err"))"
+  assert_payload_contains "$(grep '"event":"issue_created"' "$led" || true)" '"description_provenance":"owner-written"' "TEST-7324 (d): the record's own summary must record owner-written"
+  # (e) budget seam: three proposals under a budget of 3 do not spend it
+  seed_blocked_with_agent_draft
+  local i
+  for i in 1 2 3; do
+    RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt" >/dev/null
+  done
+  [ "$(ledger_lines description_proposed)" = "3" ] || log_fail "TEST-7324 (e): three description_proposed lines expected"
+  reset_calls
+  code="$(RUN "$TEST_DIR/fb.yaml" --publish "$FP7320" --confirm --description "$(proposal_path)")"
+  [ "$code" = "0" ] && [ "$(creates)" = "1" ] || log_fail "TEST-7324 (e): proposals must not spend the 7-day budget (exit $code, creates $(creates), out=$(cat "$TEST_DIR/out"))"
+  log_pass "provenance agent-drafted-owner-approved only for an unchanged proposal; owner-written otherwise; proposals do not spend the budget (TEST-7324)"
+}
+
+# --- TEST-7325 (Spec-AC-06): nothing publishes without --confirm -------------
+test_7325_no_publish_without_confirm() {
+  log_info "Test: an agent-drafted line is never published without --confirm; --propose refuses --confirm and --publish (TEST-7325)..."
+  seed_blocked_with_agent_draft
+  local code; code="$(RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt")"
+  [ "$code" = "0" ] || log_fail "TEST-7325 precondition: --propose must accept the clean draft (err=$(cat "$TEST_DIR/err"))"
+  reset_calls
+  RUN "$TEST_DIR/fb.yaml" --publish "$FP7320" --description "$(proposal_path)" >/dev/null
+  assert_payload_contains "$(cat "$TEST_DIR/out")" "refusing to publish $FP7320 without --confirm" "TEST-7325: the existing no-confirm refusal must print"
+  [ ! -s "$GH_CALLS" ] || log_fail "TEST-7325: no gh call without --confirm; recorded: $(cat "$GH_CALLS")"
+  [ "$(ledger_lines issue_created)" = "0" ] || log_fail "TEST-7325: no issue_created line without --confirm"
+  code="$(RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt" --confirm)"
+  [ "$code" = "2" ] || log_fail "TEST-7325: --propose with --confirm must be a usage error (got $code)"
+  code="$(RUN "$TEST_DIR/fb.yaml" --propose "$FP7320" --description "$TEST_DIR/agent-draft.txt" --publish "$FP7320")"
+  [ "$code" = "2" ] || log_fail "TEST-7325: --propose with --publish must be a usage error (got $code)"
+  [ ! -s "$GH_CALLS" ] || log_fail "TEST-7325: the usage errors must make no gh call; recorded: $(cat "$GH_CALLS")"
+  log_pass "no publish without --confirm; --propose cannot be combined with --confirm or --publish (TEST-7325)"
+}
+
+# --- TEST-7326 (Spec-AC-07): the prompt states the new authorship rule -------
+test_7326_prompt_agent_drafts_human_approves() {
+  log_info "Test: the prompt lets the agent draft, keeps the human approval; help, CHANGELOG, prompt-diet companion (TEST-7326)..."
+  local prompt help cl
+  prompt="$(cat "$PROJECT_ROOT/.aai/SKILL_FEEDBACK_UPSERT.prompt.md")"
+  help="$(node "$SCRIPT" --help)" || log_fail "TEST-7326: --help must exit 0"
+  cl="$(cat "$PROJECT_ROOT/CHANGELOG.md")"
+  assert_payload_not_contains "$prompt" "Never ask an agent to write that line" "TEST-7326: the old authorship prohibition must be gone"
+  assert_payload_contains "$prompt" "--propose" "TEST-7326: the prompt must name --propose"
+  assert_payload_contains "$prompt" "only the human approves" "TEST-7326: the prompt must state that only the human approves the line"
+  assert_payload_contains "$prompt" "--publish <fingerprint> --confirm --description <file>" "TEST-7326: the prompt must name the approval command"
+  assert_payload_contains "$help" "--propose" "TEST-7326: --help must name --propose"
+  local l found=0
+  while IFS= read -r l; do
+    case "$l" in
+      "## [unreleased] — "*"--propose"*|"## [v"*"] — "*"--propose"*) found=1 ;;
+    esac
+  done <<<"$cl"
+  [ "$found" = "1" ] || log_fail "TEST-7326: CHANGELOG carries no heading naming --propose"
+  assert_companions aai-feedback-upsert aai-prompt-diet || log_fail "TEST-7326: aai-prompt-diet must stay a companion of aai-feedback-upsert"
+  log_pass "the prompt lets the agent draft and only the human approves via --confirm; help, CHANGELOG and companion pinned (TEST-7326)"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$SCRIPT" ] || log_fail "engine missing: $SCRIPT"
@@ -2449,6 +2711,13 @@ main() {
   test_1305_representative_prefers_summary
   test_1311_disposition_table_pinned
   test_1312_surfaces_state_the_contract
+  test_7320_propose_writes_certified_file
+  test_7321_approval_block_and_prepare
+  test_7322_refused_proposal_stays_blocked
+  test_7323_approved_line_filed_byte_for_byte
+  test_7324_ledger_provenance
+  test_7325_no_publish_without_confirm
+  test_7326_prompt_agent_drafts_human_approves
   test_009_profiles
   test_404_nested_failure_names_file_with_linecount
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
