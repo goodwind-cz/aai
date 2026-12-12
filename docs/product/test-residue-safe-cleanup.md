@@ -6,8 +6,9 @@ status: current
 delivered_by:
   - test-residue-safe-cleanup
   - test-residue-files-and-processes
+  - ride-cleanup-running-container-guard
 spec: docs/specs/SPEC-0303-spec-test-residue-safe-cleanup.md
-updated: 2026-11-20
+updated: 2026-12-12
 ---
 
 # Tests cannot touch a container daemon unless they opt in, and clean up only what they provably created
@@ -80,8 +81,17 @@ their own objects; the run id has the form `aai-<epoch>-<pid>-<8 hex>`.
 - An object is removed only if its label equals the run id exactly and it was
   created at or after the run start; clock skew between daemon and host can
   make a fresh object look older, and it is then left in place and reported.
-- Removal uses only `rm -f <id>`, `volume rm <name>` and `network rm <id>`;
-  never a prune, `--all` or compose.
+- Removal uses only plain `rm <id>` for a stopped container, `rm -f <id>`
+  for a running container proven to be the run's own, `volume rm <name>` and
+  `network rm <id>`; never a prune, `--all` or compose.
+- A running container is never killed unless the run provably started it.
+  Containers inherit their image's labels, so a container someone starts by
+  hand from an image the run built carries the run label too: while it runs
+  its label may be inherited, and it is skipped and reported. A running
+  container is removed only when its image does not carry the run label (the
+  label was then set when the container was created). A container that starts
+  running between its inspection and its removal is refused by the daemon and
+  reported as FAILED.
 - A tool that ignores `DOCKER_HOST` and opens the default socket itself, and
   rootless podman on Linux, are not stopped by the isolation (the per-object
   check still protects everything they did not label for this run).

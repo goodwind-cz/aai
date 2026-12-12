@@ -2937,6 +2937,12 @@ A ride now leaves nothing behind on the machine. The test wrapper tags every run
 
 [Product doc](product/ride-cleanup-labelled-resources.md) · [Spec](specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md)
 
+### Tests cannot touch a container daemon unless they opt in, and clean up only what they provably created
+
+Tests run through the AAI test wrapper can no longer reach a Docker, podman (remote) or nerdctl daemon by default: the wrapper points every command at daemon addresses that do not exist. A project whose tests genuinely need a daemon sets `AAI_TEST_DOCKER=1`. Its tests then label the containers, volumes and networks they create with the run id the wrapper hands them, and when the command ends (normally, on a failure, a timeout or Ctrl-C) the wrapper removes exactly those objects. Every object is re-checked one by one before it is removed, so nothing the run did not create, and nothing that existed before the run, is ever deleted. This replaces an earlier, never-merged draft whose own mutation test wiped a real daemon.
+
+[Product doc](product/test-residue-safe-cleanup.md) · [Spec](specs/SPEC-0303-spec-test-residue-safe-cleanup.md)
+
 ### An autonomy setting under which routine stops take the recommended option and log it
 
 A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.
@@ -3068,12 +3074,6 @@ Bootstrap looks at a project (languages, package manager, task runners, test and
 Before a governed doc (an issue, change, debt, requirement, RFC, release or spec) is flipped to `status: done`, the close gate checks that its acceptance criteria are reconciled: every row terminal, every done row evidenced, every Review-By valid. A spec is checked against its own `## Acceptance Criteria Status` table. An intake doc (an issue, change or other non-spec doc) that has no AC table of its own is checked through its linked spec instead, because that is where its acceptance table lives: every linked spec must pass, and the output names the spec that decided. An intake doc with neither its own table nor a linked spec fails and says what is missing.
 
 [Product doc](product/docs-close-gate.md) · [Spec](specs/SPEC-0297-spec-issue-gate-via-spec.md)
-
-### Tests cannot touch a container daemon unless they opt in, and clean up only what they provably created
-
-Tests run through the AAI test wrapper can no longer reach a Docker, podman (remote) or nerdctl daemon by default: the wrapper points every command at daemon addresses that do not exist. A project whose tests genuinely need a daemon sets `AAI_TEST_DOCKER=1`. Its tests then label the containers, volumes and networks they create with the run id the wrapper hands them, and when the command ends (normally, on a failure, a timeout or Ctrl-C) the wrapper removes exactly those objects. Every object is re-checked one by one before it is removed, so nothing the run did not create, and nothing that existed before the run, is ever deleted. This replaces an earlier, never-merged draft whose own mutation test wiped a real daemon.
-
-[Product doc](product/test-residue-safe-cleanup.md) · [Spec](specs/SPEC-0303-spec-test-residue-safe-cleanup.md)
 
 ### Owner-defined merge lanes
 

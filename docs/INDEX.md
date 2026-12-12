@@ -80,13 +80,13 @@ _None._
 | stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
 | telemetry | telemetry | 6 | docs/product/telemetry.md |
-| test-residue-safe-cleanup | test-residue-safe-cleanup | 2 | docs/product/test-residue-safe-cleanup.md |
+| test-residue-safe-cleanup | test-residue-safe-cleanup | 3 | docs/product/test-residue-safe-cleanup.md |
 | universal-routines | universal-routines | 2 | docs/product/universal-routines.md |
 | update-on-node | update-on-node | 1 | docs/product/update-on-node.md |
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (822)
+## Done (824)
 
 | ID | Type | Path |
 |---|---|---|
@@ -519,6 +519,7 @@ _None._
 | ISSUE-0152 | issues | docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md |
 | ISSUE-0153 | issues | docs/issues/ISSUE-0153-azure-pr-description-over-limit.md |
 | ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
+| ISSUE-0155 | issues | docs/issues/ISSUE-0155-ride-cleanup-running-container-guard.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -909,6 +910,7 @@ _None._
 | SPEC-0373 | specs | docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md |
 | SPEC-0374 | specs | docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md |
 | SPEC-0375 | specs | docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md |
+| SPEC-0376 | specs | docs/specs/SPEC-0376-spec-ride-cleanup-running-container-guard.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |

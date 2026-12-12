@@ -74,6 +74,7 @@ check_deps() {
 #   label.<key>=<value>   (any number)
 #   created=<RFC 3339 time>   size=<bytes>
 #   inspect=fail   rm=fail   state=running   state=garbled
+#   state=races   (inspects as not running, then starts: plain rm refuses it, rm -f removes it)
 # Flags in $AAI_STUB_DIR: `lie` (listings ignore their filter), `down`.
 # Every call is appended to $AAI_STUB_DIR/calls.log, arguments joined by spaces.
 STUB_CLI="$SCRATCH/bin/stub-docker"
@@ -147,7 +148,7 @@ case "$1 ${2:-}" in
   "rm -f") remove container "$last" ;;
   "rm "*)
     # like the daemon: plain rm refuses a running container
-    if grep -qxF 'state=running' "$S/obj/container/$last" 2>/dev/null; then echo "Error response from daemon: cannot remove container: container is running" >&2; exit 1; fi
+    if grep -qxE 'state=(running|races)' "$S/obj/container/$last" 2>/dev/null; then echo "Error response from daemon: cannot remove container: container is running" >&2; exit 1; fi
     remove container "$last" ;;
   "network rm") remove network "$last" ;;
   "volume rm") remove volume "$last" ;;
@@ -1056,9 +1057,64 @@ test_4718_companions() {
   if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
 }
 
+# --- TEST-6784 (spec-ride-cleanup-running-container-guard) ---------------------
+test_6784_running_containers_never_touched() {
+  local name="TEST-6784 running and unreadable-state owned containers are skipped and never named by a mutating call"
+  new_stub
+  ledger_add "$R" "$RID" "$START"
+  local cr1 cr2 cr3 cs id
+  cr1=$(hexid 6841); cr2=$(hexid 6842); cr3=$(hexid 6843); cs=$(hexid 6844)
+  stub_add container "$cr1" "label.aai.ride=$R" "created=$AFTER" "state=running"
+  stub_add container "$cr2" "label.aai.test.run=$RID" "created=$AFTER" "state=running"
+  stub_add container "$cr3" "label.aai.ride=$R" "created=$AFTER" "state=garbled"
+  stub_add container "$cs" "label.aai.ride=$R" "created=$AFTER"
+  run_sweep --ref "$R" --apply
+  local ok=1
+  [[ $RC -eq 0 ]] || { ok=0; echo "  exit $RC: $ERR" >&2; }
+  has_obj container "$cs" && { ok=0; echo "  the stopped owned container stays: $OUT" >&2; }
+  for id in "$cr1" "$cr2" "$cr3"; do
+    has_obj container "$id" || { ok=0; echo "  container $id was removed" >&2; }
+    if grep -E "^(rm|stop|kill|container rm|container stop|container kill)( .*)? $id\$" "$STUBDIR/calls.log" >/dev/null; then ok=0; echo "  a mutating call named $id" >&2; fi
+  done
+  for id in "$cr1" "$cr2"; do
+    [[ "$OUT" == *"skipped container $id - running"* ]] || { ok=0; echo "  no running skip line for $id: $OUT" >&2; }
+  done
+  [[ "$OUT" == *"skipped container $cr3 - "* ]] || { ok=0; echo "  no skip line for the unreadable state: $OUT" >&2; }
+  if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
+}
+
+# --- TEST-6785 (spec-ride-cleanup-running-container-guard) ---------------------
+test_6785_container_started_after_inspection_survives() {
+  local name="TEST-6785 a container that starts running after its inspection is refused by plain rm and kept"
+  new_stub
+  local cx
+  cx=$(hexid 6851)
+  stub_add container "$cx" "label.aai.ride=$R" "created=$AFTER" "state=races"
+  run_sweep --ref "$R" --apply
+  local ok=1 n
+  [[ $RC -eq 0 ]] || { ok=0; echo "  exit $RC: $ERR" >&2; }
+  has_obj container "$cx" || { ok=0; echo "  the racing container was removed: $OUT" >&2; }
+  n=$(grep -c -E "^(rm|stop|kill)( .*)? $cx\$" "$STUBDIR/calls.log" || true)
+  [[ "${n:-0}" -eq 1 ]] || { ok=0; echo "  want exactly one removal call naming $cx, got $n: $(calls)" >&2; }
+  grep -qxF "rm $cx" "$STUBDIR/calls.log" || { ok=0; echo "  the removal call is not plain rm <id>: $(calls)" >&2; }
+  [[ "$OUT" == *"FAILED to delete container $cx"* ]] || { ok=0; echo "  no FAILED line: $OUT" >&2; }
+  # the positional selector: an unknown name exits 2 and runs nothing
+  local sel_rc=0
+  bash "$THIS_SUITE" test_6785_no_such_case >/dev/null 2>&1 || sel_rc=$?
+  [[ $sel_rc -eq 2 ]] || { ok=0; echo "  an unknown selector exited $sel_rc (want 2)" >&2; }
+  if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
+}
+
 main() {
   check_deps
   [[ -f "$SWEEP" ]] || { log_fail "$TEST_NAME: $SWEEP does not exist"; }
+  if [[ $# -ge 1 ]]; then
+    declare -F "$1" >/dev/null 2>&1 || { echo "unknown test function: $1" >&2; exit 2; }
+    "$1"
+    if [[ $FAILED -ne 0 ]]; then echo "=== $TEST_NAME: SELECTED TEST FAILED ($1) ===" >&2; exit 1; fi
+    echo "=== $TEST_NAME: SELECTED TEST PASSED ($1) ==="
+    exit 0
+  fi
   test_4701_lie_mode_removes_exactly_owned
   test_4701_container_sharing_labels_with_its_image_is_the_rides_own
   test_4713_step_sweeps_every_ref
@@ -1081,6 +1137,8 @@ main() {
   test_4714_worktree_cleanup_sub_step
   test_4718_companions
   test_4719_two_layers_under_mutation
+  test_6784_running_containers_never_touched
+  test_6785_container_started_after_inspection_survives
   echo ""
   if [[ $FAILED -eq 0 ]]; then
     echo "All tests passed!"

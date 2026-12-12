@@ -183,7 +183,13 @@
   removes those containers, volumes and networks one by one, each re-inspected
   by id first (label equal to the run id, created at or after the run start),
   never more than 25, never with a prune or bulk verb
-  (`.aai/scripts/lib/test-residue.sh`). Every command gets
+  (`.aai/scripts/lib/test-residue.sh`). A container inherits its image's
+  labels, so a stopped container is removed with plain `rm <id>` (the daemon
+  refuses one that started running meanwhile), and a running container is
+  removed (`rm -f <id>`) only when its image does not carry the run label,
+  which proves the label was set when the container was created; any other
+  running container, or one whose state or image cannot be read, is skipped
+  and reported, never stopped. Every command gets
   `AAI_RESIDUE_IN_TEST=1`; inside a test the cleanup refuses any CLI but the
   AAI test stub. A refusal of the cleanup itself turns the command's 0 into
   exit 13. `tests/skills/test-framework.sh` and `mutation-run.mjs` isolate
