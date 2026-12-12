@@ -5162,7 +5162,7 @@ inspect() {
   [ -f "$f" ] || { echo "Error: No such object: $2" >&2; exit 1; }
   labels=$(awk '/^label\./ { k = substr($0, 7, index($0, "=") - 7); v = substr($0, index($0, "=") + 1); s = s (n++ ? "," : "") "\"" k "\":\"" v "\"" } END { if (n) printf "{%s}", s; else printf "null" }' "$f")
   c=$(sed -n 's/^created=//p' "$f")
-  printf '%s\t%s\t%s\n' "$labels" "$c" ''
+  printf '%s\t%s\t%s\n' "$labels" "$c" "$([ "$1" = container ] && echo false)"
 }
 remove() { f="$S/obj/$1/$2"; [ -f "$f" ] || exit 1; rm -f -- "$f"; }
 case "$1 ${2:-}" in
@@ -5175,6 +5175,7 @@ case "$1 ${2:-}" in
   "volume inspect") inspect volume "$last" ;;
   "image inspect") inspect image "$last" ;;
   "rm -f") remove container "$last" ;;
+  "rm "*) remove container "$last" ;;
   "network rm") remove network "$last" ;;
   "volume rm") remove volume "$last" ;;
   "image rm") remove image "$last" ;;

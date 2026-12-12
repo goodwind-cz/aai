@@ -73,7 +73,7 @@ check_deps() {
 # Objects live at $AAI_STUB_DIR/obj/<kind>/<id>, one file each, with lines
 #   label.<key>=<value>   (any number)
 #   created=<RFC 3339 time>   size=<bytes>
-#   inspect=fail   rm=fail
+#   inspect=fail   rm=fail   state=running   state=garbled
 # Flags in $AAI_STUB_DIR: `lie` (listings ignore their filter), `down`.
 # Every call is appended to $AAI_STUB_DIR/calls.log, arguments joined by spaces.
 STUB_CLI="$SCRATCH/bin/stub-docker"
@@ -117,6 +117,11 @@ inspect() {
   labels=$(awk '/^label\./ { k = substr($0, 7, index($0, "=") - 7); v = substr($0, index($0, "=") + 1); s = s (n++ ? "," : "") "\"" k "\":\"" v "\"" } END { if (n) printf "{%s}", s; else printf "null" }' "$f")
   c=$(sed -n 's/^created=//p' "$f")
   z=$(sed -n 's/^size=//p' "$f")
+  if [ "$1" = container ]; then
+    z=false
+    grep -qxF 'state=running' "$f" && z=true
+    grep -qxF 'state=garbled' "$f" && z=maybe
+  fi
   printf '%s\t%s\t%s\n' "$labels" "$c" "$z"
 }
 remove() {
@@ -135,6 +140,10 @@ case "$1 ${2:-}" in
   "volume inspect") inspect volume "$last" ;;
   "image inspect") inspect image "$last" ;;
   "rm -f") remove container "$last" ;;
+  "rm "*)
+    # like the daemon: plain rm refuses a running container
+    if grep -qxF 'state=running' "$S/obj/container/$last" 2>/dev/null; then echo "Error response from daemon: cannot remove container: container is running" >&2; exit 1; fi
+    remove container "$last" ;;
   "network rm") remove network "$last" ;;
   "volume rm") remove volume "$last" ;;
   "image rm") remove image "$last" ;;
@@ -287,11 +296,27 @@ test_4701_container_sharing_labels_with_its_image_is_the_rides_own() {
   stub_add container "$ca" "label.aai.ride=$R" "label.aai.test.run=$RID" "created=$AFTER"
   # an explicit ride label on an unlabelled image
   stub_add container "$cb" "label.aai.ride=$R" "created=$AFTER"
+  # a RUNNING container is never removed: ride-labelled, run-labelled (owned via the ledger), unreadable state
+  local cr1 cr2 cr3
+  cr1=$(hexid 33); cr2=$(hexid 34); cr3=$(hexid 35)
+  stub_add container "$cr1" "label.aai.ride=$R" "created=$AFTER" "state=running"
+  stub_add container "$cr2" "label.aai.test.run=$RID" "created=$AFTER" "state=running"
+  stub_add container "$cr3" "label.aai.ride=$R" "created=$AFTER" "state=garbled"
   run_sweep --ref "$R" --apply
   local ok=1
   [[ $RC -eq 0 ]] || { ok=0; echo "  exit $RC: $ERR" >&2; }
   has_obj container "$ca" && { ok=0; echo "  the ride's own container (same labels as its image) stays: $OUT" >&2; }
   has_obj container "$cb" && { ok=0; echo "  explicit-label container stays: $OUT" >&2; }
+  local id
+  for id in "$cr1" "$cr2"; do
+    has_obj container "$id" || { ok=0; echo "  running container $id was removed" >&2; }
+    [[ "$OUT" == *"skipped container $id - running"* ]] || { ok=0; echo "  no running skip line for $id: $OUT" >&2; }
+  done
+  has_obj container "$cr3" || { ok=0; echo "  unreadable-state container was removed" >&2; }
+  [[ "$OUT" == *"skipped container $cr3 - "* ]] || { ok=0; echo "  no skip line for unreadable state: $OUT" >&2; }
+  for id in "$cr1" "$cr2" "$cr3"; do
+    if grep -E "^(rm|stop|kill) .*$id" "$STUBDIR/calls.log" >/dev/null; then ok=0; echo "  a mutating call named $id" >&2; fi
+  done
   if [[ $ok -eq 1 ]]; then log_pass "$name"; else log_fail "$name"; fi
 }
 
@@ -499,7 +524,7 @@ test_4707_single_object_verbs_only() {
   run_sweep --ref "$R" --apply
   local ok=1 expect got
   [[ $RC -eq 0 ]] || { ok=0; echo "  rc=$RC $ERR" >&2; }
-  expect="rm -f $c
+  expect="rm $c
 network rm $n
 volume rm vol-one
 image rm $i"

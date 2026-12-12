@@ -240,8 +240,10 @@
   sub-step 3b. A container is attributed by its inspected `aai.ride=<ref>`
   label or by a recorded run label created at or after that run's start;
   inspected labels include labels inherited from an image, so a container
-  started from a ride-labelled image is attributed to that ride and removed. A
-  container with neither is never attributed and never removed.
+  started from a ride-labelled image is attributed to that ride. A running
+  container is never removed (reported `skipped ... - running`); only a
+  stopped labelled container is. A container with neither label is
+  never attributed and never removed.
 
 ## Tooling
 

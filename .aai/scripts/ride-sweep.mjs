@@ -20,7 +20,7 @@
 // the listing function; a test context refuses any CLI that is not the AAI
 // test stub.
 //
-// Single-object verbs only (rm -f <id>, network rm <id>, volume rm <name>,
+// Single-object verbs only (rm <id> without -f, network rm <id>, volume rm <name>,
 // image rm <id>). This file never deletes a directory: a temp root whose
 // marker (.aai-test-run, line 2 "ride=<ref>") names the ref is removed only by
 // the pinned lib/test-residue.sh function aai_residue_tmp_cleanup, which this
@@ -48,13 +48,13 @@ const LIST_ARGS = {
   image: ['image', 'ls', '-q', '--no-trunc'],
 };
 const INSPECT_ARGS = {
-  container: ['container', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}'],
+  container: ['container', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}{{.State.Running}}'],
   network: ['network', 'inspect', '--format', '{{json .Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}'],
   volume: ['volume', 'inspect', '--format', '{{json .Labels}}{{"\\t"}}{{.CreatedAt}}{{"\\t"}}'],
   image: ['image', 'inspect', '--format', '{{json .Config.Labels}}{{"\\t"}}{{.Created}}{{"\\t"}}{{.Size}}'],
 };
 const RM_ARGS = {
-  container: ['rm', '-f'],
+  container: ['rm'],  // never -f: the daemon itself refuses a container that started running after the inspection
   network: ['network', 'rm'],
   volume: ['volume', 'rm'],
   image: ['image', 'rm'],
@@ -194,8 +194,10 @@ function inspectObject(cli, kind, id) {
   }
   if (labels === null) labels = {};
   if (typeof labels !== 'object' || Array.isArray(labels)) return { error: 'labels unparseable' };
-  const size = /^[0-9]+$/.test(parts[2]) ? Number(parts[2]) : null;
-  return { labels, created: parts[1], size };
+  const size = kind === 'container' ? null : /^[0-9]+$/.test(parts[2]) ? Number(parts[2]) : null;
+  // A container's third field is its running state; only exactly true or false is understood.
+  const running = kind === 'container' ? (parts[2] === 'true' ? true : parts[2] === 'false' ? false : undefined) : false;
+  return { labels, created: parts[1], size, running };
 }
 
 function ledgerPath(env = process.env) {
@@ -490,6 +492,13 @@ function sweep(argv) {
         const why = ownedBy(info.labels, info.created, ref, kind === 'image' ? [] : runs);
         if (!why) {
           const reason = skipReason(info.labels, info.created, kind === 'image' ? [] : runs);
+          counts.skipped += 1;
+          items.push({ kind, id: c.id, action: 'skipped', why: reason });
+          emit('skipped ' + kind + ' ' + c.id + ' - ' + reason);
+          continue;
+        }
+        if (kind === 'container' && info.running !== false) {
+          const reason = info.running === true ? 'running' : 'running state unreadable';
           counts.skipped += 1;
           items.push({ kind, id: c.id, action: 'skipped', why: reason });
           emit('skipped ' + kind + ' ' + c.id + ' - ' + reason);
