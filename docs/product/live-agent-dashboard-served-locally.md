@@ -12,7 +12,7 @@ delivered_by:
   - live-submit-intake
   - live-intake-panel
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-06
+updated: 2026-12-13
 ---
 
 # Local project control dashboard
@@ -254,4 +254,4 @@ views, deployment, and authenticated remote access.
 - Ship permissions, worktree and cancel: `docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md`
 - Decision options: `docs/specs/SPEC-0361-spec-decision-menu-options-parser.md`
 - Intake rules: `docs/product/intake-project-rules.md`
-- Intakes that wait on you: `docs/specs/SPEC-DRAFT-live-intake-panel.md`
+- Intakes that wait on you: `docs/specs/SPEC-0380-spec-live-intake-panel.md`

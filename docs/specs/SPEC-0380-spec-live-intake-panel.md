@@ -1,14 +1,14 @@
 ---
 id: spec-live-intake-panel
 type: spec
-number: null
-status: implementing
+number: 380
+status: done
 mutation_gate: v1
-frozen_sha256: e78d104471d6bd39b43250e3777b8c4bdc092156c0af12b0bf1921ab9728e18c
+frozen_sha256: 2e9c19a53fafdc4c691f935ab55ab5ec8fc386316889fb3e85e316ba12af11bd
 ceremony_level: 2
 links:
   requirement: live-intake-panel
-  intake: docs/issues/CHANGE-DRAFT-live-intake-panel.md
+  intake: docs/issues/CHANGE-0305-live-intake-panel.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Intake: `docs/issues/CHANGE-DRAFT-live-intake-panel.md` (ref `live-intake-panel`), submitted to main as intake PR #706 (CHANGE-0305; auto-merge refused by the host, so it waits for a human merge). Its `## Confirmed Scope` is owner-confirmed (owner, 2026-12-13) and is copied below unchanged.
+- Intake: `docs/issues/CHANGE-0305-live-intake-panel.md` (ref `live-intake-panel`), landed on main through intake PR #706. Its `## Confirmed Scope` is owner-confirmed (owner, 2026-12-13) and is copied below unchanged.
 - Code read: `.aai/scripts/aai-live-serve.mjs` (`buildData`, `readLive`, `page`, `handleAnswer`, `main`), `.aai/scripts/lib/stranded-intakes.mjs` (`scanStranded`, `intakeShape`), `.aai/scripts/intake-stranded.mjs` (the `gh pr list` queries), `.aai/scripts/lib/intake-doc.mjs` (`intakeTypes`), `.aai/templates/CHANGE_TEMPLATE.md` (the `## Confirmed Scope` block).
 - Product docs read: `docs/product/intake-documentation-pr.md`, `docs/product/intake-confirmed-scope.md`, `docs/product/live-agent-dashboard-served-locally.md`.
 - Technology contract: `docs/TECHNOLOGY.md` (Node stdlib only, Bash 3.2 compatible suites).

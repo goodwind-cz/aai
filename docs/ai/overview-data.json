@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T16:24:41.012Z",
+  "generatedAt": "2026-12-13T18:12:02.744Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -31,21 +31,6 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null
-    },
-    {
-      "ref": "live-intake-panel",
-      "title": "The dashboard shows intakes that wait on you",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0305-live-intake-panel.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -86,11 +71,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
-    "delivered": 454,
+    "drafts": 4,
+    "delivered": 455,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 291024333
+    "tokens_total": 291468837
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -157,6 +142,21 @@
       "spec": "docs/specs/SPEC-0378-spec-intake-confirmed-scope.md",
       "validation": null,
       "review": "docs/ai/reviews/review-intake-confirmed-scope-20261213T151219Z.md"
+    },
+    {
+      "ref": "live-intake-panel",
+      "title": "The dashboard shows intakes that wait on you",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0305-live-intake-panel.md",
+      "closed_on": "2026-12-13",
+      "agent_minutes": 92,
+      "token_total": 444504,
+      "spec": "docs/specs/SPEC-0380-spec-live-intake-panel.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-live-intake-panel-r2-20261213T180704Z.md"
     },
     {
       "ref": "ride-cleanup-labelled-resources",
@@ -6996,6 +6996,21 @@
           "spec": "docs/specs/SPEC-0378-spec-intake-confirmed-scope.md",
           "validation": null,
           "review": "docs/ai/reviews/review-intake-confirmed-scope-20261213T151219Z.md"
+        },
+        {
+          "ref": "live-intake-panel",
+          "title": "The dashboard shows intakes that wait on you",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0305-live-intake-panel.md",
+          "closed_on": "2026-12-13",
+          "agent_minutes": 92,
+          "token_total": 444504,
+          "spec": "docs/specs/SPEC-0380-spec-live-intake-panel.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-live-intake-panel-r2-20261213T180704Z.md"
         },
         {
           "ref": "ride-cleanup-labelled-resources",

@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "git diff 3bb970e3...219acdf0 (branch change/live-intake-panel; 3bb970e3 = origin/main)"
-  spec: docs/specs/SPEC-DRAFT-live-intake-panel.md
+  spec: docs/specs/SPEC-0380-spec-live-intake-panel.md
   spec_compliance:
     verdict: fail
     ac_walk:
@@ -52,7 +52,7 @@ security_relevant: true
 ## Scope and spec
 
 - Diff: `git diff 3bb970e3...219acdf0` in `/Users/ales/Projects/aai-worktrees/live-intake-panel` (worktree mode, `worktree.user_decision: worktree`, base `origin/main` = `3bb970e3`). Working tree: only `docs/ai/EVENTS.jsonl` (modified, ledger) and the untracked intake draft, both outside the review diff.
-- Frozen spec: `docs/specs/SPEC-DRAFT-live-intake-panel.md` (has `## Confirmed Scope` and a Surface list).
+- Frozen spec: `docs/specs/SPEC-0380-spec-live-intake-panel.md` (has `## Confirmed Scope` and a Surface list).
 - Dispatch note: the dispatch named focus areas (async gh read, `/intake-doc` route, escaping, no control). It did not pre-rate severity or exclude areas; recorded here per the anti-gaming contract. The full review scope was reviewed anyway; both blocking findings sit outside the security focus areas' "read path" wording (one is page CSS, one a test name).
 
 ## Commands run

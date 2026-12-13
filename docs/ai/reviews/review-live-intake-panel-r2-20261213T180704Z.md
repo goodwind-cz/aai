@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "git diff 3bb970e3...7ca4fb0b (branch change/live-intake-panel; ride commits 7b0f5bdb, 286d8ad6, 7ca4fb0b; 219acdf0 is a merge of main)"
-  spec: docs/specs/SPEC-DRAFT-live-intake-panel.md
+  spec: docs/specs/SPEC-0380-spec-live-intake-panel.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -36,7 +36,7 @@ security_relevant: true
 
 - Scope: `git diff 3bb970e3...7ca4fb0b`, in the ride worktree `/Users/ales/Projects/aai-worktrees/live-intake-panel`. Code was run only in the detached proof checkout `/Users/ales/Projects/aai-worktrees/live-intake-panel-proof` (HEAD 7ca4fb0b, clean) and in scratch fixtures.
 - STATE: `worktree.user_decision: worktree`, `inline_review_scope: null`, so the review used the branch range.
-- Spec: `docs/specs/SPEC-DRAFT-live-intake-panel.md`, frozen, with the r1 `## Amendments` (B1 CSS override, B2 test arm, NB1 residual, roadmap pair held). `spec-amend list --strict` lists the amendment as `unsigned-tracked` (fu-amend-spec-live-intake-panel, open). That is the disclosed convention; the owner signs it at merge.
+- Spec: `docs/specs/SPEC-0380-spec-live-intake-panel.md`, frozen, with the r1 `## Amendments` (B1 CSS override, B2 test arm, NB1 residual, roadmap pair held). `spec-amend list --strict` lists the amendment as `unsigned-tracked` (fu-amend-spec-live-intake-panel, open). That is the disclosed convention; the owner signs it at merge.
 - Owner scope honoured: display only. The absence of merge, confirm and submit controls is intended and is not flagged.
 - Dispatch note: the dispatch described round 1's findings, said 7ca4fb0b "claims to fix" them, and supplied an adjusted B1 repro (`/tmp/claude-501/b1fix.sh`). I treated that as context only. I checked the adjusted repro against the original: the one difference is the grep that now also picks up the page's new inline rule, and it changes nothing else. I also verified B1 independently in a real browser against the real server (below), and reviewed the whole diff, not just the r1 areas.
 
@@ -93,7 +93,7 @@ security_relevant: true
 |-------|--------|
 | `aai-run-tests.sh bash tests/skills/test-aai-live-intake-queue.sh` | rc 0, TEST-7720..7726 PASS |
 | `aai-run-tests.sh bash tests/skills/test-aai-live-serve.sh` | rc 0, all passed |
-| `mutation-gate.mjs --spec docs/specs/SPEC-DRAFT-live-intake-panel.md` | GATE PASS, 7 rows, degraded 0 |
+| `mutation-gate.mjs --spec docs/specs/SPEC-0380-spec-live-intake-panel.md` | GATE PASS, 7 rows, degraded 0 |
 | RED and GREEN logs | present for all seven tests, plus `test_7725_r2.log` |
 
 ## Findings
