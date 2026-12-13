@@ -927,7 +927,7 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (6)
+## Drafts (7)
 
 | ID | Type | Path |
 |---|---|---|
@@ -935,6 +935,7 @@ _None._
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | ISSUE-0156 | issues | docs/issues/ISSUE-0156-codex-stop-symlinked-cwd.md |
+| ISSUE-0157 | issues | docs/issues/ISSUE-0157-intake-followups.md |
 | ISSUE-0158 | issues | docs/issues/ISSUE-0158-intake-pr-body-no-notes.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
