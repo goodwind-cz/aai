@@ -5680,3 +5680,12 @@
 {"v":1,"ts":"2026-12-13T11:39:10Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-confirmed-scope","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-13T13:06:09Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-confirmed-scope","payload":{"role":"validation","head":"a8f4b65c38653dae7d9020e85528f245df4f34a3","seen":"run_at:null"}}
 {"v":1,"ts":"2026-12-13T13:36:45Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"intake-confirmed-scope","payload":{"head":"ccf0d453a3ff62b4be0ea4bfbefc9859ff98970c","clean":false,"flags":2}}
+{"v":1,"ts":"2026-12-13T13:43:26Z","actor":"ales_holubec.net","event":"check_verdict","ref":"intake-confirmed-scope","payload":{"role":"validation","head":"a8f4b65c38653dae7d9020e85528f245df4f34a3","status":"fail","security_relevant":false}}
+{"v":1,"ts":"2026-12-13T13:43:31Z","actor":"ales_holubec.net","event":"round_reset","ref":"intake-confirmed-scope","payload":{"block":"last_validation","from":"fail","forced":true}}
+{"v":1,"ts":"2026-12-13T13:36:45Z","actor":"ales_holubec.net","event":"full_sweep","ref":"intake-confirmed-scope","payload":{"head":"ccf0d453a3ff62b4be0ea4bfbefc9859ff98970c","rc":1,"run_id":"test-20261213-130703"}}
+{"v":1,"ts":"2026-12-13T13:43:51Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-confirmed-scope","payload":{"role":"validation","head":"c498c050e3f459f9868679e7e0d8e70abe3fd4c7","seen":"run_at:2026-12-13T13:38:33Z"}}
+{"v":1,"ts":"2026-12-13T13:45:00Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":935,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-13T14:09:31Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"intake-confirmed-scope","payload":{"head":"c498c050e3f459f9868679e7e0d8e70abe3fd4c7","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-13T14:07:52Z","actor":"ales_holubec.net","event":"full_sweep","ref":"intake-confirmed-scope","payload":{"head":"c498c050e3f459f9868679e7e0d8e70abe3fd4c7","rc":1,"run_id":"test-20261213-134412"}}
+{"v":1,"ts":"2026-12-13T14:11:34Z","actor":"ales_holubec.net","event":"round_reset","ref":"intake-confirmed-scope","payload":{"block":"last_validation","from":"fail","forced":true}}
+{"v":1,"ts":"2026-12-13T14:11:35Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-confirmed-scope","payload":{"role":"validation","head":"a13632a4b59e2940adc70c0f56bd2339ccb87c5b","seen":"run_at:2026-12-13T14:11:19Z"}}
