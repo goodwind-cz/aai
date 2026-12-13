@@ -35,7 +35,8 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 Every intake now ends by showing what it will do, what it won't do and what will behave differently, and
 waits for you to confirm that scope before the intake is final or any ride starts. The scope is copied into the
 spec, and Validation and Code Review block the pull request on anything delivered beyond it without being
-announced. A ride that needs an extra stops and asks you. Older intakes and specs are unchanged. CI: the
+announced; in both, tests, evidence and generated files count toward the item they support. A ride
+that needs an extra stops and asks you. Older intakes and specs are unchanged. CI: the
 `skills-selected-sharded` job timeout is 32 minutes (was 31). See `docs/product/intake-confirmed-scope.md`.
 
 ## [unreleased] — feat: every intake lands on main at once
