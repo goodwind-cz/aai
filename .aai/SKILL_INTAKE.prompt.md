@@ -45,6 +45,10 @@ This check also body-lints the artifact (SPEC-0013 H1): stray tool markup
 placeholders hard-fail under --strict. Body lint never flags content inside
 fenced blocks or inline code spans.
 
+STEP 2.55 — SCOPE CONFIRMATION
+Apply "SCOPE CONFIRMATION" in .aai/INTAKE_COMMON.md.
+Do not run STEP 2.65 or STEP 3 until the user confirms the scope.
+
 STEP 2.6 — REGENERATE DOCS INDEX (RFC-0001)
 Run this step only with `--local` or when STEP 2.65 exits 3; otherwise the
 submission helper regenerates tracked companions in isolation.

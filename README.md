@@ -28,7 +28,7 @@ In your AI coding agent's chat, run `/aai-bootstrap` once to adapt AAI's test, b
 /aai-intake "Add password reset via email"
 ```
 
-AAI saves a draft request in your repository and prints its path. Review or refine that draft before building.
+AAI saves a draft request in your repository and prints its path. Review or refine that draft before building. The intake ends by asking you to confirm its scope (what it will do, what it won't do, what will behave differently), and the delivery is held to that scope.
 
 ### Build the draft with `/aai-ship`
 

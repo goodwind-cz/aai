@@ -28,6 +28,19 @@ Use stable IDs:
 ## Non-functional constraints
 - Performance, security, privacy, reliability (if applicable)
 
+## Confirmed Scope
+Confirmed by: pending
+<!-- .aai/INTAKE_COMMON.md SCOPE CONFIRMATION: replace `pending` with `<who>, <YYYY-MM-DD>` only after the user explicitly confirms the three lists. -->
+
+### Will do
+- Every deliverable.
+
+### Won't do
+- Explicit exclusions.
+
+### Behaviour changes
+- New files or surfaces, changed defaults, CI or workflow changes, effects on other parts.
+
 ## Notes
 This document defines WHAT/WHY, not HOW.
 This document does not define workflow.

@@ -344,7 +344,9 @@ jobs:
     # raised it to w2=1446 s (1746 s needs 30 minutes).
     # 31: the aai-shim-hard-rules fallback weight (512 s, shim-hard-rules)
     # raised it to w2=1510 s (1810 s needs 31 minutes).
-    timeout-minutes: 31
+    # 32: the aai-intake-confirmed-scope fallback weight (512 s, intake-confirmed-scope)
+    # raised it to w2=1574 s (1874 s needs 32 minutes).
+    timeout-minutes: 32
     env:
       AAI_TEST_PARALLEL: '4'
     steps:

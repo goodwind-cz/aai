@@ -104,6 +104,20 @@ Keep this conversation active with a yielding command in Codex or a background B
 
 On `next:planning`, handle any explicitly requested closing choices before dispatch. Resume a bound work item at its saved phase. For a fresh item use ordinary state preflight, then `.aai/scripts/state.mjs set-focus --type intake_change|intake_prd --ref <ref> --path <intake> --spec-path <spec>` with the actual intake type and `state.mjs set-phase --ref <ref> --phase planning --status in_progress --spec-path <spec>`. Run `orchestration-dispatch.mjs --confirm` and execute its dispatch here. Preserve the linked rule. Report a frozen or edited spec conflict.
 
+## SCOPE CONFIRMATION (end of every intake, every type)
+Every intake ends with a `## Confirmed Scope` section of three lists, saved in
+English: `### Will do` (every deliverable), `### Won't do` (explicit
+exclusions), `### Behaviour changes` (new files or surfaces, changed defaults,
+CI or workflow changes, effects on other parts). Save it with the line
+`Confirmed by: pending`, then show the three lists to the user in plain language,
+in their language, and ask one question: confirm, or change them.
+Write `Confirmed by: <who>, <YYYY-MM-DD>` only after an explicit confirmation;
+re-ask after any change. Never infer it from silence; never auto-answer it
+(autopilot and `autonomy: high` included). Until it is confirmed the intake is
+not final: print no INTAKE COMPLETE, run no submission, dispatch nothing (the
+supported decision flow's `next:planning` included). A saved doc that reads
+`Confirmed by: pending` is confirmed by re-running this block.
+
 ## METRICS (after saving the document)
 When the user explicitly requests these prompts, ask only for the requested,
 unanswered fields in ONE menu together with the IMPLEMENTATION MODE CHOICE,

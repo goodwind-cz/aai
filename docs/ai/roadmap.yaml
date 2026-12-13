@@ -240,6 +240,8 @@ pairs:
     status: done
   - capability: intake-lands-on-main
     status: done
+  - capability: intake-confirmed-scope
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

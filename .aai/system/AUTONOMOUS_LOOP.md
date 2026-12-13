@@ -106,6 +106,8 @@ separate sign-off question before the merge. The merged-ride
 backlog is signed from a recorded owner decision: append the `hitl_decision`,
 then run `spec-amend.mjs classify --record <key> --signoff owner` per record,
 then `follow-ups.mjs close` per tracker.
+This convention never covers a deliverable beyond the intake's Confirmed Scope:
+that is a scope question the ride parks on (.aai/ROLE_COMMON.md POST-FREEZE SPEC AMENDMENT).
 
 Record it with the writer, never by hand:
 
