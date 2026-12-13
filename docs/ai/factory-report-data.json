@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T18:34:54.687Z",
+  "generatedAt": "2026-12-13T20:07:14.709Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -8962,7 +8962,7 @@
   ],
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 424,
+    "open_count": 423,
     "oldest_age_days": 92,
     "items": [
       {
@@ -9625,7 +9625,7 @@
         "id": "fu-gitforwindows-shell-drive-rel",
         "ref": "a-check-cannot-tell-silence-from-a-verdict",
         "severity": "P3",
-        "age_days": 72,
+        "age_days": 73,
         "what": "gitForWindowsShell treats a drive-relative MSYS exec-path as absolute, so the derived sh.exe path resolves against the current working drive",
         "status": "open"
       },
@@ -9633,7 +9633,7 @@
         "id": "fu-nearmiss-vocab-column-name-only",
         "ref": "a-check-cannot-tell-silence-from-a-verdict",
         "severity": "P3",
-        "age_days": 72,
+        "age_days": 73,
         "what": "the Spec-AC-10 status-vocabulary widening gates on column-NAME reuse (AC plus Status plus Review-By or Evidence), not on the table actually being a spec-AC table",
         "status": "open"
       },
@@ -9689,7 +9689,7 @@
         "id": "fu-release-unlogged-pr-three-classes",
         "ref": "release-prep-v2026-10-02",
         "severity": "P3",
-        "age_days": 71,
+        "age_days": 72,
         "what": "aai-release's unlogged-PR warning collapses three different situations into one line, so the operator cannot tell a genuine omission from a formatting artefact",
         "status": "open"
       },
@@ -9761,7 +9761,7 @@
         "id": "fu-worktree-seed-nul-membership",
         "ref": "worktree-lacks-vendored-aai-layer-downstream",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "A genuine registered POSIX worktree whose path contains a newline is safely but falsely refused as NOT_REGISTERED.",
         "status": "open"
       },
@@ -9769,7 +9769,7 @@
         "id": "fu-worktree-seed-privileged-skip",
         "ref": "worktree-lacks-vendored-aai-layer-downstream",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "Privileged runners can bypass chmod 000, causing the intended TEST-004 EACCES skip to fail its later unconditional postcondition.",
         "status": "open"
       },
@@ -10121,7 +10121,7 @@
         "id": "fu-merge-gh-line-powershell",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "GitHub merge line AAI_OPERATOR_MERGE=1 gh pr merge uses a POSIX env prefix that PowerShell cannot run; the hook gate recognizes only the env form",
         "status": "open"
       },
@@ -10177,7 +10177,7 @@
         "id": "fu-release-grace-upper-bound",
         "ref": "release-checks-registration-grace",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "AAI_RELEASE_CHECKS_GRACE_SECONDS has no upper bound; a value like 1e19 (or a 300-digit plain decimal below the overflow) is accepted and waits effectively forever",
         "status": "open"
       },
@@ -10873,7 +10873,7 @@
         "id": "fu-delete-retired-pre-commit-checks-ps1",
         "ref": "pre-commit-checks-ps1-retire",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "Delete the retired .aai/scripts/pre-commit-checks.ps1 deprecation launcher in the next release, and remove its entries from PROFILES.yaml (core), WORKFLOW.md (L3 protected-surface line), docs-audit.yaml and docs-audit.template.yaml (protected_paths_l3), and the RFC-0017 pre-commit-checks inventory row",
         "status": "open"
       },
@@ -11113,7 +11113,7 @@
         "id": "fu-continuation-rerecords-human-time",
         "ref": "flush-drops-reopened-runs",
         "severity": "P3",
-        "age_days": 28,
+        "age_days": 29,
         "what": "a flush continuation line re-records human_time_minutes (global LOOP_TICKS reviews, STATE intake) that the earlier line already counted",
         "status": "open"
       },
@@ -11121,7 +11121,7 @@
         "id": "fu-dispatch-flushed-probe-ref-keyed",
         "ref": "flush-drops-reopened-runs",
         "severity": "P3",
-        "age_days": 28,
+        "age_days": 29,
         "what": "orchestration-dispatch rules 14/4a still decide already-flushed per ref, so a reopened ride's new runs are not routed to a flush automatically",
         "status": "open"
       },
@@ -11129,7 +11129,7 @@
         "id": "fu-unattended-007-age-days-race",
         "ref": "flush-drops-reopened-runs",
         "severity": "P3",
-        "age_days": 28,
+        "age_days": 29,
         "what": "test-aai-unattended TEST-007 compares follow-ups list --json before/after a step and age_days can tick over mid-test",
         "status": "open"
       },
@@ -11217,7 +11217,7 @@
         "id": "fu-gate-ac-nnn-own-table",
         "ref": "issue-gate-via-spec",
         "severity": "P3",
-        "age_days": 26,
+        "age_days": 27,
         "what": "an intake doc's own AC status table numbered AC-NNN (not Spec-AC-NN) is not counted as its own table, so a non-terminal own row is ignored and the doc gates through its linked spec",
         "status": "open"
       },
@@ -11361,7 +11361,7 @@
         "id": "fu-hook-upgrade-resets-mode",
         "ref": "pre-commit-installer-on-node",
         "severity": "P3",
-        "age_days": 21,
+        "age_days": 22,
         "what": "an upgraded or rewritten hook takes mode 0777 minus umask, not its old mode",
         "status": "open"
       },
@@ -11689,7 +11689,7 @@
         "id": "fu-sg-allowlist-near-catch-all",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "allowlist catch-all probe paths miss one-letter near-catch-all globs (*v*, *n*, *c*)",
         "status": "open"
       },
@@ -11697,7 +11697,7 @@
         "id": "fu-sg-r6-linear-scan",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "R6 re-copies the rest of the line per pair: quadratic on one-line name-hit data files",
         "status": "open"
       },
@@ -11705,7 +11705,7 @@
         "id": "fu-sg-r6-config-ext-and-xml",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "name-hit .hcl/.config/.yml.j2/.csv/key:value .properties and XML element values take the code branch",
         "status": "open"
       },
@@ -11713,7 +11713,7 @@
         "id": "fu-sg-pk-armored-header-lines",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "private-key lookahead needs a pure base64 next line: PGP Version: header or body ending in \\ or \", passes",
         "status": "open"
       },
@@ -11873,7 +11873,7 @@
         "id": "fu-intake-panel-status-retry",
         "ref": "live-workflow-progress",
         "severity": "P3",
-        "age_days": 9,
+        "age_days": 10,
         "what": "Recover intake-panel status polling after a transient failure between answer acceptance and the write acknowledgement",
         "status": "open"
       },
@@ -11921,7 +11921,7 @@
         "id": "fu-live-codex-ship-reaches-pr",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P1",
-        "age_days": 3,
+        "age_days": 4,
         "what": "A Codex ship run from AAI Live cannot commit, push or open a PR under -s workspace-write (read-only .git, unverified network); prove narrow --add-dir/-c sandbox_workspace_write options with one live run or record a hand-over at the commit step",
         "status": "open"
       },
@@ -11929,7 +11929,7 @@
         "id": "fu-live-run-progress-log-ui",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P2",
-        "age_days": 3,
+        "age_days": 4,
         "what": "Render the persisted AAI Live run progress rows (GET /project/progress) in the task detail with a bounded live tail, auto-refresh and post-run readability",
         "status": "open"
       },
@@ -11937,7 +11937,7 @@
         "id": "fu-live-allowlist-env-prefix",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 3,
+        "age_days": 4,
         "what": "AAI_GIT_WRITE=1 git ... is denied under the Claude ship allowlist rule Bash(git *) (planning probe 2); decide whether a worktree ship ride needs it and add the narrowest rule if so",
         "status": "open"
       },
@@ -11945,7 +11945,7 @@
         "id": "fu-live-allowlist-windows-tests",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 3,
+        "age_days": 4,
         "what": "The Windows test shape powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1 is not in the AAI Live Claude ship allowlist",
         "status": "open"
       },
@@ -12193,7 +12193,7 @@
         "id": "fu-gate-head-in-base-scopes-empty",
         "ref": "pr-docs-audit-blocks-on-base-findings",
         "severity": "P3",
-        "age_days": 1,
+        "age_days": 2,
         "what": "nothing-left-behind falls back to unscoped only when the current branch name equals the base; a HEAD already contained in the base (fast-forwarded ride, detached on base, --base-ref upstream/main on main) scopes to uncommitted changes, so the ride's own committed findings read as outside the diff",
         "status": "open"
       },
@@ -12201,7 +12201,7 @@
         "id": "fu-tested-tree-downstream-writer",
         "ref": "pr-fast-lane-existing-commit",
         "severity": "P2",
-        "age_days": 1,
+        "age_days": 2,
         "what": "Downstream projects can never qualify for --existing-commit: no vendored writer of docs/ai/tests/test-runs.jsonl and no suite-map.yaml (select-suites answers FULL_RUN)",
         "status": "open"
       },
@@ -12209,7 +12209,7 @@
         "id": "fu-tested-tree-full-run-marker",
         "ref": "pr-fast-lane-existing-commit",
         "severity": "P3",
-        "age_days": 1,
+        "age_days": 2,
         "what": "A partial --skill run on a clean tree satisfies tested_tree; record a full/skill_filter marker in the run record and require it",
         "status": "open"
       },
@@ -12339,14 +12339,6 @@
         "severity": "P3",
         "age_days": 0,
         "what": "move the stranded-intake scan (one git diff per fetched origin branch) off the /data.json request path in aai-live-serve",
-        "status": "open"
-      },
-      {
-        "id": "fu-amend-spec-live-intake-panel",
-        "ref": "live-intake-panel",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-live-intake-panel: D6: page inline rule keeps #waiting visible when intake items render (live-control.css idle hide rule); D7/TEST-7725: 404 for an unlisted existing document; NB1 residual; roadmap pair held until #706",
         "status": "open"
       },
       {
