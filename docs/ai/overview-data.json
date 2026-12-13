@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T20:03:58.476Z",
+  "generatedAt": "2026-12-13T21:02:57.152Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -69,6 +69,21 @@
       "review": null
     },
     {
+      "ref": "intake-pr-body-no-notes",
+      "title": "An intake PR that carries a regenerated USER_GUIDE fails the release-notes gate because its body has no no-notes line",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0158-intake-pr-body-no-notes.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -86,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
+    "drafts": 6,
     "delivered": 456,
     "in_progress": 2,
     "releases": 1,
