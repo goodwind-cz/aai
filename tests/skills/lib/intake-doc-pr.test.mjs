@@ -981,7 +981,7 @@ test('TEST-7742 PASS a recovered PR that did not merge shows the pending reason,
   const found = { state: 'submitted', url: 'https://github.com/acme/project/pull/7', error: null };
   assert.deepEqual(withPendingReason(f.repo, 'example', found), found, 'no marker, nothing to add');
   put(f.repo, '.git/aai/intake-pending/example.json', JSON.stringify({ v: 1, id: 'example', path: draft, reason: 'waiting for the checks, then merge (a run stopped here did not merge)', at: '2026-12-13T00:00:00Z' }) + '\n');
-  assert.equal(withPendingReason(f.repo, 'example', found).error, 'Not merged: waiting for the checks, then merge (a run stopped here did not merge)');
+  assert.equal(withPendingReason(f.repo, 'example', found).error, 'When the submission stopped, the PR had not merged: waiting for the checks, then merge (a run stopped here did not merge); open the PR for its current state');
   assert.deepEqual(withPendingReason(f.repo, 'other', found), found, 'another intake\'s marker');
   const failed = { state: 'error', url: null, error: 'Intake submission did not return a confirmed PR.' };
   assert.deepEqual(withPendingReason(f.repo, 'example', failed), failed);

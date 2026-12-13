@@ -55,11 +55,12 @@ export function helperOutcome(error, stdout, stderr) {
   return { state: 'error', url: null, error: reason?.slice(0, 1000) || 'Intake submission did not return a confirmed PR.' };
 }
 
-// --recover only finds the PR; the pending marker still says why it has not merged.
+// --recover only finds the PR (open or already merged; it does not say which), so the pending
+// marker's reason is shown as what held when the submission stopped, not as the PR's current state.
 export function withPendingReason(root, ref, result) {
   if (result.state !== 'submitted' || result.error) return result;
   const reason = pendingMarkers(root).find(item => item.id === ref)?.reason;
-  return reason ? { ...result, error: `Not merged: ${reason}`.slice(0, 1000) } : result;
+  return reason ? { ...result, error: `When the submission stopped, the PR had not merged: ${reason}; open the PR for its current state`.slice(0, 1000) } : result;
 }
 
 function runHelper(root, path, recover, children) {

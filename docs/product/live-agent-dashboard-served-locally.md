@@ -39,7 +39,8 @@ a documentation-only PR through the same submission path as `aai-intake --submit
 The card shows progress and the confirmed PR. A submission runs for the
 configured `intake.merge_wait_minutes` plus 10 minutes. When the PR stays open,
 the card says why: auto-merge was not enabled, the merge did not complete (with
-the helper's reason), or, after a recovery, the intake's pending reason. After a panel restart, an interrupted
+the helper's reason), or, after a recovery, the intake's pending reason as it
+stood when the submission stopped (the PR link shows whether it merged since). After a panel restart, an interrupted
 submission checks the original attempt at the host. Once the PR is merged and
 the selected checkout is updated, the card uses the indexed document and keeps
 one entry in **Drafts**. The local file stays available on disk.
