@@ -366,7 +366,10 @@ function stopDecision(o) {
     event = JSON.parse(fs.readFileSync(0, 'utf8'));
   } catch { return yieldTo('context_missing'); }
   if (event.hook_event_name !== 'Stop' || event.stop_hook_active !== false || event.permission_mode === 'plan') return yieldTo('not_first_executable_stop');
-  if (path.resolve(event.cwd ?? '') !== path.resolve(o.root)) return yieldTo('cwd_mismatch');
+  // Compare physical directories: a client may report the root through a symlink.
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
+  const cwd = real(event.cwd ?? '');
+  if (!cwd || cwd !== real(o.root)) return yieldTo('cwd_mismatch');
   if (!context.enabled || !context.ready || context.session !== event.session_id || context.turn !== event.turn_id) return yieldTo('invocation_mismatch');
   const g = gather(o);
   if (g.problems.length || !g.focusRef || g.focusRef !== context.ref) return yieldTo('state_or_ref_invalid');

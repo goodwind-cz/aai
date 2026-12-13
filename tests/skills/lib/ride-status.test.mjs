@@ -787,6 +787,24 @@ test('TEST-5108 ride-status usage advertises the Stop context command', () => {
   assert.equal(help.status, 2);
   assert.match(help.stderr, /^       ride-status stop --context <path> \[--state <path>\] \[--root <dir>\]$/m);
 });
+test('TEST-5108 Codex Stop continues when the event cwd reaches the root through a symlink', () => {
+  const w = world({phase:'implementation',status:'in_progress',strategy:'tdd'});
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ride-status-link-')), 'project');
+  roots.push(path.dirname(link));
+  fs.symlinkSync(fs.realpathSync(w.root), link, 'dir');
+  const hook = path.join(REPO,'.aai/scripts/codex-hook.mjs');
+  const invoke = (args, event) => { const p=spawnSync(process.execPath,[hook,...args],{cwd:link,encoding:'utf8',input:event ? JSON.stringify(event):undefined,env:cleanEnv(defaultGhEnv())}); assert.equal(p.status,0,p.stderr); assert.equal(p.stderr,''); return p.stdout.trim(); };
+  const e={hook_event_name:'UserPromptSubmit',session_id:'s1',turn_id:'t1',cwd:link,prompt:'$aai-ship',permission_mode:'default'};
+  assert.match(invoke([],e),/additionalContext/); invoke(['ready','s1','t1']);
+  const stop={...e,hook_event_name:'Stop',stop_hook_active:false}; delete stop.prompt;
+  const out = invoke([],stop); assert.notEqual(out,'','a symlinked cwd must not yield as cwd_mismatch');
+  assert.equal(JSON.parse(out).decision,'block');
+  const claim = path.join(fs.realpathSync(w.root),'.git/aai/codex-stop','turn-'+crypto.createHash('sha256').update('s1\0t1').digest('hex')+'.json.consumed');
+  for (const cwd of [path.dirname(link), path.join(link,'missing')]) {
+    const p = spawnSync(process.execPath,[SCRIPT,'stop','--root',link,'--context',claim,'--json'],{cwd:link,encoding:'utf8',input:JSON.stringify({...stop,cwd}),env:cleanEnv(defaultGhEnv())});
+    assert.equal(JSON.parse(p.stdout).reason,'cwd_mismatch',`foreign cwd ${JSON.stringify(cwd)} still yields`);
+  }
+});
 test('TEST-5108 actual Codex hook payload arms one turn and fails closed', () => {
   const w = world({phase:'implementation',status:'in_progress',strategy:'tdd'});
   const hook = path.join(REPO,'.aai/scripts/codex-hook.mjs');
