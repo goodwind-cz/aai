@@ -4,7 +4,7 @@ type: spec
 number: 377
 status: done
 mutation_gate: v1
-frozen_sha256: 0544efb0347a70310a31d77b4e344656bbc3e9269099178bf91d6c0fe0642d56
+frozen_sha256: bb78dd04743112206a049ce2bc9dc1f7df71d9efef0fc7cd9296cbb1fffa7815
 ceremony_level: 2
 links:
   requirement: intake-lands-on-main
@@ -101,6 +101,7 @@ Non-goals: rescuing the intakes stranded today (a separate ride); auto-merging a
   - Review round 1 B1: the pending marker is a runtime sidecar, so it is written atomically and read with `loadOrDegrade`. A damaged marker is reported as a row (D4, D7). TEST-7336 and TEST-7340 gained a torn-marker case, including a torn marker alone reaching the full docs-audit report (RED `docs/ai/tdd/intake-lands-on-main/red/test_7336_r2.log` and `test_7340_r2.log`).
   - Review round 2 S1: TEST-7331 gained the missing-intake arm (a host file list holding only generated pages, or no list at all, refuses with exit 4 and no merge call). RED with the arm removed: `docs/ai/tdd/intake-lands-on-main/red/test_7331_r3.log`.
   - Disclosed test change outside the new rows: SPEC-0344's TEST-009 now clears the host log after its submission. The submission itself requests auto-merge, and the test's "no merge call" assertion is about the directed-merge preflight. AGENTS.md's +232 B is not credited in the prompt-diet ledger, because it is outside TEST-010's accounting and a credit would break TEST-2824's zero-headroom pin.
+  - Post-PR CI (release dry-run): TEST-7341 also accepts the rolled `## [vYYYY.MM.DD] — feat: every intake lands on main at once` heading, because the release rehearsal re-runs every CHANGELOG reader after the rollup. The delivery-time `[unreleased]` heading of D8 is unchanged.
 
 ## Acceptance Criteria Mapping
 

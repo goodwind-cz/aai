@@ -707,7 +707,8 @@ test('TEST-7341 PASS canon, product doc, changelog and companions describe the d
   const product = read('docs/product/intake-documentation-pr.md');
   assert.match(product, /auto-merge/);
   assert.match(product, /intake-stranded\.mjs/);
-  assert.match(read('CHANGELOG.md'), /^## \[unreleased\] — feat: every intake lands on main at once$/m);
+  // [unreleased] until a release cut rolls it into a version heading; the release dry-run reads the rolled CHANGELOG.
+  assert.match(read('CHANGELOG.md'), /^## \[(?:unreleased|v\d{4}\.\d{2}\.\d{2}(?:\.\d+)?)\] — feat: every intake lands on main at once$/m);
   const profiles = read('.aai/system/PROFILES.yaml');
   for (const file of ['.aai/scripts/intake-stranded.mjs', '.aai/scripts/lib/stranded-intakes.mjs']) assert.ok(profiles.includes(file), file);
   assert.match(read('tests/skills/suite-map.yaml'), /tests\/skills\/lib\/intake-stranded\.test\.mjs/);
