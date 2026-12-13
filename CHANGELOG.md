@@ -30,6 +30,15 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: the dashboard shows intakes that wait on you
+
+The **Waits on you** section of `/aai-live` now lists intake pull requests waiting to merge (open
+`codex/intake/*` PRs), stranded intakes (as `intake-stranded.mjs --prs` reports them) and intakes whose scope
+still reads `Confirmed by: pending`, each linked to its PR or document. Display only. The PRs are read with
+`gh pr list` in the background at most once per live-status interval; without `gh` or on a failure the section
+says why. CI: the `skills-selected-sharded` job timeout is 33 minutes (was 32). See
+`docs/product/live-agent-dashboard-served-locally.md`.
+
 ## [unreleased] — feat: intake PR merges itself after its checks when auto-merge is off
 
 Most projects that use AAI do not have GitHub's "Allow auto-merge" setting on.

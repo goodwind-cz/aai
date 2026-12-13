@@ -244,6 +244,8 @@ pairs:
     status: done
   - capability: intake-merge-fallback
     status: done
+  - capability: live-intake-panel
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

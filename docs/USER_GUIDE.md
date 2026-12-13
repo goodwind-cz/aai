@@ -1539,6 +1539,11 @@ wrangler login
 
 **Shows:**
 - Waits on you: the pending `human_input` question and how long STATE has carried it
+- Waits on you, intakes (links only, no buttons): **Intake pull requests waiting to merge** (open
+  `codex/intake/*` PRs), **Stranded intakes** (not on main, as `intake-stranded.mjs --prs` reports them) and
+  **Intakes waiting for scope confirmation** (`Confirmed by: pending`). The PRs come from `gh pr list`, read
+  in the background at most once per `--live-status-interval` (off with `--no-live-status`); without `gh` or
+  on a failure the section shows `Intake pull requests not shown: <reason>`
 - Agents: ride, role, last heartbeat message, age (stale after 120 s, never hidden)
 - Sessions and spend from the existing live-status data
 

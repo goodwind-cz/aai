@@ -10,8 +10,9 @@ delivered_by:
   - live-update-catalog
   - live-index-status
   - live-submit-intake
+  - live-intake-panel
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-06
+updated: 2026-12-13
 ---
 
 # Local project control dashboard
@@ -179,6 +180,35 @@ stored options shows only the text answer. A question from an older agent that
 ends in `AAI_OPTIONS [json]` is still read for one release, shown without the
 marker.
 
+## Intakes that wait on you
+
+The **Waits on you** section lists intakes that wait on the owner, under the
+parked-decision card. Each item links to its pull request, or to its document
+as plain text served by the panel. The section holds links and text only: it
+never merges, confirms or submits anything.
+
+- **Intake pull requests waiting to merge**: open pull requests on a
+  `codex/intake/` branch, the branch `/aai-intake` submits on. One appears
+  when auto-merge was not enabled and the PR waits for a human merge.
+- **Stranded intakes (not on main)**: what `intake-stranded.mjs --prs`
+  reports: intakes added on a fetched remote branch, in an open or
+  closed-unmerged pull request, or only in a pending marker. An intake shown
+  as waiting to merge is not repeated here.
+- **Intakes waiting for scope confirmation**: intake documents in the served
+  checkout whose `## Confirmed Scope` still reads `Confirmed by: pending`.
+
+The pull requests are read with `gh pr list` (the open list and the
+closed-unmerged list) in the background, at most once per live-status
+interval (`--live-status-interval`, 30 s by default), and only while a page
+polls. `--no-live-status` turns the read off. Without `gh`, or when it fails
+authentication, the network or its 20 s timeout, no pull-request item is
+shown and the section says so: `Intake pull requests not shown: <reason>`.
+Branches, markers and drafts are still listed. An intake draft the panel will
+not read (over 1 MiB, a link, or unreadable) is named in a note,
+`Intake document not scanned for scope confirmation: <path> (<reason>)`, so a
+skipped document never looks like an empty queue. Remote branches are as of the
+last `git fetch`; the panel never fetches.
+
 ## Pull requests
 
 For a linked GitHub pull request, load its live status from the task. The
@@ -196,7 +226,9 @@ records the denied commands, the dedicated worktree a ship moved to, the
 serving port and a per-claim run id. Progress rows sit beside the run rows in
 the same gitignored ledger. A parked decision's options live in STATE as
 `human_input.options`, one item per option with `label` and `recommended`; the
-dashboard reads them and never writes STATE.
+dashboard reads them and never writes STATE. The intake items are read from
+git, the pending markers under `<git common dir>/aai/intake-pending/`, the
+intake documents of the served checkout and `gh pr list`; nothing is stored.
 
 ## Interfaces and contracts
 
@@ -206,6 +238,10 @@ exactly `worktree`, `ref` and `reason` (`cancel` or `handover`).
 oldest first. Claude ship and edit turns get the allowlist above. Other agent
 turns keep their normal workspace permissions. A blocked permission or required decision
 remains visible as a task outcome. Merge requires a distinct owner action.
+`/data.json` carries `intakes`: `pull_requests` (`status` `ok`, `pending`,
+`unavailable` or `off`, with `reason`), `waiting_prs`, `stranded`,
+`scope_pending` and `notes`. `GET /intake-doc/<key>` returns a document listed
+there as `text/plain`, 404 for any other key and 403 for a non-loopback Host.
 
 ## Limits and non-goals
 
@@ -221,3 +257,4 @@ views, deployment, and authenticated remote access.
 - Ship permissions, worktree and cancel: `docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md`
 - Decision options: `docs/specs/SPEC-0361-spec-decision-menu-options-parser.md`
 - Intake rules: `docs/product/intake-project-rules.md`
+- Intakes that wait on you: `docs/specs/SPEC-0380-spec-live-intake-panel.md`
