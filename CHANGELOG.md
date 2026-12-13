@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: the dashboard's intake submit waits as long as the intake merge may, and says why a PR did not merge
+## [v2026.12.13] — fix: the dashboard's intake submit waits as long as the intake merge may, and says why a PR did not merge
 
 **Submit to project** on the aai-live dashboard now lets a submission run for the project's
 `intake.merge_wait_minutes` (30 by default) plus 10 minutes, instead of stopping it after 10 minutes
@@ -40,7 +40,7 @@ submission, the intake's pending reason. "Nothing waits on you." no longer shows
 that do wait. `.aai/AGENTS.md` and `docs/product/consumer-config.md` describe the intake merge setting
 as it is. See `docs/product/live-agent-dashboard-served-locally.md`.
 
-## [unreleased] — fix: an intake PR that carries a regenerated user guide merges by itself again
+## [v2026.12.13] — fix: an intake PR that carries a regenerated user guide merges by itself again
 
 The intake PR body now carries the same `no-notes:` line as the intake commit.
 The CI release-notes gate reads the PR body, so an intake PR that also carried
@@ -48,7 +48,7 @@ a regenerated `docs/USER_GUIDE.md` failed the gate, and the intake helper's
 self-merge stopped with exit 4. The user guide on main is regenerated too: it
 had fallen behind its generator, so every intake dragged a guide change along.
 
-## [unreleased] — fix: the release dry-run works when a pull request's base is behind main
+## [v2026.12.13] — fix: the release dry-run works when a pull request's base is behind main
 
 The release dry-run copies the checkout into a disposable clone and names
 main's commit there. In CI main exists only as `origin/main`, which the clone
@@ -56,7 +56,7 @@ did not copy, so when main had moved since the pull request was opened the
 job failed with "nonexistent object". The clone now fetches that commit from
 the checkout first. It still never pushes and never reaches the network.
 
-## [unreleased] — feat: the dashboard shows intakes that wait on you
+## [v2026.12.13] — feat: the dashboard shows intakes that wait on you
 
 The **Waits on you** section of `/aai-live` now lists intake pull requests waiting to merge (open
 `codex/intake/*` PRs), stranded intakes (as `intake-stranded.mjs --prs` reports them) and intakes whose scope
@@ -65,7 +65,7 @@ still reads `Confirmed by: pending`, each linked to its PR or document. Display 
 says why. CI: the `skills-selected-sharded` job timeout is 33 minutes (was 32). See
 `docs/product/live-agent-dashboard-served-locally.md`.
 
-## [unreleased] — fix: Codex Stop continuation works when the project path has a symlink
+## [v2026.12.13] — fix: Codex Stop continuation works when the project path has a symlink
 
 `ride-status stop` now compares the Codex event `cwd` with the hook's root as
 real paths. Before, a project reached through a symlink (macOS `/var` and
@@ -73,7 +73,7 @@ real paths. Before, a project reached through a symlink (macOS `/var` and
 authorized ship ride stopped silently. A different or missing directory still
 yields. This was also why TEST-5108 failed on macOS while CI passed.
 
-## [unreleased] — feat: intake PR merges itself after its checks when auto-merge is off
+## [v2026.12.13] — feat: intake PR merges itself after its checks when auto-merge is off
 
 Most projects that use AAI do not have GitHub's "Allow auto-merge" setting on.
 There every `/aai-intake` stopped with exit 4 and its documentation PR waited for
@@ -98,7 +98,7 @@ a human. Now no repository setting is needed.
   `merge_wait_minutes` (default 30). An invalid value refuses the submission.
 - `/aai-intake` can take longer while it waits for the checks.
 
-## [unreleased] — feat: every intake ends with a scope you confirm, and delivery is held to it
+## [v2026.12.13] — feat: every intake ends with a scope you confirm, and delivery is held to it
 
 Every intake now ends by showing what it will do, what it won't do and what will behave differently, and
 waits for you to confirm that scope before the intake is final or any ride starts. The scope is copied into the
@@ -107,7 +107,7 @@ announced; in both, tests, evidence and generated files count toward the item th
 that needs an extra stops and asks you. Older intakes and specs are unchanged. CI: the
 `skills-selected-sharded` job timeout is 32 minutes (was 31). See `docs/product/intake-confirmed-scope.md`.
 
-## [unreleased] — feat: every intake lands on main at once
+## [v2026.12.13] — feat: every intake lands on main at once
 
 Intakes written on a side branch or in a worktree used to stay on that branch.
 They never reached `main` or `docs/INDEX.md`, so nobody found them. `/aai-intake`
@@ -145,7 +145,7 @@ Migration: enable "Allow auto-merge" in the GitHub repository settings, or
 intake PRs stop at exit 4 and wait for a human merge. Offline and host-less
 projects use `/aai-intake --local`.
 
-## [unreleased] — feat: project hard rules rendered into every agent shim and kept across syncs
+## [v2026.12.13] — feat: project hard rules rendered into every agent shim and kept across syncs
 
 After a context compaction some harnesses re-inject only the root shim
 (`AGENTS.md` and friends), so the canonical guide and `LEARNED.md` drop out of
