@@ -39,6 +39,31 @@ still reads `Confirmed by: pending`, each linked to its PR or document. Display 
 says why. CI: the `skills-selected-sharded` job timeout is 33 minutes (was 32). See
 `docs/product/live-agent-dashboard-served-locally.md`.
 
+## [unreleased] — feat: intake PR merges itself after its checks when auto-merge is off
+
+Most projects that use AAI do not have GitHub's "Allow auto-merge" setting on.
+There every `/aai-intake` stopped with exit 4 and its documentation PR waited for
+a human. Now no repository setting is needed.
+
+- When GitHub refuses auto-merge, `intake-doc-submit.mjs` waits for the PR's
+  checks itself. When they all pass, it merges the PR with
+  `gh pr merge --squash --match-head-commit <submitted commit>`. It never uses
+  `--admin`, and it merges only a PR that GitHub reports as mergeable (never a
+  `BLOCKED` one), so branch protection still decides. Only the intake-only PR
+  that passed the existing file-list check is merged this way.
+- `INTAKE MERGED` means GitHub reports the PR as merged. On a repository with a
+  merge queue, a PR that is only queued and still open at the wait cap ends with
+  exit 4, and its pending marker is kept.
+- A failed check, a required review, a refused merge, a PR that stays blocked
+  or cannot merge, or checks that do not finish in time still end with exit 4,
+  the reason and the pending marker. The marker is written before the wait, so
+  a run stopped while waiting still shows the intake as pending.
+- New `intake:` section in `docs/ai/project-config.yaml`: `merge: auto` (the
+  default: auto-merge, else wait and merge), `merge: wait` (open the PR only and
+  leave it to a human) or `merge: local` (same as `/aai-intake --local`), and
+  `merge_wait_minutes` (default 30). An invalid value refuses the submission.
+- `/aai-intake` can take longer while it waits for the checks.
+
 ## [unreleased] — feat: every intake ends with a scope you confirm, and delivery is held to it
 
 Every intake now ends by showing what it will do, what it won't do and what will behave differently, and

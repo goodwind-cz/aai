@@ -49,7 +49,7 @@ _None._
 | hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
 | implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
 | intake-confirmed-scope | intake-confirmed-scope | 1 | docs/product/intake-confirmed-scope.md |
-| intake-documentation-pr | intake-documentation-pr | 2 | docs/product/intake-documentation-pr.md |
+| intake-documentation-pr | intake-documentation-pr | 3 | docs/product/intake-documentation-pr.md |
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
@@ -88,7 +88,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (832)
+## Done (834)
 
 | ID | Type | Path |
 |---|---|---|
@@ -388,6 +388,7 @@ _None._
 | CHANGE-0300 | issues | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
 | CHANGE-0301 | issues | docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md |
 | CHANGE-0302 | issues | docs/issues/CHANGE-0302-intake-lands-on-main.md |
+| CHANGE-0303 | issues | docs/issues/CHANGE-0303-intake-merge-fallback.md |
 | CHANGE-0304 | issues | docs/issues/CHANGE-0304-intake-confirmed-scope.md |
 | CHANGE-0305 | issues | docs/issues/CHANGE-0305-live-intake-panel.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
@@ -920,6 +921,7 @@ _None._
 | SPEC-0376 | specs | docs/specs/SPEC-0376-spec-ride-cleanup-running-container-guard.md |
 | SPEC-0377 | specs | docs/specs/SPEC-0377-spec-intake-lands-on-main.md |
 | SPEC-0378 | specs | docs/specs/SPEC-0378-spec-intake-confirmed-scope.md |
+| SPEC-0379 | specs | docs/specs/SPEC-0379-spec-intake-merge-fallback.md |
 | SPEC-0380 | specs | docs/specs/SPEC-0380-spec-live-intake-panel.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |

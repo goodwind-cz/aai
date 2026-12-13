@@ -11,6 +11,7 @@ import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId } from './l
 import { extractHost, githubApiHost } from './pr-platform.mjs';
 import { git, documentIdentity, intakePath, COMPANIONS, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
 import { resolveAttribution } from './lib/attribution.mjs';
+import { loadProjectConfig, intakeSettings } from './lib/project-config.mjs';
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const fields = 'number,state,headRefOid,headRefName,baseRefName,url,headRepository,body,isCrossRepository';
 function json(result, label) {
@@ -127,13 +128,13 @@ function pendingFile(root, id) {
   const common = path.resolve(root, git(root, ['rev-parse', '--git-common-dir']).trim());
   return path.join(common, 'aai', 'intake-pending', `${id}.json`);
 }
-function markPending(root, id, draftPath, reason) {
+function markPending(root, id, draftPath, reason, quiet = false) {
   try {
     const file = pendingFile(root, id);
     const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     // A runtime sidecar: written whole or not at all (runtime-file.mjs), so a killed run cannot tear it.
     atomicWrite(file, JSON.stringify({ v: 1, id, path: draftPath, reason: String(reason), at }) + '\n');
-    console.log(`INTAKE PENDING ${file}`);
+    if (!quiet) console.log(`INTAKE PENDING ${file}`);
   } catch (error) {
     console.error(`NOTE pending marker not written: ${error.message}`);
   }
@@ -142,8 +143,13 @@ function clearPending(root, id) {
   try { fs.rmSync(pendingFile(root, id), { force: true }); }
   catch (error) { console.error(`NOTE pending marker not removed: ${error.message}`); }
 }
+function lastLine(result) {
+  return String(result.stderr || result.error?.message || '').trim().split(/\r?\n/).filter(Boolean).pop() || `exit ${result.status ?? 'unavailable'}`;
+}
 // spec-intake-lands-on-main D1/D2: request host auto-merge only for a PR whose host-side file list is
 // the numbered intake plus generated companion pages. Never throws; a refusal is a reason (exit 4).
+// spec-intake-merge-fallback D2: only a host refusal of the request itself sets `fallback`, so the
+// helper's own merge (waitAndMerge) is reachable only through this one file-list guard.
 function autoMerge({ release, platform, target, pr, head, numbered }) {
   if (platform !== 'github' || typeof release.prAutoMerge !== 'function') {
     return { enabled: false, reason: `auto-merge is not available for ${platform} in this helper` };
@@ -159,11 +165,82 @@ function autoMerge({ release, platform, target, pr, head, numbered }) {
   const outside = extra.length > 0 ? extra : paths.includes(numbered) ? [] : ['the intake is missing'];
   if (outside.length) return { enabled: false, reason: 'PR diff holds paths besides the intake and its generated pages: ' + outside.join(', ') };
   const result = release.prAutoMerge({ repo: target, n: pr.number, head });
-  if (result.error || result.status !== 0) {
-    const said = String(result.stderr || result.error?.message || '').trim().split(/\r?\n/).filter(Boolean).pop();
-    return { enabled: false, reason: `host refused auto-merge: ${said || `exit ${result.status ?? 'unavailable'}`}` };
-  }
+  if (result.error || result.status !== 0) return { enabled: false, fallback: true, reason: `host refused auto-merge: ${lastLine(result)}` };
   return { enabled: true };
+}
+// spec-intake-merge-fallback D1: a check run passes when COMPLETED with SUCCESS, NEUTRAL or SKIPPED and is
+// pending until COMPLETED; a status context passes on SUCCESS and is pending on PENDING or EXPECTED.
+function checkBuckets(rollup) {
+  const out = { passed: 0, pending: [], failed: [] };
+  for (const check of Array.isArray(rollup) ? rollup : []) {
+    const name = check?.name || check?.context || 'unnamed check';
+    const status = check?.__typename === 'StatusContext'
+      ? ({ SUCCESS: 'pass', PENDING: 'pending', EXPECTED: 'pending' })[check.state] || 'fail'
+      : check?.status !== 'COMPLETED' ? 'pending' : ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(check.conclusion) ? 'pass' : 'fail';
+    if (status === 'pass') out.passed++;
+    else out[status === 'pending' ? 'pending' : 'failed'].push(name);
+  }
+  return out;
+}
+const REVIEW_BLOCKS = ['REVIEW_REQUIRED', 'CHANGES_REQUESTED'];
+// GitHub's mergeStateStatus: merge only in a state the host itself calls mergeable, so a token that could
+// bypass protection (an admin) is never used against BLOCKED; BLOCKED and UNKNOWN keep waiting.
+const MERGEABLE = ['CLEAN', 'HAS_HOOKS', 'UNSTABLE'];
+const UNMERGEABLE = ['BEHIND', 'DIRTY', 'DRAFT'];
+// spec-intake-merge-fallback D1: wait for the PR's checks, then merge the submitted head once. Never
+// --admin and never --auto, so branch protection still decides. Never throws; a stop is a reason (exit 4).
+function waitAndMerge({ release, target, pr, head, minutes }) {
+  const capMs = minutes * 60000, interval = Math.min(15000, Math.max(50, capMs / 20)), settle = Math.min(60000, capMs / 2);
+  const started = Date.now();
+  console.log(`INTAKE WAIT for the checks of PR #${pr.number} (at most ${minutes} min), then merge`);
+  for (;;) {
+    let view;
+    try { view = json(release.prView({ n: pr.number, repo: target, json: 'state,headRefOid,reviewDecision,mergeStateStatus,statusCheckRollup' }), 'PR checks'); }
+    catch (error) { return { merged: false, reason: error.message }; }
+    if (view?.state === 'MERGED') return { merged: true, already: true };
+    if (view?.state !== 'OPEN') return { merged: false, reason: `the PR is ${String(view?.state).toLowerCase()}` };
+    if (view.headRefOid !== head) return { merged: false, reason: 'the PR head is no longer the submitted commit' };
+    if (REVIEW_BLOCKS.includes(view.reviewDecision)) return { merged: false, reason: 'branch protection requires a review (' + view.reviewDecision + ')' };
+    const checks = checkBuckets(view.statusCheckRollup);
+    if (checks.failed.length) return { merged: false, reason: 'checks failed: ' + checks.failed.join(', ') };
+    const waited = Date.now() - started;
+    // No check registered yet counts as pending for the settle window; after it branch protection decides.
+    const done = !checks.pending.length && (checks.passed || waited >= settle);
+    if (done && UNMERGEABLE.includes(view.mergeStateStatus)) return { merged: false, reason: 'the PR cannot merge (' + view.mergeStateStatus + ')' };
+    if (done && MERGEABLE.includes(view.mergeStateStatus)) break;
+    if (done && waited >= capMs) return { merged: false, reason: 'branch protection still blocks the merge after ' + minutes + ' min (' + view.mergeStateStatus + ')' };
+    if (waited >= capMs) return { merged: false, reason: 'checks did not finish within ' + minutes + ' min' };
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, interval);
+  }
+  const result = release.prMerge({ repo: target, n: pr.number, head });
+  if (result.error || result.status !== 0) return { merged: false, reason: `host refused the merge: ${lastLine(result)}` };
+  // An accepted command is not a merged PR: a merge queue only enqueues it. Success is the host's MERGED.
+  for (;;) {
+    let state;
+    try { state = json(release.prView({ n: pr.number, repo: target, json: 'state' }), 'PR state')?.state; }
+    catch (error) { return { merged: false, reason: 'the merge was accepted but ' + error.message }; }
+    if (state === 'MERGED') return { merged: true };
+    if (state !== 'OPEN') return { merged: false, reason: `the merge was accepted but the PR is ${String(state).toLowerCase()}` };
+    if (Date.now() - started >= capMs) return { merged: false, reason: 'the merge was accepted but the PR did not merge within ' + minutes + ' min (merge queue?)' };
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, interval);
+  }
+}
+// The one outcome after a confirmed PR: merged (exit 0) or pending with a marker reason (exit 4).
+function deliver({ release, platform, target, pr, head, numbered, settings, beforeWait }) {
+  if (settings.merge === 'wait') {
+    const reason = 'intake.merge is wait; the PR waits for a human merge';
+    console.log(`INTAKE AUTO-MERGE unavailable: ${reason}`);
+    return { merged: false, marker: reason };
+  }
+  const merge = autoMerge({ release, platform, target, pr, head, numbered });
+  if (merge.enabled) return { merged: true, line: `INTAKE AUTO-MERGE enabled (squash, head ${head})` };
+  console.log(`INTAKE AUTO-MERGE unavailable: ${merge.reason}`);
+  if (!merge.fallback) return { merged: false, marker: 'auto-merge unavailable: ' + merge.reason };
+  beforeWait('waiting for the checks, then merge (a run stopped here did not merge)');
+  const done = waitAndMerge({ release, target, pr, head, minutes: settings.waitMinutes });
+  if (done.merged) return { merged: true, line: done.already ? 'INTAKE MERGED (merged on the host while waiting)' : `INTAKE MERGED (squash, head ${head})` };
+  console.log(`INTAKE MERGE unavailable: ${done.reason}`);
+  return { merged: false, marker: 'merge unavailable: ' + done.reason };
 }
 const cwd = process.cwd();
 let rel = null, pendingId = null;
@@ -171,8 +248,8 @@ function main() {
   const args = process.argv.slice(2);
   const recover = args[0] === '--recover';
   if (recover) args.shift();
-  const local = !recover && args[0] === '--local';
-  if (local) args.shift();
+  const localFlag = !recover && args[0] === '--local';
+  if (localFlag) args.shift();
   if (args.length !== 2 || args[0] !== '--path') throw new Error('usage: intake-doc-submit.mjs [--recover | --local] --path <accepted-draft>');
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) {
     if (process.env[key]) throw new Error(`unset ${key} before submitting from the repository root`);
@@ -183,6 +260,10 @@ function main() {
   for (const n of attr.notes) console.error(`NOTE ${n}`);
   const identity = intakePath(rel, true);
   if (!recover) pendingId = identity.id;
+  // spec-intake-merge-fallback D3: an invalid intake setting is a refusal, never a silent default.
+  const settings = recover ? null : intakeSettings(loadProjectConfig(cwd));
+  if (settings?.error) throw new Error(settings.error);
+  const local = localFlag || settings?.merge === 'local';
   const branch = `codex/intake/${identity.id}`;
   let content;
   if (!recover) {
@@ -196,7 +277,7 @@ function main() {
   // spec-intake-lands-on-main D5: the one opt-out stays offline and leaves the intake visibly pending.
   if (local) {
     console.log(`INTAKE LOCAL ${rel}`);
-    markPending(cwd, identity.id, rel, 'local only (--local)');
+    markPending(cwd, identity.id, rel, localFlag ? 'local only (--local)' : 'local only (intake.merge: local)');
     return;
   }
   const platform = resolvePlatform( {
@@ -355,14 +436,15 @@ function main() {
   }
   console.log(`INTAKE PR ${pr.url}`);
   const target = platform.platform === 'github' ? `${githubApiHost(nominalUrl)}/${repo}` : repo;
-  const merge = autoMerge({ release, platform: platform.platform, target, pr, head, numbered });
-  if (merge.enabled) {
+  // A run killed during the wait still leaves the intake visibly pending (review NB-1).
+  const beforeWait = reason => markPending(cwd, identity.id, rel, reason, true);
+  const outcome = deliver({ release, platform: platform.platform, target, pr, head, numbered, settings, beforeWait });
+  if (outcome.merged) {
     clearPending(cwd, identity.id);
-    console.log(`INTAKE AUTO-MERGE enabled (squash, head ${head})`);
+    console.log(outcome.line);
     return;
   }
-  console.log(`INTAKE AUTO-MERGE unavailable: ${merge.reason}`);
-  markPending(cwd, identity.id, rel, `auto-merge unavailable: ${merge.reason}`);
+  markPending(cwd, identity.id, rel, outcome.marker);
   process.exitCode = 4;
 }
 try {

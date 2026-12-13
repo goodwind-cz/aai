@@ -9,7 +9,8 @@
 // (spec-autonomy-setting-auto-picks-recommended D1), the top-level scalar
 // `stale_work_item_days:` (spec-stale-state-work-items-warning D3; judged by
 // lib/stale-work-items.mjs, never an error of the file) and the top-level
-// scalar `project_name:` (spec-overview-project-identity-from-folder D1).
+// scalar `project_name:` (spec-overview-project-identity-from-folder D1) and the
+// `intake:` section (spec-intake-merge-fallback D3).
 // Line-based parse, no YAML library, ALL OR NOTHING: any error means no
 // override and no price from the file.
 //
@@ -164,7 +165,29 @@ export function parseProjectNameValue(raw) {
   return problem ? bad(problem) : { state: 'ok', value: v, error: null };
 }
 
-// parseProjectConfig(text) -> { ok, overrides, prices, attribution, projectName, notes, errors }
+// The `intake:` section (spec-intake-merge-fallback D3): how an intake-only
+// documentation PR reaches main. Like `attribution:`, it is returned even when
+// an unrelated line of the file is malformed; its own errors also mark the file.
+export const INTAKE_HEADER = 'intake:';
+export const INTAKE_MERGE_VALUES = Object.freeze(['auto', 'wait', 'local']);
+export const INTAKE_MERGE_DEFAULT = 'auto';
+export const INTAKE_WAIT_MINUTES_DEFAULT = 30;
+export const INTAKE_WAIT_MINUTES_MAX = 1440;
+const INTAKE_ROW_RE = /^ {2}([A-Za-z_]+):(.*)$/;
+
+// parseIntakeValue(key, raw) -> { value, error }; value null on an error.
+function parseIntakeValue(key, raw) {
+  const v = unquote(String(raw ?? '').replace(/\s+#.*$/, '').trim());
+  if (key === 'merge') {
+    if (!INTAKE_MERGE_VALUES.includes(v)) return { value: null, error: 'invalid intake.merge "' + v + '" (auto, wait or local)' };
+    return { value: v, error: null };
+  }
+  const n = /^[0-9]+([.][0-9]+)?$/.test(v) ? Number(v) : NaN;
+  if (!(n > 0 && n <= INTAKE_WAIT_MINUTES_MAX)) return { value: null, error: 'invalid intake.merge_wait_minutes "' + v + '" (a number of minutes greater than 0, at most ' + INTAKE_WAIT_MINUTES_MAX + ')' };
+  return { value: n, error: null };
+}
+
+// parseProjectConfig(text) -> { ok, overrides, prices, attribution, projectName, intake, notes, errors }
 export function parseProjectConfig(text) {
   const overrides = Object.create(null);
   const prices = Object.create(null);
@@ -181,6 +204,9 @@ export function parseProjectConfig(text) {
   let projectNameSeen = false;
   let staleWorkItemDays = ABSENT_STALE_DAYS;
   const settings = Object.create(null); // key -> { value, raw } (value null = invalid)
+  const intake = { merge: null, merge_wait_minutes: null, errors: [] };
+  let intakeSeen = false;
+  const intakeError = (text) => { intake.errors.push(text); errors.push(text); };
   const closeEntry = () => {
     if (entry && !entry.dead) {
       const missing = PRICE_REQUIRED.find((f) => entry.seen[f] === undefined);
@@ -246,6 +272,17 @@ export function parseProjectConfig(text) {
         continue;
       }
       const header = raw.replace(/\s+$/, '');
+      if (header === INTAKE_HEADER) {
+        if (intakeSeen) intakeError(`line ${n}: repeated section "${INTAKE_HEADER}"`);
+        intakeSeen = true;
+        section = { kind: 'intake', roles: Object.create(null) };
+        continue;
+      }
+      if (/^intake\s*[.:]/.test(header)) {
+        intakeError(`line ${n}: intake settings must be a section ("intake:" with indented "merge:" and "merge_wait_minutes:" rows)`);
+        section = { kind: 'unknown', roles: Object.create(null) };
+        continue;
+      }
       if (header === PRICING_HEADER) {
         if (seenHeaders.has(header)) {
           errors.push(`line ${n}: repeated section "${header}"`);
@@ -299,6 +336,17 @@ export function parseProjectConfig(text) {
     if (section.kind === 'attribution') {
       errors.push(`line ${n}: row under the scalar key "attribution"`);
       attribution = { state: 'invalid', template: null, error: 'row under the scalar key' };
+      continue;
+    }
+    if (section.kind === 'intake') {
+      const im = raw.match(INTAKE_ROW_RE);
+      if (!im) { intakeError(`line ${n}: malformed intake row "${trimmed}"`); continue; }
+      const key = im[1];
+      if (key !== 'merge' && key !== 'merge_wait_minutes') { intakeError(`line ${n}: unknown intake key "${key}" (merge or merge_wait_minutes)`); continue; }
+      if (intake[key] !== null) { intakeError(`line ${n}: repeated intake key "${key}"`); continue; }
+      const parsed = parseIntakeValue(key, im[2]);
+      if (parsed.error) { intakeError(`line ${n}: ${parsed.error}`); intake[key] = { value: null }; continue; }
+      intake[key] = { value: parsed.value };
       continue;
     }
     if (section.kind === 'project_name') {
@@ -361,8 +409,8 @@ export function parseProjectConfig(text) {
   closeEntry();
   // `attribution` is returned whether or not the rest of the file parses: an
   // unrelated error never turns a valid `none` back into the default (D2).
-  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, projectName: null, settings, staleWorkItemDays, notes, errors };
-  return { ok: true, overrides, prices, attribution, projectName, settings, staleWorkItemDays, notes, errors };
+  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, projectName: null, settings, staleWorkItemDays, intake, notes, errors };
+  return { ok: true, overrides, prices, attribution, projectName, settings, staleWorkItemDays, intake, notes, errors };
 }
 
 // loadProjectConfig(root) -> { status: absent | ok | malformed, file, overrides, prices, attribution, projectName, settings, staleWorkItemDays, notes, errors }
@@ -374,13 +422,26 @@ export function loadProjectConfig(root) {
     // an unreadable file) is a config the consumer meant to have and cannot
     // be read: malformed, so dispatch NOTEs it and CAT-22 WARNs, never silence.
     if (error && error.code === 'ENOENT') {
-      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, projectName: null, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, notes: [], errors: [] };
+      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, projectName: null, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, intake: null, notes: [], errors: [] };
     }
     const unreadable = `unreadable (${(error && error.code) || 'read error'})`;
-    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, projectName: null, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, notes: [], errors: [unreadable] };
+    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, projectName: null, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, intake: { merge: null, merge_wait_minutes: null, errors: [unreadable] }, notes: [], errors: [unreadable] };
   }
   const r = parseProjectConfig(text);
-  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, projectName: r.projectName, settings: r.settings, staleWorkItemDays: r.staleWorkItemDays, notes: r.notes, errors: r.errors };
+  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, projectName: r.projectName, settings: r.settings, staleWorkItemDays: r.staleWorkItemDays, intake: r.intake, notes: r.notes, errors: r.errors };
+}
+
+// intakeSettings(cfg) -> { merge, waitMinutes, error } (spec-intake-merge-fallback D3).
+// Absent file, section or key = the default; any intake error (or an unreadable
+// file) is returned as `error`, never replaced by a default.
+export function intakeSettings(cfg) {
+  const intake = cfg && cfg.intake;
+  if (intake && intake.errors.length) return { merge: null, waitMinutes: null, error: `${PROJECT_CONFIG_REL}: ${intake.errors[0]}` };
+  return {
+    merge: intake && intake.merge ? intake.merge.value : INTAKE_MERGE_DEFAULT,
+    waitMinutes: intake && intake.merge_wait_minutes ? intake.merge_wait_minutes.value : INTAKE_WAIT_MINUTES_DEFAULT,
+    error: null,
+  };
 }
 
 // autonomySettings(cfg) -> { autonomy, round_budget, notes }. The parsed values

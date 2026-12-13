@@ -3007,7 +3007,7 @@ The local board groups drafts, active work, decisions, pull requests and complet
 
 ### Every intake lands on main at once
 
-Every requirement, issue, or change request reaches `main` and `docs/INDEX.md` as soon as it is written. `/aai-intake` submits it as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. On GitHub it then turns on auto-merge, so the PR merges by itself once the required checks of `main` pass. The intake stays in draft status. Planning and implementation happen afterwards, in their own branch or worktree.
+Every requirement, issue, or change request reaches `main` and `docs/INDEX.md` as soon as it is written. `/aai-intake` submits it as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. On GitHub it then turns on auto-merge, so the PR merges by itself once the required checks of `main` pass. Where the repository does not allow auto-merge, AAI waits for the PR's checks itself and merges the PR when they pass, so no repository setting is needed. The intake stays in draft status. Planning and implementation happen afterwards, in their own branch or worktree.
 
 [Product doc](product/intake-documentation-pr.md) · [Spec](specs/SPEC-0344-spec-intake-documentation-pr.md)
 
