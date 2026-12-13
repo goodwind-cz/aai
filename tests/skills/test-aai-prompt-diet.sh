@@ -1164,7 +1164,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 85835 -> 86848: stale-state-work-items-warning (+1013 B: SKILL_CHECK_STATE +737 INV-15 and report row, SKILL_PR +276 STALE WORK ITEMS precondition; measured against ca113e6e; credited 1:1).
   # Then 86848 -> 87253: ride-cleanup-labelled-resources (+405 B SKILL_WORKTREE Cleanup Worktree sub-step 3b, block-bounded ref read after review NB-3; measured against 93d428f4 with /usr/bin/wc -c; credited 1:1).
   # Then 87253 -> 88230: intake-lands-on-main (+977 B: SKILL_INTAKE +972 default submission with auto-merge and --local, INTAKE_COMMON +5; measured against 015e130a with /usr/bin/wc -c; credited 1:1; the AGENTS.md +232 B exception is outside the TEST-010 accounting and uncredited, keeping headroom 0).
-  local want_growth=88230
+  # Then 88230 -> 88391: intake-merge-fallback (+161 B: SKILL_INTAKE STEP 2.65 wait-and-merge fallback and the intake.merge setting; measured against f5242b5d with /usr/bin/wc -c; credited 1:1).
+  local want_growth=88391
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

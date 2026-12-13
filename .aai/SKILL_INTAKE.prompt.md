@@ -72,9 +72,11 @@ absolute path with `--path <saved-draft>` from the project root (`--submit` is
 an accepted alias). It fetches main, numbers only this draft in isolation, opens
 an intake-only documentation PR and enables host auto-merge
 (`gh pr merge --auto --squash`, pinned to the submitted head), so main's branch
-protection merges it once checks pass. It refuses auto-merge when the PR holds
-any path besides the intake and generated index/overview pages. Relay its lines:
-exit 0 = PR URL, auto-merge enabled; exit 4 = PR open, auto-merge NOT enabled
+protection merges it once checks pass; if the host refuses, it waits for the checks
+and merges that head itself. It merges nothing when the PR holds
+any path besides the intake and generated index/overview pages. `intake.merge`
+in docs/ai/project-config.yaml: auto (default), wait (a human merges), local. Relay its lines:
+exit 0 = PR URL, merged or auto-merge enabled; exit 4 = PR open, not merged
 (say so with its reason; the PR waits for a human merge); exit 3 = no PR (no
 remote, gh, auth or network; say so, then run STEP 2.6). Exits 3 and 4 leave a
 pending marker that `intake-stranded.mjs` and the docs-audit report surface.
