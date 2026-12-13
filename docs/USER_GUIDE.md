@@ -2939,6 +2939,12 @@ Every intake now ends by showing you, in plain language and in your language, th
 
 [Product doc](product/intake-confirmed-scope.md) · [Spec](specs/SPEC-0378-spec-intake-confirmed-scope.md)
 
+### Local project control dashboard
+
+The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
+
+[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+
 ### The agent drafts a friction issue's description; the owner approves it
 
 A friction issue filed upstream carries one certified line describing the problem. Before this change the owner had to type that line by hand, within the redactor's ASCII-only character set. Now the agent drafts it from the cluster's own fields and hands it to the engine, which certifies it with the same fail-closed redactor, stores it next to the pending draft and shows it verbatim with the exact command that files it. The owner approves by running that command, edits the stored line first, or deletes it to reject it. Nothing is published without the owner's `--confirm`, and the redactor and its allow-list are unchanged.
@@ -2998,12 +3004,6 @@ The release command prepares a release PR, merges its bound head after the host�
 Deferred work used to disappear. When a review found something real but the ride did not fix it, the deferral was written as free prose inside a decision entry — 14 such clauses had accumulated against exactly one typed entry, and nothing in the toolchain could list any of them. One lesson recorded that way was repeated verbatim as a defect one ride later.
 
 [Product doc](product/aai-decisions.md) · [Spec](specs/SPEC-0129-spec-followup-registry.md)
-
-### Local project control dashboard
-
-The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
-
-[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
 ### Every intake lands on main at once
 

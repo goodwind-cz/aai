@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T18:34:48.210Z",
+  "generatedAt": "2026-12-13T20:03:58.476Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -54,6 +54,21 @@
       "review": null
     },
     {
+      "ref": "codex-stop-symlinked-cwd",
+      "title": "Codex Stop hook never continues a ride when the project path has a symlink",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0156-codex-stop-symlinked-cwd.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -71,7 +86,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
+    "drafts": 5,
     "delivered": 456,
     "in_progress": 2,
     "releases": 1,
