@@ -195,6 +195,16 @@ test('TEST-6627 PASS submission commit and PR body carry the AAI attribution', t
   assert.match(pr, /^AAI intake: example$/m);
   assert.equal(pr.trimEnd().split('\n').pop(), 'Powered by AAI (gpt-test, Codex)', JSON.stringify(pr));
 });
+test('PASS intake PR body carries the commit no-notes reason the CI release-notes gate reads', t=> {
+  const f = fixture(t), env = {...host(f), BODY_COPY:path.join(f.root, 'pr-body.md')};
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const pr = fs.readFileSync(env.BODY_COPY, 'utf8');
+  assert.ok(hasNoNotesReason(pr), 'intake PR body lacks a no-notes reason: ' + JSON.stringify(pr));
+  const line = s => s.split('\n').find(l => l.startsWith('no-notes:'));
+  assert.equal(line(pr), line(git(f.bare, 'log', '-1', '--format=%B', 'refs/heads/codex/intake/example')));
+  assert.match(pr, /^AAI intake: example$/m);
+});
 test('TEST-005 PASS CRLF and self-link retry recovers uncertain create exactly once', t=> {
   const f = fixture(t), env = {
     ...host(f), UNCERTAIN_CREATE:'1'

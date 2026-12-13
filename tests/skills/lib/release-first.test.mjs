@@ -135,6 +135,23 @@ test('TEST-002 executes complete Node reader and production rolled/ordinary diff
   const good=dry(dir);
   assert.equal(good.status,0,good.text);
 });
+// CI checks out the PR merge commit; main lives only in refs/remotes/origin/main and, once main moved after the PR
+// opened, is not reachable from HEAD. A --no-local clone brings only HEAD's history, so update-ref named a missing object.
+test('PASS dry-run clone carries a base main that HEAD cannot reach (PR base behind main)',t=> {
+  const dir=fixture(t, {
+    'tests/ok.test.mjs':"import test from 'node:test';test('ok',()=>{});"
+  });
+  const head=git(dir,'rev-parse','HEAD').trim();
+  git(dir,'checkout','-q','-b','moved');
+  put(dir,'moved.txt','main moved on\n'); git(dir,'add','moved.txt'); git(dir,'commit','-qm','main moved');
+  const moved=git(dir,'rev-parse','HEAD').trim();
+  git(dir,'checkout','-q','--detach',head);
+  git(dir,'update-ref','refs/remotes/origin/main',moved);
+  git(dir,'branch','-q','-D','moved','main');
+  const r=dry(dir);
+  assert.doesNotMatch(r.text,/nonexistent object|update_ref failed/,r.text);
+  assert.equal(r.status,0,r.text);
+});
 test('TEST-003 shell nested isolation observes rolled committed snapshot',t=> {
   const dir=fixture(t, {
     'tests/skills/test-aai-planted.sh':`#!/bin/bash\n# ${changelog}\ngrep -q '^## \\[unreleased\\] — Fixture' ${changelog}\n`

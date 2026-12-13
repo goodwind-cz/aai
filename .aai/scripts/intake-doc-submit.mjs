@@ -416,7 +416,9 @@ function main() {
     const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-intake-body-'));
     try {
       const bodyFile = path.join(temporary, 'body.md');
-      fs.writeFileSync(bodyFile, attr.footer(`AAI intake: ${identity.id}\n\nDocumentation intake ${numbered}. Status remains draft.\n`));
+      fs.writeFileSync(bodyFile, attr.footer(`AAI intake: ${identity.id}\n\nDocumentation intake ${numbered}. Status remains draft.\n\n` +
+        // The CI release-notes gate reads the PR body, not the commit message.
+        `no-notes: intake document submission; no shipped behaviour change\n`));
       // Claim permanently BEFORE the POST. A crash, timeout, empty host lookup
       // or concurrent retry cannot safely prove that this request never landed.
       const attempt = claimExclusive(receipts.attempted, JSON.stringify(record()));
