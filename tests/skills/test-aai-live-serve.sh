@@ -32,6 +32,14 @@ PORT=""
 cleanup() { stop_server; rm -rf "$TEST_DIR"; }
 trap cleanup EXIT
 
+# With the live-status scan on, the server also reads intake pull requests with `gh pr list`
+# (spec-live-intake-panel). The starts below that keep the scan on put this failing gh first on
+# PATH, so no case here reaches GitHub; the read is covered by test-aai-live-intake-queue.sh.
+NO_GH="$TEST_DIR/no-gh"
+mkdir -p "$NO_GH"
+printf '#!/bin/sh\necho "gh disabled in test-aai-live-serve" >&2\nexit 1\n' > "$NO_GH/gh"
+chmod +x "$NO_GH/gh"
+
 stop_server() {
   # Bounded: an unbounded `wait` would turn a broken SIGINT handler into a hung
   # suite instead of a failed one.
@@ -240,7 +248,7 @@ test_005_no_repo_writes() {
   # file, then every file under the repo newer than it — .git excluded.
   local marker="$TEST_DIR/marker"; : > "$marker"; sleep 1
   PORT="$(pick_port)" || log_fail "no free port"
-  node "$ENGINE" --port "$PORT" --heartbeat-dir "$TEST_DIR/hb" --state "$TEST_DIR/STATE.yaml" --live-status-interval 1 \
+  PATH="$NO_GH:$PATH" node "$ENGINE" --port "$PORT" --heartbeat-dir "$TEST_DIR/hb" --state "$TEST_DIR/STATE.yaml" --live-status-interval 1 \
     > "$TEST_DIR/server.out" 2> "$TEST_DIR/server.err" &
   SERVER_PID=$!
   local i=0; while [ "$i" -lt 60 ]; do curl -s --max-time 2 "http://127.0.0.1:$PORT/data.json" >/dev/null 2>&1 && break; sleep 0.2; i=$((i+1)); done
@@ -715,7 +723,7 @@ fs.writeFileSync(path.join(dir, 'live-status-data.json'), JSON.stringify({
 fs.writeFileSync(out, '<html></html>');
 STUB
   PORT="$(pick_port)" || log_fail "no free port"
-  node "$ENGINE" --port "$PORT" \
+  PATH="$NO_GH:$PATH" node "$ENGINE" --port "$PORT" \
     --heartbeat-dir "$TEST_DIR/hb" --state "$TEST_DIR/STATE.yaml" --answers "$TEST_DIR/answers.jsonl" \
     --live-status-script "$fake/generate-live-status.mjs" --live-status-interval 1 \
     --results-dir "$TEST_DIR/no-results" \

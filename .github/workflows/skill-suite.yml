@@ -346,7 +346,9 @@ jobs:
     # raised it to w2=1510 s (1810 s needs 31 minutes).
     # 32: the aai-intake-confirmed-scope fallback weight (512 s, intake-confirmed-scope)
     # raised it to w2=1574 s (1874 s needs 32 minutes).
-    timeout-minutes: 32
+    # 33: the aai-live-intake-queue fallback weight (512 s, live-intake-panel)
+    # raised it to w2=1638 s (1938 s needs 33 minutes).
+    timeout-minutes: 33
     env:
       AAI_TEST_PARALLEL: '4'
     steps:

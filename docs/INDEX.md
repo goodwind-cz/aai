@@ -55,7 +55,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 6 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 7 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
@@ -88,7 +88,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (832)
+## Done (834)
 
 | ID | Type | Path |
 |---|---|---|
@@ -390,6 +390,7 @@ _None._
 | CHANGE-0302 | issues | docs/issues/CHANGE-0302-intake-lands-on-main.md |
 | CHANGE-0303 | issues | docs/issues/CHANGE-0303-intake-merge-fallback.md |
 | CHANGE-0304 | issues | docs/issues/CHANGE-0304-intake-confirmed-scope.md |
+| CHANGE-0305 | issues | docs/issues/CHANGE-0305-live-intake-panel.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -921,17 +922,17 @@ _None._
 | SPEC-0377 | specs | docs/specs/SPEC-0377-spec-intake-lands-on-main.md |
 | SPEC-0378 | specs | docs/specs/SPEC-0378-spec-intake-confirmed-scope.md |
 | SPEC-0379 | specs | docs/specs/SPEC-0379-spec-intake-merge-fallback.md |
+| SPEC-0380 | specs | docs/specs/SPEC-0380-spec-live-intake-panel.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (5)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
-| CHANGE-0305 | issues | docs/issues/CHANGE-0305-live-intake-panel.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
@@ -959,7 +960,7 @@ _None._
 
 _None._
 
-## Broken references (701)
+## Broken references (714)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1020,6 +1021,19 @@ _None._
 | tests/skills/lib/intake-stranded.test.mjs | docs/requirements/PRD-DRAFT-closed-prd.md | NOT FOUND |
 | tests/skills/lib/intake-stranded.test.mjs | docs/rfc/RFC-DRAFT-open-rfc.md | NOT FOUND |
 | tests/skills/lib/intake-stranded.test.mjs | docs/specs/SPEC-DRAFT-spec-not-an-intake.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-0005-landed.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-0006-waiting-one.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-0007-closed-one.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-elsewhere.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-fenced.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-huge.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-linked.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-marker-one.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-needs-scope.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-scope-done.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-stranded-one.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/ISSUE-DRAFT-old-shape.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/specs/SPEC-DRAFT-spec-pending.md | NOT FOUND |
 | tests/skills/lib/migrate-state-to-local.test.mjs | docs/ai/.session-context.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reviews/REVIEW-x.md | NOT FOUND |

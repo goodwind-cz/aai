@@ -4,7 +4,7 @@ type: change
 capability: live-agent-dashboard-served-locally
 user_visible: true
 number: 305
-status: draft
+status: done
 links:
   pr: []
   commits: []
