@@ -30,6 +30,16 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the dashboard's intake submit waits as long as the intake merge may, and says why a PR did not merge
+
+**Submit to project** on the aai-live dashboard now lets a submission run for the project's
+`intake.merge_wait_minutes` (30 by default) plus 10 minutes, instead of stopping it after 10 minutes
+while it still waited for the PR's checks. When the PR stays open, the card shows why: auto-merge
+was not enabled, the merge did not complete (for example `checks failed: ...`), or, after a recovered
+submission, the intake's pending reason. "Nothing waits on you." no longer shows above intake items
+that do wait. `.aai/AGENTS.md` and `docs/product/consumer-config.md` describe the intake merge setting
+as it is. See `docs/product/live-agent-dashboard-served-locally.md`.
+
 ## [unreleased] — fix: an intake PR that carries a regenerated user guide merges by itself again
 
 The intake PR body now carries the same `no-notes:` line as the intake commit.

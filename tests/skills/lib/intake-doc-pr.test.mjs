@@ -940,3 +940,61 @@ test('TEST-7369 PASS product doc, config doc, SKILL_INTAKE and changelog describ
   for (const needle of ['intake.merge', 'waits for the checks']) assert.ok(skill.includes(needle), 'SKILL_INTAKE lacks ' + needle);
   assert.match(read('CHANGELOG.md'), /^## \[(?:unreleased|v\d{4}\.\d{2}\.\d{2}(?:\.\d+)?)\] — feat: intake PR merges itself after its checks when auto-merge is off$/m);
 });
+
+// intake-followups (item 1): the aai-live submit outlasts the helper's own merge wait, and an open PR
+// that did not merge shows why. The helper output comes from real runs against the stubbed gh above.
+const liveSubmit = () => import(pathToFileURL(path.join(ROOT, '.aai/scripts/lib/live-project-submit.mjs')).href);
+test('TEST-7740 PASS the live submit timeout follows intake.merge_wait_minutes plus a margin', async t => {
+  const { submitTimeoutMs } = await liveSubmit();
+  assert.equal(typeof submitTimeoutMs, 'function', 'live-project-submit.mjs exports no submitTimeoutMs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-submit-timeout-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const timeout = body => {
+    fs.rmSync(path.join(dir, 'docs'), { recursive: true, force: true });
+    if (body !== null) put(dir, 'docs/ai/project-config.yaml', body);
+    return submitTimeoutMs(dir);
+  };
+  for (const [body, minutes] of [[null, 30], ['intake:\n  merge_wait_minutes: 45\n', 45], ['intake:\n  merge_wait_minutes: 1440\n', 1440]]) {
+    const ms = timeout(body);
+    assert.ok(ms > minutes * 60_000, `${minutes} min cap, live timeout ${ms} ms`);
+    assert.ok(ms <= (minutes + 15) * 60_000, `${minutes} min cap, live timeout ${ms} ms is no bounded margin`);
+  }
+  // A setting the helper refuses ends the run at once; the timeout is still the default's.
+  assert.equal(timeout('intake:\n  merge_wait_minutes: soon\n'), timeout(null));
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, '.aai/scripts/lib/live-project-submit.mjs'), 'utf8'), /10 \* 60_000/);
+});
+test('TEST-7741 PASS on exit 4 the live submission shows why the merge did not complete', async t => {
+  const { helperOutcome } = await liveSubmit();
+  assert.equal(typeof helperOutcome, 'function', 'live-project-submit.mjs exports no helperOutcome');
+  const f = fixture(t), env = { ...host(f), AUTO_MERGE_FAIL: '1', CHECKS_SEQ: JSON.stringify([[failing('release notes')]]) };
+  intakeConfig(f, 'intake:\n  merge_wait_minutes: 0.05\n');
+  const r = sendCapped(f, env);
+  assert.equal(r.status, 4, r.stderr + r.stdout);
+  const shown = helperOutcome({ code: 4 }, r.stdout, r.stderr);
+  assert.equal(shown.state, 'submitted');
+  assert.equal(shown.url, 'https://github.com/acme/project/pull/7');
+  assert.match(shown.error, /Auto-merge not enabled: host refused auto-merge: .*Auto merge is not allowed/);
+  assert.match(shown.error, /Merge did not complete: checks failed: release notes/);
+  // Auto-merge refused for a reason of its own (no wait): that reason alone, as before.
+  const g = fixture(t), genv = { ...host(g), FILES_EXTRA: 'src/app.js' };
+  const m = send(g, genv);
+  assert.equal(m.status, 4, m.stderr + m.stdout);
+  const own = helperOutcome({ code: 4 }, m.stdout, m.stderr);
+  assert.match(own.error, /^Auto-merge not enabled: PR diff holds paths besides the intake/);
+  assert.doesNotMatch(own.error, /Merge did not complete/);
+  assert.deepEqual(helperOutcome(null, 'INTAKE PR https://github.com/acme/project/pull/7\n', ''), { state: 'submitted', url: 'https://github.com/acme/project/pull/7', error: null });
+});
+test('TEST-7742 PASS a recovered PR that did not merge shows the pending reason, not a silent submitted', async t => {
+  const { withPendingReason } = await liveSubmit();
+  assert.equal(typeof withPendingReason, 'function', 'live-project-submit.mjs exports no withPendingReason');
+  const f = fixture(t);
+  const found = { state: 'submitted', url: 'https://github.com/acme/project/pull/7', error: null };
+  assert.deepEqual(withPendingReason(f.repo, 'example', found), found, 'no marker, nothing to add');
+  put(f.repo, '.git/aai/intake-pending/example.json', JSON.stringify({ v: 1, id: 'example', path: draft, reason: 'waiting for the checks, then merge (a run stopped here did not merge)', at: '2026-12-13T00:00:00Z' }) + '\n');
+  assert.equal(withPendingReason(f.repo, 'example', found).error, 'When the submission stopped, the PR had not merged: waiting for the checks, then merge (a run stopped here did not merge); open the PR for its current state');
+  assert.deepEqual(withPendingReason(f.repo, 'other', found), found, 'another intake\'s marker');
+  const failed = { state: 'error', url: null, error: 'Intake submission did not return a confirmed PR.' };
+  assert.deepEqual(withPendingReason(f.repo, 'example', failed), failed);
+  // The recovery path of the live submit uses it.
+  assert.match(fs.readFileSync(path.join(ROOT, '.aai/scripts/lib/live-project-submit.mjs'), 'utf8'), /confirmation\.state === 'submitted' \? withPendingReason\(root, ref, confirmation\)/);
+});

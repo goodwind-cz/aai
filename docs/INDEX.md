@@ -88,7 +88,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (834)
+## Done (835)
 
 | ID | Type | Path |
 |---|---|---|
@@ -527,6 +527,7 @@ _None._
 | ISSUE-0153 | issues | docs/issues/ISSUE-0153-azure-pr-description-over-limit.md |
 | ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
 | ISSUE-0155 | issues | docs/issues/ISSUE-0155-ride-cleanup-running-container-guard.md |
+| ISSUE-0157 | issues | docs/issues/ISSUE-0157-intake-followups.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -962,7 +963,7 @@ _None._
 
 _None._
 
-## Broken references (714)
+## Broken references (716)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1030,11 +1031,13 @@ _None._
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-fenced.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-huge.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-linked.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-locked.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-marker-one.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-needs-scope.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-scope-done.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-stranded-one.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/ISSUE-DRAFT-old-shape.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/rfc/RFC-DRAFT-away.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/specs/SPEC-DRAFT-spec-pending.md | NOT FOUND |
 | tests/skills/lib/migrate-state-to-local.test.mjs | docs/ai/.session-context.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reports/VALIDATION-x.md | NOT FOUND |

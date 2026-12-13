@@ -6,8 +6,10 @@ user_visible: true
 number: 305
 status: done
 links:
-  pr: []
-  commits: []
+  pr:
+    - 709
+  commits:
+    - b5c6e91786de7b68515427a02754673fadeeb8d8
 ---
 
 # The dashboard shows intakes that wait on you

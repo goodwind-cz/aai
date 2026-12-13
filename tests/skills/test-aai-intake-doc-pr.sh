@@ -3,7 +3,8 @@
 # Test: aai-intake-doc-pr
 # The intake documentation PR (SPEC-0344) and its default auto-merge plus the stranded-intake
 # detector (spec-intake-lands-on-main, TEST-7330..7341), and the wait-and-merge fallback with the
-# intake.merge setting (spec-intake-merge-fallback, TEST-7360..7369). Both node files use a stubbed gh and a
+# intake.merge setting (spec-intake-merge-fallback, TEST-7360..7369), and the aai-live submit's timeout and
+# exit-4 reasons (intake-followups, TEST-7740..7742). Both node files use a stubbed gh and a
 # local bare origin; nothing reaches GitHub.
 #
 # Usage:
@@ -48,14 +49,18 @@ test_7367() { run_node_tests TEST-7367 "$DOC_PR_TEST"; }
 test_7368() { run_node_tests TEST-7368 "$DOC_PR_TEST"; }
 test_7369() { run_node_tests TEST-7369 "$DOC_PR_TEST"; }
 test_7341() { run_node_tests TEST-7341 "$DOC_PR_TEST"; run_node_tests TEST-001 "$DOC_PR_TEST"; }
+test_7740() { run_node_tests TEST-7740 "$DOC_PR_TEST"; }
+test_7741() { run_node_tests TEST-7741 "$DOC_PR_TEST"; }
+test_7742() { run_node_tests TEST-7742 "$DOC_PR_TEST"; }
 
 main() {
   test_7330; test_7331; test_7332; test_7333; test_7334; test_7335
   test_7336; test_7338; test_7339; test_7340; test_7341
   test_7360; test_7361; test_7362; test_7363; test_7364
   test_7365; test_7366; test_7367; test_7368; test_7369
-  # Every other case of the SPEC-0344 file (the selectors above already ran the TEST-73xx ones).
-  env -u AAI_ROLE node --test --test-skip-pattern 'TEST-73[0-9][0-9] ' "$DOC_PR_TEST"
+  test_7740; test_7741; test_7742
+  # Every other case of the SPEC-0344 file (the selectors above already ran the TEST-73xx and TEST-774x ones).
+  env -u AAI_ROLE node --test --test-skip-pattern 'TEST-7(3[0-9][0-9]|74[0-2]) ' "$DOC_PR_TEST"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then

@@ -36,7 +36,11 @@ be reopened there. Once the index includes its path, it appears once in Drafts.
 A completed intake keeps **Continue with aai-ship** on its ordinary task card.
 Use **Submit to project** (**Poslat do projektu**) on a local draft to create
 a documentation-only PR through the same submission path as `aai-intake --submit`.
-The card shows progress and the confirmed PR. After a panel restart, an interrupted
+The card shows progress and the confirmed PR. A submission runs for the
+configured `intake.merge_wait_minutes` plus 10 minutes. When the PR stays open,
+the card says why: auto-merge was not enabled, the merge did not complete (with
+the helper's reason), or, after a recovery, the intake's pending reason as it
+stood when the submission stopped (the PR link shows whether it merged since). After a panel restart, an interrupted
 submission checks the original attempt at the host. Once the PR is merged and
 the selected checkout is updated, the card uses the indexed document and keeps
 one entry in **Drafts**. The local file stays available on disk.
@@ -185,7 +189,8 @@ marker.
 The **Waits on you** section lists intakes that wait on the owner, under the
 parked-decision card. Each item links to its pull request, or to its document
 as plain text served by the panel. The section holds links and text only: it
-never merges, confirms or submits anything.
+never merges, confirms or submits anything. "Nothing waits on you." shows only
+when nothing at all waits: no parked decision and no intake item.
 
 - **Intake pull requests waiting to merge**: open pull requests on a
   `codex/intake/` branch, the branch `/aai-intake` submits on. One appears
@@ -204,7 +209,7 @@ polls. `--no-live-status` turns the read off. Without `gh`, or when it fails
 authentication, the network or its 20 s timeout, no pull-request item is
 shown and the section says so: `Intake pull requests not shown: <reason>`.
 Branches, markers and drafts are still listed. An intake draft the panel will
-not read (over 1 MiB, a link, or unreadable) is named in a note,
+not read (over 1 MiB, a link, outside the checkout, or unreadable) is named in a note,
 `Intake document not scanned for scope confirmation: <path> (<reason>)`, so a
 skipped document never looks like an empty queue. Remote branches are as of the
 last `git fetch`; the panel never fetches.

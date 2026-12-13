@@ -71,7 +71,7 @@ A pending marker is written atomically as one JSON file per intake id in `.git/a
 
 ## Limits and non-goals
 
-Host auto-merge needs "Allow auto-merge" in the GitHub repository settings; without it the helper waits and merges itself. Either way, without a required check on `main` the PR can merge before slow checks have started. While the helper waits, `/aai-intake` takes longer, up to `merge_wait_minutes`. The aai-live page stops a submission after 10 minutes and then finds the open PR. The detector sees remote branches only as of the last `git fetch --prune`. It does not move or submit anything itself.
+Host auto-merge needs "Allow auto-merge" in the GitHub repository settings; without it the helper waits and merges itself. Either way, without a required check on `main` the PR can merge before slow checks have started. While the helper waits, `/aai-intake` takes longer, up to `merge_wait_minutes`. The aai-live page lets a submission run for `merge_wait_minutes` plus 10 minutes, so it never ends a wait that is still within the cap; when the PR does not merge it shows why. The detector sees remote branches only as of the last `git fetch --prune`. It does not move or submit anything itself.
 
 For hosted merges of `codex/intake/*` branches, configure a required GitHub status check or an Azure Repos build validation policy using the trusted AAI layer. Fetch the current target commit and the exact submitted source commit before calling the guard. Use the intake path from the PR's documentation diff.
 
