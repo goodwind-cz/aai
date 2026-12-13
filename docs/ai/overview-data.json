@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T18:34:48.210Z",
+  "generatedAt": "2026-12-13T20:06:20.971Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -54,6 +54,21 @@
       "review": null
     },
     {
+      "ref": "intake-followups",
+      "title": "Intake follow-ups: the live submit outlasts the merge wait, the idle copy hides beside intakes, and stale wording and links",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0157-intake-followups.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -71,7 +86,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
+    "drafts": 5,
     "delivered": 456,
     "in_progress": 2,
     "releases": 1,
