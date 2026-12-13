@@ -86,8 +86,8 @@ const pr=()=>({number:7,state:process.env.PR_STATE||'OPEN',headRefName:branch,ba
 if (a[0]==='api')console.log(JSON.stringify({data:{repository:{pullRequest:{reviewThreads:{nodes:[]}}}}}));
 else if (a[0]==='repo'&&a[1]==='view')console.log(JSON.stringify({nameWithOwner:'acme/project'}));
 else if (a[0]==='pr'&&a[1]==='list'){if(process.env.FAIL_LOOKUP)process.exit(1);console.log(!process.env.HIDE_PR&&fs.existsSync(process.env.HOST_STATE)?JSON.stringify([pr()]):'[]');}
-else if (a[0]==='pr'&&a[1]==='view'){const v=pr();if(String(a[a.indexOf('--json')+1]).includes('statusCheckRollup')){const f=process.env.HOST_LOG+'.polls';const n=fs.existsSync(f)?Number(fs.readFileSync(f,'utf8')):0;fs.writeFileSync(f,String(n+1));const seq=process.env.CHECKS_SEQ?JSON.parse(process.env.CHECKS_SEQ):[[]];v.statusCheckRollup=seq[Math.min(n,seq.length-1)];v.reviewDecision=process.env.REVIEW_DECISION||'';v.mergeStateStatus=process.env.MERGE_STATE||'CLEAN';if(process.env.POLL_STATE)v.state=process.env.POLL_STATE;if(process.env.POLL_HEAD)v.headRefOid=process.env.POLL_HEAD;if(process.env.MARKER_PROBE)fs.writeFileSync(process.env.MARKER_PROBE,String(fs.existsSync(process.env.MARKER_FILE)));}console.log(JSON.stringify(v));}
-else if (a[0]==='pr'&&a[1]==='merge'){if(a.includes('--auto')&&process.env.AUTO_MERGE_FAIL){process.stderr.write('GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'+String.fromCharCode(10));process.exit(1);}if(!a.includes('--auto')&&process.env.MERGE_FAIL){process.stderr.write('X Pull request acme/project#7 is not mergeable: the base branch policy prohibits the merge.'+String.fromCharCode(10));process.exit(1);}}
+else if (a[0]==='pr'&&a[1]==='view'){const v=pr();if(String(a[a.indexOf('--json')+1]).includes('statusCheckRollup')){const f=process.env.HOST_LOG+'.polls';const n=fs.existsSync(f)?Number(fs.readFileSync(f,'utf8')):0;fs.writeFileSync(f,String(n+1));const seq=process.env.CHECKS_SEQ?JSON.parse(process.env.CHECKS_SEQ):[[]];v.statusCheckRollup=seq[Math.min(n,seq.length-1)];v.reviewDecision=process.env.REVIEW_DECISION||'';v.mergeStateStatus=process.env.MERGE_STATE||'CLEAN';if(process.env.POLL_STATE)v.state=process.env.POLL_STATE;if(process.env.POLL_HEAD)v.headRefOid=process.env.POLL_HEAD;if(process.env.MARKER_PROBE)fs.writeFileSync(process.env.MARKER_PROBE,String(fs.existsSync(process.env.MARKER_FILE)));}if(fs.existsSync(process.env.HOST_LOG+'.merged'))v.state='MERGED';console.log(JSON.stringify(v));}
+else if (a[0]==='pr'&&a[1]==='merge'){if(a.includes('--auto')&&process.env.AUTO_MERGE_FAIL){process.stderr.write('GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'+String.fromCharCode(10));process.exit(1);}if(!a.includes('--auto')&&process.env.MERGE_FAIL){process.stderr.write('X Pull request acme/project#7 is not mergeable: the base branch policy prohibits the merge.'+String.fromCharCode(10));process.exit(1);}if(!a.includes('--auto')&&!process.env.MERGE_QUEUED)fs.writeFileSync(process.env.HOST_LOG+'.merged','1');}
 else if (a[0]==='pr'&&a[1]==='create'){if(process.env.BODY_COPY)fs.copyFileSync(a[a.indexOf('--body-file')+1],process.env.BODY_COPY);fs.writeFileSync(process.env.HOST_STATE,String(process.ppid));console.log(pr().url);if (process.env.HOLD_CREATE) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5000);if (process.env.UNCERTAIN_CREATE)process.exit(1);}
 else process.exit(1);`;
   fs.writeFileSync(path.join(bin, 'gh'), fake, {
@@ -782,6 +782,16 @@ test('TEST-7361 PASS a refused auto-merge waits for the checks, then merges the 
   assert.equal(hr.status, 0, hr.stderr + hr.stdout);
   assert.equal(plainMerges(henv).length, 0);
   assert.match(hr.stdout, /^INTAKE MERGED \(merged on the host while waiting\)$/m);
+  // Codex P2 (PR #708): an accepted merge command is not a merged PR (a merge queue only enqueues it).
+  // The helper re-reads the state: still OPEN after the cap is exit 4 with the marker kept.
+  const q = fixture(t), qenv = { ...host(q), AUTO_MERGE_FAIL: '1', MERGE_QUEUED: '1', CHECKS_SEQ: JSON.stringify([[passed('test')]]) };
+  intakeConfig(q, 'intake:\n  merge_wait_minutes: 0.01\n');
+  const qr = sendCapped(q, qenv);
+  assert.equal(qr.status, 4, qr.stderr + qr.stdout);
+  assert.equal(plainMerges(qenv).length, 1);
+  assert.doesNotMatch(qr.stdout, /^INTAKE MERGED/m);
+  assert.match(qr.stdout, /^INTAKE MERGE unavailable: the merge was accepted but the PR did not merge within 0\.01 min/m);
+  assert.ok(fs.existsSync(marker(q)), 'pending marker kept for a queued merge');
 });
 test('TEST-7362 PASS a failed check ends the wait with exit 4 and no merge', t => {
   const f = fixture(t);

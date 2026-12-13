@@ -42,6 +42,9 @@ a human. Now no repository setting is needed.
   `--admin`, and it merges only a PR that GitHub reports as mergeable (never a
   `BLOCKED` one), so branch protection still decides. Only the intake-only PR
   that passed the existing file-list check is merged this way.
+- `INTAKE MERGED` means GitHub reports the PR as merged. On a repository with a
+  merge queue, a PR that is only queued and still open at the wait cap ends with
+  exit 4, and its pending marker is kept.
 - A failed check, a required review, a refused merge, a PR that stays blocked
   or cannot merge, or checks that do not finish in time still end with exit 4,
   the reason and the pending marker. The marker is written before the wait, so

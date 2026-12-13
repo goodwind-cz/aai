@@ -214,7 +214,16 @@ function waitAndMerge({ release, target, pr, head, minutes }) {
   }
   const result = release.prMerge({ repo: target, n: pr.number, head });
   if (result.error || result.status !== 0) return { merged: false, reason: `host refused the merge: ${lastLine(result)}` };
-  return { merged: true };
+  // An accepted command is not a merged PR: a merge queue only enqueues it. Success is the host's MERGED.
+  for (;;) {
+    let state;
+    try { state = json(release.prView({ n: pr.number, repo: target, json: 'state' }), 'PR state')?.state; }
+    catch (error) { return { merged: false, reason: 'the merge was accepted but ' + error.message }; }
+    if (state === 'MERGED') return { merged: true };
+    if (state !== 'OPEN') return { merged: false, reason: `the merge was accepted but the PR is ${String(state).toLowerCase()}` };
+    if (Date.now() - started >= capMs) return { merged: false, reason: 'the merge was accepted but the PR did not merge within ' + minutes + ' min (merge queue?)' };
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, interval);
+  }
 }
 // The one outcome after a confirmed PR: merged (exit 0) or pending with a marker reason (exit 4).
 function deliver({ release, platform, target, pr, head, numbered, settings, beforeWait }) {
