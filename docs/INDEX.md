@@ -88,7 +88,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (834)
+## Done (835)
 
 | ID | Type | Path |
 |---|---|---|
@@ -527,6 +527,7 @@ _None._
 | ISSUE-0153 | issues | docs/issues/ISSUE-0153-azure-pr-description-over-limit.md |
 | ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
 | ISSUE-0155 | issues | docs/issues/ISSUE-0155-ride-cleanup-running-container-guard.md |
+| ISSUE-0157 | issues | docs/issues/ISSUE-0157-intake-followups.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -927,7 +928,7 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (7)
+## Drafts (6)
 
 | ID | Type | Path |
 |---|---|---|
@@ -935,7 +936,6 @@ _None._
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | ISSUE-0156 | issues | docs/issues/ISSUE-0156-codex-stop-symlinked-cwd.md |
-| ISSUE-0157 | issues | docs/issues/ISSUE-0157-intake-followups.md |
 | ISSUE-0158 | issues | docs/issues/ISSUE-0158-intake-pr-body-no-notes.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 

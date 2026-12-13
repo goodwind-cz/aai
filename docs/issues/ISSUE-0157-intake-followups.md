@@ -2,10 +2,12 @@
 id: intake-followups
 type: issue
 number: 157
-status: draft
+status: done
 links:
-  pr: []
-  commits: []
+  pr:
+    - 713
+  commits:
+    - a941be169ff8349f72cc4860571be17b9742b1ab
 ---
 
 # Intake follow-ups: the live submit outlasts the merge wait, the idle copy hides beside intakes, and stale wording and links

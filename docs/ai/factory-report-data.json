@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-13T20:07:14.709Z",
+  "generatedAt": "2026-12-13T21:15:02.263Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
     "rides": 315,
-    "delivered": 839,
+    "delivered": 840,
     "active_weeks": 24,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (839 closes vs 315 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 839,
+    "note": "\"delivered\" counts every work_item_closed event (840 closes vs 315 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 840,
     "delivered_per_week_avg": 35,
     "delivered_by_week": {
       "2026-W27": 7,
@@ -38,7 +38,7 @@
       "2026-W47": 32,
       "2026-W48": 24,
       "2026-W49": 52,
-      "2026-W50": 65
+      "2026-W50": 66
     },
     "delivered_groups": [
       {
@@ -813,7 +813,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 111,
+        "count": 112,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -925,7 +925,8 @@
           "intake-merge-fallback",
           "spec-intake-merge-fallback",
           "live-intake-panel",
-          "spec-live-intake-panel"
+          "spec-live-intake-panel",
+          "intake-followups"
         ]
       }
     ],
@@ -4286,12 +4287,16 @@
         {
           "ref": "spec-live-intake-panel",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "intake-followups",
+          "lead_time_seconds": null
         }
       ],
       "median_seconds": 8475,
       "mean_seconds": 66037.2,
       "measured": 308,
-      "unmeasurable": 531
+      "unmeasurable": 532
     }
   },
   "speed": {
@@ -8953,7 +8958,7 @@
     },
     {
       "week": "2026-W50",
-      "delivered": 65,
+      "delivered": 66,
       "median_lead_time_seconds": 9218,
       "busy_seconds": 381529,
       "tokens": 10099597,
@@ -9169,7 +9174,7 @@
         "id": "fu-clone-untracked-copy-not-nul-split",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 86,
+        "age_days": 87,
         "what": "buildIsolatedClone copies untracked files from git ls-files --others split on newlines while lib/tree-hash.mjs now lists with -z: an untracked file with a git-quoted name makes every run exit 3 (fail-closed, path named) until the file is gone",
         "status": "open"
       },
@@ -9177,7 +9182,7 @@
         "id": "fu-tree-hash-nul-split-untested",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 86,
+        "age_days": 87,
         "what": "lib/tree-hash.mjs listTreeFiles -z has no test of its own: reverting it leaves the mutation-gate suite green and no record targets lib/tree-hash.mjs",
         "status": "open"
       },
@@ -9857,7 +9862,7 @@
         "id": "fu-test013-mutation-bite-load-dependent",
         "ref": "slowest-suite-hot-spots",
         "severity": "P3",
-        "age_days": 64,
+        "age_days": 65,
         "what": "TEST-013 (test_018) mutation stays green under host load; red 4/4 standalone",
         "status": "open"
       },
@@ -9985,7 +9990,7 @@
         "id": "fu-4b-item-absent-with-runs-wedge",
         "ref": "done-work-item-stays-in-current-focus",
         "severity": "P2",
-        "age_days": 62,
+        "age_days": 63,
         "what": "a closed focus with no active_work_items entry but recorded agent_runs still dispatches Metrics Flush and no remedy acts",
         "status": "open"
       },
@@ -9993,7 +9998,7 @@
         "id": "fu-retire-hint-release-item-absent",
         "ref": "done-work-item-stays-in-current-focus",
         "severity": "P3",
-        "age_days": 62,
+        "age_days": 63,
         "what": "--retire hint suggests --release for an item-absent ref, which --release refuses",
         "status": "open"
       },
@@ -10001,7 +10006,7 @@
         "id": "fu-sweep-ignores-reopen",
         "ref": "done-work-item-stays-in-current-focus",
         "severity": "P3",
-        "age_days": 62,
+        "age_days": 63,
         "what": "metrics-flush --sweep treats a close superseded by a later reopen as closed",
         "status": "open"
       },
@@ -10185,7 +10190,7 @@
         "id": "fu-verify-closures-none-blank-line",
         "ref": "release-changelog-eol",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "follow-ups verify-closures ignores an explicit 'Registry items closed by this scope: none.' when a blank line follows the label and reads the next paragraph's fu- ids as closure claims",
         "status": "open"
       },
@@ -10257,7 +10262,7 @@
         "id": "fu-handoff-inline-work-items-comment",
         "ref": "ride-state-handoff-to-worktree",
         "severity": "P3",
-        "age_days": 51,
+        "age_days": 52,
         "what": "ride-handoff putEntry leaves 'work_items: [] # comment' unconverted",
         "status": "open"
       },
@@ -10265,7 +10270,7 @@
         "id": "fu-origin-append-run-after-handoff",
         "ref": "ride-state-handoff-to-worktree",
         "severity": "P3",
-        "age_days": 51,
+        "age_days": 52,
         "what": "a run appended to the origin STATE after ride-handoff out is not carried to the worktree",
         "status": "open"
       },
@@ -10273,7 +10278,7 @@
         "id": "fu-prompt-diet-live-size-time-bomb",
         "ref": "ride-state-handoff-to-worktree",
         "severity": "P3",
-        "age_days": 51,
+        "age_days": 52,
         "what": "prompt-diet per-scope checks compare against the live size of SKILL_WORKTREE/SKILL_SHIP",
         "status": "open"
       },
@@ -10281,7 +10286,7 @@
         "id": "fu-reconcile-runs-indentless-flow",
         "ref": "ride-state-handoff-to-worktree",
         "severity": "P3",
-        "age_days": 51,
+        "age_days": 52,
         "what": "ride-handoff reconcile does not see agent_runs at 6-space indent or inline flow form",
         "status": "open"
       },
@@ -10801,7 +10806,7 @@
         "id": "fu-migrate-state-verify-ls-files",
         "ref": "retire-legacy-migrations",
         "severity": "P3",
-        "age_days": 37,
+        "age_days": 38,
         "what": "migrate-state-to-local: unchecked verify ls-files (false success record, NB-r5-1); untested plan ls-files guard (NB-r5-2); restore hint fails on truncated index (NB-r5-3)",
         "status": "open"
       },
@@ -10833,7 +10838,7 @@
         "id": "fu-cfshare-url-regex-osc8",
         "ref": "cloudflare-share-on-node",
         "severity": "P3",
-        "age_days": 36,
+        "age_days": 37,
         "what": "URL_RE [^\\s]+ is greedy over non-space bytes; an OSC-8 hyperlink makes extractUrl return a broken URL that is printed and recorded (cloudflare-share.mjs:13)",
         "status": "open"
       },
@@ -10841,7 +10846,7 @@
         "id": "fu-cfshare-ps1-help-args",
         "ref": "cloudflare-share-on-node",
         "severity": "P3",
-        "age_days": 36,
+        "age_days": 37,
         "what": "ps1 launcher rejects -h/--help and extra args as PowerShell binding errors, so DR-01 help and DR-19 usage line are sh-only (cloudflare-share.ps1:3)",
         "status": "open"
       },
@@ -11137,7 +11142,7 @@
         "id": "fu-fold-latest-date-unpinned",
         "ref": "flush-drops-reopened-runs",
         "severity": "P3",
-        "age_days": 28,
+        "age_days": 29,
         "what": "no fixture pins that foldRideSegments takes the latest date when a ref's lines are out of time order",
         "status": "open"
       },
@@ -11401,7 +11406,7 @@
         "id": "fu-parity-odd-row-tracker-successor",
         "ref": "install-path-parity-harness",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "allowlist row win-sh-odd-root-dirs (path <odd-root-name>, UP-01, sh:ps1 and sh:node, win32) covers the odd root entries the frozen bash updater reference leaves on Windows; its tracker was fu-parity-win-odd-root-dirs, dropped 2026-11-23 as superseded by the P3 fu-parity-win-odd-root-cause; this item now tracks the row until that cause is named or the frozen reference is retired",
         "status": "open"
       },
@@ -11409,7 +11414,7 @@
         "id": "fu-unattended-t007-day-boundary-flake",
         "ref": "node-first-leftovers",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "test-aai-unattended TEST-007 compares two follow-ups list --json calls whose age_days come from Date.now; a follow-up whose time of day falls between the calls ticks a day and the outputs differ",
         "status": "open"
       },
@@ -11417,7 +11422,7 @@
         "id": "fu-precommit-pwsh-crash-reads-as-parse",
         "ref": "node-first-leftovers",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "pre-commit-checks.sh reports a pwsh that crashes at startup (Abort trap, corrupted PowerShell startup cache) as a PowerShell parse error in every staged .ps1 and blocks the commit",
         "status": "open"
       },
@@ -11425,7 +11430,7 @@
         "id": "fu-release-ps1-51-trailing-backslash",
         "ref": "node-first-leftovers",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "aai-release.ps1 has the same Windows PowerShell 5.1 legacy-quoting exposure for an argument holding a space and ending in a backslash that aai-sync.ps1 and aai-update.ps1 now handle (D-PS51)",
         "status": "open"
       },
@@ -11721,7 +11726,7 @@
         "id": "fu-id-mention-map-swallows-read-errors",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "buildIdMentionDateMap in lib/docs-audit-core.mjs swallows every read error with a bare catch { continue }",
         "status": "open"
       },
@@ -11729,7 +11734,7 @@
         "id": "fu-friction-stall-tests-share-no-helper",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "TEST-004, TEST-005, TEST-655, TEST-659, TEST-4133 and TEST-4134 each wait out a 2s watchdog stall with their own fixture code",
         "status": "open"
       },
@@ -11737,7 +11742,7 @@
         "id": "fu-docs-audit-producer-order-unchecked",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "da_prereqs_of in test-aai-docs-audit.sh declares producers by hand; a producer missing or placed after its consumer in DA_MAIN_STEPS fails silently into the old single-arm failure",
         "status": "open"
       },
@@ -11745,7 +11750,7 @@
         "id": "fu-line-ratchets-push-awkward-idioms",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "the nested-suite-lint and cd-subshell ratchets are line-based, so new tests are pushed toward temp-file idioms instead of a selector-aware allowance",
         "status": "open"
       },
@@ -12278,27 +12283,11 @@
         "status": "open"
       },
       {
-        "id": "fu-live-recover-hides-no-automerge",
-        "ref": "intake-lands-on-main",
-        "severity": "P3",
-        "age_days": 0,
-        "what": "aai-live retry via intake-doc-submit --recover never requests auto-merge and records submitted with no hint, so the PR silently waits for a human",
-        "status": "open"
-      },
-      {
         "id": "fu-live-stranded-intakes-panel",
         "ref": "intake-lands-on-main",
         "severity": "P3",
         "age_days": 0,
         "what": "aai-live and aai-issues do not surface stranded intakes; only intake-stranded.mjs and the full docs-audit report do",
-        "status": "open"
-      },
-      {
-        "id": "fu-live-exit4-handling-untested",
-        "ref": "intake-lands-on-main",
-        "severity": "P3",
-        "age_days": 0,
-        "what": "no test pins aai-live live-project-submit.mjs treating intake-doc-submit exit 4 + INTAKE PR as submitted",
         "status": "open"
       },
       {
@@ -12342,11 +12331,27 @@
         "status": "open"
       },
       {
-        "id": "fu-live-idle-copy-beside-intakes",
-        "ref": "live-intake-panel",
+        "id": "fu-userguide-freshness-gate",
+        "ref": "intake-pr-body-no-notes",
         "severity": "P3",
         "age_days": 0,
-        "what": "the waits-on-you card says 'Nothing waits on you.' above intake items that do wait (idle, or permanently with --no-live-status / no gh)",
+        "what": "No CI check or suite compares the committed docs/USER_GUIDE.md with generate-userguide-rollup.mjs output on the real repo (test-aai-userguide-rollup is fixture-only; test-aai-docs-audit has a real-repo freshness arm only for docs/INDEX.md), so main drifted after #709 unnoticed.",
+        "status": "open"
+      },
+      {
+        "id": "fu-intake-pr-release-notes-gate",
+        "ref": "intake-followups",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "intake PR #712 (docs/issues + generated INDEX, overview and USER_GUIDE rollup) failed the release-notes check, so the SPEC-0379 wait-and-merge stopped at exit 4: the regenerated docs/USER_GUIDE.md companion is user-facing docs to the gate",
+        "status": "open"
+      },
+      {
+        "id": "fu-live-recover-pr-state",
+        "ref": "intake-followups",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "intake-doc-submit --recover prints only INTAKE PR <url>, not whether the recovered PR is open or merged, so aai-live can only show the pending reason as of the stop (PR #713 Codex P2)",
         "status": "open"
       }
     ]
