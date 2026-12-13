@@ -215,7 +215,8 @@ test_7708_user_docs_changelog() {
   [[ "${c:-0}" -ge 2 ]] || log_fail "TEST-7708: USER_GUIDE needs 'confirm its scope' at least twice (found ${c:-0})"
   need TEST-7708 "$ug" 'unannounced'
   need TEST-7708 "$PROJECT_ROOT/README.md" 'confirm its scope'
-  n="$(grep -cxF '## [unreleased] — feat: every intake ends with a scope you confirm, and delivery is held to it' "$PROJECT_ROOT/CHANGELOG.md")" || true
+  # Release-tolerant: a release roll turns '## [unreleased] — ' into '## [vYYYY.MM.DD] — ' (release dry-run rehearsal).
+  n="$(grep -cxE '## \[(unreleased|v[0-9][^]]*)\] — feat: every intake ends with a scope you confirm, and delivery is held to it' "$PROJECT_ROOT/CHANGELOG.md")" || true
   [[ "${n:-0}" -eq 1 ]] || log_fail "TEST-7708: CHANGELOG heading count is ${n:-0}, want exactly 1"
   log_pass "TEST-7708 user docs and changelog heading present"
 }
