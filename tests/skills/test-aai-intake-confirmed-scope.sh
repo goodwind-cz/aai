@@ -175,6 +175,11 @@ test_7706_validation_review_compare() {
   local v="$AAI/VALIDATION.prompt.md" r="$AAI/SKILL_CODE_REVIEW.prompt.md"
   need TEST-7706 "$v" '3b) CONFIRMED SCOPE:' 'unannounced extra' 'backed-by: repro' 'grandfathered'
   need TEST-7706 "$r" 'ac_walk row' 'confirmed-scope' 'blocks the PR' 'grandfathered'
+  # fu-review-scope-generated-paths: the review row carries step 3b's allowance in
+  # the same words, so a test, evidence, ledger or generated file is no extra.
+  local same='a test, evidence or generated file maps to'
+  need TEST-7706 "$v" "$same"
+  need TEST-7706 "$r" "$same"
   local n; n="$(wc -l < "$r" | tr -d ' ')"
   [[ "$n" -le 250 ]] || log_fail "TEST-7706: SKILL_CODE_REVIEW is $n lines, at most 250 allowed"
   log_pass "TEST-7706 step 3b and review row present, review prompt $n lines"
