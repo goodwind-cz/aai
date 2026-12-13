@@ -186,6 +186,10 @@ test_7707_mid_ride_extra_parks() {
   need TEST-7707 "$AAI/ROLE_COMMON.md" '[HITL-1] scope beyond the confirmed scope' 'never add it on your own'
   need TEST-7707 "$AAI/IMPLEMENTATION.prompt.md" "- Deliver only the spec's Confirmed Scope."
   need TEST-7707 "$AAI/REMEDIATION.prompt.md" "beyond the spec's Confirmed Scope"
+  # PR #705 Codex P2: grandfathered specs (no Confirmed Scope section) are exempt in every role.
+  need TEST-7707 "$AAI/ROLE_COMMON.md" 'A spec without that section is grandfathered'
+  need TEST-7707 "$AAI/IMPLEMENTATION.prompt.md" 'A spec without that section is grandfathered'
+  need TEST-7707 "$AAI/REMEDIATION.prompt.md" 'A spec without that section is grandfathered'
   need TEST-7707 "$AAI/system/AUTONOMOUS_LOOP.md" "never covers a deliverable beyond the intake's Confirmed Scope"
 
   local real="$PROJECT_ROOT/docs/ai/decisions.jsonl" snap="$TEST_DIR/t7707.decisions.before"

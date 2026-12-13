@@ -120,6 +120,7 @@ Behaviour changes line) is not an amendment: stop and park with
 (dispatched: return it, status BLOCKED); never add it on your own. On `add`,
 append it to Will do as `(added <YYYY-MM-DD>, <who>)` and record the amendment
 with `--signoff owner --authority` naming that decision.
+A spec without that section is grandfathered: its frozen scope applies as before.
 
 ## OPERATOR INTERACTION (ship, HITL, directed merge)
 

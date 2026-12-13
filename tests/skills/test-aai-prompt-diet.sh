@@ -1164,8 +1164,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 85835 -> 86848: stale-state-work-items-warning (+1013 B: SKILL_CHECK_STATE +737 INV-15 and report row, SKILL_PR +276 STALE WORK ITEMS precondition; measured against ca113e6e; credited 1:1).
   # Then 86848 -> 87253: ride-cleanup-labelled-resources (+405 B SKILL_WORKTREE Cleanup Worktree sub-step 3b, block-bounded ref read after review NB-3; measured against 93d428f4 with /usr/bin/wc -c; credited 1:1).
   # Then 87253 -> 88230: intake-lands-on-main (+977 B: SKILL_INTAKE +972 default submission with auto-merge and --local, INTAKE_COMMON +5; measured against 015e130a with /usr/bin/wc -c; credited 1:1; the AGENTS.md +232 B exception is outside the TEST-010 accounting and uncredited, keeping headroom 0).
-  # Then 88230 -> 91884: intake-confirmed-scope (+3654 B: eight INTAKE_*.prompt.md SHARED POLICY lines +20 each (+160, measured against f5242b5d), INTAKE_COMMON +953, SKILL_INTAKE +153, SKILL_SHIP +405, PLANNING +350, VALIDATION +386, SKILL_CODE_REVIEW +313, ROLE_COMMON +526, IMPLEMENTATION +168, REMEDIATION +240; AUTONOMOUS_LOOP +173 is outside the glob; measured against a8f4b65c with /usr/bin/wc -c; credited 1:1).
-  local want_growth=91884
+  # Then 88230 -> 92130: intake-confirmed-scope (+3900 B: PR #705 review adds the grandfathered sentence to ROLE_COMMON, IMPLEMENTATION and REMEDIATION (+82 each, +246); eight INTAKE_*.prompt.md SHARED POLICY lines +20 each (+160, measured against f5242b5d), INTAKE_COMMON +953, SKILL_INTAKE +153, SKILL_SHIP +405, PLANNING +350, VALIDATION +386, SKILL_CODE_REVIEW +313, ROLE_COMMON +526, IMPLEMENTATION +168, REMEDIATION +240; AUTONOMOUS_LOOP +173 is outside the glob; measured against a8f4b65c with /usr/bin/wc -c; credited 1:1).
+  local want_growth=92130
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2907,7 +2907,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 40 ))   # intake-documentation-pr credits INTAKE_COMMON outside this glob
   growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
   growth=$(( growth + 5 ))    # intake-lands-on-main credits INTAKE_COMMON outside this glob
-  growth=$(( growth + 1479 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +526 outside this glob
+  growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -3032,7 +3032,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 40 ))   # intake-documentation-pr credits INTAKE_COMMON outside this glob
   growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
   growth=$(( growth + 5 ))    # intake-lands-on-main credits INTAKE_COMMON outside this glob
-  growth=$(( growth + 1479 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +526 outside this glob
+  growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return
