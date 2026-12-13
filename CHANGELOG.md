@@ -49,6 +49,14 @@ still reads `Confirmed by: pending`, each linked to its PR or document. Display 
 says why. CI: the `skills-selected-sharded` job timeout is 33 minutes (was 32). See
 `docs/product/live-agent-dashboard-served-locally.md`.
 
+## [unreleased] — fix: Codex Stop continuation works when the project path has a symlink
+
+`ride-status stop` now compares the Codex event `cwd` with the hook's root as
+real paths. Before, a project reached through a symlink (macOS `/var` and
+`/tmp`, a symlinked `~/Projects`) always yielded `cwd_mismatch`, and the
+authorized ship ride stopped silently. A different or missing directory still
+yields. This was also why TEST-5108 failed on macOS while CI passed.
+
 ## [unreleased] — feat: intake PR merges itself after its checks when auto-merge is off
 
 Most projects that use AAI do not have GitHub's "Allow auto-merge" setting on.
