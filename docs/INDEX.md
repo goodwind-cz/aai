@@ -960,7 +960,7 @@ _None._
 
 _None._
 
-## Broken references (712)
+## Broken references (714)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1026,6 +1026,8 @@ _None._
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-0007-closed-one.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-elsewhere.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-fenced.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-huge.md | NOT FOUND |
+| tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-linked.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-marker-one.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-needs-scope.md | NOT FOUND |
 | tests/skills/lib/live-intake-queue.test.mjs | docs/issues/CHANGE-DRAFT-scope-done.md | NOT FOUND |

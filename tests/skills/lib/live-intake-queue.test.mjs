@@ -181,6 +181,16 @@ test('TEST-7722 PASS a draft waits for scope confirmation only while its Confirm
   assert.equal(confirmationPending('## Confirmed Scope\r\nConfirmed by: pending\r\n'), true);
   assert.equal(confirmationPending('## Confirmed Scope\nConfirmed by: pending review\n'), false);
   assert.equal(confirmationPending('## Notes\nConfirmed by: pending\n'), false);
+  assert.ok(!s.notes.some(note => /not scanned for scope/.test(note)), JSON.stringify(s.notes));
+  // An intake document the reader refuses (over the read cap, or a link out of the checkout) is
+  // never read, and the page names it instead of reading as an empty queue (PR #709 Codex P1).
+  put(f.repo, 'docs/issues/CHANGE-DRAFT-huge.md', doc('huge', 'change', 'null', scope('pending')) + 'x'.repeat((1 << 20) + 1));
+  put(f.root, 'outside.md', doc('outside', 'change', 'null', scope('pending')));
+  fs.symlinkSync(path.join(f.root, 'outside.md'), path.join(f.repo, 'docs/issues/CHANGE-DRAFT-linked.md'));
+  const after = createIntakeQueue({ root: f.repo, intervalSeconds: 30, readPrs: false }).read();
+  assert.deepEqual(after.scope_pending.map(item => item.id), ['needs-scope'], JSON.stringify(after.scope_pending));
+  assert.ok(after.notes.includes('Intake document not scanned for scope confirmation: docs/issues/CHANGE-DRAFT-huge.md (larger than 1 MiB)'), JSON.stringify(after.notes));
+  assert.ok(after.notes.includes('Intake document not scanned for scope confirmation: docs/issues/CHANGE-DRAFT-linked.md (not a regular file)'), JSON.stringify(after.notes));
 });
 
 test('TEST-7723 PASS a gh that is missing, unauthenticated or slow shows no PR item and says why', async t => {

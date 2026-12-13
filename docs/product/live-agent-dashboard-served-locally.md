@@ -203,7 +203,10 @@ interval (`--live-status-interval`, 30 s by default), and only while a page
 polls. `--no-live-status` turns the read off. Without `gh`, or when it fails
 authentication, the network or its 20 s timeout, no pull-request item is
 shown and the section says so: `Intake pull requests not shown: <reason>`.
-Branches, markers and drafts are still listed. Remote branches are as of the
+Branches, markers and drafts are still listed. An intake draft the panel will
+not read (over 1 MiB, a link, or unreadable) is named in a note,
+`Intake document not scanned for scope confirmation: <path> (<reason>)`, so a
+skipped document never looks like an empty queue. Remote branches are as of the
 last `git fetch`; the panel never fetches.
 
 ## Pull requests

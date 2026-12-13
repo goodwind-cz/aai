@@ -48,21 +48,24 @@ export function confirmationPending(text) {
   return false;
 }
 
-// A regular file under the size cap, else null. Never follows a symlink out of the checkout.
-function readSmall(root, rel) {
+// A regular file under the size cap: { text }, else { reason }. Never follows a symlink out of the checkout.
+function readCapped(root, rel) {
   const file = path.join(root, rel);
   try {
     const st = fs.lstatSync(file);
-    if (!st.isFile() || st.size > DOC_READ_CAP) return null;
-    if (!fs.realpathSync(file).startsWith(fs.realpathSync(root) + path.sep)) return null;
-    return fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
+    if (!st.isFile()) return { reason: 'not a regular file' };
+    if (st.size > DOC_READ_CAP) return { reason: 'larger than 1 MiB' };
+    if (!fs.realpathSync(file).startsWith(fs.realpathSync(root) + path.sep)) return { reason: 'outside the checkout' };
+    return { text: fs.readFileSync(file, 'utf8') };
+  } catch (error) {
+    return { reason: `unreadable (${error?.code || 'error'})` };
   }
 }
+const readSmall = (root, rel) => { const r = readCapped(root, rel); return r.reason ? null : r.text; };
 
 // Intake documents of the served working tree that wait for scope confirmation.
-export function scopePending(root) {
+// A document the reader refuses is never read; it is pushed to `skipped` so the page can name it.
+export function scopePending(root, skipped = []) {
   const dirs = [...new Set(Object.values(intakeTypes()).map(([dir]) => `docs/${dir}`))].sort();
   const items = [];
   for (const dir of dirs) {
@@ -72,8 +75,9 @@ export function scopePending(root) {
       const rel = `${dir}/${name}`;
       const shape = intakeShape(rel);
       if (!shape) continue;
-      const text = readSmall(root, rel);
-      if (text !== null && confirmationPending(text)) items.push({ id: shape.id, path: rel });
+      const read = readCapped(root, rel);
+      if (read.reason) skipped.push({ path: rel, reason: read.reason });
+      else if (confirmationPending(read.text)) items.push({ id: shape.id, path: rel });
     }
   }
   return items;
@@ -167,8 +171,10 @@ export function createIntakeQueue({ root, intervalSeconds = 30, readPrs = true, 
       return { id: item.id, source: item.source, where: item.where, path: item.path, reason: item.reason ?? null, link: target };
     });
     let pending = [];
-    try { pending = scopePending(root).map(item => ({ ...item, link: link(null, item.path) })); }
+    const skipped = [];
+    try { pending = scopePending(root, skipped).map(item => ({ ...item, link: link(null, item.path) })); }
     catch (error) { notes.push(`intakes waiting for scope confirmation not scanned (${error?.code || error?.message || 'error'})`); }
+    for (const doc of skipped) notes.push(`Intake document not scanned for scope confirmation: ${doc.path} (${doc.reason})`);
     if (prs.status === 'pending') notes.push('Checking intake pull requests…');
     else if (prs.status === 'off') notes.push('Intake pull requests not read: ' + prs.reason);
     else if (prs.status === 'unavailable') notes.push('Intake pull requests not shown: ' + prs.reason);

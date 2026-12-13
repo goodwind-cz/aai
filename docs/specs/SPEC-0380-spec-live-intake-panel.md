@@ -4,7 +4,7 @@ type: spec
 number: 380
 status: done
 mutation_gate: v1
-frozen_sha256: 2e9c19a53fafdc4c691f935ab55ab5ec8fc386316889fb3e85e316ba12af11bd
+frozen_sha256: 397c3524102b5f8a54ddc0a4220cfb1ed14df15f76c4f576e6b5cc4253a4ef52
 ceremony_level: 2
 links:
   requirement: live-intake-panel
@@ -129,6 +129,7 @@ Non-goals: any control for these items; a scan of other worktrees for pending dr
   - B1 (D6): `live-control.css` hides the whole "Waits on you" section while no question or project decision is parked (`#waiting:has(#intake-body:empty + #waiting-body[data-empty]) { display: none; }`), which made every intake item and the `gh` note invisible in the idle state. The classic page's own inline style in `aai-live-serve.mjs` now carries `section#waiting:has(#intake-body + #waiting-body + #intake-queue-body:not(:empty)){display:block}`, which is more specific, so the section shows whenever intake items or notes are rendered and stays hidden otherwise. `live-control.css` is unchanged. TEST-7725 pins both rules; the reviewer's headless-Chrome repro now computes `waiting.display=block`.
   - B2 (D7): TEST-7725 also asserts 404 for the key of a document that exists in the checkout but is not listed (`CHANGE-DRAFT-scope-done.md`), so "listed documents only" is proven, not just an unknown key.
   - NB1 accepted as a residual: the local stranded-intake scan (one `git diff` per fetched origin branch) runs synchronously on `/data.json` once per interval, the same pattern as the live-status scan; follow-up `fu-live-intake-scan-async`.
+  - PR #709 Codex P1 (D5): an intake document the reader refuses (over the 1 MiB cap, not a regular file, outside the checkout, unreadable) was silently left out of `scope_pending`. It is still never read, but `scopePending(root, skipped)` now reports it and the snapshot carries the note `Intake document not scanned for scope confirmation: <path> (<reason>)`. TEST-7722 gains the oversized and symlinked arms (RED `docs/ai/tdd/live-intake-panel/red/test_7722_r2.log`).
   - Validation round 1 B1: the roadmap pair `live-intake-panel` is held off the branch until intake PR #706 is on main (follow-up `fu-live-intake-roadmap-pair`); it names a document id only #706 carries.
 
 ## Acceptance Criteria Mapping
@@ -151,7 +152,7 @@ None.
 |------------|-------------|--------|----------|-----------|-------|
 | Spec-AC-01 | WHEN the served checkout has a fetched origin branch adding an intake not on main and a pending marker the system SHALL list both under `intakes.stranded` with a link, SHALL NOT list again an intake carried by a waiting intake PR, and SHALL compute the rows with `scanStranded` from `lib/stranded-intakes.mjs`. | done | docs/ai/tdd/live-intake-panel/green/test_7720.log | — | D2 |
 | Spec-AC-02 | WHEN the open pull-request list holds a PR on a `codex/intake/` branch and a PR on another branch the system SHALL list exactly the first under `intakes.waiting_prs` with its number, URL and intake id. | done | docs/ai/tdd/live-intake-panel/green/test_7721.log | — | D3 |
-| Spec-AC-03 | WHEN the served working tree holds intake drafts with `Confirmed by: pending`, with a confirmed line, without the section, with `pending` only inside a code fence, and a spec draft reading pending the system SHALL list exactly the first under `intakes.scope_pending` with a link. | done | docs/ai/tdd/live-intake-panel/green/test_7722.log | — | D5 |
+| Spec-AC-03 | WHEN the served working tree holds intake drafts with `Confirmed by: pending`, with a confirmed line, without the section, with `pending` only inside a code fence, and a spec draft reading pending the system SHALL list exactly the first under `intakes.scope_pending` with a link. | done | docs/ai/tdd/live-intake-panel/green/test_7722.log, docs/ai/tdd/live-intake-panel/red/test_7722_r2.log | — | D5 |
 | Spec-AC-04 | WHEN `gh` is missing, exits non-zero on authentication, or exceeds its timeout the system SHALL show no pull-request item, set `pull_requests.status` to `unavailable` with the reason, carry `Intake pull requests not shown: <reason>` in the notes rendered on the page, and still list the branch, marker and scope-pending items. | done | docs/ai/tdd/live-intake-panel/green/test_7723.log | — | D4, D6 |
 | Spec-AC-05 | WHEN the page polls `/data.json` ten times within one interval the system SHALL start the `gh` read at most once (two `gh pr list` calls), SHALL answer every poll while `gh` is still running, and with `--no-live-status` SHALL make no `gh` call and show the read-off note. | done | docs/ai/tdd/live-intake-panel/green/test_7724.log | — | D4 |
 | Spec-AC-06 | WHEN the page renders intake items the system SHALL show one link per item (PR URL or `/intake-doc/<key>`) and no button, form or input in the section; `GET /intake-doc/<key>` SHALL serve a listed document as plain text, 404 an unlisted key and refuse a non-loopback Host. | done | docs/ai/tdd/live-intake-panel/green/test_7725.log, docs/ai/tdd/live-intake-panel/red/test_7725_r2.log | — | D6, D7 |
