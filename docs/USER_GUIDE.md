@@ -2955,6 +2955,12 @@ A fix that someone already committed and tested outside a ride used to enter `/a
 
 [Product doc](product/pr-fast-lane-existing-commit.md) · [Spec](specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md)
 
+### Project hard rules in every agent shim
+
+A project can keep its few non-negotiable rules in one project-owned file, `docs/ai/project-overrides/hard-rules.md`. The AAI sync (install and `/aai-update`) writes those rules into a marked block right after the title of every agent instruction shim: `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/aai.mdc`. After a context compaction some harnesses keep only that shim in context, so the rules stay in front of the agent. The block also tells the agent to re-read `.aai/AGENTS.md` and `docs/knowledge/LEARNED.md` after a compaction or a new ad-hoc request, to route every repository change through the AAI path, and to carry the block into sub-agent briefs. Every sync rebuilds the block from the file, so it is never lost.
+
+[Product doc](product/shim-hard-rules.md) · [Spec](specs/SPEC-0367-spec-shim-hard-rules.md)
+
 ### Ride start lists STATE work items nobody has touched for two weeks, and one command closes or parks each
 
 Work items in `docs/ai/STATE.yaml` used to stay `in_progress` for months, and a later `/aai-pr` ride had to reset its scope by hand so it would not package an old item. Now every open work item (status `planned`, `in_progress` or `blocked`) gets an age: the days since its last recorded activity, read from `docs/ai/EVENTS.jsonl` and `docs/ai/METRICS.jsonl`. An item older than the threshold (14 days by default), or with no activity at all, is listed once at ride start with a recommended action and the one command for it. You choose close, park or keep; nothing is closed or parked on its own.

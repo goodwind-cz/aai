@@ -161,6 +161,7 @@ git commit -m "Update AAI layer"
 - For `.claude/skills/**`, template entries are updated, while target-only local skills are preserved.
 - Target `.gitignore` is auto-updated to ignore `.claude/skills/`, `.codex/skills/`, `.codex/skills.local/`, `.gemini/skills/`, `.gemini/skills.local/`, and `.agents/skills/` (sync-managed artifacts).
 - `.github/copilot-instructions.md` is auto-merged: project-specific content is preserved in `docs/ai/project-overrides/copilot-instructions.project.md` and appended under a dedicated Project Overrides section.
+- Project hard rules: when the project keeps `docs/ai/project-overrides/hard-rules.md` (project-owned, at most 3072 bytes), sync renders it into a marked `AAI-HARD-RULES` region right after the title of `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/aai.mdc`, and rebuilds that region on every sync. The rules then survive a context compaction that keeps only the shim. Edit the file, never the region. Without the file the shims stay as shipped.
 - If other local target content is overwritten, sync creates a local-only advisory in `docs/ai/reports/sync-conflicts-*.md`.
 - Reports under `docs/ai/reports/` are runtime artifacts and should not be committed; durable conclusions must be promoted into project-owned docs.
 - Dynamic project skills should use unique `aai-*` names under `.claude/skills/` so they stay target-only and preserved on sync.

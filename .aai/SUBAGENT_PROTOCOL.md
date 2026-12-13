@@ -70,6 +70,12 @@ divergence); the subagent fills it instead of inventing its own report format.
 Briefs are gitignored runtime artifacts — cite them in dispatches, never
 commit them.
 
+Project hard rules: when `docs/ai/project-overrides/hard-rules.md` exists,
+every dispatch `INPUT` and every ad-hoc sub-agent brief carries the
+hard-rules block (the `AAI-HARD-RULES` region of the shim, or the file text)
+verbatim at the top. A sub-agent does not see the dispatcher's shim, and the
+rules bind it too.
+
 ## Delta re-check (spec-cheap-transitions-slice, spec-recheck-verdict-binding)
 
 Delta re-check is ON by default (owner decision 2026-10-24, once the judged round is bound to STATE): `AAI_RECHECK_MODE` unset, empty, blank or `delta` (trimmed, case-insensitive) enables it, and `AAI_RECHECK_MODE=full` (or any other value) gives `full` with the reason `recheck_disabled` for that run. A Validation or Code Review round that follows a judged round runs on a slim payload when the dispatch JSON carries `recheck.mode` delta: `canon.mjs build --role <R> --ref <ref_id> --recheck delta` (`<ref_id>` is the dispatch JSON's `ref_id`, never `HEAD`) assembles the contract, `.aai/RECHECK_DELTA.prompt.md` and a scope listing base, head, changed paths and prior reports, instead of the full role prompt and LEARNED.

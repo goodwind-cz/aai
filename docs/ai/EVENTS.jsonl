@@ -5671,3 +5671,9 @@
 {"v":1,"ts":"2026-12-12T11:48:26Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-ride-cleanup-running-container-guard","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-12T11:49:26Z","actor":"ales_holubec.net","event":"lane_decision","ref":"ride-cleanup-running-container-guard","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-12T20:31:50Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":930,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-11T15:16:42Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-shim-hard-rules","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-11T15:54:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"shim-hard-rules","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-11T15:54:48Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"shim-hard-rules","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-11T15:54:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-shim-hard-rules","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-11T15:54:48Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-shim-hard-rules","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-13T10:08:39Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":933,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}

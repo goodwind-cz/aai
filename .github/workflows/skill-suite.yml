@@ -342,7 +342,9 @@ jobs:
     # (1682 s needs 29 minutes).
     # 30: the aai-ride-sweep fallback weight (512 s, ride-cleanup-labelled-resources)
     # raised it to w2=1446 s (1746 s needs 30 minutes).
-    timeout-minutes: 30
+    # 31: the aai-shim-hard-rules fallback weight (512 s, shim-hard-rules)
+    # raised it to w2=1510 s (1810 s needs 31 minutes).
+    timeout-minutes: 31
     env:
       AAI_TEST_PARALLEL: '4'
     steps:

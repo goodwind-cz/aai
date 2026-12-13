@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (64)
+## Product (65)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -77,6 +77,7 @@ _None._
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
 | routing-table-freshness | routing-table-freshness | 1 | docs/product/routing-table-freshness.md |
+| shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
 | stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
 | telemetry | telemetry | 6 | docs/product/telemetry.md |
@@ -86,7 +87,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (824)
+## Done (826)
 
 | ID | Type | Path |
 |---|---|---|
@@ -379,6 +380,7 @@ _None._
 | CHANGE-0290 | issues | docs/issues/CHANGE-0290-aai-attribution-footer.md |
 | CHANGE-0293 | issues | docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md |
 | CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
+| CHANGE-0295 | issues | docs/issues/CHANGE-0295-shim-hard-rules.md |
 | CHANGE-0296 | issues | docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md |
 | CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
 | CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
@@ -902,6 +904,7 @@ _None._
 | SPEC-0364 | specs | docs/specs/SPEC-0364-spec-azure-pr-write-transport.md |
 | SPEC-0365 | specs | docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md |
 | SPEC-0366 | specs | docs/specs/SPEC-0366-spec-aai-attribution-footer.md |
+| SPEC-0367 | specs | docs/specs/SPEC-0367-spec-shim-hard-rules.md |
 | SPEC-0368 | specs | docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md |
 | SPEC-0369 | specs | docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md |
 | SPEC-0370 | specs | docs/specs/SPEC-0370-spec-azure-pr-description-over-limit.md |
@@ -948,10 +951,11 @@ _None._
 
 _None._
 
-## Broken references (685)
+## Broken references (689)
 
 | Source | Reference | Status |
 |---|---|---|
+| .aai/scripts/aai-sync.mjs | docs/ai/project-overrides/hard-rules.md | NOT FOUND |
 | .aai/scripts/deslop-unrequested.mjs | docs/ai/validation/validation-20260815T085528Z-...-round5.md | NOT FOUND |
 | .aai/scripts/deslop-unrequested.mjs | docs/issues/CHANGE-0145-...md | NOT FOUND |
 | .aai/scripts/generate-overview.mjs | docs/issues/team/foo.md | NOT FOUND |
@@ -1041,6 +1045,8 @@ _None._
 | tests/skills/lib/ride-status.test.mjs | docs/ai/validation/VALIDATION-demo.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/issues/CHANGE-9001-demo.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/specs/SPEC-9001-demo.md | NOT FOUND |
+| tests/skills/lib/shim-hard-rules.test.mjs | docs/ai/project-overrides/copilot-instructions.project.md | NOT FOUND |
+| tests/skills/lib/shim-hard-rules.test.mjs | docs/ai/project-overrides/hard-rules.md | NOT FOUND |
 | tests/skills/lib/suite-reuse.test.mjs | docs/new-untracked.md | NOT FOUND |
 | tests/skills/lib/suite-reuse.test.mjs | docs/x.md | NOT FOUND |
 | tests/skills/lib/suite-reuse.test.mjs | docs/y.md | NOT FOUND |
@@ -1525,6 +1531,7 @@ _None._
 | tests/skills/test-aai-round-budget.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
 | tests/skills/test-aai-secrets-preflight.sh | docs/issues/CHANGE-DRAFT-secrets-preflight-e2e-fixture.md | NOT FOUND |
 | tests/skills/test-aai-share.sh | docs/ai/reports/TEST_REPORT.md | NOT FOUND |
+| tests/skills/test-aai-shim-hard-rules.sh | docs/ai/project-overrides/hard-rules.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-0320-spec-t1375-proven.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-0999-merged-ride.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-1000-unmerged-ride.md | NOT FOUND |
@@ -1675,4 +1682,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-12 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-13 — counts above use this date for overdue checks.

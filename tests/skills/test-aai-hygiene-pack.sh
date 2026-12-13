@@ -1112,8 +1112,9 @@ test_090_suite_map_pin() {  # spec-ci-test-impact-selection TEST-014 / Spec-AC-0
   # autonomy-setting-auto-picks-recommended adds test-aai-autonomy.sh (150 -> 151).
   # stale-state-work-items-warning adds test-aai-stale-work-items.sh (151 -> 152).
   # ride-cleanup-labelled-resources adds test-aai-ride-sweep.sh (152 -> 153).
-  [[ "$row_count" -eq 153 ]] \
-    || log_fail "tests/skills/suite-map.yaml has $row_count top-level suite row(s), want 153 (including aai-stale-work-items and aai-ride-sweep) — a suite was added or removed without updating this pin"
+  # spec-shim-hard-rules adds test-aai-shim-hard-rules.sh (153 -> 154).
+  [[ "$row_count" -eq 154 ]] \
+    || log_fail "tests/skills/suite-map.yaml has $row_count top-level suite row(s), want 154 (including aai-stale-work-items, aai-ride-sweep and aai-shim-hard-rules) — a suite was added or removed without updating this pin"
 
   log_pass "Every test-aai-*.sh suite has a suite-map.yaml row (spec-ci-test-impact-selection AC-003), and the row-count pin holds at $row_count"
 }
