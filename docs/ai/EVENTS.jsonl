@@ -5735,3 +5735,4 @@
 {"v":1,"ts":"2026-12-13T15:48:42Z","actor":"ales_holubec.net","event":"check_verdict","ref":"intake-merge-fallback","payload":{"role":"validation","head":"4b293122b928e81d901d3c848bd88346bc9930c0","status":"pass","security_relevant":true}}
 {"v":1,"ts":"2026-12-13T15:48:42Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-merge-fallback","payload":{"role":"validation","head":"4b293122b928e81d901d3c848bd88346bc9930c0","seen":"run_at:2026-12-13T15:48:41Z"}}
 {"v":1,"ts":"2026-12-13T15:48:42Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"intake-merge-fallback","payload":{"status":"pass","hash":"eb20d0bb89524129a7986f8c01c305e6c48c3cd2eb083500bfbf4e636b449c9d"}}
+{"v":1,"ts":"2026-12-13T15:55:59Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-merge-fallback","payload":{"role":"validation","head":"776f4727806f45defae4d93c5866c861314f0ff1","seen":"run_at:2026-12-13T15:48:41Z"}}
