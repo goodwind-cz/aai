@@ -5714,3 +5714,4 @@
 {"v":1,"ts":"2026-12-13T13:22:58Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"intake-lands-on-main","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-13T13:22:58Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-lands-on-main","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-13T13:22:58Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-intake-lands-on-main","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-13T13:40:08Z","actor":"ales_holubec.net","event":"lane_decision","ref":"intake-lands-on-main","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
