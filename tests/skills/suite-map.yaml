@@ -659,6 +659,7 @@ suites:
   aai-live-serve:
     globs:
       - .aai/scripts/aai-live-serve.mjs
+      - .aai/scripts/lib/live-intake-queue.mjs
       - .aai/scripts/lib/live-agent-discovery.mjs
       - .aai/scripts/lib/live-control.css
       - .aai/scripts/lib/live-panel-preferences.js
@@ -672,6 +673,20 @@ suites:
       - .aai/scripts/lib/csv-broker.mjs
       - tests/skills/live-project-control.test.mjs
       - tests/skills/live-project-platform.test.mjs
+
+  aai-live-intake-queue:
+    globs:
+      - .aai/scripts/aai-live-serve.mjs
+      - .aai/scripts/lib/live-intake-queue.mjs
+      - .aai/scripts/lib/stranded-intakes.mjs
+      - .aai/scripts/lib/intake-doc.mjs
+      - .aai/INTAKE_COMMON.md
+      - tests/skills/lib/live-intake-queue.test.mjs
+      - docs/product/live-agent-dashboard-served-locally.md
+      - docs/USER_GUIDE.md
+      - CHANGELOG.md
+      - .aai/system/PROFILES.yaml
+      - tests/skills/suite-map.yaml
 
   aai-follow-ups:
     globs:

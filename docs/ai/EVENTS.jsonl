@@ -5740,3 +5740,4 @@
 {"v":1,"ts":"2026-12-13T15:15:55Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-confirmed-scope","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-13T15:15:55Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-intake-confirmed-scope","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-13T15:19:32Z","actor":"ales_holubec.net","event":"lane_decision","ref":"intake-confirmed-scope","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-13T16:28:29Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-intake-panel","payload":{"from":"draft","to":"implementing"}}

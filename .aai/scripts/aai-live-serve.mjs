@@ -18,6 +18,10 @@
 //            so SKILL_HITL needs no change. STATE.yaml is protected L3 and is
 //            NEVER written here — clearing human_input stays SKILL_HITL's job.
 //   live     generate-live-status.mjs --data-only (harnesses, live_sessions, spend), cached
+//   intakes  lib/live-intake-queue.mjs: stranded intakes, open codex/intake/* PRs (gh pr list,
+//            read in the background once per --live-status-interval, off with
+//            --no-live-status) and drafts whose scope is still `Confirmed by: pending`.
+//            Display only; GET /intake-doc/<key> serves a listed document as plain text.
 //
 // Usage:
 //   node .aai/scripts/aai-live-serve.mjs [--port 7331] [--host 127.0.0.1]
@@ -41,6 +45,7 @@ import { sanitizeBody as sanitizeAnswer } from './hitl-channel.mjs';
 import { projectRoutes } from './lib/live-project-routes.mjs';
 import { signalAgent } from './lib/live-project-runs.mjs';
 import { readWaiting } from './lib/live-waiting.mjs';
+import { createIntakeQueue } from './lib/live-intake-queue.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
@@ -369,7 +374,7 @@ function readSweep(base) {
   return { data: { run: newest.name, started, done: results.length, failed, last, last_age_seconds: ageS, complete, active: !complete && activeAgeS < SWEEP_STALE_S }, degraded };
 }
 
-function buildData(a) {
+function buildData(a, queue) {
   const roles = readRoles(a.heartbeatDir);
   const waiting = readWaiting(a.state);
   const live = a.liveStatus ? readLive(a.liveInterval, a.liveScript) : { data: null, degraded: [] };
@@ -382,6 +387,7 @@ function buildData(a) {
     roles_withheld: roles.withheld,
     live: live.data,
     sweep: sweep.data,
+    intakes: queue.read(),
     stale_after_seconds: STALE_AFTER_S,
     degraded: [...roles.degraded, ...waiting.degraded, ...live.degraded, ...sweep.degraded],
   };
@@ -429,7 +435,7 @@ th{color:var(--control-secondary);font-weight:600}tr.stale td{color:var(--contro
 </div><h2 data-cs="Agenti">Agents</h2><div id="panel-agents" class="control-agent-list"><span data-cs="Načítám…">Loading…</span></div></div>
 </details>
 </div></header>
-<section id="waiting"><h2 data-cs="Čeká na tebe">Waits on you</h2><div id="intake-body"></div><div id="waiting-body" class="card muted" data-cs="Načítám…">Loading…</div></section>
+<section id="waiting"><h2 data-cs="Čeká na tebe">Waits on you</h2><div id="intake-body"></div><div id="waiting-body" class="card muted" data-cs="Načítám…">Loading…</div><div id="intake-queue-body"></div></section>
 <section id="project"><h2 data-cs="Drafty a úlohy">Drafts and tasks</h2><p id="project-status" role="status"></p><div id="draft-body"></div></section>
 <details class="control-telemetry"><summary data-cs="Provozní údaje">Operational details</summary>
 <section id="progress"><h2 data-cs="Průběh práce">Workflow progress</h2><div id="progress-body" class="card muted" data-cs="Načítám…">Loading…</div></section>
@@ -485,6 +491,15 @@ function render(d){
     if(send)send.onclick=()=>{const v=(inp.value||'').trim();if(v)post(v);};
     if(inp)inp.onkeydown=(e)=>{if(e.key==='Enter'){const v=(inp.value||'').trim();if(v)post(v);}};}
   else{w.className='card muted';w.textContent=t('Nothing waits on you.', 'Nic nečeká na tvoji odpověď.');}
+  // Intakes that wait on the owner: links and text only, no control (spec-live-intake-panel).
+  const iq=document.getElementById('intake-queue-body'), q=d.intakes||{waiting_prs:[],stranded:[],scope_pending:[],notes:[]};
+  const item=(href,label,extra)=>'<li>'+(href?'<a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(label)+'</a>':esc(label))+(extra?' <span class="muted small">'+esc(extra)+'</span>':'')+'</li>';
+  const groups=[
+    [t('Intake pull requests waiting to merge', 'Intake pull requesty čekající na začlenění'),q.waiting_prs.map(p=>item(p.link,'#'+p.number+' '+p.title,p.branch))],
+    [t('Stranded intakes (not on main)', 'Uvízlá zadání (nejsou na main)'),q.stranded.map(s=>item(s.link,s.id,[s.source,s.where,s.reason].filter(Boolean).join(' · ')))],
+    [t('Intakes waiting for scope confirmation', 'Zadání čekající na potvrzení rozsahu'),q.scope_pending.map(s=>item(s.link,s.id,s.path))],
+  ].filter(g=>g[1].length);
+  iq.innerHTML=groups.map(g=>'<div class="card wait"><b>'+esc(g[0])+'</b><ul>'+g[1].join('')+'</ul></div>').join('')+(q.notes.length?'<div class="small muted">'+q.notes.map(esc).join('<br>')+'</div>':'');
   const p=document.getElementById('progress-body'), progress=d.progress;
   p.className=progress&&progress.available?'card':'card muted';
   const phaseNames={planning:t('Planning', 'Plánování'),preparation:t('Preparation', 'Příprava'),implementation:t('Implementation', 'Implementace'),validation:t('Validation', 'Validace'),code_review:t('Code review', 'Kontrola kódu'),remediation:t('Remediation', 'Opravy')};
@@ -622,6 +637,18 @@ function handleAnswer(req, res, a) {
   req.on('error', () => { if (!aborted) send(400, { error: 'request failed' }); });
 }
 
+// Read-only link target of the intake items: the text of a document the current intake snapshot
+// lists, nothing else. Loopback Host only (the same DNS-rebinding guard as /answer).
+function handleIntakeDoc(req, res, queue, key) {
+  const send = (code, text) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" }); res.end(text); };
+  if ((req.method || 'GET').toUpperCase() !== 'GET') return send(405, 'GET only\n');
+  const host = String(req.headers.host || '');
+  if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host)) return send(403, `Host ${host || '(none)'} is not loopback\n`);
+  const doc = queue.doc(key);
+  if (!doc) return send(404, 'not a listed intake document\n');
+  send(200, doc.text);
+}
+
 function main() {
   const a = parseArgs(process.argv.slice(2));
   if (a.help) { process.stdout.write('usage: node .aai/scripts/aai-live-serve.mjs [--port 7331] [--host 127.0.0.1] [--heartbeat-dir <dir>] [--state <STATE.yaml>] [--answers <path>] [--results-dir <dir>] [--live-status-script <p>] [--no-live-status] [--live-status-interval <s>]\n'); process.exit(0); }
@@ -632,13 +659,14 @@ function main() {
     ['/panel-preferences.js', 'live-panel-preferences.js'],
   ].map(([route, file]) => [route, fs.readFileSync(new URL('./lib/' + file, import.meta.url))]));
   const children = new Set();
+  const queue = createIntakeQueue({ root: ROOT, intervalSeconds: a.liveInterval, readPrs: a.liveStatus });
   const handleProject = projectRoutes({ root: fs.realpathSync(ROOT), port: a.port, capability, children,
     getWaiting: target => readWaiting(target === ROOT ? a.state : path.join(target, 'docs/ai/STATE.yaml')).waiting });
 
   const srv = http.createServer((req, res) => {
     const url = (req.url || '/').split('?')[0];
     if (url === '/data.json') {
-      let body; try { body = JSON.stringify(buildData(a)); } catch (e) { res.writeHead(500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: String(e && e.message) })); return; }
+      let body; try { body = JSON.stringify(buildData(a, queue)); } catch (e) { res.writeHead(500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: String(e && e.message) })); return; }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(body); return;
     }
     if (url === '/answer' && (req.method || 'GET').toUpperCase() === 'POST') { return handleAnswer(req, res, a); }
@@ -655,6 +683,8 @@ function main() {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
       res.end(panelScripts.get(url)); return;
     }
+    const intakeDoc = /^\/intake-doc\/([0-9a-f]{16})$/.exec(url);
+    if (intakeDoc) { handleIntakeDoc(req, res, queue, intakeDoc[1]); return; }
     if (url === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
         'content-security-policy': "frame-ancestors 'none'" });

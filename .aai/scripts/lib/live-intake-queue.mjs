@@ -1,0 +1,199 @@
+// live-intake-queue.mjs — the intakes that wait on the owner, for the "Waits on you" section of
+// aai-live-serve.mjs (spec-live-intake-panel). Display only: it reads, it never writes.
+//
+//   stranded       intakes not on main, from lib/stranded-intakes.mjs scanStranded (reused as is)
+//   waiting_prs    open pull requests on codex/intake/* branches (intake-doc-submit.mjs's branch)
+//   scope_pending  intake documents in the served working tree whose Confirmed Scope section
+//                  still reads `Confirmed by: pending` (SPEC-0378)
+//
+// The pull-request list comes from the same two read-only `gh pr list` queries
+// intake-stranded.mjs --prs makes. They run in the background, at most one read in flight, and a
+// read starts only when the previous one started at least one interval ago, so a page polling
+// every few seconds costs one read per interval and a page nobody polls costs none. `read()`
+// never waits for gh. Without gh, or when it fails or times out, no pull-request item is shown
+// and the snapshot carries a note naming the reason.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFile, spawnSync } from 'node:child_process';
+import { scanStranded as scanStrandedRows, intakeShape } from './stranded-intakes.mjs';
+import { intakeTypes } from './intake-doc.mjs';
+
+const INTAKE_BRANCH = 'codex/intake/';
+const PR_LIMIT = 100;
+const GH_TIMEOUT_MS = 20000;
+const DOC_READ_CAP = 1 << 20;
+const OPEN_QUERY = ['pr', 'list', '--state', 'open', '--limit', String(PR_LIMIT), '--json', 'number,state,title,headRefName,url,files'];
+const CLOSED_QUERY = ['pr', 'list', '--state', 'closed', '--search', 'is:unmerged', '--limit', String(PR_LIMIT), '--json', 'number,state,headRefName,url,files'];
+
+const webLink = url => (typeof url === 'string' && /^https?:\/\//.test(url) ? url : null);
+
+// True when the document's `## Confirmed Scope` section has a first `Confirmed by:` line reading
+// exactly `pending`. Fenced code blocks are skipped; no section (grandfathered) is false.
+export function confirmationPending(text) {
+  let fence = false;
+  let inSection = false;
+  for (const line of String(text).replace(/\r\n?/g, '\n').split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
+    if (fence) continue;
+    if (/^## /.test(line)) {
+      if (inSection) return false;
+      inSection = /^## Confirmed Scope\s*$/.test(line);
+      continue;
+    }
+    if (!inSection) continue;
+    const by = /^Confirmed by:\s*(.*?)\s*$/.exec(line);
+    if (by) return by[1] === 'pending';
+  }
+  return false;
+}
+
+// A regular file under the size cap, else null. Never follows a symlink out of the checkout.
+function readSmall(root, rel) {
+  const file = path.join(root, rel);
+  try {
+    const st = fs.lstatSync(file);
+    if (!st.isFile() || st.size > DOC_READ_CAP) return null;
+    if (!fs.realpathSync(file).startsWith(fs.realpathSync(root) + path.sep)) return null;
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+// Intake documents of the served working tree that wait for scope confirmation.
+export function scopePending(root) {
+  const dirs = [...new Set(Object.values(intakeTypes()).map(([dir]) => `docs/${dir}`))].sort();
+  const items = [];
+  for (const dir of dirs) {
+    let names;
+    try { names = fs.readdirSync(path.join(root, dir)).sort(); } catch { continue; }
+    for (const name of names) {
+      const rel = `${dir}/${name}`;
+      const shape = intakeShape(rel);
+      if (!shape) continue;
+      const text = readSmall(root, rel);
+      if (text !== null && confirmationPending(text)) items.push({ id: shape.id, path: rel });
+    }
+  }
+  return items;
+}
+
+function ghQuery(root, gh, args, timeout) {
+  return new Promise(resolve => {
+    execFile(gh, args, { cwd: root, encoding: 'utf8', timeout, killSignal: 'SIGKILL', maxBuffer: 32 * 1024 * 1024,
+      env: { ...process.env, GH_PROMPT_DISABLED: '1' } }, (error, stdout, stderr) => {
+      if (error) {
+        if (error.code === 'ENOENT') return resolve({ unavailable: 'gh not found' });
+        if (error.killed) return resolve({ unavailable: 'gh pr list timed out' });
+        const said = String(stderr || error.message || '').trim().split(/\r?\n/).filter(Boolean).pop();
+        return resolve({ unavailable: `gh pr list failed (${said || `exit ${error.code ?? 'unavailable'}`})` });
+      }
+      let list;
+      try { list = JSON.parse(stdout); } catch { list = null; }
+      resolve(Array.isArray(list) ? { list } : { unavailable: 'gh pr list returned unreadable JSON' });
+    });
+  });
+}
+
+// -> { list, truncated } or { unavailable: '<reason>' }
+export async function readIntakePrs(root, { gh = 'gh', ghTimeoutMs = GH_TIMEOUT_MS } = {}) {
+  const list = [];
+  let truncated = 0;
+  for (const args of [OPEN_QUERY, CLOSED_QUERY]) {
+    const part = await ghQuery(root, gh, args, ghTimeoutMs);
+    if (part.unavailable) return part;
+    if (part.list.length >= PR_LIMIT) truncated = PR_LIMIT;
+    list.push(...part.list);
+  }
+  return { list, truncated };
+}
+
+const docKey = (ref, rel) => crypto.createHash('sha256').update(`${ref || ''}\0${rel}`).digest('hex').slice(0, 16);
+
+export function createIntakeQueue({ root, intervalSeconds = 30, readPrs = true, gh = 'gh', ghTimeoutMs = GH_TIMEOUT_MS } = {}) {
+  const intervalMs = intervalSeconds * 1000;
+  let prs = readPrs ? { status: 'pending', reason: null, checked_at: null } : { status: 'off', reason: 'the live-status scan is off (--no-live-status)', checked_at: null };
+  let prList = null;
+  let prStartedAt = 0;
+  let inflight = false;
+  let snapshot = null;
+  let builtAt = 0;
+  let docs = new Map();
+
+  function refreshPrs() {
+    if (!readPrs || inflight) return;
+    if (Date.now() - prStartedAt < intervalMs) return;
+    inflight = true;
+    prStartedAt = Date.now();
+    readIntakePrs(root, { gh, ghTimeoutMs }).then(result => {
+      const checked = new Date().toISOString();
+      if (result.unavailable) { prList = null; prs = { status: 'unavailable', reason: result.unavailable, checked_at: checked }; }
+      else { prList = result; prs = { status: 'ok', reason: null, checked_at: checked }; }
+    }).catch(error => {
+      prList = null;
+      prs = { status: 'unavailable', reason: `gh pr list failed (${error?.message || 'error'})`, checked_at: new Date().toISOString() };
+    }).finally(() => { inflight = false; builtAt = 0; });
+  }
+
+  function build() {
+    const next = new Map();
+    const link = (ref, rel) => {
+      const key = docKey(ref, rel);
+      next.set(key, { ref, path: rel });
+      return '/intake-doc/' + key;
+    };
+    const notes = [];
+    const waiting = (prList?.list || [])
+      .filter(pr => pr.state === 'OPEN' && String(pr.headRefName || '').startsWith(INTAKE_BRANCH))
+      .map(pr => ({
+        number: pr.number, title: String(pr.title ?? ''), url: String(pr.url ?? ''), link: webLink(pr.url), branch: String(pr.headRefName),
+        ids: [...new Set((Array.isArray(pr.files) ? pr.files : []).map(file => intakeShape(file?.path)?.id).filter(Boolean))],
+      }));
+    const waitingIds = new Set(waiting.flatMap(pr => pr.ids));
+    const prInput = prList ? { list: prList.list, truncated: prList.truncated } : null;
+    // scanStranded's own notes (no main ref, a branch without a merge base) reach the page too.
+    const scanStranded = options => {
+      const scan = scanStrandedRows(options);
+      notes.push(...scan.notes);
+      return scan;
+    };
+    const stranded = scanStranded({ root, prs: prInput }).items.filter(item => !waitingIds.has(item.id));
+    const strandedRows = stranded.map(item => {
+      let target = null;
+      if (item.source === 'pr') target = webLink(item.url);
+      else if (item.source === 'branch' && item.path) target = link(`refs/remotes/origin/${item.where}`, item.path);
+      else if (item.path && readSmall(root, item.path) !== null) target = link(null, item.path);
+      return { id: item.id, source: item.source, where: item.where, path: item.path, reason: item.reason ?? null, link: target };
+    });
+    let pending = [];
+    try { pending = scopePending(root).map(item => ({ ...item, link: link(null, item.path) })); }
+    catch (error) { notes.push(`intakes waiting for scope confirmation not scanned (${error?.code || error?.message || 'error'})`); }
+    if (prs.status === 'pending') notes.push('Checking intake pull requests…');
+    else if (prs.status === 'off') notes.push('Intake pull requests not read: ' + prs.reason);
+    else if (prs.status === 'unavailable') notes.push('Intake pull requests not shown: ' + prs.reason);
+    docs = next;
+    builtAt = Date.now();
+    snapshot = { checked_at: new Date(builtAt).toISOString(), pull_requests: { ...prs }, waiting_prs: waiting, stranded: strandedRows, scope_pending: pending, notes };
+  }
+
+  return {
+    read() {
+      refreshPrs();
+      if (!snapshot || Date.now() - builtAt >= intervalMs) build();
+      return snapshot;
+    },
+    // The text of a document listed in the current snapshot, or null.
+    doc(key) {
+      const entry = docs.get(key);
+      if (!entry) return null;
+      if (entry.ref) {
+        const r = spawnSync('git', ['-C', root, 'show', `${entry.ref}:${entry.path}`], { encoding: 'utf8', timeout: 10000, maxBuffer: DOC_READ_CAP + 1 });
+        if (r.error || r.status !== 0 || r.stdout.length > DOC_READ_CAP) return null;
+        return { path: entry.path, text: r.stdout };
+      }
+      const text = readSmall(root, entry.path);
+      return text === null ? null : { path: entry.path, text };
+    },
+  };
+}
