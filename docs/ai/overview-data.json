@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T15:15:59.097Z",
+  "generatedAt": "2026-12-13T16:42:43.299Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,7 +72,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 454,
+    "delivered": 455,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 291024333
@@ -127,6 +127,21 @@
       "spec": "docs/specs/SPEC-0377-spec-intake-lands-on-main.md",
       "validation": null,
       "review": "docs/ai/reviews/review-intake-lands-on-main-20261213T125547Z.md"
+    },
+    {
+      "ref": "intake-merge-fallback",
+      "title": "Intake PR merges itself without the \"Allow auto-merge\" setting",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0303-intake-merge-fallback.md",
+      "closed_on": "2026-12-13",
+      "agent_minutes": 76,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0379-spec-intake-merge-fallback.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-intake-merge-fallback-20261213T155450Z.md"
     },
     {
       "ref": "intake-confirmed-scope",
@@ -6966,6 +6981,21 @@
           "spec": "docs/specs/SPEC-0377-spec-intake-lands-on-main.md",
           "validation": null,
           "review": "docs/ai/reviews/review-intake-lands-on-main-20261213T125547Z.md"
+        },
+        {
+          "ref": "intake-merge-fallback",
+          "title": "Intake PR merges itself without the \"Allow auto-merge\" setting",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0303-intake-merge-fallback.md",
+          "closed_on": "2026-12-13",
+          "agent_minutes": 76,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0379-spec-intake-merge-fallback.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-intake-merge-fallback-20261213T155450Z.md"
         },
         {
           "ref": "intake-confirmed-scope",

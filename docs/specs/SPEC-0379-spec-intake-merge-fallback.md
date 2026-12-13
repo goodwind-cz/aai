@@ -1,8 +1,8 @@
 ---
 id: spec-intake-merge-fallback
 type: spec
-number: null
-status: implementing
+number: 379
+status: done
 mutation_gate: v1
 frozen_sha256: 699b47537e97eac19581a65c4aa16734efdedf6bca1ab817f9c0490bf3e17fd1
 ceremony_level: 2

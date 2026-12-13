@@ -5761,3 +5761,11 @@
 {"v":1,"ts":"2026-12-13T15:48:42Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-merge-fallback","payload":{"role":"validation","head":"4b293122b928e81d901d3c848bd88346bc9930c0","seen":"run_at:2026-12-13T15:48:41Z"}}
 {"v":1,"ts":"2026-12-13T15:48:42Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"intake-merge-fallback","payload":{"status":"pass","hash":"eb20d0bb89524129a7986f8c01c305e6c48c3cd2eb083500bfbf4e636b449c9d"}}
 {"v":1,"ts":"2026-12-13T15:55:59Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-merge-fallback","payload":{"role":"validation","head":"776f4727806f45defae4d93c5866c861314f0ff1","seen":"run_at:2026-12-13T15:48:41Z"}}
+{"v":1,"ts":"2026-12-13T16:39:34Z","actor":"ales_holubec.net","event":"check_verdict","ref":"intake-merge-fallback","payload":{"role":"validation","head":"4b293122b928e81d901d3c848bd88346bc9930c0","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-13T16:39:35Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-merge-fallback","payload":{"role":"validation","head":"c787597db93738c775be5d43748a7026f8edc624","seen":"run_at:2026-12-13T16:39:34Z"}}
+{"v":1,"ts":"2026-12-13T16:39:35Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"intake-merge-fallback","payload":{"status":"pass","hash":"15ba1501ebdfa015e62e00f8860334198cf4e957ebeee8c04af904f8266dbb61"}}
+{"v":1,"ts":"2026-12-13T16:42:38Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"intake-merge-fallback","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-13T16:42:38Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"intake-merge-fallback","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-13T16:42:39Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-merge-fallback","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-13T16:42:39Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-intake-merge-fallback","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-13T16:43:53Z","actor":"ales_holubec.net","event":"lane_decision","ref":"intake-merge-fallback","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

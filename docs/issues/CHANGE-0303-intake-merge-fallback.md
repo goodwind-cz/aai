@@ -2,7 +2,7 @@
 id: intake-merge-fallback
 type: change
 number: 303
-status: draft
+status: done
 links:
   pr: []
   commits: []

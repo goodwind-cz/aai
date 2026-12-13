@@ -243,7 +243,7 @@ pairs:
   - capability: intake-confirmed-scope
     status: done
   - capability: intake-merge-fallback
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest
