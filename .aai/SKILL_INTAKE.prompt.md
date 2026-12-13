@@ -73,7 +73,7 @@ an accepted alias). It fetches main, numbers only this draft in isolation, opens
 an intake-only documentation PR and enables host auto-merge
 (`gh pr merge --auto --squash`, pinned to the submitted head), so main's branch
 protection merges it once checks pass; if the host refuses, it waits for the checks
-and merges that head itself (run it with a timeout above intake.merge_wait_minutes,
+and merges that head itself (run it in the background or with a timeout above intake.merge_wait_minutes,
 default 30). It merges nothing when the PR holds
 any path besides the intake and generated index/overview pages. `intake.merge`
 in docs/ai/project-config.yaml: auto (default), wait (a human merges), local. Relay its lines:

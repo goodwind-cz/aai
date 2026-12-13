@@ -39,10 +39,13 @@ a human. Now no repository setting is needed.
 - When GitHub refuses auto-merge, `intake-doc-submit.mjs` waits for the PR's
   checks itself. When they all pass, it merges the PR with
   `gh pr merge --squash --match-head-commit <submitted commit>`. It never uses
-  `--admin`, so branch protection still decides. Only the intake-only PR that
-  passed the existing file-list check is merged this way.
-- A failed check, a required review, a refused merge or checks that do not
-  finish in time still end with exit 4, the reason and the pending marker.
+  `--admin`, and it merges only a PR that GitHub reports as mergeable (never a
+  `BLOCKED` one), so branch protection still decides. Only the intake-only PR
+  that passed the existing file-list check is merged this way.
+- A failed check, a required review, a refused merge, a PR that stays blocked
+  or cannot merge, or checks that do not finish in time still end with exit 4,
+  the reason and the pending marker. The marker is written before the wait, so
+  a run stopped while waiting still shows the intake as pending.
 - New `intake:` section in `docs/ai/project-config.yaml`: `merge: auto` (the
   default: auto-merge, else wait and merge), `merge: wait` (open the PR only and
   leave it to a human) or `merge: local` (same as `/aai-intake --local`), and
