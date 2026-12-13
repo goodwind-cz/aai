@@ -469,6 +469,7 @@ const ago=s=>s<60?s+' s':s<3600?Math.round(s/60)+' min':Math.round(s/360)/10+' h
 function render(d){
   const t=globalThis.aaiLiveUi?.t || (en=>en);
   const w=document.getElementById('waiting-body');
+  const q=d.intakes||{waiting_prs:[],stranded:[],scope_pending:[],notes:[]};
   if(d.waiting)w.removeAttribute?.('data-empty');else w.setAttribute?.('data-empty','');
   if(d.waiting){const since=Math.max(0,Math.round((Date.now()-Date.parse(d.waiting.since))/1000));
     const opts=(d.waiting.options||[]);
@@ -491,9 +492,11 @@ function render(d){
     if(w.dataset) w.dataset.token=d.waiting.token;
     if(send)send.onclick=()=>{const v=(inp.value||'').trim();if(v)post(v);};
     if(inp)inp.onkeydown=(e)=>{if(e.key==='Enter'){const v=(inp.value||'').trim();if(v)post(v);}};}
+  // The idle line only when nothing at all waits: an intake item below also waits on the owner.
+  else if(q.waiting_prs.length||q.stranded.length||q.scope_pending.length){w.className='';w.textContent='';}
   else{w.className='card muted';w.textContent=t('Nothing waits on you.', 'Nic nečeká na tvoji odpověď.');}
   // Intakes that wait on the owner: links and text only, no control (spec-live-intake-panel).
-  const iq=document.getElementById('intake-queue-body'), q=d.intakes||{waiting_prs:[],stranded:[],scope_pending:[],notes:[]};
+  const iq=document.getElementById('intake-queue-body');
   const item=(href,label,extra)=>'<li>'+(href?'<a href="'+esc(href)+'" target="_blank" rel="noopener">'+esc(label)+'</a>':esc(label))+(extra?' <span class="muted small">'+esc(extra)+'</span>':'')+'</li>';
   const groups=[
     [t('Intake pull requests waiting to merge', 'Intake pull requesty čekající na začlenění'),q.waiting_prs.map(p=>item(p.link,'#'+p.number+' '+p.title,p.branch))],

@@ -383,3 +383,43 @@ test('TEST-7726 PASS the product doc, user guide, changelog and governance pins 
   const serveRow = map.slice(map.indexOf('\n  aai-live-serve:\n'));
   assert.ok(serveRow.slice(0, serveRow.indexOf('\n\n')).includes('      - .aai/scripts/lib/live-intake-queue.mjs'), 'aai-live-serve row lacks the module');
 });
+
+// --- intake-followups (items 4 and 5) ----------------------------------------------------------
+
+test('TEST-7722 PASS an intake document outside the checkout or unreadable is named, never read', { skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'needs POSIX permissions and a non-root user' : false }, async t => {
+  const { createIntakeQueue } = await reader();
+  const f = fixture(t);
+  // A regular file reached through a linked intake directory: its real path leaves the checkout.
+  put(f.root, 'away/RFC-DRAFT-away.md', doc('away', 'rfc', 'null', scope('pending')));
+  fs.symlinkSync(path.join(f.root, 'away'), path.join(f.repo, 'docs/rfc'));
+  put(f.repo, 'docs/issues/CHANGE-DRAFT-locked.md', doc('locked', 'change', 'null', scope('pending')));
+  fs.chmodSync(path.join(f.repo, 'docs/issues/CHANGE-DRAFT-locked.md'), 0o000);
+  const s = createIntakeQueue({ root: f.repo, intervalSeconds: 30, readPrs: false }).read();
+  assert.deepEqual(s.scope_pending.map(item => item.id), ['needs-scope'], JSON.stringify(s.scope_pending));
+  assert.ok(s.notes.includes('Intake document not scanned for scope confirmation: docs/rfc/RFC-DRAFT-away.md (outside the checkout)'), JSON.stringify(s.notes));
+  assert.ok(s.notes.includes('Intake document not scanned for scope confirmation: docs/issues/CHANGE-DRAFT-locked.md (unreadable (EACCES))'), JSON.stringify(s.notes));
+  const product = fs.readFileSync(path.join(ROOT, 'docs/product/live-agent-dashboard-served-locally.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(product.includes('(over 1 MiB, a link, outside the checkout, or unreadable)'), 'the product doc does not list every skip reason');
+});
+
+test('TEST-7743 PASS "Nothing waits on you." shows only when no decision and no intake item waits', async t => {
+  const f = fixture(t);
+  const bin = path.join(f.root, 'bin-idle');
+  ghStub(bin, {});
+  const { origin } = await serve(t, f, bin, ['--no-live-status']);
+  const d = await data(origin);
+  assert.equal(d.waiting, null, 'the fixture parks no decision');
+  const idle = 'Nothing waits on you.';
+  const items = d.intakes.waiting_prs.length + d.intakes.stranded.length + d.intakes.scope_pending.length;
+  assert.ok(items > 0, 'the fixture lists intake items');
+  assert.notEqual((await rendered(origin, d, 'waiting-body')).block, idle, 'the idle line shows above intake items that wait');
+  // Notes alone are not waiting items: the idle line stays.
+  const notesOnly = { ...d, intakes: { ...d.intakes, waiting_prs: [], stranded: [], scope_pending: [] } };
+  assert.ok(notesOnly.intakes.notes.length > 0);
+  assert.equal((await rendered(origin, notesOnly, 'waiting-body')).block, idle);
+  assert.equal((await rendered(origin, { ...d, intakes: undefined }, 'waiting-body')).block, idle);
+  for (const kind of ['waiting_prs', 'stranded', 'scope_pending']) {
+    const one = { ...notesOnly, intakes: { ...notesOnly.intakes, [kind]: [{ id: 'x', number: 1, title: 't', link: '/intake-doc/0123456789abcdef' }] } };
+    assert.equal((await rendered(origin, one, 'waiting-body')).block, '', kind);
+  }
+});

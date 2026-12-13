@@ -4,10 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { localLiveDatabase } from './csv-broker.mjs';
 import { intakePath } from './intake-doc.mjs';
+import { loadProjectConfig, intakeSettings, INTAKE_WAIT_MINUTES_DEFAULT } from './project-config.mjs';
+import { pendingMarkers } from './stranded-intakes.mjs';
 
 const helper = fileURLToPath(new URL('../intake-doc-submit.mjs', import.meta.url));
 const area = 'project-submissions';
-const timeout = 10 * 60_000;
+// The helper may wait up to intake.merge_wait_minutes for the PR's checks (spec-intake-merge-fallback);
+// the margin covers the fetch, push and PR create around that wait, so Live never ends a legitimate wait.
+const SUBMIT_MARGIN_MINUTES = 10;
 const running = new Set();
 const keyOf = (root, ref) => JSON.stringify([root, ref]);
 
@@ -32,20 +36,41 @@ function ownerAlive(pid) {
   catch (error) { return error.code === 'EPERM'; }
 }
 
+export function submitTimeoutMs(root) {
+  const { waitMinutes } = intakeSettings(loadProjectConfig(root));
+  return ((waitMinutes || INTAKE_WAIT_MINUTES_DEFAULT) + SUBMIT_MARGIN_MINUTES) * 60_000;
+}
+
+// One helper run -> the submission row. Exit 4 is an open PR that did not merge: keep every reason it printed.
+export function helperOutcome(error, stdout, stderr) {
+  const found = /^INTAKE PR (https:\/\/[^\s]+)$/m.exec(stdout)?.[1];
+  if (!error && found) return { state: 'submitted', url: found, error: null };
+  if (error?.code === 4 && found) {
+    const auto = /^INTAKE AUTO-MERGE unavailable: (.+)$/m.exec(stdout)?.[1];
+    const merge = /^INTAKE MERGE unavailable: (.+)$/m.exec(stdout)?.[1];
+    const reasons = [auto && `Auto-merge not enabled: ${auto}`, merge && `Merge did not complete: ${merge}`].filter(Boolean);
+    return { state: 'submitted', url: found, error: reasons.length ? reasons.join('; ').slice(0, 1000) : null };
+  }
+  const reason = /^INTAKE SUBMIT REFUSE (.+)$/m.exec(stderr)?.[1];
+  return { state: 'error', url: null, error: reason?.slice(0, 1000) || 'Intake submission did not return a confirmed PR.' };
+}
+
+// --recover only finds the PR; the pending marker still says why it has not merged.
+export function withPendingReason(root, ref, result) {
+  if (result.state !== 'submitted' || result.error) return result;
+  const reason = pendingMarkers(root).find(item => item.id === ref)?.reason;
+  return reason ? { ...result, error: `Not merged: ${reason}`.slice(0, 1000) } : result;
+}
+
 function runHelper(root, path, recover, children) {
   const env = { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' };
   const args = [helper, ...(recover ? ['--recover'] : []), '--path', path];
+  const timeout = submitTimeoutMs(root);
   return new Promise(resolve => {
     const child = execFile(process.execPath, args, { cwd: root, env, timeout, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         children.delete(child);
-        const found = /^INTAKE PR (https:\/\/[^\s]+)$/m.exec(stdout)?.[1];
-        if (!error && found) return resolve({ state: 'submitted', url: found, error: null });
-        // spec-intake-lands-on-main D3: exit 4 is an open PR whose auto-merge was not enabled; keep the reason.
-        const unmerged = /^INTAKE AUTO-MERGE unavailable: (.+)$/m.exec(stdout)?.[1];
-        if (error?.code === 4 && found) return resolve({ state: 'submitted', url: found, error: unmerged ? `Auto-merge not enabled: ${unmerged.slice(0, 900)}` : null });
-        const reason = /^INTAKE SUBMIT REFUSE (.+)$/m.exec(stderr)?.[1];
-        resolve({ state: 'error', url: null, error: reason?.slice(0, 1000) || 'Intake submission did not return a confirmed PR.' });
+        resolve(helperOutcome(error, stdout, stderr));
       });
     children.add(child);
   });
@@ -63,7 +88,7 @@ async function finish(root, ref, path, children, recover) {
       await delay(wait);
       confirmation = await runHelper(root, path, true, children);
     }
-    result = confirmation.state === 'submitted' ? confirmation : initial ?? confirmation;
+    result = confirmation.state === 'submitted' ? withPendingReason(root, ref, confirmation) : initial ?? confirmation;
   }
   withSubmissions(root, true, db => db.prepare(`UPDATE submissions SET state = ?, url = ?, error = ?
     WHERE ref = ? AND state = 'running' AND owner = ?`)

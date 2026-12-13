@@ -149,8 +149,12 @@ unrelated error elsewhere in the file does not reset the intake settings.
 
 ## Limits and non-goals
 
-- Only the model id of a role on one harness can be overridden; nothing else
-  is configurable here yet.
+- A routing override changes only the model id of a role on one harness. The
+  same file also holds `pricing:`, `attribution:`, `project_name:` and
+  `intake:` (described above), `autonomy:` and `round_budget:`
+  (`docs/product/autonomy-setting.md`) and `stale_work_item_days:`
+  (`docs/product/stale-state-work-items-warning.md`); nothing else is
+  configurable in it.
 - It does not make an unknown or retired model id work; the vendor decides.
 - The file is not created by any command; the project writes it.
 - All or nothing includes unknown sections. A file that carries a section a

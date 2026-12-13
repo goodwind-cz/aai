@@ -2,7 +2,8 @@
 #
 # Test: aai-live-intake-queue
 # The dashboard's "Waits on you" intake items (spec-live-intake-panel, TEST-7720..7726): stranded
-# intakes, intake PRs waiting to merge and intakes waiting for scope confirmation. The node file
+# intakes, intake PRs waiting to merge and intakes waiting for scope confirmation; the idle line beside
+# them (intake-followups, TEST-7743). The node file
 # uses a local bare origin and a stub gh (an explicit path, or first on PATH for the server); no
 # case reaches GitHub, and its servers listen on free ports, never on 7331/7332.
 #
@@ -33,9 +34,10 @@ test_7723() { run_node_tests TEST-7723; }
 test_7724() { run_node_tests TEST-7724; }
 test_7725() { run_node_tests TEST-7725; }
 test_7726() { run_node_tests TEST-7726; }
+test_7743() { run_node_tests TEST-7743; }
 
 main() {
-  test_7720; test_7721; test_7722; test_7723; test_7724; test_7725; test_7726
+  test_7720; test_7721; test_7722; test_7723; test_7724; test_7725; test_7726; test_7743
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then

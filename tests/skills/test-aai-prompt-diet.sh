@@ -1167,7 +1167,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 88230 -> 92130: intake-confirmed-scope (+3900 B: PR #705 review adds the grandfathered sentence to ROLE_COMMON, IMPLEMENTATION and REMEDIATION (+82 each, +246); eight INTAKE_*.prompt.md SHARED POLICY lines +20 each (+160, measured against f5242b5d), INTAKE_COMMON +953, SKILL_INTAKE +153, SKILL_SHIP +405, PLANNING +350, VALIDATION +386, SKILL_CODE_REVIEW +313, ROLE_COMMON +526, IMPLEMENTATION +168, REMEDIATION +240; AUTONOMOUS_LOOP +173 is outside the glob; measured against a8f4b65c with /usr/bin/wc -c; credited 1:1).
   # Then 92130 -> 92222: review-scope-generated-paths (+92 B SKILL_CODE_REVIEW confirmed-scope row mirrors VALIDATION step 3b's test, evidence or generated file allowance; measured against 92ded295 with /usr/bin/wc -c; credited 1:1).
   # Then 92222 -> 92472: intake-merge-fallback (+250 B: SKILL_INTAKE STEP 2.65 wait-and-merge fallback and the intake.merge setting; measured against f5242b5d with /usr/bin/wc -c; credited 1:1).
-  local want_growth=92472
+  # Then 92472 -> 92570: intake-followups (+98 B .aai/AGENTS.md intake PR sentence matches the merge fallback and intake.merge; outside the live glob, measured against b5c6e917 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=92570
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
