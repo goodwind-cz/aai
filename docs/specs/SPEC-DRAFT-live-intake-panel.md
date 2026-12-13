@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 053a5ee7bd21d859b30dc733f6a202bea0617772511454d691e63023d21be814
+frozen_sha256: e78d104471d6bd39b43250e3777b8c4bdc092156c0af12b0bf1921ab9728e18c
 ceremony_level: 2
 links:
   requirement: live-intake-panel
@@ -123,6 +123,14 @@ D8 (governance and docs, points 3 and 4). The new module is classified `core` in
 
 Non-goals: any control for these items; a scan of other worktrees for pending drafts; fetching inside the dashboard (refs are as of the last fetch, as for `intake-stranded.mjs`); changes to the project panel (`live-project-panel.js`) or to `generate-live-status.mjs`.
 
+## Amendments
+
+- 2026-12-13, code review round 1 (additive with disclosure, `--signoff none`; the owner's merge direction signs it; no new path, all within the Surface list):
+  - B1 (D6): `live-control.css` hides the whole "Waits on you" section while no question or project decision is parked (`#waiting:has(#intake-body:empty + #waiting-body[data-empty]) { display: none; }`), which made every intake item and the `gh` note invisible in the idle state. The classic page's own inline style in `aai-live-serve.mjs` now carries `section#waiting:has(#intake-body + #waiting-body + #intake-queue-body:not(:empty)){display:block}`, which is more specific, so the section shows whenever intake items or notes are rendered and stays hidden otherwise. `live-control.css` is unchanged. TEST-7725 pins both rules; the reviewer's headless-Chrome repro now computes `waiting.display=block`.
+  - B2 (D7): TEST-7725 also asserts 404 for the key of a document that exists in the checkout but is not listed (`CHANGE-DRAFT-scope-done.md`), so "listed documents only" is proven, not just an unknown key.
+  - NB1 accepted as a residual: the local stranded-intake scan (one `git diff` per fetched origin branch) runs synchronously on `/data.json` once per interval, the same pattern as the live-status scan; follow-up `fu-live-intake-scan-async`.
+  - Validation round 1 B1: the roadmap pair `live-intake-panel` is held off the branch until intake PR #706 is on main (follow-up `fu-live-intake-roadmap-pair`); it names a document id only #706 carries.
+
 ## Acceptance Criteria Mapping
 
 - Will do 1a maps to Spec-AC-01. Verification: TEST-7720.
@@ -146,7 +154,7 @@ None.
 | Spec-AC-03 | WHEN the served working tree holds intake drafts with `Confirmed by: pending`, with a confirmed line, without the section, with `pending` only inside a code fence, and a spec draft reading pending the system SHALL list exactly the first under `intakes.scope_pending` with a link. | done | docs/ai/tdd/live-intake-panel/green/test_7722.log | — | D5 |
 | Spec-AC-04 | WHEN `gh` is missing, exits non-zero on authentication, or exceeds its timeout the system SHALL show no pull-request item, set `pull_requests.status` to `unavailable` with the reason, carry `Intake pull requests not shown: <reason>` in the notes rendered on the page, and still list the branch, marker and scope-pending items. | done | docs/ai/tdd/live-intake-panel/green/test_7723.log | — | D4, D6 |
 | Spec-AC-05 | WHEN the page polls `/data.json` ten times within one interval the system SHALL start the `gh` read at most once (two `gh pr list` calls), SHALL answer every poll while `gh` is still running, and with `--no-live-status` SHALL make no `gh` call and show the read-off note. | done | docs/ai/tdd/live-intake-panel/green/test_7724.log | — | D4 |
-| Spec-AC-06 | WHEN the page renders intake items the system SHALL show one link per item (PR URL or `/intake-doc/<key>`) and no button, form or input in the section; `GET /intake-doc/<key>` SHALL serve a listed document as plain text, 404 an unlisted key and refuse a non-loopback Host. | done | docs/ai/tdd/live-intake-panel/green/test_7725.log | — | D6, D7 |
+| Spec-AC-06 | WHEN the page renders intake items the system SHALL show one link per item (PR URL or `/intake-doc/<key>`) and no button, form or input in the section; `GET /intake-doc/<key>` SHALL serve a listed document as plain text, 404 an unlisted key and refuse a non-loopback Host. | done | docs/ai/tdd/live-intake-panel/green/test_7725.log, docs/ai/tdd/live-intake-panel/red/test_7725_r2.log | — | D6, D7 |
 | Spec-AC-07 | The product doc and USER_GUIDE SHALL describe the intake items and the `gh` note, CHANGELOG SHALL carry one `## [unreleased] — feat: the dashboard shows intakes that wait on you` heading, PROFILES SHALL classify the new module and suite-map SHALL carry the new suite row. | done | docs/ai/tdd/live-intake-panel/green/test_7726.log | — | D8 |
 
 ## Implementation plan

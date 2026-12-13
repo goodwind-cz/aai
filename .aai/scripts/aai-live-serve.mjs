@@ -423,6 +423,7 @@ th{color:var(--control-secondary);font-weight:600}tr.stale td{color:var(--contro
 .project-spec pre{padding:10px;background:var(--control-subtle);border-radius:5px;overflow:auto}
 .project-spec .spec-table{overflow:auto}
 #intake-body:not(:empty) + #waiting-body[data-empty]{display:none}
+section#waiting:has(#intake-body + #waiting-body + #intake-queue-body:not(:empty)){display:block}
 #project-status:empty{display:none}
 </style><link rel="stylesheet" href="/project-panel.css"><script src="/project-panel.js" defer></script></head><body data-capability="${capability}">
 <header class="control-header"><h1>AAI live</h1><div class="control-header-actions">

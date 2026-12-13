@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -320,6 +321,11 @@ test('TEST-7725 PASS every item is a link, the section has no control, and /inta
   const d = await waitFor(() => data(origin), x => x.intakes && x.intakes.pull_requests.status === 'ok', 'the read');
   const { html, block } = await rendered(origin, d, 'intake-queue-body');
   assert.match(html, /<div id="intake-queue-body"><\/div>/);
+  // live-control.css hides the whole section while no question is parked; the page's own rule,
+  // more specific than that one, keeps it visible whenever intake items or notes are rendered.
+  const css = fs.readFileSync(path.join(f.repo, '.aai/scripts/lib/live-control.css'), 'utf8');
+  assert.ok(css.includes('#waiting:has(#intake-body:empty + #waiting-body[data-empty]) { display: none; }'), 'the idle hide rule moved; re-check the override below');
+  assert.ok(html.includes('section#waiting:has(#intake-body + #waiting-body + #intake-queue-body:not(:empty)){display:block}'), 'the page does not keep the section visible for intake items');
   const items = d.intakes.waiting_prs.length + d.intakes.stranded.length + d.intakes.scope_pending.length;
   assert.equal((block.match(/<a href=/g) || []).length, items, block);
   assert.match(block, /<a href="https:\/\/github\.com\/acme\/project\/pull\/41"/);
@@ -332,6 +338,13 @@ test('TEST-7725 PASS every item is a link, the section has no control, and /inta
   assert.equal(ok.headers['x-content-type-options'], 'nosniff');
   assert.match(ok.body, /NEEDS-SCOPE-BODY/);
   assert.equal((await rawGet(port, '/intake-doc/0123456789abcdef')).status, 404);
+  // A document that exists in the checkout but is not listed (its scope is confirmed) is refused:
+  // its would-be key (the reader's sha256 of ref and path) is not served.
+  const unlisted = createHash('sha256').update('\0docs/issues/CHANGE-DRAFT-scope-done.md').digest('hex').slice(0, 16);
+  assert.ok(fs.existsSync(path.join(f.repo, 'docs/issues/CHANGE-DRAFT-scope-done.md')));
+  assert.equal((await rawGet(port, '/intake-doc/' + unlisted)).status, 404);
+  const listedKey = createHash('sha256').update('\0docs/issues/CHANGE-DRAFT-needs-scope.md').digest('hex').slice(0, 16);
+  assert.equal(scopeLink, '/intake-doc/' + listedKey, 'the key derivation this test relies on changed');
   assert.equal((await rawGet(port, scopeLink, { host: 'evil.example' })).status, 403);
   assert.equal((await rawGet(port, scopeLink, {}, 'POST')).status, 405);
 });
