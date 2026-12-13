@@ -71,6 +71,19 @@ have no child doc yet — not-started work the audit cannot see. -->
 ## Approvals
 - Required approvers (roles/names):
 
+## Confirmed Scope
+Confirmed by: pending
+<!-- .aai/INTAKE_COMMON.md SCOPE CONFIRMATION: replace `pending` with `<who>, <YYYY-MM-DD>` only after the user explicitly confirms the three lists. -->
+
+### Will do
+- Every deliverable.
+
+### Won't do
+- Explicit exclusions.
+
+### Behaviour changes
+- New files or surfaces, changed defaults, CI or workflow changes, effects on other parts.
+
 ## Notes
 - Use plain Markdown headings and body text. Do not add emoji or decorative
   icons unless there is a strong domain-specific reason.

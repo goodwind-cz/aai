@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T13:23:02.425Z",
+  "generatedAt": "2026-12-13T15:15:59.097Z",
   "project": "aai",
   "index": {
     "health": "valid",
@@ -72,10 +72,10 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 453,
+    "delivered": 454,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 290000732
+    "tokens_total": 291024333
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -126,7 +126,22 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0377-spec-intake-lands-on-main.md",
       "validation": null,
-      "review": null
+      "review": "docs/ai/reviews/review-intake-lands-on-main-20261213T125547Z.md"
+    },
+    {
+      "ref": "intake-confirmed-scope",
+      "title": "Every intake ends with a scope the user confirms, and delivery is held to it",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0304-intake-confirmed-scope.md",
+      "closed_on": "2026-12-13",
+      "agent_minutes": 136,
+      "token_total": 1023601,
+      "spec": "docs/specs/SPEC-0378-spec-intake-confirmed-scope.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-intake-confirmed-scope-20261213T151219Z.md"
     },
     {
       "ref": "ride-cleanup-labelled-resources",
@@ -6950,7 +6965,22 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0377-spec-intake-lands-on-main.md",
           "validation": null,
-          "review": null
+          "review": "docs/ai/reviews/review-intake-lands-on-main-20261213T125547Z.md"
+        },
+        {
+          "ref": "intake-confirmed-scope",
+          "title": "Every intake ends with a scope the user confirms, and delivery is held to it",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0304-intake-confirmed-scope.md",
+          "closed_on": "2026-12-13",
+          "agent_minutes": 136,
+          "token_total": 1023601,
+          "spec": "docs/specs/SPEC-0378-spec-intake-confirmed-scope.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-intake-confirmed-scope-20261213T151219Z.md"
         },
         {
           "ref": "ride-cleanup-labelled-resources",

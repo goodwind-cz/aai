@@ -42,6 +42,10 @@ INPUT
 
 AUTOPILOT DEFAULTS (recorded, never silent)
 1. Intake metrics question: do not ask; record human_time_minutes null.
+   The scope confirmation of .aai/INTAKE_COMMON.md is still asked: it is the
+   intake's one question, before the ride starts, so the merge stays the ride's
+   one checkpoint. An --intake path whose doc reads `Confirmed by: pending` gets
+   that question first; unattended refuses it.
 2. Worktree gate (recommendation -> decision, via state.mjs set-worktree):
    - not_needed | optional  -> inline
    - recommended            -> worktree (mid-ride: ride-handoff.mjs out)
@@ -62,6 +66,8 @@ AUTOPILOT DEFAULTS (recorded, never silent)
    merge, not before the PR.
 5. Post-freeze spec amendment: `--signoff none` is the autonomous default;
    the owner is never asked mid-ride; the owner's merge direction signs it (step 6).
+   A deliverable beyond the confirmed scope is not an amendment: it parks as a
+   scope question (.aai/ROLE_COMMON.md).
 
 RUN
 1. INTAKE — follow .aai/SKILL_INTAKE.prompt.md with the need, applying the

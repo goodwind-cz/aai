@@ -52,6 +52,14 @@ a human. Now no repository setting is needed.
   `merge_wait_minutes` (default 30). An invalid value refuses the submission.
 - `/aai-intake` can take longer while it waits for the checks.
 
+## [unreleased] — feat: every intake ends with a scope you confirm, and delivery is held to it
+
+Every intake now ends by showing what it will do, what it won't do and what will behave differently, and
+waits for you to confirm that scope before the intake is final or any ride starts. The scope is copied into the
+spec, and Validation and Code Review block the pull request on anything delivered beyond it without being
+announced. A ride that needs an extra stops and asks you. Older intakes and specs are unchanged. CI: the
+`skills-selected-sharded` job timeout is 32 minutes (was 31). See `docs/product/intake-confirmed-scope.md`.
+
 ## [unreleased] — feat: every intake lands on main at once
 
 Intakes written on a side branch or in a worktree used to stay on that branch.

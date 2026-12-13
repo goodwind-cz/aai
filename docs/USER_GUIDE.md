@@ -421,6 +421,8 @@ skip line, never silence); any failure in this step degrades to one named
 - RFCs → RFC doc
 - Releases → Release doc
 
+The intake ends by showing what it will do, what it won't do and what will behave differently, and waits until you confirm that scope. The delivery is checked against it: an unannounced extra blocks the PR, and a ride that needs more asks you.
+
 #### Secrets preflight (`secrets-preflight.mjs`)
 **What:** An intake-time helper (SPEC-0045) that confirms a locally referenced
 secret is present and non-empty **without ever reading, printing, logging, or
@@ -824,7 +826,7 @@ or releases directly.
 
 #### `/aai-ship`
 
-**What:** Takes a stated need end-to-end autonomously — intake, planning, implementation, validation, review, product docs — opens the pull request on validation PASS with the review gate satisfied (no question asked), and pauses at exactly one checkpoint, at the merge.
+**What:** Takes a stated need end-to-end autonomously — intake, planning, implementation, validation, review, product docs — opens the pull request on validation PASS with the review gate satisfied (no question asked), and before the ride starts the intake asks you to confirm its scope; it pauses at exactly one checkpoint, at the merge.
 
 **When to use:**
 - You can describe the need in a sentence and want the whole pipeline run for it
@@ -2184,7 +2186,8 @@ It chains intake -> loop (planning, implementation, validation, review) ->
 product docs -> pull request, opened automatically on validation PASS with
 the review gate satisfied (no question asked), behind exactly ONE approval
 surface at the merge (scope, diff stat, evidence links, the PR URL —
-merging stays operator-only). Autopilot defaults are recorded, never
+merging stays operator-only); before the ride starts the intake asks you to
+confirm its scope. Autopilot defaults are recorded, never
 silent: the intake metrics question is skipped, and the worktree gate
 auto-resolves (`optional`/`not_needed` -> inline, `recommended` ->
 worktree) — except `required` recommendations and ceremony L3 scopes,
@@ -2925,6 +2928,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Every intake ends with a scope you confirm, and delivery is held to it
+
+Every intake now ends by showing you, in plain language and in your language, three lists: what the work will do, what it will not do, and what will behave differently (new files or surfaces, changed defaults, CI or workflow changes, effects on other parts). The intake is not final, is not submitted and starts no ride until you confirm that scope. The confirmed scope is saved in the intake document and copied into the spec. Validation and Code Review compare what was delivered with it, and anything delivered beyond it without being announced blocks the pull request. A ride that finds it needs something extra stops and asks you instead of adding it.
+
+[Product doc](product/intake-confirmed-scope.md) · [Spec](specs/SPEC-0378-spec-intake-confirmed-scope.md)
+
 ### The agent drafts a friction issue's description; the owner approves it
 
 A friction issue filed upstream carries one certified line describing the problem. Before this change the owner had to type that line by hand, within the redactor's ASCII-only character set. Now the agent drafts it from the cluster's own fields and hands it to the engine, which certifies it with the same fail-closed redactor, stores it next to the pending draft and shows it verbatim with the exact command that files it. The owner approves by running that command, edits the stored line first, or deletes it to reject it. Nothing is published without the owner's `--confirm`, and the redactor and its allow-list are unchanged.
@@ -2993,7 +3002,7 @@ The local board groups drafts, active work, decisions, pull requests and complet
 
 ### Every intake lands on main at once
 
-Every requirement, issue, or change request reaches `main` and `docs/INDEX.md` as soon as it is written. `/aai-intake` submits it as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. On GitHub it then turns on auto-merge, so the PR merges by itself once the required checks of `main` pass. The intake stays in draft status. Planning and implementation happen afterwards, in their own branch or worktree.
+Every requirement, issue, or change request reaches `main` and `docs/INDEX.md` as soon as it is written. `/aai-intake` submits it as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. On GitHub it then turns on auto-merge, so the PR merges by itself once the required checks of `main` pass. Where the repository does not allow auto-merge, AAI waits for the PR's checks itself and merges the PR when they pass, so no repository setting is needed. The intake stays in draft status. Planning and implementation happen afterwards, in their own branch or worktree.
 
 [Product doc](product/intake-documentation-pr.md) · [Spec](specs/SPEC-0344-spec-intake-documentation-pr.md)
 

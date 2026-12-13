@@ -173,6 +173,11 @@ PROCESS
    blocks PASS; never reconstruct it from the implementation conversation.
 3) Compare that inventory with the frozen spec. Record aligned, omitted, weakened
    or unknown for every requirement and cite the source text actually read.
+3b) CONFIRMED SCOPE: when the spec carries `## Confirmed Scope`, map every
+   changed path to a Will do item (a test, evidence or generated file maps to
+   the item it supports) or to a Behaviour changes line. Each unmapped path is
+   an unannounced extra: a BLOCKING finding `backed-by: repro <that path, or the
+   spec for a removal>`, and no PASS. No section: grandfathered, say so.
 4) Locate implementation paths.
 5) Discover and execute ALL available test suites:
    a) Read docs/TECHNOLOGY.md to identify test tooling and commands.

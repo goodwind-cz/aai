@@ -31,6 +31,6 @@ CAPTURE CHECKLIST (apply PROJECT RULES FIRST before asking)
 9) Capture required sign-off roles/names.
 10) Output summary + completed Release Plan markdown + the DRAFT filename.
 
-SHARED POLICY — Read .aai/INTAKE_COMMON.md and apply its shared blocks (staleness preflight, project rules first, language policy, durable doc identity, post-save check, optional metrics question and implementation mode choice).
+SHARED POLICY — Read .aai/INTAKE_COMMON.md and apply its shared blocks (staleness preflight, project rules first, language policy, durable doc identity, post-save check, scope confirmation, optional metrics question and implementation mode choice).
 
 BEGIN NOW.
