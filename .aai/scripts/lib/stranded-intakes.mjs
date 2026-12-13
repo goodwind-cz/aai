@@ -78,17 +78,18 @@ export function pendingMarkers(root, notes = []) {
 // number,state,headRefName,url,files`, or { unavailable: '<reason>' }.
 export function scanStranded({ root = process.cwd(), prs = null } = {}) {
   const notes = [];
+  let dirs;
+  try { dirs = intakeDirs(); }
+  catch (error) {
+    // No readable INTAKE_COMMON.md type table (a partial or older layer): nothing can be classified,
+    // so the scan does not apply here. `inapplicable` lets docs-audit stay silent about it.
+    notes.push(`intake type table unreadable (${error.code || error.message}); stranded-intake scan skipped`);
+    return { main: null, items: [], notes, inapplicable: true };
+  }
   const main = mainRef(root);
   if (!main) {
     notes.push('no main ref (origin/HEAD, origin/main or main); stranded-intake scan skipped');
     return { main: null, items: [], notes };
-  }
-  let dirs;
-  try { dirs = intakeDirs(); }
-  catch (error) {
-    // No readable INTAKE_COMMON.md type table (a partial or older layer): nothing can be classified.
-    notes.push(`intake type table unreadable (${error.code || error.message}); stranded-intake scan skipped`);
-    return { main, items: [], notes };
   }
   const onMain = new Set();
   for (const rel of (gitRead(root, ['ls-tree', '-r', '--name-only', main, '--', ...dirs]) || '').split('\n')) {

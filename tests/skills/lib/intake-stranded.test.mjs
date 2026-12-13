@@ -162,4 +162,12 @@ test('TEST-7340 PASS the full docs-audit report shows stranded intakes without c
   assert.equal(full.status, clean.status, full.stdout + clean.stdout);
   const verdict = out => out.split('\n').find(line => line.startsWith('### Verdict:'));
   assert.equal(verdict(full.stdout), verdict(clean.stdout));
+  // Codex P1 on PR #703: with no main ref the scan cannot run; it says so even with no rows to show.
+  git(f.repo, 'branch', '-m', 'main', 'trunk');
+  git(f.repo, 'remote', 'remove', 'origin');
+  marker(f.repo, 'local-only', 'local only (--local)');
+  const blind = run(f.repo, process.execPath, [audit, '--check', '--strict', '--no-event']);
+  assert.match(blind.stdout, /^- NOTE stranded intakes: no main ref .*scan skipped$/m, blind.stdout);
+  assert.equal(blind.status, clean.status, blind.stdout);
+  assert.equal(verdict(blind.stdout), verdict(clean.stdout));
 });

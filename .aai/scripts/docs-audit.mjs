@@ -546,6 +546,8 @@ function main() {
   lines.push(`- Tracked: ${counts.trackedOpen} open, ${counts.trackedDone} done, ${counts.superseded} superseded/rejected`);
   if (stranded.items.length) lines.push(`- Stranded intakes: ${stranded.items.length} (${[...new Set(stranded.items.map(i => i.id))].join(', ')})`);
   if (stranded.failed) lines.push(`- NOTE stranded-intake scan skipped: ${stranded.failed}`);
+  // Degrade-with-NOTE (Codex P1 on PR #703): a scan that could not run says so even with no rows to show.
+  else if (!stranded.items.length && !stranded.inapplicable) for (const note of stranded.notes) lines.push(`- NOTE stranded intakes: ${note}`);
   // Rollout progress (always-shown): an in-flight rfc/prd umbrella's `status` enum
   // never shows how far along it is — this rolls up its done/total child docs so
   // partial progress is visible on a plain `docs-audit --check`. Report-only.

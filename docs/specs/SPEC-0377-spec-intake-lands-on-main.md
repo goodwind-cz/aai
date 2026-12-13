@@ -4,7 +4,7 @@ type: spec
 number: 377
 status: done
 mutation_gate: v1
-frozen_sha256: bb78dd04743112206a049ce2bc9dc1f7df71d9efef0fc7cd9296cbb1fffa7815
+frozen_sha256: 829eea415aaaca765c077a2ef479e7a97d916f7b487f5f9ec3e5ea63ee9a2ea8
 ceremony_level: 2
 links:
   requirement: intake-lands-on-main
@@ -102,6 +102,7 @@ Non-goals: rescuing the intakes stranded today (a separate ride); auto-merging a
   - Review round 2 S1: TEST-7331 gained the missing-intake arm (a host file list holding only generated pages, or no list at all, refuses with exit 4 and no merge call). RED with the arm removed: `docs/ai/tdd/intake-lands-on-main/red/test_7331_r3.log`.
   - Disclosed test change outside the new rows: SPEC-0344's TEST-009 now clears the host log after its submission. The submission itself requests auto-merge, and the test's "no merge call" assertion is about the directed-merge preflight. AGENTS.md's +232 B is not credited in the prompt-diet ledger, because it is outside TEST-010's accounting and a credit would break TEST-2824's zero-headroom pin.
   - Post-PR CI (release dry-run): TEST-7341 also accepts the rolled `## [vYYYY.MM.DD] — feat: every intake lands on main at once` heading, because the release rehearsal re-runs every CHANGELOG reader after the rollup. The delivery-time `[unreleased]` heading of D8 is unchanged.
+  - Codex P1 on PR #703 (D7, Degrade-with-NOTE): when the scan cannot run (no main ref, a branch without a merge base) and there are no rows, the full docs-audit report still prints `- NOTE stranded intakes: <note>` in its summary. A layer with no readable intake type table is not applicable and stays silent; the type-table check now runs before the main-ref check. TEST-7340 gained the no-main-ref arm (RED: docs/ai/tdd/intake-lands-on-main/red/test_7340_r4.log).
 
 ## Acceptance Criteria Mapping
 
