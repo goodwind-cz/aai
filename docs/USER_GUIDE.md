@@ -2991,9 +2991,9 @@ The local board groups drafts, active work, decisions, pull requests and complet
 
 [Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
-### Submit an intake for review
+### Every intake lands on main at once
 
-Submit a requirement, issue, or change request as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. The intake stays in draft status so implementation can start independently later.
+Every requirement, issue, or change request reaches `main` and `docs/INDEX.md` as soon as it is written. `/aai-intake` submits it as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. On GitHub it then turns on auto-merge, so the PR merges by itself once the required checks of `main` pass. The intake stays in draft status. Planning and implementation happen afterwards, in their own branch or worktree.
 
 [Product doc](product/intake-documentation-pr.md) · [Spec](specs/SPEC-0344-spec-intake-documentation-pr.md)
 

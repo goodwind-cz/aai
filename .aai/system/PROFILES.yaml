@@ -36,6 +36,8 @@ core:
   - .aai/scripts/intake-doc-guard.mjs
   - .aai/scripts/intake-doc-submit.mjs
   - .aai/scripts/lib/intake-doc.mjs
+  - .aai/scripts/intake-stranded.mjs
+  - .aai/scripts/lib/stranded-intakes.mjs
   - .aai/AGENTS.md
   - .aai/BOOTSTRAP.prompt.md
   - .aai/BOOTSTRAP_DIFF.prompt.md

@@ -41,6 +41,9 @@ function runHelper(root, path, recover, children) {
         children.delete(child);
         const found = /^INTAKE PR (https:\/\/[^\s]+)$/m.exec(stdout)?.[1];
         if (!error && found) return resolve({ state: 'submitted', url: found, error: null });
+        // spec-intake-lands-on-main D3: exit 4 is an open PR whose auto-merge was not enabled; keep the reason.
+        const unmerged = /^INTAKE AUTO-MERGE unavailable: (.+)$/m.exec(stdout)?.[1];
+        if (error?.code === 4 && found) return resolve({ state: 'submitted', url: found, error: unmerged ? `Auto-merge not enabled: ${unmerged.slice(0, 900)}` : null });
         const reason = /^INTAKE SUBMIT REFUSE (.+)$/m.exec(stderr)?.[1];
         resolve({ state: 'error', url: null, error: reason?.slice(0, 1000) || 'Intake submission did not return a confirmed PR.' });
       });

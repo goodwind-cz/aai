@@ -24,7 +24,7 @@ marks an unnumbered doc) with frontmatter: id: <slug> (the durable PRIMARY KEY,
 never changed), number: null, status: draft. The slug is kebab-case of the topic
 (lowercase, ASCII, at most 48 chars). Do NOT scan-and-mint a TYPE-000N number at
 intake — the sequential display number is assigned for publication by
-.aai/scripts/allocate-doc-number.mjs (invoked by /aai-pr or explicit /aai-intake --submit), and the human-facing
+.aai/scripts/allocate-doc-number.mjs (invoked by /aai-pr or the default /aai-intake submission), and the human-facing
 TYPE-000N display id is derived from type + number by the index generator.
 The zero-padding WIDTH follows the type's existing convention (inherited from
 the highest-numbered doc of that type; an empty type follows the project's

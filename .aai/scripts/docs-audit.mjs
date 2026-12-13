@@ -72,6 +72,7 @@ import {
 import { parseFrontmatter, normalizeNewlines } from './lib/docs-model.mjs';
 import fs from 'node:fs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { scanStranded } from './lib/stranded-intakes.mjs';
 
 const ROOT = process.cwd();
 
@@ -514,6 +515,14 @@ function main() {
   }
   const { counts, mode } = result;
   const scope = args.path ?? 'full';
+  // spec-intake-lands-on-main D7: intakes on a remote branch or only pending locally, not on main.
+  // Full unscoped mode only, local refs only (no fetch, no network), report-only: it never touches
+  // the verdict or an exit code, and a repository with nothing stranded prints nothing new.
+  let stranded = { items: [], notes: [] };
+  if (!args.quick && !args.path && !args.changedFrom) {
+    try { stranded = scanStranded({ root: ROOT }); }
+    catch (error) { stranded = { items: [], notes: [], failed: error.message }; }
+  }
   const lines = [];
 
   lines.push(`## Docs Audit — ${new Date().toISOString().slice(0, 10)}`);
@@ -535,6 +544,8 @@ function main() {
   // near-miss finding keeps byte-identical output.
   if (counts.nearMiss > 0) lines.push(`- Near-miss AC tables: ${counts.nearMiss} (${counts.nearMissBlocking} blocking, ${counts.nearMiss - counts.nearMissBlocking} report-only)`);
   lines.push(`- Tracked: ${counts.trackedOpen} open, ${counts.trackedDone} done, ${counts.superseded} superseded/rejected`);
+  if (stranded.items.length) lines.push(`- Stranded intakes: ${stranded.items.length} (${[...new Set(stranded.items.map(i => i.id))].join(', ')})`);
+  if (stranded.failed) lines.push(`- NOTE stranded-intake scan skipped: ${stranded.failed}`);
   // Rollout progress (always-shown): an in-flight rfc/prd umbrella's `status` enum
   // never shows how far along it is — this rolls up its done/total child docs so
   // partial progress is visible on a plain `docs-audit --check`. Report-only.
@@ -760,6 +771,16 @@ function main() {
       for (const p of result.pendingCommit) lines.push(`- ${p}`);
       lines.push('');
     }
+  }
+
+  if (stranded.items.length) {
+    lines.push('### Stranded intakes (not on main): ' + stranded.items.length);
+    lines.push('');
+    lines.push(...table(['Id', 'Source', 'Where', 'Path'], stranded.items.map(i => [i.id, i.source, i.where, i.path])));
+    lines.push('');
+    for (const note of stranded.notes) lines.push(`- NOTE ${note}`);
+    lines.push(`Report-only. Each intake above exists outside ${stranded.main}, so docs/INDEX.md does not list it. Submit it with \`intake-doc-submit.mjs --path <draft>\` (or merge its PR). Refs are as of the last fetch (\`git fetch --prune\`); run \`node .aai/scripts/intake-stranded.mjs --prs\` to include open and closed-unmerged pull requests.`);
+    lines.push('');
   }
 
   // Live regression checks can separate elapsed time from corpus drift.

@@ -30,6 +30,44 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: every intake lands on main at once
+
+Intakes written on a side branch or in a worktree used to stay on that branch.
+They never reached `main` or `docs/INDEX.md`, so nobody found them. `/aai-intake`
+now submits every intake by default, and planning and implementation happen
+afterwards in their own branch or worktree.
+
+- After the usual checks, `/aai-intake` runs `intake-doc-submit.mjs`. It opens a
+  pull request that holds only the numbered intake and the regenerated index and
+  overview pages, then enables GitHub auto-merge
+  (`gh pr merge --auto --squash --match-head-commit <head>`). The PR merges by
+  itself once `main`'s required checks pass. Branch protection is never bypassed.
+- This intake-only PR is the one sanctioned exception to "merging is an operator
+  action" (`.aai/AGENTS.md`). The helper reads the PR's file list from the host
+  and refuses auto-merge when it holds any other path.
+- Honest degradation. Exit 0 means the PR is open and auto-merge is enabled.
+  Exit 4 means the PR is open but auto-merge is not enabled: the repository does
+  not allow auto-merge, the host refused, the PR holds other paths, or the
+  project is on Azure Repos.
+  Exit 3 means no PR was opened (no remote, `gh`, authentication or network).
+  Exits 3 and 4 print the reason and leave a pending marker in
+  `.git/aai/intake-pending/`.
+- Opt-out: `/aai-intake --local` keeps the intake offline. It saves and indexes
+  the intake locally and leaves the pending marker.
+- New read-only detector: `node .aai/scripts/intake-stranded.mjs [--prs] [--json]`
+  lists intakes that exist on a remote branch, in an open or closed-unmerged
+  pull request, or only as a pending marker, but not on `main`. The full
+  `/aai-docs-audit` report shows the same list (branches and markers) under
+  `### Stranded intakes (not on main)`. The list is report-only and never
+  changes the verdict.
+- The retained local DRAFT copy of a submitted intake is never committed on a
+  work branch. A ride that started before the merge rebases onto `main` and
+  deletes the copy.
+
+Migration: enable "Allow auto-merge" in the GitHub repository settings, or
+intake PRs stop at exit 4 and wait for a human merge. Offline and host-less
+projects use `/aai-intake --local`.
+
 ## [unreleased] — feat: project hard rules rendered into every agent shim and kept across syncs
 
 After a context compaction some harnesses re-inject only the root shim

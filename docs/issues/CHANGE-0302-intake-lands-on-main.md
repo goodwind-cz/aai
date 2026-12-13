@@ -2,7 +2,7 @@
 id: intake-lands-on-main
 type: change
 number: 302
-status: draft
+status: done
 links:
   pr: []
   commits: []

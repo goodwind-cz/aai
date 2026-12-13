@@ -317,6 +317,8 @@ function githubRelease({ cwd, runner }) {
       });
     },
     prMerge: ({ repo: r, n, head }) => gh(['pr', 'merge', String(n), ...repo(r), '--squash', '--match-head-commit', head]),
+    // spec-intake-lands-on-main D1: host auto-merge for an intake-only documentation PR, pinned to the checked head.
+    prAutoMerge: ({ repo: r, n, head }) => gh(['pr', 'merge', String(n), ...repo(r), '--auto', '--squash', '--match-head-commit', head]),
     api: ({ endpoint, paged }) => gh(paged ? ['api', '--paginate', '--slurp', `${endpoint}?per_page=100`] : ['api', endpoint]),
     runList: ({ repo: r, workflow, commit, json }) => gh(['run', 'list', ...repo(r), '--workflow', workflow, '--commit', commit, '--json', json]),
     releaseView: ({ repo: r, tag, json }) => gh(['release', 'view', tag, ...repo(r), '--json', json]),
