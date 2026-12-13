@@ -79,7 +79,8 @@ against the stated intake requirement/scope and say so explicitly in the
 report. A well-written implementation of the wrong thing still fails this
 verdict.
 When the spec carries `## Confirmed Scope`, add one ac_walk row `confirmed-scope`:
-map every changed path to a Will do item or a Behaviour changes line. An
+map every changed path to a Will do item (a test, evidence or generated file maps to
+the item it supports, as in VALIDATION step 3b) or a Behaviour changes line. An
 unmapped path is an unannounced extra: the row is non-compliant citing that
 path, so the verdict fails and blocks the PR. No section: grandfathered, say so.
 
