@@ -24,7 +24,7 @@ marks an unnumbered doc) with frontmatter: id: <slug> (the durable PRIMARY KEY,
 never changed), number: null, status: draft. The slug is kebab-case of the topic
 (lowercase, ASCII, at most 48 chars). Do NOT scan-and-mint a TYPE-000N number at
 intake — the sequential display number is assigned for publication by
-.aai/scripts/allocate-doc-number.mjs (invoked by /aai-pr or explicit /aai-intake --submit), and the human-facing
+.aai/scripts/allocate-doc-number.mjs (invoked by /aai-pr or the default /aai-intake submission), and the human-facing
 TYPE-000N display id is derived from type + number by the index generator.
 The zero-padding WIDTH follows the type's existing convention (inherited from
 the highest-numbered doc of that type; an empty type follows the project's
@@ -114,7 +114,7 @@ in their language, and ask one question: confirm, or change them.
 Write `Confirmed by: <who>, <YYYY-MM-DD>` only after an explicit confirmation;
 re-ask after any change. Never infer it from silence; never auto-answer it
 (autopilot and `autonomy: high` included). Until it is confirmed the intake is
-not final: print no INTAKE COMPLETE, run no `--submit`, dispatch nothing (the
+not final: print no INTAKE COMPLETE, run no submission, dispatch nothing (the
 supported decision flow's `next:planning` included). A saved doc that reads
 `Confirmed by: pending` is confirmed by re-running this block.
 

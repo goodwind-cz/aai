@@ -46,7 +46,9 @@ To update the AAI layer from a template worktree, see .aai/scripts/aai-sync.(sh|
    (.aai/SKILL_PR.prompt.md). The agent merges only when
    `node .aai/scripts/merge-policy.mjs --check --pr <n>` allows a lane under
    the owner-signed docs/ai/merge-policy.yaml, as scoped in SKILL_PR step 6;
-   otherwise merging is operator-only.
+   otherwise merging is operator-only. One sanctioned exception: every intake
+   lands on main at once, so the intake-only documentation PR from `intake-doc-submit.mjs` merges by host auto-merge
+   (SKILL_INTAKE STEP 2.65; `--local` opts out); it refuses any other path.
 
 ### Canonical test invocation
 

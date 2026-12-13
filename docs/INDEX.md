@@ -49,7 +49,7 @@ _None._
 | harness-skill-discovery | harness-skill-discovery | 1 | docs/product/harness-skill-discovery.md |
 | hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
 | implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
-| intake-documentation-pr | intake-documentation-pr | 1 | docs/product/intake-documentation-pr.md |
+| intake-documentation-pr | intake-documentation-pr | 2 | docs/product/intake-documentation-pr.md |
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
@@ -88,7 +88,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (826)
+## Done (828)
 
 | ID | Type | Path |
 |---|---|---|
@@ -387,6 +387,7 @@ _None._
 | CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
 | CHANGE-0300 | issues | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
 | CHANGE-0301 | issues | docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md |
+| CHANGE-0302 | issues | docs/issues/CHANGE-0302-intake-lands-on-main.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -915,6 +916,7 @@ _None._
 | SPEC-0374 | specs | docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md |
 | SPEC-0375 | specs | docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md |
 | SPEC-0376 | specs | docs/specs/SPEC-0376-spec-ride-cleanup-running-container-guard.md |
+| SPEC-0377 | specs | docs/specs/SPEC-0377-spec-intake-lands-on-main.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
@@ -953,7 +955,7 @@ _None._
 
 _None._
 
-## Broken references (692)
+## Broken references (701)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1005,6 +1007,15 @@ _None._
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0001-example.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-example.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-other.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/issues/CHANGE-0005-landed.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/issues/CHANGE-0006-landed.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/issues/CHANGE-DRAFT-landed.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/issues/CHANGE-DRAFT-stranded-change.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/issues/DEBT-DRAFT-merged-debt.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/issues/ISSUE-0009-stranded-issue.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/requirements/PRD-DRAFT-closed-prd.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/rfc/RFC-DRAFT-open-rfc.md | NOT FOUND |
+| tests/skills/lib/intake-stranded.test.mjs | docs/specs/SPEC-DRAFT-spec-not-an-intake.md | NOT FOUND |
 | tests/skills/lib/migrate-state-to-local.test.mjs | docs/ai/.session-context.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reviews/REVIEW-x.md | NOT FOUND |

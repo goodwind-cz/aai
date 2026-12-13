@@ -20,6 +20,6 @@ CAPTURE CHECKLIST (apply PROJECT RULES FIRST before asking)
 5) Capture constraints/risks.
 6) Output summary + completed Change markdown + the DRAFT filename.
 
-SHARED POLICY — Apply the supported decision flow in .aai/INTAKE_COMMON.md once per intake. Read .aai/INTAKE_COMMON.md and apply its shared blocks (staleness preflight, project rules first, language policy, durable doc identity, post-save check, optional metrics question and implementation mode choice), plus the SECRETS PREFLIGHT block when the scope references a local secret.
+SHARED POLICY — Apply the supported decision flow in .aai/INTAKE_COMMON.md once per intake. Read .aai/INTAKE_COMMON.md and apply its shared blocks (staleness preflight, project rules first, language policy, durable doc identity, post-save check, scope confirmation, optional metrics question and implementation mode choice), plus the SECRETS PREFLIGHT block when the scope references a local secret.
 
 BEGIN NOW.

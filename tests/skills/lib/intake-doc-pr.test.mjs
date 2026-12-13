@@ -81,11 +81,13 @@ function host(f, origin = 'https://github.com/acme/project.git') {
 const fs=require('fs'),cp=require('child_process');const a=process.argv.slice(2);fs.appendFileSync(process.env.HOST_LOG,JSON.stringify(a)+String.fromCharCode(10));
 if (a[0]==='auth'||a[0]==='account'||a[0]==='extension')process.exit(process.env.AUTH_FAIL?'1':0);
 const repo=process.env.FIXTURE_REPO;const branch='codex/intake/example';const sha=()=>process.env.PR_HEAD||cp.execFileSync('git',['rev-parse','refs/heads/'+branch],{cwd:process.env.FIXTURE_BARE,encoding:'utf8'}).trim();
-const pr=()=>({number:7,state:process.env.PR_STATE||'OPEN',headRefName:branch,baseRefName:'main',headRefOid:sha(),url:'https://github.com/acme/project/pull/7',headRepository:{nameWithOwner:'acme/project'},body:'AAI intake: example',isDraft:false});
+const files=()=>{let out=[];try{out=cp.execFileSync('git',['diff','--name-only','main...'+branch],{cwd:process.env.FIXTURE_BARE,encoding:'utf8'}).split(String.fromCharCode(10)).filter(Boolean);}catch{}if(process.env.FILES_EXTRA)out.push(process.env.FILES_EXTRA);if(process.env.FILES_MODE==='companions')out=['docs/INDEX.md'];if(process.env.FILES_MODE==='absent')return undefined;return out.map(p=>({path:p}));};
+const pr=()=>({number:7,state:process.env.PR_STATE||'OPEN',headRefName:branch,baseRefName:'main',headRefOid:sha(),url:'https://github.com/acme/project/pull/7',headRepository:{nameWithOwner:'acme/project'},body:'AAI intake: example',isDraft:false,files:files()});
 if (a[0]==='api')console.log(JSON.stringify({data:{repository:{pullRequest:{reviewThreads:{nodes:[]}}}}}));
 else if (a[0]==='repo'&&a[1]==='view')console.log(JSON.stringify({nameWithOwner:'acme/project'}));
 else if (a[0]==='pr'&&a[1]==='list'){if(process.env.FAIL_LOOKUP)process.exit(1);console.log(!process.env.HIDE_PR&&fs.existsSync(process.env.HOST_STATE)?JSON.stringify([pr()]):'[]');}
 else if (a[0]==='pr'&&a[1]==='view')console.log(JSON.stringify(pr()));
+else if (a[0]==='pr'&&a[1]==='merge'){if(process.env.AUTO_MERGE_FAIL){process.stderr.write('GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'+String.fromCharCode(10));process.exit(1);}}
 else if (a[0]==='pr'&&a[1]==='create'){if(process.env.BODY_COPY)fs.copyFileSync(a[a.indexOf('--body-file')+1],process.env.BODY_COPY);fs.writeFileSync(process.env.HOST_STATE,String(process.ppid));console.log(pr().url);if (process.env.HOLD_CREATE) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5000);if (process.env.UNCERTAIN_CREATE)process.exit(1);}
 else process.exit(1);`;
   fs.writeFileSync(path.join(bin, 'gh'), fake, {
@@ -110,7 +112,7 @@ test('TEST-001 PASS ordinary saved intake checks remain local and unnumbered', t
   const f = fixture(t);
   const env = host(f);
   const prompt = fs.readFileSync(path.join(ROOT, '.aai/SKILL_INTAKE.prompt.md'), 'utf8');
-  assert.match(prompt, /Without `--submit`.*local and offline/);
+  assert.match(prompt, /With `--local`.*local and offline/);
   for (const args of [['--check', '--strict', '--no-event', '--path', draft], ['--intake-file', draft]]) {
     const result = run(f.repo, process.execPath, [path.join(ROOT, '.aai/scripts/docs-audit.mjs'), ...args], env);
     assert.equal(result.status, 0, result.stderr + result.stdout);
@@ -238,8 +240,11 @@ else process.exit(1);`;
     mode:0o755
   });
   const azure = send(f, env);
-  assert.equal(azure.status, 0, azure.stderr + azure.stdout);
+  // TEST-7332 (spec-intake-lands-on-main D1/D3): Azure has no auto-merge path, so the open PR degrades to exit 4.
+  assert.equal(azure.status, 4, azure.stderr + azure.stdout);
   assert.match(azure.stdout, /dev.azure.com.*pullrequest\/7/);
+  assert.match(azure.stdout + azure.stderr, /INTAKE AUTO-MERGE unavailable: auto-merge is not available for azure in this helper/);
+  assert.ok(fs.existsSync(path.join(f.repo, '.git/aai/intake-pending/example.json')));
   const hostLog = fs.readFileSync(env.HOST_LOG, 'utf8');
   assert.equal(hostLog.split('\n').filter(l => l.startsWith('["rest","--method","post","--url","https://dev.azure.com/acme/22222222-2222-2222-2222-222222222222/_apis/git/repositories/11111111-1111-1111-1111-111111111111/pullrequests"')).length, 1, hostLog);
   assert.doesNotMatch(hostLog, /"--http-method","POST"/);
@@ -359,6 +364,9 @@ test('TEST-009 PASS actual directed merge preflight rejects stale base and swapp
   const f = fixture(t), env = host(f);
   const published = send(f, env);
   assert.equal(published.status, 0, published.stderr);
+  // The submission itself now requests auto-merge (spec-intake-lands-on-main D1); the no-merge
+  // assertion below is about the directed-merge preflight only.
+  fs.writeFileSync(env.HOST_LOG, '');
   git(f.repo, 'fetch', f.bare, '+refs/heads/codex/intake/example:refs/remotes/origin/codex/intake/example');
   const head = git(f.repo, 'rev-parse', 'refs/remotes/origin/codex/intake/example');
   git(f.repo, 'checkout', '--detach', head);
@@ -604,4 +612,104 @@ test('TEST-6420 real aai-live double submission, crash after create, automatic r
   const mismatch = run(f.repo, process.execPath, [submit, '--recover', '--path', draft], { ...env, PR_STATE: 'MERGED', PR_HEAD: f.base });
   assert.notEqual(mismatch.status, 0);
   assert.equal(calls(env.HOST_LOG).filter(args => args[0] === 'pr' && args[1] === 'create').length, 1);
+});
+
+// spec-intake-lands-on-main (CHANGE-0302): default submission with auto-merge, honest degradation,
+// the pending marker and the --local opt-out. Every case uses the stubbed gh above; none reaches GitHub.
+const marker = f => path.join(f.repo, '.git/aai/intake-pending/example.json');
+const merges = env => calls(env.HOST_LOG).filter(args => args[0] === 'pr' && args[1] === 'merge');
+test('TEST-7330 PASS default submission enables squash auto-merge pinned to the submitted head', t => {
+  const f = fixture(t), env = host(f);
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const head = git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example');
+  const merge = merges(env);
+  assert.equal(merge.length, 1, JSON.stringify(merge));
+  assert.equal(merge[0][2], '7');
+  for (const flag of ['--auto', '--squash']) assert.ok(merge[0].includes(flag), flag + ' missing: ' + JSON.stringify(merge[0]));
+  assert.ok(!merge[0].includes('--admin'));
+  assert.equal(merge[0][merge[0].indexOf('--match-head-commit') + 1], head);
+  assert.equal(merge[0][merge[0].indexOf('--repo') + 1], 'github.com/acme/project');
+  assert.match(r.stdout, /^INTAKE PR https:\/\/github\.com\/acme\/project\/pull\/7$/m);
+  assert.match(r.stdout, /^INTAKE AUTO-MERGE enabled \(squash, head [a-f0-9]{40}\)$/m);
+  assert.ok(!fs.existsSync(marker(f)));
+});
+test('TEST-7331 PASS a PR diff with anything besides the intake and its generated pages is never auto-merged', t => {
+  const f = fixture(t), env = { ...host(f), FILES_EXTRA: 'src/app.js' };
+  const r = send(f, env);
+  assert.equal(r.status, 4, r.stderr + r.stdout);
+  assert.equal(merges(env).length, 0);
+  assert.match(r.stdout, /^INTAKE PR https:\/\/github\.com\/acme\/project\/pull\/7$/m);
+  assert.match(r.stdout + r.stderr, /INTAKE AUTO-MERGE unavailable: PR diff holds paths besides the intake and its generated pages: src\/app\.js/);
+  assert.match(JSON.parse(fs.readFileSync(marker(f), 'utf8')).reason, /src\/app\.js/);
+  // A host file list that does not hold the intake (only generated pages, or no list at all) is never trusted.
+  for (const mode of ['companions', 'absent']) {
+    const g = fixture(t), genv = { ...host(g), FILES_MODE: mode };
+    const m = send(g, genv);
+    assert.equal(m.status, 4, mode + m.stderr + m.stdout);
+    assert.equal(merges(genv).length, 0, mode);
+    assert.match(m.stdout + m.stderr, /INTAKE AUTO-MERGE unavailable: PR diff holds paths besides the intake and its generated pages: the intake is missing/, mode);
+    assert.ok(fs.existsSync(marker(g)), mode);
+  }
+});
+test('TEST-7332 PASS a host that refuses auto-merge leaves the PR open, exits 4 and marks the intake pending', t => {
+  const f = fixture(t), env = { ...host(f), AUTO_MERGE_FAIL: '1' };
+  const r = send(f, env);
+  assert.equal(r.status, 4, r.stderr + r.stdout);
+  assert.equal(merges(env).length, 1);
+  assert.match(r.stdout, /^INTAKE PR https:\/\/github\.com\/acme\/project\/pull\/7$/m);
+  assert.match(r.stdout + r.stderr, /INTAKE AUTO-MERGE unavailable: .*Auto merge is not allowed for this repository/);
+  assert.match(r.stdout + r.stderr, /^INTAKE PENDING .*intake-pending[\\/]example\.json$/m);
+  assert.match(JSON.parse(fs.readFileSync(marker(f), 'utf8')).reason, /Auto merge is not allowed/);
+});
+test('TEST-7333 PASS a submission that fails before a PR exists refuses with exit 3 and leaves a pending marker', t => {
+  for (const mode of ['auth', 'missing']) {
+    const f = fixture(t), env = host(f);
+    if (mode === 'auth') env.AUTH_FAIL = '1';
+    else fs.writeFileSync(path.join(env.PATH.split(path.delimiter)[0], 'gh'), '#!/nonexistent-aai-fixture-interpreter\n');
+    const r = send(f, env);
+    assert.equal(r.status, 3, mode + r.stderr + r.stdout);
+    assert.match(r.stderr, /^INTAKE SUBMIT REFUSE /m);
+    assert.match(r.stdout + r.stderr, /^INTAKE PENDING .*intake-pending[\\/]example\.json$/m);
+    const m = JSON.parse(fs.readFileSync(marker(f), 'utf8'));
+    assert.equal(m.v, 1);
+    assert.equal(m.id, 'example');
+    assert.equal(m.path, draft);
+    assert.ok(m.reason.length > 0);
+    assert.match(m.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  }
+});
+test('TEST-7334 PASS --local stays offline and leaves a pending marker', t => {
+  const f = fixture(t), env = host(f);
+  const r = run(f.repo, process.execPath, [submit, '--local', '--path', draft], env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, new RegExp('^INTAKE LOCAL ' + draft + '$', 'm'));
+  assert.match(r.stdout, /^INTAKE PENDING .*intake-pending[\\/]example\.json$/m);
+  assert.equal(JSON.parse(fs.readFileSync(marker(f), 'utf8')).reason, 'local only (--local)');
+  assert.ok(!fs.existsSync(env.HOST_LOG), 'no gh call');
+  assert.equal(calls(env.GIT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x))).length, 0);
+  assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
+});
+test('TEST-7335 PASS a later successful submission clears the pending marker', t => {
+  const f = fixture(t), env = host(f);
+  assert.equal(send(f, { ...env, AUTH_FAIL: '1' }).status, 3);
+  assert.ok(fs.existsSync(marker(f)), 'the refused run left the marker');
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.ok(!fs.existsSync(marker(f)), 'the successful run removed the marker');
+});
+test('TEST-7341 PASS canon, product doc, changelog and companions describe the default submission', () => {
+  const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const skill = read('.aai/SKILL_INTAKE.prompt.md');
+  for (const needle of ['gh pr merge --auto', '`--local`', 'exit 4', 'never commit']) assert.ok(skill.includes(needle), 'SKILL_INTAKE lacks ' + needle);
+  assert.doesNotMatch(read('.aai/INTAKE_COMMON.md'), /explicit \/aai-intake --submit/);
+  assert.match(read('.aai/AGENTS.md'), /intake-only documentation PR[^\n]*auto-merge/);
+  const product = read('docs/product/intake-documentation-pr.md');
+  assert.match(product, /auto-merge/);
+  assert.match(product, /intake-stranded\.mjs/);
+  // [unreleased] until a release cut rolls it into a version heading; the release dry-run reads the rolled CHANGELOG.
+  assert.match(read('CHANGELOG.md'), /^## \[(?:unreleased|v\d{4}\.\d{2}\.\d{2}(?:\.\d+)?)\] — feat: every intake lands on main at once$/m);
+  const profiles = read('.aai/system/PROFILES.yaml');
+  for (const file of ['.aai/scripts/intake-stranded.mjs', '.aai/scripts/lib/stranded-intakes.mjs']) assert.ok(profiles.includes(file), file);
+  assert.match(read('tests/skills/suite-map.yaml'), /tests\/skills\/lib\/intake-stranded\.test\.mjs/);
 });

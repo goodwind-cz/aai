@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 47943bb50780b599cf91fb9a423b9a272bb13d1cecebb73ff09ec48a0d81efd9
+frozen_sha256: ce204807253fbd21e8ac54babf43d92105181562168b04a8cd394a3af64f4e96
 ceremony_level: 2
 links:
   requirement: intake-confirmed-scope
@@ -64,6 +64,7 @@ Anything outside this list is an unannounced extra under this scope's own rule.
 | `.aai/INTAKE_COMMON.md` | 1, 2 | New block `## SCOPE CONFIRMATION (end of every intake, every type)` placed immediately before `## METRICS (after saving the document)`. |
 | `.aai/SKILL_INTAKE.prompt.md` | 1, 2 | New `STEP 2.55 — SCOPE CONFIRMATION` between STEP 2.5 and STEP 2.6. |
 | `.aai/templates/CHANGE_TEMPLATE.md`, `ISSUE_TEMPLATE.md`, `REQUIREMENT_TEMPLATE.md`, `RFC_TEMPLATE.md`, `RESEARCH_TEMPLATE.md`, `RELEASE_TEMPLATE.md`, `TECHDEBT_TEMPLATE.md` | 1, 5 | One `## Confirmed Scope` section each (D3). These seven cover all eight intake types (hotfix uses ISSUE_TEMPLATE). |
+| The eight `.aai/INTAKE_*.prompt.md` files | 1, 5 | Amendment 2026-12-13 (additive, after merging main f5242b5d, intake-lands-on-main): each SHARED POLICY list names `scope confirmation` (+20 B each); INTAKE_COMMON's block says `run no submission` instead of `run no --submit`, because submission is now the default STEP 2.65. |
 | `.aai/SKILL_SHIP.prompt.md` | 2, 4 | One continuation line under AUTOPILOT DEFAULT 1, one under DEFAULT 5. |
 | `.aai/PLANNING.prompt.md` | 2, 4 | One paragraph after the first line of THE ORDERED TAIL. |
 | `.aai/templates/SPEC_TEMPLATE.md` | 2, 5 | One `## Confirmed Scope` section after `## Links`. |
@@ -84,7 +85,7 @@ Anything outside this list is an unannounced extra under this scope's own rule.
 | `docs/product/intake-confirmed-scope.md` (new) | 5 | Product doc written by `/aai-ship` step 4 after the loop, not by Implementation (the intake is `user_visible: true`). |
 | This spec and the intake doc | — | Lifecycle only (AC table, close flip). |
 
-Not touched: `.aai/scripts/**` (incl. `intake-doc-submit.mjs`), the eight `.aai/INTAKE_*.prompt.md` files, `.aai/ORCHESTRATION.prompt.md`, `.aai/SKILL_LOOP.prompt.md`, `.aai/SKILL_HITL.prompt.md`, `.aai/system/PROFILES.yaml` (no new `.aai/**` file), CI workflows other than the one owner-approved timeout line above, the harness skill wrappers (`.claude/`, `.codex/`, `.gemini/`, `.agents/` skill descriptions) and the generated skill catalog.
+Not touched: `.aai/scripts/**` (incl. `intake-doc-submit.mjs`), the eight `.aai/INTAKE_*.prompt.md` files apart from the one SHARED POLICY phrase above, `.aai/ORCHESTRATION.prompt.md`, `.aai/SKILL_LOOP.prompt.md`, `.aai/SKILL_HITL.prompt.md`, `.aai/system/PROFILES.yaml` (no new `.aai/**` file), CI workflows other than the one owner-approved timeout line above, the harness skill wrappers (`.claude/`, `.codex/`, `.gemini/`, `.agents/` skill descriptions) and the generated skill catalog.
 
 ## Implementation strategy
 
