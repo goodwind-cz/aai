@@ -1,14 +1,14 @@
 ---
 id: spec-intake-confirmed-scope
 type: spec
-number: null
-status: implementing
+number: 378
+status: done
 mutation_gate: v1
-frozen_sha256: ce204807253fbd21e8ac54babf43d92105181562168b04a8cd394a3af64f4e96
+frozen_sha256: 181429ffcbe94c86c9d56ab2d24754c6160c164547802570526f3be8398a46b5
 ceremony_level: 2
 links:
   requirement: intake-confirmed-scope
-  intake: docs/issues/CHANGE-DRAFT-intake-confirmed-scope.md
+  intake: docs/issues/CHANGE-0304-intake-confirmed-scope.md
   rfc: null
   pr: []
   commits: []
@@ -20,7 +20,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Intake: docs/issues/CHANGE-DRAFT-intake-confirmed-scope.md (ref `intake-confirmed-scope`). Its `## Confirmed Scope` is owner-confirmed (owner, 2026-12-13) and is copied below unchanged.
+- Intake: docs/issues/CHANGE-0304-intake-confirmed-scope.md (ref `intake-confirmed-scope`). Its `## Confirmed Scope` is owner-confirmed (owner, 2026-12-13) and is copied below unchanged.
 - Canon read: `.aai/SKILL_INTAKE.prompt.md` (STEP 2.5 to STEP 3), `.aai/INTAKE_COMMON.md` (all blocks, incl. the supported decision flow's `next:planning` dispatch), `.aai/INTAKE_CHANGE.prompt.md` (the SHARED POLICY line shape all eight intake prompts share), `.aai/SKILL_SHIP.prompt.md` (INPUT, AUTOPILOT DEFAULTS 1, 3 and 5, STRICT RULES), `.aai/PLANNING.prompt.md` (THE ORDERED TAIL), `.aai/IMPLEMENTATION.prompt.md` (INVARIANT RULES), `.aai/REMEDIATION.prompt.md` (RULES), `.aai/VALIDATION.prompt.md` (PROCESS steps 2 and 3), `.aai/SKILL_CODE_REVIEW.prompt.md` (Verdict 1, report block), `.aai/ROLE_COMMON.md` (POST-FREEZE SPEC AMENDMENT), `.aai/system/AUTONOMOUS_LOOP.md` (section 6a), `.aai/ORCHESTRATION_HITL.prompt.md` (`[HITL-1]`), `.aai/scripts/unattended-gate.mjs` (`HITL-1` is class `scope`, decision `park`), `.aai/templates/*_TEMPLATE.md`, `.aai/workflow/WORKFLOW.md` (Ceremony levels), `protected_paths_l3` in `docs/ai/docs-audit.yaml`.
 - Technology contract: `docs/TECHNOLOGY.md` (Bash 3.2 compatible suites, Node stdlib only).
 - Registry items closed by this scope: none.
@@ -227,8 +227,8 @@ Residual risk: (1) An intake prompt opened directly (not through SKILL_INTAKE) r
 
 - RED: `bash tests/skills/test-aai-intake-confirmed-scope.sh` exits non-zero on the pre-change tree with all ten rows failing; logs under `docs/ai/tdd/intake-confirmed-scope/`.
 - GREEN: every Test Plan command exits 0, and the selected suites above plus CORE pass.
-- `node .aai/scripts/spec-lint.mjs --path docs/specs/SPEC-DRAFT-intake-confirmed-scope.md` exits 0.
-- `node .aai/scripts/docs-audit.mjs --check --strict --no-event --path docs/issues/CHANGE-DRAFT-intake-confirmed-scope.md` exits 0.
+- `node .aai/scripts/spec-lint.mjs --path docs/specs/SPEC-0378-spec-intake-confirmed-scope.md` exits 0.
+- `node .aai/scripts/docs-audit.mjs --check --strict --no-event --path docs/issues/CHANGE-0304-intake-confirmed-scope.md` exits 0.
 - Scope check (this spec's own rule): `git diff --name-only origin/main...HEAD` lists only paths in the Surface list.
 
 ## Evidence contract

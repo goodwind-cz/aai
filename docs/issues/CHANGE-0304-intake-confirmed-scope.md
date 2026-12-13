@@ -3,8 +3,8 @@ id: intake-confirmed-scope
 type: change
 capability: intake-confirmed-scope
 user_visible: true
-number: null
-status: draft
+number: 304
+status: done
 links:
   pr: []
   commits: []
