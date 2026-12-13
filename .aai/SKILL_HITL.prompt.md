@@ -153,6 +153,16 @@ Apply the target (when the row names a command, not `none`):
   RAISED (safe, re-askable) rather than cleared-with-unset-gate (silent, the
   exact failure this mapping fixes).
 
+ROUND-CAP SPLIT — option (1) of the review-round-cap menu, picked by the owner
+here or by `autonomy: high` (dispatch reason `autonomy_high_split`); the
+invoking ride runs it, not this resolver: (a) file the newest FAIL report's open
+findings as ONE new intake (.aai/SKILL_INTAKE.prompt.md) citing the ref and report;
+(b) move the Spec-ACs they block out of the frozen spec with
+`node .aai/scripts/spec-amend.mjs add --spec <spec> --ref <ref> --what "<moved ACs>"
+--why "round-cap split: <intake>" --signoff none`; (c) `state.mjs set-validation
+--status not_run --ref <ref>` (and `set-code-review --status not_run` if review
+failed): the reduced scope gets one fresh check. The same cap again parks.
+
 STEP 5 — UNBLOCK STATE
 Update docs/ai/STATE.yaml (target setter from STEP 4c first, per the write
 ordering rule, then):

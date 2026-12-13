@@ -639,6 +639,260 @@ flow_env_run() {
     node "$FLOW" --out "$out" --record "$record" "$@" </dev/null 2>&1)" || CODE=$?
 }
 
+# --- pr-docs-audit-blocks-on-base-findings (TEST-6700..6707) ----------------
+# The gate's audit class blocks only on findings in documents the ride
+# changed against its base; every other finding is listed under the
+# non-blocking audit_findings_outside_diff class (docs-audit --changed-from).
+
+DOCS_AUDIT="$PROJECT_ROOT/.aai/scripts/docs-audit.mjs"
+SCOPE_NOTE_PREFIX="NOTE: audit_findings not scoped to the diff:"
+
+# add_false_open_doc <repo> <rel path> — another ride's draft doc plus a
+# work_item_closed event for it: docs-audit classifies it probable-false-open.
+add_false_open_doc() {
+  local repo="$1" rel="$2"
+  abs_nonempty "$repo" "add_false_open_doc repo"
+  mkdir -p "$(dirname "$repo/$rel")"
+  write_gate_change_doc "$repo/$rel" other-ride draft
+  ( cd "$repo" && node "$APPEND_EVENT" --event work_item_closed --ref other-ride --validation pass --code-review none >/dev/null )
+}
+
+# new_base_finding_ride <name> <slug> -> repo path. The false-open doc is
+# committed on main and pushed to origin; HEAD is a ride branch with one
+# unrelated commit of its own.
+new_base_finding_ride() {
+  local name="$1" slug="$2" repo
+  repo="$(new_gate_repo "$name" "$slug" done done)"
+  add_false_open_doc "$repo" docs/issues/CHANGE-DRAFT-other-ride.md
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "add other-ride (closed but still draft)"
+  git -C "$repo" push -q origin main
+  git -C "$repo" checkout -q -b fix/ride
+  echo "delivered" > "$repo/feature.txt"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: unrelated change"
+  echo "$repo"
+}
+
+# note_count <text> — number of lines starting with the scope NOTE prefix
+# (a loop, never `grep -c`, so a zero count cannot trip errexit/pipefail).
+note_count() {
+  local n=0 line
+  while IFS= read -r line; do
+    case "$line" in "$SCOPE_NOTE_PREFIX"*) n=$((n + 1)) ;; esac
+  done <<< "$1"
+  echo "$n"
+}
+
+test_6700_base_finding_outside_diff() {
+  log_info "TEST-6700: a finding committed on the base branch is listed as outside the diff and does not block..."
+  local repo slug="gate-ride"
+  repo="$(new_base_finding_ride t6700 "$slug")"
+  run_gate "$repo" "$slug"
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6700: a base-branch finding must not block, got exit $CODE: $OUT"
+  case "$OUT" in *"audit_findings_outside_diff (non-blocking): 1"*"CHANGE-DRAFT-other-ride.md"*) ;; *) log_fail "TEST-6700: the base finding must be named under the non-blocking heading: $OUT" ;; esac
+  run_gate "$repo" "$slug" --json
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6700.json"
+  [[ "$(json_field "$TEST_DIR/t6700.json" '[r.audit_findings, r.audit_findings_outside_diff].join(",")')" == "0,1" ]] \
+    || log_fail "TEST-6700: --json audit_findings,audit_findings_outside_diff must be 0,1: $OUT"
+  [[ "$(json_field "$TEST_DIR/t6700.json" 'r.items.audit_findings_outside_diff.some(i => i.includes("docs/issues/CHANGE-DRAFT-other-ride.md"))')" == "true" ]] \
+    || log_fail "TEST-6700: the outside item must carry the document path: $OUT"
+  local code=0 out audit_log="$TEST_DIR/t6700-docs-audit.log"
+  ( cd "$repo" && node "$DOCS_AUDIT" --check --strict --no-event --changed-from origin/main ) > "$audit_log" 2>&1 || code=$?
+  out="$(cat "$audit_log")"
+  [[ "$code" -eq 0 ]] || log_fail "TEST-6700: docs-audit --changed-from must exit 0, got $code: $out"
+  case "$out" in *"### Verdict: CLEAN"*) ;; *) log_fail "TEST-6700: docs-audit --changed-from verdict must be CLEAN: $out" ;; esac
+  case "$out" in *"### Outside the changed paths (non-blocking): 1"*"docs/issues/CHANGE-DRAFT-other-ride.md"*) ;; *) log_fail "TEST-6700: docs-audit must list the doc under the outside section: $out" ;; esac
+  log_pass "TEST-6700 a base-branch finding is outside the diff: gate exit 0, listed non-blocking; docs-audit --changed-from CLEAN"
+}
+
+test_6701_changed_doc_finding_blocks() {
+  log_info "TEST-6701: a finding in a document the ride edited (committed or uncommitted) blocks..."
+  local repo slug="gate-ride"
+  # Arm A — committed edit on the ride branch.
+  repo="$(new_base_finding_ride t6701a "$slug")"
+  echo "- ride touched this doc." >> "$repo/docs/issues/CHANGE-DRAFT-other-ride.md"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: edit other-ride doc"
+  run_gate "$repo" "$slug" --json
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6701 committed: expected exit 1, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6701a.json"
+  [[ "$(json_field "$TEST_DIR/t6701a.json" '(r.audit_findings >= 1) + "," + r.audit_findings_outside_diff + "," + r.files_left')" == "true,0,0" ]] \
+    || log_fail "TEST-6701 committed: audit_findings must be >=1 with nothing outside and a clean tree: $OUT"
+  run_gate "$repo" "$slug"
+  case "$OUT" in *"## audit_findings: "*"CHANGE-DRAFT-other-ride.md"*"audit_findings_outside_diff (non-blocking): 0"*) ;; *) log_fail "TEST-6701 committed: the doc must be named under audit_findings: $OUT" ;; esac
+  # Arm B — uncommitted modification.
+  repo="$(new_base_finding_ride t6701b "$slug")"
+  echo "- ride is editing this doc." >> "$repo/docs/issues/CHANGE-DRAFT-other-ride.md"
+  run_gate "$repo" "$slug" --json
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6701 modified: expected exit 1, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6701b.json"
+  [[ "$(json_field "$TEST_DIR/t6701b.json" '(r.audit_findings >= 1) + "," + r.audit_findings_outside_diff')" == "true,0" ]] \
+    || log_fail "TEST-6701 modified: audit_findings must be >=1 with nothing outside: $OUT"
+  log_pass "TEST-6701 a ride-edited document's finding blocks, committed or uncommitted"
+}
+
+test_6702_untracked_and_renamed_block() {
+  log_info "TEST-6702: an untracked finding document and one renamed into a subdirectory both block..."
+  local repo slug="gate-ride"
+  # Arm A — untracked doc in the ride's checkout.
+  repo="$(new_gate_repo t6702a "$slug" done done)"
+  git -C "$repo" checkout -q -b fix/ride
+  echo "delivered" > "$repo/feature.txt"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: unrelated change"
+  add_false_open_doc "$repo" docs/issues/CHANGE-DRAFT-other-ride.md
+  run_gate "$repo" "$slug" --json
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6702 untracked: expected exit 1, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6702a.json"
+  [[ "$(json_field "$TEST_DIR/t6702a.json" '(r.audit_findings >= 1) + "," + r.audit_findings_outside_diff')" == "true,0" ]] \
+    || log_fail "TEST-6702 untracked: audit_findings must be >=1 with nothing outside: $OUT"
+  # Arm B — the base doc renamed into a subdirectory on the ride branch.
+  repo="$(new_base_finding_ride t6702b "$slug")"
+  mkdir -p "$repo/docs/issues/sub"
+  git -C "$repo" mv docs/issues/CHANGE-DRAFT-other-ride.md docs/issues/sub/CHANGE-DRAFT-other-ride.md
+  git -C "$repo" commit -q -m "ride: move other-ride doc"
+  run_gate "$repo" "$slug" --json
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6702 renamed: expected exit 1, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6702b.json"
+  [[ "$(json_field "$TEST_DIR/t6702b.json" '(r.audit_findings >= 1) + "," + r.audit_findings_outside_diff + "," + r.items.audit_findings.some(i => i.includes("docs/issues/sub/CHANGE-DRAFT-other-ride.md"))')" == "true,0,true" ]] \
+    || log_fail "TEST-6702 renamed: the new path must be named under audit_findings with nothing outside: $OUT"
+  log_pass "TEST-6702 an untracked document and a document renamed into a subdirectory both block"
+}
+
+test_6703_unattributable_audit_blocks() {
+  log_info "TEST-6703: a CHECK FAILED line or a verdict-less non-zero docs-audit still blocks..."
+  local repo slug="gate-ride" layer="$TEST_DIR/t6703-layer"
+  abs_nonempty "$layer" "TEST-6703 layer"
+  mkdir -p "$layer"
+  cp -R "$PROJECT_ROOT/.aai/scripts" "$layer/scripts"
+  cat > "$layer/scripts/docs-audit.mjs" <<'STUB'
+#!/usr/bin/env node
+// TEST-6703 stub: prints what a real audit cannot be forced to print.
+if (process.env.T6703_MODE === 'check-failed') {
+  process.stdout.write([
+    '### Outside the changed paths (non-blocking): 1', '',
+    '- docs/issues/CHANGE-DRAFT-elsewhere.md [orphan] stub row', '',
+    '### Verdict: CLEAN', '',
+    'CHECK FAILED: 0 new orphan(s), 0 schema violation(s), 1 body lint finding(s).', '',
+  ].join('\n'));
+  process.exit(1);
+}
+process.exit(3);
+STUB
+  repo="$(new_gate_repo t6703 "$slug" done done)"
+  git -C "$repo" checkout -q -b fix/ride
+  echo "delivered" > "$repo/feature.txt"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: unrelated change"
+  CODE=0
+  OUT="$(T6703_MODE=check-failed node "$layer/scripts/nothing-left-behind.mjs" --root "$repo" --ref "$slug" --json 2>&1)" || CODE=$?
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6703 CHECK FAILED: expected exit 1, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6703a.json"
+  [[ "$(json_field "$TEST_DIR/t6703a.json" '(r.audit_findings >= 1) + "," + r.audit_findings_outside_diff + "," + r.items.audit_findings.some(i => i.startsWith("CHECK FAILED"))')" == "true,1,true" ]] \
+    || log_fail "TEST-6703 CHECK FAILED: must block on the CHECK FAILED line and list the outside row separately: $OUT"
+  CODE=0
+  OUT="$(T6703_MODE=crash node "$layer/scripts/nothing-left-behind.mjs" --root "$repo" --ref "$slug" --json 2>&1)" || CODE=$?
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6703 crash: expected exit 1, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6703b.json"
+  [[ "$(json_field "$TEST_DIR/t6703b.json" '(r.audit_findings >= 1) + "," + r.audit_findings_outside_diff')" == "true,0" ]] \
+    || log_fail "TEST-6703 crash: a verdict-less non-zero audit must block: $OUT"
+  log_pass "TEST-6703 a CHECK FAILED line and a verdict-less non-zero audit both block"
+}
+
+test_6704_unscoped_fallback_note() {
+  log_info "TEST-6704: an unresolvable base, no merge base, or HEAD on the base branch blocks with exactly one NOTE..."
+  local repo slug="gate-ride" n
+  repo="$(new_base_finding_ride t6704 "$slug")"
+  # Arm A — the base ref does not resolve.
+  run_gate "$repo" "$slug" --base-ref nosuch
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6704 unresolvable: expected exit 1, got $CODE: $OUT"
+  n="$(note_count "$OUT")"
+  [[ "$n" == "1" ]] || log_fail "TEST-6704 unresolvable: expected exactly one scope NOTE, got $n: $OUT"
+  case "$OUT" in *"$SCOPE_NOTE_PREFIX"*"nosuch"*) ;; *) log_fail "TEST-6704 unresolvable: the NOTE must name the ref: $OUT" ;; esac
+  case "$OUT" in *"## audit_findings: "[1-9]*) ;; *) log_fail "TEST-6704 unresolvable: the base finding must block: $OUT" ;; esac
+  # Arm B — a base with unrelated history (no merge base).
+  local tree commit
+  tree="$(git -C "$repo" mktree < /dev/null)"
+  commit="$(git -C "$repo" commit-tree "$tree" -m unrelated)"
+  git -C "$repo" branch unrelated "$commit"
+  run_gate "$repo" "$slug" --base-ref unrelated
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6704 no merge base: expected exit 1, got $CODE: $OUT"
+  n="$(note_count "$OUT")"
+  [[ "$n" == "1" ]] || log_fail "TEST-6704 no merge base: expected exactly one scope NOTE, got $n: $OUT"
+  case "$OUT" in *"$SCOPE_NOTE_PREFIX"*"no merge base"*) ;; *) log_fail "TEST-6704 no merge base: the NOTE must name the reason: $OUT" ;; esac
+  case "$OUT" in *"## audit_findings: "[1-9]*) ;; *) log_fail "TEST-6704 no merge base: the base finding must block: $OUT" ;; esac
+  # Arm C — HEAD is on the base branch itself.
+  git -C "$repo" checkout -q main
+  run_gate "$repo" "$slug"
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6704 on base: expected exit 1, got $CODE: $OUT"
+  n="$(note_count "$OUT")"
+  [[ "$n" == "1" ]] || log_fail "TEST-6704 on base: expected exactly one scope NOTE, got $n: $OUT"
+  case "$OUT" in *"$SCOPE_NOTE_PREFIX"*"HEAD is on the base branch main"*) ;; *) log_fail "TEST-6704 on base: the NOTE must name the reason: $OUT" ;; esac
+  log_pass "TEST-6704 unresolvable base, no merge base and HEAD on base each block with exactly one NOTE naming the reason"
+}
+
+test_6705_json_fields() {
+  log_info "TEST-6705: --json keeps audit_findings as the blocking count and adds the outside fields..."
+  local repo slug="gate-ride"
+  repo="$(new_gate_repo t6705 "$slug" done done)"
+  git -C "$repo" checkout -q -b fix/ride
+  echo "delivered" > "$repo/feature.txt"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: unrelated change"
+  run_gate "$repo" "$slug" --json
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6705 clean: expected exit 0, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6705a.json"
+  [[ "$(json_field "$TEST_DIR/t6705a.json" '[r.audit_findings, r.audit_findings_outside_diff, JSON.stringify(r.items.audit_findings_outside_diff), r.audit_base_ref, r.audit_scope_note, r.clean].join(",")')" == "0,0,[],origin/main,,true" ]] \
+    || log_fail "TEST-6705 clean: expected 0,0,[],origin/main,<null>,true: $OUT"
+  [[ "$(json_field "$TEST_DIR/t6705a.json" '"audit_scope_note" in r && r.audit_scope_note === null')" == "true" ]] \
+    || log_fail "TEST-6705 clean: audit_scope_note must be present and null: $OUT"
+  repo="$(new_base_finding_ride t6705b "$slug")"
+  run_gate "$repo" "$slug" --json
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6705b.json"
+  [[ "$(json_field "$TEST_DIR/t6705b.json" '[r.audit_findings, r.audit_findings_outside_diff, r.items.audit_findings_outside_diff.length, r.clean].join(",")')" == "0,1,1,true" ]] \
+    || log_fail "TEST-6705 base finding: expected 0,1,1,true: $OUT"
+  log_pass "TEST-6705 --json: audit_findings stays the blocking count; outside count, items, base ref and scope note added"
+}
+
+test_6706_base_ref_from_state_and_flag() {
+  log_info "TEST-6706: the base comes from STATE worktree.base_ref and --base-ref overrides it..."
+  local repo slug="gate-ride"
+  repo="$(new_gate_repo t6706 "$slug" done done)"
+  git -C "$repo" checkout -q -b develop
+  add_false_open_doc "$repo" docs/issues/CHANGE-DRAFT-other-ride.md
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "develop: add other-ride (closed but still draft)"
+  git -C "$repo" push -q origin develop
+  git -C "$repo" checkout -q -b fix/ride
+  cat > "$repo/docs/ai/STATE.yaml" <<YAML
+project_status: active
+current_focus:
+  type: intake_change
+  ref_id: $slug
+  primary_path: null
+worktree:
+  recommendation: not_needed
+  base_ref: develop
+YAML
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: state"
+  run_gate "$repo" "$slug" --json
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6706 from STATE: expected exit 0, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6706a.json"
+  [[ "$(json_field "$TEST_DIR/t6706a.json" '[r.audit_base_ref, r.audit_findings, r.audit_findings_outside_diff].join(",")')" == "origin/develop,0,1" ]] \
+    || log_fail "TEST-6706 from STATE: expected origin/develop,0,1: $OUT"
+  run_gate "$repo" "$slug" --json --base-ref origin/main
+  [[ "$CODE" -eq 1 ]] || log_fail "TEST-6706 override: expected exit 1, got $CODE: $OUT"
+  printf '%s\n' "$OUT" > "$TEST_DIR/t6706b.json"
+  [[ "$(json_field "$TEST_DIR/t6706b.json" '[r.audit_base_ref, r.audit_findings >= 1, r.audit_findings_outside_diff].join(",")')" == "origin/main,true,0" ]] \
+    || log_fail "TEST-6706 override: expected origin/main,true,0: $OUT"
+  log_pass "TEST-6706 base ref read from STATE worktree.base_ref; --base-ref overrides it"
+}
+
+test_6707_skill_pr_outside_diff_text() {
+  log_info "TEST-6707: SKILL_PR's NOTHING-LEFT-BEHIND GATE paragraph explains the outside-diff class..."
+  local para
+  para="$(awk '/NOTHING-LEFT-BEHIND GATE/{on=1} /SHARED-PAGE PUSH CHECK/{on=0} on' "$SKILL_PR")"
+  [[ -n "$para" ]] || log_fail "TEST-6707: NOTHING-LEFT-BEHIND GATE paragraph not found in $SKILL_PR"
+  case "$para" in *"audit_findings_outside_diff"*) ;; *) log_fail "TEST-6707: the paragraph must name audit_findings_outside_diff: $para" ;; esac
+  case "$para" in *"reported, not fixed"*) ;; *) log_fail "TEST-6707: the paragraph must say the items are reported, not fixed: $para" ;; esac
+  case "$para" in *"owns"*) ;; *) log_fail "TEST-6707: the paragraph must say an edited document's findings are the ride's (owns): $para" ;; esac
+  log_pass "TEST-6707 SKILL_PR names the outside-diff class, reported not fixed, and ownership of edited documents"
+}
+
 # --- TEST-001 (Spec-AC-01): the whole ride, no question, nothing left ------
 
 test_001_full_run_clean() {
@@ -1250,6 +1504,14 @@ main() {
   test_521_gate_refuses_foreign_ref
   test_522_registry_class_identity
   test_523_paired_half_blocks_push
+  test_6700_base_finding_outside_diff
+  test_6701_changed_doc_finding_blocks
+  test_6702_untracked_and_renamed_block
+  test_6703_unattributable_audit_blocks
+  test_6704_unscoped_fallback_note
+  test_6705_json_fields
+  test_6706_base_ref_from_state_and_flag
+  test_6707_skill_pr_outside_diff_text
   test_573_pr_sweep_record_refuses_contradiction
   test_584_pr_sweep_threads_unresolved_owns_its_arm
   test_585_pr_sweep_count_rejects_float

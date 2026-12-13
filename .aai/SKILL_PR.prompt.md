@@ -22,6 +22,11 @@ PRECONDITIONS (all must hold before any git write)
   missing STATE is initialized only after readiness succeeds:
   `node .aai/scripts/check-state.mjs --repair`, then
   `node .aai/scripts/state.mjs set-focus --type <type> --ref <ref-id> --path <primary-path>`.
+  Then run `node .aai/scripts/lane-gate.mjs --existing-commit --base-ref origin/<base>`.
+  On `QUALIFIES level=1`, write the lean spec with `ceremony_level: 1`, its printed
+  `Ceremony justification:` line verbatim and strategy `direct`, freeze it, and take
+  /aai-loop's level-1 path: Validation still re-runs the tests on the PR head, then
+  one review. `DOES-NOT-QUALIFY`: nothing changes (fail-closed level 2).
   Restart PRECONDITIONS after initialization; never repair a refused checkout.
   On exit 0, also run `node .aai/scripts/branch-guard.mjs --pin` (CHANGE-0180
   D4): records this session's branch+HEAD; carry the branch it prints as
@@ -68,6 +73,10 @@ PRECONDITIONS (all must hold before any git write)
   Exit 0 means repository read_verified or the named GENERIC MODE fallback;
   create_permission stays unknown. This observation is valid at invocation
   time only; do not write it into STATE or reuse it as create authorization.
+- STALE WORK ITEMS — run `node .aai/scripts/check-state.mjs --stale` once. A
+  non-empty block is relayed as a close, park or keep menu per item (recommended
+  action first) and never stops the PR. A parked item is never in scope; a
+  parked focus stops here until resumed.
 If any precondition fails, STOP and report which gate is open.
 
 PROCESS
@@ -274,14 +283,16 @@ PROCESS
      repo-local `docs/ai/pr-config.yaml` knob; absent == `none`, assume-none).
      Step 5d branches on it so a GitHub repo with NO reviewer bots never waits
      for Copilot/Codex comments that will never arrive.
-   - LANE (CHANGE lightweight-e2e-lane) — once the branch is pushed and the
-     final diff is known, classify the ride with the deterministic gate
+   - LANE (CHANGE lightweight-e2e-lane) — after the content commit and before
+     the push (the final diff is known), classify the ride with the deterministic gate
      (NO agent judgment — a bad or inflated declaration can only ever pick the
      HEAVY lane, fail-closed). The lane verdict that governs step 5d is the one
      computed over the branch diff:
        node .aai/scripts/lane-gate.mjs --spec <frozen spec path> \
          --intake <intake CHANGE doc path> \
-         --state docs/ai/STATE.yaml --base-ref origin/<base>
+         --state docs/ai/STATE.yaml --base-ref origin/<base> --record --ref <slug>
+     `--record` appends one `lane_decision` EVENTS line; before the push, fold it in:
+     `<pin-guard> && git add docs/ai/EVENTS.jsonl && git commit --amend --no-edit && node .aai/scripts/branch-guard.mjs --pin`.
      Spec-less L0/L1 rides: pass the intake doc — its frontmatter
      `ceremony_level:` is the fallback source (a present spec always wins).
      It prints `LANE fast` ONLY when ALL four predicates hold (ceremony_level
@@ -301,6 +312,9 @@ PROCESS
      registry_self_items) and clear each item before pushing — an untracked
      file, a doc still `draft`, an audit finding or a follow-up this ride
      filed about its own ceremony is what a merged ride leaves behind.
+     `audit_findings` counts only documents this branch changed against
+     its base; `audit_findings_outside_diff` items are reported, not fixed,
+     in this ride. Edit such a document and the ride owns its findings.
    - SHARED-PAGE PUSH CHECK (Spec-AC-30): `node .aai/scripts/pr-platform.mjs
      --check-shared-page-conflicts` (github only, else SKIP, never blocks).
      Non-zero: STOP, coordinate with the named open PR(s) before pushing.
@@ -319,8 +333,11 @@ PROCESS
        then `node .aai/scripts/watch-ci.mjs --pr <n>` to poll CI to
        settlement before step 5d (exit 0 pass, 5 fail, 3 degraded — a
        degrade is never a pass).
-     - `azure` -> `az repos pr create --title "<title>" --description <body>
-       --source-branch <branch> --target-branch <base>`; add reviewers with
+     - `azure` -> `node .aai/scripts/platform.mjs pr-create --title "<title>"
+       --base <base> --head <branch> --body-file <body-file>` (not `az repos pr create`:
+       it fits the body to Azure's 4000 characters and moves long sections to one
+       PR thread; exit 3 refuses before any host call; edit the body later only
+       with `platform.mjs pr-edit --pr <n> --body-file <f>`); add reviewers with
        `az repos pr reviewer add --id <pr-id> --reviewers <email>`; step 5d's
        thread polling uses PR-thread REST via `az devops invoke --area git
        --resource pullRequestThreads` (NOTE: `az repos pr` has no `thread`
@@ -340,8 +357,7 @@ PROCESS
        "platform PR API unavailable — internal review substituted, merge is yours."
        Merge stays with the owner's process; the merge boundary (step 6) is
        unchanged.
-   - PR body template (fill every section; `az repos pr create` maps this to
-     `--description`):
+   - PR body template (fill every section; on Azure it is the description):
      ```
      ## Summary
      <what and why, 2-4 lines, linking the change doc and spec>
@@ -359,7 +375,8 @@ PROCESS
      absent bot layer" here per the 5d fallback contract.)
 
      ## Lane
-     <LANE fast|heavy + the predicate lines printed by lane-gate.mjs>
+     <LANE fast|heavy + the predicate lines printed by lane-gate.mjs, incl.
+     ceremony_source=<declared|existing-commit|fail-closed-default> level=<n>>
 
      ## Test evidence
      <suite names + real counts + exit codes>

@@ -2217,9 +2217,27 @@ EOF
   fi
   if [[ -d "$(dirname "$ledger_file")" ]] || mkdir -p "$(dirname "$ledger_file")" 2>/dev/null; then
     if ! aai_locked_append "$ledger_file" \
-      "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"type\":\"skill_test\",\"run_id\":\"$RUN_ID\",\"total\":$TOTAL_TESTS,\"passed\":$PASSED_TESTS,\"failed\":$FAILED_TESTS,\"skipped\":$SKIPPED_TESTS,\"reused\":$REUSED_TESTS,\"suites_isolated\":$ISOLATION_ISOLATED,\"suites_degraded\":$ISOLATION_DEGRADED,\"suites_seeded\":$SEEDING_SEEDED,\"suites_partly_seeded\":$SEEDING_PARTIAL,\"suites_seed_skipped\":$SEEDING_SKIPPED,\"parallel_width\":$PARALLEL_WIDTH,\"waves_reattributed\":$WAVES_REATTRIBUTED}"; then
+      "{\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"type\":\"skill_test\",\"run_id\":\"$RUN_ID\",\"total\":$TOTAL_TESTS,\"passed\":$PASSED_TESTS,\"failed\":$FAILED_TESTS,\"skipped\":$SKIPPED_TESTS,\"reused\":$REUSED_TESTS,\"suites_isolated\":$ISOLATION_ISOLATED,\"suites_degraded\":$ISOLATION_DEGRADED,\"suites_seeded\":$SEEDING_SEEDED,\"suites_partly_seeded\":$SEEDING_PARTIAL,\"suites_seed_skipped\":$SEEDING_SKIPPED,\"parallel_width\":$PARALLEL_WIDTH,\"waves_reattributed\":$WAVES_REATTRIBUTED,\"tree\":${RUN_TREE_JSON:-null}}"; then
       log_warn "Run ledger: the append to ${ledger_file#"$PROJECT_ROOT"/} could not take its lock within ${AAI_APPEND_LOCK_TIMEOUT}s, so THIS RUN IS NOT RECORDED there. Nothing was written unlocked — a missing record is recoverable, an interleaved line is not."
     fi
+  fi
+}
+
+# run_tree_json — the "tree" field of this run's ledger record (CHANGE
+# pr-fast-lane-existing-commit D1): HEAD's tree hash, quoted, when the checkout
+# is clean at run start apart from the telemetry ledgers, else null. The rule
+# lives in ONE place, `lane-gate.mjs --tree-if-clean`, which is also the reader
+# that qualifies an existing commit against this field; without node or that
+# script the field is null (never a guessed tree).
+run_tree_json() {
+  local t=''
+  if command -v node >/dev/null 2>&1 && [[ -f "$PROJECT_ROOT/.aai/scripts/lane-gate.mjs" ]]; then
+    t="$(node "$PROJECT_ROOT/.aai/scripts/lane-gate.mjs" --tree-if-clean --repo-root "$PROJECT_ROOT" 2>/dev/null)" || t=''
+  fi
+  if [[ "$t" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+    printf '"%s"' "$t"
+  else
+    printf 'null'
   fi
 }
 
@@ -2238,7 +2256,8 @@ main() {
   echo "========================="
   echo ""
 
-  # Setup
+  # Setup. The tested tree is read FIRST, before anything this run writes.
+  RUN_TREE_JSON="$(run_tree_json)"
   setup_results_dir
   check_dependencies
   tripwire_ratchet_init

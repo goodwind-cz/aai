@@ -890,6 +890,382 @@ NODE
 test_6411_index_path_sets() { index_lifecycle_check TEST-6411; }
 test_6416_delivery_history_retained() { index_lifecycle_check TEST-6416; }
 
+# --- ISSUE-0154 (spec-overview-project-identity-from-folder): project identity -
+
+IDENT="$PROJECT_ROOT/.aai/scripts/lib/project-identity.mjs"
+T6751_N=0
+
+# run_overview_err <dir> -> stdout in $OUT, stderr in $ERR, exit code in $EC.
+ERR=""
+run_overview_err() {
+  local d="$1"
+  OUT="$d/ov.out"
+  ERR="$d/ov.err"
+  EC=0
+  (cd "$d" && node "$OVERVIEW" --output "$d/docs/ai/overview.html" > "$OUT" 2> "$ERR") || EC=$?
+}
+
+# count_fixed <fixed-string> <file> -> number of lines holding the string.
+count_fixed() { grep -cF -- "$1" "$2" || true; }
+
+# commit_data_file <dir> <relpath> <project> -> commits a data file in <dir>.
+commit_data_file() {
+  local d="$1" rel="$2" project="$3"
+  printf '{"project":"%s"}\n' "$project" > "$d/$rel"
+  (cd "$d" && git add "$rel" && git commit -q -m "data $project") >/dev/null 2>&1 \
+    || log_fail "could not commit $rel in $d"
+}
+
+# add_remote <dir> <name> <url>
+add_remote() {
+  (cd "$1" && git remote add "$2" "$3") >/dev/null 2>&1 || log_fail "could not add remote $2 in $1"
+}
+
+# parse_forms <url>... -> one `url|hosted|name|slug` line per url.
+parse_forms() {
+  node --input-type=module -e '
+import { pathToFileURL } from "node:url";
+const { parseRemoteUrl } = await import(pathToFileURL(process.argv[1]).href);
+console.log(process.argv.slice(2).map((u) => { const r = parseRemoteUrl(u); return [u, r.hosted, r.name, r.slug].join("|"); }).join("\n"));
+' "$IDENT" "$@" 2>&1
+}
+
+test_6750_config_project_name_wins() {
+  log_info "Test: project_name in project-config.yaml beats remote and committed name (TEST-6750)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d; d="$(mk_git_repo t6750/repo)"
+  add_remote "$d" origin "https://github.com/org/other.git"
+  commit_data_file "$d" docs/ai/overview-data.json stale
+  printf 'project_name: demo\n' > "$d/docs/ai/project-config.yaml"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6750: overview must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "demo" ]] \
+    || log_fail "TEST-6750: project must be the configured demo, got '$(node_get "$d/docs/ai/overview-data.json" 'm.project')'"
+  grep -qF '<title>demo — Project Overview</title>' "$d/docs/ai/overview.html" \
+    || log_fail "TEST-6750: HTML title must start with the configured name"
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 0 ]] || log_fail "TEST-6750: a configured name prints no NOTE: $(cat "$ERR")"
+  printf 'project_name: "demo app"\n' > "$d/docs/ai/project-config.yaml"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6750: quoted run must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "demo app" ]] \
+    || log_fail "TEST-6750: quoted value must publish 'demo app', got '$(node_get "$d/docs/ai/overview-data.json" 'm.project')'"
+  log_pass "configured project_name wins over remote and committed name (TEST-6750)"
+}
+
+# userinfo_matrix_leaks -> one line per (url, result) whose name or slug holds
+# any part of the userinfo, or whose hosted name is not `demo`; empty = none.
+# Shapes x passwords: every password puts a special character between two
+# marker halves, so any fragment of it that survives carries a marker.
+userinfo_matrix_leaks() {
+  node --input-type=module -e '
+import { pathToFileURL } from "node:url";
+const { parseRemoteUrl } = await import(pathToFileURL(process.argv[1]).href);
+const user = "uSeRmArK";
+const seps = [":", "/", "@", "%40", "?", "#", ":/@?#", ""];
+const markers = [user, "pWaMaRk", "pWbMaRk"];
+const paths = ["org/demo.git", "org/demo", "demo.git", "demo", "org/proj/_git/demo", ""];
+const out = [];
+for (const sep of seps) {
+  for (const cred of [`${user}:pWaMaRk${sep}pWbMaRk`, `${user}`]) {
+    for (const p of paths) {
+      const urls = [];
+      for (const scheme of ["https", "ssh", "git"]) {
+        for (const port of ["", ":443"]) {
+          urls.push(`${scheme}://${cred}@github.com${port}/${p}`);
+          if (p === "") urls.push(`${scheme}://${cred}@github.com${port}`);
+        }
+      }
+      urls.push(`${cred}@github.com:${p}`, `${cred}@ssh.dev.azure.com:v3/${p}`);
+      for (const u of urls) {
+        const r = parseRemoteUrl(u);
+        const shown = `${r.name ?? ""} ${r.slug ?? ""}`;
+        if (markers.some((m) => shown.includes(m))) out.push(`LEAK ${u} -> ${JSON.stringify(r)}`);
+        else if (r.hosted && r.name !== (p === "" ? "v3" : "demo")) out.push(`NAME ${u} -> ${JSON.stringify(r)}`);
+        else if (r.hosted && /[@:]/.test(shown)) out.push(`RESIDUE ${u} -> ${JSON.stringify(r)}`);
+      }
+    }
+  }
+}
+console.log(out.join("\n"));
+' "$IDENT" 2>&1
+}
+
+test_6751_hosted_remote_forms() {
+  log_info "Test: parseRemoteUrl recognises the hosted forms (TEST-6751)..."
+  [[ -f "$IDENT" ]] || log_fail "TEST-6751: lib/project-identity.mjs is missing"
+  local got want
+  got="$(parse_forms \
+    'https://github.com/org/demo.git' 'git@github.com:org/demo.git' 'ssh://git@github.com/org/demo.git' \
+    'https://github.com/org/demo.git/' 'https://github.com/org/demo/.git' \
+    'https://dev.azure.com/org/proj/_git/demo' 'git@ssh.dev.azure.com:v3/org/proj/demo' \
+    'https://user:s3cr3t@github.com/org/demo.git' 'https://github.com/org/demo.git?token=s3cr3t' \
+    'https://github.com/org/demo#frag' 'https://user:s3cr3t@github.com/' 'https://user:s3cr3t@github.com:443' \
+    'https://github.com/?token=s3cr3t' 'ssh://git@github.com' \
+    'https://github.com/org/de:mo' 'https://github.com/org/u%40demo')" || log_fail "TEST-6751: parseRemoteUrl failed: $got"
+  want='https://github.com/org/demo.git|true|demo|org/demo
+git@github.com:org/demo.git|true|demo|org/demo
+ssh://git@github.com/org/demo.git|true|demo|org/demo
+https://github.com/org/demo.git/|true|demo|org/demo
+https://github.com/org/demo/.git|true|demo|org/demo
+https://dev.azure.com/org/proj/_git/demo|true|demo|proj/demo
+git@ssh.dev.azure.com:v3/org/proj/demo|true|demo|proj/demo
+https://user:s3cr3t@github.com/org/demo.git|true|demo|org/demo
+https://github.com/org/demo.git?token=s3cr3t|true|demo|org/demo
+https://github.com/org/demo#frag|true|demo|org/demo
+https://user:s3cr3t@github.com/|false||
+https://user:s3cr3t@github.com:443|false||
+https://github.com/?token=s3cr3t|false||
+ssh://git@github.com|false||
+https://github.com/org/de:mo|false||
+https://github.com/org/u%40demo|false||'
+  [[ "$got" == "$want" ]] || log_fail "TEST-6751: hosted forms differ. got:
+$got"
+  got="$(userinfo_matrix_leaks)" || log_fail "TEST-6751: userinfo matrix failed: $got"
+  [[ -z "$got" ]] || log_fail "TEST-6751: userinfo reaches name or slug:
+$got"
+  # end to end: a password with ':' or '/' never reaches either page's data.
+  local d url f
+  for url in 'uSeRmArK:pWaMaRk@github.com:demo.git' 'https://uSeRmArK:pWaMaRk/pWbMaRk@github.com/demo' \
+    'uSeRmArK:pWaMaRk/pWbMaRk@github.com:demo.git'; do
+    T6751_N=$((T6751_N + 1))
+    d="$(mk_git_repo "t6751-$T6751_N/repo")"
+    add_remote "$d" origin "$url"
+    run_overview_err "$d"
+    [[ "$EC" == 0 ]] || log_fail "TEST-6751: overview must exit 0 for $url: $(cat "$ERR")"
+    run_factory_err "$d"
+    [[ "$EC" == 0 ]] || log_fail "TEST-6751: factory report must exit 0 for $url: $(cat "$ERR")"
+    for f in "$d/docs/ai/overview-data.json" "$d/docs/ai/factory-report-data.json"; do
+      [[ "$(grep -cE 'uSeRmArK|pWaMaRk|pWbMaRk' "$f" || true)" == 0 ]] \
+        || log_fail "TEST-6751: userinfo of $url leaked into $f: $(head -c 300 "$f")"
+    done
+  done
+  log_pass "parseRemoteUrl: hosted forms give name and slug (TEST-6751)"
+}
+
+test_6752_non_origin_hosted_remote() {
+  log_info "Test: a hosted non-origin remote is consulted; userinfo never leaks (TEST-6752)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d f
+  d="$(mk_git_repo t6752a/repo)"
+  add_remote "$d" origin "$TEST_DIR/t6752a/some-local-origin"
+  add_remote "$d" upstream "git@github.com:org/demo.git"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6752: overview must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "demo" ]] \
+    || log_fail "TEST-6752: local origin plus hosted upstream must publish demo, got '$(node_get "$d/docs/ai/overview-data.json" 'm.project')'"
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 0 ]] || log_fail "TEST-6752: a hosted remote prints no NOTE: $(cat "$ERR")"
+
+  d="$(mk_git_repo t6752b/repo)"
+  add_remote "$d" origin "https://user:s3cr3t@github.com/org/demo.git/"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6752: userinfo run must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "demo" ]] \
+    || log_fail "TEST-6752: origin ending demo.git/ must publish demo, got '$(node_get "$d/docs/ai/overview-data.json" 'm.project')'"
+  for f in "$d/docs/ai/overview-data.json" "$d/docs/ai/overview.html" "$OUT" "$ERR"; do
+    [[ "$(count_fixed 's3cr3t' "$f")" == 0 ]] || log_fail "TEST-6752: remote userinfo leaked into $f"
+  done
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 0 ]] || log_fail "TEST-6752: a hosted remote prints no NOTE: $(cat "$ERR")"
+
+  # negative control: a hosted origin still wins over an earlier-listed hosted remote.
+  d="$(mk_git_repo t6752c/repo)"
+  add_remote "$d" alpha "https://github.com/org/zzz.git"
+  add_remote "$d" origin "https://github.com/org/demo.git"
+  run_overview_err "$d"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "demo" ]] \
+    || log_fail "TEST-6752: hosted origin must win over an earlier-listed hosted remote, got '$(node_get "$d/docs/ai/overview-data.json" 'm.project')'"
+  log_pass "hosted non-origin remote consulted, origin first, no userinfo leak (TEST-6752)"
+}
+
+test_6753_local_paths_not_hosted() {
+  log_info "Test: local path forms are never hosted (TEST-6753)..."
+  [[ -f "$IDENT" ]] || log_fail "TEST-6753: lib/project-identity.mjs is missing"
+  local got want
+  got="$(parse_forms '/tmp/x/repo' './repo' '../repo' 'repo' '~/x/repo' 'file:///tmp/x/repo' 'C:/x/repo' 'C:\x\repo')" \
+    || log_fail "TEST-6753: parseRemoteUrl failed: $got"
+  want='/tmp/x/repo|false||
+./repo|false||
+../repo|false||
+repo|false||
+~/x/repo|false||
+file:///tmp/x/repo|false||
+C:/x/repo|false||
+C:\x\repo|false||'
+  [[ "$got" == "$want" ]] || log_fail "TEST-6753: local forms must not be hosted. got:
+$got"
+  log_pass "parseRemoteUrl: local path forms are not hosted (TEST-6753)"
+}
+
+test_6754_clean_clone_keeps_committed_name() {
+  log_info "Test: a clean clone from a local path keeps the committed name with one NOTE (TEST-6754)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local src="$TEST_DIR/t6754/src" bare="$TEST_DIR/t6754/x/repo" clone="$TEST_DIR/t6754/y/repo"
+  rm -rf "${TEST_DIR:?}/t6754"
+  mkdir -p "$TEST_DIR/t6754/x" "$TEST_DIR/t6754/y" "$src/docs/ai"
+  (cd "$src" && git init -q && git config user.email test@example.com && git config user.name "AAI Test" \
+    && git commit -q --allow-empty -m init) >/dev/null 2>&1 || log_fail "TEST-6754: could not init the source repo"
+  commit_data_file "$src" docs/ai/overview-data.json demo
+  git clone -q --bare "$src" "$bare" >/dev/null 2>&1 || log_fail "TEST-6754: bare clone failed"
+  git clone -q "$bare" "$clone" >/dev/null 2>&1 || log_fail "TEST-6754: clone failed"
+  run_overview_err "$clone"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6754: overview must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$clone/docs/ai/overview-data.json" 'm.project')" == "demo" ]] \
+    || log_fail "TEST-6754: clone must keep the committed demo, got '$(node_get "$clone/docs/ai/overview-data.json" 'm.project')'"
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 1 ]] || log_fail "TEST-6754: exactly one NOTE expected: $(cat "$ERR")"
+  [[ "$(count_fixed 'NOTE project name "demo" kept from the committed docs/ai/overview-data.json' "$ERR")" == 1 ]] \
+    || log_fail "TEST-6754: NOTE must name the committed file: $(cat "$ERR")"
+  # HEAD blob, not the working tree: an uncommitted edit must not become identity.
+  printf '{"project":"wrong"}\n' > "$clone/docs/ai/overview-data.json"
+  run_overview_err "$clone"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6754: second run must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$clone/docs/ai/overview-data.json" 'm.project')" == "demo" ]] \
+    || log_fail "TEST-6754: an uncommitted edit must not change the name, got '$(node_get "$clone/docs/ai/overview-data.json" 'm.project')'"
+  log_pass "clean clone keeps the committed name, HEAD blob only (TEST-6754)"
+}
+
+test_6755_folder_fallback_notes() {
+  log_info "Test: folder fallback prints exactly one NOTE (TEST-6755)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d
+  d="$(mk_git_repo t6755a/repo)"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6755: overview must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "repo" ]] \
+    || log_fail "TEST-6755: git folder must publish repo, got '$(node_get "$d/docs/ai/overview-data.json" 'm.project')'"
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 1 ]] || log_fail "TEST-6755: exactly one NOTE expected (git folder): $(cat "$ERR")"
+  [[ "$(count_fixed 'NOTE project name "repo" taken from the checkout folder' "$ERR")" == 1 ]] \
+    || log_fail "TEST-6755: NOTE must name the checkout folder: $(cat "$ERR")"
+  d="$(mk_repo t6755b/repo)"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6755: non-git run must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "repo" ]] \
+    || log_fail "TEST-6755: non-git folder must publish repo, got '$(node_get "$d/docs/ai/overview-data.json" 'm.project')'"
+  [[ "$(count_fixed 'NOTE project name "repo" taken from the checkout folder' "$ERR")" == 1 ]] \
+    || log_fail "TEST-6755: non-git NOTE must name the checkout folder: $(cat "$ERR")"
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 1 ]] || log_fail "TEST-6755: exactly one NOTE expected (non-git): $(cat "$ERR")"
+  log_pass "folder fallback names the folder with one NOTE (TEST-6755)"
+}
+
+test_6756_malformed_config_uses_remote_rule() {
+  log_info "Test: a malformed project-config.yaml falls back to the remote rule with a NOTE (TEST-6756)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d; d="$(mk_git_repo t6756/repo)"
+  add_remote "$d" origin "https://github.com/org/real.git"
+  printf 'project_name: demo\nother_section:\n' > "$d/docs/ai/project-config.yaml"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6756: overview must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "real" ]] \
+    || log_fail "TEST-6756: malformed config must fall back to the remote (real), got '$(node_get "$d/docs/ai/overview-data.json" 'm.project')'"
+  [[ "$(count_fixed 'NOTE docs/ai/project-config.yaml is malformed: project_name from it is not applied' "$ERR")" == 1 ]] \
+    || log_fail "TEST-6756: one malformed-config NOTE expected: $(cat "$ERR")"
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 0 ]] || log_fail "TEST-6756: the hosted remote step prints no NOTE: $(cat "$ERR")"
+  log_pass "malformed config uses the remote rule with one NOTE (TEST-6756)"
+}
+
+# --- ISSUE-0154 run B: one helper for both generators (Spec-AC-06, 08) --------
+
+FACTORY="$PROJECT_ROOT/.aai/scripts/generate-factory-report.mjs"
+
+# run_factory_err <dir> -> factory report data-only run; stderr in $ERR, rc in $EC.
+run_factory_err() {
+  local d="$1"
+  OUT="$d/fr.out"
+  ERR="$d/fr.err"
+  EC=0
+  (cd "$d" && node "$FACTORY" --data-only > "$OUT" 2> "$ERR") || EC=$?
+}
+
+test_6758_one_identity_helper() {
+  log_info "Test: both generators import resolveProjectIdentity and carry no own resolution (TEST-6758)..."
+  local f s
+  for f in generate-overview.mjs generate-factory-report.mjs; do
+    s="$PROJECT_ROOT/.aai/scripts/$f"
+    grep -qE "import \{[^}]*resolveProjectIdentity[^}]*\} from './lib/project-identity\.mjs'" "$s" \
+      || log_fail "TEST-6758: $f must import resolveProjectIdentity from ./lib/project-identity.mjs"
+    [[ "$(count_fixed 'get-url' "$s")" == 0 ]] || log_fail "TEST-6758: $f still carries get-url"
+    [[ "$(count_fixed 'remote.origin.url' "$s")" == 0 ]] || log_fail "TEST-6758: $f still carries remote.origin.url"
+    [[ "$(count_fixed '--git-common-dir' "$s")" == 0 ]] || log_fail "TEST-6758: $f still carries --git-common-dir"
+  done
+  for s in "$PROJECT_ROOT"/.aai/scripts/generate-*.mjs; do
+    [[ "$(basename "$s")" == "generate-live-status.mjs" ]] && continue
+    if grep -qF 'project:' "$s"; then
+      grep -qE "import \{[^}]*resolveProjectIdentity[^}]*\} from './lib/project-identity\.mjs'" "$s" \
+        || log_fail "TEST-6758: $(basename "$s") names a project: and must import the helper"
+    fi
+  done
+  log_pass "both generators use the one identity helper (TEST-6758)"
+}
+
+test_6759_overview_factory_agree() {
+  log_info "Test: overview and factory report name the project identically (TEST-6759)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d got
+  # (a) configured name beats a hosted origin on both pages.
+  d="$(mk_git_repo t6759a/repo)"
+  add_remote "$d" origin "https://github.com/org/other.git"
+  printf 'project_name: demo\n' > "$d/docs/ai/project-config.yaml"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6759: overview (a) must exit 0: $(cat "$ERR")"
+  run_factory_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6759: factory (a) must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "demo" ]] || log_fail "TEST-6759: overview (a) must publish demo"
+  got="$(node_get "$d/docs/ai/factory-report-data.json" 'm.project')"
+  [[ "$got" == "demo" ]] || log_fail "TEST-6759: factory (a) must publish demo, got '$got'"
+  # (b) Azure origin, no config: overview demo, factory proj/demo.
+  d="$(mk_git_repo t6759b/repo)"
+  add_remote "$d" origin "https://dev.azure.com/org/proj/_git/demo"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6759: overview (b) must exit 0: $(cat "$ERR")"
+  run_factory_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6759: factory (b) must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "demo" ]] || log_fail "TEST-6759: overview (b) must publish demo"
+  got="$(node_get "$d/docs/ai/factory-report-data.json" 'm.project')"
+  [[ "$got" == "proj/demo" ]] || log_fail "TEST-6759: factory (b) must publish proj/demo, got '$got'"
+  # (c) local origin, committed factory project org/demo (and no committed overview page).
+  d="$(mk_git_repo t6759c/repo)"
+  add_remote "$d" origin "$TEST_DIR/t6759c/some-local-origin"
+  commit_data_file "$d" docs/ai/factory-report-data.json org/demo
+  run_factory_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6759: factory (c) must exit 0: $(cat "$ERR")"
+  got="$(node_get "$d/docs/ai/factory-report-data.json" 'm.project')"
+  [[ "$got" == "org/demo" ]] || log_fail "TEST-6759: factory (c) must keep the committed org/demo, got '$got'"
+  log_pass "overview and factory report agree on the project identity (TEST-6759)"
+}
+
+test_6760_this_repo_identity_unchanged() {
+  log_info "Test: this repository's committed identity is reproduced (TEST-6760)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d want_ov want_fr got before after src_kind
+  want_ov="$(git -C "$PROJECT_ROOT" show HEAD:docs/ai/overview-data.json | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>process.stdout.write(String(JSON.parse(s).project)))')"
+  want_fr="$(git -C "$PROJECT_ROOT" show HEAD:docs/ai/factory-report-data.json | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>process.stdout.write(String(JSON.parse(s).project)))')"
+  [[ "$want_ov" == "aai" && "$want_fr" == "goodwind-cz/aai" ]] || log_fail "TEST-6760: unexpected committed projects '$want_ov' '$want_fr'"
+  d="$(mk_git_repo t6760/repo)"
+  add_remote "$d" origin "https://github.com/goodwind-cz/aai.git"
+  run_overview_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6760: overview must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.project')" == "$want_ov" ]] || log_fail "TEST-6760: overview project must stay $want_ov"
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 0 ]] || log_fail "TEST-6760: no NOTE expected: $(cat "$ERR")"
+  run_factory_err "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-6760: factory must exit 0: $(cat "$ERR")"
+  [[ "$(node_get "$d/docs/ai/factory-report-data.json" 'm.project')" == "$want_fr" ]] || log_fail "TEST-6760: factory project must stay $want_fr"
+  [[ "$(count_fixed 'NOTE project name' "$ERR")" == 0 ]] || log_fail "TEST-6760: no NOTE expected (factory): $(cat "$ERR")"
+  # helper leg: read-only at this repository's root.
+  before="$(git -C "$PROJECT_ROOT" status --porcelain -- docs/ai/overview-data.json docs/ai/factory-report-data.json)"
+  got="$(node --input-type=module -e '
+import { pathToFileURL } from "node:url";
+const { resolveProjectIdentity } = await import(pathToFileURL(process.argv[1]).href);
+const o = resolveProjectIdentity(process.argv[2], { committedDataRel: "docs/ai/overview-data.json" });
+const f = resolveProjectIdentity(process.argv[2], { committedDataRel: "docs/ai/factory-report-data.json" });
+console.log(o.name + "|" + (f.slug ?? f.name) + "|" + (o.source === "remote" ? "remote|" + o.slug : o.source));
+' "$IDENT" "$PROJECT_ROOT" 2>&1)" || log_fail "TEST-6760: helper call failed: $got"
+  src_kind="${got#*|*|}"; got="${got%|"$src_kind"}"
+  after="$(git -C "$PROJECT_ROOT" status --porcelain -- docs/ai/overview-data.json docs/ai/factory-report-data.json)"
+  if [[ "$src_kind" == committed ]] || [[ "$src_kind" == "remote|goodwind-cz/aai" ]]; then
+    [[ "$got" == "$want_ov|$want_fr" ]] || log_fail "TEST-6760: helper at the repo root gave '$got', want '$want_ov|$want_fr'"
+  fi
+  [[ "$before" == "$after" ]] || log_fail "TEST-6760: the helper changed the data files' git status"
+  log_pass "this repository's identity is unchanged (TEST-6760)"
+}
+
 main() {
   echo "Testing $TEST_NAME (token-economics-end-to-end TEST-005..007 + dev-progress-hub TEST-001..006)"
   check_deps
@@ -913,6 +1289,16 @@ main() {
   test_596_nested_tracked_doc_keeps_its_real_path
   test_597_reopened_item_hides_historical_delivery_date
   test_598_evidence_links_require_tracked_files
+  test_6750_config_project_name_wins
+  test_6751_hosted_remote_forms
+  test_6752_non_origin_hosted_remote
+  test_6753_local_paths_not_hosted
+  test_6754_clean_clone_keeps_committed_name
+  test_6755_folder_fallback_notes
+  test_6756_malformed_config_uses_remote_rule
+  test_6758_one_identity_helper
+  test_6759_overview_factory_agree
+  test_6760_this_repo_identity_unchanged
   echo ""
   log_pass "All $TEST_NAME tests passed (dev-progress-hub TEST-006: full-suite regression check)"
 }

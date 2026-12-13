@@ -219,6 +219,8 @@ core:
   - .aai/scripts/merge-cleanup.mjs
   - .aai/scripts/lib/merge-outcomes.mjs
   - .aai/scripts/ride-handoff.mjs
+  - .aai/scripts/ride-sweep.mjs
+  - .aai/scripts/lib/ride-sweep-step.mjs
   - .aai/scripts/platform.mjs
   - .aai/scripts/lib/append-lock.mjs
   - .aai/scripts/lib/append-lock.sh
@@ -255,6 +257,9 @@ core:
   - .aai/scripts/lib/runtime-file.mjs
   - .aai/scripts/lib/session-lock.mjs
   - .aai/scripts/lib/spec-contract-hash.mjs
+  # core: check-state.mjs, orchestration-dispatch.mjs and check-committed-scope.mjs
+  # (all core) import it (spec-stale-state-work-items-warning).
+  - .aai/scripts/lib/stale-work-items.mjs
   - .aai/scripts/lib/state-core.mjs
   - .aai/scripts/lib/state-engine.mjs
   # core: sourced by aai-run-tests.sh (core) for the opted-in container
@@ -285,6 +290,7 @@ core:
   - .aai/scripts/spec-lint.mjs
   - .aai/scripts/spec-scope-edit.mjs
   - .aai/scripts/round-budget.mjs
+  - .aai/scripts/autonomy.mjs
   - .aai/scripts/evidence-digest.mjs
   - .aai/scripts/state.mjs
   - .aai/scripts/suite-reuse.mjs
@@ -402,6 +408,7 @@ extended:
   # same precedent as every other scripts/lib/*.mjs entry classified with its
   # only importers.
   - .aai/scripts/lib/friction-spool.mjs
+  - .aai/scripts/lib/project-identity.mjs
   - .aai/scripts/lib/test-canon-core.mjs
   - .aai/scripts/live-parsers/claude-code.mjs
   - .aai/scripts/live-parsers/codex.mjs

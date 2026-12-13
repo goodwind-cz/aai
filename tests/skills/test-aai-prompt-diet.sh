@@ -1155,7 +1155,15 @@ test_012_growth_sum_matches_ledger() {
   # Then 81689 -> 82093: decision-menu-options-parser (+404 B: HITL parks pass --option; measured against 19a4cd7b; credited 1:1).
   # Then 82093 -> 82182: release-promotion-followups (+89 B SKILL_RELEASE Promotion refusal list: four causes the code already raises; credited 1:1).
   # Then 82182 -> 82624: aai-attribution-footer (+442 B: SKILL_PR +302, SKILL_ISSUES +95, SKILL_SHIP +45; measured against 2814cad3; credited 1:1).
-  local want_growth=82624
+  # Then 82624 -> 82844: pr-docs-audit-blocks-on-base-findings (+220 B SKILL_PR NOTHING-LEFT-BEHIND GATE outside-diff sentence; measured against f32ab4cd; credited 1:1).
+  # Then 82844 -> 83597: pr-fast-lane-existing-commit (+753 B SKILL_PR existing-commit qualification, --record, ## Lane level source and the step-5 LANE timing wording; measured against f32ab4cd; credited 1:1).
+  # Then 83597 -> 83830: azure-pr-description-over-limit (+233 B SKILL_PR step 5 Azure create and body edit through platform.mjs pr-create/pr-edit; measured against f32ab4cd; credited 1:1).
+  # Then 83830 -> 85127: autonomy-setting-auto-picks-recommended (+1297 B: SKILL_SHIP +226, SKILL_INTAKE +178, SKILL_LOOP +191, SKILL_HITL +702; measured against 93d428f4; credited 1:1).
+  # Then 85127 -> 85208: autonomy-setting-auto-picks-recommended ORCHESTRATION step 3 autonomy_high_split relay (+81 B; one line grown, 45 lines kept; credited 1:1).
+  # Then 85208 -> 85835: feedback-upsert-agent-drafted-description (+627 B SKILL_FEEDBACK_UPSERT Safety model --propose agent-draft rule and Run block; measured against ebf67230; credited 1:1).
+  # Then 85835 -> 86848: stale-state-work-items-warning (+1013 B: SKILL_CHECK_STATE +737 INV-15 and report row, SKILL_PR +276 STALE WORK ITEMS precondition; measured against ca113e6e; credited 1:1).
+  # Then 86848 -> 87253: ride-cleanup-labelled-resources (+405 B SKILL_WORKTREE Cleanup Worktree sub-step 3b, block-bounded ref read after review NB-3; measured against 93d428f4 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=87253
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1203,6 +1211,8 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 139 ))   # nested-ride-stalls-on-background-child adds 139 B to SKILL_SHIP exception (e) under its own entry
     rh_now=$(( rh_now - 79 ))   # decision-menu-options-parser adds 79 B to SKILL_SHIP (HITL-7 and END-OF-TURN parks pass --option) under its own entry
     rh_now=$(( rh_now - 45 ))   # aai-attribution-footer adds 45 B to SKILL_SHIP step 6 (attribution line last) under its own entry
+    rh_now=$(( rh_now - 226 ))   # autonomy-setting-auto-picks-recommended adds 226 B to SKILL_SHIP default 2 under its own entry
+    rh_now=$(( rh_now - 405 ))   # ride-cleanup-labelled-resources adds 405 B to SKILL_WORKTREE Cleanup sub-step 3b under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0
@@ -2932,7 +2942,11 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # Codex ship PR remediation adds 344 B to the Step 5 lookup guard.
   # shared-worktree-moves-another-agents-head adds 736 B (the write guard, credited by its own entry).
   # aai-attribution-footer adds 302 B (steps 4 and 5 attribution, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 )) now growth _e entry='' n=0 lead
+  # pr-docs-audit-blocks-on-base-findings adds 220 B (step 5 outside-diff sentence, credited by its own entry).
+  # pr-fast-lane-existing-commit adds 753 B (existing-commit qualification, --record, ## Lane source, LANE timing; credited by its own entry).
+  # azure-pr-description-over-limit adds 233 B (step 5 Azure create through platform.mjs pr-create, credited by its own entry).
+  # stale-state-work-items-warning adds 276 B (STALE WORK ITEMS precondition, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2967,7 +2981,11 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # shared-worktree-moves-another-agents-head separately credits 736 B of SKILL_PR write guard.
   # nested-wait-in-subagent-contract separately credits 54 B of VALIDATION foreground-wait pointer.
   # aai-attribution-footer separately credits 302 B of SKILL_PR attribution steps.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 )) now growth _e entry='' n=0 ref lead
+  # pr-docs-audit-blocks-on-base-findings separately credits 220 B of SKILL_PR step 5 outside-diff sentence.
+  # pr-fast-lane-existing-commit separately credits 753 B of SKILL_PR existing-commit and lane-decision wiring.
+  # azure-pr-description-over-limit separately credits 233 B of SKILL_PR step 5 Azure create and edit.
+  # stale-state-work-items-warning separately credits 276 B of SKILL_PR STALE WORK ITEMS precondition.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

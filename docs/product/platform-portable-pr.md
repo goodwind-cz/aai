@@ -6,6 +6,7 @@ status: current
 delivered_by:
   - CHANGE-0085
   - git-platform-detected-at-bootstrap
+  - azure-pr-description-over-limit
 spec: docs/specs/SPEC-0103-spec-platform-portable-pr.md
 updated: 2026-10-16
 ---
@@ -73,6 +74,29 @@ skipped on any git host.
   substituted, merge is yours"; findings live in docs/ai/reports/ + spec
   dispositions. The agent-never-merges boundary is unchanged everywhere.
 
+## PR description limits
+
+- The host caps a PR description: Azure Repos at 4000 characters, GitHub at
+  65536 (counted as UTF-16 code units, so emoji count twice). Every PR
+  create and description edit through the platform adapter (the release PR,
+  the intake documentation PR and `/aai-pr` on Azure) is fitted first.
+- A body within the limit is sent unchanged. A longer one keeps its
+  Summary, Review status, Lane, Contract amendments, Links, any
+  `no-notes:` line and the attribution footer, and moves whole sections in
+  this order until it fits: Test evidence, Spec-AC / TEST evidence, Scope.
+- The moved text is posted as one PR thread on Azure (status closed, so it
+  never counts as an unresolved review thread) or one PR comment on GitHub,
+  and the description names it. If that post fails, the PR is still
+  written and its description says the text could not be posted.
+- A body whose kept sections alone are over the limit is refused before
+  any host call, with the platform, the limit and the length named.
+- `/aai-pr` on Azure creates the PR with
+  `node .aai/scripts/platform.mjs pr-create --title <t> --base <b> --head <h> --body-file <f>`
+  and edits its body only with `platform.mjs pr-edit --pr <n> --body-file <f>`. They
+  print `PR <url>` or `EDITED <n>`, then `OVERFLOW posted <location>` or
+  `OVERFLOW not_posted <reason>` when sections moved; exit 3 is a refusal
+  with nothing written, exit 1 a failed host write.
+
 ## Limits
 
 - Azure has no head-pinned merge flag. `/aai-merge` checks the PR head
@@ -86,7 +110,8 @@ skipped on any git host.
   into generic mode there; keep or restore the unrecorded state until that
   is fixed.
 - Not yet proven against a live Azure DevOps organisation or on a real
-  Windows host.
+  Windows host. That includes the description count (assumed UTF-16 code
+  units, the .NET string length) and the overflow thread payload.
 
 - Azure command forms are doc-verified; the live round trip (incl. thread
   publication via `az devops invoke --resource pullRequestThreads`) is

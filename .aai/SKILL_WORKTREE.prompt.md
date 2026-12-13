@@ -309,6 +309,14 @@ Remove a completed or abandoned worktree. A merged ride: `/aai-merge <n>`
    git worktree remove --force [worktree-path]
    ```
 
+3b. **Sweep Ride Resources** (dry run first; a null ref refuses)
+   ```bash
+   a=docs/ai/archive/worktrees/STATE-[task-name]-[timestamp].yaml
+   ref=$(awk '/^current_focus:/{b=1;next} b&&/^[^ \t#]/{exit} b&&/^[ \t]+ref_id:/{gsub(/^[ \t]+ref_id:[ \t]*|["\047]|[ \t]*$/,"");print;exit}' "$a")
+   node .aai/scripts/ride-sweep.mjs --ref "$ref"
+   node .aai/scripts/ride-sweep.mjs --ref "$ref" --apply
+   ```
+
 4. **Delete Branch (Optional)**
    ```bash
    # Ask user if they want to delete branch

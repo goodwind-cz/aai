@@ -164,9 +164,27 @@ function gather(o) {
           recommendation: readScalar(lines, 'worktree', 'recommendation'),
           user_decision: readScalar(lines, 'worktree', 'user_decision'), ref_binding: 'none',
         },
+        // spec-autonomy-setting-auto-picks-recommended D5: the focus ref's auto-picked decisions.
+        auto_picked: focusRef ? autoPicked(root, focusRef) : [],
       },
     },
   };
+}
+
+// spec-autonomy-setting-auto-picks-recommended D5 — the autonomy_decision lines autonomy.mjs wrote
+// for the ref. Read here, not imported, so ride-status keeps its import closure.
+function autoPicked(root, ref) {
+  let raw;
+  try { raw = fs.readFileSync(path.join(root, 'docs/ai/decisions.jsonl'), 'utf8'); } catch { return []; }
+  const out = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.includes('autonomy_decision')) continue;
+    try {
+      const r = JSON.parse(line);
+      if (r && r.type === 'autonomy_decision' && r.ref_id === ref) out.push({ stop: r.stop, picked: r.picked, ts: r.ts });
+    } catch { /* not a record */ }
+  }
+  return out;
 }
 
 // D4: closed, first match.
@@ -215,14 +233,18 @@ function renderStatus(v) {
   const n = v.next_decision;
   const s = v.decisions.strategy;
   const w = v.decisions.worktree;
-  return [
+  const lines = [
     v.ref_id ? `ride: ${v.ref_id} (${orNone(v.focus_type)}) spec=${orNone(v.spec_path)} ceremony=${orNone(v.ceremony_level)}` : 'ride: none (no current focus)',
     `current action: phase=${orNone(a.phase)} status=${orNone(a.status)}; dispatcher: ${a.verdict} rule ${orNone(a.rule)} -> ${orNone(a.role)}${reasons}`,
     `evidence: ${valPart}; ${revPart}; tdd=${e.tdd.status} mutation_records=${e.tdd.mutation_records}; pr=${e.pr.length > 0 ? e.pr.join(',') : 'none'}`,
     `blocker: ${b.kind}${b.detail ? `: ${b.detail}` : ''}`,
     `next decision: ${n.actor}: ${n.command} - ${n.why}`,
     `decisions: strategy=${orNone(s.selected)} ref=${orNone(s.ref_id)} reused=${s.reused}; worktree=${orNone(w.recommendation)}/${orNone(w.user_decision)} ref_binding=${w.ref_binding}`,
-  ].join('\n');
+  ];
+  if (v.decisions.auto_picked.length > 0) {
+    lines.push(`auto-picked: ${v.decisions.auto_picked.map((a) => `${a.stop} -> ${a.picked}`).join('; ')}`);
+  }
+  return lines.join('\n');
 }
 
 // --- probe (D7) ---

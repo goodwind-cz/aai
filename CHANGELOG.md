@@ -66,6 +66,176 @@ text is a Copilot project override, which the sync keeps: delete it from
 `docs/ai/project-overrides/copilot-instructions.project.md` and from the
 `AAI-PROJECT-OVERRIDES` region of the shim, or the rules appear twice.
 
+## [v2026.12.12] — fix: the test cleaner never kills a running container the run did not provably start
+
+With `AAI_TEST_DOCKER=1` the test wrapper's cleanup used `docker rm -f` on
+every container labelled with the run id. Containers inherit their image's
+labels, so a container started by hand from an image the test run built was
+killed and removed while it ran.
+
+- A stopped container of the run is removed with plain `docker rm <id>`; the
+  daemon refuses one that started running meanwhile (reported as FAILED).
+- A running container is removed only when its image does not carry the run
+  label, which proves the label was set when the container was created.
+  Otherwise, or when its state or image cannot be read, it is skipped and
+  reported with the reason, never stopped.
+- The ride sweep's running-container guard and its plain `rm` are now
+  mutation-tested (no behaviour change there).
+
+## [v2026.12.12] — feat: a ride removes only the Docker objects and temp folders labelled with its ref, when it is merged or abandoned
+
+Tests label what they create with `aai.ride=$AAI_RIDE_REF` (the wrapper now
+exports it), and the end of a ride sweeps exactly those objects.
+
+- New `node .aai/scripts/ride-sweep.mjs --ref <ref>` (dry run by default,
+  `--apply` removes, `--json`): containers, volumes, networks and images
+  labelled for the ride, plus temp folders whose marker names it; one object
+  at a time, re-inspected by id, at most 50, never a prune or bulk verb.
+- Safety: an empty or malformed ref refuses before any Docker call (exit 2);
+  a test context without the AAI stub refuses (exit 3); over the cap refuses
+  (exit 4). A running container is never removed, and containers are removed
+  without `-f`.
+- A listing the daemon does not answer is named in a NOTE and in the JSON
+  (`list_failed`), and `/aai-merge` reports the step as retained, never as a
+  clean sweep.
+- `/aai-merge` runs it as the step `ride-sweep`; `/aai-worktree cleanup` runs
+  it as sub-step 3b. See `docs/product/ride-cleanup-labelled-resources.md`.
+
+## [v2026.12.12] — fix: the generated pages name the project from `project_name`, a hosted remote or the committed page, not from the checkout folder
+
+The overview and the factory report now share one resolver
+(`.aai/scripts/lib/project-identity.mjs`) and name the project in this order:
+`project_name:` in `docs/ai/project-config.yaml`, the first hosted git remote,
+the `project` already committed in the page's data file, then the checkout
+folder.
+
+- New optional key `project_name:` in `docs/ai/project-config.yaml` (see
+  `docs/product/consumer-config.md`); a project whose folder name differs from
+  its repository name sets it once.
+- Behaviour change: a local-path `origin` no longer names the project (it used
+  to publish the path's last segment); another hosted remote is used instead,
+  else the committed name is kept. A folder-derived name now prints a
+  `NOTE project name` line on stderr.
+- Hosted remotes keep their forms: the overview publishes `repo`, the factory
+  report `owner/repo`; a configured name is published identically by both.
+
+## [v2026.12.12] — feat: ride start lists STATE work items untouched for N days, with a one-step close or park
+
+Work items in `docs/ai/STATE.yaml` could stay `in_progress` for months, and a
+later `/aai-pr` ride had to reset its scope by hand so it would not package an
+old item (GitHub issue #676; CHANGE-0300).
+
+- `node .aai/scripts/check-state.mjs --stale` lists every open work item with
+  no `docs/ai/EVENTS.jsonl` or `docs/ai/METRICS.jsonl` activity for 14 days
+  (or none at all) as `WARN [INV-15]`, with a recommended action and the
+  command for it. It never writes.
+- `check-state.mjs --repair --close-stale <ref>` closes one item and
+  `--park-stale <ref>` parks it (`blocked`); each writes one `work_item_stale`
+  EVENTS line. A parked item is skipped by the orchestration tick (new rule
+  `4p`), the next-intake choice and the `/aai-pr` scope check until resumed.
+- The orchestration tick (`--human`) prints the list on the ride's first tick,
+  and `/aai-pr` relays it as a close, park or keep menu; neither stops.
+- Set `stale_work_item_days: <n>` in `docs/ai/project-config.yaml` to change
+  the threshold. Nothing else to do in your project.
+
+## [v2026.12.12] — feat: aai-feedback-upsert --propose: the agent drafts the issue description, the owner approves it
+
+Filing a friction issue no longer needs the owner to type the one-line
+description by hand. For a record marked `blocked_no_description`, the agent
+drafts the line and runs `node .aai/scripts/aai-feedback-upsert.mjs --propose
+<fingerprint> --description <file>`. The engine certifies the line with the
+same fail-closed redactor (unchanged, ASCII allow-list kept), stores it next to
+the draft as `<draft>.description.txt`, and prints it verbatim with the exact
+approve command. It makes no GitHub call. The owner approves by running
+`--publish <fingerprint> --confirm --description <file>`, edits the file first,
+or deletes it to reject the line.
+
+- A refused line prints only its redactor reason class; the record stays
+  `blocked_no_description` and nothing is written.
+- A plain prepare run shows a stored proposal as `awaiting_approval` with the
+  same approval block; an owner edit the redactor refuses is shown with its
+  reason class.
+- The upsert ledger's `issue_created` line gains `description_provenance`:
+  `agent-drafted-owner-approved` for an unchanged agent line, `owner-written`
+  otherwise. Proposals do not count against the 7-day budget.
+- `.aai/SKILL_FEEDBACK_UPSERT.prompt.md` no longer forbids an agent from writing
+  the line; only the human approves it, through `--confirm`.
+
+## [v2026.12.12] — feat: an autonomy setting under which routine stops take the recommended option and log it
+
+`docs/ai/project-config.yaml` takes two new keys. `autonomy: high` lets three
+routine stops take the option they already mark as recommended instead of
+waiting for the owner: the review round cap (the ride is split), the worktree
+decision of a ceremony level 3 ride (unless the recommendation is
+`required`), and the optional closing questions of an intake. `round_budget:`
+(1 to 10, default 2) sets the base of the review round cap; `round_extension`
+events still add to it. The merge, the release, the level 3 checkpoint before
+merge and the level 3 review waiver stay with the owner at every setting.
+
+- New `.aai/scripts/autonomy.mjs` (`status`, `decide`, `list`): the one writer
+  of auto-picked decisions. Each pick appends one `autonomy_decision` line to
+  `docs/ai/decisions.jsonl` and prints one `AUTO-PICKED` line; a stop outside
+  the closed set exits 2.
+- Dispatch at the round cap under `autonomy: high` adds the reason
+  `autonomy_high_split` and returns the `autonomy.mjs decide` command instead
+  of `set-human-input`; a second arrival at the same cap stops for the owner.
+- `ride-status.mjs` prints an `auto-picked:` line when the ride has picks.
+- An invalid value falls back to the defaults with one NOTE naming the key.
+
+## [v2026.12.12] — feat: a lean pull-request path for one existing, tested commit, and a stated lane for every ride
+
+`/aai-pr` on a checkout with no STATE now asks `lane-gate.mjs --existing-commit`
+whether the change is one commit ahead of the base, clean, small, free of
+protected paths and backed by a passing test-framework run for exactly its
+tree. If so the ride records ceremony level 1 with a generated
+`Ceremony justification:` line and takes the level-1 path (validation still
+re-runs the tests on the PR head, one review still runs); otherwise nothing
+changes.
+
+- Test-framework run records in `docs/ai/tests/test-runs.jsonl` gain a `tree`
+  field (`null` when the run started on a dirty checkout).
+- The lane gate prints `ceremony_source=<declared|existing-commit|fail-closed-default> level=<n>`,
+  and `--record --ref <slug>` appends one `lane_decision` line to
+  `docs/ai/EVENTS.jsonl`; the PR body `## Lane` section names lane, level and
+  source.
+- Nothing to do in your project. Without the AAI test framework and a suite
+  map the qualification answers `DOES-NOT-QUALIFY`, so rides keep level 2.
+
+## [v2026.12.12] — fix: a pull request no longer stops for audit findings already on the base branch
+
+`/aai-pr`'s nothing-left-behind gate ran the docs audit over the whole
+repository and stopped the push for every finding, including ones that were
+already on the base branch in documents the pull request never touched
+(GitHub issue #670; ISSUE-0152, SPEC-0368).
+
+- The gate's `audit_findings` now counts only findings in documents the ride
+  changed against its base: committed on the branch since the merge base,
+  modified, or untracked. A renamed document counts under its new path.
+- Every other finding is listed under `audit_findings_outside_diff
+  (non-blocking)` and never changes the exit code. `--json` adds
+  `audit_findings_outside_diff`, its items, `audit_base_ref` and
+  `audit_scope_note`; `audit_findings` keeps its meaning.
+- The base is `worktree.base_ref` from STATE (default `main`), tried as
+  `origin/<base>` then `<base>`; `--base-ref <ref>` overrides it. With no
+  resolvable base, no merge base, or HEAD on the base branch itself, every
+  finding blocks as before and one NOTE line names the reason.
+- `docs-audit.mjs --changed-from <ref>` does the split. Without the flag its
+  output is unchanged. CI's repository-wide audit is unchanged.
+- Nothing to do in your project: run `/aai-update`.
+
+## [v2026.12.12] — fix: PR descriptions are fitted to the host limit (Azure 4000 characters) and moved sections go to one PR thread
+
+A PR description that Azure Repos would reject (over 4000 characters) is no
+longer sent as is and shortened by hand. Every PR create and description edit
+through the platform adapter is fitted to the host limit first (Azure 4000,
+GitHub 65536 characters): the Summary, Review status, Lane, Links and the
+attribution footer stay, and the Test evidence, Spec-AC / TEST evidence and
+Scope sections move, whole and in that order, to one PR thread (Azure) or
+comment (GitHub) that the description names. A body that cannot fit is
+refused before any host call. `/aai-pr` on Azure now creates and edits the PR
+with `node .aai/scripts/platform.mjs pr-create` and `pr-edit`
+(GitHub issue #674).
+
 ## [v2026.12.11] — docs: Cursor is now Grok Build
 
 Cursor's desktop app was renamed Grok Build on 2026-11-30, and the old

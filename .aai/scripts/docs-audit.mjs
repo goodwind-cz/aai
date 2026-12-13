@@ -8,6 +8,15 @@
 //   node .aai/scripts/docs-audit.mjs --quick        # counts only, no git/EVENTS probes
 //   node .aai/scripts/docs-audit.mjs --list         # per-doc classification table
 //   node .aai/scripts/docs-audit.mjs --path <p>     # scope to a file or subtree
+//   node .aai/scripts/docs-audit.mjs --changed-from <ref>  # verdict and exit
+//                                                   # count only findings in
+//                                                   # docs changed since the
+//                                                   # merge base with <ref>
+//                                                   # (plus uncommitted and
+//                                                   # untracked); the rest are
+//                                                   # listed under "Outside the
+//                                                   # changed paths". No merge
+//                                                   # base: one NOTE, unscoped.
 //   node .aai/scripts/docs-audit.mjs --no-event     # skip docs_audit EVENTS append
 //   node .aai/scripts/docs-audit.mjs --strict       # enforce even without config
 //                                                   # (intake post-save check)
@@ -58,6 +67,7 @@ import { fileURLToPath } from 'node:url';
 import {
   runAudit, suggestedStep, gateDoc, gateFile, lintBody, lintFile, acFlipCheckDoc,
   scanAuditDocs, loadConfig, CONFIG_PATH, readScannedDoc, vanishedNoteLine,
+  changedPathsSince, scopeFindingsToPaths,
 } from './lib/docs-audit-core.mjs';
 import { parseFrontmatter, normalizeNewlines } from './lib/docs-model.mjs';
 import fs from 'node:fs';
@@ -95,6 +105,7 @@ function parseArgs(argv) {
     else if (tok === '--strict-types') args.strictTypes = true;
     else if (tok === '--list') args.list = true;
     else if (tok === '--path') args.path = requireValue(tok, argv[++i]);
+    else if (tok === '--changed-from') args.changedFrom = requireValue(tok, argv[++i]);
     else if (tok === '--gate') args.gate = requireValue(tok, argv[++i]);
     else if (tok === '--gate-file') args.gateFile = requireValue(tok, argv[++i]);
     else if (tok === '--staged') args.staged = true;
@@ -485,10 +496,22 @@ function main() {
   if (args.acFlipCheck) runAcFlipCheck(args.acFlipCheck);   // exits 1/0/2; never returns
   if (args.lintBodyFile) runLintBodyFile(args.lintBodyFile);   // exits 1/0/2; never returns
   if (args.lintBody) runLintBody(args);   // exits 0 (or 1 with --strict); never returns
-  const result = runAudit(ROOT, {
+  const fullResult = runAudit(ROOT, {
     quick: args.quick, scopePath: args.path, strict: args.strict,
     strictTypes: Boolean(args.strictTypes),
   });
+  // pr-docs-audit-blocks-on-base-findings D4: with --changed-from, every
+  // section, the verdict and the exit code read the in-diff subset; the rest
+  // is listed under "Outside the changed paths" below. The docs_audit event
+  // keeps the unscoped counts (fullResult).
+  let result = fullResult;
+  let outside = null;
+  let scopeNote = null;
+  if (args.changedFrom) {
+    const changed = changedPathsSince(ROOT, args.changedFrom);
+    if (changed.ok) ({ view: result, outside } = scopeFindingsToPaths(fullResult, changed.paths, { strict: args.strict }));
+    else scopeNote = `NOTE: --changed-from ${args.changedFrom}: ${changed.reason}; every finding counts toward the verdict`;
+  }
   const { counts, mode } = result;
   const scope = args.path ?? 'full';
   const lines = [];
@@ -496,6 +519,7 @@ function main() {
   lines.push(`## Docs Audit — ${new Date().toISOString().slice(0, 10)}`);
   lines.push('');
   lines.push(`- Mode: ${mode}${args.path ? ` | Scope: ${args.path}` : ''}`);
+  if (scopeNote) lines.push(scopeNote);
   lines.push(`- Scanned: ${counts.total} docs | Orphans: ${counts.orphans} (${counts.orphans - counts.orphansNew} legacy soft) | Drifted: ${counts.drifted} | Stale: ${counts.stale} | False-open: ${counts.falseOpen} | Obsolete: ${counts.obsolete}`);
   // umbrella visibility (fix/umbrella-false-open): suppressed noise is still
   // reported — line appears only when at least one umbrella doc exists, so
@@ -771,6 +795,15 @@ function main() {
     lines.push(`- ${advisoryStale} stale-open finding(s) shown above are advisory for this verdict.`);
     lines.push('');
   }
+  if (outside) {
+    lines.push(`### Outside the changed paths (non-blocking): ${outside.length}`);
+    lines.push('');
+    if (outside.length === 0) lines.push('_None._');
+    else for (const o of outside) lines.push(`- ${o.rel} [${o.kind}] ${o.detail}`);
+    lines.push('');
+    lines.push(`Findings in documents not changed since the merge base with ${args.changedFrom} (and not uncommitted or untracked) are listed here and do not count toward the verdict or the exit code.`);
+    lines.push('');
+  }
   lines.push(`### Verdict: ${needsTriage === 0 ? `CLEAN${unreadableAc}` : `NEEDS-TRIAGE (${needsTriage} items)`}`);
   if (result.hardFail) {
     lines.push('');
@@ -785,7 +818,7 @@ function main() {
 
   console.log(lines.join('\n'));
 
-  if (!args.quick && args.event) emitEvent(result, scope);
+  if (!args.quick && args.event) emitEvent(fullResult, scope);
 
   if (args.check && result.hardFail) exit(1);
 }

@@ -738,6 +738,350 @@ YAML
   log_pass "leftover untested with disagreeing ref_id is HEAVY, not fast (SPEC-0192 TEST-004)"
 }
 
+# ---- CHANGE pr-fast-lane-existing-commit (SPEC-0369-spec-pr-fast-lane-existing-commit,
+# TEST-6690..6696). `lane-gate.mjs --existing-commit` decides whether ONE
+# existing, tested commit qualifies for ceremony level 1; the lane mode names
+# the level's source and can record a `lane_decision` EVENTS line.
+
+# ec_fixture <dir> — the fixture() layout with no spec and no STATE, git-inited
+# on main with one base commit and refs/remotes/origin/main pointing at it.
+# Every git step's status is checked: a half-built fixture must fail loudly.
+ec_fixture() {
+  local dir="$1"
+  fixture "$dir" - -
+  (
+    cd "$dir" \
+      && git init -q \
+      && git config user.email test@example.com \
+      && git config user.name "AAI Test" \
+      && git symbolic-ref HEAD refs/heads/main \
+      && git add -A \
+      && git commit -q -m base
+  ) >/dev/null 2>&1 || log_fail "ec_fixture: git setup failed in $dir"
+  git -C "$dir" update-ref refs/remotes/origin/main "$(git -C "$dir" rev-parse HEAD)" \
+    || log_fail "ec_fixture: could not point origin/main at the base commit"
+}
+
+# ec_commit <dir> <msg> <path...> — appends a line to each path and commits.
+ec_commit() {
+  local dir="$1" msg="$2" p
+  shift 2
+  for p in "$@"; do
+    mkdir -p "$dir/$(dirname "$p")"
+    printf 'change %s\n' "$msg" >> "$dir/$p"
+  done
+  (cd "$dir" && git add -A && git commit -q -m "$msg") >/dev/null 2>&1 \
+    || log_fail "ec_commit: commit '$msg' failed in $dir"
+}
+
+# ec_tree <dir> — HEAD's tree hash.
+ec_tree() { git -C "$1" rev-parse 'HEAD^{tree}'; }
+
+# ec_record <dir> <tree> <failed> — appends one run-ledger record (3 tests).
+ec_record() {
+  mkdir -p "$1/docs/ai/tests"
+  printf '{"timestamp":"2026-12-11T00:00:00Z","type":"skill_test","run_id":"test-fx","total":3,"passed":%s,"failed":%s,"skipped":0,"tree":"%s"}\n' \
+    "$(( 3 - $3 ))" "$3" "$2" >> "$1/docs/ai/tests/test-runs.jsonl"
+}
+
+# run_ec <dir> [args...] — the qualification mode; $OUT and $CODE.
+run_ec() {
+  local dir="$1"
+  shift
+  OUT="$(node "$GATE" --existing-commit --repo-root "$dir" "$@" 2>&1)" && CODE=0 || CODE=$?
+}
+
+# ec_first_line_is <want> <label>
+ec_first_line_is() {
+  local first="${OUT%%$'\n'*}"
+  [[ "$first" == "$1" ]] || log_fail "$2: first line must be [$1], got [$first]: $(payload_preview "$OUT")"
+}
+
+test_6690_existing_commit_qualifies() {  # Spec-AC-01
+  log_info "Test: one commit ahead, clean tree, two non-core paths and a passing run for its tree -> QUALIFIES level=1 (TEST-6690)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  mk; ec_fixture "$TEST_DIR"
+  ec_commit "$TEST_DIR" fix docs/x.md tests/skills/test-x.sh
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+  run_ec "$TEST_DIR" --base-ref origin/main
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6690: exit must be 0, got $CODE: $OUT"
+  ec_first_line_is "QUALIFIES level=1" "TEST-6690"
+  local p
+  for p in base commits_ahead clean_tree protected_l3 suite_selection changed_files diff_classes tested_tree; do
+    assert_payload_line_matches "$OUT" "^$p=.* ok\$" "TEST-6690: predicate $p must print a line ending ok"
+  done
+  local last="${OUT##*$'\n'}"
+  [[ "$last" == "Ceremony justification: existing-commit qualification"* ]] \
+    || log_fail "TEST-6690: the last line must be the generated Ceremony justification, got [$last]"
+  log_pass "TEST-6690: a qualifying existing commit prints QUALIFIES level=1, eight ok predicate lines and the justification"
+}
+
+test_6691_existing_commit_names_failing_predicate() {  # Spec-AC-02
+  log_info "Test: each failing predicate is named as the DOES-NOT-QUALIFY reason (TEST-6691)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+
+  mk; ec_fixture "$TEST_DIR"
+  ec_commit "$TEST_DIR" one docs/x.md
+  ec_commit "$TEST_DIR" two docs/y.md
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+  run_ec "$TEST_DIR" --base-ref origin/main
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6691: exit must be 0, got $CODE"
+  ec_first_line_is "DOES-NOT-QUALIFY reason=commits_ahead" "TEST-6691 two commits"
+  cleanup
+
+  mk; ec_fixture "$TEST_DIR"
+  ec_commit "$TEST_DIR" fix docs/x.md
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+  printf 'uncommitted\n' >> "$TEST_DIR/docs/x.md"
+  run_ec "$TEST_DIR" --base-ref origin/main
+  ec_first_line_is "DOES-NOT-QUALIFY reason=clean_tree" "TEST-6691 dirty tree"
+  cleanup
+
+  mk; ec_fixture "$TEST_DIR"
+  ec_commit "$TEST_DIR" fix .aai/scripts/state.mjs docs/x.md
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+  run_ec "$TEST_DIR" --base-ref origin/main
+  ec_first_line_is "DOES-NOT-QUALIFY reason=protected_l3" "TEST-6691 protected path"
+  # The changed paths come from git, never from a caller's list: a docs-only
+  # --files-from must not hide the protected path (validation round 1, N1).
+  # (The list lives under .git so the work tree stays clean.)
+  printf 'docs/x.md\n' > "$TEST_DIR/.git/files.txt"
+  run_ec "$TEST_DIR" --base-ref origin/main --files-from "$TEST_DIR/.git/files.txt"
+  ec_first_line_is "DOES-NOT-QUALIFY reason=protected_l3" "TEST-6691 protected path behind --files-from"
+  cleanup
+
+  # A docs-audit.yaml without a protected_paths_l3 key is not "nothing is
+  # protected": the predicate fails closed (validation round 1, N3).
+  mk; ec_fixture "$TEST_DIR"
+  printf 'close_gate: report\n' > "$TEST_DIR/docs/ai/docs-audit.yaml"
+  (cd "$TEST_DIR" && git add -A && git commit -q --amend -m base) >/dev/null 2>&1 \
+    || log_fail "TEST-6691: could not rewrite the base docs-audit.yaml"
+  git -C "$TEST_DIR" update-ref refs/remotes/origin/main "$(git -C "$TEST_DIR" rev-parse HEAD)"
+  ec_commit "$TEST_DIR" fix docs/x.md
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+  run_ec "$TEST_DIR" --base-ref origin/main
+  ec_first_line_is "DOES-NOT-QUALIFY reason=protected_l3" "TEST-6691 no protected_paths_l3 key"
+  cleanup
+
+  # A list the strict shape cannot read (unindented items, a trailing
+  # comment) is unknown, never a shorter list (code review round 1, NB2).
+  local shape
+  for shape in 'protected_paths_l3:\n- .aai/scripts/state.mjs\n' \
+               'protected_paths_l3:\n  - .aai/scripts/state.mjs # the engine\n'; do
+    mk; ec_fixture "$TEST_DIR"
+    printf "$shape" > "$TEST_DIR/docs/ai/docs-audit.yaml"
+    (cd "$TEST_DIR" && git add -A && git commit -q --amend -m base) >/dev/null 2>&1 \
+      || log_fail "TEST-6691: could not rewrite the base docs-audit.yaml"
+    git -C "$TEST_DIR" update-ref refs/remotes/origin/main "$(git -C "$TEST_DIR" rev-parse HEAD)"
+    ec_commit "$TEST_DIR" fix .aai/scripts/state.mjs
+    ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+    run_ec "$TEST_DIR" --base-ref origin/main
+    ec_first_line_is "DOES-NOT-QUALIFY reason=protected_l3" "TEST-6691 non-canonical protected list"
+    cleanup
+  done
+
+  mk; ec_fixture "$TEST_DIR"
+  ec_commit "$TEST_DIR" fix docs/a.md docs/b.md docs/c.md docs/d.md docs/e.md
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+  run_ec "$TEST_DIR" --base-ref origin/main
+  ec_first_line_is "DOES-NOT-QUALIFY reason=changed_files" "TEST-6691 five paths"
+  cleanup
+
+  mk; ec_fixture "$TEST_DIR"
+  ec_commit "$TEST_DIR" fix docs/x.md
+  run_ec "$TEST_DIR" --base-ref origin/main
+  ec_first_line_is "DOES-NOT-QUALIFY reason=tested_tree" "TEST-6691 no record"
+  ec_record "$TEST_DIR" "0123456789abcdef0123456789abcdef01234567" 0
+  run_ec "$TEST_DIR" --base-ref origin/main
+  ec_first_line_is "DOES-NOT-QUALIFY reason=tested_tree" "TEST-6691 record for another tree"
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 1
+  run_ec "$TEST_DIR" --base-ref origin/main
+  ec_first_line_is "DOES-NOT-QUALIFY reason=tested_tree" "TEST-6691 record with a failure"
+  # Loose shapes are not a passing run (validation round 1, N2): the counts
+  # must be JSON integers.
+  printf '{"run_id":"test-loose","passed":3,"failed":null,"tree":"%s"}\n{"run_id":"test-str","passed":"3","failed":"0","tree":"%s"}\n' \
+    "$(ec_tree "$TEST_DIR")" "$(ec_tree "$TEST_DIR")" >> "$TEST_DIR/docs/ai/tests/test-runs.jsonl"
+  run_ec "$TEST_DIR" --base-ref origin/main
+  ec_first_line_is "DOES-NOT-QUALIFY reason=tested_tree" "TEST-6691 null or string counts"
+  log_pass "TEST-6691: two commits, a dirty tree, a protected path, five paths and a missing, foreign or failing run each name their predicate"
+}
+
+test_6692_existing_commit_errors_never_qualify() {  # Spec-AC-03
+  log_info "Test: unknown base, no base, unreadable ledger and a non-git root never qualify (TEST-6692)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  mk; ec_fixture "$TEST_DIR"
+  ec_commit "$TEST_DIR" fix docs/x.md
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+
+  run_ec "$TEST_DIR" --base-ref origin/no-such-branch
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6692 unknown base: exit must be 0, got $CODE"
+  assert_payload_line_matches "$OUT" '^DOES-NOT-QUALIFY reason=' "TEST-6692 unknown base must not qualify"
+  assert_payload_line_not_matches "$OUT" '^QUALIFIES' "TEST-6692 unknown base printed QUALIFIES"
+
+  run_ec "$TEST_DIR"
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6692 no base: exit must be 0, got $CODE"
+  assert_payload_line_matches "$OUT" '^DOES-NOT-QUALIFY reason=' "TEST-6692 no base must not qualify"
+  assert_payload_line_not_matches "$OUT" '^QUALIFIES' "TEST-6692 no base printed QUALIFIES"
+
+  rm -f "$TEST_DIR/docs/ai/tests/test-runs.jsonl"
+  mkdir -p "$TEST_DIR/docs/ai/tests/test-runs.jsonl"
+  run_ec "$TEST_DIR" --base-ref origin/main
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6692 unreadable ledger: exit must be 0, got $CODE"
+  assert_payload_line_matches "$OUT" '^DOES-NOT-QUALIFY reason=' "TEST-6692 unreadable ledger must not qualify"
+  assert_payload_line_not_matches "$OUT" '^QUALIFIES' "TEST-6692 unreadable ledger printed QUALIFIES"
+  cleanup
+
+  mk; fixture "$TEST_DIR" - -
+  run_ec "$TEST_DIR" --base-ref origin/main
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6692 non-git root: exit must be 0, got $CODE"
+  assert_payload_line_matches "$OUT" '^DOES-NOT-QUALIFY reason=' "TEST-6692 non-git root must not qualify"
+  assert_payload_line_not_matches "$OUT" '^QUALIFIES' "TEST-6692 non-git root printed QUALIFIES"
+  log_pass "TEST-6692: every error answers DOES-NOT-QUALIFY with exit 0"
+}
+
+# ec_gate_ceremony_reasons <root> <spec> — the ceremony-justification reasons
+# the real docs-audit close gate (gateFile) reports for one spec file.
+ec_gate_ceremony_reasons() {
+  node --input-type=module -e "
+    const { gateFile } = await import(process.argv[1]);
+    const r = gateFile(process.argv[2], process.argv[3]);
+    if (!r.found) { console.log('NOT-FOUND'); process.exit(3); }
+    for (const why of r.reasons) if (/Ceremony justification/.test(why)) console.log(why);
+  " "$PROJECT_ROOT/.aai/scripts/lib/docs-audit-core.mjs" "$1" "$2"
+}
+
+test_6693_justification_satisfies_close_gate() {  # Spec-AC-04
+  log_info "Test: the printed Ceremony justification satisfies the docs-audit close gate for a level-1 spec (TEST-6693)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  mk; ec_fixture "$TEST_DIR"
+  ec_commit "$TEST_DIR" fix docs/x.md
+  ec_record "$TEST_DIR" "$(ec_tree "$TEST_DIR")" 0
+  run_ec "$TEST_DIR" --base-ref origin/main
+  local line
+  line="$(grep -E '^Ceremony justification: ' <<<"$OUT" || true)"
+  [[ -n "$line" ]] || log_fail "TEST-6693: the qualification printed no Ceremony justification line: $(payload_preview "$OUT")"
+  local spec="$TEST_DIR/docs/specs/SPEC-DRAFT-lean.md" control="$TEST_DIR/docs/specs/SPEC-DRAFT-control.md"
+  printf -- '---\nid: spec-lean\ntype: spec\nnumber: null\nstatus: implementing\nceremony_level: 1\n---\n\n# Lean\n\n%s\n' "$line" > "$spec"
+  printf -- '---\nid: spec-control\ntype: spec\nnumber: null\nstatus: implementing\nceremony_level: 1\n---\n\n# Lean\n\nNo justification here.\n' > "$control"
+  local got
+  got="$(ec_gate_ceremony_reasons "$TEST_DIR" "$spec")" || log_fail "TEST-6693: gateFile could not read the lean spec: $got"
+  [[ -z "$got" ]] || log_fail "TEST-6693: the close gate rejected the generated justification: $got"
+  got="$(ec_gate_ceremony_reasons "$TEST_DIR" "$control")" || log_fail "TEST-6693: gateFile could not read the control spec: $got"
+  [[ -n "$got" ]] || log_fail "TEST-6693: control without a justification line passed the gate, so the arm proves nothing"
+  log_pass "TEST-6693: the generated justification line satisfies gateFile; the control without it does not"
+}
+
+# ec_spec_body <file> <level|-> <body line> — rewrites the lane fixture spec.
+ec_spec_body() {
+  if [[ "$2" == "-" ]]; then
+    printf -- '---\nid: fx\nstatus: implementing\n---\n\n%s\n' "$3" > "$1"
+  else
+    printf -- '---\nid: fx\nstatus: implementing\nceremony_level: %s\n---\n\n%s\n' "$2" "$3" > "$1"
+  fi
+}
+
+test_6694_lane_names_level_source() {  # Spec-AC-05
+  log_info "Test: the lane mode names the ceremony level and its source; SKILL_PR ## Lane carries them (TEST-6694)..."
+  mk; fixture "$TEST_DIR" 1 direct
+  local spec="$TEST_DIR/docs/specs/SPEC-DRAFT-fx.md"
+  ec_spec_body "$spec" 1 "Ceremony justification: existing-commit qualification (lane-gate.mjs --existing-commit against origin/main): one commit."
+  run_gate "$TEST_DIR" "docs/x.md"
+  assert_payload_has_line "$OUT" "ceremony_source=existing-commit level=1" "TEST-6694: a qualified spec must report source existing-commit"
+  OUT="$(node "$GATE" --repo-root "$TEST_DIR" --spec "$spec" --state "$TEST_DIR/docs/ai/STATE.yaml" \
+    --files-from "$TEST_DIR/files.txt" --json 2>&1)" || log_fail "TEST-6694: --json exited non-zero: $OUT"
+  node -e '
+    const o = JSON.parse(process.argv[1]);
+    const s = o.predicates && o.predicates.ceremony_source;
+    if (!s || s.value !== "existing-commit" || s.level !== 1) { console.error(JSON.stringify(s)); process.exit(1); }
+  ' "$OUT" || log_fail "TEST-6694: --json must carry predicates.ceremony_source {value: existing-commit, level: 1}: $(payload_preview "$OUT")"
+
+  ec_spec_body "$spec" 1 "Ceremony justification: a one-line docs typo."
+  run_gate "$TEST_DIR" "docs/x.md"
+  assert_payload_has_line "$OUT" "ceremony_source=declared level=1" "TEST-6694: another justification is a declared level"
+
+  ec_spec_body "$spec" - "No level declared."
+  run_gate "$TEST_DIR" "docs/x.md"
+  assert_payload_has_line "$OUT" "ceremony_source=fail-closed-default level=2" "TEST-6694: an absent level is the fail-closed default 2"
+  assert_payload_line_matches "$OUT" '^LANE heavy reason=ceremony_level' "TEST-6694: the verdict must stay unchanged for an absent level"
+
+  local pr="$PROJECT_ROOT/.aai/SKILL_PR.prompt.md"
+  grep -qF 'ceremony_source=<declared|existing-commit|fail-closed-default> level=<n>' "$pr" \
+    || log_fail "TEST-6694: SKILL_PR ## Lane must name the lane, the ceremony level and its source"
+  log_pass "TEST-6694: ceremony_source names existing-commit, declared and fail-closed-default with the effective level; --json and SKILL_PR agree"
+}
+
+# ec_count_lane_decisions <dir> <ref> — lane_decision lines for one ref.
+ec_count_lane_decisions() {
+  local f="$1/docs/ai/EVENTS.jsonl"
+  [[ -f "$f" ]] || { echo 0; return; }
+  grep -F '"event":"lane_decision"' "$f" | grep -cF "\"ref\":\"$2\"" || true
+}
+
+test_6695_lane_decision_recorded() {  # Spec-AC-06
+  log_info "Test: --record --ref appends exactly one lane_decision EVENTS line; malformed records are refused (TEST-6695)..."
+  mk; fixture "$TEST_DIR" 1 direct
+  printf 'docs/x.md\n' > "$TEST_DIR/files.txt"
+  OUT="$(node "$GATE" --repo-root "$TEST_DIR" --spec "$TEST_DIR/docs/specs/SPEC-DRAFT-fx.md" \
+    --state "$TEST_DIR/docs/ai/STATE.yaml" --files-from "$TEST_DIR/files.txt" --record --ref t6695-fast 2>&1)" \
+    && CODE=0 || CODE=$?
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6695: exit must be 0, got $CODE: $OUT"
+  assert_payload_has_line "$OUT" "lane_decision=recorded" "TEST-6695: the lane mode must report the record"
+  [[ "$(ec_count_lane_decisions "$TEST_DIR" t6695-fast)" == 1 ]] \
+    || log_fail "TEST-6695: want exactly one lane_decision line for t6695-fast: $(cat "$TEST_DIR/docs/ai/EVENTS.jsonl" 2>/dev/null)"
+  local rec
+  rec="$(grep -F '"ref":"t6695-fast"' "$TEST_DIR/docs/ai/EVENTS.jsonl")"
+  assert_payload_contains "$rec" '"payload":{"lane":"fast","level":1,"level_source":"declared","first_failing":"none"}' \
+    "TEST-6695: fast record payload"
+
+  ec_spec_body "$TEST_DIR/docs/specs/SPEC-DRAFT-fx.md" 2 "A full-ceremony spec."
+  OUT="$(node "$GATE" --repo-root "$TEST_DIR" --spec "$TEST_DIR/docs/specs/SPEC-DRAFT-fx.md" \
+    --state "$TEST_DIR/docs/ai/STATE.yaml" --files-from "$TEST_DIR/files.txt" --record --ref t6695-heavy 2>&1)" \
+    || log_fail "TEST-6695: heavy record exited non-zero: $OUT"
+  rec="$(grep -F '"ref":"t6695-heavy"' "$TEST_DIR/docs/ai/EVENTS.jsonl" || true)"
+  assert_payload_contains "$rec" '"payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}' \
+    "TEST-6695: heavy record payload"
+
+  local before after args
+  before="$(wc -l < "$TEST_DIR/docs/ai/EVENTS.jsonl" | tr -d ' ')"
+  for args in \
+    "--lane slow --level 1 --level-source declared --first-failing none" \
+    "--lane fast --level 7 --level-source declared --first-failing none" \
+    "--lane fast --level 1 --level-source guessed --first-failing none" \
+    "--lane fast --level 1 --level-source declared --first-failing Bad!Reason"; do
+    # shellcheck disable=SC2086 # word-splitting the flag list is the point
+    if (cd "$TEST_DIR" && node "$PROJECT_ROOT/.aai/scripts/append-event.mjs" --event lane_decision --ref t6695-bad $args) >/dev/null 2>&1; then
+      log_fail "TEST-6695: append-event accepted a malformed lane_decision: $args"
+    fi
+  done
+  after="$(wc -l < "$TEST_DIR/docs/ai/EVENTS.jsonl" | tr -d ' ')"
+  [[ "$before" == "$after" ]] || log_fail "TEST-6695: a refused lane_decision still wrote a line ($before -> $after)"
+
+  OUT="$(node "$GATE" --repo-root "$TEST_DIR" --spec "$TEST_DIR/docs/specs/SPEC-DRAFT-fx.md" \
+    --state "$TEST_DIR/docs/ai/STATE.yaml" --files-from "$TEST_DIR/files.txt" --record 2>&1)" && CODE=0 || CODE=$?
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-6695: --record without --ref must still exit 0, got $CODE"
+  assert_payload_line_matches "$OUT" '^lane_decision=NOT-RECORDED reason=' "TEST-6695: a record that cannot be written must say so"
+  after="$(wc -l < "$TEST_DIR/docs/ai/EVENTS.jsonl" | tr -d ' ')"
+  [[ "$before" == "$after" ]] || log_fail "TEST-6695: --record without --ref wrote a line"
+  log_pass "TEST-6695: one lane_decision line per --record with lane, level, source and first failing predicate; malformed records refused; a failed write is reported with exit 0"
+}
+
+test_6696_skill_pr_existing_commit_path() {  # Spec-AC-07
+  log_info "Test: SKILL_PR runs the qualification and keeps validation and review on the level-1 path (TEST-6696)..."
+  local pr="$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" ok=1 needle
+  for needle in \
+    'lane-gate.mjs --existing-commit --base-ref origin/<base>' \
+    'ceremony_level: 1' \
+    'Ceremony justification:' \
+    'Validation still re-runs the tests on the PR head' \
+    'one review' \
+    '`DOES-NOT-QUALIFY`: nothing changes' \
+    '--record --ref <slug>'; do
+    grep -qF -- "$needle" "$pr" || { log_info "TEST-6696: SKILL_PR lacks: $needle"; ok=0; }
+  done
+  [[ $ok -eq 1 ]] || log_fail "TEST-6696 SKILL_PR existing-commit path"
+  log_pass "TEST-6696: SKILL_PR qualifies an existing commit, keeps the validation re-run and one review, and records the lane decision"
+}
+
 main() {
   echo "Testing $TEST_NAME (lightweight-e2e-lane / spec-lightweight-e2e-lane)"
   check_deps
@@ -774,6 +1118,13 @@ main() {
   test_604_sweep_check_degrades_missing_head_sha
   test_605_sweep_check_allows_index_md_date_rollover
   test_192_stale_untested_leftover_heavy
+  test_6690_existing_commit_qualifies
+  test_6691_existing_commit_names_failing_predicate
+  test_6692_existing_commit_errors_never_qualify
+  test_6693_justification_satisfies_close_gate
+  test_6694_lane_names_level_source
+  test_6695_lane_decision_recorded
+  test_6696_skill_pr_existing_commit_path
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

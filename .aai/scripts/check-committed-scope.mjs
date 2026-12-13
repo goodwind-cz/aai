@@ -58,6 +58,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { checkBranchPin } from './branch-guard.mjs';
 import { trackedIgnored } from './tracked-ignored.mjs';
+import { scanStaleWorkItems } from './lib/stale-work-items.mjs';
 
 function usage(msg) { process.stderr.write(`check-committed-scope: ${msg}\n`); process.exit(2); }
 
@@ -156,6 +157,27 @@ function scopeFromState(statePath) {
         paths: [],
         degraded: [`code_review.scope_ref_id (${scopeRefId}) does not match current_focus.ref_id `
           + `(${focusRefId ?? 'null'}) — a preserved scope from a different ride is never reused; nothing checked`],
+      };
+    }
+  }
+  // spec-stale-state-work-items-warning D6: a parked focus is never packaged.
+  // The project root is the STATE file's grandparent (docs/ai/STATE.yaml).
+  const focusNow = readNestedScalar(lines, 'current_focus', 'ref_id');
+  if (focusNow !== null) {
+    const root = path.resolve(path.dirname(statePath), '..', '..');
+    const { parked, readErrors } = scanStaleWorkItems({ root, statePath });
+    // Fail closed: an unreadable EVENTS ledger hides a park.
+    const eventsErr = readErrors.find((e) => e.file === 'docs/ai/EVENTS.jsonl');
+    if (eventsErr) {
+      return {
+        paths: [],
+        degraded: [`docs/ai/EVENTS.jsonl could not be read (${eventsErr.code}); cannot tell whether ${focusNow} is parked; nothing checked`],
+      };
+    }
+    if (parked.includes(focusNow)) {
+      return {
+        paths: [],
+        degraded: [`current_focus.ref_id (${focusNow}) is a parked work item; a parked item is never packaged; nothing checked`],
       };
     }
   }

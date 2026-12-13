@@ -22,6 +22,11 @@ outstanding audit finding, and no follow-up the ride filed about its own
 ceremony. If any of them is true the push stops and names what is left. The
 check runs on the real path, before the push, not only in tests.
 
+The audit part only stops a push for findings in documents the ride changed:
+committed on its branch since it left the base branch, modified, or new and
+not yet committed. A finding in any other document is still listed, under a
+separate non-blocking heading, and the ride reports it rather than fixing it.
+
 **The whole journey is scripted and timed.** One command drives a fresh
 throwaway project from intake through freeze, commit, merge, close and audit,
 with input closed so nothing can wait on a person. It reports how many steps
@@ -39,11 +44,20 @@ requests through the map selects real suites and never escalates.
 - A pull request whose diff is documentation or ledgers finishes in minutes
   instead of tens of minutes.
 - A push that would have left a draft document behind now stops and says so.
+- A push no longer stops for an audit finding that was already on the base
+  branch in a document the ride never touched. The finding is still printed.
 - Each release run records a comparable measurement of the journey, so "it
   behaves worse than it used to" becomes a difference between two numbers
   instead of an impression.
 
 ## Limits
+
+- The audit part compares against the base branch (the one the pull request
+  targets, `main` unless the ride recorded another). A finding the ride
+  causes in a document it did not edit is listed as non-blocking; the
+  repository-wide audit in CI still fails on it. When the base cannot be
+  found, or the check runs on the base branch itself, every finding stops the
+  push again and one NOTE line says why.
 
 - The gate trusts the reference it is given. Pointed at the wrong one it
   reports a clean result, so it protects an honest ride rather than defending
@@ -72,7 +86,13 @@ requests through the map selects real suites and never escalates.
   record file named above.
 - The nothing-left-behind check answers with a plain report or, with a flag, a
   single machine-readable object; it exits 0 when clean, 1 when something was
-  left behind, 2 when it was called wrong.
+  left behind, 2 when it was called wrong. It takes an optional base branch
+  to compare against. Its machine-readable object keeps `audit_findings` as
+  the blocking count and adds `audit_findings_outside_diff` with its items,
+  the base it compared against, and the reason when it could not compare.
+- The docs audit takes `--changed-from <ref>`: its verdict and exit code then
+  count only findings in documents changed since the merge base with that
+  ref, and every other finding is listed under "Outside the changed paths".
 - The journey command needs a scratch directory of its own. It rebuilds that
   directory on every run, so it refuses one it did not create rather than
   deleting somebody's project.

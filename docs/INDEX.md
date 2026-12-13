@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (60)
+## Product (65)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -29,6 +29,7 @@ _None._
 | aai-update | aai-update | 7 | docs/product/aai-update.md |
 | async-hitl-platform-comments | async-hitl-platform-comments | 1 | docs/product/async-hitl-platform-comments.md |
 | auto-update-config | auto-update-config | 1 | docs/product/auto-update-config.md |
+| autonomy-setting | autonomy-setting | 1 | docs/product/autonomy-setting.md |
 | azure-rejects-doc-number-reservation-push | azure-rejects-doc-number-reservation-push | 1 | docs/product/azure-rejects-doc-number-reservation-push.md |
 | bootstrap-on-node | bootstrap-on-node | 1 | docs/product/bootstrap-on-node.md |
 | ci-test-impact-selection | ci-test-impact-selection | 4 | docs/product/ci-test-impact-selection.md |
@@ -42,6 +43,7 @@ _None._
 | docs-index-regeneration | docs-index-regeneration | 1 | docs/product/docs-index-regeneration.md |
 | downstream-autopilot | downstream-autopilot | 1 | docs/product/downstream-autopilot.md |
 | factory-performance-report | factory-performance-report | 4 | docs/product/factory-performance-report.md |
+| feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 1 | docs/product/feedback-upsert-agent-drafted-description.md |
 | friction-capture-default-on | friction-capture-default-on | 1 | docs/product/friction-capture-default-on.md |
 | harness-skill-discovery | harness-skill-discovery | 1 | docs/product/harness-skill-discovery.md |
 | hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
@@ -57,7 +59,8 @@ _None._
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
 | orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
-| platform-portable-pr | platform-portable-pr | 2 | docs/product/platform-portable-pr.md |
+| platform-portable-pr | platform-portable-pr | 3 | docs/product/platform-portable-pr.md |
+| pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
 | pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
 | pre-commit-secrets-gate | pre-commit-secrets-gate | 1 | docs/product/pre-commit-secrets-gate.md |
 | precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
@@ -67,6 +70,7 @@ _None._
 | provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
 | release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
+| ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
 | ride-completion | ride-completion | 1 | docs/product/ride-completion.md |
 | ride-status-and-resume | ride-status-and-resume | 1 | docs/product/ride-status-and-resume.md |
 | risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
@@ -74,15 +78,16 @@ _None._
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
 | routing-table-freshness | routing-table-freshness | 1 | docs/product/routing-table-freshness.md |
 | shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
+| stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
 | telemetry | telemetry | 6 | docs/product/telemetry.md |
-| test-residue-safe-cleanup | test-residue-safe-cleanup | 2 | docs/product/test-residue-safe-cleanup.md |
+| test-residue-safe-cleanup | test-residue-safe-cleanup | 3 | docs/product/test-residue-safe-cleanup.md |
 | universal-routines | universal-routines | 2 | docs/product/universal-routines.md |
 | update-on-node | update-on-node | 1 | docs/product/update-on-node.md |
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (808)
+## Done (826)
 
 | ID | Type | Path |
 |---|---|---|
@@ -376,6 +381,11 @@ _None._
 | CHANGE-0293 | issues | docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md |
 | CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
 | CHANGE-0295 | issues | docs/issues/CHANGE-0295-shim-hard-rules.md |
+| CHANGE-0296 | issues | docs/issues/CHANGE-0296-pr-fast-lane-existing-commit.md |
+| CHANGE-0297 | issues | docs/issues/CHANGE-0297-ride-cleanup-labelled-resources.md |
+| CHANGE-0298 | issues | docs/issues/CHANGE-0298-autonomy-setting-auto-picks-recommended.md |
+| CHANGE-0300 | issues | docs/issues/CHANGE-0300-stale-state-work-items-warning.md |
+| CHANGE-0301 | issues | docs/issues/CHANGE-0301-feedback-upsert-agent-drafted-description.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -508,6 +518,10 @@ _None._
 | ISSUE-0149 | issues | docs/issues/ISSUE-0149-release-promotion-followups.md |
 | ISSUE-0150 | issues | docs/issues/ISSUE-0150-pr-sweep-blob-maxbuffer.md |
 | ISSUE-0151 | issues | docs/issues/ISSUE-0151-azure-pr-write-transport.md |
+| ISSUE-0152 | issues | docs/issues/ISSUE-0152-pr-docs-audit-blocks-on-base-findings.md |
+| ISSUE-0153 | issues | docs/issues/ISSUE-0153-azure-pr-description-over-limit.md |
+| ISSUE-0154 | issues | docs/issues/ISSUE-0154-overview-project-identity-from-folder.md |
+| ISSUE-0155 | issues | docs/issues/ISSUE-0155-ride-cleanup-running-container-guard.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -891,6 +905,15 @@ _None._
 | SPEC-0365 | specs | docs/specs/SPEC-0365-spec-docs-only-pr-ci-skip.md |
 | SPEC-0366 | specs | docs/specs/SPEC-0366-spec-aai-attribution-footer.md |
 | SPEC-0367 | specs | docs/specs/SPEC-0367-spec-shim-hard-rules.md |
+| SPEC-0368 | specs | docs/specs/SPEC-0368-spec-pr-docs-audit-blocks-on-base-findings.md |
+| SPEC-0369 | specs | docs/specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md |
+| SPEC-0370 | specs | docs/specs/SPEC-0370-spec-azure-pr-description-over-limit.md |
+| SPEC-0371 | specs | docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md |
+| SPEC-0372 | specs | docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md |
+| SPEC-0373 | specs | docs/specs/SPEC-0373-spec-stale-state-work-items-warning.md |
+| SPEC-0374 | specs | docs/specs/SPEC-0374-spec-overview-project-identity-from-folder.md |
+| SPEC-0375 | specs | docs/specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md |
+| SPEC-0376 | specs | docs/specs/SPEC-0376-spec-ride-cleanup-running-container-guard.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
@@ -928,7 +951,7 @@ _None._
 
 _None._
 
-## Broken references (679)
+## Broken references (689)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -981,6 +1004,9 @@ _None._
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-example.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-other.md | NOT FOUND |
 | tests/skills/lib/migrate-state-to-local.test.mjs | docs/ai/.session-context.md | NOT FOUND |
+| tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
+| tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reviews/REVIEW-x.md | NOT FOUND |
+| tests/skills/lib/pr-description-limit.test.mjs | docs/specs/SPEC-0367-spec-azure-pr-description-over-limit.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-replay.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-variants/V2-PLANNING.md | NOT FOUND |
 | tests/skills/lib/recheck-measure.mjs | docs/ai/reports/VALIDATION-1.md | NOT FOUND |
@@ -1039,6 +1065,8 @@ _None._
 | tests/skills/live-project-control.test.mjs | docs/specs/SPEC-DRAFT-spec-control.md | NOT FOUND |
 | tests/skills/test-aai-attribution.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
 | tests/skills/test-aai-attribution.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
+| tests/skills/test-aai-autonomy.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
+| tests/skills/test-aai-autonomy.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
 | tests/skills/test-aai-branch-guard.sh | docs/issues/CHANGE-0001-t454.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-687.md | NOT FOUND |
 | tests/skills/test-aai-canon.sh | docs/generated-sub/687.md | NOT FOUND |
@@ -1368,6 +1396,9 @@ _None._
 | tests/skills/test-aai-git-hook-templates.sh | docs/specs/SPEC-9999-big.md | NOT FOUND |
 | tests/skills/test-aai-git-hook-templates.sh | docs/specs/SPEC-DRAFT-rename-gate.md | NOT FOUND |
 | tests/skills/test-aai-git-ref-guard.sh | docs/rfc/RFC-DRAFT-t306.md | NOT FOUND |
+| tests/skills/test-aai-golden-flow.sh | docs/issues/CHANGE-DRAFT-elsewhere.md | NOT FOUND |
+| tests/skills/test-aai-golden-flow.sh | docs/issues/CHANGE-DRAFT-other-ride.md | NOT FOUND |
+| tests/skills/test-aai-golden-flow.sh | docs/issues/sub/CHANGE-DRAFT-other-ride.md | NOT FOUND |
 | tests/skills/test-aai-harness-shims.sh | docs/ai/reports/x.md | NOT FOUND |
 | tests/skills/test-aai-hitl-propagation.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
 | tests/skills/test-aai-hitl-propagation.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
@@ -1401,6 +1432,7 @@ _None._
 | tests/skills/test-aai-lightweight-lane.sh | docs/e.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/renamed-state.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/x.md | NOT FOUND |
+| tests/skills/test-aai-lightweight-lane.sh | docs/y.md | NOT FOUND |
 | tests/skills/test-aai-merge-cleanup.sh | docs/ai/reports/report.md | NOT FOUND |
 | tests/skills/test-aai-merge-cleanup.sh | docs/ai/validation/v.md | NOT FOUND |
 | tests/skills/test-aai-merge-cleanup.sh | docs/issues/ISSUE-0001-foo.md | NOT FOUND |
@@ -1545,6 +1577,7 @@ _None._
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0102-dual.md | NOT FOUND |
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0200-lean.md | NOT FOUND |
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0201-done.md | NOT FOUND |
+| tests/skills/test-aai-stale-work-items.sh | docs/x.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/a.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/b.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/fresh.md | NOT FOUND |
@@ -1612,11 +1645,12 @@ _None._
 | tests/skills/test-aai-userguide-rollup.sh | docs/specs/SPEC-9999-spec-widget-export.md | NOT FOUND |
 | tests/skills/test-aai-win-fallback.sh | docs/a.md | NOT FOUND |
 
-## Rejected / Superseded (26)
+## Rejected / Superseded (27)
 
 | ID | Type | Status | Path |
 |---|---|---|---|
 | CHANGE-0231 | issues | superseded | docs/issues/CHANGE-0231-release-passes-first-time.md |
+| CHANGE-0299 | issues | superseded | docs/issues/CHANGE-0299-shim-hard-rules-survive-compaction.md |
 | ISSUE-0050 | issues | superseded | docs/issues/ISSUE-0050-contract-prefix-order-unenforced.md |
 | ISSUE-0051 | issues | superseded | docs/issues/ISSUE-0051-dispatch-prompt-coaching-bias.md |
 | ISSUE-0052 | issues | superseded | docs/issues/ISSUE-0052-docsaudit-idmention-probe-per-doc.md |
@@ -1648,4 +1682,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-11 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-13 — counts above use this date for overdue checks.

@@ -19,10 +19,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { extractUsageTotal } from './lib/usage-note.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { toPosix } from './lib/docs-model.mjs';
+import { resolveProjectIdentity } from './lib/project-identity.mjs';
 
 import { checkoutPlacement, eligibleIntake, safeDocumentText, trackedDocumentPaths } from './lib/index-placement.mjs';
 
@@ -31,39 +31,9 @@ const TRACKED = trackedDocumentPaths(ROOT);
 const SCAN_DIRS = ['docs/issues', 'docs/rfc', 'docs/requirements', 'docs/releases'];
 const SPEC_DIR = 'docs/specs';
 
-// Prefer origin's last path segment so a checkout directory named
-// `workspace` (Cloud Agent) still publishes as `aai`. PR #403 Codex P2:
-// regenerating from repo root is not enough when the root basename is not
-// the repository name. Fall back to git-common-dir's parent (PR #376:
-// linked worktrees must not leak their own basename) then cwd.
-function projectNameFromOrigin(root) {
-  try {
-    const url = execFileSync(
-      'git', ['-C', root, 'remote', 'get-url', 'origin'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    ).trim();
-    if (!url) return null;
-    const last = url.replace(/\.git$/i, '').replace(/\/+$/, '').split(/[:/]/).filter(Boolean).pop();
-    return last || null;
-  } catch {
-    return null;
-  }
-}
-
-function detectProjectName(root) {
-  const fromOrigin = projectNameFromOrigin(root);
-  if (fromOrigin) return fromOrigin;
-  try {
-    const common = execFileSync(
-      'git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    ).trim();
-    if (common) return path.basename(path.dirname(common));
-  } catch {
-    // git unavailable / not a repository — fall back below.
-  }
-  return path.basename(root);
-}
+// The project name comes from lib/project-identity.mjs (configuration, hosted
+// remote, committed page, checkout folder); its NOTEs go to stderr in main().
+let identityNotes = [];
 
 function parseArgs(argv) {
   const args = { outputPath: 'docs/ai/overview.html', dataOnly: false };
@@ -301,6 +271,8 @@ function tokensByRef(metrics) {
 }
 
 function buildModel() {
+  const identity = resolveProjectIdentity(ROOT, { committedDataRel: 'docs/ai/overview-data.json' });
+  identityNotes = identity.notes;
   const docs = scanDocs();
   const events = readJsonl('docs/ai/EVENTS.jsonl');
   const metrics = readJsonl('docs/ai/METRICS.jsonl');
@@ -436,7 +408,7 @@ function buildModel() {
 
   return {
     generatedAt: new Date().toISOString(),
-    project: detectProjectName(ROOT),
+    project: identity.name,
     index: { health: placement.health, origin: placement.origin, differences: placement.differences, tracking: placement.tracking },
     drafts,
     local_drafts: localDrafts,
@@ -568,6 +540,7 @@ ${releases}
 function main() {
   const args = parseArgs(process.argv);
   const model = buildModel();
+  for (const note of identityNotes) console.error(`generate-overview: ${note}`);
   const dataPath = path.join(ROOT, 'docs/ai/overview-data.json');
   fs.writeFileSync(dataPath, `${JSON.stringify(model, null, 2)}\n`);
   if (!args.dataOnly) {

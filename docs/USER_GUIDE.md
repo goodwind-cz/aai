@@ -2765,20 +2765,28 @@ stored, and **no issue is ever filed without your explicit confirmation.**
    #    for a cluster whose record carries no certified one-line description
    ```
    (In Claude Code this is also invocable as the `/aai-feedback-upsert` skill.)
-   A filed issue always carries one human-written description as its leading
+   A filed issue always carries one certified description as its leading
    blockquote (one line, up to 500 characters, through the same fail-closed
    redactor); a record with no description is never filed, because a
    metadata-only body is something a maintainer cannot act on.
 
 5. **Review, then file — the only step that touches GitHub, and only on your
    `--confirm`.** Read the draft in `docs/ai/friction/pending-issues/`, and if you
-   approve, file it. If the draft says `blocked_no_description`, write one line
-   (what you expected, what you observed, where) to a file and pass it:
+   approve, file it. If the draft says `blocked_no_description`, the agent drafts
+   the line for you (what you expected, what you observed, where) and runs
+   `--propose`; the engine certifies it with the same redactor, stores it next to
+   the draft and prints it with the approve command, without any GitHub call.
+   You approve by running that command, edit the stored file first to change the
+   line, or delete it to reject it. You can also write the line yourself:
    ```bash
    node .aai/scripts/aai-feedback-upsert.mjs --publish <fingerprint> --confirm
-   # or, for a record that carries no summary of its own:
-   node .aai/scripts/aai-feedback-upsert.mjs --publish <fingerprint> --confirm --description my-line.txt
+   # the agent's draft step, for a record that carries no summary of its own:
+   node .aai/scripts/aai-feedback-upsert.mjs --propose <fingerprint> --description agent-line.txt
+   # approve it as printed (or pass a line you wrote yourself):
+   node .aai/scripts/aai-feedback-upsert.mjs --publish <fingerprint> --confirm --description docs/ai/friction/pending-issues/<draft>.description.txt
    ```
+   The upsert ledger records whether the filed line was `agent-drafted-owner-approved`
+   or `owner-written`.
    This is the single mutating GitHub call. It re-runs the redaction + a
    per-installation budget check immediately before filing; a description the
    redactor refuses (a path, a key, an address) is refused naming the reason,
@@ -2917,11 +2925,47 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### The agent drafts a friction issue's description; the owner approves it
+
+A friction issue filed upstream carries one certified line describing the problem. Before this change the owner had to type that line by hand, within the redactor's ASCII-only character set. Now the agent drafts it from the cluster's own fields and hands it to the engine, which certifies it with the same fail-closed redactor, stores it next to the pending draft and shows it verbatim with the exact command that files it. The owner approves by running that command, edits the stored line first, or deletes it to reject it. Nothing is published without the owner's `--confirm`, and the redactor and its allow-list are unchanged.
+
+[Product doc](product/feedback-upsert-agent-drafted-description.md) · [Spec](specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md)
+
+### Ride cleanup: remove only what a ride labelled
+
+A ride now leaves nothing behind on the machine. The test wrapper tags every run with the ride's ref, tests label the Docker containers, volumes, networks and images they create with `aai.ride=<ref>`, and temporary test folders carry the ref in their marker. When the ride ends (`/aai-merge` after a merge, or `/aai-worktree cleanup` for an abandoned ride) a sweep removes exactly those labelled resources and nothing else. An empty or malformed ref refuses before any Docker call, so a sweep can never mean "everything". A running container is never removed.
+
+[Product doc](product/ride-cleanup-labelled-resources.md) · [Spec](specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md)
+
+### Tests cannot touch a container daemon unless they opt in, and clean up only what they provably created
+
+Tests run through the AAI test wrapper can no longer reach a Docker, podman (remote) or nerdctl daemon by default: the wrapper points every command at daemon addresses that do not exist. A project whose tests genuinely need a daemon sets `AAI_TEST_DOCKER=1`. Its tests then label the containers, volumes and networks they create with the run id the wrapper hands them, and when the command ends (normally, on a failure, a timeout or Ctrl-C) the wrapper removes exactly those objects. Every object is re-checked one by one before it is removed, so nothing the run did not create, and nothing that existed before the run, is ever deleted. This replaces an earlier, never-merged draft whose own mutation test wiped a real daemon.
+
+[Product doc](product/test-residue-safe-cleanup.md) · [Spec](specs/SPEC-0303-spec-test-residue-safe-cleanup.md)
+
+### An autonomy setting under which routine stops take the recommended option and log it
+
+A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.
+
+[Product doc](product/autonomy-setting.md) · [Spec](specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md)
+
+### A lean path to a pull request for one commit that is already tested, and a stated reason for every lane
+
+A fix that someone already committed and tested outside a ride used to enter `/aai-pr` with no spec, so it got the full level-2 ceremony: planning, full validation, review and the full sweep. Now `/aai-pr` first checks whether that change is one well-defined shape: exactly one commit ahead of the base, a clean working tree, a small diff that touches no protected file, and a passing test-framework run recorded for exactly that commit's tree. If it is, the ride records ceremony level 1 with a generated justification and takes the existing level-1 path. Validation still re-runs the tests on the pull request head, and one review still runs. If it is not, nothing changes.
+
+[Product doc](product/pr-fast-lane-existing-commit.md) · [Spec](specs/SPEC-0369-spec-pr-fast-lane-existing-commit.md)
+
 ### Project hard rules in every agent shim
 
 A project can keep its few non-negotiable rules in one project-owned file, `docs/ai/project-overrides/hard-rules.md`. The AAI sync (install and `/aai-update`) writes those rules into a marked block right after the title of every agent instruction shim: `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/aai.mdc`. After a context compaction some harnesses keep only that shim in context, so the rules stay in front of the agent. The block also tells the agent to re-read `.aai/AGENTS.md` and `docs/knowledge/LEARNED.md` after a compaction or a new ad-hoc request, to route every repository change through the AAI path, and to carry the block into sub-agent briefs. Every sync rebuilds the block from the file, so it is never lost.
 
 [Product doc](product/shim-hard-rules.md) · [Spec](specs/SPEC-0367-spec-shim-hard-rules.md)
+
+### Ride start lists STATE work items nobody has touched for two weeks, and one command closes or parks each
+
+Work items in `docs/ai/STATE.yaml` used to stay `in_progress` for months, and a later `/aai-pr` ride had to reset its scope by hand so it would not package an old item. Now every open work item (status `planned`, `in_progress` or `blocked`) gets an age: the days since its last recorded activity, read from `docs/ai/EVENTS.jsonl` and `docs/ai/METRICS.jsonl`. An item older than the threshold (14 days by default), or with no activity at all, is listed once at ride start with a recommended action and the one command for it. You choose close, park or keep; nothing is closed or parked on its own.
+
+[Product doc](product/stale-state-work-items-warning.md) · [Spec](specs/SPEC-0373-spec-stale-state-work-items-warning.md)
 
 ### AAI attribution on commits, pull requests and issue comments
 
@@ -3036,12 +3080,6 @@ Bootstrap looks at a project (languages, package manager, task runners, test and
 Before a governed doc (an issue, change, debt, requirement, RFC, release or spec) is flipped to `status: done`, the close gate checks that its acceptance criteria are reconciled: every row terminal, every done row evidenced, every Review-By valid. A spec is checked against its own `## Acceptance Criteria Status` table. An intake doc (an issue, change or other non-spec doc) that has no AC table of its own is checked through its linked spec instead, because that is where its acceptance table lives: every linked spec must pass, and the output names the spec that decided. An intake doc with neither its own table nor a linked spec fails and says what is missing.
 
 [Product doc](product/docs-close-gate.md) · [Spec](specs/SPEC-0297-spec-issue-gate-via-spec.md)
-
-### Tests cannot touch a container daemon unless they opt in, and clean up only what they provably created
-
-Tests run through the AAI test wrapper can no longer reach a Docker, podman (remote) or nerdctl daemon by default: the wrapper points every command at daemon addresses that do not exist. A project whose tests genuinely need a daemon sets `AAI_TEST_DOCKER=1`. Its tests then label the containers, volumes and networks they create with the run id the wrapper hands them, and when the command ends (normally, on a failure, a timeout or Ctrl-C) the wrapper removes exactly those objects. Every object is re-checked one by one before it is removed, so nothing the run did not create, and nothing that existed before the run, is ever deleted. This replaces an earlier, never-merged draft whose own mutation test wiped a real daemon.
-
-[Product doc](product/test-residue-safe-cleanup.md) · [Spec](specs/SPEC-0303-spec-test-residue-safe-cleanup.md)
 
 ### Owner-defined merge lanes
 

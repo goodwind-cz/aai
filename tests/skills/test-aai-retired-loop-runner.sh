@@ -196,10 +196,12 @@ test_3406_launchers_thin() {
 }
 
 # stale_lines <newline list of tracked files> <root>: lines that name autonomous-loop outside the allowed set.
+# The list goes in on stdin: the tracked-file list outgrew Linux's 128 KiB cap on one argv string.
 stale_lines() {
-  node -e '
+  printf '%s' "$1" | node -e '
     const fs = require("fs");
-    const [list, root] = process.argv.slice(1);
+    const [root] = process.argv.slice(1);
+    const list = fs.readFileSync(0, "utf8");
     const allowed = new Set([".aai/scripts/autonomous-loop.sh", ".aai/scripts/autonomous-loop.ps1", ".aai/system/PROFILES.yaml"]);
     const keepDocs = new Set(["docs/USER_GUIDE.md", "docs/TECHNOLOGY.md"]);
     const out = [];
@@ -209,7 +211,7 @@ stale_lines() {
       t.split("\n").forEach((l, i) => { if (/autonomous-loop/.test(l) && !/retired/.test(l)) out.push(f + ":" + (i + 1)); });
     }
     process.stdout.write(out.join(" "));
-  ' "$1" "$2"
+  ' "$2"
 }
 
 test_3407_no_stale_instruction() {
@@ -275,7 +277,7 @@ test_3410_diet() {
   amount="$(sed -n 's/^JUSTIFIED_ADDITIONS+=( "\(-[0-9][0-9]*\) retire-shell-loop-runner RECLAIMED .*/\1/p' "$ledger")"
   [[ -n "$amount" ]] || log_fail "TEST-3410: the retire-shell-loop-runner ledger entry is not a negative RECLAIMED entry"
   size=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_LOOP.prompt.md") + $(wc -c < "$PROJECT_ROOT/.aai/BOOTSTRAP_DIFF.prompt.md") ))
-  local baseline=$((33947 + 60 + 116 + 104))   # The detached-proof pointer adds 60 B, the Nested dispatch pointer 116 B and the decision-menu-options-parser STATE-WRITE note 104 B to SKILL_LOOP, credited separately.
+  local baseline=$((33947 + 60 + 116 + 104 + 191))   # The detached-proof pointer adds 60 B, the Nested dispatch pointer 116 B, the decision-menu-options-parser STATE-WRITE note 104 B and the autonomy-setting-auto-picks-recommended step 4 relay 191 B to SKILL_LOOP, credited separately.
   want=$((size - baseline))  # 33947 already includes +459 B model-effort-routing and +56 B effort-direct-append.
   [[ "$amount" == "$want" ]] || log_fail "TEST-3410: the ledger amount is $amount, expected $want ($size minus $baseline)"
   out="$(env -u AAI_ROLE bash "$PROJECT_ROOT/tests/skills/test-aai-prompt-diet.sh" test_010_audit_and_reduction 2>&1)" || rc=$?

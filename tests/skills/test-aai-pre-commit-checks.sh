@@ -362,10 +362,12 @@ test_3450_launcher_thin() {
 # ps1_refs <root> <newline list of tracked files>: lines (path:line) naming pre-commit-checks.ps1 or a
 # sh-and-ps1 spelling of the name (braces, slash or "or") outside the allowlist: the launcher, PROFILES.yaml,
 # the WORKFLOW.md protected-surface line and a protected_paths_l3 entry of the two docs-audit files.
+# The list goes in on stdin: the tracked-file list outgrew Linux's 128 KiB cap on one argv string.
 ps1_refs() {
-  node -e '
+  printf '%s' "$2" | node -e '
     const fs = require("fs");
-    const [root, list] = process.argv.slice(1);
+    const [root] = process.argv.slice(1);
+    const list = fs.readFileSync(0, "utf8");
     const name = /pre-commit-checks\.(ps1|\{sh,ps1\}|sh`?(\/| or )`?\.ps1)/;
     const pathOk = new Set([".aai/scripts/pre-commit-checks.ps1", ".aai/system/PROFILES.yaml"]);
     const shapes = {
@@ -381,7 +383,7 @@ ps1_refs() {
       t.split("\n").forEach((l, i) => { if (name.test(l) && !(shapes[f] && shapes[f].test(l))) out.push(f + ":" + (i + 1)); });
     }
     process.stdout.write(out.join(" "));
-  ' "$1" "$2"
+  ' "$1"
 }
 
 test_3456_no_live_ps1_reference() {

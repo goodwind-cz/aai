@@ -13,8 +13,12 @@
 #   2. every listed object is re-inspected BY ID right before its removal and
 #      removed only when its label equals the run id exactly AND it was
 #      created at or after the recorded run start (A);
-#   3. only single-object verbs exist: `rm -f <id>`, `volume rm <name>`,
-#      `network rm <id>`; no prune, no --all, no compose (C);
+#   3. only single-object verbs exist: `rm <id>`, `rm -f <id>`, `volume rm
+#      <name>`, `network rm <id>`; no prune, no --all, no compose (C). A
+#      stopped container is removed with plain `rm` (the daemon refuses one
+#      that started running after the inspection); a running one only with
+#      `rm -f` and only when its run label cannot have come from its image
+#      (aai_residue_container_verb); any other running container is skipped;
 #   4. more than AAI_RESIDUE_CAP candidates removes nothing (D);
 #   5. inside a test (AAI_RESIDUE_IN_TEST set) the CLI must be the AAI test
 #      stub, recognised by the sentinel line in its first lines, or nothing
@@ -157,11 +161,52 @@ aai_residue_verify() {
   return 0
 }
 
-# aai_residue_rm <kind> <id> — the three single-object removals; nothing else
-# in this file mutates a daemon.
+# aai_residue_container_verb <id> <run id> — decide how ONE container that
+# aai_residue_verify already accepted may be removed
+# (fu-in-run-cleaner-rm-force-running). Prints `stopped` or `proven-running`
+# and returns 0, or prints the reason to skip it and returns 1.
+# A container inherits its image's labels, so a container someone starts by
+# hand from an image this run built carries this run's label too. Image
+# labels are fixed for an image id, so when the image does NOT carry the run
+# id, the run id on the container was set when the container was created.
+# Only then is a running container removed; otherwise it is skipped.
+aai_residue_container_verb() {
+  cv_out=$("$AAI_RESIDUE_DOCKER" container inspect --format '{{.State.Running}} {{.Image}}' "$1" </dev/null 2>/dev/null) || { echo "inspect of the running state failed"; return 1; }
+  case "$cv_out" in
+    *'
+'*) echo "running state inspection returned more than one line"; return 1 ;;
+  esac
+  cv_running=${cv_out%% *}
+  cv_image=${cv_out#* }
+  case "$cv_running" in
+    false) echo stopped; return 0 ;;
+    true) : ;;
+    *) echo "running state '$cv_running' is unreadable"; return 1 ;;
+  esac
+  if ! printf '%s\n' "$cv_image" | grep -Eqx '(sha256:)?[0-9a-f]{64}'; then
+    echo "running, and its image id '$cv_image' is unreadable"
+    return 1
+  fi
+  cv_img_label=$("$AAI_RESIDUE_DOCKER" image inspect --format '{{index .Config.Labels "aai.test.run"}}' "$cv_image" </dev/null 2>/dev/null) || { echo "running, and its image $cv_image could not be inspected"; return 1; }
+  case "$cv_img_label" in
+    *'
+'*) echo "running, and the inspection of its image returned more than one line"; return 1 ;;
+  esac
+  if [ "$cv_img_label" = "$2" ]; then
+    echo "running, and its image carries the same aai.test.run label, so the label may be inherited; not proven started by this run"
+    return 1
+  fi
+  echo proven-running
+  return 0
+}
+
+# aai_residue_rm <kind> <id> — the single-object removals; nothing else in
+# this file mutates a daemon. `container` is a stopped container (plain rm),
+# `container-running` one aai_residue_container_verb proved this run started.
 aai_residue_rm() {
   case "$1" in
-    container) "$AAI_RESIDUE_DOCKER" rm -f "$2" </dev/null >/dev/null 2>&1 ;;
+    container) "$AAI_RESIDUE_DOCKER" rm "$2" </dev/null >/dev/null 2>&1 ;;
+    container-running) "$AAI_RESIDUE_DOCKER" rm -f "$2" </dev/null >/dev/null 2>&1 ;;
     volume) "$AAI_RESIDUE_DOCKER" volume rm "$2" </dev/null >/dev/null 2>&1 ;;
     network) "$AAI_RESIDUE_DOCKER" network rm "$2" </dev/null >/dev/null 2>&1 ;;
     *) return 1 ;;
@@ -244,13 +289,26 @@ EOF
       rc_skip=$((rc_skip + 1))
       continue
     fi
+    rc_verb=$rc_kind
+    rc_note=''
+    if [ "$rc_kind" = container ]; then
+      if ! rc_state=$(aai_residue_container_verb "$rc_obj" "$rc_id"); then
+        aai_residue_say "skipped container $rc_obj - $rc_state"
+        rc_skip=$((rc_skip + 1))
+        continue
+      fi
+      if [ "$rc_state" = proven-running ]; then
+        rc_verb=container-running
+        rc_note='; running, its run label was set when it was created'
+      fi
+    fi
     if [ "${AAI_RESIDUE_DRY_RUN:-0}" = "1" ]; then
-      aai_residue_say "would delete $rc_kind $rc_obj (label and creation time match this run)"
+      aai_residue_say "would delete $rc_kind $rc_obj (label and creation time match this run$rc_note)"
       rc_del=$((rc_del + 1))
       continue
     fi
-    if aai_residue_rm "$rc_kind" "$rc_obj"; then
-      aai_residue_say "deleted $rc_kind $rc_obj (label and creation time match this run)"
+    if aai_residue_rm "$rc_verb" "$rc_obj"; then
+      aai_residue_say "deleted $rc_kind $rc_obj (label and creation time match this run$rc_note)"
       rc_del=$((rc_del + 1))
     else
       aai_residue_say "FAILED to delete $rc_kind $rc_obj"
@@ -263,6 +321,113 @@ EOF
     aai_residue_say "run $rc_id (dry run): would delete $rc_del, skipped $rc_skip"
   else
     aai_residue_say "run $rc_id: deleted $rc_del, skipped $rc_skip, failed $rc_fail"
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------------------
+# RIDE REF, MARKER LINE 2 AND LEDGER (ride-cleanup-labelled-resources).
+# A ride is the work item named by STATE current_focus.ref_id. The wrapper that
+# owns a run derives the ref once, exports it as AAI_RIDE_REF, writes it as
+# line 2 of the temp-root marker and appends one line to a local ledger that
+# .aai/scripts/ride-sweep.mjs reads. Nothing here changes a return code of any
+# function above or the wrapper's exit code.
+
+# aai_residue_ride_valid <ref> — 0 for the state.mjs ref grammar (an id like
+# CHANGE-0297 or a 3-53 character slug) that is not a YAML keyword.
+aai_residue_ride_valid() {
+  case "${1:-}" in
+    '' | null | true | false | yes | off | *[!A-Za-z0-9-]*) return 1 ;;
+  esac
+  if grep -Eqx '[A-Z]+-[0-9]+' <<RIDE_EOF
+$1
+RIDE_EOF
+  then
+    return 0
+  fi
+  [ "${#1}" -ge 3 ] && [ "${#1}" -le 53 ] || return 1
+  grep -Eqx '[a-z0-9]+(-[a-z0-9]+)*' <<RIDE_EOF
+$1
+RIDE_EOF
+}
+
+# aai_residue_ride_ref <project root> — print the ride ref: the inherited
+# AAI_RIDE_REF when valid (one NOTE when a set value is malformed), else the
+# current_focus.ref_id of <root>/docs/ai/STATE.yaml when valid; return 1 and
+# print nothing when there is none.
+aai_residue_ride_ref() {
+  if [ -n "${AAI_RIDE_REF:-}" ]; then
+    if aai_residue_ride_valid "$AAI_RIDE_REF"; then
+      printf '%s\n' "$AAI_RIDE_REF"
+      return 0
+    fi
+    aai_residue_say "NOTE - the inherited AAI_RIDE_REF is not a valid ride ref; it was ignored."
+  fi
+  rr_val=$(awk '
+    /^current_focus:/ { b = 1; next }
+    b && /^[^ \t#]/ { exit }
+    b && /^[ \t]+ref_id:/ {
+      v = $0
+      sub(/^[ \t]+ref_id:[ \t]*/, "", v)
+      sub(/[ \t]*(#.*)?$/, "", v)
+      gsub(/^["\047]|["\047]$/, "", v)
+      print v
+      exit
+    }' "${1:-.}/docs/ai/STATE.yaml" 2>/dev/null) || rr_val=''
+  aai_residue_ride_valid "$rr_val" || return 1
+  printf '%s\n' "$rr_val"
+}
+
+# aai_residue_ride_json <value> <kind> — a JSON scalar: null unless the value
+# passes its kind's check (run | owner | int | path).
+aai_residue_ride_json() {
+  rj_ok=0
+  case "$2" in
+    run | owner) aai_residue_runid_valid "$1" && rj_ok=1 ;;
+    int) case "$1" in '' | *[!0-9]*) : ;; *) rj_ok=1 ;; esac ;;
+    path) case "$1" in /?* ) case "$1" in *[!A-Za-z0-9/._-]*) : ;; *) rj_ok=1 ;; esac ;; esac ;;
+  esac
+  if [ "$rj_ok" -eq 1 ]; then
+    case "$2" in
+      int) printf '%s' "$1" ;;
+      *) printf '"%s"' "$1" ;;
+    esac
+  else
+    printf 'null'
+  fi
+}
+
+# aai_residue_ride_record <ride> <run id> <run start> <owner id> <temp root>
+#   <caller's AAI_RESIDUE_IN_TEST> <project root> — append one ledger line.
+# Ledger: real mode <git common dir>/aai-ride/runs.jsonl, sandbox mode
+# $AAI_RESIDUE_SANDBOX/aai-ride/runs.jsonl (only for a run that minted a run
+# id), off: nothing. An unwritable ledger
+# prints one NOTE; the return code is always 0.
+aai_residue_ride_record() {
+  aai_residue_ride_valid "${1:-}" || return 0
+  [ -n "${2:-}" ] || [ -n "${5:-}" ] || return 0
+  rl_mode=$(AAI_RESIDUE_IN_TEST="${6:-}" aai_residue_tree_mode)
+  case "$rl_mode" in
+    sandbox)
+      # A sandbox ledger is for runs that minted a run id (AAI_TEST_DOCKER=1);
+      # a root-only record would leave a file behind in every sandboxed run.
+      [ -n "${2:-}" ] || return 0
+      rl_dir="$AAI_RESIDUE_SANDBOX/aai-ride"
+      ;;
+    real)
+      rl_common=$(git -C "${7:-.}" rev-parse --git-common-dir 2>/dev/null) || rl_common=''
+      [ -n "$rl_common" ] || { aai_residue_say "NOTE - no git directory for the ride ledger; this run was not recorded."; return 0; }
+      case "$rl_common" in /*) : ;; *) rl_common="${7:-.}/$rl_common" ;; esac
+      rl_dir="$rl_common/aai-ride"
+      ;;
+    *) return 0 ;;
+  esac
+  rl_line=$(printf '{"ride":"%s","run":%s,"start":%s,"owner":%s,"root":%s,"at":"%s"}' \
+    "$1" "$(aai_residue_ride_json "${2:-}" run)" "$(aai_residue_ride_json "${3:-}" int)" \
+    "$(aai_residue_ride_json "${4:-}" owner)" "$(aai_residue_ride_json "${5:-}" path)" \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+  if ! { mkdir -p -- "$rl_dir" && printf '%s\n' "$rl_line" >> "$rl_dir/runs.jsonl"; } 2>/dev/null; then
+    aai_residue_say "NOTE - the ride ledger $rl_dir/runs.jsonl is not writable; this run was not recorded."
   fi
   return 0
 }
@@ -314,8 +479,10 @@ aai_residue_is_home() {
   [ -n "$ih_phys" ] && [ "$1" = "$ih_phys" ]
 }
 
-# aai_residue_tmp_create <owner id> <start> <base> — make <base>/aai-tr-<tail>
-# (mode 700, never an existing path) with its marker; print the root.
+# aai_residue_tmp_create <owner id> <start> <base> [<ride ref>] — make
+# <base>/aai-tr-<tail> (mode 700, never an existing path) with its marker
+# (line 1 "<owner id> <start>", line 2 "ride=<ref>" when a ref is given); print
+# the root.
 aai_residue_tmp_create() {
   aai_residue_runid_valid "${1:-}" || return 2
   case "${2:-}" in '' | *[!0-9]*) return 2 ;; esac
@@ -324,9 +491,11 @@ aai_residue_tmp_create() {
   case "${3:-}" in /?*) : ;; *) return 2 ;; esac
   ! aai_residue_is_home "$3" || return 2
   [ "$(cd "$3" 2>/dev/null && pwd -P)" = "$3" ] || return 2
+  # Optional fourth argument: the ride ref, written as marker line 2.
+  [ -z "${4:-}" ] || aai_residue_ride_valid "$4" || return 2
   tc_new="$3/aai-tr-$(aai_residue_suffix "$1")"
   (umask 077 && mkdir -- "$tc_new") 2>/dev/null || return 1
-  if ! printf '%s %s\n' "$1" "$2" > "$tc_new/.aai-test-run"; then
+  if ! { printf '%s %s\n' "$1" "$2" && { [ -z "${4:-}" ] || printf 'ride=%s\n' "$4"; }; } > "$tc_new/.aai-test-run"; then
     # roll back only what this call just made: the marker file and the empty root
     rm -f -- "$tc_new/.aai-test-run" 2>/dev/null
     rmdir -- "$tc_new" 2>/dev/null

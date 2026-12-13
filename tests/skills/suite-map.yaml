@@ -512,6 +512,7 @@ suites:
   aai-factory-report:
     globs:
       - .aai/scripts/generate-factory-report.mjs
+      - .aai/scripts/lib/project-identity.mjs
       - .aai/scripts/close-work-item.mjs
       - .aai/scripts/follow-ups.mjs
       - .aai/scripts/validation-waiver.mjs
@@ -535,6 +536,8 @@ suites:
       - aai-prompt-diet
     globs:
       - .aai/scripts/aai-feedback-upsert.mjs
+      # TEST-7326 and TEST-1312 assert on the prompt text.
+      - .aai/SKILL_FEEDBACK_UPSERT.prompt.md
 
   aai-learned-routing:
     globs:
@@ -575,6 +578,7 @@ suites:
   aai-ride-status:
     globs:
       - .aai/scripts/ride-status.mjs
+      - .aai/scripts/autonomy.mjs
       - .aai/scripts/orchestration-dispatch.mjs
       - .aai/SKILL_SHIP.prompt.md
       - .aai/SKILL_PR.prompt.md
@@ -986,6 +990,15 @@ suites:
       - .aai/scripts/select-suites.mjs
       - .aai/SKILL_PR.prompt.md
 
+  aai-stale-work-items:
+    globs:
+      - .aai/scripts/check-state.mjs
+      - .aai/scripts/check-committed-scope.mjs
+      - .aai/scripts/orchestration-dispatch.mjs
+      - .aai/scripts/append-event.mjs
+      - .aai/SKILL_CHECK_STATE.prompt.md
+      - .aai/SKILL_PR.prompt.md
+
   aai-layer-drift:
     globs:
       - .aai/scripts/layer-drift.mjs
@@ -1153,6 +1166,7 @@ suites:
   aai-overview:
     globs:
       - .aai/scripts/generate-overview.mjs
+      - .aai/scripts/lib/project-identity.mjs
       - .aai/scripts/metrics-report.mjs
       - docs/product/**
       - docs/ai/overview.html
@@ -1181,6 +1195,10 @@ suites:
       - tests/skills/lib/prompt-diet-ledger.sh
       - tests/skills/test-aai-prompt-diet.sh
       - tests/skills/lib/platform-direct-calls.mjs
+      - tests/skills/lib/pr-description-limit.test.mjs
+      - .aai/SKILL_PR.prompt.md
+      - docs/product/platform-portable-pr.md
+      - CHANGELOG.md
 
   aai-pr-platform:
     globs:
@@ -1774,9 +1792,28 @@ suites:
       - .codex/skills/aai-merge/**
       - .gemini/skills/aai-merge/**
       - .agents/skills/aai-merge/**
+      - .aai/scripts/ride-sweep.mjs
+      - .aai/scripts/lib/ride-sweep-step.mjs
       - .aai/system/PROFILES.yaml
       - tests/skills/test-aai-merge-cleanup.sh
       - tests/skills/aai-merge-cleanup.Tests.ps1
+
+  # aai-ride-sweep (spec-ride-cleanup-labelled-resources): the ride-level sweep, its /aai-merge step, the wrapper's
+  # ride ref, marker line and ledger, the /aai-worktree cleanup sub-step 3b and the label contract.
+  aai-ride-sweep:
+    globs:
+      - .aai/scripts/ride-sweep.mjs
+      - .aai/scripts/lib/ride-sweep-step.mjs
+      - .aai/scripts/lib/test-residue.sh
+      - .aai/scripts/aai-run-tests.sh
+      - .aai/scripts/merge-cleanup.mjs
+      - .aai/SKILL_WORKTREE.prompt.md
+      - .aai/system/PROFILES.yaml
+      - docs/TECHNOLOGY.md
+      - tests/skills/lib/prompt-diet-ledger.sh
+      - tests/skills/suite-map.yaml
+      - tests/skills/suite-weights.tsv
+      - tests/skills/test-aai-ride-sweep.sh
 
   aai-ride-handoff:
     globs:
@@ -1915,6 +1952,29 @@ suites:
       - .aai/SKILL_VERIFY.prompt.md
       - .aai/ORCHESTRATION.prompt.md
       - tests/fixtures/round-history/**
+
+  # aai-autonomy (spec-autonomy-setting-auto-picks-recommended): the autonomy and
+  # round_budget keys, autonomy.mjs, the round-cap auto-split and the prompt wiring.
+  aai-autonomy:
+    globs:
+      - .aai/scripts/autonomy.mjs
+      - .aai/scripts/round-budget.mjs
+      - .aai/scripts/lib/project-config.mjs
+      - .aai/scripts/orchestration-dispatch.mjs
+      - .aai/scripts/ride-status.mjs
+      - .aai/scripts/state.mjs
+      - .aai/SKILL_SHIP.prompt.md
+      - .aai/SKILL_INTAKE.prompt.md
+      - .aai/SKILL_LOOP.prompt.md
+      - .aai/SKILL_HITL.prompt.md
+      - .aai/SKILL_MERGE.prompt.md
+      - .aai/SKILL_RELEASE.prompt.md
+      - .aai/scripts/merge-policy.mjs
+      - .aai/scripts/merge-cleanup.mjs
+      - .aai/scripts/release-*.mjs
+      - .aai/scripts/aai-release.mjs
+      - .aai/scripts/unattended-gate.mjs
+      - .aai/system/PROFILES.yaml
 
   aai-hermes-skills:
     globs:
