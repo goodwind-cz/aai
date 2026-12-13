@@ -153,7 +153,13 @@ function clone(source,dest) {
   const fallback=base.status===0?base:spawnSync('git',['rev-parse','--verify','refs/remotes/origin/main'], {
     cwd:source,env:cleanEnvironment(),encoding:'utf8'
   });
-  if(fallback.status===0)command('git',['update-ref','refs/heads/main',fallback.stdout.trim()],dest);
+  if(fallback.status===0) {
+    // CI holds main only as refs/remotes/origin/main, which the clone does not copy. When main moved after the PR
+    // opened, that commit is not reachable from HEAD: fetch its objects (read-only, from the source) first.
+    const ref=base.status===0?'refs/heads/main':'refs/remotes/origin/main';
+    command('git',['fetch','--quiet','--no-tags','--no-write-fetch-head',source,ref],dest);
+    command('git',['update-ref','refs/heads/main',fallback.stdout.trim()],dest);
+  }
   // Never leave a source checkout reachable as a push/fetch destination.
   command('git',['remote','set-url','origin','https://github.com/aai-rehearsal/disabled.git'],dest);
   command('git',['remote','set-url','--push','origin','DISABLED'],dest);

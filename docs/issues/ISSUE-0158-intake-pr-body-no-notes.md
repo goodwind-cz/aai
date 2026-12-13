@@ -66,6 +66,7 @@ links:
 - A regression test for it that stubs `gh` and fails before the fix.
 - Regenerate `docs/USER_GUIDE.md` on main.
 - Record follow-up `fu-userguide-freshness-gate` (P3) if no USER_GUIDE freshness check exists.
+- Addition (2026-12-13, confirmed by the orchestrator under the owner's standing grant): make `release-dry-run.mjs` `clone()` fetch main's commit from the source before `update-ref`, so the CI release dry-run no longer fails with `nonexistent object` when a pull request's base is behind main (PR #711, run 49159354533), with a regression test that fails before the fix.
 
 ### Won't do
 
@@ -75,5 +76,6 @@ links:
 ### Behaviour changes
 
 - Intake PR bodies gain the line `no-notes: intake document submission; no shipped behaviour change`.
+- The release dry-run clone fetches one ref from the local source checkout (read-only); origin stays disabled and nothing is pushed.
 
 Confirmed by: orchestrator under the owner's standing grant, 2026-12-13
