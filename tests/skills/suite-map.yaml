@@ -143,6 +143,12 @@ suites:
       - .aai/INTAKE_COMMON.md
       - docs/product/intake-documentation-pr.md
       - tests/skills/lib/intake-doc-pr.test.mjs
+      - tests/skills/lib/intake-stranded.test.mjs
+      - .aai/scripts/intake-stranded.mjs
+      - .aai/scripts/lib/stranded-intakes.mjs
+      - .aai/scripts/lib/live-project-submit.mjs
+      - .aai/scripts/docs-audit.mjs
+      - .aai/AGENTS.md
 
   aai-rolled-docs:
     globs:

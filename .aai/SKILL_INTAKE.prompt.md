@@ -36,7 +36,7 @@ Apply PROJECT RULES FIRST in .aai/INTAKE_COMMON.md. Use the selected type's chec
 
 STEP 2.4 — DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)
 Apply "DURABLE DOC IDENTITY (SPEC-0015 / RFC-0007)" in .aai/INTAKE_COMMON.md, including its legacy scan-and-mint fallback.
-Without `--submit`, intake stays fully local and offline: no fetch, no write to main.
+With `--local`, intake stays fully local and offline: no fetch, no write to main.
 
 STEP 2.5 — POST-SAVE CHECK (RFC-0002)
 Apply the "POST-SAVE CHECK (RFC-0002)" block from .aai/INTAKE_COMMON.md exactly; do not proceed to STEP 3 while the check fails.
@@ -46,8 +46,8 @@ placeholders hard-fail under --strict. Body lint never flags content inside
 fenced blocks or inline code spans.
 
 STEP 2.6 — REGENERATE DOCS INDEX (RFC-0001)
-With `--submit`, skip this step; the submission helper regenerates tracked
-companions in isolation.
+Run this step only with `--local` or when STEP 2.65 exits 3; otherwise the
+submission helper regenerates tracked companions in isolation.
 The intake artifact lives under docs/, so docs/INDEX.md is now stale.
 Regenerate it deterministically:
   node .aai/scripts/generate-docs-index.mjs
@@ -66,12 +66,24 @@ path for the intake flow. The opt-in pre-commit hook
 safety net for any docs/ commit made outside intake. CI should gate with
 `node .aai/scripts/generate-docs-index.mjs --strict` (non-zero on violations).
 
-STEP 2.65 — SUBMIT (explicit `--submit` only)
+STEP 2.65 — SUBMIT TO MAIN (default: every intake lands on main at once)
 After the checks, run the installed `.aai/scripts/intake-doc-submit.mjs` by
-absolute path with `--path <saved-draft>` from the project root. It fetches main,
-numbers only this draft in isolation and returns its documentation PR URL.
-Relay refusal and stop; never publish from the author checkout. On success
-report the URL and retained local draft, then stop. Without `--submit`, skip this step.
+absolute path with `--path <saved-draft>` from the project root (`--submit` is
+an accepted alias). It fetches main, numbers only this draft in isolation, opens
+an intake-only documentation PR and enables host auto-merge
+(`gh pr merge --auto --squash`, pinned to the submitted head), so main's branch
+protection merges it once checks pass. It refuses auto-merge when the PR holds
+any path besides the intake and generated index/overview pages. Relay its lines:
+exit 0 = PR URL, auto-merge enabled; exit 4 = PR open, auto-merge NOT enabled
+(say so with its reason; the PR waits for a human merge); exit 3 = no PR (no
+remote, gh, auth or network; say so, then run STEP 2.6). Exits 3 and 4 leave a
+pending marker that `intake-stranded.mjs` and the docs-audit report surface.
+Never publish from the author checkout. Opt-out: `--local` (offline, no Git
+host) runs the helper with `--local --path <saved-draft>`: no network, marker only.
+Follow-up work (Planning, implementation) starts afterwards in a branch or
+worktree of main holding the numbered intake: never commit the retained local
+DRAFT copy on a work branch; a ride started before the merge rebases onto main
+once it lands and deletes the copy.
 
 STEP 2.7 — CLOSING QUESTIONS (optional)
 Skip by default. Only on explicit request, apply the METRICS and
@@ -89,7 +101,7 @@ INTAKE COMPLETE
 Type:      <type>
 Artifact:  <path to saved file>
 Ref ID:    <assigned ID, e.g. PRD-001, CHANGE-042>
-Index:     docs/INDEX.md regenerated
+Index:     on main via <PR URL> (auto-merge), or regenerated locally
 Next step: Run .aai/ORCHESTRATION.prompt.md to dispatch the next role.
 ---
 

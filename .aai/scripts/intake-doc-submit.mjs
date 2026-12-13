@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { claimExclusive } from './lib/runtime-file.mjs';
+import { claimExclusive, atomicWrite } from './lib/runtime-file.mjs';
 import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId } from './lib/platform-adapter.mjs';
 import { extractHost, githubApiHost } from './pr-platform.mjs';
 import { git, documentIdentity, intakePath, COMPANIONS, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
@@ -121,19 +121,68 @@ function pushPrepared(cwd, base, branch, head, receipts, publication, source = c
   });
   if (remoteHead(cwd, branch) !== head) throw new Error('branch push unconfirmed; retry this intake');
 }
+// spec-intake-lands-on-main D4: one pending marker per intake id, beside the submission receipts in the
+// git common dir (shared by every worktree, never committed). stranded-intakes.mjs reads them.
+function pendingFile(root, id) {
+  const common = path.resolve(root, git(root, ['rev-parse', '--git-common-dir']).trim());
+  return path.join(common, 'aai', 'intake-pending', `${id}.json`);
+}
+function markPending(root, id, draftPath, reason) {
+  try {
+    const file = pendingFile(root, id);
+    const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    // A runtime sidecar: written whole or not at all (runtime-file.mjs), so a killed run cannot tear it.
+    atomicWrite(file, JSON.stringify({ v: 1, id, path: draftPath, reason: String(reason), at }) + '\n');
+    console.log(`INTAKE PENDING ${file}`);
+  } catch (error) {
+    console.error(`NOTE pending marker not written: ${error.message}`);
+  }
+}
+function clearPending(root, id) {
+  try { fs.rmSync(pendingFile(root, id), { force: true }); }
+  catch (error) { console.error(`NOTE pending marker not removed: ${error.message}`); }
+}
+// spec-intake-lands-on-main D1/D2: request host auto-merge only for a PR whose host-side file list is
+// the numbered intake plus generated companion pages. Never throws; a refusal is a reason (exit 4).
+function autoMerge({ release, platform, target, pr, head, numbered }) {
+  if (platform !== 'github' || typeof release.prAutoMerge !== 'function') {
+    return { enabled: false, reason: `auto-merge is not available for ${platform} in this helper` };
+  }
+  let paths;
+  try {
+    const view = json(release.prView({ n: pr.number, repo: target, json: 'files' }), 'PR file list');
+    paths = (Array.isArray(view?.files) ? view.files : []).map(file => file?.path);
+  } catch (error) {
+    return { enabled: false, reason: error.message };
+  }
+  const extra = paths.filter(p => p !== numbered && !COMPANIONS.includes(p));
+  const outside = extra.length > 0 ? extra : paths.includes(numbered) ? [] : ['the intake is missing'];
+  if (outside.length) return { enabled: false, reason: 'PR diff holds paths besides the intake and its generated pages: ' + outside.join(', ') };
+  const result = release.prAutoMerge({ repo: target, n: pr.number, head });
+  if (result.error || result.status !== 0) {
+    const said = String(result.stderr || result.error?.message || '').trim().split(/\r?\n/).filter(Boolean).pop();
+    return { enabled: false, reason: `host refused auto-merge: ${said || `exit ${result.status ?? 'unavailable'}`}` };
+  }
+  return { enabled: true };
+}
+const cwd = process.cwd();
+let rel = null, pendingId = null;
 function main() {
   const args = process.argv.slice(2);
   const recover = args[0] === '--recover';
   if (recover) args.shift();
-  if (args.length !== 2 || args[0] !== '--path') throw new Error('usage: intake-doc-submit.mjs [--recover] --path <accepted-draft>');
+  const local = !recover && args[0] === '--local';
+  if (local) args.shift();
+  if (args.length !== 2 || args[0] !== '--path') throw new Error('usage: intake-doc-submit.mjs [--recover | --local] --path <accepted-draft>');
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) {
     if (process.env[key]) throw new Error(`unset ${key} before submitting from the repository root`);
   }
-  const cwd = process.cwd(), rel = args[1];
+  rel = args[1];
   // The AAI attribution of the project (spec-aai-attribution-footer D6).
   const attr = resolveAttribution({ root: cwd });
   for (const n of attr.notes) console.error(`NOTE ${n}`);
   const identity = intakePath(rel, true);
+  if (!recover) pendingId = identity.id;
   const branch = `codex/intake/${identity.id}`;
   let content;
   if (!recover) {
@@ -143,6 +192,12 @@ function main() {
     documentIdentity(content, rel, true);
     helper(cwd, 'docs-audit.mjs', ['--check', '--strict', '--no-event', '--path', rel]);
     helper(cwd, 'docs-audit.mjs', ['--intake-file', rel]);
+  }
+  // spec-intake-lands-on-main D5: the one opt-out stays offline and leaves the intake visibly pending.
+  if (local) {
+    console.log(`INTAKE LOCAL ${rel}`);
+    markPending(cwd, identity.id, rel, 'local only (--local)');
+    return;
   }
   const platform = resolvePlatform( {
     repoRoot:cwd
@@ -299,10 +354,21 @@ function main() {
     if (!pr)throw new Error('PR creation outcome unconfirmed; retry this intake; do not create another PR manually');
   }
   console.log(`INTAKE PR ${pr.url}`);
+  const target = platform.platform === 'github' ? `${githubApiHost(nominalUrl)}/${repo}` : repo;
+  const merge = autoMerge({ release, platform: platform.platform, target, pr, head, numbered });
+  if (merge.enabled) {
+    clearPending(cwd, identity.id);
+    console.log(`INTAKE AUTO-MERGE enabled (squash, head ${head})`);
+    return;
+  }
+  console.log(`INTAKE AUTO-MERGE unavailable: ${merge.reason}`);
+  markPending(cwd, identity.id, rel, `auto-merge unavailable: ${merge.reason}`);
+  process.exitCode = 4;
 }
 try {
   main();
 } catch (error) {
   console.error(`INTAKE SUBMIT REFUSE ${error.message}`);
+  if (pendingId) markPending(cwd, pendingId, rel, error.message);
   process.exitCode = 3;
 }
