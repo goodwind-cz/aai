@@ -86,7 +86,7 @@ const pr=()=>({number:7,state:process.env.PR_STATE||'OPEN',headRefName:branch,ba
 if (a[0]==='api')console.log(JSON.stringify({data:{repository:{pullRequest:{reviewThreads:{nodes:[]}}}}}));
 else if (a[0]==='repo'&&a[1]==='view')console.log(JSON.stringify({nameWithOwner:'acme/project'}));
 else if (a[0]==='pr'&&a[1]==='list'){if(process.env.FAIL_LOOKUP)process.exit(1);console.log(!process.env.HIDE_PR&&fs.existsSync(process.env.HOST_STATE)?JSON.stringify([pr()]):'[]');}
-else if (a[0]==='pr'&&a[1]==='view'){const v=pr();if(String(a[a.indexOf('--json')+1]).includes('statusCheckRollup')){const f=process.env.HOST_LOG+'.polls';const n=fs.existsSync(f)?Number(fs.readFileSync(f,'utf8')):0;fs.writeFileSync(f,String(n+1));const seq=process.env.CHECKS_SEQ?JSON.parse(process.env.CHECKS_SEQ):[[]];v.statusCheckRollup=seq[Math.min(n,seq.length-1)];v.reviewDecision=process.env.REVIEW_DECISION||'';}console.log(JSON.stringify(v));}
+else if (a[0]==='pr'&&a[1]==='view'){const v=pr();if(String(a[a.indexOf('--json')+1]).includes('statusCheckRollup')){const f=process.env.HOST_LOG+'.polls';const n=fs.existsSync(f)?Number(fs.readFileSync(f,'utf8')):0;fs.writeFileSync(f,String(n+1));const seq=process.env.CHECKS_SEQ?JSON.parse(process.env.CHECKS_SEQ):[[]];v.statusCheckRollup=seq[Math.min(n,seq.length-1)];v.reviewDecision=process.env.REVIEW_DECISION||'';v.mergeStateStatus=process.env.MERGE_STATE||'CLEAN';if(process.env.POLL_STATE)v.state=process.env.POLL_STATE;if(process.env.POLL_HEAD)v.headRefOid=process.env.POLL_HEAD;if(process.env.MARKER_PROBE)fs.writeFileSync(process.env.MARKER_PROBE,String(fs.existsSync(process.env.MARKER_FILE)));}console.log(JSON.stringify(v));}
 else if (a[0]==='pr'&&a[1]==='merge'){if(a.includes('--auto')&&process.env.AUTO_MERGE_FAIL){process.stderr.write('GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)'+String.fromCharCode(10));process.exit(1);}if(!a.includes('--auto')&&process.env.MERGE_FAIL){process.stderr.write('X Pull request acme/project#7 is not mergeable: the base branch policy prohibits the merge.'+String.fromCharCode(10));process.exit(1);}}
 else if (a[0]==='pr'&&a[1]==='create'){if(process.env.BODY_COPY)fs.copyFileSync(a[a.indexOf('--body-file')+1],process.env.BODY_COPY);fs.writeFileSync(process.env.HOST_STATE,String(process.ppid));console.log(pr().url);if (process.env.HOLD_CREATE) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5000);if (process.env.UNCERTAIN_CREATE)process.exit(1);}
 else process.exit(1);`;
@@ -761,6 +761,27 @@ test('TEST-7361 PASS a refused auto-merge waits for the checks, then merges the 
   assert.match(r.stdout, /^INTAKE WAIT for the checks of PR #7 \(at most 0\.05 min\), then merge$/m);
   assert.match(r.stdout, /^INTAKE MERGED \(squash, head [a-f0-9]{40}\)$/m);
   assert.ok(!fs.existsSync(marker(f)), 'pending marker removed');
+  // Review NB-1: while it waits, the intake is already marked pending (a killed run stays visible).
+  const k = fixture(t), probe = path.join(k.root, 'probe');
+  const kenv = { ...host(k), AUTO_MERGE_FAIL: '1', CHECKS_SEQ: JSON.stringify([[passed('test')]]), MARKER_PROBE: probe, MARKER_FILE: marker(k) };
+  intakeConfig(k, 'intake:\n  merge_wait_minutes: 0.05\n');
+  assert.equal(sendCapped(k, kenv).status, 0);
+  assert.equal(fs.readFileSync(probe, 'utf8'), 'true', 'marker present during the wait');
+  assert.ok(!fs.existsSync(marker(k)));
+  // Review NB-4: a PR with no checks is merged only after the settle window, not on the first poll.
+  const e = fixture(t), eenv = { ...host(e), AUTO_MERGE_FAIL: '1' };
+  intakeConfig(e, 'intake:\n  merge_wait_minutes: 0.05\n');
+  const er = sendCapped(e, eenv);
+  assert.equal(er.status, 0, er.stderr + er.stdout);
+  assert.ok(polls(eenv).length >= 3, 'no-check PR waited for the settle window: ' + polls(eenv).length);
+  assert.equal(plainMerges(eenv).length, 1);
+  // A PR merged on the host during the wait ends with exit 0 and no merge call of its own.
+  const h = fixture(t), henv = { ...host(h), AUTO_MERGE_FAIL: '1', POLL_STATE: 'MERGED' };
+  intakeConfig(h, 'intake:\n  merge_wait_minutes: 0.05\n');
+  const hr = sendCapped(h, henv);
+  assert.equal(hr.status, 0, hr.stderr + hr.stdout);
+  assert.equal(plainMerges(henv).length, 0);
+  assert.match(hr.stdout, /^INTAKE MERGED \(merged on the host while waiting\)$/m);
 });
 test('TEST-7362 PASS a failed check ends the wait with exit 4 and no merge', t => {
   const f = fixture(t);
@@ -772,6 +793,15 @@ test('TEST-7362 PASS a failed check ends the wait with exit 4 and no merge', t =
   assert.match(r.stdout, /^INTAKE MERGE unavailable: checks failed: lint, ci\/legacy$/m);
   assert.doesNotMatch(r.stdout, /INTAKE MERGED/);
   assert.match(JSON.parse(fs.readFileSync(marker(f), 'utf8')).reason, /checks failed: lint/);
+  // Review NB-4: a closed PR or a moved head ends the wait without a merge.
+  for (const [extra, reason] of [[{ POLL_STATE: 'CLOSED' }, /the PR is closed/], [{ POLL_HEAD: 'f'.repeat(40) }, /no longer the submitted commit/]]) {
+    const g = fixture(t), genv = { ...host(g), AUTO_MERGE_FAIL: '1', CHECKS_SEQ: JSON.stringify([[passed('test')]]), ...extra };
+    intakeConfig(g, 'intake:\n  merge_wait_minutes: 0.05\n');
+    const m = sendCapped(g, genv);
+    assert.equal(m.status, 4, m.stderr + m.stdout);
+    assert.equal(plainMerges(genv).length, 0);
+    assert.match(m.stdout, reason);
+  }
 });
 test('TEST-7363 PASS a required review or a refused merge ends with exit 4 and the reason', t => {
   const f = fixture(t);
@@ -791,6 +821,16 @@ test('TEST-7363 PASS a required review or a refused merge ends with exit 4 and t
   assert.ok(!plainMerges(genv)[0].includes('--admin'));
   assert.match(m.stdout, /^INTAKE MERGE unavailable: host refused the merge: .*not mergeable/m);
   assert.match(JSON.parse(fs.readFileSync(marker(g), 'utf8')).reason, /not mergeable/);
+  // Review NB-2: merge only when the host calls the PR mergeable. BLOCKED keeps waiting (an admin token is
+  // never used against protection), and BEHIND or DIRTY stop at once.
+  for (const [state, reason] of [['BLOCKED', /branch protection still blocks the merge after 0\.01 min \(BLOCKED\)/], ['DIRTY', /the PR cannot merge \(DIRTY\)/]]) {
+    const b = fixture(t), benv = { ...host(b), AUTO_MERGE_FAIL: '1', MERGE_STATE: state, CHECKS_SEQ: JSON.stringify([[passed('test')]]) };
+    intakeConfig(b, 'intake:\n  merge_wait_minutes: 0.01\n');
+    const x = sendCapped(b, benv);
+    assert.equal(x.status, 4, state + x.stderr + x.stdout);
+    assert.equal(plainMerges(benv).length, 0, state);
+    assert.match(x.stdout, reason);
+  }
 });
 test('TEST-7364 PASS checks that do not finish within the cap end with exit 4 and no merge', t => {
   const f = fixture(t);

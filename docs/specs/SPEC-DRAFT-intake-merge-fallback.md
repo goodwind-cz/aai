@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: ed83ef79a2eecc4d26fdb3240756d301ccc8f256a7d5a8e414bcb0a02bf06277
+frozen_sha256: 699b47537e97eac19581a65c4aa16734efdedf6bca1ab817f9c0490bf3e17fd1
 ceremony_level: 2
 links:
   requirement: intake-merge-fallback
@@ -88,6 +88,14 @@ D6 (out of scope). Repository settings, the aai-live dashboard (it keeps reading
 D7 (disclosed amendment of a SPEC-0377 test). TEST-7332 pinned "host refuses auto-merge, exit 4, one merge call". Under D1 that refusal leads to the wait. The test keeps its name and mutation, and now also makes the stub refuse the plain merge, so the run still ends with exit 4, the PR URL, the host text and the marker, with exactly one `--auto` call and one plain merge call. The fixture `gh` stub refuses only `--auto` merges for `AUTO_MERGE_FAIL` and gains `MERGE_FAIL`, `REVIEW_DECISION` and `CHECKS_SEQ` for the new cases.
 
 Non-goals: changing branch protection or repository settings; a merge path for any non-intake PR; an Azure wait-and-merge; making the poll interval or settle window configurable.
+
+## Amendments
+
+- 2026-12-13, code review round 1 (additive with disclosure, `--signoff none`; the owner's merge direction signs it). All three are hazards the feature itself introduced (standing decision 2026-09-12) and stay inside the owner's point 1 ("never bypasses branch protection", "the pending marker stays"):
+  - NB-2: the checks poll also reads `mergeStateStatus`. The helper merges only when GitHub reports `CLEAN`, `HAS_HOOKS` or `UNSTABLE`; `BLOCKED` and `UNKNOWN` keep waiting (so an admin token is never used against protection), and a PR still `BLOCKED` at the cap ends with `branch protection still blocks the merge after <N> min (BLOCKED)`; `BEHIND`, `DIRTY` and `DRAFT` end the wait at once with `the PR cannot merge (<state>)`. TEST-7363 gained the BLOCKED and DIRTY arms.
+  - NB-1: the pending marker is written (silently) before the wait starts, so a run killed while waiting still leaves the intake pending; success removes it. SKILL_INTAKE STEP 2.65 says to run the helper with a timeout above `intake.merge_wait_minutes`. TEST-7361 gained the marker-during-wait arm; the prompt-diet credit is +229 B.
+  - NB-4: TEST-7361 gained the no-check settle-window arm and the merged-on-host arm; TEST-7362 gained the closed-PR and moved-head arms.
+  - NB-3 (a transient checks-poll failure ends the wait with exit 4 and the marker; fail-safe, no merge) is an accepted residual. NB-5 (aai-live shows the auto-merge refusal, not the merge stop reason) goes to the aai-live ride.
 
 ## Acceptance Criteria Mapping
 
