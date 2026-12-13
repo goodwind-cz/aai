@@ -40,6 +40,19 @@ Frontmatter status values: draft | implementing | done | deferred | rejected | s
 - Known constraints, dependencies, and risks.
 - Secrets preflight results (if any secret referenced): `ref -> exists|empty|missing` per reference; never the value.
 
+## Confirmed Scope
+Confirmed by: pending
+<!-- .aai/INTAKE_COMMON.md SCOPE CONFIRMATION: replace `pending` with `<who>, <YYYY-MM-DD>` only after the user explicitly confirms the three lists. -->
+
+### Will do
+- Every deliverable.
+
+### Won't do
+- Explicit exclusions.
+
+### Behaviour changes
+- New files or surfaces, changed defaults, CI or workflow changes, effects on other parts.
+
 ## Notes
 - Additional context or references.
 - Use plain Markdown headings and body text. Do not add emoji or decorative

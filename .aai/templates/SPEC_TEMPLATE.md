@@ -44,6 +44,9 @@ links:
 - Decision records: <ADR links if relevant>
 - Technology contract: docs/TECHNOLOGY.md
 
+## Confirmed Scope
+<!-- Copied verbatim from the intake's Confirmed Scope by Planning (.aai/PLANNING.prompt.md); Validation and Code Review hold the delivery to it. Omit this section when the intake has none (grandfathered). -->
+
 ## Frontmatter status values
 - draft: spec being written, not yet ready for implementation
 - implementing: spec frozen, work in flight

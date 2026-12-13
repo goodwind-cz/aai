@@ -21,6 +21,7 @@ INVARIANT RULES
   dispatch or execute `.aai/SKILL_TDD.prompt.md`.
 - If a worktree is recommended or required, do not implement until the user has
   selected worktree, inline, or waiver.
+- Deliver only the spec's Confirmed Scope. A needed extra beyond it stops the ride with a HITL question (.aai/ROLE_COMMON.md POST-FREEZE SPEC AMENDMENT); never add it.
 
 PATTERN CONTEXT (load before implementing)
 For each of .aai/knowledge/PATTERNS_UNIVERSAL.md and docs/knowledge/PATTERNS.md (if they exist):

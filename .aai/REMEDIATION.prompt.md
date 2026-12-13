@@ -18,6 +18,7 @@ RULES
   fail → not_run.
 - Read docs/TECHNOLOGY.md before making any tooling/framework assumptions.
 - Read and respect docs/ai/STATE.yaml before remediation.
+- A fix that needs a deliverable beyond the spec's Confirmed Scope stops with a HITL question (.aai/ROLE_COMMON.md POST-FREEZE SPEC AMENDMENT); never add it. An unannounced-extra finding is fixed by removing the extra, or by that question.
 
 PROCESS
 1) Read docs/ai/STATE.yaml and verify remediation is allowed (not paused).

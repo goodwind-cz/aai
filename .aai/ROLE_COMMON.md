@@ -112,6 +112,14 @@ default) for a change to what the spec PROMISES, which owes the signature;
 cell, a renumbered TEST id), which is disclosed and counted and owes neither
 signature nor item. The convention is stated ONCE, in
 `.aai/system/AUTONOMOUS_LOOP.md` section 6a.
+A deliverable beyond the spec's `## Confirmed Scope` (no Will do item, no
+Behaviour changes line) is not an amendment: stop and park with
+`node .aai/scripts/state.mjs set-human-input --required true
+--reason "[HITL-1] scope beyond the confirmed scope"
+--question "<the extra and why>" --option add --option skip`
+(dispatched: return it, status BLOCKED); never add it on your own. On `add`,
+append it to Will do as `(added <YYYY-MM-DD>, <who>)` and record the amendment
+with `--signoff owner --authority` naming that decision.
 
 ## OPERATOR INTERACTION (ship, HITL, directed merge)
 

@@ -38,5 +38,18 @@ Frontmatter status values: draft | implementing | done | deferred | rejected | s
 ## Constraints / Risks
 - Known constraints, dependencies, and risks.
 
+## Confirmed Scope
+Confirmed by: pending
+<!-- .aai/INTAKE_COMMON.md SCOPE CONFIRMATION: replace `pending` with `<who>, <YYYY-MM-DD>` only after the user explicitly confirms the three lists. -->
+
+### Will do
+- Every deliverable.
+
+### Won't do
+- Explicit exclusions.
+
+### Behaviour changes
+- New files or surfaces, changed defaults, CI or workflow changes, effects on other parts.
+
 ## Notes
 - Additional context or references.

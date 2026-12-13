@@ -238,6 +238,8 @@ pairs:
     status: done
   - capability: ride-cleanup-labelled-resources
     status: done
+  - capability: intake-confirmed-scope
+    status: active
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

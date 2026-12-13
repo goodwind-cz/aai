@@ -144,6 +144,26 @@ suites:
       - docs/product/intake-documentation-pr.md
       - tests/skills/lib/intake-doc-pr.test.mjs
 
+  aai-intake-confirmed-scope:
+    globs:
+      - .aai/INTAKE_COMMON.md
+      - .aai/SKILL_INTAKE.prompt.md
+      - .aai/SKILL_SHIP.prompt.md
+      - .aai/PLANNING.prompt.md
+      - .aai/IMPLEMENTATION.prompt.md
+      - .aai/REMEDIATION.prompt.md
+      - .aai/VALIDATION.prompt.md
+      - .aai/SKILL_CODE_REVIEW.prompt.md
+      - .aai/ROLE_COMMON.md
+      - .aai/system/AUTONOMOUS_LOOP.md
+      - .aai/templates/*_TEMPLATE.md
+      - .aai/scripts/unattended-gate.mjs
+      - .aai/scripts/docs-audit.mjs
+      - tests/skills/lib/prompt-diet-ledger.sh
+      - docs/USER_GUIDE.md
+      - README.md
+      - CHANGELOG.md
+
   aai-rolled-docs:
     globs:
       - .github/workflows/ci-portable-docs.yml

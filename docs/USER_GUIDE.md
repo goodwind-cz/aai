@@ -418,6 +418,8 @@ skip line, never silence); any failure in this step degrades to one named
 - Research → Research doc
 - Hotfixes → Hotfix doc
 - Tech debt → Tech debt doc
+
+The intake ends by showing what it will do, what it won't do and what will behave differently, and waits until you confirm that scope. The delivery is checked against it: an unannounced extra blocks the PR, and a ride that needs more asks you.
 - RFCs → RFC doc
 - Releases → Release doc
 
@@ -824,7 +826,7 @@ or releases directly.
 
 #### `/aai-ship`
 
-**What:** Takes a stated need end-to-end autonomously — intake, planning, implementation, validation, review, product docs — opens the pull request on validation PASS with the review gate satisfied (no question asked), and pauses at exactly one checkpoint, at the merge.
+**What:** Takes a stated need end-to-end autonomously — intake, planning, implementation, validation, review, product docs — opens the pull request on validation PASS with the review gate satisfied (no question asked), and before the ride starts the intake asks you to confirm its scope; it pauses at exactly one checkpoint, at the merge.
 
 **When to use:**
 - You can describe the need in a sentence and want the whole pipeline run for it
@@ -2184,7 +2186,8 @@ It chains intake -> loop (planning, implementation, validation, review) ->
 product docs -> pull request, opened automatically on validation PASS with
 the review gate satisfied (no question asked), behind exactly ONE approval
 surface at the merge (scope, diff stat, evidence links, the PR URL —
-merging stays operator-only). Autopilot defaults are recorded, never
+merging stays operator-only); before the ride starts the intake asks you to
+confirm its scope. Autopilot defaults are recorded, never
 silent: the intake metrics question is skipped, and the worktree gate
 auto-resolves (`optional`/`not_needed` -> inline, `recommended` ->
 worktree) — except `required` recommendations and ceremony L3 scopes,

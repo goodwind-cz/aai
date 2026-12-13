@@ -30,6 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: every intake ends with a scope you confirm, and delivery is held to it
+
+Every intake now ends by showing what it will do, what it won't do and what
+will behave differently, and waits for you to confirm that scope before the
+intake is final or any ride starts. The scope is copied into the spec, and
+Validation and Code Review block the pull request on anything delivered beyond
+it without being announced. A ride that needs an extra stops and asks you.
+
 ## [unreleased] — feat: project hard rules rendered into every agent shim and kept across syncs
 
 After a context compaction some harnesses re-inject only the root shim

@@ -78,6 +78,10 @@ from the frozen spec, even reasonable ones. If no spec exists, review
 against the stated intake requirement/scope and say so explicitly in the
 report. A well-written implementation of the wrong thing still fails this
 verdict.
+When the spec carries `## Confirmed Scope`, add one ac_walk row `confirmed-scope`:
+map every changed path to a Will do item or a Behaviour changes line. An
+unmapped path is an unannounced extra: the row is non-compliant citing that
+path, so the verdict fails and blocks the PR. No section: grandfathered, say so.
 
 ### Verdict 2 — code_quality: pass | fail
 Real defects only (security, correctness, data loss, performance,

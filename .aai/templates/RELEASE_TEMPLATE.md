@@ -58,3 +58,16 @@ List executable commands and PASS conditions:
 ## Sign-off
 - Required approvers (roles/names):
 - Go / No-go criteria:
+
+## Confirmed Scope
+Confirmed by: pending
+<!-- .aai/INTAKE_COMMON.md SCOPE CONFIRMATION: replace `pending` with `<who>, <YYYY-MM-DD>` only after the user explicitly confirms the three lists. -->
+
+### Will do
+- Every deliverable.
+
+### Won't do
+- Explicit exclusions.
+
+### Behaviour changes
+- New files or surfaces, changed defaults, CI or workflow changes, effects on other parts.

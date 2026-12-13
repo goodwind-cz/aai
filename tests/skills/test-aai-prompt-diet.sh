@@ -1163,7 +1163,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 85208 -> 85835: feedback-upsert-agent-drafted-description (+627 B SKILL_FEEDBACK_UPSERT Safety model --propose agent-draft rule and Run block; measured against ebf67230; credited 1:1).
   # Then 85835 -> 86848: stale-state-work-items-warning (+1013 B: SKILL_CHECK_STATE +737 INV-15 and report row, SKILL_PR +276 STALE WORK ITEMS precondition; measured against ca113e6e; credited 1:1).
   # Then 86848 -> 87253: ride-cleanup-labelled-resources (+405 B SKILL_WORKTREE Cleanup Worktree sub-step 3b, block-bounded ref read after review NB-3; measured against 93d428f4 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=87253
+  # Then 87253 -> 90747: intake-confirmed-scope (+3494 B: INTAKE_COMMON +953, SKILL_INTAKE +153, SKILL_SHIP +405, PLANNING +350, VALIDATION +386, SKILL_CODE_REVIEW +313, ROLE_COMMON +526, IMPLEMENTATION +168, REMEDIATION +240; AUTONOMOUS_LOOP +173 is outside the glob; measured against a8f4b65c with /usr/bin/wc -c; credited 1:1).
+  local want_growth=90747
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1213,6 +1214,7 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 45 ))   # aai-attribution-footer adds 45 B to SKILL_SHIP step 6 (attribution line last) under its own entry
     rh_now=$(( rh_now - 226 ))   # autonomy-setting-auto-picks-recommended adds 226 B to SKILL_SHIP default 2 under its own entry
     rh_now=$(( rh_now - 405 ))   # ride-cleanup-labelled-resources adds 405 B to SKILL_WORKTREE Cleanup sub-step 3b under its own entry
+    rh_now=$(( rh_now - 405 ))   # intake-confirmed-scope adds 405 B to SKILL_SHIP defaults 1 and 5 under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0
@@ -2903,6 +2905,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 1575 )) # intake-project-rules credits shared intake prose outside this glob
   growth=$(( growth + 40 ))   # intake-documentation-pr credits INTAKE_COMMON outside this glob
   growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
+  growth=$(( growth + 1479 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +526 outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -2985,7 +2988,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # pr-fast-lane-existing-commit separately credits 753 B of SKILL_PR existing-commit and lane-decision wiring.
   # azure-pr-description-over-limit separately credits 233 B of SKILL_PR step 5 Azure create and edit.
   # stale-state-work-items-warning separately credits 276 B of SKILL_PR STALE WORK ITEMS precondition.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 )) now growth _e entry='' n=0 ref lead
+  # intake-confirmed-scope separately credits 386 B of VALIDATION step 3b.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -3025,6 +3029,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 1575 )) # intake-project-rules credits shared intake prose outside this glob
   growth=$(( growth + 40 ))   # intake-documentation-pr credits INTAKE_COMMON outside this glob
   growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
+  growth=$(( growth + 1479 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +526 outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

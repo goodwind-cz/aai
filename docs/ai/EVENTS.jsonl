@@ -5677,3 +5677,5 @@
 {"v":1,"ts":"2026-12-11T15:54:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-shim-hard-rules","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-11T15:54:48Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-shim-hard-rules","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-13T10:08:39Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":933,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-13T11:39:10Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-confirmed-scope","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-13T13:06:09Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"intake-confirmed-scope","payload":{"role":"validation","head":"a8f4b65c38653dae7d9020e85528f245df4f34a3","seen":"run_at:null"}}
