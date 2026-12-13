@@ -418,10 +418,10 @@ skip line, never silence); any failure in this step degrades to one named
 - Research → Research doc
 - Hotfixes → Hotfix doc
 - Tech debt → Tech debt doc
-
-The intake ends by showing what it will do, what it won't do and what will behave differently, and waits until you confirm that scope. The delivery is checked against it: an unannounced extra blocks the PR, and a ride that needs more asks you.
 - RFCs → RFC doc
 - Releases → Release doc
+
+The intake ends by showing what it will do, what it won't do and what will behave differently, and waits until you confirm that scope. The delivery is checked against it: an unannounced extra blocks the PR, and a ride that needs more asks you.
 
 #### Secrets preflight (`secrets-preflight.mjs`)
 **What:** An intake-time helper (SPEC-0045) that confirms a locally referenced
