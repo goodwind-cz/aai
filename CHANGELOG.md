@@ -30,6 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: an intake PR that carries a regenerated user guide merges by itself again
+
+The intake PR body now carries the same `no-notes:` line as the intake commit.
+The CI release-notes gate reads the PR body, so an intake PR that also carried
+a regenerated `docs/USER_GUIDE.md` failed the gate, and the intake helper's
+self-merge stopped with exit 4. The user guide on main is regenerated too: it
+had fallen behind its generator, so every intake dragged a guide change along.
+
 ## [unreleased] — feat: the dashboard shows intakes that wait on you
 
 The **Waits on you** section of `/aai-live` now lists intake pull requests waiting to merge (open
