@@ -121,7 +121,7 @@ export function readDocHistory(root, dirs) {
     if (!headDate) return unavailable('no HEAD commit: document ages are unknown');
     const renames = [];
     const created = firstDates(git(root, ['log', '--reverse', '-M', '--diff-filter=AR', '--name-status', '--format=C%x09%cI', '--', ...dirs]), renames);
-    const doneAt = firstDoneDates(root, git(root, ['log', '--reverse', '-M', '-G^status:[[:space:]]*done', '--format=C%x09%cI%x09%H', '--name-only', '--', ...dirs]));
+    const doneAt = firstDoneDates(root, git(root, ['log', '--reverse', '-M', '-G^status:[[:space:]]*["\']?done', '--format=C%x09%cI%x09%H', '--name-only', '--', ...dirs]));
     // A `status: done` line set before a rename stays with the renamed file.
     for (const [from, to] of renames) if (doneAt.has(from) && !doneAt.has(to)) doneAt.set(to, doneAt.get(from));
     const mergedAt = new Map();

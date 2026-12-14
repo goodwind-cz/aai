@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T07:19:28.106Z",
+  "generatedAt": "2026-12-14T07:40:47.189Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -150,9 +150,9 @@
       "review": "docs/ai/reviews/review-open-work-age-r2-20261214T080000Z.md",
       "age": {
         "created": "2026-12-10",
-        "realized": null,
+        "realized": "2026-12-14",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 4
       }
     },
     {
@@ -9845,9 +9845,9 @@
           "review": "docs/ai/reviews/review-open-work-age-r2-20261214T080000Z.md",
           "age": {
             "created": "2026-12-10",
-            "realized": null,
+            "realized": "2026-12-14",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 4
           }
         },
         {

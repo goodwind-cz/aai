@@ -4,7 +4,7 @@ type: spec
 number: 381
 status: done
 mutation_gate: v1
-frozen_sha256: 2aadd3b131bc029148b3b0da5f3d5f53300bb9ccb3e96132fd8ae82fb53a203f
+frozen_sha256: cad2fe185f2e8f5eb1e8a5a25498595099242b49562ba066eaa1633d9a4fe1fc
 ceremony_level: 2
 links:
   requirement: open-work-age
@@ -100,7 +100,7 @@ It also reads the HEAD commit's committer date. Every date is the committer date
 - `open_for_days: created && history.headDate ? daysBetween(created, history.headDate) : null,`
 
 Amendment (2026-12-14, code review rounds 1 and 2; measurement class, ACs unchanged). The reader narrows what counts, so that no line outside the frontmatter and no other repository's pull request can set a date:
-- The done query is `git log --reverse -M -G^status:[[:space:]]*done --format=C%x09%cI%x09%H --name-only -- <dirs>`, and each candidate commit's version of the file is read through one `git cat-file --batch`; only a frontmatter `status: done` counts (a fenced example in the body does not).
+- The done query is `git log --reverse -M -G^status:[[:space:]]*["']?done --format=C%x09%cI%x09%H --name-only -- <dirs>` (a quoted `"done"` too, PR review), and each candidate commit's version of the file is read through one `git cat-file --batch`; only a frontmatter `status: done` counts (a fenced example in the body does not).
 - Every doc-age git call runs with `-c core.quotePath=false`, so a non-ASCII path matches its document.
 - `prNumbers` returns a bare number as this repository's pull request and a PR URL as `<host>/<owner>/<repo>#<n>`; a URL counts only when its host and repository equal the `origin` remote's (https, ssh with or without a port, scp-like).
 

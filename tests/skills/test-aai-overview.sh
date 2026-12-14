@@ -1309,6 +1309,8 @@ mk_age_repo() {
   write_age_doc "$d/docs/issues/CHANGE-0004-age-c.md" age-c draft '[https://github.com/other/elsewhere/pull/13]'
   printf '\n```yaml\nstatus: done\n```\n' >> "$d/docs/issues/CHANGE-0004-age-c.md"
   (cd "$d" && git remote add origin ssh://git@github.com:22/acme/project.git) || log_fail "mk_age_repo: git remote add failed"
+  # age-e: closed with a quoted frontmatter status ("done"), and no PR.
+  write_age_doc "$d/docs/issues/CHANGE-0006-age-e.md" age-e draft '[]'
   # age-d: a non-ASCII file name, which git prints quoted unless core.quotePath is off.
   write_age_doc "$d/docs/issues/CHANGE-0005-věk-d.md" age-d draft '[]'
   printf 'base\n' > "$d/README.md"
@@ -1321,6 +1323,7 @@ mk_age_repo() {
   (cd "$d" && git add -A) && commit_at "$d" 2026-01-10 "chore: close age-b"
   write_age_doc "$d/docs/issues/CHANGE-0002-age-a.md" age-a done '[12]'
   write_age_doc "$d/docs/issues/CHANGE-0004-age-c.md" age-c done '[https://github.com/other/elsewhere/pull/13]'
+  write_age_doc "$d/docs/issues/CHANGE-0006-age-e.md" age-e '"done"' '[]'
   printf '\n```yaml\nstatus: done\n```\n' >> "$d/docs/issues/CHANGE-0004-age-c.md"
   (cd "$d" && git add -A) && commit_at "$d" 2026-01-20 "chore: close age-a and age-c"
   printf 'a\n' >> "$d/README.md"; (cd "$d" && git add -A) && commit_at "$d" 2026-01-25 "feat: a (#12)"
@@ -1369,6 +1372,8 @@ test_7801_realized_earliest() {  # TEST-7801 / Spec-AC-02
     || log_fail "TEST-7801: age-a must be realized 2026-01-20 after 15 days, got '$(age_of "$d" age-a realized)|$(age_of "$d" age-a days_to_realize)'"
   [[ "$(age_of "$d" age-b realized)|$(age_of "$d" age-b days_to_realize)" == "2026-01-08|3" ]] \
     || log_fail "TEST-7801: age-b must be realized 2026-01-08 (its PR merge) after 3 days, got '$(age_of "$d" age-b realized)|$(age_of "$d" age-b days_to_realize)'"
+  [[ "$(age_of "$d" age-e realized)|$(age_of "$d" age-e days_to_realize)" == "2026-01-20|15" ]] \
+    || log_fail "TEST-7801: age-e (closed with a quoted status \"done\") must be realized 2026-01-20 after 15 days, got '$(age_of "$d" age-e realized)|$(age_of "$d" age-e days_to_realize)'"
   [[ "$(age_of "$d" age-c realized)|$(age_of "$d" age-c days_to_realize)" == "2026-01-20|15" ]] \
     || log_fail "TEST-7801: age-c must be realized 2026-01-20 (its frontmatter done; not the body example of 2026-01-05, not another repository's #13 of 2026-01-08), got '$(age_of "$d" age-c realized)|$(age_of "$d" age-c days_to_realize)'"
   grep -qF "created 2026-01-05 · realized 2026-01-08 (3 days)" "$d/docs/ai/overview.html" \
