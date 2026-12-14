@@ -30,6 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: an intake with a recorded decision is no longer listed as stranded
+
+`intake-stranded.mjs`, the full `/aai-docs-audit` report and the aai-live "waits on you" panel no
+longer list an intake that `docs/ai/decisions.jsonl` already decided: a `type: "decision"` record
+whose `source_path` and `source_branch` match the intake's path and branch (for a pull request, its
+head branch). `--json` lists those intakes under `acknowledged` with their verdict. A malformed
+decisions line is skipped. See `docs/product/intake-documentation-pr.md`.
+
 ## [v2026.12.13] — fix: the dashboard's intake submit waits as long as the intake merge may, and says why a PR did not merge
 
 **Submit to project** on the aai-live dashboard now lets a submission run for the project's

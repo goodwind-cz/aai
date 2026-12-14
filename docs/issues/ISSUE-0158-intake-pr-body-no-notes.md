@@ -2,9 +2,10 @@
 id: intake-pr-body-no-notes
 type: issue
 number: 158
-status: draft
+status: done
 links:
-  pr: []
+  pr:
+    - 715
   commits: []
 ---
 

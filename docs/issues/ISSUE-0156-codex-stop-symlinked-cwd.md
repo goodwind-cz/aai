@@ -2,9 +2,10 @@
 id: codex-stop-symlinked-cwd
 type: issue
 number: 156
-status: draft
+status: done
 links:
-  pr: []
+  pr:
+    - 710
   commits: []
 ---
 

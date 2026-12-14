@@ -171,3 +171,75 @@ test('TEST-7340 PASS the full docs-audit report shows stranded intakes without c
   assert.equal(blind.status, clean.status, blind.stdout);
   assert.equal(verdict(blind.stdout), verdict(clean.stdout));
 });
+
+// Decisions recorded in docs/ai/decisions.jsonl (stranded-intake-rescue, PR #702) acknowledge a
+// stranded intake: a type:"decision" record whose source_path and source_branch match the candidate.
+const rescue = (sourcePath, sourceBranch, verdict = 'superseded') => JSON.stringify({
+  v: 1, ts: '2026-12-13T11:14:35Z', actor: 'orchestrator', type: 'decision', ref_id: 'stranded-intake-rescue-2026-12-13',
+  verdict, source_branch: sourceBranch, source_path: sourcePath, superseded_by: 'docs/issues/CHANGE-0005-landed.md', decision: 'not brought to main',
+});
+
+test('TEST-7744 PASS a matching decision record moves a branch or PR candidate to acknowledged', t => {
+  const f = fixture(t);
+  put(f.repo, 'docs/ai/decisions.jsonl', [
+    rescue('docs/issues/CHANGE-DRAFT-stranded-change.md', 'feature/a'),
+    rescue('docs/rfc/RFC-DRAFT-open-rfc.md', 'pr-11', 'superseded (delivered)'),
+  ].join('\n') + '\n');
+  const input = path.join(f.root, 'prs.json');
+  fs.writeFileSync(input, JSON.stringify([
+    { number: 11, state: 'CLOSED', headRefName: 'pr-11', url: 'https://github.com/acme/project/pull/11', files: [{ path: 'docs/rfc/RFC-DRAFT-open-rfc.md' }] },
+  ]));
+  const r = run(f.repo, process.execPath, [detector, '--json', '--prs', '--input', input]);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const parsed = JSON.parse(r.stdout);
+  const ids = parsed.items.map(i => i.id);
+  assert.ok(!ids.includes('stranded-change'), r.stdout);
+  assert.ok(!ids.includes('open-rfc'), r.stdout);
+  assert.ok(ids.includes('stranded-issue'), r.stdout);
+  assert.deepEqual(parsed.acknowledged.map(a => `${a.id} ${a.where} ${a.verdict}`).sort(), [
+    'open-rfc #11 closed superseded (delivered)',
+    'stranded-change feature/a superseded',
+  ]);
+  const text = run(f.repo, process.execPath, [detector]);
+  assert.match(text.stdout, /^Stranded intakes \(not on main refs\/remotes\/origin\/main\): 3$/m, text.stdout);
+  put(f.repo, 'docs/ai/docs-audit.yaml', 'legacy_until_date: 2000-01-01\n');
+  const audit_ = run(f.repo, process.execPath, [audit, '--no-event']);
+  assert.match(audit_.stdout, /^### Stranded intakes \(not on main\): 3$/m, audit_.stdout);
+});
+
+test('TEST-7745 PASS a decision record for the same path on another branch does not acknowledge', t => {
+  const f = fixture(t);
+  put(f.repo, 'docs/ai/decisions.jsonl', [
+    rescue('docs/issues/CHANGE-DRAFT-stranded-change.md', 'feature/other'),
+    JSON.stringify({ ...JSON.parse(rescue('docs/issues/ISSUE-0009-stranded-issue.md', 'feature/b')), type: 'note' }),
+  ].join('\n') + '\n');
+  const r = run(f.repo, process.execPath, [detector, '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const parsed = JSON.parse(r.stdout);
+  assert.ok(parsed.items.some(i => i.id === 'stranded-change'), r.stdout);
+  assert.ok(parsed.items.some(i => i.id === 'stranded-issue'), 'a non-decision record must not acknowledge');
+  assert.deepEqual(parsed.acknowledged, []);
+});
+
+test('TEST-7746 PASS a malformed decisions line is skipped, never fatal', t => {
+  const f = fixture(t);
+  put(f.repo, 'docs/ai/decisions.jsonl', [
+    '{"v":1,"type":"decision",',
+    'not json at all',
+    'null',
+    rescue('docs/issues/CHANGE-DRAFT-stranded-change.md', 'feature/a'),
+  ].join('\n') + '\n');
+  const r = run(f.repo, process.execPath, [detector, '--json']);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const parsed = JSON.parse(r.stdout);
+  assert.ok(!parsed.items.some(i => i.id === 'stranded-change'), r.stdout);
+  assert.ok(parsed.items.some(i => i.id === 'stranded-issue'), r.stdout);
+  assert.deepEqual(parsed.acknowledged.map(a => a.id), ['stranded-change']);
+  // Codex P1 on PR #717: an unreadable ledger (here a directory) is a NOTE, never silent and never fatal.
+  fs.rmSync(path.join(f.repo, 'docs/ai/decisions.jsonl'));
+  fs.mkdirSync(path.join(f.repo, 'docs/ai/decisions.jsonl'));
+  const blind = run(f.repo, process.execPath, [detector, '--json']);
+  assert.equal(blind.status, 0, blind.stderr + blind.stdout);
+  assert.ok(JSON.parse(blind.stdout).items.some(i => i.id === 'stranded-change'), blind.stdout);
+  assert.match(blind.stderr, /^NOTE docs\/ai\/decisions\.jsonl unreadable \(EISDIR\)/m, blind.stderr);
+});

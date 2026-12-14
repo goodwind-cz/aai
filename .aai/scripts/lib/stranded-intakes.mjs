@@ -73,7 +73,32 @@ export function pendingMarkers(root, notes = []) {
   return out;
 }
 
-// -> { main, items: [{ id, path, source, where, reason? }], notes: [string] }
+// Recorded decisions not to bring an intake to main (docs/ai/decisions.jsonl, e.g. the
+// stranded-intake-rescue records): a type "decision" line with source_path and source_branch.
+// -> Map "<branch>\0<path>" -> verdict. A missing file is no decisions; an unreadable one adds a
+// note (acknowledged intakes then show as stranded); a malformed line is skipped.
+export function intakeDecisions(root, notes = []) {
+  const out = new Map();
+  let raw;
+  try { raw = fs.readFileSync(path.join(root, 'docs', 'ai', 'decisions.jsonl'), 'utf8'); }
+  catch (error) {
+    if (error.code !== 'ENOENT') notes.push(`docs/ai/decisions.jsonl unreadable (${error.code || error.message}); recorded decisions not applied`);
+    return out;
+  }
+  for (const line of raw.split('\n')) {
+    if (!line.trim()) continue;
+    let rec;
+    try { rec = JSON.parse(line); } catch { continue; }
+    if (!rec || rec.type !== 'decision' || typeof rec.source_path !== 'string' || typeof rec.source_branch !== 'string') continue;
+    if (!rec.source_path || !rec.source_branch) continue;
+    out.set(`${rec.source_branch}\0${rec.source_path}`, String(rec.verdict ?? ''));
+  }
+  return out;
+}
+
+// -> { main, items: [{ id, path, source, where, reason? }], acknowledged: [{ id, path, source, where, verdict }], notes: [string] }
+// A branch or pull-request candidate with a matching decision record (intakeDecisions; for a pull
+// request the head branch) is acknowledged, not stranded. Pending markers are never acknowledged.
 // prs: null (no pull-request source), or { list: [...], truncated } from `gh pr list --json
 // number,state,headRefName,url,files`, or { unavailable: '<reason>' }.
 export function scanStranded({ root = process.cwd(), prs = null } = {}) {
@@ -84,12 +109,12 @@ export function scanStranded({ root = process.cwd(), prs = null } = {}) {
     // No readable INTAKE_COMMON.md type table (a partial or older layer): nothing can be classified,
     // so the scan does not apply here. `inapplicable` lets docs-audit stay silent about it.
     notes.push(`intake type table unreadable (${error.code || error.message}); stranded-intake scan skipped`);
-    return { main: null, items: [], notes, inapplicable: true };
+    return { main: null, items: [], acknowledged: [], notes, inapplicable: true };
   }
   const main = mainRef(root);
   if (!main) {
     notes.push('no main ref (origin/HEAD, origin/main or main); stranded-intake scan skipped');
-    return { main: null, items: [], notes };
+    return { main: null, items: [], acknowledged: [], notes };
   }
   const onMain = new Set();
   for (const rel of (gitRead(root, ['ls-tree', '-r', '--name-only', main, '--', ...dirs]) || '').split('\n')) {
@@ -104,7 +129,7 @@ export function scanStranded({ root = process.cwd(), prs = null } = {}) {
     if (added === null) { notes.push(`${ref} has no merge base with ${main}; skipped`); continue; }
     for (const rel of added.split('\n')) {
       const shape = intakeShape(rel);
-      if (shape) entries.push({ id: shape.id, path: rel, source: 'branch', where: ref.slice('refs/remotes/origin/'.length) });
+      if (shape) entries.push({ id: shape.id, path: rel, source: 'branch', where: ref.slice('refs/remotes/origin/'.length), branch: ref.slice('refs/remotes/origin/'.length) });
     }
   }
   const reason = prs?.unavailable;
@@ -115,14 +140,19 @@ export function scanStranded({ root = process.cwd(), prs = null } = {}) {
       if (pr.state !== 'OPEN' && pr.state !== 'CLOSED') continue;
       for (const file of Array.isArray(pr.files) ? pr.files : []) {
         const shape = intakeShape(file?.path);
-        if (shape) entries.push({ id: shape.id, path: file.path, source: 'pr', where: `#${pr.number} ${String(pr.state).toLowerCase()}`, url: pr.url });
+        if (shape) entries.push({ id: shape.id, path: file.path, source: 'pr', where: `#${pr.number} ${String(pr.state).toLowerCase()}`, url: pr.url, branch: typeof pr.headRefName === 'string' ? pr.headRefName : '' });
       }
     }
   }
   entries.push(...pendingMarkers(root, notes));
-  return { main, items: stranded(entries, onMain), notes };
-}
-
-function stranded(entries, onMain) {
-  return entries.filter(entry => !onMain.has(entry.id));
+  const decisions = intakeDecisions(root, notes);
+  const items = [];
+  const acknowledged = [];
+  for (const { branch, ...entry } of entries) {
+    if (onMain.has(entry.id)) continue;
+    const key = `${branch}\0${entry.path}`;
+    if (branch && decisions.has(key)) acknowledged.push({ id: entry.id, path: entry.path, source: entry.source, where: entry.where, verdict: decisions.get(key) });
+    else items.push(entry);
+  }
+  return { main, items, acknowledged, notes };
 }

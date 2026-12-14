@@ -50,7 +50,7 @@ Exits 3 and 4 leave a pending marker, so the intake is reported until it reaches
 
 Work on the intake starts from `main` once the numbered intake is there. Do not commit the local DRAFT copy on a work branch. If a ride started before the merge, rebase it onto `main` once the merge lands and delete the copy.
 
-To see stranded intakes, run `node .aai/scripts/intake-stranded.mjs`. Add `--prs` to include pull requests, or `--json` for machine output. The full `/aai-docs-audit` report lists the branch and marker findings under "Stranded intakes (not on main)".
+To see stranded intakes, run `node .aai/scripts/intake-stranded.mjs`. Add `--prs` to include pull requests, or `--json` for machine output. The full `/aai-docs-audit` report lists the branch and marker findings under "Stranded intakes (not on main)". An intake already decided in `docs/ai/decisions.jsonl` is not stranded: a `type: "decision"` record whose `source_path` equals the intake's path and whose `source_branch` equals its branch (for a pull request, the head branch) acknowledges it. Acknowledged intakes leave the list, the report and the aai-live panel; `--json` carries them under `acknowledged` (id, path, source, where, verdict). A pending marker is never acknowledged, and a malformed decisions line is skipped.
 
 To merge an intake PR by hand from a checkout at the PR head, use `/aai-merge <PR>`. The merge preflight checks the exact PR head against the current remote `main`. It refuses added, removed, or changed submodule pins, unexpected files, and a branch whose base has gone stale.
 
