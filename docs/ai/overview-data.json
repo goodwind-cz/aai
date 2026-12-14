@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-14T05:50:58.339Z",
+  "generatedAt": "2026-12-14T06:01:26.294Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-13",
+    "head_date": "2026-12-14",
     "note": null
   },
   "index": {
@@ -25,13 +25,13 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-open-work-age.md",
       "validation": null,
       "review": null,
       "age": {
         "created": "2026-12-10",
         "realized": null,
-        "open_for_days": 3,
+        "open_for_days": 4,
         "days_to_realize": null
       }
     },
@@ -52,7 +52,7 @@
       "age": {
         "created": "2026-12-10",
         "realized": null,
-        "open_for_days": 3,
+        "open_for_days": 4,
         "days_to_realize": null
       }
     },
@@ -73,49 +73,7 @@
       "age": {
         "created": "2026-10-01",
         "realized": null,
-        "open_for_days": 73,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "codex-stop-symlinked-cwd",
-      "title": "Codex Stop hook never continues a ride when the project path has a symlink",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0156-codex-stop-symlinked-cwd.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-13",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "intake-pr-body-no-notes",
-      "title": "An intake PR that carries a regenerated USER_GUIDE fails the release-notes gate because its body has no no-notes line",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0158-intake-pr-body-no-notes.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-13",
-        "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 74,
         "days_to_realize": null
       }
     },
@@ -136,15 +94,15 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 66,
+        "open_for_days": 67,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 6,
-    "delivered": 457,
+    "drafts": 4,
+    "delivered": 459,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 291468837
@@ -170,7 +128,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 142,
+        "open_for_days": 143,
         "days_to_realize": null
       }
     },
@@ -191,7 +149,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 53,
+        "open_for_days": 54,
         "days_to_realize": null
       }
     }
@@ -282,6 +240,27 @@
       }
     },
     {
+      "ref": "codex-stop-symlinked-cwd",
+      "title": "Codex Stop hook never continues a ride when the project path has a symlink",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0156-codex-stop-symlinked-cwd.md",
+      "closed_on": "2026-12-13",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-13",
+        "realized": "2026-12-13",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
       "ref": "intake-followups",
       "title": "Intake follow-ups: the live submit outlasts the merge wait, the idle copy hides beside intakes, and stale wording and links",
       "type": "issue",
@@ -289,6 +268,27 @@
       "documentStatus": "done",
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0157-intake-followups.md",
+      "closed_on": "2026-12-13",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-13",
+        "realized": "2026-12-13",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "intake-pr-body-no-notes",
+      "title": "An intake PR that carries a regenerated USER_GUIDE fails the release-notes gate because its body has no no-notes line",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0158-intake-pr-body-no-notes.md",
       "closed_on": "2026-12-13",
       "agent_minutes": null,
       "token_total": null,
@@ -9914,6 +9914,27 @@
           }
         },
         {
+          "ref": "codex-stop-symlinked-cwd",
+          "title": "Codex Stop hook never continues a ride when the project path has a symlink",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0156-codex-stop-symlinked-cwd.md",
+          "closed_on": "2026-12-13",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-13",
+            "realized": "2026-12-13",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
           "ref": "intake-followups",
           "title": "Intake follow-ups: the live submit outlasts the merge wait, the idle copy hides beside intakes, and stale wording and links",
           "type": "issue",
@@ -9921,6 +9942,27 @@
           "documentStatus": "done",
           "statusOrigin": "index",
           "path": "docs/issues/ISSUE-0157-intake-followups.md",
+          "closed_on": "2026-12-13",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-13",
+            "realized": "2026-12-13",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "intake-pr-body-no-notes",
+          "title": "An intake PR that carries a regenerated USER_GUIDE fails the release-notes gate because its body has no no-notes line",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0158-intake-pr-body-no-notes.md",
           "closed_on": "2026-12-13",
           "agent_minutes": null,
           "token_total": null,
