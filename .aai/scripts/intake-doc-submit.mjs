@@ -134,6 +134,8 @@ function appendCreationEvent(dir, id) {
   const file = path.join(dir, EVENTS_PATH);
   const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   if (existing.split('\n').some(line => isCreationEvent(line, id))) return;
+  // A file without a final newline would fuse the new event onto its last line.
+  if (existing && !existing.endsWith('\n')) fs.appendFileSync(file, '\n');
   helper(dir, 'append-event.mjs', ['--event', 'doc_lifecycle', '--ref', id, '--from', 'none', '--to', 'draft']);
 }
 function markPending(root, id, draftPath, reason, quiet = false) {

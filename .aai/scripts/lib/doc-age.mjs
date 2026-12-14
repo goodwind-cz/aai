@@ -1,8 +1,8 @@
 // doc-age.mjs — creation and realization dates of documents, from git history
 // only (CHANGE-0291 / spec-open-work-age D1, D2).
 //
-// readDocHistory(root, dirs) runs three read-only git commands once per
-// generator run (never once per document) and returns a history object;
+// readDocHistory(root, dirs) runs a fixed handful of read-only git commands
+// once per generator run (never once per document) and returns a history object;
 // docAge(history, rel, { status, prs }) answers one document from it.
 // Every date is the committer date of a commit, as a UTC calendar date
 // (YYYY-MM-DD). `open_for_days` counts to the HEAD commit's date, never the
@@ -15,10 +15,62 @@
 
 import { execFileSync } from 'node:child_process';
 
-function git(root, args) {
-  return execFileSync('git', ['-C', root, ...args], {
-    encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+// core.quotePath=false: a non-ASCII path prints as itself, not as a quoted
+// octal escape that would never match the document's own path.
+function git(root, args, input) {
+  return execFileSync('git', ['-C', root, '-c', 'core.quotePath=false', ...args], {
+    encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], input,
   }).trim();
+}
+
+// The frontmatter `status:` value of one document text, or null.
+function frontmatterStatus(text) {
+  const fm = String(text).replace(/\r\n?/g, '\n').match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+  const m = fm && fm[1].match(/^status:[ \t]*["']?([A-Za-z_-]+)/m);
+  return m ? m[1] : null;
+}
+
+// The first commit, oldest first, whose version of each file has frontmatter
+// status done. `-G` names every commit that added or removed a `status: done`
+// line anywhere in a file (a fenced example in the body too), so each
+// candidate's blob is read through one `git cat-file --batch` and only a
+// frontmatter status counts.
+function firstDoneDates(root, output) {
+  const candidates = [];
+  let sha = null, date = null;
+  for (const line of output.split('\n')) {
+    if (!line) continue;
+    const cols = line.split('\t');
+    if (cols[0] === 'C') { date = utcDate(cols[1]); sha = cols[2] || null; continue; }
+    if (date && sha) candidates.push({ file: cols[0], sha, date });
+  }
+  const done = new Map();
+  if (!candidates.length) return done;
+  const batch = execFileSync('git', ['-C', root, 'cat-file', '--batch'], {
+    input: candidates.map(c => `${c.sha}:${c.file}`).join('\n') + '\n',
+    maxBuffer: 256 * 1024 * 1024, stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  let pos = 0;
+  for (const c of candidates) {
+    const nl = batch.indexOf(10, pos);
+    if (nl < 0) break;
+    const header = batch.toString('utf8', pos, nl).split(' ');
+    pos = nl + 1;
+    if (header[1] !== 'blob') continue;  // "<name> missing": the path did not exist at that commit
+    const size = Number(header[2]);
+    const text = batch.toString('utf8', pos, pos + size);
+    pos += size + 1;
+    if (!done.has(c.file) && frontmatterStatus(text) === 'done') done.set(c.file, c.date);
+  }
+  return done;
+}
+
+// "owner/repo" of the origin remote, lower case, or null.
+function originRepo(root) {
+  let url;
+  try { url = git(root, ['remote', 'get-url', 'origin']); } catch { return null; }
+  const m = url.replace(/\.git\/?$/, '').match(/^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?[^/:]+[:/](.+?)\/?$/i);
+  return m ? m[1].toLowerCase() : null;
 }
 
 function utcDate(iso) {
@@ -67,7 +119,7 @@ export function readDocHistory(root, dirs) {
     if (!headDate) return unavailable('no HEAD commit: document ages are unknown');
     const renames = [];
     const created = firstDates(git(root, ['log', '--reverse', '-M', '--diff-filter=AR', '--name-status', '--format=C%x09%cI', '--', ...dirs]), renames);
-    const doneAt = firstDates(git(root, ['log', '--reverse', '-G^status:[[:space:]]*done', '--format=C%x09%cI', '--name-only', '--', ...dirs]));
+    const doneAt = firstDoneDates(root, git(root, ['log', '--reverse', '-M', '-G^status:[[:space:]]*done', '--format=C%x09%cI%x09%H', '--name-only', '--', ...dirs]));
     // A `status: done` line set before a rename stays with the renamed file.
     for (const [from, to] of renames) if (doneAt.has(from) && !doneAt.has(to)) doneAt.set(to, doneAt.get(from));
     const mergedAt = new Map();
@@ -83,14 +135,16 @@ export function readDocHistory(root, dirs) {
       // git log is newest first: the last write per number is the earliest merge.
       if (date) mergedAt.set(n, date);
     }
-    return { available: true, note: null, headDate, created, doneAt, mergedAt };
+    return { available: true, note: null, headDate, created, doneAt, mergedAt, repo: originRepo(root) };
   } catch (error) {
     return unavailable(`git history unreadable (${String(error.message).split('\n')[0]}): document ages are unknown`);
   }
 }
 
-// prNumbers(text) -> integer PR numbers listed under frontmatter links.pr,
-// written inline (`pr: [12, 13]`) or as a block list, as numbers or PR URLs.
+// prNumbers(text) -> the pull requests listed under frontmatter links.pr,
+// written inline (`pr: [12, 13]`) or as a block list: a bare number as an
+// integer, a PR URL as "<owner/repo path, lower case>#<n>". docAge counts a
+// URL only when its repository is this repository's origin.
 export function prNumbers(text) {
   const norm = String(text ?? '').replace(/\r\n?/g, '\n');
   const fm = norm.match(/^---\n([\s\S]*?)\n---/);
@@ -114,14 +168,23 @@ export function prNumbers(text) {
   const out = [];
   for (const raw of values) {
     const v = raw.trim().replace(/^["']|["']$/g, '');
-    const m = v.match(/^#?(\d+)$/) || v.match(/\/pull(?:request)?s?\/(\d+)\/?$/);
-    if (m) out.push(Number(m[1]));
+    const bare = v.match(/^#?(\d+)$/);
+    if (bare) { out.push(Number(bare[1])); continue; }
+    const url = v.match(/^(?:[a-z+]+:\/\/)?[^/]+\/(.+?)\/(?:-\/)?pull(?:request)?s?\/(\d+)\/?$/i);
+    if (url) out.push(`${url[1].toLowerCase()}#${url[2]}`);
   }
   return out;
 }
 
 export function daysBetween(from, to) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+}
+
+// A bare number is this repository's; a URL counts only when it names origin.
+function prNumberHere(pr, repo) {
+  if (typeof pr === 'number') return pr;
+  const hash = String(pr).lastIndexOf('#');
+  return repo && String(pr).slice(0, hash) === repo ? Number(String(pr).slice(hash + 1)) : undefined;
 }
 
 function earliest(...dates) {
@@ -133,7 +196,7 @@ export function docAge(history, rel, { status = null, prs = [] } = {}) {
   const created = history.created.get(rel) ?? null;
   if (status === 'done') {
     const doneAt = history.doneAt.get(rel) ?? null;
-    const mergedAt = earliest(...prs.map((n) => history.mergedAt.get(n)));
+    const mergedAt = earliest(...prs.map((pr) => history.mergedAt.get(prNumberHere(pr, history.repo))));
     const realized = earliest(doneAt, mergedAt);
     return {
       created,

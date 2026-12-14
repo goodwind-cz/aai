@@ -1304,6 +1304,11 @@ mk_age_repo() {
   write_age_doc "$d/docs/issues/CHANGE-DRAFT-age-one.md" age-one draft '[]'
   write_age_doc "$d/docs/issues/CHANGE-0002-age-a.md" age-a draft '[12]'
   write_age_doc "$d/docs/issues/CHANGE-0003-age-b.md" age-b draft '[https://github.com/acme/project/pull/13]'
+  # age-c: a fenced `status: done` example in its body from the first commit, and a PR URL of another
+  # repository whose number (#13) this repository also merged; neither may count as its realization.
+  write_age_doc "$d/docs/issues/CHANGE-0004-age-c.md" age-c draft '[https://github.com/other/elsewhere/pull/13]'
+  printf '\n```yaml\nstatus: done\n```\n' >> "$d/docs/issues/CHANGE-0004-age-c.md"
+  (cd "$d" && git remote add origin https://github.com/acme/project.git) || log_fail "mk_age_repo: git remote add failed"
   printf 'base\n' > "$d/README.md"
   (cd "$d" && git add -A) && commit_at "$d" 2026-01-05 "docs: three intakes"
   (cd "$d" && git mv docs/issues/CHANGE-DRAFT-age-one.md docs/issues/CHANGE-0001-age-one.md) || log_fail "mk_age_repo: git mv failed"
@@ -1313,7 +1318,9 @@ mk_age_repo() {
   write_age_doc "$d/docs/issues/CHANGE-0003-age-b.md" age-b done '[https://github.com/acme/project/pull/13]'
   (cd "$d" && git add -A) && commit_at "$d" 2026-01-10 "chore: close age-b"
   write_age_doc "$d/docs/issues/CHANGE-0002-age-a.md" age-a done '[12]'
-  (cd "$d" && git add -A) && commit_at "$d" 2026-01-20 "chore: close age-a"
+  write_age_doc "$d/docs/issues/CHANGE-0004-age-c.md" age-c done '[https://github.com/other/elsewhere/pull/13]'
+  printf '\n```yaml\nstatus: done\n```\n' >> "$d/docs/issues/CHANGE-0004-age-c.md"
+  (cd "$d" && git add -A) && commit_at "$d" 2026-01-20 "chore: close age-a and age-c"
   printf 'a\n' >> "$d/README.md"; (cd "$d" && git add -A) && commit_at "$d" 2026-01-25 "feat: a (#12)"
   printf 'head\n' >> "$d/README.md"; (cd "$d" && git add -A) && commit_at "$d" 2026-02-01 "chore: head"
   printf '%s' "$d"
@@ -1359,6 +1366,8 @@ test_7801_realized_earliest() {  # TEST-7801 / Spec-AC-02
     || log_fail "TEST-7801: age-a must be realized 2026-01-20 after 15 days, got '$(age_of "$d" age-a realized)|$(age_of "$d" age-a days_to_realize)'"
   [[ "$(age_of "$d" age-b realized)|$(age_of "$d" age-b days_to_realize)" == "2026-01-08|3" ]] \
     || log_fail "TEST-7801: age-b must be realized 2026-01-08 (its PR merge) after 3 days, got '$(age_of "$d" age-b realized)|$(age_of "$d" age-b days_to_realize)'"
+  [[ "$(age_of "$d" age-c realized)|$(age_of "$d" age-c days_to_realize)" == "2026-01-20|15" ]] \
+    || log_fail "TEST-7801: age-c must be realized 2026-01-20 (its frontmatter done; not the body example of 2026-01-05, not another repository's #13 of 2026-01-08), got '$(age_of "$d" age-c realized)|$(age_of "$d" age-c days_to_realize)'"
   grep -qF "created 2026-01-05 · realized 2026-01-08 (3 days)" "$d/docs/ai/overview.html" \
     || log_fail "TEST-7801: the age-b card must read 'created 2026-01-05 · realized 2026-01-08 (3 days)'"
   grep -qF "| age-a | issues | 2026-01-05 | 2026-01-20 | 15 | docs/issues/CHANGE-0002-age-a.md |" "$d/docs/INDEX.audit.md" \

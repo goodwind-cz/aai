@@ -24,8 +24,11 @@ function eventsChangeOk(cwd, base, head, id) {
   const before = blob(cwd, base, EVENTS_PATH), after = blob(cwd, head, EVENTS_PATH);
   const prefix = before === '' || before.endsWith('\n') ? before : before + '\n';
   if (!after.startsWith(prefix)) return false;
-  const added = after.slice(prefix.length).split('\n').filter(Boolean);
-  return added.length === 1 && after.endsWith('\n') && isCreationEvent(added[0], id);
+  // Exactly one non-empty LF-terminated line: no blank line, no CR, nothing after it.
+  const added = after.slice(prefix.length).match(/^([^\r\n]+)\n$/);
+  if (!added || !isCreationEvent(added[1], id)) return false;
+  const ts = JSON.parse(added[1]).ts;
+  return typeof ts === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(ts);
 }
 // Read the installed canonical type table rather than inventing another mapping.
 let types;

@@ -1029,14 +1029,29 @@ test('TEST-7805 PASS --local appends exactly one creation event to the author ch
   assert.equal(lines.filter(l => creation(l)).length, 1, lines.join('\n'));
   assert.equal(lines.length, 1, lines.join('\n'));
 });
+test('TEST-7805 PASS --local on an EVENTS file without a final newline keeps its last line whole', t => {
+  const f = fixture(t), env = host(f);
+  const last = JSON.stringify({ v: 1, ts: '2026-12-01T00:00:00Z', actor: 'fixture', event: 'note', ref: 'x', payload: {} });
+  put(f.repo, EVENTS, last);
+  const r = run(f.repo, process.execPath, [submit, '--local', '--path', draft], env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const lines = jsonLines(fs.readFileSync(path.join(f.repo, EVENTS), 'utf8'));
+  assert.equal(lines.length, 2, lines.join('\n'));
+  assert.equal(lines[0], last);
+  assert.ok(creation(lines[1]), lines[1]);
+});
 test('TEST-7805 PASS the guard accepts only the one creation line as an EVENTS change', t => {
-  const event = (ref, from = 'none', to = 'draft', name = 'doc_lifecycle') =>
-    JSON.stringify({ v: 1, ts: '2026-12-14T00:00:00Z', actor: 'fixture', event: name, ref, payload: { from, to } }) + '\n';
+  const event = (ref, from = 'none', to = 'draft', name = 'doc_lifecycle', ts = '2026-12-14T00:00:00Z') =>
+    JSON.stringify({ v: 1, ts, actor: 'fixture', event: name, ref, payload: { from, to } }) + '\n';
   const cases = [
     ['one creation line', event('example'), true],
     ['two lines', event('example') + event('example'), false],
     ['another event', event('example', 'draft', 'done'), false],
     ['another ref', event('other'), false],
+    ['a blank line before the creation line', '\n' + event('example'), false],
+    ['a CRLF-terminated creation line', event('example').replace('\n', '\r\n'), false],
+    ['a creation line with no final newline', event('example').trimEnd(), false],
+    ['a creation line with a forged ts', event('example', 'none', 'draft', 'doc_lifecycle', 'yesterday'), false],
   ];
   for (const [name, body, ok] of cases) {
     const f = fixture(t);
