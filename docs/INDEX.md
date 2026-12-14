@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (66)
+## Product (67)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -58,6 +58,7 @@ _None._
 | live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 7 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
+| open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
 | orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
 | platform-portable-pr | platform-portable-pr | 3 | docs/product/platform-portable-pr.md |
@@ -88,7 +89,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (837)
+## Done (839)
 
 | ID | Type | Path |
 |---|---|---|
@@ -379,6 +380,7 @@ _None._
 | CHANGE-0288 | issues | docs/issues/CHANGE-0288-live-submit-intake.md |
 | CHANGE-0289 | issues | docs/issues/CHANGE-0289-release-promote-target.md |
 | CHANGE-0290 | issues | docs/issues/CHANGE-0290-aai-attribution-footer.md |
+| CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0293 | issues | docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md |
 | CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
 | CHANGE-0295 | issues | docs/issues/CHANGE-0295-shim-hard-rules.md |
@@ -926,15 +928,15 @@ _None._
 | SPEC-0378 | specs | docs/specs/SPEC-0378-spec-intake-confirmed-scope.md |
 | SPEC-0379 | specs | docs/specs/SPEC-0379-spec-intake-merge-fallback.md |
 | SPEC-0380 | specs | docs/specs/SPEC-0380-spec-live-intake-panel.md |
+| SPEC-0381 | specs | docs/specs/SPEC-0381-spec-open-work-age.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (4)
+## Drafts (3)
 
 | ID | Type | Path |
 |---|---|---|
-| CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
@@ -963,7 +965,7 @@ _None._
 
 _None._
 
-## Broken references (716)
+## Broken references (721)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1521,12 +1523,17 @@ _None._
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0039-fx.md | NOT FOUND |
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0167-x.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/ai/reviews/review-CHG-T598.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0001-age-one.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0002-age-a.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0003-age-b.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0004-age-new.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0010-draft.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0011-staged-draft.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0169-done.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9001-tracked.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9003-nested.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9005-evidence.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-DRAFT-age-one.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/fixture.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/team/CHANGE-9003-nested.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/releases/REL-0001-release.md | NOT FOUND |

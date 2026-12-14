@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { claimExclusive, atomicWrite } from './lib/runtime-file.mjs';
 import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId } from './lib/platform-adapter.mjs';
 import { extractHost, githubApiHost } from './pr-platform.mjs';
-import { git, documentIdentity, intakePath, COMPANIONS, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
+import { git, documentIdentity, intakePath, COMPANIONS, EVENTS_PATH, isCreationEvent, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
 import { resolveAttribution } from './lib/attribution.mjs';
 import { loadProjectConfig, intakeSettings } from './lib/project-config.mjs';
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -127,6 +127,16 @@ function pushPrepared(cwd, base, branch, head, receipts, publication, source = c
 function pendingFile(root, id) {
   const common = path.resolve(root, git(root, ['rev-parse', '--git-common-dir']).trim());
   return path.join(common, 'aai', 'intake-pending', `${id}.json`);
+}
+// spec-open-work-age D5: one doc_lifecycle none -> draft event per intake, written through append-event.mjs
+// into <dir>'s EVENTS file; skipped when that file already holds it, so a retried run never adds a second.
+function appendCreationEvent(dir, id) {
+  const file = path.join(dir, EVENTS_PATH);
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  if (existing.split('\n').some(line => isCreationEvent(line, id))) return;
+  // A file without a final newline would fuse the new event onto its last line.
+  if (existing && !existing.endsWith('\n')) fs.appendFileSync(file, '\n');
+  helper(dir, 'append-event.mjs', ['--event', 'doc_lifecycle', '--ref', id, '--from', 'none', '--to', 'draft']);
 }
 function markPending(root, id, draftPath, reason, quiet = false) {
   try {
@@ -276,6 +286,7 @@ function main() {
   }
   // spec-intake-lands-on-main D5: the one opt-out stays offline and leaves the intake visibly pending.
   if (local) {
+    appendCreationEvent(cwd, identity.id);
     console.log(`INTAKE LOCAL ${rel}`);
     markPending(cwd, identity.id, rel, localFlag ? 'local only (--local)' : 'local only (intake.merge: local)');
     return;
@@ -368,6 +379,7 @@ function main() {
       });
       if (!numbered)throw new Error('allocator did not produce the numbered intake');
       documentIdentity(fs.readFileSync(path.join(wt, numbered), 'utf8'), numbered);
+      appendCreationEvent(wt, identity.id);
       // Every helper is the installed module, even when .aai is ignored in main.
       const tracked = p=> {
         try {
@@ -383,13 +395,16 @@ function main() {
       }
       // Drop only known untracked projections in this owned disposable checkout.
       for (const page of [...COMPANIONS, 'docs/INDEX.audit.md']) {
-        if (!tracked(page) && fs.existsSync(path.join(wt, page))) fs.unlinkSync(path.join(wt, page));
+        if (page !== EVENTS_PATH && !tracked(page) && fs.existsSync(path.join(wt, page))) fs.unlinkSync(path.join(wt, page));
       }
       const status = git(wt, ['status', '--porcelain=v1', '-z', '--untracked-files=all']);
       const unexpected = status.split('\0').filter(Boolean).map(entry => entry.slice(3))
       .filter(file => file !== numbered && file !== rel && !COMPANIONS.includes(file));
       if (unexpected.length) throw new Error(`isolated checkout has unexpected changes: ${unexpected.join(', ')}`);
-      git(wt, ['add', '--', numbered, ...COMPANIONS.filter(tracked)]);
+      // The EVENTS ledger is staged when tracked, or new on this base and not ignored by the project.
+      const ignored = p => spawnSync('git', ['check-ignore', '-q', '--', p], { cwd: wt }).status === 0;
+      const stage = COMPANIONS.filter(p => tracked(p) || (p === EVENTS_PATH && fs.existsSync(path.join(wt, p)) && !ignored(p)));
+      git(wt, ['add', '--', numbered, ...stage]);
       stagedScope(wt, base, numbered);
       git(wt, ['commit', '-m', `docs: submit intake ${identity.id}`, '-m', 'no-notes: intake document submission; no shipped behaviour change', ...attr.commitArgs]);
       head = git(wt, ['rev-parse', 'HEAD']).trim();

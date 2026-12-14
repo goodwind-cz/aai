@@ -820,6 +820,52 @@ function reliabilityOf(runs, ref, warnings) {
   };
 }
 
+// spec-open-work-age D6: lead time from recorded timestamps only. created_utc
+// is the ref's earliest doc_lifecycle none -> draft event (EVENTS is only read,
+// as for the verdict corroboration above); planning_started_utc the earliest
+// started_utc of a flushed Planning run. The flush runs before the PR
+// (orchestration rule 14) and no ledger records the PR open or merge, so those
+// boundaries are null and their phases `unknown` — never guessed.
+function creationInstant(ref, eventsPath) {
+  if (!eventsPath || !fs.existsSync(eventsPath)) return null;
+  let text;
+  try { text = fs.readFileSync(eventsPath, 'utf8'); } catch { return null; }
+  let best = null;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (e?.event !== 'doc_lifecycle' || e.ref !== ref || e.payload?.from !== 'none' || e.payload?.to !== 'draft') continue;
+    if (typeof e.ts !== 'string' || !ISO_RE.test(e.ts)) continue;
+    if (best === null || Date.parse(e.ts) < Date.parse(best)) best = e.ts;
+  }
+  return best;
+}
+function span(from, to) {
+  if (from === null || to === null) return 'unknown';
+  const seconds = Math.round((Date.parse(to) - Date.parse(from)) / 1000);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : 'unknown';
+}
+function leadTime(entry, eventsPath) {
+  const createdUtc = creationInstant(entry.ref, eventsPath);
+  const starts = entry.runs
+    .filter(r => typeof r.role === 'string' && r.role.toLowerCase() === 'planning' && typeof r.started_utc === 'string' && ISO_RE.test(r.started_utc))
+    .map(r => r.started_utc)
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
+  const planningUtc = starts.length ? starts[0] : null;
+  const prOpenedUtc = null;
+  const mergedUtc = null;
+  return {
+    created_utc: createdUtc,
+    planning_started_utc: planningUtc,
+    pr_opened_utc: prOpenedUtc,
+    merged_utc: mergedUtc,
+    waiting: span(createdUtc, planningUtc),
+    work: span(planningUtc, prOpenedUtc),
+    merge_wait: span(prOpenedUtc, mergedUtc),
+  };
+}
+
 function buildEntry(entry, ctx) {
   const {
     pricing, nowMs, dateUtc, reviewsFromTicks, title, strategy, waiver = null, verdictBasis = null,
@@ -959,6 +1005,7 @@ function buildEntry(entry, ctx) {
     },
     strategy,
     reliability,
+    lead_time: leadTime(entry, eventsPath),
     // D6: which of the three default-gate sources admitted this ref — null
     // for a ref that flushed by a route other than the default gate (e.g.
     // --sweep) or that was never gated (a resumed/interrupted flush).

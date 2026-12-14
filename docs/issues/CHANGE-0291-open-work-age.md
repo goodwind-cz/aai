@@ -2,7 +2,9 @@
 id: open-work-age
 type: change
 number: 291
-status: draft
+status: done
+user_visible: true
+capability: open-work-age
 links:
   spec: null
   pr: []
@@ -57,6 +59,26 @@ links:
 - git history can be shallow in CI clones; the generators must degrade to `unknown`, not fail.
 - Rename or move of a draft loses its history unless git follows the rename; document that limit.
 - The generated pages grow; check the page-size pins.
+
+## Confirmed Scope
+Confirmed by: owner, 2026-12-14
+
+### Will do
+1. In the overview (`generate-overview.mjs`, committed `docs/ai/overview.html` and `docs/ai/overview-data.json`) and in the git-ignored audit companion `docs/INDEX.audit.md` (written by `generate-docs-index.mjs`), each open draft or document shows `created` (date) and `open for` (whole days); each realized item shows `created`, `realized` and the days between. Dates derive from git history only (first add commit; realization = the commit or merge that set status `done` or merged the realizing PR, whichever comes first), deterministic, degrading to `unknown` for untracked files or shallow clones (never today's date, never a failure). The same commit gives identical output (AC-005): `open for` counts whole days from `created` to the HEAD commit's committer date (UTC). The committed `docs/INDEX.md` stays unchanged (owner decision, 2026-12-14).
+2. Every new intake (the local `/aai-intake` path and `intake-doc-submit.mjs`) appends exactly one `doc_lifecycle` `none→draft` event to `docs/ai/EVENTS.jsonl` for the new ref.
+3. On metrics flush, a closed item's METRICS record carries `lead_time` with `waiting` (created → planning started), `work` (planning started → PR opened) and `merge_wait` (PR opened → merged), each from recorded timestamps or `unknown`.
+
+### Won't do
+- Hand-written dates in frontmatter.
+- Changes to numbering or the intake submission flow.
+- CHANGE-0292 flow metrics.
+- Age on the aai-live dashboard.
+- Age columns in the committed `docs/INDEX.md`, relaxing SPEC-0010 Spec-AC-01 or the pr-sweep index exemption.
+
+### Behaviour changes
+- New age fields in the overview and a new age section in the git-ignored `docs/INDEX.audit.md`.
+- Intake writes one more event (`doc_lifecycle` `none→draft`).
+- METRICS records gain `lead_time`.
 
 ## Notes
 - Source: owner intake request, 2026-12-10, via /aai-intake. Extended the same day on the owner's approval with the creation event and the lead-time split. Flow metrics (HITL wait, stalled rides, CI time) are a separate intake.

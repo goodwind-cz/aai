@@ -33,6 +33,7 @@ import {
 } from './lib/docs-model.mjs';
 import { runAudit, suggestedStep, loadConfig, firstCommitDate } from './lib/docs-audit-core.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { readDocHistory, docAge, prNumbers } from './lib/doc-age.mjs';
 
 import { INDEX_MARKER, INDEX_GROUP_STATUSES } from './lib/index-placement.mjs';
 
@@ -307,6 +308,27 @@ function ensureIndexPath() {
   fs.writeFileSync(OUT_PATH, `${MARKER}\n`);
 }
 
+// spec-open-work-age D4: the `## Work age` section of docs/INDEX.audit.md.
+function renderAgeSection(target, { history, open, realized }) {
+  const v = (x) => (x == null ? 'unknown' : String(x));
+  target.push('## Work age');
+  target.push('');
+  target.push(history.available
+    ? `Reference: HEAD commit date ${history.headDate} (UTC). Dates come from git history: created = first commit adding the file; realized = the earlier of the commit setting status done and the merge of a PR in links.pr.`
+    : `Reference: unavailable — ${history.note}.`);
+  target.push('');
+  target.push(`### Open (${open.length})`);
+  target.push('');
+  target.push('| ID | Type | Status | Created | Open for (days) | Path |', '|---|---|---|---|---|---|');
+  for (const { d, age } of open) target.push(`| ${d.id} | ${d.type} | ${d.status} | ${v(age.created)} | ${v(age.open_for_days)} | ${d.path} |`);
+  target.push('');
+  target.push(`### Realized (${realized.length})`);
+  target.push('');
+  target.push('| ID | Type | Created | Realized | Days | Path |', '|---|---|---|---|---|---|');
+  for (const { d, age } of realized) target.push(`| ${d.id} | ${d.type} | ${v(age.created)} | ${v(age.realized)} | ${v(age.days_to_realize)} | ${d.path} |`);
+  target.push('');
+}
+
 function main() {
   // Whole-doc schema violations that dropped a doc from the index (not the legacy
   // window); printed last by reportDropped() so they are never buried.
@@ -418,7 +440,7 @@ function main() {
         ? (numToken ? numToken[1] : `${prefix}-${String(num).padStart(4, '0')}`)
         : (fm.id ?? base);
       const unnumbered = /-DRAFT-/.test(base) && num == null;
-      docs.push({ path: rel, id: displayId, type, status, fm, ac: acTable, legacy: false, unnumbered });
+      docs.push({ path: rel, id: displayId, type, status, fm, ac: acTable, legacy: false, unnumbered, prs: prNumbers(content) });
     }
   }
 
@@ -738,6 +760,18 @@ function main() {
   // so it lives in the companion, not the committed index.
   renderSection(auditLines, 'Legacy auto-skipped (migration window)', legacySkipped,
     items => items.map(f => `- ${f} [legacy — auto-skipped]`));
+  // spec-open-work-age D4: document age from git history. Git-history
+  // dependent, so it lives in this git-ignored companion only — the
+  // committed docs/INDEX.md stays a pure function of the tracked docs
+  // (SPEC-0010 Spec-AC-01; owner decision 2026-12-14).
+  const history = readDocHistory(ROOT, SCAN_DIRS);
+  if (history.note) console.error(`NOTE: ${history.note}`);
+  const ageRows = {
+    history,
+    open: [...draftMembers, ...activeMembers].map(d => ({ d, age: docAge(history, d.path, { status: d.status, prs: d.prs ?? [] }) })),
+    realized: doneMembers.map(d => ({ d, age: docAge(history, d.path, { status: 'done', prs: d.prs ?? [] }) })),
+  };
+  renderAgeSection(auditLines, ageRows);
   if (skipped.length > 0) {
     section('Skipped (schema violations)', skipped, items => items.map(f => `- ${f}`));
   }

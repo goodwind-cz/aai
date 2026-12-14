@@ -998,3 +998,72 @@ test('TEST-7742 PASS a recovered PR that did not merge shows the pending reason,
   // The recovery path of the live submit uses it.
   assert.match(fs.readFileSync(path.join(ROOT, '.aai/scripts/lib/live-project-submit.mjs'), 'utf8'), /confirmation\.state === 'submitted' \? withPendingReason\(root, ref, confirmation\)/);
 });
+
+// spec-open-work-age (CHANGE-0291) D5: every intake appends exactly one doc_lifecycle none -> draft event
+// for its id — in the intake commit on a default submission, in the author checkout with --local — and the
+// guard accepts an EVENTS change only as that one line. Every case stubs gh; none reaches GitHub.
+const EVENTS = 'docs/ai/EVENTS.jsonl';
+const creation = (line, id = 'example') => {
+  const e = JSON.parse(line);
+  return e.event === 'doc_lifecycle' && e.ref === id && e.payload?.from === 'none' && e.payload?.to === 'draft';
+};
+const jsonLines = text => text.split('\n').filter(Boolean);
+test('TEST-7805 PASS a default submission carries exactly one creation event in the intake commit', t => {
+  const f = fixture(t), env = host(f);
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  git(f.repo, 'fetch', f.bare, '+refs/heads/codex/intake/example:refs/remotes/origin/codex/intake/example');
+  const lines = jsonLines(git(f.repo, 'show', 'refs/remotes/origin/codex/intake/example:' + EVENTS));
+  assert.equal(lines.length, 1, lines.join('\n'));
+  assert.ok(creation(lines[0]), lines[0]);
+  assert.ok(git(f.repo, 'diff', '--name-only', f.base, 'refs/remotes/origin/codex/intake/example').split('\n').includes(EVENTS));
+  assert.ok(!fs.existsSync(path.join(f.repo, EVENTS)), 'the author checkout gets no event on a default submission');
+});
+test('TEST-7805 PASS --local appends exactly one creation event to the author checkout, never a second', t => {
+  const f = fixture(t), env = host(f);
+  for (let i = 0; i < 2; i += 1) {
+    const r = run(f.repo, process.execPath, [submit, '--local', '--path', draft], env);
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+  }
+  const lines = jsonLines(fs.readFileSync(path.join(f.repo, EVENTS), 'utf8'));
+  assert.equal(lines.filter(l => creation(l)).length, 1, lines.join('\n'));
+  assert.equal(lines.length, 1, lines.join('\n'));
+});
+test('TEST-7805 PASS --local on an EVENTS file without a final newline keeps its last line whole', t => {
+  const f = fixture(t), env = host(f);
+  const last = JSON.stringify({ v: 1, ts: '2026-12-01T00:00:00Z', actor: 'fixture', event: 'note', ref: 'x', payload: {} });
+  put(f.repo, EVENTS, last);
+  const r = run(f.repo, process.execPath, [submit, '--local', '--path', draft], env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const lines = jsonLines(fs.readFileSync(path.join(f.repo, EVENTS), 'utf8'));
+  assert.equal(lines.length, 2, lines.join('\n'));
+  assert.equal(lines[0], last);
+  assert.ok(creation(lines[1]), lines[1]);
+});
+test('TEST-7805 PASS the guard accepts only the one creation line as an EVENTS change', t => {
+  const event = (ref, from = 'none', to = 'draft', name = 'doc_lifecycle', ts = '2026-12-14T00:00:00Z') =>
+    JSON.stringify({ v: 1, ts, actor: 'fixture', event: name, ref, payload: { from, to } }) + '\n';
+  const cases = [
+    ['one creation line', event('example'), true],
+    ['two lines', event('example') + event('example'), false],
+    ['another event', event('example', 'draft', 'done'), false],
+    ['another ref', event('other'), false],
+    ['a blank line before the creation line', '\n' + event('example'), false],
+    ['a CRLF-terminated creation line', event('example').replace('\n', '\r\n'), false],
+    ['a creation line with no final newline', event('example').trimEnd(), false],
+    ['a creation line with a forged ts', event('example', 'none', 'draft', 'doc_lifecycle', 'yesterday'), false],
+  ];
+  for (const [name, body, ok] of cases) {
+    const f = fixture(t);
+    numbered(f);
+    put(f.repo, EVENTS, body);
+    git(f.repo, 'add', EVENTS);
+    git(f.repo, 'commit', '-qm', 'events ' + name);
+    const result = check(f, git(f.repo, 'rev-parse', 'HEAD'));
+    if (ok) assert.equal(result.status, 0, name + ': ' + result.stderr);
+    else {
+      assert.notEqual(result.status, 0, name);
+      assert.match(result.stderr, /out-of-scope EVENTS change/, name);
+    }
+  }
+});

@@ -564,7 +564,7 @@ test_006_flush_golden() {
   [[ "$(ledger_lines "$d")" == 1 ]] || log_fail "exactly one ledger line must be appended"
   grep -v -e '^#' -e '^$' "$d/docs/ai/METRICS.jsonl" > "$d/got.jsonl"
   cat > "$d/want.jsonl" <<'GOLDEN'
-{"date_utc":"2026-07-15","ref_id":"CHANGE-0001","title":"Golden fixture item","human_time_minutes":{"intake":null,"reviews":2},"agent_runs":[{"role":"Planning","model_id":"claude-opus-4-8[1m]","started_utc":"2026-07-15T10:00:00Z","ended_utc":"2026-07-15T10:02:00Z","duration_seconds":120,"tokens_in":1000000,"tokens_out":100000,"cost_usd":7.5,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Implementation","model_id":"sonnet-latest","started_utc":"2026-07-15T10:02:00Z","ended_utc":"2026-07-15T10:12:00Z","duration_seconds":600,"tokens_in":2000000,"tokens_out":200000,"cost_usd":9,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Validation","model_id":"claude-sonnet-5-20260101","started_utc":"2026-07-15T10:12:00Z","ended_utc":"2026-07-15T10:13:40Z","duration_seconds":100,"tokens_in":1000000,"tokens_out":1000000,"cost_usd":18,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"},{"role":"Code Review","model_id":"mystery-9000","started_utc":"2026-07-15T10:13:40Z","ended_utc":"2026-07-15T10:14:40Z","duration_seconds":60,"tokens_in":10,"tokens_out":10,"cost_usd":null,"cost_basis":"none","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"}],"totals":{"human_time_minutes":2,"agent_duration_seconds":880,"total_cost_usd":null,"cost_basis":"mixed"},"strategy":"tdd","reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"verdict_basis":"global-block","verdict":"PASS"}
+{"date_utc":"2026-07-15","ref_id":"CHANGE-0001","title":"Golden fixture item","human_time_minutes":{"intake":null,"reviews":2},"agent_runs":[{"role":"Planning","model_id":"claude-opus-4-8[1m]","started_utc":"2026-07-15T10:00:00Z","ended_utc":"2026-07-15T10:02:00Z","duration_seconds":120,"tokens_in":1000000,"tokens_out":100000,"cost_usd":7.5,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Implementation","model_id":"sonnet-latest","started_utc":"2026-07-15T10:02:00Z","ended_utc":"2026-07-15T10:12:00Z","duration_seconds":600,"tokens_in":2000000,"tokens_out":200000,"cost_usd":9,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Validation","model_id":"claude-sonnet-5-20260101","started_utc":"2026-07-15T10:12:00Z","ended_utc":"2026-07-15T10:13:40Z","duration_seconds":100,"tokens_in":1000000,"tokens_out":1000000,"cost_usd":18,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"},{"role":"Code Review","model_id":"mystery-9000","started_utc":"2026-07-15T10:13:40Z","ended_utc":"2026-07-15T10:14:40Z","duration_seconds":60,"tokens_in":10,"tokens_out":10,"cost_usd":null,"cost_basis":"none","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"}],"totals":{"human_time_minutes":2,"agent_duration_seconds":880,"total_cost_usd":null,"cost_basis":"mixed"},"strategy":"tdd","reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"lead_time":{"created_utc":null,"planning_started_utc":"2026-07-15T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"},"verdict_basis":"global-block","verdict":"PASS"}
 GOLDEN
   diff -u "$d/want.jsonl" "$d/got.jsonl" > "$d/golden.diff" 2>&1 \
     || log_fail "ledger line must byte-equal the golden (strip-[1m] 7.5, alias 9, longest-prefix 18, unknown null): $(cat "$d/golden.diff")"
@@ -1213,7 +1213,7 @@ test_017_reliability_derivation() {
   run_flush "$d"
   [[ "$EC" == 0 ]] || log_fail "(a) flush must exit 0 (got $EC): $(cat "$OUT")"
   grep -v -e '^#' -e '^$' "$d/docs/ai/METRICS.jsonl" > "$d/got.jsonl"
-  grep -qF '"strategy":"tdd","reliability":{"validation_fails":1,"review_fails":1,"remediation_runs":2,"first_pass_clean":false,"basis":"note","verdict_after_last_implementer":true},"verdict_basis":"global-block","verdict":"PASS"' "$d/got.jsonl" \
+  grep -qF '"strategy":"tdd","reliability":{"validation_fails":1,"review_fails":1,"remediation_runs":2,"first_pass_clean":false,"basis":"note","verdict_after_last_implementer":true},"lead_time":{"created_utc":null,"planning_started_utc":"2026-07-15T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"},"verdict_basis":"global-block","verdict":"PASS"' "$d/got.jsonl" \
     || log_fail "(a) entry must carry strategy tdd + reliability {1,1,2,false} in order after totals (marker-noted fails only, suffixed remediation counted, PASS/null notes not): $(cat "$d/got.jsonl")"
 
   # (b) clean history + undecided strategy -> strategy null, counts 0, clean.
@@ -1228,7 +1228,7 @@ test_017_reliability_derivation() {
   run_flush "$d"
   [[ "$EC" == 0 ]] || log_fail "(b) flush must exit 0 (got $EC): $(cat "$OUT")"
   grep -v -e '^#' -e '^$' "$d/docs/ai/METRICS.jsonl" > "$d/got.jsonl"
-  grep -qF '"strategy":null,"reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"verdict_basis":"global-block","verdict":"PASS"' "$d/got.jsonl" \
+  grep -qF '"strategy":null,"reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"lead_time":{"created_utc":null,"planning_started_utc":"2026-07-15T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"},"verdict_basis":"global-block","verdict":"PASS"' "$d/got.jsonl" \
     || log_fail "(b) undecided strategy must record null; clean run must be first_pass_clean true: $(cat "$d/got.jsonl")"
   log_pass "Reliability derivation matrix per R1-R6: marker-gated fail counts, structural remediation count, honest strategy null (TEST-017)"
 }
@@ -1365,7 +1365,7 @@ test_023_ledger_shape_unchanged() {  # TEST-005 (Spec-AC-04, regression control)
   node -e '
     const fs = require("fs");
     const got = JSON.parse(fs.readFileSync(process.argv[1], "utf8").trim());
-    const wantKeys = ["date_utc","ref_id","title","human_time_minutes","agent_runs","totals","strategy","reliability","verdict_basis","verdict"];
+    const wantKeys = ["date_utc","ref_id","title","human_time_minutes","agent_runs","totals","strategy","reliability","lead_time","verdict_basis","verdict"];
     const gotKeys = Object.keys(got);
     if (JSON.stringify(gotKeys) !== JSON.stringify(wantKeys)) {
       console.error("ledger entry key set/order changed: got " + JSON.stringify(gotKeys) + " want " + JSON.stringify(wantKeys));
@@ -1471,7 +1471,7 @@ test_102_sweep_flushes_closed_ref() {
   node -e '
     const fs = require("fs");
     const o = JSON.parse(fs.readFileSync(process.argv[1], "utf8").trim());
-    const wantKeys = ["date_utc","ref_id","title","human_time_minutes","agent_runs","totals","strategy","reliability","verdict_basis","verdict"];
+    const wantKeys = ["date_utc","ref_id","title","human_time_minutes","agent_runs","totals","strategy","reliability","lead_time","verdict_basis","verdict"];
     if (JSON.stringify(Object.keys(o)) !== JSON.stringify(wantKeys)) { console.error("key set/order changed: " + JSON.stringify(Object.keys(o))); process.exit(1); }
     if (o.ref_id !== "ITEM-B") { console.error("ref_id must be ITEM-B, got " + o.ref_id); process.exit(1); }
     if (o.verdict !== "PASS") { console.error("verdict must be PASS, got " + o.verdict); process.exit(1); }
@@ -1550,7 +1550,7 @@ test_104_default_unchanged() {
   [[ "$(ledger_lines "$d")" == 1 ]] || log_fail "only CHANGE-0001 may flush without --sweep"
   grep -v -e '^#' -e '^$' "$d/docs/ai/METRICS.jsonl" > "$d/got.jsonl"
   cat > "$d/want.jsonl" <<'GOLDEN'
-{"date_utc":"2026-07-15","ref_id":"CHANGE-0001","title":"Golden fixture item","human_time_minutes":{"intake":null,"reviews":2},"agent_runs":[{"role":"Planning","model_id":"claude-opus-4-8[1m]","started_utc":"2026-07-15T10:00:00Z","ended_utc":"2026-07-15T10:02:00Z","duration_seconds":120,"tokens_in":1000000,"tokens_out":100000,"cost_usd":7.5,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Implementation","model_id":"sonnet-latest","started_utc":"2026-07-15T10:02:00Z","ended_utc":"2026-07-15T10:12:00Z","duration_seconds":600,"tokens_in":2000000,"tokens_out":200000,"cost_usd":9,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Validation","model_id":"claude-sonnet-5-20260101","started_utc":"2026-07-15T10:12:00Z","ended_utc":"2026-07-15T10:13:40Z","duration_seconds":100,"tokens_in":1000000,"tokens_out":1000000,"cost_usd":18,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"},{"role":"Code Review","model_id":"mystery-9000","started_utc":"2026-07-15T10:13:40Z","ended_utc":"2026-07-15T10:14:40Z","duration_seconds":60,"tokens_in":10,"tokens_out":10,"cost_usd":null,"cost_basis":"none","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"}],"totals":{"human_time_minutes":2,"agent_duration_seconds":880,"total_cost_usd":null,"cost_basis":"mixed"},"strategy":"tdd","reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"verdict_basis":"global-block","verdict":"PASS"}
+{"date_utc":"2026-07-15","ref_id":"CHANGE-0001","title":"Golden fixture item","human_time_minutes":{"intake":null,"reviews":2},"agent_runs":[{"role":"Planning","model_id":"claude-opus-4-8[1m]","started_utc":"2026-07-15T10:00:00Z","ended_utc":"2026-07-15T10:02:00Z","duration_seconds":120,"tokens_in":1000000,"tokens_out":100000,"cost_usd":7.5,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Implementation","model_id":"sonnet-latest","started_utc":"2026-07-15T10:02:00Z","ended_utc":"2026-07-15T10:12:00Z","duration_seconds":600,"tokens_in":2000000,"tokens_out":200000,"cost_usd":9,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Validation","model_id":"claude-sonnet-5-20260101","started_utc":"2026-07-15T10:12:00Z","ended_utc":"2026-07-15T10:13:40Z","duration_seconds":100,"tokens_in":1000000,"tokens_out":1000000,"cost_usd":18,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"},{"role":"Code Review","model_id":"mystery-9000","started_utc":"2026-07-15T10:13:40Z","ended_utc":"2026-07-15T10:14:40Z","duration_seconds":60,"tokens_in":10,"tokens_out":10,"cost_usd":null,"cost_basis":"none","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"}],"totals":{"human_time_minutes":2,"agent_duration_seconds":880,"total_cost_usd":null,"cost_basis":"mixed"},"strategy":"tdd","reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"lead_time":{"created_utc":null,"planning_started_utc":"2026-07-15T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"},"verdict_basis":"global-block","verdict":"PASS"}
 GOLDEN
   diff -u "$d/want.jsonl" "$d/got.jsonl" > "$d/golden.diff" 2>&1 \
     || log_fail "no-flag ledger line must byte-equal the TEST-006 golden: $(cat "$d/golden.diff")"
@@ -4994,6 +4994,43 @@ NODE
   log_pass "--include-focus dry run is read-only and exact; a second run is a no-op (TEST-3752)"
 }
 
+# --- spec-open-work-age (CHANGE-0291) TEST-7806 / Spec-AC-07: lead_time ------
+# waiting = the ref's doc_lifecycle none -> draft event to its earliest Planning
+# run start; work and merge_wait stay `unknown` (no ledger records the PR open
+# or merge before the flush). Without a creation event, waiting is `unknown`.
+test_7806_lead_time() {
+  log_info "Test: the flushed entry carries lead_time from recorded timestamps, unknown when a boundary is missing (TEST-7806)..."
+  local d arm got
+  for arm in with-event without-event; do
+    d="$(mk_repo "t7806-$arm")"
+    write_flush_state "$d/docs/ai/STATE.yaml" single
+    sed -i.bak -e 's/started_utc: 2026-07-15T10:00:00Z/started_utc: 2026-03-02T10:00:00Z/' \
+      -e 's/ended_utc: 2026-07-15T10:02:00Z/ended_utc: 2026-03-02T10:02:00Z/' "$d/docs/ai/STATE.yaml" && rm -f "$d/docs/ai/STATE.yaml.bak"
+    write_ticks "$d/docs/ai/LOOP_TICKS.jsonl"
+    write_golden_doc "$d"
+    : > "$d/docs/ai/EVENTS.jsonl"
+    if [[ "$arm" == with-event ]]; then
+      printf '{"v":1,"ts":"2026-03-01T10:00:00Z","actor":"test","event":"doc_lifecycle","ref":"CHANGE-0001","payload":{"from":"none","to":"draft"}}\n' >> "$d/docs/ai/EVENTS.jsonl"
+      printf '{"v":1,"ts":"2026-03-01T11:00:00Z","actor":"test","event":"doc_lifecycle","ref":"CHANGE-0002","payload":{"from":"none","to":"draft"}}\n' >> "$d/docs/ai/EVENTS.jsonl"
+    fi
+    run_flush "$d"
+    [[ "$EC" == 0 ]] || log_fail "TEST-7806 ($arm): flush must exit 0 (got $EC): $(cat "$OUT")"
+    got="$(grep -v -e '^#' -e '^$' "$d/docs/ai/METRICS.jsonl" | node -e '
+      let s = ""; process.stdin.on("data", c => s += c).on("end", () => {
+        const e = JSON.parse(s.trim());
+        process.stdout.write(JSON.stringify(e.lead_time ?? null));
+      })')"
+    if [[ "$arm" == with-event ]]; then
+      [[ "$got" == '{"created_utc":"2026-03-01T10:00:00Z","planning_started_utc":"2026-03-02T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":86400,"work":"unknown","merge_wait":"unknown"}' ]] \
+        || log_fail "TEST-7806: lead_time with a creation event is wrong: $got"
+    else
+      [[ "$got" == '{"created_utc":null,"planning_started_utc":"2026-03-02T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"}' ]] \
+        || log_fail "TEST-7806: lead_time without a creation event is wrong: $got"
+    fi
+  done
+  log_pass "lead_time from recorded timestamps; unknown when a boundary is missing (TEST-7806)"
+}
+
 main() {
   echo "Testing $TEST_NAME (CHANGE-0009 TEST-006..014 + truth-scoring TEST-017/018 + SPEC-0054 TEST-001..005 + --sweep TEST-101..109 + --retire TEST-001..008 + token-capture-canary spec TEST-001..003 + token-economics-end-to-end TEST-001..004,011)"
   check_deps
@@ -5108,6 +5145,7 @@ main() {
   test_3749_real_ledger_holds_the_recovered_lines
   test_3751_include_focus_recovers_the_ending_ride
   test_3752_include_focus_dry_run_and_second_run
+  test_7806_lead_time
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

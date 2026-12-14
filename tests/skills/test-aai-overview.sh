@@ -1266,6 +1266,198 @@ console.log(o.name + "|" + (f.slug ?? f.name) + "|" + (o.source === "remote" ? "
   log_pass "this repository's identity is unchanged (TEST-6760)"
 }
 
+# --- spec-open-work-age (CHANGE-0291) TEST-7800..7804: document age from git --
+# One scratch repository with pinned commit dates; never the real tree.
+INDEXGEN="$PROJECT_ROOT/.aai/scripts/generate-docs-index.mjs"
+
+commit_at() {  # commit_at <dir> <YYYY-MM-DD> <message>
+  (cd "$1" && GIT_AUTHOR_DATE="$2T12:00:00Z" GIT_COMMITTER_DATE="$2T12:00:00Z" git commit -qm "$3") >/dev/null \
+    || log_fail "commit_at: could not commit '$3' in $1"
+}
+
+write_age_doc() {  # $1 path $2 id $3 status $4 pr-line (inline value or block list)
+  cat > "$1" <<EOF
+---
+id: $2
+type: change
+status: $3
+links:
+  pr: $4
+  commits: []
+---
+
+# Change — Fixture $2
+
+## Summary
+- age fixture $2.
+EOF
+}
+
+# mk_age_repo <name> -> repo with:
+#   age-one: added 2026-01-05 as a DRAFT file, renamed to CHANGE-0001 on 01-07,
+#            edited on 01-09, still draft.
+#   age-a:   added 01-05 (links.pr [12]); status done on 01-20; "(#12)" merge on 01-25.
+#   age-b:   added 01-05 (links.pr as a /pull/13 URL); "(#13)" merge on 01-08; done on 01-10.
+#   HEAD:    2026-02-01.
+mk_age_repo() {
+  local d; d="$(mk_git_repo "$1")"
+  write_age_doc "$d/docs/issues/CHANGE-DRAFT-age-one.md" age-one draft '[]'
+  write_age_doc "$d/docs/issues/CHANGE-0002-age-a.md" age-a draft '[12]'
+  write_age_doc "$d/docs/issues/CHANGE-0003-age-b.md" age-b draft '[https://github.com/acme/project/pull/13]'
+  # age-c: a fenced `status: done` example in its body from the first commit, and a PR URL of another
+  # repository whose number (#13) this repository also merged; neither may count as its realization.
+  write_age_doc "$d/docs/issues/CHANGE-0004-age-c.md" age-c draft '[https://github.com/other/elsewhere/pull/13]'
+  printf '\n```yaml\nstatus: done\n```\n' >> "$d/docs/issues/CHANGE-0004-age-c.md"
+  (cd "$d" && git remote add origin ssh://git@github.com:22/acme/project.git) || log_fail "mk_age_repo: git remote add failed"
+  # age-e: closed with a quoted frontmatter status ("done"), and no PR.
+  write_age_doc "$d/docs/issues/CHANGE-0006-age-e.md" age-e draft '[]'
+  # age-d: a non-ASCII file name, which git prints quoted unless core.quotePath is off.
+  write_age_doc "$d/docs/issues/CHANGE-0005-věk-d.md" age-d draft '[]'
+  printf 'base\n' > "$d/README.md"
+  (cd "$d" && git add -A) && commit_at "$d" 2026-01-05 "docs: three intakes"
+  (cd "$d" && git mv docs/issues/CHANGE-DRAFT-age-one.md docs/issues/CHANGE-0001-age-one.md) || log_fail "mk_age_repo: git mv failed"
+  commit_at "$d" 2026-01-07 "docs: number age-one"
+  printf 'b\n' >> "$d/README.md"; (cd "$d" && git add -A) && commit_at "$d" 2026-01-08 "fix: b (#13)"
+  printf -- '- edited.\n' >> "$d/docs/issues/CHANGE-0001-age-one.md"; (cd "$d" && git add -A) && commit_at "$d" 2026-01-09 "docs: edit age-one"
+  write_age_doc "$d/docs/issues/CHANGE-0003-age-b.md" age-b done '[https://github.com/acme/project/pull/13]'
+  (cd "$d" && git add -A) && commit_at "$d" 2026-01-10 "chore: close age-b"
+  write_age_doc "$d/docs/issues/CHANGE-0002-age-a.md" age-a done '[12]'
+  write_age_doc "$d/docs/issues/CHANGE-0004-age-c.md" age-c done '[https://github.com/other/elsewhere/pull/13]'
+  write_age_doc "$d/docs/issues/CHANGE-0006-age-e.md" age-e '"done"' '[]'
+  printf '\n```yaml\nstatus: done\n```\n' >> "$d/docs/issues/CHANGE-0004-age-c.md"
+  (cd "$d" && git add -A) && commit_at "$d" 2026-01-20 "chore: close age-a and age-c"
+  printf 'a\n' >> "$d/README.md"; (cd "$d" && git add -A) && commit_at "$d" 2026-01-25 "feat: a (#12)"
+  printf 'head\n' >> "$d/README.md"; (cd "$d" && git add -A) && commit_at "$d" 2026-02-01 "chore: head"
+  printf '%s' "$d"
+}
+
+# run_age_generators <dir>: the docs index (and its audit companion), then the
+# overview; combined output in $OUT, the overview's own output in $OUT.ov.
+run_age_generators() {
+  local d="$1"
+  OUT="$d/age-run.log"
+  EC=0
+  (cd "$d" && node "$INDEXGEN" > "$OUT" 2>&1) || EC=$?
+  [[ "$EC" == 0 ]] || log_fail "docs index generator must exit 0: $(cat "$OUT")"
+  (cd "$d" && node "$OVERVIEW" --output "$d/docs/ai/overview.html" > "$OUT.ov" 2>&1) || EC=$?
+  cat "$OUT.ov" >> "$OUT"
+}
+
+age_of() {  # age_of <dir> <ref> <field> -> the item's age field, or "absent"
+  node_get "$1/docs/ai/overview-data.json" "(() => { const all = [...m.drafts, ...(m.local_drafts || []), ...m.in_progress, ...m.delivered]; const it = all.find(x => x.ref === '$2'); return it && it.age ? it.age['$3'] : 'absent'; })()"
+}
+
+test_7800_created_from_first_add() {  # TEST-7800 / Spec-AC-01
+  log_info "Test: created is the first add commit's date, kept across a rename (TEST-7800)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d; d="$(mk_age_repo t7800)"
+  run_age_generators "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-7800: overview must exit 0: $(cat "$OUT")"
+  [[ "$(age_of "$d" age-one created)" == "2026-01-05" ]] || log_fail "TEST-7800: age-one created must be 2026-01-05, got '$(age_of "$d" age-one created)'"
+  [[ "$(age_of "$d" age-d created)" == "2026-01-05" ]] || log_fail "TEST-7800: age-d (a non-ASCII file name) created must be 2026-01-05, got '$(age_of "$d" age-d created)'"
+  grep -qF "created 2026-01-05 · open for 27 days" "$d/docs/ai/overview.html" \
+    || log_fail "TEST-7800: the age-one card must read 'created 2026-01-05 · open for 27 days'"
+  grep -qF "| age-one | issues | draft | 2026-01-05 | 27 | docs/issues/CHANGE-0001-age-one.md |" "$d/docs/INDEX.audit.md" \
+    || log_fail "TEST-7800: the INDEX.audit.md Open table must carry age-one created 2026-01-05: $(cat "$d/docs/INDEX.audit.md")"
+  log_pass "created is the first add commit's date, across a rename (TEST-7800)"
+}
+
+test_7801_realized_earliest() {  # TEST-7801 / Spec-AC-02
+  log_info "Test: realized is the earlier of the status-done commit and the listed PR's merge (TEST-7801)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d; d="$(mk_age_repo t7801)"
+  run_age_generators "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-7801: overview must exit 0: $(cat "$OUT")"
+  [[ "$(age_of "$d" age-a realized)|$(age_of "$d" age-a days_to_realize)" == "2026-01-20|15" ]] \
+    || log_fail "TEST-7801: age-a must be realized 2026-01-20 after 15 days, got '$(age_of "$d" age-a realized)|$(age_of "$d" age-a days_to_realize)'"
+  [[ "$(age_of "$d" age-b realized)|$(age_of "$d" age-b days_to_realize)" == "2026-01-08|3" ]] \
+    || log_fail "TEST-7801: age-b must be realized 2026-01-08 (its PR merge) after 3 days, got '$(age_of "$d" age-b realized)|$(age_of "$d" age-b days_to_realize)'"
+  [[ "$(age_of "$d" age-e realized)|$(age_of "$d" age-e days_to_realize)" == "2026-01-20|15" ]] \
+    || log_fail "TEST-7801: age-e (closed with a quoted status \"done\") must be realized 2026-01-20 after 15 days, got '$(age_of "$d" age-e realized)|$(age_of "$d" age-e days_to_realize)'"
+  [[ "$(age_of "$d" age-c realized)|$(age_of "$d" age-c days_to_realize)" == "2026-01-20|15" ]] \
+    || log_fail "TEST-7801: age-c must be realized 2026-01-20 (its frontmatter done; not the body example of 2026-01-05, not another repository's #13 of 2026-01-08), got '$(age_of "$d" age-c realized)|$(age_of "$d" age-c days_to_realize)'"
+  grep -qF "created 2026-01-05 · realized 2026-01-08 (3 days)" "$d/docs/ai/overview.html" \
+    || log_fail "TEST-7801: the age-b card must read 'created 2026-01-05 · realized 2026-01-08 (3 days)'"
+  grep -qF "| age-a | issues | 2026-01-05 | 2026-01-20 | 15 | docs/issues/CHANGE-0002-age-a.md |" "$d/docs/INDEX.audit.md" \
+    || log_fail "TEST-7801: the Realized table must carry age-a: $(cat "$d/docs/INDEX.audit.md")"
+  grep -qF "| age-b | issues | 2026-01-05 | 2026-01-08 | 3 | docs/issues/CHANGE-0003-age-b.md |" "$d/docs/INDEX.audit.md" \
+    || log_fail "TEST-7801: the Realized table must carry age-b"
+  log_pass "realized is the earlier of the done commit and the PR merge (TEST-7801)"
+}
+
+test_7802_open_for_head_date() {  # TEST-7802 / Spec-AC-03
+  log_info "Test: open for counts to the HEAD commit date, not the wall clock (TEST-7802)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  [[ "$(date -u +%Y%m%d)" > "20260301" ]] || log_skip "the wall clock must be past the fixture's HEAD date"
+  local d; d="$(mk_age_repo t7802)"
+  run_age_generators "$d"
+  [[ "$(age_of "$d" age-one open_for_days)" == "27" ]] \
+    || log_fail "TEST-7802: age-one open for must be 27 days (2026-01-05 to HEAD 2026-02-01), got '$(age_of "$d" age-one open_for_days)'"
+  [[ "$(node_get "$d/docs/ai/overview-data.json" 'm.age_basis.head_date')" == "2026-02-01" ]] \
+    || log_fail "TEST-7802: age_basis.head_date must be the HEAD commit date 2026-02-01"
+  grep -qF "Reference: HEAD commit date 2026-02-01 (UTC)" "$d/docs/INDEX.audit.md" \
+    || log_fail "TEST-7802: the Work age section must name its reference date"
+  log_pass "open for counts to the HEAD commit date (TEST-7802)"
+}
+
+test_7803_unknown_degrades() {  # TEST-7803 / Spec-AC-04
+  log_info "Test: untracked/staged, shallow and non-git documents get created unknown, a NOTE, exit 0 (TEST-7803)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d s p today
+  today="$(date -u +%Y-%m-%d)"
+  d="$(mk_age_repo t7803)"
+  write_age_doc "$d/docs/issues/CHANGE-0004-age-new.md" age-new draft '[]'
+  (cd "$d" && git add docs/issues/CHANGE-0004-age-new.md) || log_fail "TEST-7803: git add failed"
+  run_age_generators "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-7803: overview must exit 0 (staged arm): $(cat "$OUT")"
+  [[ "$(age_of "$d" age-new created)" == "null" ]] || log_fail "TEST-7803: a staged-only draft must have created null, got '$(age_of "$d" age-new created)'"
+  grep -qF "created unknown" "$d/docs/ai/overview.html" || log_fail "TEST-7803: the staged draft's card must read 'created unknown'"
+
+  s="$TEST_DIR/t7803-shallow"
+  git clone -q --depth 1 "file://$d" "$s" || log_fail "TEST-7803: shallow clone failed"
+  run_age_generators "$s"
+  [[ "$EC" == 0 ]] || log_fail "TEST-7803: overview must exit 0 (shallow arm): $(cat "$OUT")"
+  [[ "$(age_of "$s" age-one created)|$(age_of "$s" age-a realized)" == "null|null" ]] \
+    || log_fail "TEST-7803: a shallow clone must give unknown ages, got '$(age_of "$s" age-one created)|$(age_of "$s" age-a realized)'"
+  [[ "$(grep -c 'NOTE.*shallow clone' "$OUT.ov")" == 1 ]] || log_fail "TEST-7803: the overview must print one shallow-clone NOTE: $(cat "$OUT.ov")"
+  grep -q 'NOTE.*shallow clone' "$OUT" || log_fail "TEST-7803: the index generator must print the shallow-clone NOTE"
+
+  p="$TEST_DIR/t7803-plain"
+  mkdir -p "$p" && cp -R "$d/docs" "$p/docs"
+  run_age_generators "$p"
+  [[ "$EC" == 0 ]] || log_fail "TEST-7803: overview must exit 0 (non-git arm): $(cat "$OUT")"
+  [[ "$(age_of "$p" age-one created)" == "null" ]] || log_fail "TEST-7803: outside git created must be null"
+  grep -q 'NOTE.*not a git work tree' "$OUT.ov" || log_fail "TEST-7803: the overview must print the not-a-git-work-tree NOTE: $(cat "$OUT.ov")"
+  local dir
+  for dir in "$d" "$s" "$p"; do
+    [[ "$(node_get "$dir/docs/ai/overview-data.json" "JSON.stringify([...m.drafts, ...(m.local_drafts || []), ...m.in_progress, ...m.delivered].map(x => x.age))")" == *"$today"* ]] \
+      && log_fail "TEST-7803: no age may carry the run date $today ($dir)"
+  done
+  log_pass "unknown ages degrade with a NOTE and exit 0 (TEST-7803)"
+}
+
+test_7804_same_commit_identical() {  # TEST-7804 / Spec-AC-05
+  log_info "Test: two runs on the same commit are identical; the committed index carries no age (TEST-7804)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  local d i; d="$(mk_age_repo t7804)"
+  for i in 1 2; do
+    run_age_generators "$d"
+    [[ "$EC" == 0 ]] || log_fail "TEST-7804: run $i must exit 0: $(cat "$OUT")"
+    node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));delete m.generatedAt;process.stdout.write(JSON.stringify(m))' \
+      "$d/docs/ai/overview-data.json" > "$TEST_DIR/t7804-data.$i"
+    grep -v 'Generated 20' "$d/docs/ai/overview.html" > "$TEST_DIR/t7804-html.$i" || true
+    cp "$d/docs/INDEX.audit.md" "$TEST_DIR/t7804-audit.$i"
+  done
+  cmp -s "$TEST_DIR/t7804-data.1" "$TEST_DIR/t7804-data.2" || log_fail "TEST-7804: overview-data.json differs between two runs on one commit"
+  cmp -s "$TEST_DIR/t7804-html.1" "$TEST_DIR/t7804-html.2" || log_fail "TEST-7804: overview.html differs between two runs on one commit"
+  cmp -s "$TEST_DIR/t7804-audit.1" "$TEST_DIR/t7804-audit.2" || log_fail "TEST-7804: INDEX.audit.md differs between two runs on one commit"
+  grep -qF "## Work age" "$d/docs/INDEX.audit.md" || log_fail "TEST-7804: INDEX.audit.md must carry the Work age section"
+  for i in "Work age" "Open for" "Realized"; do
+    grep -qF "$i" "$d/docs/INDEX.md" && log_fail "TEST-7804: the committed docs/INDEX.md must carry no '$i' text"
+  done
+  log_pass "same commit, same output; the committed index carries no age (TEST-7804)"
+}
+
 main() {
   echo "Testing $TEST_NAME (token-economics-end-to-end TEST-005..007 + dev-progress-hub TEST-001..006)"
   check_deps
@@ -1299,6 +1491,11 @@ main() {
   test_6758_one_identity_helper
   test_6759_overview_factory_agree
   test_6760_this_repo_identity_unchanged
+  test_7800_created_from_first_add
+  test_7801_realized_earliest
+  test_7802_open_for_head_date
+  test_7803_unknown_degrades
+  test_7804_same_commit_identical
   echo ""
   log_pass "All $TEST_NAME tests passed (dev-progress-hub TEST-006: full-suite regression check)"
 }

@@ -396,6 +396,7 @@ suites:
       - .aai/scripts/append-event.mjs
       - .aai/scripts/round-budget.mjs
       - .aai/scripts/generate-docs-index.mjs
+      - .aai/scripts/lib/doc-age.mjs
       - .aai/scripts/pre-commit-checks.sh
       - .aai/templates/RFC_TEMPLATE.md
       - .aai/templates/SPEC_TEMPLATE.md
@@ -465,6 +466,7 @@ suites:
       - .aai/scripts/append-event.mjs
       - .aai/scripts/round-budget.mjs
       - .aai/scripts/generate-docs-index.mjs
+      - .aai/scripts/lib/doc-age.mjs
       - .aai/scripts/install-pre-commit-hook.ps1
       - .aai/scripts/install-pre-commit-hook.sh
       - .aai/scripts/install-pre-commit-hook.mjs
@@ -502,6 +504,7 @@ suites:
       - .aai/scripts/append-event.mjs
       - .aai/scripts/round-budget.mjs
       - .aai/scripts/generate-docs-index.mjs
+      - .aai/scripts/lib/doc-age.mjs
 
   aai-docs-hub:
     globs:
@@ -1207,6 +1210,7 @@ suites:
   aai-overview:
     globs:
       - .aai/scripts/generate-overview.mjs
+      - .aai/scripts/lib/doc-age.mjs
       - .aai/scripts/lib/project-identity.mjs
       - .aai/scripts/metrics-report.mjs
       - docs/product/**
@@ -1252,6 +1256,7 @@ suites:
       # shared authority itself, must re-select this suite (mirrors the
       # aai-doc-numbering row's own TEST-031-pinned reasoning above).
       - .aai/scripts/generate-docs-index.mjs
+      - .aai/scripts/lib/doc-age.mjs
       - .aai/scripts/generate-overview.mjs
       - .aai/scripts/generate-userguide-rollup.mjs
       - .aai/scripts/generate-docs-hub.mjs
@@ -1279,6 +1284,7 @@ suites:
       - .aai/scripts/lib/docs-model.mjs
       - .aai/scripts/lib/docs-audit-core.mjs
       - .aai/scripts/generate-docs-index.mjs
+      - .aai/scripts/lib/doc-age.mjs
       - .aai/scripts/lib/product-doc.mjs
       - .aai/scripts/close-work-item.mjs
       # lib/evidence-paths.mjs imports it.
