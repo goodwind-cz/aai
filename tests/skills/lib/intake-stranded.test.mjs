@@ -235,4 +235,11 @@ test('TEST-7746 PASS a malformed decisions line is skipped, never fatal', t => {
   assert.ok(!parsed.items.some(i => i.id === 'stranded-change'), r.stdout);
   assert.ok(parsed.items.some(i => i.id === 'stranded-issue'), r.stdout);
   assert.deepEqual(parsed.acknowledged.map(a => a.id), ['stranded-change']);
+  // Codex P1 on PR #717: an unreadable ledger (here a directory) is a NOTE, never silent and never fatal.
+  fs.rmSync(path.join(f.repo, 'docs/ai/decisions.jsonl'));
+  fs.mkdirSync(path.join(f.repo, 'docs/ai/decisions.jsonl'));
+  const blind = run(f.repo, process.execPath, [detector, '--json']);
+  assert.equal(blind.status, 0, blind.stderr + blind.stdout);
+  assert.ok(JSON.parse(blind.stdout).items.some(i => i.id === 'stranded-change'), blind.stdout);
+  assert.match(blind.stderr, /^NOTE docs\/ai\/decisions\.jsonl unreadable \(EISDIR\)/m, blind.stderr);
 });

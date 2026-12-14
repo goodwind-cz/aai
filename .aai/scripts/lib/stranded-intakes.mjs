@@ -75,12 +75,16 @@ export function pendingMarkers(root, notes = []) {
 
 // Recorded decisions not to bring an intake to main (docs/ai/decisions.jsonl, e.g. the
 // stranded-intake-rescue records): a type "decision" line with source_path and source_branch.
-// -> Map "<branch>\0<path>" -> verdict. A missing file is no decisions; a malformed line is skipped.
-export function intakeDecisions(root) {
+// -> Map "<branch>\0<path>" -> verdict. A missing file is no decisions; an unreadable one adds a
+// note (acknowledged intakes then show as stranded); a malformed line is skipped.
+export function intakeDecisions(root, notes = []) {
   const out = new Map();
   let raw;
   try { raw = fs.readFileSync(path.join(root, 'docs', 'ai', 'decisions.jsonl'), 'utf8'); }
-  catch { return out; }
+  catch (error) {
+    if (error.code !== 'ENOENT') notes.push(`docs/ai/decisions.jsonl unreadable (${error.code || error.message}); recorded decisions not applied`);
+    return out;
+  }
   for (const line of raw.split('\n')) {
     if (!line.trim()) continue;
     let rec;
@@ -141,7 +145,7 @@ export function scanStranded({ root = process.cwd(), prs = null } = {}) {
     }
   }
   entries.push(...pendingMarkers(root, notes));
-  const decisions = intakeDecisions(root);
+  const decisions = intakeDecisions(root, notes);
   const items = [];
   const acknowledged = [];
   for (const { branch, ...entry } of entries) {
