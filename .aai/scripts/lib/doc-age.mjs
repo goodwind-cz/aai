@@ -65,12 +65,14 @@ function firstDoneDates(root, output) {
   return done;
 }
 
-// "owner/repo" of the origin remote, lower case, or null.
+// "<host>/<owner>/<repo>" of the origin remote, lower case, or null. Accepts
+// https (with or without credentials), ssh:// (with or without a port) and
+// scp-like `git@host:owner/repo` remotes.
 function originRepo(root) {
   let url;
   try { url = git(root, ['remote', 'get-url', 'origin']); } catch { return null; }
-  const m = url.replace(/\.git\/?$/, '').match(/^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?[^/:]+[:/](.+?)\/?$/i);
-  return m ? m[1].toLowerCase() : null;
+  const m = url.replace(/\.git\/?$/, '').match(/^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?([^/:]+)(?::\d+(?=\/))?[:/](.+?)\/?$/i);
+  return m ? `${m[1]}/${m[2]}`.toLowerCase() : null;
 }
 
 function utcDate(iso) {
@@ -143,8 +145,8 @@ export function readDocHistory(root, dirs) {
 
 // prNumbers(text) -> the pull requests listed under frontmatter links.pr,
 // written inline (`pr: [12, 13]`) or as a block list: a bare number as an
-// integer, a PR URL as "<owner/repo path, lower case>#<n>". docAge counts a
-// URL only when its repository is this repository's origin.
+// integer, a PR URL as "<host>/<owner>/<repo>#<n>" in lower case. docAge
+// counts a URL only when its host and repository are the origin remote's.
 export function prNumbers(text) {
   const norm = String(text ?? '').replace(/\r\n?/g, '\n');
   const fm = norm.match(/^---\n([\s\S]*?)\n---/);
@@ -170,8 +172,8 @@ export function prNumbers(text) {
     const v = raw.trim().replace(/^["']|["']$/g, '');
     const bare = v.match(/^#?(\d+)$/);
     if (bare) { out.push(Number(bare[1])); continue; }
-    const url = v.match(/^(?:[a-z+]+:\/\/)?[^/]+\/(.+?)\/(?:-\/)?pull(?:request)?s?\/(\d+)\/?$/i);
-    if (url) out.push(`${url[1].toLowerCase()}#${url[2]}`);
+    const url = v.match(/^(?:[a-z+]+:\/\/)?([^/:]+)(?::\d+)?\/(.+?)\/(?:-\/)?pull(?:request)?s?\/(\d+)\/?$/i);
+    if (url) out.push(`${url[1]}/${url[2]}`.toLowerCase() + `#${url[3]}`);
   }
   return out;
 }

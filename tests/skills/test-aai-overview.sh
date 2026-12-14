@@ -1308,7 +1308,9 @@ mk_age_repo() {
   # repository whose number (#13) this repository also merged; neither may count as its realization.
   write_age_doc "$d/docs/issues/CHANGE-0004-age-c.md" age-c draft '[https://github.com/other/elsewhere/pull/13]'
   printf '\n```yaml\nstatus: done\n```\n' >> "$d/docs/issues/CHANGE-0004-age-c.md"
-  (cd "$d" && git remote add origin https://github.com/acme/project.git) || log_fail "mk_age_repo: git remote add failed"
+  (cd "$d" && git remote add origin ssh://git@github.com:22/acme/project.git) || log_fail "mk_age_repo: git remote add failed"
+  # age-d: a non-ASCII file name, which git prints quoted unless core.quotePath is off.
+  write_age_doc "$d/docs/issues/CHANGE-0005-věk-d.md" age-d draft '[]'
   printf 'base\n' > "$d/README.md"
   (cd "$d" && git add -A) && commit_at "$d" 2026-01-05 "docs: three intakes"
   (cd "$d" && git mv docs/issues/CHANGE-DRAFT-age-one.md docs/issues/CHANGE-0001-age-one.md) || log_fail "mk_age_repo: git mv failed"
@@ -1349,6 +1351,7 @@ test_7800_created_from_first_add() {  # TEST-7800 / Spec-AC-01
   run_age_generators "$d"
   [[ "$EC" == 0 ]] || log_fail "TEST-7800: overview must exit 0: $(cat "$OUT")"
   [[ "$(age_of "$d" age-one created)" == "2026-01-05" ]] || log_fail "TEST-7800: age-one created must be 2026-01-05, got '$(age_of "$d" age-one created)'"
+  [[ "$(age_of "$d" age-d created)" == "2026-01-05" ]] || log_fail "TEST-7800: age-d (a non-ASCII file name) created must be 2026-01-05, got '$(age_of "$d" age-d created)'"
   grep -qF "created 2026-01-05 · open for 27 days" "$d/docs/ai/overview.html" \
     || log_fail "TEST-7800: the age-one card must read 'created 2026-01-05 · open for 27 days'"
   grep -qF "| age-one | issues | draft | 2026-01-05 | 27 | docs/issues/CHANGE-0001-age-one.md |" "$d/docs/INDEX.audit.md" \

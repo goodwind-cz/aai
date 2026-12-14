@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T06:46:25.603Z",
+  "generatedAt": "2026-12-14T07:16:09.072Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -27,7 +27,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-DRAFT-spec-open-work-age.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-open-work-age-20261214T064500Z.md",
       "age": {
         "created": "2026-12-10",
         "realized": null,

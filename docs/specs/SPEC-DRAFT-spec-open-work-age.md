@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 080914cab272595cd0907e2af4454c03975d142061611728f9700c2f60d9e59a
+frozen_sha256: 2aadd3b131bc029148b3b0da5f3d5f53300bb9ccb3e96132fd8ae82fb53a203f
 ceremony_level: 2
 links:
   requirement: open-work-age
@@ -99,6 +99,11 @@ It also reads the HEAD commit's committer date. Every date is the committer date
 - `const realized = earliest(doneAt, mergedAt);`
 - `open_for_days: created && history.headDate ? daysBetween(created, history.headDate) : null,`
 
+Amendment (2026-12-14, code review rounds 1 and 2; measurement class, ACs unchanged). The reader narrows what counts, so that no line outside the frontmatter and no other repository's pull request can set a date:
+- The done query is `git log --reverse -M -G^status:[[:space:]]*done --format=C%x09%cI%x09%H --name-only -- <dirs>`, and each candidate commit's version of the file is read through one `git cat-file --batch`; only a frontmatter `status: done` counts (a fenced example in the body does not).
+- Every doc-age git call runs with `-c core.quotePath=false`, so a non-ASCII path matches its document.
+- `prNumbers` returns a bare number as this repository's pull request and a PR URL as `<host>/<owner>/<repo>#<n>`; a URL counts only when its host and repository equal the `origin` remote's (https, ssh with or without a port, scp-like).
+
 D2 (degrade). `readDocHistory` returns `{ available: false, note }` and every age is null when the root is not a git work tree, when `git rev-parse --is-shallow-repository` prints `true`, when HEAD does not resolve, or when a git command fails. Each generator prints that note on stderr as one `NOTE` line (the Degrade-with-NOTE convention) and exits as before. Nothing throws. The following exact line is a contract (indentation free):
 - `if (git(root, ['rev-parse', '--is-shallow-repository']) === 'true') return unavailable('shallow clone: git history is incomplete, document ages are unknown');`
 
@@ -169,6 +174,8 @@ Residual risks:
 - An intake PR now appends a line to `docs/ai/EVENTS.jsonl`. When another pull request appends to EVENTS between the intake's base and its merge, the host's squash merge reports a conflict at the end of the file and the intake waits for a human (the existing exit-4 path names it; the stranded-intake detector lists it). The window is the intake PR's check time.
 - Rename detection uses git's default similarity; a draft rewritten heavily in the same commit as its rename is seen as a new file and gets the later date.
 - `status: done` detection reads a line added or removed; a document that was done, reopened and done again keeps its first done date.
+- A PR URL counts only for the `origin` remote: in a fork clone, links to the upstream repository's pull requests do not count and `realized` falls back to the done commit. A repository without an `origin` remote counts bare numbers only.
+- Downstream projects that git-ignore `docs/ai/EVENTS.jsonl` cannot commit the creation event; there the intake records none and `lead_time.waiting` stays `unknown`.
 - Real GitHub merges are not exercised; merge commits are recognised by their subject shape only (`(#<n>)` and `Merge pull request #<n>`), the two shapes this repository uses.
 
 ## Verification
