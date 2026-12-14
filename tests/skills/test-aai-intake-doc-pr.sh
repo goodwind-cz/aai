@@ -52,6 +52,9 @@ test_7341() { run_node_tests TEST-7341 "$DOC_PR_TEST"; run_node_tests TEST-001 "
 test_7740() { run_node_tests TEST-7740 "$DOC_PR_TEST"; }
 test_7741() { run_node_tests TEST-7741 "$DOC_PR_TEST"; }
 test_7742() { run_node_tests TEST-7742 "$DOC_PR_TEST"; }
+test_7744() { run_node_tests TEST-7744 "$STRANDED_TEST"; }
+test_7745() { run_node_tests TEST-7745 "$STRANDED_TEST"; }
+test_7746() { run_node_tests TEST-7746 "$STRANDED_TEST"; }
 
 main() {
   test_7330; test_7331; test_7332; test_7333; test_7334; test_7335
@@ -59,6 +62,7 @@ main() {
   test_7360; test_7361; test_7362; test_7363; test_7364
   test_7365; test_7366; test_7367; test_7368; test_7369
   test_7740; test_7741; test_7742
+  test_7744; test_7745; test_7746
   # Every other case of the SPEC-0344 file (the selectors above already ran the TEST-73xx and TEST-774x ones).
   env -u AAI_ROLE node --test --test-skip-pattern 'TEST-7(3[0-9][0-9]|74[0-2]) ' "$DOC_PR_TEST"
 }
