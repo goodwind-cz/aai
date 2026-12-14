@@ -5807,3 +5807,8 @@
 {"v":1,"ts":"2026-12-13T23:59:03Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"intake-pr-body-no-notes","payload":{"validation":"pass","code_review":"none"}}
 {"v":1,"ts":"2026-12-13T23:59:37Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":945,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-14T00:38:47Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-open-work-age","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-14T07:19:24Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"open-work-age","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-14T07:19:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"open-work-age","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-14T07:19:24Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-open-work-age","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-14T07:19:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-open-work-age","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-14T07:20:14Z","actor":"ales_holubec.net","event":"lane_decision","ref":"open-work-age","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

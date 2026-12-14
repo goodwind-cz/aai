@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: git show 30a79269 (code + tests only; regenerated pages, INDEX, test-runs, round-1 report skipped)
-  spec: docs/specs/SPEC-DRAFT-spec-open-work-age.md
+  spec: docs/specs/SPEC-0381-spec-open-work-age.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -16,7 +16,7 @@ review:
   code_quality:
     verdict: pass
     findings:
-      - { rank: NON-BLOCKING, file: docs/specs/SPEC-DRAFT-spec-open-work-age.md, line: 93, issue: "D1 still says three git commands and quotes the old -G query; the code now runs cat-file --batch and remote get-url, adds -M/%H, counts only a frontmatter status: done and only origin PR URLs", failure_scenario: "a reader of the frozen spec expects a body status: done or a foreign-repo PR URL to count; the code says no" }
+      - { rank: NON-BLOCKING, file: docs/specs/SPEC-0381-spec-open-work-age.md, line: 93, issue: "D1 still says three git commands and quotes the old -G query; the code now runs cat-file --batch and remote get-url, adds -M/%H, counts only a frontmatter status: done and only origin PR URLs", failure_scenario: "a reader of the frozen spec expects a body status: done or a foreign-repo PR URL to count; the code says no" }
       - { rank: NON-BLOCKING, file: .aai/scripts/lib/doc-age.mjs, line: 72, issue: "originRepo keeps an ssh port in the path", failure_scenario: "origin ssh://git@github.com:22/acme/project.git -> repo '22/acme/project'; no PR URL ever matches" }
       - { rank: NON-BLOCKING, file: .aai/scripts/lib/doc-age.mjs, line: 173, issue: "URL host is not compared, only owner/repo path; and a fork checkout (origin = fork) never counts upstream PR URLs", failure_scenario: "https://gitlab.com/acme/project/pull/13 counts for a github acme/project origin; in a fork clone links.pr URLs to upstream are dropped and realized falls back to the done commit" }
       - { rank: NON-BLOCKING, file: tests/skills/test-aai-overview.sh, line: 1307, issue: "round-1 finding 5 (core.quotePath, -M) has no pinning fixture", failure_scenario: "dropping -c core.quotePath=false leaves every suite green while a non-ASCII document gets no age" }

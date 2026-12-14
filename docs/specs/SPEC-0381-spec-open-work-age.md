@@ -1,8 +1,8 @@
 ---
 id: spec-open-work-age
 type: spec
-number: null
-status: implementing
+number: 381
+status: done
 mutation_gate: v1
 frozen_sha256: 2aadd3b131bc029148b3b0da5f3d5f53300bb9ccb3e96132fd8ae82fb53a203f
 ceremony_level: 2

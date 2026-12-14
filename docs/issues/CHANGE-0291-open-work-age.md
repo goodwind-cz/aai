@@ -2,7 +2,9 @@
 id: open-work-age
 type: change
 number: 291
-status: draft
+status: done
+user_visible: true
+capability: open-work-age
 links:
   spec: null
   pr: []

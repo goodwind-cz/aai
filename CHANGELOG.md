@@ -30,6 +30,19 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: show how long open work has been open
+
+`/aai-overview` cards now show when each item was created and how many days it has been open, or when
+it was realized and how many days that took. The dates come from git history only: the first commit
+that added the document (a rename keeps the date), the first commit whose frontmatter reads
+`status: done`, and the merge of a pull request the document lists for this repository. "Open for"
+counts to the HEAD commit date (UTC), never today's date. The local `docs/INDEX.audit.md` gains a
+`Work age` section; the committed `docs/INDEX.md` is unchanged. Every new intake records one
+`doc_lifecycle` none-to-draft event, and the intake guard accepts that one line as the only
+`docs/ai/EVENTS.jsonl` change. Each new `docs/ai/METRICS.jsonl` record carries `lead_time` (waiting,
+work, merge wait). Work and merge wait read `unknown` until pull-request times are recorded. See
+`docs/product/open-work-age.md`.
+
 ## [unreleased] — fix: an intake with a recorded decision is no longer listed as stranded
 
 `intake-stranded.mjs`, the full `/aai-docs-audit` report and the aai-live "waits on you" panel no

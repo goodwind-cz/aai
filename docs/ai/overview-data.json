@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T07:16:09.072Z",
+  "generatedAt": "2026-12-14T07:19:28.106Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "open-work-age",
-      "title": "CHANGE DRAFT: show how long open work has been open",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0291-open-work-age.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": "docs/specs/SPEC-DRAFT-spec-open-work-age.md",
-      "validation": null,
-      "review": "docs/ai/reviews/review-open-work-age-20261214T064500Z.md",
-      "age": {
-        "created": "2026-12-10",
-        "realized": null,
-        "open_for_days": 4,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "flow-metrics-waits-stalls-ci",
       "title": "CHANGE DRAFT: flow metrics for human waits, stalled rides and CI time",
@@ -101,11 +80,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 459,
+    "drafts": 3,
+    "delivered": 460,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 291468837
+    "tokens_total": 291813459
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -155,6 +134,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "open-work-age",
+      "title": "CHANGE DRAFT: show how long open work has been open",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0291-open-work-age.md",
+      "closed_on": "2026-12-14",
+      "agent_minutes": 538,
+      "token_total": 344622,
+      "spec": "docs/specs/SPEC-0381-spec-open-work-age.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-open-work-age-r2-20261214T080000Z.md",
+      "age": {
+        "created": "2026-12-10",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "intake-lands-on-main",
       "title": "Every intake lands on main at once",
@@ -9829,6 +9829,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "open-work-age",
+          "title": "CHANGE DRAFT: show how long open work has been open",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0291-open-work-age.md",
+          "closed_on": "2026-12-14",
+          "agent_minutes": 538,
+          "token_total": 344622,
+          "spec": "docs/specs/SPEC-0381-spec-open-work-age.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-open-work-age-r2-20261214T080000Z.md",
+          "age": {
+            "created": "2026-12-10",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "intake-lands-on-main",
           "title": "Every intake lands on main at once",
