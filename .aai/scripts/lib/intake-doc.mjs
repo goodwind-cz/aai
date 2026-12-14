@@ -4,7 +4,29 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseFrontmatter } from './docs-model.mjs';
 import { changedGitlinks } from './merge-outcomes.mjs';
-export const COMPANIONS = ['docs/INDEX.md', 'docs/INDEX.violations.md', 'docs/ai/overview.html', 'docs/ai/overview-data.json', 'docs/USER_GUIDE.md'];
+// spec-open-work-age D5: docs/ai/EVENTS.jsonl carries the intake's one creation event; guardIntake holds
+// its change to exactly that line (eventsChangeOk).
+export const EVENTS_PATH = 'docs/ai/EVENTS.jsonl';
+export const COMPANIONS = ['docs/INDEX.md', 'docs/INDEX.violations.md', 'docs/ai/overview.html', 'docs/ai/overview-data.json', 'docs/USER_GUIDE.md', EVENTS_PATH];
+// isCreationEvent(line, id): the doc_lifecycle none -> draft event of intake <id>.
+export function isCreationEvent(line, id) {
+  try {
+    const e = JSON.parse(line);
+    return e?.event === 'doc_lifecycle' && e.ref === id && e.payload?.from === 'none' && e.payload?.to === 'draft';
+  } catch { return false; }
+}
+function blob(cwd, rev, rel) {
+  const r = spawnSync('git', ['cat-file', '-e', `${rev}:${rel}`], { cwd, encoding: 'utf8', timeout: 30000 });
+  return r.status === 0 ? git(cwd, ['show', `${rev}:${rel}`]) : '';
+}
+// The head EVENTS file must be the base file plus exactly one line, that line the intake's creation event.
+function eventsChangeOk(cwd, base, head, id) {
+  const before = blob(cwd, base, EVENTS_PATH), after = blob(cwd, head, EVENTS_PATH);
+  const prefix = before === '' || before.endsWith('\n') ? before : before + '\n';
+  if (!after.startsWith(prefix)) return false;
+  const added = after.slice(prefix.length).split('\n').filter(Boolean);
+  return added.length === 1 && after.endsWith('\n') && isCreationEvent(added[0], id);
+}
 // Read the installed canonical type table rather than inventing another mapping.
 let types;
 export function intakeTypes() {
@@ -81,7 +103,8 @@ export function guardIntake( {
     const mode = git(cwd, ['ls-tree', head, '--', p]).split(' ')[0];
     if (mode !== '100644' && !(mode === '' && p !== intake)) throw new Error(`non-file path refused: ${p}`);
   }
-  documentIdentity(git(cwd, ['show', `${head}:${intake}`]), intake);
+  const identity = documentIdentity(git(cwd, ['show', `${head}:${intake}`]), intake);
+  if (paths.includes(EVENTS_PATH) && !eventsChangeOk(cwd, base, head, identity.id)) throw new Error(`out-of-scope EVENTS change: ${EVENTS_PATH} may only gain the intake's one doc_lifecycle none -> draft event`);
   return {
     base, head, intake, paths
   };

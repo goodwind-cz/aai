@@ -23,6 +23,7 @@ import { extractUsageTotal } from './lib/usage-note.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { toPosix } from './lib/docs-model.mjs';
 import { resolveProjectIdentity } from './lib/project-identity.mjs';
+import { readDocHistory, docAge, prNumbers } from './lib/doc-age.mjs';
 
 import { checkoutPlacement, eligibleIntake, safeDocumentText, trackedDocumentPaths } from './lib/index-placement.mjs';
 
@@ -34,6 +35,8 @@ const SPEC_DIR = 'docs/specs';
 // The project name comes from lib/project-identity.mjs (configuration, hosted
 // remote, committed page, checkout folder); its NOTEs go to stderr in main().
 let identityNotes = [];
+// spec-open-work-age D2: a git-history degrade note, printed once in main().
+let ageNote = null;
 
 function parseArgs(argv) {
   const args = { outputPath: 'docs/ai/overview.html', dataOnly: false };
@@ -103,7 +106,7 @@ function scanDocs() {
       // and rendered as every generated link/request field) resolves to a
       // real file instead of a flattened, nonexistent one.
       const rel = toPosix(path.relative(ROOT, filePath));
-      docs.push({ ...fm, path: rel, dir, file: fname });
+      docs.push({ ...fm, path: rel, dir, file: fname, prs: prNumbers(body) });
     }
   }
   return docs;
@@ -274,6 +277,9 @@ function buildModel() {
   const identity = resolveProjectIdentity(ROOT, { committedDataRel: 'docs/ai/overview-data.json' });
   identityNotes = identity.notes;
   const docs = scanDocs();
+  // spec-open-work-age D3: one git-history read per run, never per document.
+  const history = readDocHistory(ROOT, [...SCAN_DIRS, SPEC_DIR]);
+  ageNote = history.note;
   const events = readJsonl('docs/ai/EVENTS.jsonl');
   const metrics = readJsonl('docs/ai/METRICS.jsonl');
   let state = readState();
@@ -348,6 +354,7 @@ function buildModel() {
   const decorate = d => {
     const ref = d.id ?? d.file.replace(/\.md$/, '');
     const closeKey = [...closedAt.keys()].find(k => k === d.id || d.file.startsWith(k) || k === d.file.replace(/\.md$/, ''));
+    const done = placement.placements.get(d.path)?.group === 'done' || d.dir === 'docs/releases' && d.status === 'done';
     return {
       ref,
       title: d.title ?? d.file,
@@ -362,6 +369,7 @@ function buildModel() {
       spec: specsByRef.get(ref) ?? specByFilename(ref),
       validation: evidenceFor(ref, 'docs/ai/reports'),
       review: evidenceFor(ref, 'docs/ai/reviews'),
+      age: docAge(history, d.path, { status: done ? 'done' : d.status, prs: d.prs ?? [] }),
     };
   };
 
@@ -409,6 +417,7 @@ function buildModel() {
   return {
     generatedAt: new Date().toISOString(),
     project: identity.name,
+    age_basis: { available: history.available, reference: 'HEAD commit date (UTC)', head_date: history.headDate, note: history.note },
     index: { health: placement.health, origin: placement.origin, differences: placement.differences, tracking: placement.tracking },
     drafts,
     local_drafts: localDrafts,
@@ -425,8 +434,23 @@ function buildModel() {
   };
 }
 
+// spec-open-work-age D3: `created <date> · open for <n> days` for open work,
+// `created <date> · realized <date> (<n> days)` for realized work; a null
+// boundary reads `unknown`.
+function ageText(it) {
+  const a = it.age;
+  if (!a) return null;
+  const days = n => `${n} day${n === 1 ? '' : 's'}`;
+  const created = `created ${esc(a.created ?? 'unknown')}`;
+  if (it.documentStatus === 'done' || it.status === 'done') {
+    return `${created} · realized ${esc(a.realized ?? 'unknown')}${a.days_to_realize != null ? ` (${days(a.days_to_realize)})` : ''}`;
+  }
+  return a.open_for_days != null ? `${created} · open for ${days(a.open_for_days)}` : created;
+}
+
 function itemCard(it) {
   const meta = [
+    ageText(it),
     it.closed_on ? `delivered ${esc(it.closed_on)}` : null,
     it.agent_minutes != null ? `${it.agent_minutes} min agent time` : null,
     it.token_total != null ? `${it.token_total} tokens` : null,
@@ -541,6 +565,7 @@ function main() {
   const args = parseArgs(process.argv);
   const model = buildModel();
   for (const note of identityNotes) console.error(`generate-overview: ${note}`);
+  if (ageNote) console.error(`generate-overview: NOTE ${ageNote}`);
   const dataPath = path.join(ROOT, 'docs/ai/overview-data.json');
   fs.writeFileSync(dataPath, `${JSON.stringify(model, null, 2)}\n`);
   if (!args.dataOnly) {

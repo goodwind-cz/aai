@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-open-work-age | specs | implementing | 7 done | docs/specs/SPEC-DRAFT-spec-open-work-age.md |
 
 ## Canonical layer (0)
 
@@ -963,7 +964,7 @@ _None._
 
 _None._
 
-## Broken references (716)
+## Broken references (721)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1521,12 +1522,17 @@ _None._
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0039-fx.md | NOT FOUND |
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0167-x.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/ai/reviews/review-CHG-T598.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0001-age-one.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0002-age-a.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0003-age-b.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0004-age-new.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0010-draft.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0011-staged-draft.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0169-done.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9001-tracked.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9003-nested.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-9005-evidence.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/issues/CHANGE-DRAFT-age-one.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/fixture.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/team/CHANGE-9003-nested.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/releases/REL-0001-release.md | NOT FOUND |
@@ -1721,4 +1727,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-13 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-14 — counts above use this date for overdue checks.
