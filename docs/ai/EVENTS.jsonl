@@ -5813,3 +5813,4 @@
 {"v":1,"ts":"2026-12-14T07:19:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-open-work-age","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-14T07:20:14Z","actor":"ales_holubec.net","event":"lane_decision","ref":"open-work-age","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-14T07:59:34Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"open-work-age","payload":{"pr":718,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"9f8c2d3b7bd264295adebe00a3b9dde98eea0677"}}
+{"v":1,"ts":"2026-12-16T08:40:02Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"product-doc-on-every-path","payload":{"from":"none","to":"draft"}}
