@@ -1,16 +1,16 @@
 ---
 id: spec-product-doc-check-scope-edges
 type: spec
-number: null
-status: implementing
+number: 385
+status: done
 mutation_gate: v1
-frozen_sha256: fc86382b96f699b7786297d4e6060d2b4ed9e3f3d9380abc0d1bc943e1ac4ccd
+frozen_sha256: 058f06f9f3b82a028276aad683977c4c8d844e0dcbacee9f145beb8dc4a75305
 ceremony_level: 2
 user_visible: false
 product_doc: skip — internal fix of an existing gate; no user-facing product behaviour changes
 links:
   requirement: product-doc-check-scope-edges
-  intake: docs/issues/ISSUE-DRAFT-product-doc-check-scope-edges.md
+  intake: docs/issues/ISSUE-0161-product-doc-check-scope-edges.md
   rfc: null
   pr: []
   commits: []
@@ -22,7 +22,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-product-doc-check-scope-edges.md` (id `product-doc-check-scope-edges`).
+- Requirement: `docs/issues/ISSUE-0161-product-doc-check-scope-edges.md` (id `product-doc-check-scope-edges`).
 - Code: `.aai/scripts/lib/product-doc-decision.mjs` (`scopeFiles`, `stateScopeFiles`, `evaluateCore`), called unchanged by `.aai/scripts/product-doc-check.mjs` and `.aai/scripts/close-work-item.mjs`; `.aai/scripts/lib/stranded-intakes.mjs` (`mainRef`, reused).
 - Rule this scope narrows: `docs/specs/SPEC-0382-spec-product-doc-on-every-path.md` line 87 (Amendment 2, the scope's own file list).
 - Technology contract: `docs/TECHNOLOGY.md` (Node stdlib only, Bash 3.2 compatible suites).

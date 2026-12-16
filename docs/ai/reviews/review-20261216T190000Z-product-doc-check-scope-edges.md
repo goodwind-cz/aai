@@ -1,7 +1,7 @@
 ```yaml
 review:
-  scope: "git diff origin/main -- .aai/scripts/lib/product-doc-decision.mjs tests/skills/lib/product-doc-decision-cases.sh tests/skills/test-aai-product-docs.sh CHANGELOG.md docs/issues/ISSUE-DRAFT-product-doc-check-scope-edges.md (intake commit 7dc0c5b4) + untracked docs/specs/SPEC-DRAFT-spec-product-doc-check-scope-edges.md"
-  spec: docs/specs/SPEC-DRAFT-spec-product-doc-check-scope-edges.md
+  scope: "git diff origin/main -- .aai/scripts/lib/product-doc-decision.mjs tests/skills/lib/product-doc-decision-cases.sh tests/skills/test-aai-product-docs.sh CHANGELOG.md docs/issues/ISSUE-0161-product-doc-check-scope-edges.md (intake commit 7dc0c5b4) + untracked docs/specs/SPEC-0385-spec-product-doc-check-scope-edges.md"
+  spec: docs/specs/SPEC-0385-spec-product-doc-check-scope-edges.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -37,7 +37,7 @@ review:
 security_relevant: false
 
 - Scope: `git diff origin/main` over the five inline-review paths (uncommitted working tree) plus the intake commit 7dc0c5b4 on `fix/product-doc-check-scope-edges`; the untracked frozen spec read directly. `docs/INDEX.md` and `docs/ai/EVENTS.jsonl` changes are ride bookkeeping (index regen, telemetry).
-- Spec: `docs/specs/SPEC-DRAFT-spec-product-doc-check-scope-edges.md` (frozen, spec-lint PASS).
+- Spec: `docs/specs/SPEC-0385-spec-product-doc-check-scope-edges.md` (frozen, spec-lint PASS).
 - Dispatch note: the dispatch brief named areas to probe (the Amendment 2 hole, TEST-7909, close-after-merge, existence fallback, translation check). It did not pre-rate severity or exclude any area; the full scope was reviewed regardless.
 
 ## Verdict 1: spec_compliance = pass

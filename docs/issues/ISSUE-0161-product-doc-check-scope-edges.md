@@ -1,8 +1,8 @@
 ---
 id: product-doc-check-scope-edges
 type: issue
-number: null
-status: draft
+number: 161
+status: done
 user_visible: false
 links:
   pr: []
