@@ -251,10 +251,11 @@ export function productCoverage(root) {
     let fm;
     try { fm = parseFrontmatter(fs.readFileSync(path.join(root, f.rel), 'utf8')); } catch { continue; }
     if (!fm || !fm.id) continue;
-    if (unquote(fm.type) === 'spec' || f.rel.startsWith('docs/specs/')) continue; // D7: non-spec work items only
     const payload = closed.get(String(fm.id)) || {};
     const evPath = payload.product_doc_path ? String(payload.product_doc_path) : null;
     const evSkip = payload.product_doc_skip_reason ? String(payload.product_doc_skip_reason) : null;
+    // D7: a spec is a capability row only when it was closed as the primary doc (its own close event carries a path or skip reason)
+    if ((unquote(fm.type) === 'spec' || f.rel.startsWith('docs/specs/')) && !evPath && !evSkip) continue;
     const delivered = unquote(fm.status) === 'done' && decidedBool(fm.user_visible) === true;
     if (!delivered && !evPath && !evSkip) continue;
     const capability = unquote(fm.capability) || String(fm.id);
