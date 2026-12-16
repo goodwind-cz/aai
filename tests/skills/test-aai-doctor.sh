@@ -3442,7 +3442,7 @@ test_9123_cat23_degrades() {
   out="$(cat23_doctor "$fx" "$(cat23_bin t9123-stale)" 2>&1)"; rc=$?
   line="$(cat23_line "$out")"
   [[ "$line" == "CAT-23 SKIP "* ]] || { log_info "TEST-9123: stale adapter: want CAT-23 SKIP, got: ${line:-<none>} (rc $rc)"; ok=0; }
-  printf '%s\n' "$out" | grep -q '^CAT-01 ' || { log_info "TEST-9123: stale adapter: the other categories were not reported (rc $rc): $(printf '%s' "$out" | head -3)"; ok=0; }
+  dr_line_hit "$out" '^CAT-01 ' || { log_info "TEST-9123: stale adapter: the other categories were not reported (rc $rc): ${out:0:300}"; ok=0; }
   [[ "$rc" -eq 0 ]] || { log_info "TEST-9123: stale adapter: doctor exited $rc (want 0)"; ok=0; }
   [[ $ok -eq 1 ]] && log_pass "TEST-9123 a hung gh gives CAT-23 SKIP within ${elapsed}s; a missing or stale classifier gives SKIP, exit $rc" \
     || log_fail "TEST-9123 CAT-23 degrades"
