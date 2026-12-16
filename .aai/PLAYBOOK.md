@@ -22,7 +22,7 @@ Role names may differ in a project, but semantics must not.
 0) Bootstrap (one-time or rare): normalize roles/docs/workflow/templates; generate docs/TECHNOLOGY.md.
 1) Intake: route new work via /aai-intake (or an INTAKE_*.prompt.md).
 2) Loop: the six phases above, with gates (see .aai/workflow/WORKFLOW.md), until Validation PASS and Code Review PASS with evidence.
-3) PR: /aai-pr stages only in-scope paths, commits, pushes, and opens the PR. The agent never merges.
+3) PR: /aai-pr stages only in-scope paths, commits, pushes, and opens the PR. A delegated role brief carries the product-doc obligation (the `user_visible`/`product_doc` decision, checked by `product-doc-check.mjs`). The agent never merges.
 4) Merge: the operator reviews and merges.
 5) Closeout: docs-audit close gate before any done-flip, then telemetry flush to METRICS.jsonl.
 

@@ -4,6 +4,8 @@ type: spec
 number: null
 status: draft
 ceremony_level: 2
+user_visible: undecided
+product_doc: undecided
 links:
   requirement: PRD-XXXX
   rfc: null

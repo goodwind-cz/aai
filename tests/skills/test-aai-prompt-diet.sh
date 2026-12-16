@@ -1167,8 +1167,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 88230 -> 92130: intake-confirmed-scope (+3900 B: PR #705 review adds the grandfathered sentence to ROLE_COMMON, IMPLEMENTATION and REMEDIATION (+82 each, +246); eight INTAKE_*.prompt.md SHARED POLICY lines +20 each (+160, measured against f5242b5d), INTAKE_COMMON +953, SKILL_INTAKE +153, SKILL_SHIP +405, PLANNING +350, VALIDATION +386, SKILL_CODE_REVIEW +313, ROLE_COMMON +526, IMPLEMENTATION +168, REMEDIATION +240; AUTONOMOUS_LOOP +173 is outside the glob; measured against a8f4b65c with /usr/bin/wc -c; credited 1:1).
   # Then 92130 -> 92222: review-scope-generated-paths (+92 B SKILL_CODE_REVIEW confirmed-scope row mirrors VALIDATION step 3b's test, evidence or generated file allowance; measured against 92ded295 with /usr/bin/wc -c; credited 1:1).
   # Then 92222 -> 92472: intake-merge-fallback (+250 B: SKILL_INTAKE STEP 2.65 wait-and-merge fallback and the intake.merge setting; measured against f5242b5d with /usr/bin/wc -c; credited 1:1).
+  # Then 92472 -> 93738: product-doc-on-every-path (+1266 B: SKILL_PR +1028, SKILL_SHIP -419, PLANNING +168, INTAKE_COMMON +489; measured against c1e427ac with /usr/bin/wc -c; credited 1:1; the AGENTS.md +109 B is outside the TEST-010 accounting and uncredited, as intake-followups).
   # No move for intake-followups: its .aai/AGENTS.md +98 B (24774 -> 24872, the intake PR sentence matches the merge fallback and intake.merge; measured against b5c6e917 with /usr/bin/wc -c) is outside the TEST-010 accounting and uncredited, as intake-lands-on-main's +232 B, keeping headroom 0 (TEST-2824); TEST-769's AGENTS.md ceiling still bounds it.
-  local want_growth=92472
+  local want_growth=93738
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1219,6 +1220,7 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 226 ))   # autonomy-setting-auto-picks-recommended adds 226 B to SKILL_SHIP default 2 under its own entry
     rh_now=$(( rh_now - 405 ))   # ride-cleanup-labelled-resources adds 405 B to SKILL_WORKTREE Cleanup sub-step 3b under its own entry
     rh_now=$(( rh_now - 405 ))   # intake-confirmed-scope adds 405 B to SKILL_SHIP defaults 1 and 5 under its own entry
+    rh_now=$(( rh_now + 419 ))   # product-doc-on-every-path shrinks SKILL_SHIP step 4 by 419 B (Planning-decision note plus pointer at SKILL_PR 3c) under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0
@@ -2911,6 +2913,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
   growth=$(( growth + 5 ))    # intake-lands-on-main credits INTAKE_COMMON outside this glob
   growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
+  growth=$(( growth + 489 ))  # product-doc-on-every-path credits INTAKE_COMMON +489 outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -2954,7 +2957,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # pr-fast-lane-existing-commit adds 753 B (existing-commit qualification, --record, ## Lane source, LANE timing; credited by its own entry).
   # azure-pr-description-over-limit adds 233 B (step 5 Azure create through platform.mjs pr-create, credited by its own entry).
   # stale-state-work-items-warning adds 276 B (STALE WORK ITEMS precondition, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 )) now growth _e entry='' n=0 lead
+  # product-doc-on-every-path adds 1028 B (step 3c PRODUCT DOCS with in-scope list, staging and audit re-run, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2994,7 +2998,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # azure-pr-description-over-limit separately credits 233 B of SKILL_PR step 5 Azure create and edit.
   # stale-state-work-items-warning separately credits 276 B of SKILL_PR STALE WORK ITEMS precondition.
   # intake-confirmed-scope separately credits 386 B of VALIDATION step 3b.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 )) now growth _e entry='' n=0 ref lead
+  # product-doc-on-every-path separately credits 1028 B of SKILL_PR step 3c PRODUCT DOCS.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -3036,6 +3041,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 81 ))   # nested-ride-stalls-on-background-child credits ROLE_COMMON outside this glob
   growth=$(( growth + 5 ))    # intake-lands-on-main credits INTAKE_COMMON outside this glob
   growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
+  growth=$(( growth + 489 ))  # product-doc-on-every-path credits INTAKE_COMMON +489 outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

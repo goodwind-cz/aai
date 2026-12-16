@@ -17,6 +17,10 @@
 //                                                   # listed under "Outside the
 //                                                   # changed paths". No merge
 //                                                   # base: one NOTE, unscoped.
+//   node .aai/scripts/docs-audit.mjs --product-coverage  # capabilities delivered
+//                                                   # user-visible: documented,
+//                                                   # skipped or missing a product
+//                                                   # doc (exit 0, no EVENTS append)
 //   node .aai/scripts/docs-audit.mjs --no-event     # skip docs_audit EVENTS append
 //   node .aai/scripts/docs-audit.mjs --strict       # enforce even without config
 //                                                   # (intake post-save check)
@@ -73,6 +77,7 @@ import { parseFrontmatter, normalizeNewlines } from './lib/docs-model.mjs';
 import fs from 'node:fs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { scanStranded } from './lib/stranded-intakes.mjs';
+import { productCoverage } from './lib/product-doc-decision.mjs';
 
 const ROOT = process.cwd();
 
@@ -111,6 +116,7 @@ function parseArgs(argv) {
     else if (tok === '--gate-file') args.gateFile = requireValue(tok, argv[++i]);
     else if (tok === '--staged') args.staged = true;
     else if (tok === '--ac-flip-check') args.acFlipCheck = requireValue(tok, argv[++i]);
+    else if (tok === '--product-coverage') args.productCoverage = true;
     else if (tok === '--lint-body') args.lintBody = true;
     else if (tok === '--lint-body-file') args.lintBodyFile = requireValue(tok, argv[++i]);
     else if (tok === '--intake-file') args.intakeFile = requireValue(tok, argv[++i]);
@@ -479,6 +485,22 @@ function emitEvent(result, scope) {
   }
 }
 
+// spec-product-doc-on-every-path D7: a Markdown table of delivered user-visible
+// capabilities and a summary line; always exit 0.
+function runProductCoverage() {
+  const rows = productCoverage(ROOT);
+  const count = (st) => rows.filter((r) => r.status === st).length;
+  console.log('# Product doc coverage');
+  console.log('');
+  console.log('| Capability | Status | Product doc or reason | Delivered by |');
+  console.log('|---|---|---|---|');
+  for (const r of rows) console.log(`| ${r.capability} | ${r.status} | ${r.path ?? r.reason ?? '-'} | ${r.refs.join(', ')} |`);
+  if (rows.length === 0) console.log('| - | - | No delivered user-visible work items. | - |');
+  console.log('');
+  console.log(`product coverage: ${rows.length} capabilities, ${count('documented')} documented, ${count('skipped')} skipped, ${count('missing')} missing`);
+  exit(0);
+}
+
 function main() {
   const args = parseArgs(process.argv);
   // hook-gate-staged-content D2: --staged modifies --gate-file only. Checked
@@ -491,6 +513,7 @@ function main() {
     console.error('USAGE ERROR: --staged modifies --gate-file <file> only; it is not valid with --intake-file or --gate');
     exit(2);
   }
+  if (args.productCoverage) runProductCoverage();
   if (args.intakeFile) runIntakeFile(args.intakeFile);   // exits 1/0/2; never returns
   if (args.gate) runGate(args.gate);   // exits 1/0/2; never returns
   if (args.gateFile) runGateFile(args.gateFile, Boolean(args.staged));   // exits 1/0/2; never returns

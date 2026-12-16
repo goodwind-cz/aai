@@ -187,6 +187,20 @@ PROCESS
    the `release notes` check required in branch protection; this ceremony
    does not change remote protection.
 
+3c. PRODUCT DOCS (the one shared step; /aai-ship step 4 points here) — read
+   the spec's `user_visible` and `product_doc`. `user_visible: true` without
+   `product_doc: skip — <reason>`: resolve the capability (the intake's
+   `capability:`, else ref_id) and create-else-update
+   .aai/templates/PRODUCT_TEMPLATE.md at docs/product/<capability>.md from the
+   frozen spec + implementation. An existing doc is UPDATED in place, never a
+   second file; close-work-item.mjs stamps delivered_by/updated. The doc is an
+   expected companion: add it to the in-scope list, stage it
+   (`<pin-guard> && git add docs/product/<capability>.md`) and re-run step 3's
+   staged-vs-scope audit before the check.
+   Then run `node .aai/scripts/product-doc-check.mjs --ref <slug> [--spec <spec-slug>]`:
+   exit 3 STOP and print its REFUSE line; a FLAG line means re-check the
+   `user_visible` decision. Step 4c's close reads the same staged scope and repeats the verdict.
+
 4c. CLOSE BEFORE PUSH (fu-close-before-push-ordering / fu-close-requires-pr-
    before-it-exists) — run the close ceremony BEFORE creating the content commit:
    closing first means step 4's single content commit carries the closed
@@ -225,6 +239,7 @@ PROCESS
      self-verify audit was not CLEAN; the script already rolled back — STOP
      and investigate before retrying. Exit 2 = usage error (bad ref, a
      non-done-terminal status); nothing was written — fix the flag and retry.
+     Exit 3 = product-doc refusal (step 3c); nothing was written.
    If `close-work-item.mjs` then exits non-zero other than 6, REVERT the flip
    before anything else — an open doc with terminal evidenced rows is the
    exact false-open shape this ordering exists to prevent, and the script's

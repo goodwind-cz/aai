@@ -49,6 +49,7 @@ To update the AAI layer from a template worktree, see .aai/scripts/aai-sync.(sh|
    otherwise merging is operator-only. One sanctioned exception: every intake
    lands on main at once, so the intake-only documentation PR from `intake-doc-submit.mjs` merges by host auto-merge, else by waiting for its checks and merging
    (SKILL_INTAKE STEP 2.65; `intake.merge: wait` leaves it to a human, `local` or `--local` opts out); it refuses any other path.
+   A delegated brief carries the product-doc obligation: `user_visible`/`product_doc`, `product-doc-check.mjs`.
 
 ### Canonical test invocation
 

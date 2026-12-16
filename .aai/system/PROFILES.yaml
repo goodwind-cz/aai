@@ -143,6 +143,7 @@ core:
   - .aai/scripts/lib/codex-rollout.mjs
   - .aai/scripts/close-reconcile.mjs
   - .aai/scripts/close-work-item.mjs
+  - .aai/scripts/product-doc-check.mjs
   - .aai/scripts/delta-merge.mjs
   - .aai/scripts/docs-audit.mjs
   - .aai/scripts/docs-lock.mjs
@@ -248,6 +249,8 @@ core:
   - .aai/scripts/lib/tree-hash.mjs
   - .aai/scripts/lib/pricing.mjs
   - .aai/scripts/lib/product-doc.mjs
+  # core: close-work-item.mjs and docs-audit.mjs import the decision module.
+  - .aai/scripts/lib/product-doc-decision.mjs
   - .aai/scripts/lib/project-config.mjs
   - .aai/scripts/lib/prompt-hash.mjs
   # core: append-event.mjs (core, pr_sweep write side) and lane-gate.mjs

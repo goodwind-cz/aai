@@ -1733,9 +1733,10 @@ test_015_overview_regen_failure_negative_control() {  # token-economics TEST-009
 # --- product-docs-enforced TEST-001 (Spec-AC-01): report-only warns ---------
 
 test_016_gate_report_only_warns() {
-  log_info "Test: user_visible + missing product doc + report-only dial: WARNING on stderr, close exit 0, doc flipped (product-docs-enforced TEST-001)..."
+  log_info "Test: user_visible + placeholder product doc + report-only dial: WARNING on stderr, close exit 0, doc flipped (product-docs-enforced TEST-001; spec-product-doc-on-every-path: a MISSING doc is now refused by the decision, so the warn-only branch is exercised with an existing placeholder doc)..."
   local dir; dir=$(new_fixture_repo "t016")
   write_user_visible_change_doc "$dir/docs/issues/CHANGE-0001-t016.md" "t016-slug" "draft"
+  write_placeholder_data_model_product_doc "$dir" "t016-slug"
   commit_fixture_docs "$dir"
 
   local out="$TEST_DIR/t016.out" err="$TEST_DIR/t016.err" code
@@ -1765,8 +1766,11 @@ test_017_gate_enforce_refuses_pre_write() {
   local out="$TEST_DIR/t017.out" err="$TEST_DIR/t017.err" code
   code=$(run_close "$dir" "$out" "$err" --ref t017-slug --pr 17 --commit b1b1b17)
   assert_exit "enforce gate refuses" 3 "$code"
-  grep -qi 'REFUSED.*product-doc gate' "$err" \
-    || log_fail "t017: expected a product-doc-gate REFUSED line on stderr, got: $(cat "$err")"
+  # spec-product-doc-on-every-path D4: a user-visible scope with no product doc
+  # and no skip is now refused by the product-doc DECISION (not the dial-governed
+  # section gate); the two share exit 3 and the same pre-write position.
+  grep -qi 'REFUSED.*product-doc decision' "$err" \
+    || log_fail "t017: expected a product-doc-decision REFUSED line on stderr, got: $(cat "$err")"
   grep -qF 't017-slug' "$err" || log_fail "t017: REFUSED reason did not name the scope"
 
   diff -q "$TEST_DIR/t017-before.md" "$dir/docs/issues/CHANGE-0001-t017.md" >/dev/null \
@@ -2109,8 +2113,10 @@ test_029_capability_enforce_missing_doc_refuse() {
   local out="$TEST_DIR/t029.out" err="$TEST_DIR/t029.err" code
   code=$(run_close "$dir" "$out" "$err" --ref t029-slug --pr 29 --commit e029e029)
   assert_exit "capability-keyed enforce gate refuses" 3 "$code"
-  grep -qi 'REFUSED.*product-doc gate' "$err" \
-    || log_fail "t029: expected a product-doc-gate REFUSED line on stderr, got: $(cat "$err")"
+  # spec-product-doc-on-every-path D4: the decision refusal (same exit 3, same
+  # pre-write position) now fires before the dial-governed section gate.
+  grep -qi 'REFUSED.*product-doc decision' "$err" \
+    || log_fail "t029: expected a product-doc-decision REFUSED line on stderr, got: $(cat "$err")"
   grep -qF 'cap-t029' "$err" \
     || log_fail "t029: REFUSED reason must name the CAPABILITY (cap-t029), not the ref: $(cat "$err")"
 

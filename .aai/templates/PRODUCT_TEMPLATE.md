@@ -33,7 +33,9 @@ at that path (every required section below — "What it does", "Data model",
 "Interfaces and contracts" — filled in, not left as an unfilled `<...>`
 placeholder), closing a `user_visible: true` scope warns loudly by default,
 or refuses outright under `product_doc_gate: enforce` in
-docs/ai/docs-audit.yaml. A section that genuinely has nothing to report
+docs/ai/docs-audit.yaml. Independently, the spec's `user_visible: true` needs
+this doc or `product_doc: skip — <reason>`; without either, SKILL_PR step 3c
+(`product-doc-check.mjs`) and the close refuse with exit 3. A section that genuinely has nothing to report
 still needs the explicit literal "None." — that counts as filled; an empty
 or placeholder-only section does not.
 -->

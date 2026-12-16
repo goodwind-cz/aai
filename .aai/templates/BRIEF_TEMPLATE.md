@@ -23,6 +23,7 @@ of canon bodies into a brief (prompt-diet discipline, RES-0001 F3).
 - Requirement/intake: <path>
 - Technology contract: docs/TECHNOLOGY.md
 - Learned rules: docs/knowledge/LEARNED.md
+- Product doc: a delegated brief carries the product-doc obligation: the spec's `user_visible`/`product_doc` decision, checked by `node .aai/scripts/product-doc-check.mjs --ref <slug>`.
 - Hard constraints: <caps, out-of-scope lines, protected files for this scope>
 
 ## Evidence Contract

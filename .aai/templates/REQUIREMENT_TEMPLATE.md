@@ -3,6 +3,7 @@ id: PRD-XXXX
 type: requirement
 number: null
 status: draft
+user_visible: undecided
 links:
   spec: null
   pr: []

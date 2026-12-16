@@ -1292,6 +1292,20 @@ suites:
       - .aai/templates/PRODUCT_TEMPLATE.md
       - .aai/SKILL_SHIP.prompt.md
       - docs/product/**
+      - .aai/scripts/lib/product-doc-decision.mjs
+      - .aai/scripts/product-doc-check.mjs
+      - .aai/scripts/append-event.mjs
+      - .aai/scripts/lib/project-config.mjs
+      - .aai/scripts/docs-audit.mjs
+      - .aai/scripts/generate-overview.mjs
+      - .aai/scripts/lib/cli-pipe-guard.mjs
+      - .aai/SKILL_PR.prompt.md
+      - .aai/INTAKE_COMMON.md
+      - .aai/PLANNING.prompt.md
+      - .aai/AGENTS.md
+      - .aai/PLAYBOOK.md
+      - .aai/templates/*_TEMPLATE.md
+      - tests/skills/lib/product-doc-decision-cases.sh
 
   aai-prompt-diet:
     globs:
