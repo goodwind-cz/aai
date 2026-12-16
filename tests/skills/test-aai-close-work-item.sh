@@ -3962,6 +3962,40 @@ test_532_product_doc_shares_an_id() {
   log_pass "self-verify resolves the audited doc by PATH: an id collision with a docs/product/ doc no longer rolls back a genuinely clean close (Spec-AC-08, TEST-532)"
 }
 
+# --- ISSUE-0159: capability slug == ref id == product doc id ---------------
+
+test_issue_0159_capability_equals_ref_id() {
+  log_info "Test: a user_visible change whose id AND capability both equal its docs/product/<slug>.md id closes with --spec under product_doc_gate: enforce, stamps delivered_by, and leaves docs-audit --check --strict clean (ISSUE-0159)..."
+  local dir; dir=$(new_fixture_repo "t0159")
+  set_product_doc_gate_dial "$dir" "enforce"
+  # docs/specs/ placement: the adverse sort order TEST-532 documents.
+  write_user_visible_change_doc_with_capability "$dir/docs/specs/CHANGE-0001-t0159.md" "t0159" "implementing" "t0159"
+  write_spec_doc "$dir/docs/specs/SPEC-0001-spec-t0159.md" "spec-t0159" "implementing"
+  write_real_product_doc "$dir" "t0159"
+  awk '{ print } /^type: product$/ { print "capability: t0159" }' "$dir/docs/product/t0159.md" > "$TEST_DIR/t0159-product.md"
+  mv "$TEST_DIR/t0159-product.md" "$dir/docs/product/t0159.md"
+  commit_fixture_docs "$dir"
+
+  local out="$TEST_DIR/t0159.out" err="$TEST_DIR/t0159.err" code
+  code=$(run_close "$dir" "$out" "$err" --ref t0159 --spec spec-t0159 --pr 159 --commit 01590159)
+  [[ "$code" == "0" ]] \
+    || log_fail "ISSUE-0159: expected exit 0 when the capability, the ref id and the product doc id are all one slug, got $code: $(cat "$err")"
+  grep -q '^status: done$' "$dir/docs/specs/CHANGE-0001-t0159.md" \
+    || log_fail "ISSUE-0159: the change doc must be done, not the product doc"
+  grep -q '^status: done$' "$dir/docs/specs/SPEC-0001-spec-t0159.md" \
+    || log_fail "ISSUE-0159: the spec must be done"
+  grep -q '^status: current$' "$dir/docs/product/t0159.md" \
+    || log_fail "ISSUE-0159: the product doc's own status must stay current"
+  [[ "$(delivered_by_contains "$dir/docs/product/t0159.md" "t0159")" == "1" ]] \
+    || log_fail "ISSUE-0159: delivered_by must carry the closing ref"
+  local acode=0
+  ( cd "$dir" && node "$DOCS_AUDIT" --check --strict --no-event > "$TEST_DIR/t0159.audit" 2>&1 ) || acode=$?
+  [[ "$acode" == "0" ]] \
+    || log_fail "ISSUE-0159: docs-audit --check --strict after the close exited $acode: $(cat "$TEST_DIR/t0159.audit")"
+
+  log_pass "capability slug == ref id == product doc id: the close with --spec under enforce completes and the audit stays clean (ISSUE-0159)"
+}
+
 # --- TEST-1730..1732 (post-validation-pushes-reuse-test-results Spec-AC-10,
 # D6, SEAM S4) — evidence rescue at close. Runtime evidence under
 # docs/ai/{reports,tdd,validation} is gitignored; when the close runs from a
@@ -4483,6 +4517,7 @@ main() {
   test_530_skip_keeps_planned_echo
   test_531_mutation_notice_names_counts
   test_532_product_doc_shares_an_id
+  test_issue_0159_capability_equals_ref_id
   test_4117_close_requires_evidence_before_merge
   test_533_pin_has_exactly_one_new_entry
   test_671_close_surfaces_the_backlog
