@@ -5909,3 +5909,8 @@
 {"v":1,"ts":"2026-12-16T18:00:27Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":953,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-16T18:01:28Z","actor":"ales_holubec.net","event":"check_verdict","ref":"doctor-gh-cli","payload":{"role":"code_review","head":"73ecdb79b0cbdfe8cb556782bf014be6a43da635","status":"fail","security_relevant":false}}
 {"v":1,"ts":"2026-12-16T18:01:28Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"doctor-gh-cli","payload":{"status":"pass","hash":"f6211432a3f79aec693a57cce62a4921d124412b9b8afcdd9b8180cc1d4acce8"}}
+{"v":1,"ts":"2026-12-16T18:11:06Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"doctor-gh-cli","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-16T18:11:06Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"doctor-gh-cli","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/aai-doctor.md"}}
+{"v":1,"ts":"2026-12-16T18:11:06Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-doctor-gh-cli","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-16T18:11:06Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-doctor-gh-cli","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-16T18:15:01Z","actor":"ales_holubec.net","event":"lane_decision","ref":"doctor-gh-cli","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

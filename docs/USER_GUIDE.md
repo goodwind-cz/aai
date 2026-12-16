@@ -2935,6 +2935,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### `/aai-doctor` diagnoses the real Windows and agent-CLI environment it runs on
+
+`/aai-doctor` (`node .aai/scripts/aai-doctor.mjs`) is the AAI environment health check — a deterministic, zero-dependency script that reports one `PASS`/`WARN`/`FAIL`/`SKIP` line per category plus an overall verdict. The original 13 categories cover core files, role prompts, skills, knowledge files, `STATE.yaml` health, telemetry, git status, hooks, the RFC-0001 migration matrix, docs hygiene and vendored-layer drift.
+
+[Product doc](product/aai-doctor.md) · [Spec](specs/SPEC-0122-spec-doctor-win-selftest.md)
+
 ### Product docs enforced at close, plus a generated USER_GUIDE rollup
 
 Every new work item now carries an explicit product-doc decision: Intake and Planning record whether the scope is user-visible and, if so, either the product doc it will update or a recorded reason to skip one. Before a pull request is opened, one deterministic check refuses a user-visible scope that changes no product doc and records no skip reason, naming the capability and the template to start from. The same check runs on every path (`/aai-ship`, `/aai-loop` plus `/aai-pr`, and a manual close), so no entrypoint can skip it. Close events record which product doc was written or why it was skipped, and the project overview and `docs-audit --product-coverage` show which delivered capabilities have a product doc.
@@ -3168,12 +3174,6 @@ A pull request that changes a shipped surface must add a new unreleased changelo
 `/aai-merge <PR>` finishes a ride in one step. It checks the pull request you named, merges it only because you asked for that exact pull request, and then cleans up after it. For an already merged pull request it does the cleanup alone.
 
 [Product doc](product/directed-merge-and-post-merge-cleanup.md) · [Spec](specs/SPEC-0218-spec-directed-merge-and-post-merge-cleanup.md)
-
-### `/aai-doctor` diagnoses the real Windows and agent-CLI environment it runs on
-
-`/aai-doctor` (`node .aai/scripts/aai-doctor.mjs`) is the AAI environment health check — a deterministic, zero-dependency script that reports one `PASS`/`WARN`/`FAIL`/`SKIP` line per category plus an overall verdict. The original 13 categories cover core files, role prompts, skills, knowledge files, `STATE.yaml` health, telemetry, git status, hooks, the RFC-0001 migration matrix, docs hygiene and vendored-layer drift.
-
-[Product doc](product/aai-doctor.md) · [Spec](specs/SPEC-0122-spec-doctor-win-selftest.md)
 
 ### CI test impact selection
 

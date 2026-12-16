@@ -1,16 +1,16 @@
 ---
 id: spec-doctor-gh-cli
 type: spec
-number: null
-status: implementing
+number: 384
+status: done
 mutation_gate: v1
-frozen_sha256: 82dc4cb7230080b632dcbc83ee8e2013763f1a1df2f35bf28e4861dadafa04f2
+frozen_sha256: a4f4b9e7dc20f24add538504475ecd6d2f1f065051bc654a41184ee255b763c0
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/aai-doctor.md
 links:
   requirement: doctor-gh-cli
-  intake: docs/issues/ISSUE-DRAFT-doctor-gh-cli.md
+  intake: docs/issues/ISSUE-0160-doctor-gh-cli.md
   rfc: null
   pr: []
   commits: []
@@ -22,7 +22,7 @@ SPEC-FROZEN: true
 
 ## Links
 
-- Requirement: `docs/issues/ISSUE-DRAFT-doctor-gh-cli.md` (id `doctor-gh-cli`).
+- Requirement: `docs/issues/ISSUE-0160-doctor-gh-cli.md` (id `doctor-gh-cli`).
 - Code: `.aai/scripts/aai-doctor.mjs` (`runDoctor`), `.aai/scripts/lib/platform-adapter.mjs` (`resolvePlatform`, `authStatus`), `.aai/scripts/intake-doc-submit.mjs` (the `authStatus()` refusal), `.aai/scripts/pr-platform.mjs` (`classify`, `readOriginUrl`).
 - Technology contract: `docs/TECHNOLOGY.md` (Node stdlib only, Bash 3.2 compatible suites).
 - Registry items closed by this scope: none. `node .aai/scripts/follow-ups.mjs list` holds no item on the doctor host-CLI check or the intake auth refusal text; `fu-doctor-declined-vocab-undeclared` (CAT-17 vocabulary) and the `fu-platform-adapter-*` items (lane-gate, merge-policy, watch-ci calling gh directly) are different subjects and stay open.

@@ -13,6 +13,7 @@ delivered_by:
   - spec-doctor-honesty-batch
   - doctor-honesty-batch
   - ci-node-24-baseline
+  - doctor-gh-cli
 spec: docs/specs/SPEC-0122-spec-doctor-win-selftest.md
 updated: 2026-12-16
 ---

@@ -1,8 +1,8 @@
 ---
 id: doctor-gh-cli
 type: issue
-number: null
-status: draft
+number: 160
+status: done
 user_visible: true
 capability: aai-doctor
 links:
