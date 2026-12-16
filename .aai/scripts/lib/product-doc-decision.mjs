@@ -24,6 +24,7 @@ import { scanAuditDocs, loadConfig, readEvents } from './docs-audit-core.mjs';
 import { loadProjectConfig } from './project-config.mjs';
 import { findBlock, fieldRe, fieldSpan, readScalar, unquoteScalar } from './state-engine.mjs';
 import { splitLines } from './state-core.mjs';
+import { indexedTranslationConfig, evaluateTranslations } from './product-translations.mjs';
 
 export const PRODUCT_TEMPLATE_PATH = '.aai/templates/PRODUCT_TEMPLATE.md';
 
@@ -248,9 +249,25 @@ function result(verdict, decision, findings) {
 const pass = (decision, findings) => result('pass', decision, findings);
 const refuse = (decision, findings, text) => result('refuse', decision, [...findings, { level: 'REFUSE', text }]);
 
-// evaluateDecision({ ref, primaryFm, specFm, diff, userVisiblePaths, root }):
-// `diff` is a scopeFiles() result ({ files | null, notes }).
-export function evaluateDecision({ ref, primaryFm, specFm, diff: rawDiff, userVisiblePaths, root }) {
+// evaluateDecision({ ref, primaryFm, specFm, diff, userVisiblePaths, root,
+// translations? }): `diff` is a scopeFiles() result ({ files | null, notes }).
+// The decision's verdict plus the translation check over the same scope file
+// list (spec-product-doc-translations D3): a translation REFUSE makes the
+// verdict refuse; the decision's own findings come first. `translations`
+// defaults to indexedTranslationConfig(root) (off when unset).
+export function evaluateDecision(opts) {
+  const base = evaluateCore(opts);
+  const tc = opts.translations || indexedTranslationConfig(opts.root);
+  const extra = evaluateTranslations({ root: opts.root, files: opts.diff?.files ?? null, tc });
+  if (extra.length === 0) return base;
+  return {
+    ...base,
+    verdict: extra.some((f) => f.level === 'REFUSE') ? 'refuse' : base.verdict,
+    findings: [...base.findings, ...extra],
+  };
+}
+
+function evaluateCore({ ref, primaryFm, specFm, diff: rawDiff, userVisiblePaths, root }) {
   const read = readDecision(primaryFm, specFm);
   const decision = {
     state: read.state,

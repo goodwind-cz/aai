@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { missingProductSections, extractSection } from './lib/product-doc.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { siblingTest } from './lib/product-translations.mjs';
 
 const ROOT = process.cwd();
 
@@ -92,7 +93,10 @@ function loadProductDocs(root) {
     return [];
   }
   const docs = [];
+  // spec-product-doc-translations D5: a translation sibling is no feature of its own.
+  const isSibling = siblingTest(root);
   for (const file of files) {
+    if (isSibling(`docs/product/${file}`)) continue;
     const abs = path.join(productDir, file);
     let content;
     try { content = fs.readFileSync(abs, 'utf8'); } catch { continue; }

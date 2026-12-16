@@ -246,6 +246,8 @@ pairs:
     status: done
   - capability: live-intake-panel
     status: done
+  - capability: product-doc-translations
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

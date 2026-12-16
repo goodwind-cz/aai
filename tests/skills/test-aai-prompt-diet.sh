@@ -1169,7 +1169,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 92222 -> 92472: intake-merge-fallback (+250 B: SKILL_INTAKE STEP 2.65 wait-and-merge fallback and the intake.merge setting; measured against f5242b5d with /usr/bin/wc -c; credited 1:1).
   # Then 92472 -> 93738: product-doc-on-every-path (+1266 B: SKILL_PR +1028, SKILL_SHIP -419, PLANNING +168, INTAKE_COMMON +489; measured against c1e427ac with /usr/bin/wc -c; credited 1:1; the AGENTS.md +109 B is outside the TEST-010 accounting and uncredited, as intake-followups).
   # No move for intake-followups: its .aai/AGENTS.md +98 B (24774 -> 24872, the intake PR sentence matches the merge fallback and intake.merge; measured against b5c6e917 with /usr/bin/wc -c) is outside the TEST-010 accounting and uncredited, as intake-lands-on-main's +232 B, keeping headroom 0 (TEST-2824); TEST-769's AGENTS.md ceiling still bounds it.
-  local want_growth=93738
+  # Then 93738 -> 94175: product-doc-translations (+437 B SKILL_PR step 3c translation sentence; measured against f18b3f25 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=94175
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2958,7 +2959,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # azure-pr-description-over-limit adds 233 B (step 5 Azure create through platform.mjs pr-create, credited by its own entry).
   # stale-state-work-items-warning adds 276 B (STALE WORK ITEMS precondition, credited by its own entry).
   # product-doc-on-every-path adds 1028 B (step 3c PRODUCT DOCS with in-scope list, staging and audit re-run, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 )) now growth _e entry='' n=0 lead
+  # product-doc-translations adds 437 B (step 3c translation sentence, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -2999,7 +3001,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # stale-state-work-items-warning separately credits 276 B of SKILL_PR STALE WORK ITEMS precondition.
   # intake-confirmed-scope separately credits 386 B of VALIDATION step 3b.
   # product-doc-on-every-path separately credits 1028 B of SKILL_PR step 3c PRODUCT DOCS.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 )) now growth _e entry='' n=0 ref lead
+  # product-doc-translations separately credits 437 B of SKILL_PR step 3c translation sentence.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

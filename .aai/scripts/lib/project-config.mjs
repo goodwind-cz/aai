@@ -187,14 +187,67 @@ function parseIntakeValue(key, raw) {
   return { value: n, error: null };
 }
 
-// The `product_docs:` section (spec-product-doc-on-every-path D6): one row
-// key, `user_visible_paths`, an inline list (`[a, b]`) or a block list
-// (`    - <glob>` lines). Returned as `productDocs: { userVisiblePaths }`; its
-// errors mark the file malformed like any other section.
+// The `product_docs:` section (spec-product-doc-on-every-path D6,
+// spec-product-doc-translations D1). List keys `user_visible_paths` and
+// `translations` take an inline list (`[a, b]`) or a block list (`    - <x>`
+// lines); `canonical_lang`, `sibling_pattern` and `translations_gate` are
+// scalars. Returned as `productDocs: { userVisiblePaths, canonicalLang,
+// translations, siblingPattern, translationsGate }`; its errors mark the file
+// malformed like any other section.
 export const PRODUCT_DOCS_HEADER = 'product_docs:';
 const PRODUCT_DOCS_ROW_RE = /^ {2}([A-Za-z_]+):(.*)$/;
 const PRODUCT_DOCS_ITEM_RE = /^ {4}-[ \t]+(.*)$/;
-const absentProductDocs = () => ({ userVisiblePaths: [] });
+const PRODUCT_DOCS_LIST_KEYS = ['user_visible_paths', 'translations'];
+const PRODUCT_DOCS_KEYS = [...PRODUCT_DOCS_LIST_KEYS, 'canonical_lang', 'sibling_pattern', 'translations_gate'];
+export const SIBLING_PATTERN_DEFAULT = '{capability}.{lang}.md';
+export const TRANSLATIONS_GATES = ['enforce', 'report-only'];
+const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const SIBLING_SEPARATOR_RE = /[^a-z0-9-]/;
+// A placeholder edge: "." or "_" (neither a capability slug nor a language
+// code can hold one), so a sibling name splits into exactly one
+// (capability, lang) pair.
+const PLACEHOLDER_EDGE_RE = /^[._]$/;
+const absentProductDocs = () => ({
+  userVisiblePaths: [], canonicalLang: 'en', translations: [],
+  siblingPattern: SIBLING_PATTERN_DEFAULT, translationsGate: 'enforce',
+});
+
+// siblingPatternProblem(v) -> an error text, or null for a usable pattern:
+// one `{capability}`, one `{lang}`, a `.md` suffix, no `/`, only
+// [A-Za-z0-9._-] outside the placeholders, a character a capability slug
+// cannot hold next to them (so a sibling name is never a capability slug) and
+// "." or "_" on both sides of each placeholder (so it has only one reading).
+export function siblingPatternProblem(v) {
+  const p = String(v ?? '');
+  const count = (tok) => p.split(tok).length - 1;
+  if (count('{capability}') !== 1 || count('{lang}') !== 1) return 'sibling_pattern must contain {capability} and {lang} exactly once';
+  if (!p.endsWith('.md')) return 'sibling_pattern must end in .md';
+  if (p.includes('/')) return 'sibling_pattern must not contain "/"';
+  const stripped = p.slice(0, -3).replace('{capability}', '').replace('{lang}', '');
+  if (!/^[A-Za-z0-9._-]*$/.test(stripped)) return 'sibling_pattern may use only [A-Za-z0-9._-] outside the placeholders';
+  if (!SIBLING_SEPARATOR_RE.test(stripped)) return 'sibling_pattern must keep a character outside [a-z0-9-] (such as ".") next to the placeholders, so a sibling name is never a capability slug';
+  for (const tok of ['{capability}', '{lang}']) {
+    const i = p.indexOf(tok);
+    const before = i === 0 ? '.' : p[i - 1];
+    const after = p[i + tok.length] ?? '';
+    if (!PLACEHOLDER_EDGE_RE.test(before) || !PLACEHOLDER_EDGE_RE.test(after)) {
+      return `sibling_pattern must put "." or "_" on both sides of ${tok} (the start of the name also counts), so a sibling name has only one reading`;
+    }
+  }
+  return null;
+}
+
+// productDocsValueProblem(key, value) -> an error text, or null.
+function productDocsValueProblem(key, value) {
+  if (key === 'translations' || key === 'canonical_lang') {
+    return LANG_RE.test(value) ? null : `invalid language code "${value}" in product_docs.${key}`;
+  }
+  if (key === 'sibling_pattern') return siblingPatternProblem(value);
+  if (key === 'translations_gate') {
+    return TRANSLATIONS_GATES.includes(value) ? null : `invalid product_docs.translations_gate "${value}" (${TRANSLATIONS_GATES.join(' or ')})`;
+  }
+  return null;
+}
 
 // parseGlobItem(raw) -> glob string, or null when empty after trimming.
 function parseGlobItem(raw) {
@@ -223,8 +276,8 @@ export function parseProjectConfig(text) {
   let intakeSeen = false;
   const productDocs = absentProductDocs();
   let productDocsSeen = false;
-  let pdKeySeen = false;
-  let pdBlockOpen = false;
+  const pdKeysSeen = new Set();
+  let pdBlockKey = null; // the list key whose block items follow, or null
   const intakeError = (text) => { intake.errors.push(text); errors.push(text); };
   const closeEntry = () => {
     if (entry && !entry.dead) {
@@ -305,7 +358,7 @@ export function parseProjectConfig(text) {
       if (header === PRODUCT_DOCS_HEADER) {
         if (productDocsSeen) errors.push(`line ${n}: repeated section "${PRODUCT_DOCS_HEADER}"`);
         productDocsSeen = true;
-        pdBlockOpen = false;
+        pdBlockKey = null;
         section = { kind: 'product_docs', roles: Object.create(null) };
         continue;
       }
@@ -382,26 +435,43 @@ export function parseProjectConfig(text) {
     if (section.kind === 'product_docs') {
       const im = raw.match(PRODUCT_DOCS_ITEM_RE);
       if (im) {
-        const glob = parseGlobItem(im[1]);
-        if (!pdBlockOpen) errors.push(`line ${n}: list item outside user_visible_paths "${trimmed}"`);
-        else if (glob === null) errors.push(`line ${n}: empty glob in product_docs.user_visible_paths`);
-        else productDocs.userVisiblePaths.push(glob);
+        const item = parseGlobItem(im[1]);
+        if (!pdBlockKey) errors.push(`line ${n}: list item outside a product_docs list "${trimmed}"`);
+        else if (item === null) errors.push(`line ${n}: empty item in product_docs.${pdBlockKey}`);
+        else if (pdBlockKey === 'translations' && productDocsValueProblem('translations', item)) errors.push(`line ${n}: ${productDocsValueProblem('translations', item)}`);
+        else productDocs[pdBlockKey === 'translations' ? 'translations' : 'userVisiblePaths'].push(item);
         continue;
       }
-      pdBlockOpen = false;
+      pdBlockKey = null;
       const pm = raw.match(PRODUCT_DOCS_ROW_RE);
       if (!pm) { errors.push(`line ${n}: malformed product_docs row "${trimmed}"`); continue; }
-      if (pm[1] !== 'user_visible_paths') { errors.push(`line ${n}: unknown product_docs key "${pm[1]}" (user_visible_paths)`); continue; }
-      if (pdKeySeen) { errors.push(`line ${n}: repeated product_docs key "user_visible_paths"`); continue; }
-      pdKeySeen = true;
+      const key = pm[1];
+      if (!PRODUCT_DOCS_KEYS.includes(key)) { errors.push(`line ${n}: unknown product_docs key "${key}" (${PRODUCT_DOCS_KEYS.join(', ')})`); continue; }
+      if (pdKeysSeen.has(key)) { errors.push(`line ${n}: repeated product_docs key "${key}"`); continue; }
+      pdKeysSeen.add(key);
       const rest = pm[2].replace(/\s+#.*$/, '').trim();
-      if (rest === '') { pdBlockOpen = true; continue; }
+      if (!PRODUCT_DOCS_LIST_KEYS.includes(key)) {
+        const value = unquote(rest);
+        const problem = value === '' ? `empty product_docs.${key}` : productDocsValueProblem(key, value);
+        if (problem) { errors.push(`line ${n}: ${problem}`); continue; }
+        if (key === 'canonical_lang') productDocs.canonicalLang = value;
+        else if (key === 'sibling_pattern') productDocs.siblingPattern = value;
+        else productDocs.translationsGate = value;
+        continue;
+      }
+      if (rest === '') { pdBlockKey = key; continue; }
       const inline = rest.match(/^\[(.*)\]$/);
-      if (!inline) { errors.push(`line ${n}: product_docs.user_visible_paths must be a list ("[a, b]" or "- <glob>" lines)`); continue; }
+      if (!inline) { errors.push(`line ${n}: product_docs.${key} must be a list ("[a, b]" or "- <item>" lines)`); continue; }
       if (inline[1].trim() === '') continue;
-      const globs = inline[1].split(',').map(parseGlobItem);
-      if (globs.includes(null)) { errors.push(`line ${n}: empty glob in product_docs.user_visible_paths`); continue; }
-      productDocs.userVisiblePaths.push(...globs);
+      const items = inline[1].split(',').map(parseGlobItem);
+      if (items.includes(null)) { errors.push(`line ${n}: empty item in product_docs.${key}`); continue; }
+      if (key === 'translations') {
+        const problem = items.map((v) => productDocsValueProblem('translations', v)).find(Boolean);
+        if (problem) { errors.push(`line ${n}: ${problem}`); continue; }
+        productDocs.translations.push(...items);
+      } else {
+        productDocs.userVisiblePaths.push(...items);
+      }
       continue;
     }
     if (section.kind === 'pricing') {
@@ -458,6 +528,12 @@ export function parseProjectConfig(text) {
   }
 
   closeEntry();
+  if (new Set(productDocs.translations).size !== productDocs.translations.length) {
+    errors.push('product_docs.translations lists a language more than once');
+  }
+  if (productDocs.translations.includes(productDocs.canonicalLang)) {
+    errors.push(`product_docs.translations lists the canonical language "${productDocs.canonicalLang}"`);
+  }
   // `attribution` is returned whether or not the rest of the file parses: an
   // unrelated error never turns a valid `none` back into the default (D2).
   if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, projectName: null, productDocs: absentProductDocs(), settings, staleWorkItemDays, intake, notes, errors };

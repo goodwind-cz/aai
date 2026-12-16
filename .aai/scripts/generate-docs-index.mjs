@@ -32,6 +32,7 @@ import {
   isGitWorkTree, normalizeAcStatus, detectNearMissAcTable, TERMINAL_DOC_STATUS,
 } from './lib/docs-model.mjs';
 import { runAudit, suggestedStep, loadConfig, firstCommitDate } from './lib/docs-audit-core.mjs';
+import { siblingTest } from './lib/product-translations.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { readDocHistory, docAge, prNumbers } from './lib/doc-age.mjs';
 
@@ -360,6 +361,8 @@ function main() {
   // docs-audit.mjs). Never splices the doc out of the index; report-only.
   const nearMissWarnings = [];
 
+  // spec-product-doc-translations D5: translation siblings are not docs.
+  const isSibling = siblingTest(ROOT);
   for (const dir of SCAN_DIRS) {
     // spec-close-ceremony-sweep Spec-AC-22 (D3, TEST-554): enumerate git-
     // TRACKED documents only — an untracked draft must never reach the
@@ -370,6 +373,7 @@ function main() {
       // committed docs/INDEX.md is OS-independent. No-op on POSIX (path.sep === '/').
       // toPosix() splits on both separator types so it is unit-testable on any OS.
       const rel = toPosix(path.relative(ROOT, filePath));
+      if (isSibling(rel)) continue;
       const content = fs.readFileSync(filePath, 'utf8');
       const fm = parseFrontmatter(content);
       const type = path.basename(path.dirname(filePath));

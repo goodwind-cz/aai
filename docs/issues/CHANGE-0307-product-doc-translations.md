@@ -2,7 +2,9 @@
 id: product-doc-translations
 type: change
 number: 307
-status: draft
+status: done
+user_visible: true
+capability: product-docs-enforced
 links:
   pr: []
   commits: []
