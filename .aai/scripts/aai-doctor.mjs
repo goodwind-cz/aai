@@ -790,6 +790,66 @@ export function catProjectConfig(root, env = process.env, now = new Date()) {
   return res;
 }
 
+// --- CAT-23 Host CLI (spec-doctor-gh-cli) ---------------------------------
+// In a GitHub (or Azure DevOps) project, a missing or signed-out host CLI breaks
+// intake submission, /aai-pr, /aai-issues, release and merge. The platform comes
+// from the shared classifier (lib/platform-adapter.mjs resolvePlatform) and the
+// probe is its existing authStatus seam, run with a short timeout: the only
+// commands spawned are `gh auth status` (Azure: `az account show`, `az extension
+// show`). The adapter is imported dynamically so a partial copy of the layer
+// degrades to a SKIP line instead of failing the whole doctor at load. Not
+// reported (null) when the platform is not github/azure, is the legacy github
+// fallback for an unknown or absent remote, or contradicts its record.
+const HOST_CLI_TIMEOUT_MS = 5000;
+const HOST_CLI_PLATFORMS = ['github', 'azure'];
+const HOST_CLI_NAMES = { github: 'gh', azure: 'az' };
+const HOST_CLI_PROBES = { github: '`gh auth status`', azure: '`az account show`' };
+let hostCliAdapter = null;
+let hostCliLoadError = null;
+try {
+  hostCliAdapter = await import('./lib/platform-adapter.mjs');
+} catch (e) {
+  hostCliLoadError = e;
+}
+
+function hostCli(status, reason, detail) {
+  return { ...cat('CAT-23', 'Host CLI', status, reason), detail };
+}
+
+export function catHostCli(root, { adapter = hostCliAdapter, loadError = hostCliLoadError, spawn = spawnSync, timeoutMs = HOST_CLI_TIMEOUT_MS } = {}) {
+  if (!adapter) {
+    const why = (loadError && (loadError.code || loadError.message)) || 'not loaded';
+    return hostCli('SKIP', `host CLI check could not run: platform classifier .aai/scripts/lib/platform-adapter.mjs unavailable (${why}); run /aai-update`, { platform: null });
+  }
+  let resolved;
+  try {
+    resolved = adapter.resolvePlatform({ repoRoot: root });
+  } catch (e) {
+    return hostCli('SKIP', `host CLI check could not run: platform not resolvable (${e && e.message})`, { platform: null });
+  }
+  const { platform } = resolved;
+  if (resolved.legacy || resolved.mismatch || !HOST_CLI_PLATFORMS.includes(platform)) return null;
+  const cli = HOST_CLI_NAMES[platform];
+  let failure = null;
+  // Same argv and options as authStatus passes; only the timeout is forced, and
+  // a spawn error that is not "not found" (timeout, permission) is remembered so
+  // it reads as "could not run" instead of "not authenticated".
+  const runner = (cmd, args, opts) => {
+    const res = spawn(cmd, args, { ...opts, timeout: timeoutMs });
+    if (res.error && res.error.code !== 'ENOENT' && failure === null) failure = res.error.code || 'spawn error';
+    return res;
+  };
+  const auth = adapter.authStatus(platform, { runner });
+  const detail = { platform, cli, auth, timeout_ms: timeoutMs };
+  if (failure !== null) {
+    const what = failure === 'ETIMEDOUT' ? `timed out after ${timeoutMs / 1000}s` : failure;
+    return hostCli('SKIP', `${platform}: ${HOST_CLI_PROBES[platform]} could not run (${what}); run it yourself to check ${cli}`, { ...detail, auth: null, error: failure });
+  }
+  if (auth === 'ok') return hostCli('PASS', `${platform}: ${cli} is installed and authenticated`, detail);
+  const line = adapter.hostCliLine(platform, auth) || `${cli} probe returned ${auth}`;
+  return hostCli('WARN', `${platform}: ${line}; needed by: ${adapter.HOST_CLI_FEATURES}`, detail);
+}
+
 // The literal the AAI reference-transaction hook body writes to stderr when it
 // refuses (install-pre-commit-hook.sh's AAI_REF_GUARD_MSG here-doc). SEAM-1:
 // one contract across two files — the installer emits it, this probe reads it.
@@ -1248,7 +1308,8 @@ export function runDoctor(root, scriptDir) {
     catNodeRuntime(),
     catRoutingTables(root),
     catProjectConfig(root),
-  ].filter(Boolean); // CAT-19, CAT-20, CAT-21 and CAT-22 return null (not reported) when nothing applies
+    catHostCli(root),
+  ].filter(Boolean); // CAT-19 to CAT-23 return null (not reported) when nothing applies
 }
 
 function main() {

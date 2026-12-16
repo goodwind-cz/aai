@@ -30,6 +30,17 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: /aai-doctor reports a missing or unauthenticated GitHub CLI, and the intake refusal names it
+
+`/aai-doctor` has a new category, CAT-23 Host CLI. In a GitHub project (the platform comes from
+`lib/platform-adapter.mjs`), a missing `gh` or a failing `gh auth status` is a WARN, so the doctor
+reports DEGRADED. The WARN names the fix (install the GitHub CLI, then `gh auth login`) and the
+features that need `gh`: intake submission and merge, `/aai-pr`, `/aai-issues`, `/aai-release` and
+`/aai-merge`. Azure DevOps projects get the same check for `az` through the adapter's existing
+probe. A probe that does not finish within 5 seconds, or a layer without the adapter, gives a SKIP
+line, never a crash. Other hosts are not reported. `intake-doc-submit` now refuses (exit 3) with the
+same cause and remedy instead of `host authentication cli_missing`.
+
 ## [unreleased] — feat: product-doc decision on every path
 
 Intake and Planning now record whether a scope is user-visible and, in the spec frontmatter, either

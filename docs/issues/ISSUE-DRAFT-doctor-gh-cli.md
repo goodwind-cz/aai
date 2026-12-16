@@ -4,6 +4,7 @@ type: issue
 number: null
 status: draft
 user_visible: true
+capability: aai-doctor
 links:
   pr: []
   commits: []

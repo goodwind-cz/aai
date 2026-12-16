@@ -531,6 +531,7 @@ suites:
       - .aai/templates/git-hooks/**
       - .aai/scripts/aai-doctor.mjs
       - .aai/scripts/lib/project-config.mjs
+      - .aai/scripts/lib/platform-adapter.mjs
       - .aai/scripts/table-freshness.mjs
       - .aai/scripts/live-spool.*
       - .aai/SKILL_DOCTOR.prompt.md

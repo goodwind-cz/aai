@@ -1067,3 +1067,27 @@ test('TEST-7805 PASS the guard accepts only the one creation line as an EVENTS c
     }
   }
 });
+// spec-doctor-gh-cli TEST-9124 (Spec-AC-05): a missing or unauthenticated gh is named in the exit-3
+// refusal, with the same remedy line the doctor's CAT-23 prints (lib/platform-adapter.mjs hostCliLine).
+test('TEST-9124 PASS a missing or unauthenticated gh is named in the exit-3 refusal with the shared remedy', async t => {
+  for (const [mode, auth, cause] of [['missing', 'cli_missing', /GitHub CLI \(gh\) is not installed/], ['auth', 'unauthenticated', /GitHub CLI \(gh\) is installed but not authenticated/]]) {
+    const f = fixture(t), env = host(f);
+    // PATH holds the fixture bin and node only: an unresolvable stub would make execvp fall
+    // through to a real gh further down the inherited PATH.
+    const bin = env.PATH.split(path.delimiter)[0], nodeOnly = path.join(f.root, 'node-only');
+    fs.mkdirSync(nodeOnly);
+    fs.symlinkSync(process.execPath, path.join(nodeOnly, 'node'));
+    env.PATH = bin + path.delimiter + nodeOnly;
+    if (mode === 'auth') env.AUTH_FAIL = '1';
+    else fs.unlinkSync(path.join(bin, 'gh'));
+    const r = send(f, env);
+    assert.equal(r.status, 3, mode + ': ' + r.stderr + r.stdout);
+    assert.match(r.stderr, cause, mode);
+    assert.match(r.stderr, /gh auth login/, mode);
+    const { hostCliLine } = await import(pathToFileURL(path.join(ROOT, '.aai/scripts/lib/platform-adapter.mjs')).href);
+    const line = hostCliLine('github', auth);
+    assert.ok(line && line.includes('; remedy: '), mode + ': hostCliLine gives no remedy line: ' + line);
+    assert.ok(r.stderr.includes(line), mode + ': refusal does not carry the shared line: ' + r.stderr);
+    assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '', mode);
+  }
+});
