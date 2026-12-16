@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-16T08:40:05.409Z",
+  "generatedAt": "2026-12-16T08:44:18.380Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-14",
+    "head_date": "2026-12-16",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-12-10",
         "realized": null,
-        "open_for_days": 4,
+        "open_for_days": 6,
         "days_to_realize": null
       }
     },
@@ -50,9 +50,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-16",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -73,7 +73,28 @@
       "age": {
         "created": "2026-10-01",
         "realized": null,
-        "open_for_days": 74,
+        "open_for_days": 76,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "product-doc-id-collision-close",
+      "title": "Issue: close-work-item reported to deadlock when a product doc's id equals the work item's capability slug",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0159-product-doc-id-collision-close.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -94,14 +115,14 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 67,
+        "open_for_days": 69,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
+    "drafts": 5,
     "delivered": 460,
     "in_progress": 2,
     "releases": 1,
@@ -128,7 +149,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 143,
+        "open_for_days": 145,
         "days_to_realize": null
       }
     },
@@ -149,7 +170,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 54,
+        "open_for_days": 56,
         "days_to_realize": null
       }
     }
