@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-product-doc-check-scope-edges | specs | implementing | 2 done | docs/specs/SPEC-DRAFT-spec-product-doc-check-scope-edges.md |
 
 ## Canonical layer (0)
 
@@ -973,7 +974,7 @@ _None._
 
 _None._
 
-## Broken references (729)
+## Broken references (730)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1056,6 +1057,7 @@ _None._
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/alpha.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/stray.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/widget-board.md | NOT FOUND |
+| tests/skills/lib/product-doc-decision-cases.sh | docs/specs/SPEC-0001-widget-board.md | NOT FOUND |
 | tests/skills/lib/product-doc-translation-cases.sh | docs/product/beta.md | NOT FOUND |
 | tests/skills/lib/product-doc-translation-cases.sh | docs/product/gadget.cs.md | NOT FOUND |
 | tests/skills/lib/product-doc-translation-cases.sh | docs/product/gadget.md | NOT FOUND |

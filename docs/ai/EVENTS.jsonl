@@ -5914,3 +5914,6 @@
 {"v":1,"ts":"2026-12-16T18:11:06Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-doctor-gh-cli","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-16T18:11:06Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-doctor-gh-cli","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-16T18:15:01Z","actor":"ales_holubec.net","event":"lane_decision","ref":"doctor-gh-cli","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-16T18:48:49Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-product-doc-check-scope-edges","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-16T18:59:29Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"product-doc-check-scope-edges","payload":{"role":"code_review","head":"7dc0c5b453f719ec7781dcbf42cceb37b2ec84a2","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-16T18:59:29Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"product-doc-check-scope-edges","payload":{"status":"pass","hash":"391b2549a64d212a8901a31425c94977d6a13793b379d6a4f1804677587d7524"}}

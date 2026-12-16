@@ -22,6 +22,10 @@
 #     not updated refuses on the check and the close.
 #   - TEST-7911 (Spec-AC-05): an uncommitted staged user-visible path is FLAGged.
 #   - TEST-7912 (Spec-AC-01): a stray docs/product file never counts.
+#   - TEST-7930 (spec-product-doc-check-scope-edges Spec-AC-01): a doc the
+#     scope deletes never counts, even with a copy left on disk.
+#   - TEST-7931 (spec-product-doc-check-scope-edges Spec-AC-02): a doc
+#     committed earlier on the branch counts under a path-list STATE scope.
 
 PDD_GREP=/usr/bin/grep
 [[ -x "$PDD_GREP" ]] || PDD_GREP=grep
@@ -767,4 +771,158 @@ pdd_case_7912_stray_product_doc_not_counted() {
     [[ "$code" == "3" ]] || log_fail "TEST-7912[$arm]: close expected exit 3, got $code: $(cat "$err")"
   done
   log_pass "An untracked and a staged stray docs/product file are both refused (TEST-7912)"
+}
+
+# --- TEST-7930..7931 (spec-product-doc-check-scope-edges) --------------------
+
+# pdd_main_fixture <name> <spec_product_doc> -> a checkout ON main: main carries
+# a prior delivery of docs/product/widget-board.md and a README.md, pushed; the
+# ride (intake, spec, a code file) is STAGED and not committed; the tree is
+# dirty with an untracked notes.txt and an unstaged edit of README.md.
+pdd_main_fixture() {
+  local name="$1" spd="$2" dir="$TEST_DIR/$1"
+  [[ -n "$dir" && "$dir" == /* ]] || return 1
+  pdd_ensure_base || return 1
+  cp -R "$TEST_DIR/base" "$dir" || return 1
+  pdd_write_product_doc "$dir/docs/product/widget-board.md" "widget-board" || return 1
+  echo "# fixture" > "$dir/README.md" || return 1
+  git -C "$dir" add -A || return 1
+  git -C "$dir" commit -q -m "prior delivery" || return 1
+  pdd_private_origin "$dir" "$name" || return 1
+  pdd_write_intake "$dir/docs/issues/CHANGE-0001-widget-board.md" "widget-board" true "widget-board" || return 1
+  pdd_write_spec "$dir/docs/specs/SPEC-0001-widget-board.md" "widget-board-spec" true "$spd" || return 1
+  mkdir -p "$dir/src" || return 1
+  echo "export const widget = 1;" > "$dir/src/widget.js" || return 1
+  git -C "$dir" add -A || return 1
+  echo "scratch" > "$dir/notes.txt" || return 1
+  echo "local edit" >> "$dir/README.md" || return 1
+  echo "$dir"
+}
+
+# pdd_write_state <dir> <scope> -> docs/ai/STATE.yaml focused on widget-board
+# whose code_review.scope is <scope> (a whitespace-separated path list).
+pdd_write_state() {
+  {
+    echo "current_focus:"
+    echo "  ref_id: widget-board"
+    echo "code_review:"
+    echo "  scope: $2"
+  } > "$1/docs/ai/STATE.yaml"
+}
+
+# pdd_expect_refused <tag> <dir> [extra args...]: the check and the close both
+# exit 3 with the REFUSE text; the doc is still on disk.
+pdd_expect_refused() {
+  local tag="$1" dir="$2"; shift 2
+  local out="$TEST_DIR/$tag.out" err="$TEST_DIR/$tag.err" code
+  [[ -f "$dir/docs/product/widget-board.md" ]] || log_fail "TEST-$tag: the doc is not on disk (fixture)"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED "$@")
+  [[ "$code" == "3" ]] || log_fail "TEST-$tag: check expected exit 3, got $code: $(cat "$out") $(cat "$err")"
+  "$PDD_GREP" -q '^REFUSE .*no docs/product/\*\* change' "$out" || log_fail "TEST-$tag: no REFUSE line: $(cat "$out")"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_STAGED "$@")
+  [[ "$code" == "3" ]] || log_fail "TEST-$tag: close expected exit 3, got $code: $(cat "$err")"
+  "$PDD_GREP" -qF 'REFUSED (product-doc decision)' "$err" || log_fail "TEST-$tag: close stderr lacks the decision refusal: $(cat "$err")"
+}
+
+pdd_case_7930_deleted_doc_not_counted() {
+  log_info "Test: a product doc the scope deletes never counts, even with a copy on disk (TEST-7930)..."
+  local dir out err code
+
+  # (a) uncommitted ride on a branch: the doc is staged for deletion, kept on disk
+  dir=$(pdd_uncommitted_fixture t7930-a true true undecided) || { log_fail "TEST-7930: fixture setup failed (a)"; return; }
+  git -C "$dir" rm -q --cached docs/product/widget-board.md || { log_fail "TEST-7930: git rm --cached failed (a)"; return; }
+  pdd_expect_refused 7930-a "$dir"
+
+  # (b) the same deletion with a recorded skip reason passes
+  dir=$(pdd_uncommitted_fixture t7930-b true true "skip — capability retired") || { log_fail "TEST-7930: fixture setup failed (b)"; return; }
+  git -C "$dir" rm -q --cached docs/product/widget-board.md || { log_fail "TEST-7930: git rm --cached failed (b)"; return; }
+  out="$TEST_DIR/t7930-b.out"; err="$TEST_DIR/t7930-b.err"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+  [[ "$code" == "0" ]] || log_fail "TEST-7930[b]: skip check expected exit 0, got $code: $(cat "$out") $(cat "$err")"
+  "$PDD_GREP" -qxF 'PASS widget-board capability retired' "$out" || log_fail "TEST-7930[b]: no PASS on the skip reason: $(cat "$out")"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_STAGED)
+  [[ "$code" == "0" ]] || log_fail "TEST-7930[b]: skip close expected exit 0, got $code: $(cat "$err")"
+
+  # (c) a dirty main checkout (untracked notes.txt, unstaged README.md edit)
+  dir=$(pdd_main_fixture t7930-c undecided) || { log_fail "TEST-7930: fixture setup failed (c)"; return; }
+  git -C "$dir" rm -q --cached docs/product/widget-board.md || { log_fail "TEST-7930: git rm --cached failed (c)"; return; }
+  pdd_expect_refused 7930-c "$dir"
+
+  # (d) the delivery commit deleted the doc; an untracked copy stays on disk
+  dir=$(pdd_uncommitted_fixture t7930-d true true undecided) || { log_fail "TEST-7930: fixture setup failed (d)"; return; }
+  git -C "$dir" rm -q --cached docs/product/widget-board.md || { log_fail "TEST-7930: git rm --cached failed (d)"; return; }
+  git -C "$dir" commit -q -m "delivery deletes the doc" || { log_fail "TEST-7930: delivery commit failed (d)"; return; }
+  pdd_expect_refused 7930-d "$dir" --commit HEAD
+
+  # (e) a translation sibling staged for deletion (kept on disk) is refused as missing
+  dir=$(pdt_new_fixture t7930-e yes "$PDT_DOC") || return
+  echo "More text." >> "$dir/$PDT_DOC"
+  pdt_write_sibling "$dir/$PDT_SIB" widget-board cs "$(pdt_body_hash "$dir/$PDT_DOC")" || { log_fail "TEST-7930: sibling write failed (e)"; return; }
+  git -C "$dir" add "$PDT_DOC" "$PDT_SIB" || { log_fail "TEST-7930: stage failed (e)"; return; }
+  git -C "$dir" rm -q --cached "$PDT_SIB" || { log_fail "TEST-7930: git rm --cached failed (e)"; return; }
+  out="$TEST_DIR/t7930-e.out"; err="$TEST_DIR/t7930-e.err"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDT_CHECK)
+  [[ "$code" == "3" ]] || log_fail "TEST-7930[e]: staged-deleted sibling, expected exit 3, got $code: $(cat "$out") $(cat "$err")"
+  "$PDD_GREP" -qF "missing translation: $PDT_DOC" "$out" || log_fail "TEST-7930[e]: the deleted sibling is not reported missing: $(cat "$out")"
+  log_pass "A staged, dirty-main or committed deletion of the doc is refused, a skip passes, a deleted sibling is missing (TEST-7930)"
+}
+
+pdd_case_7931_branch_committed_doc_counted() {
+  log_info "Test: a doc committed earlier on the branch counts under a path-list STATE scope (TEST-7931)..."
+  local dir out err code arm
+
+  # (a) everything committed, nothing staged; (b) uncommitted staged work on top
+  for arm in a b; do
+    dir=$(pdd_uncommitted_fixture "t7931-$arm" true true undecided) || { log_fail "TEST-7931: fixture setup failed ($arm)"; return; }
+    git -C "$dir" commit -q -m "ride work" || { log_fail "TEST-7931: ride commit failed ($arm)"; return; }
+    echo "Updated on the branch." >> "$dir/docs/product/widget-board.md"
+    git -C "$dir" commit -q -am "product doc" || { log_fail "TEST-7931: doc commit failed ($arm)"; return; }
+    echo "export const more = 2;" >> "$dir/src/widget.js"
+    if [[ "$arm" == "a" ]]; then
+      git -C "$dir" commit -q -am "more code" || { log_fail "TEST-7931: code commit failed ($arm)"; return; }
+    else
+      git -C "$dir" add src/widget.js || { log_fail "TEST-7931: stage failed ($arm)"; return; }
+    fi
+    pdd_write_state "$dir" "src/widget.js docs/specs/SPEC-0001-widget-board.md"
+    out="$TEST_DIR/t7931-$arm.out"; err="$TEST_DIR/t7931-$arm.err"
+    # shellcheck disable=SC2086
+    code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+    [[ "$code" == "0" ]] || log_fail "TEST-7931[$arm]: check expected exit 0, got $code: $(cat "$out") $(cat "$err")"
+    "$PDD_GREP" -qxF 'PASS widget-board docs/product/widget-board.md' "$out" || log_fail "TEST-7931[$arm]: no PASS on the doc: $(cat "$out")"
+    if [[ "$arm" == "b" ]]; then
+      # negative control: the same branch without a STATE path-list scope never reads the branch commits
+      rm "$dir/docs/ai/STATE.yaml"
+      # shellcheck disable=SC2086
+      code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+      [[ "$code" == "3" ]] || log_fail "TEST-7931[b-nostate]: branch commits read without a path-list STATE scope, expected exit 3, got $code: $(cat "$out")"
+    fi
+  done
+
+  # (c) dirty main whose doc update is a local (unpushed) commit
+  dir=$(pdd_main_fixture t7931-c undecided) || { log_fail "TEST-7931: fixture setup failed (c)"; return; }
+  echo "Updated locally on main." >> "$dir/docs/product/widget-board.md"
+  git -C "$dir" add docs/product/widget-board.md || { log_fail "TEST-7931: stage failed (c)"; return; }
+  git -C "$dir" commit -q -m "ride and doc" || { log_fail "TEST-7931: commit failed (c)"; return; }
+  echo "export const more = 2;" >> "$dir/src/widget.js"
+  git -C "$dir" add src/widget.js || { log_fail "TEST-7931: stage failed (c)"; return; }
+  pdd_write_state "$dir" "src/widget.js"
+  out="$TEST_DIR/t7931-c.out"; err="$TEST_DIR/t7931-c.err"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+  [[ "$code" == "0" ]] || log_fail "TEST-7931[c]: dirty main with a local doc commit, expected exit 0, got $code: $(cat "$out") $(cat "$err")"
+
+  # (d) dirty main whose doc is only edited in the working tree: never counts
+  dir=$(pdd_main_fixture t7931-d undecided) || { log_fail "TEST-7931: fixture setup failed (d)"; return; }
+  echo "Unstaged edit." >> "$dir/docs/product/widget-board.md"
+  pdd_write_state "$dir" "src/widget.js"
+  out="$TEST_DIR/t7931-d.out"; err="$TEST_DIR/t7931-d.err"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+  [[ "$code" == "3" ]] || log_fail "TEST-7931[d]: an unstaged doc edit counted, expected exit 3, got $code: $(cat "$out") $(cat "$err")"
+  log_pass "A doc committed on the branch (or a local main commit) counts under a path-list scope; an unstaged edit does not (TEST-7931)"
 }
