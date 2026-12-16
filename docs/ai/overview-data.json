@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T08:44:18.380Z",
+  "generatedAt": "2026-12-16T08:49:04.784Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -57,6 +57,27 @@
       }
     },
     {
+      "ref": "product-doc-translations",
+      "title": "Change: configurable translations of product docs, kept in step with the canonical doc",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0307-product-doc-translations.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "merged-worktrees-linger-after-close",
       "title": "A merged ride leaves its worktree and branch behind, and nothing says so",
       "type": "issue",
@@ -92,9 +113,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-16",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -122,7 +143,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
+    "drafts": 6,
     "delivered": 460,
     "in_progress": 2,
     "releases": 1,
