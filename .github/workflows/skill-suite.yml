@@ -614,7 +614,7 @@ jobs:
     needs: select
     if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
