@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T09:03:23.348Z",
+  "generatedAt": "2026-12-16T14:47:17.025Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -32,27 +32,6 @@
         "created": "2026-12-10",
         "realized": null,
         "open_for_days": 6,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "product-doc-on-every-path",
-      "title": "Change: a user-visible scope cannot close without a product doc or a recorded skip, whichever path shipped it",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0306-product-doc-on-every-path.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-16",
-        "realized": null,
-        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -122,11 +101,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
-    "delivered": 461,
+    "drafts": 4,
+    "delivered": 462,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 291813459
+    "tokens_total": 293942107
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -177,6 +156,27 @@
   ],
   "delivered": [
     {
+      "ref": "product-doc-on-every-path",
+      "title": "Change: a user-visible scope cannot close without a product doc or a recorded skip, whichever path shipped it",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0306-product-doc-on-every-path.md",
+      "closed_on": "2026-12-16",
+      "agent_minutes": 315,
+      "token_total": 2128648,
+      "spec": "docs/specs/SPEC-0382-spec-product-doc-on-every-path.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261216T144311Z-product-doc-on-every-path.md",
+      "age": {
+        "created": "2026-12-16",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "product-doc-id-collision-close",
       "title": "Issue: close-work-item reported to deadlock when a product doc's id equals the work item's capability slug",
       "type": "issue",
@@ -192,9 +192,9 @@
       "review": null,
       "age": {
         "created": "2026-12-16",
-        "realized": null,
+        "realized": "2026-12-16",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -9893,6 +9893,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "product-doc-on-every-path",
+          "title": "Change: a user-visible scope cannot close without a product doc or a recorded skip, whichever path shipped it",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0306-product-doc-on-every-path.md",
+          "closed_on": "2026-12-16",
+          "agent_minutes": 315,
+          "token_total": 2128648,
+          "spec": "docs/specs/SPEC-0382-spec-product-doc-on-every-path.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261216T144311Z-product-doc-on-every-path.md",
+          "age": {
+            "created": "2026-12-16",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "product-doc-id-collision-close",
           "title": "Issue: close-work-item reported to deadlock when a product doc's id equals the work item's capability slug",
           "type": "issue",
@@ -9908,9 +9929,9 @@
           "review": null,
           "age": {
             "created": "2026-12-16",
-            "realized": null,
+            "realized": "2026-12-16",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
@@ -19611,6 +19632,685 @@
         "open_for_days": null,
         "days_to_realize": 0
       }
+    }
+  ],
+  "productCoverage": [
+    {
+      "capability": "aai-dashboard",
+      "refs": [
+        "reporting-docs-true-up"
+      ],
+      "status": "documented",
+      "path": "docs/product/aai-dashboard.md",
+      "reason": null
+    },
+    {
+      "capability": "aai-deslop",
+      "refs": [
+        "deslop-scope-and-unrequested-engine"
+      ],
+      "status": "documented",
+      "path": "docs/product/aai-deslop.md",
+      "reason": null
+    },
+    {
+      "capability": "aai-doctor",
+      "refs": [
+        "doctor-honesty-batch",
+        "doctor-win-selftest"
+      ],
+      "status": "documented",
+      "path": "docs/product/aai-doctor.md",
+      "reason": null
+    },
+    {
+      "capability": "aai-update",
+      "refs": [
+        "aai-update-gitignore-drift-reconcile",
+        "sync-prune-retired-skill-wrappers",
+        "update-doctor-field-report"
+      ],
+      "status": "documented",
+      "path": "docs/product/aai-update.md",
+      "reason": null
+    },
+    {
+      "capability": "aai-version-file",
+      "refs": [
+        "aai-version-file"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "adopt-v2-planning",
+      "refs": [
+        "adopt-v2-planning"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "altitude-prompt-experiment",
+      "refs": [
+        "altitude-prompt-experiment"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "async-hitl-platform-comments",
+      "refs": [
+        "async-hitl-platform-comments"
+      ],
+      "status": "documented",
+      "path": "docs/product/async-hitl-platform-comments.md",
+      "reason": null
+    },
+    {
+      "capability": "auto-update-config",
+      "refs": [
+        "auto-update-config"
+      ],
+      "status": "documented",
+      "path": "docs/product/auto-update-config.md",
+      "reason": null
+    },
+    {
+      "capability": "autonomy-setting",
+      "refs": [
+        "autonomy-setting-auto-picks-recommended"
+      ],
+      "status": "documented",
+      "path": "docs/product/autonomy-setting.md",
+      "reason": null
+    },
+    {
+      "capability": "azure-rejects-doc-number-reservation-push",
+      "refs": [
+        "azure-rejects-doc-number-reservation-push"
+      ],
+      "status": "documented",
+      "path": "docs/product/azure-rejects-doc-number-reservation-push.md",
+      "reason": null
+    },
+    {
+      "capability": "bootstrap-on-node",
+      "refs": [
+        "bootstrap-on-node"
+      ],
+      "status": "documented",
+      "path": "docs/product/bootstrap-on-node.md",
+      "reason": null
+    },
+    {
+      "capability": "cheap-ticks",
+      "refs": [
+        "cheap-ticks"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "ci-test-impact-selection",
+      "refs": [
+        "ci-test-impact-selection",
+        "selected-ci-conditional-sharding",
+        "selected-ci-scheduling-foundation"
+      ],
+      "status": "documented",
+      "path": "docs/product/ci-test-impact-selection.md",
+      "reason": null
+    },
+    {
+      "capability": "configurable-merge-policy-lanes",
+      "refs": [
+        "delegated-requester-approval"
+      ],
+      "status": "documented",
+      "path": "docs/product/configurable-merge-policy-lanes.md",
+      "reason": null
+    },
+    {
+      "capability": "consumer-config",
+      "refs": [
+        "consumer-config-routing-override"
+      ],
+      "status": "documented",
+      "path": "docs/product/consumer-config.md",
+      "reason": null
+    },
+    {
+      "capability": "dev-progress-hub",
+      "refs": [
+        "dev-progress-hub"
+      ],
+      "status": "documented",
+      "path": "docs/product/dev-progress-hub.md",
+      "reason": null
+    },
+    {
+      "capability": "directed-merge-and-post-merge-cleanup",
+      "refs": [
+        "merge-cleanup-resolves-framework-friction"
+      ],
+      "status": "documented",
+      "path": "docs/product/directed-merge-and-post-merge-cleanup.md",
+      "reason": null
+    },
+    {
+      "capability": "docs-ai-canon",
+      "refs": [
+        "docs-ai-canon"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "docs-hub-generator",
+      "refs": [
+        "docs-hub-generator"
+      ],
+      "status": "documented",
+      "path": "docs/product/docs-hub-generator.md",
+      "reason": null
+    },
+    {
+      "capability": "docs-index-regeneration",
+      "refs": [
+        "index-schema-warning-prominence"
+      ],
+      "status": "documented",
+      "path": "docs/product/docs-index-regeneration.md",
+      "reason": null
+    },
+    {
+      "capability": "downstream-autopilot",
+      "refs": [
+        "downstream-rides-ask-no-governance-questions"
+      ],
+      "status": "documented",
+      "path": "docs/product/downstream-autopilot.md",
+      "reason": null
+    },
+    {
+      "capability": "downstream-lane-seed",
+      "refs": [
+        "downstream-lane-seed"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "factory-performance-report",
+      "refs": [
+        "factory-performance-report",
+        "ride-cost-readout"
+      ],
+      "status": "documented",
+      "path": "docs/product/factory-performance-report.md",
+      "reason": null
+    },
+    {
+      "capability": "feedback-upsert-agent-drafted-description",
+      "refs": [
+        "feedback-upsert-agent-drafted-description"
+      ],
+      "status": "documented",
+      "path": "docs/product/feedback-upsert-agent-drafted-description.md",
+      "reason": null
+    },
+    {
+      "capability": "gitignore-seed",
+      "refs": [
+        "gitignore-seed"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "harness-skill-discovery",
+      "refs": [
+        "skill-description-canonical-prompt-pointer"
+      ],
+      "status": "documented",
+      "path": "docs/product/harness-skill-discovery.md",
+      "reason": null
+    },
+    {
+      "capability": "implementation-mode-choice",
+      "refs": [
+        "implementation-mode-choice",
+        "intake-closing-questions-as-one-menu"
+      ],
+      "status": "documented",
+      "path": "docs/product/implementation-mode-choice.md",
+      "reason": null
+    },
+    {
+      "capability": "intake-confirmed-scope",
+      "refs": [
+        "intake-confirmed-scope"
+      ],
+      "status": "documented",
+      "path": "docs/product/intake-confirmed-scope.md",
+      "reason": null
+    },
+    {
+      "capability": "intake-documentation-pr",
+      "refs": [
+        "intake-documentation-pr"
+      ],
+      "status": "documented",
+      "path": "docs/product/intake-documentation-pr.md",
+      "reason": null
+    },
+    {
+      "capability": "issues-skill",
+      "refs": [
+        "issues-skill"
+      ],
+      "status": "documented",
+      "path": "docs/product/issues-skill.md",
+      "reason": null
+    },
+    {
+      "capability": "lane-intake-ceremony",
+      "refs": [
+        "lane-intake-ceremony"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "learned-append-gate",
+      "refs": [
+        "learned-append-gate"
+      ],
+      "status": "documented",
+      "path": "docs/product/learned-append-gate.md",
+      "reason": null
+    },
+    {
+      "capability": "lightweight-e2e-lane",
+      "refs": [
+        "lightweight-e2e-lane"
+      ],
+      "status": "documented",
+      "path": "docs/product/lightweight-e2e-lane.md",
+      "reason": null
+    },
+    {
+      "capability": "live-agent-dashboard-served-locally",
+      "refs": [
+        "live-index-status",
+        "live-intake-panel",
+        "live-submit-intake",
+        "live-update-catalog",
+        "live-workflow-progress",
+        "local-control-skill-launcher"
+      ],
+      "status": "documented",
+      "path": "docs/product/live-agent-dashboard-served-locally.md",
+      "reason": null
+    },
+    {
+      "capability": "live-status-dashboard",
+      "refs": [
+        "live-status-dashboard"
+      ],
+      "status": "documented",
+      "path": "docs/product/live-status-dashboard.md",
+      "reason": null
+    },
+    {
+      "capability": "node-first-phase5-closeout",
+      "refs": [
+        "node-first-phase5-closeout"
+      ],
+      "status": "documented",
+      "path": "docs/product/node-first-phase5-closeout.md",
+      "reason": null
+    },
+    {
+      "capability": "open-work-age",
+      "refs": [
+        "open-work-age"
+      ],
+      "status": "documented",
+      "path": "docs/product/open-work-age.md",
+      "reason": null
+    },
+    {
+      "capability": "original-request-outcome-backcheck",
+      "refs": [
+        "original-request-outcome-backcheck"
+      ],
+      "status": "documented",
+      "path": "docs/product/original-request-outcome-backcheck.md",
+      "reason": null
+    },
+    {
+      "capability": "orphan-sweep-session-hook",
+      "refs": [
+        "orphan-sweep-session-hook"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "platform-portable-pr",
+      "refs": [
+        "git-platform-detected-at-bootstrap",
+        "platform-portable-pr"
+      ],
+      "status": "documented",
+      "path": "docs/product/platform-portable-pr.md",
+      "reason": null
+    },
+    {
+      "capability": "pr-fast-lane-existing-commit",
+      "refs": [
+        "pr-fast-lane-existing-commit"
+      ],
+      "status": "documented",
+      "path": "docs/product/pr-fast-lane-existing-commit.md",
+      "reason": null
+    },
+    {
+      "capability": "pre-commit-installer-on-node",
+      "refs": [
+        "pre-commit-installer-on-node"
+      ],
+      "status": "documented",
+      "path": "docs/product/pre-commit-installer-on-node.md",
+      "reason": null
+    },
+    {
+      "capability": "pre-commit-secrets-gate",
+      "refs": [
+        "secrets-gate-false-positives"
+      ],
+      "status": "documented",
+      "path": "docs/product/pre-commit-secrets-gate.md",
+      "reason": null
+    },
+    {
+      "capability": "precise-suite-evidence-reuse",
+      "refs": [
+        "precise-suite-evidence-reuse",
+        "reuse-for-docs-reading-suites",
+        "reuse-local-ledger-append",
+        "reuse-split-corpus-cases"
+      ],
+      "status": "documented",
+      "path": "docs/product/precise-suite-evidence-reuse.md",
+      "reason": null
+    },
+    {
+      "capability": "product-capability-refinements",
+      "refs": [
+        "product-capability-refinements"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "product-docs-capability-model",
+      "refs": [
+        "product-docs-capability-model"
+      ],
+      "status": "documented",
+      "path": "docs/product/product-docs-capability-model.md",
+      "reason": null
+    },
+    {
+      "capability": "product-docs-enforced",
+      "refs": [
+        "product-doc-on-every-path",
+        "product-docs-enforced"
+      ],
+      "status": "documented",
+      "path": "docs/product/product-docs-enforced.md",
+      "reason": null
+    },
+    {
+      "capability": "project-onboarding",
+      "refs": [
+        "onboarding-tech-contract-and-lint-gaps"
+      ],
+      "status": "documented",
+      "path": "docs/product/project-onboarding.md",
+      "reason": null
+    },
+    {
+      "capability": "prompt-hash-telemetry",
+      "refs": [
+        "prompt-hash-telemetry"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "provider-adapter-registry",
+      "refs": [
+        "provider-adapter-registry-slice",
+        "provider-adapter-surfaces-closing-slice"
+      ],
+      "status": "documented",
+      "path": "docs/product/provider-adapter-registry.md",
+      "reason": null
+    },
+    {
+      "capability": "release-command-finish",
+      "refs": [
+        "azure-pr-write-transport",
+        "azure-release-merge-subject",
+        "current-head-ci-reader",
+        "promo-target-side-pin",
+        "release-azure-remote-finish",
+        "release-command-finish",
+        "release-one-shot-finish",
+        "release-promote-target",
+        "release-rollup-dry-run",
+        "release-same-version-recovery"
+      ],
+      "status": "documented",
+      "path": "docs/product/release-command-finish.md",
+      "reason": null
+    },
+    {
+      "capability": "release-notes-gate",
+      "refs": [
+        "aai-authored-commits-no-notes"
+      ],
+      "status": "documented",
+      "path": "docs/product/release-notes-gate.md",
+      "reason": null
+    },
+    {
+      "capability": "ride-status-and-resume",
+      "refs": [
+        "ride-status-and-resume"
+      ],
+      "status": "documented",
+      "path": "docs/product/ride-status-and-resume.md",
+      "reason": null
+    },
+    {
+      "capability": "roadmap",
+      "refs": [
+        "roadmap-serves-downstream-projects"
+      ],
+      "status": "documented",
+      "path": "docs/product/roadmap.md",
+      "reason": null
+    },
+    {
+      "capability": "role-token-trend",
+      "refs": [
+        "role-token-trend"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "routing-table-freshness",
+      "refs": [
+        "routing-tables-have-an-owner-and-a-seam"
+      ],
+      "status": "documented",
+      "path": "docs/product/routing-table-freshness.md",
+      "reason": null
+    },
+    {
+      "capability": "scryer-mcp-and-shallow",
+      "refs": [
+        "scryer-mcp-and-shallow"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "shim-hard-rules",
+      "refs": [
+        "shim-hard-rules"
+      ],
+      "status": "documented",
+      "path": "docs/product/shim-hard-rules.md",
+      "reason": null
+    },
+    {
+      "capability": "state-bootstrap-template",
+      "refs": [
+        "state-bootstrap-template"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "strategy-scaled-evidence",
+      "refs": [
+        "strategy-scaled-evidence"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "sync-on-node",
+      "refs": [
+        "sync-on-node"
+      ],
+      "status": "documented",
+      "path": "docs/product/sync-on-node.md",
+      "reason": null
+    },
+    {
+      "capability": "telemetry",
+      "refs": [
+        "codex-usage-missing-from-run-budgets"
+      ],
+      "status": "documented",
+      "path": "docs/product/telemetry.md",
+      "reason": null
+    },
+    {
+      "capability": "test-registration-guard",
+      "refs": [
+        "test-registration-guard"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "test-residue-safe-cleanup",
+      "refs": [
+        "test-residue-files-and-processes",
+        "test-residue-safe-cleanup"
+      ],
+      "status": "documented",
+      "path": "docs/product/test-residue-safe-cleanup.md",
+      "reason": null
+    },
+    {
+      "capability": "universal-routines",
+      "refs": [
+        "universal-routines"
+      ],
+      "status": "documented",
+      "path": "docs/product/universal-routines.md",
+      "reason": null
+    },
+    {
+      "capability": "update-on-node",
+      "refs": [
+        "update-on-node"
+      ],
+      "status": "documented",
+      "path": "docs/product/update-on-node.md",
+      "reason": null
+    },
+    {
+      "capability": "validation-cost-calibration",
+      "refs": [
+        "validation-cost-calibration"
+      ],
+      "status": "documented",
+      "path": "docs/product/validation-cost-calibration.md",
+      "reason": null
+    },
+    {
+      "capability": "validation-runtime-ignore",
+      "refs": [
+        "validation-runtime-ignore"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "watch-ci-cancelled-runs-and-release-gate-docs",
+      "refs": [
+        "watch-ci-cancelled-runs-and-release-gate-docs"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "win-escalation-hygiene",
+      "refs": [
+        "win-escalation-hygiene"
+      ],
+      "status": "missing",
+      "path": null,
+      "reason": null
+    },
+    {
+      "capability": "windows-test-wrapper",
+      "refs": [
+        "canonical-test-invocation",
+        "ps1-wrapper-path-dup"
+      ],
+      "status": "documented",
+      "path": "docs/product/windows-test-wrapper.md",
+      "reason": null
     }
   ]
 }

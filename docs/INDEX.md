@@ -6,13 +6,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-product-doc-on-every-path | specs | implementing | 7 planned | docs/specs/SPEC-DRAFT-spec-product-doc-on-every-path.md |
 
 ## Canonical layer (0)
 
@@ -68,7 +67,7 @@ _None._
 | pre-commit-secrets-gate | pre-commit-secrets-gate | 1 | docs/product/pre-commit-secrets-gate.md |
 | precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
 | product-docs-capability-model | product-docs-capability-model | 1 | docs/product/product-docs-capability-model.md |
-| product-docs-enforced | product-docs-enforced | 1 | docs/product/product-docs-enforced.md |
+| product-docs-enforced | product-docs-enforced | 2 | docs/product/product-docs-enforced.md |
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
 | provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
 | release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
@@ -90,7 +89,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (840)
+## Done (842)
 
 | ID | Type | Path |
 |---|---|---|
@@ -394,6 +393,7 @@ _None._
 | CHANGE-0303 | issues | docs/issues/CHANGE-0303-intake-merge-fallback.md |
 | CHANGE-0304 | issues | docs/issues/CHANGE-0304-intake-confirmed-scope.md |
 | CHANGE-0305 | issues | docs/issues/CHANGE-0305-live-intake-panel.md |
+| CHANGE-0306 | issues | docs/issues/CHANGE-0306-product-doc-on-every-path.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -931,16 +931,16 @@ _None._
 | SPEC-0379 | specs | docs/specs/SPEC-0379-spec-intake-merge-fallback.md |
 | SPEC-0380 | specs | docs/specs/SPEC-0380-spec-live-intake-panel.md |
 | SPEC-0381 | specs | docs/specs/SPEC-0381-spec-open-work-age.md |
+| SPEC-0382 | specs | docs/specs/SPEC-0382-spec-product-doc-on-every-path.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (5)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
-| CHANGE-0306 | issues | docs/issues/CHANGE-0306-product-doc-on-every-path.md |
 | CHANGE-0307 | issues | docs/issues/CHANGE-0307-product-doc-translations.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |

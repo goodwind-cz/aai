@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: "origin/main...HEAD (merge-base ce5ef61f, head 26916c88), branch change/product-doc-on-every-path; paths = STATE code_review.scope"
-  spec: docs/specs/SPEC-DRAFT-spec-product-doc-on-every-path.md
+  spec: docs/specs/SPEC-0382-spec-product-doc-on-every-path.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -58,7 +58,7 @@ review:
 security_relevant: false
 
 - Scope: `git diff origin/main...HEAD` in `/Users/ales/Projects/aai-worktrees/product-doc-on-every-path` (HEAD 26916c88, merge-base ce5ef61f). Worktree mode (STATE `worktree.user_decision: worktree`). `git status --porcelain` showed only `docs/ai/EVENTS.jsonl` modified.
-- Spec: `docs/specs/SPEC-DRAFT-spec-product-doc-on-every-path.md` (frozen). Intake: `docs/issues/CHANGE-0306-product-doc-on-every-path.md` (Confirmed Scope present).
+- Spec: `docs/specs/SPEC-0382-spec-product-doc-on-every-path.md` (frozen). Intake: `docs/issues/CHANGE-0306-product-doc-on-every-path.md` (Confirmed Scope present).
 - Dispatch note: the dispatch pre-listed known validation NBs (NB2, NB3, NB4, NB6) and asked not to re-raise them. Recorded per the anti-gaming contract; the full scope was reviewed anyway. None of the findings below duplicates them.
 
 ## AC table walk

@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: "origin/main...HEAD (merge-base ce5ef61f, head 013bd5a0), branch change/product-doc-on-every-path; ledgers docs/ai/*.jsonl and docs/INDEX.md excluded from code-quality judgement"
-  spec: docs/specs/SPEC-DRAFT-spec-product-doc-on-every-path.md
+  spec: docs/specs/SPEC-0382-spec-product-doc-on-every-path.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -46,7 +46,7 @@ review:
 security_relevant: false
 
 - Scope: `git diff origin/main...HEAD` in `/Users/ales/Projects/aai-worktrees/product-doc-on-every-path`. HEAD is 013bd5a0 and the merge base is ce5ef61f. Worktree mode (STATE `worktree.user_decision: worktree`). `git status --porcelain` showed only `docs/ai/EVENTS.jsonl` modified. I excluded the ledgers and `docs/INDEX.md` from the code-quality judgement.
-- Spec: `docs/specs/SPEC-DRAFT-spec-product-doc-on-every-path.md`, frozen, including Amendment 2. Intake: `docs/issues/CHANGE-0306-product-doc-on-every-path.md`. Its Confirmed Scope is present and unchanged.
+- Spec: `docs/specs/SPEC-0382-spec-product-doc-on-every-path.md`, frozen, including Amendment 2. Intake: `docs/issues/CHANGE-0306-product-doc-on-every-path.md`. Its Confirmed Scope is present and unchanged.
 - Dispatch note (anti-gaming record): the dispatch named validation NBs V5-NB1..4 as already filed and asked that they not be raised as BLOCKING unless worse than described. I reviewed the full scope anyway. NB1 below is a separate path, not one of those four.
 
 ## Round-1 B1: resolved

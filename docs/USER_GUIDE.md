@@ -2935,6 +2935,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Product docs enforced at close, plus a generated USER_GUIDE rollup
+
+Every new work item now carries an explicit product-doc decision: Intake and Planning record whether the scope is user-visible and, if so, either the product doc it will update or a recorded reason to skip one. Before a pull request is opened, one deterministic check refuses a user-visible scope that changes no product doc and records no skip reason, naming the capability and the template to start from. The same check runs on every path (`/aai-ship`, `/aai-loop` plus `/aai-pr`, and a manual close), so no entrypoint can skip it. Close events record which product doc was written or why it was skipped, and the project overview and `docs-audit --product-coverage` show which delivered capabilities have a product doc.
+
+[Product doc](product/product-docs-enforced.md) · [Spec](specs/SPEC-0092-spec-product-docs-enforced.md)
+
 ### How long open work has been open
 
 The project overview now shows, for every open draft and document, when it was created and for how many whole days it has been open, and for every realized item when it was created, when it was realized and how many days that took. The dates come from git history only, so they cannot drift from what actually happened. Every new intake also records a creation event, and each closed work item's metrics record carries its lead time, split into waiting, work and merge wait.
@@ -3318,12 +3324,6 @@ The stakeholder overview page (`docs/ai/overview.html`) already showed what was 
 `docs/knowledge/LEARNED.md` is the project's running list of corrections and learnings, loaded into every session to avoid repeating mistakes. Until now, anything writing to it — human or automated — was a free-form file edit, so an automated "self-improvement" step could in principle rewrite or delete an existing rule while adding a new one. This change adds a small, dependency-free gate that a write MUST pass: the resulting file has to be byte-exactly the current file plus new content appended at the end — any rewrite, reordering, mid-file insertion, or deletion is refused outright, with nothing written. The end-of-session wrap-up flow now routes every confirmed rule through a short review pass and then this gate, instead of editing the file directly.
 
 [Product doc](product/learned-append-gate.md) · [Spec](specs/SPEC-0095-spec-learned-append-gate.md)
-
-### Product docs enforced at close, plus a generated USER_GUIDE rollup
-
-Closing a user-facing work item now carries a real check: if the primary request doc opts in with `user_visible: true` and the matching docs/product/&lt;ref&gt;.md is missing or still has unfilled template sections, the close ceremony prints a loud warning by default, or refuses outright (nothing written) when the stricter dial is turned on. Separately, docs/USER_GUIDE.md now carries a "Delivered features (generated)" section that is rebuilt automatically every time a work item closes, listing every real product doc with a link and a one-paragraph summary — so the user guide can no longer silently drift out of date the way it used to.
-
-[Product doc](product/product-docs-enforced.md) · [Spec](specs/SPEC-0092-spec-product-docs-enforced.md)
 
 ### Role output contracts (deterministic EXPECT validation)
 

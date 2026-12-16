@@ -30,6 +30,22 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: product-doc decision on every path
+
+Intake and Planning now record whether a scope is user-visible and, in the spec frontmatter, either
+`product_doc: <path>` or `product_doc: skip — <reason>` (templates seed `undecided`). A new pre-PR
+check, `product-doc-check.mjs`, refuses (exit 3) a user-visible scope whose own file list (staged
+index, STATE review scope, delivery commits) has no product-doc change and no skip reason, naming the
+capability and `.aai/templates/PRODUCT_TEMPLATE.md`. SKILL_PR step 3c owns the step for `/aai-ship`,
+`/aai-loop` plus `/aai-pr`; `close-work-item.mjs` repeats the same verdict and refuses with exit 3
+before writing anything. Behaviour change: this refusal was a warning before, and applies to new work
+items carrying the decision fields or a hand-set `user_visible: true`; older docs stay ungated. Close
+events gain `product_doc_path` / `product_doc_skip_reason`; `docs-audit.mjs --product-coverage` and
+the overview's new "Product doc coverage" section list documented, skipped and missing capabilities.
+An opt-in `product_docs.user_visible_paths` glob list in `docs/ai/project-config.yaml` flags
+user-visible paths changed by a scope not marked user-visible. See
+`docs/product/product-docs-enforced.md`.
+
 ## [unreleased] — feat: show how long open work has been open
 
 `/aai-overview` cards now show when each item was created and how many days it has been open, or when
