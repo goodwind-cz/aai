@@ -804,6 +804,9 @@ const HOST_CLI_TIMEOUT_MS = 5000;
 const HOST_CLI_PLATFORMS = ['github', 'azure'];
 const HOST_CLI_NAMES = { github: 'gh', azure: 'az' };
 const HOST_CLI_PROBES = { github: '`gh auth status`', azure: '`az account show`' };
+// Every export the check reads: an older adapter (an interrupted /aai-update)
+// loads fine but lacks the newer ones, and must degrade like a missing one.
+const HOST_CLI_EXPORTS = ['resolvePlatform', 'authStatus', 'hostCliLine', 'HOST_CLI_FEATURES'];
 let hostCliAdapter = null;
 let hostCliLoadError = null;
 try {
@@ -817,16 +820,20 @@ function hostCli(status, reason, detail) {
 }
 
 export function catHostCli(root, { adapter = hostCliAdapter, loadError = hostCliLoadError, spawn = spawnSync, timeoutMs = HOST_CLI_TIMEOUT_MS } = {}) {
-  if (!adapter) {
-    const why = (loadError && (loadError.code || loadError.message)) || 'not loaded';
+  const missing = adapter ? HOST_CLI_EXPORTS.filter((name) => adapter[name] === undefined) : [];
+  if (!adapter || missing.length) {
+    const why = adapter ? `older copy without ${missing.join(', ')}` : ((loadError && (loadError.code || loadError.message)) || 'not loaded');
     return hostCli('SKIP', `host CLI check could not run: platform classifier .aai/scripts/lib/platform-adapter.mjs unavailable (${why}); run /aai-update`, { platform: null });
   }
-  let resolved;
   try {
-    resolved = adapter.resolvePlatform({ repoRoot: root });
+    return probeHostCli(root, adapter, spawn, timeoutMs);
   } catch (e) {
-    return hostCli('SKIP', `host CLI check could not run: platform not resolvable (${e && e.message})`, { platform: null });
+    return hostCli('SKIP', `host CLI check could not run (${e && e.message}); run /aai-update`, { platform: null });
   }
+}
+
+function probeHostCli(root, adapter, spawn, timeoutMs) {
+  const resolved = adapter.resolvePlatform({ repoRoot: root });
   const { platform } = resolved;
   if (resolved.legacy || resolved.mismatch || !HOST_CLI_PLATFORMS.includes(platform)) return null;
   const cli = HOST_CLI_NAMES[platform];

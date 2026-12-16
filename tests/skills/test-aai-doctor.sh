@@ -3434,7 +3434,17 @@ test_9123_cat23_degrades() {
   line="$(cat23_line "$out")"
   [[ "$line" == "CAT-23 SKIP "* ]] || { log_info "TEST-9123: no adapter: want CAT-23 SKIP, got: ${line:-<none>}"; ok=0; }
   [[ "$rc" -eq 0 || "$rc" -eq 1 ]] || { log_info "TEST-9123: no adapter: doctor exited $rc (want 0 or 1, never a crash)"; ok=0; }
-  [[ $ok -eq 1 ]] && log_pass "TEST-9123 a hung gh gives CAT-23 SKIP within ${elapsed}s; a missing classifier gives SKIP, exit $rc" \
+  # An older adapter that loads but predates hostCliLine/HOST_CLI_FEATURES (an
+  # interrupted /aai-update): SKIP, and every other category still reported.
+  fx="$(cat23_fixture t9123-stale https://github.com/acme/project.git)"
+  sed -e 's/^export function hostCliLine(/function hostCliLineAbsent(/' -e 's/^export const HOST_CLI_FEATURES /const HOST_CLI_FEATURES_ABSENT /' \
+    "$PROJECT_ROOT/.aai/scripts/lib/platform-adapter.mjs" > "$fx/.aai/scripts/lib/platform-adapter.mjs"
+  out="$(cat23_doctor "$fx" "$(cat23_bin t9123-stale)" 2>&1)"; rc=$?
+  line="$(cat23_line "$out")"
+  [[ "$line" == "CAT-23 SKIP "* ]] || { log_info "TEST-9123: stale adapter: want CAT-23 SKIP, got: ${line:-<none>} (rc $rc)"; ok=0; }
+  printf '%s\n' "$out" | grep -q '^CAT-01 ' || { log_info "TEST-9123: stale adapter: the other categories were not reported (rc $rc): $(printf '%s' "$out" | head -3)"; ok=0; }
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-9123: stale adapter: doctor exited $rc (want 0)"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9123 a hung gh gives CAT-23 SKIP within ${elapsed}s; a missing or stale classifier gives SKIP, exit $rc" \
     || log_fail "TEST-9123 CAT-23 degrades"
 }
 

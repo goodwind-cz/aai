@@ -5880,3 +5880,6 @@
 {"v":1,"ts":"2026-12-16T16:48:52Z","actor":"ales_holubec.net","event":"full_sweep","ref":"doctor-gh-cli","payload":{"head":"752e6ebfb213ea0a4d095ec80505c5424cb94264","rc":1,"run_id":"test-20261216-161005"}}
 {"v":1,"ts":"2026-12-16T16:48:52Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"doctor-gh-cli","payload":{"head":"752e6ebfb213ea0a4d095ec80505c5424cb94264","clean":false,"flags":2}}
 {"v":1,"ts":"2026-12-16T16:50:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"doctor-gh-cli","payload":{"from":"draft","to":"draft"}}
+{"v":1,"ts":"2026-12-16T17:09:08Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"doctor-gh-cli","payload":{"head":"73ecdb79b0cbdfe8cb556782bf014be6a43da635","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-16T17:10:23Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"doctor-gh-cli","payload":{"role":"code_review","head":"73ecdb79b0cbdfe8cb556782bf014be6a43da635","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-16T17:10:23Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"doctor-gh-cli","payload":{"status":"pass","hash":"3e5caed53a4c6e88888ac907f263f99da24e66823ac35e38c45fa90c335e1270"}}
