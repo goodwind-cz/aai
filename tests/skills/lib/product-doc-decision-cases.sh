@@ -490,6 +490,9 @@ pdd_case_7907_coverage_report_and_overview() {
   printf '%s\n' '{"v":1,"ts":"2026-12-01T00:00:00Z","actor":"t","event":"work_item_closed","ref":"alpha","payload":{"product_doc_path":"docs/product/alpha.md"}}' \
     '{"v":1,"ts":"2026-12-01T00:00:01Z","actor":"t","event":"work_item_closed","ref":"beta","payload":{"product_doc_skip_reason":"internal refactor"}}' \
     > "$dir/docs/ai/EVENTS.jsonl"
+  # a done user_visible spec (no capability) is a spec, not a capability: it must not become a row
+  mkdir -p "$dir/docs/specs"
+  printf -- '---\nid: spec-alpha\ntype: spec\nnumber: 1\nstatus: done\nuser_visible: true\nlinks:\n  requirement: alpha\n---\n\n# Spec: alpha\n' > "$dir/docs/specs/SPEC-0001-spec-alpha.md"
   git -C "$dir" add -A && git -C "$dir" commit -q -m cov || { log_fail "TEST-7907: fixture commit failed"; return; }
 
   local out="$TEST_DIR/t7907.out" err="$TEST_DIR/t7907.err" code=0
@@ -500,6 +503,7 @@ pdd_case_7907_coverage_report_and_overview() {
   "$PDD_GREP" -E '^\| beta \| skipped \| internal refactor \|' "$out" >/dev/null || log_fail "TEST-7907: beta is not skipped with its reason: $(cat "$out")"
   "$PDD_GREP" -E '^\| gamma \| missing \|' "$out" >/dev/null || log_fail "TEST-7907: gamma is not missing: $(cat "$out")"
   "$PDD_GREP" -qF 'delta' "$out" && log_fail "TEST-7907: a user_visible: false item is listed"
+  "$PDD_GREP" -qF 'spec-alpha' "$out" && log_fail "TEST-7907: a spec doc is listed as its own capability row"
   "$PDD_GREP" -qxF 'product coverage: 3 capabilities, 1 documented, 1 skipped, 1 missing' "$out" \
     || log_fail "TEST-7907: summary line wrong: $(cat "$out")"
 

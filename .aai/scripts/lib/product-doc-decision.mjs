@@ -247,10 +247,11 @@ export function productCoverage(root) {
   const groups = new Map();
   for (const f of files) {
     const family = slugFamilyForPath(f.rel)?.type;
-    if (family === 'spec' || family === 'product') continue;
+    if (family === 'product') continue;
     let fm;
     try { fm = parseFrontmatter(fs.readFileSync(path.join(root, f.rel), 'utf8')); } catch { continue; }
     if (!fm || !fm.id) continue;
+    if (unquote(fm.type) === 'spec' || f.rel.startsWith('docs/specs/')) continue; // D7: non-spec work items only
     const payload = closed.get(String(fm.id)) || {};
     const evPath = payload.product_doc_path ? String(payload.product_doc_path) : null;
     const evSkip = payload.product_doc_skip_reason ? String(payload.product_doc_skip_reason) : null;
