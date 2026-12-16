@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: the product-doc check ignores a deleted doc and finds a doc committed earlier on the branch
+## [v2026.12.16] — fix: the product-doc check ignores a deleted doc and finds a doc committed earlier on the branch
 
 The product-doc decision shared by `product-doc-check.mjs` and `close-work-item.mjs` no longer
 counts a product doc that the scope deletes (a staged `git rm --cached`, or a delivery commit that
@@ -39,7 +39,7 @@ reason is recorded. When the STATE review scope is a list of paths, the branch's
 its fork point from the main ref are now part of the scope, so a product doc committed earlier on
 the branch counts. Unstaged and untracked files still never count.
 
-## [unreleased] — fix: /aai-doctor reports a missing or unauthenticated GitHub CLI, and the intake refusal names it
+## [v2026.12.16] — fix: /aai-doctor reports a missing or unauthenticated GitHub CLI, and the intake refusal names it
 
 `/aai-doctor` has a new category, CAT-23 Host CLI. In a GitHub project (the platform comes from
 `lib/platform-adapter.mjs`), a missing `gh` or a failing `gh auth status` is a WARN, so the doctor
@@ -50,7 +50,7 @@ probe. A probe that does not finish within 5 seconds, or a layer without the ada
 line, never a crash. Other hosts are not reported. `intake-doc-submit` now refuses (exit 3) with the
 same cause and remedy instead of `host authentication cli_missing`.
 
-## [unreleased] — feat: configurable product-doc translations kept in step with the original
+## [v2026.12.16] — feat: configurable product-doc translations kept in step with the original
 
 - New optional `product_docs` keys in `docs/ai/project-config.yaml`:
   `canonical_lang`, `translations`, `sibling_pattern`, `translations_gate`.
@@ -72,7 +72,7 @@ same cause and remedy instead of `host authentication cli_missing`.
   USER_GUIDE rollup and the coverage rows; `docs-audit --product-coverage` and
   the overview gain per-language coverage.
 
-## [unreleased] — feat: product-doc decision on every path
+## [v2026.12.16] — feat: product-doc decision on every path
 
 Intake and Planning now record whether a scope is user-visible and, in the spec frontmatter, either
 `product_doc: <path>` or `product_doc: skip — <reason>` (templates seed `undecided`). A new pre-PR
@@ -88,7 +88,7 @@ An opt-in `product_docs.user_visible_paths` glob list in `docs/ai/project-config
 user-visible paths changed by a scope not marked user-visible. See
 `docs/product/product-docs-enforced.md`.
 
-## [unreleased] — feat: show how long open work has been open
+## [v2026.12.16] — feat: show how long open work has been open
 
 `/aai-overview` cards now show when each item was created and how many days it has been open, or when
 it was realized and how many days that took. The dates come from git history only: the first commit
@@ -101,7 +101,7 @@ counts to the HEAD commit date (UTC), never today's date. The local `docs/INDEX.
 work, merge wait). Work and merge wait read `unknown` until pull-request times are recorded. See
 `docs/product/open-work-age.md`.
 
-## [unreleased] — fix: an intake with a recorded decision is no longer listed as stranded
+## [v2026.12.16] — fix: an intake with a recorded decision is no longer listed as stranded
 
 `intake-stranded.mjs`, the full `/aai-docs-audit` report and the aai-live "waits on you" panel no
 longer list an intake that `docs/ai/decisions.jsonl` already decided: a `type: "decision"` record
