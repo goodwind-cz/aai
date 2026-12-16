@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced library (no shebang execution, no top-level side effects): the
-# product-doc-on-every-path cases TEST-7900..7908 (CHANGE-0306 /
+# product-doc-on-every-path cases TEST-7900..7909 (CHANGE-0306 /
 # spec-product-doc-on-every-path). Sourced by tests/skills/test-aai-product-docs.sh,
 # which owns log_pass/log_fail/log_info, FAILED, TEST_DIR and PROJECT_ROOT.
 # Helpers are prefixed pdd_ to avoid collisions with that suite. bash 3.2.
@@ -16,6 +16,7 @@
 #   - TEST-7906 (Spec-AC-05): product_docs.user_visible_paths FLAG + parser.
 #   - TEST-7907 (Spec-AC-06): product coverage report and overview section.
 #   - TEST-7908 (Spec-AC-07): delegated briefs carry the product-doc obligation.
+#   - TEST-7909 (Spec-AC-03): a merged HEAD ignores working-tree noise (D3).
 
 PDD_GREP=/usr/bin/grep
 [[ -x "$PDD_GREP" ]] || PDD_GREP=grep
@@ -579,3 +580,56 @@ pdd_case_7908_delegated_brief_carries_obligation() {
   log_pass "AGENTS, PLAYBOOK and BRIEF_TEMPLATE carry the product-doc obligation (TEST-7908)"
 }
 
+
+# --- TEST-7909 (Spec-AC-03, D3 amendment) ------------------------------------
+
+# pdd_merged_fixture <name> <with_doc|""> -> a checkout at main whose feature
+# branch (with or without docs/product/widget-board.md) is merged and pushed.
+pdd_merged_fixture() {
+  local name="$1" withdoc="$2" dir
+  dir=$(pdd_fixture "$name" true true "docs/product/widget-board.md") || return 1
+  [[ -n "$dir" && "$dir" == /* ]] || return 1
+  if [[ -n "$withdoc" ]]; then
+    pdd_write_product_doc "$dir/docs/product/widget-board.md" "widget-board" || return 1
+    git -C "$dir" add -A || return 1
+    git -C "$dir" commit -q -m "product doc" || return 1
+  fi
+  git -C "$dir" checkout -q main || return 1
+  git -C "$dir" merge -q --ff-only feature || return 1
+  # a private bare origin per fixture (the shared one moves between fixtures)
+  local remote="$TEST_DIR/$name-origin.git"
+  git init -q --bare "$remote" || return 1
+  git -C "$remote" symbolic-ref HEAD refs/heads/main || return 1
+  git -C "$dir" remote set-url origin "$remote" || return 1
+  git -C "$dir" push -q origin main || return 1
+  git -C "$dir" fetch -q origin || return 1
+  git -C "$dir" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main || return 1
+  echo "$dir"
+}
+
+pdd_case_7909_merged_head_ignores_worktree_noise() {
+  log_info "Test: a merged HEAD ignores working-tree noise (TEST-7909)..."
+  local dir out err code
+  dir=$(pdd_merged_fixture t7909-a with_doc) || { log_fail "TEST-7909: fixture setup failed (a)"; return; }
+  echo "scratch" > "$dir/notes.txt"
+  echo "// edited" >> "$dir/src/widget.js"
+  out="$TEST_DIR/t7909-a.out"; err="$TEST_DIR/t7909-a.err"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_REF)
+  [[ "$code" == "0" ]] || log_fail "TEST-7909: noisy merged checkout, check expected exit 0, got $code: $(cat "$out") $(cat "$err")"
+  "$PDD_GREP" -qF 'is already contained in' "$out" "$err" || log_fail "TEST-7909: check output has no NOTE naming the merged HEAD: $(cat "$out")"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_REF)
+  [[ "$code" == "0" ]] || log_fail "TEST-7909: noisy merged checkout, close expected exit 0, got $code: $(cat "$err")"
+  "$PDD_GREP" -qF 'is already contained in' "$out" "$err" || log_fail "TEST-7909: close output has no NOTE naming the merged HEAD: $(cat "$out") $(cat "$err")"
+  dir=$(pdd_merged_fixture t7909-b "") || { log_fail "TEST-7909: fixture setup failed (b)"; return; }
+  echo "# stray" > "$dir/docs/product/stray.md"
+  out="$TEST_DIR/t7909-b.out"; err="$TEST_DIR/t7909-b.err"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_REF)
+  [[ "$code" == "3" ]] || log_fail "TEST-7909: stray doc, check expected exit 3, got $code: $(cat "$out") $(cat "$err")"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_REF)
+  [[ "$code" == "3" ]] || log_fail "TEST-7909: stray doc, close expected exit 3, got $code: $(cat "$err")"
+  log_pass "A merged HEAD ignores working-tree noise; a stray docs/product file never counts (TEST-7909)"
+}

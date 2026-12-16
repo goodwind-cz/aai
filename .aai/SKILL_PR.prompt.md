@@ -194,7 +194,8 @@ PROCESS
    .aai/templates/PRODUCT_TEMPLATE.md at docs/product/<capability>.md from the
    frozen spec + implementation. An existing doc is UPDATED in place, never a
    second file; close-work-item.mjs stamps delivered_by/updated. The doc is an
-   expected companion: add it to the in-scope list and step 3's audit.
+   expected companion: stage it (`<pin-guard> && git add docs/product/<capability>.md`)
+   and re-run step 3's staged-vs-scope audit before the check.
    Then run `node .aai/scripts/product-doc-check.mjs --ref <slug> [--spec <spec-slug>]`:
    exit 3 STOP and print its REFUSE line; a FLAG line means re-check the
    `user_visible` decision. Step 4c's close repeats the same verdict.

@@ -90,6 +90,9 @@ function resolveBase(root, explicit) {
   return verify('origin/main') ? 'origin/main' : null;
 }
 
+const mergedNote = (resolved) =>
+  `HEAD is already contained in ${resolved} (an already-merged branch); working-tree changes do not decide`;
+
 // changedFiles(root, base) -> { files: string[] | null, note: string | null }.
 // null files + a note when the diff cannot be had (D3). Never throws.
 export function changedFiles(root, base) {
@@ -105,7 +108,9 @@ export function changedFiles(root, base) {
     return { files: null, note: `no base ref resolves (${base || 'origin/HEAD, origin/main'}), so the diff is unavailable` };
   }
   try {
+    const head = git(root, ['rev-parse', 'HEAD']).trim();
     const mb = git(root, ['merge-base', 'HEAD', resolved]).trim();
+    if (mb === head) return { files: null, note: mergedNote(resolved) };
     const tracked = git(root, ['diff', '--name-only', mb]).split('\n');
     const untracked = git(root, ['ls-files', '--others', '--exclude-standard']).split('\n');
     const files = [...new Set([...tracked, ...untracked].map((f) => f.trim()).filter(Boolean))].sort();

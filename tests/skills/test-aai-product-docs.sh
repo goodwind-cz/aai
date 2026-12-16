@@ -654,7 +654,7 @@ JS
   log_pass "TEST-012 verifies live docs and all 12 original migration pairs without Git history (TEST-016)"
 }
 
-# TEST-7900..7908: thin selectors (mutation-run discovers selectors in this file);
+# TEST-7900..7909: thin selectors (mutation-run discovers selectors in this file);
 # the bodies live in lib/product-doc-decision-cases.sh as pdd_case_*.
 test_7900_refuse_without_doc_or_skip() { pdd_case_7900_refuse_without_doc_or_skip; }
 test_7901_skip_passes_and_is_recorded() { pdd_case_7901_skip_passes_and_is_recorded; }
@@ -665,6 +665,7 @@ test_7906_user_visible_paths_flag() { pdd_case_7906_user_visible_paths_flag; }
 test_7907_coverage_report_and_overview() { pdd_case_7907_coverage_report_and_overview; }
 test_7904_prompts_share_one_step() { pdd_case_7904_prompts_share_one_step; }
 test_7908_delegated_brief_carries_obligation() { pdd_case_7908_delegated_brief_carries_obligation; }
+test_7909_merged_head_ignores_worktree_noise() { pdd_case_7909_merged_head_ignores_worktree_noise; }
 
 main() {
   echo "=== $TEST_NAME ==="
@@ -701,6 +702,7 @@ main() {
   test_7906_user_visible_paths_flag
   test_7907_coverage_report_and_overview
   test_7908_delegated_brief_carries_obligation
+  test_7909_merged_head_ignores_worktree_noise
 
   if [[ "$FAILED" == "1" ]]; then
     echo "=== $TEST_NAME: SOME TESTS FAILED ==="

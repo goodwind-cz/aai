@@ -104,8 +104,10 @@ RUN
    `unattended=true` a quality question resolves inside the loop itself
    (SKILL_LOOP stop condition (b)'s unattended branch) — this step only
    fires on a genuine park (scope, cost, irreversibility, guard, or unknown).
-4. PRODUCT DOCS — SKILL_PR step 3c (the shared step) writes the product doc or
-   records the skip; carry its path or skip reason into step 6.
+4. PRODUCT DOCS — the decision (doc or recorded skip) is made at Planning: a
+   level-0 or internal scope records `product_doc: skip — <reason>` there;
+   SKILL_PR step 3c (the shared step) writes the doc. Carry the path or skip
+   reason into step 6.
 5. OPEN THE PULL REQUEST — when validation PASS and the review gate is
    satisfied, follow .aai/SKILL_PR.prompt.md (branch hygiene, scope-only
    staging, close ceremony, push, gh pr create) WITHOUT asking permission to
