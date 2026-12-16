@@ -4,8 +4,10 @@ type: change
 number: 303
 status: done
 links:
-  pr: []
-  commits: []
+  pr:
+    - 708
+  commits:
+    - 78aeee00
 ---
 
 # Intake PR merges itself without the "Allow auto-merge" setting

@@ -10,8 +10,10 @@ links:
   requirement: intake-merge-fallback
   intake: docs/issues/CHANGE-0303-intake-merge-fallback.md
   rfc: null
-  pr: []
-  commits: []
+  pr:
+    - 708
+  commits:
+    - 78aeee00
 ---
 
 # Intake PR merges itself without the "Allow auto-merge" setting: wait for checks, then a pinned merge, and the intake.merge setting

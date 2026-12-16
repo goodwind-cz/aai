@@ -7,8 +7,10 @@ user_visible: true
 capability: open-work-age
 links:
   spec: null
-  pr: []
-  commits: []
+  pr:
+    - 718
+  commits:
+    - d5f561f4
 ---
 
 # CHANGE DRAFT: show how long open work has been open
