@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T14:47:24.089Z",
+  "generatedAt": "2026-12-16T15:12:51.680Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10340,7 +10340,7 @@
         "id": "fu-sync-core-profile-dangling-wrappers",
         "ref": "sync-prune-retired-skill-wrappers",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "core-profile sync copies wrappers whose extended .aai prompts the core prune removed",
         "status": "open"
       },
@@ -10348,7 +10348,7 @@
         "id": "fu-sync-bounded-hang-orphan",
         "ref": "sync-prune-retired-skill-wrappers",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "test helper _retired_run_bounded kills the subshell before its children on the hang path",
         "status": "open"
       },
@@ -10356,7 +10356,7 @@
         "id": "fu-sync-invalid-utf8-names-linux",
         "ref": "sync-prune-retired-skill-wrappers",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "retired-wrapper predicate not probed with invalid-UTF-8 entry names on Linux",
         "status": "open"
       },
@@ -11484,7 +11484,7 @@
         "id": "fu-bootstrap-seed-use-shared-lib",
         "ref": "sync-on-node",
         "severity": "P3",
-        "age_days": 23,
+        "age_days": 24,
         "what": "the bootstrap keeps its own seedRuntimeGitignore instead of lib/gitignore-block.mjs; switching it would also close fu-bootstrap-gitignore-crlf",
         "status": "open"
       },
@@ -11492,7 +11492,7 @@
         "id": "fu-runner-git-env-scrub",
         "ref": "sync-on-node",
         "severity": "P3",
-        "age_days": 23,
+        "age_days": 24,
         "what": "aai-run-tests.sh does not scrub GIT_* variables from the environment of the suites it starts; the installer suites scrub their own since sync-on-node",
         "status": "open"
       },
@@ -11500,7 +11500,7 @@
         "id": "fu-sync-aai-prefix-ignore",
         "ref": "sync-on-node",
         "severity": "P3",
-        "age_days": 23,
+        "age_days": 24,
         "what": "the ^\\.aai/ prefix reading of the .aai ignore line lets an ignore of .aai/cache/ stand for .aai/ (kept for parity with both twins)",
         "status": "open"
       },
@@ -12028,7 +12028,7 @@
         "id": "fu-diet-ledger-pins-not-suite-mapped",
         "ref": "nested-ride-stalls-on-background-child",
         "severity": "P3",
-        "age_days": 6,
+        "age_days": 7,
         "what": "suites that re-measure prompt-diet ledger entries (merge-cleanup TEST-2923, retired-loop-runner TEST-3410) are not selected by select-suites for a prompt or ledger diff",
         "status": "open"
       },
@@ -12228,7 +12228,7 @@
         "id": "fu-docs-only-dotdot-path",
         "ref": "docs-only-pr-ci-skip",
         "severity": "P3",
-        "age_days": 5,
+        "age_days": 6,
         "what": "select-suites.mjs --docs-only does not normalize '..' in a --files-from path: docs/specs/../../.aai/x.mjs answers true",
         "status": "open"
       },
@@ -12457,14 +12457,6 @@
         "status": "open"
       },
       {
-        "id": "fu-amend-spec-product-doc-on-every-path",
-        "ref": "product-doc-on-every-path",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-product-doc-on-every-path: test file path move: TEST-7900..7908 now run in tests/skills/test-aai-product-docs.sh (cases in tests/skills/lib/product-doc-decision-cases.sh) instead of a new suite",
-        "status": "open"
-      },
-      {
         "id": "fu-pcov-capability-from-spec",
         "ref": "product-doc-on-every-path",
         "severity": "P3",
@@ -12518,6 +12510,14 @@
         "severity": "P2",
         "age_days": 0,
         "what": "a product doc committed earlier on the ride branch is invisible to SKILL_PR 3c/4c when STATE code_review.scope is a path list, links.commits is empty and nothing is staged: exit 3 although the branch changed the doc",
+        "status": "open"
+      },
+      {
+        "id": "fu-pdd-staged-deletion-counts",
+        "ref": "product-doc-on-every-path",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "scopeFiles keeps deleted paths (staged deletion, commit deletion) and the decision checks the working tree, so deleting docs/product/<capability>.md while it stays on disk passes as a product-doc change",
         "status": "open"
       }
     ]

@@ -6,8 +6,10 @@ status: done
 user_visible: true
 capability: product-docs-enforced
 links:
-  pr: []
-  commits: []
+  pr:
+    - 725
+  commits:
+    - f18b3f2567d9
 ---
 
 # Change: a user-visible scope cannot close without a product doc or a recorded skip, whichever path shipped it

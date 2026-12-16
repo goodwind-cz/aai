@@ -10,8 +10,10 @@ links:
   requirement: open-work-age
   intake: docs/issues/CHANGE-0291-open-work-age.md
   rfc: null
-  pr: []
-  commits: []
+  pr:
+    - 718
+  commits:
+    - d5f561f4
 ---
 
 # Show how long open work has been open
