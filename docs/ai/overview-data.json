@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T14:47:17.025Z",
+  "generatedAt": "2026-12-16T17:06:56.735Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -32,27 +32,6 @@
         "created": "2026-12-10",
         "realized": null,
         "open_for_days": 6,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "product-doc-translations",
-      "title": "Change: configurable translations of product docs, kept in step with the canonical doc",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0307-product-doc-translations.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-16",
-        "realized": null,
-        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -101,11 +80,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 462,
+    "drafts": 3,
+    "delivered": 463,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 293942107
+    "tokens_total": 294297475
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -169,6 +148,27 @@
       "spec": "docs/specs/SPEC-0382-spec-product-doc-on-every-path.md",
       "validation": null,
       "review": "docs/ai/reviews/review-20261216T144311Z-product-doc-on-every-path.md",
+      "age": {
+        "created": "2026-12-16",
+        "realized": "2026-12-16",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "product-doc-translations",
+      "title": "Change: configurable translations of product docs, kept in step with the canonical doc",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0307-product-doc-translations.md",
+      "closed_on": "2026-12-16",
+      "agent_minutes": 311,
+      "token_total": 355368,
+      "spec": "docs/specs/SPEC-0383-spec-product-doc-translations.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261216T170242Z-product-doc-translations.md",
       "age": {
         "created": "2026-12-16",
         "realized": null,
@@ -9906,6 +9906,27 @@
           "spec": "docs/specs/SPEC-0382-spec-product-doc-on-every-path.md",
           "validation": null,
           "review": "docs/ai/reviews/review-20261216T144311Z-product-doc-on-every-path.md",
+          "age": {
+            "created": "2026-12-16",
+            "realized": "2026-12-16",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "product-doc-translations",
+          "title": "Change: configurable translations of product docs, kept in step with the canonical doc",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0307-product-doc-translations.md",
+          "closed_on": "2026-12-16",
+          "agent_minutes": 311,
+          "token_total": 355368,
+          "spec": "docs/specs/SPEC-0383-spec-product-doc-translations.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261216T170242Z-product-doc-translations.md",
           "age": {
             "created": "2026-12-16",
             "realized": null,
@@ -20078,6 +20099,7 @@
       "capability": "product-docs-enforced",
       "refs": [
         "product-doc-on-every-path",
+        "product-doc-translations",
         "product-docs-enforced"
       ],
       "status": "documented",

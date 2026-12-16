@@ -78,6 +78,7 @@ import fs from 'node:fs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { scanStranded } from './lib/stranded-intakes.mjs';
 import { productCoverage } from './lib/product-doc-decision.mjs';
+import { translationCoverage } from './lib/product-translations.mjs';
 
 const ROOT = process.cwd();
 
@@ -498,6 +499,22 @@ function runProductCoverage() {
   if (rows.length === 0) console.log('| - | - | No delivered user-visible work items. | - |');
   console.log('');
   console.log(`product coverage: ${rows.length} capabilities, ${count('documented')} documented, ${count('skipped')} skipped, ${count('missing')} missing`);
+  // spec-product-doc-translations D6: per-language coverage, only when on.
+  const tcov = translationCoverage(ROOT);
+  if (tcov) {
+    console.log('');
+    console.log(`# Translation coverage (canonical ${tcov.canonicalLang})`);
+    console.log('');
+    console.log(`| Product doc | ${tcov.languages.join(' | ')} |`);
+    console.log(`|---|${tcov.languages.map(() => '---').join('|')}|`);
+    for (const d of tcov.docs) console.log(`| ${d.path} | ${tcov.languages.map((l) => d.langs[l]).join(' | ')} |`);
+    if (tcov.docs.length === 0) console.log(`| No product docs. | ${tcov.languages.map(() => '-').join(' | ')} |`);
+    console.log('');
+    for (const l of tcov.languages) {
+      const s = tcov.summary[l];
+      console.log(`translation coverage ${l}: ${s.docs} product docs, ${s.current} current, ${s.stale} stale, ${s.missing} missing`);
+    }
+  }
   exit(0);
 }
 

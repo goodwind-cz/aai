@@ -24,6 +24,7 @@ import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { toPosix } from './lib/docs-model.mjs';
 import { resolveProjectIdentity } from './lib/project-identity.mjs';
 import { productCoverage } from './lib/product-doc-decision.mjs';
+import { translationCoverage } from './lib/product-translations.mjs';
 import { readDocHistory, docAge, prNumbers } from './lib/doc-age.mjs';
 
 import { checkoutPlacement, eligibleIntake, safeDocumentText, trackedDocumentPaths } from './lib/index-placement.mjs';
@@ -416,6 +417,9 @@ function buildModel() {
   // spec-product-doc-on-every-path D7: one row per delivered user-visible capability.
   let coverage = [];
   try { coverage = productCoverage(ROOT); } catch { coverage = []; }
+  // spec-product-doc-translations D6: present only when translations are on.
+  let tcov = null;
+  try { tcov = translationCoverage(ROOT); } catch { tcov = null; }
 
   const tokensTotal = delivered.reduce((a, d) => a + (d.token_total ?? 0), 0);
 
@@ -437,6 +441,7 @@ function buildModel() {
     delivered_groups: deliveredGroups,
     releases,
     productCoverage: coverage,
+    ...(tcov ? { translationCoverage: tcov } : {}),
   };
 }
 
@@ -522,6 +527,10 @@ function renderHtml(model) {
   const coverage = cov.length
     ? `<section><h2>Product doc coverage (${cov.length} capabilities: ${covCount('documented')} documented, ${covCount('skipped')} skipped, ${covCount('missing')} missing)</h2><table class="ticks"><thead><tr><th>Capability</th><th>Status</th><th>Product doc or reason</th><th>Delivered by</th></tr></thead><tbody>${cov.map(r => `<tr><td>${esc(r.capability)}</td><td>${esc(r.status)}</td><td>${esc(r.path ?? r.reason ?? '')}</td><td>${esc(r.refs.join(', '))}</td></tr>`).join('')}</tbody></table></section>`
     : '<section><h2>Product doc coverage</h2><p class="meta">No delivered user-visible work items.</p></section>';
+  const tcov = model.translationCoverage;
+  const translations = tcov
+    ? `<section><h2>Translation coverage (canonical ${esc(tcov.canonicalLang)}: ${tcov.languages.map(l => `${esc(l)} ${tcov.summary[l].current} current, ${tcov.summary[l].stale} stale, ${tcov.summary[l].missing} missing`).join('; ')})</h2>${tcov.docs.length ? `<table class="ticks"><thead><tr><th>Product doc</th>${tcov.languages.map(l => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${tcov.docs.map(d => `<tr><td>${esc(d.path)}</td>${tcov.languages.map(l => `<td>${esc(d.langs[l])}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="meta">No product docs.</p>'}</section>`
+    : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -566,7 +575,7 @@ ${drafts}
 ${localDrafts}
 ${inProg}
 ${delivered}
-${coverage}
+${coverage}${translations ? `\n${translations}` : ''}
 ${releases}
 </body>
 </html>

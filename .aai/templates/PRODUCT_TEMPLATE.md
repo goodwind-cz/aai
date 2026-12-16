@@ -38,6 +38,14 @@ this doc or `product_doc: skip — <reason>`; without either, SKILL_PR step 3c
 (`product-doc-check.mjs`) and the close refuse with exit 3. A section that genuinely has nothing to report
 still needs the explicit literal "None." — that counts as filled; an empty
 or placeholder-only section does not.
+
+TRANSLATIONS (spec-product-doc-translations): with `product_docs.translations`
+set in docs/ai/project-config.yaml, every language gets a sibling of this doc
+at `sibling_pattern` (default `{capability}.{lang}.md`), written in the same
+change, whose frontmatter is `translation_of: <capability>.md`, `lang: <lang>`
+and `source_sha256: <product-doc-check.mjs --source-hash of this doc>` (the
+hash of the body below the frontmatter). A missing or stale sibling refuses
+the change (WARN under `translations_gate: report-only`).
 -->
 
 <!--

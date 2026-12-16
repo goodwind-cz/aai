@@ -30,6 +30,26 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: configurable product-doc translations kept in step with the original
+
+- New optional `product_docs` keys in `docs/ai/project-config.yaml`:
+  `canonical_lang`, `translations`, `sibling_pattern`, `translations_gate`.
+  With `translations` unset nothing changes.
+- With translations on, the product-doc step (SKILL_PR step 3c) writes every
+  language's copy in the same change with `translation_of`, `lang` and
+  `source_sha256` frontmatter; `product-doc-check.mjs` and `close-work-item.mjs`
+  refuse a change whose touched product doc has a missing, stale or invalid
+  translation (warn only under `translations_gate: report-only`, the mode for
+  projects turning it on over existing docs).
+- `source_sha256` is the SHA-256 of the original's body below its frontmatter
+  (not the whole file), so the close's `delivered_by`/`updated` stamp never
+  makes a translation stale; `product-doc-check.mjs --source-hash <path>`
+  prints it. The check reads the git index; the coverage report reads the
+  working tree.
+- Translation files are skipped by the docs index, the docs audit scan, the
+  USER_GUIDE rollup and the coverage rows; `docs-audit --product-coverage` and
+  the overview gain per-language coverage.
+
 ## [unreleased] — feat: product-doc decision on every path
 
 Intake and Planning now record whether a scope is user-visible and, in the spec frontmatter, either
