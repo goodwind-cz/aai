@@ -109,6 +109,28 @@ export function authStatus(platform, { runner, hostPlatform } = {}) {
   return 'skipped';
 }
 
+// spec-doctor-gh-cli D1: the one wording for a host CLI that is missing or not
+// signed in, shared by aai-doctor CAT-23 and the intake-doc-submit refusal.
+export const HOST_CLI_FEATURES = 'intake submission and merge (/aai-intake --submit), /aai-pr, /aai-issues, /aai-release, /aai-merge';
+const HOST_CLI_LINES = {
+  github: {
+    cli_missing: 'the GitHub CLI (gh) is not installed or not on PATH; remedy: install the GitHub CLI (https://cli.github.com), then run `gh auth login`',
+    unauthenticated: 'the GitHub CLI (gh) is installed but not authenticated (`gh auth status` failed); remedy: run `gh auth login`',
+  },
+  azure: {
+    cli_missing: 'the Azure CLI (az) is not installed or not on PATH; remedy: install the Azure CLI, then run `az extension add --name azure-devops` and `az login`',
+    unauthenticated: 'the Azure CLI (az) is not signed in (`az account show` failed); remedy: run `az login`',
+    extension_missing: 'the Azure CLI (az) lacks the azure-devops extension; remedy: run `az extension add --name azure-devops`',
+  },
+};
+
+// `<problem>; remedy: <remedy>` for an authStatus token, or null when there is
+// nothing to report (ok, skipped, another platform or an unknown token).
+export function hostCliLine(platform, auth) {
+  return Object.hasOwn(HOST_CLI_LINES, platform) && Object.hasOwn(HOST_CLI_LINES[platform], auth)
+    ? HOST_CLI_LINES[platform][auth] : null;
+}
+
 // ---- PR description limits (spec-azure-pr-description-over-limit) ----------
 // D1/D2: the host limits, counted in UTF-16 code units (a JavaScript string length; Azure's .NET String.Length).
 export const PR_DESCRIPTION_LIMITS = Object.freeze({ azure: 4000, github: 65536 });

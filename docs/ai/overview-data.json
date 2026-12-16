@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T17:08:46.607Z",
+  "generatedAt": "2026-12-16T18:11:10.353Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -81,7 +81,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 3,
-    "delivered": 463,
+    "delivered": 464,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 294297475
@@ -195,6 +195,27 @@
         "realized": "2026-12-16",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "doctor-gh-cli",
+      "title": "Issue: /aai-doctor is silent when a GitHub project has no working GitHub CLI",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0160-doctor-gh-cli.md",
+      "closed_on": "2026-12-16",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0384-spec-doctor-gh-cli.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-doctor-gh-cli-20261216T180737Z.md",
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -9956,6 +9977,27 @@
           }
         },
         {
+          "ref": "doctor-gh-cli",
+          "title": "Issue: /aai-doctor is silent when a GitHub project has no working GitHub CLI",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0160-doctor-gh-cli.md",
+          "closed_on": "2026-12-16",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0384-spec-doctor-gh-cli.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-doctor-gh-cli-20261216T180737Z.md",
+          "age": {
+            "created": null,
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "open-work-age",
           "title": "CHANGE DRAFT: show how long open work has been open",
           "type": "change",
@@ -19677,6 +19719,7 @@
     {
       "capability": "aai-doctor",
       "refs": [
+        "doctor-gh-cli",
         "doctor-honesty-batch",
         "doctor-win-selftest"
       ],

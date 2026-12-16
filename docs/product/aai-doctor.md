@@ -13,8 +13,9 @@ delivered_by:
   - spec-doctor-honesty-batch
   - doctor-honesty-batch
   - ci-node-24-baseline
+  - doctor-gh-cli
 spec: docs/specs/SPEC-0122-spec-doctor-win-selftest.md
-updated: 2026-10-23
+updated: 2026-12-16
 ---
 
 # `/aai-doctor` diagnoses the real Windows and agent-CLI environment it runs on
@@ -144,6 +145,32 @@ where each override has `price_source` (`shipped`, `project` or null), `vendor`
 and `cross_vendor`, and each price has `stale` and `shadowed`. See
 `docs/product/consumer-config.md`.
 
+**CAT-23 Host CLI** reports whether the command-line tool of the project's git
+host works. In a GitHub project it checks `gh`; in an Azure DevOps project it
+checks `az` and its `azure-devops` extension. Intake submission and merge
+(`/aai-intake --submit`), `/aai-pr`, `/aai-issues`, `/aai-release` and
+`/aai-merge` all need it. The platform comes from the shared classifier
+(`.aai/scripts/lib/platform-adapter.mjs`, the same one `/aai-pr` and the intake
+submission use). The probe runs `gh auth status` (Azure: `az account show` and
+`az extension show`) with a 5-second timeout.
+
+- `PASS`: the CLI is installed and signed in.
+- `WARN`: the CLI is missing, or installed but not signed in. The line names
+  the fix, for example `install the GitHub CLI (https://cli.github.com), then
+  run gh auth login` or `run gh auth login`, and the features that need it.
+  The doctor then reports DEGRADED; the exit code stays 0 without `--strict`.
+- `SKIP`: the check could not run (the probe timed out or could not start, or
+  the layer has no `platform-adapter.mjs`). A SKIP is not a finding; run
+  `gh auth status` yourself.
+- Not reported: any other host (GitLab, Bitbucket, a local path), a remote with
+  no recognised host and no `platform:` recorded in `docs/ai/pr-config.yaml`,
+  or a recorded platform that contradicts the remote.
+
+When `/aai-intake --submit` refuses for the same reason, its exit-3 message
+names the same cause and remedy (`INTAKE SUBMIT REFUSE host authentication
+failed: the GitHub CLI (gh) is not installed or not on PATH; remedy: ...`).
+`--json` carries `detail: { platform, cli, auth, timeout_ms }`.
+
 ## Data model
 
 None persisted. Every category is computed fresh on each invocation from
@@ -175,8 +202,13 @@ disk.
   `NODE_BASELINE_MAJOR` (24) in `aai-doctor.mjs`, which a test keeps equal
   to docs/TECHNOLOGY.md and the CI workflow pins. Under `--strict` its WARN
   counts like any other warning.
-- Zero network access and zero LLM calls, on every platform, in both the
-  Node and PowerShell halves of this feature.
+- Zero LLM calls. The only command that may reach the network is CAT-23's
+  host CLI probe (`gh auth status`; Azure: `az account show`), bounded by a
+  5-second timeout; every other category makes no network access.
+- CAT-23 Host CLI is additive, WARN-at-most and reported only for a GitHub or
+  Azure DevOps platform; its remedy text is `hostCliLine` and its feature list
+  `HOST_CLI_FEATURES` in `.aai/scripts/lib/platform-adapter.mjs`, shared with
+  `intake-doc-submit.mjs`.
 - CHANGE-0138 widened `detail.clis.<name>.present` from a boolean to
   boolean-or-`'UNKNOWN'` (replacing the retired ad-hoc `unknown: true`
   flag). This is visible to any consumer of the `--json` detail, including
@@ -212,6 +244,7 @@ disk.
 ## Links
 
 - Request: docs/issues/CHANGE-0135-doctor-win-selftest.md
+- Host CLI check (CAT-23): intake `doctor-gh-cli`, spec `spec-doctor-gh-cli`
 - Spec: docs/specs/SPEC-0122-spec-doctor-win-selftest.md
 - Validation evidence: docs/ai/validation/ (gitignored runtime directory —
   reports land here per ride, not committed to the repo)

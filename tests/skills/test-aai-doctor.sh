@@ -121,6 +121,14 @@ install_doctor_copy() {
   # pricing import are hard dependencies of every doctor copy.
   cp "$PROJECT_ROOT/.aai/scripts/lib/project-config.mjs" "$d/.aai/scripts/lib/project-config.mjs"
   cp "$PROJECT_ROOT/.aai/scripts/lib/pricing.mjs" "$d/.aai/scripts/lib/pricing.mjs"
+  # CAT-23 (spec-doctor-gh-cli): the platform classifier and its imports. The
+  # doctor loads it dynamically and degrades to a SKIP line without it
+  # (TEST-9123), so a copy that lacks it still runs; fixtures carry it so
+  # CAT-23 sees the real classifier.
+  cp "$PROJECT_ROOT/.aai/scripts/lib/platform-adapter.mjs" "$d/.aai/scripts/lib/platform-adapter.mjs"
+  cp "$PROJECT_ROOT/.aai/scripts/pr-platform.mjs" "$d/.aai/scripts/pr-platform.mjs"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/docs-model.mjs" "$d/.aai/scripts/lib/docs-model.mjs"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/attribution.mjs" "$d/.aai/scripts/lib/attribution.mjs"
   local helper
   for helper in "$@"; do
     mkdir -p "$d/.aai/scripts/$(dirname "$helper")"
@@ -654,10 +662,11 @@ test_015_json_shape() {
       const die = (m) => { console.error(m); process.exit(1); };
       if (typeof j.root !== "string") die("root missing/wrong type");
       if (typeof j.generatedAt !== "string") die("generatedAt missing/wrong type");
-      if (!Array.isArray(j.categories) || j.categories.length !== 20) die("categories: want array of 20, got " + (j.categories && j.categories.length));
+      if (!Array.isArray(j.categories) || j.categories.length !== 21) die("categories: want array of 21, got " + (j.categories && j.categories.length));
       const wantIds = [];
       for (let i = 1; i <= 19; i++) wantIds.push("CAT-" + String(i).padStart(2, "0"));
       wantIds.push("CAT-21"); // Routing Tables: this repo ships both tables (CAT-20 is silent on Node >= 22)
+      wantIds.push("CAT-23"); // Host CLI (spec-doctor-gh-cli): the origin of this repo is github.com; PASS, WARN or SKIP by host
       const gotIds = j.categories.map(c => c.id);
       if (JSON.stringify(gotIds) !== JSON.stringify(wantIds)) die("category ids: " + JSON.stringify(gotIds));
       for (const c of j.categories) {
@@ -674,7 +683,7 @@ test_015_json_shape() {
       if (typeof j.issues !== "number") die("issues not a number");
       if (typeof j.exit !== "number") die("exit not a number");
     });
-  ' && log_pass "TEST-015 --json emits the documented shape (20 categories on this repo -- CAT-01..18 plus CAT-19 Merge Policy, now that docs/ai/merge-policy.yaml exists here, plus CAT-21 Routing Tables -- CAT-14/15/16 carry detail)" \
+  ' && log_pass "TEST-015 --json emits the documented shape (21 categories on this repo -- CAT-01..18 plus CAT-19 Merge Policy, now that docs/ai/merge-policy.yaml exists here, plus CAT-21 Routing Tables, plus CAT-23 Host CLI for the github.com origin -- CAT-14/15/16 carry detail)" \
     || log_fail "TEST-015 --json shape"
 }
 
@@ -3209,8 +3218,8 @@ test_4124_non_seed_unchanged() {
   n="$(printf '%s' "$out" | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log((j.categories||j).length);')"
   [[ "$n" == 18 ]] || { log_info "TEST-4124: clean fixture reports $n categories (want 18)"; ok=0; }
   n="$(node "$DOCTOR" --root "$PROJECT_ROOT" --json 2>&1 | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log((j.categories||j).length);')"
-  [[ "$n" == 20 ]] || { log_info "TEST-4124: this repo reports $n categories (want 20)"; ok=0; }
-  [[ $ok -eq 1 ]] && log_pass "TEST-4124 generated, empty, body-mention and header-less files keep CAT-05 PASS byte-identical; 18 and 20 categories" \
+  [[ "$n" == 21 ]] || { log_info "TEST-4124: this repo reports $n categories (want 21, CAT-23 included for the github.com origin)"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-4124 generated, empty, body-mention and header-less files keep CAT-05 PASS byte-identical; 18 and 21 categories" \
     || log_fail "TEST-4124 non-seed unchanged"
 }
 
@@ -3297,6 +3306,158 @@ EOF2
   fi
   [[ $ok -eq 1 ]] && log_pass "TEST-4132 both TECH_EXTRACT commands run in a fresh temp project, exit 0, and leave a valid STATE with the technology_extraction focus" \
     || log_fail "TEST-4132 TECH_EXTRACT commands run"
+}
+
+# =============================================================================
+# spec-doctor-gh-cli — CAT-23 Host CLI (TEST-9120..9125).
+# Each case runs a clean fixture's own doctor copy with PATH set to a directory
+# that holds node and git only, plus the stub gh/az the case writes, so the
+# machine's real gh is never reached.
+# =============================================================================
+CAT23_NODE="$(command -v node)"
+CAT23_GIT="$(command -v git)"
+
+# cat23_bin <name>: a fresh PATH directory with node and git only.
+cat23_bin() {
+  local d="$TMP_ROOT/$1-bin"
+  mkdir -p "$d"
+  ln -sf "$CAT23_NODE" "$d/node"
+  ln -sf "$CAT23_GIT" "$d/git"
+  echo "$d"
+}
+
+# cat23_fixture <name> <origin-url>: a clean fixture whose origin reads <origin-url>.
+cat23_fixture() {
+  local d
+  d="$(build_clean_fixture "$1")"
+  git -C "$d" remote set-url origin "$2"
+  echo "$d"
+}
+
+# cat23_stub <bin> <name> <body>: a #!/bin/sh stub named <name> in <bin>.
+cat23_stub() {
+  printf '#!/bin/sh\n%s\n' "$3" > "$1/$2"
+  chmod +x "$1/$2"
+}
+
+# cat23_doctor <fixture> <bin>: run the fixture's doctor in text mode on that PATH.
+cat23_doctor() {
+  PATH="$2" "$CAT23_NODE" "$1/.aai/scripts/aai-doctor.mjs"
+}
+
+# cat23_line <output>: the CAT-23 line, or empty.
+cat23_line() {
+  printf '%s\n' "$1" | grep '^CAT-23 ' || true
+}
+
+# --- TEST-9120 (Spec-AC-01) — gh absent in a GitHub project: WARN + remedy + features
+test_9120_cat23_gh_absent() {
+  local fx bin out rc line ok=1 want
+  fx="$(cat23_fixture t9120 https://github.com/acme/project.git)"
+  bin="$(cat23_bin t9120)"
+  out="$(cat23_doctor "$fx" "$bin")"; rc=$?
+  line="$(cat23_line "$out")"
+  [[ "$line" == "CAT-23 WARN "* ]] || { log_info "TEST-9120: want a CAT-23 WARN line, got: ${line:-<none>}"; ok=0; }
+  for want in 'GitHub CLI (gh) is not installed' 'install the GitHub CLI' 'gh auth login' 'intake submission' '/aai-pr' '/aai-issues' '/aai-release' '/aai-merge'; do
+    [[ "$line" == *"$want"* ]] || { log_info "TEST-9120: CAT-23 does not name: $want"; ok=0; }
+  done
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-9120: doctor exited $rc (want 0: a WARN is DEGRADED, not BROKEN)"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9120 gh absent in a GitHub project: CAT-23 WARN with the remedy and the five features, exit 0" \
+    || log_fail "TEST-9120 CAT-23 gh absent"
+}
+
+# --- TEST-9121 (Spec-AC-02) — gh unauthenticated: WARN; gh ok: PASS; argv is only `auth status`
+test_9121_cat23_gh_auth() {
+  local fx bin out line ok=1 log
+  fx="$(cat23_fixture t9121 git@github.com:acme/project.git)"
+  bin="$(cat23_bin t9121)"
+  log="$TMP_ROOT/t9121-gh.log"
+  cat23_stub "$bin" gh "printf '%s\\n' \"\$*\" >> '$log'
+exit 1"
+  out="$(cat23_doctor "$fx" "$bin")"
+  line="$(cat23_line "$out")"
+  [[ "$line" == "CAT-23 WARN "* && "$line" == *'not authenticated'* && "$line" == *'gh auth login'* ]] \
+    || { log_info "TEST-9121: auth failing: want WARN naming not authenticated and gh auth login, got: ${line:-<none>}"; ok=0; }
+  [[ "$line" != *'install the GitHub CLI'* ]] || { log_info "TEST-9121: an installed gh must not be told to install"; ok=0; }
+  cat23_stub "$bin" gh "printf '%s\\n' \"\$*\" >> '$log'
+exit 0"
+  out="$(cat23_doctor "$fx" "$bin")"
+  line="$(cat23_line "$out")"
+  [[ "$line" == "CAT-23 PASS "* ]] || { log_info "TEST-9121: auth ok: want CAT-23 PASS, got: ${line:-<none>}"; ok=0; }
+  if [[ -f "$log" ]]; then
+    if grep -qvx 'auth status' "$log"; then log_info "TEST-9121: gh was called with more than auth status: $(cat "$log")"; ok=0; fi
+    [[ "$(grep -c . "$log")" -eq 2 ]] || { log_info "TEST-9121: want exactly two gh calls, got: $(cat "$log")"; ok=0; }
+  else
+    log_info "TEST-9121: the gh stub was never called"; ok=0
+  fi
+  [[ $ok -eq 1 ]] && log_pass "TEST-9121 gh auth failing is WARN (gh auth login), gh ok is PASS, and gh is called only as auth status" \
+    || log_fail "TEST-9121 CAT-23 gh auth"
+}
+
+# --- TEST-9122 (Spec-AC-03) — non-GitHub and local-path origins: no CAT-23; Azure through the existing seam
+test_9122_cat23_platforms() {
+  local fx bin out line ok=1
+  bin="$(cat23_bin t9122)"
+  fx="$(cat23_fixture t9122-gitlab https://gitlab.com/acme/project.git)"
+  out="$(cat23_doctor "$fx" "$bin")"
+  line="$(cat23_line "$out")"
+  [[ -z "$line" ]] || { log_info "TEST-9122: gitlab origin must not report CAT-23, got: $line"; ok=0; }
+  fx="$(build_clean_fixture t9122-local)"
+  out="$(cat23_doctor "$fx" "$bin")"
+  line="$(cat23_line "$out")"
+  [[ -z "$line" ]] || { log_info "TEST-9122: a local-path origin must not report CAT-23, got: $line"; ok=0; }
+  fx="$(cat23_fixture t9122-azure https://dev.azure.com/acme/project/_git/repo)"
+  out="$(cat23_doctor "$fx" "$bin")"
+  line="$(cat23_line "$out")"
+  [[ "$line" == "CAT-23 WARN "* && "$line" == *'Azure CLI (az)'* ]] \
+    || { log_info "TEST-9122: Azure origin without az: want WARN naming the Azure CLI (az), got: ${line:-<none>}"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9122 gitlab and local-path origins report no CAT-23; an Azure origin without az is WARN through the existing seam" \
+    || log_fail "TEST-9122 CAT-23 platforms"
+}
+
+# --- TEST-9123 (Spec-AC-04) — a hung gh is cut by the short timeout; no classifier is a SKIP, not a crash
+test_9123_cat23_degrades() {
+  local fx bin out line ok=1 start elapsed rc
+  fx="$(cat23_fixture t9123 https://github.com/acme/project.git)"
+  bin="$(cat23_bin t9123)"
+  cat23_stub "$bin" gh 'exec /bin/sleep 30'
+  start=$SECONDS
+  out="$(cat23_doctor "$fx" "$bin")"
+  elapsed=$((SECONDS - start))
+  line="$(cat23_line "$out")"
+  [[ "$line" == "CAT-23 SKIP "* && "$line" == *'could not run'* ]] \
+    || { log_info "TEST-9123: hung gh: want CAT-23 SKIP naming could not run, got: ${line:-<none>}"; ok=0; }
+  [[ "$elapsed" -lt 20 ]] || { log_info "TEST-9123: doctor took ${elapsed}s with a hung gh (want < 20s)"; ok=0; }
+  fx="$(cat23_fixture t9123-noadapter https://github.com/acme/project.git)"
+  rm -f "${fx:?}/.aai/scripts/lib/platform-adapter.mjs"
+  out="$(cat23_doctor "$fx" "$(cat23_bin t9123-noadapter)")"; rc=$?
+  line="$(cat23_line "$out")"
+  [[ "$line" == "CAT-23 SKIP "* ]] || { log_info "TEST-9123: no adapter: want CAT-23 SKIP, got: ${line:-<none>}"; ok=0; }
+  [[ "$rc" -eq 0 || "$rc" -eq 1 ]] || { log_info "TEST-9123: no adapter: doctor exited $rc (want 0 or 1, never a crash)"; ok=0; }
+  # An older adapter that loads but predates hostCliLine/HOST_CLI_FEATURES (an
+  # interrupted /aai-update): SKIP, and every other category still reported.
+  fx="$(cat23_fixture t9123-stale https://github.com/acme/project.git)"
+  sed -e 's/^export function hostCliLine(/function hostCliLineAbsent(/' -e 's/^export const HOST_CLI_FEATURES /const HOST_CLI_FEATURES_ABSENT /' \
+    "$PROJECT_ROOT/.aai/scripts/lib/platform-adapter.mjs" > "$fx/.aai/scripts/lib/platform-adapter.mjs"
+  out="$(cat23_doctor "$fx" "$(cat23_bin t9123-stale)" 2>&1)"; rc=$?
+  line="$(cat23_line "$out")"
+  [[ "$line" == "CAT-23 SKIP "* ]] || { log_info "TEST-9123: stale adapter: want CAT-23 SKIP, got: ${line:-<none>} (rc $rc)"; ok=0; }
+  dr_line_hit "$out" '^CAT-01 ' || { log_info "TEST-9123: stale adapter: the other categories were not reported (rc $rc): ${out:0:300}"; ok=0; }
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-9123: stale adapter: doctor exited $rc (want 0)"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9123 a hung gh gives CAT-23 SKIP within ${elapsed}s; a missing or stale classifier gives SKIP, exit $rc" \
+    || log_fail "TEST-9123 CAT-23 degrades"
+}
+
+# --- TEST-9125 (Spec-AC-06) — suite row, changelog heading, product doc
+test_9125_cat23_wiring() {
+  local ok=1 row n title='fix: /aai-doctor reports a missing or unauthenticated GitHub CLI, and the intake refusal names it'
+  row="$(awk '/^  aai-doctor:/{f=1;next} f&&/^  [a-z0-9-]+:/{f=0} f' "$PROJECT_ROOT/tests/skills/suite-map.yaml")"
+  [[ "$row" == *'.aai/scripts/lib/platform-adapter.mjs'* ]] || { log_info "TEST-9125: the aai-doctor suite row does not name lib/platform-adapter.mjs"; ok=0; }
+  n="$(grep -cF -- "$title" "$PROJECT_ROOT/CHANGELOG.md" || true)"
+  [[ "$n" -eq 1 ]] || { log_info "TEST-9125: CHANGELOG.md holds the entry $n time(s) (want 1)"; ok=0; }
+  grep -qF 'CAT-23' "$PROJECT_ROOT/docs/product/aai-doctor.md" || { log_info "TEST-9125: docs/product/aai-doctor.md does not name CAT-23"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9125 suite row names the adapter, one changelog entry, product doc names CAT-23" \
+    || log_fail "TEST-9125 CAT-23 wiring"
 }
 
 main() {
@@ -3386,6 +3547,11 @@ main() {
   test_4126_doctor_bootstrap_agree
   test_4131_tech_extract_fresh_project_text
   test_4132_tech_extract_commands_run
+  test_9120_cat23_gh_absent
+  test_9121_cat23_gh_auth
+  test_9122_cat23_platforms
+  test_9123_cat23_degrades
+  test_9125_cat23_wiring
 
   echo ""
   if [[ $FAILED -eq 0 ]]; then

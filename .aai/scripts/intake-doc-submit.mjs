@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { claimExclusive, atomicWrite } from './lib/runtime-file.mjs';
-import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId } from './lib/platform-adapter.mjs';
+import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId, hostCliLine } from './lib/platform-adapter.mjs';
 import { extractHost, githubApiHost } from './pr-platform.mjs';
 import { git, documentIdentity, intakePath, COMPANIONS, EVENTS_PATH, isCreationEvent, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
 import { resolveAttribution } from './lib/attribution.mjs';
@@ -304,7 +304,11 @@ function main() {
     cwd
   });
   const auth = adapter.authStatus();
-  if (auth !== 'ok')throw new Error(`host authentication ${auth}; install and authenticate ${platform.platform === 'github'?'gh':'az with azure-devops'}`);
+  if (auth !== 'ok') {
+    // spec-doctor-gh-cli D3: name the missing or signed-out CLI with the remedy /aai-doctor prints.
+    const line = hostCliLine(platform.platform, auth);
+    throw new Error(line ? `host authentication failed: ${line}` : `host authentication ${auth}; install and authenticate ${platform.platform === 'github'?'gh':'az with azure-devops'}`);
+  }
   const release = adapter.release, repo = json(release.repoView(), 'repository lookup').nameWithOwner;
   if (!repo)throw new Error('repository identity is unavailable');
   const idOf = platform.platform === 'github' ? githubRepoSlug : azureRepoId;
