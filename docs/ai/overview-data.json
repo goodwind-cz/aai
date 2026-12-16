@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T08:49:04.784Z",
+  "generatedAt": "2026-12-16T09:03:23.348Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -71,9 +71,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-16",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -95,27 +95,6 @@
         "created": "2026-10-01",
         "realized": null,
         "open_for_days": 76,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "product-doc-id-collision-close",
-      "title": "Issue: close-work-item reported to deadlock when a product doc's id equals the work item's capability slug",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0159-product-doc-id-collision-close.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-16",
-        "realized": null,
-        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -143,8 +122,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 6,
-    "delivered": 460,
+    "drafts": 5,
+    "delivered": 461,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 291813459
@@ -197,6 +176,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "product-doc-id-collision-close",
+      "title": "Issue: close-work-item reported to deadlock when a product doc's id equals the work item's capability slug",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0159-product-doc-id-collision-close.md",
+      "closed_on": "2026-12-16",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-16",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "open-work-age",
       "title": "CHANGE DRAFT: show how long open work has been open",
@@ -9892,6 +9892,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "product-doc-id-collision-close",
+          "title": "Issue: close-work-item reported to deadlock when a product doc's id equals the work item's capability slug",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0159-product-doc-id-collision-close.md",
+          "closed_on": "2026-12-16",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-16",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "open-work-age",
           "title": "CHANGE DRAFT: show how long open work has been open",
