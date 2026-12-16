@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T17:06:56.735Z",
+  "generatedAt": "2026-12-16T17:08:46.607Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -171,9 +171,9 @@
       "review": "docs/ai/reviews/review-20261216T170242Z-product-doc-translations.md",
       "age": {
         "created": "2026-12-16",
-        "realized": null,
+        "realized": "2026-12-16",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -9929,9 +9929,9 @@
           "review": "docs/ai/reviews/review-20261216T170242Z-product-doc-translations.md",
           "age": {
             "created": "2026-12-16",
-            "realized": null,
+            "realized": "2026-12-16",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

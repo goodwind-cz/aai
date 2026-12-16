@@ -12,8 +12,10 @@ links:
   requirement: product-doc-on-every-path
   intake: docs/issues/CHANGE-0306-product-doc-on-every-path.md
   rfc: null
-  pr: []
-  commits: []
+  pr:
+    - 725
+  commits:
+    - f18b3f2567d9
 ---
 
 # A user-visible scope cannot close without a product doc or a recorded skip, whichever path shipped it

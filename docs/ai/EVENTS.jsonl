@@ -5868,6 +5868,13 @@
 {"v":1,"ts":"2026-12-16T14:47:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-product-doc-on-every-path","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-16T14:47:12Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-product-doc-on-every-path","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-16T14:47:55Z","actor":"ales_holubec.net","event":"lane_decision","ref":"product-doc-on-every-path","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-16T15:11:51Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"product-doc-on-every-path","payload":{"commit":"f18b3f2567d9"}}
+{"v":1,"ts":"2026-12-16T15:11:51Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"spec-product-doc-on-every-path","payload":{"commit":"f18b3f2567d9"}}
+{"v":1,"ts":"2026-12-16T15:12:25Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"open-work-age","payload":{"commit":"d5f561f4"}}
+{"v":1,"ts":"2026-12-16T15:12:25Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"spec-open-work-age","payload":{"commit":"d5f561f4"}}
+{"v":1,"ts":"2026-12-16T15:12:38Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"intake-merge-fallback","payload":{"commit":"78aeee00"}}
+{"v":1,"ts":"2026-12-16T15:12:38Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"spec-intake-merge-fallback","payload":{"commit":"78aeee00"}}
+{"v":1,"ts":"2026-12-16T15:12:56Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":951,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-16T15:21:08Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-product-doc-translations","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-16T15:37:27Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-product-doc-translations/Spec-AC-01","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-16T15:37:27Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-product-doc-translations/Spec-AC-02","payload":{"from":"planned","to":"done"}}

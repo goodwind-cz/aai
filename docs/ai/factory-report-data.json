@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T17:07:05.241Z",
+  "generatedAt": "2026-12-16T17:08:54.232Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10920,7 +10920,7 @@
         "id": "fu-migrate-state-split-index-expire",
         "ref": "retire-legacy-migrations",
         "severity": "P3",
-        "age_days": 40,
+        "age_days": 41,
         "what": "migrate-state-to-local index restore can point at an expired sharedindex when core.splitIndex with maxPercentChange=0 and sharedIndexExpire=now are both set; it then prints the index is unchanged",
         "status": "open"
       },
