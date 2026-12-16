@@ -44,8 +44,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `source_sha256` is the SHA-256 of the original's body below its frontmatter
   (not the whole file), so the close's `delivered_by`/`updated` stamp never
   makes a translation stale; `product-doc-check.mjs --source-hash <path>`
-  prints it. The check reads the git index; the coverage report reads the
-  working tree.
+  prints it. The check reads the git index (the config too); the coverage
+  report reads the working tree. A malformed config that names translations
+  refuses a product-doc change instead of switching the check off, and
+  `sibling_pattern` needs `.` or `_` on both sides of each placeholder.
 - Translation files are skipped by the docs index, the docs audit scan, the
   USER_GUIDE rollup and the coverage rows; `docs-audit --product-coverage` and
   the overview gain per-language coverage.

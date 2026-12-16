@@ -24,7 +24,7 @@ import { scanAuditDocs, loadConfig, readEvents } from './docs-audit-core.mjs';
 import { loadProjectConfig } from './project-config.mjs';
 import { findBlock, fieldRe, fieldSpan, readScalar, unquoteScalar } from './state-engine.mjs';
 import { splitLines } from './state-core.mjs';
-import { translationConfig, evaluateTranslations } from './product-translations.mjs';
+import { indexedTranslationConfig, evaluateTranslations } from './product-translations.mjs';
 
 export const PRODUCT_TEMPLATE_PATH = '.aai/templates/PRODUCT_TEMPLATE.md';
 
@@ -254,10 +254,10 @@ const refuse = (decision, findings, text) => result('refuse', decision, [...find
 // The decision's verdict plus the translation check over the same scope file
 // list (spec-product-doc-translations D3): a translation REFUSE makes the
 // verdict refuse; the decision's own findings come first. `translations`
-// defaults to translationConfig(root) (off when unset).
+// defaults to indexedTranslationConfig(root) (off when unset).
 export function evaluateDecision(opts) {
   const base = evaluateCore(opts);
-  const tc = opts.translations || translationConfig(opts.root);
+  const tc = opts.translations || indexedTranslationConfig(opts.root);
   const extra = evaluateTranslations({ root: opts.root, files: opts.diff?.files ?? null, tc });
   if (extra.length === 0) return base;
   return {

@@ -4,7 +4,8 @@
 // docs/product/<capability>.md then has one sibling per language, named by
 // `sibling_pattern`, whose frontmatter records the canonical body's hash.
 //
-//   translationConfig(root)            -> { langs, canonicalLang, pattern, gate }  (langs [] = off)
+//   translationConfig(root)            -> { langs, canonicalLang, pattern, gate, invalid? }  (langs [] = off)
+//   indexedTranslationConfig(root)     -> the same from the git index (the gate's config)
 //   siblingRel(capability, lang, tc)   -> docs/product/<sibling file name>
 //   siblingMatcher(tc)                 -> (rel) => { capability, lang } | null
 //   siblingTest(root)                  -> (rel) => boolean  (always false when off)
@@ -20,7 +21,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { DOMAIN_SLUG_RE, parseFrontmatter } from './docs-model.mjs';
-import { loadProjectConfig, SIBLING_PATTERN_DEFAULT } from './project-config.mjs';
+import { loadProjectConfig, parseProjectConfig, PROJECT_CONFIG_REL, SIBLING_PATTERN_DEFAULT } from './project-config.mjs';
 
 const PRODUCT_DIR = 'docs/product/';
 const CANONICAL_RE = /^docs\/product\/([^/]+)\.md$/;
@@ -31,14 +32,19 @@ const OFF = Object.freeze({ langs: [], canonicalLang: 'en', pattern: SIBLING_PAT
 
 const unquote = (v) => String(v ?? '').trim().replace(/^["']|["']$/g, '').trim();
 
-// translationConfig(root) -> { langs, canonicalLang, pattern, gate }. Off
-// (langs []) when the file, the section or the key is absent, and when the
-// config is malformed (as product_docs.user_visible_paths degrades).
-export function translationConfig(root) {
-  let cfg;
-  try { cfg = loadProjectConfig(root); } catch { return OFF; }
-  if (!cfg || cfg.status === 'malformed') return OFF;
-  const pd = cfg.productDocs || {};
+// A malformed config that still names product_docs translations: the gate
+// cannot tell what was meant, so it refuses instead of switching off.
+const NAMES_TRANSLATIONS_RE = /^product_docs:[ \t]*(?:#.*)?$[\s\S]*?^[ \t]+translations[ \t]*:/m;
+
+// fromParsed(malformed, productDocs, errors, text) -> the translation config.
+function fromParsed(malformed, pdIn, errors, text) {
+  if (malformed) {
+    if (typeof text === 'string' && NAMES_TRANSLATIONS_RE.test(text)) {
+      return { ...OFF, invalid: (errors || []).join('; ') || 'malformed' };
+    }
+    return OFF;
+  }
+  const pd = pdIn || {};
   const langs = Array.isArray(pd.translations) ? pd.translations : [];
   return {
     langs,
@@ -46,6 +52,33 @@ export function translationConfig(root) {
     pattern: pd.siblingPattern || SIBLING_PATTERN_DEFAULT,
     gate: pd.translationsGate || 'enforce',
   };
+}
+
+// translationConfig(root) -> { langs, canonicalLang, pattern, gate, invalid? }
+// from the working tree. Off (langs []) when the file, the section or the key
+// is absent, and when the config is malformed (as
+// product_docs.user_visible_paths degrades); a malformed config that names
+// translations also carries `invalid` (the parse errors).
+export function translationConfig(root) {
+  let cfg;
+  try { cfg = loadProjectConfig(root); } catch { return OFF; }
+  if (!cfg) return OFF;
+  let text = null;
+  if (cfg.status === 'malformed') {
+    try { text = fs.readFileSync(path.join(root, PROJECT_CONFIG_REL), 'utf8'); } catch { text = null; }
+  }
+  return fromParsed(cfg.status === 'malformed', cfg.productDocs, cfg.errors, text);
+}
+
+// indexedTranslationConfig(root) -> the same, read from the git index (what
+// the change commits), so an unstaged config edit never decides the gate.
+// Falls back to the working tree when the config is not in the index or git
+// cannot be read.
+export function indexedTranslationConfig(root) {
+  const text = readIndexed(root, PROJECT_CONFIG_REL);
+  if (text === null) return translationConfig(root);
+  const r = parseProjectConfig(text);
+  return fromParsed(!r.ok, r.productDocs, r.errors, text);
 }
 
 export function siblingRel(capability, lang, tc) {
@@ -150,6 +183,10 @@ function checkPair(canonRel, sibRel, lang, sib, want) {
 // capability whose canonical doc or sibling is in the list; each problem is a
 // REFUSE under translations_gate: enforce and a WARN under report-only.
 export function evaluateTranslations({ root, files, tc }) {
+  if (tc && tc.invalid) {
+    if (!Array.isArray(files) || !files.some((f) => String(f).startsWith(PRODUCT_DIR))) return [];
+    return [{ level: 'REFUSE', text: `invalid translation config: ${PROJECT_CONFIG_REL} is malformed (${tc.invalid}) and names product_docs translations; product-doc translations were not checked — fix the config` }];
+  }
   if (!tc || tc.langs.length === 0) return [];
   if (files == null) {
     return [{ level: 'NOTE', text: 'product_docs.translations is set but no scope file list is determinable; translations were not checked' }];

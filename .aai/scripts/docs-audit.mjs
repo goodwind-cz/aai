@@ -78,7 +78,7 @@ import fs from 'node:fs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { scanStranded } from './lib/stranded-intakes.mjs';
 import { productCoverage } from './lib/product-doc-decision.mjs';
-import { translationCoverage } from './lib/product-translations.mjs';
+import { translationConfig, translationCoverage } from './lib/product-translations.mjs';
 
 const ROOT = process.cwd();
 
@@ -500,7 +500,9 @@ function runProductCoverage() {
   console.log('');
   console.log(`product coverage: ${rows.length} capabilities, ${count('documented')} documented, ${count('skipped')} skipped, ${count('missing')} missing`);
   // spec-product-doc-translations D6: per-language coverage, only when on.
-  const tcov = translationCoverage(ROOT);
+  const tcfg = translationConfig(ROOT);
+  if (tcfg.invalid) console.log(`NOTE translation coverage not computed: docs/ai/project-config.yaml is malformed (${tcfg.invalid})`);
+  const tcov = translationCoverage(ROOT, tcfg);
   if (tcov) {
     console.log('');
     console.log(`# Translation coverage (canonical ${tcov.canonicalLang})`);

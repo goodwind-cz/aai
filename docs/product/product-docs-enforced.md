@@ -136,8 +136,8 @@ one key, `user_visible_paths` (inline or block glob list; unknown keys are
 rejected). The overview data gains a `productCoverage` field.
 `product_docs:` also accepts `canonical_lang`, `translations` (inline or
 block list of language codes), `sibling_pattern` (must contain `{capability}`
-and `{lang}` once, end in `.md`, contain no `/`, and keep a character such as
-`.` that a capability name cannot contain) and `translations_gate`
+and `{lang}` once, end in `.md`, contain no `/`, and have `.` or `_` on
+both sides of each placeholder, the start of the name counting as one) and `translations_gate`
 (`enforce` or `report-only`). A translation's frontmatter is
 `translation_of`, `lang` and `source_sha256` (SHA-256 of the original's body,
 line endings normalized). With translations on, the overview data gains a
@@ -173,7 +173,11 @@ enforce|report-only` key next to the existing `close_gate` dial.
   translation` or `invalid translation` findings for every original or
   translation the change touches: REFUSE (exit 3) under `enforce`, WARN under
   `report-only`. The check reads both files from the git index (what the
-  change will commit); the coverage report reads the working tree.
+  change will commit), and so is `docs/ai/project-config.yaml` when it is
+  there; the coverage report reads the working tree. A malformed config that
+  still names `translations` refuses such a change with `invalid translation
+  config` (the coverage report prints a NOTE) instead of switching the check
+  off.
 - `node .aai/scripts/generate-userguide-rollup.mjs [--output <path>]` — new
   CLI. Rewrites only the region between the
   `<!-- AAI:USERGUIDE-ROLLUP:BEGIN ... -->` / `<!-- AAI:USERGUIDE-ROLLUP:END

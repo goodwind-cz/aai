@@ -203,6 +203,10 @@ export const SIBLING_PATTERN_DEFAULT = '{capability}.{lang}.md';
 export const TRANSLATIONS_GATES = ['enforce', 'report-only'];
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const SIBLING_SEPARATOR_RE = /[^a-z0-9-]/;
+// A placeholder edge: "." or "_" (neither a capability slug nor a language
+// code can hold one), so a sibling name splits into exactly one
+// (capability, lang) pair.
+const PLACEHOLDER_EDGE_RE = /^[._]$/;
 const absentProductDocs = () => ({
   userVisiblePaths: [], canonicalLang: 'en', translations: [],
   siblingPattern: SIBLING_PATTERN_DEFAULT, translationsGate: 'enforce',
@@ -210,8 +214,9 @@ const absentProductDocs = () => ({
 
 // siblingPatternProblem(v) -> an error text, or null for a usable pattern:
 // one `{capability}`, one `{lang}`, a `.md` suffix, no `/`, only
-// [A-Za-z0-9._-] outside the placeholders, and a character a capability slug
-// cannot hold next to them, so a sibling name is never a capability slug.
+// [A-Za-z0-9._-] outside the placeholders, a character a capability slug
+// cannot hold next to them (so a sibling name is never a capability slug) and
+// "." or "_" on both sides of each placeholder (so it has only one reading).
 export function siblingPatternProblem(v) {
   const p = String(v ?? '');
   const count = (tok) => p.split(tok).length - 1;
@@ -221,6 +226,14 @@ export function siblingPatternProblem(v) {
   const stripped = p.slice(0, -3).replace('{capability}', '').replace('{lang}', '');
   if (!/^[A-Za-z0-9._-]*$/.test(stripped)) return 'sibling_pattern may use only [A-Za-z0-9._-] outside the placeholders';
   if (!SIBLING_SEPARATOR_RE.test(stripped)) return 'sibling_pattern must keep a character outside [a-z0-9-] (such as ".") next to the placeholders, so a sibling name is never a capability slug';
+  for (const tok of ['{capability}', '{lang}']) {
+    const i = p.indexOf(tok);
+    const before = i === 0 ? '.' : p[i - 1];
+    const after = p[i + tok.length] ?? '';
+    if (!PLACEHOLDER_EDGE_RE.test(before) || !PLACEHOLDER_EDGE_RE.test(after)) {
+      return `sibling_pattern must put "." or "_" on both sides of ${tok} (the start of the name also counts), so a sibling name has only one reading`;
+    }
+  }
   return null;
 }
 

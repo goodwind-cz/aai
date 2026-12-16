@@ -236,7 +236,32 @@ pdt_case_7922_missing_translation_refused() {
   [[ "$code" == "3" ]] || log_fail "TEST-7922: new canonical without sibling, expected exit 3, got $code: $(cat "$out")"
   "$PDT_GREP" -qF "missing translation: docs/product/gadget.md has no cs translation at docs/product/gadget.cs.md" "$out" \
     || log_fail "TEST-7922: the new canonical's missing sibling is not named: $(cat "$out")"
-  log_pass "A missing or only untracked sibling refuses, naming both files (TEST-7922)"
+
+  # the gate reads its config from the index too: an unstaged edit that turns
+  # translations off does not approve a staged change that still enables them
+  dir=$(pdt_new_fixture t7922d no "$PDT_DOC") || return
+  echo "More text." >> "$dir/$PDT_DOC"
+  git -C "$dir" add "$PDT_DOC" || { log_fail "TEST-7922: stage failed (d)"; return; }
+  printf 'product_docs:\n  translations: []\n' > "$dir/docs/ai/project-config.yaml"
+  out="$TEST_DIR/t7922d.out"; err="$TEST_DIR/t7922d.err"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDT_CHECK)
+  [[ "$code" == "3" ]] || log_fail "TEST-7922: unstaged config edit decided the gate, expected exit 3, got $code: $(cat "$out")"
+  "$PDT_GREP" -qF "missing translation: $PDT_DOC" "$out" || log_fail "TEST-7922: staged config not used: $(cat "$out")"
+
+  # a malformed config that names translations refuses instead of silently
+  # switching the check off
+  dir=$(pdt_new_fixture t7922e yes "$PDT_DOC") || return
+  printf 'product_docs:\n  translations: [cs]\n  translations_gate: typo\n' > "$dir/docs/ai/project-config.yaml"
+  echo "More text." >> "$dir/$PDT_DOC"
+  git -C "$dir" add -A || { log_fail "TEST-7922: stage failed (e)"; return; }
+  out="$TEST_DIR/t7922e.out"; err="$TEST_DIR/t7922e.err"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDT_CHECK)
+  [[ "$code" == "3" ]] || log_fail "TEST-7922: malformed translation config, expected exit 3, got $code: $(cat "$out")"
+  "$PDT_GREP" -q "^REFUSE invalid translation config: docs/ai/project-config.yaml" "$out" \
+    || log_fail "TEST-7922: malformed translation config not reported: $(cat "$out")"
+  log_pass "A missing or only untracked sibling refuses, naming both files; the gate reads its config from the index and refuses a malformed translation config (TEST-7922)"
 }
 
 # --- TEST-7923 (Spec-AC-02) --------------------------------------------------
@@ -485,7 +510,11 @@ pdt_case_7928_config_keys_parse() {
              '  translations: [cs]
   sibling_pattern: "{capability}-{lang}.md"' \
              '  translations: [cs]
-  translations_gate: strict'; do
+  translations_gate: strict' \
+             '  translations: [pt, pt-br]
+  sibling_pattern: "{lang}-{capability}.translation.md"' \
+             '  translations: [cs]
+  sibling_pattern: "{capability}.x{lang}.md"'; do
     got=$(pdt_cfg_status "product_docs:
 $bad")
     [[ "$got" == malformed\|* ]] || log_fail "TEST-7928: expected malformed for '$bad', got '$got'"
