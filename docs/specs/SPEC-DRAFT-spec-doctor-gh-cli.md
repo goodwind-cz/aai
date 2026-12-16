@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 74ca17282d0de1213de747a0c5f11ac9c82104d4030a182a040c7ff6c84eb9a6
+frozen_sha256: 28350e76a62fc0a703532558019b71d10fa8572d1b7e4da0f671ee3e66c39792
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/aai-doctor.md
@@ -117,7 +117,7 @@ Seams: the classifier to the doctor (TEST-9120 to 9122 use a real origin URL thr
 | TEST-9121 | Spec-AC-02 | integration | tests/skills/test-aai-doctor.sh | `bash tests/skills/test-aai-doctor.sh test_9121_cat23_gh_auth`: stub gh exit 1 gives WARN not authenticated; exit 0 gives PASS; argv log is exactly `auth status`. RED pre-change: no CAT-23. | sed:s/if \(auth === 'ok'\) return hostCli/if (auth !== 'cli_missing') return hostCli/ in .aai/scripts/aai-doctor.mjs reports an unauthenticated gh as healthy | green |
 | TEST-9122 | Spec-AC-03 | integration | tests/skills/test-aai-doctor.sh | `bash tests/skills/test-aai-doctor.sh test_9122_cat23_platforms`: gitlab.com and local-path origins with gh absent give no CAT-23; dev.azure.com origin with az absent gives WARN naming the Azure CLI. RED pre-change: no Azure WARN. | sed:s/if \(resolved.legacy .. resolved.mismatch .. !HOST_CLI_PLATFORMS.includes\(platform\)\) return null;/if (resolved.mismatch) return null;/ in .aai/scripts/aai-doctor.mjs checks gh for a non-GitHub remote | green |
 | TEST-9123 | Spec-AC-04 | integration | tests/skills/test-aai-doctor.sh | `bash tests/skills/test-aai-doctor.sh test_9123_cat23_degrades`: gh stub sleeping 30 s gives SKIP within 20 s; a fixture without lib/platform-adapter.mjs gives SKIP and exit 0 or 1. RED pre-change: no CAT-23. | sed:s/const HOST_CLI_TIMEOUT_MS = 5000;/const HOST_CLI_TIMEOUT_MS = 60000;/ in .aai/scripts/aai-doctor.mjs lets a hung gh stall the doctor | green |
-| TEST-9124 | Spec-AC-05 | integration | tests/skills/lib/intake-doc-pr.test.mjs | `bash tests/skills/test-aai-intake-doc-pr.sh test_9124`: gh missing and gh auth failing each exit 3 with the named cause and the `hostCliLine` remedy, and no intake branch is pushed. RED pre-change: stderr reads `host authentication cli_missing`. | sed:s/const line = hostCliLine\(platform.platform, auth\);/const line = null;/ in .aai/scripts/intake-doc-submit.mjs restores the token-only refusal | green |
+| TEST-9124 | Spec-AC-05 | integration | tests/skills/test-aai-intake-doc-pr.sh | `bash tests/skills/test-aai-intake-doc-pr.sh test_9124`: gh missing and gh auth failing each exit 3 with the named cause and the `hostCliLine` remedy, and no intake branch is pushed. RED pre-change: stderr reads `host authentication cli_missing`. | sed:s/const line = hostCliLine\(platform.platform, auth\);/const line = null;/ in .aai/scripts/intake-doc-submit.mjs restores the token-only refusal | green |
 | TEST-9125 | Spec-AC-06 | inspection | tests/skills/test-aai-doctor.sh | `bash tests/skills/test-aai-doctor.sh test_9125_cat23_wiring`: suite row, one changelog heading, product doc names CAT-23. RED pre-change: none present. | sed:s/reports a missing or unauthenticated GitHub CLI, and the intake refusal names it/reports the GitHub CLI/ in CHANGELOG.md breaks the heading | green |
 
 Material untested risk: Windows resolution of `gh.exe`/`az.cmd` is the adapter's existing, separately tested path (`azSpawnSpec`, TEST-6592 family); the doctor adds only the runner timeout. A real `gh auth status` with a token makes one network call to GitHub, which the scope allows.
