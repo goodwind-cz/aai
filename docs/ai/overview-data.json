@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T18:11:10.353Z",
+  "generatedAt": "2026-12-16T19:58:47.092Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -81,7 +81,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 3,
-    "delivered": 464,
+    "delivered": 465,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 294297475
@@ -211,6 +211,27 @@
       "spec": "docs/specs/SPEC-0384-spec-doctor-gh-cli.md",
       "validation": null,
       "review": "docs/ai/reviews/review-doctor-gh-cli-20261216T180737Z.md",
+      "age": {
+        "created": "2026-12-16",
+        "realized": "2026-12-16",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "product-doc-check-scope-edges",
+      "title": "Issue: the product-doc check counts a deleted doc and misses a doc committed earlier on the branch",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0161-product-doc-check-scope-edges.md",
+      "closed_on": "2026-12-16",
+      "agent_minutes": 42,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0385-spec-product-doc-check-scope-edges.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261216T190000Z-product-doc-check-scope-edges.md",
       "age": {
         "created": null,
         "realized": null,
@@ -9990,6 +10011,27 @@
           "spec": "docs/specs/SPEC-0384-spec-doctor-gh-cli.md",
           "validation": null,
           "review": "docs/ai/reviews/review-doctor-gh-cli-20261216T180737Z.md",
+          "age": {
+            "created": "2026-12-16",
+            "realized": "2026-12-16",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "product-doc-check-scope-edges",
+          "title": "Issue: the product-doc check counts a deleted doc and misses a doc committed earlier on the branch",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0161-product-doc-check-scope-edges.md",
+          "closed_on": "2026-12-16",
+          "agent_minutes": 42,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0385-spec-product-doc-check-scope-edges.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261216T190000Z-product-doc-check-scope-edges.md",
           "age": {
             "created": null,
             "realized": null,
@@ -20128,6 +20170,15 @@
       "status": "missing",
       "path": null,
       "reason": null
+    },
+    {
+      "capability": "product-doc-check-scope-edges",
+      "refs": [
+        "product-doc-check-scope-edges"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "internal fix of an existing gate; no user-facing product behaviour changes"
     },
     {
       "capability": "product-docs-capability-model",

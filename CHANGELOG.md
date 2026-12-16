@@ -30,6 +30,15 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the product-doc check ignores a deleted doc and finds a doc committed earlier on the branch
+
+The product-doc decision shared by `product-doc-check.mjs` and `close-work-item.mjs` no longer
+counts a product doc that the scope deletes (a staged `git rm --cached`, or a delivery commit that
+deleted it) while a copy is still on disk: the scope is refused as for a missing doc unless a skip
+reason is recorded. When the STATE review scope is a list of paths, the branch's own commits since
+its fork point from the main ref are now part of the scope, so a product doc committed earlier on
+the branch counts. Unstaged and untracked files still never count.
+
 ## [unreleased] — fix: /aai-doctor reports a missing or unauthenticated GitHub CLI, and the intake refusal names it
 
 `/aai-doctor` has a new category, CAT-23 Host CLI. In a GitHub project (the platform comes from

@@ -674,6 +674,8 @@ test_7909_merged_head_ignores_worktree_noise() { pdd_case_7909_merged_head_ignor
 test_7910_uncommitted_existing_doc_not_updated() { pdd_case_7910_uncommitted_existing_doc_not_updated; }
 test_7911_uncommitted_user_visible_path_flagged() { pdd_case_7911_uncommitted_user_visible_path_flagged; }
 test_7912_stray_product_doc_not_counted() { pdd_case_7912_stray_product_doc_not_counted; }
+test_7930_deleted_doc_not_counted() { pdd_case_7930_deleted_doc_not_counted; }
+test_7931_branch_committed_doc_counted() { pdd_case_7931_branch_committed_doc_counted; }
 test_7920_stale_translation_refused() { pdt_case_7920_stale_translation_refused; }
 test_7921_close_after_merge_reads_index() { pdt_case_7921_close_after_merge_reads_index; }
 test_7922_missing_translation_refused() { pdt_case_7922_missing_translation_refused; }
@@ -724,6 +726,8 @@ main() {
   test_7910_uncommitted_existing_doc_not_updated
   test_7911_uncommitted_user_visible_path_flagged
   test_7912_stray_product_doc_not_counted
+  test_7930_deleted_doc_not_counted
+  test_7931_branch_committed_doc_counted
   test_7920_stale_translation_refused
   test_7921_close_after_merge_reads_index
   test_7922_missing_translation_refused

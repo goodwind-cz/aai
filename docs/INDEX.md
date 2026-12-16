@@ -89,7 +89,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (846)
+## Done (848)
 
 | ID | Type | Path |
 |---|---|---|
@@ -536,6 +536,7 @@ _None._
 | ISSUE-0158 | issues | docs/issues/ISSUE-0158-intake-pr-body-no-notes.md |
 | ISSUE-0159 | issues | docs/issues/ISSUE-0159-product-doc-id-collision-close.md |
 | ISSUE-0160 | issues | docs/issues/ISSUE-0160-doctor-gh-cli.md |
+| ISSUE-0161 | issues | docs/issues/ISSUE-0161-product-doc-check-scope-edges.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -936,6 +937,7 @@ _None._
 | SPEC-0382 | specs | docs/specs/SPEC-0382-spec-product-doc-on-every-path.md |
 | SPEC-0383 | specs | docs/specs/SPEC-0383-spec-product-doc-translations.md |
 | SPEC-0384 | specs | docs/specs/SPEC-0384-spec-doctor-gh-cli.md |
+| SPEC-0385 | specs | docs/specs/SPEC-0385-spec-product-doc-check-scope-edges.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
@@ -972,7 +974,7 @@ _None._
 
 _None._
 
-## Broken references (729)
+## Broken references (730)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1055,6 +1057,7 @@ _None._
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/alpha.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/stray.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/widget-board.md | NOT FOUND |
+| tests/skills/lib/product-doc-decision-cases.sh | docs/specs/SPEC-0001-widget-board.md | NOT FOUND |
 | tests/skills/lib/product-doc-translation-cases.sh | docs/product/beta.md | NOT FOUND |
 | tests/skills/lib/product-doc-translation-cases.sh | docs/product/gadget.cs.md | NOT FOUND |
 | tests/skills/lib/product-doc-translation-cases.sh | docs/product/gadget.md | NOT FOUND |
