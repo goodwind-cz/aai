@@ -7,7 +7,8 @@
 //
 //   readDecision(primaryFm, specFm)   -> the decided/undecided/legacy reading
 //   parseProductDoc(raw)              -> { kind: path | skip | undecided, ... }
-//   changedFiles(root, base)          -> { files, note }  (never throws)
+//   scopeFiles({ root, ref, commits,
+//     primaryFm, specFm })            -> { files, note, notes, sources }  (never throws)
 //   globToRegExp(glob)                -> RegExp over a POSIX relative path
 //   evaluateDecision({...})           -> { verdict, state, userVisible, ... }
 //   userVisiblePathsFromConfig(root)  -> { globs, note }  ([] when unset)
@@ -21,6 +22,8 @@ import { execFileSync } from 'node:child_process';
 import { DOMAIN_SLUG_RE, parseFrontmatter, slugFamilyForPath } from './docs-model.mjs';
 import { scanAuditDocs, loadConfig, readEvents } from './docs-audit-core.mjs';
 import { loadProjectConfig } from './project-config.mjs';
+import { findBlock, fieldRe, fieldSpan, readScalar, unquoteScalar } from './state-engine.mjs';
+import { splitLines } from './state-core.mjs';
 
 export const PRODUCT_TEMPLATE_PATH = '.aai/templates/PRODUCT_TEMPLATE.md';
 
@@ -78,48 +81,110 @@ const git = (root, args) =>
     cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
   });
 
-function resolveBase(root, explicit) {
-  const verify = (ref) => {
-    try { git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]); return true; } catch { return false; }
-  };
-  if (explicit) return verify(explicit) ? explicit : null;
+const cleanList = (out) => out.split('\n').map((f) => f.trim()).filter(Boolean);
+
+// One delivery commit's own file list. A merge commit lists its diff against
+// the first parent (the whole merged branch); an unresolvable sha is skipped
+// with a note.
+function commitFiles(root, sha, notes) {
   try {
-    const sym = git(root, ['symbolic-ref', '-q', 'refs/remotes/origin/HEAD']).trim();
-    if (sym && verify(sym)) return sym;
-  } catch { /* no origin/HEAD */ }
-  return verify('origin/main') ? 'origin/main' : null;
+    if (!/^[0-9A-Za-z][\w./^~@{}-]*$/.test(sha)) throw new Error('not a revision');
+    git(root, ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`]);
+    return cleanList(git(root, ['show', '--name-only', '--format=', '-m', '--first-parent', sha]));
+  } catch {
+    notes.push(`delivery commit "${sha}" does not resolve and is skipped`);
+    return [];
+  }
 }
 
-const mergedNote = (resolved) =>
-  `HEAD is already contained in ${resolved} (an already-merged branch); working-tree changes do not decide`;
+const linkCommits = (fm) => {
+  const c = fm && typeof fm === 'object' && fm.links && typeof fm.links === 'object' ? fm.links.commits : null;
+  return Array.isArray(c) ? c.map((x) => String(x).trim()).filter(Boolean) : [];
+};
 
-// changedFiles(root, base) -> { files: string[] | null, note: string | null }.
-// null files + a note when the diff cannot be had (D3). Never throws.
-export function changedFiles(root, base) {
+const PATH_TOKEN_RE = /^[A-Za-z0-9_.@+][A-Za-z0-9_.@+-]*(\/[A-Za-z0-9_.@+-]+)*$/;
+const RANGE_TOKEN_RE = /^[A-Za-z0-9_@+/][^\s]*?\.\.\.?[^\s.][^\s]*$/;
+
+// The staged in-scope list SKILL_PR builds before the delivery commit.
+function stagedFiles(root) {
   try {
-    if (git(root, ['rev-parse', '--is-inside-work-tree']).trim() !== 'true') {
-      return { files: null, note: 'the root is not a git work tree' };
-    }
+    const staged = git(root, ['diff', '--cached', '--name-only']).split('\n');
+    return staged;
   } catch {
-    return { files: null, note: 'git is unavailable or the root is not a git work tree' };
+    return [];
   }
-  const resolved = resolveBase(root, base || null);
-  if (!resolved) {
-    return { files: null, note: `no base ref resolves (${base || 'origin/HEAD, origin/main'}), so the diff is unavailable` };
-  }
+}
+
+// The STATE code_review.scope tokens for `ref`: [] unless STATE's
+// current_focus.ref_id equals it. Each token is a repo-relative path (a file),
+// an `A..B` / `A...B` range (that range's `git diff --name-only`) or ignored.
+function stateScopeFiles(root, ref, notes) {
+  let lines;
   try {
-    const head = git(root, ['rev-parse', 'HEAD']).trim();
-    const mb = git(root, ['merge-base', 'HEAD', resolved]).trim();
-    if (mb === head) return { files: null, note: mergedNote(resolved) };
-    const tracked = git(root, ['diff', '--name-only', mb]).split('\n');
-    const untracked = git(root, ['ls-files', '--others', '--exclude-standard']).split('\n');
-    const files = [...new Set([...tracked, ...untracked].map((f) => f.trim()).filter(Boolean))].sort();
-    if (files.length === 0) {
-      return { files: null, note: `the diff against ${resolved} is empty (an already-merged branch)` };
+    lines = splitLines(fs.readFileSync(path.join(root, 'docs/ai/STATE.yaml'), 'utf8')).lines;
+  } catch { return []; }
+  const focus = readScalar(lines, 'current_focus', 'ref_id');
+  if (focus == null || unquoteScalar(focus) !== ref) return [];
+  const block = findBlock(lines, 'code_review');
+  if (!block) return [];
+  const body = lines.slice(block.start + 1, block.end);
+  const re = fieldRe(2, 'scope');
+  const at = body.findIndex((l) => re.test(l));
+  if (at === -1) return [];
+  const inline = body[at].slice(body[at].indexOf(':') + 1).trim();
+  const folded = /^[>|][+-]?\d*$/.test(inline);
+  const text = folded
+    ? body.slice(at + 1, at + fieldSpan(body, at, 2)).join(' ')
+    : (inline === 'null' ? '' : unquoteScalar(inline));
+  const files = [];
+  for (const tok of text.split(/\s+/).filter(Boolean)) {
+    if (tok.startsWith('-')) continue;
+    if (RANGE_TOKEN_RE.test(tok)) {
+      try {
+        files.push(...cleanList(git(root, ['diff', '--name-only', tok, '--'])));
+      } catch {
+        notes.push(`STATE code_review.scope range "${tok}" does not resolve and is skipped`);
+      }
+    } else if (PATH_TOKEN_RE.test(tok) && !tok.split('/').includes('..') && !tok.split('/').includes('.')) {
+      files.push(tok);
     }
-    return { files, note: null };
+  }
+  return files;
+}
+
+// scopeFiles({ root, ref, commits, primaryFm, specFm }) -> { files, note, notes,
+// sources } (Amendment 2). `files` is the UNION of the scope's own file lists
+// and never a git-wide inference (no merge base, no HEAD comparison, no
+// working-tree or untracked listing): the delivery commits' own file lists
+// (`commits` plus both docs' links.commits), STATE code_review.scope when
+// current_focus.ref_id is `ref`, and the staged in-scope list. `files` is null
+// when the union is empty; `notes` then ends with the fallback note (D2 takes
+// the existence fallback). Nothing throws.
+export function scopeFiles(opts) {
+  const { root, ref } = opts || {};
+  const notes = [];
+  const sources = [];
+  try {
+    const commits = [...new Set([
+      ...((opts && opts.commits) || []).map((c) => String(c)),
+      ...linkCommits(opts && opts.primaryFm),
+      ...linkCommits(opts && opts.specFm),
+    ])];
+    const staged = stagedFiles(root);
+    const committed = commits.flatMap((sha) => commitFiles(root, sha, notes));
+    const fromState = stateScopeFiles(root, ref, notes);
+    if (committed.length > 0) sources.push(`delivery commit(s): ${commits.join(', ')}`);
+    if (fromState.length > 0) sources.push('STATE code_review.scope');
+    if (staged.some((f) => f.trim())) sources.push('staged index');
+    const files = [...new Set([...committed, ...fromState, ...staged].map((f) => f.trim()).filter(Boolean))].sort();
+    if (files.length === 0) {
+      notes.push(`no scope file list is determinable (no delivery commit, no STATE scope for ${ref}, nothing staged); falling back to whether the product doc exists`);
+      return { files: null, note: notes.join('; '), notes, sources };
+    }
+    return { files, note: notes.length ? notes.join('; ') : null, notes, sources };
   } catch (err) {
-    return { files: null, note: `the diff against ${resolved} failed: ${String(err?.message ?? err).split('\n')[0]}` };
+    const msg = `the scope file list failed: ${String(err?.message ?? err).split('\n')[0]}; falling back to whether the product doc exists`;
+    return { files: null, note: msg, notes: [msg], sources };
   }
 }
 
@@ -183,7 +248,8 @@ function result(verdict, decision, findings) {
 const pass = (decision, findings) => result('pass', decision, findings);
 const refuse = (decision, findings, text) => result('refuse', decision, [...findings, { level: 'REFUSE', text }]);
 
-// evaluateDecision({ ref, primaryFm, specFm, diff, userVisiblePaths, root })
+// evaluateDecision({ ref, primaryFm, specFm, diff, userVisiblePaths, root }):
+// `diff` is a scopeFiles() result ({ files | null, notes }).
 export function evaluateDecision({ ref, primaryFm, specFm, diff: rawDiff, userVisiblePaths, root }) {
   const read = readDecision(primaryFm, specFm);
   const decision = {
@@ -195,7 +261,8 @@ export function evaluateDecision({ ref, primaryFm, specFm, diff: rawDiff, userVi
   };
   const findings = [];
   const unavailable = rawDiff?.files == null;
-  const diff = { files: unavailable ? [] : rawDiff.files, note: rawDiff?.note ?? null };
+  const diff = { files: unavailable ? [] : rawDiff.files };
+  const diffNotes = Array.isArray(rawDiff?.notes) ? rawDiff.notes : rawDiff?.note ? [rawDiff.note] : [];
   const globs = (userVisiblePaths || []).map(globToRegExp);
 
   const flagged = decision.userVisible === true ? [] : diff.files.filter((f) => globs.some((re) => re.test(f)));
@@ -216,20 +283,22 @@ export function evaluateDecision({ ref, primaryFm, specFm, diff: rawDiff, userVi
     return refuse(decision, findings, `capability "${cap}" is not a valid slug (must match ${DOMAIN_SLUG_RE}) — refusing to resolve a product-doc path from it`);
   }
   const declared = read.productDoc.kind === 'path' ? read.productDoc.path : null;
+  const capabilityPath = `docs/product/${cap}.md`;
+  const declaredPath = declared;
   const exists = (rel) => fs.existsSync(path.join(root, rel));
-  let touched;
+  for (const n of diffNotes) findings.push(note(n));
   if (unavailable) {
-    findings.push(note(`the diff was unavailable (${diff.note || 'no reason recorded'}); falling back to whether the product doc exists in the working tree`));
-    touched = [declared, `docs/product/${cap}.md`].filter((p, i, a) => p && a.indexOf(p) === i && exists(p));
-  } else {
-    touched = diff.files.filter((f) => PRODUCT_DOC_PATH_RE.test(f) && exists(f));
+    if (diffNotes.length === 0) findings.push(note('no scope file list is determinable; falling back to whether the product doc exists'));
+    // D2 existence fallback: only the capability or the declared path, never another product doc
+    diff.files = [declaredPath, capabilityPath].filter((p, i, a) => p && a.indexOf(p) === i);
   }
+  // a path the scope deleted is no product doc: only files that still exist are candidates
+  diff.files = diff.files.filter(exists);
+  // only the capability path or the declared path counts; any other docs/product/*.md never does
+  const touched = diff.files.filter((f) => f === capabilityPath || f === declaredPath);
   if (touched.length === 0) return refuse(decision, findings, refuseText(ref, decision.capability));
 
-  const sorted = [...touched].sort();
-  decision.productDocPath = declared && touched.includes(declared)
-    ? declared
-    : touched.includes(`docs/product/${cap}.md`) ? `docs/product/${cap}.md` : sorted[0];
+  decision.productDocPath = declared && touched.includes(declared) ? declared : capabilityPath;
   if (declared === null) {
     findings.push(warn(`product_doc was not decided for "${ref}": record product_doc: ${decision.productDocPath} in the spec frontmatter`));
   }

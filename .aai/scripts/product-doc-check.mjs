@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 // product-doc-check.mjs — the pre-PR product-doc check
-// (spec-product-doc-on-every-path D5). Calls the same changedFiles() and
+// (spec-product-doc-on-every-path D5). Calls the same scopeFiles() and
 // evaluateDecision() close-work-item.mjs calls, so the check and the close
 // give the same verdict for the same tree.
 //
-// usage: node .aai/scripts/product-doc-check.mjs --ref <slug> [--spec <slug>] [--base <ref>] [--json]
+// usage: node .aai/scripts/product-doc-check.mjs --ref <slug> [--spec <slug>] [--commit <sha>]... [--json]
+//
+// --commit <sha> (repeatable) names a delivery commit whose own file list is
+// part of the scope; the staged index, the STATE code_review.scope and both
+// docs' links.commits are read too (scopeFiles, Amendment 2).
 //
 // Output: one line per finding (REFUSE|WARN|FLAG|NOTE <text>) and, on pass,
 // a last line `PASS <ref> <product doc path, skip reason, or state>`.
@@ -14,26 +18,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scanAuditDocs, loadConfig } from './lib/docs-audit-core.mjs';
 import { parseFrontmatter, slugFamilyForPath } from './lib/docs-model.mjs';
-import { changedFiles, evaluateDecision, userVisiblePathsFromConfig } from './lib/product-doc-decision.mjs';
+import { scopeFiles, evaluateDecision, userVisiblePathsFromConfig } from './lib/product-doc-decision.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 
 const ROOT = process.cwd();
 
 function usage(msg) {
   if (msg) process.stderr.write(`product-doc-check: ${msg}\n`);
-  process.stderr.write('usage: node .aai/scripts/product-doc-check.mjs --ref <slug> [--spec <slug>] [--base <ref>] [--json]\n');
+  process.stderr.write('usage: node .aai/scripts/product-doc-check.mjs --ref <slug> [--spec <slug>] [--commit <sha>]... [--json]\n');
   exit(2);
 }
 
 function parseArgs(argv) {
-  const args = { ref: null, spec: null, base: null, json: false };
+  const args = { ref: null, spec: null, commits: [], json: false };
   for (let i = 0; i < argv.length; i += 1) {
     const tok = argv[i];
     if (tok === '--json') args.json = true;
-    else if (tok === '--ref' || tok === '--spec' || tok === '--base') {
+    else if (tok === '--ref' || tok === '--spec' || tok === '--commit') {
       const v = argv[i + 1];
       if (v === undefined || v === '' || v.startsWith('--')) usage(`${tok} needs a value`);
-      args[tok.slice(2)] = v;
+      if (tok === '--commit') args.commits.push(v); else args[tok.slice(2)] = v;
       i += 1;
     } else usage(`unknown argument ${tok}`);
   }
@@ -66,7 +70,7 @@ function main() {
     ref: args.ref,
     primaryFm: primary.fm,
     specFm: spec ? spec.fm : null,
-    diff: changedFiles(ROOT, args.base),
+    diff: scopeFiles({ root: ROOT, ref: args.ref, commits: args.commits, primaryFm: primary.fm, specFm: spec ? spec.fm : null }),
     userVisiblePaths: globs,
     root: ROOT,
   });

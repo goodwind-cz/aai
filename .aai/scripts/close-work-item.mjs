@@ -205,7 +205,7 @@ import { scanAuditDocs, loadConfig, runAudit, readEvents } from './lib/docs-audi
 import { parseFrontmatter, extractDocIds, DEFAULT_CATEGORY_PREFIXES, slugFamilyForPath, DOMAIN_SLUG_RE } from './lib/docs-model.mjs';
 import { readGuardConfig } from './lib/guard-config.mjs';
 import { REQUIRED_PRODUCT_SECTIONS, missingProductSections } from './lib/product-doc.mjs';
-import { changedFiles, evaluateDecision, userVisiblePathsFromConfig } from './lib/product-doc-decision.mjs';
+import { scopeFiles, evaluateDecision, userVisiblePathsFromConfig } from './lib/product-doc-decision.mjs';
 import { extractUsageTotal, hasUsageSentinel, isHarnessDispatchedRole } from './lib/usage-note.mjs';
 import { unresolvedCitations, planEvidenceRescue, copyEvidenceRescue } from './lib/evidence-paths.mjs';
 import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-engine.mjs';
@@ -1955,7 +1955,7 @@ function main() {
     ref: resolved[0].fmId,
     primaryFm: resolved[0].fm,
     specFm: args.spec ? resolved[1].fm : null,
-    diff: changedFiles(ROOT, null),
+    diff: scopeFiles({ root: ROOT, ref: resolved[0].fmId, commits: args.commit ? [args.commit] : [], primaryFm: resolved[0].fm, specFm: args.spec ? resolved[1].fm : null }),
     userVisiblePaths: userVisiblePathsFromConfig(ROOT).globs,
     root: ROOT,
   });

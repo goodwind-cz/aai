@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced library (no shebang execution, no top-level side effects): the
-# product-doc-on-every-path cases TEST-7900..7909 (CHANGE-0306 /
+# product-doc-on-every-path cases TEST-7900..7912 (CHANGE-0306 /
 # spec-product-doc-on-every-path). Sourced by tests/skills/test-aai-product-docs.sh,
 # which owns log_pass/log_fail/log_info, FAILED, TEST_DIR and PROJECT_ROOT.
 # Helpers are prefixed pdd_ to avoid collisions with that suite. bash 3.2.
@@ -16,7 +16,12 @@
 #   - TEST-7906 (Spec-AC-05): product_docs.user_visible_paths FLAG + parser.
 #   - TEST-7907 (Spec-AC-06): product coverage report and overview section.
 #   - TEST-7908 (Spec-AC-07): delegated briefs carry the product-doc obligation.
-#   - TEST-7909 (Spec-AC-03): a merged HEAD ignores working-tree noise (D3).
+#   - TEST-7909 (Spec-AC-03): the scope's own delivery commit decides; a noisy
+#     merged checkout passes, a code-only delivery with an older doc refuses.
+#   - TEST-7910 (Spec-AC-01): an uncommitted staged ride whose existing doc is
+#     not updated refuses on the check and the close.
+#   - TEST-7911 (Spec-AC-05): an uncommitted staged user-visible path is FLAGged.
+#   - TEST-7912 (Spec-AC-01): a stray docs/product file never counts.
 
 PDD_GREP=/usr/bin/grep
 [[ -x "$PDD_GREP" ]] || PDD_GREP=grep
@@ -168,7 +173,8 @@ EOF
 # pdd_fixture <name> <intake_uv> <spec_uv> <spec_product_doc> [with_doc]
 # Copies the base, branches off main, writes the intake (id widget-board, doc
 # CHANGE-0001) and spec (id widget-board-spec), adds a code file, commits all
-# but the optional untracked product doc. Prints the fixture path.
+# but the optional product doc, which is left STAGED (uncommitted, as SKILL_PR
+# 3c stages it). Prints the fixture path.
 pdd_fixture() {
   local name="$1" iuv="$2" suv="$3" spd="$4" withdoc="${5:-}"
   local dir="$TEST_DIR/$name"
@@ -184,6 +190,7 @@ pdd_fixture() {
   git -C "$dir" commit -q -m "feature" || return 1
   if [[ -n "$withdoc" ]]; then
     pdd_write_product_doc "$dir/docs/product/widget-board.md" "widget-board" || return 1
+    git -C "$dir" add docs/product/widget-board.md || return 1
   fi
   echo "$dir"
 }
@@ -208,7 +215,7 @@ pdd_run_close() {
   echo "$code"
 }
 
-PDD_CHECK_ARGS_REF="--ref widget-board --spec widget-board-spec"
+PDD_CHECK_ARGS_REF="--ref widget-board --spec widget-board-spec --commit HEAD"
 PDD_CLOSE_ARGS_REF="--ref widget-board --spec widget-board-spec --pr TBD --commit HEAD"
 
 # pdd_closed_payload <events> <ref> <key> -> prints payload[key] of the last
@@ -274,12 +281,12 @@ pdd_case_7901_skip_passes_and_is_recorded() {
 
   # second arm: the colon separator
   local dir2; dir2=$(pdd_new_fixture t7901b true true "skip: internal refactor") || return
-  code=$(pdd_run_check "$dir2" "$out" "$err" --ref widget-board --spec widget-board-spec)
+  code=$(pdd_run_check "$dir2" "$out" "$err" --ref widget-board --spec widget-board-spec --commit HEAD)
   [[ "$code" == "0" ]] || log_fail "TEST-7901: colon-separated skip expected exit 0, got $code: $(cat "$out")"
 
   # third arm: an empty skip reason is undecided, so a user-visible scope refuses
   local dir3; dir3=$(pdd_new_fixture t7901c true true "skip — ") || return
-  code=$(pdd_run_check "$dir3" "$out" "$err" --ref widget-board --spec widget-board-spec)
+  code=$(pdd_run_check "$dir3" "$out" "$err" --ref widget-board --spec widget-board-spec --commit HEAD)
   [[ "$code" == "3" ]] || log_fail "TEST-7901: empty skip reason expected exit 3, got $code: $(cat "$out")"
   log_pass "Skip passes (both separators), is recorded in the event; empty reason refuses (TEST-7901)"
 }
@@ -581,55 +588,183 @@ pdd_case_7908_delegated_brief_carries_obligation() {
 }
 
 
-# --- TEST-7909 (Spec-AC-03, D3 amendment) ------------------------------------
+# --- TEST-7909 (Spec-AC-03, D3 Amendment 2) ---------------------------------
 
-# pdd_merged_fixture <name> <with_doc|""> -> a checkout at main whose feature
-# branch (with or without docs/product/widget-board.md) is merged and pushed.
-pdd_merged_fixture() {
-  local name="$1" withdoc="$2" dir
-  dir=$(pdd_fixture "$name" true true "docs/product/widget-board.md") || return 1
-  [[ -n "$dir" && "$dir" == /* ]] || return 1
-  if [[ -n "$withdoc" ]]; then
-    pdd_write_product_doc "$dir/docs/product/widget-board.md" "widget-board" || return 1
-    git -C "$dir" add -A || return 1
-    git -C "$dir" commit -q -m "product doc" || return 1
-  fi
-  git -C "$dir" checkout -q main || return 1
-  git -C "$dir" merge -q --ff-only feature || return 1
-  # a private bare origin per fixture (the shared one moves between fixtures)
-  local remote="$TEST_DIR/$name-origin.git"
+# pdd_private_origin <dir> <name> -> a private bare origin per fixture (the
+# shared one moves between fixtures); main pushed, origin/HEAD set locally.
+pdd_private_origin() {
+  local dir="$1" remote="$TEST_DIR/$2-origin.git"
+  [[ -n "$dir" && "$dir" == /* && -n "$remote" ]] || return 1
   git init -q --bare "$remote" || return 1
   git -C "$remote" symbolic-ref HEAD refs/heads/main || return 1
   git -C "$dir" remote set-url origin "$remote" || return 1
   git -C "$dir" push -q origin main || return 1
   git -C "$dir" fetch -q origin || return 1
   git -C "$dir" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main || return 1
+}
+
+# pdd_merged_fixture <name> <doc|code> -> a checkout at main whose feature
+# branch is merged (a merge commit) and pushed. Mode doc: the branch adds and
+# then updates docs/product/widget-board.md. Mode code: main already carries an
+# older docs/product/widget-board.md and the branch changes only code.
+pdd_merged_fixture() {
+  local name="$1" mode="$2" dir="$TEST_DIR/$1"
+  [[ -n "$dir" && "$dir" == /* ]] || return 1
+  pdd_ensure_base || return 1
+  cp -R "$TEST_DIR/base" "$dir" || return 1
+  if [[ "$mode" == "code" ]]; then
+    pdd_write_product_doc "$dir/docs/product/widget-board.md" "widget-board" || return 1
+    git -C "$dir" add -A || return 1
+    git -C "$dir" commit -q -m "prior delivery" || return 1
+  fi
+  git -C "$dir" checkout -q -b feature || return 1
+  pdd_write_intake "$dir/docs/issues/CHANGE-0001-widget-board.md" "widget-board" true "widget-board" || return 1
+  pdd_write_spec "$dir/docs/specs/SPEC-0001-widget-board.md" "widget-board-spec" true "docs/product/widget-board.md" || return 1
+  mkdir -p "$dir/src" || return 1
+  echo "export const widget = 1;" > "$dir/src/widget.js" || return 1
+  git -C "$dir" add -A || return 1
+  git -C "$dir" commit -q -m "feature" || return 1
+  if [[ "$mode" == "doc" ]]; then
+    pdd_write_product_doc "$dir/docs/product/widget-board.md" "widget-board" || return 1
+    git -C "$dir" add -A || return 1
+    git -C "$dir" commit -q -m "product doc" || return 1
+    echo "Updated for the second delivery." >> "$dir/docs/product/widget-board.md" || return 1
+    git -C "$dir" add -A || return 1
+    git -C "$dir" commit -q -m "product doc update" || return 1
+  fi
+  git -C "$dir" checkout -q main || return 1
+  git -C "$dir" merge -q --no-ff -m "merge feature" feature || return 1
+  pdd_private_origin "$dir" "$name" || return 1
   echo "$dir"
 }
 
 pdd_case_7909_merged_head_ignores_worktree_noise() {
-  log_info "Test: a merged HEAD ignores working-tree noise (TEST-7909)..."
-  local dir out err code
-  dir=$(pdd_merged_fixture t7909-a with_doc) || { log_fail "TEST-7909: fixture setup failed (a)"; return; }
+  log_info "Test: the delivery commit decides, working-tree noise does not (TEST-7909)..."
+  local dir out err code merge
+  dir=$(pdd_merged_fixture t7909-a doc) || { log_fail "TEST-7909: fixture setup failed (a)"; return; }
+  merge=$(git -C "$dir" rev-parse HEAD)
   echo "scratch" > "$dir/notes.txt"
   echo "// edited" >> "$dir/src/widget.js"
   out="$TEST_DIR/t7909-a.out"; err="$TEST_DIR/t7909-a.err"
-  # shellcheck disable=SC2086
-  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_REF)
+  code=$(pdd_run_check "$dir" "$out" "$err" --ref widget-board --spec widget-board-spec --commit "$merge")
   [[ "$code" == "0" ]] || log_fail "TEST-7909: noisy merged checkout, check expected exit 0, got $code: $(cat "$out") $(cat "$err")"
-  "$PDD_GREP" -qF 'is already contained in' "$out" "$err" || log_fail "TEST-7909: check output has no NOTE naming the merged HEAD: $(cat "$out")"
-  # shellcheck disable=SC2086
-  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_REF)
+  "$PDD_GREP" -q '^PASS widget-board docs/product/widget-board.md' "$out" || log_fail "TEST-7909: check did not pass on the capability doc: $(cat "$out")"
+  code=$(pdd_run_close "$dir" "$out" "$err" --ref widget-board --spec widget-board-spec --pr TBD --commit "$merge")
   [[ "$code" == "0" ]] || log_fail "TEST-7909: noisy merged checkout, close expected exit 0, got $code: $(cat "$err")"
-  "$PDD_GREP" -qF 'is already contained in' "$out" "$err" || log_fail "TEST-7909: close output has no NOTE naming the merged HEAD: $(cat "$out") $(cat "$err")"
-  dir=$(pdd_merged_fixture t7909-b "") || { log_fail "TEST-7909: fixture setup failed (b)"; return; }
+  # second scope: the delivery commit changed only code; an older doc exists on main
+  dir=$(pdd_merged_fixture t7909-b code) || { log_fail "TEST-7909: fixture setup failed (b)"; return; }
+  merge=$(git -C "$dir" rev-parse HEAD)
   echo "# stray" > "$dir/docs/product/stray.md"
   out="$TEST_DIR/t7909-b.out"; err="$TEST_DIR/t7909-b.err"
+  code=$(pdd_run_check "$dir" "$out" "$err" --ref widget-board --spec widget-board-spec --commit "$merge")
+  [[ "$code" == "3" ]] || log_fail "TEST-7909: code-only delivery with an older doc, check expected exit 3, got $code: $(cat "$out") $(cat "$err")"
+  code=$(pdd_run_close "$dir" "$out" "$err" --ref widget-board --spec widget-board-spec --pr TBD --commit "$merge")
+  [[ "$code" == "3" ]] || log_fail "TEST-7909: code-only delivery with an older doc, close expected exit 3, got $code: $(cat "$err")"
+  log_pass "The delivery commit decides: a noisy merged checkout passes, a code-only delivery with an older doc refuses (TEST-7909)"
+}
+
+# --- TEST-7910..7912 (Amendment 2: the staged in-scope list) -----------------
+
+# pdd_uncommitted_fixture <name> <intake_uv> <spec_uv> <spec_product_doc> -> an
+# inline ride: main carries a prior delivery of docs/product/widget-board.md,
+# the feature branch sits AT origin/main and its work (intake, spec, a code
+# file) is STAGED and not committed, as SKILL_PR 3c/4c see it.
+pdd_uncommitted_fixture() {
+  local name="$1" iuv="$2" suv="$3" spd="$4" dir="$TEST_DIR/$1"
+  [[ -n "$dir" && "$dir" == /* ]] || return 1
+  pdd_ensure_base || return 1
+  cp -R "$TEST_DIR/base" "$dir" || return 1
+  pdd_write_product_doc "$dir/docs/product/widget-board.md" "widget-board" || return 1
+  git -C "$dir" add -A || return 1
+  git -C "$dir" commit -q -m "prior delivery" || return 1
+  pdd_private_origin "$dir" "$name" || return 1
+  git -C "$dir" checkout -q -b feature || return 1
+  pdd_write_intake "$dir/docs/issues/CHANGE-0001-widget-board.md" "widget-board" "$iuv" "widget-board" || return 1
+  pdd_write_spec "$dir/docs/specs/SPEC-0001-widget-board.md" "widget-board-spec" "$suv" "$spd" || return 1
+  mkdir -p "$dir/src" || return 1
+  echo "export const widget = 1;" > "$dir/src/widget.js" || return 1
+  git -C "$dir" add -A || return 1
+  echo "$dir"
+}
+
+PDD_CLOSE_ARGS_STAGED="--ref widget-board --spec widget-board-spec --pr TBD"
+PDD_CHECK_ARGS_STAGED="--ref widget-board --spec widget-board-spec"
+
+pdd_case_7910_uncommitted_existing_doc_not_updated() {
+  log_info "Test: an uncommitted ride that leaves the existing doc untouched refuses (TEST-7910)..."
+  local dir; dir=$(pdd_uncommitted_fixture t7910 true true undecided) || { log_fail "TEST-7910: fixture setup failed"; return; }
+  local intake="$dir/docs/issues/CHANGE-0001-widget-board.md" spec="$dir/docs/specs/SPEC-0001-widget-board.md"
+  cp "$intake" "$TEST_DIR/t7910-intake.before"; cp "$spec" "$TEST_DIR/t7910-spec.before"
+  cp "$dir/docs/ai/EVENTS.jsonl" "$TEST_DIR/t7910-events.before"
+  local out="$TEST_DIR/t7910.out" err="$TEST_DIR/t7910.err" code
   # shellcheck disable=SC2086
-  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_REF)
-  [[ "$code" == "3" ]] || log_fail "TEST-7909: stray doc, check expected exit 3, got $code: $(cat "$out") $(cat "$err")"
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+  [[ "$code" == "3" ]] || log_fail "TEST-7910: check expected exit 3, got $code: $(cat "$out") $(cat "$err")"
+  "$PDD_GREP" -q '^REFUSE .*widget-board' "$out" || log_fail "TEST-7910: no REFUSE line naming the capability: $(cat "$out")"
+  "$PDD_GREP" -qF '.aai/templates/PRODUCT_TEMPLATE.md' "$out" || log_fail "TEST-7910: REFUSE does not name the template"
   # shellcheck disable=SC2086
-  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_REF)
-  [[ "$code" == "3" ]] || log_fail "TEST-7909: stray doc, close expected exit 3, got $code: $(cat "$err")"
-  log_pass "A merged HEAD ignores working-tree noise; a stray docs/product file never counts (TEST-7909)"
+  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_STAGED)
+  [[ "$code" == "3" ]] || log_fail "TEST-7910: close expected exit 3, got $code: $(cat "$err")"
+  "$PDD_GREP" -qF 'REFUSED (product-doc decision)' "$err" || log_fail "TEST-7910: close stderr lacks the decision refusal: $(cat "$err")"
+  cmp -s "$intake" "$TEST_DIR/t7910-intake.before" || log_fail "TEST-7910: intake changed despite a pre-write refusal"
+  cmp -s "$spec" "$TEST_DIR/t7910-spec.before" || log_fail "TEST-7910: spec changed despite a pre-write refusal"
+  cmp -s "$dir/docs/ai/EVENTS.jsonl" "$TEST_DIR/t7910-events.before" || log_fail "TEST-7910: EVENTS changed despite a pre-write refusal"
+
+  # second arm: the same ride with the existing doc updated and staged
+  echo "Updated for the second delivery." >> "$dir/docs/product/widget-board.md" || { log_fail "TEST-7910: doc update failed"; return; }
+  git -C "$dir" add docs/product/widget-board.md || { log_fail "TEST-7910: staging the doc failed"; return; }
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+  [[ "$code" == "0" ]] || log_fail "TEST-7910: updated-doc check expected exit 0, got $code: $(cat "$out") $(cat "$err")"
+  "$PDD_GREP" -q '^PASS widget-board docs/product/widget-board.md' "$out" || log_fail "TEST-7910: updated-doc check did not pass on the doc: $(cat "$out")"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_STAGED)
+  [[ "$code" == "0" ]] || log_fail "TEST-7910: updated-doc close expected exit 0, got $code: $(cat "$err")"
+  local got; got=$(pdd_closed_payload "$dir/docs/ai/EVENTS.jsonl" widget-board product_doc_path)
+  [[ "$got" == "docs/product/widget-board.md" ]] || log_fail "TEST-7910: product_doc_path is '$got'"
+  log_pass "An uncommitted ride with the existing doc untouched refuses; with it updated it passes and is recorded (TEST-7910)"
+}
+
+pdd_case_7911_uncommitted_user_visible_path_flagged() {
+  log_info "Test: a staged uncommitted user-visible path is FLAGged (TEST-7911)..."
+  local dir; dir=$(pdd_uncommitted_fixture t7911 false false -) || { log_fail "TEST-7911: fixture setup failed"; return; }
+  mkdir -p "$dir/src/ui" || return
+  echo "export const v2 = 1;" > "$dir/src/ui/v2.js"
+  git -C "$dir" add src/ui/v2.js || { log_fail "TEST-7911: staging failed"; return; }
+  echo "export const other = 1;" > "$dir/src/ui/other.js"
+  printf 'product_docs:\n  user_visible_paths:\n    - src/ui/**\n' > "$dir/docs/ai/project-config.yaml"
+  local out="$TEST_DIR/t7911.out" err="$TEST_DIR/t7911.err" code n
+  # shellcheck disable=SC2086
+  code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+  [[ "$code" == "0" ]] || log_fail "TEST-7911: check expected exit 0, got $code: $(cat "$out") $(cat "$err")"
+  n=$("$PDD_GREP" -c '^FLAG ' "$out")
+  [[ "$n" == "1" ]] || log_fail "TEST-7911: expected one FLAG line, got $n: $(cat "$out")"
+  "$PDD_GREP" -qF 'src/ui/v2.js' "$out" || log_fail "TEST-7911: FLAG does not name src/ui/v2.js: $(cat "$out")"
+  "$PDD_GREP" -qF 'src/ui/other.js' "$out" && log_fail "TEST-7911: FLAG names the unstaged untracked src/ui/other.js"
+  # shellcheck disable=SC2086
+  code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_STAGED)
+  [[ "$code" == "0" ]] || log_fail "TEST-7911: close expected exit 0, got $code: $(cat "$err")"
+  "$PDD_GREP" -qF 'WARNING (product-doc decision) — user-visible path(s) changed' "$err" || log_fail "TEST-7911: close stderr lacks the FLAG: $(cat "$err")"
+  log_pass "The staged uncommitted src/ui/v2.js is FLAGged, the untracked src/ui/other.js is not (TEST-7911)"
+}
+
+pdd_case_7912_stray_product_doc_not_counted() {
+  log_info "Test: a stray docs/product file never counts (TEST-7912)..."
+  local arm dir out err code
+  for arm in untracked staged; do
+    dir=$(pdd_uncommitted_fixture "t7912-$arm" true true undecided) || { log_fail "TEST-7912: fixture setup failed ($arm)"; return; }
+    pdd_write_product_doc "$dir/docs/product/stray.md" stray || { log_fail "TEST-7912: stray doc write failed"; return; }
+    if [[ "$arm" == "staged" ]]; then
+      git -C "$dir" add docs/product/stray.md || { log_fail "TEST-7912: staging the stray doc failed"; return; }
+    fi
+    out="$TEST_DIR/t7912-$arm.out"; err="$TEST_DIR/t7912-$arm.err"
+    # shellcheck disable=SC2086
+    code=$(pdd_run_check "$dir" "$out" "$err" $PDD_CHECK_ARGS_STAGED)
+    [[ "$code" == "3" ]] || log_fail "TEST-7912[$arm]: check expected exit 3, got $code: $(cat "$out") $(cat "$err")"
+    "$PDD_GREP" -qF 'docs/product/stray.md' "$out" && log_fail "TEST-7912[$arm]: the stray doc was named as the product doc: $(cat "$out")"
+    # shellcheck disable=SC2086
+    code=$(pdd_run_close "$dir" "$out" "$err" $PDD_CLOSE_ARGS_STAGED)
+    [[ "$code" == "3" ]] || log_fail "TEST-7912[$arm]: close expected exit 3, got $code: $(cat "$err")"
+  done
+  log_pass "An untracked and a staged stray docs/product file are both refused (TEST-7912)"
 }

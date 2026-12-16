@@ -969,7 +969,7 @@ _None._
 
 _None._
 
-## Broken references (723)
+## Broken references (724)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1050,6 +1050,7 @@ _None._
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reviews/REVIEW-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/specs/SPEC-0367-spec-azure-pr-description-over-limit.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/alpha.md | NOT FOUND |
+| tests/skills/lib/product-doc-decision-cases.sh | docs/product/stray.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/widget-board.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-replay.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-variants/V2-PLANNING.md | NOT FOUND |
