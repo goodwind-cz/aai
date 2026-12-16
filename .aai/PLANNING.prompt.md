@@ -137,6 +137,8 @@ Spec-AC to a Will do item. An intake reading `Confirmed by: pending` is not
 final, and a needed deliverable beyond Will do is never planned:
 return BLOCKED with the question for the user. An intake without the section predates the rule
 (grandfathered): plan from its Scope.
+Record `user_visible` (copied from the intake) in the spec frontmatter and, when true,
+`product_doc: docs/product/<capability>.md` or `product_doc: skip — <reason>`.
 Then, in this order (steps 10 to 12 keep their historical numbers — six suites
 pin these three lines):
 

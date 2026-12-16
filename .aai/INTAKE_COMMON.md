@@ -118,6 +118,14 @@ not final: print no INTAKE COMPLETE, run no submission, dispatch nothing (the
 supported decision flow's `next:planning` included). A saved doc that reads
 `Confirmed by: pending` is confirmed by re-running this block.
 
+## PRODUCT-DOC DECISION (every work-item intake)
+Set `user_visible: true|false` in the intake frontmatter: true when a user of the
+product sees or does something new or different. When true, also set
+`capability: <slug>` (an existing `docs/product/<slug>.md` that covers it wins).
+Show both with the Confirmed Scope lists. Planning copies `user_visible` into the
+spec and records `product_doc`; a user-visible scope cannot close without a
+product doc or `product_doc: skip — <reason>`.
+
 ## METRICS (after saving the document)
 When the user explicitly requests these prompts, ask only for the requested,
 unanswered fields in ONE menu together with the IMPLEMENTATION MODE CHOICE,

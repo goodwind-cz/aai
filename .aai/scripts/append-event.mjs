@@ -136,6 +136,9 @@ function main() {
       if (!args.validation || !args.code_review) fail('work_item_closed requires --validation and --code-review');
       entry.payload = { validation: args.validation, code_review: args.code_review };
       if (args.notes) entry.payload.notes = args.notes;
+      // spec-product-doc-on-every-path D4 — optional product-doc decision record.
+      if (args.product_doc_skip_reason) entry.payload.product_doc_skip_reason = args.product_doc_skip_reason;
+      if (args.product_doc_path) entry.payload.product_doc_path = args.product_doc_path;
       break;
     case 'code_review_completed':
       // SPEC-0011 G2 — code-review completion. --ref <DOC-ID> (required above),

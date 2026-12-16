@@ -5816,3 +5816,5 @@
 {"v":1,"ts":"2026-12-16T08:40:02Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"product-doc-on-every-path","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-16T08:44:15Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"product-doc-id-collision-close","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-16T08:49:01Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"product-doc-translations","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-16T08:58:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-product-doc-on-every-path","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-16T10:31:15Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"product-doc-on-every-path","payload":{"role":"validation","head":"fa3c8b31e1fdf7d52c0f0cfdba5f41dc4765e7da","seen":"run_at:null"}}

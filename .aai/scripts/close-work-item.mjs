@@ -144,7 +144,11 @@
 //      docs/product/<slug>.md is missing/placeholder under a
 //      `product_doc_gate: enforce` dial. Evaluated BEFORE any write (never a
 //      rollback path) — nothing written. --dry-run never returns 3 (the
-//      verdict is reported informationally in its JSON instead).
+//      verdict is reported informationally in its JSON instead). Exit 3's
+//      trigger also covers the product-doc DECISION refusal
+//      (spec-product-doc-on-every-path D4): a user-visible scope with no
+//      docs/product/** change and no recorded skip reason, refused
+//      regardless of the dial, before any write.
 //   4  usage-capture gate REFUSED (spec-telemetry-completeness, Enforcement
 //      design A): the closing ride's STATE agent_runs include a
 //      harness-dispatched-role run (Planning, Implementation, TDD
@@ -201,6 +205,7 @@ import { scanAuditDocs, loadConfig, runAudit, readEvents } from './lib/docs-audi
 import { parseFrontmatter, extractDocIds, DEFAULT_CATEGORY_PREFIXES, slugFamilyForPath, DOMAIN_SLUG_RE } from './lib/docs-model.mjs';
 import { readGuardConfig } from './lib/guard-config.mjs';
 import { REQUIRED_PRODUCT_SECTIONS, missingProductSections } from './lib/product-doc.mjs';
+import { changedFiles, evaluateDecision, userVisiblePathsFromConfig } from './lib/product-doc-decision.mjs';
 import { extractUsageTotal, hasUsageSentinel, isHarnessDispatchedRole } from './lib/usage-note.mjs';
 import { unresolvedCitations, planEvidenceRescue, copyEvidenceRescue } from './lib/evidence-paths.mjs';
 import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-engine.mjs';
@@ -1946,7 +1951,27 @@ function main() {
   // --dry-run reports the verdict informationally in its JSON further below
   // and always writes nothing / exits 0 regardless of the dial, so the
   // refuse/warn branches here are skipped for it.
-  const productDocGate = evaluateProductDocGate(resolved[0]);
+  const decisionVerdict = evaluateDecision({
+    ref: resolved[0].fmId,
+    primaryFm: resolved[0].fm,
+    specFm: args.spec ? resolved[1].fm : null,
+    diff: changedFiles(ROOT, null),
+    userVisiblePaths: userVisiblePathsFromConfig(ROOT).globs,
+    root: ROOT,
+  });
+  if (!args.dryRun && decisionVerdict.verdict === 'refuse') {
+    const refusal = decisionVerdict.findings.find((f) => f.level === 'REFUSE');
+    process.stderr.write(`close-work-item: REFUSED (product-doc decision) — ${refusal.text}\n`);
+    exit(3);
+  }
+  if (!args.dryRun) {
+    for (const f of decisionVerdict.findings) {
+      process.stderr.write(`close-work-item: WARNING (product-doc decision) — ${f.text}\n`);
+    }
+  }
+  const productDocGate = decisionVerdict.skipReason
+    ? { userVisible: false, severity: 'none' }
+    : evaluateProductDocGate(resolved[0]);
   if (!args.dryRun && productDocGate.severity === 'refuse') {
     process.stderr.write(`close-work-item: REFUSED (product-doc gate) — ${productDocGate.reason}\n`);
     exit(3);
@@ -2072,6 +2097,7 @@ function main() {
       {
         anyMutation: anyMutationTotal,
         productDocGate,
+        productDocDecision: decisionVerdict,
         usageCaptureGate: usageGate,
         evidencePathGate: evidenceGate,
         mutationGate,
@@ -2145,7 +2171,12 @@ function main() {
     }
     for (const p of plan) {
       if (p.needsFlip) emitEvent('doc_lifecycle', p.fmId, ['--from', p.status, '--to', 'done']);
-      if (p.needsClosedEvent) emitEvent('work_item_closed', p.fmId, ['--validation', 'pass', '--code-review', args.review]);
+      if (p.needsClosedEvent) {
+        const decisionFlags = p !== plan[0] ? []
+          : decisionVerdict.skipReason ? ['--product-doc-skip-reason', decisionVerdict.skipReason]
+            : decisionVerdict.productDocPath ? ['--product-doc-path', decisionVerdict.productDocPath] : [];
+        emitEvent('work_item_closed', p.fmId, ['--validation', 'pass', '--code-review', args.review, ...decisionFlags]);
+      }
       if (p.needsAcEvidence && args.commit) emitEvent('ac_evidence', p.fmId, ['--commit', args.commit]);
     }
 

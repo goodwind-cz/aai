@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-product-doc-on-every-path | specs | implementing | 7 planned | docs/specs/SPEC-DRAFT-spec-product-doc-on-every-path.md |
 
 ## Canonical layer (0)
 
@@ -968,7 +969,7 @@ _None._
 
 _None._
 
-## Broken references (721)
+## Broken references (723)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1048,6 +1049,8 @@ _None._
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reviews/REVIEW-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/specs/SPEC-0367-spec-azure-pr-description-over-limit.md | NOT FOUND |
+| tests/skills/lib/product-doc-decision-cases.sh | docs/product/alpha.md | NOT FOUND |
+| tests/skills/lib/product-doc-decision-cases.sh | docs/product/widget-board.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-replay.md | NOT FOUND |
 | tests/skills/lib/prompt-diet-ledger.sh | docs/analysis/altitude-variants/V2-PLANNING.md | NOT FOUND |
 | tests/skills/lib/recheck-measure.mjs | docs/ai/reports/VALIDATION-1.md | NOT FOUND |

@@ -76,6 +76,11 @@ DOCS_MODEL_LIB="$PROJECT_ROOT/.aai/scripts/lib/docs-model.mjs"
 
 FAILED=0
 
+# TEST-7900..7908 (spec-product-doc-on-every-path): cases live in a sourced
+# library so this suite stays the one suite that runs them (no new suite weight).
+# shellcheck source=lib/product-doc-decision-cases.sh
+source "$SCRIPT_DIR/lib/product-doc-decision-cases.sh" || { echo "FAIL: cannot source product-doc-decision-cases.sh" >&2; exit 1; }
+
 cleanup() {
   if [[ -n "${KEEP_TEST_DIR:-}" ]]; then
     echo "INFO: keeping fixture at $TEST_DIR"
@@ -627,6 +632,8 @@ test_016_migration_without_git_history() {
   cp "$PROJECT_ROOT"/.aai/scripts/lib/*.mjs "$dir/.aai/scripts/lib/"
   cp "$DOCS_AUDIT" "$GENERATE_INDEX" "$dir/.aai/scripts/"
   cp "$PROJECT_ROOT/tests/skills/test-aai-product-docs.sh" "$dir/tests/skills/"
+  mkdir -p "$dir/tests/skills/lib"
+  cp "$PROJECT_ROOT/tests/skills/lib/product-doc-decision-cases.sh" "$dir/tests/skills/lib/"
   cp "$PROJECT_ROOT/tests/fixtures/product-docs/migration.json" "$dir/tests/fixtures/product-docs/"
   write_product_doc "$dir" "source-capability"
   [[ ! -e "$dir/.git" ]] || { log_fail "t016: source fixture unexpectedly has .git"; return; }
@@ -646,6 +653,18 @@ JS
     || { log_fail "t016: changed migration prose was not detected (exit $code): $(cat "$out")"; return; }
   log_pass "TEST-012 verifies live docs and all 12 original migration pairs without Git history (TEST-016)"
 }
+
+# TEST-7900..7908: thin selectors (mutation-run discovers selectors in this file);
+# the bodies live in lib/product-doc-decision-cases.sh as pdd_case_*.
+test_7900_refuse_without_doc_or_skip() { pdd_case_7900_refuse_without_doc_or_skip; }
+test_7901_skip_passes_and_is_recorded() { pdd_case_7901_skip_passes_and_is_recorded; }
+test_7902_doc_change_passes_and_is_recorded() { pdd_case_7902_doc_change_passes_and_is_recorded; }
+test_7903_same_verdict_check_and_close() { pdd_case_7903_same_verdict_check_and_close; }
+test_7905_undecided_reported_legacy_ungated() { pdd_case_7905_undecided_reported_legacy_ungated; }
+test_7906_user_visible_paths_flag() { pdd_case_7906_user_visible_paths_flag; }
+test_7907_coverage_report_and_overview() { pdd_case_7907_coverage_report_and_overview; }
+test_7904_prompts_share_one_step() { pdd_case_7904_prompts_share_one_step; }
+test_7908_delegated_brief_carries_obligation() { pdd_case_7908_delegated_brief_carries_obligation; }
 
 main() {
   echo "=== $TEST_NAME ==="
@@ -673,6 +692,15 @@ main() {
   test_013_fresh_ride_e2e
   test_014_validation_cost_calibration_product_doc
   test_015_windows_test_wrapper_product_doc
+  test_7900_refuse_without_doc_or_skip
+  test_7901_skip_passes_and_is_recorded
+  test_7902_doc_change_passes_and_is_recorded
+  test_7903_same_verdict_check_and_close
+  test_7904_prompts_share_one_step
+  test_7905_undecided_reported_legacy_ungated
+  test_7906_user_visible_paths_flag
+  test_7907_coverage_report_and_overview
+  test_7908_delegated_brief_carries_obligation
 
   if [[ "$FAILED" == "1" ]]; then
     echo "=== $TEST_NAME: SOME TESTS FAILED ==="

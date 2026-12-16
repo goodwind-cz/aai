@@ -3,6 +3,7 @@ id: CHG-XXXX
 type: change
 number: null
 status: draft
+user_visible: undecided
 links:
   pr: []
   commits: []

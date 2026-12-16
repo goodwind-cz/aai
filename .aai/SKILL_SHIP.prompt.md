@@ -104,15 +104,8 @@ RUN
    `unattended=true` a quality question resolves inside the loop itself
    (SKILL_LOOP stop condition (b)'s unattended branch) — this step only
    fires on a genuine park (scope, cost, irreversibility, guard, or unknown).
-4. PRODUCT DOCS — when the delivered scope is user-visible, resolve the
-   capability (the intake's `capability:` field, falling back to ref_id when
-   absent) and create-else-update .aai/templates/PRODUCT_TEMPLATE.md at
-   docs/product/<capability>.md (create the folder if absent) from the frozen
-   spec + implementation: functional description, data model deltas,
-   interface/contract deltas. A doc already at that path means another work
-   item already delivers this capability — UPDATE its prose in place, never
-   spawn a second file (close-work-item.mjs stamps delivered_by/updated).
-   Skip for ceremony L0 and pure-internal scopes; say which branch you took.
+4. PRODUCT DOCS — SKILL_PR step 3c (the shared step) writes the product doc or
+   records the skip; carry its path or skip reason into step 6.
 5. OPEN THE PULL REQUEST — when validation PASS and the review gate is
    satisfied, follow .aai/SKILL_PR.prompt.md (branch hygiene, scope-only
    staging, close ceremony, push, gh pr create) WITHOUT asking permission to

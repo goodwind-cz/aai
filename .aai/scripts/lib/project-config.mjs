@@ -187,7 +187,22 @@ function parseIntakeValue(key, raw) {
   return { value: n, error: null };
 }
 
-// parseProjectConfig(text) -> { ok, overrides, prices, attribution, projectName, intake, notes, errors }
+// The `product_docs:` section (spec-product-doc-on-every-path D6): one row
+// key, `user_visible_paths`, an inline list (`[a, b]`) or a block list
+// (`    - <glob>` lines). Returned as `productDocs: { userVisiblePaths }`; its
+// errors mark the file malformed like any other section.
+export const PRODUCT_DOCS_HEADER = 'product_docs:';
+const PRODUCT_DOCS_ROW_RE = /^ {2}([A-Za-z_]+):(.*)$/;
+const PRODUCT_DOCS_ITEM_RE = /^ {4}-[ \t]+(.*)$/;
+const absentProductDocs = () => ({ userVisiblePaths: [] });
+
+// parseGlobItem(raw) -> glob string, or null when empty after trimming.
+function parseGlobItem(raw) {
+  const v = unquote(String(raw ?? '').replace(/\s+#.*$/, '').trim());
+  return v === '' ? null : v;
+}
+
+// parseProjectConfig(text) -> { ok, overrides, prices, attribution, projectName, productDocs, intake, notes, errors }
 export function parseProjectConfig(text) {
   const overrides = Object.create(null);
   const prices = Object.create(null);
@@ -206,6 +221,10 @@ export function parseProjectConfig(text) {
   const settings = Object.create(null); // key -> { value, raw } (value null = invalid)
   const intake = { merge: null, merge_wait_minutes: null, errors: [] };
   let intakeSeen = false;
+  const productDocs = absentProductDocs();
+  let productDocsSeen = false;
+  let pdKeySeen = false;
+  let pdBlockOpen = false;
   const intakeError = (text) => { intake.errors.push(text); errors.push(text); };
   const closeEntry = () => {
     if (entry && !entry.dead) {
@@ -283,6 +302,13 @@ export function parseProjectConfig(text) {
         section = { kind: 'unknown', roles: Object.create(null) };
         continue;
       }
+      if (header === PRODUCT_DOCS_HEADER) {
+        if (productDocsSeen) errors.push(`line ${n}: repeated section "${PRODUCT_DOCS_HEADER}"`);
+        productDocsSeen = true;
+        pdBlockOpen = false;
+        section = { kind: 'product_docs', roles: Object.create(null) };
+        continue;
+      }
       if (header === PRICING_HEADER) {
         if (seenHeaders.has(header)) {
           errors.push(`line ${n}: repeated section "${header}"`);
@@ -353,6 +379,31 @@ export function parseProjectConfig(text) {
       errors.push(`line ${n}: row under the scalar key "project_name"`);
       continue;
     }
+    if (section.kind === 'product_docs') {
+      const im = raw.match(PRODUCT_DOCS_ITEM_RE);
+      if (im) {
+        const glob = parseGlobItem(im[1]);
+        if (!pdBlockOpen) errors.push(`line ${n}: list item outside user_visible_paths "${trimmed}"`);
+        else if (glob === null) errors.push(`line ${n}: empty glob in product_docs.user_visible_paths`);
+        else productDocs.userVisiblePaths.push(glob);
+        continue;
+      }
+      pdBlockOpen = false;
+      const pm = raw.match(PRODUCT_DOCS_ROW_RE);
+      if (!pm) { errors.push(`line ${n}: malformed product_docs row "${trimmed}"`); continue; }
+      if (pm[1] !== 'user_visible_paths') { errors.push(`line ${n}: unknown product_docs key "${pm[1]}" (user_visible_paths)`); continue; }
+      if (pdKeySeen) { errors.push(`line ${n}: repeated product_docs key "user_visible_paths"`); continue; }
+      pdKeySeen = true;
+      const rest = pm[2].replace(/\s+#.*$/, '').trim();
+      if (rest === '') { pdBlockOpen = true; continue; }
+      const inline = rest.match(/^\[(.*)\]$/);
+      if (!inline) { errors.push(`line ${n}: product_docs.user_visible_paths must be a list ("[a, b]" or "- <glob>" lines)`); continue; }
+      if (inline[1].trim() === '') continue;
+      const globs = inline[1].split(',').map(parseGlobItem);
+      if (globs.includes(null)) { errors.push(`line ${n}: empty glob in product_docs.user_visible_paths`); continue; }
+      productDocs.userVisiblePaths.push(...globs);
+      continue;
+    }
     if (section.kind === 'pricing') {
       const em = raw.match(PRICE_ENTRY_RE);
       if (em) {
@@ -409,8 +460,8 @@ export function parseProjectConfig(text) {
   closeEntry();
   // `attribution` is returned whether or not the rest of the file parses: an
   // unrelated error never turns a valid `none` back into the default (D2).
-  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, projectName: null, settings, staleWorkItemDays, intake, notes, errors };
-  return { ok: true, overrides, prices, attribution, projectName, settings, staleWorkItemDays, intake, notes, errors };
+  if (errors.length) return { ok: false, overrides: Object.create(null), prices: Object.create(null), attribution, projectName: null, productDocs: absentProductDocs(), settings, staleWorkItemDays, intake, notes, errors };
+  return { ok: true, overrides, prices, attribution, projectName, productDocs, settings, staleWorkItemDays, intake, notes, errors };
 }
 
 // loadProjectConfig(root) -> { status: absent | ok | malformed, file, overrides, prices, attribution, projectName, settings, staleWorkItemDays, notes, errors }
@@ -422,13 +473,13 @@ export function loadProjectConfig(root) {
     // an unreadable file) is a config the consumer meant to have and cannot
     // be read: malformed, so dispatch NOTEs it and CAT-22 WARNs, never silence.
     if (error && error.code === 'ENOENT') {
-      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, projectName: null, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, intake: null, notes: [], errors: [] };
+      return { status: 'absent', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: ABSENT_ATTRIBUTION, projectName: null, productDocs: absentProductDocs(), settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, intake: null, notes: [], errors: [] };
     }
     const unreadable = `unreadable (${(error && error.code) || 'read error'})`;
-    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, projectName: null, settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, intake: { merge: null, merge_wait_minutes: null, errors: [unreadable] }, notes: [], errors: [unreadable] };
+    return { status: 'malformed', file: PROJECT_CONFIG_REL, overrides: Object.create(null), prices: Object.create(null), attribution: { state: 'invalid', template: null, error: unreadable }, projectName: null, productDocs: absentProductDocs(), settings: Object.create(null), staleWorkItemDays: ABSENT_STALE_DAYS, intake: { merge: null, merge_wait_minutes: null, errors: [unreadable] }, notes: [], errors: [unreadable] };
   }
   const r = parseProjectConfig(text);
-  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, projectName: r.projectName, settings: r.settings, staleWorkItemDays: r.staleWorkItemDays, intake: r.intake, notes: r.notes, errors: r.errors };
+  return { status: r.ok ? 'ok' : 'malformed', file: PROJECT_CONFIG_REL, overrides: r.overrides, prices: r.prices, attribution: r.attribution, projectName: r.projectName, productDocs: r.productDocs, settings: r.settings, staleWorkItemDays: r.staleWorkItemDays, intake: r.intake, notes: r.notes, errors: r.errors };
 }
 
 // intakeSettings(cfg) -> { merge, waitMinutes, error } (spec-intake-merge-fallback D3).

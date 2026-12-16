@@ -23,6 +23,7 @@ import { extractUsageTotal } from './lib/usage-note.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { toPosix } from './lib/docs-model.mjs';
 import { resolveProjectIdentity } from './lib/project-identity.mjs';
+import { productCoverage } from './lib/product-doc-decision.mjs';
 import { readDocHistory, docAge, prNumbers } from './lib/doc-age.mjs';
 
 import { checkoutPlacement, eligibleIntake, safeDocumentText, trackedDocumentPaths } from './lib/index-placement.mjs';
@@ -412,6 +413,10 @@ function buildModel() {
   const monthGroups = [...groups.values()].filter(g => g.kind === 'month').sort((a, b) => b.label.localeCompare(a.label));
   const deliveredGroups = [...releaseGroups, ...monthGroups];
 
+  // spec-product-doc-on-every-path D7: one row per delivered user-visible capability.
+  let coverage = [];
+  try { coverage = productCoverage(ROOT); } catch { coverage = []; }
+
   const tokensTotal = delivered.reduce((a, d) => a + (d.token_total ?? 0), 0);
 
   return {
@@ -431,6 +436,7 @@ function buildModel() {
     delivered,
     delivered_groups: deliveredGroups,
     releases,
+    productCoverage: coverage,
   };
 }
 
@@ -511,6 +517,11 @@ function renderHtml(model) {
   const releases = model.releases.length
     ? `<section><h2>Releases</h2><ul>${model.releases.map(itemCard).join('\n')}</ul></section>`
     : '';
+  const cov = model.productCoverage || [];
+  const covCount = (st) => cov.filter(r => r.status === st).length;
+  const coverage = cov.length
+    ? `<section><h2>Product doc coverage (${cov.length} capabilities: ${covCount('documented')} documented, ${covCount('skipped')} skipped, ${covCount('missing')} missing)</h2><table class="ticks"><thead><tr><th>Capability</th><th>Status</th><th>Product doc or reason</th><th>Delivered by</th></tr></thead><tbody>${cov.map(r => `<tr><td>${esc(r.capability)}</td><td>${esc(r.status)}</td><td>${esc(r.path ?? r.reason ?? '')}</td><td>${esc(r.refs.join(', '))}</td></tr>`).join('')}</tbody></table></section>`
+    : '<section><h2>Product doc coverage</h2><p class="meta">No delivered user-visible work items.</p></section>';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -555,6 +566,7 @@ ${drafts}
 ${localDrafts}
 ${inProg}
 ${delivered}
+${coverage}
 ${releases}
 </body>
 </html>

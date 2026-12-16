@@ -3,6 +3,8 @@ id: product-doc-on-every-path
 type: change
 number: 306
 status: draft
+user_visible: true
+capability: product-docs-enforced
 links:
   pr: []
   commits: []
