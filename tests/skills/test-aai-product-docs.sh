@@ -80,6 +80,10 @@ FAILED=0
 # library so this suite stays the one suite that runs them (no new suite weight).
 # shellcheck source=lib/product-doc-decision-cases.sh
 source "$SCRIPT_DIR/lib/product-doc-decision-cases.sh" || { echo "FAIL: cannot source product-doc-decision-cases.sh" >&2; exit 1; }
+# TEST-7920..7929 (spec-product-doc-translations): the same pattern, one more
+# sourced library, still this one suite.
+# shellcheck source=lib/product-doc-translation-cases.sh
+source "$SCRIPT_DIR/lib/product-doc-translation-cases.sh" || { echo "FAIL: cannot source product-doc-translation-cases.sh" >&2; exit 1; }
 
 cleanup() {
   if [[ -n "${KEEP_TEST_DIR:-}" ]]; then
@@ -634,6 +638,7 @@ test_016_migration_without_git_history() {
   cp "$PROJECT_ROOT/tests/skills/test-aai-product-docs.sh" "$dir/tests/skills/"
   mkdir -p "$dir/tests/skills/lib"
   cp "$PROJECT_ROOT/tests/skills/lib/product-doc-decision-cases.sh" "$dir/tests/skills/lib/"
+  cp "$PROJECT_ROOT/tests/skills/lib/product-doc-translation-cases.sh" "$dir/tests/skills/lib/"
   cp "$PROJECT_ROOT/tests/fixtures/product-docs/migration.json" "$dir/tests/fixtures/product-docs/"
   write_product_doc "$dir" "source-capability"
   [[ ! -e "$dir/.git" ]] || { log_fail "t016: source fixture unexpectedly has .git"; return; }
@@ -669,6 +674,16 @@ test_7909_merged_head_ignores_worktree_noise() { pdd_case_7909_merged_head_ignor
 test_7910_uncommitted_existing_doc_not_updated() { pdd_case_7910_uncommitted_existing_doc_not_updated; }
 test_7911_uncommitted_user_visible_path_flagged() { pdd_case_7911_uncommitted_user_visible_path_flagged; }
 test_7912_stray_product_doc_not_counted() { pdd_case_7912_stray_product_doc_not_counted; }
+test_7920_stale_translation_refused() { pdt_case_7920_stale_translation_refused; }
+test_7921_close_after_merge_reads_index() { pdt_case_7921_close_after_merge_reads_index; }
+test_7922_missing_translation_refused() { pdt_case_7922_missing_translation_refused; }
+test_7923_report_only_mode_warns() { pdt_case_7923_report_only_mode_warns; }
+test_7924_current_translation_passes() { pdt_case_7924_current_translation_passes; }
+test_7925_no_config_downstream_unchanged() { pdt_case_7925_no_config_downstream_unchanged; }
+test_7926_siblings_not_capabilities() { pdt_case_7926_siblings_not_capabilities; }
+test_7927_per_language_coverage() { pdt_case_7927_per_language_coverage; }
+test_7928_config_keys_parse() { pdt_case_7928_config_keys_parse; }
+test_7929_product_doc_step_writes_translations() { pdt_case_7929_product_doc_step_writes_translations; }
 
 main() {
   echo "=== $TEST_NAME ==="
@@ -709,6 +724,16 @@ main() {
   test_7910_uncommitted_existing_doc_not_updated
   test_7911_uncommitted_user_visible_path_flagged
   test_7912_stray_product_doc_not_counted
+  test_7920_stale_translation_refused
+  test_7921_close_after_merge_reads_index
+  test_7922_missing_translation_refused
+  test_7923_report_only_mode_warns
+  test_7924_current_translation_passes
+  test_7925_no_config_downstream_unchanged
+  test_7926_siblings_not_capabilities
+  test_7927_per_language_coverage
+  test_7928_config_keys_parse
+  test_7929_product_doc_step_writes_translations
 
   if [[ "$FAILED" == "1" ]]; then
     echo "=== $TEST_NAME: SOME TESTS FAILED ==="

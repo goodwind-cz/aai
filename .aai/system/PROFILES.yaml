@@ -251,6 +251,8 @@ core:
   - .aai/scripts/lib/product-doc.mjs
   # core: close-work-item.mjs and docs-audit.mjs import the decision module.
   - .aai/scripts/lib/product-doc-decision.mjs
+  # core: docs-audit-core.mjs and the decision module import the translation module.
+  - .aai/scripts/lib/product-translations.mjs
   - .aai/scripts/lib/project-config.mjs
   - .aai/scripts/lib/prompt-hash.mjs
   # core: append-event.mjs (core, pr_sweep write side) and lane-gate.mjs

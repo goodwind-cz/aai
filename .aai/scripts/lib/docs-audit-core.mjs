@@ -14,6 +14,7 @@ import {
   detectNearMissAcTable, parseRequirementsSection,
 } from './docs-model.mjs';
 import { guardConfigPresent } from './guard-config.mjs';
+import { siblingTest } from './product-translations.mjs';
 import { isMetricsFlushRecord, isRecoveryRecord, metricsFlushDateToTs } from './metrics-flush-record.mjs';
 
 // CONFIG_PATH stays here (audit-core owns its scan root); the PRESENCE probe
@@ -831,6 +832,10 @@ function reviewClaimBacked(events, id, root) {
 export function scanAuditDocs(root, { scopePath = null, scanExclude = [] } = {}) {
   const found = [];
   const base = path.join(root, SCAN_ROOT);
+  // spec-product-doc-translations D5: a product-doc translation sibling is
+  // not a doc of its own (never audited, indexed or resolved); off unless
+  // product_docs.translations is set.
+  const isSibling = siblingTest(root);
   const visit = (dir, depth) => {
     if (!fs.existsSync(dir)) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -842,6 +847,7 @@ export function scanAuditDocs(root, { scopePath = null, scanExclude = [] } = {})
       const rel = toPosix(path.relative(root, full));
       if (scanExcluded(rel, scanExclude)) continue;
       if (entry.isDirectory()) { visit(full, depth + 1); continue; }
+      if (isSibling(rel)) continue;
       const admitted = admitScanFile(rel, entry.name);
       if (!admitted) continue;
       if (scopePath) {
@@ -2145,8 +2151,10 @@ function readStagedDocSet(root, scanExclude) {
   }
   const deleted = new Set(zList(git(['diff', '--cached', '--relative', '--name-only', '-z', '--no-renames', '--diff-filter=D', '--', SCAN_ROOT])));
   const admitted = [];
+  const isSibling = siblingTest(root);
   for (const rel of new Set([...inIndex, ...inHead])) {
     if (deleted.has(rel)) continue;
+    if (isSibling(rel)) continue;
     const parts = rel.split('/');
     if (parts.length > 2 && EXCLUDE_DIRS.has(parts[1])) continue;
     if (scanExcluded(rel, scanExclude)) continue;

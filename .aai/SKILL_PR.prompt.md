@@ -197,6 +197,12 @@ PROCESS
    expected companion: add it to the in-scope list, stage it
    (`<pin-guard> && git add docs/product/<capability>.md`) and re-run step 3's
    staged-vs-scope audit before the check.
+   With `product_docs.translations` set in docs/ai/project-config.yaml, write
+   every configured translation of that doc in the same change at its
+   `sibling_pattern` path, frontmatter `translation_of: <capability>.md`,
+   `lang: <lang>`, `source_sha256:` from
+   `node .aai/scripts/product-doc-check.mjs --source-hash docs/product/<capability>.md`;
+   re-translate a stale one, never only re-hash it; stage the siblings with the doc.
    Then run `node .aai/scripts/product-doc-check.mjs --ref <slug> [--spec <spec-slug>]`:
    exit 3 STOP and print its REFUSE line; a FLAG line means re-check the
    `user_visible` decision. Step 4c's close reads the same staged scope and repeats the verdict.
