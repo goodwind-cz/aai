@@ -1159,6 +1159,27 @@ test('TEST-8301 PASS a push whose reply was lost but that landed on main counts 
   assert.deepEqual(prCalls(env), [], 'no PR fallback');
   assert.ok(!fs.existsSync(marker(f)));
 });
+// PR #734 review (Codex P2): a caller that lost the result of a landed push can retry or recover.
+test('TEST-8301 PASS a retry or --recover after a landed push reports the intake already on main and pushes nothing', t => {
+  const f = pushFixture(t), env = host(f);
+  const first = send(f, env);
+  assert.equal(first.status, 0, first.stderr + first.stdout);
+  const head = git(f.bare, 'rev-parse', 'refs/heads/main');
+  for (const args of [['--path', draft], ['--recover', '--path', draft]]) {
+    const again = sendCapped(f, env, args);
+    assert.equal(again.status, 0, args.join(' ') + ': ' + again.stderr + again.stdout);
+    assert.match(again.stdout, new RegExp('^INTAKE PUSHED main ' + head + ' ' + intake + '$', 'm'), args.join(' '));
+    assert.equal(git(f.bare, 'rev-parse', 'refs/heads/main'), head, 'main did not move');
+  }
+  assert.equal(pushesToMain(env).length, 1, 'only the first run pushed');
+  assert.deepEqual(prCalls(env), [], 'no PR');
+  assert.ok(!fs.existsSync(marker(f)));
+  // The same id with different content on main is not this intake: never reported as delivered.
+  put(f.repo, draft, content.replace('# ', '# Changed '));
+  const other = sendCapped(f, env);
+  assert.doesNotMatch(other.stdout, /^INTAKE PUSHED main /m, other.stdout);
+  assert.equal(git(f.bare, 'rev-parse', 'refs/heads/main'), head, 'main did not move');
+});
 test('TEST-8302 PASS a commit that lands on main meanwhile is never overwritten and no push forces', t => {
   const f = pushFixture(t), env = concurrent(f, host(f), 'once', 'foreign');
   const r = send(f, env);

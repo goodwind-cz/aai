@@ -32,6 +32,16 @@ function helper(cwd, name, args = []) {
 function normalize(content) {
   return content.replace(/\r\n/g, '\n').replace(/^number:.*$/m, 'number: null');
 }
+// A retry or --recover after a push that landed while its caller lost the result (PR #734 review): the
+// intake already on <base> with this id and the saved draft's content is delivered, never built again.
+function onMain(cwd, base, rel, content, id) {
+  const found = git(cwd, ['ls-tree', '-r', '--name-only', base, '--', 'docs']).split('\n').filter(p => {
+    try { return intakePath(p).id === id; } catch { return false; }
+  });
+  if (found.length !== 1) return null;
+  const expected = content.split(path.basename(rel, '.md')).join(path.basename(found[0], '.md'));
+  return normalize(git(cwd, ['show', `${base}:${found[0]}`])) === normalize(expected) ? found[0] : null;
+}
 function remoteHead(cwd, branch) {
   const lines = git(cwd, ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`]).trim();
   if (!lines)return null;
@@ -409,7 +419,23 @@ function main() {
   if ([fetchUrl, pushUrl].some(url => extractHost(url) !== extractHost(nominalUrl))) throw new Error('effective origin host differs from configured repository');
   if (!nominal || [repo, idOf(fetchUrl), idOf(pushUrl)].some(value => value?.toLowerCase() !== nominal)) throw new Error('host repository and effective origin destinations mismatch');
   const host = extractHost(nominalUrl);
+  const landed = () => {
+    git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+    const main = git(cwd, ['rev-parse', 'refs/remotes/origin/main']).trim();
+    const found = onMain(cwd, main, rel, content, identity.id);
+    if (!found) return false;
+    clearPending(cwd, identity.id);
+    console.log(`INTAKE PUSHED main ${main} ${found}`);
+    return true;
+  };
   if (recover) {
+    // Only a push-path submission (no PR receipt at all) is recovered from main; a PR flow keeps recoverPR.
+    const abs = path.resolve(cwd, rel), prior = receiptFiles(cwd, platform.platform, host, repo, branch);
+    if (!fs.existsSync(prior.attempted) && !fs.existsSync(prior.prepared) && !remoteHead(cwd, branch) &&
+        fs.existsSync(abs) && fs.realpathSync(abs) === abs && fs.statSync(abs).isFile()) {
+      content = fs.readFileSync(abs, 'utf8');
+      if (landed()) return;
+    }
     const pr = recoverPR({ cwd, platform: platform.platform, host, repo, branch, identity, adapter, release });
     console.log(`INTAKE PR ${pr.url}`);
     return;
@@ -474,6 +500,7 @@ function main() {
     const expected = content.split(path.basename(rel, '.md')).join(path.basename(numbered, '.md'));
     if (normalize(git(cwd, ['show', `${head}:${numbered}`])) !== normalize(expected))throw new Error('remote intake content differs from saved draft');
   } else {
+    if (landed()) return;
     ({ head, numbered } = build({ cwd, base, rel, content, identity, attr }));
     // Someone pushed meanwhile: fetch main once more and number the intake again on it.
     const rebuild = () => {
