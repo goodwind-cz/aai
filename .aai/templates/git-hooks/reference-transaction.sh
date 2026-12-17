@@ -16,8 +16,8 @@ while read -r aai_line_old aai_line_new aai_ref; do
   fi
 done
 [ "$aai_guarded" = "0" ] && exit 0; if [ "$AAI_GIT_WRITE" = "1" ]; then exit 0; fi
-# One intake-only fast-forward, judged by intake-doc-guard.mjs only when it is the old commit's checker: .aai/
-# tracked there, unchanged in any letter case by the update or the checkout, no symlink; else refused.
+# intake-doc-guard.mjs judges one intake-only fast-forward if .aai is tracked in old main, no .aai path (any case) changes,
+# the checkout equals old on tracked .aai paths, no symlink below. Guards accidents, not a deliberate local setup.
 aai_top="$(git rev-parse --show-toplevel 2>/dev/null)"; aai_guard="$aai_top/.aai/scripts/intake-doc-guard.mjs"
 if [ "$aai_guarded" = "1" ] && [ -f "$aai_guard" ] && command -v node >/dev/null 2>&1 &&
   [ ! -L "$aai_top/.aai" ] && [ ! -L "$aai_top/.aai/scripts" ] && [ ! -L "$aai_top/.aai/scripts/lib" ] && [ ! -L "$aai_guard" ] &&

@@ -1381,8 +1381,8 @@ test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast
   assert.equal(cli(tbase, second).status, 3);
   assert.equal(cli(ok, second).status, 0, 'a second intake on top of the first is itself one intake-only commit');
 });
-// Code review round 2 (F1-R): the checker node runs is the old commit's, never one the update or the checkout supplies.
-test('TEST-8306 PASS AAI:REF-GUARD never runs a checker the incoming commit, the checkout or a symlink changed', t => {
+// Code review round 2 (F1-R): one arm per repro, each refused by one of the hook's comparisons.
+test('TEST-8306 PASS AAI:REF-GUARD refuses unless .aai is tracked in old main, the commit has no .aai path in any case, the checkout matches the old commit on tracked .aai paths and .aai, .aai/scripts, .aai/scripts/lib and the checker are no symlinks', t => {
   const f = fixture(t);
   const numberedBody = content.replace('number: null', 'number: 1');
   const merge = (dir, sha) => spawnSync('git', ['merge', '--ff-only', '-q', sha], { cwd: dir, encoding: 'utf8', env: noWrite() });

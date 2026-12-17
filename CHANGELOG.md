@@ -40,7 +40,8 @@ permission) it opens the documentation PR as before, and when the host refuses a
 a background process waits for the checks and merges, so the agent no longer waits up to
 `merge_wait_minutes`. It never forces a push and never reads the protection API. The
 AAI:REF-GUARD hook lets a local `main` fast-forward onto one intake-only commit without
-`AAI_GIT_WRITE=1`; every other `main` update is still refused. `intake.merge: auto` keeps
+`AAI_GIT_WRITE=1` where `.aai/` is tracked and unchanged (not where it is gitignored); every
+other `main` update is still refused. `intake.merge: auto` keeps
 the previous PR-first behaviour. In a project with an unprotected `main` the intake reaches
 `main` without CI, so run `docs-audit` and the doc-numbering guards on `main`. See
 `docs/product/intake-documentation-pr.md`.
