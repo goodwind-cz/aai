@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: ee4de3bb4c3043148cae563c70043d594d67ba24c6e73991627798a96cc47a05
+frozen_sha256: abbc449bac04cb604652a43681dcd62a23b509e39afc8dd7d385833650794b3d
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/intake-documentation-pr.md
@@ -113,6 +113,7 @@ Non-goals: downstream CI; repository settings; any GitHub protection API call; a
 - 2026-12-17, Implementation (wording precision, `--signoff none`): Spec-AC-02 and TEST-8302 name pushes to `refs/heads/main`. The allocator's existing create-only reservation push (`--force-with-lease=<ref>:` to `refs/aai/docnums/*`) and the existing create-only branch push of the PR fallback are not pushes to main and are unchanged.
 - 2026-12-17, Implementation (a hazard the feature introduced, additive with disclosure, `--signoff none`): after a second non-fast-forward `main` has moved again, so the PR fallback's existing stale-base check (`currentBase`) would refuse with exit 3. The helper therefore fetches `main` and rebuilds the commit once more for the PR; it does not push to `main` a third time. TEST-8303 arm (b) covers it (two pushes to main, one PR create, exit 0).
 - 2026-12-17, Implementation (a hazard the feature introduced, `--signoff none`): the four hook templates are capped at 330 lines (`tests/skills/test-aai-git-hook-templates.sh` TEST-3444) and the template must hold no early-closing reader pipe (TEST-3437). The D4 hook therefore keeps only the transaction scan and one guard call; the zero-value, parent and allow-list checks live in `refUpdateIntake` (`lib/intake-doc.mjs`), and the guard's own stdout names the intake for the allowed line. The D4 contract line becomes `if aai_ok="$(node "$aai_guard" --ref-update "$aai_old" "$aai_new" 2>/dev/null)"; then` and the TEST-8306 mutation cell follows it. The hook looks for the guard script at the checkout top level, then beside the common git dir.
+- 2026-12-17, Validation round 1 (a hazard the feature introduced, `--signoff none`): `tests/skills/test-aai-state.sh` TEST-6508 (SPEC-0361 Spec-AC-04) checked that the ride diff touches no `protected_paths_l3` file other than the three state engine files, on every branch. Its owner approval names the `decision-menu-options-parser` ride only, so on any later branch it refused every L3 ride, this one included (`.aai/templates/git-hooks/reference-transaction.sh`). The diff arm now runs on a branch whose name holds `decision-menu-options-parser` only; the owner-decision ledger arm is unchanged. On a detached CI checkout the branch reads `HEAD`, so the diff arm no longer runs anywhere after that ride; the ledger arm stays the whole test there. TEST-8306 also gained two refused hook edges: two `refs/heads/main` lines in one transaction, and a shell with no node on PATH.
 
 ## Acceptance Criteria Mapping
 

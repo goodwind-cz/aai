@@ -1290,6 +1290,19 @@ test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast
   const create = spawnSync('git', ['update-ref', 'refs/heads/main', ok], { cwd: fresh, encoding: 'utf8', env: noWrite() });
   assert.notEqual(create.status, 0, 'creation allowed');
   assert.match(create.stderr, /AAI:REF-GUARD refused/);
+  // Two refs/heads/main lines in one transaction, and a shell without node: both refused.
+  const hook = path.join(g, '.git/hooks/reference-transaction');
+  const feed = (input, env) => spawnSync('/bin/sh', [hook, 'prepared'], { cwd: g, encoding: 'utf8', input, env });
+  const twice = feed(`${f.base} ${ok} refs/heads/main\n${f.base} ${ok} refs/heads/main\n`, noWrite());
+  assert.equal(twice.status, 1, 'two main lines were allowed');
+  assert.match(twice.stderr, /AAI:REF-GUARD refused/);
+  const bin = path.join(f.root, 'no-node-bin');
+  fs.mkdirSync(bin);
+  for (const tool of ['git', 'cat']) fs.symlinkSync(spawnSync('/bin/sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim(), path.join(bin, tool));
+  const noNode = feed(`${f.base} ${ok} refs/heads/main\n`, { ...noWrite(), PATH: bin });
+  assert.equal(noNode.status, 1, 'allowed without node');
+  assert.match(noNode.stderr, /AAI:REF-GUARD refused/);
+  assert.equal(feed(`${f.base} ${ok} refs/heads/main\n`, noWrite()).status, 0, 'the same line with node is allowed');
   // The guard CLI agrees with the hook.
   const cli = (a, b) => run(f.repo, process.execPath, [guard, '--ref-update', a, b]);
   assert.equal(cli(f.base, ok).status, 0, cli(f.base, ok).stderr);
