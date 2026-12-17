@@ -1,8 +1,8 @@
 ---
 id: spec-intake-push-to-main
 type: spec
-number: null
-status: implementing
+number: 386
+status: done
 mutation_gate: v1
 frozen_sha256: 1e7cc830b2f5e651c61d71e9cb6c3fef976a992cc48e793a86bac32321fe65f8
 ceremony_level: 3

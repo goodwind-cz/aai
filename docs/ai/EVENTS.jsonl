@@ -5944,3 +5944,7 @@
 {"v":1,"ts":"2026-12-17T13:08:55Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"intake-push-to-main","payload":{"head":"63787bab75c31c2277b0f1da4db7a78a6aad0c90","clean":false,"flags":1}}
 {"v":1,"ts":"2026-12-17T13:10:30Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"intake-push-to-main","payload":{"status":"pass","hash":"f0ec9a550b6ac064a06e1d3d083f007a6b72a5a347300aed95ef802f01b799bd"}}
 {"v":1,"ts":"2026-12-17T13:17:00Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":958,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-17T13:30:45Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"intake-push-to-main","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-17T13:30:45Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"intake-push-to-main","payload":{"validation":"pass","code_review":"waived","product_doc_path":"docs/product/intake-documentation-pr.md"}}
+{"v":1,"ts":"2026-12-17T13:30:45Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-intake-push-to-main","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-17T13:30:45Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-intake-push-to-main","payload":{"validation":"pass","code_review":"waived"}}

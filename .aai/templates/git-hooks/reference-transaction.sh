@@ -1,6 +1,6 @@
 #!/bin/sh
 # AAI:REF-GUARD -- refuses a refs/heads/main ref update unless AAI_GIT_WRITE=1, except
-# one intake-only commit (docs/specs/SPEC-DRAFT-spec-intake-push-to-main.md D4).
+# one intake-only commit (docs/specs/SPEC-0386-spec-intake-push-to-main.md D4).
 # Installed by .aai/scripts/install-pre-commit-hook.sh or .ps1 from .aai/templates/git-hooks/.
 # A git reference-transaction hook: it fires for EVERY ref update in this repository, from
 # any process. See docs/specs/SPEC-0156-spec-agent-shell-can-write-the-shipping-repo.md.

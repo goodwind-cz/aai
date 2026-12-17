@@ -2,7 +2,7 @@
 id: intake-push-to-main
 type: change
 number: 308
-status: draft
+status: done
 user_visible: true
 capability: intake-documentation-pr
 links:
