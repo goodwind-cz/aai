@@ -788,6 +788,67 @@ test_4135_changelog_and_amendment() {
   log_pass "TEST-4135: the CHANGELOG heading holds in unreleased or rolled form, SPEC-0306 holds the amendment heading and the DR-12 row, and spec-amend list --strict exits 0"
 }
 
+# --- bootstrap-partial-and-tech (docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md) ---
+
+test_9310_partial_write() {
+  run_node_tests TEST-9310
+  log_pass "TEST-9310: a conflict skips only the conflicting file: the other planned files are written, the unmarked one is byte-identical and listed with both choices, exit 1; the dry run reports the same split and writes nothing"
+}
+
+test_9311_force_narrow() {
+  run_node_tests TEST-9311
+  log_pass "TEST-9311: without --force no unmarked file changes; --force replaces the listed paths and never an unplanned hand-written skill"
+}
+
+test_9312_index_regeneration() {
+  run_node_tests TEST-9312
+  log_pass "TEST-9312: legacy and unmarked current-layout indexes are regenerated without --force; a manual addition or the other agent stays untouched and is listed"
+}
+
+test_9313_aai_tech_wrapper() {
+  local t f bad="" rc=0 out
+  for t in .claude .agents .codex .gemini; do
+    f="$PROJECT_ROOT/$t/skills/aai-tech/SKILL.md"
+    [[ -f "$f" ]] || { bad="$bad; $t/skills/aai-tech/SKILL.md is missing"; continue; }
+    qgrep -q '^description: .* Run by reading \.aai/TECH_EXTRACT\.prompt\.md first\.$' < "$f" || bad="$bad; $t description lacks the TECH_EXTRACT pointer"
+    qgrep -qF 'Read the file `.aai/TECH_EXTRACT.prompt.md`' < "$f" || bad="$bad; $t body does not run TECH_EXTRACT"
+  done
+  for f in .codex/skills/README.md .gemini/skills/README.md SKILLS.md docs/skill-catalog-data.json; do
+    qgrep -qF 'aai-tech' < "$PROJECT_ROOT/$f" || bad="$bad; $f does not list aai-tech"
+  done
+  [[ -z "$bad" ]] || log_fail "TEST-9313:$bad"
+  out="$(env -u AAI_ROLE node "$PROJECT_ROOT/.aai/scripts/sync-harness-skills.mjs" --check 2>&1)" || rc=$?
+  [[ "$rc" == 0 ]] || { printf '%s\n' "$out" >&2; log_fail "TEST-9313: sync-harness-skills.mjs --check exited $rc"; }
+  rc=0
+  env -u AAI_ROLE bash "$SCRIPT_DIR/test-aai-prompt-diet.sh" test_012_growth_sum_matches_ledger > /dev/null 2>&1 || rc=$?
+  [[ "$rc" == 0 ]] || log_fail "TEST-9313: test-aai-prompt-diet.sh test_012_growth_sum_matches_ledger exited $rc"
+  log_pass "TEST-9313: aai-tech exists in four skill trees and runs TECH_EXTRACT; the indexes, SKILLS.md and the catalog list it; the harness check and the prompt-diet ledger pass"
+}
+
+test_9314_tech_recommendation() {
+  run_node_tests TEST-9314
+  log_pass "TEST-9314: the template seed summary names /aai-tech, a generated contract prints nothing, SKILL_BOOTSTRAP ends with the now or later menu"
+}
+
+test_9315_docs() {
+  local out
+  out="$(node -e '
+    const fs = require("fs");
+    const root = process.argv[1];
+    const read = (p) => { try { return fs.readFileSync(root + "/" + p, "utf8"); } catch { return ""; } };
+    const bad = [];
+    const head = /^## \[(unreleased|v[0-9]{4}\.[0-9]{2}\.[0-9]{2})\] — feat: bootstrap writes what it can and recommends \/aai-tech$/;
+    const n = read("CHANGELOG.md").split("\n").filter((l) => head.test(l)).length;
+    if (n !== 1) bad.push("the CHANGELOG heading appears " + n + " times");
+    const doc = read("docs/product/bootstrap.md");
+    if (!doc) bad.push("docs/product/bootstrap.md is missing");
+    for (const w of ["Not written", "skills.local/README.md", "/aai-tech"]) if (doc && !doc.includes(w)) bad.push("the product doc lacks " + w);
+    process.stdout.write(bad.join("; "));
+  ' "$PROJECT_ROOT")"
+  [[ -z "$out" ]] || log_fail "TEST-9315: $out"
+  log_pass "TEST-9315: the CHANGELOG heading holds once and the product doc names the partial write, the index regeneration and /aai-tech"
+}
+
 main() {
   echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3940..3959, onboarding TEST-4125..4135)"
   check_deps
@@ -819,6 +880,12 @@ main() {
   test_4129_lint_skill_runs_as_written
   test_4133_launchers_thin_and_docs
   test_4135_changelog_and_amendment
+  test_9310_partial_write
+  test_9311_force_narrow
+  test_9312_index_regeneration
+  test_9313_aai_tech_wrapper
+  test_9314_tech_recommendation
+  test_9315_docs
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

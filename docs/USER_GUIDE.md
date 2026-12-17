@@ -268,6 +268,7 @@ AAI uses two different classes of documentation:
 | `/aai-roadmap` | Order what is built next | Shows and changes the roadmap through a menu; `/aai-ship` with no argument then takes the next item |
 | `/aai-hitl` | Loop asked for you | Surfaces the blocked question and unblocks the loop |
 | `/aai-update` | Refresh AAI | Re-sync vendored AAI layer from canonical git `main` |
+| `/aai-tech` | After bootstrap | Fill the technology contract `docs/TECHNOLOGY.md` (runs `.aai/TECH_EXTRACT.prompt.md`) |
 
 ### Session Management
 
@@ -353,6 +354,21 @@ Two gates apply a discipline before you claim something; three advisories score,
 - 90% token reduction for testing/building
 - MCP server integration
 - Project-specific shortcuts
+
+**Conflicts:** a planned file without the AAI marker (for example a hand-written
+skill) is kept as it is and listed under `Not written (unmarked files kept)`; every
+other file is still generated and the run exits 1. Keep the file, or rerun with
+`--force` to replace exactly the listed files. The Codex and Gemini indexes
+(`skills.local/README.md`) are regenerated without `--force` unless you edited them.
+
+#### `/aai-tech`
+**What:** Fills the technology contract `docs/TECHNOLOGY.md` by following
+`.aai/TECH_EXTRACT.prompt.md` (stack, commands, constraints from repository evidence).
+
+**When to use:**
+- Bootstrap or `/aai-doctor` reports that `docs/TECHNOLOGY.md` is still the template seed
+  (`/aai-bootstrap` then offers: run `/aai-tech` now, recommended, or later)
+- After a stack change, to regenerate the contract
 
 #### `/aai-update`
 **What:** Re-syncs the current project's vendored AAI layer from the `main` branch of its canonical git repository, including private repositories with authenticated access.

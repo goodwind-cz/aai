@@ -1166,15 +1166,14 @@ describe('TEST-3947 writes and conflicts', () => {
     assert.deepEqual(m.preflight(dirRoot, (await ctxFor(dirRoot)).ctx.plan, false), []);
   });
 
-  test('TEST-3947 run refuses unmarked files with the three stderr lines and exit 1 before any write', async () => {
+  test('TEST-3947 run keeps unmarked files with the stderr lines and exit 1, and writes the other files', async () => {
     const { run } = await modP();
     const root = fx({ ...K01_PLAN_FILES, [SKILL]: 'mine\n' });
-    const before = listTree(root);
     const c = cap();
     assert.equal(run([], { ...c.io, env: { PWD: root }, cwd: root, now: () => new Date('2026-01-02T03:04:05Z') }), 1);
-    assert.equal(c.out, '');
-    assert.equal(c.err, `ERROR: bootstrap would overwrite unmarked files.\n- ${SKILL} exists and is not marked as AAI-generated; rerun with --force to replace it\nRerun with --force only if replacing these files is intentional.\n`);
-    assert.deepEqual(listTree(root), before);
+    assert.ok(c.out.includes(`\nNot written (unmarked files kept):\n- ${SKILL}\n`), c.out);
+    assert.equal(c.err, `ERROR: bootstrap left unmarked files untouched; the other files were generated.\n- ${SKILL} exists and is not marked as AAI-generated; rerun with --force to replace it\nKeep these files, or rerun with --force only if replacing exactly these files is intentional.\n`);
+    assert.ok(existsSync(path.join(root, '.claude/skills/aai-lint/SKILL.md')), 'the other skill is written');
     assert.equal(readFileSync(path.join(root, SKILL), 'utf8'), 'mine\n');
     // with --force the file is replaced and the run ends 0
     const f = cap();
@@ -1480,7 +1479,12 @@ function runCorpus(cases, { masked, drift = driftPairs } = {}) {
       const want = k.knownDivergence;
       if (a.code !== want.sh.code || a.stdout !== want.sh.stdout || a.stderr !== want.sh.stderr) problems.push(`${k.id}: the reference no longer ends as recorded (exit ${a.code}, stdout ${JSON.stringify(a.stdout)})`);
       if (b.code !== want.node.code) problems.push(`${k.id}: the module ends with exit ${b.code}, recorded ${want.node.code}`);
-      if (sides.sh.snap.has('.claude')) problems.push(`${k.id}: the reference wrote output after all`);
+      if (sides.sh.snap.has('.claude/skills/AAI_DYNAMIC_SKILLS.md')) problems.push(`${k.id}: the reference wrote output after all`);
+      for (const rel of want.node.writes ?? []) if (!sides.node.snap.has(rel)) problems.push(`${k.id}: the module did not write ${rel}`);
+      for (const [rel, text] of Object.entries(want.node.keeps ?? {})) {
+        const e = sides.node.snap.get(rel);
+        if (!e || e.data.toString('utf8') !== text) problems.push(`${k.id}: the module changed the kept file ${rel}`);
+      }
       assert.deepEqual(readdirSync(caseDir).sort(), two);
       continue;
     }
@@ -1804,7 +1808,7 @@ describe('TEST-3956 parity harness bootstrap pieces', () => {
 const TECH_TEMPLATE_PATH = path.join(ROOT, '.aai', 'templates', 'TECHNOLOGY_TEMPLATE.md');
 const TECH_TEMPLATE = readFileSync(TECH_TEMPLATE_PATH, 'utf8');
 const TECH_HINT = 'docs/TECHNOLOGY.md is still the template seed (Status: template-seed); run TECH_EXTRACT (.aai/TECH_EXTRACT.prompt.md) to fill the technology contract';
-const TECH_BLOCK = `\nTechnology contract:\n- ${TECH_HINT}\n`;
+const TECH_BLOCK = `\nTechnology contract:\n- ${TECH_HINT}\n- Recommended: run /aai-tech to fill it now (it runs .aai/TECH_EXTRACT.prompt.md).\n`;
 const TECH_REL = 'docs/TECHNOLOGY.md';
 
 // --- TEST-4125 ---------------------------------------------------------------------------------
@@ -1980,5 +1984,190 @@ describe('TEST-4130 K05 reviewed drift DR-12', { skip: CORPUS_SKIP }, () => {
     const { problems } = runCorpus(k05, { masked: false, drift: (k) => [...driftPairs(k), stale] });
     assert.equal(problems.length, 1, problems.join('\n'));
     assert.match(problems[0], /matches nothing on the reference side/);
+  });
+});
+
+// --- bootstrap-partial-and-tech (docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md) ------
+
+const BUILD_SKILL = '.claude/skills/aai-build/SKILL.md';
+const LINT_SKILL = '.claude/skills/aai-lint/SKILL.md';
+const MARKER_REL = '.claude/skills/AAI_DYNAMIC_SKILLS.md';
+const CODEX_INDEX = '.codex/skills.local/README.md';
+const GEMINI_INDEX = '.gemini/skills.local/README.md';
+const conflictLine = (p) => `- ${p} exists and is not marked as AAI-generated; rerun with --force to replace it\n`;
+const notWritten = (paths) => `\nNot written (unmarked files kept):\n${paths.map((p) => `- ${p}\n`).join('')}Choices: keep these files as they are, or rerun with --force to replace exactly these files.\n`;
+const conflictErr = (paths, dryRun) => `${dryRun
+  ? 'ERROR: bootstrap would leave unmarked files untouched; the other files would be generated.\n'
+  : 'ERROR: bootstrap left unmarked files untouched; the other files were generated.\n'}${paths.map(conflictLine).join('')}Keep these files, or rerun with --force only if replacing exactly these files is intentional.\n`;
+const readRel = (root, rel) => readFileSync(path.join(root, rel), 'utf8');
+const runIn = async (root, argv) => {
+  const { run } = await modP();
+  const { c, io } = hooksIo(root);
+  const code = run(argv, io);
+  return { code, out: c.out, err: c.err };
+};
+
+// legacyIndex(agent, names, stamp): the index layout an agent-run /aai-bootstrap wrote before the generator existed.
+const legacyIndex = (agent, names, stamp = '2026-04-27T11:28:14Z') => [
+  `# ${agent} local skills index`, '',
+  `This folder is the discovery anchor for ${agent}. Project-owned dynamic skills`,
+  'themselves live under `.claude/skills/<skill-name>/SKILL.md` (single source of',
+  `truth) and are listed here so ${agent} can find them.`, '',
+  `Generated by \`/aai-bootstrap\` on ${stamp}.`, '',
+  '## Dynamic skills', '',
+  '| Skill | Definition |', '| --- | --- |',
+  ...names.map((n) => `| \`${n}\` | \`.claude/skills/${n}/SKILL.md\` |`), '',
+  'See `.claude/skills/AAI_DYNAMIC_SKILLS.md` for the generation manifest.', '',
+].join('\n');
+const LEGACY_NAMES = ['aai-test-unit', 'aai-build', 'aai-lint'];
+
+// --- TEST-9310 -----------------------------------------------------------------------------------
+
+describe('TEST-9310 a conflict skips only the conflicting file', () => {
+  test('TEST-9310 a real run writes every other planned file, keeps the unmarked one and exits 1', async () => {
+    const root = fx({ ...K01_PLAN_FILES, [BUILD_SKILL]: 'my own build skill\n' });
+    const r = await runIn(root, []);
+    assert.equal(r.code, 1, r.err);
+    assert.equal(readRel(root, BUILD_SKILL), 'my own build skill\n', 'the unmarked file is byte-identical');
+    assert.ok(readRel(root, LINT_SKILL).includes('AAI-DYNAMIC-SKILL:START'), 'the other skill is written');
+    for (const rel of [MARKER_REL, CODEX_INDEX, GEMINI_INDEX]) assert.ok(readRel(root, rel).includes('AAI-DYNAMIC-FILE:START'), rel);
+    assert.ok(existsSync(path.join(root, '.gitignore')), 'the gitignore entries are written');
+    assert.ok(r.out.includes(notWritten([BUILD_SKILL])), r.out);
+    assert.ok(!r.out.split('Generated/updated files:')[1].split('\n\n')[0].includes(BUILD_SKILL), 'the kept file is not listed as written');
+    assert.equal(r.err, conflictErr([BUILD_SKILL], false));
+  });
+
+  test('TEST-9310 the dry run reports the same split, exits 1 and writes nothing', async () => {
+    const root = fx({ ...K01_PLAN_FILES, [BUILD_SKILL]: 'my own build skill\n' });
+    const before = listTree(root);
+    const r = await runIn(root, ['--dry-run']);
+    assert.equal(r.code, 1, r.err);
+    assert.deepEqual(listTree(root), before);
+    assert.equal(readRel(root, BUILD_SKILL), 'my own build skill\n');
+    assert.ok(r.out.includes(`- [dry-run] ${LINT_SKILL}\n`), r.out);
+    assert.ok(!r.out.includes(`- [dry-run] ${BUILD_SKILL}\n`), r.out);
+    assert.ok(r.out.includes(notWritten([BUILD_SKILL])), r.out);
+    assert.equal(r.err, conflictErr([BUILD_SKILL], true));
+  });
+});
+
+// --- TEST-9311 -----------------------------------------------------------------------------------
+
+describe('TEST-9311 force stays narrow', () => {
+  const CUSTOM = '.claude/skills/aai-custom/SKILL.md';
+  const files = () => ({
+    ...K01_PLAN_FILES, [BUILD_SKILL]: 'my own build skill\n', [MARKER_REL]: 'my own marker\n', [CUSTOM]: 'hand-written skill\n',
+    [CODEX_INDEX]: `${legacyIndex('Codex', LEGACY_NAMES)}My own note\n`,
+  });
+
+  test('TEST-9311 without --force no unmarked file changes and the rest is written', async () => {
+    const root = fx(files());
+    const want = files();
+    const r = await runIn(root, []);
+    assert.equal(r.code, 1, r.err);
+    for (const rel of [BUILD_SKILL, MARKER_REL, CUSTOM, CODEX_INDEX]) assert.equal(readRel(root, rel), want[rel], rel);
+    assert.ok(readRel(root, LINT_SKILL).includes('AAI-DYNAMIC-SKILL:START'));
+    assert.ok(readRel(root, GEMINI_INDEX).includes('AAI-DYNAMIC-FILE:START'));
+    assert.ok(r.out.includes(notWritten([BUILD_SKILL, MARKER_REL, CODEX_INDEX])), r.out);
+  });
+
+  test('TEST-9311 --force replaces the listed paths only and never an unplanned hand-written skill', async () => {
+    const root = fx(files());
+    const r = await runIn(root, ['--force']);
+    assert.equal(r.code, 0, r.err);
+    assert.ok(readRel(root, BUILD_SKILL).includes('AAI-DYNAMIC-SKILL:START'));
+    assert.ok(readRel(root, MARKER_REL).includes('AAI-DYNAMIC-FILE:START'));
+    assert.ok(readRel(root, CODEX_INDEX).includes('AAI-DYNAMIC-FILE:START'));
+    assert.equal(readRel(root, CUSTOM), 'hand-written skill\n');
+    assert.ok(!r.out.includes('Not written'));
+  });
+});
+
+// --- TEST-9312 -----------------------------------------------------------------------------------
+
+describe('TEST-9312 the skill indexes are regenerated when bootstrap wrote them', () => {
+  const regenerated = async (codex, gemini) => {
+    const root = fx({ ...K01_PLAN_FILES, [CODEX_INDEX]: codex, [GEMINI_INDEX]: gemini });
+    const r = await runIn(root, []);
+    return { root, ...r };
+  };
+
+  test('TEST-9312 the legacy layout (LF, CRLF, zero rows) is regenerated without --force', async () => {
+    const crlf = (t) => t.replace(/\n/g, '\r\n');
+    for (const [label, codex, gemini] of [
+      ['lf', legacyIndex('Codex', LEGACY_NAMES), legacyIndex('Gemini', LEGACY_NAMES)],
+      ['crlf', crlf(legacyIndex('Codex', LEGACY_NAMES)), crlf(legacyIndex('Gemini', LEGACY_NAMES))],
+      ['zero rows', legacyIndex('Codex', []), legacyIndex('Gemini', [], '2025-12-31T23:59:59Z')],
+    ]) {
+      const r = await regenerated(codex, gemini);
+      assert.equal(r.code, 0, `${label}: ${r.err}`);
+      for (const rel of [CODEX_INDEX, GEMINI_INDEX]) assert.ok(readRel(r.root, rel).includes('AAI-DYNAMIC-FILE:START'), `${label} ${rel}`);
+    }
+  });
+
+  test('TEST-9312 the current layout without its marker line is a rendering', async () => {
+    const m = await modP();
+    const plan = m.planSkills(fx(K01_PLAN_FILES));
+    for (const agent of ['Codex', 'Gemini']) {
+      const full = m.renderIndex(agent, plan, '2025-06-01T10:00:00Z');
+      const unmarked = full.split('\n').filter((l) => !l.includes('AAI-DYNAMIC-FILE:START')).join('\n').replace('\n\n\n', '\n\n');
+      assert.ok(!unmarked.includes('AAI-DYNAMIC-FILE:START'));
+      assert.equal(m.isGeneratedIndex(agent, `${unmarked}\n`), true, agent);
+      assert.equal(m.isGeneratedIndex(agent, full), true, `${agent} with marker`);
+      assert.equal(m.isGeneratedIndex(agent, `${unmarked}\nextra\n`), false, `${agent} with an added line`);
+    }
+    assert.equal(m.isGeneratedIndex('Codex', legacyIndex('Codex', LEGACY_NAMES)), true);
+    assert.equal(m.isGeneratedIndex('Codex', legacyIndex('Gemini', LEGACY_NAMES)), false, 'the other agent');
+    assert.equal(m.isGeneratedIndex('Codex', legacyIndex('Codex', LEGACY_NAMES).replace('can find them.', 'can see them.')), false, 'an edited line');
+    assert.equal(m.isGeneratedIndex('Codex', legacyIndex('Codex', LEGACY_NAMES).replace('2026-04-27T11:28:14Z', 'yesterday')), false, 'a timestamp that is not one');
+    assert.equal(m.isGeneratedIndex('Codex', ''), false, 'an empty file');
+  });
+
+  test('TEST-9312 a manual addition and the other agent stay untouched and are listed as conflicts', async () => {
+    const edited = `${legacyIndex('Codex', LEGACY_NAMES)}My own note\n`;
+    const a = await regenerated(edited, legacyIndex('Gemini', LEGACY_NAMES));
+    assert.equal(a.code, 1, a.err);
+    assert.equal(readRel(a.root, CODEX_INDEX), edited);
+    assert.ok(readRel(a.root, GEMINI_INDEX).includes('AAI-DYNAMIC-FILE:START'), 'the clean index next to it is regenerated');
+    assert.ok(a.out.includes(notWritten([CODEX_INDEX])), a.out);
+    const swapped = legacyIndex('Gemini', LEGACY_NAMES);
+    const b = await regenerated(swapped, legacyIndex('Gemini', LEGACY_NAMES));
+    assert.equal(b.code, 1, b.err);
+    assert.equal(readRel(b.root, CODEX_INDEX), swapped);
+    assert.ok(b.out.includes(notWritten([CODEX_INDEX])), b.out);
+  });
+});
+
+// --- TEST-9314 -----------------------------------------------------------------------------------
+
+const TECH_TECH_LINE = '- Recommended: run /aai-tech to fill it now (it runs .aai/TECH_EXTRACT.prompt.md).\n';
+
+describe('TEST-9314 the summary recommends /aai-tech for the template seed', () => {
+  test('TEST-9314 the template seed ends the summary with the hint and the /aai-tech line in normal and dry-run mode', async () => {
+    for (const argv of [[], ['--dry-run']]) {
+      const root = fx({ ...K01_PLAN_FILES, [TECH_REL]: TECH_TEMPLATE });
+      const r = await runIn(root, argv);
+      assert.equal(r.code, 0, r.err);
+      assert.ok(r.out.endsWith(`\nTechnology contract:\n- ${TECH_HINT}\n${TECH_TECH_LINE}`), `${argv.join(' ')}: ${r.out.slice(-400)}`);
+    }
+  });
+
+  test('TEST-9314 a generated contract prints no recommendation', async () => {
+    const root = fx({ ...K01_PLAN_FILES, [TECH_REL]: TECH_TEMPLATE.replace('Status: template-seed', 'Status: generated') });
+    const r = await runIn(root, ['--dry-run']);
+    assert.equal(r.code, 0, r.err);
+    assert.ok(!r.out.includes('aai-tech'), r.out);
+    assert.ok(!r.out.includes('Technology contract:'), r.out);
+  });
+
+  test('TEST-9314 SKILL_BOOTSTRAP ends with the now or later menu, now recommended', () => {
+    const text = readFileSync(path.join(ROOT, '.aai', 'SKILL_BOOTSTRAP.prompt.md'), 'utf8');
+    const parts = text.split('\n## Technology contract\n');
+    assert.equal(parts.length, 2, 'one Technology contract section');
+    const section = parts[1];
+    assert.ok(!section.includes('\n## '), 'the section is the last one');
+    assert.ok(section.includes('Run /aai-tech now (Recommended)'), section);
+    assert.ok(section.includes('Later'), section);
+    assert.ok(section.includes('.aai/TECH_EXTRACT.prompt.md'), section);
   });
 });

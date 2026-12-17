@@ -5927,3 +5927,10 @@
 {"v":1,"ts":"2026-12-16T19:59:40Z","actor":"ales_holubec.net","event":"lane_decision","ref":"product-doc-check-scope-edges","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-17T10:04:02Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"intake-push-to-main","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-17T12:48:23Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"bootstrap-partial-and-tech","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-17T12:57:42Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-bootstrap-partial-and-tech","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-01","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-02","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-03","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-04","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-05","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-06","payload":{"from":"planned","to":"done"}}

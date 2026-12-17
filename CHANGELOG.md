@@ -30,6 +30,20 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: bootstrap writes what it can and recommends /aai-tech
+
+A conflict no longer stops the whole bootstrap. When a planned file exists without the AAI marker
+(for example a hand-written `aai-test-unit` skill), bootstrap writes every other file, leaves that
+one untouched and lists it under `Not written (unmarked files kept)` with the two choices: keep it,
+or rerun with `--force` to replace exactly those files. The run still exits 1 so an agent notices,
+and `--dry-run` reports the same split. The Codex and Gemini skill indexes
+(`.codex/skills.local/README.md`, `.gemini/skills.local/README.md`) are regenerated without `--force`
+when their content is a layout bootstrap itself wrote, including the older agent-written
+`<Agent> local skills index` layout; an index with a manual edit stays a conflict. A new `/aai-tech`
+skill (Claude, Codex, Gemini and `.agents`) runs `.aai/TECH_EXTRACT.prompt.md`; when
+`docs/TECHNOLOGY.md` is still the template seed the bootstrap summary recommends it, and
+`/aai-bootstrap` ends with a menu: run `/aai-tech` now (recommended) or later.
+
 ## [v2026.12.16] — fix: the product-doc check ignores a deleted doc and finds a doc committed earlier on the branch
 
 The product-doc decision shared by `product-doc-check.mjs` and `close-work-item.mjs` no longer

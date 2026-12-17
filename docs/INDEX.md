@@ -6,18 +6,19 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-bootstrap-partial-and-tech | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (67)
+## Product (68)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -32,6 +33,7 @@ _None._
 | autonomy-setting | autonomy-setting | 1 | docs/product/autonomy-setting.md |
 | azure-rejects-doc-number-reservation-push | azure-rejects-doc-number-reservation-push | 1 | docs/product/azure-rejects-doc-number-reservation-push.md |
 | bootstrap-on-node | bootstrap-on-node | 1 | docs/product/bootstrap-on-node.md |
+| bootstrap | bootstrap | 1 | docs/product/bootstrap.md |
 | ci-test-impact-selection | ci-test-impact-selection | 4 | docs/product/ci-test-impact-selection.md |
 | codex-ship-operator-experience | codex-ship-operator-experience | 1 | docs/product/codex-ship-operator-experience.md |
 | configurable-merge-policy-lanes | configurable-merge-policy-lanes | 2 | docs/product/configurable-merge-policy-lanes.md |
