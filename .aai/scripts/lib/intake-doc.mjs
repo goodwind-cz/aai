@@ -136,3 +136,29 @@ export function intakeMergePreflight(cwd, pr, expected) {
     cwd, base, head, expectHead:expected, intake:candidates[0]
   });
 }
+// spec-intake-push-to-main D2: classify a `git push --porcelain` result from git's own output. Only the two
+// [rejected] forms git prints for a non-fast-forward are retryable; every other rejection (a [remote rejected]
+// protection or ruleset refusal, HTTP 403, permission, unknown text) is `refused` and takes the PR fallback.
+export function classifyPush({ status, stdout = '', stderr = '' }) {
+  const lines = `${stdout}\n${stderr}`.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const text = lines.filter(line => !/^(To |Done$)/.test(line)).pop() || `exit ${status ?? 'unavailable'}`;
+  if (status === 0) return { kind: 'pushed', reason: null, text };
+  if (/^!\t[^\t]*\t\[rejected\] \((?:non-fast-forward|fetch first)\)$/m.test(stdout)) return { kind: 'non-fast-forward', reason: 'non-fast-forward' };
+  if (/^!\t[^\t]*\t\[remote rejected\]/m.test(stdout)) return { kind: 'refused', reason: 'protected', text };
+  if (/returned error: 403\b/.test(stderr) || /Permission to \S+ denied/i.test(stderr) || /permission denied/i.test(stderr)) return { kind: 'refused', reason: 'permission', text };
+  return { kind: 'refused', reason: 'unknown', text };
+}
+// spec-intake-push-to-main D4: the AAI:REF-GUARD exception. <next> must be a commit whose only parent is
+// <old>, whose diff holds exactly one numbered intake plus companion pages, and that passes guardIntake.
+export function refUpdateIntake(cwd, old, next) {
+  if (/^0+$/.test(old || '') || /^0+$/.test(next || '')) throw new Error('a creation or deletion of main is never intake-only');
+  old = commit(cwd, old);
+  next = commit(cwd, next);
+  const parents = git(cwd, ['rev-list', '--parents', '-n', '1', next]).trim().split(' ').slice(1);
+  if (parents.length !== 1 || parents[0] !== old) throw new Error('not a single-commit fast-forward of main');
+  const candidates = changedPaths(cwd, old, next).filter(p => {
+    try { intakePath(p); return true; } catch { return false; }
+  });
+  if (candidates.length !== 1) throw new Error('the update must add exactly one numbered intake');
+  return guardIntake({ cwd, base: old, head: next, expectHead: next, intake: candidates[0] });
+}

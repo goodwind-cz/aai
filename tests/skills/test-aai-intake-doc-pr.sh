@@ -4,7 +4,7 @@
 # The intake documentation PR (SPEC-0344) and its default auto-merge plus the stranded-intake
 # detector (spec-intake-lands-on-main, TEST-7330..7341), and the wait-and-merge fallback with the
 # intake.merge setting (spec-intake-merge-fallback, TEST-7360..7369), and the aai-live submit's timeout and
-# exit-4 reasons (intake-followups, TEST-7740..7742), and the intake creation event (spec-open-work-age, TEST-7805), and the named host-CLI refusal (spec-doctor-gh-cli, TEST-9124). Both node files use a stubbed gh and a
+# exit-4 reasons (intake-followups, TEST-7740..7742), and the intake creation event (spec-open-work-age, TEST-7805), and the named host-CLI refusal (spec-doctor-gh-cli, TEST-9124), and push to main first with a non-blocking PR fallback and the intake-only ref-guard exception (spec-intake-push-to-main, TEST-8301..8310). Both node files use a stubbed gh and a
 # local bare origin; nothing reaches GitHub.
 #
 # Usage:
@@ -57,6 +57,16 @@ test_7745() { run_node_tests TEST-7745 "$STRANDED_TEST"; }
 test_7746() { run_node_tests TEST-7746 "$STRANDED_TEST"; }
 test_7805() { run_node_tests TEST-7805 "$DOC_PR_TEST"; }
 test_9124() { run_node_tests TEST-9124 "$DOC_PR_TEST"; }
+test_8301() { run_node_tests TEST-8301 "$DOC_PR_TEST"; }
+test_8302() { run_node_tests TEST-8302 "$DOC_PR_TEST"; }
+test_8303() { run_node_tests TEST-8303 "$DOC_PR_TEST"; }
+test_8304() { run_node_tests TEST-8304 "$DOC_PR_TEST"; }
+test_8305() { run_node_tests TEST-8305 "$DOC_PR_TEST"; }
+test_8306() { run_node_tests TEST-8306 "$DOC_PR_TEST"; }
+test_8307() { run_node_tests TEST-8307 "$DOC_PR_TEST"; }
+test_8308() { run_node_tests TEST-8308 "$DOC_PR_TEST"; }
+test_8309() { run_node_tests TEST-8309 "$DOC_PR_TEST"; }
+test_8310() { run_node_tests TEST-8310 "$DOC_PR_TEST"; }
 
 main() {
   test_7330; test_7331; test_7332; test_7333; test_7334; test_7335
@@ -65,8 +75,10 @@ main() {
   test_7365; test_7366; test_7367; test_7368; test_7369
   test_7740; test_7741; test_7742
   test_7744; test_7745; test_7746; test_7805; test_9124
+  test_8301; test_8302; test_8303; test_8304; test_8305
+  test_8306; test_8307; test_8308; test_8309; test_8310
   # Every other case of the SPEC-0344 file (the selectors above already ran the TEST-73xx and TEST-774x ones).
-  env -u AAI_ROLE node --test --test-skip-pattern 'TEST-(7(3[0-9][0-9]|74[0-2]|805)|9124) ' "$DOC_PR_TEST"
+  env -u AAI_ROLE node --test --test-skip-pattern 'TEST-(7(3[0-9][0-9]|74[0-2]|805)|9124|83(0[1-9]|10)) ' "$DOC_PR_TEST"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then

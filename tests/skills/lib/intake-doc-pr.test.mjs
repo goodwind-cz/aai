@@ -57,6 +57,9 @@ function fixture(t) {
   git(repo, 'fetch', 'origin');
   put(repo, draft, content);
   put(repo, '.aai/INTAKE_COMMON.md', fs.readFileSync(path.join(ROOT, '.aai/INTAKE_COMMON.md'), 'utf8'));
+  // spec-intake-push-to-main D8: the PR-flow cases run in intake.merge auto (an untracked author config);
+  // pushFixture() removes it so the new default (push) applies.
+  put(repo, 'docs/ai/project-config.yaml', 'intake:\n  merge: auto\n');
   return {
     root, repo, bare, base
   };
@@ -97,7 +100,7 @@ else process.exit(1);`;
   git(f.repo, 'config', 'remote.origin.url', origin);
   const realGit = run(f.repo, 'which', ['git']).stdout.trim();
   const transport = `#!/usr/bin/env node
-const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.GIT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf='+process.env.FIXTURE_ORIGIN,...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});process.exit(r.status??1);`;
+const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.GIT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf='+process.env.FIXTURE_ORIGIN,...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);if(process.env.CONCURRENT_MAIN&&a.includes('push')&&a.some(x=>String(x).endsWith(':refs/heads/main'))){const c=process.env.GIT_LOG+'.concurrent';const n=fs.existsSync(c)?Number(fs.readFileSync(c,'utf8')):0;fs.writeFileSync(c,String(n+1));if(n===0||process.env.CONCURRENT_MAIN==='always')cp.execFileSync(process.execPath,[process.env.CONCURRENT_SCRIPT,String(n)],{stdio:'inherit'});}const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});process.exit(r.status??1);`;
   fs.writeFileSync(path.join(bin, 'git'), transport, {
     mode:0o755
   });
@@ -735,7 +738,8 @@ function failing(name) { return { __typename: 'CheckRun', name, status: 'COMPLET
 function context(name, state) { return { __typename: 'StatusContext', context: name, state }; }
 const polls = env => calls(env.HOST_LOG).filter(args => args[0] === 'pr' && args[1] === 'view' && args.join(' ').includes('statusCheckRollup'));
 const plainMerges = env => merges(env).filter(args => !args.includes('--auto'));
-function intakeConfig(f, body) { put(f.repo, 'docs/ai/project-config.yaml', body); }
+// spec-intake-push-to-main D8: an intake: body that names no merge row keeps the PR-flow cases in auto.
+function intakeConfig(f, body) { put(f.repo, 'docs/ai/project-config.yaml', /^intake:\n/.test(body) && !/^  merge:/m.test(body) ? body.replace(/^intake:\n/, 'intake:\n  merge: auto\n') : body); }
 function sendCapped(f, env, args = ['--path', draft]) {
   return spawnSync(process.execPath, [submit, ...args], { cwd: f.repo, encoding: 'utf8', env: { ...process.env, ...env }, timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
 }
@@ -896,9 +900,9 @@ test('TEST-7367 PASS intake.merge local behaves as --local', t => {
   assert.equal(calls(env.GIT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x))).length, 0);
   assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
 });
-test('TEST-7368 PASS an invalid intake setting is an error, and absent settings mean auto and 30 minutes', async t => {
+test('TEST-7368 PASS an invalid intake setting is an error, and absent settings mean push and 30 minutes', async t => {
   const cases = [
-    ['intake:\n  merge: sometimes\n', /invalid intake\.merge "sometimes" \(auto, wait or local\)/],
+    ['intake:\n  merge: sometimes\n', /invalid intake\.merge "sometimes" \(push, auto, wait or local\)/],
     ['intake:\n  merge_wait_minutes: 0\n', /invalid intake\.merge_wait_minutes "0"/],
     ['intake:\n  merge_wait_minutes: soon\n', /invalid intake\.merge_wait_minutes "soon"/],
     ['intake:\n  merges: wait\n', /unknown intake key "merges"/],
@@ -923,8 +927,8 @@ test('TEST-7368 PASS an invalid intake setting is an error, and absent settings 
     if (body !== null) put(dir, 'docs/ai/project-config.yaml', body);
     return intakeSettings(loadProjectConfig(dir));
   };
-  assert.deepEqual(settings(null), { merge: 'auto', waitMinutes: 30, error: null });
-  assert.deepEqual(settings('attribution: none\n'), { merge: 'auto', waitMinutes: 30, error: null });
+  assert.deepEqual(settings(null), { merge: 'push', waitMinutes: 30, error: null });
+  assert.deepEqual(settings('attribution: none\n'), { merge: 'push', waitMinutes: 30, error: null });
   assert.deepEqual(settings('intake:\n  merge: wait\n  merge_wait_minutes: 45\n'), { merge: 'wait', waitMinutes: 45, error: null });
   // An unrelated error of the file never turns wait back into auto.
   assert.deepEqual(settings('bogus_section:\nintake:\n  merge: wait\n'), { merge: 'wait', waitMinutes: 30, error: null });
@@ -1090,4 +1094,251 @@ test('TEST-9124 PASS a missing or unauthenticated gh is named in the exit-3 refu
     assert.ok(r.stderr.includes(line), mode + ': refusal does not carry the shared line: ' + r.stderr);
     assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '', mode);
   }
+});
+
+// spec-intake-push-to-main (CHANGE-0308): push the intake commit straight to main, one non-fast-forward
+// retry, a non-blocking PR fallback, the intake-only AAI:REF-GUARD exception and intake.merge push.
+// Every case uses a local bare origin and the stubbed gh above; none reaches GitHub.
+const COMPANION_PATHS = ['docs/INDEX.md', 'docs/INDEX.violations.md', 'docs/ai/overview.html', 'docs/ai/overview-data.json', 'docs/USER_GUIDE.md', 'docs/ai/EVENTS.jsonl'];
+function pushFixture(t) {
+  const f = fixture(t);
+  fs.rmSync(path.join(f.repo, 'docs/ai/project-config.yaml'));
+  return f;
+}
+function protect(f) {
+  const hook = path.join(f.bare, 'hooks', 'pre-receive');
+  fs.writeFileSync(hook, '#!/bin/sh\nwhile read o n r; do\n  if [ "$r" = refs/heads/main ]; then\n    echo "error: GH006: Protected branch update failed for refs/heads/main." >&2\n    exit 1\n  fi\ndone\nexit 0\n', { mode: 0o755 });
+}
+const pushesToMain = env => calls(env.GIT_LOG).filter(args => args.includes('push') && args.some(x => String(x).endsWith(':refs/heads/main')));
+const prCalls = env => fs.existsSync(env.HOST_LOG) ? calls(env.HOST_LOG).filter(args => args[0] === 'pr') : [];
+// A second writer of the origin's main, run by the git transport stub just before a push to main.
+function concurrent(f, env, mode, kind) {
+  const realGit = run(f.repo, 'which', ['git']).stdout.trim();
+  const other = path.join(f.root, 'other');
+  const script = path.join(f.root, 'concurrent.cjs');
+  fs.writeFileSync(script, `const cp=require('child_process'),fs=require('fs'),path=require('path');
+const g=(...a)=>cp.execFileSync(${JSON.stringify(realGit)},a,{cwd:${JSON.stringify(other)},stdio:'pipe'});
+if(!fs.existsSync(${JSON.stringify(other)}))cp.execFileSync(${JSON.stringify(realGit)},['clone','-q',${JSON.stringify(f.bare)},${JSON.stringify(other)}]);
+g('config','user.email','other@example.test');g('config','user.name','Other');g('pull','-q','origin','main');
+const n=process.argv[2];const kind=${JSON.stringify(kind)};
+const rel=kind==='intake'&&n==='0'?'docs/issues/CHANGE-0001-other.md':'src/foreign-'+n+'.txt';
+const body=rel.endsWith('.md')?'---\\nid: other\\ntype: change\\nnumber: 1\\nstatus: draft\\n---\\n\\n# Other\\n':'foreign '+n+'\\n';
+fs.mkdirSync(path.dirname(path.join(${JSON.stringify(other)},rel)),{recursive:true});fs.writeFileSync(path.join(${JSON.stringify(other)},rel),body);
+g('add','.');g('commit','-qm','concurrent '+n);g('push','-q','origin','HEAD:refs/heads/main');`);
+  return { ...env, CONCURRENT_MAIN: mode, CONCURRENT_SCRIPT: script };
+}
+test('TEST-8301 PASS the default pushes the intake-only commit to main, opens no PR and leaves the dirty author checkout alone', t => {
+  const f = pushFixture(t), env = host(f);
+  put(f.repo, 'README.md', 'local edit\n');
+  put(f.repo, 'notes.txt', 'untracked\n');
+  const before = git(f.repo, 'status', '--porcelain=v1', '--untracked-files=all');
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const head = git(f.bare, 'rev-parse', 'refs/heads/main');
+  assert.match(r.stdout, new RegExp('^INTAKE PUSHED main ' + head + ' ' + intake + '$', 'm'));
+  assert.equal(git(f.bare, 'rev-parse', head + '^@'), f.base, 'the pushed commit has exactly the old main as parent');
+  const paths = git(f.bare, 'diff', '--name-only', f.base, head).split('\n').filter(Boolean);
+  assert.ok(paths.includes(intake), paths.join(','));
+  assert.deepEqual(paths.filter(p => p !== intake && !COMPANION_PATHS.includes(p)), []);
+  assert.deepEqual(prCalls(env), [], 'no gh pr call');
+  assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
+  assert.equal(git(f.repo, 'status', '--porcelain=v1', '--untracked-files=all'), before);
+  assert.equal(fs.readFileSync(path.join(f.repo, 'README.md'), 'utf8'), 'local edit\n');
+  assert.ok(!fs.existsSync(marker(f)));
+  assert.ok(!fs.existsSync(path.join(f.repo, '.git/aai/intake-submissions')), 'no submission receipt on the push path');
+});
+test('TEST-8302 PASS a commit that lands on main meanwhile is never overwritten and no push forces', t => {
+  const f = pushFixture(t), env = concurrent(f, host(f), 'once', 'foreign');
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const pushes = pushesToMain(env);
+  assert.ok(pushes.length >= 1, 'pushed to main');
+  // Only pushes to main are the intake push; the allocator's own create-only reservation push is not one.
+  for (const args of pushes) {
+    assert.ok(!args.some(x => x === '-f' || x === '--force' || String(x).startsWith('--force-with-lease') || String(x).startsWith('+')), 'forced push: ' + JSON.stringify(args));
+  }
+  const foreign = git(path.join(f.root, 'other'), 'rev-parse', 'HEAD');
+  const main = git(f.bare, 'rev-parse', 'refs/heads/main');
+  assert.equal(run(f.bare, 'git', ['merge-base', '--is-ancestor', foreign, main]).status, 0, 'the concurrent commit survives');
+});
+test('TEST-8303 PASS a non-fast-forward rejection renumbers and retries once; a second one opens the PR', t => {
+  const f = pushFixture(t), env = concurrent(f, host(f), 'once', 'intake');
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(pushesToMain(env).length, 2);
+  const renumbered = 'docs/issues/CHANGE-0002-example.md';
+  assert.match(r.stdout, new RegExp('^INTAKE PUSHED main [a-f0-9]{40} ' + renumbered + '$', 'm'));
+  assert.ok(git(f.bare, 'ls-tree', '--name-only', 'refs/heads/main', 'docs/issues/').split('\n').includes(renumbered));
+  assert.ok(git(f.bare, 'ls-tree', '--name-only', 'refs/heads/main', 'docs/issues/').split('\n').includes('docs/issues/CHANGE-0001-other.md'));
+  assert.deepEqual(prCalls(env), []);
+  // Rejected twice: the PR fallback, from the rebuilt commit.
+  const g = pushFixture(t), genv = concurrent(g, host(g), 'always', 'foreign');
+  const m = send(g, genv);
+  assert.equal(m.status, 0, m.stderr + m.stdout);
+  assert.equal(pushesToMain(genv).length, 2);
+  assert.match(m.stdout + m.stderr, /^INTAKE PUSH refused \(non-fast-forward\): /m);
+  assert.equal(createCount(genv), 1);
+  assert.match(m.stdout, /^INTAKE PR https:\/\/github\.com\/acme\/project\/pull\/7$/m);
+});
+test('TEST-8304 PASS push rejections are classified deterministically and a refused push opens the PR', async t => {
+  const { classifyPush } = await import(pathToFileURL(path.join(ROOT, '.aai/scripts/lib/intake-doc.mjs')).href);
+  assert.equal(typeof classifyPush, 'function', 'lib/intake-doc.mjs exports no classifyPush');
+  const sha = 'a'.repeat(40);
+  const line = summary => `To https://github.com/acme/project.git\n!\t${sha}:refs/heads/main\t${summary}\nDone\n`;
+  const cases = [
+    [{ status: 0, stdout: `To x\n \t${sha}:refs/heads/main\tb..c\nDone\n`, stderr: '' }, 'pushed', null],
+    [{ status: 1, stdout: line('[rejected] (non-fast-forward)'), stderr: 'error: failed to push some refs\n' }, 'non-fast-forward', 'non-fast-forward'],
+    [{ status: 1, stdout: line('[rejected] (fetch first)'), stderr: 'hint: Updates were rejected\n' }, 'non-fast-forward', 'non-fast-forward'],
+    [{ status: 1, stdout: line('[remote rejected] (protected branch hook declined)'), stderr: 'remote: error: GH006: Protected branch update failed for refs/heads/main.\n' }, 'refused', 'protected'],
+    [{ status: 1, stdout: line('[remote rejected] (push declined due to repository rule violations)'), stderr: 'remote: error: GH013: Repository rule violations found for refs/heads/main.\n' }, 'refused', 'protected'],
+    [{ status: 1, stdout: line('[remote rejected] (TF402455: Pushes to this branch are not permitted; you must use a pull request to update this branch.)'), stderr: '' }, 'refused', 'protected'],
+    [{ status: 128, stdout: '', stderr: "fatal: unable to access 'https://github.com/acme/project.git/': The requested URL returned error: 403\n" }, 'refused', 'permission'],
+    [{ status: 128, stdout: '', stderr: 'remote: Permission to acme/project.git denied to someone.\nfatal: unable to access\n' }, 'refused', 'permission'],
+    [{ status: 1, stdout: '', stderr: 'fatal: something unexpected\n' }, 'refused', 'unknown'],
+    [{ status: null, stdout: '', stderr: '' }, 'refused', 'unknown'],
+  ];
+  for (const [input, kind, reason] of cases) {
+    const got = classifyPush(input);
+    assert.equal(got.kind, kind, JSON.stringify(input));
+    if (reason) assert.equal(got.reason, reason, JSON.stringify(input));
+  }
+  const f = pushFixture(t), env = host(f);
+  protect(f);
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.equal(pushesToMain(env).length, 1, 'a refused push is never retried');
+  assert.match(r.stdout + r.stderr, /^INTAKE PUSH refused \(protected\): /m);
+  assert.equal(createCount(env), 1);
+  assert.match(r.stdout, /^INTAKE AUTO-MERGE enabled \(squash, head [a-f0-9]{40}\)$/m);
+  assert.equal(git(f.bare, 'rev-parse', 'refs/heads/main'), f.base, 'main untouched');
+  // No protection or rulesets API is read: the decision comes from the push result alone.
+  assert.ok(!calls(env.HOST_LOG).some(args => args[0] === 'api'), 'no gh api call');
+});
+test('TEST-8305 PASS a refused push with auto-merge refused returns at once and a background process merges', async t => {
+  const f = pushFixture(t);
+  protect(f);
+  const env = { ...host(f), AUTO_MERGE_FAIL: '1', CHECKS_SEQ: JSON.stringify([[running('test')], [running('test')], [running('test')], [running('test')], [passed('test')]]) };
+  intakeConfig(f, 'intake:\n  merge: push\n  merge_wait_minutes: 0.2\n');
+  const started = Date.now();
+  const r = sendCapped(f, env);
+  const took = Date.now() - started;
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.ok(took < 15000, 'the helper waited ' + took + ' ms');
+  assert.match(r.stdout, /^INTAKE MERGE deferred: a background process waits for the checks of PR #7, then merges \(log .*example\.log\)$/m);
+  assert.equal(plainMerges(env).length, 0, 'no merge before the helper returned');
+  assert.match(JSON.parse(fs.readFileSync(marker(f), 'utf8')).reason, /^waiting in the background for the checks of PR #7, then merge$/);
+  const deadline = Date.now() + 30000;
+  while (fs.existsSync(marker(f)) && Date.now() < deadline) await delay(200);
+  assert.ok(!fs.existsSync(marker(f)), 'the background process removed the marker: ' + (fs.existsSync(path.join(f.repo, '.git/aai/intake-pending/example.log')) ? fs.readFileSync(path.join(f.repo, '.git/aai/intake-pending/example.log'), 'utf8') : 'no log'));
+  const plain = plainMerges(env);
+  assert.equal(plain.length, 1);
+  assert.equal(plain[0][plain[0].indexOf('--match-head-commit') + 1], git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example'));
+  assert.ok(!plain[0].includes('--admin'));
+});
+// A clone with the template hook installed, AAI_GIT_WRITE unset, its checkout dirty.
+function guardedClone(f, t) {
+  const g = path.join(f.root, 'guarded');
+  git(f.root, 'clone', '-q', f.bare, g);
+  git(g, 'config', 'user.email', 'fixture@example.test');
+  git(g, 'config', 'user.name', 'Fixture');
+  fs.symlinkSync(path.join(ROOT, '.aai'), path.join(g, '.aai'));
+  fs.copyFileSync(path.join(ROOT, '.aai/templates/git-hooks/reference-transaction.sh'), path.join(g, '.git/hooks/reference-transaction'));
+  fs.chmodSync(path.join(g, '.git/hooks/reference-transaction'), 0o755);
+  put(g, 'README.md', 'dirty\n');
+  put(g, 'scratch.txt', 'untracked\n');
+  return g;
+}
+function intakeCommit(f, parent, files) {
+  git(f.repo, 'checkout', '-q', '--detach', parent);
+  for (const [rel, body] of Object.entries(files)) put(f.repo, rel, body);
+  git(f.repo, 'add', '-f', ...Object.keys(files));
+  git(f.repo, 'commit', '-qm', 'candidate');
+  const sha = git(f.repo, 'rev-parse', 'HEAD');
+  git(f.repo, 'checkout', '-q', 'main');
+  return sha;
+}
+const noWrite = () => { const env = { ...process.env }; delete env.AAI_GIT_WRITE; return env; };
+test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast-forward of main', t => {
+  const f = fixture(t);
+  const numberedBody = content.replace('number: null', 'number: 1');
+  const ok = intakeCommit(f, f.base, { [intake]: numberedBody, 'docs/INDEX.md': '# Docs Index — auto-generated, DO NOT EDIT\n\n- CHANGE-0001\n' });
+  const extra = intakeCommit(f, f.base, { [intake]: numberedBody, 'src/app.js': 'x\n' });
+  const second = intakeCommit(f, ok, { 'docs/issues/CHANGE-0002-other.md': '---\nid: other\ntype: change\nnumber: 2\nstatus: draft\n---\n\n# Other\n' });
+  const g = guardedClone(f, t);
+  git(g, 'fetch', '-q', f.repo, ok, extra, second);
+  const merge = sha => spawnSync('git', ['merge', '--ff-only', '-q', sha], { cwd: g, encoding: 'utf8', env: noWrite() });
+  for (const [name, sha] of [['extra path', extra], ['two commits', second]]) {
+    const r = merge(sha);
+    assert.notEqual(r.status, 0, name + ' was allowed');
+    assert.match(r.stderr, /AAI:REF-GUARD refused this refs\/heads\/main update/, name);
+    assert.equal(git(g, 'rev-parse', 'HEAD'), f.base, name);
+  }
+  const allowed = merge(ok);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.match(allowed.stderr, new RegExp('AAI:REF-GUARD allowed an intake-only refs/heads/main update \\(' + intake + '\\)'));
+  assert.equal(git(g, 'rev-parse', 'HEAD'), ok);
+  assert.equal(fs.readFileSync(path.join(g, 'README.md'), 'utf8'), 'dirty\n');
+  const del = spawnSync('git', ['update-ref', '-d', 'refs/heads/main'], { cwd: g, encoding: 'utf8', env: noWrite() });
+  assert.notEqual(del.status, 0, 'deletion allowed');
+  assert.match(del.stderr, /AAI:REF-GUARD refused/);
+  // Creation: a fresh repository whose main does not exist yet.
+  const fresh = path.join(f.root, 'fresh');
+  git(f.root, 'init', '-q', '-b', 'trunk', fresh);
+  fs.copyFileSync(path.join(ROOT, '.aai/templates/git-hooks/reference-transaction.sh'), path.join(fresh, '.git/hooks/reference-transaction'));
+  fs.chmodSync(path.join(fresh, '.git/hooks/reference-transaction'), 0o755);
+  git(fresh, 'fetch', '-q', f.repo, ok);
+  const create = spawnSync('git', ['update-ref', 'refs/heads/main', ok], { cwd: fresh, encoding: 'utf8', env: noWrite() });
+  assert.notEqual(create.status, 0, 'creation allowed');
+  assert.match(create.stderr, /AAI:REF-GUARD refused/);
+  // The guard CLI agrees with the hook.
+  const cli = (a, b) => run(f.repo, process.execPath, [guard, '--ref-update', a, b]);
+  assert.equal(cli(f.base, ok).status, 0, cli(f.base, ok).stderr);
+  assert.equal(cli(f.base, extra).status, 3);
+  assert.equal(cli(f.base, second).status, 3);
+  assert.equal(cli(ok, second).status, 0, 'a second intake on top of the first is itself one intake-only commit');
+});
+test('TEST-8307 PASS intake.merge defaults to push and accepts push, auto, wait and local', async t => {
+  const { loadProjectConfig, intakeSettings } = await import(pathToFileURL(path.join(ROOT, '.aai/scripts/lib/project-config.mjs')).href);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-push-settings-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const settings = body => {
+    fs.rmSync(path.join(dir, 'docs'), { recursive: true, force: true });
+    if (body !== null) put(dir, 'docs/ai/project-config.yaml', body);
+    return intakeSettings(loadProjectConfig(dir));
+  };
+  assert.equal(settings(null).merge, 'push');
+  assert.equal(settings('attribution: none\n').merge, 'push');
+  for (const value of ['push', 'auto', 'wait', 'local']) assert.deepEqual(settings(`intake:\n  merge: ${value}\n`), { merge: value, waitMinutes: 30, error: null }, value);
+  assert.match(settings('intake:\n  merge: sometimes\n').error, /invalid intake\.merge "sometimes" \(push, auto, wait or local\)/);
+});
+test('TEST-8308 PASS product doc, config doc, AGENTS.md, SKILL_INTAKE and changelog describe push first', () => {
+  const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const product = read('docs/product/intake-documentation-pr.md');
+  for (const needle of ['merge: push', 'INTAKE PUSHED', 'INTAKE MERGE deferred', 'non-fast-forward', 'docs-audit', 'doc-numbering', 'AAI:REF-GUARD']) assert.ok(product.includes(needle), 'product doc lacks ' + needle);
+  assert.match(read('docs/product/consumer-config.md'), /merge: push +# push \| auto \| wait \| local/);
+  assert.match(read('.aai/AGENTS.md'), /pushes the intake-only commit straight to main/);
+  const skill = read('.aai/SKILL_INTAKE.prompt.md');
+  for (const needle of ['INTAKE PUSHED', 'push (default)', 'non-blocking']) assert.ok(skill.includes(needle), 'SKILL_INTAKE lacks ' + needle);
+  assert.match(read('CHANGELOG.md'), /^## \[(?:unreleased|v\d{4}\.\d{2}\.\d{2}(?:\.\d+)?)\] — feat: intake is pushed straight to main, with a non-blocking PR fallback$/m);
+});
+test('TEST-8309 PASS aai-live records a pushed intake as pushed, not as an error', async t => {
+  const { helperOutcome } = await liveSubmit();
+  const f = pushFixture(t), env = host(f);
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.deepEqual(helperOutcome(null, r.stdout, r.stderr), { state: 'pushed', url: null, error: null });
+  const panel = fs.readFileSync(path.join(ROOT, '.aai/scripts/lib/live-project-panel.js'), 'utf8');
+  assert.match(panel, /submission\?\.state === 'pushed'/);
+  assert.match(panel, /On main \(pushed directly\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, '.aai/scripts/lib/live-project-submit.mjs'), 'utf8'), /result\?\.state !== 'submitted' && result\?\.state !== 'pushed'/);
+});
+test('TEST-8310 PASS the doctor names the intake-only exception and the template still probes armed', async t => {
+  const { catGitRefGuard } = await import(pathToFileURL(path.join(ROOT, '.aai/scripts/aai-doctor.mjs')).href);
+  assert.equal(typeof catGitRefGuard, 'function', 'aai-doctor.mjs exports no catGitRefGuard');
+  const f = fixture(t);
+  fs.copyFileSync(path.join(ROOT, '.aai/templates/git-hooks/reference-transaction.sh'), path.join(f.repo, '.git/hooks/reference-transaction'));
+  fs.chmodSync(path.join(f.repo, '.git/hooks/reference-transaction'), 0o755);
+  const result = catGitRefGuard(f.repo);
+  assert.equal(result.status, 'PASS', JSON.stringify(result));
+  assert.match(result.reason, /intake-only single-commit update/);
 });

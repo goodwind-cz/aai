@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-intake-push-to-main | specs | implementing | 10 done | docs/specs/SPEC-DRAFT-spec-intake-push-to-main.md |
 
 ## Canonical layer (0)
 
@@ -49,7 +50,7 @@ _None._
 | hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
 | implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
 | intake-confirmed-scope | intake-confirmed-scope | 1 | docs/product/intake-confirmed-scope.md |
-| intake-documentation-pr | intake-documentation-pr | 3 | docs/product/intake-documentation-pr.md |
+| intake-documentation-pr | intake-documentation-pr | 4 | docs/product/intake-documentation-pr.md |
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
@@ -975,7 +976,7 @@ _None._
 
 _None._
 
-## Broken references (730)
+## Broken references (733)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1025,6 +1026,9 @@ _None._
 | tests/skills/lib/install-parity.test.mjs | docs/ai/reports/sync-conflicts-20261110-215419.md | NOT FOUND |
 | tests/skills/lib/install-parity.test.mjs | docs/other.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0001-example.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0001-other.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0002-example.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0002-other.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-example.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-other.md | NOT FOUND |
 | tests/skills/lib/intake-stranded.test.mjs | docs/issues/CHANGE-0005-landed.md | NOT FOUND |

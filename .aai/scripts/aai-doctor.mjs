@@ -446,7 +446,7 @@ function catIndexRegenHook(root) {
 // invoking it directly with synthetic reference-transaction input — no real
 // ref ever moves, so this is safe to run against the user's live hook.
 
-function catGitRefGuard(root) {
+export function catGitRefGuard(root) {
   const installer = exists(root, '.aai/scripts/install-pre-commit-hook.sh');
   // `git rev-parse --git-path hooks/reference-transaction` resolves BOTH the
   // worktree-common-dir case (linked worktree: .git is a FILE) and a
@@ -506,7 +506,7 @@ function catGitRefGuard(root) {
     return cat('CAT-17', 'Git Ref Guard', 'WARN', `reference-transaction hook at ${hookPath} carries the AAI:REF-GUARD marker but could not be behaviourally verified (${probe.reason}: ${probe.detail}) — treat as NOT confirmed armed`);
   }
   if (probe.refuses && probe.permits) {
-    return cat('CAT-17', 'Git Ref Guard', 'PASS', `armed (probe on ${hookPath} refuses a refs/heads/main update without AAI_GIT_WRITE=1 and permits it with AAI_GIT_WRITE=1)`);
+    return cat('CAT-17', 'Git Ref Guard', 'PASS', `armed (probe on ${hookPath} refuses a refs/heads/main update without AAI_GIT_WRITE=1 and permits it with AAI_GIT_WRITE=1; an intake-only single-commit update also passes, intake.merge push)`);
   }
   return cat('CAT-17', 'Git Ref Guard', 'WARN', `reference-transaction hook at ${hookPath} carries the AAI:REF-GUARD marker but does NOT behave as a guard on probe (refuses=${probe.refuses}, permits=${probe.permits}) — NOT armed; re-run install-pre-commit-hook.sh --force`);
 }

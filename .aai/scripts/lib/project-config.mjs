@@ -169,8 +169,8 @@ export function parseProjectNameValue(raw) {
 // documentation PR reaches main. Like `attribution:`, it is returned even when
 // an unrelated line of the file is malformed; its own errors also mark the file.
 export const INTAKE_HEADER = 'intake:';
-export const INTAKE_MERGE_VALUES = Object.freeze(['auto', 'wait', 'local']);
-export const INTAKE_MERGE_DEFAULT = 'auto';
+export const INTAKE_MERGE_VALUES = Object.freeze(['push', 'auto', 'wait', 'local']);
+export const INTAKE_MERGE_DEFAULT = 'push';
 export const INTAKE_WAIT_MINUTES_DEFAULT = 30;
 export const INTAKE_WAIT_MINUTES_MAX = 1440;
 const INTAKE_ROW_RE = /^ {2}([A-Za-z_]+):(.*)$/;
@@ -179,7 +179,7 @@ const INTAKE_ROW_RE = /^ {2}([A-Za-z_]+):(.*)$/;
 function parseIntakeValue(key, raw) {
   const v = unquote(String(raw ?? '').replace(/\s+#.*$/, '').trim());
   if (key === 'merge') {
-    if (!INTAKE_MERGE_VALUES.includes(v)) return { value: null, error: 'invalid intake.merge "' + v + '" (auto, wait or local)' };
+    if (!INTAKE_MERGE_VALUES.includes(v)) return { value: null, error: 'invalid intake.merge "' + v + '" (push, auto, wait or local)' };
     return { value: v, error: null };
   }
   const n = /^[0-9]+([.][0-9]+)?$/.test(v) ? Number(v) : NaN;

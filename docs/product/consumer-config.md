@@ -78,16 +78,18 @@ is resolved in this order, the first step that gives one wins:
 Steps 3 and 4 print a `NOTE project name` line on stderr, so a folder-derived
 name is never silent; set `project_name:` to pin the name.
 
-The same file chooses how an intake documentation PR merges (see
+The same file chooses how an intake reaches `main` (see
 `docs/product/intake-documentation-pr.md`):
 
 ```yaml
 intake:
-  merge: auto              # auto | wait | local
+  merge: push              # push | auto | wait | local
   merge_wait_minutes: 30
 ```
 
-`merge` defaults to `auto` and `merge_wait_minutes` to 30. An invalid value,
+`merge` defaults to `push` (push the intake commit straight to `main`, with a
+documentation PR only when `main` refuses the push) and `merge_wait_minutes`
+to 30. An invalid value,
 an unknown key, or the settings written as anything but this section is an
 error, and `/aai-intake` refuses the submission rather than use a default. An
 unrelated error elsewhere in the file does not reset the intake settings.
