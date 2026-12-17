@@ -1473,3 +1473,170 @@ test('TEST-8310 PASS the doctor names the intake-only exception and the template
   assert.equal(result.status, 'PASS', JSON.stringify(result));
   assert.match(result.reason, /intake-only single-commit update/);
 });
+// spec-intake-identity-refusal-names-field (TEST-8401..8406)
+const refuse = r => (r.stderr.match(/^INTAKE SUBMIT REFUSE .*$/m) || [''])[0];
+const networkCalls = env => calls(env.GIT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x)));
+const withHeader = (...edits) => edits.reduce((text, [from, to]) => text.replace(from, to), content);
+test('TEST-8401 PASS each failing identity check is named with its expected value, before any network or host call', t => {
+  const cases = [
+    ['no frontmatter', '# Example\n\nNo header.\n', 'intake has no frontmatter block; expected id: example, type: change, number: null and status: draft'],
+    ['id', withHeader(['id: example', 'id: other']), 'intake must declare id: example matching its file name (found id: other)'],
+    ['type', withHeader(['type: change', 'type: issue']), 'intake must declare type: change matching its path (found type: issue)'],
+    ['status', withHeader(['status: draft', 'status: accepted']), 'intake must declare status: draft (found status: accepted)'],
+    ['number missing', withHeader(['number: null\n', '']), 'draft must declare number: null (found no number line)'],
+    ['number set', withHeader(['number: null', 'number: 5']), 'draft must declare number: null (found number: 5)'],
+    ['number_reserved false', withHeader(['status: draft\n', 'status: draft\nnumber_reserved: false\n']), 'intake must not declare number_reserved: false (expected true or no number_reserved line)'],
+    ['two checks', withHeader(['status: draft', 'status: accepted'], ['number: null', 'number: 5']), 'intake must declare status: draft (found status: accepted); draft must declare number: null (found number: 5)']
+  ];
+  for (const [name, text, message] of cases) {
+    const f = fixture(t), env = host(f);
+    put(f.repo, draft, text);
+    const r = send(f, env);
+    assert.equal(r.status, 3, name + r.stderr + r.stdout);
+    assert.equal(refuse(r), 'INTAKE SUBMIT REFUSE ' + message, name);
+    assert.deepEqual(networkCalls(env), [], name + ': no fetch, push or ls-remote');
+    assert.ok(!fs.existsSync(env.HOST_LOG), name + ': no gh call');
+  }
+  const f = fixture(t);
+  put(f.repo, intake, content.replace('number: null', 'number: 2'));
+  git(f.repo, 'add', intake);
+  git(f.repo, 'commit', '-qm', 'wrong number');
+  const r = check(f, git(f.repo, 'rev-parse', 'HEAD'));
+  assert.equal(r.status, 3, r.stderr + r.stdout);
+  assert.equal(r.stderr.trim(), 'INTAKE GUARD REFUSE intake must declare number: 1 matching its file name (found number: 2)');
+});
+test('TEST-8402 PASS a refused draft header leaves no pending marker, a later refusal still does', t => {
+  const headerless = withHeader(['number: null\n', '']);
+  const strandedIds = f => JSON.parse(run(f.repo, process.execPath, [path.join(ROOT, '.aai/scripts/intake-stranded.mjs'), '--json']).stdout).items.filter(i => i.source === 'pending').map(i => i.id);
+  const a = fixture(t), envA = host(a);
+  put(a.repo, draft, headerless);
+  const ra = send(a, envA);
+  assert.equal(ra.status, 3, ra.stderr + ra.stdout);
+  assert.doesNotMatch(ra.stdout + ra.stderr, /INTAKE PENDING/);
+  assert.ok(!fs.existsSync(marker(a)), 'no marker file');
+  assert.deepEqual(strandedIds(a).filter(id => id === 'example'), []);
+  const b = fixture(t), envB = host(b), seeded = '{"v":1,"id":"example","path":"x","reason":"older","at":"2026-01-01T00:00:00Z"}\n';
+  put(b.repo, '.git/aai/intake-pending/example.json', seeded);
+  put(b.repo, draft, headerless);
+  assert.equal(send(b, envB).status, 3);
+  assert.equal(fs.readFileSync(marker(b), 'utf8'), seeded, 'an existing marker is untouched');
+  const c = fixture(t), envC = host(c);
+  put(c.repo, draft, headerless);
+  const rc = run(c.repo, process.execPath, [submit, '--local', '--path', draft], envC);
+  assert.equal(rc.status, 3, rc.stderr + rc.stdout);
+  assert.doesNotMatch(rc.stdout + rc.stderr, /INTAKE PENDING/);
+  assert.ok(!fs.existsSync(marker(c)), '--local writes no marker for a refused header');
+  const d = fixture(t), envD = { ...host(d), AUTH_FAIL: '1' };
+  assert.equal(send(d, envD).status, 3);
+  assert.ok(fs.existsSync(marker(d)), 'a refusal after the header check keeps the marker');
+  assert.deepEqual(strandedIds(d), ['example']);
+});
+// A direct push landed on origin main and the caller lost the result: the re-run starts from this state.
+const refsOf = f => git(f.bare, 'for-each-ref', '--format=%(refname) %(objectname)');
+const seedMarker = f => put(f.repo, '.git/aai/intake-pending/example.json', '{"v":1,"id":"example","path":"' + draft + '","reason":"lost run","at":"2026-01-01T00:00:00Z"}\n');
+function landedRerun(f, env, extra = []) {
+  const first = send(f, env);
+  assert.equal(first.status, 0, first.stderr + first.stdout);
+  assert.match(first.stdout, new RegExp('^INTAKE PUSHED main [0-9a-f]+ ' + intake + '$', 'm'));
+  seedMarker(f);
+  const refs = refsOf(f), mark = calls(env.GIT_LOG).length, hostMark = calls(env.HOST_LOG).length;
+  const again = run(f.repo, process.execPath, [submit, ...extra, '--path', draft], env);
+  return { again, refs, gitSince: calls(env.GIT_LOG).slice(mark), hostSince: calls(env.HOST_LOG).slice(hostMark) };
+}
+test('TEST-8403 PASS a draft whose intake already landed on main is reported as already on main, nothing is allocated or pushed', t => {
+  for (const crlf of [false, true]) {
+    const f = pushFixture(t), env = host(f);
+    if (crlf) {
+      git(f.repo, 'config', 'core.autocrlf', 'true');
+      put(f.repo, draft, (content + '\nSelf: [' + draft + '](' + draft + ')\n').replace(/\n/g, '\r\n'));
+    }
+    const { again, refs, gitSince, hostSince } = landedRerun(f, env);
+    const label = crlf ? 'crlf: ' : 'lf: ';
+    assert.equal(again.status, 0, label + again.stderr + again.stdout);
+    assert.deepEqual(again.stdout.split('\n').filter(l => l.startsWith('INTAKE ')), ['INTAKE ALREADY on main ' + intake], label);
+    assert.ok(!fs.existsSync(marker(f)), label + 'the marker is cleared');
+    assert.equal(refsOf(f), refs, label + 'no origin ref moved');
+    assert.deepEqual(gitSince.filter(args => args.includes('push')), [], label + 'no push');
+    assert.deepEqual(hostSince.filter(args => args[0] === 'pr'), [], label + 'no pr call');
+  }
+});
+const differentContent = 'INTAKE SUBMIT REFUSE intake example is already on main at ' + intake + ' with different content; nothing was submitted';
+test('TEST-8404 PASS an intake on main with another body is refused, another type is never reported as already on main', t => {
+  const f = pushFixture(t), env = host(f);
+  const first = send(f, env);
+  assert.equal(first.status, 0, first.stderr + first.stdout);
+  put(f.repo, draft, content + 'One more line.\n');
+  const refs = refsOf(f), mark = calls(env.GIT_LOG).length, hostMark = calls(env.HOST_LOG).length;
+  const again = run(f.repo, process.execPath, [submit, '--path', draft], env);
+  assert.equal(again.status, 3, again.stderr + again.stdout);
+  assert.equal(refuse(again), differentContent);
+  assert.equal(refsOf(f), refs, 'no origin ref moved');
+  assert.deepEqual(calls(env.GIT_LOG).slice(mark).filter(args => args.includes('push')), [], 'no push');
+  assert.deepEqual(calls(env.HOST_LOG).slice(hostMark).filter(args => args[0] === 'pr'), [], 'no pr call');
+  const g = pushFixture(t), envG = host(g);
+  const other = 'docs/issues/ISSUE-0001-example.md';
+  put(g.repo, other, content.replace('type: change', 'type: issue').replace('number: null', 'number: 1'));
+  git(g.repo, 'add', other);
+  git(g.repo, 'commit', '-qm', 'same id, another type');
+  git(g.repo, 'push', '-q', g.bare, 'HEAD:refs/heads/main');
+  const second = send(g, envG);
+  assert.doesNotMatch(second.stdout + second.stderr, /INTAKE ALREADY/);
+  assert.equal(second.status, 0, second.stderr + second.stdout);
+  assert.match(second.stdout, /^INTAKE PUSHED main [0-9a-f]+ docs\/issues\/CHANGE-0001-example\.md$/m, 'the other type is not a candidate');
+});
+test('TEST-8405 PASS --recover after a landed push reports already on main; without the draft the old refusal stays', t => {
+  const f = pushFixture(t), env = host(f);
+  const { again, refs, gitSince, hostSince } = landedRerun(f, env, ['--recover']);
+  assert.equal(again.status, 0, again.stderr + again.stdout);
+  assert.deepEqual(again.stdout.split('\n').filter(l => l.startsWith('INTAKE ')), ['INTAKE ALREADY on main ' + intake]);
+  assert.ok(!fs.existsSync(marker(f)), 'the marker is cleared');
+  assert.equal(refsOf(f), refs, 'no origin ref moved');
+  assert.deepEqual(gitSince.filter(args => args.includes('push')), [], 'no push');
+  assert.deepEqual(hostSince.filter(args => args[0] === 'pr'), [], 'no pr call');
+  // The draft is gone: nothing to compare, the old refusal stays and no marker is written.
+  fs.renameSync(path.join(f.repo, draft), path.join(f.repo, draft + '.moved'));
+  const missing = run(f.repo, process.execPath, [submit, '--recover', '--path', draft], env);
+  assert.equal(missing.status, 3, missing.stderr + missing.stdout);
+  assert.equal(refuse(missing), 'INTAKE SUBMIT REFUSE No PR creation attempt was recorded.');
+  assert.ok(!fs.existsSync(marker(f)), 'recover writes no marker');
+  // An edited draft: the D3 different-content refusal.
+  put(f.repo, draft, content + 'One more line.\n');
+  const edited = run(f.repo, process.execPath, [submit, '--recover', '--path', draft], env);
+  assert.equal(edited.status, 3, edited.stderr + edited.stdout);
+  assert.equal(refuse(edited), differentContent);
+  assert.equal(refsOf(f), refs, 'still no origin ref moved');
+  // A symlinked draft is not read: the old refusal.
+  fs.rmSync(path.join(f.repo, draft));
+  fs.symlinkSync(draft + '.moved', path.join(f.repo, draft));
+  const linked = run(f.repo, process.execPath, [submit, '--recover', '--path', draft], env);
+  assert.equal(linked.status, 3, linked.stderr + linked.stdout);
+  assert.equal(refuse(linked), 'INTAKE SUBMIT REFUSE No PR creation attempt was recorded.');
+});
+test('TEST-8406 PASS aai-live shows an intake already on main as pushed, a stale running row recovers to pushed', { timeout: 60_000 }, async t => {
+  const { helperOutcome } = await liveSubmit();
+  const f = pushFixture(t), env = host(f);
+  fs.cpSync(path.join(ROOT, '.aai/scripts'), path.join(f.repo, '.aai/scripts'), { recursive: true });
+  const { again, gitSince, hostSince } = landedRerun(f, env);
+  assert.equal(again.status, 0, again.stderr + again.stdout);
+  assert.deepEqual(helperOutcome(null, again.stdout, again.stderr), { state: 'pushed', url: null, error: null });
+  assert.equal(helperOutcome(null, 'INTAKE ALREADY on main\n', '').state, 'error', 'the line without a path is no success');
+  assert.equal(helperOutcome({ code: 3 }, 'INTAKE ALREADY on main ' + intake + '\n', '').state, 'error', 'a failed run is no success');
+  assert.deepEqual(gitSince.filter(args => args.includes('push')), []);
+  assert.deepEqual(hostSince.filter(args => args[0] === 'pr'), []);
+  // A stale running row (its owner process is gone) of an intake that already landed.
+  const { localLiveDatabase } = await import(pathToFileURL(path.join(ROOT, '.aai/scripts/lib/csv-broker.mjs')).href);
+  const { DatabaseSync } = await import('node:sqlite');
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  const db = new DatabaseSync(localLiveDatabase(f.repo, 'project-submissions', { create: true }));
+  db.exec('CREATE TABLE IF NOT EXISTS submissions (ref TEXT PRIMARY KEY, path TEXT NOT NULL, owner INTEGER NOT NULL, state TEXT NOT NULL, url TEXT, error TEXT)');
+  db.prepare("INSERT INTO submissions (ref, path, owner, state) VALUES ('example', ?, ?, 'running')").run(draft, dead);
+  db.close();
+  const gitBefore = calls(env.GIT_LOG).length, hostBefore = calls(env.HOST_LOG).length;
+  const server = await live(t, f, env);
+  const task = await until(server.readTask, value => value.submission?.state !== 'running');
+  assert.equal(task.submission.state, 'pushed', JSON.stringify(task.submission));
+  assert.equal(task.submission.error, null);
+  assert.equal(task.submission.url, null);
+  assert.deepEqual(calls(env.GIT_LOG).slice(gitBefore).filter(args => args.includes('push')), [], 'recovery pushed nothing');
+  assert.deepEqual(calls(env.HOST_LOG).slice(hostBefore).filter(args => args[0] === 'pr'), [], 'recovery made no pr call');
+});

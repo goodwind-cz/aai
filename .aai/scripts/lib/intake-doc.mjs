@@ -61,8 +61,17 @@ export function documentIdentity(content, rel, draft = false) {
   // Duplicate keys could give another parser a different status or identity.
   const header = content.split(/^---\s*$/m)[1] || '';
   for (const key of ['id', 'type', 'number', 'status', 'number_reserved']) if ((header.match(new RegExp(`^${key}:`, 'gm')) || []).length > 1) throw new Error(`duplicate intake ${key}`);
-  if (!fm || fm.id !== shape.id || fm.type !== shape.type || fm.status !== 'draft' ||
-  (draft ? fm.number !== null : Number(fm.number) !== shape.number) || String(fm.number_reserved) === 'false') throw new Error('intake must retain matching identity, confirmed number and status: draft');
+  const want = draft ? 'null' : String(shape.number);
+  if (!fm) throw new Error(`intake has no frontmatter block; expected id: ${shape.id}, type: ${shape.type}, number: ${want} and status: draft`);
+  const found = key => (Object.hasOwn(fm, key) ? `${key}: ${fm[key]}` : `no ${key} line`);
+  const problems = [];
+  if (fm.id !== shape.id) problems.push(`intake must declare id: ${shape.id} matching its file name (found ${found('id')})`);
+  if (fm.type !== shape.type) problems.push(`intake must declare type: ${shape.type} matching its path (found ${found('type')})`);
+  if (fm.status !== 'draft') problems.push(`intake must declare status: draft (found ${found('status')})`);
+  if (draft && fm.number !== null) problems.push(`draft must declare number: null (found ${found('number')})`);
+  if (!draft && Number(fm.number) !== shape.number) problems.push(`intake must declare number: ${shape.number} matching its file name (found ${found('number')})`);
+  if (String(fm.number_reserved) === 'false') problems.push('intake must not declare number_reserved: false (expected true or no number_reserved line)');
+  if (problems.length) throw new Error(problems.join('; '));
   return shape;
 }
 function commit(cwd, sha) {

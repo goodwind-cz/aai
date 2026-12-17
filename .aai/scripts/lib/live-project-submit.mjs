@@ -46,6 +46,9 @@ export function helperOutcome(error, stdout, stderr) {
   // spec-intake-push-to-main D6: pushed straight to main, no PR to link.
   const pushed = /^INTAKE PUSHED main [a-f0-9]+ \S+$/m.test(stdout);
   if (!error && pushed) return { state: 'pushed', url: null, error: null };
+  // spec-intake-identity-refusal-names-field D5: a re-run or recovery found the intake already on main.
+  const already = /^INTAKE ALREADY on main \S+$/m.test(stdout);
+  if (!error && already) return { state: 'pushed', url: null, error: null };
   const found = /^INTAKE PR (https:\/\/[^\s]+)$/m.exec(stdout)?.[1];
   if (!error && found) return { state: 'submitted', url: found, error: null };
   if (error?.code === 4 && found) {

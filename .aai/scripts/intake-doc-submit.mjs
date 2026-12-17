@@ -32,6 +32,26 @@ function helper(cwd, name, args = []) {
 function normalize(content) {
   return content.replace(/\r\n/g, '\n').replace(/^number:.*$/m, 'number: null');
 }
+// spec-intake-identity-refusal-names-field D3: the numbered path of this draft's intake already on `rev`
+// (same id and type, same body apart from the number), null when there is none; a same-id intake with
+// another body is a refusal. Shared by the submission and by --recover.
+function landedIntake(cwd, rev, rel, content, identity) {
+  const listed = git(cwd, ['ls-tree', '--name-only', rev, '--', `${path.posix.dirname(rel)}/`]).split('\n').filter(Boolean);
+  const candidates = listed.filter(candidate => {
+    try {
+      const shape = intakePath(candidate);
+      return shape.id === identity.id && shape.type === identity.type;
+    } catch {
+      return false;
+    }
+  });
+  for (const candidate of candidates) {
+    const expected = content.split(path.basename(rel, '.md')).join(path.basename(candidate, '.md'));
+    if (normalize(git(cwd, ['show', `${rev}:${candidate}`])) === normalize(expected)) return candidate;
+  }
+  if (candidates.length) throw new Error(`intake ${identity.id} is already on main at ${candidates.join(', ')} with different content; nothing was submitted`);
+  return null;
+}
 function remoteHead(cwd, branch) {
   const lines = git(cwd, ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`]).trim();
   if (!lines)return null;
@@ -97,6 +117,18 @@ function recoverPR({ cwd, platform, host, repo, branch, identity, adapter, relea
   const pr = confirmedPR(adapter, release, repo, branch, head, identity.id, true);
   if (!pr) throw new Error('PR creation outcome unconfirmed; the host has not confirmed the earlier request.');
   return pr;
+}
+// spec-intake-identity-refusal-names-field D4: with no PR creation attempt recorded, the intake may have
+// landed on main by a direct push whose result was lost. Null keeps the caller's refusal.
+function recoverLanded({ cwd, rel, identity, receipts }) {
+  if (fs.existsSync(receipts.attempted)) return null;
+  const abs = path.resolve(cwd, rel);
+  let stat;
+  try { stat = fs.lstatSync(abs); }
+  catch { return null; }
+  if (!stat.isFile() || fs.realpathSync(abs) !== abs) return null;
+  git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  return landedIntake(cwd, 'refs/remotes/origin/main', rel, fs.readFileSync(abs, 'utf8'), identity);
 }
 function safeDocs(cwd) {
   const scan = directory => {
@@ -372,7 +404,9 @@ function main() {
     const abs = path.resolve(cwd, rel);
     if (fs.realpathSync(abs) !== abs || !fs.statSync(abs).isFile()) throw new Error('draft path aliases and symlinks are refused');
     content = fs.readFileSync(abs, 'utf8');
-    documentIdentity(content, rel, true);
+    // A refusal of the draft's own header is no stranded intake: leave no marker for it.
+    try { documentIdentity(content, rel, true); }
+    catch (error) { pendingId = null; throw error; }
     helper(cwd, 'docs-audit.mjs', ['--check', '--strict', '--no-event', '--path', rel]);
     helper(cwd, 'docs-audit.mjs', ['--intake-file', rel]);
   }
@@ -410,6 +444,12 @@ function main() {
   if (!nominal || [repo, idOf(fetchUrl), idOf(pushUrl)].some(value => value?.toLowerCase() !== nominal)) throw new Error('host repository and effective origin destinations mismatch');
   const host = extractHost(nominalUrl);
   if (recover) {
+    const landedPath = recoverLanded({ cwd, rel, identity, receipts: receiptFiles(cwd, platform.platform, host, repo, branch) });
+    if (landedPath) {
+      clearPending(cwd, identity.id);
+      console.log(`INTAKE ALREADY on main ${landedPath}`);
+      return;
+    }
     const pr = recoverPR({ cwd, platform: platform.platform, host, repo, branch, identity, adapter, release });
     console.log(`INTAKE PR ${pr.url}`);
     return;
@@ -474,6 +514,13 @@ function main() {
     const expected = content.split(path.basename(rel, '.md')).join(path.basename(numbered, '.md'));
     if (normalize(git(cwd, ['show', `${head}:${numbered}`])) !== normalize(expected))throw new Error('remote intake content differs from saved draft');
   } else {
+    // A direct push that landed while its result was lost: the intake is already numbered on main.
+    const onMain = landedIntake(cwd, base, rel, content, identity);
+    if (onMain) {
+      clearPending(cwd, identity.id);
+      console.log(`INTAKE ALREADY on main ${onMain}`);
+      return;
+    }
     ({ head, numbered } = build({ cwd, base, rel, content, identity, attr }));
     // Someone pushed meanwhile: fetch main once more and number the intake again on it.
     const rebuild = () => {
