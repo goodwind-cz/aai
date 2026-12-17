@@ -2953,6 +2953,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Bootstrap writes what it can, and points to a one-command technology contract
+
+`/aai-bootstrap` looks at a project and writes the project's own dynamic skills (unit tests, build, lint and so on), the skill indexes for Codex and Gemini, and the `.gitignore` entries. Two things changed.
+
+[Product doc](product/bootstrap.md) · [Spec](specs/SPEC-0387-spec-bootstrap-partial-and-tech.md)
+
 ### `/aai-doctor` diagnoses the real Windows and agent-CLI environment it runs on
 
 `/aai-doctor` (`node .aai/scripts/aai-doctor.mjs`) is the AAI environment health check — a deterministic, zero-dependency script that reports one `PASS`/`WARN`/`FAIL`/`SKIP` line per category plus an overall verdict. The original 13 categories cover core files, role prompts, skills, knowledge files, `STATE.yaml` health, telemetry, git status, hooks, the RFC-0001 migration matrix, docs hygiene and vendored-layer drift.

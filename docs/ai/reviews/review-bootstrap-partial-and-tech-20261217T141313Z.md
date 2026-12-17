@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: git diff 2a76165f..e7d397b4 (branch change/bootstrap-partial-and-tech, HEAD e7d397b4; 2a76165f = merge base with origin/main)
-  spec: docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md
+  spec: docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -58,7 +58,7 @@ security_relevant: false
 ## Scope
 
 - Diff: `git diff 2a76165f..e7d397b4`, branch `change/bootstrap-partial-and-tech`, worktree `/Users/ales/Projects/aai-worktrees/bootstrap-partial-and-tech` (STATE `worktree.user_decision` is `undecided`, the spec records `worktree`; the dispatch named the range explicitly). Working tree had only pre-existing telemetry edits (`docs/ai/EVENTS.jsonl`, `docs/ai/tests/test-runs.jsonl`).
-- Spec: `docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md` (frozen, Confirmed Scope present). Intake: `docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md`.
+- Spec: `docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md` (frozen, Confirmed Scope present). Intake: `docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md`.
 - Dispatch prompt: it listed areas to look at but did not rate severity, predict findings or exclude areas. No coaching recorded. Full scope reviewed.
 
 ## What I ran (read-only on code)

@@ -788,7 +788,7 @@ test_4135_changelog_and_amendment() {
   log_pass "TEST-4135: the CHANGELOG heading holds in unreleased or rolled form, SPEC-0306 holds the amendment heading and the DR-12 row, and spec-amend list --strict exits 0"
 }
 
-# --- bootstrap-partial-and-tech (docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md) ---
+# --- bootstrap-partial-and-tech (docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md) ---
 
 test_9310_partial_write() {
   run_node_tests TEST-9310

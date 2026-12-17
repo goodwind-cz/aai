@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: git diff 2a76165f..52464723 (branch change/bootstrap-partial-and-tech, HEAD 52464723; 2a76165f = merge base with origin/main)
-  spec: docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md
+  spec: docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -46,7 +46,7 @@ security_relevant: false
 ## Scope
 
 - Diff: `git diff 2a76165f..52464723`, branch `change/bootstrap-partial-and-tech`, worktree `/Users/ales/Projects/aai-worktrees/bootstrap-partial-and-tech`. The working tree had only telemetry edits (`docs/ai/EVENTS.jsonl`, `docs/ai/tests/test-runs.jsonl`), outside the range.
-- Spec: `docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md` (frozen, Confirmed Scope present, one disclosed amendment adding `lib/skills-catalog.mjs` to D4).
+- Spec: `docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md` (frozen, Confirmed Scope present, one disclosed amendment adding `lib/skills-catalog.mjs` to D4).
 - Round 1: `docs/ai/reviews/review-bootstrap-partial-and-tech-20261217T141313Z.md` (FAIL: B1, B2). Remediation commit: `52464723`.
 - Dispatch prompt: it relayed the round-1 findings and the dispositions already recorded. It did not pre-rate new findings or exclude areas, so no coaching is recorded. I reviewed the full range, not only the remediation commit.
 

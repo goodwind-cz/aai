@@ -5,7 +5,7 @@ capability: bootstrap
 status: current
 delivered_by:
   - bootstrap-partial-and-tech
-spec: docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md
+spec: docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md
 updated: 2026-12-17
 ---
 
@@ -86,5 +86,5 @@ None. The generated files keep their shape. The summary gains the
 ## Links
 
 - Request: docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md
-- Spec: docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md
+- Spec: docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md
 - Earlier bootstrap change: docs/product/bootstrap-on-node.md

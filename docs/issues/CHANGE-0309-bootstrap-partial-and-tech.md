@@ -2,7 +2,7 @@
 id: bootstrap-partial-and-tech
 type: change
 number: 309
-status: draft
+status: done
 user_visible: true
 capability: bootstrap
 links:

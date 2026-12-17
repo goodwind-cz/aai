@@ -1987,7 +1987,7 @@ describe('TEST-4130 K05 reviewed drift DR-12', { skip: CORPUS_SKIP }, () => {
   });
 });
 
-// --- bootstrap-partial-and-tech (docs/specs/SPEC-DRAFT-spec-bootstrap-partial-and-tech.md) ------
+// --- bootstrap-partial-and-tech (docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md) ------
 
 const BUILD_SKILL = '.claude/skills/aai-build/SKILL.md';
 const LINT_SKILL = '.claude/skills/aai-lint/SKILL.md';
