@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T15:07:33.210Z",
+  "generatedAt": "2026-12-17T17:37:27.218Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -57,27 +57,6 @@
       }
     },
     {
-      "ref": "intake-identity-refusal-names-field",
-      "title": "Intake submit refusal does not say which frontmatter field is wrong, and leaves a stranded marker",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0162-intake-identity-refusal-names-field.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -101,11 +80,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 467,
+    "drafts": 3,
+    "delivered": 468,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 294823846
+    "tokens_total": 295782767
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -171,9 +150,9 @@
       "review": null,
       "age": {
         "created": "2026-12-17",
-        "realized": null,
+        "realized": "2026-12-17",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -195,6 +174,27 @@
         "realized": "2026-12-17",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "intake-identity-refusal-names-field",
+      "title": "Intake submit refusal does not say which frontmatter field is wrong, and leaves a stranded marker",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0162-intake-identity-refusal-names-field.md",
+      "closed_on": "2026-12-17",
+      "agent_minutes": 137,
+      "token_total": 958921,
+      "spec": "docs/specs/SPEC-0388-spec-intake-identity-refusal-names-field.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-17",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -10013,9 +10013,9 @@
           "review": null,
           "age": {
             "created": "2026-12-17",
-            "realized": null,
+            "realized": "2026-12-17",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
@@ -10037,6 +10037,27 @@
             "realized": "2026-12-17",
             "open_for_days": null,
             "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "intake-identity-refusal-names-field",
+          "title": "Intake submit refusal does not say which frontmatter field is wrong, and leaves a stranded marker",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0162-intake-identity-refusal-names-field.md",
+          "closed_on": "2026-12-17",
+          "agent_minutes": 137,
+          "token_total": 958921,
+          "spec": "docs/specs/SPEC-0388-spec-intake-identity-refusal-names-field.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-17",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -20132,6 +20153,15 @@
       "status": "documented",
       "path": "docs/product/intake-documentation-pr.md",
       "reason": null
+    },
+    {
+      "capability": "intake-identity-refusal-names-field",
+      "refs": [
+        "intake-identity-refusal-names-field"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "internal intake helper behaviour (refusal text, no stranded marker for a malformed header); the intake records user_visible false"
     },
     {
       "capability": "issues-skill",

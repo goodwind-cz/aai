@@ -2,7 +2,7 @@
 id: intake-identity-refusal-names-field
 type: issue
 number: 162
-status: draft
+status: done
 user_visible: false
 links:
   pr: []
@@ -40,6 +40,7 @@ Confirmed by: orchestrator under the owner's standing grant 2026-12-13, 2026-12-
 - Split the combined identity refusal into per-field messages with the expected value.
 - No pending marker for a refusal of the draft's own header before allocation.
 - Tests.
+- Scope extension (retry after a landed direct push reports the intake already on main; aai-live recovers): delivered by PR #736, not by this ride.
 
 ### Won't do
 - Relaxing any check (a draft without `number: null` is still refused).

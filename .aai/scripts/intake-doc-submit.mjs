@@ -382,7 +382,9 @@ function main() {
     const abs = path.resolve(cwd, rel);
     if (fs.realpathSync(abs) !== abs || !fs.statSync(abs).isFile()) throw new Error('draft path aliases and symlinks are refused');
     content = fs.readFileSync(abs, 'utf8');
-    documentIdentity(content, rel, true);
+    // A refusal of the draft's own header is no stranded intake: leave no marker for it.
+    try { documentIdentity(content, rel, true); }
+    catch (error) { pendingId = null; throw error; }
     helper(cwd, 'docs-audit.mjs', ['--check', '--strict', '--no-event', '--path', rel]);
     helper(cwd, 'docs-audit.mjs', ['--intake-file', rel]);
   }

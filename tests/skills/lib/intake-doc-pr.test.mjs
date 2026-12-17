@@ -1510,3 +1510,61 @@ test('TEST-8310 PASS the doctor names the intake-only exception and the template
   assert.equal(result.status, 'PASS', JSON.stringify(result));
   assert.match(result.reason, /intake-only single-commit update/);
 });
+// spec-intake-identity-refusal-names-field (TEST-8401..8402)
+const refuse = r => (r.stderr.match(/^INTAKE SUBMIT REFUSE .*$/m) || [''])[0];
+const networkCalls = env => calls(env.GIT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x)));
+const withHeader = (...edits) => edits.reduce((text, [from, to]) => text.replace(from, to), content);
+test('TEST-8401 PASS each failing identity check is named with its expected value, before any network or host call', t => {
+  const cases = [
+    ['no frontmatter', '# Example\n\nNo header.\n', 'intake has no frontmatter block; expected id: example, type: change, number: null and status: draft'],
+    ['id', withHeader(['id: example', 'id: other']), 'intake must declare id: example matching its file name (found id: other)'],
+    ['type', withHeader(['type: change', 'type: issue']), 'intake must declare type: change matching its path (found type: issue)'],
+    ['status', withHeader(['status: draft', 'status: accepted']), 'intake must declare status: draft (found status: accepted)'],
+    ['number missing', withHeader(['number: null\n', '']), 'draft must declare number: null (found no number line)'],
+    ['number set', withHeader(['number: null', 'number: 5']), 'draft must declare number: null (found number: 5)'],
+    ['number_reserved false', withHeader(['status: draft\n', 'status: draft\nnumber_reserved: false\n']), 'intake must not declare number_reserved: false (expected true or no number_reserved line)'],
+    ['two checks', withHeader(['status: draft', 'status: accepted'], ['number: null', 'number: 5']), 'intake must declare status: draft (found status: accepted); draft must declare number: null (found number: 5)']
+  ];
+  for (const [name, text, message] of cases) {
+    const f = fixture(t), env = host(f);
+    put(f.repo, draft, text);
+    const r = send(f, env);
+    assert.equal(r.status, 3, name + r.stderr + r.stdout);
+    assert.equal(refuse(r), 'INTAKE SUBMIT REFUSE ' + message, name);
+    assert.deepEqual(networkCalls(env), [], name + ': no fetch, push or ls-remote');
+    assert.ok(!fs.existsSync(env.HOST_LOG), name + ': no gh call');
+  }
+  const f = fixture(t);
+  put(f.repo, intake, content.replace('number: null', 'number: 2'));
+  git(f.repo, 'add', intake);
+  git(f.repo, 'commit', '-qm', 'wrong number');
+  const r = check(f, git(f.repo, 'rev-parse', 'HEAD'));
+  assert.equal(r.status, 3, r.stderr + r.stdout);
+  assert.equal(r.stderr.trim(), 'INTAKE GUARD REFUSE intake must declare number: 1 matching its file name (found number: 2)');
+});
+test('TEST-8402 PASS a refused draft header leaves no pending marker, a later refusal still does', t => {
+  const headerless = withHeader(['number: null\n', '']);
+  const strandedIds = f => JSON.parse(run(f.repo, process.execPath, [path.join(ROOT, '.aai/scripts/intake-stranded.mjs'), '--json']).stdout).items.filter(i => i.source === 'pending').map(i => i.id);
+  const a = fixture(t), envA = host(a);
+  put(a.repo, draft, headerless);
+  const ra = send(a, envA);
+  assert.equal(ra.status, 3, ra.stderr + ra.stdout);
+  assert.doesNotMatch(ra.stdout + ra.stderr, /INTAKE PENDING/);
+  assert.ok(!fs.existsSync(marker(a)), 'no marker file');
+  assert.deepEqual(strandedIds(a).filter(id => id === 'example'), []);
+  const b = fixture(t), envB = host(b), seeded = '{"v":1,"id":"example","path":"x","reason":"older","at":"2026-01-01T00:00:00Z"}\n';
+  put(b.repo, '.git/aai/intake-pending/example.json', seeded);
+  put(b.repo, draft, headerless);
+  assert.equal(send(b, envB).status, 3);
+  assert.equal(fs.readFileSync(marker(b), 'utf8'), seeded, 'an existing marker is untouched');
+  const c = fixture(t), envC = host(c);
+  put(c.repo, draft, headerless);
+  const rc = run(c.repo, process.execPath, [submit, '--local', '--path', draft], envC);
+  assert.equal(rc.status, 3, rc.stderr + rc.stdout);
+  assert.doesNotMatch(rc.stdout + rc.stderr, /INTAKE PENDING/);
+  assert.ok(!fs.existsSync(marker(c)), '--local writes no marker for a refused header');
+  const d = fixture(t), envD = { ...host(d), AUTH_FAIL: '1' };
+  assert.equal(send(d, envD).status, 3);
+  assert.ok(fs.existsSync(marker(d)), 'a refusal after the header check keeps the marker');
+  assert.deepEqual(strandedIds(d), ['example']);
+});
