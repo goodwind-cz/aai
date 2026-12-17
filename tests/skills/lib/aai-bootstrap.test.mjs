@@ -2123,7 +2123,7 @@ describe('TEST-9312 the skill indexes are regenerated when bootstrap wrote them'
     assert.equal(m.isGeneratedIndex('Codex', ''), false, 'an empty file');
   });
 
-  test('TEST-9312 a manual addition and the other agent stay untouched and are listed as conflicts', async () => {
+  test('TEST-9312 a manual addition to the legacy layout and the other agent stay untouched and are listed as conflicts', async () => {
     const edited = `${legacyIndex('Codex', LEGACY_NAMES)}My own note\n`;
     const a = await regenerated(edited, legacyIndex('Gemini', LEGACY_NAMES));
     assert.equal(a.code, 1, a.err);
@@ -2135,6 +2135,21 @@ describe('TEST-9312 the skill indexes are regenerated when bootstrap wrote them'
     assert.equal(b.code, 1, b.err);
     assert.equal(readRel(b.root, CODEX_INDEX), swapped);
     assert.ok(b.out.includes(notWritten([CODEX_INDEX])), b.out);
+  });
+
+  test('TEST-9312 an index with the AAI heading is managed output and is rewritten, hand edits included', async () => {
+    const m = await modP();
+    const plan = m.planSkills(fx(K01_PLAN_FILES));
+    const full = m.renderIndex('Codex', plan, '2025-06-01T10:00:00Z');
+    const noMarker = full.split('\n').filter((l) => !l.includes('AAI-DYNAMIC-FILE:START')).join('\n');
+    for (const [label, codex] of [['marked', `${full}My own note\n`], ['no marker line', `${noMarker}My own note\n`]]) {
+      const r = await regenerated(codex, legacyIndex('Gemini', LEGACY_NAMES));
+      assert.equal(r.code, 0, `${label}: ${r.err}`);
+      const after = readRel(r.root, CODEX_INDEX);
+      assert.ok(!after.includes('My own note'), `${label}: the hand edit is replaced`);
+      assert.ok(after.includes('AAI-DYNAMIC-FILE:START'), label);
+      assert.ok(!r.out.includes('Not written'), `${label}: ${r.out}`);
+    }
   });
 });
 

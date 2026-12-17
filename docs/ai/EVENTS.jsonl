@@ -5934,3 +5934,11 @@
 {"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-04","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-05","payload":{"from":"planned","to":"done"}}
 {"v":1,"ts":"2026-12-17T13:09:04Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-bootstrap-partial-and-tech/Spec-AC-06","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-17T13:26:09Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":960,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-17T13:26:15Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"bootstrap-partial-and-tech","payload":{"role":"validation","head":"e7d397b4e4e49867558d446a8ec26dc3dc016540","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-17T14:06:56Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":960,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-17T14:09:09Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":960,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-17T14:11:09Z","actor":"ales_holubec.net","event":"full_sweep","ref":"bootstrap-partial-and-tech","payload":{"head":"e7d397b4e4e49867558d446a8ec26dc3dc016540","rc":1,"run_id":"test-20261217-132631"}}
+{"v":1,"ts":"2026-12-17T14:11:09Z","actor":"ales_holubec.net","event":"check_verdict","ref":"bootstrap-partial-and-tech","payload":{"role":"validation","head":"e7d397b4e4e49867558d446a8ec26dc3dc016540","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-17T14:11:10Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"bootstrap-partial-and-tech","payload":{"role":"code_review","head":"e7d397b4e4e49867558d446a8ec26dc3dc016540","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-17T14:11:10Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"bootstrap-partial-and-tech","payload":{"status":"pass","hash":"cd7103b50d810e754c1e1e6bcd6b2786d63959ee367dc51759047f6b6c0b6255"}}

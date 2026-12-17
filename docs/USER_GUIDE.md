@@ -359,7 +359,9 @@ Two gates apply a discipline before you claim something; three advisories score,
 skill) is kept as it is and listed under `Not written (unmarked files kept)`; every
 other file is still generated and the run exits 1. Keep the file, or rerun with
 `--force` to replace exactly the listed files. The Codex and Gemini indexes
-(`skills.local/README.md`) are regenerated without `--force` unless you edited them.
+(`skills.local/README.md`) in the older `<Agent> local skills index` layout are
+regenerated without `--force` unless you edited them; an index with the AAI
+heading or marker is always rewritten, so hand edits in it are replaced.
 
 #### `/aai-tech`
 **What:** Fills the technology contract `docs/TECHNOLOGY.md` by following

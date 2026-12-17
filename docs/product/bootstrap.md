@@ -28,10 +28,13 @@ A dry run (`--dry-run`) shows the same split and writes nothing.
 The Codex and Gemini skill indexes, `.codex/skills.local/README.md` and
 `.gemini/skills.local/README.md`, are bootstrap's own output. They are now
 regenerated without `--force` even when they carry no marker, as long as
-their content is a layout bootstrap wrote: the current one, or the older
-`<Agent> local skills index` layout that an agent-run bootstrap used to
-write. If you edited an index by hand (added a line, changed a sentence), it
-is kept and listed like any other unmarked file.
+their content is exactly the older `<Agent> local skills index` layout that
+an agent-run bootstrap used to write. If you edited such an older index by
+hand (added a line, changed a sentence), it is kept and listed like any
+other unmarked file. An index that carries the AAI heading
+(`# AAI Dynamic Skills (<Agent>)`) or marker is bootstrap's managed output
+and is always rewritten, as before: hand edits in it are replaced, without a
+warning.
 
 When `docs/TECHNOLOGY.md` is still the template seed, the summary ends with a
 `Technology contract:` block that now recommends `/aai-tech`, and the

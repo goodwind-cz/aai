@@ -38,8 +38,9 @@ one untouched and lists it under `Not written (unmarked files kept)` with the tw
 or rerun with `--force` to replace exactly those files. The run still exits 1 so an agent notices,
 and `--dry-run` reports the same split. The Codex and Gemini skill indexes
 (`.codex/skills.local/README.md`, `.gemini/skills.local/README.md`) are regenerated without `--force`
-when their content is a layout bootstrap itself wrote, including the older agent-written
-`<Agent> local skills index` layout; an index with a manual edit stays a conflict. A new `/aai-tech`
+when their content is exactly the older agent-written `<Agent> local skills index` layout; an
+edited index of that layout stays a conflict, while an index with the AAI heading or marker is
+rewritten as before (hand edits in it are replaced). A new `/aai-tech`
 skill (Claude, Codex, Gemini and `.agents`) runs `.aai/TECH_EXTRACT.prompt.md`; when
 `docs/TECHNOLOGY.md` is still the template seed the bootstrap summary recommends it, and
 `/aai-bootstrap` ends with a menu: run `/aai-tech` now (recommended) or later.
