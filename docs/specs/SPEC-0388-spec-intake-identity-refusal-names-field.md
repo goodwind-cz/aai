@@ -1,8 +1,8 @@
 ---
 id: spec-intake-identity-refusal-names-field
 type: spec
-number: null
-status: implementing
+number: 388
+status: done
 mutation_gate: v1
 frozen_sha256: ba6a6d980baa0c235c85637739440ecd5d7a848bb6820dd337cc1ac156de9ad7
 ceremony_level: 2
@@ -101,8 +101,8 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a saved draft fails exactly one identity check (no frontmatter, id, type, status, draft number missing, draft number not null, number_reserved false) THEN `intake-doc-submit.mjs --path <draft>` SHALL exit 3 with the one stderr line `INTAKE SUBMIT REFUSE <D1 message>` for that check, before any fetch, push or `gh` call; WHEN two checks fail THEN the line SHALL hold both messages in D1 order joined by `; `; WHEN a numbered intake declares another number THEN `intake-doc-guard.mjs` SHALL exit 3 with `INTAKE GUARD REFUSE intake must declare number: 1 matching its file name (found number: 2)`. | planned | — | — | D1 |
-| Spec-AC-02 | WHEN the saved draft's header check refuses (submission or `--local`) THEN the helper SHALL exit 3, print no `INTAKE PENDING` line, write no marker file, leave an already present marker byte-identical, and `intake-stranded.mjs --json` SHALL list no pending marker for that id; a refusal after the header check SHALL still write the marker. | planned | — | — | D2 |
+| Spec-AC-01 | WHEN a saved draft fails exactly one identity check (no frontmatter, id, type, status, draft number missing, draft number not null, number_reserved false) THEN `intake-doc-submit.mjs --path <draft>` SHALL exit 3 with the one stderr line `INTAKE SUBMIT REFUSE <D1 message>` for that check, before any fetch, push or `gh` call; WHEN two checks fail THEN the line SHALL hold both messages in D1 order joined by `; `; WHEN a numbered intake declares another number THEN `intake-doc-guard.mjs` SHALL exit 3 with `INTAKE GUARD REFUSE intake must declare number: 1 matching its file name (found number: 2)`. | done | TEST-8401 green, base-tree RED, mutation reddens; corpus and matrix sweep 0 accept/refuse mismatches; full sweep test-20261217-170431 rc 0; `docs/ai/reports/VALIDATION-20261217T165205Z-intake-identity-refusal-names-field.md` | — | D1 |
+| Spec-AC-02 | WHEN the saved draft's header check refuses (submission or `--local`) THEN the helper SHALL exit 3, print no `INTAKE PENDING` line, write no marker file, leave an already present marker byte-identical, and `intake-stranded.mjs --json` SHALL list no pending marker for that id; a refusal after the header check SHALL still write the marker. | done | TEST-8402 arms a-d green with the real intake-stranded reader, base-tree RED, mutation reddens; full sweep test-20261217-170431 rc 0; `docs/ai/reports/VALIDATION-20261217T165205Z-intake-identity-refusal-names-field.md` | — | D2 |
 
 ## Implementation plan
 

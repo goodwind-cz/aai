@@ -2,7 +2,7 @@
 id: intake-identity-refusal-names-field
 type: issue
 number: 162
-status: draft
+status: done
 user_visible: false
 links:
   pr: []
