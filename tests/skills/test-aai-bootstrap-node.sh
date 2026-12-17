@@ -802,7 +802,7 @@ test_9311_force_narrow() {
 
 test_9312_index_regeneration() {
   run_node_tests TEST-9312
-  log_pass "TEST-9312: legacy and unmarked current-layout indexes are regenerated without --force; a manual addition or the other agent stays untouched and is listed"
+  log_pass "TEST-9312: legacy and unmarked current-layout indexes are regenerated without --force; a manual addition to the legacy layout or the other agent stays untouched and is listed; an index with the AAI heading is rewritten"
 }
 
 test_9313_aai_tech_wrapper() {
