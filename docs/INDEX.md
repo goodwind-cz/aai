@@ -971,11 +971,9 @@ _None._
 | ISSUE-0043 | issues | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | issues | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 
-## Deferred items (per-AC, across all specs) (1)
+## Deferred items (per-AC, across all specs) (0)
 
-| Source Doc | AC | Review-By | Notes |
-|---|---|---|---|
-| SPEC-0359 | Spec-AC-04 | 2026-12-17 | Checked on the PR head before merge. |
+_None._
 
 ## Blocked items (per-AC, across all specs) (0)
 
