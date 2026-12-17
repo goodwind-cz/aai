@@ -255,11 +255,15 @@ function deliver({ release, platform, target, pr, head, numbered, settings, befo
   return { merged: false, marker: 'merge unavailable: ' + done.reason };
 }
 // spec-intake-push-to-main D1: one plain push of the intake commit to main; never a force or lease option.
-// Success is the push's own exit 0 and the origin's main reading back as the pushed commit.
+// Landed means origin main contains the pushed commit after a fresh fetch, whatever the push reported
+// (a timeout or a lost reply can hide a push that did land; a commit on top since then is fine).
 function pushMain(cwd, head) {
   const pushed = spawnSync('git', ['push', '--porcelain', 'origin', `${head}:refs/heads/main`], { cwd, encoding: 'utf8', timeout: 120000 });
   const outcome = classifyPush(pushed);
-  if (outcome.kind === 'pushed' && remoteHead(cwd, 'main') !== head) return { kind: 'refused', reason: 'unknown', text: 'the push exited 0 but origin main is not the pushed commit' };
+  const fetched = spawnSync('git', ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main'], { cwd, encoding: 'utf8', timeout: 120000 });
+  const landed = fetched.status === 0 && spawnSync('git', ['merge-base', '--is-ancestor', head, 'refs/remotes/origin/main'], { cwd }).status === 0;
+  if (landed) return { kind: 'pushed', reason: null, text: outcome.text };
+  if (outcome.kind === 'pushed') return { kind: 'refused', reason: 'unknown', text: 'the push exited 0 but origin main does not contain the pushed commit' };
   return outcome;
 }
 // Build the intake commit on <base> in a disposable detached checkout: allocate the number, add the creation
@@ -412,8 +416,14 @@ function main() {
   }
   const target = platform.platform === 'github' ? `${githubApiHost(nominalUrl)}/${repo}` : repo;
   if (awaiting) {
-    const pr = confirmedPR(adapter, release, repo, branch, awaiting.head, identity.id);
-    if (!pr || pr.number !== awaiting.number) throw new Error(`PR #${awaiting.number} is not the open intake PR at the submitted head`);
+    const pr = confirmedPR(adapter, release, repo, branch, awaiting.head, identity.id, true);
+    if (!pr || pr.number !== awaiting.number) throw new Error(`PR #${awaiting.number} is not the intake PR at the submitted head`);
+    if (pr.state === 'MERGED') {
+      clearPending(cwd, identity.id);
+      console.log('INTAKE MERGED (merged on the host while waiting)');
+      return;
+    }
+    if (pr.state !== 'OPEN') throw new Error(`PR #${awaiting.number} was closed without a merge`);
     const done = waitAndMerge({ release, target, pr, head: awaiting.head, minutes: settings.waitMinutes });
     if (done.merged) {
       clearPending(cwd, identity.id);

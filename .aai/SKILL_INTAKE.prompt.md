@@ -86,7 +86,7 @@ any path besides the intake and generated index/overview pages. `intake.merge`
 in docs/ai/project-config.yaml: push (default), auto, wait (a human merges), local. Relay its lines:
 exit 0 = pushed, or PR URL merged, auto-merge enabled or merge deferred; exit 4 = PR open, not merged
 (say so with its reason; the PR waits for a human merge); exit 3 = no PR (no
-remote, gh, auth or network; say so, then run STEP 2.6). Exits 3 and 4 leave a
+remote, gh, auth or network; say so, then run STEP 2.6). Exits 3, 4 and deferred leave a
 pending marker that `intake-stranded.mjs` and the docs-audit report surface.
 Never publish from the author checkout. Opt-out: `--local` (offline, no Git
 host) runs the helper with `--local --path <saved-draft>`: no network, marker only.

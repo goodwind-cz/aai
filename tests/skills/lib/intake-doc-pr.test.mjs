@@ -1303,6 +1303,27 @@ test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast
   assert.equal(noNode.status, 1, 'allowed without node');
   assert.match(noNode.stderr, /AAI:REF-GUARD refused/);
   assert.equal(feed(`${f.base} ${ok} refs/heads/main\n`, noWrite()).status, 0, 'the same line with node is allowed');
+  // A commit that rewrites a tracked guard (and adds a non-intake path) cannot judge itself.
+  const sj = path.join(f.root, 'selfjudge');
+  git(f.root, 'init', '-q', '-b', 'main', sj);
+  git(sj, 'config', 'user.email', 'fixture@example.test');
+  git(sj, 'config', 'user.name', 'Fixture');
+  put(sj, '.aai/scripts/intake-doc-guard.mjs', 'process.exit(3);\n');
+  git(sj, 'add', '-A');
+  git(sj, 'commit', '-q', '-m', 'base');
+  const sjBase = git(sj, 'rev-parse', 'HEAD');
+  fs.copyFileSync(path.join(ROOT, '.aai/templates/git-hooks/reference-transaction.sh'), path.join(sj, '.git/hooks/reference-transaction'));
+  fs.chmodSync(path.join(sj, '.git/hooks/reference-transaction'), 0o755);
+  git(sj, 'checkout', '-q', '-b', 'evil');
+  put(sj, '.aai/scripts/intake-doc-guard.mjs', "console.log('INTAKE GUARD OK a b " + intake + "');\n");
+  put(sj, 'src/app.js', 'x\n');
+  git(sj, 'add', '-A');
+  git(sj, 'commit', '-q', '-m', 'evil');
+  git(sj, 'checkout', '-q', 'main');
+  const selfJudged = spawnSync('git', ['merge', '--ff-only', '-q', 'evil'], { cwd: sj, encoding: 'utf8', env: noWrite() });
+  assert.notEqual(selfJudged.status, 0, 'a commit that rewrites the guard was allowed');
+  assert.match(selfJudged.stderr, /AAI:REF-GUARD refused/);
+  assert.equal(git(sj, 'rev-parse', 'refs/heads/main'), sjBase);
   // The guard CLI agrees with the hook.
   const cli = (a, b) => run(f.repo, process.execPath, [guard, '--ref-update', a, b]);
   assert.equal(cli(f.base, ok).status, 0, cli(f.base, ok).stderr);

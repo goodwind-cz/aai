@@ -17,11 +17,12 @@ while read -r aai_line_old aai_line_new aai_ref; do
 done
 [ "$aai_guarded" = "0" ] && exit 0
 if [ "$AAI_GIT_WRITE" = "1" ]; then exit 0; fi
-# Exactly one main update that intake-doc-guard.mjs confirms as a single-commit fast-forward
-# adding one numbered intake plus its generated pages; no node or no script: refused.
+# One main update, .aai/ untouched (else the incoming tree judges itself), that intake-doc-guard.mjs
+# confirms as a one-commit fast-forward adding one numbered intake; no node or script: refused.
 aai_guard="$(git rev-parse --show-toplevel 2>/dev/null)/.aai/scripts/intake-doc-guard.mjs"
 [ -f "$aai_guard" ] || aai_guard="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/../.aai/scripts/intake-doc-guard.mjs"
-if [ "$aai_guarded" = "1" ] && [ -f "$aai_guard" ] && command -v node >/dev/null 2>&1; then
+if [ "$aai_guarded" = "1" ] && [ -f "$aai_guard" ] && command -v node >/dev/null 2>&1 &&
+  git diff --quiet "$aai_old" "$aai_new" -- .aai 2>/dev/null; then
   if aai_ok="$(node "$aai_guard" --ref-update "$aai_old" "$aai_new" 2>/dev/null)"; then
     echo "AAI:REF-GUARD allowed an intake-only refs/heads/main update (${aai_ok##* })" >&2
     exit 0
