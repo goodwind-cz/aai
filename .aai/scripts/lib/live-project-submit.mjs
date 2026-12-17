@@ -43,6 +43,9 @@ export function submitTimeoutMs(root) {
 
 // One helper run -> the submission row. Exit 4 is an open PR that did not merge: keep every reason it printed.
 export function helperOutcome(error, stdout, stderr) {
+  // spec-intake-push-to-main D6: pushed straight to main, no PR to link.
+  const pushed = /^INTAKE PUSHED main [a-f0-9]+ \S+$/m.test(stdout);
+  if (!error && pushed) return { state: 'pushed', url: null, error: null };
   const found = /^INTAKE PR (https:\/\/[^\s]+)$/m.exec(stdout)?.[1];
   if (!error && found) return { state: 'submitted', url: found, error: null };
   if (error?.code === 4 && found) {
@@ -80,7 +83,7 @@ function runHelper(root, path, recover, children) {
 async function finish(root, ref, path, children, recover) {
   const initial = recover ? null : await runHelper(root, path, false, children);
   let result = initial;
-  if (result?.state !== 'submitted') {
+  if (result?.state !== 'submitted' && result?.state !== 'pushed') {
     // The host may accept a create before the command reports back, or take
     // a moment to return it in a read. Only retry the read in that interval.
     let confirmation = await runHelper(root, path, true, children);

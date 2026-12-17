@@ -2935,6 +2935,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Every intake lands on main at once
+
+Every requirement, issue, or change request reaches `main` and `docs/INDEX.md` as soon as it is written. `/aai-intake` prepares one commit in a separate checkout of the current remote `main`: the numbered intake plus the generated documentation pages it updates, nothing else. By default (`intake.merge: push`) it pushes that commit straight to `main`, which takes seconds and needs no pull request. When `main` refuses the push (branch protection, a ruleset or a missing permission), AAI opens a documentation pull request with the same commit instead. On GitHub it then turns on auto-merge, so the PR merges by itself once the required checks of `main` pass. Where the repository does not allow auto-merge, a background process waits for the PR's checks and merges the PR when they pass, so the agent does not wait and no repository setting is needed. The intake stays in draft status. Planning and implementation happen afterwards, in their own branch or worktree.
+
+[Product doc](product/intake-documentation-pr.md) · [Spec](specs/SPEC-0344-spec-intake-documentation-pr.md)
+
 ### `/aai-doctor` diagnoses the real Windows and agent-CLI environment it runs on
 
 `/aai-doctor` (`node .aai/scripts/aai-doctor.mjs`) is the AAI environment health check — a deterministic, zero-dependency script that reports one `PASS`/`WARN`/`FAIL`/`SKIP` line per category plus an overall verdict. The original 13 categories cover core files, role prompts, skills, knowledge files, `STATE.yaml` health, telemetry, git status, hooks, the RFC-0001 migration matrix, docs hygiene and vendored-layer drift.
@@ -3024,12 +3030,6 @@ The release command prepares a release PR, merges its bound head after the host�
 Deferred work used to disappear. When a review found something real but the ride did not fix it, the deferral was written as free prose inside a decision entry — 14 such clauses had accumulated against exactly one typed entry, and nothing in the toolchain could list any of them. One lesson recorded that way was repeated verbatim as a defect one ride later.
 
 [Product doc](product/aai-decisions.md) · [Spec](specs/SPEC-0129-spec-followup-registry.md)
-
-### Every intake lands on main at once
-
-Every requirement, issue, or change request reaches `main` and `docs/INDEX.md` as soon as it is written. `/aai-intake` submits it as a documentation pull request against the current remote `main`. AAI prepares the branch in a separate checkout and publishes the numbered intake with the generated documentation pages it updates. On GitHub it then turns on auto-merge, so the PR merges by itself once the required checks of `main` pass. Where the repository does not allow auto-merge, AAI waits for the PR's checks itself and merges the PR when they pass, so no repository setting is needed. The intake stays in draft status. Planning and implementation happen afterwards, in their own branch or worktree.
-
-[Product doc](product/intake-documentation-pr.md) · [Spec](specs/SPEC-0344-spec-intake-documentation-pr.md)
 
 ### Intake decisions from project rules
 

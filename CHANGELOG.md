@@ -30,6 +30,22 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: intake is pushed straight to main, with a non-blocking PR fallback
+
+`/aai-intake` now pushes the intake-only commit (the numbered intake plus its generated
+index and overview pages) straight to `main` with a plain push (`intake.merge: push`, the
+new default): seconds, no pull request. If someone pushed meanwhile it numbers the intake
+again and retries once. Where `main` refuses the push (branch protection, rulesets,
+permission) it opens the documentation PR as before, and when the host refuses auto-merge
+a background process waits for the checks and merges, so the agent no longer waits up to
+`merge_wait_minutes`. It never forces a push and never reads the protection API. The
+AAI:REF-GUARD hook lets a local `main` fast-forward onto one intake-only commit without
+`AAI_GIT_WRITE=1` where `.aai/` is tracked and unchanged (not where it is gitignored); every
+other `main` update is still refused. `intake.merge: auto` keeps
+the previous PR-first behaviour. In a project with an unprotected `main` the intake reaches
+`main` without CI, so run `docs-audit` and the doc-numbering guards on `main`. See
+`docs/product/intake-documentation-pr.md`.
+
 ## [v2026.12.16] — fix: the product-doc check ignores a deleted doc and finds a doc committed earlier on the branch
 
 The product-doc decision shared by `product-doc-check.mjs` and `close-work-item.mjs` no longer

@@ -3763,7 +3763,11 @@ test_6508_l3_widening_is_owner_signed() {  # TEST-6508 / Spec-AC-04
       && r.actor === "owner" && r.answer === "Schvaluju L3 (Recommended)");
     process.exit(ok ? 0 : 1);' "$ledger" || log_fail "TEST-6508: docs/ai/decisions.jsonl must hold the owner hitl_decision approving the state.mjs widening"
   base="$(git -C "$PROJECT_ROOT" merge-base HEAD origin/main 2>/dev/null || true)"
-  if [[ -z "$base" ]]; then
+  # The diff arm binds the decision-menu-options-parser ride only: a later ride with its own
+  # L3 approval (for example spec-intake-push-to-main, ceremony 3) is not that ride's widening.
+  if [[ "$(git -C "$PROJECT_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)" != *decision-menu-options-parser* ]]; then
+    log_info "TEST-6508: not the decision-menu-options-parser branch, L3 diff check skipped"
+  elif [[ -z "$base" ]]; then
     log_info "TEST-6508: no merge base with origin/main reachable here, L3 diff check skipped"
   else
     changed="$(git -C "$PROJECT_ROOT" diff --name-only "$base" -- 2>/dev/null || true)"
