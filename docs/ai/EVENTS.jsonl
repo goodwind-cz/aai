@@ -5983,3 +5983,4 @@
 {"v":1,"ts":"2026-12-17T15:08:12Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":962,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-17T15:25:58Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":960,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-17T15:53:18Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":962,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-17T16:24:15Z","actor":"ales_holubec.net","event":"full_sweep","ref":"intake-push-to-main","payload":{"head":"f73eafc7df6c4accacef18a6543f817fdd8fe273","rc":0,"run_id":"test-20261217-155336"}}
