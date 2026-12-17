@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: a retry after a landed intake push reports the intake already on main
+## [v2026.12.17] — fix: a retry after a landed intake push reports the intake already on main
 
 When the caller of `intake-doc-submit.mjs` lost the result of a push that landed (for
 example aai-live stopped), a retry stopped with exit 3 and `--recover` knew only PRs. Now
@@ -39,7 +39,7 @@ and the saved draft's content), prints `INTAKE PUSHED main <main> <path>` and pu
 nothing. A PR flow keeps `--recover`'s `INTAKE PR <url>`. aai-live shows such a recovered
 submission as pushed instead of keeping the first run's error.
 
-## [unreleased] — feat: bootstrap writes what it can and recommends /aai-tech
+## [v2026.12.17] — feat: bootstrap writes what it can and recommends /aai-tech
 
 A conflict no longer stops the whole bootstrap. When a planned file exists without the AAI marker
 (for example a hand-written `aai-test-unit` skill), bootstrap writes every other file, leaves that
@@ -54,7 +54,7 @@ skill (Claude, Codex, Gemini and `.agents`) runs `.aai/TECH_EXTRACT.prompt.md`; 
 `docs/TECHNOLOGY.md` is still the template seed the bootstrap summary recommends it, and
 `/aai-bootstrap` ends with a menu: run `/aai-tech` now (recommended) or later.
 
-## [unreleased] — feat: intake is pushed straight to main, with a non-blocking PR fallback
+## [v2026.12.17] — feat: intake is pushed straight to main, with a non-blocking PR fallback
 
 `/aai-intake` now pushes the intake-only commit (the numbered intake plus its generated
 index and overview pages) straight to `main` with a plain push (`intake.merge: push`, the
