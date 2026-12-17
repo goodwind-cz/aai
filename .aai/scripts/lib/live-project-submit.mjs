@@ -66,6 +66,12 @@ export function withPendingReason(root, ref, result) {
   return reason ? { ...result, error: `When the submission stopped, the PR had not merged: ${reason}; open the PR for its current state`.slice(0, 1000) } : result;
 }
 
+// A recovery that found the PR, or the intake already pushed to main, replaces the first run's error.
+export function recoveredOutcome(root, ref, initial, confirmation) {
+  if (confirmation.state === 'pushed') return confirmation;
+  return confirmation.state === 'submitted' ? withPendingReason(root, ref, confirmation) : initial ?? confirmation;
+}
+
 function runHelper(root, path, recover, children) {
   const env = { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' };
   const args = [helper, ...(recover ? ['--recover'] : []), '--path', path];
@@ -92,7 +98,7 @@ async function finish(root, ref, path, children, recover) {
       await delay(wait);
       confirmation = await runHelper(root, path, true, children);
     }
-    result = confirmation.state === 'submitted' ? withPendingReason(root, ref, confirmation) : initial ?? confirmation;
+    result = recoveredOutcome(root, ref, initial, confirmation);
   }
   withSubmissions(root, true, db => db.prepare(`UPDATE submissions SET state = ?, url = ?, error = ?
     WHERE ref = ? AND state = 'running' AND owner = ?`)

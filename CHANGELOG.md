@@ -36,7 +36,8 @@ When the caller of `intake-doc-submit.mjs` lost the result of a push that landed
 example aai-live stopped), a retry stopped with exit 3 and `--recover` knew only PRs. Now
 a retry, or a `--recover` with no PR receipt, finds the intake already on `main` (same id
 and the saved draft's content), prints `INTAKE PUSHED main <main> <path>` and pushes
-nothing. A PR flow keeps `--recover`'s `INTAKE PR <url>`.
+nothing. A PR flow keeps `--recover`'s `INTAKE PR <url>`. aai-live shows such a recovered
+submission as pushed instead of keeping the first run's error.
 
 ## [unreleased] — feat: intake is pushed straight to main, with a non-blocking PR fallback
 

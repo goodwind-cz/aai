@@ -1003,6 +1003,22 @@ test('TEST-7742 PASS a recovered PR that did not merge shows the pending reason,
   assert.match(fs.readFileSync(path.join(ROOT, '.aai/scripts/lib/live-project-submit.mjs'), 'utf8'), /confirmation\.state === 'submitted' \? withPendingReason\(root, ref, confirmation\)/);
 });
 
+test('TEST-8301 PASS Live adopts a recovery that finds the intake pushed to main, not the initial error', async t => {
+  const { recoveredOutcome } = await liveSubmit();
+  assert.equal(typeof recoveredOutcome, 'function', 'live-project-submit.mjs exports no recoveredOutcome');
+  const f = fixture(t);
+  const initial = { state: 'error', url: null, error: 'Intake submission did not return a confirmed PR.' };
+  const pushed = { state: 'pushed', url: null, error: null };
+  assert.deepEqual(recoveredOutcome(f.repo, 'example', initial, pushed), pushed, 'a landed push replaces the initial error');
+  assert.deepEqual(recoveredOutcome(f.repo, 'example', null, pushed), pushed);
+  const pr = { state: 'submitted', url: 'https://github.com/acme/project/pull/7', error: null };
+  assert.deepEqual(recoveredOutcome(f.repo, 'example', initial, pr), pr);
+  const refused = { state: 'error', url: null, error: 'No PR creation attempt was recorded.' };
+  assert.deepEqual(recoveredOutcome(f.repo, 'example', initial, refused), initial, 'a failed recovery keeps the initial error');
+  assert.deepEqual(recoveredOutcome(f.repo, 'example', null, refused), refused);
+  assert.match(fs.readFileSync(path.join(ROOT, '.aai/scripts/lib/live-project-submit.mjs'), 'utf8'), /result = recoveredOutcome\(root, ref, initial, confirmation\)/);
+});
+
 // spec-open-work-age (CHANGE-0291) D5: every intake appends exactly one doc_lifecycle none -> draft event
 // for its id — in the intake commit on a default submission, in the author checkout with --local — and the
 // guard accepts an EVENTS change only as that one line. Every case stubs gh; none reaches GitHub.
