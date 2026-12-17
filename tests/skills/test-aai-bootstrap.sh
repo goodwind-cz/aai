@@ -301,7 +301,8 @@ MD
     log_fail "Bootstrap unexpectedly overwrote an unmarked skill"
   fi
 
-  assert_contains "$TEST_DIR/conflict.err" "would overwrite unmarked files"
+  assert_contains "$TEST_DIR/conflict.err" "left unmarked files untouched"
+  assert_contains "$TEST_DIR/conflict.out" "Not written (unmarked files kept):"
   assert_contains "$unit" "CUSTOM CONTENT - DO NOT OVERWRITE"
 
   log_pass "Unmarked skill was preserved"

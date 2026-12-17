@@ -350,6 +350,13 @@ Test Plan is available or a human decision is required.</p>
   
   <p class="meta">.claude/skills/aai-tdd/SKILL.md · .aai/SKILL_TDD.prompt.md</p>
 </div>
+<div class="skill-card" data-search="aai-tech use when docs/technology.md is still the template seed (bootstrap or /aai-doctor says so) or the technology contract needs regenerating from the repository - extracts the stack, commands and constraints into docs/technology.md. trigger phrases - &quot;technology contract&quot;, &quot;fill technology.md&quot;, &quot;tech extract&quot;. run by reading .aai/tech_extract.prompt.md first. aai-tech">
+  <h3>aai-tech</h3>
+  <p class="desc"><strong>When to use:</strong> Use when docs/TECHNOLOGY.md is still the template seed (bootstrap or /aai-doctor says so) or the technology contract needs regenerating from the repository - extracts the stack, commands and constraints into docs/TECHNOLOGY.md. Trigger phrases - &quot;technology contract&quot;, &quot;fill TECHNOLOGY.md&quot;, &quot;tech extract&quot;. Run by reading .aai/TECH_EXTRACT.prompt.md first.</p>
+  <p class="goal"><strong>Goal:</strong> —</p>
+  <ul class="notes"><li>NOTE: no .aai/SKILL_*.prompt.md reference found in .claude/skills/aai-tech/SKILL.md (script-first skill — see description)</li></ul>
+  <p class="meta">.claude/skills/aai-tech/SKILL.md</p>
+</div>
 <div class="skill-card" data-search="aai-test-canon use when tests are fragmented per-change/issue with no single &quot;current state&quot; suite per feature — to consolidate them into a canonical per-domain layer in tests/canonical/ (anchored on the canonical docs domain map) while preserving and back-linking originals in tests/_archive/. two phases — phase 1 builds a traceability matrix + coverage-gap report and proposes a per-domain test map gated by human approval; phase 2 consolidates the tests, archives originals, scaffolds failing/pending red stubs for uncovered acceptance criteria (handing off to aai-tdd), and reports drift on re-run. run by reading .aai/skill_test_canon.prompt.md first. aai-test-canon">
   <h3>aai-test-canon</h3>
   <p class="desc"><strong>When to use:</strong> Use when tests are fragmented per-change/issue with no single &quot;current state&quot; suite per feature — to consolidate them into a canonical per-domain layer in tests/canonical/ (anchored on the canonical docs domain map) while preserving and back-linking originals in tests/_archive/. Two phases — Phase 1 builds a traceability matrix + coverage-gap report and proposes a per-domain test map gated by human approval; Phase 2 consolidates the tests, archives originals, scaffolds failing/pending RED stubs for uncovered acceptance criteria (handing off to aai-tdd), and reports drift on re-run. Run by reading .aai/SKILL_TEST_CANON.prompt.md first.</p>
@@ -429,7 +436,7 @@ the user chooses to continue in the current working tree.</p>
 </div>
 </div>
 
-<footer>42 skills (27 with extraction notes) · source: .claude/skills/*/SKILL.md + .aai/SKILL_*.prompt.md</footer>
+<footer>43 skills (28 with extraction notes) · source: .claude/skills/*/SKILL.md + .aai/SKILL_*.prompt.md</footer>
 <script>
   document.getElementById('search').addEventListener('input', function (e) {
     var term = e.target.value.trim().toLowerCase();

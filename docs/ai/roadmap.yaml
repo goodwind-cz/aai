@@ -248,6 +248,8 @@ pairs:
     status: done
   - capability: product-doc-translations
     status: done
+  - capability: bootstrap-partial-and-tech
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

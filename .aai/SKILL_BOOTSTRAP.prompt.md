@@ -16,7 +16,7 @@ Use the deterministic generator first:
 powershell -NoProfile -File .aai/scripts/aai-bootstrap.ps1 . --dry-run
 ```
 
-Review the dry-run summary. If it is acceptable and there are no conflicts:
+Review the dry-run summary. If it is acceptable:
 
 ```bash
 ./.aai/scripts/aai-bootstrap.sh .
@@ -71,7 +71,7 @@ after a test-running tick with the workspace+etime-scoped
 ## Safety Rules
 
 - Never manually overwrite an existing dynamic skill file.
-- The generator refuses to replace unmarked files unless `--force` is passed.
+- The generator never replaces an unmarked file unless `--force` is passed: it writes the other files, lists the kept ones under `Not written` and exits 1.
 - Use `--force` only after explicit user confirmation and only for the listed conflict paths.
 - Do not delete existing skills.
 - Do not write dynamic skills into `.claude/skills.local/`.
@@ -105,6 +105,11 @@ Final output must include:
 - auth note if auth was detected
 - generated/updated file list
 - skipped skill list with reasons
+- the `Not written` paths, with both choices (keep them, or `--force` for exactly those)
 - git platform and auth lines (RECORDED/UNCHANGED/MISMATCH, AUTH)
 - the `Technology contract:` line when the summary prints one (docs/TECHNOLOGY.md is still the template seed; run TECH_EXTRACT)
 - ready-to-use commands, for example `/aai-test-e2e`, `/aai-test-unit`, `/aai-build`, `/aai-lint`, `/aai-python-monty`
+
+## Technology contract
+
+Only when the summary printed the `Technology contract:` block, end with one menu: `Run /aai-tech now (Recommended)` follows `.aai/TECH_EXTRACT.prompt.md`; `Later` ends here.
