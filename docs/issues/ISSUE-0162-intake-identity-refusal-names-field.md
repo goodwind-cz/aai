@@ -32,7 +32,6 @@ links:
 - AC-001: Each of the combined conditions (id mismatch, type mismatch, status not draft, draft number not null, numbered number mismatch, number_reserved false) yields a distinct message naming the field and the expected value; the exit code is unchanged.
 - AC-002: A header-validation refusal before allocation writes no pending marker and removes none it did not write; existing marker behaviour for later failures is unchanged.
 - AC-003: Existing intake-doc-pr suites stay green; message changes are pinned by tests.
-- AC-004: Re-running intake-doc-submit for a draft whose intake already landed on fetched main (same id/type, identical body apart from the allocated number) exits 0 with "already on main" and the path, clears any pending marker, allocates no second number and pushes nothing; the aai-live submission row recovers from this case.
 
 ## Confirmed Scope
 Confirmed by: orchestrator under the owner's standing grant 2026-12-13, 2026-12-17
@@ -41,13 +40,11 @@ Confirmed by: orchestrator under the owner's standing grant 2026-12-13, 2026-12-
 - Split the combined identity refusal into per-field messages with the expected value.
 - No pending marker for a refusal of the draft's own header before allocation.
 - Tests.
-- Scope extension, confirmed by the orchestrator under the owner's standing grant 2026-12-13, on 2026-12-17: After a direct push to main has landed but the caller lost the result (crash, aai-live stopped), re-running intake-doc-submit for the same draft currently exits 3 with "isolated checkout has unexpected changes: docs/issues/<numbered copy>" and aai-live shows an error (Codex review finding on PR #734, intake-doc-submit.mjs ~line 490). Fix: before allocating again, recognize an intake already on fetched main that matches this draft (same id/type and identical body apart from the allocated number) and report it as success (exit 0, "already on main" with the path), clearing any pending marker; never allocate a second number, never push again. Also make the aai-live submission row recover from this (reuse the existing --recover path if possible). Tests against local bare-origin fixtures (bare origin with symbolic-ref HEAD; fixtures set user.email/name); never real GitHub.
+- Scope extension (retry after a landed direct push reports the intake already on main; aai-live recovers): delivered by PR #736, not by this ride.
 
 ### Won't do
 - Relaxing any check (a draft without `number: null` is still refused).
-- Changing the allocator, the submit flow or exit codes (the scope extension changes only the re-run of an intake already on main).
-- Extension: relax checks, change exit codes for other cases, change the allocator.
+- Changing the allocator, the submit flow or exit codes.
 
 ### Behaviour changes
 - Clearer refusal text; no stranded-intake report for a malformed draft header.
-- Re-running intake-doc-submit (or aai-live recovery) for a draft already on main now exits 0 with "already on main" and the path, clearing the pending marker, instead of exit 3 "isolated checkout has unexpected changes".

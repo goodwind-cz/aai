@@ -30,6 +30,15 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a retry after a landed intake push reports the intake already on main
+
+When the caller of `intake-doc-submit.mjs` lost the result of a push that landed (for
+example aai-live stopped), a retry stopped with exit 3 and `--recover` knew only PRs. Now
+a retry, or a `--recover` with no PR receipt, finds the intake already on `main` (same id
+and the saved draft's content), prints `INTAKE PUSHED main <main> <path>` and pushes
+nothing. A PR flow keeps `--recover`'s `INTAKE PR <url>`. aai-live shows such a recovered
+submission as pushed instead of keeping the first run's error.
+
 ## [unreleased] — feat: bootstrap writes what it can and recommends /aai-tech
 
 A conflict no longer stops the whole bootstrap. When a planned file exists without the AAI marker

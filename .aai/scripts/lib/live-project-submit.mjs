@@ -46,9 +46,6 @@ export function helperOutcome(error, stdout, stderr) {
   // spec-intake-push-to-main D6: pushed straight to main, no PR to link.
   const pushed = /^INTAKE PUSHED main [a-f0-9]+ \S+$/m.test(stdout);
   if (!error && pushed) return { state: 'pushed', url: null, error: null };
-  // spec-intake-identity-refusal-names-field D5: a re-run or recovery found the intake already on main.
-  const already = /^INTAKE ALREADY on main \S+$/m.test(stdout);
-  if (!error && already) return { state: 'pushed', url: null, error: null };
   const found = /^INTAKE PR (https:\/\/[^\s]+)$/m.exec(stdout)?.[1];
   if (!error && found) return { state: 'submitted', url: found, error: null };
   if (error?.code === 4 && found) {
@@ -67,6 +64,12 @@ export function withPendingReason(root, ref, result) {
   if (result.state !== 'submitted' || result.error) return result;
   const reason = pendingMarkers(root).find(item => item.id === ref)?.reason;
   return reason ? { ...result, error: `When the submission stopped, the PR had not merged: ${reason}; open the PR for its current state`.slice(0, 1000) } : result;
+}
+
+// A recovery that found the PR, or the intake already pushed to main, replaces the first run's error.
+export function recoveredOutcome(root, ref, initial, confirmation) {
+  if (confirmation.state === 'pushed') return confirmation;
+  return confirmation.state === 'submitted' ? withPendingReason(root, ref, confirmation) : initial ?? confirmation;
 }
 
 function runHelper(root, path, recover, children) {
@@ -95,7 +98,7 @@ async function finish(root, ref, path, children, recover) {
       await delay(wait);
       confirmation = await runHelper(root, path, true, children);
     }
-    result = confirmation.state === 'submitted' ? withPendingReason(root, ref, confirmation) : initial ?? confirmation;
+    result = recoveredOutcome(root, ref, initial, confirmation);
   }
   withSubmissions(root, true, db => db.prepare(`UPDATE submissions SET state = ?, url = ?, error = ?
     WHERE ref = ? AND state = 'running' AND owner = ?`)
