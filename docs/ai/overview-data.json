@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T14:40:07.320Z",
+  "generatedAt": "2026-12-17T15:07:33.210Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -36,27 +36,6 @@
       }
     },
     {
-      "ref": "intake-push-to-main",
-      "title": "Intake is pushed straight to main",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0308-intake-push-to-main.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-17",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "merged-worktrees-linger-after-close",
       "title": "A merged ride leaves its worktree and branch behind, and nothing says so",
       "type": "issue",
@@ -74,6 +53,27 @@
         "created": "2026-10-01",
         "realized": null,
         "open_for_days": 77,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "intake-identity-refusal-names-field",
+      "title": "Intake submit refusal does not say which frontmatter field is wrong, and leaves a stranded marker",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0162-intake-identity-refusal-names-field.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -102,7 +102,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 466,
+    "delivered": 467,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 294823846
@@ -156,6 +156,27 @@
   ],
   "delivered": [
     {
+      "ref": "intake-push-to-main",
+      "title": "Intake is pushed straight to main",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0308-intake-push-to-main.md",
+      "closed_on": "2026-12-17",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0386-spec-intake-push-to-main.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-17",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "bootstrap-partial-and-tech",
       "title": "Bootstrap writes what it can, and points to a one-command technology contract",
       "type": "change",
@@ -171,9 +192,9 @@
       "review": "docs/ai/reviews/review-bootstrap-partial-and-tech-20261217T142820Z.md",
       "age": {
         "created": "2026-12-17",
-        "realized": null,
+        "realized": "2026-12-17",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -9977,6 +9998,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "intake-push-to-main",
+          "title": "Intake is pushed straight to main",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0308-intake-push-to-main.md",
+          "closed_on": "2026-12-17",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0386-spec-intake-push-to-main.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-17",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "bootstrap-partial-and-tech",
           "title": "Bootstrap writes what it can, and points to a one-command technology contract",
           "type": "change",
@@ -9992,9 +10034,9 @@
           "review": "docs/ai/reviews/review-bootstrap-partial-and-tech-20261217T142820Z.md",
           "age": {
             "created": "2026-12-17",
-            "realized": null,
+            "realized": "2026-12-17",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
@@ -20084,7 +20126,8 @@
     {
       "capability": "intake-documentation-pr",
       "refs": [
-        "intake-documentation-pr"
+        "intake-documentation-pr",
+        "intake-push-to-main"
       ],
       "status": "documented",
       "path": "docs/product/intake-documentation-pr.md",

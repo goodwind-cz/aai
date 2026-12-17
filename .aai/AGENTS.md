@@ -47,7 +47,8 @@ To update the AAI layer from a template worktree, see .aai/scripts/aai-sync.(sh|
    `node .aai/scripts/merge-policy.mjs --check --pr <n>` allows a lane under
    the owner-signed docs/ai/merge-policy.yaml, as scoped in SKILL_PR step 6;
    otherwise merging is operator-only. One sanctioned exception: every intake
-   lands on main at once, so the intake-only documentation PR from `intake-doc-submit.mjs` merges by host auto-merge, else by waiting for its checks and merging
+   lands on main at once: `intake-doc-submit.mjs` pushes the intake-only commit straight to main, else
+   the intake-only documentation PR merges by auto-merge or after checks
    (SKILL_INTAKE STEP 2.65; `intake.merge: wait` leaves it to a human, `local` or `--local` opts out); it refuses any other path.
    A delegated brief carries the product-doc obligation: `user_visible`/`product_doc`, `product-doc-check.mjs`.
 

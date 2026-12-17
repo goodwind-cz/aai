@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { claimExclusive, atomicWrite } from './lib/runtime-file.mjs';
 import { createAdapter, resolvePlatform, githubRepoSlug, azureRepoId, hostCliLine } from './lib/platform-adapter.mjs';
 import { extractHost, githubApiHost } from './pr-platform.mjs';
-import { git, documentIdentity, intakePath, COMPANIONS, EVENTS_PATH, isCreationEvent, changedPaths, stagedScope, guardIntake } from './lib/intake-doc.mjs';
+import { git, documentIdentity, intakePath, COMPANIONS, EVENTS_PATH, isCreationEvent, changedPaths, stagedScope, guardIntake, classifyPush } from './lib/intake-doc.mjs';
 import { resolveAttribution } from './lib/attribution.mjs';
 import { loadProjectConfig, intakeSettings } from './lib/project-config.mjs';
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -236,7 +236,7 @@ function waitAndMerge({ release, target, pr, head, minutes }) {
   }
 }
 // The one outcome after a confirmed PR: merged (exit 0) or pending with a marker reason (exit 4).
-function deliver({ release, platform, target, pr, head, numbered, settings, beforeWait }) {
+function deliver({ release, platform, target, pr, head, numbered, settings, beforeWait, deferMerge }) {
   if (settings.merge === 'wait') {
     const reason = 'intake.merge is wait; the PR waits for a human merge';
     console.log(`INTAKE AUTO-MERGE unavailable: ${reason}`);
@@ -246,11 +246,96 @@ function deliver({ release, platform, target, pr, head, numbered, settings, befo
   if (merge.enabled) return { merged: true, line: `INTAKE AUTO-MERGE enabled (squash, head ${head})` };
   console.log(`INTAKE AUTO-MERGE unavailable: ${merge.reason}`);
   if (!merge.fallback) return { merged: false, marker: 'auto-merge unavailable: ' + merge.reason };
+  // spec-intake-push-to-main D3: after a refused push the agent never waits; a detached process does.
+  if (settings.merge === 'push' && merge.fallback) return deferMerge(beforeWait, pr);
   beforeWait('waiting for the checks, then merge (a run stopped here did not merge)');
   const done = waitAndMerge({ release, target, pr, head, minutes: settings.waitMinutes });
   if (done.merged) return { merged: true, line: done.already ? 'INTAKE MERGED (merged on the host while waiting)' : `INTAKE MERGED (squash, head ${head})` };
   console.log(`INTAKE MERGE unavailable: ${done.reason}`);
   return { merged: false, marker: 'merge unavailable: ' + done.reason };
+}
+// spec-intake-push-to-main D1: one plain push of the intake commit to main; never a force or lease option.
+// Landed means origin main contains the pushed commit after a fresh fetch, whatever the push reported
+// (a timeout or a lost reply can hide a push that did land; a commit on top since then is fine).
+function pushMain(cwd, head) {
+  const pushed = spawnSync('git', ['push', '--porcelain', 'origin', `${head}:refs/heads/main`], { cwd, encoding: 'utf8', timeout: 120000 });
+  const outcome = classifyPush(pushed);
+  const fetched = spawnSync('git', ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main'], { cwd, encoding: 'utf8', timeout: 120000 });
+  const landed = fetched.status === 0 && spawnSync('git', ['merge-base', '--is-ancestor', head, 'refs/remotes/origin/main'], { cwd }).status === 0;
+  if (landed) return { kind: 'pushed', reason: null, text: outcome.text };
+  if (outcome.kind === 'pushed') return { kind: 'refused', reason: 'unknown', text: 'the push exited 0 but origin main does not contain the pushed commit' };
+  return outcome;
+}
+// Build the intake commit on <base> in a disposable detached checkout: allocate the number, add the creation
+// event, regenerate the tracked companion pages and commit only those paths. The checkout is removed again;
+// the commit stays in the shared object store.
+function build({ cwd, base, rel, content, identity, attr }) {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-intake-submit-')), wt = path.join(temporary, 'worktree');
+  let added = false, numbered;
+  try {
+    git(cwd, ['worktree', 'add', '--detach', wt, base]);
+    added = true;
+    safeDocs(wt);
+    if (fs.existsSync(path.join(wt, rel)))throw new Error('draft already exists on main');
+    fs.mkdirSync(path.dirname(path.join(wt, rel)), {
+      recursive:true
+    });
+    fs.writeFileSync(path.join(wt, rel), content);
+    helper(wt, 'allocate-doc-number.mjs', ['--path', rel, '--base-ref', 'origin/main']);
+    const files = fs.readdirSync(path.join(wt, path.dirname(rel))).map(p=>`${path.dirname(rel)}/${p}`);
+    numbered = files.find(p=> {
+      try {
+        return intakePath(p).id === identity.id;
+      } catch {
+        return false;
+      }
+    });
+    if (!numbered)throw new Error('allocator did not produce the numbered intake');
+    documentIdentity(fs.readFileSync(path.join(wt, numbered), 'utf8'), numbered);
+    appendCreationEvent(wt, identity.id);
+    // Every helper is the installed module, even when .aai is ignored in main.
+    const tracked = p=> {
+      try {
+        return git(wt, ['ls-files', '--error-unmatch', '--', p]).trim() === p;
+      } catch {
+        return false;
+      }
+    };
+    const generators = [['generate-docs-index.mjs', ['docs/INDEX.md', 'docs/INDEX.violations.md']], ['generate-overview.mjs', ['docs/ai/overview.html', 'docs/ai/overview-data.json']], ['generate-userguide-rollup.mjs', ['docs/USER_GUIDE.md']]];
+    for (const [name, pages] of generators) {
+      if (pages.some(tracked) && fs.existsSync(path.join(SCRIPTS, name)))helper(wt, name);
+      else console.log(`NOTE ${name} skipped: helper or tracked companion target unavailable`);
+    }
+    // Drop only known untracked projections in this owned disposable checkout.
+    for (const page of [...COMPANIONS, 'docs/INDEX.audit.md']) {
+      if (page !== EVENTS_PATH && !tracked(page) && fs.existsSync(path.join(wt, page))) fs.unlinkSync(path.join(wt, page));
+    }
+    const status = git(wt, ['status', '--porcelain=v1', '-z', '--untracked-files=all']);
+    const unexpected = status.split('\0').filter(Boolean).map(entry => entry.slice(3))
+    .filter(file => file !== numbered && file !== rel && !COMPANIONS.includes(file));
+    if (unexpected.length) throw new Error(`isolated checkout has unexpected changes: ${unexpected.join(', ')}`);
+    // The EVENTS ledger is staged when tracked, or new on this base and not ignored by the project.
+    const ignored = p => spawnSync('git', ['check-ignore', '-q', '--', p], { cwd: wt }).status === 0;
+    const stage = COMPANIONS.filter(p => tracked(p) || (p === EVENTS_PATH && fs.existsSync(path.join(wt, p)) && !ignored(p)));
+    git(wt, ['add', '--', numbered, ...stage]);
+    stagedScope(wt, base, numbered);
+    git(wt, ['commit', '-m', `docs: submit intake ${identity.id}`, '-m', 'no-notes: intake document submission; no shipped behaviour change', ...attr.commitArgs]);
+    const head = git(wt, ['rev-parse', 'HEAD']).trim();
+    guardIntake( {
+      cwd:wt, base, head, expectHead:head, intake:numbered
+    });
+    return { head, numbered };
+  } finally {
+    if (added) {
+      try {
+        git(cwd, ['worktree', 'remove', wt]);
+      } catch {
+        console.error(`NOTE retained isolated worktree: ${wt}`);
+      }
+    }if (!fs.existsSync(wt))fs.rmSync(temporary, {
+      recursive:true, force:true
+    });
+  }
 }
 const cwd = process.cwd();
 let rel = null, pendingId = null;
@@ -260,7 +345,14 @@ function main() {
   if (recover) args.shift();
   const localFlag = !recover && args[0] === '--local';
   if (localFlag) args.shift();
-  if (args.length !== 2 || args[0] !== '--path') throw new Error('usage: intake-doc-submit.mjs [--recover | --local] --path <accepted-draft>');
+  // spec-intake-push-to-main D3: the detached background waiter of a deferred intake PR merge.
+  let awaiting = null;
+  if (!recover && !localFlag && args[0] === '--await-merge') {
+    const [, n, sha] = args.splice(0, 3);
+    if (!/^[1-9][0-9]*$/.test(n || '') || !/^[a-f0-9]{40,64}$/.test(sha || '')) throw new Error('usage: intake-doc-submit.mjs --await-merge <pr-number> <head-sha> --path <draft>');
+    awaiting = { number: Number(n), head: sha };
+  }
+  if (args.length !== 2 || args[0] !== '--path') throw new Error('usage: intake-doc-submit.mjs [--recover | --local | --await-merge <pr> <head>] --path <accepted-draft>');
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) {
     if (process.env[key]) throw new Error(`unset ${key} before submitting from the repository root`);
   }
@@ -276,7 +368,7 @@ function main() {
   const local = localFlag || settings?.merge === 'local';
   const branch = `codex/intake/${identity.id}`;
   let content;
-  if (!recover) {
+  if (!recover && !awaiting) {
     const abs = path.resolve(cwd, rel);
     if (fs.realpathSync(abs) !== abs || !fs.statSync(abs).isFile()) throw new Error('draft path aliases and symlinks are refused');
     content = fs.readFileSync(abs, 'utf8');
@@ -285,7 +377,7 @@ function main() {
     helper(cwd, 'docs-audit.mjs', ['--intake-file', rel]);
   }
   // spec-intake-lands-on-main D5: the one opt-out stays offline and leaves the intake visibly pending.
-  if (local) {
+  if (local && !awaiting) {
     appendCreationEvent(cwd, identity.id);
     console.log(`INTAKE LOCAL ${rel}`);
     markPending(cwd, identity.id, rel, localFlag ? 'local only (--local)' : 'local only (intake.merge: local)');
@@ -322,8 +414,29 @@ function main() {
     console.log(`INTAKE PR ${pr.url}`);
     return;
   }
+  const target = platform.platform === 'github' ? `${githubApiHost(nominalUrl)}/${repo}` : repo;
+  if (awaiting) {
+    const pr = confirmedPR(adapter, release, repo, branch, awaiting.head, identity.id, true);
+    if (!pr || pr.number !== awaiting.number) throw new Error(`PR #${awaiting.number} is not the intake PR at the submitted head`);
+    if (pr.state === 'MERGED') {
+      clearPending(cwd, identity.id);
+      console.log('INTAKE MERGED (merged on the host while waiting)');
+      return;
+    }
+    if (pr.state !== 'OPEN') throw new Error(`PR #${awaiting.number} was closed without a merge`);
+    const done = waitAndMerge({ release, target, pr, head: awaiting.head, minutes: settings.waitMinutes });
+    if (done.merged) {
+      clearPending(cwd, identity.id);
+      console.log(done.already ? 'INTAKE MERGED (merged on the host while waiting)' : `INTAKE MERGED (squash, head ${awaiting.head})`);
+      return;
+    }
+    console.log(`INTAKE MERGE unavailable: ${done.reason}`);
+    markPending(cwd, identity.id, rel, 'merge unavailable: ' + done.reason);
+    process.exitCode = 4;
+    return;
+  }
   git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
-  const base = git(cwd, ['rev-parse', 'refs/remotes/origin/main']).trim();
+  let base = git(cwd, ['rev-parse', 'refs/remotes/origin/main']).trim();
   let head = remoteHead(cwd, branch), numbered;
   const receipts = receiptFiles(cwd, platform.platform, host, repo, branch);
   const record = () => ({v: 1, platform: platform.platform, host, repo: repo.toLowerCase(), branch, base, head, intake: numbered, id: identity.id});
@@ -361,72 +474,32 @@ function main() {
     const expected = content.split(path.basename(rel, '.md')).join(path.basename(numbered, '.md'));
     if (normalize(git(cwd, ['show', `${head}:${numbered}`])) !== normalize(expected))throw new Error('remote intake content differs from saved draft');
   } else {
-    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-intake-submit-')), wt = path.join(temporary, 'worktree');
-    let added = false;
-    try {
-      git(cwd, ['worktree', 'add', '--detach', wt, base]);
-      added = true;
-      safeDocs(wt);
-      if (fs.existsSync(path.join(wt, rel)))throw new Error('draft already exists on main');
-      fs.mkdirSync(path.dirname(path.join(wt, rel)), {
-        recursive:true
-      });
-      fs.writeFileSync(path.join(wt, rel), content);
-      helper(wt, 'allocate-doc-number.mjs', ['--path', rel, '--base-ref', 'origin/main']);
-      const files = fs.readdirSync(path.join(wt, path.dirname(rel))).map(p=>`${path.dirname(rel)}/${p}`);
-      numbered = files.find(p=> {
-        try {
-          return intakePath(p).id === identity.id;
-        } catch {
-          return false;
+    ({ head, numbered } = build({ cwd, base, rel, content, identity, attr }));
+    // Someone pushed meanwhile: fetch main once more and number the intake again on it.
+    const rebuild = () => {
+      git(cwd, ['fetch', '--no-write-fetch-head', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+      base = git(cwd, ['rev-parse', 'refs/remotes/origin/main']).trim();
+      ({ head, numbered } = build({ cwd, base, rel, content, identity, attr }));
+    };
+    if (settings.merge === 'push') {
+      for (let attempt = 0; ; attempt++) {
+        const outcome = pushMain(cwd, head);
+        if (outcome.kind === 'pushed') {
+          clearPending(cwd, identity.id);
+          console.log(`INTAKE PUSHED main ${head} ${numbered}`);
+          return;
         }
-      });
-      if (!numbered)throw new Error('allocator did not produce the numbered intake');
-      documentIdentity(fs.readFileSync(path.join(wt, numbered), 'utf8'), numbered);
-      appendCreationEvent(wt, identity.id);
-      // Every helper is the installed module, even when .aai is ignored in main.
-      const tracked = p=> {
-        try {
-          return git(wt, ['ls-files', '--error-unmatch', '--', p]).trim() === p;
-        } catch {
-          return false;
+        if (outcome.kind === 'non-fast-forward' && attempt === 0) {
+          rebuild();
+          continue;
         }
-      };
-      const generators = [['generate-docs-index.mjs', ['docs/INDEX.md', 'docs/INDEX.violations.md']], ['generate-overview.mjs', ['docs/ai/overview.html', 'docs/ai/overview-data.json']], ['generate-userguide-rollup.mjs', ['docs/USER_GUIDE.md']]];
-      for (const [name, pages] of generators) {
-        if (pages.some(tracked) && fs.existsSync(path.join(SCRIPTS, name)))helper(wt, name);
-        else console.log(`NOTE ${name} skipped: helper or tracked companion target unavailable`);
+        console.log(`INTAKE PUSH refused (${outcome.reason}): ${outcome.text || 'origin main moved again'}`);
+        // The PR is opened against the current main, never a stale base (no third push to main).
+        if (outcome.kind === 'non-fast-forward') rebuild();
+        break;
       }
-      // Drop only known untracked projections in this owned disposable checkout.
-      for (const page of [...COMPANIONS, 'docs/INDEX.audit.md']) {
-        if (page !== EVENTS_PATH && !tracked(page) && fs.existsSync(path.join(wt, page))) fs.unlinkSync(path.join(wt, page));
-      }
-      const status = git(wt, ['status', '--porcelain=v1', '-z', '--untracked-files=all']);
-      const unexpected = status.split('\0').filter(Boolean).map(entry => entry.slice(3))
-      .filter(file => file !== numbered && file !== rel && !COMPANIONS.includes(file));
-      if (unexpected.length) throw new Error(`isolated checkout has unexpected changes: ${unexpected.join(', ')}`);
-      // The EVENTS ledger is staged when tracked, or new on this base and not ignored by the project.
-      const ignored = p => spawnSync('git', ['check-ignore', '-q', '--', p], { cwd: wt }).status === 0;
-      const stage = COMPANIONS.filter(p => tracked(p) || (p === EVENTS_PATH && fs.existsSync(path.join(wt, p)) && !ignored(p)));
-      git(wt, ['add', '--', numbered, ...stage]);
-      stagedScope(wt, base, numbered);
-      git(wt, ['commit', '-m', `docs: submit intake ${identity.id}`, '-m', 'no-notes: intake document submission; no shipped behaviour change', ...attr.commitArgs]);
-      head = git(wt, ['rev-parse', 'HEAD']).trim();
-      guardIntake( {
-        cwd:wt, base, head, expectHead:head, intake:numbered
-      });
-      pushPrepared(cwd, base, branch, head, receipts, record(), wt);
-    } finally {
-      if (added) {
-        try {
-          git(cwd, ['worktree', 'remove', wt]);
-        } catch {
-          console.error(`NOTE retained isolated worktree: ${wt}`);
-        }
-      }if (!fs.existsSync(wt))fs.rmSync(temporary, {
-        recursive:true, force:true
-      });
     }
+    pushPrepared(cwd, base, branch, head, receipts, record());
   }
   currentBase(cwd, base);
   let pr = confirmedPR(adapter, release, repo, branch, head, identity.id);
@@ -456,12 +529,34 @@ function main() {
     if (!pr)throw new Error('PR creation outcome unconfirmed; retry this intake; do not create another PR manually');
   }
   console.log(`INTAKE PR ${pr.url}`);
-  const target = platform.platform === 'github' ? `${githubApiHost(nominalUrl)}/${repo}` : repo;
   // A run killed during the wait still leaves the intake visibly pending (review NB-1).
   const beforeWait = reason => markPending(cwd, identity.id, rel, reason, true);
-  const outcome = deliver({ release, platform: platform.platform, target, pr, head, numbered, settings, beforeWait });
+  // spec-intake-push-to-main D3: hand the wait and the merge to a detached process of this helper.
+  const deferMerge = (mark, open) => {
+    mark(`waiting in the background for the checks of PR #${open.number}, then merge`);
+    const log = path.join(path.dirname(pendingFile(cwd, identity.id)), `${identity.id}.log`);
+    let child;
+    try {
+      const fd = fs.openSync(log, 'a');
+      try {
+        child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--await-merge', String(open.number), head, '--path', rel],
+          { cwd, detached: true, stdio: ['ignore', fd, fd], windowsHide: true });
+      } finally { fs.closeSync(fd); }
+    } catch (error) {
+      return { merged: false, marker: 'background merge did not start: ' + error.message };
+    }
+    if (!child.pid) return { merged: false, marker: 'background merge did not start' };
+    child.on('error', () => {});
+    child.unref();
+    return { merged: false, deferred: true, line: `INTAKE MERGE deferred: a background process waits for the checks of PR #${open.number}, then merges (log ${log})` };
+  };
+  const outcome = deliver({ release, platform: platform.platform, target, pr, head, numbered, settings, beforeWait, deferMerge });
   if (outcome.merged) {
     clearPending(cwd, identity.id);
+    console.log(outcome.line);
+    return;
+  }
+  if (outcome.deferred) {
     console.log(outcome.line);
     return;
   }

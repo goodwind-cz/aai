@@ -439,7 +439,11 @@
     const submission = task.submission;
     if (!task.canSubmit && !submission) return;
     const actions = node('div', undefined, 'control-actions');
-    if (submission?.state === 'submitted') {
+    if (submission?.state === 'pushed') {
+      const message = node('span', t('On main (pushed directly)', 'Na main (odesláno přímo)'), 'control-secondary');
+      message.setAttribute('role', 'status');
+      actions.append(message);
+    } else if (submission?.state === 'submitted') {
       const link = externalLink(submission.url, t('Documentation PR', 'Dokumentační PR'));
       if (link) actions.append(link);
     } else if (submission?.state === 'running') {
@@ -450,7 +454,7 @@
       const label = submission?.state === 'error'
         ? t('Retry submission', 'Zkusit odeslání znovu') : t('Submit to project', 'Poslat do projektu');
       const send = button(label, () => void act(send, '/project/submit-intake', taskArguments(task), taskKey(task)));
-      send.title = t('Open a documentation PR and keep the task as a draft.', 'Otevře dokumentační PR a ponechá úlohu jako draft.');
+      send.title = t('Push the intake to main (a documentation PR when main refuses the push) and keep the task as a draft.', 'Pošle zadání přímo na main (dokumentační PR, když main push odmítne) a ponechá úlohu jako draft.');
       send.disabled = pending.has(taskKey(task));
       actions.append(send);
     }

@@ -1170,8 +1170,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 92472 -> 93738: product-doc-on-every-path (+1266 B: SKILL_PR +1028, SKILL_SHIP -419, PLANNING +168, INTAKE_COMMON +489; measured against c1e427ac with /usr/bin/wc -c; credited 1:1; the AGENTS.md +109 B is outside the TEST-010 accounting and uncredited, as intake-followups).
   # No move for intake-followups: its .aai/AGENTS.md +98 B (24774 -> 24872, the intake PR sentence matches the merge fallback and intake.merge; measured against b5c6e917 with /usr/bin/wc -c) is outside the TEST-010 accounting and uncredited, as intake-lands-on-main's +232 B, keeping headroom 0 (TEST-2824); TEST-769's AGENTS.md ceiling still bounds it.
   # Then 93738 -> 94175: product-doc-translations (+437 B SKILL_PR step 3c translation sentence; measured against f18b3f25 with /usr/bin/wc -c; credited 1:1).
-  # Then 94175 -> 94515: bootstrap-partial-and-tech (+340 B SKILL_BOOTSTRAP: partial-write safety rule, Not written report bullet, closing /aai-tech menu; measured against 2a76165f with /usr/bin/wc -c; credited 1:1).
-  local want_growth=94515
+  # Then 94175 -> 94427: intake-push-to-main (+252 B SKILL_INTAKE STEP 2.65 push first, renumbered retry, non-blocking PR fallback and intake.merge push; measured against d55a98da with /usr/bin/wc -c; credited 1:1; the AGENTS.md +15 B is outside the TEST-010 accounting and uncredited, as intake-followups).
+  # Then 94427 -> 94767: bootstrap-partial-and-tech (+340 B SKILL_BOOTSTRAP: partial-write safety rule, Not written report bullet, closing /aai-tech menu; measured against 2a76165f with /usr/bin/wc -c; credited 1:1).
+  local want_growth=94767
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

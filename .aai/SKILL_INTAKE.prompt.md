@@ -73,17 +73,20 @@ safety net for any docs/ commit made outside intake. CI should gate with
 STEP 2.65 — SUBMIT TO MAIN (default: every intake lands on main at once)
 After the checks, run the installed `.aai/scripts/intake-doc-submit.mjs` by
 absolute path with `--path <saved-draft>` from the project root (`--submit` is
-an accepted alias). It fetches main, numbers only this draft in isolation, opens
-an intake-only documentation PR and enables host auto-merge
-(`gh pr merge --auto --squash`, pinned to the submitted head), so main's branch
-protection merges it once checks pass; if the host refuses, it waits for the checks
-and merges that head itself (run it in the background or with a timeout above intake.merge_wait_minutes,
+an accepted alias). It fetches main, numbers only this draft in isolation and, with
+`intake.merge` push (default), pushes that intake-only commit straight to main
+(`INTAKE PUSHED`; one renumbered retry if main moved). If main refuses the push it
+opens an intake-only documentation PR and enables host auto-merge
+(`gh pr merge --auto --squash`, pinned to the submitted head); if the host refuses
+that, a background process waits for the checks and merges (non-blocking,
+`INTAKE MERGE deferred`). `intake.merge` auto waits for the checks
+and merges that head itself (run it with a timeout above intake.merge_wait_minutes,
 default 30). It merges nothing when the PR holds
 any path besides the intake and generated index/overview pages. `intake.merge`
-in docs/ai/project-config.yaml: auto (default), wait (a human merges), local. Relay its lines:
-exit 0 = PR URL, merged or auto-merge enabled; exit 4 = PR open, not merged
+in docs/ai/project-config.yaml: push (default), auto, wait (a human merges), local. Relay its lines:
+exit 0 = pushed, or PR URL merged, auto-merge enabled or merge deferred; exit 4 = PR open, not merged
 (say so with its reason; the PR waits for a human merge); exit 3 = no PR (no
-remote, gh, auth or network; say so, then run STEP 2.6). Exits 3 and 4 leave a
+remote, gh, auth or network; say so, then run STEP 2.6). Exits 3, 4 and deferred leave a
 pending marker that `intake-stranded.mjs` and the docs-audit report surface.
 Never publish from the author checkout. Opt-out: `--local` (offline, no Git
 host) runs the helper with `--local --path <saved-draft>`: no network, marker only.

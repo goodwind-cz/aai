@@ -50,7 +50,7 @@ _None._
 | hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
 | implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
 | intake-confirmed-scope | intake-confirmed-scope | 1 | docs/product/intake-confirmed-scope.md |
-| intake-documentation-pr | intake-documentation-pr | 3 | docs/product/intake-documentation-pr.md |
+| intake-documentation-pr | intake-documentation-pr | 4 | docs/product/intake-documentation-pr.md |
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
@@ -90,7 +90,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (850)
+## Done (852)
 
 | ID | Type | Path |
 |---|---|---|
@@ -396,6 +396,7 @@ _None._
 | CHANGE-0305 | issues | docs/issues/CHANGE-0305-live-intake-panel.md |
 | CHANGE-0306 | issues | docs/issues/CHANGE-0306-product-doc-on-every-path.md |
 | CHANGE-0307 | issues | docs/issues/CHANGE-0307-product-doc-translations.md |
+| CHANGE-0308 | issues | docs/issues/CHANGE-0308-intake-push-to-main.md |
 | CHANGE-0309 | issues | docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
@@ -940,6 +941,7 @@ _None._
 | SPEC-0383 | specs | docs/specs/SPEC-0383-spec-product-doc-translations.md |
 | SPEC-0384 | specs | docs/specs/SPEC-0384-spec-doctor-gh-cli.md |
 | SPEC-0385 | specs | docs/specs/SPEC-0385-spec-product-doc-check-scope-edges.md |
+| SPEC-0386 | specs | docs/specs/SPEC-0386-spec-intake-push-to-main.md |
 | SPEC-0387 | specs | docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
@@ -950,8 +952,8 @@ _None._
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
-| CHANGE-0308 | issues | docs/issues/CHANGE-0308-intake-push-to-main.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
+| ISSUE-0162 | issues | docs/issues/ISSUE-0162-intake-identity-refusal-names-field.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -978,7 +980,7 @@ _None._
 
 _None._
 
-## Broken references (730)
+## Broken references (733)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1028,6 +1030,9 @@ _None._
 | tests/skills/lib/install-parity.test.mjs | docs/ai/reports/sync-conflicts-20261110-215419.md | NOT FOUND |
 | tests/skills/lib/install-parity.test.mjs | docs/other.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0001-example.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0001-other.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0002-example.md | NOT FOUND |
+| tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-0002-other.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-example.md | NOT FOUND |
 | tests/skills/lib/intake-doc-pr.test.mjs | docs/issues/CHANGE-DRAFT-other.md | NOT FOUND |
 | tests/skills/lib/intake-stranded.test.mjs | docs/issues/CHANGE-0005-landed.md | NOT FOUND |
