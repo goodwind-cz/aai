@@ -4,7 +4,7 @@ type: spec
 number: 386
 status: done
 mutation_gate: v1
-frozen_sha256: ecb0735e2a175eb56a5cb3cb0fd4b6ed97c0ba70b2ae90e383dae41d628bf804
+frozen_sha256: 264c43b32477e552630edd326c508e5f57d5c93967d6d71ec788bfd143a9825f
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/intake-documentation-pr.md

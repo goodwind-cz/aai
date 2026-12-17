@@ -39,6 +39,21 @@ and the saved draft's content), prints `INTAKE PUSHED main <main> <path>` and pu
 nothing. A PR flow keeps `--recover`'s `INTAKE PR <url>`. aai-live shows such a recovered
 submission as pushed instead of keeping the first run's error.
 
+## [unreleased] — feat: bootstrap writes what it can and recommends /aai-tech
+
+A conflict no longer stops the whole bootstrap. When a planned file exists without the AAI marker
+(for example a hand-written `aai-test-unit` skill), bootstrap writes every other file, leaves that
+one untouched and lists it under `Not written (unmarked files kept)` with the two choices: keep it,
+or rerun with `--force` to replace exactly those files. The run still exits 1 so an agent notices,
+and `--dry-run` reports the same split. The Codex and Gemini skill indexes
+(`.codex/skills.local/README.md`, `.gemini/skills.local/README.md`) are regenerated without `--force`
+when their content is exactly the older agent-written `<Agent> local skills index` layout; an
+edited index of that layout stays a conflict, while an index with the AAI heading or marker is
+rewritten as before (hand edits in it are replaced). A new `/aai-tech`
+skill (Claude, Codex, Gemini and `.agents`) runs `.aai/TECH_EXTRACT.prompt.md`; when
+`docs/TECHNOLOGY.md` is still the template seed the bootstrap summary recommends it, and
+`/aai-bootstrap` ends with a menu: run `/aai-tech` now (recommended) or later.
+
 ## [unreleased] — feat: intake is pushed straight to main, with a non-blocking PR fallback
 
 `/aai-intake` now pushes the intake-only commit (the numbered intake plus its generated

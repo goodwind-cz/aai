@@ -144,11 +144,12 @@ if (cmd === 'rows') {
     let d = line.slice('description: '.length);
     if (/^(".*"|'.*')$/.test(d)) d = d.slice(1, -1);
     const hits = d.split('Run by reading ').length - 1 + d.split('Run via node ').length - 1;
-    const m = d.match(/\S (?:Run by reading (\.aai\/SKILL_[A-Z0-9_]+\.prompt\.md) first\.|Run via node (\.aai\/scripts\/[a-z0-9-]+\.mjs)\.)$/);
+    // a wrapper names its SKILL_<NAME> prompt, or another canonical prompt it runs (aai-tech: TECH_EXTRACT)
+    const m = d.match(/\S (?:Run by reading (\.aai\/(?:SKILL_[A-Z0-9_]+|TECH_EXTRACT)\.prompt\.md) first\.|Run via node (\.aai\/scripts\/[a-z0-9-]+\.mjs)\.)$/);
     if (hits !== 1 || !m) { bad.push(`${n}: want exactly one D1 suffix, found ${hits}`); continue; }
     const target = m[1] || m[2];
     const raw = fs.readFileSync(src, 'utf8'); const text = raw.slice(raw.indexOf('\n---\n', 4) + 5);
-    const pm = text.match(/\.aai\/SKILL_[A-Z0-9_]+\.prompt\.md/); const nm = text.match(/`node (\.aai\/scripts\/[a-z0-9-]+\.mjs)/);
+    const pm = text.match(/\.aai\/(?:SKILL_[A-Z0-9_]+|TECH_EXTRACT)\.prompt\.md/); const nm = text.match(/`node (\.aai\/scripts\/[a-z0-9-]+\.mjs)/);
     const bt = pm ? pm[0] : (nm ? nm[1] : undefined);
     if (bt !== target) bad.push(`${n}: description names ${target}, body names ${bt}`);
     if (!fs.existsSync(`${root}/${target}`) && !(mode === 'core' && ext.has(target))) bad.push(`${n}: ${target} absent`);
@@ -166,7 +167,7 @@ if (cmd === 'rows') {
   for (const n of names) {
     let d = (fs.readFileSync(`${root}/.claude/skills/${n}/SKILL.md`, 'utf8').split('\n').find((l) => l.startsWith('description: ')) || '').slice('description: '.length);
     if (/^(".*"|'.*')$/.test(d)) d = d.slice(1, -1);
-    if (by.get(n) !== d || !/\S (Run by reading \.aai\/SKILL_[A-Z0-9_]+\.prompt\.md first\.|Run via node \.aai\/scripts\/[a-z0-9-]+\.mjs\.)$/.test(by.get(n) || '')) bad.push(n);
+    if (by.get(n) !== d || !/\S (Run by reading \.aai\/(?:SKILL_[A-Z0-9_]+|TECH_EXTRACT)\.prompt\.md first\.|Run via node \.aai\/scripts\/[a-z0-9-]+\.mjs\.)$/.test(by.get(n) || '')) bad.push(n);
   }
   console.log(`count=${names.length} bad=${bad.join(',')}`);
   process.exit(bad.length ? 1 : 0);
@@ -200,7 +201,7 @@ mk_root() {
   cp "$PROJECT_ROOT/SKILLS.md" "$dir/SKILLS.md"  # the manifest's catalog: section needs the file
   # the manifest's pointer: section checks what each description names (Spec-AC-01)
   mkdir -p "$dir/.aai/scripts"
-  for f in "$PROJECT_ROOT"/.aai/SKILL_*.prompt.md; do cp "$f" "$dir/.aai/$(basename "$f")"; done
+  for f in "$PROJECT_ROOT"/.aai/SKILL_*.prompt.md "$PROJECT_ROOT"/.aai/TECH_EXTRACT.prompt.md; do cp "$f" "$dir/.aai/$(basename "$f")"; done
   for f in generate-overview.mjs generate-factory-report.mjs; do cp "$PROJECT_ROOT/.aai/scripts/$f" "$dir/.aai/scripts/$f"; done
   cp "$PROJECT_ROOT/.aai/system/PROFILES.yaml" "$dir/.aai/system/PROFILES.yaml"
   for f in "${SHIMS[@]}"; do
@@ -992,11 +993,11 @@ test_3132_catalog_write_refusals() {
 }
 
 test_3133_live_catalog_lists_all_wrappers() {
-  log_info "TEST-3133: the live SKILLS.md lists all 42 wrappers once, keeps the $CAT_BASE rows, and matches --write..."
+  log_info "TEST-3133: the live SKILLS.md lists all 43 wrappers once, keeps the $CAT_BASE rows, and matches --write..."
   local root="$TMP_ROOT/t3133" w line rows n
   env -u AAI_ROLE node "$GEN" --check > "$TMP_ROOT/t3133.out" 2>&1 && n=0 || n=$?
   [[ "$n" -eq 0 ]] || log_fail "TEST-3133: live --check must exit 0, got $n: $(cat "$TMP_ROOT/t3133.out")"
-  grep -qF 'OK: 42 skill(s) listed in the SKILLS.md Quick Reference' "$TMP_ROOT/t3133.out" || log_fail "TEST-3133: the live OK line must name 42"
+  grep -qF 'OK: 43 skill(s) listed in the SKILLS.md Quick Reference' "$TMP_ROOT/t3133.out" || log_fail "TEST-3133: the live OK line must name 43"
   for w in "$PROJECT_ROOT"/.claude/skills/*/; do
     w="$(basename "$w")"
     n="$(grep -c "^| $w | " "$PROJECT_ROOT/SKILLS.md" || true)"
@@ -1016,17 +1017,17 @@ test_3133_live_catalog_lists_all_wrappers() {
     grep -qxF -- "$line" "$PROJECT_ROOT/SKILLS.md" || log_fail "TEST-3133: baseline row changed or lost: ${line:0:80}"
   done < "$TMP_ROOT/t3133.base.md"
   [[ "$n" -eq 37 ]] || log_fail "TEST-3133: the $CAT_BASE blob must hold 37 rows, found $n (suite bug)"
-  # the five generated rows equal what --write renders from a copy that lacks them
+  # the six generated rows equal what --write renders from a copy that lacks them
   mk_root "$root"
   cp "$PROJECT_ROOT/SKILLS.md" "$root/SKILLS.md"
   cp "$PROJECT_ROOT"/.aai/SKILL_*.prompt.md "$root/.aai/"
-  rows="aai-factory-report aai-live aai-merge aai-release aai-roadmap"
+  rows="aai-factory-report aai-live aai-merge aai-release aai-roadmap aai-tech"
   for w in $rows; do sed -i.bak "/^| $w | /d" "$root/SKILLS.md"; done
   rm -f "$root/SKILLS.md.bak"
   gen "$root" --write
   [[ "$GEN_RC" -eq 0 ]] || log_fail "TEST-3133: scratch --write failed: $GEN_OUT"
   cmp -s "$root/SKILLS.md" "$PROJECT_ROOT/SKILLS.md" || log_fail "TEST-3133: the live SKILLS.md differs from what --write renders: $(diff "$root/SKILLS.md" "$PROJECT_ROOT/SKILLS.md" | qhead -n 6)"
-  log_pass "TEST-3133 the live Quick Reference lists 42 wrappers and keeps the 37 baseline rows"
+  log_pass "TEST-3133 the live Quick Reference lists 43 wrappers and keeps the 37 baseline rows"
 }
 
 test_3134_catalog_wiring() {
@@ -1171,13 +1172,13 @@ ptr_expect() {
 }
 
 test_4130_live_wrappers_carry_pointer() {
-  log_info "TEST-4130: the 42 live wrappers carry one D1 pointer to an existing file..."
+  log_info "TEST-4130: the 43 live wrappers carry one D1 pointer to an existing file..."
   local out
   gen "$PROJECT_ROOT" --check
   [[ "$GEN_RC" -eq 0 ]] || log_fail "TEST-4130: --check on the live tree must exit 0, got $GEN_RC: $GEN_OUT"
-  [[ "$GEN_OUT" == *'OK: 42 wrapper description(s) name their canonical source'* ]] || log_fail "TEST-4130: the pointer OK line is missing: $GEN_OUT"
+  [[ "$GEN_OUT" == *'OK: 43 wrapper description(s) name their canonical source'* ]] || log_fail "TEST-4130: the pointer OK line is missing: $GEN_OUT"
   out="$(H wrapper-audit "$PROJECT_ROOT" live)" || log_fail "TEST-4130: an independent reader found a bad description: $out"
-  [[ "$out" == 'count=42' ]] || log_fail "TEST-4130: want count=42, got: $out"
+  [[ "$out" == 'count=43' ]] || log_fail "TEST-4130: want count=43, got: $out"
   log_pass "TEST-4130 every live wrapper description names its canonical source"
 }
 
@@ -1273,7 +1274,7 @@ test_4135_consumer_shaped_exceptions() {
   local root="$TMP_ROOT/t4135" row=".aai/scripts/generate-overview.mjs"
   mk_root "$root"; rm -f "$root/$row"
   gen "$root" --check
-  [[ "$GEN_RC" -eq 0 && "$GEN_OUT" == *'OK: 42 wrapper description(s) name their canonical source'* ]] \
+  [[ "$GEN_RC" -eq 0 && "$GEN_OUT" == *'OK: 43 wrapper description(s) name their canonical source'* ]] \
     || log_fail "TEST-4135: an extended-listed absent target must pass, got rc=$GEN_RC: $GEN_OUT"
   grep -vxF "  - $row" "$root/.aai/system/PROFILES.yaml" > "$root/profiles.new" || true
   mv "$root/profiles.new" "$root/.aai/system/PROFILES.yaml"
@@ -1286,7 +1287,7 @@ test_4135_consumer_shaped_exceptions() {
   gen "$root" --write; gen "$root" --check
   [[ "$GEN_RC" -eq 0 ]] || log_fail "TEST-4135: a dynamic wrapper must not fail --check, got $GEN_RC: $GEN_OUT"
   [[ "$GEN_OUT" == *'SKIPPED pointer aai-test-unit: project-generated (AAI-DYNAMIC-SKILL marker)'* ]] || log_fail "TEST-4135: the SKIPPED line is missing: $GEN_OUT"
-  [[ "$GEN_OUT" == *'OK: 42 wrapper description(s) name their canonical source'* ]] || log_fail "TEST-4135: the count must stay 42: $GEN_OUT"
+  [[ "$GEN_OUT" == *'OK: 43 wrapper description(s) name their canonical source'* ]] || log_fail "TEST-4135: the count must stay 43: $GEN_OUT"
   H replace "$root/.claude/skills/aai-test-unit/SKILL.md" "AAI-DYNAMIC-SKILL:START" "NOT-A-MARKER"
   gen "$root" --write; gen "$root" --check
   [[ "$GEN_RC" -eq 1 && "$GEN_OUT" == *'DIVERGE pointer aai-test-unit: description lacks the canonical pointer'* ]] \
@@ -1302,7 +1303,7 @@ test_4135_consumer_shaped_exceptions() {
   gen "$root" --write; gen "$root" --check
   [[ "$GEN_RC" -eq 0 && "$GEN_OUT" != *'DIVERGE pointer aai-project-deploy'* ]] || log_fail "TEST-4135: an aai-project-* skill must not be checked, got rc=$GEN_RC: $GEN_OUT"
   [[ "$GEN_OUT" == *'SKIPPED pointer aai-project-deploy: not an AAI wrapper'* ]] || log_fail "TEST-4135: an aai-project-* skill must be named SKIPPED, got: $GEN_OUT"
-  [[ "$GEN_OUT" == *'OK: 42 wrapper description(s) name their canonical source'* ]] || log_fail "TEST-4135: skipped skills must not be counted: $GEN_OUT"
+  [[ "$GEN_OUT" == *'OK: 43 wrapper description(s) name their canonical source'* ]] || log_fail "TEST-4135: skipped skills must not be counted: $GEN_OUT"
   mkdir -p "$root/.claude/skills/aai-no-pointer"
   printf -- '---\nname: aai-no-pointer\ndescription: A wrapper with no canonical pointer.\n---\n\nRead docs/deploy.md.\n' > "$root/.claude/skills/aai-no-pointer/SKILL.md"
   gen "$root" --write; gen "$root" --check
@@ -1328,9 +1329,9 @@ test_4136_consumer_view_after_sync() {
     dst="$TMP_ROOT/t4136-$mode"
     if [[ "$mode" == core ]]; then consumer_sync "$dst" --profile core; else consumer_sync "$dst"; fi
     out="$(H wrapper-audit "$dst" "$mode")" || log_fail "TEST-4136: $mode consumer: $out"
-    [[ "$out" == 'count=42' ]] || log_fail "TEST-4136: $mode consumer: want count=42, got: $out"
+    [[ "$out" == 'count=43' ]] || log_fail "TEST-4136: $mode consumer: want count=43, got: $out"
     gen "$dst" --check
-    [[ "$GEN_RC" -eq 0 && "$GEN_OUT" == *'OK: 42 wrapper description(s) name their canonical source'* ]] \
+    [[ "$GEN_RC" -eq 0 && "$GEN_OUT" == *'OK: 43 wrapper description(s) name their canonical source'* ]] \
       || log_fail "TEST-4136: $mode consumer's own --check must exit 0 with the pointer OK line, got $GEN_RC: $GEN_OUT"
   done
   log_pass "TEST-4136 both consumers read the pointer in every tree and pass their own --check"
@@ -1340,7 +1341,7 @@ test_4139_docs_hub_catalog_carries_descriptions() {
   log_info "TEST-4139: docs/skill-catalog-data.json carries every source description..."
   local out
   out="$(H catalog-audit "$PROJECT_ROOT")" || log_fail "TEST-4139: the committed catalog differs from the source descriptions: $out"
-  [[ "$out" == 'count=42 bad=' ]] || log_fail "TEST-4139: unexpected audit output: $out"
+  [[ "$out" == 'count=43 bad=' ]] || log_fail "TEST-4139: unexpected audit output: $out"
   log_pass "TEST-4139 the committed catalog carries the pointer descriptions"
 }
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T13:30:51.031Z",
+  "generatedAt": "2026-12-17T15:07:33.210Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -32,27 +32,6 @@
         "created": "2026-12-10",
         "realized": null,
         "open_for_days": 7,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "bootstrap-partial-and-tech",
-      "title": "Bootstrap writes what it can, and points to a one-command technology contract",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-17",
-        "realized": null,
-        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -92,9 +71,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": "2026-12-17",
+        "created": null,
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -122,11 +101,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
-    "delivered": 466,
+    "drafts": 4,
+    "delivered": 467,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 294297475
+    "tokens_total": 294823846
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -195,6 +174,27 @@
         "realized": null,
         "open_for_days": null,
         "days_to_realize": null
+      }
+    },
+    {
+      "ref": "bootstrap-partial-and-tech",
+      "title": "Bootstrap writes what it can, and points to a one-command technology contract",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md",
+      "closed_on": "2026-12-17",
+      "agent_minutes": 56,
+      "token_total": 526371,
+      "spec": "docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-bootstrap-partial-and-tech-20261217T142820Z.md",
+      "age": {
+        "created": "2026-12-17",
+        "realized": "2026-12-17",
+        "open_for_days": null,
+        "days_to_realize": 0
       }
     },
     {
@@ -10016,6 +10016,27 @@
             "realized": null,
             "open_for_days": null,
             "days_to_realize": null
+          }
+        },
+        {
+          "ref": "bootstrap-partial-and-tech",
+          "title": "Bootstrap writes what it can, and points to a one-command technology contract",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md",
+          "closed_on": "2026-12-17",
+          "agent_minutes": 56,
+          "token_total": 526371,
+          "spec": "docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-bootstrap-partial-and-tech-20261217T142820Z.md",
+          "age": {
+            "created": "2026-12-17",
+            "realized": "2026-12-17",
+            "open_for_days": null,
+            "days_to_realize": 0
           }
         },
         {
@@ -19925,6 +19946,15 @@
       ],
       "status": "documented",
       "path": "docs/product/azure-rejects-doc-number-reservation-push.md",
+      "reason": null
+    },
+    {
+      "capability": "bootstrap",
+      "refs": [
+        "bootstrap-partial-and-tech"
+      ],
+      "status": "documented",
+      "path": "docs/product/bootstrap.md",
       "reason": null
     },
     {

@@ -53,7 +53,8 @@
 #   --check (SPEC spec-skill-description-canonical-prompt-pointer D1..D5): each
 #   .claude/skills description must be a YAML-safe one-line scalar of at most <max>
 #   code points that ends with `Run by reading .aai/SKILL_<NAME>.prompt.md first.`
-#   or `Run via node .aai/scripts/<name>.mjs.`, naming the file the wrapper body
+#   (or another canonical prompt the wrapper runs, e.g. aai-tech names
+#   .aai/TECH_EXTRACT.prompt.md) or `Run via node .aai/scripts/<name>.mjs.`, naming the file the wrapper body
 #   runs; <max> is an integer from 1 to 1024 and <source> (non-empty) names where
 #   the limit is documented. A manifest without the section checks nothing. A
 #   section with zero or several rows, a bad <max> or an empty <source> exits 2

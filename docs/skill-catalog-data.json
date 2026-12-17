@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-17T13:30:51.118Z",
-  "skillsCount": 42,
-  "degradedCount": 27,
+  "generatedAt": "2026-12-17T15:07:42.588Z",
+  "skillsCount": 43,
+  "degradedCount": 28,
   "skills": [
     {
       "dir": "aai-auto-trigger",
@@ -365,6 +365,17 @@
       "promptFile": ".aai/SKILL_TDD.prompt.md",
       "goal": "Enforce systematic RED-GREEN-REFACTOR test-driven development with verifiable evidence at each phase.\nWhen invoked before the repository is ready for implementation, run the same\norchestration preflight used by the autonomous loop until a frozen spec with a\nTest Plan is available or a human decision is required.",
       "notes": []
+    },
+    {
+      "dir": "aai-tech",
+      "name": "aai-tech",
+      "description": "Use when docs/TECHNOLOGY.md is still the template seed (bootstrap or /aai-doctor says so) or the technology contract needs regenerating from the repository - extracts the stack, commands and constraints into docs/TECHNOLOGY.md. Trigger phrases - \"technology contract\", \"fill TECHNOLOGY.md\", \"tech extract\". Run by reading .aai/TECH_EXTRACT.prompt.md first.",
+      "model": null,
+      "promptFile": null,
+      "goal": null,
+      "notes": [
+        "NOTE: no .aai/SKILL_*.prompt.md reference found in .claude/skills/aai-tech/SKILL.md (script-first skill — see description)"
+      ]
     },
     {
       "dir": "aai-test-canon",
