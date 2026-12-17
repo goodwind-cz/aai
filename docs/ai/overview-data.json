@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T19:58:47.092Z",
+  "generatedAt": "2026-12-17T10:04:04.721Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -32,6 +32,27 @@
         "created": "2026-12-10",
         "realized": null,
         "open_for_days": 6,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "intake-push-to-main",
+      "title": "Intake is pushed straight to main",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0308-intake-push-to-main.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -80,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
+    "drafts": 4,
     "delivered": 465,
     "in_progress": 2,
     "releases": 1,
@@ -233,10 +254,10 @@
       "validation": null,
       "review": "docs/ai/reviews/review-20261216T190000Z-product-doc-check-scope-edges.md",
       "age": {
-        "created": null,
-        "realized": null,
+        "created": "2026-12-16",
+        "realized": "2026-12-16",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10033,10 +10054,10 @@
           "validation": null,
           "review": "docs/ai/reviews/review-20261216T190000Z-product-doc-check-scope-edges.md",
           "age": {
-            "created": null,
-            "realized": null,
+            "created": "2026-12-16",
+            "realized": "2026-12-16",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
