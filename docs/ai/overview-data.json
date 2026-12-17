@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-17T10:04:04.721Z",
+  "generatedAt": "2026-12-17T12:48:26.109Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-16",
+    "head_date": "2026-12-17",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-12-10",
         "realized": null,
-        "open_for_days": 6,
+        "open_for_days": 7,
         "days_to_realize": null
       }
     },
@@ -43,6 +43,27 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0308-intake-push-to-main.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-17",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "bootstrap-partial-and-tech",
+      "title": "Bootstrap writes what it can, and points to a one-command technology contract",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -73,7 +94,7 @@
       "age": {
         "created": "2026-10-01",
         "realized": null,
-        "open_for_days": 76,
+        "open_for_days": 77,
         "days_to_realize": null
       }
     },
@@ -94,14 +115,14 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 69,
+        "open_for_days": 70,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
+    "drafts": 5,
     "delivered": 465,
     "in_progress": 2,
     "releases": 1,
@@ -128,7 +149,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 145,
+        "open_for_days": 146,
         "days_to_realize": null
       }
     },
@@ -149,7 +170,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 56,
+        "open_for_days": 57,
         "days_to_realize": null
       }
     }
