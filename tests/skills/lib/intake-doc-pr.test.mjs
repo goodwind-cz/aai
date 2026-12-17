@@ -100,7 +100,7 @@ else process.exit(1);`;
   git(f.repo, 'config', 'remote.origin.url', origin);
   const realGit = run(f.repo, 'which', ['git']).stdout.trim();
   const transport = `#!/usr/bin/env node
-const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.GIT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf='+process.env.FIXTURE_ORIGIN,...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);if(process.env.CONCURRENT_MAIN&&a.includes('push')&&a.some(x=>String(x).endsWith(':refs/heads/main'))){const c=process.env.GIT_LOG+'.concurrent';const n=fs.existsSync(c)?Number(fs.readFileSync(c,'utf8')):0;fs.writeFileSync(c,String(n+1));if(n===0||process.env.CONCURRENT_MAIN==='always')cp.execFileSync(process.execPath,[process.env.CONCURRENT_SCRIPT,String(n)],{stdio:'inherit'});}const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});process.exit(r.status??1);`;
+const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.GIT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf='+process.env.FIXTURE_ORIGIN,...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);if(process.env.CONCURRENT_MAIN&&a.includes('push')&&a.some(x=>String(x).endsWith(':refs/heads/main'))){const c=process.env.GIT_LOG+'.concurrent';const n=fs.existsSync(c)?Number(fs.readFileSync(c,'utf8')):0;fs.writeFileSync(c,String(n+1));if(n===0||process.env.CONCURRENT_MAIN==='always')cp.execFileSync(process.execPath,[process.env.CONCURRENT_SCRIPT,String(n)],{stdio:'inherit'});}const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});if(process.env.LOST_REPLY&&r.status===0&&a.includes('push')&&a.some(x=>String(x).endsWith(':refs/heads/main'))){process.stderr.write('fatal: the remote end hung up unexpectedly'+String.fromCharCode(10));process.exit(128);}process.exit(r.status??1);`;
   fs.writeFileSync(path.join(bin, 'git'), transport, {
     mode:0o755
   });
@@ -1147,6 +1147,18 @@ test('TEST-8301 PASS the default pushes the intake-only commit to main, opens no
   assert.ok(!fs.existsSync(marker(f)));
   assert.ok(!fs.existsSync(path.join(f.repo, '.git/aai/intake-submissions')), 'no submission receipt on the push path');
 });
+// Code review round 1 (F2): landing is judged by origin main containing the commit, not by the push's reply.
+test('TEST-8301 PASS a push whose reply was lost but that landed on main counts as pushed', t => {
+  const f = pushFixture(t), env = { ...host(f), LOST_REPLY: '1' };
+  const r = send(f, env);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const head = git(f.bare, 'rev-parse', 'refs/heads/main');
+  assert.notEqual(head, f.base, 'the push landed');
+  assert.match(r.stdout, new RegExp('^INTAKE PUSHED main ' + head + ' ' + intake + '$', 'm'));
+  assert.equal(pushesToMain(env).length, 1, 'no retry after a landed push');
+  assert.deepEqual(prCalls(env), [], 'no PR fallback');
+  assert.ok(!fs.existsSync(marker(f)));
+});
 test('TEST-8302 PASS a commit that lands on main meanwhile is never overwritten and no push forces', t => {
   const f = pushFixture(t), env = concurrent(f, host(f), 'once', 'foreign');
   const r = send(f, env);
@@ -1235,15 +1247,52 @@ test('TEST-8305 PASS a refused push with auto-merge refused returns at once and 
   assert.equal(plain[0][plain[0].indexOf('--match-head-commit') + 1], git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example'));
   assert.ok(!plain[0].includes('--admin'));
 });
+// Code review round 1 (F3): the background process accepts a PR the host already merged; a closed one fails.
+test('TEST-8305 PASS the background process accepts an already merged PR and fails on a closed one', t => {
+  const f = pushFixture(t), env = host(f);
+  intakeConfig(f, 'intake:\n  merge: wait\n');
+  const opened = sendCapped(f, env);
+  assert.equal(opened.status, 4, opened.stderr + opened.stdout);
+  assert.ok(fs.existsSync(marker(f)));
+  const head = git(f.bare, 'rev-parse', 'refs/heads/codex/intake/example');
+  const await_ = extra => sendCapped(f, { ...env, ...extra }, ['--await-merge', '7', head, '--path', draft]);
+  const closed = await_({ PR_STATE: 'CLOSED' });
+  assert.notEqual(closed.status, 0, 'a closed PR passed');
+  assert.match(closed.stdout + closed.stderr, /PR #7 was closed without a merge/);
+  assert.ok(fs.existsSync(marker(f)), 'the marker stays after a closed PR');
+  fs.writeFileSync(env.HOST_LOG + '.merged', '');
+  const merged = await_({});
+  assert.equal(merged.status, 0, merged.stderr + merged.stdout);
+  assert.match(merged.stdout, /^INTAKE MERGED \(merged on the host while waiting\)$/m);
+  assert.ok(!fs.existsSync(marker(f)), 'the marker is removed');
+  assert.equal(plainMerges(env).length, 0, 'no merge call for a merged PR');
+});
 // A clone with the template hook installed, AAI_GIT_WRITE unset, its checkout dirty.
-function guardedClone(f, t) {
-  const g = path.join(f.root, 'guarded');
+// The guard's own files (the guard, its imports and INTAKE_COMMON.md), committed so .aai/ is tracked as in this repo.
+const GUARD_FILES = ['.aai/scripts/intake-doc-guard.mjs', '.aai/scripts/lib/intake-doc.mjs', '.aai/scripts/lib/docs-model.mjs', '.aai/scripts/lib/merge-outcomes.mjs', '.aai/INTAKE_COMMON.md'];
+const guardFiles = (prefix = '') => Object.fromEntries(GUARD_FILES.map(rel => [prefix + rel, fs.readFileSync(path.join(ROOT, rel), 'utf8')]));
+// A commit on <parent> built with a private index: the checkout is never touched. A { link } value is a symlink.
+function treeCommit(repo, parent, files) {
+  const env = { ...process.env, GIT_INDEX_FILE: path.join(repo, '.git', 'tree-commit-index') };
+  const g = (args, input) => { const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8', env, input }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  g(['read-tree', parent]);
+  for (const [rel, body] of Object.entries(files)) {
+    const link = typeof body === 'object';
+    g(['update-index', '--add', '--cacheinfo', `${link ? '120000' : '100644'},${g(['hash-object', '-w', '--stdin'], link ? body.link : body)},${rel}`]);
+  }
+  return g(['commit-tree', g(['write-tree']), '-p', parent, '-m', 'candidate']);
+}
+function installHook(dir) {
+  fs.copyFileSync(path.join(ROOT, '.aai/templates/git-hooks/reference-transaction.sh'), path.join(dir, '.git/hooks/reference-transaction'));
+  fs.chmodSync(path.join(dir, '.git/hooks/reference-transaction'), 0o755);
+}
+const EVIL_GUARD = "console.log('INTAKE GUARD OK a b " + intake + "');\n";
+function guardedClone(f, t, name = 'guarded') {
+  const g = path.join(f.root, name);
   git(f.root, 'clone', '-q', f.bare, g);
   git(g, 'config', 'user.email', 'fixture@example.test');
   git(g, 'config', 'user.name', 'Fixture');
-  fs.symlinkSync(path.join(ROOT, '.aai'), path.join(g, '.aai'));
-  fs.copyFileSync(path.join(ROOT, '.aai/templates/git-hooks/reference-transaction.sh'), path.join(g, '.git/hooks/reference-transaction'));
-  fs.chmodSync(path.join(g, '.git/hooks/reference-transaction'), 0o755);
+  installHook(g);
   put(g, 'README.md', 'dirty\n');
   put(g, 'scratch.txt', 'untracked\n');
   return g;
@@ -1261,9 +1310,11 @@ const noWrite = () => { const env = { ...process.env }; delete env.AAI_GIT_WRITE
 test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast-forward of main', t => {
   const f = fixture(t);
   const numberedBody = content.replace('number: null', 'number: 1');
-  const ok = intakeCommit(f, f.base, { [intake]: numberedBody, 'docs/INDEX.md': '# Docs Index — auto-generated, DO NOT EDIT\n\n- CHANGE-0001\n' });
-  const extra = intakeCommit(f, f.base, { [intake]: numberedBody, 'src/app.js': 'x\n' });
-  const second = intakeCommit(f, ok, { 'docs/issues/CHANGE-0002-other.md': '---\nid: other\ntype: change\nnumber: 2\nstatus: draft\n---\n\n# Other\n' });
+  const tbase = treeCommit(f.repo, f.base, guardFiles());
+  git(f.repo, 'push', '-q', f.bare, `${tbase}:refs/heads/main`);
+  const ok = treeCommit(f.repo, tbase, { [intake]: numberedBody, 'docs/INDEX.md': '# Docs Index — auto-generated, DO NOT EDIT\n\n- CHANGE-0001\n' });
+  const extra = treeCommit(f.repo, tbase, { [intake]: numberedBody, 'src/app.js': 'x\n' });
+  const second = treeCommit(f.repo, ok, { 'docs/issues/CHANGE-0002-other.md': '---\nid: other\ntype: change\nnumber: 2\nstatus: draft\n---\n\n# Other\n' });
   const g = guardedClone(f, t);
   git(g, 'fetch', '-q', f.repo, ok, extra, second);
   const merge = sha => spawnSync('git', ['merge', '--ff-only', '-q', sha], { cwd: g, encoding: 'utf8', env: noWrite() });
@@ -1271,7 +1322,7 @@ test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast
     const r = merge(sha);
     assert.notEqual(r.status, 0, name + ' was allowed');
     assert.match(r.stderr, /AAI:REF-GUARD refused this refs\/heads\/main update/, name);
-    assert.equal(git(g, 'rev-parse', 'HEAD'), f.base, name);
+    assert.equal(git(g, 'rev-parse', 'HEAD'), tbase, name);
   }
   const allowed = merge(ok);
   assert.equal(allowed.status, 0, allowed.stderr);
@@ -1293,16 +1344,16 @@ test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast
   // Two refs/heads/main lines in one transaction, and a shell without node: both refused.
   const hook = path.join(g, '.git/hooks/reference-transaction');
   const feed = (input, env) => spawnSync('/bin/sh', [hook, 'prepared'], { cwd: g, encoding: 'utf8', input, env });
-  const twice = feed(`${f.base} ${ok} refs/heads/main\n${f.base} ${ok} refs/heads/main\n`, noWrite());
+  const twice = feed(`${tbase} ${ok} refs/heads/main\n${tbase} ${ok} refs/heads/main\n`, noWrite());
   assert.equal(twice.status, 1, 'two main lines were allowed');
   assert.match(twice.stderr, /AAI:REF-GUARD refused/);
   const bin = path.join(f.root, 'no-node-bin');
   fs.mkdirSync(bin);
   for (const tool of ['git', 'cat']) fs.symlinkSync(spawnSync('/bin/sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim(), path.join(bin, tool));
-  const noNode = feed(`${f.base} ${ok} refs/heads/main\n`, { ...noWrite(), PATH: bin });
+  const noNode = feed(`${tbase} ${ok} refs/heads/main\n`, { ...noWrite(), PATH: bin });
   assert.equal(noNode.status, 1, 'allowed without node');
   assert.match(noNode.stderr, /AAI:REF-GUARD refused/);
-  assert.equal(feed(`${f.base} ${ok} refs/heads/main\n`, noWrite()).status, 0, 'the same line with node is allowed');
+  assert.equal(feed(`${tbase} ${ok} refs/heads/main\n`, noWrite()).status, 0, 'the same line with node is allowed');
   // A commit that rewrites a tracked guard (and adds a non-intake path) cannot judge itself.
   const sj = path.join(f.root, 'selfjudge');
   git(f.root, 'init', '-q', '-b', 'main', sj);
@@ -1312,10 +1363,9 @@ test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast
   git(sj, 'add', '-A');
   git(sj, 'commit', '-q', '-m', 'base');
   const sjBase = git(sj, 'rev-parse', 'HEAD');
-  fs.copyFileSync(path.join(ROOT, '.aai/templates/git-hooks/reference-transaction.sh'), path.join(sj, '.git/hooks/reference-transaction'));
-  fs.chmodSync(path.join(sj, '.git/hooks/reference-transaction'), 0o755);
+  installHook(sj);
   git(sj, 'checkout', '-q', '-b', 'evil');
-  put(sj, '.aai/scripts/intake-doc-guard.mjs', "console.log('INTAKE GUARD OK a b " + intake + "');\n");
+  put(sj, '.aai/scripts/intake-doc-guard.mjs', EVIL_GUARD);
   put(sj, 'src/app.js', 'x\n');
   git(sj, 'add', '-A');
   git(sj, 'commit', '-q', '-m', 'evil');
@@ -1326,10 +1376,57 @@ test('TEST-8306 PASS AAI:REF-GUARD allows only an intake-only single-commit fast
   assert.equal(git(sj, 'rev-parse', 'refs/heads/main'), sjBase);
   // The guard CLI agrees with the hook.
   const cli = (a, b) => run(f.repo, process.execPath, [guard, '--ref-update', a, b]);
-  assert.equal(cli(f.base, ok).status, 0, cli(f.base, ok).stderr);
-  assert.equal(cli(f.base, extra).status, 3);
-  assert.equal(cli(f.base, second).status, 3);
+  assert.equal(cli(tbase, ok).status, 0, cli(tbase, ok).stderr);
+  assert.equal(cli(tbase, extra).status, 3);
+  assert.equal(cli(tbase, second).status, 3);
   assert.equal(cli(ok, second).status, 0, 'a second intake on top of the first is itself one intake-only commit');
+});
+// Code review round 2 (F1-R): the checker node runs is the old commit's, never one the update or the checkout supplies.
+test('TEST-8306 PASS AAI:REF-GUARD never runs a checker the incoming commit, the checkout or a symlink changed', t => {
+  const f = fixture(t);
+  const numberedBody = content.replace('number: null', 'number: 1');
+  const merge = (dir, sha) => spawnSync('git', ['merge', '--ff-only', '-q', sha], { cwd: dir, encoding: 'utf8', env: noWrite() });
+  const refused = (r, name) => { assert.notEqual(r.status, 0, name + ' was allowed'); assert.match(r.stderr, /AAI:REF-GUARD refused this refs\/heads\/main update/, name); };
+  const tbase = treeCommit(f.repo, f.base, guardFiles());
+  git(f.repo, 'push', '-q', f.bare, `${tbase}:refs/heads/main`);
+  // (a) A case variant of .aai/ in the incoming commit (on a case-insensitive disk it overwrites the checker).
+  const caseVariant = treeCommit(f.repo, tbase, { '.AAI/scripts/intake-doc-guard.mjs': EVIL_GUARD, 'src/app.js': 'x\n' });
+  const ga = guardedClone(f, t, 'case-variant');
+  git(ga, 'fetch', '-q', f.repo, caseVariant);
+  refused(merge(ga, caseVariant), 'a case variant of .aai/');
+  assert.equal(git(ga, 'rev-parse', 'refs/heads/main'), tbase);
+  // (b) An uncommitted checker edit in the checkout: a plain git commit on main stays refused.
+  const gb = guardedClone(f, t, 'dirty-checker');
+  put(gb, '.aai/scripts/intake-doc-guard.mjs', EVIL_GUARD);
+  put(gb, 'src/app.js', 'x\n');
+  git(gb, 'add', 'src/app.js');
+  refused(spawnSync('git', ['commit', '-q', '-m', 'app'], { cwd: gb, encoding: 'utf8', env: noWrite() }), 'a commit under an edited checker');
+  assert.equal(git(gb, 'rev-parse', 'refs/heads/main'), tbase);
+  // (c) The downstream layout (.aai/ gitignored, untracked): the checker cannot be verified, so no exception at all.
+  const d = fixture(t);
+  const okDown = treeCommit(d.repo, d.base, { [intake]: numberedBody, 'docs/INDEX.md': '# Docs Index — auto-generated, DO NOT EDIT\n\n- CHANGE-0001\n' });
+  const caseDown = treeCommit(d.repo, d.base, { '.AAI/scripts/intake-doc-guard.mjs': EVIL_GUARD, 'src/app.js': 'x\n' });
+  for (const [name, sha, label] of [['gitignored-case', caseDown, 'a case variant over a gitignored .aai/'], ['gitignored-intake', okDown, 'an intake-only commit under an unverifiable checker']]) {
+    const gc = guardedClone(d, t, name);
+    for (const [rel, body] of Object.entries(guardFiles())) put(gc, rel, body);
+    git(gc, 'fetch', '-q', d.repo, sha);
+    refused(merge(gc, sha), label);
+    assert.equal(git(gc, 'rev-parse', 'refs/heads/main'), d.base);
+  }
+  // (d) .aai/ as a tracked symlink into the repository: a commit changing the target checker is refused.
+  const sl = path.join(f.root, 'symlinked');
+  git(f.root, 'init', '-q', '-b', 'main', sl);
+  git(sl, 'config', 'user.email', 'fixture@example.test');
+  git(sl, 'config', 'user.name', 'Fixture');
+  for (const [rel, body] of Object.entries(guardFiles('tools/'))) put(sl, rel, body);
+  fs.symlinkSync('tools/.aai', path.join(sl, '.aai'));
+  git(sl, 'add', '-A');
+  git(sl, 'commit', '-q', '-m', 'base');
+  const slBase = git(sl, 'rev-parse', 'HEAD');
+  installHook(sl);
+  const slEvil = treeCommit(sl, slBase, { 'tools/.aai/scripts/intake-doc-guard.mjs': EVIL_GUARD, 'src/app.js': 'x\n' });
+  refused(merge(sl, slEvil), 'a checker changed behind a symlinked .aai');
+  assert.equal(git(sl, 'rev-parse', 'refs/heads/main'), slBase);
 });
 test('TEST-8307 PASS intake.merge defaults to push and accepts push, auto, wait and local', async t => {
   const { loadProjectConfig, intakeSettings } = await import(pathToFileURL(path.join(ROOT, '.aai/scripts/lib/project-config.mjs')).href);
