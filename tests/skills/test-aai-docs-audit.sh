@@ -10344,7 +10344,7 @@ msd_fill() {
 # allowed values read from the fixture's own DOC_STATUS_ENUM.
 msd_expected_line() {
   local allowed
-  allowed="$(cd "$1" && node --input-type=module -e 'const m = await import("./.aai/scripts/lib/docs-model.mjs"); process.stdout.write([...m.DOC_STATUS_ENUM].join(", "));')" \
+  allowed="$(node -e 'import(require("node:url").pathToFileURL(process.argv[1]).href).then((m) => process.stdout.write([...m.DOC_STATUS_ENUM].join(", ")));' "$1/.aai/scripts/lib/docs-model.mjs")" \
     || log_fail "msd_expected_line: could not read DOC_STATUS_ENUM"
   [[ -n "$allowed" ]] || log_fail "msd_expected_line: empty DOC_STATUS_ENUM"
   printf 'no frontmatter status (indexed as draft): docs/releases/notes.md — add a status: line with one of %s' "$allowed"
@@ -10394,7 +10394,10 @@ test_9402_missing_status_violations() {  # TEST-9402 / Spec-AC-02, Spec-AC-03
     [[ "$ec_b" == "$(cat "$d/ec-nostatus-$mode")" ]] || log_fail "TEST-9402 ($mode): exit code must not change (no status $(cat "$d/ec-nostatus-$mode"), status draft $ec_b)"
     if grep -qF 'no frontmatter status' "$d/e2-$mode.txt"; then log_fail "TEST-9402 ($mode): an explicit status: draft must not warn: $(head -c 600 "$d/e2-$mode.txt")"; fi
     [[ ! -e "$viol" ]] || log_fail "TEST-9402 ($mode): an explicit status: draft must leave no violations file: $(head -c 600 "$viol")"
-    cmp -s "$d/docs/INDEX.md" "$d/index-nostatus-$mode.md" || log_fail "TEST-9402 ($mode): docs/INDEX.md must be byte-identical with and without the status key: $(diff "$d/index-nostatus-$mode.md" "$d/docs/INDEX.md" | head -c 600)"
+    if ! cmp -s "$d/docs/INDEX.md" "$d/index-nostatus-$mode.md"; then
+      diff "$d/index-nostatus-$mode.md" "$d/docs/INDEX.md" > "$d/index-$mode.diff" || true
+      log_fail "TEST-9402 ($mode): docs/INDEX.md must be byte-identical with and without the status key: $(head -c 600 "$d/index-$mode.diff")"
+    fi
   done
   rm -rf "${d:?}"
   igs_release_root
