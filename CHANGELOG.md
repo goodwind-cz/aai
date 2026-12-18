@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: the docs index warns about a doc without a status key
+## [v2026.12.18] — fix: the docs index warns about a doc without a status key
 
 A scanned doc whose frontmatter has no `status` key used to be listed under Drafts with no
 word about it, so release notes or other non-lifecycle files looked like open work. The index
