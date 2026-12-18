@@ -6,12 +6,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-docs-index-missing-status-warning | specs | implementing | 3 planned | docs/specs/SPEC-DRAFT-spec-docs-index-missing-status-warning.md |
 
 ## Canonical layer (0)
 
@@ -980,7 +981,7 @@ _None._
 
 _None._
 
-## Broken references (733)
+## Broken references (734)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1368,6 +1369,7 @@ _None._
 | tests/skills/test-aai-docs-audit.sh | docs/opendecision/SPEC-9101-informational.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/opendecision/SPEC-9102-plural-open-decisions.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/releases/REL-5815-plan.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/releases/notes.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/rollout/RFC-0030-umbrella.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/rollout/RFC-0040-draft-umbrella.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/rollout/SPEC-0033-child-3.md | NOT FOUND |

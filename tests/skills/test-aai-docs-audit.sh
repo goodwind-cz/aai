@@ -10324,6 +10324,83 @@ test_4137_selected_arm_replays_its_setup() {  # TEST-4137 / Spec-AC-08
   log_pass "A selected arm replays its setup steps and declared producers; unknown and empty selectors fail (TEST-4137)"
 }
 
+# --- docs-index-missing-status-warning: a scanned doc without a status key ----
+# (TEST-9401, TEST-9402)
+
+# msd_fill <repo> [with-status]: one tracked docs/releases/notes.md whose
+# frontmatter has an id and no status key, or (with-status) `status: draft`.
+msd_fill() {
+  local d="$1" mode="${2:-}"
+  mkdir -p "$d/docs/releases"
+  if [[ "$mode" == "with-status" ]]; then
+    printf -- '---\nid: release-notes-one\nstatus: draft\n---\n# Release notes\n' > "$d/docs/releases/notes.md"
+  else
+    printf -- '---\nid: release-notes-one\n---\n# Release notes\n' > "$d/docs/releases/notes.md"
+  fi
+  (cd "$d" && git add docs) || log_fail "msd_fill: git add failed"
+}
+
+# msd_expected_line <repo>: the D2 warning for docs/releases/notes.md, its
+# allowed values read from the fixture's own DOC_STATUS_ENUM.
+msd_expected_line() {
+  local allowed
+  allowed="$(cd "$1" && node --input-type=module -e 'const m = await import("./.aai/scripts/lib/docs-model.mjs"); process.stdout.write([...m.DOC_STATUS_ENUM].join(", "));')" \
+    || log_fail "msd_expected_line: could not read DOC_STATUS_ENUM"
+  [[ -n "$allowed" ]] || log_fail "msd_expected_line: empty DOC_STATUS_ENUM"
+  printf 'no frontmatter status (indexed as draft): docs/releases/notes.md — add a status: line with one of %s' "$allowed"
+}
+
+test_9401_missing_status_warns() {  # TEST-9401 / Spec-AC-01
+  log_info "Test: a scanned doc without a status key is warned about in both modes (TEST-9401)..."
+  igs_own_root
+  local d ec want
+  d="$(setup_iso_repo msd-9401)"
+  msd_fill "$d"
+  want="$(msd_expected_line "$d")"
+  ec="$(isp_gen "$d" "$d/o.txt" "$d/e.txt")"
+  [[ "$ec" == 0 ]] || log_fail "TEST-9401: a default run must exit 0 (got $ec): $(head -c 600 "$d/e.txt")"
+  grep -qF -- "$want" "$d/e.txt" || log_fail "TEST-9401: default stderr must carry the missing-status warning: $(head -c 600 "$d/e.txt")"
+  ec="$(isp_gen "$d" "$d/o2.txt" "$d/e2.txt" --strict)"
+  [[ "$ec" == 0 ]] || log_fail "TEST-9401: a --strict run must exit 0 (got $ec): $(head -c 600 "$d/e2.txt")"
+  grep -qF -- "$want" "$d/e2.txt" || log_fail "TEST-9401: --strict stderr must carry the missing-status warning: $(head -c 600 "$d/e2.txt")"
+  rm -rf "${d:?}"
+  igs_release_root
+  log_pass "A doc without a status key is warned about, with its path and the allowed values, with and without --strict (TEST-9401)"
+}
+
+test_9402_missing_status_violations() {  # TEST-9402 / Spec-AC-02, Spec-AC-03
+  log_info "Test: a doc without a status key is listed in INDEX.violations.md, placement and exit code unchanged (TEST-9402)..."
+  igs_own_root
+  local d mode ec_a ec_b viol drafts
+  d="$(setup_iso_repo msd-9402)"
+  viol="$d/docs/INDEX.violations.md"
+  msd_fill "$d"
+  for mode in default strict; do
+    if [[ "$mode" == strict ]]; then ec_a="$(isp_gen "$d" "$d/o-$mode.txt" "$d/e-$mode.txt" --strict)"
+    else ec_a="$(isp_gen "$d" "$d/o-$mode.txt" "$d/e-$mode.txt")"; fi
+    printf '%s' "$ec_a" > "$d/ec-nostatus-$mode"
+    [[ -f "$viol" ]] || log_fail "TEST-9402 ($mode): docs/INDEX.violations.md must be written: $(head -c 600 "$d/e-$mode.txt")"
+    grep -qxF '## Missing frontmatter status (indexed as draft)' "$viol" || log_fail "TEST-9402 ($mode): the violations file must carry the missing-status heading: $(head -c 600 "$viol")"
+    grep -qxF -- '- docs/releases/notes.md' "$viol" || log_fail "TEST-9402 ($mode): the violations file must list docs/releases/notes.md: $(head -c 600 "$viol")"
+    drafts="$(awk '/^## Drafts /{on=1; next} /^## /{on=0} on' "$d/docs/INDEX.md")"
+    [[ "$drafts" == *"| release-notes-one | releases | docs/releases/notes.md |"* ]] || log_fail "TEST-9402 ($mode): the doc must stay in the Drafts table: $drafts"
+    cp "$d/docs/INDEX.md" "$d/index-nostatus-$mode.md"
+  done
+  # Explicit status: draft is the control (Spec-AC-03) and the placement baseline.
+  msd_fill "$d" with-status
+  for mode in default strict; do
+    if [[ "$mode" == strict ]]; then ec_b="$(isp_gen "$d" "$d/o2-$mode.txt" "$d/e2-$mode.txt" --strict)"
+    else ec_b="$(isp_gen "$d" "$d/o2-$mode.txt" "$d/e2-$mode.txt")"; fi
+    [[ "$ec_b" == "$(cat "$d/ec-nostatus-$mode")" ]] || log_fail "TEST-9402 ($mode): exit code must not change (no status $(cat "$d/ec-nostatus-$mode"), status draft $ec_b)"
+    if grep -qF 'no frontmatter status' "$d/e2-$mode.txt"; then log_fail "TEST-9402 ($mode): an explicit status: draft must not warn: $(head -c 600 "$d/e2-$mode.txt")"; fi
+    [[ ! -e "$viol" ]] || log_fail "TEST-9402 ($mode): an explicit status: draft must leave no violations file: $(head -c 600 "$viol")"
+    cmp -s "$d/docs/INDEX.md" "$d/index-nostatus-$mode.md" || log_fail "TEST-9402 ($mode): docs/INDEX.md must be byte-identical with and without the status key: $(diff "$d/index-nostatus-$mode.md" "$d/docs/INDEX.md" | head -c 600)"
+  done
+  rm -rf "${d:?}"
+  igs_release_root
+  log_pass "A doc without a status key is listed in INDEX.violations.md; index bytes and exit codes equal the status: draft run (TEST-9402)"
+}
+
 # The no-argument run order (D7 of test-infra-p2-fixes). One entry per line,
 # two-space indented, so docs_audit_main_names reads it. main() iterates it and
 # da_replay_setup replays the setup entries that precede a selected arm.
@@ -10539,6 +10616,8 @@ DA_MAIN_STEPS=(
   test_4074_changelog_and_product_doc  # index-schema-warning-prominence
   test_4136_vanished_doc_degrades  # test-infra-p2-fixes
   test_4137_selected_arm_replays_its_setup  # test-infra-p2-fixes
+  test_9401_missing_status_warns  # docs-index-missing-status-warning
+  test_9402_missing_status_violations  # docs-index-missing-status-warning
 )
 
 # Producer arms: a selected arm that reads another arm's output names that arm

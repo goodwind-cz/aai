@@ -6003,3 +6003,4 @@
 {"v":1,"ts":"2026-12-17T17:38:48Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":963,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-17T18:11:22Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"intake-identity-refusal-names-field","payload":{"pr":738,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"ef03e2422dee8aa228aa3cb9439e330cf0e64285"}}
 {"v":1,"ts":"2026-12-18T18:45:35Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"docs-index-missing-status-warning","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-18T18:52:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-docs-index-missing-status-warning","payload":{"from":"draft","to":"implementing"}}
