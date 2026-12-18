@@ -1,8 +1,8 @@
 ---
 id: spec-docs-index-missing-status-warning
 type: spec
-number: null
-status: implementing
+number: 389
+status: done
 mutation_gate: v1
 frozen_sha256: e17dbad9d854e472fdf20fa48ed3a42a45cc3d69f224d6748a828d7c6ab6ae2c
 ceremony_level: 1
@@ -96,9 +96,9 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a tracked doc under a scanned directory has frontmatter without a `status` key THEN `generate-docs-index.mjs` with and without `--strict` SHALL print on stderr the D2 warning line naming that doc's path and the allowed values. | planned | — | — | D1, D2 |
-| Spec-AC-02 | WHEN that doc is scanned THEN `docs/INDEX.violations.md` SHALL list its path under `## Missing frontmatter status (indexed as draft)`, and `docs/INDEX.md` bytes and the exit code SHALL equal those of the same run where the doc declares `status: draft`, in both modes. | planned | — | — | D3, D4 |
-| Spec-AC-03 | WHEN the doc declares `status: draft` THEN the run SHALL print no D2 line and write no violations file; the existing docs-audit suite cases SHALL stay green. | planned | — | — | D4 |
+| Spec-AC-01 | WHEN a tracked doc under a scanned directory has frontmatter without a `status` key THEN `generate-docs-index.mjs` with and without `--strict` SHALL print on stderr the D2 warning line naming that doc's path and the allowed values. | done | TEST-9401 green, base-tree RED, mutation reddens; full sweep test-20261218-191515 rc 0; `docs/ai/reports/VALIDATION-docs-index-missing-status-warning.md` | — | D1, D2 |
+| Spec-AC-02 | WHEN that doc is scanned THEN `docs/INDEX.violations.md` SHALL list its path under `## Missing frontmatter status (indexed as draft)`, and `docs/INDEX.md` bytes and the exit code SHALL equal those of the same run where the doc declares `status: draft`, in both modes. | done | TEST-9402 green (violations heading and path, index bytes and exit codes equal the status draft run), base-tree RED, mutation reddens; full sweep test-20261218-191515 rc 0; `docs/ai/reports/VALIDATION-docs-index-missing-status-warning.md` | — | D3, D4 |
+| Spec-AC-03 | WHEN the doc declares `status: draft` THEN the run SHALL print no D2 line and write no violations file; the existing docs-audit suite cases SHALL stay green. | done | TEST-9402 control arm green; docs-audit suite rc 0; 965-doc corpus run prints no missing-status warning; `docs/ai/reports/VALIDATION-docs-index-missing-status-warning.md` | — | D4 |
 
 ## Implementation plan
 
