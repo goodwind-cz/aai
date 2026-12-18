@@ -2,7 +2,7 @@
 id: docs-index-missing-status-warning
 type: issue
 number: 163
-status: draft
+status: done
 user_visible: true
 links:
   pr: []

@@ -30,6 +30,15 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the docs index warns about a doc without a status key
+
+A scanned doc whose frontmatter has no `status` key used to be listed under Drafts with no
+word about it, so release notes or other non-lifecycle files looked like open work. The index
+generator now prints a warning naming the file and the allowed status values (with and without
+`--strict`) and lists the file in `docs/INDEX.violations.md` under `Missing frontmatter status
+(indexed as draft)`. Placement, the default status and exit codes are unchanged; `--strict` does
+not fail on it. Fix it by adding a `status:` line.
+
 ## [v2026.12.17] — fix: a retry after a landed intake push reports the intake already on main
 
 When the caller of `intake-doc-submit.mjs` lost the result of a push that landed (for

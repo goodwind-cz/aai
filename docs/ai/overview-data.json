@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-18T18:45:38.225Z",
+  "generatedAt": "2026-12-18T19:52:31.703Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-17",
+    "head_date": "2026-12-18",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-12-10",
         "realized": null,
-        "open_for_days": 7,
+        "open_for_days": 8,
         "days_to_realize": null
       }
     },
@@ -52,28 +52,7 @@
       "age": {
         "created": "2026-10-01",
         "realized": null,
-        "open_for_days": 77,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "docs-index-missing-status-warning",
-      "title": "Docs index silently files a document without a status key under Drafts",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0163-docs-index-missing-status-warning.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
+        "open_for_days": 78,
         "days_to_realize": null
       }
     },
@@ -94,15 +73,15 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 70,
+        "open_for_days": 71,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 468,
+    "drafts": 3,
+    "delivered": 469,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 295782767
@@ -128,7 +107,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 146,
+        "open_for_days": 147,
         "days_to_realize": null
       }
     },
@@ -149,12 +128,33 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 57,
+        "open_for_days": 58,
         "days_to_realize": null
       }
     }
   ],
   "delivered": [
+    {
+      "ref": "docs-index-missing-status-warning",
+      "title": "Docs index silently files a document without a status key under Drafts",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0163-docs-index-missing-status-warning.md",
+      "closed_on": "2026-12-18",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0389-spec-docs-index-missing-status-warning.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-18",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "intake-push-to-main",
       "title": "Intake is pushed straight to main",
@@ -10018,6 +10018,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "docs-index-missing-status-warning",
+          "title": "Docs index silently files a document without a status key under Drafts",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0163-docs-index-missing-status-warning.md",
+          "closed_on": "2026-12-18",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0389-spec-docs-index-missing-status-warning.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-18",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "intake-push-to-main",
           "title": "Intake is pushed straight to main",
@@ -20081,6 +20102,15 @@
       "status": "documented",
       "path": "docs/product/docs-hub-generator.md",
       "reason": null
+    },
+    {
+      "capability": "docs-index-missing-status-warning",
+      "refs": [
+        "docs-index-missing-status-warning"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "a new warning line and a new section of the generated docs/INDEX.violations.md report; no capability's functional description, data model or contract changes, and the CHANGELOG entry carries the consumer-visible note"
     },
     {
       "capability": "docs-index-regeneration",

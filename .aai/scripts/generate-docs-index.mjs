@@ -208,7 +208,7 @@ function ymd(d) {
 // Manage docs/INDEX.violations.md: write it when there are skipped violations,
 // remove it when the repo is clean. Refuses to touch a pre-existing file whose
 // first non-empty line is not our marker (don't clobber a user's file).
-function writeViolationsReport(skipped, acStatusViolations = [], nearMissWarnings = []) {
+function writeViolationsReport(skipped, acStatusViolations = [], nearMissWarnings = [], missingStatus = []) {
   if (fs.existsSync(VIOLATIONS_PATH)) {
     const firstLine = fs.readFileSync(VIOLATIONS_PATH, 'utf8').split('\n').find(l => l.trim().length > 0) ?? '';
     if (firstLine.trim() !== VIOLATIONS_MARKER) {
@@ -216,7 +216,7 @@ function writeViolationsReport(skipped, acStatusViolations = [], nearMissWarning
       return;
     }
   }
-  if (skipped.length === 0 && acStatusViolations.length === 0 && nearMissWarnings.length === 0) {
+  if (skipped.length === 0 && acStatusViolations.length === 0 && nearMissWarnings.length === 0 && missingStatus.length === 0) {
     if (fs.existsSync(VIOLATIONS_PATH)) fs.rmSync(VIOLATIONS_PATH);
     return;
   }
@@ -263,6 +263,19 @@ function writeViolationsReport(skipped, acStatusViolations = [], nearMissWarning
       '`Review-By` / `Evidence` columns), so drift verdicts may be inaccurate.',
       '',
       ...nearMissWarnings.flatMap(n => n.warnings.map(w => `- ${n.rel}: ${w.detail}`)),
+      '',
+    );
+  }
+  // docs-index-missing-status-warning D3 — frontmatter without a status key.
+  // The doc stays in the index as draft; it is listed here so the default is
+  // not silent. Report-only: never a --strict failure.
+  if (missingStatus.length > 0) {
+    out.push(
+      '## Missing frontmatter status (indexed as draft)',
+      '',
+      `These docs have frontmatter but no \`status\` key, so the index lists them as draft. Add a \`status:\` line with one of ${[...DOC_STATUS_ENUM].join(', ')}.`,
+      '',
+      ...missingStatus.map(rel => `- ${rel}`),
       '',
     );
   }
@@ -360,6 +373,9 @@ function main() {
   // SPEC-0011 G4 — near-miss AC tables, surfaced in INDEX.violations.md (mirroring
   // docs-audit.mjs). Never splices the doc out of the index; report-only.
   const nearMissWarnings = [];
+  // docs-index-missing-status-warning D1 — docs whose frontmatter has no status
+  // key (still indexed as draft); warned about and listed in INDEX.violations.md.
+  const missingStatus = [];
 
   // spec-product-doc-translations D5: translation siblings are not docs.
   const isSibling = siblingTest(ROOT);
@@ -381,6 +397,10 @@ function main() {
         warnings.push(`legacy doc (no frontmatter): ${rel}`);
         docs.push({ path: rel, id: path.basename(rel, '.md'), type, status: 'legacy', legacy: true, ac: { hasGate: false, rows: [] } });
         continue;
+      }
+      if (!Object.hasOwn(fm, 'status')) {
+        missingStatus.push(rel);
+        warnings.push(`no frontmatter status (indexed as draft): ${rel} — add a status: line with one of ${[...DOC_STATUS_ENUM].join(', ')}`);
       }
       const status = (fm.status ?? 'draft').toLowerCase();
       if (!DOC_STATUS_ENUM.has(status)) {
@@ -543,7 +563,7 @@ function main() {
     }
   }
 
-  writeViolationsReport(skipped, acStatusViolations, nearMissWarnings);
+  writeViolationsReport(skipped, acStatusViolations, nearMissWarnings, missingStatus);
   ensureAuditCompanionPath();
   ensureIndexPath();
   const sourceBrokenRefs = collectSourceBrokenRefs(ROOT);
@@ -805,15 +825,15 @@ function main() {
   // (degrade-and-report) index itself is clean. Written only when there are
   // violations; removed when the repo is clean so its mere existence is a signal.
   // Marker-guarded like the index.
-  writeViolationsReport(skipped, acStatusViolations, nearMissWarnings);
+  writeViolationsReport(skipped, acStatusViolations, nearMissWarnings, missingStatus);
 
   // SPEC-0010 Group A — git-ignored companion carrying the relocated Orphans +
   // Drift sections (git-history-dependent; never in the committed index).
   writeAuditCompanion(auditLines.join('\n'));
 
   console.log(`Wrote ${path.relative(ROOT, OUT_PATH)} (${docs.length} docs, ${overdue.length} overdue, ${deferredItems.length} deferred, ${brokenRefs.length} broken refs)`);
-  if (skipped.length > 0 || acStatusViolations.length > 0 || nearMissWarnings.length > 0) {
-    console.log(`Wrote ${path.relative(ROOT, VIOLATIONS_PATH)} (${skipped.length} whole-doc skipped, ${acStatusViolations.length} row-level AC-status violation(s), ${nearMissWarnings.length} near-miss AC table(s))`);
+  if (skipped.length > 0 || acStatusViolations.length > 0 || nearMissWarnings.length > 0 || missingStatus.length > 0) {
+    console.log(`Wrote ${path.relative(ROOT, VIOLATIONS_PATH)} (${skipped.length} whole-doc skipped, ${acStatusViolations.length} row-level AC-status violation(s), ${nearMissWarnings.length} near-miss AC table(s), ${missingStatus.length} doc(s) without status)`);
   }
   if (warnings.length > 0) {
     console.warn(`${warnings.length} warning(s):`);

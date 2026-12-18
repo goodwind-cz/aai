@@ -90,7 +90,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (854)
+## Done (856)
 
 | ID | Type | Path |
 |---|---|---|
@@ -541,6 +541,7 @@ _None._
 | ISSUE-0160 | issues | docs/issues/ISSUE-0160-doctor-gh-cli.md |
 | ISSUE-0161 | issues | docs/issues/ISSUE-0161-product-doc-check-scope-edges.md |
 | ISSUE-0162 | issues | docs/issues/ISSUE-0162-intake-identity-refusal-names-field.md |
+| ISSUE-0163 | issues | docs/issues/ISSUE-0163-docs-index-missing-status-warning.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -945,17 +946,17 @@ _None._
 | SPEC-0386 | specs | docs/specs/SPEC-0386-spec-intake-push-to-main.md |
 | SPEC-0387 | specs | docs/specs/SPEC-0387-spec-bootstrap-partial-and-tech.md |
 | SPEC-0388 | specs | docs/specs/SPEC-0388-spec-intake-identity-refusal-names-field.md |
+| SPEC-0389 | specs | docs/specs/SPEC-0389-spec-docs-index-missing-status-warning.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (4)
+## Drafts (3)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
-| ISSUE-0163 | issues | docs/issues/ISSUE-0163-docs-index-missing-status-warning.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -980,7 +981,7 @@ _None._
 
 _None._
 
-## Broken references (733)
+## Broken references (734)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1368,6 +1369,7 @@ _None._
 | tests/skills/test-aai-docs-audit.sh | docs/opendecision/SPEC-9101-informational.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/opendecision/SPEC-9102-plural-open-decisions.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/releases/REL-5815-plan.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/releases/notes.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/rollout/RFC-0030-umbrella.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/rollout/RFC-0040-draft-umbrella.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/rollout/SPEC-0033-child-3.md | NOT FOUND |
