@@ -949,12 +949,13 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
+| ISSUE-0163 | issues | docs/issues/ISSUE-0163-docs-index-missing-status-warning.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -1754,4 +1755,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-17 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-18 — counts above use this date for overdue checks.
