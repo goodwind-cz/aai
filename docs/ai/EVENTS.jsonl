@@ -6075,3 +6075,4 @@
 {"v":1,"ts":"2026-12-19T16:05:57Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-flow-metrics-waits-stalls-ci","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-19T16:06:52Z","actor":"ales_holubec.net","event":"lane_decision","ref":"flow-metrics-waits-stalls-ci","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-19T16:07:24Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":972,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-19T17:24:12Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"flow-metrics-waits-stalls-ci","payload":{"pr":750,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"56bfd2f87d68cfc77dd7214d1409b63d0f90a7cb"}}
