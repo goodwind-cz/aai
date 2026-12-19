@@ -12,7 +12,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-update-prunes-stale-remote-branches | specs | implementing | 6 planned | docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md |
+| spec-update-prunes-stale-remote-branches | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md |
 
 ## Canonical layer (0)
 

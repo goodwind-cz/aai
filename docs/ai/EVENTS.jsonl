@@ -6015,3 +6015,9 @@
 {"v":1,"ts":"2026-12-18T19:53:56Z","actor":"ales_holubec.net","event":"lane_decision","ref":"docs-index-missing-status-warning","payload":{"lane":"heavy","level":1,"level_source":"declared","first_failing":"strategy"}}
 {"v":1,"ts":"2026-12-19T00:16:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"update-prunes-stale-remote-branches","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-19T00:29:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-update-prunes-stale-remote-branches","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-19T00:39:52Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-update-prunes-stale-remote-branches/Spec-AC-01","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-19T00:39:52Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-update-prunes-stale-remote-branches/Spec-AC-02","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-19T00:39:52Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-update-prunes-stale-remote-branches/Spec-AC-03","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-19T00:39:52Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-update-prunes-stale-remote-branches/Spec-AC-04","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-19T00:39:52Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-update-prunes-stale-remote-branches/Spec-AC-05","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-19T00:39:52Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-update-prunes-stale-remote-branches/Spec-AC-06","payload":{"from":"planned","to":"done"}}
