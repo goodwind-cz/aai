@@ -72,6 +72,9 @@ prints one `OUTCOME <json>` line.
    menu waits, so it is asked once; never finish a step by hand (no `git worktree remove --force`, branch
    delete or `git submodule deinit`).
 
+   After apply exits 0, from the origin checkout run `node .aai/scripts/ci-metrics.mjs record --pr <n> --ref <ref>`
+   (ref = the head branch after its type prefix); its NOTE or exit code never changes the report below.
+
 3. Keep the full engine stdout as evidence. Give the operator only these three short lines:
    Verified: <merge result from the engine>
    Now: <cleanup result, with any retained count>

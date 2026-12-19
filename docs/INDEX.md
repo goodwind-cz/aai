@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (69)
+## Product (70)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -45,6 +45,7 @@ _None._
 | downstream-autopilot | downstream-autopilot | 1 | docs/product/downstream-autopilot.md |
 | factory-performance-report | factory-performance-report | 4 | docs/product/factory-performance-report.md |
 | feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 1 | docs/product/feedback-upsert-agent-drafted-description.md |
+| flow-metrics-waits-stalls-ci | flow-metrics-waits-stalls-ci | 1 | docs/product/flow-metrics-waits-stalls-ci.md |
 | friction-capture-default-on | friction-capture-default-on | 1 | docs/product/friction-capture-default-on.md |
 | harness-skill-discovery | harness-skill-discovery | 1 | docs/product/harness-skill-discovery.md |
 | hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
@@ -91,7 +92,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (860)
+## Done (862)
 
 | ID | Type | Path |
 |---|---|---|
@@ -383,6 +384,7 @@ _None._
 | CHANGE-0289 | issues | docs/issues/CHANGE-0289-release-promote-target.md |
 | CHANGE-0290 | issues | docs/issues/CHANGE-0290-aai-attribution-footer.md |
 | CHANGE-0291 | issues | docs/issues/CHANGE-0291-open-work-age.md |
+| CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | CHANGE-0293 | issues | docs/issues/CHANGE-0293-docs-only-pr-ci-skip.md |
 | CHANGE-0294 | issues | docs/issues/CHANGE-0294-cursor-is-grok-build.md |
 | CHANGE-0295 | issues | docs/issues/CHANGE-0295-shim-hard-rules.md |
@@ -952,15 +954,15 @@ _None._
 | SPEC-0389 | specs | docs/specs/SPEC-0389-spec-docs-index-missing-status-warning.md |
 | SPEC-0390 | specs | docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md |
 | SPEC-0391 | specs | docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md |
+| SPEC-0392 | specs | docs/specs/SPEC-0392-spec-flow-metrics-waits-stalls-ci.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
-| CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

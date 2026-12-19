@@ -146,6 +146,8 @@ import { detectHarness, HARNESS_VALUES } from './lib/harness.mjs';
 import { extractUsageTotal } from './lib/usage-note.mjs';
 // spec-recheck-verdict-binding D1 to D3: the check_binding block and its one writer below.
 import { ROLE_KEYS, checkoutOf, gitHeadOf, planBindCheck } from './lib/check-binding.mjs';
+// spec-flow-metrics-waits-stalls-ci D1: the one writer of the flow events.
+import { appendFlowEvent, hitlTrigger } from './lib/flow-metrics.mjs';
 
 setEngineFailPrefix('state');
 
@@ -1257,11 +1259,22 @@ function clearOptionsIfPresent(bl) {
   if (bl.some(line => fieldRe(2, 'options').test(line))) setField(bl, 2, 'options', [scalarLine(2, 'options', '[]')]);
 }
 
+// spec-flow-metrics-waits-stalls-ci D2: set by cmdSetHumanInput on a required
+// transition; main() appends it beside the STATE file after the STATE write.
+let pendingFlow = null;
+
 function cmdSetHumanInput(state, flags) {
   const required = enumFlag(flags, 'required', BOOLS, 'set-human-input', { required: true });
   const question = strFlag(flags, 'question', 'set-human-input');
   const reason = strFlag(flags, 'reason', 'set-human-input');
   const options = humanInputOptions(flags, required, question);
+  const before = readScalar(state.lines, 'human_input', 'required');
+  if (before !== 'true' && required === 'true') pendingFlow = { event: 'hitl_raised', payload: { source: 'state', trigger: hitlTrigger(reason) } };
+  if (before === 'true' && required === 'false') pendingFlow = { event: 'hitl_answered', payload: { source: 'state' } };
+  if (pendingFlow !== null) {
+    const focus = readScalar(state.lines, 'current_focus', 'ref_id');
+    pendingFlow.ref = focus === null ? null : unquoteScalar(focus);
+  }
   editBlock(state.lines, 'human_input', bl => {
     setField(bl, 2, 'required', [scalarLine(2, 'required', required)]);
     if (question !== undefined) setField(bl, 2, 'question', textFieldLines(2, 'question', question));
@@ -1891,6 +1904,17 @@ function main() {
   const msg = fn(state, flags);
   bumpUpdatedAt(state.lines);
   writeState(statePath, state.lines, state.trailingNewline, state.raw);
+  if (pendingFlow !== null) {
+    if (pendingFlow.ref === null) {
+      console.error(`state: NOTE set-human-input: no current_focus.ref_id; the ${pendingFlow.event} event is skipped`);
+    } else {
+      try {
+        appendFlowEvent(path.join(path.dirname(statePath), 'EVENTS.jsonl'), pendingFlow.event, pendingFlow.ref, pendingFlow.payload);
+      } catch (err) {
+        console.error(`state: WARNING set-human-input: the STATE write is done but its ${pendingFlow.event} event was not (${err.message})`);
+      }
+    }
+  }
   // Post-write warnings (CHANGE-0010 D5): only after the successful commit.
   for (const w of state.postWriteWarnings ?? []) console.error(w);
   console.log(`state: ${msg} -> ${statePath}`);

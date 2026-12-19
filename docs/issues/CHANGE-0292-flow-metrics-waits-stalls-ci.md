@@ -2,7 +2,7 @@
 id: flow-metrics-waits-stalls-ci
 type: change
 number: 292
-status: draft
+status: done
 links:
   spec: null
   pr: []

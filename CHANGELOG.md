@@ -30,6 +30,21 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: flow metrics for owner waits, stalled rides and CI time per PR
+
+The metrics now record three waits that lived only in chat history. `state.mjs set-human-input`
+appends `hitl_raised` and `hitl_answered` events when a question for the owner is parked and
+cleared, and an answer given in the AAI Live panel appends its own `hitl_answered`; an AAI Live
+ship run that ends without a pull request and without a question appends `ride_stalled`, and
+resuming or cancelling it appends `ride_stall_ended`. Each new ride record in `METRICS.jsonl`
+ends with `flow: { hitl_wait_seconds, hitl_questions, stalled_seconds, stalls }`. The new
+`ci-metrics.mjs record --pr <n> --ref <ref>`, run by `/aai-merge` after the cleanup, reads a
+merged PR's checks through `gh` and appends a `pr_ci` record with its CI wall time, rerun count
+and rerun job names. The factory report gains a Flow section with the most-rerun jobs over
+`--ci-window-days <n>` (default 30). A boundary that was never recorded is `unknown`, never a
+guessed number. How CI jobs are selected did not change.
+Product doc: `docs/product/flow-metrics-waits-stalls-ci.md`.
+
 ## [v2026.12.19] — fix: intake numbering no longer slows down with the branch count
 
 Numbering a draft (on its own or inside `intake-doc-submit.mjs`) read the `docs/` folders of

@@ -3649,6 +3649,45 @@ $body
 ")
 }
 
+# --- spec-flow-metrics-waits-stalls-ci (CHANGE-0292) TEST-8500 / Spec-AC-01 ---
+test_8500_hitl_events() {  # TEST-8500 / Spec-AC-01
+  log_info "Test: set-human-input appends hitl_raised/hitl_answered on the required transitions only (TEST-8500)..."
+  local d="$TEST_DIR/t8500" s ev
+  mkdir -p "$d"
+  s="$d/STATE.yaml"; ev="$d/EVENTS.jsonl"
+  write_state_fixture "$s"
+  sed -i.bak 's/^  ref_id: CHANGE-0001$/  ref_id: hitl-ref/' "$s" && rm -f "$s.bak"
+  grep -qxF '  ref_id: hitl-ref' "$s" || log_fail "TEST-8500: fixture focus ref was not set"
+  st "$s" "$d/a.log" set-human-input --required true --question "Which way?" --reason "[HITL-3] x" \
+    || log_fail "TEST-8500: the raise must exit 0: $(cat "$d/a.log")"
+  st "$s" "$d/b.log" set-human-input --required true --question "Which way now?" \
+    || log_fail "TEST-8500: the re-park must exit 0: $(cat "$d/b.log")"
+  st "$s" "$d/c.log" set-human-input --required false \
+    || log_fail "TEST-8500: the answer must exit 0: $(cat "$d/c.log")"
+  st "$s" "$d/d.log" set-human-input --required false \
+    || log_fail "TEST-8500: the second unblock must exit 0: $(cat "$d/d.log")"
+  [[ -f "$ev" ]] || log_fail "TEST-8500: no EVENTS file beside STATE"
+  node -e '
+const fs = require("fs");
+const lines = fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map(JSON.parse);
+const got = lines.map(e => [e.event, e.ref, e.payload && e.payload.source, e.payload && e.payload.trigger === undefined ? "-" : e.payload.trigger]);
+const want = [["hitl_raised", "hitl-ref", "state", "HITL-3"], ["hitl_answered", "hitl-ref", "state", "-"]];
+if (JSON.stringify(got) !== JSON.stringify(want)) { console.error(JSON.stringify(got)); process.exit(1); }
+for (const e of lines) if (e.v !== 1 || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(e.ts) || typeof e.actor !== "string") { console.error(JSON.stringify(e)); process.exit(1); }
+' "$ev" || log_fail "TEST-8500: expected exactly hitl_raised then hitl_answered for hitl-ref"
+  # No focus: a raise writes no event and says so.
+  local n="$TEST_DIR/t8500-nofocus" ns
+  mkdir -p "$n"; ns="$n/STATE.yaml"
+  write_state_fixture "$ns"
+  st "$ns" "$n/a.log" set-focus --type none || log_fail "TEST-8500: clearing the fixture focus failed: $(cat "$n/a.log")"
+  st "$ns" "$n/b.log" set-human-input --required true --question "Q?" \
+    || log_fail "TEST-8500: a raise without focus must still exit 0: $(cat "$n/b.log")"
+  [[ ! -s "$n/EVENTS.jsonl" ]] || log_fail "TEST-8500: a raise without a focus must write no event: $(cat "$n/EVENTS.jsonl")"
+  grep -q '^state: NOTE set-human-input: no current_focus.ref_id' "$n/b.log" \
+    || log_fail "TEST-8500: a raise without a focus must print the NOTE: $(cat "$n/b.log")"
+  log_pass "TEST-8500: hitl_raised and hitl_answered on the two transitions only; no focus, no event and a NOTE"
+}
+
 test_6500_options_written_in_order() {  # TEST-6500 / Spec-AC-01
   log_info "Test: set-human-input writes N --option labels as an ordered list that the Live reader returns exactly (TEST-6500)..."
   local s="$TEST_DIR/t6500-state.yaml"
@@ -3873,6 +3912,7 @@ main() {
   test_6505_recommended_at_most_one
   test_6507_option_refusals_before_write
   test_6508_l3_widening_is_owner_signed
+  test_8500_hitl_events
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

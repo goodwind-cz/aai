@@ -2,6 +2,7 @@ import { appendFileSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerDashboardIntake, dashboardIntakeCards } from './csv-broker.mjs';
 import { sanitizeBody } from '../hitl-channel.mjs';
+import { recordFlowEvent } from './flow-metrics.mjs';
 import { assignDraft, cancelDraft, ENDED_RUN_STATES, pauseDraft, prepareProjectDraft, projectAgents, projectRuns, projectRunSpec, readProgress, readProjectRuns, resumeDraft, setServingPort, startDraft } from './live-project-runs.mjs';
 import { createProjectDraft, discoverProjectWorktrees, projectInventory, projectTaskDetail, projectTaskEvidence } from './live-project-inventory.mjs';
 import { mergeProjectPr, readProjectPr } from './live-project-platform.mjs';
@@ -55,12 +56,13 @@ function projectAnswer(root, waiting) {
 // else the legacy run-row choices a ship agent reported before the list existed.
 const decisionChoices = (waiting, run) => waiting.options?.length ? waiting.options : (run?.decision ?? []);
 
+// `wrote` is false when an earlier answer to the same question was already on file.
 function appendProjectAnswer(root, waiting, answer) {
   const { file, first } = projectAnswer(root, waiting);
-  if (first) return first;
+  if (first) return { record: first, wrote: false };
   const record = { v: 1, ts: new Date().toISOString(), token: waiting.token, ref: waiting.ref, answer, source: 'local-dashboard' };
   appendFileSync(file, `${JSON.stringify(record)}\n`, { mode: 0o600 });
-  return record;
+  return { record, wrote: true };
 }
 
 export function projectRoutes({ root, port, capability, children, getWaiting }) {
@@ -132,7 +134,11 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     const option = typed ? undefined : decisionChoices(waiting, run).find(item => item.id === value);
     const text = sanitizeBody(option?.label ?? value);
     if (!text) throw new Error('Zadej odpověď.');
-    const record = appendProjectAnswer(checkout, waiting, text);
+    const { record, wrote } = appendProjectAnswer(checkout, waiting, text);
+    // spec-flow-metrics-waits-stalls-ci D2: the owner's own answer moment.
+    if (wrote) {
+      recordFlowEvent(checkout, 'hitl_answered', waiting.ref, { source: 'aai-live' });
+    }
     resumeAccepted(checkout, waiting.ref);
     return { recorded: record };
   }

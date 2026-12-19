@@ -160,6 +160,7 @@ import {
 import { runCostUsd, blendedCostUsd } from './lib/pricing.mjs';
 import { loadCostPricing } from './lib/project-config.mjs';
 import { USAGE_NOTE_RE } from './lib/usage-note.mjs';
+import { flowOf, readFlowEvents } from './lib/flow-metrics.mjs';
 // ONE grammar, every consumer (operator-waiver-unblocks-pr, bot review
 // PR #303 F-2): a validation waiver lives in STATE `last_validation.notes`,
 // which THIS script overwrites on every reset — so before the reset it is
@@ -1025,6 +1026,10 @@ function buildEntry(entry, ctx) {
       by: waiver.by, ref_id: waiver.ref, at: waiver.at, reason: waiver.reason,
     };
   }
+  // spec-flow-metrics-waits-stalls-ci D4: owner waits and stalls, folded from
+  // the ref's flow events (cumulative over the ride; `unknown` when a boundary
+  // was never recorded). Last, so flush_segment keeps its place after verdict.
+  ledgerEntry.flow = flowOf(readFlowEvents(eventsPath), entry.ref);
   // No-Date/JSON-safety guard (manual-flush mistake #2, mechanically closed):
   // the entry must deep-equal its own JSON round-trip.
   const roundTrip = JSON.parse(JSON.stringify(ledgerEntry));

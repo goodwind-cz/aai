@@ -2979,6 +2979,12 @@ read its gate warning) to see which section is missing.
 
 [Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
 
+### Flow metrics: owner waits, stalled rides, CI time and reruns
+
+The metrics now record three kinds of waiting that used to show only in chat history. How long a question parked for the owner waited for its answer. How long a ride run in AAI Live sat stalled after it ended without a pull request or a parked question. How long each merged pull request waited on CI, how many times CI was rerun, and which jobs needed the reruns. Each closed work item's metrics record carries the wait and stall times, each merged pull request gets its own CI record, and the factory report shows all three with the jobs rerun most often over a chosen window. A time whose start or end was never recorded is written as `unknown`, never guessed.
+
+[Product doc](product/flow-metrics-waits-stalls-ci.md) · [Spec](specs/SPEC-0392-spec-flow-metrics-waits-stalls-ci.md)
+
 ### Fast document numbering in repositories with many branches
 
 Numbering a draft no longer slows down as a repository gains branches. To avoid reusing a number taken on another branch, the allocator reads the document folders of every `origin/*` branch. It used to start one Git process per branch and folder, about 2,500 processes in a repository with 493 branches, which took minutes on Windows and made one intake submission last close to a quarter of an hour. It now reads all of them through a few batched Git calls (20 calls instead of 2,491 on a 493-branch test repository, 0.6 s instead of 36.7 s) and picks exactly the same number. Its fetches no longer download tags or recurse into submodules, a failed fetch is reported instead of passing silently, and an intake submission regenerates the index, overview and user-guide pages once instead of twice.
