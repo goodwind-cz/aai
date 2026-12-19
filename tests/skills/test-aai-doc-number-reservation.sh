@@ -1564,7 +1564,7 @@ test_401_branch_scan_batched() {
   [[ "$lstree" -eq 0 ]] || log_fail "expected no per-branch ls-tree, got $lstree"
   [[ "$catfile" -ge 1 && "$catfile" -le 6 ]] || log_fail "expected 1..6 cat-file batches, got $catfile"
   rm -rf "$d"
-  log_pass "TEST-401 30 branches + nested doc skipped with $catfile cat-file batch(es), 0 per-branch ls-tree"
+  log_pass "TEST-401 30 branches + nested doc excluded from the candidates with $catfile cat-file batch(es), 0 per-branch ls-tree"
 }
 
 # TEST-402: when the batch read fails, the per-ref ls-tree listing still

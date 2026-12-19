@@ -493,7 +493,9 @@ function parseTreeBatch(buf, names, subtrees) {
         const mode = buf.toString('utf8', p, sp);
         const name = buf.toString('utf8', sp + 1, nul);
         const oid = buf.toString('hex', nul + 1, nul + 1 + rawLen);
-        if (mode === '40000') subtrees.push(oid);
+        // Octal type bits, so a zero-padded "040000" tree mode (written by
+        // old tools) is still recursed, as ls-tree -r does.
+        if ((parseInt(mode, 8) & 0o170000) === 0o040000) subtrees.push(oid);
         else names.add(name);
         p = nul + 1 + rawLen;
       }
@@ -1356,7 +1358,7 @@ function runAllocate(root, opts) {
   // a doc number; both can cost minutes in a monorepo). A failed or timed-out
   // fetch is named, never silent.
   if (hasOrigin(root) && git(root, ['fetch', ...FETCH_FLAGS, 'origin']) == null) {
-    console.error(`WARNING: git fetch origin failed or exceeded ${networkTimeoutMs} ms — scanning the locally known origin/* branches only (reservation refs are still queried live)`);
+    console.error(`WARNING: git fetch origin failed or exceeded ${networkTimeoutMs} ms — origin/* branches may be stale or partly updated; scanning what is locally known (reservation refs are still queried live)`);
   }
   const coupledGroups = readCoupledFamilies(path.join(root, 'docs/ai'));
 

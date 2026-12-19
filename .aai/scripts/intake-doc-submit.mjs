@@ -292,7 +292,7 @@ function build({ cwd, base, rel, content, identity, attr }) {
     });
     fs.writeFileSync(path.join(wt, rel), content);
     // The generators below regenerate every page; the allocator skips its own pass.
-      helper(wt, 'allocate-doc-number.mjs', ['--path', rel, '--base-ref', 'origin/main', '--no-page-regen']);
+    helper(wt, 'allocate-doc-number.mjs', ['--path', rel, '--base-ref', 'origin/main', '--no-page-regen']);
     const files = fs.readdirSync(path.join(wt, path.dirname(rel))).map(p=>`${path.dirname(rel)}/${p}`);
     numbered = files.find(p=> {
       try {
