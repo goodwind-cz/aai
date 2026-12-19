@@ -62,6 +62,9 @@
 // Usage:
 //   node .aai/scripts/allocate-doc-number.mjs [--path <draft-file>] [--type <t>]
 //        [--base-ref <ref>] [--all] [--backfill] [--dry-run] [--guard] [--reserve]
+//        [--no-page-regen]  (allocation only: skip the index/overview/user-guide
+//                            regeneration; for a caller that regenerates them
+//                            itself, such as intake-doc-submit.mjs)
 //   Default --base-ref is origin/main.
 //
 // Exit codes (SPEC-0015 D3, unchanged by CHANGE-0035 D8):
@@ -392,25 +395,112 @@ function numbersForPrefixAllDirs(root, baseSha, prefix) {
 // D3(b): numbers taken on ALL fetched `origin/*` branch trees, for `prefix`
 // (any governed dir). Caller is responsible for a prior best-effort
 // `git fetch origin` (done once per runAllocate/runGuard call, not per draft).
+//
+// intake-allocator-speed: the listing is read through `git cat-file` batches
+// (one process per tree depth, not one `ls-tree` per branch and directory —
+// 493 branches x 5 dirs was ~2465 Git processes, minutes on Windows). The
+// basenames are exactly the entries `ls-tree -r --name-only` lists (every
+// non-tree entry, recursively). They are cached per root for the process:
+// the origin/* refs do not move between the per-prefix calls of one run. Any
+// batch failure falls back to the per-ref `ls-tree` listing.
+const originBranchBasenameCache = new Map();
+
 function originBranchNumbersAllDirs(root, prefix) {
   const nums = new Set();
-  const refs = git(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes/origin']);
-  if (!refs) return nums;
-  for (const ref of refs.split('\n')) {
-    if (!ref) continue;
-    for (const dir of GOVERNED_DIRS) {
-      const listing = git(root, ['ls-tree', '-r', '--name-only', ref, '--', `docs/${dir}`]);
-      if (!listing) continue;
-      for (const line of listing.split('\n')) {
-        const base = path.basename(line);
-        if (prefixFromBasename(base) === prefix) {
-          const n = numberFromBasename(base);
-          if (n != null) nums.add(n);
-        }
-      }
+  for (const base of originBranchBasenames(root)) {
+    if (prefixFromBasename(base) === prefix) {
+      const n = numberFromBasename(base);
+      if (n != null) nums.add(n);
     }
   }
   return nums;
+}
+
+function originBranchBasenames(root) {
+  if (originBranchBasenameCache.has(root)) return originBranchBasenameCache.get(root);
+  const refs = git(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes/origin']);
+  const refList = refs ? refs.split('\n').filter(Boolean) : [];
+  let names = refList.length ? batchTreeBasenames(root, refList.flatMap((ref) => GOVERNED_DIRS.map((dir) => `${ref}:docs/${dir}`))) : new Set();
+  if (names === null) {
+    names = new Set();
+    for (const ref of refList) {
+      for (const dir of GOVERNED_DIRS) {
+        const listing = git(root, ['ls-tree', '-r', '--name-only', ref, '--', `docs/${dir}`]);
+        if (!listing) continue;
+        for (const line of listing.split('\n')) if (line) names.add(path.basename(line));
+      }
+    }
+  }
+  originBranchBasenameCache.set(root, names);
+  return names;
+}
+
+const CAT_FILE_CHUNK = 400;
+
+function catFile(root, mode, lines) {
+  try {
+    return execFileSync('git', ['cat-file', mode], { cwd: root, input: `${lines.join('\n')}\n`, stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 1024 * 1024 * 1024 });
+  } catch {
+    return null;
+  }
+}
+
+// Every non-tree entry name under the given `<rev>:<path>` trees, recursively.
+// Returns null when Git cannot answer (caller falls back to ls-tree).
+function batchTreeBasenames(root, specs) {
+  const check = catFile(root, '--batch-check', specs);
+  if (check == null) return null;
+  let pending = [];
+  for (const line of check.toString('utf8').split('\n')) {
+    const m = line.match(/^([0-9a-f]{40}|[0-9a-f]{64}) (\w+) \d+$/);
+    if (m && m[2] === 'tree') pending.push(m[1]);
+  }
+  const names = new Set();
+  const seen = new Set();
+  while (pending.length) {
+    const unique = [...new Set(pending)].filter((oid) => !seen.has(oid));
+    unique.forEach((oid) => seen.add(oid));
+    pending = [];
+    for (let i = 0; i < unique.length; i += CAT_FILE_CHUNK) {
+      const out = catFile(root, '--batch', unique.slice(i, i + CAT_FILE_CHUNK));
+      if (out == null) return null;
+      if (!parseTreeBatch(out, names, pending)) return null;
+    }
+  }
+  return names;
+}
+
+// Parse `git cat-file --batch` output of tree objects: per object a header
+// "<oid> tree <size>\n", <size> bytes of entries "<mode> <name>\0<raw oid>",
+// then "\n". Subtrees are queued; every other entry name is collected.
+function parseTreeBatch(buf, names, subtrees) {
+  let pos = 0;
+  while (pos < buf.length) {
+    const nl = buf.indexOf(0x0a, pos);
+    if (nl < 0) return false;
+    const m = buf.toString('utf8', pos, nl).match(/^([0-9a-f]{40}|[0-9a-f]{64}) (\w+) (\d+)$/);
+    if (!m) return false;
+    const rawLen = m[1].length / 2;
+    const start = nl + 1;
+    const end = start + Number(m[3]);
+    if (end > buf.length) return false;
+    if (m[2] === 'tree') {
+      let p = start;
+      while (p < end) {
+        const sp = buf.indexOf(0x20, p);
+        const nul = buf.indexOf(0x00, sp);
+        if (sp < 0 || nul < 0 || nul + 1 + rawLen > end) return false;
+        const mode = buf.toString('utf8', p, sp);
+        const name = buf.toString('utf8', sp + 1, nul);
+        const oid = buf.toString('hex', nul + 1, nul + 1 + rawLen);
+        if (mode === '40000') subtrees.push(oid);
+        else names.add(name);
+        p = nul + 1 + rawLen;
+      }
+    }
+    pos = end + 1;
+  }
+  return true;
 }
 
 // D3(c): numbers claimed by reservation refs in `remote`, for `prefix`. A
@@ -720,6 +810,10 @@ function git(root, args, { allowFail = true } = {}) {
   }
 }
 
+// Doc numbers live in branch trees and refs/aai/docnums, never in tags or
+// submodules: every allocator fetch skips both.
+const FETCH_FLAGS = ['--no-tags', '--no-recurse-submodules'];
+
 // Best-effort fetch (when base ref is <remote>/<branch>), then resolve to a
 // commit SHA. Returns null when the ref is unreachable (offline / bad ref).
 function resolveBaseRef(root, baseRef) {
@@ -727,7 +821,7 @@ function resolveBaseRef(root, baseRef) {
   if (slash > 0) {
     const remote = baseRef.slice(0, slash);
     const branch = baseRef.slice(slash + 1);
-    git(root, ['fetch', remote, branch]); // best-effort; ignore failure
+    git(root, ['fetch', ...FETCH_FLAGS, remote, branch]); // best-effort; ignore failure
   }
   return git(root, ['rev-parse', '--verify', `${baseRef}^{commit}`]);
 }
@@ -1063,6 +1157,7 @@ function parseArgs(argv) {
       case '--all': opts.all = true; break;
       case '--backfill': opts.backfill = true; break;
       case '--dry-run': opts.dryRun = true; break;
+      case '--no-page-regen': opts.noPageRegen = true; break;
       case '--guard': opts.guard = true; break;
       case '--reserve': opts.reserve = true; break;
       case '-h': case '--help': opts.help = true; break;
@@ -1257,7 +1352,12 @@ function runAllocate(root, opts) {
   // refs/remotes/origin/* trees are current for the union scan below.
   // Best-effort — a failure here just leaves origin/* scanning at whatever
   // was already locally known (degrade-and-report happens per-prefix below).
-  git(root, ['fetch', 'origin']);
+  // intake-allocator-speed: no tags and no submodule recursion (neither holds
+  // a doc number; both can cost minutes in a monorepo). A failed or timed-out
+  // fetch is named, never silent.
+  if (hasOrigin(root) && git(root, ['fetch', ...FETCH_FLAGS, 'origin']) == null) {
+    console.error(`WARNING: git fetch origin failed or exceeded ${networkTimeoutMs} ms — scanning the locally known origin/* branches only (reservation refs are still queried live)`);
+  }
   const coupledGroups = readCoupledFamilies(path.join(root, 'docs/ai'));
 
   // Validate + plan every draft BEFORE writing anything (no partial rename).
@@ -1353,6 +1453,10 @@ function runAllocate(root, opts) {
     rewriteReferences(root, p.oldBase, p.newBase);
     console.log(`allocated ${p.rel} -> ${p.newRel} (number ${p.n}, id ${p.slug}${provisional ? ', number_reserved: false' : ''})`);
   }
+  if (opts.noPageRegen) {
+    console.log(`allocate complete: ${plan.length} draft(s) numbered; pages not regenerated (--no-page-regen: the caller regenerates them).`);
+    return;
+  }
   const indexRegenerated = regenerateIndex(root);
   const regenerated = [
     ...(indexRegenerated ? ['docs/INDEX.md'] : []),
@@ -1408,7 +1512,7 @@ function runReserveCompletion(root, opts) {
   console.error(`WARNING: --reserve: push still failing for a non-collision reason (${res.error || 'origin unreachable'}) — ${rel} remains provisional (number_reserved: false).`);
 }
 
-const USAGE = 'Usage: allocate-doc-number.mjs [--path <draft>] [--type <t>] [--base-ref <ref>] [--all] [--backfill] [--dry-run] [--guard] [--reserve]';
+const USAGE = 'Usage: allocate-doc-number.mjs [--path <draft>] [--type <t>] [--base-ref <ref>] [--all] [--backfill] [--dry-run] [--guard] [--reserve] [--no-page-regen]';
 
 function main() {
   const opts = parseArgs(process.argv.slice(2));

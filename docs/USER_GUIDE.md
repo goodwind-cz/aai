@@ -1238,6 +1238,16 @@ checks ownership before each SHA-leased delete and rechecks failed releases.
 An unresolved timeout never clears `number_reserved: false` through `--reserve`.
 Several bounded calls can make the complete operation exceed one deadline.
 
+**Scan cost in a large repository:** The allocator fetches `origin` without tags
+and without submodule recursion, and names a failed or timed-out fetch in a
+`WARNING` (it then scans the locally known `origin/*` branches; reservation refs
+are still queried live). It reads the governed `docs/` trees of every
+`origin/*` branch through a few `git cat-file` batches instead of one `git
+ls-tree` per branch and directory, so the number of Git processes no longer
+grows with the branch count. `--no-page-regen` numbers the draft without
+regenerating the index, overview and user-guide pages; `intake-doc-submit.mjs`
+passes it because it regenerates those pages itself.
+
 **Slug-handle discipline lint (report-only, never blocks):**
 ```bash
 node .aai/scripts/spec-lint.mjs --slug-handles

@@ -982,7 +982,7 @@ _None._
 
 _None._
 
-## Broken references (734)
+## Broken references (737)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1245,9 +1245,12 @@ _None._
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-idem-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-main-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-readonly-topic.md | NOT FOUND |
+| tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-second-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-topic-one.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-unreachable-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-widen-topic.md | NOT FOUND |
+| tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/archive/old/RFC-0030-nested.md | NOT FOUND |
+| tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/sub/RFC-0007-side.md | NOT FOUND |
 | tests/skills/test-aai-doc-numbering.sh | docs/issues/CHANGE-0099-readonly-projection.md | NOT FOUND |
 | tests/skills/test-aai-doc-numbering.sh | docs/issues/CHANGE-DRAFT-my-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-numbering.sh | docs/issues/ISSUE-DRAFT-patch.md | NOT FOUND |
