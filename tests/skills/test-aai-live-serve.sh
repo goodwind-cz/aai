@@ -1036,6 +1036,20 @@ test_6511_panel_keeps_free_text() {  # TEST-6511 / Spec-AC-07
   log_pass "TEST-6511: the panel keeps a free-text form beside the option buttons"
 }
 
+test_8501_live_answer_event() {  # TEST-8501 / Spec-AC-02 (spec-flow-metrics-waits-stalls-ci)
+  node --test --test-reporter=tap --test-name-pattern '^TEST-8501' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t8501.out" 2>&1 \
+    || log_fail "TEST-8501: live answer event: $(tail -40 "$TEST_DIR/t8501.out")"
+  grep -q '^# pass 1$' "$TEST_DIR/t8501.out" || log_fail "TEST-8501: the node test did not run: $(tail -20 "$TEST_DIR/t8501.out")"
+  log_pass "TEST-8501: a recorded panel answer appends one hitl_answered event from aai-live"
+}
+
+test_8503_live_stall_events() {  # TEST-8503 / Spec-AC-03 (spec-flow-metrics-waits-stalls-ci)
+  node --test --test-reporter=tap --test-name-pattern '^TEST-8503' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t8503.out" 2>&1 \
+    || log_fail "TEST-8503: live stall events: $(tail -40 "$TEST_DIR/t8503.out")"
+  grep -q '^# pass 1$' "$TEST_DIR/t8503.out" || log_fail "TEST-8503: the node test did not run: $(tail -20 "$TEST_DIR/t8503.out")"
+  log_pass "TEST-8503: a blocked ship run appends ride_stalled; resume and cancel append ride_stall_ended"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$ENGINE" ] || log_fail "engine missing: $ENGINE"
@@ -1066,6 +1080,8 @@ main() {
   test_6510_producers_pass_options
   test_6502_panel_choices_from_state
   test_6511_panel_keeps_free_text
+  test_8501_live_answer_event
+  test_8503_live_stall_events
   node --test "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="

@@ -11,6 +11,7 @@ import { intakePath, intakeTypes } from './intake-doc.mjs';
 import { detectLiveAgents } from './live-agent-discovery.mjs';
 import { lookupIntake, projectDraftInput } from './live-project-inventory.mjs';
 import { readScalar, unquoteScalar } from './state-engine.mjs';
+import { recordFlowEvent } from './flow-metrics.mjs';
 
 const MAX_TURN_MS = 180_000;
 const MAX_SHIP_MS = 90 * 60_000;
@@ -598,6 +599,8 @@ async function executeWorkflow(root, runId, draft, agent, mode, children, contro
     state, result.text.split('\n').filter(line => !line.startsWith('AAI_OPTIONS ')).join('\n').slice(0, 6_000),
     pr, choices ? JSON.stringify(choices) : null, state === 'done' ? new Date().toISOString() : null,
     denied ? JSON.stringify(result.denials) : null, error, draft.ref);
+  // spec-flow-metrics-waits-stalls-ci D3: a ride that ended with no PR and no parked question.
+  if (state === 'blocked' && mode === 'ship') recordFlowEvent(root, 'ride_stalled', draft.ref, { source: 'aai-live', mode });
   return state;
 }
 
@@ -677,11 +680,13 @@ export function cancelDraft(root, ref, reason) {
       }
       db.prepare('UPDATE runs SET state = ?, owner = NULL, decision = NULL, error = NULL, result = ?, completed_at = ? WHERE ref = ?')
         .run(ending[0], ending[1], new Date().toISOString(), ref);
-      return true;
+      return { from: current.state };
     } finally { db.exec('COMMIT'); }
   });
-  if (ended) liveRuns.get(runKey(root, ref))?.abort();
-  return ended;
+  if (!ended) return false;
+  liveRuns.get(runKey(root, ref))?.abort();
+  if (ended.from === 'blocked') recordFlowEvent(root, 'ride_stall_ended', ref, { source: 'aai-live', how: 'closed' });
+  return true;
 }
 
 export function resumeDraft(root, ref, children, { answerId, onPark } = {}) {
@@ -694,6 +699,7 @@ export function resumeDraft(root, ref, children, { answerId, onPark } = {}) {
     (afterDecision ? ['waiting', 'interrupted'].includes(run.state) : ['paused', 'interrupted', 'blocked', 'error'].includes(run.state));
   const runId = claim(root, ref, current.mode, allowed, current.agent, answerId);
   if (!runId) return false;
+  if (current.state === 'blocked') recordFlowEvent(root, 'ride_stall_ended', ref, { source: 'aai-live', how: 'resumed' });
   // Same rule as startDraft: a ship stays only in a checkout already dedicated to its ref, whatever its session.
   const stays = current.mode !== 'ship' || runsInPlace(root, ref);
   if (stays) launchRun(root, runId, draft, current.agent, current.mode, children, current.session, afterDecision, onPark);

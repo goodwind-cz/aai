@@ -1168,6 +1168,9 @@ suites:
   aai-metrics:
     globs:
       - .aai/scripts/metrics-flush.mjs
+      # spec-flow-metrics-waits-stalls-ci: the pr_ci recorder and the report's Flow arm are tested here.
+      - .aai/scripts/ci-metrics.mjs
+      - .aai/scripts/generate-factory-report.mjs
       - .aai/scripts/lib/metrics-flush-record.mjs
       - .aai/scripts/metrics-report.mjs
       - .aai/METRICS_FLUSH.prompt.md

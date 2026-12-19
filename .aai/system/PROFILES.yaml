@@ -195,6 +195,9 @@ core:
   # core: the PR ceremony's post-push step (SKILL_PR.prompt.md, core) calls
   # this directly.
   - .aai/scripts/watch-ci.mjs
+  # core: SKILL_MERGE.prompt.md (core) records the merged PR's CI metrics
+  # with it (spec-flow-metrics-waits-stalls-ci D5).
+  - .aai/scripts/ci-metrics.mjs
   # core: a dispatch-text gate named by SUBAGENT_PROTOCOL.md (core), same
   # precedent as the other gates in this list.
   - .aai/scripts/check-dispatch-text.mjs
@@ -236,6 +239,8 @@ core:
   - .aai/scripts/lib/docs-model.mjs
   - .aai/scripts/lib/index-placement.mjs
   - .aai/scripts/lib/doc-age.mjs
+  # core: state.mjs (core) writes the flow events through it (spec-flow-metrics-waits-stalls-ci).
+  - .aai/scripts/lib/flow-metrics.mjs
   - .aai/scripts/lib/evidence-paths.mjs
   - .aai/scripts/lib/git-bash-path.sh
   - .aai/scripts/lib/gitignore-block.mjs

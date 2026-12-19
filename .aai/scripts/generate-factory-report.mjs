@@ -24,7 +24,7 @@
 // Usage: node .aai/scripts/generate-factory-report.mjs
 //          [--output <html path>] [--data-only]
 //          [--metrics <path>] [--events <path>] [--releases <dir>]
-//          [--decisions <path>]
+//          [--decisions <path>] [--ci-window-days <n>]
 // Read-only over inputs; writes only the two output files. Node stdlib only,
 // zero network (docs/TECHNOLOGY.md). Always exits 0 on a readable/absent
 // ledger; a malformed JSONL line is skipped and named, never fatal.
@@ -76,6 +76,7 @@ function parseArgs(argv) {
     eventsPath: 'docs/ai/EVENTS.jsonl',
     releasesDir: 'docs/releases',
     decisionsPath: 'docs/ai/decisions.jsonl',
+    ciWindowDays: 30,
   };
   for (let i = 2; i < argv.length; i += 1) {
     const tok = argv[i];
@@ -85,8 +86,18 @@ function parseArgs(argv) {
     if (tok === '--releases' && argv[i + 1]) { args.releasesDir = argv[i + 1]; i += 1; continue; }
     if (tok === '--decisions' && argv[i + 1]) { args.decisionsPath = argv[i + 1]; i += 1; continue; }
     if (tok === '--data-only') { args.dataOnly = true; continue; }
+    if (tok === '--ci-window-days') {
+      const v = argv[i + 1];
+      if (!/^[1-9]\d{0,4}$/.test(v ?? '')) {
+        console.error('generate-factory-report: --ci-window-days needs a positive whole number of days');
+        exit(2);
+      }
+      args.ciWindowDays = Number(v);
+      i += 1;
+      continue;
+    }
     if (tok === '-h' || tok === '--help') {
-      console.log('Usage: generate-factory-report.mjs [--output <html>] [--data-only] [--metrics <path>] [--events <path>] [--releases <dir>] [--decisions <path>]');
+      console.log('Usage: generate-factory-report.mjs [--output <html>] [--data-only] [--metrics <path>] [--events <path>] [--releases <dir>] [--decisions <path>] [--ci-window-days <n>]');
       exit(0);
     }
   }
@@ -193,6 +204,68 @@ function releaseMembership(releasesDir) {
     }
   }
   return map;
+}
+
+// spec-flow-metrics-waits-stalls-ci D6: owner waits and stalls off the folded
+// ride records' `flow` field, CI wall time and reruns off the `pr_ci` records
+// of the window. An `unknown` value is counted apart, never as 0.
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+function flowModel(rides, metrics, windowDays) {
+  const withFlow = rides.filter((r) => r.flow && typeof r.flow === 'object');
+  const sum = (vals) => vals.filter(isNum).reduce((a, b) => a + b, 0);
+  const hitlKnown = withFlow.map((r) => r.flow.hitl_wait_seconds).filter(isNum);
+  const stallRides = withFlow.filter((r) => isNum(r.flow.stalls) && r.flow.stalls > 0);
+  const latest = new Map();
+  metrics.forEach((r, i) => {
+    if (!r || r.type !== 'pr_ci' || !isNum(r.pr) || !Number.isFinite(Date.parse(r.timestamp ?? ''))) return;
+    const prev = latest.get(r.pr);
+    if (!prev || Date.parse(r.timestamp) >= Date.parse(prev.r.timestamp)) latest.set(r.pr, { r, i });
+  });
+  const ciRecords = [...latest.values()].sort((a, b) => a.i - b.i).map((x) => x.r);
+  const windowEndMs = ciRecords.length ? Math.max(...ciRecords.map((r) => Date.parse(r.timestamp))) : null;
+  const windowStartMs = windowEndMs === null ? null : windowEndMs - windowDays * 86400000;
+  const inWindow = ciRecords.filter((r) => Date.parse(r.timestamp) > windowStartMs && Date.parse(r.timestamp) <= windowEndMs);
+  const jobs = new Map();
+  for (const r of inWindow) {
+    if (!Array.isArray(r.rerun_jobs)) continue;
+    for (const j of r.rerun_jobs) {
+      if (!j || typeof j.name !== 'string' || !isNum(j.reruns)) continue;
+      const cur = jobs.get(j.name) ?? { name: j.name, reruns: 0, prs: 0 };
+      cur.reruns += j.reruns;
+      cur.prs += 1;
+      jobs.set(j.name, cur);
+    }
+  }
+  const top = [...jobs.values()].sort((a, b) => (b.reruns - a.reruns) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).slice(0, 10);
+  return {
+    hitl: {
+      rides: withFlow.length,
+      rides_unknown: withFlow.length - hitlKnown.length,
+      questions: sum(withFlow.map((r) => r.flow.hitl_questions)),
+      total_seconds: sum(hitlKnown),
+      median_seconds: median(hitlKnown),
+    },
+    stalls: {
+      rides_with_stall: stallRides.length,
+      stalls: sum(withFlow.map((r) => r.flow.stalls)),
+      rides_unknown: withFlow.filter((r) => !isNum(r.flow.stalled_seconds)).length,
+      total_seconds: sum(withFlow.map((r) => r.flow.stalled_seconds)),
+    },
+    ci: {
+      window: {
+        days: windowDays,
+        from: windowStartMs === null ? null : new Date(windowStartMs).toISOString(),
+        to: windowEndMs === null ? null : new Date(windowEndMs).toISOString(),
+      },
+      prs: inWindow.length,
+      prs_unknown_wall: inWindow.filter((r) => !isNum(r.ci_wall_seconds)).length,
+      median_wall_seconds: median(inWindow.map((r) => r.ci_wall_seconds)),
+      total_reruns: sum(inWindow.map((r) => r.ci_reruns)),
+      top_rerun_jobs: top,
+      per_pr: inWindow.map((r) => ({ pr: r.pr, ref: r.task ?? null, ci_wall_seconds: r.ci_wall_seconds, ci_reruns: r.ci_reruns })),
+    },
+    note: 'owner wait and stall time come from the flow events of each ride (questions parked in STATE, AAI Live ship runs); CI figures from the pr_ci records ci-metrics.mjs writes after a merge, the latest per PR, over the window ending at the newest record. An unknown value is counted apart, never as 0.',
+  };
 }
 
 function buildModel(args) {
@@ -754,6 +827,8 @@ function buildModel(args) {
       note: 'verdict_source names which basis (field|note|mixed) produced this ride\'s reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither.',
     },
     trend,
+    // spec-flow-metrics-waits-stalls-ci D6: ADDITIVE, top-level, its own section.
+    flow: flowModel(rides, metrics, args.ciWindowDays),
     follow_ups: followUps,
     // D11: every ride in METRICS.jsonl gets a row; none are filtered by close
     // state.
@@ -824,6 +899,32 @@ function waiverActorLabel(w) {
   return 'operator';
 }
 
+// spec-flow-metrics-waits-stalls-ci D6: the Flow section; `unknown` stays visible.
+const flowDur = (v) => (typeof v === 'number' ? fmtDur(v) : v === null || v === undefined ? 'n/a' : esc(String(v)));
+function renderFlowSection(f) {
+  const c = f.ci;
+  const jobRows = c.top_rerun_jobs.map((j) => `<tr><td>${esc(j.name)}</td><td>${j.reruns}</td><td>${j.prs}</td></tr>`).join('')
+    || '<tr><td colspan="3">no rerun job in the window</td></tr>';
+  const prRows = c.per_pr.map((p) => `<tr><td>#${p.pr}</td><td>${esc(p.ref ?? 'n/a')}</td><td>${flowDur(p.ci_wall_seconds)}</td><td>${esc(String(p.ci_reruns))}</td></tr>`).join('')
+    || '<tr><td colspan="4">no pr_ci record</td></tr>';
+  const window = c.window.to === null ? `${c.window.days} days (no pr_ci record yet)` : `${c.window.days} days, ${esc(c.window.from.slice(0, 10))} to ${esc(c.window.to.slice(0, 10))}`;
+  return `<section id="flow">
+<h2>Flow — owner waits, stalls, CI</h2>
+<div class="kpis">
+  <div class="kpi"><b>${flowDur(f.hitl.median_seconds)}</b><span>median owner wait per ride (${f.hitl.questions} questions, ${f.hitl.rides_unknown} rides unknown)</span></div>
+  <div class="kpi"><b>${f.stalls.stalls}</b><span>stalls, ${flowDur(f.stalls.total_seconds)} stalled (${f.stalls.rides_unknown} rides unknown)</span></div>
+  <div class="kpi"><b>${flowDur(c.median_wall_seconds)}</b><span>median CI wall time (${c.prs} PRs, ${c.prs_unknown_wall} unknown)</span></div>
+  <div class="kpi"><b>${c.total_reruns}</b><span>CI reruns</span></div>
+</div>
+<p class="meta">Window: ${window}. ${esc(f.note)}</p>
+<h3>Most-rerun jobs</h3>
+<div class="scroll"><table><thead><tr><th>Job</th><th>Reruns</th><th>PRs</th></tr></thead><tbody>${jobRows}</tbody></table></div>
+<h3>PRs in the window</h3>
+<div class="scroll"><table><thead><tr><th>PR</th><th>Ride</th><th>CI wall time</th><th>Reruns</th></tr></thead><tbody>${prRows}</tbody></table></div>
+</section>
+`;
+}
+
 function renderHtml(m) {
   if (m.empty) {
     // A repo with no rides can still carry open follow-ups (a fresh downstream
@@ -832,7 +933,8 @@ function renderHtml(m) {
     const fuLine = m.follow_ups && m.follow_ups.open_count > 0
       ? `<p><b>${m.follow_ups.open_count}</b> open follow-up(s) recorded in <code>${esc(m.follow_ups.source ?? 'docs/ai/decisions.jsonl')}</code>${m.follow_ups.oldest_age_days === null ? '' : `, oldest ${m.follow_ups.oldest_age_days}d`}.</p>`
       : '';
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(m.project)} — Factory Performance Report</title></head><body><h1>${esc(m.project)} — Factory Performance Report</h1><p>No metrics recorded yet.</p>${fuLine}</body></html>\n`;
+    const flowPart = m.flow && m.flow.ci.prs > 0 ? renderFlowSection(m.flow) : '';
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(m.project)} — Factory Performance Report</title></head><body><h1>${esc(m.project)} — Factory Performance Report</h1><p>No metrics recorded yet.</p>${fuLine}${flowPart}</body></html>\n`;
   }
   const lead = m.throughput.lead_time;
   const notesHtml = m.notes.length
@@ -1029,6 +1131,7 @@ function renderHtml(m) {
 <div class="scroll"><table><thead><tr><th>Ref</th><th>Verdict source</th><th>Cost basis</th></tr></thead><tbody>${verdictProvenanceRows}</tbody></table></div>
 </section>
 
+${renderFlowSection(m.flow)}
 <section id="follow-ups">
 <h2>Open follow-ups — deferred work, ageing</h2>
 <div class="kpis">

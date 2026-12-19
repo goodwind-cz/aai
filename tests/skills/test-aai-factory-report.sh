@@ -1015,6 +1015,7 @@ JSONL
     delete model.scope_cost;
     delete model.validation_waivers;
     delete model.verdict_provenance;
+    delete model.flow;
     model.notes = model.notes.filter((n) => !n.includes("(scope_cost)"));
     model.generatedAt = PLACEHOLDER;
     const normalizedData = JSON.stringify(model, null, 2) + "\n";
@@ -1031,7 +1032,7 @@ JSONL
     const rawModel = JSON.parse(fs.readFileSync(dataPath, "utf8")); // un-mutated: real generatedAt
     html = html.split(rawModel.generatedAt).join(PLACEHOLDER);
     const closeTag = "</section>";
-    for (const startTag of ["<section id=\"role-consumption\">", "<section id=\"scope-cost\">", "<section id=\"follow-ups\">", "<section id=\"validation-waivers\">", "<section id=\"verdict-provenance\">"]) {
+    for (const startTag of ["<section id=\"role-consumption\">", "<section id=\"scope-cost\">", "<section id=\"follow-ups\">", "<section id=\"validation-waivers\">", "<section id=\"verdict-provenance\">", "<section id=\"flow\">"]) {
       const start = html.indexOf(startTag);
       if (start === -1) { console.log(`FAIL:section-missing:no ${startTag} found`); process.exit(1); }
       const end = html.indexOf(closeTag, start);
@@ -2139,6 +2140,39 @@ test_3745_reports_count_the_delivered_ride_as_pass() {
   log_pass "factory-report verdict_mix is PASS 1 / null 1 and metrics-report counts one delivered feature when a recovery line follows the PASS (TEST-3745)"
 }
 
+# ============ TEST-8506 (spec-flow-metrics-waits-stalls-ci Spec-AC-06) ============
+test_8506_top_rerun_jobs_window() {
+  log_info "Test: the Flow section lists the most-rerun jobs of the pr_ci records inside the window (TEST-8506)..."
+  local d; d="$(mk_repo t8506)"
+  cat > "$d/docs/ai/METRICS.jsonl" <<'JSONL'
+{"date_utc":"2026-06-29","ref_id":"RIDE-A","agent_runs":[{"role":"Planning","duration_seconds":60}],"verdict":"PASS","flow":{"hitl_wait_seconds":300,"hitl_questions":1,"stalled_seconds":0,"stalls":0}}
+{"date_utc":"2026-06-30","ref_id":"RIDE-B","agent_runs":[{"role":"Planning","duration_seconds":60}],"verdict":"PASS","flow":{"hitl_wait_seconds":"unknown","hitl_questions":2,"stalled_seconds":3600,"stalls":1}}
+{"date_utc":"2026-06-30","ref_id":"RIDE-C","agent_runs":[{"role":"Planning","duration_seconds":60}],"verdict":"PASS","flow":{"hitl_wait_seconds":"unknown","hitl_questions":"unknown","stalled_seconds":"unknown","stalls":"unknown"}}
+{"timestamp":"2026-05-01T00:00:00Z","type":"pr_ci","task":"RIDE-OLD","pr":10,"merged_utc":"2026-05-01T00:00:00Z","ci_wall_seconds":900,"ci_reruns":5,"rerun_jobs":[{"name":"may job","reruns":5}],"settle_basis":"required","note":null}
+{"timestamp":"2026-06-20T00:00:00Z","type":"pr_ci","task":"RIDE-A","pr":11,"merged_utc":"2026-06-20T00:00:00Z","ci_wall_seconds":1200,"ci_reruns":2,"rerun_jobs":[{"name":"shard 2","reruns":1},{"name":"lint","reruns":1}],"settle_basis":"required","note":null}
+{"timestamp":"2026-06-30T00:00:00Z","type":"pr_ci","task":"RIDE-B","pr":12,"merged_utc":"2026-06-30T00:00:00Z","ci_wall_seconds":1800,"ci_reruns":2,"rerun_jobs":[{"name":"shard 2","reruns":2}],"settle_basis":"required","note":null}
+JSONL
+  run_report "$d" --ci-window-days 30
+  [[ "$EC" == 0 ]] || log_fail "TEST-8506: must exit 0: $(cat "$OUT")"
+  DJ="$d/docs/ai/factory-report-data.json"
+  local got
+  got="$(node_get "$DJ" 'JSON.stringify(m.flow ? [m.flow.ci.window, m.flow.ci.prs, m.flow.ci.total_reruns, m.flow.ci.median_wall_seconds, m.flow.ci.top_rerun_jobs] : null)')"
+  [[ "$got" == '[{"days":30,"from":"2026-05-31T00:00:00.000Z","to":"2026-06-30T00:00:00.000Z"},2,4,1500,[{"name":"shard 2","reruns":3,"prs":2},{"name":"lint","reruns":1,"prs":1}]]' ]] \
+    || log_fail "TEST-8506: 30-day window is wrong: $got"
+  # RIDE-C was flushed without an events source: every flow value unknown,
+  # counted apart and never as a ride with a stall (review NB-1).
+  got="$(node_get "$DJ" 'JSON.stringify(m.flow ? [m.flow.hitl.rides, m.flow.hitl.rides_unknown, m.flow.hitl.questions, m.flow.hitl.total_seconds, m.flow.stalls.stalls, m.flow.stalls.total_seconds, m.flow.stalls.rides_with_stall, m.flow.stalls.rides_unknown] : null)')"
+  [[ "$got" == '[3,2,3,300,1,3600,1,1]' ]] || log_fail "TEST-8506: hitl/stall aggregates are wrong: $got"
+  grep -qF 'Flow' "$d/docs/ai/factory-report.html" || log_fail "TEST-8506: the page must have a Flow section"
+  grep -qF 'shard 2' "$d/docs/ai/factory-report.html" || log_fail "TEST-8506: the page must name the most-rerun job"
+  grep -qF 'may job' "$d/docs/ai/factory-report.html" && log_fail "TEST-8506: a job outside the window must not be listed"
+  run_report "$d" --ci-window-days 90
+  [[ "$EC" == 0 ]] || log_fail "TEST-8506: 90-day run must exit 0: $(cat "$OUT")"
+  got="$(node_get "$DJ" 'JSON.stringify(m.flow ? [m.flow.ci.prs, m.flow.ci.top_rerun_jobs.map(j => j.name)] : null)')"
+  [[ "$got" == '[3,["may job","shard 2","lint"]]' ]] || log_fail "TEST-8506: 90-day window must add the May record: $got"
+  log_pass "TEST-8506: top rerun jobs over the chosen window; older records left out; hitl and stall totals shown"
+}
+
 main() {
   echo "Testing $TEST_NAME (SPEC spec-factory-performance-report TEST-001..014, +017..019; telemetry-completeness TEST-020..021; role-token-trend TEST-022..027; followup-registry TEST-028..029; scope-cost TEST-031..037,039)"
   echo "  + followups-cli-hardening TEST-040; operator-waiver-unblocks-pr TEST-041"
@@ -2187,6 +2221,7 @@ main() {
   test_3728_reopened_ride_is_one_ride
   test_3744_fold_keeps_the_delivered_segment_over_a_recovery_line
   test_3745_reports_count_the_delivered_ride_as_pass
+  test_8506_top_rerun_jobs_window
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

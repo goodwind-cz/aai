@@ -1632,3 +1632,53 @@ test('TEST-6511: the panel keeps a free-text form beside option buttons and reco
   const records = (await readFile(join(f.other, 'docs/ai/hitl-answers.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
   assert.deepEqual(records.map(({ answer }) => answer), ['1'], 'typed text equal to an option id is recorded as typed, not as that option');
 });
+
+// spec-flow-metrics-waits-stalls-ci (CHANGE-0292): the flow events AAI Live writes.
+async function flowEvents(root, ref) {
+  let text = '';
+  try { text = await readFile(join(root, 'docs/ai/EVENTS.jsonl'), 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  return text.split('\n').filter(Boolean).map(line => JSON.parse(line))
+    .filter(e => e.ref === ref && ['hitl_raised', 'hitl_answered', 'ride_stalled', 'ride_stall_ended'].includes(e.event));
+}
+
+test('TEST-8501: a recorded HITL answer appends one hitl_answered event from aai-live, a repeated answer none', { timeout: 45_000 }, async t => {
+  const f = await fixture(t);
+  await intake(f.other, 'answer-flow', { status: 'implementing' });
+  stateItem(f.other, 'answer-flow', 'planning', 'blocked');
+  state(f.other, 'set-human-input', '--required', 'true', '--question', 'Which way?', '--reason', '[HITL-5] flow');
+  const { get, post } = await server(f);
+  const decision = (await get()).decisions.find(item => item.ref === 'answer-flow');
+  assert.ok(decision, 'the parked question is on the board');
+  for (const choice of ['First answer', 'Second answer']) {
+    const response = await post('/project/decisions/HITL-5', { worktree: decision.worktree, choice });
+    assert.equal(response.status, 200);
+  }
+  const answered = (await flowEvents(f.other, 'answer-flow')).filter(e => e.event === 'hitl_answered');
+  assert.deepEqual(answered.map(e => [e.event, e.ref, e.payload?.source]), [['hitl_answered', 'answer-flow', 'aai-live']]);
+  assert.match(answered[0].ts, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+});
+
+test('TEST-8503: a ship run that ends blocked appends ride_stalled; resume and cancel append ride_stall_ended', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  await intake(f.checkout, 'quiet-ship-stall');
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const worktree = (await get()).tasks.find(task => task.ref === 'quiet-ship-stall').worktree;
+  const run = async () => taskIn(await get(), 'quiet-ship-stall')?.run;
+  assert.equal((await post('/project/assign', { worktree, ref: 'quiet-ship-stall', agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree, ref: 'quiet-ship-stall', mode: 'ship' })).status, 202);
+  await waitFor(run, item => item?.state === 'blocked', 'ship run ends blocked');
+  const home = dedicated(f.checkout, 'quiet-ship-stall');
+  assert.deepEqual((await flowEvents(home, 'quiet-ship-stall')).map(e => [e.event, e.payload?.how ?? e.payload?.mode]), [['ride_stalled', 'ship']]);
+  const tree = treeId(await get(), 'quiet-ship-stall');
+  assert.equal((await post('/project/resume', { worktree: tree, ref: 'quiet-ship-stall' })).status, 202);
+  await waitFor(async () => (await flowEvents(home, 'quiet-ship-stall')).length, n => n >= 3, 'resumed run ends blocked again');
+  await waitFor(run, item => item?.state === 'blocked', 'resumed run ends blocked');
+  assert.equal((await post('/project/cancel', { worktree: tree, ref: 'quiet-ship-stall', reason: 'cancel' })).status, 202);
+  const events = await flowEvents(home, 'quiet-ship-stall');
+  assert.deepEqual(events.map(e => [e.event, e.payload?.how ?? e.payload?.mode, e.payload?.source]), [
+    ['ride_stalled', 'ship', 'aai-live'], ['ride_stall_ended', 'resumed', 'aai-live'],
+    ['ride_stalled', 'ship', 'aai-live'], ['ride_stall_ended', 'closed', 'aai-live'],
+  ]);
+});

@@ -564,7 +564,7 @@ test_006_flush_golden() {
   [[ "$(ledger_lines "$d")" == 1 ]] || log_fail "exactly one ledger line must be appended"
   grep -v -e '^#' -e '^$' "$d/docs/ai/METRICS.jsonl" > "$d/got.jsonl"
   cat > "$d/want.jsonl" <<'GOLDEN'
-{"date_utc":"2026-07-15","ref_id":"CHANGE-0001","title":"Golden fixture item","human_time_minutes":{"intake":null,"reviews":2},"agent_runs":[{"role":"Planning","model_id":"claude-opus-4-8[1m]","started_utc":"2026-07-15T10:00:00Z","ended_utc":"2026-07-15T10:02:00Z","duration_seconds":120,"tokens_in":1000000,"tokens_out":100000,"cost_usd":7.5,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Implementation","model_id":"sonnet-latest","started_utc":"2026-07-15T10:02:00Z","ended_utc":"2026-07-15T10:12:00Z","duration_seconds":600,"tokens_in":2000000,"tokens_out":200000,"cost_usd":9,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Validation","model_id":"claude-sonnet-5-20260101","started_utc":"2026-07-15T10:12:00Z","ended_utc":"2026-07-15T10:13:40Z","duration_seconds":100,"tokens_in":1000000,"tokens_out":1000000,"cost_usd":18,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"},{"role":"Code Review","model_id":"mystery-9000","started_utc":"2026-07-15T10:13:40Z","ended_utc":"2026-07-15T10:14:40Z","duration_seconds":60,"tokens_in":10,"tokens_out":10,"cost_usd":null,"cost_basis":"none","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"}],"totals":{"human_time_minutes":2,"agent_duration_seconds":880,"total_cost_usd":null,"cost_basis":"mixed"},"strategy":"tdd","reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"lead_time":{"created_utc":null,"planning_started_utc":"2026-07-15T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"},"verdict_basis":"global-block","verdict":"PASS"}
+{"date_utc":"2026-07-15","ref_id":"CHANGE-0001","title":"Golden fixture item","human_time_minutes":{"intake":null,"reviews":2},"agent_runs":[{"role":"Planning","model_id":"claude-opus-4-8[1m]","started_utc":"2026-07-15T10:00:00Z","ended_utc":"2026-07-15T10:02:00Z","duration_seconds":120,"tokens_in":1000000,"tokens_out":100000,"cost_usd":7.5,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Implementation","model_id":"sonnet-latest","started_utc":"2026-07-15T10:02:00Z","ended_utc":"2026-07-15T10:12:00Z","duration_seconds":600,"tokens_in":2000000,"tokens_out":200000,"cost_usd":9,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Validation","model_id":"claude-sonnet-5-20260101","started_utc":"2026-07-15T10:12:00Z","ended_utc":"2026-07-15T10:13:40Z","duration_seconds":100,"tokens_in":1000000,"tokens_out":1000000,"cost_usd":18,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"},{"role":"Code Review","model_id":"mystery-9000","started_utc":"2026-07-15T10:13:40Z","ended_utc":"2026-07-15T10:14:40Z","duration_seconds":60,"tokens_in":10,"tokens_out":10,"cost_usd":null,"cost_basis":"none","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"}],"totals":{"human_time_minutes":2,"agent_duration_seconds":880,"total_cost_usd":null,"cost_basis":"mixed"},"strategy":"tdd","reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"lead_time":{"created_utc":null,"planning_started_utc":"2026-07-15T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"},"verdict_basis":"global-block","verdict":"PASS","flow":{"hitl_wait_seconds":"unknown","hitl_questions":"unknown","stalled_seconds":"unknown","stalls":"unknown"}}
 GOLDEN
   diff -u "$d/want.jsonl" "$d/got.jsonl" > "$d/golden.diff" 2>&1 \
     || log_fail "ledger line must byte-equal the golden (strip-[1m] 7.5, alias 9, longest-prefix 18, unknown null): $(cat "$d/golden.diff")"
@@ -1365,7 +1365,7 @@ test_023_ledger_shape_unchanged() {  # TEST-005 (Spec-AC-04, regression control)
   node -e '
     const fs = require("fs");
     const got = JSON.parse(fs.readFileSync(process.argv[1], "utf8").trim());
-    const wantKeys = ["date_utc","ref_id","title","human_time_minutes","agent_runs","totals","strategy","reliability","lead_time","verdict_basis","verdict"];
+    const wantKeys = ["date_utc","ref_id","title","human_time_minutes","agent_runs","totals","strategy","reliability","lead_time","verdict_basis","verdict","flow"];
     const gotKeys = Object.keys(got);
     if (JSON.stringify(gotKeys) !== JSON.stringify(wantKeys)) {
       console.error("ledger entry key set/order changed: got " + JSON.stringify(gotKeys) + " want " + JSON.stringify(wantKeys));
@@ -1471,7 +1471,7 @@ test_102_sweep_flushes_closed_ref() {
   node -e '
     const fs = require("fs");
     const o = JSON.parse(fs.readFileSync(process.argv[1], "utf8").trim());
-    const wantKeys = ["date_utc","ref_id","title","human_time_minutes","agent_runs","totals","strategy","reliability","lead_time","verdict_basis","verdict"];
+    const wantKeys = ["date_utc","ref_id","title","human_time_minutes","agent_runs","totals","strategy","reliability","lead_time","verdict_basis","verdict","flow"];
     if (JSON.stringify(Object.keys(o)) !== JSON.stringify(wantKeys)) { console.error("key set/order changed: " + JSON.stringify(Object.keys(o))); process.exit(1); }
     if (o.ref_id !== "ITEM-B") { console.error("ref_id must be ITEM-B, got " + o.ref_id); process.exit(1); }
     if (o.verdict !== "PASS") { console.error("verdict must be PASS, got " + o.verdict); process.exit(1); }
@@ -1550,7 +1550,7 @@ test_104_default_unchanged() {
   [[ "$(ledger_lines "$d")" == 1 ]] || log_fail "only CHANGE-0001 may flush without --sweep"
   grep -v -e '^#' -e '^$' "$d/docs/ai/METRICS.jsonl" > "$d/got.jsonl"
   cat > "$d/want.jsonl" <<'GOLDEN'
-{"date_utc":"2026-07-15","ref_id":"CHANGE-0001","title":"Golden fixture item","human_time_minutes":{"intake":null,"reviews":2},"agent_runs":[{"role":"Planning","model_id":"claude-opus-4-8[1m]","started_utc":"2026-07-15T10:00:00Z","ended_utc":"2026-07-15T10:02:00Z","duration_seconds":120,"tokens_in":1000000,"tokens_out":100000,"cost_usd":7.5,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Implementation","model_id":"sonnet-latest","started_utc":"2026-07-15T10:02:00Z","ended_utc":"2026-07-15T10:12:00Z","duration_seconds":600,"tokens_in":2000000,"tokens_out":200000,"cost_usd":9,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Validation","model_id":"claude-sonnet-5-20260101","started_utc":"2026-07-15T10:12:00Z","ended_utc":"2026-07-15T10:13:40Z","duration_seconds":100,"tokens_in":1000000,"tokens_out":1000000,"cost_usd":18,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"},{"role":"Code Review","model_id":"mystery-9000","started_utc":"2026-07-15T10:13:40Z","ended_utc":"2026-07-15T10:14:40Z","duration_seconds":60,"tokens_in":10,"tokens_out":10,"cost_usd":null,"cost_basis":"none","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"}],"totals":{"human_time_minutes":2,"agent_duration_seconds":880,"total_cost_usd":null,"cost_basis":"mixed"},"strategy":"tdd","reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"lead_time":{"created_utc":null,"planning_started_utc":"2026-07-15T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"},"verdict_basis":"global-block","verdict":"PASS"}
+{"date_utc":"2026-07-15","ref_id":"CHANGE-0001","title":"Golden fixture item","human_time_minutes":{"intake":null,"reviews":2},"agent_runs":[{"role":"Planning","model_id":"claude-opus-4-8[1m]","started_utc":"2026-07-15T10:00:00Z","ended_utc":"2026-07-15T10:02:00Z","duration_seconds":120,"tokens_in":1000000,"tokens_out":100000,"cost_usd":7.5,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Implementation","model_id":"sonnet-latest","started_utc":"2026-07-15T10:02:00Z","ended_utc":"2026-07-15T10:12:00Z","duration_seconds":600,"tokens_in":2000000,"tokens_out":200000,"cost_usd":9,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"none"},{"role":"Validation","model_id":"claude-sonnet-5-20260101","started_utc":"2026-07-15T10:12:00Z","ended_utc":"2026-07-15T10:13:40Z","duration_seconds":100,"tokens_in":1000000,"tokens_out":1000000,"cost_usd":18,"cost_basis":"decomposed","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"},{"role":"Code Review","model_id":"mystery-9000","started_utc":"2026-07-15T10:13:40Z","ended_utc":"2026-07-15T10:14:40Z","duration_seconds":60,"tokens_in":10,"tokens_out":10,"cost_usd":null,"cost_basis":"none","harness":null,"tokens_total":null,"verdict":null,"verdict_basis":"note"}],"totals":{"human_time_minutes":2,"agent_duration_seconds":880,"total_cost_usd":null,"cost_basis":"mixed"},"strategy":"tdd","reliability":{"validation_fails":0,"review_fails":0,"remediation_runs":0,"first_pass_clean":true,"basis":"note","verdict_after_last_implementer":true},"lead_time":{"created_utc":null,"planning_started_utc":"2026-07-15T10:00:00Z","pr_opened_utc":null,"merged_utc":null,"waiting":"unknown","work":"unknown","merge_wait":"unknown"},"verdict_basis":"global-block","verdict":"PASS","flow":{"hitl_wait_seconds":0,"hitl_questions":0,"stalled_seconds":0,"stalls":0}}
 GOLDEN
   diff -u "$d/want.jsonl" "$d/got.jsonl" > "$d/golden.diff" 2>&1 \
     || log_fail "no-flag ledger line must byte-equal the TEST-006 golden: $(cat "$d/golden.diff")"
@@ -5031,6 +5031,274 @@ test_7806_lead_time() {
   log_pass "lead_time from recorded timestamps; unknown when a boundary is missing (TEST-7806)"
 }
 
+# --- spec-flow-metrics-waits-stalls-ci (CHANGE-0292) TEST-8505/8507: pr_ci ---
+# ci-metrics.mjs record: a merged PR's check data, read through `gh`, becomes
+# one `pr_ci` record in METRICS; a missing boundary is `unknown`. Every `gh`
+# call goes to a stub on PATH that serves fixture JSON: no test reaches GitHub.
+CI_METRICS_CLI="$PROJECT_ROOT/.aai/scripts/ci-metrics.mjs"
+CI_FACTORY_REPORT="$PROJECT_ROOT/.aai/scripts/generate-factory-report.mjs"
+CI_NODE="$(command -v node || true)"
+CI_H1=1111111111111111111111111111111111111111
+CI_H2=2222222222222222222222222222222222222222
+
+# ci_write_stub_gh <bin-dir> — a `gh` that answers from $GH_FIXTURE and logs its argv.
+ci_write_stub_gh() {
+  mkdir -p "$1"
+  cat > "$1/gh" <<'NODE'
+#!/usr/bin/env node
+const fs = require('fs');
+const path = require('path');
+const fx = process.env.GH_FIXTURE;
+const args = process.argv.slice(2);
+fs.appendFileSync(path.join(fx, 'calls.log'), JSON.stringify(args) + '\n');
+const serve = (name, code = 0) => {
+  const file = path.join(fx, name);
+  if (!fs.existsSync(file)) { process.stderr.write('stub gh: no fixture ' + name + '\n'); process.exit(1); }
+  process.stdout.write(fs.readFileSync(file, 'utf8'));
+  process.exit(code);
+};
+if (args[0] === '--version') { console.log('gh version 2.99.0 (stub)'); process.exit(0); }
+if (args[0] === 'pr' && args[1] === 'view') serve('pr.json');
+if (args[0] === 'pr' && args[1] === 'checks') {
+  const required = args.includes('--required');
+  const name = required ? 'checks-required' : 'checks-all';
+  const rc = fs.existsSync(path.join(fx, name + '.rc')) ? Number(fs.readFileSync(path.join(fx, name + '.rc'), 'utf8')) : 0;
+  serve(name + '.json', rc);
+}
+if (args[0] === 'api') {
+  const route = args.find(a => a.startsWith('repos/')) || '';
+  let m = /^repos\/[^/]+\/[^/]+\/actions\/runs\/(\d+)\/attempts\/(\d+)\/jobs/.exec(route);
+  if (m) serve('jobs-' + m[1] + '-' + m[2] + '.json');
+  m = /^repos\/[^/]+\/[^/]+\/actions\/runs\?branch=/.exec(route);
+  if (m) serve('runs.json');
+}
+process.stderr.write('stub gh: unexpected call ' + JSON.stringify(args) + '\n');
+process.exit(1);
+NODE
+  chmod +x "$1/gh"
+}
+
+# ci_job <name> <started_at> [conclusion]
+ci_job() { printf '{"name":"%s","started_at":"%s","conclusion":"%s"}' "$1" "$2" "${3:-success}"; }
+
+# ci_write_merged_fixture <dir> — the TEST-8505 platform data.
+ci_write_merged_fixture() {
+  local f="$1"
+  mkdir -p "$f"
+  cat > "$f/pr.json" <<JSON
+{"number":42,"url":"https://github.com/acme/project/pull/42","state":"MERGED","mergedAt":"2026-06-01T11:00:00Z","headRefName":"change/x","headRefOid":"$CI_H2"}
+JSON
+  cat > "$f/runs.json" <<JSON
+[{"total_count":4,"workflow_runs":[
+{"id":101,"name":"skill-suite","head_branch":"change/x","head_sha":"$CI_H1","run_attempt":1,"created_at":"2026-06-01T09:00:00Z","status":"completed","conclusion":"failure"},
+{"id":201,"name":"skill-suite","head_branch":"change/x","head_sha":"$CI_H2","run_attempt":3,"created_at":"2026-06-01T10:00:00Z","status":"completed","conclusion":"success"},
+{"id":202,"name":"docs","head_branch":"change/x","head_sha":"$CI_H2","run_attempt":1,"created_at":"2026-06-01T10:00:05Z","status":"completed","conclusion":"success"},
+{"id":999,"name":"other","head_branch":"other-branch","head_sha":"$CI_H2","run_attempt":4,"created_at":"2026-06-01T08:00:00Z","status":"completed","conclusion":"success"}]}]
+JSON
+  printf '[{"total_count":4,"jobs":[%s,%s,%s,%s]}]\n' "$(ci_job 'shard 2' 2026-06-01T10:01:00Z failure)" "$(ci_job 'shard 3' 2026-06-01T10:01:00Z failure)" \
+    "$(ci_job select 2026-06-01T10:00:30Z)" "$(ci_job notes 2026-06-01T10:00:40Z skipped)" > "$f/jobs-201-1.json"
+  printf '[{"total_count":4,"jobs":[%s,%s,%s,%s]}]\n' "$(ci_job 'shard 2' 2026-06-01T10:20:00Z failure)" "$(ci_job 'shard 3' 2026-06-01T10:20:00Z)" \
+    "$(ci_job select 2026-06-01T10:00:30Z)" "$(ci_job notes 2026-06-01T10:20:00Z skipped)" > "$f/jobs-201-2.json"
+  printf '[{"total_count":4,"jobs":[%s,%s,%s,%s]}]\n' "$(ci_job 'shard 2' 2026-06-01T10:30:00Z)" "$(ci_job 'shard 3' 2026-06-01T10:20:00Z)" \
+    "$(ci_job select 2026-06-01T10:00:30Z)" "$(ci_job notes 2026-06-01T10:30:00Z skipped)" > "$f/jobs-201-3.json"
+  cat > "$f/checks-required.json" <<'JSON'
+[{"name":"suite","bucket":"pass","completedAt":"2026-06-01T10:40:00Z"},{"name":"docs","bucket":"pass","completedAt":"2026-06-01T10:01:00Z"}]
+JSON
+  : > "$f/calls.log"
+}
+
+# ci_run_cli <fixture> <ledger> [args...] — EC, OUT, ERR set; the stub gh is first on PATH.
+ci_run_cli() {
+  local f="$1" ledger="$2"
+  shift 2
+  OUT="$f/out.log"; ERR="$f/err.log"; EC=0
+  (GH_FIXTURE="$f" PATH="$TEST_DIR/ci-bin:$PATH" "$CI_NODE" "$CI_METRICS_CLI" record --ref ride-x --metrics "$ledger" "$@" > "$OUT" 2> "$ERR") || EC=$?
+}
+
+# ci_last_record <ledger> — the last JSON line, compact.
+ci_last_record() { grep -v -e '^#' -e '^$' "$1" | tail -1; }
+
+test_8505_record_merged_pr() {  # TEST-8505 / Spec-AC-05
+  log_info "Test: a merged PR's check data becomes one pr_ci record (TEST-8505)..."
+  local f="$TEST_DIR/t8505" ledger got
+  ci_write_stub_gh "$TEST_DIR/ci-bin"
+  ci_write_merged_fixture "$f"
+  ledger="$f/METRICS.jsonl"
+  printf '# ledger\n' > "$ledger"
+  ci_run_cli "$f" "$ledger" --pr 42
+  [[ "$EC" == 0 ]] || log_fail "TEST-8505: record must exit 0 (got $EC): $(cat "$ERR")"
+  [[ "$(grep -vc -e '^#' -e '^$' "$ledger")" == 1 ]] || log_fail "TEST-8505: exactly one record expected: $(cat "$ledger")"
+  got="$(ci_last_record "$ledger" | "$CI_NODE" -e '
+    let s = ""; process.stdin.on("data", c => s += c).on("end", () => {
+      const r = JSON.parse(s);
+      const { timestamp, ...rest } = r;
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(timestamp)) { console.error("bad timestamp " + timestamp); process.exit(1); }
+      process.stdout.write(JSON.stringify({ ...rest, has_ref_id: Object.hasOwn(r, "ref_id"), has_date_utc: Object.hasOwn(r, "date_utc") }));
+    })')"
+  [[ "$got" == '{"type":"pr_ci","task":"ride-x","pr":42,"merged_utc":"2026-06-01T11:00:00Z","ci_wall_seconds":2400,"ci_reruns":2,"rerun_jobs":[{"name":"shard 2","reruns":2},{"name":"shard 3","reruns":1}],"settle_basis":"required","note":null,"has_ref_id":false,"has_date_utc":false}' ]] \
+    || log_fail "TEST-8505: record is wrong: $got"
+  local before; before="$(cksum < "$ledger")"
+  ci_run_cli "$f" "$ledger" --pr 42
+  [[ "$EC" == 0 ]] || log_fail "TEST-8505: a second run must exit 0 (got $EC): $(cat "$ERR")"
+  grep -qF 'already recorded' "$OUT" || log_fail "TEST-8505: a second run must say already recorded: $(cat "$OUT")"
+  [[ "$before" == "$(cksum < "$ledger")" ]] || log_fail "TEST-8505: a second run must append nothing"
+  # PR #750 Codex P2: a partial record (wall time read, rerun jobs not) is not
+  # complete, so a later run retries and appends the full record.
+  local q="$TEST_DIR/t8505-partial"
+  ci_write_merged_fixture "$q"
+  printf '# ledger\n{"timestamp":"2026-06-01T12:00:00Z","type":"pr_ci","task":"ride-x","pr":42,"merged_utc":"2026-06-01T11:00:00Z","ci_wall_seconds":2400,"ci_reruns":2,"rerun_jobs":"unknown","settle_basis":"required","note":"gh api exited 1"}\n' > "$q/METRICS.jsonl"
+  ci_run_cli "$q" "$q/METRICS.jsonl" --pr 42
+  [[ "$EC" == 0 ]] || log_fail "TEST-8505: a retry after a partial record must exit 0 (got $EC): $(cat "$ERR")"
+  grep -qF 'already recorded' "$OUT" && log_fail "TEST-8505: a partial record must not count as already recorded: $(cat "$OUT")"
+  [[ "$(grep -vc -e '^#' -e '^$' "$q/METRICS.jsonl")" == 2 ]] || log_fail "TEST-8505: the retry must append the complete record: $(cat "$q/METRICS.jsonl")"
+  local retried; retried="$(ci_last_record "$q/METRICS.jsonl")"
+  [[ "$retried" == *'"rerun_jobs":[{"name":"shard 2","reruns":2},{"name":"shard 3","reruns":1}]'* ]] \
+    || log_fail "TEST-8505: the retried record must carry the rerun jobs: $retried"
+  # An open PR is refused before anything is written.
+  local o="$TEST_DIR/t8505-open"
+  ci_write_merged_fixture "$o"
+  sed -i.bak 's/"state":"MERGED","mergedAt":"2026-06-01T11:00:00Z"/"state":"OPEN","mergedAt":null/' "$o/pr.json" && rm -f "$o/pr.json.bak"
+  printf '# ledger\n' > "$o/METRICS.jsonl"
+  ci_run_cli "$o" "$o/METRICS.jsonl" --pr 42
+  [[ "$EC" == 3 ]] || log_fail "TEST-8505: an open PR must exit 3 (got $EC): $(cat "$ERR")"
+  [[ "$(cat "$o/METRICS.jsonl")" == '# ledger' ]] || log_fail "TEST-8505: an open PR must write nothing: $(cat "$o/METRICS.jsonl")"
+  log_pass "TEST-8505: wall 2400 s from the head's first run to the last required check, 2 reruns, shard 2 x2 and shard 3 x1; idempotent; open PR refused"
+}
+
+test_8507_unknown_never_guessed() {  # TEST-8507 / Spec-AC-07 (CLI and report arms)
+  log_info "Test: a missing boundary is unknown, never a number (TEST-8507)..."
+  ci_write_stub_gh "$TEST_DIR/ci-bin"
+  # Arm 1: no gh on PATH.
+  local a="$TEST_DIR/t8507-nogh" nobin="$TEST_DIR/nogh-bin" got
+  mkdir -p "$a" "$nobin"
+  ln -sf "$CI_NODE" "$nobin/node"
+  printf '# ledger\n' > "$a/METRICS.jsonl"
+  EC=0
+  (PATH="$nobin" "$CI_NODE" "$CI_METRICS_CLI" record --pr 7 --ref ride-y --metrics "$a/METRICS.jsonl" > "$a/out.log" 2> "$a/err.log") || EC=$?
+  [[ "$EC" == 0 ]] || log_fail "TEST-8507: no gh must still exit 0 (got $EC): $(cat "$a/err.log")"
+  grep -q '^ci-metrics: NOTE .*gh' "$a/err.log" || log_fail "TEST-8507: no gh must print a NOTE naming gh: $(cat "$a/err.log")"
+  got="$(ci_last_record "$a/METRICS.jsonl" | "$CI_NODE" -e '
+    let s = ""; process.stdin.on("data", c => s += c).on("end", () => {
+      const r = JSON.parse(s);
+      process.stdout.write(JSON.stringify([r.type, r.task, r.pr, r.merged_utc, r.ci_wall_seconds, r.ci_reruns, r.rerun_jobs, typeof r.note]));
+    })')"
+  [[ "$got" == '["pr_ci","ride-y",7,"unknown","unknown","unknown","unknown","string"]' ]] \
+    || log_fail "TEST-8507: no gh must record unknown values: $got"
+  # Arm 2: a required check still pending.
+  local p="$TEST_DIR/t8507-pending"
+  ci_write_merged_fixture "$p"
+  printf '[{"name":"suite","bucket":"pending","completedAt":"0001-01-01T00:00:00Z"},{"name":"docs","bucket":"pass","completedAt":"2026-06-01T10:01:00Z"}]\n' > "$p/checks-required.json"
+  printf '8' > "$p/checks-required.rc"
+  printf '# ledger\n' > "$p/METRICS.jsonl"
+  ci_run_cli "$p" "$p/METRICS.jsonl" --pr 42
+  [[ "$EC" == 0 ]] || log_fail "TEST-8507: pending must exit 0 (got $EC): $(cat "$ERR")"
+  got="$(ci_last_record "$p/METRICS.jsonl" | "$CI_NODE" -e '
+    let s = ""; process.stdin.on("data", c => s += c).on("end", () => { const r = JSON.parse(s); process.stdout.write(JSON.stringify([r.ci_wall_seconds, r.ci_reruns])); })')"
+  [[ "$got" == '["unknown",2]' ]] || log_fail "TEST-8507: a pending check must leave the wall time unknown, reruns counted: $got"
+  # Arm 3: the report shows unknown and takes the median from the known PR only.
+  local r="$TEST_DIR/t8507-report"
+  mkdir -p "$r"
+  cat > "$r/METRICS.jsonl" <<'JSONL'
+{"timestamp":"2026-06-10T00:00:00Z","type":"pr_ci","task":"ride-a","pr":1,"merged_utc":"2026-06-10T00:00:00Z","ci_wall_seconds":600,"ci_reruns":0,"rerun_jobs":[],"settle_basis":"required","note":null}
+{"timestamp":"2026-06-11T00:00:00Z","type":"pr_ci","task":"ride-b","pr":2,"merged_utc":"unknown","ci_wall_seconds":"unknown","ci_reruns":"unknown","rerun_jobs":"unknown","settle_basis":null,"note":"gh not found on PATH"}
+JSONL
+  ("$CI_NODE" "$CI_FACTORY_REPORT" --metrics "$r/METRICS.jsonl" --events "$r/none.jsonl" --releases "$r/none" --decisions "$r/none.jsonl" --output "$r/report.html" > "$r/out.log" 2>&1) \
+    || log_fail "TEST-8507: the report must exit 0: $(cat "$r/out.log")"
+  got="$("$CI_NODE" -e 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const c = m.flow ? m.flow.ci : null; process.stdout.write(JSON.stringify(c && [c.prs, c.prs_unknown_wall, c.median_wall_seconds, c.total_reruns]));' "$r/factory-report-data.json")"
+  [[ "$got" == '[2,1,600,0]' ]] || log_fail "TEST-8507: the report must count the unknown PR apart and take the median from the known one: $got"
+  grep -q 'unknown' "$r/report.html" || log_fail "TEST-8507: the page must show unknown"
+  log_pass "TEST-8507: no gh, a pending check and an unknown report row all stay unknown"
+}
+
+# --- spec-flow-metrics-waits-stalls-ci (CHANGE-0292) TEST-8502/8504/8507 -----
+# flow = the ref's hitl_raised/hitl_answered and ride_stalled/ride_stall_ended
+# events folded into seconds; a boundary that is missing is `unknown`.
+mk_flow_fixture() {  # mk_flow_fixture <name> -> prints the fixture dir
+  local d
+  d="$(mk_repo "$1")"
+  write_flush_state "$d/docs/ai/STATE.yaml" single
+  write_ticks "$d/docs/ai/LOOP_TICKS.jsonl"
+  write_golden_doc "$d"
+  : > "$d/docs/ai/EVENTS.jsonl"
+  printf '%s' "$d"
+}
+flow_of_ledger() {  # flow_of_ledger <dir> -> prints {"keys_last":..,"flow":..}
+  grep -v -e '^#' -e '^$' "$1/docs/ai/METRICS.jsonl" | node -e '
+    let s = ""; process.stdin.on("data", c => s += c).on("end", () => {
+      const e = JSON.parse(s.trim());
+      const keys = Object.keys(e);
+      process.stdout.write(JSON.stringify({ last: keys[keys.length - 1], flow: e.flow ?? null }));
+    })'
+}
+
+test_8502_flow_hitl_wait() {  # TEST-8502 / Spec-AC-02 (seam: state.mjs writes, metrics-flush reads)
+  log_info "Test: questions raised and answered through state.mjs give flow.hitl_wait_seconds (TEST-8502)..."
+  local d got
+  d="$(mk_flow_fixture t8502)"
+  local i
+  for i in 1 2; do
+    (cd "$PROJECT_ROOT" && env -u AAI_ROLE node .aai/scripts/state.mjs --state "$d/docs/ai/STATE.yaml" set-human-input --required true --question "Q$i?" --reason "[HITL-$i] q" > "$d/raise$i.log" 2>&1) \
+      || log_fail "TEST-8502: raise $i failed: $(cat "$d/raise$i.log")"
+    (cd "$PROJECT_ROOT" && env -u AAI_ROLE node .aai/scripts/state.mjs --state "$d/docs/ai/STATE.yaml" set-human-input --required false > "$d/answer$i.log" 2>&1) \
+      || log_fail "TEST-8502: answer $i failed: $(cat "$d/answer$i.log")"
+  done
+  # Pin the four instants the real writer stamped, and add the Live answer
+  # that came first for question 1 (the STATE clear 3 minutes later must not count).
+  node - "$d/docs/ai/EVENTS.jsonl" <<'NODE' || log_fail "TEST-8502: state.mjs did not write the four flow events"
+const fs = require('fs');
+const f = process.argv[2];
+const L = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map(JSON.parse);
+const want = ['hitl_raised', 'hitl_answered', 'hitl_raised', 'hitl_answered'];
+if (JSON.stringify(L.map(e => e.event)) !== JSON.stringify(want) || L.some(e => e.ref !== 'CHANGE-0001')) { console.error(JSON.stringify(L)); process.exit(1); }
+const ts = ['2026-07-15T10:00:00Z', '2026-07-15T10:05:00Z', '2026-07-15T11:00:00Z', '2026-07-15T11:01:00Z'];
+L.forEach((e, i) => { e.ts = ts[i]; });
+const live = { v: 1, ts: '2026-07-15T10:02:00Z', actor: 'test', event: 'hitl_answered', ref: 'CHANGE-0001', payload: { source: 'aai-live' } };
+const other = { v: 1, ts: '2026-07-15T10:00:30Z', actor: 'test', event: 'hitl_raised', ref: 'CHANGE-0002', payload: { source: 'state', trigger: null } };
+fs.writeFileSync(f, [L[0], other, live, L[1], L[2], L[3]].map(e => JSON.stringify(e)).join('\n') + '\n');
+NODE
+  run_flush "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8502: flush must exit 0 (got $EC): $(cat "$OUT")"
+  got="$(flow_of_ledger "$d")"
+  [[ "$got" == '{"last":"flow","flow":{"hitl_wait_seconds":180,"hitl_questions":2,"stalled_seconds":0,"stalls":0}}' ]] \
+    || log_fail "TEST-8502: flow is wrong: $got"
+  log_pass "TEST-8502: two questions through state.mjs, the Live answer first: hitl_wait_seconds 180, flow the last key"
+}
+
+test_8504_flow_stalls() {  # TEST-8504 / Spec-AC-04
+  log_info "Test: ride_stalled / ride_stall_ended pairs give flow.stalled_seconds and flow.stalls (TEST-8504)..."
+  local d got
+  d="$(mk_flow_fixture t8504)"
+  cat > "$d/docs/ai/EVENTS.jsonl" <<'JSONL'
+{"v":1,"ts":"2026-07-15T08:00:00Z","actor":"test","event":"ride_stalled","ref":"CHANGE-0001","payload":{"source":"aai-live","mode":"ship"}}
+{"v":1,"ts":"2026-07-15T09:00:00Z","actor":"test","event":"ride_stalled","ref":"CHANGE-0002","payload":{"source":"aai-live","mode":"ship"}}
+{"v":1,"ts":"2026-07-15T10:00:00Z","actor":"test","event":"ride_stall_ended","ref":"CHANGE-0001","payload":{"source":"aai-live","how":"resumed"}}
+{"v":1,"ts":"2026-07-15T11:00:00Z","actor":"test","event":"ride_stalled","ref":"CHANGE-0001","payload":{"source":"aai-live","mode":"ship"}}
+{"v":1,"ts":"2026-07-15T11:30:00Z","actor":"test","event":"ride_stall_ended","ref":"CHANGE-0001","payload":{"source":"aai-live","how":"closed"}}
+JSONL
+  run_flush "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8504: flush must exit 0 (got $EC): $(cat "$OUT")"
+  got="$(flow_of_ledger "$d")"
+  [[ "$got" == '{"last":"flow","flow":{"hitl_wait_seconds":0,"hitl_questions":0,"stalled_seconds":9000,"stalls":2}}' ]] \
+    || log_fail "TEST-8504: flow is wrong: $got"
+  log_pass "TEST-8504: two stalls of the ref (7200 s + 1800 s), another ref's stall ignored"
+}
+
+test_8507_flow_unknown() {  # TEST-8507 / Spec-AC-07 (flush arm)
+  log_info "Test: an unanswered question and an unended stall are unknown, never a number (TEST-8507)..."
+  local d got
+  d="$(mk_flow_fixture t8507)"
+  cat > "$d/docs/ai/EVENTS.jsonl" <<'JSONL'
+{"v":1,"ts":"2026-07-15T08:00:00Z","actor":"test","event":"hitl_raised","ref":"CHANGE-0001","payload":{"source":"state","trigger":"HITL-1"}}
+{"v":1,"ts":"2026-07-15T09:00:00Z","actor":"test","event":"ride_stalled","ref":"CHANGE-0001","payload":{"source":"aai-live","mode":"ship"}}
+JSONL
+  run_flush "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8507: flush must exit 0 (got $EC): $(cat "$OUT")"
+  got="$(flow_of_ledger "$d")"
+  [[ "$got" == '{"last":"flow","flow":{"hitl_wait_seconds":"unknown","hitl_questions":1,"stalled_seconds":"unknown","stalls":1}}' ]] \
+    || log_fail "TEST-8507: flow is wrong: $got"
+  log_pass "TEST-8507: open question and open stall recorded as unknown with their counts"
+}
+
 main() {
   echo "Testing $TEST_NAME (CHANGE-0009 TEST-006..014 + truth-scoring TEST-017/018 + SPEC-0054 TEST-001..005 + --sweep TEST-101..109 + --retire TEST-001..008 + token-capture-canary spec TEST-001..003 + token-economics-end-to-end TEST-001..004,011)"
   check_deps
@@ -5146,6 +5414,11 @@ main() {
   test_3751_include_focus_recovers_the_ending_ride
   test_3752_include_focus_dry_run_and_second_run
   test_7806_lead_time
+  test_8502_flow_hitl_wait
+  test_8504_flow_stalls
+  test_8507_flow_unknown
+  test_8505_record_merged_pr
+  test_8507_unknown_never_guessed
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

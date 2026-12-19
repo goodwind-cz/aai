@@ -1173,7 +1173,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 94175 -> 94427: intake-push-to-main (+252 B SKILL_INTAKE STEP 2.65 push first, renumbered retry, non-blocking PR fallback and intake.merge push; measured against d55a98da with /usr/bin/wc -c; credited 1:1; the AGENTS.md +15 B is outside the TEST-010 accounting and uncredited, as intake-followups).
   # Then 94427 -> 94767: bootstrap-partial-and-tech (+340 B SKILL_BOOTSTRAP: partial-write safety rule, Not written report bullet, closing /aai-tech menu; measured against 2a76165f with /usr/bin/wc -c; credited 1:1).
   # Then 94767 -> 94955: update-prunes-stale-remote-branches (+188 B SKILL_UPDATE step 2 relays the Remote branch cleanup lines or the REMOTE-PRUNE SKIP line and says no branch is deleted; measured against d0ea9a01 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=94955
+  # Then 94955 -> 95176: flow-metrics-waits-stalls-ci (+221 B SKILL_MERGE step 2 records the merged PR's CI metrics with ci-metrics.mjs; measured against 8d02fa63 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=95176
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

@@ -252,6 +252,8 @@ pairs:
     status: done
   - capability: update-prunes-stale-remote-branches
     status: done
+  - capability: flow-metrics-waits-stalls-ci
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest
