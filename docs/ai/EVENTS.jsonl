@@ -6013,3 +6013,4 @@
 {"v":1,"ts":"2026-12-18T19:52:27Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-docs-index-missing-status-warning","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-18T19:52:27Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-docs-index-missing-status-warning","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-18T19:53:56Z","actor":"ales_holubec.net","event":"lane_decision","ref":"docs-index-missing-status-warning","payload":{"lane":"heavy","level":1,"level_source":"declared","first_failing":"strategy"}}
+{"v":1,"ts":"2026-12-19T00:16:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"update-prunes-stale-remote-branches","payload":{"from":"none","to":"draft"}}
