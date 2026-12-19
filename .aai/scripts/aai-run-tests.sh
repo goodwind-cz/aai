@@ -1123,8 +1123,17 @@ WATCHDOG_PID=$!
 wait "$CMD_PID"
 STATUS=$?
 
-# Stop the watchdog (it may already have exited).
-kill "$WATCHDOG_PID" 2>/dev/null
+# Stop the watchdog (it may already have exited). The command is gone, so the
+# watchdog's own `kill -0` check ends its loop as soon as its `sleep 1` returns:
+# end that sleep instead of signalling the subshell. A TERM to the subshell can
+# land before bash 3.2 has reset the TERM trap the subshell inherited, and bash
+# then prints "run_pending_traps: bad value in trap_list[15]" and "resending 15"
+# (TEST-4170). Without pkill the subshell is signalled as before.
+if command -v pkill >/dev/null 2>&1; then
+  pkill -KILL -P "$WATCHDOG_PID" 2>/dev/null
+else
+  kill "$WATCHDOG_PID" 2>/dev/null
+fi
 wait "$WATCHDOG_PID" 2>/dev/null
 
 TIMED_OUT=0

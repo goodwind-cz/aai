@@ -1495,7 +1495,43 @@ test_4161_no_private_cache_refuses() {
   log_pass "TEST-4161: with no private XDG_CACHE_HOME possible (inherited and owned mode, and without the tripwire library) the wrapper refused with exit 125, named the refusal and never started the command"
 }
 
-ALL_TESTS="001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 4130_private_xdg_cache 4141_changelog_amendments_and_ledger 4161_no_private_cache_refuses"
+# --- TEST-4170 — stopping the watchdog: no bash 3.2 trap warning, no orphaned sleep
+# The wrapper used to TERM its watchdog subshell right after a fast command exited. On
+# bash 3.2 that TERM can land before the subshell has reset the TERM trap it inherited,
+# and bash prints "run_pending_traps: bad value in trap_list[15]" / "resending 15";
+# the watchdog's `sleep 1` child also outlived it. A sleep shim on PATH tags each
+# watchdog sleep with a per-run marker so pgrep sees only this run's sleeps.
+test_4170_watchdog_stop_clean() {
+  log_info "TEST-4170: 20 wrapper runs of sh -c 'exit 0' print no trap warning and leave no watchdog sleep..."
+  [[ -f "$RUN_TESTS_SCRIPT" ]] || log_fail "wrapper script not found: $RUN_TESTS_SCRIPT"
+  command -v pgrep >/dev/null 2>&1 || log_fail "TEST-4170: pgrep is required"
+  local d real_sleep marker i rc out left warned=0 orphans=0
+  d="$(mktemp -d "$TMP_ROOT/wd4170.XXXXXX")"
+  real_sleep="$(command -v sleep)"
+  marker="aai-wd4170-sleep-$$-$RANDOM"
+  mkdir "$d/bin"
+  printf '#!/usr/bin/env bash\nexec -a %s %s "$@"\n' "$marker" "$real_sleep" > "$d/bin/sleep"
+  chmod +x "$d/bin/sleep"
+  # Prove the marker is visible to pgrep before trusting an absent match.
+  "$d/bin/sleep" 3 &
+  local probe=$! seen=0
+  for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$marker" >/dev/null && { seen=1; break; }; "$real_sleep" 0.1; done
+  [[ "$seen" -eq 1 ]] || { kill "$probe" 2>/dev/null; log_fail "TEST-4170: the sleep marker is not visible to pgrep"; }
+  kill "$probe" 2>/dev/null; wait "$probe" 2>/dev/null
+  for i in $(seq 1 20); do
+    rc=0
+    out="$(PATH="$d/bin:$PATH" sh "$RUN_TESTS_SCRIPT" sh -c 'exit 0' 2>&1)" || rc=$?
+    [[ "$rc" -eq 0 ]] || log_fail "TEST-4170: run $i exited $rc, want 0: $out"
+    if grep -qE 'run_pending_traps|resending 15' <<<"$out"; then warned=$((warned + 1)); fi
+    left="$(pgrep -f "$marker" || true)"
+    if [[ -n "$left" ]]; then orphans=$((orphans + 1)); kill $left 2>/dev/null || true; fi
+  done
+  [[ "$warned" -eq 0 && "$orphans" -eq 0 ]] \
+    || log_fail "TEST-4170: of 20 runs, $warned printed the bash trap warning when the watchdog was stopped and $orphans left the watchdog's sleep running after the wrapper returned"
+  log_pass "TEST-4170: 20 wrapper runs of sh -c 'exit 0' exited 0 with no bash trap warning and no surviving watchdog sleep"
+}
+
+ALL_TESTS="001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 4130_private_xdg_cache 4141_changelog_amendments_and_ledger 4161_no_private_cache_refuses 4170_watchdog_stop_clean"
 
 main() {
   echo "Testing $TEST_NAME (process-group wrapper + workspace/etime-scoped reaper + wiring)"

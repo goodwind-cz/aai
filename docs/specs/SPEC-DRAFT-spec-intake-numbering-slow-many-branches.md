@@ -3,7 +3,7 @@ id: spec-intake-numbering-slow-many-branches
 type: spec
 number: null
 status: implementing
-frozen_sha256: 883acbd00ca04947f85a2bbc921e15925cbe175b8f4af9064abb856acbea0eba
+frozen_sha256: 143b26b97d742c21c8937e9e7ebfd910cde995fe43afc394affc249cbc053f1e
 ceremony_level: 3
 links:
   requirement: intake-numbering-slow-many-branches
@@ -52,6 +52,13 @@ Agent-harness rm wrapper on PATH: TEST-3880 message attribution and TEST-3885 lo
 - Why: the ride's full sweep could not go green on the agent host. Claude Code puts an `rm` shell-script wrapper first on PATH. Under `ulimit -n 8` that wrapper prints `cannot duplicate fd`, which TEST-3880 and TEST-3919 read as the script's own builtin failing. Under `ulimit -n 4` the wrapper cannot start at all, so the EXIT trap's cleanup in TEST-3885's lowest arm measures the wrapper, not `pre-commit-checks.sh`. The same failures reproduce on clean origin/main; CI has no wrapper.
 - Change (test only, `tests/skills/test-aai-pre-commit-checks.sh`): the `cannot duplicate fd` assertions of TEST-3880 and TEST-3919 count only errors of the script itself (`<path>pre-commit-checks.sh: [line <N>: ]...cannot duplicate fd`, in OUT and ERR; bash 3.2 prints a redirection error without the line part, found by validation round 2). TEST-3885's `ulimit -n 4` arm does not run when the `rm` resolved on PATH is a script (first two bytes `#!`); the suite prints an INFO NOT APPLICABLE line naming that class, and CI and a native shell run the full arm. `pre-commit-checks.sh` itself is unchanged; making its low-ulimit cleanup independent of the `rm` on PATH is follow-up `fu-precommit-lowfd-native-rm`.
 
+## Scope extension 2 (disclosed)
+
+aai-run-tests watchdog kill race (TEST-007e red on clean main, bash 3.2); confirmed by the orchestrator 2026-12-19.
+
+- Why: the round 3 full sweep was red on `aai-repo-tripwire` TEST-007(e), also on clean origin/main. When the wrapped command exits at once, `aai-run-tests.sh` sent TERM to its watchdog subshell, which can land before bash 3.2 has reset the TERM trap the subshell inherited; bash then prints `run_pending_traps: bad value in trap_list[15]` and `resending 15 (SIGTERM) to myself` on the wrapper's stderr.
+- Change (`.aai/scripts/aai-run-tests.sh`, not an L3 path): the wrapper stops the watchdog by killing its children (`pkill -KILL -P <watchdog>`, i.e. its `sleep 1`); the command is already gone, so the watchdog's own `kill -0` check ends its loop and the wrapper waits for it. Without `pkill` the subshell is signalled as before. New test TEST-4170 in `tests/skills/test-aai-run-tests.sh`.
+
 ## Surface list
 
 Every path this scope may change. Anything else is an unannounced extra.
@@ -62,6 +69,7 @@ Every path this scope may change. Anything else is an unannounced extra.
 | `.aai/scripts/intake-doc-submit.mjs` | 3 | Passes `--no-page-regen` to the allocator (it regenerates the pages itself afterwards). |
 | `tests/skills/test-aai-doc-number-reservation.sh` | 4 | TEST-401..405. |
 | `tests/skills/test-aai-pre-commit-checks.sh` | scope extension | TEST-3880/3919 message attribution; TEST-3885 ulimit -n 4 arm not applicable under a script rm. |
+| `.aai/scripts/aai-run-tests.sh`, `tests/skills/test-aai-run-tests.sh` | scope extension 2 | Watchdog stopped by ending its sleep; TEST-4170. |
 | `CHANGELOG.md`, `docs/USER_GUIDE.md` | 4 | One `## [unreleased] — <title>` entry; user guide paragraph. |
 | Ride records (this spec, the intake, `docs/ai/` ledgers, generated index and overview pages, `docs/product/`) | — | Factory bookkeeping written by its scripts. |
 
@@ -98,6 +106,7 @@ Not changed: the number chosen for any draft, the reservation refs and protocol,
 | AC-004 | Spec-AC-04 | `bash tests/skills/test-aai-doc-number-reservation.sh test_405_no_page_regen` exits 0; no `docs/INDEX.md` with the flag, one without it, and `intake-doc-submit.mjs` passes the flag. |
 | AC-005 | Spec-AC-05 | Suites `test-aai-doc-numbering.sh`, `test-aai-doc-number-reservation.sh`, `test-aai-intake.sh` and `test-aai-intake-doc-pr.sh` each exit 0 with zero failures. |
 | Scope extension | Spec-AC-06 | `bash tests/skills/test-aai-pre-commit-checks.sh` exits 0 under the agent PATH with one `INFO: TEST-3885: NOT APPLICABLE` line; TEST-3880 and TEST-3919 PASS. |
+| Scope extension 2 | Spec-AC-07 | `bash tests/skills/test-aai-run-tests.sh 4170_watchdog_stop_clean` exits 0; `test-aai-repo-tripwire.sh` exits 0. |
 
 ## Constitution deviations
 
@@ -113,6 +122,7 @@ None.
 | Spec-AC-04 | WHEN --no-page-regen is passed the allocator SHALL number the draft without regenerating pages; intake-doc-submit SHALL pass it; the default SHALL still regenerate. | done | docs/ai/tdd/intake-numbering-slow-many-branches/green-test_405_no_page_regen.log | — | — |
 | Spec-AC-05 | The existing doc-numbering, reservation, intake and intake-doc-pr suites SHALL stay green. | done | docs/ai/tdd/intake-numbering-slow-many-branches/green-suite-test-aai-doc-numbering.log | — | — |
 | Spec-AC-06 | WHEN the rm on PATH is a script wrapper the pre-commit-checks suite SHALL count only cannot-duplicate-fd builtin errors of pre-commit-checks.sh itself and SHALL report the ulimit -n 4 arm of TEST-3885 as not applicable, still exiting 0; a native rm SHALL run that arm. | done | docs/ai/tdd/intake-numbering-slow-many-branches/green-suite-test-aai-pre-commit-checks.log | — | Scope extension, disclosed. |
+| Spec-AC-07 | WHEN a wrapped command exits at once the test wrapper SHALL stop its watchdog without a bash trap warning on stderr and SHALL leave no watchdog sleep running after it returns. | done | docs/ai/tdd/intake-numbering-slow-many-branches/green-test_4170_watchdog_stop_clean.log | — | Scope extension 2, disclosed. |
 
 ## Implementation plan
 
@@ -135,6 +145,7 @@ Each new case was run on the unchanged allocator (origin/main `4e40416b`) and on
 | TEST-406 | Spec-AC-05 | int | tests/skills/test-aai-doc-numbering.sh | Regression suites doc-numbering, doc-number-reservation, intake and intake-doc-pr (tests/skills/test-aai-intake-doc-pr.sh) all exit 0. | Change the number chosen for a branch-only doc; doc-numbering fails. | green |
 | TEST-407 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | TEST-3880 and TEST-3919 under the agent PATH pass; an own-script line is still counted in both bash formats (`x/pre-commit-checks.sh: line 12: cannot duplicate fd: ...` and the bash 3.2 `.aai/scripts/pre-commit-checks.sh: redirection error: cannot duplicate fd: ...`), the wrapper line is not; an injected own-script redirection still fails TEST-3880. | Revert own_fd_errors to a plain grep for the text (TEST-3880 fails under the agent PATH); require the line part (the injected-redirection repro passes wrongly). | green |
 | TEST-408 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | Under the agent PATH TEST-3885 prints NOT APPLICABLE for the ulimit -n 4 arm and the suite exits 0; rm_is_script answers native for PATH=/bin:/usr/bin. | Drop the rm_is_script check; TEST-3885 fails at ulimit -n 4 under the agent PATH. | green |
+| TEST-409 | Spec-AC-07 | int | tests/skills/test-aai-run-tests.sh | TEST-4170: 20 runs of `sh -c exit 0` through the wrapper with a marker-tagged sleep shim: zero runs with `run_pending_traps` or `resending 15`, zero marker sleeps left (pgrep). | Restore `kill "$WATCHDOG_PID"`; 13 to 14 of 20 runs print the warning. | green |
 
 Residual risks and why the cases suffice:
 - TEST-401 and TEST-402 pin counts and the chosen number, not a full name-set comparison between the batched scan and `ls-tree` on symlinks, gitlinks and non-ASCII names; Decision 1 states the equivalence and the review read the parser against it. Filed as a follow-up.
@@ -147,7 +158,8 @@ Residual risks and why the cases suffice:
 - `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-doc-numbering.sh`, `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-intake.sh`, `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-intake-doc-pr.sh`.
 - One full sweep before the PR.
 - `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-pre-commit-checks.sh` (scope extension).
-- PASS criteria: TEST-401..408 green, every Spec-AC terminal with a `docs/ai/tdd/` evidence path, independent L3 Validation and Code Review pass.
+- `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-run-tests.sh` and `tests/skills/test-aai-repo-tripwire.sh` (scope extension 2).
+- PASS criteria: TEST-401..409 green, every Spec-AC terminal with a `docs/ai/tdd/` evidence path, independent L3 Validation and Code Review pass.
 
 ## Evidence contract
 

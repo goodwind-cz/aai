@@ -12,7 +12,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-intake-numbering-slow-many-branches | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-intake-numbering-slow-many-branches.md |
+| spec-intake-numbering-slow-many-branches | specs | implementing | 7 done | docs/specs/SPEC-DRAFT-spec-intake-numbering-slow-many-branches.md |
 
 ## Canonical layer (0)
 
