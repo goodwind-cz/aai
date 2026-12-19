@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-19T00:16:51.037Z",
+  "generatedAt": "2026-12-19T00:54:37.062Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-18",
+    "head_date": "2026-12-19",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-12-10",
         "realized": null,
-        "open_for_days": 8,
+        "open_for_days": 9,
         "days_to_realize": null
       }
     },
@@ -50,20 +50,20 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-19",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
     {
-      "ref": "merged-worktrees-linger-after-close",
-      "title": "A merged ride leaves its worktree and branch behind, and nothing says so",
+      "ref": "intake-numbering-slow-many-branches",
+      "title": "Intake submission spends minutes numbering the draft in a repository with many branches",
       "type": "issue",
       "status": "draft",
       "documentStatus": "draft",
       "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md",
+      "path": "docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -71,9 +71,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": "2026-10-01",
+        "created": null,
         "realized": null,
-        "open_for_days": 78,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -94,7 +94,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 71,
+        "open_for_days": 72,
         "days_to_realize": null
       }
     }
@@ -128,7 +128,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 147,
+        "open_for_days": 148,
         "days_to_realize": null
       }
     },
@@ -149,7 +149,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 58,
+        "open_for_days": 59,
         "days_to_realize": null
       }
     }

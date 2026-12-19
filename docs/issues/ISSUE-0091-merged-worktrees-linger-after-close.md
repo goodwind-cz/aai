@@ -2,7 +2,7 @@
 id: merged-worktrees-linger-after-close
 type: issue
 number: 91
-status: draft
+status: superseded
 links:
   pr: []
   commits: []
@@ -56,3 +56,7 @@ links:
 - Raised by the owner on 2026-10-01 after the orchestrator removed four merged worktrees by hand and a fifth appeared during the same session.
 - Suggested home: `aai-doctor` already reports wiring that is present but inert (CAT-18, added in ISSUE-0090), which is the same shape of question — "this exists, is anything still using it?".
 - Related: the close ceremony is the natural trigger, but it runs BEFORE the merge, so the report belongs either to the next `aai-doctor` run or to a post-merge step. That choice is Planning's.
+
+## Superseded (2026-12-19)
+
+Delivered in the main by CHANGE-0206 (`docs/issues/CHANGE-0206-directed-merge-and-post-merge-cleanup.md`, SPEC-0218, PR #448): after a merge, `/aai-merge` cleanup (`merge-cleanup.mjs`) removes a clean worktree whose branch head matches the merged PR head, and otherwise keeps it and names the reason (for example `session_locked`, `ledger_tails_wait_for_sync`). Not covered: reporting orphaned scratch clones a role leaves under the session scratchpad, and an `aai-doctor` overview of lingering worktrees; recorded as follow-up `fu-orphan-scratch-worktree-report`. The owner decided (2026-12-19) to close this intake as superseded.
