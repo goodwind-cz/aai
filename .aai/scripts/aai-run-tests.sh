@@ -1099,11 +1099,21 @@ rm -f "$TIMED_OUT_FILE"
 
 # Inline watchdog: poll the command once per second up to TIMEOUT, then TERM the
 # whole group. Exits early (doing nothing) the moment the command finishes.
+# Stopping it (TEST-4170): the subshell first installs its own TERM trap, which
+# ends its background `sleep` (no orphan) and exits 0, then creates
+# WATCHDOG_READY; the wrapper sends TERM only once that file exists. A TERM that
+# lands before bash 3.2 has replaced the TERM trap the subshell inherited makes
+# bash print "run_pending_traps: bad value in trap_list[15]" and "resending 15".
+WATCHDOG_READY="$TIMED_OUT_FILE.ready"
+rm -f "$WATCHDOG_READY"
 (
+  trap 'kill $(jobs -p) 2>/dev/null; exit 0' TERM
+  : > "$WATCHDOG_READY" 2>/dev/null
   i=0
   while [ "$i" -lt "$TIMEOUT" ]; do
     kill -0 "$CMD_PID" 2>/dev/null || exit 0
-    sleep 1
+    sleep 1 &
+    wait $!
     i=$((i + 1))
   done
   : > "$TIMED_OUT_FILE"
@@ -1123,18 +1133,15 @@ WATCHDOG_PID=$!
 wait "$CMD_PID"
 STATUS=$?
 
-# Stop the watchdog (it may already have exited). The command is gone, so the
-# watchdog's own `kill -0` check ends its loop as soon as its `sleep 1` returns:
-# end that sleep instead of signalling the subshell. A TERM to the subshell can
-# land before bash 3.2 has reset the TERM trap the subshell inherited, and bash
-# then prints "run_pending_traps: bad value in trap_list[15]" and "resending 15"
-# (TEST-4170). Without pkill the subshell is signalled as before.
-if command -v pkill >/dev/null 2>&1; then
-  pkill -KILL -P "$WATCHDOG_PID" 2>/dev/null
-else
-  kill "$WATCHDOG_PID" 2>/dev/null
-fi
+# Stop the watchdog (it may already have exited): wait until its own TERM trap
+# is in place (bounded; a missing marker file only costs the bound), then TERM it.
+wd_spin=0
+while [ ! -f "$WATCHDOG_READY" ] && [ "$wd_spin" -lt 5000 ] && kill -0 "$WATCHDOG_PID" 2>/dev/null; do
+  wd_spin=$((wd_spin + 1))
+done
+kill "$WATCHDOG_PID" 2>/dev/null
 wait "$WATCHDOG_PID" 2>/dev/null
+rm -f "$WATCHDOG_READY"
 
 TIMED_OUT=0
 if [ -f "$TIMED_OUT_FILE" ]; then

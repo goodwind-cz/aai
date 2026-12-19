@@ -1528,7 +1528,17 @@ test_4170_watchdog_stop_clean() {
   done
   [[ "$warned" -eq 0 && "$orphans" -eq 0 ]] \
     || log_fail "TEST-4170: of 20 runs, $warned printed the bash trap warning when the watchdog was stopped and $orphans left the watchdog's sleep running after the wrapper returned"
-  log_pass "TEST-4170: 20 wrapper runs of sh -c 'exit 0' exited 0 with no bash trap warning and no surviving watchdog sleep"
+  # A command that ends while the watchdog sleeps: stopping the watchdog prints nothing, leaves no sleep, and
+  # keeps the command's own exit code even inside the last second of the ceiling (never a false timeout).
+  for i in 1 2 3; do
+    rc=0
+    out="$(PATH="$d/bin:$PATH" AAI_TEST_TIMEOUT=2 sh "$RUN_TESTS_SCRIPT" sh -c 'sleep 1.5; exit 3' 2>&1)" || rc=$?
+    [[ "$rc" -eq 3 ]] || log_fail "TEST-4170: a command ending 0.5s before a 2s ceiling exited $rc, want its own 3: $out"
+    [[ -z "$out" ]] || log_fail "TEST-4170: stopping a sleeping watchdog wrote to the wrapper's output: $out"
+    left="$(pgrep -f "$marker" || true)"
+    [[ -z "$left" ]] || { kill $left 2>/dev/null || true; log_fail "TEST-4170: the sleeping watchdog's sleep survived the wrapper"; }
+  done
+  log_pass "TEST-4170: 20 wrapper runs of sh -c 'exit 0' exited 0 with no bash trap warning and no surviving watchdog sleep; a command ending inside the last second of a 2s ceiling kept its exit code 3 with no output and no surviving sleep"
 }
 
 ALL_TESTS="001 002 003 004 005 006 007 008 009 010 011 012 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 4130_private_xdg_cache 4141_changelog_amendments_and_ledger 4161_no_private_cache_refuses 4170_watchdog_stop_clean"

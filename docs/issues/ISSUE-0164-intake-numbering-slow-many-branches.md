@@ -50,7 +50,7 @@ Confirmed by: orchestrator under the owner's standing grant 2026-12-13, 2026-12-
 
 ### Scope extension (disclosed)
 - Agent-harness rm wrapper on PATH: TEST-3880 message attribution and TEST-3885 low-ulimit arm not applicable; confirmed by the orchestrator 2026-12-19. Test-only change in `tests/skills/test-aai-pre-commit-checks.sh` (TEST-3919 shares the TEST-3880 attribution); `pre-commit-checks.sh` is unchanged (follow-up `fu-precommit-lowfd-native-rm`).
-- aai-run-tests watchdog kill race (TEST-007e red on clean main, bash 3.2); confirmed by the orchestrator 2026-12-19. `.aai/scripts/aai-run-tests.sh` stops its watchdog by ending the watchdog's sleep instead of signalling the subshell; new TEST-4170.
+- aai-run-tests watchdog kill race (TEST-007e red on clean main, bash 3.2); confirmed by the orchestrator 2026-12-19. `.aai/scripts/aai-run-tests.sh` signals its watchdog only after the watchdog has installed its own TERM trap; new TEST-4170.
 
 ### Behaviour changes
 - New WARNING line when the allocator's origin fetch fails; new `--no-page-regen` flag. Same numbers, far fewer Git processes.
