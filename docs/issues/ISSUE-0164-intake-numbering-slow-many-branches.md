@@ -48,5 +48,8 @@ Confirmed by: orchestrator under the owner's standing grant 2026-12-13, 2026-12-
 - A sparse or no-checkout isolated worktree in `intake-doc-submit.mjs` (needs a Windows measurement first).
 - Running the submission in the background by default (prompt change; recommended as an operator workaround).
 
+### Scope extension (disclosed)
+- Agent-harness rm wrapper on PATH: TEST-3880 message attribution and TEST-3885 low-ulimit arm not applicable; confirmed by the orchestrator 2026-12-19. Test-only change in `tests/skills/test-aai-pre-commit-checks.sh` (TEST-3919 shares the TEST-3880 attribution); `pre-commit-checks.sh` is unchanged (follow-up `fu-precommit-lowfd-native-rm`).
+
 ### Behaviour changes
 - New WARNING line when the allocator's origin fetch fails; new `--no-page-regen` flag. Same numbers, far fewer Git processes.

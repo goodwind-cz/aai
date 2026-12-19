@@ -3,7 +3,7 @@ id: spec-intake-numbering-slow-many-branches
 type: spec
 number: null
 status: implementing
-frozen_sha256: d5d5b0699a097997b5adc2b42cf7d011936d868432aaf6d2488fc5b4995d64bf
+frozen_sha256: c04b192b2e3b1f59a86ff8ddfd036a2b44eff02c7919e438cbbc6b61018d7b69
 ceremony_level: 3
 links:
   requirement: intake-numbering-slow-many-branches
@@ -45,6 +45,13 @@ Confirmed by: orchestrator under the owner's standing grant 2026-12-13, 2026-12-
 ### Behaviour changes
 - New WARNING line when the allocator's origin fetch fails; new `--no-page-regen` flag. Same numbers, far fewer Git processes.
 
+## Scope extension (disclosed)
+
+Agent-harness rm wrapper on PATH: TEST-3880 message attribution and TEST-3885 low-ulimit arm not applicable; confirmed by the orchestrator 2026-12-19.
+
+- Why: the ride's full sweep could not go green on the agent host. Claude Code puts an `rm` shell-script wrapper first on PATH. Under `ulimit -n 8` that wrapper prints `cannot duplicate fd`, which TEST-3880 and TEST-3919 read as the script's own builtin failing. Under `ulimit -n 4` the wrapper cannot start at all, so the EXIT trap's cleanup in TEST-3885's lowest arm measures the wrapper, not `pre-commit-checks.sh`. The same failures reproduce on clean origin/main; CI has no wrapper.
+- Change (test only, `tests/skills/test-aai-pre-commit-checks.sh`): the `cannot duplicate fd` assertions of TEST-3880 and TEST-3919 count only bash builtin errors of the script itself (`<path>pre-commit-checks.sh: line <N>: ...cannot duplicate fd`, in OUT and ERR). TEST-3885's `ulimit -n 4` arm does not run when the `rm` resolved on PATH is a script (first two bytes `#!`); the suite prints an INFO NOT APPLICABLE line naming that class, and CI and a native shell run the full arm. `pre-commit-checks.sh` itself is unchanged; making its low-ulimit cleanup independent of the `rm` on PATH is follow-up `fu-precommit-lowfd-native-rm`.
+
 ## Surface list
 
 Every path this scope may change. Anything else is an unannounced extra.
@@ -54,6 +61,7 @@ Every path this scope may change. Anything else is an unannounced extra.
 | `.aai/scripts/allocate-doc-number.mjs` | 1, 2, 3 | Batched `cat-file` scan with per-run cache and `ls-tree` fallback; fetch flags and WARNING; `--no-page-regen`. L3 protected path. |
 | `.aai/scripts/intake-doc-submit.mjs` | 3 | Passes `--no-page-regen` to the allocator (it regenerates the pages itself afterwards). |
 | `tests/skills/test-aai-doc-number-reservation.sh` | 4 | TEST-401..405. |
+| `tests/skills/test-aai-pre-commit-checks.sh` | scope extension | TEST-3880/3919 message attribution; TEST-3885 ulimit -n 4 arm not applicable under a script rm. |
 | `CHANGELOG.md`, `docs/USER_GUIDE.md` | 4 | One `## [unreleased] — <title>` entry; user guide paragraph. |
 | Ride records (this spec, the intake, `docs/ai/` ledgers, generated index and overview pages, `docs/product/`) | — | Factory bookkeeping written by its scripts. |
 
@@ -89,6 +97,7 @@ Not changed: the number chosen for any draft, the reservation refs and protocol,
 | AC-003 | Spec-AC-03 | `bash tests/skills/test-aai-doc-number-reservation.sh test_403_fetch_flags` and `test_404_fetch_failure_named` exit 0; both fetches carry both flags; a failing fetch prints the WARNING and RFC-0001 is still allocated. |
 | AC-004 | Spec-AC-04 | `bash tests/skills/test-aai-doc-number-reservation.sh test_405_no_page_regen` exits 0; no `docs/INDEX.md` with the flag, one without it, and `intake-doc-submit.mjs` passes the flag. |
 | AC-005 | Spec-AC-05 | Suites `test-aai-doc-numbering.sh`, `test-aai-doc-number-reservation.sh`, `test-aai-intake.sh` and `test-aai-intake-doc-pr.sh` each exit 0 with zero failures. |
+| Scope extension | Spec-AC-06 | `bash tests/skills/test-aai-pre-commit-checks.sh` exits 0 under the agent PATH with one `INFO: TEST-3885: NOT APPLICABLE` line; TEST-3880 and TEST-3919 PASS. |
 
 ## Constitution deviations
 
@@ -103,6 +112,7 @@ None.
 | Spec-AC-03 | WHEN the allocator fetches it SHALL pass --no-tags --no-recurse-submodules, and WHEN git fetch origin fails it SHALL print a WARNING and still exit 0. | done | docs/ai/tdd/intake-numbering-slow-many-branches/green-test_404_fetch_failure_named.log | — | — |
 | Spec-AC-04 | WHEN --no-page-regen is passed the allocator SHALL number the draft without regenerating pages; intake-doc-submit SHALL pass it; the default SHALL still regenerate. | done | docs/ai/tdd/intake-numbering-slow-many-branches/green-test_405_no_page_regen.log | — | — |
 | Spec-AC-05 | The existing doc-numbering, reservation, intake and intake-doc-pr suites SHALL stay green. | done | docs/ai/tdd/intake-numbering-slow-many-branches/green-suite-test-aai-doc-numbering.log | — | — |
+| Spec-AC-06 | WHEN the rm on PATH is a script wrapper the pre-commit-checks suite SHALL count only cannot-duplicate-fd builtin errors of pre-commit-checks.sh itself and SHALL report the ulimit -n 4 arm of TEST-3885 as not applicable, still exiting 0; a native rm SHALL run that arm. | done | docs/ai/tdd/intake-numbering-slow-many-branches/green-suite-test-aai-pre-commit-checks.log | — | Scope extension, disclosed. |
 
 ## Implementation plan
 
@@ -123,6 +133,8 @@ Each new case was run on the unchanged allocator (origin/main `4e40416b`) and on
 | TEST-404 | Spec-AC-03 | int | tests/skills/test-aai-doc-number-reservation.sh | fetch fails in the shim; WARNING printed; RFC-0001 allocated; exit 0. | Delete the WARNING line; test fails. | green |
 | TEST-405 | Spec-AC-04 | int | tests/skills/test-aai-doc-number-reservation.sh | --no-page-regen writes no INDEX; default writes it; submit passes the flag. | Ignore opts.noPageRegen; test fails on the INDEX check. | green |
 | TEST-406 | Spec-AC-05 | int | tests/skills/test-aai-doc-numbering.sh | Regression suites doc-numbering, doc-number-reservation, intake and intake-doc-pr (tests/skills/test-aai-intake-doc-pr.sh) all exit 0. | Change the number chosen for a branch-only doc; doc-numbering fails. | green |
+| TEST-407 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | TEST-3880 and TEST-3919 under the agent PATH pass; a line `x/pre-commit-checks.sh: line 12: cannot duplicate fd: Invalid argument` is still counted, the wrapper line is not. | Revert own_fd_errors to a plain grep for the text; TEST-3880 fails under the agent PATH. | green |
+| TEST-408 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | Under the agent PATH TEST-3885 prints NOT APPLICABLE for the ulimit -n 4 arm and the suite exits 0; rm_is_script answers native for PATH=/bin:/usr/bin. | Drop the rm_is_script check; TEST-3885 fails at ulimit -n 4 under the agent PATH. | green |
 
 Residual risks and why the cases suffice:
 - TEST-401 and TEST-402 pin counts and the chosen number, not a full name-set comparison between the batched scan and `ls-tree` on symlinks, gitlinks and non-ASCII names; Decision 1 states the equivalence and the review read the parser against it. Filed as a follow-up.
@@ -134,7 +146,8 @@ Residual risks and why the cases suffice:
 - `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-doc-number-reservation.sh` and the single-case commands above.
 - `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-doc-numbering.sh`, `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-intake.sh`, `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-intake-doc-pr.sh`.
 - One full sweep before the PR.
-- PASS criteria: TEST-401..406 green, every Spec-AC terminal with a `docs/ai/tdd/` evidence path, independent L3 Validation and Code Review pass.
+- `bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-aai-pre-commit-checks.sh` (scope extension).
+- PASS criteria: TEST-401..408 green, every Spec-AC terminal with a `docs/ai/tdd/` evidence path, independent L3 Validation and Code Review pass.
 
 ## Evidence contract
 
