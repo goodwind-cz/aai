@@ -1248,6 +1248,16 @@ checks ownership before each SHA-leased delete and rechecks failed releases.
 An unresolved timeout never clears `number_reserved: false` through `--reserve`.
 Several bounded calls can make the complete operation exceed one deadline.
 
+**Scan cost in a large repository:** The allocator fetches `origin` without tags
+and without submodule recursion, and names a failed or timed-out fetch in a
+`WARNING` (it then scans the locally known `origin/*` branches; reservation refs
+are still queried live). It reads the governed `docs/` trees of every
+`origin/*` branch through a few `git cat-file` batches instead of one `git
+ls-tree` per branch and directory, so the number of Git processes no longer
+grows with the branch count. `--no-page-regen` numbers the draft without
+regenerating the index, overview and user-guide pages; `intake-doc-submit.mjs`
+passes it because it regenerates those pages itself.
+
 **Slug-handle discipline lint (report-only, never blocks):**
 ```bash
 node .aai/scripts/spec-lint.mjs --slug-handles
@@ -2968,6 +2978,12 @@ read its gate warning) to see which section is missing.
 `/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
 
 [Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
+
+### Fast document numbering in repositories with many branches
+
+Numbering a draft no longer slows down as a repository gains branches. To avoid reusing a number taken on another branch, the allocator reads the document folders of every `origin/*` branch. It used to start one Git process per branch and folder, about 2,500 processes in a repository with 493 branches, which took minutes on Windows and made one intake submission last close to a quarter of an hour. It now reads all of them through a few batched Git calls (20 calls instead of 2,491 on a 493-branch test repository, 0.6 s instead of 36.7 s) and picks exactly the same number. Its fetches no longer download tags or recurse into submodules, a failed fetch is reported instead of passing silently, and an intake submission regenerates the index, overview and user-guide pages once instead of twice.
+
+[Product doc](product/intake-numbering-slow-many-branches.md) · [Spec](specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md)
 
 ### Bootstrap writes what it can, and points to a one-command technology contract
 

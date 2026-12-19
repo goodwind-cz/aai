@@ -30,6 +30,21 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: intake numbering no longer slows down with the branch count
+
+Numbering a draft (on its own or inside `intake-doc-submit.mjs`) read the `docs/` folders of
+every `origin/*` branch with a separate `git ls-tree` per branch and folder: about 2,500 Git
+processes in a repository with 493 branches, which takes minutes on Windows. It now reads them
+through a few `git cat-file` batches (measured on a 493-branch fixture: 2,491 Git calls and
+36.7 s before, 20 calls and 0.6 s after, same number). Its fetches skip tags and submodules, a
+failed or timed-out fetch prints a `WARNING` instead of passing silently, and
+`intake-doc-submit.mjs` no longer regenerates the index, overview and user-guide pages twice
+(new allocator flag `--no-page-regen`). The numbers chosen are unchanged.
+Also in this change: the test wrapper `aai-run-tests.sh` no longer prints a bash 3.2
+`run_pending_traps` warning when a wrapped command exits at once (it signals its watchdog only
+after the watchdog has its own TERM trap).
+Product doc: `docs/product/intake-numbering-slow-many-branches.md`.
+
 ## [unreleased] — feat: /aai-update prunes stale origin branch copies and lists gone local branches
 
 After a host deletes merged branches, every clone keeps its copies under `refs/remotes/origin/*`

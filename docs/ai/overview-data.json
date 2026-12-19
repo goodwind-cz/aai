@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T08:51:08.468Z",
+  "generatedAt": "2026-12-19T12:40:01.296Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -36,27 +36,6 @@
       }
     },
     {
-      "ref": "intake-numbering-slow-many-branches",
-      "title": "Intake submission spends minutes numbering the draft in a repository with many branches",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-19",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -80,11 +59,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
-    "delivered": 470,
+    "drafts": 2,
+    "delivered": 471,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 296324687
+    "tokens_total": 297410834
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -148,6 +127,27 @@
       "spec": "docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md",
       "validation": null,
       "review": "docs/ai/reviews/review-update-prunes-stale-remote-branches-20261219T084815Z.md",
+      "age": {
+        "created": "2026-12-19",
+        "realized": "2026-12-19",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "intake-numbering-slow-many-branches",
+      "title": "Intake submission spends minutes numbering the draft in a repository with many branches",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md",
+      "closed_on": "2026-12-19",
+      "agent_minutes": 262,
+      "token_total": 1086147,
+      "spec": "docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261219T1110Z-intake-numbering-slow-many-branches.md",
       "age": {
         "created": "2026-12-19",
         "realized": null,
@@ -10053,6 +10053,27 @@
           "spec": "docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md",
           "validation": null,
           "review": "docs/ai/reviews/review-update-prunes-stale-remote-branches-20261219T084815Z.md",
+          "age": {
+            "created": "2026-12-19",
+            "realized": "2026-12-19",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "intake-numbering-slow-many-branches",
+          "title": "Intake submission spends minutes numbering the draft in a repository with many branches",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md",
+          "closed_on": "2026-12-19",
+          "agent_minutes": 262,
+          "token_total": 1086147,
+          "spec": "docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261219T1110Z-intake-numbering-slow-many-branches.md",
           "age": {
             "created": "2026-12-19",
             "realized": null,
@@ -20256,6 +20277,15 @@
       "status": "skipped",
       "path": null,
       "reason": "internal intake helper behaviour (refusal text, no stranded marker for a malformed header); the intake records user_visible false"
+    },
+    {
+      "capability": "intake-numbering-slow-many-branches",
+      "refs": [
+        "intake-numbering-slow-many-branches"
+      ],
+      "status": "documented",
+      "path": "docs/product/intake-numbering-slow-many-branches.md",
+      "reason": null
     },
     {
       "capability": "issues-skill",

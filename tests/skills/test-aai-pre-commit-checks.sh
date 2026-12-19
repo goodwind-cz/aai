@@ -993,6 +993,12 @@ assert_blocked() {
   [[ "$(count_in "$OUT" "$SECRET_HIT b.txt")" == 1 || "$(count_in "$OUT" "$FAIL_CLOSED")" == 1 ]] || { cat "$OUT" >&2; log_fail "$id: $what: neither the secret hit nor the fail-closed line was printed"; }
 }
 
+# own_fd_errors <file>: counts "cannot duplicate fd" messages emitted by pre-commit-checks.sh itself, in bash's
+# error format "<path>pre-commit-checks.sh: [line <N>: ]...cannot duplicate fd" (bash 3.2 prints a redirection
+# error without the line part). An external program found on PATH that prints the same text under the low
+# descriptor limit (an agent harness's rm wrapper does) is not a descriptor of this script and must not count.
+own_fd_errors() { "$GREP" -cE 'pre-commit-checks\.sh: (line [0-9]+: )?.*cannot duplicate fd' "$1" || true; }
+
 test_3880_descriptor_exhaustion_fails_closed() {
   local fx="$TEST_DIR/t3880" n
   staged_fx "$fx"
@@ -1000,12 +1006,12 @@ test_3880_descriptor_exhaustion_fails_closed() {
     RUN_ULIMIT_N="$n" run_with "$fx" ""
     [[ "$RC" != 99 ]] || log_fail "TEST-3880: ulimit -n $n could not be set"
     assert_blocked TEST-3880 "ulimit -n $n, staged secret in the second record"
-    [[ "$(count_in "$OUT" "cannot duplicate fd")" == 0 && "$("$GREP" -c 'cannot duplicate fd' "$ERR" || true)" == 0 ]] || { cat "$ERR" >&2; log_fail "TEST-3880: ulimit -n $n: a builtin redirection could not save its descriptor"; }
+    [[ "$(own_fd_errors "$OUT")" == 0 && "$(own_fd_errors "$ERR")" == 0 ]] || { cat "$ERR" >&2; log_fail "TEST-3880: ulimit -n $n: a builtin redirection could not save its descriptor"; }
   done
   RUN_HOLD_FDS=1 run_with "$fx" ""
   [[ "$RC" != 99 ]] || log_fail "TEST-3880: the descriptor limit could not be set to 256"
   assert_blocked TEST-3880 "descriptors 10..254 inherited open at the 256 limit"
-  [[ "$("$GREP" -c 'cannot duplicate fd' "$ERR" || true)" == 0 ]] || { cat "$ERR" >&2; log_fail "TEST-3880: inherited descriptors: a builtin redirection could not save its descriptor"; }
+  [[ "$(own_fd_errors "$OUT")" == 0 && "$(own_fd_errors "$ERR")" == 0 ]] || { cat "$ERR" >&2; log_fail "TEST-3880: inherited descriptors: a builtin redirection could not save its descriptor"; }
   log_pass "TEST-3880: with ulimit -n 8 and 10, and with descriptors 10..254 inherited at the 256 limit, a staged secret in the second record still blocks (exit 1, no summary) and no builtin redirection fails to save its descriptor"
 }
 
@@ -1102,13 +1108,29 @@ test_3884_sentinel_covers_an_abort_before_the_list() {
   log_pass "TEST-3884: an abort before the list flag is set blocks with parse did not complete, with and without PCC_PARSED=1 exported"
 }
 
+# rm_is_script [<PATH>]: true when the rm resolved on <PATH> (default: this PATH) is a script (its first two
+# bytes are "#!"), not a native binary. An agent harness can put such an rm wrapper first on PATH.
+rm_is_script() {
+  local p m=""
+  p="$(PATH="${1:-$PATH}" command -v rm)" || return 1
+  [[ -f "$p" ]] || return 1
+  IFS= read -r -n 2 m < "$p" || true
+  [[ "$m" == '#!' ]]
+}
+
 test_3885_trap_closes_descriptors_before_cleanup() {
-  local fx="$TEST_DIR/t3885" t="$TEST_DIR/t3885-tmp" n
+  local fx="$TEST_DIR/t3885" t="$TEST_DIR/t3885-tmp" n arms="4 5 6" ran="4, 5 and 6"
   staged_fx "$fx"
   mkdir -p "$t"
+  # The ulimit -n 4 arm's cleanup is the EXIT trap's rm. A script rm (a shell wrapper) cannot itself start at
+  # ulimit -n 4, so that arm measures the wrapper, not this script: it does not run there (named below).
+  if rm_is_script; then
+    arms="5 6"; ran="5 and 6"
+    log_info "TEST-3885: NOT APPLICABLE here: the ulimit -n 4 arm (rm on PATH is a script wrapper: $(command -v rm)); CI and a native shell run the full arm"
+  fi
   # on bash 3.2 an rm -rf child that inherits descriptors 3 and 4 at ulimit -n 5 cannot walk the scratch
   # directory, which holds the staged blobs, so the trap closes them in the child
-  for n in 4 5 6; do
+  for n in $arms; do
     RUN_ULIMIT_N="$n" run_with "$fx" "" TMPDIR="$t"
     [[ "$RC" != 99 ]] || log_fail "TEST-3885: ulimit -n $n could not be set"
     assert_blocked TEST-3885 "ulimit -n $n, staged secret"
@@ -1116,7 +1138,7 @@ test_3885_trap_closes_descriptors_before_cleanup() {
   done
   # bash 5 removes the directory either way, so the line itself is pinned as well
   "$GREP" -qF "trap 'rm -rf \"\$PCC_TMP\" 3<&- 4<&-' EXIT" "$SH_CHECKS" || log_fail "TEST-3885: the EXIT trap no longer closes descriptors 3 and 4 for rm"
-  log_pass "TEST-3885: blocked runs at ulimit -n 4, 5 and 6 leave no scratch directory, and the trap closes descriptors 3 and 4 for rm"
+  log_pass "TEST-3885: blocked runs at ulimit -n $ran leave no scratch directory, and the trap closes descriptors 3 and 4 for rm"
 }
 
 test_3886_check3_copy_removed_still_blocks() {
@@ -1199,14 +1221,14 @@ test_3919_full_descriptor_table_reports() {
   [[ "$RC" == 1 ]] || { cat "$OUT" "$ERR" >&2; log_fail "TEST-3919: an added ignored path under a full table: exit $RC, expected 1"; }
   [[ "$(count_in "$OUT" "Gitignored path staged for ADD: ignored.log")" == 1 ]] || { cat "$OUT" "$ERR" >&2; log_fail "TEST-3919: the ADD line for ignored.log was not printed once"; }
   [[ "$(count_in "$OUT" "BLOCKED:")" == 1 ]] || { cat "$OUT" >&2; log_fail "TEST-3919: the BLOCKED summary was not printed"; }
-  [[ "$(count_in "$ERR" "cannot duplicate fd")" == 0 ]] || { cat "$ERR" >&2; log_fail "TEST-3919: a builtin redirection could not save its descriptor"; }
+  [[ "$(own_fd_errors "$OUT")" == 0 && "$(own_fd_errors "$ERR")" == 0 ]] || { cat "$ERR" >&2; log_fail "TEST-3919: a builtin redirection could not save its descriptor"; }
   make_fx "$fx2"
   write_state "$fx2" review_not_run small
   RUN_HOLD_FDS=1 RUN_STRICT=1 run_with "$fx2" "$sd"
   [[ "$RC" == 1 ]] || { cat "$OUT" "$ERR" >&2; log_fail "TEST-3919: --strict with a review not run under a full table: exit $RC, expected 1"; }
   [[ "$(count_in "$OUT" "$REVIEW_WARN")" == 1 ]] || { cat "$OUT" >&2; log_fail "TEST-3919: the review warning was not printed once"; }
   [[ "$(count_in "$OUT" "BLOCKED (strict mode)")" == 1 ]] || { cat "$OUT" "$ERR" >&2; log_fail "TEST-3919: the BLOCKED (strict mode) summary was not printed"; }
-  [[ "$(count_in "$ERR" "cannot duplicate fd")" == 0 ]] || { cat "$ERR" >&2; log_fail "TEST-3919: --strict: a builtin redirection could not save its descriptor"; }
+  [[ "$(own_fd_errors "$OUT")" == 0 && "$(own_fd_errors "$ERR")" == 0 ]] || { cat "$ERR" >&2; log_fail "TEST-3919: --strict: a builtin redirection could not save its descriptor"; }
   log_pass "TEST-3919: at the 256 limit with descriptors 10..254 inherited, an added ignored path is reported and blocks with its summary, a --strict review warning blocks with its summary, and no redirection fails to save a descriptor"
 }
 

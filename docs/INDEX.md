@@ -17,7 +17,7 @@ _None._
 
 _None._
 
-## Product (68)
+## Product (69)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -51,6 +51,7 @@ _None._
 | implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
 | intake-confirmed-scope | intake-confirmed-scope | 1 | docs/product/intake-confirmed-scope.md |
 | intake-documentation-pr | intake-documentation-pr | 4 | docs/product/intake-documentation-pr.md |
+| intake-numbering-slow-many-branches | intake-numbering-slow-many-branches | 1 | docs/product/intake-numbering-slow-many-branches.md |
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
@@ -90,7 +91,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (858)
+## Done (860)
 
 | ID | Type | Path |
 |---|---|---|
@@ -543,6 +544,7 @@ _None._
 | ISSUE-0161 | issues | docs/issues/ISSUE-0161-product-doc-check-scope-edges.md |
 | ISSUE-0162 | issues | docs/issues/ISSUE-0162-intake-identity-refusal-names-field.md |
 | ISSUE-0163 | issues | docs/issues/ISSUE-0163-docs-index-missing-status-warning.md |
+| ISSUE-0164 | issues | docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -949,16 +951,16 @@ _None._
 | SPEC-0388 | specs | docs/specs/SPEC-0388-spec-intake-identity-refusal-names-field.md |
 | SPEC-0389 | specs | docs/specs/SPEC-0389-spec-docs-index-missing-status-warning.md |
 | SPEC-0390 | specs | docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md |
+| SPEC-0391 | specs | docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
-| ISSUE-0164 | issues | docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -983,7 +985,7 @@ _None._
 
 _None._
 
-## Broken references (734)
+## Broken references (737)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1246,9 +1248,12 @@ _None._
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-idem-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-main-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-readonly-topic.md | NOT FOUND |
+| tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-second-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-topic-one.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-unreachable-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-widen-topic.md | NOT FOUND |
+| tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/archive/old/RFC-0030-nested.md | NOT FOUND |
+| tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/sub/RFC-0007-side.md | NOT FOUND |
 | tests/skills/test-aai-doc-numbering.sh | docs/issues/CHANGE-0099-readonly-projection.md | NOT FOUND |
 | tests/skills/test-aai-doc-numbering.sh | docs/issues/CHANGE-DRAFT-my-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-numbering.sh | docs/issues/ISSUE-DRAFT-patch.md | NOT FOUND |

@@ -1504,6 +1504,151 @@ test_timeout_010() { run_timeout_case 010; }
 test_timeout_011() { run_timeout_case 011; }
 test_timeout_012() { run_timeout_case 012; }
 
+# =============================================================================
+# intake-allocator-speed: the origin/* branch scan, the fetch flags and the
+# page regeneration. A logging `git` shim on PATH records every Git call the
+# allocator makes, so the tests pin process counts, not wall-clock time.
+
+# push_doc_branch <bare> <branch> <relpath> <number> — a branch from "another
+# clone" holding one numbered doc at <relpath> (any depth under docs/).
+push_doc_branch() {
+  local bare="$1" branch="$2" rel="$3" num="$4"
+  local scratch="$TEST_DIR/scratch-$RANDOM-$RANDOM"
+  rm -rf "$scratch"; mkdir -p "$scratch/$(dirname "$rel")"
+  printf -- '---\nid: side-%s\ntype: rfc\nnumber: %s\nstatus: draft\nlinks:\n  pr: []\n---\n# Side %s\n' \
+    "$num" "$num" "$num" > "$scratch/$rel"
+  (cd "$scratch" && git init -q && git config user.email o@o.example && git config user.name other \
+     && git add docs && git commit -qm "docs: side $num" && git push -q "$bare" "HEAD:refs/heads/$branch")
+  rm -rf "$scratch"
+}
+
+# make_git_shim <dir> <log> [failing-subcommand] — puts <dir>/git first on
+# PATH for the caller's subshell; logs one line per call; optionally makes
+# one subcommand fail without running it.
+make_git_shim() {
+  local dir="$1" log="$2" fail="${3:-}" real
+  real="$(command -v git)"
+  mkdir -p "$dir"
+  cat > "$dir/git" <<SHIM
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$log"
+if [[ -n "$fail" && "\$1" == "$fail" ]]; then exit 1; fi
+exec "$real" "\$@"
+SHIM
+  chmod +x "$dir/git"
+}
+
+# TEST-401: numbers on many origin branches, nested subdirectories included,
+# are skipped, read with a bounded number of Git processes (no per-branch
+# ls-tree).
+test_401_branch_scan_batched() {
+  log_info "TEST-401: 30 origin branches scanned in a bounded number of Git calls, nested docs included..."
+  local d; d="$(mk_repo t401)"
+  local bare="$TEST_DIR/origin-t401.git"
+  (cd "$d" && git push -q origin HEAD:refs/heads/main)
+  local i
+  for i in $(seq 1 29); do
+    push_doc_branch "$bare" "side/b$i" "docs/rfc/RFC-$(printf '%04d' "$i")-side-$i.md" "$i"
+  done
+  push_doc_branch "$bare" "side/nested" "docs/rfc/archive/old/RFC-0030-nested.md" 30
+  write_draft "$d" rfc RFC main-topic
+  (cd "$d" && git add docs/rfc && git commit -qm "docs: draft" >/dev/null)
+  make_git_shim "$d/shim" "$d/git.log"
+  (cd "$d" && PATH="$d/shim:$PATH" node .aai/scripts/allocate-doc-number.mjs \
+      --path docs/rfc/RFC-DRAFT-main-topic.md --base-ref origin/main > alloc.log 2>&1) \
+    || log_fail "allocation must exit 0: $(cat "$d/alloc.log")"
+  assert_file "$d/docs/rfc/RFC-0031-main-topic.md"
+  local lstree catfile
+  lstree="$(grep -c '^ls-tree .*refs/remotes/origin' "$d/git.log" || true)"
+  catfile="$(grep -c '^cat-file' "$d/git.log" || true)"
+  [[ "$lstree" -eq 0 ]] || log_fail "expected no per-branch ls-tree, got $lstree"
+  [[ "$catfile" -ge 1 && "$catfile" -le 6 ]] || log_fail "expected 1..6 cat-file batches, got $catfile"
+  rm -rf "$d"
+  log_pass "TEST-401 30 branches + nested doc excluded from the candidates with $catfile cat-file batch(es), 0 per-branch ls-tree"
+}
+
+# TEST-402: when the batch read fails, the per-ref ls-tree listing still
+# finds the branch-only number (fallback, same result).
+test_402_branch_scan_fallback() {
+  log_info "TEST-402: cat-file unavailable -> per-ref ls-tree fallback still skips the branch-only number..."
+  local d; d="$(mk_repo t402)"
+  local bare="$TEST_DIR/origin-t402.git"
+  (cd "$d" && git push -q origin HEAD:refs/heads/main)
+  push_doc_branch "$bare" "side/one" "docs/rfc/sub/RFC-0007-side.md" 7
+  write_draft "$d" rfc RFC main-topic
+  (cd "$d" && git add docs/rfc && git commit -qm "docs: draft" >/dev/null)
+  make_git_shim "$d/shim" "$d/git.log" cat-file
+  (cd "$d" && PATH="$d/shim:$PATH" node .aai/scripts/allocate-doc-number.mjs \
+      --path docs/rfc/RFC-DRAFT-main-topic.md --base-ref origin/main > alloc.log 2>&1) \
+    || log_fail "allocation must exit 0: $(cat "$d/alloc.log")"
+  assert_file "$d/docs/rfc/RFC-0008-main-topic.md"
+  grep -q '^ls-tree -r --name-only refs/remotes/origin/side/one' "$d/git.log" \
+    || log_fail "fallback must list the branch with ls-tree"
+  rm -rf "$d"
+  log_pass "TEST-402 batch failure falls back to ls-tree with the same result"
+}
+
+# TEST-403: every allocator fetch skips tags and submodule recursion.
+test_403_fetch_flags() {
+  log_info "TEST-403: allocator fetches carry --no-tags --no-recurse-submodules..."
+  local d; d="$(mk_repo t403)"
+  (cd "$d" && git push -q origin HEAD:refs/heads/main)
+  write_draft "$d" rfc RFC main-topic
+  (cd "$d" && git add docs/rfc && git commit -qm "docs: draft" >/dev/null)
+  make_git_shim "$d/shim" "$d/git.log"
+  (cd "$d" && PATH="$d/shim:$PATH" node .aai/scripts/allocate-doc-number.mjs \
+      --path docs/rfc/RFC-DRAFT-main-topic.md --base-ref origin/main > alloc.log 2>&1) \
+    || log_fail "allocation must exit 0: $(cat "$d/alloc.log")"
+  local fetches bad
+  fetches="$(grep -c '^fetch' "$d/git.log" || true)"
+  bad="$(grep '^fetch' "$d/git.log" | grep -vc -- '--no-tags --no-recurse-submodules' || true)"
+  [[ "$fetches" -eq 2 ]] || log_fail "expected 2 fetches (base ref + origin), got $fetches"
+  [[ "$bad" -eq 0 ]] || log_fail "every fetch must skip tags and submodules: $(cat "$d/git.log")"
+  rm -rf "$d"
+  log_pass "TEST-403 both fetches skip tags and submodule recursion"
+}
+
+# TEST-404: a failed origin fetch is named on stderr; allocation proceeds.
+test_404_fetch_failure_named() {
+  log_info "TEST-404: a failing git fetch origin prints a WARNING and allocation still exits 0..."
+  local d; d="$(mk_repo t404)"
+  (cd "$d" && git push -q origin HEAD:refs/heads/main && git fetch -q origin)
+  write_draft "$d" rfc RFC main-topic
+  (cd "$d" && git add docs/rfc && git commit -qm "docs: draft" >/dev/null)
+  make_git_shim "$d/shim" "$d/git.log" fetch
+  (cd "$d" && PATH="$d/shim:$PATH" node .aai/scripts/allocate-doc-number.mjs \
+      --path docs/rfc/RFC-DRAFT-main-topic.md --base-ref origin/main > alloc.log 2>&1) \
+    || log_fail "allocation must exit 0: $(cat "$d/alloc.log")"
+  assert_contains "$d/alloc.log" "WARNING: git fetch origin failed or exceeded"
+  assert_file "$d/docs/rfc/RFC-0001-main-topic.md"
+  rm -rf "$d"
+  log_pass "TEST-404 fetch failure named, allocation proceeds on locally known refs"
+}
+
+# TEST-405: --no-page-regen numbers the draft and runs no page generator;
+# intake-doc-submit passes it (it regenerates the pages itself).
+test_405_no_page_regen() {
+  log_info "TEST-405: --no-page-regen skips the index regeneration; intake submit passes the flag..."
+  local d; d="$(mk_repo t405)"
+  write_draft "$d" rfc RFC main-topic
+  (cd "$d" && git add docs/rfc && git commit -qm "docs: draft" >/dev/null)
+  (cd "$d" && node .aai/scripts/allocate-doc-number.mjs \
+      --path docs/rfc/RFC-DRAFT-main-topic.md --base-ref main --no-page-regen > alloc.log 2>&1) \
+    || log_fail "allocation must exit 0: $(cat "$d/alloc.log")"
+  assert_file "$d/docs/rfc/RFC-0001-main-topic.md"
+  [[ ! -f "$d/docs/INDEX.md" ]] || log_fail "--no-page-regen must not write docs/INDEX.md"
+  assert_contains "$d/alloc.log" "pages not regenerated (--no-page-regen"
+  write_draft "$d" rfc RFC second-topic
+  (cd "$d" && node .aai/scripts/allocate-doc-number.mjs \
+      --path docs/rfc/RFC-DRAFT-second-topic.md --base-ref main > alloc2.log 2>&1) \
+    || log_fail "allocation must exit 0: $(cat "$d/alloc2.log")"
+  assert_file "$d/docs/INDEX.md"
+  grep -qF "'--base-ref', 'origin/main', '--no-page-regen'" "$PROJECT_ROOT/.aai/scripts/intake-doc-submit.mjs" \
+    || log_fail "intake-doc-submit.mjs must call the allocator with --no-page-regen"
+  rm -rf "$d"
+  log_pass "TEST-405 --no-page-regen skips regeneration (default still regenerates); submit passes it"
+}
+
 main() {
   echo ""
   echo "AAI Doc-Number Reservation Test Suite (CHANGE-0035 / SPEC-0047)"
@@ -1566,6 +1711,11 @@ main() {
   test_310_default_transport_unchanged
   test_311_azure_docs
   test_312_azure_release_failure_named
+  test_401_branch_scan_batched
+  test_402_branch_scan_fallback
+  test_403_fetch_flags
+  test_404_fetch_failure_named
+  test_405_no_page_regen
 
   echo ""
   echo "All doc-number-reservation tests passed."
