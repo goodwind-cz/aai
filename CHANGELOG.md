@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: intake numbering no longer slows down with the branch count
+## [v2026.12.19] — fix: intake numbering no longer slows down with the branch count
 
 Numbering a draft (on its own or inside `intake-doc-submit.mjs`) read the `docs/` folders of
 every `origin/*` branch with a separate `git ls-tree` per branch and folder: about 2,500 Git
@@ -45,7 +45,7 @@ Also in this change: the test wrapper `aai-run-tests.sh` no longer prints a bash
 after the watchdog has its own TERM trap).
 Product doc: `docs/product/intake-numbering-slow-many-branches.md`.
 
-## [unreleased] — feat: /aai-update prunes stale origin branch copies and lists gone local branches
+## [v2026.12.19] — feat: /aai-update prunes stale origin branch copies and lists gone local branches
 
 After a host deletes merged branches, every clone keeps its copies under `refs/remotes/origin/*`
 until it fetches with `--prune`. A real `/aai-update` run now does that fetch in your project,
