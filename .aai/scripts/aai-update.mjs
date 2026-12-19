@@ -531,7 +531,9 @@ export function pruneOrigin(target, { child = runChild, env = process.env } = {}
     const negative = specs.filter((s) => s.startsWith('^'));
     const before = read('for-each-ref', '--format=%(refname)', ORIGIN_TRACKING);
     if (before === null) return { skip: `could not list ${ORIGIN_TRACKING}` };
-    const args = ['-C', target, '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', 'fetch', '--prune', '--no-tags', '--quiet', 'origin'];
+    // --refmap= stops git from also applying the configured refspecs that map a fetched branch elsewhere (refs/heads/*,
+    // another remote); --no-recurse-submodules keeps --prune from reaching a submodule's own unfiltered refspecs.
+    const args = ['-C', target, '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', 'fetch', '--prune', '--refmap=', '--no-recurse-submodules', '--no-tags', '--quiet', 'origin'];
     const r = child('git', [...args, ...tracking, ...negative], { stdio: NO_STDIO, env: gitEnv, timeout: PRUNE_TIMEOUT_MS });
     if (r && r.error && r.error.code === 'ETIMEDOUT') return { skip: 'fetch from origin timed out' };
     const fetched = Boolean(r) && !r.error && r.status === 0;

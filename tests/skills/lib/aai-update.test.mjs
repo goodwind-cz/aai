@@ -2542,6 +2542,14 @@ function pruneFixture(label, { extra = false } = {}) {
     git(lay.target, ['tag', 'v1'], env);
     git(lay.target, ['update-ref', 'refs/aai/marker', 'HEAD'], env);
     git(lay.target, ['config', '--add', 'remote.origin.fetch', '+refs/aai/*:refs/aai/*'], env);
+    // configured refspecs whose source overlaps a fetched branch: git must not apply them opportunistically
+    git(lay.target, ['config', '--add', 'remote.origin.fetch', '+refs/heads/keep:refs/heads/local-keep'], env);
+    git(lay.target, ['config', '--add', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/mirror/*'], env);
+    git(lay.target, ['checkout', '-q', 'local-keep'], env);
+    writeFileSync(path.join(lay.target, 'local.txt'), 'unpushed work\n');
+    git(lay.target, ['add', 'local.txt'], env);
+    git(lay.target, ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'unpushed'], env);
+    git(lay.target, ['checkout', '-q', 'main'], env);
   }
   git(origin, ['branch', '-q', '-D', 'gone-a', 'gone-b'], env);
   return { ...lay, env, origin };
@@ -2651,6 +2659,44 @@ describe('update remote branch cleanup', () => {
       assert.ok(r.stdout.includes(`${PRUNE_SECTION(2, ['local-gone'])}\n## Next\n`), `${entry}: ${r.stdout}`);
       assert.deepEqual(trackingOf(f.target, f.env), ['refs/remotes/origin/HEAD', 'refs/remotes/origin/keep', 'refs/remotes/origin/main'], entry);
     }
+  });
+
+  test('TEST-9447 configured refspecs into other namespaces are never applied by the cleanup fetch', () => {
+    const f = pruneFixture('prune-refmap-', { extra: true });
+    const localKeep = () => git(f.target, ['rev-parse', 'refs/heads/local-keep'], f.env).trim();
+    const before = localKeep();
+    assert.notEqual(before, git(f.origin, ['rev-parse', 'refs/heads/keep'], f.env).trim(), 'local-keep carries unpushed work');
+    const r = pruneRun(f);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(localKeep(), before, 'the +refs/heads/keep:refs/heads/local-keep refspec did not rewrite the local branch');
+    assert.deepEqual(refsOf(f.target, f.env).filter((x) => x.startsWith('refs/remotes/mirror/')), [], 'no refs/remotes/mirror/* was created');
+    assert.ok(r.stdout.includes(PRUNE_SECTION(2, ['local-gone'])), r.stdout);
+  });
+
+  test('TEST-9448 the cleanup fetch does not recurse into submodules even when submodule.recurse is set', () => {
+    const f = pruneFixture('prune-submodule-');
+    const env = { ...f.env, GIT_ALLOW_PROTOCOL: 'file' };
+    const subOrigin = path.join(f.root, 'sub-origin.git');
+    const subSeed = path.join(f.root, 'sub-seed');
+    git(f.root, ['init', '-q', '--bare', '-b', 'main', subOrigin], env);
+    mkdirSync(subSeed);
+    git(subSeed, ['init', '-q', '-b', 'main'], env);
+    writeFileSync(path.join(subSeed, 'sub.txt'), 'sub\n');
+    git(subSeed, ['add', '-A'], env);
+    git(subSeed, ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'sub'], env);
+    git(subSeed, ['push', '-q', subOrigin, 'main'], env);
+    git(f.target, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', subOrigin, 'sub'], env);
+    git(f.target, ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'add submodule'], env);
+    const sub = path.join(f.target, 'sub');
+    git(sub, ['config', '--add', 'remote.origin.fetch', '+refs/aai/*:refs/aai/*'], env);
+    git(sub, ['update-ref', 'refs/aai/marker', 'HEAD'], env);
+    // runUpdate rewrites the global config to an empty file, so the recursion is set in the target's own config
+    git(f.target, ['config', 'submodule.recurse', 'true'], env);
+    git(f.target, ['config', 'protocol.file.allow', 'always'], env);
+    const r = pruneRun(f);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes(PRUNE_SECTION(2)), r.stdout);
+    assert.deepEqual(refsOf(sub, env).filter((x) => x.startsWith('refs/aai/')).length, 1, 'the submodule refs/aai/marker survives');
   });
 
   test('TEST-9446 the update skill relays the cleanup lines and deletes no branch', () => {

@@ -148,10 +148,11 @@ extended prompts is out of scope (tracked as a follow-up).
 
 After the doctor report, a real (non-preview) update cleans up the target
 project's copies of branches that were deleted on `origin`. It runs
-`git -c gc.auto=0 -c maintenance.auto=false fetch --prune --no-tags --quiet origin`
+`git -c gc.auto=0 -c maintenance.auto=false fetch --prune --refmap= --no-recurse-submodules --no-tags --quiet origin`
 with only the configured fetch refspecs whose destination is under
-`refs/remotes/origin/`, so it can remove nothing outside that namespace, and
-prints:
+`refs/remotes/origin/`, so it can remove nothing outside that namespace; `--refmap=` keeps git from
+also applying configured refspecs that point elsewhere (a local branch is never
+rewritten) and submodules are not fetched. It prints:
 
 ```
 ## Remote branch cleanup

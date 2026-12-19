@@ -723,6 +723,8 @@ test_9443_dry_run_prunes_nothing() { run_node_tests TEST-9443; }
 test_9444_prune_failure_is_a_note() { run_node_tests TEST-9444; }
 test_9445_prune_through_launchers() { run_node_tests TEST-9445; }
 test_9446_skill_relays_cleanup() { run_node_tests TEST-9446; }
+test_9447_refspecs_not_applied() { run_node_tests TEST-9447; }
+test_9448_no_submodule_recursion() { run_node_tests TEST-9448; }
 
 # Catalog callers bind the exact checked revision; the guard runs after cloning.
 test_checked_source_guard() {
@@ -829,6 +831,8 @@ main() {
   test_9444_prune_failure_is_a_note
   test_9445_prune_through_launchers
   test_9446_skill_relays_cleanup
+  test_9447_refspecs_not_applied
+  test_9448_no_submodule_recursion
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
