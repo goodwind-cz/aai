@@ -993,11 +993,11 @@ assert_blocked() {
   [[ "$(count_in "$OUT" "$SECRET_HIT b.txt")" == 1 || "$(count_in "$OUT" "$FAIL_CLOSED")" == 1 ]] || { cat "$OUT" >&2; log_fail "$id: $what: neither the secret hit nor the fail-closed line was printed"; }
 }
 
-# own_fd_errors <file>: counts "cannot duplicate fd" messages emitted by pre-commit-checks.sh's own
-# builtins, in bash's builtin error format "<path>pre-commit-checks.sh: line <N>: ...". An external
-# program found on PATH that prints the same text under the low descriptor limit (an agent harness's
-# rm wrapper does) is not a descriptor of this script and must not count.
-own_fd_errors() { "$GREP" -cE 'pre-commit-checks\.sh: line [0-9]+: .*cannot duplicate fd' "$1" || true; }
+# own_fd_errors <file>: counts "cannot duplicate fd" messages emitted by pre-commit-checks.sh itself, in bash's
+# error format "<path>pre-commit-checks.sh: [line <N>: ]...cannot duplicate fd" (bash 3.2 prints a redirection
+# error without the line part). An external program found on PATH that prints the same text under the low
+# descriptor limit (an agent harness's rm wrapper does) is not a descriptor of this script and must not count.
+own_fd_errors() { "$GREP" -cE 'pre-commit-checks\.sh: (line [0-9]+: )?.*cannot duplicate fd' "$1" || true; }
 
 test_3880_descriptor_exhaustion_fails_closed() {
   local fx="$TEST_DIR/t3880" n

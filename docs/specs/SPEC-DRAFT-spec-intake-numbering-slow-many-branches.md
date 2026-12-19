@@ -3,7 +3,7 @@ id: spec-intake-numbering-slow-many-branches
 type: spec
 number: null
 status: implementing
-frozen_sha256: c04b192b2e3b1f59a86ff8ddfd036a2b44eff02c7919e438cbbc6b61018d7b69
+frozen_sha256: 883acbd00ca04947f85a2bbc921e15925cbe175b8f4af9064abb856acbea0eba
 ceremony_level: 3
 links:
   requirement: intake-numbering-slow-many-branches
@@ -50,7 +50,7 @@ Confirmed by: orchestrator under the owner's standing grant 2026-12-13, 2026-12-
 Agent-harness rm wrapper on PATH: TEST-3880 message attribution and TEST-3885 low-ulimit arm not applicable; confirmed by the orchestrator 2026-12-19.
 
 - Why: the ride's full sweep could not go green on the agent host. Claude Code puts an `rm` shell-script wrapper first on PATH. Under `ulimit -n 8` that wrapper prints `cannot duplicate fd`, which TEST-3880 and TEST-3919 read as the script's own builtin failing. Under `ulimit -n 4` the wrapper cannot start at all, so the EXIT trap's cleanup in TEST-3885's lowest arm measures the wrapper, not `pre-commit-checks.sh`. The same failures reproduce on clean origin/main; CI has no wrapper.
-- Change (test only, `tests/skills/test-aai-pre-commit-checks.sh`): the `cannot duplicate fd` assertions of TEST-3880 and TEST-3919 count only bash builtin errors of the script itself (`<path>pre-commit-checks.sh: line <N>: ...cannot duplicate fd`, in OUT and ERR). TEST-3885's `ulimit -n 4` arm does not run when the `rm` resolved on PATH is a script (first two bytes `#!`); the suite prints an INFO NOT APPLICABLE line naming that class, and CI and a native shell run the full arm. `pre-commit-checks.sh` itself is unchanged; making its low-ulimit cleanup independent of the `rm` on PATH is follow-up `fu-precommit-lowfd-native-rm`.
+- Change (test only, `tests/skills/test-aai-pre-commit-checks.sh`): the `cannot duplicate fd` assertions of TEST-3880 and TEST-3919 count only errors of the script itself (`<path>pre-commit-checks.sh: [line <N>: ]...cannot duplicate fd`, in OUT and ERR; bash 3.2 prints a redirection error without the line part, found by validation round 2). TEST-3885's `ulimit -n 4` arm does not run when the `rm` resolved on PATH is a script (first two bytes `#!`); the suite prints an INFO NOT APPLICABLE line naming that class, and CI and a native shell run the full arm. `pre-commit-checks.sh` itself is unchanged; making its low-ulimit cleanup independent of the `rm` on PATH is follow-up `fu-precommit-lowfd-native-rm`.
 
 ## Surface list
 
@@ -133,7 +133,7 @@ Each new case was run on the unchanged allocator (origin/main `4e40416b`) and on
 | TEST-404 | Spec-AC-03 | int | tests/skills/test-aai-doc-number-reservation.sh | fetch fails in the shim; WARNING printed; RFC-0001 allocated; exit 0. | Delete the WARNING line; test fails. | green |
 | TEST-405 | Spec-AC-04 | int | tests/skills/test-aai-doc-number-reservation.sh | --no-page-regen writes no INDEX; default writes it; submit passes the flag. | Ignore opts.noPageRegen; test fails on the INDEX check. | green |
 | TEST-406 | Spec-AC-05 | int | tests/skills/test-aai-doc-numbering.sh | Regression suites doc-numbering, doc-number-reservation, intake and intake-doc-pr (tests/skills/test-aai-intake-doc-pr.sh) all exit 0. | Change the number chosen for a branch-only doc; doc-numbering fails. | green |
-| TEST-407 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | TEST-3880 and TEST-3919 under the agent PATH pass; a line `x/pre-commit-checks.sh: line 12: cannot duplicate fd: Invalid argument` is still counted, the wrapper line is not. | Revert own_fd_errors to a plain grep for the text; TEST-3880 fails under the agent PATH. | green |
+| TEST-407 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | TEST-3880 and TEST-3919 under the agent PATH pass; an own-script line is still counted in both bash formats (`x/pre-commit-checks.sh: line 12: cannot duplicate fd: ...` and the bash 3.2 `.aai/scripts/pre-commit-checks.sh: redirection error: cannot duplicate fd: ...`), the wrapper line is not; an injected own-script redirection still fails TEST-3880. | Revert own_fd_errors to a plain grep for the text (TEST-3880 fails under the agent PATH); require the line part (the injected-redirection repro passes wrongly). | green |
 | TEST-408 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | Under the agent PATH TEST-3885 prints NOT APPLICABLE for the ulimit -n 4 arm and the suite exits 0; rm_is_script answers native for PATH=/bin:/usr/bin. | Drop the rm_is_script check; TEST-3885 fails at ulimit -n 4 under the agent PATH. | green |
 
 Residual risks and why the cases suffice:
