@@ -5151,8 +5151,9 @@ test_8505_record_merged_pr() {  # TEST-8505 / Spec-AC-05
   [[ "$EC" == 0 ]] || log_fail "TEST-8505: a retry after a partial record must exit 0 (got $EC): $(cat "$ERR")"
   grep -qF 'already recorded' "$OUT" && log_fail "TEST-8505: a partial record must not count as already recorded: $(cat "$OUT")"
   [[ "$(grep -vc -e '^#' -e '^$' "$q/METRICS.jsonl")" == 2 ]] || log_fail "TEST-8505: the retry must append the complete record: $(cat "$q/METRICS.jsonl")"
-  ci_last_record "$q/METRICS.jsonl" | grep -qF '"rerun_jobs":[{"name":"shard 2","reruns":2},{"name":"shard 3","reruns":1}]' \
-    || log_fail "TEST-8505: the retried record must carry the rerun jobs: $(ci_last_record "$q/METRICS.jsonl")"
+  local retried; retried="$(ci_last_record "$q/METRICS.jsonl")"
+  [[ "$retried" == *'"rerun_jobs":[{"name":"shard 2","reruns":2},{"name":"shard 3","reruns":1}]'* ]] \
+    || log_fail "TEST-8505: the retried record must carry the rerun jobs: $retried"
   # An open PR is refused before anything is written.
   local o="$TEST_DIR/t8505-open"
   ci_write_merged_fixture "$o"
