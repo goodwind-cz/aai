@@ -165,7 +165,14 @@ test_3998_docs() {
       if (!m) bad.push("the ledger entry does not state SKILL_UPDATE.prompt.md <before> -> <after>");
       else {
         if (Number(m[3]) - Number(m[2]) !== Number(m[1])) bad.push("the ledger credit is not after minus before");
-        if (Number(m[3]) !== Buffer.byteLength(suText)) bad.push("the ledger after-size " + m[3] + " is not the file size " + Buffer.byteLength(suText));
+        // a later ride that grows SKILL_UPDATE chains its own "<before> -> <after>" entry onto this after-size
+        let size = Number(m[3]);
+        const all = read("tests/skills/lib/prompt-diet-ledger.sh").split("\n");
+        for (const l of all.slice(all.indexOf(ledger[0]) + 1)) {
+          const n = /^JUSTIFIED_ADDITIONS\+=\( "([0-9]+) [^"]*SKILL_UPDATE[^"]* ([0-9]+) -> ([0-9]+)/.exec(l);
+          if (n && Number(n[2]) === size && Number(n[3]) - Number(n[2]) === Number(n[1])) size = Number(n[3]);
+        }
+        if (size !== Buffer.byteLength(suText)) bad.push("the ledger after-size " + size + " is not the file size " + Buffer.byteLength(suText));
       }
     }
     process.stdout.write(bad.join("; "));

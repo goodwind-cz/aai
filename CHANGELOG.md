@@ -40,6 +40,20 @@ through a few `git cat-file` batches (measured on a 493-branch fixture: 2,491 Gi
 failed or timed-out fetch prints a `WARNING` instead of passing silently, and
 `intake-doc-submit.mjs` no longer regenerates the index, overview and user-guide pages twice
 (new allocator flag `--no-page-regen`). The numbers chosen are unchanged.
+Also in this change: the test wrapper `aai-run-tests.sh` no longer prints a bash 3.2
+`run_pending_traps` warning when a wrapped command exits at once (it signals its watchdog only
+after the watchdog has its own TERM trap).
+
+## [unreleased] — feat: /aai-update prunes stale origin branch copies and lists gone local branches
+
+After a host deletes merged branches, every clone keeps its copies under `refs/remotes/origin/*`
+until it fetches with `--prune`. A real `/aai-update` run now does that fetch in your project,
+limited to `refs/remotes/origin/*`, and prints `## Remote branch cleanup` with the number of
+stale refs it removed and the local branches whose upstream is gone, each with its
+`git branch -d <name>` command. It deletes no local branch and never changes tags, `refs/aai/*`,
+the remote or your git config (`fetch.prune` is not set). `--dry-run` prunes nothing. No
+`origin`, no network or a failing fetch prints one `REMOTE-PRUNE SKIP <reason>` line and leaves
+the update result unchanged.
 
 ## [v2026.12.18] — fix: the docs index warns about a doc without a status key
 
