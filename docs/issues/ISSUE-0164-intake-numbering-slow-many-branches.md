@@ -2,7 +2,7 @@
 id: intake-numbering-slow-many-branches
 type: issue
 number: 164
-status: draft
+status: done
 user_visible: true
 links:
   pr: []

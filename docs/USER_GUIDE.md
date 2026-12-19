@@ -2979,6 +2979,12 @@ read its gate warning) to see which section is missing.
 
 [Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
 
+### Fast document numbering in repositories with many branches
+
+Numbering a draft no longer slows down as a repository gains branches. To avoid reusing a number taken on another branch, the allocator reads the document folders of every `origin/*` branch. It used to start one Git process per branch and folder, about 2,500 processes in a repository with 493 branches, which took minutes on Windows and made one intake submission last close to a quarter of an hour. It now reads all of them through a few batched Git calls (20 calls instead of 2,491 on a 493-branch test repository, 0.6 s instead of 36.7 s) and picks exactly the same number. Its fetches no longer download tags or recurse into submodules, a failed fetch is reported instead of passing silently, and an intake submission regenerates the index, overview and user-guide pages once instead of twice.
+
+[Product doc](product/intake-numbering-slow-many-branches.md) · [Spec](specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md)
+
 ### Bootstrap writes what it can, and points to a one-command technology contract
 
 `/aai-bootstrap` looks at a project and writes the project's own dynamic skills (unit tests, build, lint and so on), the skill indexes for Codex and Gemini, and the `.gitignore` entries. Two things changed.

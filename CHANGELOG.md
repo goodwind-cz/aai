@@ -43,6 +43,7 @@ failed or timed-out fetch prints a `WARNING` instead of passing silently, and
 Also in this change: the test wrapper `aai-run-tests.sh` no longer prints a bash 3.2
 `run_pending_traps` warning when a wrapped command exits at once (it signals its watchdog only
 after the watchdog has its own TERM trap).
+Product doc: `docs/product/intake-numbering-slow-many-branches.md`.
 
 ## [unreleased] — feat: /aai-update prunes stale origin branch copies and lists gone local branches
 

@@ -5,7 +5,7 @@ capability: intake-numbering-slow-many-branches
 status: current
 delivered_by:
   - intake-numbering-slow-many-branches
-spec: docs/specs/SPEC-DRAFT-spec-intake-numbering-slow-many-branches.md
+spec: docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md
 updated: 2026-12-19
 ---
 
@@ -65,5 +65,5 @@ and the provisional marker are unchanged.
 ## Links
 
 - Request: docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md
-- Spec: docs/specs/SPEC-DRAFT-spec-intake-numbering-slow-many-branches.md
-- Validation evidence: docs/ai/reports/ (validation report of this ride)
+- Spec: docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md
+- Validation evidence: docs/ai/reports/VALIDATION-20261219T1226Z-intake-numbering-slow-many-branches.md (local evidence)

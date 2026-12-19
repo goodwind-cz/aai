@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "git diff origin/main...HEAD (merge base 6d073fff, HEAD 7c398a7d), branch fix/intake-numbering-slow-many-branches"
-  spec: docs/specs/SPEC-DRAFT-spec-intake-numbering-slow-many-branches.md
+  spec: docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md
   spec_compliance:
     verdict: fail
     ac_walk:
@@ -55,7 +55,7 @@ security_relevant: false
 ## Scope and spec
 
 - Scope: `git diff origin/main...HEAD` in `/Users/ales/Projects/aai-worktrees/intake-numbering-slow`, HEAD `7c398a7d`, merge base `6d073fff`. Ignored: the content the merge brought in from main. STATE `worktree.user_decision: worktree`, so the base...HEAD form applies. `git status --porcelain` showed only ledger appends (`docs/ai/EVENTS.jsonl`, `docs/ai/tests/test-runs.jsonl`), which are outside the review scope.
-- Spec: the frozen `docs/specs/SPEC-DRAFT-spec-intake-numbering-slow-many-branches.md`, including `## Confirmed Scope` and both disclosed scope extensions. Intake: `docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md`.
+- Spec: the frozen `docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md`, including `## Confirmed Scope` and both disclosed scope extensions. Intake: `docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md`.
 - Coaching note (anti-gaming rule): the dispatch listed the validator's non-blocking notes and said an earlier review of the allocator found no blocking issues. That counts as describing expected findings. I reviewed the full scope regardless, including the allocator.
 
 ## AC table walk

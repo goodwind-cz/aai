@@ -1,8 +1,8 @@
 ---
 id: spec-intake-numbering-slow-many-branches
 type: spec
-number: null
-status: implementing
+number: 391
+status: done
 frozen_sha256: fe05e69e221fe4a5bf60b8faf6f47c225eba58c2db52e537079586f96b71906c
 ceremony_level: 3
 links:
