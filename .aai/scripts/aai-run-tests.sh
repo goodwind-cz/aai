@@ -1017,9 +1017,16 @@ aai_xdg_cache_finish() {
   return 0
 }
 
-trap 'aai_reap_group; aai_xdg_cache_finish; aai_tree_finish; aai_iso_cleanup; aai_residue_finish; exit 130' INT
-trap 'aai_reap_group; aai_xdg_cache_finish; aai_tree_finish; aai_iso_cleanup; aai_residue_finish; exit 143' TERM
-trap 'aai_reap_group; aai_xdg_cache_finish; aai_tree_finish; aai_iso_cleanup; aai_residue_finish; exit 129' HUP
+# The watchdog's ready file (set below) is removed on a signal exit too.
+WATCHDOG_READY=""
+aai_watchdog_ready_finish() {
+  [ -n "$WATCHDOG_READY" ] && rm -f "$WATCHDOG_READY"
+  return 0
+}
+
+trap 'aai_reap_group; aai_watchdog_ready_finish; aai_xdg_cache_finish; aai_tree_finish; aai_iso_cleanup; aai_residue_finish; exit 130' INT
+trap 'aai_reap_group; aai_watchdog_ready_finish; aai_xdg_cache_finish; aai_tree_finish; aai_iso_cleanup; aai_residue_finish; exit 143' TERM
+trap 'aai_reap_group; aai_watchdog_ready_finish; aai_xdg_cache_finish; aai_tree_finish; aai_iso_cleanup; aai_residue_finish; exit 129' HUP
 
 # Launch the command as the leader of a NEW session / process group so that even
 # descendants it REPARENTS away (double-fork, `( ... ) & exit 0`) stay inside one
@@ -1100,20 +1107,26 @@ rm -f "$TIMED_OUT_FILE"
 # Inline watchdog: poll the command once per second up to TIMEOUT, then TERM the
 # whole group. Exits early (doing nothing) the moment the command finishes.
 # Stopping it (TEST-4170): the subshell first installs its own TERM trap, which
-# ends its background `sleep` (no orphan) and exits 0, then creates
-# WATCHDOG_READY; the wrapper sends TERM only once that file exists. A TERM that
-# lands before bash 3.2 has replaced the TERM trap the subshell inherited makes
-# bash print "run_pending_traps: bad value in trap_list[15]" and "resending 15".
+# ends its background `sleep` by its pid (no orphan; `jobs -p` is empty inside a
+# dash trap) and exits 0, then creates WATCHDOG_READY; the wrapper sends TERM
+# only once that file exists. A TERM that lands before bash 3.2 has replaced
+# the TERM trap the subshell inherited makes bash print "run_pending_traps: bad
+# value in trap_list[15]" and "resending 15". `true`, not `:`, creates the file:
+# a failed redirection on the special builtin `:` would end a POSIX-mode
+# subshell, and with it the timeout.
 WATCHDOG_READY="$TIMED_OUT_FILE.ready"
 rm -f "$WATCHDOG_READY"
 (
-  trap 'kill $(jobs -p) 2>/dev/null; exit 0' TERM
-  : > "$WATCHDOG_READY" 2>/dev/null
+  wd_sleep=""
+  trap '[ -n "$wd_sleep" ] && kill "$wd_sleep" 2>/dev/null; exit 0' TERM
+  true > "$WATCHDOG_READY" 2>/dev/null
   i=0
   while [ "$i" -lt "$TIMEOUT" ]; do
     kill -0 "$CMD_PID" 2>/dev/null || exit 0
     sleep 1 &
-    wait $!
+    wd_sleep=$!
+    wait "$wd_sleep"
+    wd_sleep=""
     i=$((i + 1))
   done
   : > "$TIMED_OUT_FILE"
@@ -1134,10 +1147,13 @@ wait "$CMD_PID"
 STATUS=$?
 
 # Stop the watchdog (it may already have exited): wait until its own TERM trap
-# is in place (bounded; a missing marker file only costs the bound), then TERM it.
+# is in place, then TERM it. The wait is bounded in time, not only in checks: 50
+# quick checks, then up to 250 more 10 ms apart (about 2.5 s; a ready file that
+# cannot be written only costs this bound).
 wd_spin=0
-while [ ! -f "$WATCHDOG_READY" ] && [ "$wd_spin" -lt 5000 ] && kill -0 "$WATCHDOG_PID" 2>/dev/null; do
+while [ ! -f "$WATCHDOG_READY" ] && [ "$wd_spin" -lt 300 ] && kill -0 "$WATCHDOG_PID" 2>/dev/null; do
   wd_spin=$((wd_spin + 1))
+  [ "$wd_spin" -le 50 ] || sleep 0.01
 done
 kill "$WATCHDOG_PID" 2>/dev/null
 wait "$WATCHDOG_PID" 2>/dev/null

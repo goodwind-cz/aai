@@ -3,7 +3,7 @@ id: spec-intake-numbering-slow-many-branches
 type: spec
 number: null
 status: implementing
-frozen_sha256: f6af141edf6a1510731b75e66ca33d47d4b902e046a86bb7bb3a714f3d710116
+frozen_sha256: fe05e69e221fe4a5bf60b8faf6f47c225eba58c2db52e537079586f96b71906c
 ceremony_level: 3
 links:
   requirement: intake-numbering-slow-many-branches
@@ -57,7 +57,7 @@ Agent-harness rm wrapper on PATH: TEST-3880 message attribution and TEST-3885 lo
 aai-run-tests watchdog kill race (TEST-007e red on clean main, bash 3.2); confirmed by the orchestrator 2026-12-19.
 
 - Why: the round 3 full sweep was red on `aai-repo-tripwire` TEST-007(e), also on clean origin/main. When the wrapped command exits at once, `aai-run-tests.sh` sent TERM to its watchdog subshell, which can land before bash 3.2 has reset the TERM trap the subshell inherited; bash then prints `run_pending_traps: bad value in trap_list[15]` and `resending 15 (SIGTERM) to myself` on the wrapper's stderr.
-- Change (`.aai/scripts/aai-run-tests.sh`, not an L3 path): the watchdog subshell first installs its own TERM trap (end its background `sleep`, exit 0) and then creates a ready file; the wrapper sends TERM only once that file exists (bounded spin). The watchdog sleeps as `sleep 1 & wait $!` so the trap can end the sleep. A first attempt that killed the watchdog's sleep with `pkill` (c0510fd0) was rejected in validation: it printed `Killed: 9` and turned a command ending in the last second of the ceiling into a false timeout (exit 124). New test TEST-4170 in `tests/skills/test-aai-run-tests.sh`.
+- Change (`.aai/scripts/aai-run-tests.sh`, not an L3 path): the watchdog subshell first installs its own TERM trap (kill its background `sleep` by its recorded pid, exit 0) and then creates a ready file with `true >` (a failed redirection on `:` would end a POSIX-mode subshell and its timeout); the wrapper sends TERM only once that file exists, waiting at most about 2.5 s; the INT, TERM and HUP traps remove the ready file. The watchdog sleeps as `sleep 1 & wd_sleep=$!; wait "$wd_sleep"`. Code review found that a `kill $(jobs -p)` trap kills nothing under dash (the Linux /bin/sh). A first attempt that killed the watchdog's sleep with `pkill` (c0510fd0) was rejected in validation: it printed `Killed: 9` and turned a command ending in the last second of the ceiling into a false timeout (exit 124). New test TEST-4170 in `tests/skills/test-aai-run-tests.sh`.
 
 ## Surface list
 
@@ -145,7 +145,7 @@ Each new case was run on the unchanged allocator (origin/main `4e40416b`) and on
 | TEST-406 | Spec-AC-05 | int | tests/skills/test-aai-doc-numbering.sh | Regression suites doc-numbering, doc-number-reservation, intake and intake-doc-pr (tests/skills/test-aai-intake-doc-pr.sh) all exit 0. | Change the number chosen for a branch-only doc; doc-numbering fails. | green |
 | TEST-407 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | TEST-3880 and TEST-3919 under the agent PATH pass; an own-script line is still counted in both bash formats (`x/pre-commit-checks.sh: line 12: cannot duplicate fd: ...` and the bash 3.2 `.aai/scripts/pre-commit-checks.sh: redirection error: cannot duplicate fd: ...`), the wrapper line is not; an injected own-script redirection still fails TEST-3880. | Revert own_fd_errors to a plain grep for the text (TEST-3880 fails under the agent PATH); require the line part (the injected-redirection repro passes wrongly). | green |
 | TEST-408 | Spec-AC-06 | int | tests/skills/test-aai-pre-commit-checks.sh | Under the agent PATH TEST-3885 prints NOT APPLICABLE for the ulimit -n 4 arm and the suite exits 0; rm_is_script answers native for PATH=/bin:/usr/bin. | Drop the rm_is_script check; TEST-3885 fails at ulimit -n 4 under the agent PATH. | green |
-| TEST-409 | Spec-AC-07 | int | tests/skills/test-aai-run-tests.sh | TEST-4170: 20 runs of `sh -c exit 0` through the wrapper with a marker-tagged sleep shim: zero runs with `run_pending_traps` or `resending 15`, zero marker sleeps left (pgrep); and 3 runs of `sleep 1.5; exit 3` under a 2s ceiling keep exit 3 with empty output and no sleep left. | Base wrapper: 7 to 14 of 20 runs print the warning; the pkill variant: exit 124 with `Killed: 9`. | green |
+| TEST-409 | Spec-AC-07 | int | tests/skills/test-aai-run-tests.sh | TEST-4170: 20 runs of `sh -c exit 0` through the wrapper with a marker-tagged sleep shim: zero runs with `run_pending_traps` or `resending 15`, zero marker sleeps left (pgrep); and, under sh and dash, 3 runs each of `sleep 1.5; exit 3` under a 2s ceiling keep exit 3 with empty output, the watchdog's sleep is signalled and none finishes after the wrapper returned (recording sleep shim). | Base wrapper: 7 to 14 of 20 runs print the warning; the pkill variant: exit 124 with `Killed: 9`; the `kill $(jobs -p)` trap: under dash the sleep is never signalled. | green |
 
 Residual risks and why the cases suffice:
 - TEST-401 and TEST-402 pin counts and the chosen number, not a full name-set comparison between the batched scan and `ls-tree` on symlinks, gitlinks and non-ASCII names; Decision 1 states the equivalence and the review read the parser against it. Filed as a follow-up.
