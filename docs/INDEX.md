@@ -951,12 +951,13 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | CHANGE-0310 | issues | docs/issues/CHANGE-0310-update-prunes-stale-remote-branches.md |
+| ISSUE-0164 | issues | docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
