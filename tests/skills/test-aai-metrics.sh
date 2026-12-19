@@ -5142,6 +5142,17 @@ test_8505_record_merged_pr() {  # TEST-8505 / Spec-AC-05
   [[ "$EC" == 0 ]] || log_fail "TEST-8505: a second run must exit 0 (got $EC): $(cat "$ERR")"
   grep -qF 'already recorded' "$OUT" || log_fail "TEST-8505: a second run must say already recorded: $(cat "$OUT")"
   [[ "$before" == "$(cksum < "$ledger")" ]] || log_fail "TEST-8505: a second run must append nothing"
+  # PR #750 Codex P2: a partial record (wall time read, rerun jobs not) is not
+  # complete, so a later run retries and appends the full record.
+  local q="$TEST_DIR/t8505-partial"
+  ci_write_merged_fixture "$q"
+  printf '# ledger\n{"timestamp":"2026-06-01T12:00:00Z","type":"pr_ci","task":"ride-x","pr":42,"merged_utc":"2026-06-01T11:00:00Z","ci_wall_seconds":2400,"ci_reruns":2,"rerun_jobs":"unknown","settle_basis":"required","note":"gh api exited 1"}\n' > "$q/METRICS.jsonl"
+  ci_run_cli "$q" "$q/METRICS.jsonl" --pr 42
+  [[ "$EC" == 0 ]] || log_fail "TEST-8505: a retry after a partial record must exit 0 (got $EC): $(cat "$ERR")"
+  grep -qF 'already recorded' "$OUT" && log_fail "TEST-8505: a partial record must not count as already recorded: $(cat "$OUT")"
+  [[ "$(grep -vc -e '^#' -e '^$' "$q/METRICS.jsonl")" == 2 ]] || log_fail "TEST-8505: the retry must append the complete record: $(cat "$q/METRICS.jsonl")"
+  ci_last_record "$q/METRICS.jsonl" | grep -qF '"rerun_jobs":[{"name":"shard 2","reruns":2},{"name":"shard 3","reruns":1}]' \
+    || log_fail "TEST-8505: the retried record must carry the rerun jobs: $(ci_last_record "$q/METRICS.jsonl")"
   # An open PR is refused before anything is written.
   local o="$TEST_DIR/t8505-open"
   ci_write_merged_fixture "$o"

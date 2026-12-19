@@ -214,7 +214,7 @@ function flowModel(rides, metrics, windowDays) {
   const withFlow = rides.filter((r) => r.flow && typeof r.flow === 'object');
   const sum = (vals) => vals.filter(isNum).reduce((a, b) => a + b, 0);
   const hitlKnown = withFlow.map((r) => r.flow.hitl_wait_seconds).filter(isNum);
-  const stallRides = withFlow.filter((r) => isNum(r.flow.stalls) ? r.flow.stalls > 0 : r.flow.stalls !== 0);
+  const stallRides = withFlow.filter((r) => isNum(r.flow.stalls) && r.flow.stalls > 0);
   const latest = new Map();
   metrics.forEach((r, i) => {
     if (!r || r.type !== 'pr_ci' || !isNum(r.pr) || !Number.isFinite(Date.parse(r.timestamp ?? ''))) return;

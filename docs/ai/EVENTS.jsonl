@@ -6074,3 +6074,4 @@
 {"v":1,"ts":"2026-12-19T16:05:57Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-flow-metrics-waits-stalls-ci","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-19T16:05:57Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-flow-metrics-waits-stalls-ci","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-19T16:06:52Z","actor":"ales_holubec.net","event":"lane_decision","ref":"flow-metrics-waits-stalls-ci","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-19T16:07:24Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":972,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}

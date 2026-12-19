@@ -160,7 +160,11 @@ function main(argv) {
   const opts = parseArgs(argv);
   const metricsPath = path.resolve(opts.metrics);
   const previous = latestFor(metricsPath, opts.pr);
-  if (previous && typeof previous.ci_wall_seconds === 'number') {
+  // Only a record with every measurement read is final; a partial one is
+  // superseded by the next run (readers take the latest record per PR).
+  const complete = previous && previous.merged_utc !== UNKNOWN && typeof previous.ci_wall_seconds === 'number'
+    && typeof previous.ci_reruns === 'number' && Array.isArray(previous.rerun_jobs);
+  if (complete) {
     console.log(`ci-metrics: PR ${opts.pr} already recorded (${previous.timestamp}); nothing appended`);
     exit(0);
   }

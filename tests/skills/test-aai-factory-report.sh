@@ -2147,6 +2147,7 @@ test_8506_top_rerun_jobs_window() {
   cat > "$d/docs/ai/METRICS.jsonl" <<'JSONL'
 {"date_utc":"2026-06-29","ref_id":"RIDE-A","agent_runs":[{"role":"Planning","duration_seconds":60}],"verdict":"PASS","flow":{"hitl_wait_seconds":300,"hitl_questions":1,"stalled_seconds":0,"stalls":0}}
 {"date_utc":"2026-06-30","ref_id":"RIDE-B","agent_runs":[{"role":"Planning","duration_seconds":60}],"verdict":"PASS","flow":{"hitl_wait_seconds":"unknown","hitl_questions":2,"stalled_seconds":3600,"stalls":1}}
+{"date_utc":"2026-06-30","ref_id":"RIDE-C","agent_runs":[{"role":"Planning","duration_seconds":60}],"verdict":"PASS","flow":{"hitl_wait_seconds":"unknown","hitl_questions":"unknown","stalled_seconds":"unknown","stalls":"unknown"}}
 {"timestamp":"2026-05-01T00:00:00Z","type":"pr_ci","task":"RIDE-OLD","pr":10,"merged_utc":"2026-05-01T00:00:00Z","ci_wall_seconds":900,"ci_reruns":5,"rerun_jobs":[{"name":"may job","reruns":5}],"settle_basis":"required","note":null}
 {"timestamp":"2026-06-20T00:00:00Z","type":"pr_ci","task":"RIDE-A","pr":11,"merged_utc":"2026-06-20T00:00:00Z","ci_wall_seconds":1200,"ci_reruns":2,"rerun_jobs":[{"name":"shard 2","reruns":1},{"name":"lint","reruns":1}],"settle_basis":"required","note":null}
 {"timestamp":"2026-06-30T00:00:00Z","type":"pr_ci","task":"RIDE-B","pr":12,"merged_utc":"2026-06-30T00:00:00Z","ci_wall_seconds":1800,"ci_reruns":2,"rerun_jobs":[{"name":"shard 2","reruns":2}],"settle_basis":"required","note":null}
@@ -2158,8 +2159,10 @@ JSONL
   got="$(node_get "$DJ" 'JSON.stringify(m.flow ? [m.flow.ci.window, m.flow.ci.prs, m.flow.ci.total_reruns, m.flow.ci.median_wall_seconds, m.flow.ci.top_rerun_jobs] : null)')"
   [[ "$got" == '[{"days":30,"from":"2026-05-31T00:00:00.000Z","to":"2026-06-30T00:00:00.000Z"},2,4,1500,[{"name":"shard 2","reruns":3,"prs":2},{"name":"lint","reruns":1,"prs":1}]]' ]] \
     || log_fail "TEST-8506: 30-day window is wrong: $got"
-  got="$(node_get "$DJ" 'JSON.stringify(m.flow ? [m.flow.hitl.rides, m.flow.hitl.rides_unknown, m.flow.hitl.questions, m.flow.hitl.total_seconds, m.flow.stalls.stalls, m.flow.stalls.total_seconds] : null)')"
-  [[ "$got" == '[2,1,3,300,1,3600]' ]] || log_fail "TEST-8506: hitl/stall aggregates are wrong: $got"
+  # RIDE-C was flushed without an events source: every flow value unknown,
+  # counted apart and never as a ride with a stall (review NB-1).
+  got="$(node_get "$DJ" 'JSON.stringify(m.flow ? [m.flow.hitl.rides, m.flow.hitl.rides_unknown, m.flow.hitl.questions, m.flow.hitl.total_seconds, m.flow.stalls.stalls, m.flow.stalls.total_seconds, m.flow.stalls.rides_with_stall, m.flow.stalls.rides_unknown] : null)')"
+  [[ "$got" == '[3,2,3,300,1,3600,1,1]' ]] || log_fail "TEST-8506: hitl/stall aggregates are wrong: $got"
   grep -qF 'Flow' "$d/docs/ai/factory-report.html" || log_fail "TEST-8506: the page must have a Flow section"
   grep -qF 'shard 2' "$d/docs/ai/factory-report.html" || log_fail "TEST-8506: the page must name the most-rerun job"
   grep -qF 'may job' "$d/docs/ai/factory-report.html" && log_fail "TEST-8506: a job outside the window must not be listed"

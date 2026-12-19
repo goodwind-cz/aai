@@ -4,7 +4,7 @@ type: spec
 number: 392
 status: done
 mutation_gate: v1
-frozen_sha256: 7cc8e48180372862123ea078bf28710f74ad2fb0891f23fb617e04c2a17a202f
+frozen_sha256: 99ec5f8b3b6ee0e4bec2419fa769527e68c994080f77297c37bf7496d5d1b86b
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/flow-metrics-waits-stalls-ci.md
@@ -127,6 +127,7 @@ D5 (CI per PR, Will do 3, 4). A new CLI `node .aai/scripts/ci-metrics.mjs record
 - `rerun_jobs`: for every such run with `run_attempt` above 1 and every attempt k from 2, the jobs of attempt k (`gh api --paginate --slurp repos/<repo>/actions/runs/<id>/attempts/<k>/jobs?per_page=100`) whose conclusion is not `skipped` and whose `started_at` differs from the same-named job of attempt k-1 (or that attempt k-1 lacks); `reruns` counts those attempts per job name. Sorted by reruns descending, then name.
 - When `gh` is missing, the origin is not GitHub or any read fails, the record is still written with `merged_utc`, `ci_wall_seconds`, `ci_reruns` and `rerun_jobs` set to `unknown` and `note` naming the reason, one `NOTE` line goes to stderr, and the exit is 0 (Degrade-with-NOTE). A failure after the PR view leaves the fields read so far and sets the rest to `unknown`.
 - A second run for a PR whose latest `pr_ci` record has a numeric `ci_wall_seconds` appends nothing and prints `already recorded`; otherwise it appends a new record, and readers take the latest record per PR.
+- Amendment (2026-12-19, PR #750 Codex review; contract class, signoff none): `already recorded` needs every measurement of the latest record known (`merged_utc`, `ci_wall_seconds`, `ci_reruns` and `rerun_jobs`), so a partial record is superseded by the next run.
 - `.aai/SKILL_MERGE.prompt.md` gains one step after a successful `merge-cleanup apply`: run `ci-metrics.mjs record --pr <n> --ref <ref>` in the origin checkout; its outcome never changes the merge report.
 The following exact line is a contract (indentation free):
 - `const rerun = job.conclusion !== 'skipped' && (!prev || prev.started_at !== job.started_at);`

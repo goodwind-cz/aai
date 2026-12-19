@@ -31,7 +31,7 @@ The metrics now record three kinds of waiting that used to show only in chat his
 
 ## Interfaces and contracts
 
-- `node .aai/scripts/ci-metrics.mjs record --pr <n> --ref <ref> [--repo <owner/name>] [--metrics <path>]`: exit 0 written, already recorded or degraded (one `NOTE` line on stderr names what could not be read); exit 2 usage; exit 3 the pull request is not merged (nothing written). A second run for a pull request already recorded with a wall time appends nothing.
+- `node .aai/scripts/ci-metrics.mjs record --pr <n> --ref <ref> [--repo <owner/name>] [--metrics <path>]`: exit 0 written, already recorded or degraded (one `NOTE` line on stderr names what could not be read); exit 2 usage; exit 3 the pull request is not merged (nothing written). A second run for a pull request whose latest record has every value appends nothing; a partial record (one value `unknown`) is superseded by the next run.
 - `generate-factory-report.mjs --ci-window-days <n>`: a positive whole number of days; anything else exits 2.
 - The four EVENTS types and the `flow` and `pr_ci` fields are append-only additions; no existing field changed.
 
