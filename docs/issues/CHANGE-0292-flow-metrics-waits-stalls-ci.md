@@ -64,3 +64,19 @@ links:
 ## Notes
 
 - Source: owner approval in chat, 2026-12-10, split from the CHANGE-0291 discussion.
+
+## Confirmed Scope
+Confirmed by: owner, 2026-12-19 (menu answer "Potvrdit a spustit")
+
+### Will do
+- HITL wait: an event when a question for the owner is raised and when it is answered, and the wait time per ride in METRICS.
+- Stalled ride: a ride reported finished without a PR or final verdict is recorded, with the time until it was resumed or closed.
+- CI per PR: wall time from push to all required checks settled, rerun count, and the names of rerun jobs.
+- The three fields in METRICS and in the factory report.
+
+### Won't do
+- Creation and realization dates and the lead-time split (CHANGE-0291).
+- Any change to how CI jobs are selected.
+
+### Behaviour changes
+- New event types in `docs/ai/EVENTS.jsonl` and new columns in METRICS and the factory report; an unknown boundary is recorded as unknown.

@@ -951,13 +951,12 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (4)
+## Drafts (3)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0292 | issues | docs/issues/CHANGE-0292-flow-metrics-waits-stalls-ci.md |
 | CHANGE-0310 | issues | docs/issues/CHANGE-0310-update-prunes-stale-remote-branches.md |
-| ISSUE-0091 | issues | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -1721,7 +1720,7 @@ _None._
 | tests/skills/test-aai-userguide-rollup.sh | docs/specs/SPEC-9999-spec-widget-export.md | NOT FOUND |
 | tests/skills/test-aai-win-fallback.sh | docs/a.md | NOT FOUND |
 
-## Rejected / Superseded (27)
+## Rejected / Superseded (28)
 
 | ID | Type | Status | Path |
 |---|---|---|---|
@@ -1751,6 +1750,7 @@ _None._
 | ISSUE-0073 | issues | superseded | docs/issues/ISSUE-0073-uncarved-dispatch-lanes.md |
 | ISSUE-0074 | issues | superseded | docs/issues/ISSUE-0074-validation-ignores-suite-selector.md |
 | ISSUE-0075 | issues | superseded | docs/issues/ISSUE-0075-wrapper-hidden-suite-run-unreported.md |
+| ISSUE-0091 | issues | superseded | docs/issues/ISSUE-0091-merged-worktrees-linger-after-close.md |
 | SPEC-0257 | specs | superseded | docs/specs/SPEC-0257-spec-release-passes-first-time.md |
 
 ## Legacy (no frontmatter) (0)
