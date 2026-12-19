@@ -6,18 +6,19 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-intake-numbering-slow-many-branches | specs | implementing | 5 done | docs/specs/SPEC-DRAFT-spec-intake-numbering-slow-many-branches.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (68)
+## Product (69)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -51,6 +52,7 @@ _None._
 | implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
 | intake-confirmed-scope | intake-confirmed-scope | 1 | docs/product/intake-confirmed-scope.md |
 | intake-documentation-pr | intake-documentation-pr | 4 | docs/product/intake-documentation-pr.md |
+| intake-numbering-slow-many-branches | intake-numbering-slow-many-branches | 1 | docs/product/intake-numbering-slow-many-branches.md |
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
