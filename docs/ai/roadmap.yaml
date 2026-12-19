@@ -250,6 +250,8 @@ pairs:
     status: done
   - capability: bootstrap-partial-and-tech
     status: done
+  - capability: update-prunes-stale-remote-branches
+    status: active
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

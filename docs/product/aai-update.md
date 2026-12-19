@@ -144,6 +144,30 @@ whose prompt is still shipped, hidden or non-ASCII names — is kept exactly as
 before. A target synced with `--profile core` that receives wrappers for
 extended prompts is out of scope (tracked as a follow-up).
 
+## Remote branch cleanup
+
+After the doctor report, a real (non-preview) update cleans up the target
+project's copies of branches that were deleted on `origin`. It runs
+`git -c gc.auto=0 -c maintenance.auto=false fetch --prune --no-tags --quiet origin`
+with only the configured fetch refspecs whose destination is under
+`refs/remotes/origin/`, so it can remove nothing outside that namespace, and
+prints:
+
+```
+## Remote branch cleanup
+- Stale remote-tracking refs removed: <n> (git fetch --prune origin)
+- Local branches with a gone upstream: none
+```
+
+When local branches track an upstream that no longer exists, the last line
+counts them and one `  git branch -d <name>` line follows per branch. The
+updater deletes no local branch, never touches tags, `refs/aai/*`, the remote
+host or the git config (no `fetch.prune`). A dry-run prunes nothing. Without
+an `origin`, without a usable refspec, when the fetch fails or exceeds 120 s,
+or on any internal error, the step prints exactly one
+`REMOTE-PRUNE SKIP <reason> - update unaffected` line and the update result
+and exit code stay unchanged.
+
 ## Data model
 
 - `docs/ai/reports/doctor-<yyyymmdd>T<HHMMSS>Z-<machine>.md` — the field
@@ -189,6 +213,9 @@ extended prompts is out of scope (tracked as a follow-up).
 
 ## Limits and non-goals
 
+- The remote branch cleanup fetches over the network the project's `origin`
+  already uses; an ssh passphrase or host-key prompt can hold it until the
+  120 s timeout. It lists gone branches but never deletes them.
 - Rollout lag is inherent: the update executes the pre-update copy of the
   entrypoint, so the first update that vendors this feature does not yet run
   it — the first report appears on that machine's second update.

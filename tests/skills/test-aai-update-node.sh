@@ -716,6 +716,14 @@ test_5302_hook_policy() { run_node_tests TEST-5302; }
 test_5303_hook_skip_and_rerun() { run_node_tests TEST-5303; }
 test_5304_skill_single_stage() { run_node_tests TEST-5304; }
 
+# --- remote branch cleanup (docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md, TEST-9441..9446) ---
+test_9441_prune_removes_stale_refs() { run_node_tests TEST-9441; }
+test_9442_prune_keeps_local_state() { run_node_tests TEST-9442; }
+test_9443_dry_run_prunes_nothing() { run_node_tests TEST-9443; }
+test_9444_prune_failure_is_a_note() { run_node_tests TEST-9444; }
+test_9445_prune_through_launchers() { run_node_tests TEST-9445; }
+test_9446_skill_relays_cleanup() { run_node_tests TEST-9446; }
+
 # Catalog callers bind the exact checked revision; the guard runs after cloning.
 test_checked_source_guard() {
   local work
@@ -815,6 +823,12 @@ main() {
   test_5302_hook_policy
   test_5303_hook_skip_and_rerun
   test_5304_skill_single_stage
+  test_9441_prune_removes_stale_refs
+  test_9442_prune_keeps_local_state
+  test_9443_dry_run_prunes_nothing
+  test_9444_prune_failure_is_a_note
+  test_9445_prune_through_launchers
+  test_9446_skill_relays_cleanup
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

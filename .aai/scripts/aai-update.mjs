@@ -500,6 +500,62 @@ export function renderNext(anyChanged) {
   ].join('\n');
 }
 
+// Remote branch cleanup (docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md). Only refs under
+// ORIGIN_TRACKING are ever pruned: the configured fetch refspecs are filtered to that destination and passed explicitly.
+const ORIGIN_TRACKING = 'refs/remotes/origin/';
+const PRUNE_TIMEOUT_MS = 120000;
+const destOf = (spec) => {
+  const at = spec.indexOf(':');
+  return at < 0 ? '' : spec.slice(at + 1);
+};
+const branchWord = (name) => (/^[A-Za-z0-9._/@+-]+$/.test(name) ? name : `'${name.replace(/'/g, "'\\''")}'`);
+
+// pruneOrigin(target, { child, env }): fetches origin with --prune into refs/remotes/origin/ only and returns
+// { removed, gone } (the count of stale refs removed, the local branches whose upstream is gone), or { skip: reason }.
+// It deletes no local branch, writes no config and never throws.
+export function pruneOrigin(target, { child = runChild, env = process.env } = {}) {
+  try {
+    const gitEnv = { ...withoutRunner(env), GIT_TERMINAL_PROMPT: '0' };
+    delete gitEnv.GIT_DIR;
+    delete gitEnv.GIT_WORK_TREE;
+    delete gitEnv.GIT_COMMON_DIR;
+    const read = (...args) => {
+      const r = child('git', ['-C', target, ...args], { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8', maxBuffer: STATUS_MAX_BUFFER, env: gitEnv });
+      return r && !r.error && r.status === 0 && typeof r.stdout === 'string' ? r.stdout : null;
+    };
+    const lines = (s) => (s ?? '').split('\n').map((l) => l.replace(/\r$/, '')).filter((l) => l !== '');
+    if (read('config', '--get', 'remote.origin.url') === null) return { skip: 'no origin remote' };
+    const specs = lines(read('config', '--get-all', 'remote.origin.fetch'));
+    const tracking = specs.filter((s) => s.startsWith('^') ? false : destOf(s).startsWith(ORIGIN_TRACKING));
+    if (tracking.length === 0) return { skip: `origin has no ${ORIGIN_TRACKING} fetch refspec` };
+    const negative = specs.filter((s) => s.startsWith('^'));
+    const before = read('for-each-ref', '--format=%(refname)', ORIGIN_TRACKING);
+    if (before === null) return { skip: `could not list ${ORIGIN_TRACKING}` };
+    const args = ['-C', target, '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', 'fetch', '--prune', '--no-tags', '--quiet', 'origin'];
+    const r = child('git', [...args, ...tracking, ...negative], { stdio: NO_STDIO, env: gitEnv, timeout: PRUNE_TIMEOUT_MS });
+    if (r && r.error && r.error.code === 'ETIMEDOUT') return { skip: 'fetch from origin timed out' };
+    const fetched = Boolean(r) && !r.error && r.status === 0;
+    if (!fetched) return { skip: 'fetch from origin failed (offline or no access?)' };
+    const after = new Set(lines(read('for-each-ref', '--format=%(refname)', ORIGIN_TRACKING)));
+    const removed = lines(before).filter((ref) => !after.has(ref)).length;
+    const gone = lines(read('for-each-ref', '--format=%(refname)%09%(upstream:track)', 'refs/heads/'))
+      .filter((l) => l.endsWith('\t[gone]'))
+      .map((l) => l.slice('refs/heads/'.length, -'\t[gone]'.length));
+    return { removed, gone };
+  } catch (e) {
+    return { skip: `internal error: ${e.message}` };
+  }
+}
+
+// renderPrune(result): the cleanup section, or the one SKIP note line.
+export function renderPrune(result) {
+  if (result.skip) return `REMOTE-PRUNE SKIP ${result.skip} - update unaffected\n`;
+  const lines = ['', '## Remote branch cleanup', `- Stale remote-tracking refs removed: ${result.removed} (git fetch --prune origin)`];
+  if (result.gone.length === 0) lines.push('- Local branches with a gone upstream: none');
+  else lines.push(`- Local branches with a gone upstream (${result.gone.length}, none deleted; delete each one you no longer need):`, ...result.gone.map((n) => `  git branch -d ${branchWord(n)}`));
+  return `${lines.join('\n')}\n`;
+}
+
 // createOwnTemp(tmpdir, err): a fresh aai-src.XXXXXX directory under tmpdir. The record it returns (the path, the
 // realpath of the parent and the stderr sink the kept line goes to) is what removeOwnTemp checks against.
 export function createOwnTemp(tmpdir, err = writeFd(2)) {
@@ -632,6 +688,8 @@ async function syncStep(source, target, { child, env, err, out, runner, platform
   installHooks(target, { child, env, err });
   if (await signalled(state)) return state.signal;
   doctorReport(target, { out, spawn: child, env });
+  if (await signalled(state)) return state.signal;
+  out(renderPrune(pruneOrigin(target, { child, env })));
   if (await signalled(state)) return state.signal;
   out(renderNext(changed.length > 0));
   return 0;

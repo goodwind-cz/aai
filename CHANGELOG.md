@@ -30,6 +30,17 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: /aai-update prunes stale origin branch copies and lists gone local branches
+
+After a host deletes merged branches, every clone keeps its copies under `refs/remotes/origin/*`
+until it fetches with `--prune`. A real `/aai-update` run now does that fetch in your project,
+limited to `refs/remotes/origin/*`, and prints `## Remote branch cleanup` with the number of
+stale refs it removed and the local branches whose upstream is gone, each with its
+`git branch -d <name>` command. It deletes no local branch and never changes tags, `refs/aai/*`,
+the remote or your git config (`fetch.prune` is not set). `--dry-run` prunes nothing. No
+`origin`, no network or a failing fetch prints one `REMOTE-PRUNE SKIP <reason>` line and leaves
+the update result unchanged.
+
 ## [v2026.12.18] — fix: the docs index warns about a doc without a status key
 
 A scanned doc whose frontmatter has no `status` key used to be listed under Drafts with no
