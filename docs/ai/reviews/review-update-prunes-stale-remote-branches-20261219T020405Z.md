@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: "git diff origin/main...HEAD (origin/main 4e40416b, head e274ebe3)"
-  spec: docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md
+  spec: docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md
   spec_compliance:
     verdict: fail
     ac_walk:
@@ -38,7 +38,7 @@ review:
 security_relevant: false
 
 - Scope: `git diff origin/main...HEAD` in `/Users/ales/Projects/aai-worktrees/update-prune`, branch `change/update-prunes-stale-remote-branches`, origin/main `4e40416b`, head `e274ebe3`.
-- Spec: `docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md` (frozen).
+- Spec: `docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md` (frozen).
 - Dispatch note: the dispatch prompt listed areas to "look hard at"; that is a focus list, not severity pre-rating or exclusion. The full scope was reviewed anyway.
 
 ## AC table walk

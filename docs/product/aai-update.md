@@ -11,8 +11,9 @@ delivered_by:
   - doctor-honesty-batch
   - aai-update-gitignore-drift-reconcile
   - sync-prune-retired-skill-wrappers
+  - update-prunes-stale-remote-branches
 spec: docs/specs/SPEC-0124-spec-update-doctor-field-report.md
-updated: 2026-08-31
+updated: 2026-12-19
 ---
 
 # `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T00:54:37.062Z",
+  "generatedAt": "2026-12-19T08:51:08.468Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -36,27 +36,6 @@
       }
     },
     {
-      "ref": "update-prunes-stale-remote-branches",
-      "title": "/aai-update removes local copies of deleted remote branches and lists gone local branches",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0310-update-prunes-stale-remote-branches.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-19",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "intake-numbering-slow-many-branches",
       "title": "Intake submission spends minutes numbering the draft in a repository with many branches",
       "type": "issue",
@@ -71,9 +50,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-19",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -101,11 +80,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 469,
+    "drafts": 3,
+    "delivered": 470,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 295782767
+    "tokens_total": 296324687
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -155,6 +134,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "update-prunes-stale-remote-branches",
+      "title": "/aai-update removes local copies of deleted remote branches and lists gone local branches",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0310-update-prunes-stale-remote-branches.md",
+      "closed_on": "2026-12-19",
+      "agent_minutes": 510,
+      "token_total": 541920,
+      "spec": "docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-update-prunes-stale-remote-branches-20261219T084815Z.md",
+      "age": {
+        "created": "2026-12-19",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "docs-index-missing-status-warning",
       "title": "Docs index silently files a document without a status key under Drafts",
@@ -10039,6 +10039,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "update-prunes-stale-remote-branches",
+          "title": "/aai-update removes local copies of deleted remote branches and lists gone local branches",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0310-update-prunes-stale-remote-branches.md",
+          "closed_on": "2026-12-19",
+          "agent_minutes": 510,
+          "token_total": 541920,
+          "spec": "docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-update-prunes-stale-remote-branches-20261219T084815Z.md",
+          "age": {
+            "created": "2026-12-19",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "docs-index-missing-status-warning",
           "title": "Docs index silently files a document without a status key under Drafts",
@@ -19963,7 +19984,8 @@
       "refs": [
         "aai-update-gitignore-drift-reconcile",
         "sync-prune-retired-skill-wrappers",
-        "update-doctor-field-report"
+        "update-doctor-field-report",
+        "update-prunes-stale-remote-branches"
       ],
       "status": "documented",
       "path": "docs/product/aai-update.md",

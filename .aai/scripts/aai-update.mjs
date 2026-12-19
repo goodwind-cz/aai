@@ -500,7 +500,7 @@ export function renderNext(anyChanged) {
   ].join('\n');
 }
 
-// Remote branch cleanup (docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md). Only refs under
+// Remote branch cleanup (docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md). Only refs under
 // ORIGIN_TRACKING are ever pruned: the configured fetch refspecs are filtered to that destination and passed explicitly.
 const ORIGIN_TRACKING = 'refs/remotes/origin/';
 const PRUNE_TIMEOUT_MS = 120000;

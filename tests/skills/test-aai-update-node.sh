@@ -716,7 +716,7 @@ test_5302_hook_policy() { run_node_tests TEST-5302; }
 test_5303_hook_skip_and_rerun() { run_node_tests TEST-5303; }
 test_5304_skill_single_stage() { run_node_tests TEST-5304; }
 
-# --- remote branch cleanup (docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md, TEST-9441..9446) ---
+# --- remote branch cleanup (docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md, TEST-9441..9446) ---
 test_9441_prune_removes_stale_refs() { run_node_tests TEST-9441; }
 test_9442_prune_keeps_local_state() { run_node_tests TEST-9442; }
 test_9443_dry_run_prunes_nothing() { run_node_tests TEST-9443; }

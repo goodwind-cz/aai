@@ -2506,7 +2506,7 @@ describe('TEST-3970 PowerShell-side corpus', { skip: CORPUS_SKIP || (PWSH_PATH &
   }
 });
 
-// --- TEST-9441..9446: remote branch cleanup (docs/specs/SPEC-DRAFT-spec-update-prunes-stale-remote-branches.md) ---
+// --- TEST-9441..9446: remote branch cleanup (docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md) ---
 // Every origin is a local bare repository reached over the file transport; runUpdate keeps GIT_ALLOW_PROTOCOL=file.
 
 const PRUNE_SECTION = (removed, goneLines = null) => [

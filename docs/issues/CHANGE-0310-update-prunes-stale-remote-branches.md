@@ -2,7 +2,7 @@
 id: update-prunes-stale-remote-branches
 type: change
 number: 310
-status: draft
+status: done
 capability: aai-update
 user_visible: true
 links:

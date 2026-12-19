@@ -1,8 +1,8 @@
 ---
 id: spec-update-prunes-stale-remote-branches
 type: spec
-number: null
-status: implementing
+number: 390
+status: done
 mutation_gate: v1
 frozen_sha256: ca132558cf4864556599bf84bd68f27156187f555cf584625a1845b9b5b0bbbf
 ceremony_level: 2
