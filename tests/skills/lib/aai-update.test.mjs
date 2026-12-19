@@ -1938,6 +1938,7 @@ describe('TEST-3967 rendering', () => {
       `## aai-update ${DASH} syncing local checkout ${lay.source} into ${lay.target}\n`
       + '\n## Post-sync evidence\n- Changed files (1):\n   M f\n'
       + '\n## Doctor field report\nDOCTOR-REPORT SKIP helper missing - update unaffected\n'
+      + 'REMOTE-PRUNE SKIP no origin remote - update unaffected\n'
       + '\n## Next\n- Review the diff (git diff), then commit manually (this tool never auto-commits).\n'
       + '- Recommended: /aai-doctor ; /aai-bootstrap if skills/indexes changed\n',
     );
@@ -2387,6 +2388,10 @@ export function compareRuns(k, side, ref0, mod, c) {
   }
   if (k.layerEvidence) {
     ref.stdout = referenceLayerEvidence(ref.stdout, k);
+    // The frozen sources predate the remote branch cleanup (TEST-9441..9446): every real run of the module adds its one
+    // SKIP line before Next, no origin for the non-repository target, a refused fetch for the https origin.
+    const reason = k.targetRepo === false ? 'no origin remote' : 'fetch from origin failed (offline or no access?)';
+    ref.stdout = ref.stdout.replace('\n## Next\n', () => `REMOTE-PRUNE SKIP ${reason} - update unaffected\n\n## Next\n`);
     // These frozen sources predate the hook installer and intentionally lack it.
     ref.stderr = HOOK_INSTALLER_MISSING + ref.stderr;
   }
@@ -2499,4 +2504,205 @@ describe('TEST-3970 PowerShell-side corpus', { skip: CORPUS_SKIP || (PWSH_PATH &
       assert.deepEqual(runCorpusCase(k, 'ps1', PWSH_PATH), []);
     });
   }
+});
+
+// --- TEST-9441..9446: remote branch cleanup (docs/specs/SPEC-0390-spec-update-prunes-stale-remote-branches.md) ---
+// Every origin is a local bare repository reached over the file transport; runUpdate keeps GIT_ALLOW_PROTOCOL=file.
+
+const PRUNE_SECTION = (removed, goneLines = null) => [
+  '', '## Remote branch cleanup', `- Stale remote-tracking refs removed: ${removed} (git fetch --prune origin)`,
+  ...(goneLines === null ? ['- Local branches with a gone upstream: none']
+    : [`- Local branches with a gone upstream (${goneLines.length}, none deleted; delete each one you no longer need):`, ...goneLines.map((n) => `  git branch -d ${n}`)]),
+  '',
+].join('\n');
+const PRUNE_SKIP = (reason) => `REMOTE-PRUNE SKIP ${reason} - update unaffected\n`;
+const FETCH_FAILED = 'fetch from origin failed (offline or no access?)';
+
+// pruneFixture(label, { extra }): a bare origin with main, keep, gone-a and gone-b; the target is a clone of it, and
+// origin then loses gone-a and gone-b. extra adds the TEST-9442 local state (branches, a tag, a refs/aai ref and a
+// fetch refspec into refs/aai).
+function pruneFixture(label, { extra = false } = {}) {
+  const lay = layout(label);
+  const env = prepareEnv(lay.root);
+  writeFileSync(path.join(lay.source, '.aai', 'scripts', 'aai-sync.ps1'), 'exit 0\n');
+  const origin = path.join(lay.root, 'origin.git');
+  const seed = path.join(lay.root, 'seed');
+  git(lay.root, ['init', '-q', '--bare', '-b', 'main', origin], env);
+  mkdirSync(seed);
+  git(seed, ['init', '-q', '-b', 'main'], env);
+  writeFileSync(path.join(seed, 'README.md'), 'seed\n');
+  git(seed, ['add', '-A'], env);
+  git(seed, ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'seed'], env);
+  for (const b of ['keep', 'gone-a', 'gone-b']) git(seed, ['branch', b], env);
+  git(seed, ['push', '-q', origin, 'main', 'keep', 'gone-a', 'gone-b'], env);
+  git(lay.root, ['clone', '-q', origin, lay.target], env);
+  if (extra) {
+    git(lay.target, ['branch', '-q', '--track', 'local-gone', 'origin/gone-a'], env);
+    git(lay.target, ['branch', '-q', '--track', 'local-keep', 'origin/keep'], env);
+    git(lay.target, ['tag', 'v1'], env);
+    git(lay.target, ['update-ref', 'refs/aai/marker', 'HEAD'], env);
+    git(lay.target, ['config', '--add', 'remote.origin.fetch', '+refs/aai/*:refs/aai/*'], env);
+    // configured refspecs whose source overlaps a fetched branch: git must not apply them opportunistically
+    git(lay.target, ['config', '--add', 'remote.origin.fetch', '+refs/heads/keep:refs/heads/local-keep'], env);
+    git(lay.target, ['config', '--add', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/mirror/*'], env);
+    git(lay.target, ['checkout', '-q', 'local-keep'], env);
+    writeFileSync(path.join(lay.target, 'local.txt'), 'unpushed work\n');
+    git(lay.target, ['add', 'local.txt'], env);
+    git(lay.target, ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'unpushed'], env);
+    git(lay.target, ['checkout', '-q', 'main'], env);
+  }
+  git(origin, ['branch', '-q', '-D', 'gone-a', 'gone-b'], env);
+  return { ...lay, env, origin };
+}
+const refsOf = (dir, env) => git(dir, ['for-each-ref', '--format=%(refname) %(objectname)'], env).split('\n').filter(Boolean);
+const trackingOf = (dir, env) => refsOf(dir, env).filter((r) => r.startsWith('refs/remotes/origin/')).map((r) => r.split(' ')[0]);
+const pruneRun = (f, args = [], entry = 'module') => runUpdate({ entry, root: f.root, cwd: f.target, args: ['--repo', f.source, ...args], env: { AAI_UPDATE_SYNC_RUNNER: 'bash' } });
+
+describe('update remote branch cleanup', () => {
+  test('TEST-9441 a real update removes the stale origin refs, keeps the live ones and prints the count', () => {
+    const f = pruneFixture('prune-stale-');
+    assert.deepEqual(trackingOf(f.target, f.env), ['refs/remotes/origin/HEAD', 'refs/remotes/origin/gone-a', 'refs/remotes/origin/gone-b', 'refs/remotes/origin/keep', 'refs/remotes/origin/main']);
+    const r = pruneRun(f);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(trackingOf(f.target, f.env), ['refs/remotes/origin/HEAD', 'refs/remotes/origin/keep', 'refs/remotes/origin/main']);
+    assert.ok(r.stdout.includes(`${PRUNE_SECTION(2)}\n## Next\n`), r.stdout);
+    assert.doesNotMatch(r.stdout, /REMOTE-PRUNE SKIP/);
+  });
+
+  test('TEST-9442 gone branches are listed, never deleted, and nothing outside refs/remotes/origin changes', () => {
+    const f = pruneFixture('prune-local-', { extra: true });
+    const config = path.join(f.target, '.git', 'config');
+    const configBefore = readFileSync(config);
+    const outside = () => refsOf(f.target, f.env).filter((r) => !r.startsWith('refs/remotes/origin/'));
+    const localBefore = outside();
+    const originBefore = refsOf(f.origin, f.env);
+    assert.ok(localBefore.some((r) => r.startsWith('refs/aai/marker ')) && localBefore.some((r) => r.startsWith('refs/tags/v1 ')));
+    const r = pruneRun(f);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes(PRUNE_SECTION(2, ['local-gone'])), r.stdout);
+    assert.deepEqual(outside(), localBefore, 'local branches, tags and refs/aai/* are unchanged');
+    assert.deepEqual(refsOf(f.origin, f.env), originBefore, 'origin is unchanged');
+    assert.deepEqual(readFileSync(config), configBefore, '.git/config is byte-identical (no fetch.prune)');
+  });
+
+  test('TEST-9443 a dry-run prunes nothing and prints only the dry-run block', async () => {
+    const { renderDryRun, resolveRunner } = await import(MODULE_URL);
+    const f = pruneFixture('prune-dry-', { extra: true });
+    const before = [refsOf(f.target, f.env), refsOf(f.origin, f.env)];
+    const r = pruneRun(f, ['--dry-run']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual([refsOf(f.target, f.env), refsOf(f.origin, f.env)], before, 'a dry-run changes no ref');
+    const target = /^- Target: {3}(.*)$/m.exec(r.stdout)?.[1];
+    const upstream = /^- Upstream: (.*)$/m.exec(r.stdout)?.[1];
+    assert.equal(r.stdout, renderDryRun({ target, desc: upstream, runner: resolveRunner({}, 'linux') }));
+    // the same fixture is pruneable: a real run afterwards removes the stale refs
+    const real = pruneRun(f);
+    assert.equal(real.status, 0, real.stderr);
+    assert.ok(real.stdout.includes(PRUNE_SECTION(2, ['local-gone'])), real.stdout);
+  });
+
+  test('TEST-9444 no origin, an unreachable origin, a timeout or a throwing child is one note line and exit 0', async () => {
+    const arms = [
+      ['no origin remote', (f) => git(f.target, ['remote', 'remove', 'origin'], f.env)],
+      [FETCH_FAILED, (f) => git(f.target, ['remote', 'set-url', 'origin', path.join(f.root, 'missing.git')], f.env)],
+      [FETCH_FAILED, (f) => git(f.target, ['remote', 'set-url', 'origin', 'https://github.com/acme/target.git'], f.env)],
+    ];
+    for (const [reason, setup] of arms) {
+      const f = pruneFixture('prune-fail-');
+      setup(f);
+      const before = refsOf(f.target, f.env);
+      const r = pruneRun(f);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal((r.stdout.match(/^REMOTE-PRUNE SKIP /gm) ?? []).length, 1, r.stdout);
+      assert.ok(r.stdout.includes(`DOCTOR-REPORT SKIP helper missing - update unaffected\n${PRUNE_SKIP(reason)}\n## Next\n`), r.stdout);
+      assert.doesNotMatch(r.stdout, /## Remote branch cleanup/);
+      assert.ok(r.stdout.includes('\n## Post-sync evidence\n'));
+      assert.deepEqual(refsOf(f.target, f.env), before);
+    }
+    const mod = await import(MODULE_URL);
+    const injected = [
+      ['fetch from origin timed out', () => ({ status: null, signal: 'SIGTERM', error: Object.assign(new Error('spawnSync git ETIMEDOUT'), { code: 'ETIMEDOUT' }) })],
+      ['internal error: boom', () => { throw new Error('boom'); }],
+    ];
+    for (const [reason, onFetch] of injected) {
+      const lay = layout('prune-inject-');
+      const o = { out: '', err: '' };
+      const spawn = fakeSpawn((call) => {
+        const a = call.args;
+        if (call.file !== 'git') return null;
+        if (a[2] === 'rev-parse') return { status: 1, stdout: '' };
+        if (a[2] === 'config' && a[3] === '--get') return { status: 0, stdout: 'https://example.invalid/r.git\n' };
+        if (a[2] === 'config' && a[3] === '--get-all') return { status: 0, stdout: '+refs/heads/*:refs/remotes/origin/*\n' };
+        if (a.includes('fetch') && a.includes('--prune')) return onFetch();
+        return null;
+      });
+      const code = await mod.run(['--repo', lay.source], {
+        out: (s) => { o.out += s; }, err: (s) => { o.err += s; }, env: { PWD: lay.target }, cwd: lay.target, spawn, tmpdir: lay.tmpdir, platform: 'linux',
+      });
+      assert.equal(code, 0, o.err);
+      assert.ok(o.out.includes(`${PRUNE_SKIP(reason)}\n## Next\n`), o.out);
+      const fetch = spawn.calls.find((c) => c.args.includes('--prune'));
+      assert.equal(fetch.opts.timeout, 120000);
+      assert.equal(fetch.opts.env.GIT_TERMINAL_PROMPT, '0');
+      assert.deepEqual(fetch.args.slice(-2), ['origin', '+refs/heads/*:refs/remotes/origin/*']);
+    }
+  });
+
+  test('TEST-9445 both shipped launchers print the same cleanup section and remove the same refs', () => {
+    const entries = [...(BASH_PATH ? ['installed-sh'] : []), ...(PWSH_PATH ? ['installed-ps1'] : [])];
+    assert.ok(entries.includes('installed-sh'), 'bash is required');
+    if (process.env.CI) assert.ok(entries.includes('installed-ps1'), 'pwsh is required on CI');
+    for (const entry of entries) {
+      const f = pruneFixture(`prune-${entry}-`, { extra: true });
+      const r = pruneRun(f, [], entry);
+      assert.equal(r.status, 0, `${entry}: ${r.stderr}`);
+      assert.ok(r.stdout.includes(`${PRUNE_SECTION(2, ['local-gone'])}\n## Next\n`), `${entry}: ${r.stdout}`);
+      assert.deepEqual(trackingOf(f.target, f.env), ['refs/remotes/origin/HEAD', 'refs/remotes/origin/keep', 'refs/remotes/origin/main'], entry);
+    }
+  });
+
+  test('TEST-9447 configured refspecs into other namespaces are never applied by the cleanup fetch', () => {
+    const f = pruneFixture('prune-refmap-', { extra: true });
+    const localKeep = () => git(f.target, ['rev-parse', 'refs/heads/local-keep'], f.env).trim();
+    const before = localKeep();
+    assert.notEqual(before, git(f.origin, ['rev-parse', 'refs/heads/keep'], f.env).trim(), 'local-keep carries unpushed work');
+    const r = pruneRun(f);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(localKeep(), before, 'the +refs/heads/keep:refs/heads/local-keep refspec did not rewrite the local branch');
+    assert.deepEqual(refsOf(f.target, f.env).filter((x) => x.startsWith('refs/remotes/mirror/')), [], 'no refs/remotes/mirror/* was created');
+    assert.ok(r.stdout.includes(PRUNE_SECTION(2, ['local-gone'])), r.stdout);
+  });
+
+  test('TEST-9448 the cleanup fetch does not recurse into submodules even when submodule.recurse is set', () => {
+    const f = pruneFixture('prune-submodule-');
+    const env = { ...f.env, GIT_ALLOW_PROTOCOL: 'file' };
+    const subOrigin = path.join(f.root, 'sub-origin.git');
+    const subSeed = path.join(f.root, 'sub-seed');
+    git(f.root, ['init', '-q', '--bare', '-b', 'main', subOrigin], env);
+    mkdirSync(subSeed);
+    git(subSeed, ['init', '-q', '-b', 'main'], env);
+    writeFileSync(path.join(subSeed, 'sub.txt'), 'sub\n');
+    git(subSeed, ['add', '-A'], env);
+    git(subSeed, ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'sub'], env);
+    git(subSeed, ['push', '-q', subOrigin, 'main'], env);
+    git(f.target, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', subOrigin, 'sub'], env);
+    git(f.target, ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'add submodule'], env);
+    const sub = path.join(f.target, 'sub');
+    git(sub, ['config', '--add', 'remote.origin.fetch', '+refs/aai/*:refs/aai/*'], env);
+    git(sub, ['update-ref', 'refs/aai/marker', 'HEAD'], env);
+    // runUpdate rewrites the global config to an empty file, so the recursion is set in the target's own config
+    git(f.target, ['config', 'submodule.recurse', 'true'], env);
+    git(f.target, ['config', 'protocol.file.allow', 'always'], env);
+    const r = pruneRun(f);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes(PRUNE_SECTION(2)), r.stdout);
+    assert.deepEqual(refsOf(sub, env).filter((x) => x.startsWith('refs/aai/')).length, 1, 'the submodule refs/aai/marker survives');
+  });
+
+  test('TEST-9446 the update skill relays the cleanup lines and deletes no branch', () => {
+    const skill = readFileSync(path.join(ROOT, '.aai/SKILL_UPDATE.prompt.md'), 'utf8');
+    const relay = skill.slice(skill.indexOf('2. Relay'), skill.indexOf('3. If the script exits non-zero'));
+    assert.ok(relay.includes('Remote branch cleanup') && relay.includes('REMOTE-PRUNE SKIP'), relay);
+    assert.match(relay, /never delete a branch/);
+  });
 });

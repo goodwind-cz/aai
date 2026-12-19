@@ -407,6 +407,16 @@ machine looked like, on platforms CI never covers. Opt out with
 skip line, never silence); any failure in this step degrades to one named
 `DOCTOR-REPORT SKIP` line and never fails the update itself.
 
+**Remote branch cleanup:** after the doctor report, a real (non-preview) update
+runs `git fetch --prune origin` in your project, limited to `refs/remotes/origin/*`.
+It removes the local copies of branches that no longer exist on origin and prints
+how many it removed under `## Remote branch cleanup`. It then lists your local
+branches whose upstream is gone, each with the command to delete it
+(`git branch -d <name>`); it deletes none of them, so you decide. Tags, `refs/aai/*`,
+the remote and your git config are never changed. `--dry-run` prunes nothing. With
+no `origin`, no network or a failing fetch you get one `REMOTE-PRUNE SKIP <reason>`
+line and the update result is unchanged.
+
 **Note:**
 - For private upstream repos, prefer authenticated `gh repo clone` or an authenticated git remote/SSH URL
 
@@ -2953,6 +2963,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
+
+`/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
+
+[Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
+
 ### Bootstrap writes what it can, and points to a one-command technology contract
 
 `/aai-bootstrap` looks at a project and writes the project's own dynamic skills (unit tests, build, lint and so on), the skill indexes for Codex and Gemini, and the `.gitignore` entries. Two things changed.
@@ -3246,12 +3262,6 @@ Three things now hold on every ride, and each of them is measured rather than pr
 Before any AAI intake (change, bug, RFC, hotfix, techdebt, research, PRD, or release) asks its first question, the factory now checks — read-only — whether the checkout you're drafting against is behind. It compares your current branch against its upstream and every initialized submodule against its own remote, using a real `git fetch` rather than trusting a possibly-stale local cache. If anything is behind, you see one named line per stale ref (which branch or submodule, and by how many commits) before the first question is asked. If nothing is behind — the common case — you see nothing at all: no extra noise on a clean run. Either way, intake proceeds to check the request and project rules. You decide whether to pull first or keep going.
 
 [Product doc](product/intake-staleness-preflight-warning.md) · [Spec](specs/SPEC-0158-spec-intake-staleness-preflight-warning.md)
-
-### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
-
-`/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
-
-[Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
 
 ### Deslop pass — removing AI slop, and finding code nobody asked for
 
