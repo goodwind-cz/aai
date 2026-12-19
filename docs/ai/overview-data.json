@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T00:33:07.151Z",
+  "generatedAt": "2026-12-19T00:54:37.062Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -57,6 +57,27 @@
       }
     },
     {
+      "ref": "intake-numbering-slow-many-branches",
+      "title": "Intake submission spends minutes numbering the draft in a repository with many branches",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -80,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
+    "drafts": 4,
     "delivered": 469,
     "in_progress": 2,
     "releases": 1,
