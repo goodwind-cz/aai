@@ -39,7 +39,8 @@ its turn waiting on an in-flight dispatch; its harness wakes it when the child
 completes. A coordinator that receives "finished" from a ride with no PR URL, no
 HITL block and no refusal treats the ride as stalled: it reads the ride's
 worktree STATE (`node .aai/scripts/ride-status.mjs` in that worktree), reports
-it, and then resumes the ride.
+it, runs `node .aai/scripts/ride-stall.mjs record --root <the ride's worktree>`
+to record the stall, and then resumes the ride.
 
 ## Subagent call contract
 

@@ -1170,6 +1170,8 @@ suites:
       - .aai/scripts/metrics-flush.mjs
       # spec-flow-metrics-waits-stalls-ci: the pr_ci recorder and the report's Flow arm are tested here.
       - .aai/scripts/ci-metrics.mjs
+      # spec-flow-metrics-chat-stalls-live-merge: the stall recorder and its end in state.mjs are tested here.
+      - .aai/scripts/ride-stall.mjs
       - .aai/scripts/generate-factory-report.mjs
       - .aai/scripts/lib/metrics-flush-record.mjs
       - .aai/scripts/metrics-report.mjs

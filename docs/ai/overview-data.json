@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-20T06:06:43.647Z",
+  "generatedAt": "2026-12-20T06:20:03.722Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-19",
+    "head_date": "2026-12-20",
     "note": null
   },
   "index": {
@@ -29,9 +29,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-20",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -52,7 +52,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 72,
+        "open_for_days": 73,
         "days_to_realize": null
       }
     }
@@ -86,7 +86,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 148,
+        "open_for_days": 149,
         "days_to_realize": null
       }
     },
@@ -107,7 +107,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 59,
+        "open_for_days": 60,
         "days_to_realize": null
       }
     }

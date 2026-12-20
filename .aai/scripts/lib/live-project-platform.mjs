@@ -114,6 +114,24 @@ async function postMergeCi(root, target, pr, run) {
   }
 }
 
+// spec-flow-metrics-chat-stalls-live-merge D4: after a confirmed merge, record the
+// PR's CI (ci-metrics.mjs record) without making the merge wait for it. A failure is one
+// WARNING line on stderr and never reaches the merge result.
+export function recordMergedPrCi(root, target, pr, run) {
+  const number = target.number;
+  const warn = reason => process.stderr.write(
+    `aai-live: WARNING ci-metrics record for PR #${number} did not complete (${String(reason).replace(/\s+/g, ' ').slice(0, 200)})\n`);
+  return Promise.resolve().then(() => {
+    const branch = typeof pr?.headRefName === 'string' ? pr.headRefName : '';
+    const ref = branch.replace(/^[A-Za-z]+\//, '');
+    if (!ref) throw new Error('no head branch');
+    const args = [join(root, '.aai', 'scripts', 'ci-metrics.mjs'), 'record', '--pr', String(number), '--ref', ref, '--repo', target.slug];
+    return run(root, process.execPath, args, { timeout: 300_000, repo: target.repo });
+  }).then(result => {
+    if (result?.status !== 0) warn(`exit ${result?.status ?? 'unknown'}`);
+  }, error => warn(error?.message ?? 'failed to start'));
+}
+
 function mayRetry(preflight) {
   return [3, 4].includes(preflight.status) && preflight.stdout.split('\n').some(line => {
     if (!line.startsWith('OUTCOME ')) return false;
@@ -199,6 +217,7 @@ export async function mergeProjectPr(root, request, { run = execute } = {}) {
     if (preflight.status === 0) {
       pr = await readPr(root, target, run);
       if (pr.state === 'MERGED' && exactHead(pr.headRefOid) === wanted && SHA.test(pr.mergeCommit?.oid ?? '')) {
+        recordMergedPrCi(root, target, pr, run);
         return projection(root, target, pr, run);
       }
       throw new Error('AAI už merge nevydalo. Načti znovu stav PR a jeho commit.');
@@ -223,6 +242,7 @@ export async function mergeProjectPr(root, request, { run = execute } = {}) {
       throw new Error('GitHub po odeslání hlásí jiný commit PR. Merge původního commitu nelze potvrdit.');
     }
     if (pr.state === 'MERGED' && SHA.test(pr.mergeCommit?.oid ?? '')) {
+      recordMergedPrCi(root, target, pr, run);
       const result = await projection(root, target, pr, run);
       const cleanupBlockers = (approval.cleanup_blockers ?? []).filter(item => typeof item?.reason === 'string');
       return cleanupBlockers.length ? { ...result, cleanupBlockers } : result;
