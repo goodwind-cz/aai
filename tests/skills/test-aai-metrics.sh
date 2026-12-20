@@ -5472,7 +5472,7 @@ process.stdout.write(JSON.stringify({ returnedMs, isPromise: typeof pending?.the
 test_8513_confirmed_merge_recorder_unit() {  # TEST-8513 / Spec-AC-04 (runs the node:test case of live-project-platform.test.mjs, so a mutation record can select it)
   log_info "Test: a confirmed AAI Live merge starts the CI recorder without waiting for it (TEST-8513)..."
   local log="$TEST_DIR/t8513.log" rc=0
-  (cd "$PROJECT_ROOT" && node --test --test-name-pattern 'CI recorder' tests/skills/live-project-platform.test.mjs > "$log" 2>&1) || rc=$?
+  (cd "$PROJECT_ROOT" && node --test --test-reporter=tap --test-name-pattern 'CI recorder' tests/skills/live-project-platform.test.mjs > "$log" 2>&1) || rc=$?
   [[ "$rc" == 0 ]] || log_fail "TEST-8513: the recorder cases of live-project-platform.test.mjs failed (exit $rc): $(cat "$log")"
   [[ "$(grep -c '^ok [0-9]* - a confirmed merge starts the CI recorder without waiting for it' "$log" || true)" == 1 ]] \
     || log_fail "TEST-8513: the named case did not run and pass: $(cat "$log")"
