@@ -9,7 +9,7 @@ base: origin/main
 ```yaml
 review:
   scope: "git diff origin/main...HEAD (HEAD afda9836) on .aai/scripts/ride-stall.mjs, .aai/scripts/lib/flow-metrics.mjs, .aai/scripts/state.mjs, .aai/SUBAGENT_PROTOCOL.md, .aai/scripts/lib/live-project-platform.mjs, .aai/system/PROFILES.yaml, tests/skills/test-aai-metrics.sh, tests/skills/live-project-platform.test.mjs, tests/skills/suite-map.yaml; the bookkeeping paths were also read for the confirmed-scope row"
-  spec: docs/specs/SPEC-DRAFT-spec-flow-metrics-chat-stalls-live-merge.md
+  spec: docs/specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -48,7 +48,7 @@ security_relevant: false
 ## Scope and spec
 
 - Scope: `git diff origin/main...HEAD`, HEAD `afda9836`, branch `feat/flow-metrics-chat-stalls-live-merge`, worktree `/Users/ales/Projects/aai-worktrees/flow-metrics-gaps`. STATE `worktree.user_decision: worktree`, base `origin/main`. Working tree: only `docs/ai/EVENTS.jsonl` modified (runtime telemetry, outside the reviewed range).
-- Spec: `docs/specs/SPEC-DRAFT-spec-flow-metrics-chat-stalls-live-merge.md` (frozen, D1 to D4), intake `docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md`, prior art SPEC-0392.
+- Spec: `docs/specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md` (frozen, D1 to D4), intake `docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md`, prior art SPEC-0392.
 - Dispatch note: the brief named the paths to review and called the ledger lines bookkeeping, and said not to review the absence of the product doc, USER_GUIDE and CHANGELOG. The path list matches the spec's Inline review scope, and those docs are written after the loop by canon. I still read the bookkeeping diff (decisions.jsonl, roadmap.yaml, INDEX, overview) for the confirmed-scope row. I formed my view before reading the validation report.
 
 ## AC table walk

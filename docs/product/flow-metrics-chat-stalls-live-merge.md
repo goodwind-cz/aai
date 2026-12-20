@@ -5,7 +5,7 @@ capability: flow-metrics-chat-stalls-live-merge
 status: current
 delivered_by:
   - flow-metrics-chat-stalls-live-merge
-spec: docs/specs/SPEC-DRAFT-spec-flow-metrics-chat-stalls-live-merge.md
+spec: docs/specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md
 updated: 2026-12-20
 ---
 
@@ -13,7 +13,7 @@ updated: 2026-12-20
 
 ## What it does
 
-The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.md) had two gaps. A ride run outside AAI Live, for example a ride a coordinator started as a sub-agent, recorded no stall when it stopped without a pull request or a question. A pull request merged in the AAI Live panel got no CI record. Both are now recorded. A coordinator that sees a ride finish without a pull request, a question or a refusal records the stall from the ride's own state, and the ride's next state write records its end. A merge confirmed in the AAI Live panel starts the CI recorder in the background: the merge never waits for it, and a recorder failure is one warning line. One stall is never recorded twice, whichever tool sees it first.
+The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.md) had two gaps. A ride run outside AAI Live, for example a ride a coordinator started as a sub-agent, recorded no stall when it stopped without a pull request or a question. A pull request merged in the AAI Live panel got no CI record. Both are now recorded. A coordinator that sees a ride finish without a pull request, a question or a refusal records the stall from the ride's own state, and the ride's next state write records its end. A merge confirmed in the AAI Live panel by the merge call itself starts the CI recorder in the background: the merge never waits for it, and a recorder failure is one warning line. One stall is never recorded twice, whichever tool sees it first.
 
 ## How to use it
 
@@ -37,10 +37,12 @@ The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.
 - A top-level chat session that ends its own turn mid-ride, with no coordinator above it, still records no stall (follow-up `fu-stall-top-level-chat-turn`).
 - The stall starts when the coordinator runs `ride-stall.mjs`, which can be later than the moment the ride stopped, so the stall time is a lower bound; it ends at the ride's next STATE write.
 - A pull request merged by hand outside `/aai-merge` and AAI Live still needs `ci-metrics.mjs record` run for it.
+- A merge that GitHub confirms only on a later read (a queued merge) starts no recorder; run `ci-metrics.mjs record` for it (follow-up `fu-live-queued-merge-no-pr-ci`).
+- Every STATE write ends an open stall, run bookkeeping included: a coordinator that runs `state.mjs append-run` in the ride's own STATE right after `ride-stall.mjs record` ends the stall within seconds (follow-up `fu-stall-end-on-bookkeeping-write`).
 - CI runs are still matched by branch name, and `metrics-report.mjs` still lists typed records as n/a rows; both are separate follow-ups.
 
 ## Links
 
 - Request: docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md
-- Spec: docs/specs/SPEC-DRAFT-spec-flow-metrics-chat-stalls-live-merge.md
+- Spec: docs/specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md
 - Validation evidence: docs/ai/reports/ (the ride's VALIDATION report)

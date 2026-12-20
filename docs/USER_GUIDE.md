@@ -2975,9 +2975,9 @@ read its gate warning) to see which section is missing.
 
 ### Flow metrics: stalls of rides outside AAI Live, and CI records after an AAI Live merge
 
-The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.md) had two gaps. A ride run outside AAI Live, for example a ride a coordinator started as a sub-agent, recorded no stall when it stopped without a pull request or a question. A pull request merged in the AAI Live panel got no CI record. Both are now recorded. A coordinator that sees a ride finish without a pull request, a question or a refusal records the stall from the ride's own state, and the ride's next state write records its end. A merge confirmed in the AAI Live panel starts the CI recorder in the background: the merge never waits for it, and a recorder failure is one warning line. One stall is never recorded twice, whichever tool sees it first.
+The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.md) had two gaps. A ride run outside AAI Live, for example a ride a coordinator started as a sub-agent, recorded no stall when it stopped without a pull request or a question. A pull request merged in the AAI Live panel got no CI record. Both are now recorded. A coordinator that sees a ride finish without a pull request, a question or a refusal records the stall from the ride's own state, and the ride's next state write records its end. A merge confirmed in the AAI Live panel by the merge call itself starts the CI recorder in the background: the merge never waits for it, and a recorder failure is one warning line. One stall is never recorded twice, whichever tool sees it first.
 
-[Product doc](product/flow-metrics-chat-stalls-live-merge.md) · [Spec](specs/SPEC-DRAFT-spec-flow-metrics-chat-stalls-live-merge.md)
+[Product doc](product/flow-metrics-chat-stalls-live-merge.md) · [Spec](specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md)
 
 ### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
 

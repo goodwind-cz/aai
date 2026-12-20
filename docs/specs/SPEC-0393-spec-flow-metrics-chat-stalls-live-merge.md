@@ -1,8 +1,8 @@
 ---
 id: spec-flow-metrics-chat-stalls-live-merge
 type: spec
-number: null
-status: implementing
+number: 393
+status: done
 mutation_gate: v1
 frozen_sha256: 0b285278cd95992372411795f6852f60a943cdc4e8a30961b748b357d8496e21
 ceremony_level: 3
@@ -127,11 +127,11 @@ None.
 
 | Spec-AC    | Description | Status | Evidence | Review-By | Notes |
 |------------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN `ride-stall.mjs record` runs for a ride checkout whose STATE has a focused ref, no parked question, a factory-owned next step and no recorded PR the system SHALL append exactly one `ride_stalled` event for that ref to the checkout's EVENTS file and exit 0. | planned | — | — | D2 |
-| Spec-AC-02 | WHEN `state.mjs` next writes STATE for a ref with an open stall the system SHALL append exactly one `ride_stall_ended` event with how `resumed`, or how `closed` for clear-focus, and WHEN that ref is flushed the system SHALL write `flow.stalls` 1 and `flow.stalled_seconds` equal to the seconds between the two events. | planned | — | — | D1, D3 |
-| Spec-AC-03 | WHEN the ride has a parked question or a recorded PR, or a stall of the ref is already open from any writer, the system SHALL append no `ride_stalled` event, and WHEN no stall is open a STATE write SHALL append no `ride_stall_ended` event. | planned | — | — | D1, D2, D3 |
-| Spec-AC-04 | WHEN an AAI Live merge is confirmed the system SHALL start one `ci-metrics.mjs record` for that PR and its ref and SHALL return the merge result before the recorder completes, and WHEN the recorder fails the system SHALL return the same merge result and print exactly one WARNING line. | planned | — | — | D4 |
-| Spec-AC-05 | WHEN a boundary is missing (a stall never ended, a ride state that cannot be read, `gh` unavailable to the recorder) the system SHALL record the affected value as the string `unknown` or write nothing with one NOTE line, never a guessed number. | planned | — | — | D2, D4 |
+| Spec-AC-01 | WHEN `ride-stall.mjs record` runs for a ride checkout whose STATE has a focused ref, no parked question, a factory-owned next step and no recorded PR the system SHALL append exactly one `ride_stalled` event for that ref to the checkout's EVENTS file and exit 0. | done | docs/ai/tdd/flow-metrics-chat-stalls-live-merge/green/test_8510.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/red/test_8510.log, docs/ai/reports/VALIDATION-flow-metrics-chat-stalls-live-merge-20261220T082948Z.md | — | D2 |
+| Spec-AC-02 | WHEN `state.mjs` next writes STATE for a ref with an open stall the system SHALL append exactly one `ride_stall_ended` event with how `resumed`, or how `closed` for clear-focus, and WHEN that ref is flushed the system SHALL write `flow.stalls` 1 and `flow.stalled_seconds` equal to the seconds between the two events. | done | docs/ai/tdd/flow-metrics-chat-stalls-live-merge/green/test_8511.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/red/test_8511.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/green/test_8511_nb1.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/red/test_8511_nb1.log, docs/ai/reports/VALIDATION-flow-metrics-chat-stalls-live-merge-20261220T082948Z.md | — | D1, D3 |
+| Spec-AC-03 | WHEN the ride has a parked question or a recorded PR, or a stall of the ref is already open from any writer, the system SHALL append no `ride_stalled` event, and WHEN no stall is open a STATE write SHALL append no `ride_stall_ended` event. | done | docs/ai/tdd/flow-metrics-chat-stalls-live-merge/green/test_8512.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/red/test_8512.log, docs/ai/reports/VALIDATION-flow-metrics-chat-stalls-live-merge-20261220T082948Z.md | — | D1, D2, D3 |
+| Spec-AC-04 | WHEN an AAI Live merge is confirmed the system SHALL start one `ci-metrics.mjs record` for that PR and its ref and SHALL return the merge result before the recorder completes, and WHEN the recorder fails the system SHALL return the same merge result and print exactly one WARNING line. | done | docs/ai/tdd/flow-metrics-chat-stalls-live-merge/green/test_8513.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/red/test_8513.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/green/test_8514.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/red/test_8514.log, docs/ai/reports/VALIDATION-flow-metrics-chat-stalls-live-merge-20261220T082948Z.md | — | D4 |
+| Spec-AC-05 | WHEN a boundary is missing (a stall never ended, a ride state that cannot be read, `gh` unavailable to the recorder) the system SHALL record the affected value as the string `unknown` or write nothing with one NOTE line, never a guessed number. | done | docs/ai/tdd/flow-metrics-chat-stalls-live-merge/green/test_8515.log, docs/ai/tdd/flow-metrics-chat-stalls-live-merge/red/test_8515.log, docs/ai/reports/VALIDATION-flow-metrics-chat-stalls-live-merge-20261220T082948Z.md | — | D2, D4 |
 
 ## Implementation plan
 
