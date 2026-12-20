@@ -959,10 +959,11 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
+| CHANGE-0311 | issues | docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -1767,4 +1768,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-19 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-20 — counts above use this date for overdue checks.
