@@ -2919,6 +2919,55 @@ test_6697_run_ledger_binds_tested_tree() {
     || log_fail "TEST-6697 the run ledger binds the tested tree"
 }
 
+test_state_suite_initializes_missing_local_state() {
+  if ! command -v node >/dev/null 2>&1; then
+    log_uncovered "state suite fixture needs node"
+    return
+  fi
+  local d rc=0 out
+  d="$(new_fixture)" || return
+  build_framework_repo "$d"
+  printf 'docs/ai/STATE.yaml\n' >> "$d/.gitignore"
+  cat > "$d/.aai/scripts/check-state.mjs" <<'EOF'
+import fs from 'node:fs';
+
+const state = 'docs/ai/STATE.yaml';
+const args = process.argv.slice(2);
+if (args.length === 2 && args[0] === '--repair' && args[1] === state) {
+  fs.mkdirSync('docs/ai', { recursive: true });
+  fs.writeFileSync(state, 'project_status: active\n', { flag: 'wx' });
+} else if (args.length !== 1 || args[0] !== state || fs.readFileSync(state, 'utf8') !== 'project_status: active\n') {
+  process.exitCode = 1;
+}
+EOF
+  write_fixture_suite "$d" state '
+    grep -Fxq "project_status: active" "$R/docs/ai/STATE.yaml" || exit 1
+    if [[ "${AAI_EXPECT_CALLER_STATE:-0}" == 1 ]]; then
+      grep -Fxq "# caller fixture" "$R/docs/ai/STATE.yaml"
+    fi'
+  write_fixture_suite "$d" state-neighbor '[[ ! -e "$R/docs/ai/STATE.yaml" ]]'
+  commit_fixture_repo "$d" || { log_fail "state fixture repo init failed"; return; }
+  out="$(AAI_TEST_ISOLATION=1 AAI_TEST_PARALLEL=2 AAI_SUITE_REUSE=0 bash "$d/tests/skills/test-framework.sh" 2>&1 | strip_ansi)" || rc=$?
+  if [[ "$rc" -ne 0 || -e "$d/docs/ai/STATE.yaml" ]] || ! grep -Eq '^\[[^]]+\] aai-state[[:space:]]+PASS' <<< "$out"; then
+    log_info "$out"
+    log_fail "only the isolated aai-state suite should receive the fresh state fixture"
+    return
+  fi
+  log_pass "the state fixture exists only in the isolated aai-state suite"
+
+  mkdir -p "$d/docs/ai" || { log_fail "could not create the preseeded state directory"; return; }
+  printf 'project_status: active\n# caller fixture\n' > "$d/docs/ai/STATE.yaml"
+  rc=0
+  out="$(AAI_EXPECT_CALLER_STATE=1 AAI_TEST_ISOLATION=1 AAI_SUITE_REUSE=0 bash "$d/tests/skills/test-framework.sh" --skill aai-state 2>&1 | strip_ansi)" || rc=$?
+  if [[ "$rc" -ne 0 ]] || ! grep -Eq '^\[[^]]+\] aai-state[[:space:]]+PASS' <<< "$out" ||
+      ! grep -Fxq '# caller fixture' "$d/docs/ai/STATE.yaml"; then
+    log_info "$out"
+    log_fail "a seeded state fixture should be preserved"
+    return
+  fi
+  log_pass "existing state is seeded and preserved"
+}
+
 main() {
   echo "=== Test: $TEST_NAME (spec-suites-run-in-a-disposable-worktree) ==="
   check_deps
@@ -2930,6 +2979,7 @@ main() {
     test_001_writes_do_not_reach_the_working_tree_by_accident
     test_002_working_tree_not_head
     test_003_gitignored_per_dev_files_are_seeded
+    test_state_suite_initializes_missing_local_state
     test_004_the_checkout_is_removed_on_every_exit
     test_005_wrapper_isolates_a_suite_run
     test_006_added_wall_clock_per_suite
