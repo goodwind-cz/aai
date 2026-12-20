@@ -226,7 +226,7 @@ audit cannot see).
 | 4 | Explicit auto opt-in for proven categories | not started | — |
 | 5 | Automatic fix-PR preparation (human merge always) | not started | — |
 
-Triage 2026-11-01: still open on purpose. Phase 2 work continued through 2026-10-01 in children that did not cite this RFC, so docs-audit saw no activity for 90 days; phases 3 to 5 wait on calibrated phase 2 data.
+Review remains focused on phase 2 threshold calibration and the remaining automatic gate and fix-PR scaffolding. Triage 2026-11-01: still open on purpose. Phase 2 work continued through 2026-10-01 in children that did not cite this RFC, so docs-audit saw no activity for 90 days; phases 3 to 5 wait on calibrated phase 2 data.
 
 ## Risks
 

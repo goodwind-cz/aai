@@ -5,8 +5,9 @@ capability: docs-index-regeneration
 status: current
 delivered_by:
   - index-schema-warning-prominence
+  - docs-index-lifecycle-triage
 spec: docs/specs/SPEC-0314-spec-index-schema-warning-prominence.md
-updated: 2026-11-25
+updated: 2026-12-20
 ---
 
 # Docs index regeneration
@@ -14,6 +15,8 @@ updated: 2026-11-25
 ## What it does
 
 The docs index generator rebuilds `docs/INDEX.md` from the frontmatter of the project documents, on every docs commit through the installed pre-commit hook and on demand. A document whose frontmatter breaks the schema (for example an unknown `status`) cannot be indexed, so the generator leaves it out and keeps going. That used to be easy to miss: the one line about the dropped document sat in the middle of a long list of standing warnings. The generator now prints the dropped documents as a block at the very end of its output, headed `DROPPED from docs/INDEX.md`, with one line per document and one line telling you how to fix it. Documents that sit in no index section (coverage gaps) are summarised in a single line; the full list stays in the index under "Coverage gaps".
+
+Drafts, implementing work, and done items appear near the top of the index. The lifecycle review queue shows deferred documents and RFCs whose linked delivery and roadmap need reconciliation. Historic decisions, superseded work, and product documentation remain available in their existing sections.
 
 ## How to use it
 
@@ -23,13 +26,14 @@ Add `--verbose` to also list each coverage-gap document on stderr instead of the
 
 ## Data model
 
-None. `docs/INDEX.md` and `docs/INDEX.violations.md` are written byte for byte as before, whether or not `--verbose` is given.
+For a document with `status: deferred`, set `review_by` to a calendar date in `YYYY-MM-DD` form. The queue names missing or invalid dates. A calendar date becomes overdue the following UTC day and appears in Overdue reviews. Per-criterion dates stay in their AC tables. The audit reports dates and distinguishes linked documents from rollout phases; its open work-item count excludes current product pages.
 
 ## Interfaces and contracts
 
 - `generate-docs-index.mjs` stderr: a `DROPPED` block as the last output when a document is dropped by a schema violation; nothing when none is. Stable wording of the header; the per-document line keeps the existing reason text.
 - `generate-docs-index.mjs --verbose`: new flag, lists each coverage-gap document on stderr; no effect on files or exit codes.
 - Exit codes: unchanged. A default run exits 0; `--strict` exits 1 on a violation or a coverage gap.
+- Lifecycle review findings are advisory. A rollout with all linked documents done can still have outstanding roadmap phases. Review a proposed transition against the documented phases and delivery evidence.
 
 ## Limits and non-goals
 

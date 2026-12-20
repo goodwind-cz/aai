@@ -3,6 +3,7 @@ id: tripwire-reporting-and-run-dir-residuals
 type: issue
 number: 44
 status: deferred
+review_by: 2027-01-29
 links:
   pr: [601]
   commits: [b3933aa6fce7130a8724cf807f1c1a317cf22352]

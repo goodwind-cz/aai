@@ -585,7 +585,7 @@ function main() {
   // above: emitted only when there is something to report, so a corpus with no
   // near-miss finding keeps byte-identical output.
   if (counts.nearMiss > 0) lines.push(`- Near-miss AC tables: ${counts.nearMiss} (${counts.nearMissBlocking} blocking, ${counts.nearMiss - counts.nearMissBlocking} report-only)`);
-  lines.push(`- Tracked: ${counts.trackedOpen} open, ${counts.trackedDone} done, ${counts.superseded} superseded/rejected`);
+  lines.push(`- Tracked: ${counts.trackedOpen - counts.currentProduct} open work items, ${counts.trackedDone} done, ${counts.superseded} superseded/rejected${counts.currentProduct ? `, ${counts.currentProduct} current product docs` : ''}`);
   if (stranded.items.length) lines.push(`- Stranded intakes: ${stranded.items.length} (${[...new Set(stranded.items.map(i => i.id))].join(', ')})`);
   if (stranded.failed) lines.push(`- NOTE stranded-intake scan skipped: ${stranded.failed}`);
   // Degrade-with-NOTE (Codex P1 on PR #703): a scan that could not run says so even with no rows to show.
@@ -597,7 +597,12 @@ function main() {
     const seg = result.parentProgress
       .map((p) => `${p.id} ${p.done}/${p.total}`)
       .join(' · ');
-    lines.push(`- Rollout: ${seg}`);
+    lines.push(`- Rollout: ${seg} resolved linked documents done`);
+  }
+  if (result.lifecycleReviews.length) {
+    const overdue = result.lifecycleReviews.filter(item => item.kind === 'overdue').length;
+    const datesToFix = result.lifecycleReviews.filter(item => item.kind === 'missing' || item.kind === 'invalid').length;
+    lines.push(`- Lifecycle reviews: ${result.lifecycleReviews.length} (${overdue} overdue, ${datesToFix} missing or invalid dates; advisory)`);
   }
   // docs/ai canon (CHANGE docs-ai-canon): a DIRECT child of docs/ai/ that is in
   // neither .aai/system/DOCS_AI_CANON.list nor the project's
@@ -688,14 +693,21 @@ function main() {
     lines.push('');
     if (result.parentProgress.length === 0) lines.push('_None._');
     else {
-      lines.push(...table(['Parent', 'Type', 'Status', 'Children done', 'Path'],
+      lines.push(...table(['Parent', 'Type', 'Status', 'Linked docs done', 'Path', 'Next unfinished phase'],
         result.parentProgress.map(p => [
           p.id, p.type, p.status,
           `${p.done}/${p.total} (${p.total ? Math.round((p.done / p.total) * 100) : 0}%)`,
-          p.rel,
+          p.rel, p.nextPhase ? `${p.nextPhase.phase ?? '—'} (${p.nextPhase.status})`.replace(/\\?\|/g, '\\|') : '—',
         ])));
     }
     lines.push('');
+    if (result.lifecycleReviews.length) {
+      lines.push(`### Lifecycle review queue (${result.lifecycleReviews.length})`, '');
+      lines.push(...table(['Doc', 'Review', 'Review by (UTC)', 'Reason', 'Suggested next step', 'Path'],
+        result.lifecycleReviews.map(item => [item.id, item.kind, item.reviewBy ?? '—',
+          item.reason, item.action.replace(/\\?\|/g, '\\|'), item.rel])));
+      lines.push('');
+    }
     // Closeout candidates (SPEC-0003 / CHANGE-0004): report-only — never feeds
     // the exit-code path; surfaces non-terminal parents whose specs are all done.
     lines.push(`### Closeout candidates: ${result.closeoutCandidates.length}`);

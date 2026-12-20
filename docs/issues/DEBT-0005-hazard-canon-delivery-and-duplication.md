@@ -3,6 +3,7 @@ id: hazard-canon-delivery-and-duplication
 type: techdebt
 number: 5
 status: deferred
+review_by: 2027-01-29
 links:
   pr: []
   commits: []

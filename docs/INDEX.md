@@ -6,6 +6,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
+## Drafts (1)
+
+| ID | Type | Path |
+|---|---|---|
+| RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+
 ## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
@@ -13,87 +19,24 @@ _None._
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
 
-## Canonical layer (0)
+## Lifecycle review queue (12)
 
-_None._
+| ID | Reason | Review by (UTC) | Suggested next step | Path |
+|---|---|---|---|---|
+| DEBT-0003 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md |
+| DEBT-0004 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md |
+| DEBT-0005 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md |
+| DEBT-0006 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md |
+| DEBT-0007 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0007-withdrawn-claim-sweeps-are-not-verifiable.md |
+| ISSUE-0039 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0039-disposable-checkout-lifecycle-residuals.md |
+| ISSUE-0041 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md |
+| ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
+| ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
+| RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
+| RFC-0016 | 2/2 resolved linked documents done; parent is draft | — | Phase A (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+| RFC-0017 | 38/38 resolved linked documents done; roadmap remains open | — | Phase 0 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
 
-## Product (71)
-
-| ID | Capability | Delivered by | Path |
-|---|---|---|---|
-| aai-attribution-footer | aai-attribution-footer | 1 | docs/product/aai-attribution-footer.md |
-| aai-dashboard | aai-dashboard | 2 | docs/product/aai-dashboard.md |
-| aai-decisions | aai-decisions | 4 | docs/product/aai-decisions.md |
-| aai-deslop | aai-deslop | 2 | docs/product/aai-deslop.md |
-| aai-doctor | aai-doctor | 10 | docs/product/aai-doctor.md |
-| aai-update | aai-update | 8 | docs/product/aai-update.md |
-| async-hitl-platform-comments | async-hitl-platform-comments | 1 | docs/product/async-hitl-platform-comments.md |
-| auto-update-config | auto-update-config | 1 | docs/product/auto-update-config.md |
-| autonomy-setting | autonomy-setting | 1 | docs/product/autonomy-setting.md |
-| azure-rejects-doc-number-reservation-push | azure-rejects-doc-number-reservation-push | 1 | docs/product/azure-rejects-doc-number-reservation-push.md |
-| bootstrap-on-node | bootstrap-on-node | 1 | docs/product/bootstrap-on-node.md |
-| bootstrap | bootstrap | 1 | docs/product/bootstrap.md |
-| ci-test-impact-selection | ci-test-impact-selection | 4 | docs/product/ci-test-impact-selection.md |
-| codex-ship-operator-experience | codex-ship-operator-experience | 1 | docs/product/codex-ship-operator-experience.md |
-| configurable-merge-policy-lanes | configurable-merge-policy-lanes | 2 | docs/product/configurable-merge-policy-lanes.md |
-| consumer-config | consumer-config | 1 | docs/product/consumer-config.md |
-| dev-progress-hub | dev-progress-hub | 1 | docs/product/dev-progress-hub.md |
-| directed-merge-and-post-merge-cleanup | directed-merge-and-post-merge-cleanup | 6 | docs/product/directed-merge-and-post-merge-cleanup.md |
-| docs-close-gate | docs-close-gate | 3 | docs/product/docs-close-gate.md |
-| docs-hub-generator | docs-hub-generator | 1 | docs/product/docs-hub-generator.md |
-| docs-index-regeneration | docs-index-regeneration | 1 | docs/product/docs-index-regeneration.md |
-| downstream-autopilot | downstream-autopilot | 1 | docs/product/downstream-autopilot.md |
-| factory-performance-report | factory-performance-report | 4 | docs/product/factory-performance-report.md |
-| feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 1 | docs/product/feedback-upsert-agent-drafted-description.md |
-| flow-metrics-chat-stalls-live-merge | flow-metrics-chat-stalls-live-merge | 1 | docs/product/flow-metrics-chat-stalls-live-merge.md |
-| flow-metrics-waits-stalls-ci | flow-metrics-waits-stalls-ci | 1 | docs/product/flow-metrics-waits-stalls-ci.md |
-| friction-capture-default-on | friction-capture-default-on | 1 | docs/product/friction-capture-default-on.md |
-| harness-skill-discovery | harness-skill-discovery | 1 | docs/product/harness-skill-discovery.md |
-| hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
-| implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
-| intake-confirmed-scope | intake-confirmed-scope | 1 | docs/product/intake-confirmed-scope.md |
-| intake-documentation-pr | intake-documentation-pr | 4 | docs/product/intake-documentation-pr.md |
-| intake-numbering-slow-many-branches | intake-numbering-slow-many-branches | 1 | docs/product/intake-numbering-slow-many-branches.md |
-| intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
-| intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
-| issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
-| learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
-| lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 7 | docs/product/live-agent-dashboard-served-locally.md |
-| live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
-| node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
-| open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
-| original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
-| orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
-| platform-portable-pr | platform-portable-pr | 3 | docs/product/platform-portable-pr.md |
-| pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
-| pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
-| pre-commit-secrets-gate | pre-commit-secrets-gate | 1 | docs/product/pre-commit-secrets-gate.md |
-| precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
-| product-docs-capability-model | product-docs-capability-model | 1 | docs/product/product-docs-capability-model.md |
-| product-docs-enforced | product-docs-enforced | 3 | docs/product/product-docs-enforced.md |
-| project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
-| provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
-| release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
-| release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
-| ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
-| ride-completion | ride-completion | 1 | docs/product/ride-completion.md |
-| ride-status-and-resume | ride-status-and-resume | 1 | docs/product/ride-status-and-resume.md |
-| risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
-| roadmap | roadmap | 1 | docs/product/roadmap.md |
-| role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
-| routing-table-freshness | routing-table-freshness | 1 | docs/product/routing-table-freshness.md |
-| shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
-| stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
-| sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
-| telemetry | telemetry | 6 | docs/product/telemetry.md |
-| test-residue-safe-cleanup | test-residue-safe-cleanup | 3 | docs/product/test-residue-safe-cleanup.md |
-| universal-routines | universal-routines | 2 | docs/product/universal-routines.md |
-| update-on-node | update-on-node | 1 | docs/product/update-on-node.md |
-| validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
-| windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
-
-## Done (864)
+## Done (866)
 
 | ID | Type | Path |
 |---|---|---|
@@ -549,6 +492,7 @@ _None._
 | ISSUE-0162 | issues | docs/issues/ISSUE-0162-intake-identity-refusal-names-field.md |
 | ISSUE-0163 | issues | docs/issues/ISSUE-0163-docs-index-missing-status-warning.md |
 | ISSUE-0164 | issues | docs/issues/ISSUE-0164-intake-numbering-slow-many-branches.md |
+| ISSUE-0165 | issues | docs/issues/ISSUE-0165-docs-index-lifecycle-triage.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -958,15 +902,90 @@ _None._
 | SPEC-0391 | specs | docs/specs/SPEC-0391-spec-intake-numbering-slow-many-branches.md |
 | SPEC-0392 | specs | docs/specs/SPEC-0392-spec-flow-metrics-waits-stalls-ci.md |
 | SPEC-0393 | specs | docs/specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md |
+| SPEC-0394 | specs | docs/specs/SPEC-0394-spec-docs-index-lifecycle-triage.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Canonical layer (0)
 
-| ID | Type | Path |
-|---|---|---|
-| RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+_None._
+
+## Product (71)
+
+| ID | Capability | Delivered by | Path |
+|---|---|---|---|
+| aai-attribution-footer | aai-attribution-footer | 1 | docs/product/aai-attribution-footer.md |
+| aai-dashboard | aai-dashboard | 2 | docs/product/aai-dashboard.md |
+| aai-decisions | aai-decisions | 4 | docs/product/aai-decisions.md |
+| aai-deslop | aai-deslop | 2 | docs/product/aai-deslop.md |
+| aai-doctor | aai-doctor | 10 | docs/product/aai-doctor.md |
+| aai-update | aai-update | 8 | docs/product/aai-update.md |
+| async-hitl-platform-comments | async-hitl-platform-comments | 1 | docs/product/async-hitl-platform-comments.md |
+| auto-update-config | auto-update-config | 1 | docs/product/auto-update-config.md |
+| autonomy-setting | autonomy-setting | 1 | docs/product/autonomy-setting.md |
+| azure-rejects-doc-number-reservation-push | azure-rejects-doc-number-reservation-push | 1 | docs/product/azure-rejects-doc-number-reservation-push.md |
+| bootstrap-on-node | bootstrap-on-node | 1 | docs/product/bootstrap-on-node.md |
+| bootstrap | bootstrap | 1 | docs/product/bootstrap.md |
+| ci-test-impact-selection | ci-test-impact-selection | 4 | docs/product/ci-test-impact-selection.md |
+| codex-ship-operator-experience | codex-ship-operator-experience | 1 | docs/product/codex-ship-operator-experience.md |
+| configurable-merge-policy-lanes | configurable-merge-policy-lanes | 2 | docs/product/configurable-merge-policy-lanes.md |
+| consumer-config | consumer-config | 1 | docs/product/consumer-config.md |
+| dev-progress-hub | dev-progress-hub | 1 | docs/product/dev-progress-hub.md |
+| directed-merge-and-post-merge-cleanup | directed-merge-and-post-merge-cleanup | 6 | docs/product/directed-merge-and-post-merge-cleanup.md |
+| docs-close-gate | docs-close-gate | 3 | docs/product/docs-close-gate.md |
+| docs-hub-generator | docs-hub-generator | 1 | docs/product/docs-hub-generator.md |
+| docs-index-regeneration | docs-index-regeneration | 2 | docs/product/docs-index-regeneration.md |
+| downstream-autopilot | downstream-autopilot | 1 | docs/product/downstream-autopilot.md |
+| factory-performance-report | factory-performance-report | 4 | docs/product/factory-performance-report.md |
+| feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 1 | docs/product/feedback-upsert-agent-drafted-description.md |
+| flow-metrics-chat-stalls-live-merge | flow-metrics-chat-stalls-live-merge | 1 | docs/product/flow-metrics-chat-stalls-live-merge.md |
+| flow-metrics-waits-stalls-ci | flow-metrics-waits-stalls-ci | 1 | docs/product/flow-metrics-waits-stalls-ci.md |
+| friction-capture-default-on | friction-capture-default-on | 1 | docs/product/friction-capture-default-on.md |
+| harness-skill-discovery | harness-skill-discovery | 1 | docs/product/harness-skill-discovery.md |
+| hermes-agent-skill-discovery | hermes-agent-skill-discovery | 1 | docs/product/hermes-agent-skill-discovery.md |
+| implementation-mode-choice | implementation-mode-choice | 2 | docs/product/implementation-mode-choice.md |
+| intake-confirmed-scope | intake-confirmed-scope | 1 | docs/product/intake-confirmed-scope.md |
+| intake-documentation-pr | intake-documentation-pr | 4 | docs/product/intake-documentation-pr.md |
+| intake-numbering-slow-many-branches | intake-numbering-slow-many-branches | 1 | docs/product/intake-numbering-slow-many-branches.md |
+| intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
+| intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
+| issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
+| learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
+| lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 7 | docs/product/live-agent-dashboard-served-locally.md |
+| live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
+| node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
+| open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
+| original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
+| orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
+| platform-portable-pr | platform-portable-pr | 3 | docs/product/platform-portable-pr.md |
+| pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
+| pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
+| pre-commit-secrets-gate | pre-commit-secrets-gate | 1 | docs/product/pre-commit-secrets-gate.md |
+| precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
+| product-docs-capability-model | product-docs-capability-model | 1 | docs/product/product-docs-capability-model.md |
+| product-docs-enforced | product-docs-enforced | 3 | docs/product/product-docs-enforced.md |
+| project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
+| provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
+| release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
+| release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
+| ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
+| ride-completion | ride-completion | 1 | docs/product/ride-completion.md |
+| ride-status-and-resume | ride-status-and-resume | 1 | docs/product/ride-status-and-resume.md |
+| risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
+| roadmap | roadmap | 1 | docs/product/roadmap.md |
+| role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
+| routing-table-freshness | routing-table-freshness | 1 | docs/product/routing-table-freshness.md |
+| shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
+| stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
+| sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
+| telemetry | telemetry | 6 | docs/product/telemetry.md |
+| test-residue-safe-cleanup | test-residue-safe-cleanup | 3 | docs/product/test-residue-safe-cleanup.md |
+| universal-routines | universal-routines | 2 | docs/product/universal-routines.md |
+| update-on-node | update-on-node | 1 | docs/product/update-on-node.md |
+| validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
+| windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
 ## Deferred (whole-doc) (9)
 

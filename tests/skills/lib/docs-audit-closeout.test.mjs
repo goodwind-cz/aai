@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { runAudit, hasUnfinishedRolloutPhases } from '../../../.aai/scripts/lib/docs-audit-core.mjs';
 
 // TEST-2208 (Spec-AC-05). The strings below are the complete documents that
@@ -358,4 +360,61 @@ test('TEST-2208 C9: hasUnfinishedRolloutPhases parses Rollout tables with and wi
     [outer, noOuter, allDone, none].map((t) => hasUnfinishedRolloutPhases(t)),
     [true, true, false, false],
   );
+});
+
+test('whole-document deferrals and rollout discrepancies reach the audit and tracked index', (t) => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'aai-lifecycle-review-'));
+  t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+  const write = (file, header, body = '') => {
+    const target = path.join(project, 'docs', file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const number = path.basename(file).match(/^[A-Z]+-(\d+)-/)?.[1];
+    const numberedHeader = number ? `${header}\nnumber: ${Number(number)}` : header;
+    fs.writeFileSync(target, `---\n${numberedHeader}\n---\n\n# Fixture\n\n${body}`);
+  };
+  const deferred = (number, slug, review) => write(`issues/ISSUE-${number}-${slug}.md`,
+    `id: ${slug}\ntype: issue\nstatus: deferred${review ? `\nreview_by: ${review}` : ''}`);
+  deferred('0010', 'scheduled', '2027-01-29');
+  deferred('0011', 'missing', null);
+  deferred('0012', 'invalid', '2027-02-31');
+  deferred('0013', 'overdue', '2000-01-01');
+  deferred('0015', 'invalid-list', '[2027-01-29]');
+  const roadmap = '## Rollout Status\n\n| Phase | Description | Status |\n|---|---|---|\n| 0 | CI \\| docs | done |\n| 1 | Remaining work | in progress |\n';
+  write('rfc/RFC-0010-draft-parent.md', 'id: draft-parent\ntype: rfc\nstatus: draft', roadmap);
+  write('rfc/RFC-0011-umbrella.md', 'id: open-umbrella\ntype: rfc\nstatus: implementing\numbrella: true', roadmap);
+  write('rfc/RFC-0012-unresolved.md', 'id: unresolved\ntype: rfc\nstatus: implementing\nlinks:\n  spec: [shipped, missing-spec]', roadmap);
+  write('specs/SPEC-0010-shipped.md', 'id: shipped\ntype: spec\nstatus: done\nlinks:\n  rfc: [draft-parent, open-umbrella]');
+  write('product/current.md', 'id: current\ntype: product\nstatus: current\ncapability: current\ndelivered_by: [shipped]');
+  execFileSync('git', ['init', '-q'], { cwd: project });
+  execFileSync('git', ['add', 'docs'], { cwd: project });
+  deferred('0014', 'untracked', null);
+
+  const auditAt = (date) => runAudit(project, { quick: true, today: new Date(`${date}T12:00:00Z`) });
+  const onDueDate = auditAt('2027-01-29');
+  const dayAfter = auditAt('2027-01-30');
+  const review = (result, id) => result.lifecycleReviews.find((item) => item.id === id);
+  assert.equal(review(onDueDate, 'ISSUE-0010').kind, 'scheduled');
+  assert.equal(review(dayAfter, 'ISSUE-0010').kind, 'overdue');
+  assert.equal(review(dayAfter, 'ISSUE-0011').kind, 'missing');
+  assert.equal(review(dayAfter, 'ISSUE-0012').kind, 'invalid');
+  assert.equal(review(dayAfter, 'ISSUE-0015').kind, 'invalid');
+  assert.equal(review(dayAfter, 'RFC-0010').kind, 'draft-with-delivery');
+  assert.equal(review(dayAfter, 'RFC-0011').kind, 'unfinished-rollout');
+  assert.equal(review(dayAfter, 'RFC-0012'), undefined);
+  assert.equal(dayAfter.closeoutCandidates.length, 0);
+  assert.equal(dayAfter.counts.currentProduct, 1);
+
+  const generator = fileURLToPath(new URL('../../../.aai/scripts/generate-docs-index.mjs', import.meta.url));
+  execFileSync(process.execPath, [generator, '--strict'], { cwd: project, stdio: 'pipe' });
+  const index = fs.readFileSync(path.join(project, 'docs/INDEX.md'), 'utf8');
+  assert.match(index, /## Overdue reviews \([1-9][0-9]*\)[\s\S]*?ISSUE-0013 \| Whole document/);
+  assert.match(index, /## Lifecycle review queue \([1-9][0-9]*\)[\s\S]*?RFC-0010[^\n]*Phase 1/);
+  assert.match(index, /## Product \(1\)/);
+  assert.match(index, /## Done \(1\)/);
+  assert.doesNotMatch(index, /ISSUE-0014|untracked\.md/);
+  const audit = fileURLToPath(new URL('../../../.aai/scripts/docs-audit.mjs', import.meta.url));
+  const report = execFileSync(process.execPath, [audit, '--no-event'], { cwd: project, encoding: 'utf8' });
+  assert.match(report, /Tracked: 9 open work items[^\n]*1 current product docs/);
+  assert.match(report, /\| ISSUE-0013 \| overdue \| 2000-01-01 \|/);
+  assert.match(report, /Linked docs done[^\n]*Next unfinished phase/);
 });

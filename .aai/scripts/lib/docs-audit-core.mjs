@@ -11,7 +11,7 @@ import {
   parseFrontmatter, parseAcTable, parseLeanAcTable, parseISODate, parseReviewBy,
   specFrozenInBody, validateCanonicalFrontmatter, validateProductFrontmatter,
   asList, toPosix, slugFamilyForPath,
-  detectNearMissAcTable, parseRequirementsSection,
+  detectNearMissAcTable, parseRequirementsSection, splitRawTableCells,
 } from './docs-model.mjs';
 import { guardConfigPresent } from './guard-config.mjs';
 import { siblingTest } from './product-translations.mjs';
@@ -1208,13 +1208,14 @@ export function runAudit(root, { quick = false, scopePath = null, today = new Da
     // filename-derived primary/related/scope (CHANGE-0002 D14/D15)
     const ids = extractDocIds(path.basename(f.rel), categoryPrefixes) ?? { primary: f.fileId, related: [], scope: null };
     const id = fm?.id ?? ids.primary;
+    const nextRolloutPhase = nextUnfinishedRolloutPhase(content);
     const doc = {
       rel: f.rel, id, fileId: ids.primary, relatedIds: ids.related, scope: ids.scope,
       fm, ac, cls: null, verdict: null, reasons: [], legacy: false, nearMiss,
       // A `## Rollout Status` roadmap row that is not `done` marks an umbrella with
       // unfinished, not-yet-spec'd work — closeout uses this to avoid a false close
       // suggestion when the linked specs are all done but phases remain.
-      rolloutUnfinished: hasUnfinishedRolloutPhases(content),
+      rolloutUnfinished: nextRolloutPhase !== null, nextRolloutPhase,
     };
     docs.push(doc);
     // spec-close-ceremony-sweep Spec-AC-11 (amended D7): --strict hard-fails
@@ -1555,6 +1556,7 @@ export function runAudit(root, { quick = false, scopePath = null, today = new Da
   // makes an in-flight umbrella's PARTIAL progress visible, which its coarse
   // `status` enum never shows. READ-ONLY, same docs[], runs in --quick.
   const parentProgress = parentProgressFor(docs);
+  const lifecycleReviews = lifecycleReviewsFor(docs, parentProgress, todayUTC);
 
   // duplicate-doc-id detection (SPEC-0057 / ISSUE-0014): READ-ONLY post-pass,
   // same docs[] as closeoutCandidatesFor above — no second scan, no git/EVENTS
@@ -1636,6 +1638,8 @@ export function runAudit(root, { quick = false, scopePath = null, today = new Da
     umbrellaIds: docs.filter(d => d.umbrellaOpen).map(d => d.id || d.fileId).filter(Boolean),
     obsolete: docs.filter(d => d.cls === 'obsolete').length,
     trackedOpen: docs.filter(d => d.cls === 'tracked-open').length,
+    currentProduct: docs.filter(d => d.status === 'current' && d.cls === 'tracked-open'
+      && slugFamilyForPath(d.rel)?.type === 'product').length,
     trackedDone: docs.filter(d => d.cls === 'tracked-done').length,
     superseded: docs.filter(d => d.cls === 'superseded').length,
     violations: violations.length,
@@ -1684,7 +1688,7 @@ export function runAudit(root, { quick = false, scopePath = null, today = new Da
   return {
     mode, config, docs, orphansNew, orphansLegacy, drift, violations,
     typeWarnings, annotations, pendingCommit, planLenient, closeoutCandidates,
-    parentProgress, duplicateDocIds, openDecisionDoneDocs, nearMissWarnings,
+    parentProgress, lifecycleReviews, duplicateDocIds, openDecisionDoneDocs, nearMissWarnings,
     reviewClaimUnbacked, missingCloseTelemetry, bodyLint, provenanceDrift,
     docsAiNonCanon, counts, hardFail, vanished,
   };
@@ -1798,30 +1802,41 @@ export function scopeFindingsToPaths(result, changed, { strict = false } = {}) {
 // RFC-0012 vs RFC-0013), so the check is robust to column order. Used to STOP
 // closeout from suggesting an umbrella be closed just because its linked specs are
 // all done while phases 3-5 (no child doc yet) are still pending.
-export function hasUnfinishedRolloutPhases(content) {
+export function nextUnfinishedRolloutPhase(content) {
   const lines = String(content ?? '').split(/\r?\n/);
   let inSection = false;
   let statusIdx = -1;
+  let phaseIdx = -1;
   let sawHeader = false;
   for (const raw of lines) {
-    if (/^##\s/.test(raw)) { inSection = /^##\s+Rollout Status\s*$/i.test(raw); statusIdx = -1; sawHeader = false; continue; }
+    if (/^##\s/.test(raw)) { inSection = /^##\s+Rollout Status\s*$/i.test(raw); sawHeader = false; continue; }
     if (!inSection) continue;
     const line = raw.trim();
     if (!line.includes('|')) continue;   // a pipe-table row (outer pipes optional)
-    let parts = line.split('|');
+    let parts = splitRawTableCells(line);
     // Drop the empty edge cells ONLY when the row carries outer pipes, so a table
     // written WITHOUT them (`Phase | Status | ...`) parses identically (PR #155
     // review, Codex P2).
-    if (line.startsWith('|')) parts = parts.slice(1);
-    if (line.endsWith('|')) parts = parts.slice(0, -1);
+    if (parts[0] === '') parts = parts.slice(1);
+    if (parts.at(-1) === '') parts = parts.slice(0, -1);
     const cells = parts.map((c) => c.trim());
     if (cells.every((c) => /^[-:\s]*$/.test(c))) continue;   // separator row (---)
-    if (!sawHeader) { statusIdx = cells.map((c) => c.toLowerCase()).indexOf('status'); sawHeader = true; continue; }
+    if (!sawHeader) {
+      const headings = cells.map(c => c.toLowerCase());
+      statusIdx = headings.indexOf('status');
+      phaseIdx = headings.indexOf('phase');
+      sawHeader = true;
+      continue;
+    }
     if (statusIdx < 0) continue;
     const status = (cells[statusIdx] ?? '').toLowerCase();
-    if (status && status !== 'done') return true;   // a not-yet-done phase
+    if (status && status !== 'done') return { phase: cells[phaseIdx] || null, status };
   }
-  return false;
+  return null;
+}
+
+export function hasUnfinishedRolloutPhases(content) {
+  return nextUnfinishedRolloutPhase(content) !== null;
 }
 
 // Does a doc link back to a parent? True when its frontmatter links.rfc or
@@ -1909,9 +1924,12 @@ export function parentProgressFor(docs) {
     if (!ROLLUP_PARENT_STATUSES.has(parent.status)) continue;
     const parentRefs = [parent.id, parent.fileId].filter(Boolean);
     const children = new Set();   // doc objects, deduped by identity
+    const unresolved = new Set();
     // Forward: the parent's own links.spec (each id resolved slug-or-display).
     for (const sid of asList(parent.fm?.links?.spec)) {
-      const d = byId.get(sid); if (d && d !== parent) children.add(d);
+      const d = byId.get(sid);
+      if (d && d !== parent) children.add(d);
+      else unresolved.add(sid);
     }
     // Reverse: any scanned doc whose links.rfc / links.requirement names the parent
     // (by slug OR display id).
@@ -1923,9 +1941,40 @@ export function parentProgressFor(docs) {
     const arr = [...children];
     const done = arr.filter((c) => c.status === 'done').length;
     // Report the display id (RFC-0012) when present — what an operator recognizes.
-    out.push({ id: parent.fileId || parent.id, rel: parent.rel, type: docType(parent), status: parent.status, done, total: arr.length });
+    out.push({
+      id: parent.fileId || parent.id, rel: parent.rel, type: docType(parent),
+      status: parent.status, done, total: arr.length, unresolved: unresolved.size, nextPhase: parent.nextRolloutPhase,
+    });
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// Whole-document review dates are advisory and independent of per-AC reviews.
+export function lifecycleReviewsFor(docs, parentProgress, today) {
+  const deferred = docs.filter(doc => doc.status === 'deferred').map(doc => {
+    const raw = doc.fm?.review_by;
+    const iso = typeof raw === 'string' ? raw.trim() : null;
+    const hasDate = raw != null && iso !== '';
+    const date = parseISODate(iso);
+    const reviewBy = date instanceof Date && date.toISOString().slice(0, 10) === iso ? iso : null;
+    const kind = reviewBy ? (date < today ? 'overdue' : 'scheduled') : (hasDate ? 'invalid' : 'missing');
+    const reason = reviewBy ? 'Deferred work' : `${hasDate ? 'Invalid' : 'Missing'} whole-document review date`;
+    const action = reviewBy ? 'Review the deferral and record a disposition' : 'Set review_by to a valid UTC date (YYYY-MM-DD)';
+    return { id: doc.fileId || doc.id, rel: doc.rel, kind, reviewBy, reason, action };
+  });
+  const rollout = parentProgress.flatMap(parent => {
+    const draftWithDelivery = parent.status === 'draft' && parent.done > 0;
+    const finishedLinkedWork = parent.done === parent.total && parent.unresolved === 0;
+    if (!draftWithDelivery && !(parent.nextPhase && finishedLinkedWork)) return [];
+    const phase = parent.nextPhase?.phase ? `Phase ${parent.nextPhase.phase} (${parent.nextPhase.status})` : 'Review the roadmap';
+    return [{
+      id: parent.id, rel: parent.rel, reviewBy: null,
+      kind: draftWithDelivery ? 'draft-with-delivery' : 'unfinished-rollout',
+      reason: `${parent.done}/${parent.total} resolved linked documents done; ${draftWithDelivery ? 'parent is draft' : 'roadmap remains open'}`,
+      action: `${phase}. Reconcile against delivery evidence`,
+    }];
+  });
+  return [...deferred, ...rollout].sort((a, b) => a.rel.localeCompare(b.rel));
 }
 
 // SPEC-0057 / ISSUE-0014 — detect >=2 scanned docs sharing one EFFECTIVE

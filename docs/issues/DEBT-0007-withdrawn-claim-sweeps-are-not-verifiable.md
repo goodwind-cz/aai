@@ -3,6 +3,7 @@ id: withdrawn-claim-sweeps-are-not-verifiable
 type: techdebt
 number: 7
 status: deferred
+review_by: 2027-01-29
 links:
   pr: []
   commits: []
