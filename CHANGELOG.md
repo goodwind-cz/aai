@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — feat: stalls of rides outside AAI Live, and CI records after an AAI Live merge
+## [v2026.12.20] — feat: stalls of rides outside AAI Live, and CI records after an AAI Live merge
 
 A ride run outside AAI Live now records its stall. The new `ride-stall.mjs record --root
 <checkout>` appends `ride_stalled` when the ride's own STATE has a focus, no parked question, a
@@ -43,7 +43,7 @@ in the AAI Live panel starts `ci-metrics.mjs record` without waiting for it; a r
 fails prints one `aai-live: WARNING` line and never changes the merge result.
 Product doc: `docs/product/flow-metrics-chat-stalls-live-merge.md`.
 
-## [unreleased] — feat: flow metrics for owner waits, stalled rides and CI time per PR
+## [v2026.12.20] — feat: flow metrics for owner waits, stalled rides and CI time per PR
 
 The metrics now record three waits that lived only in chat history. `state.mjs set-human-input`
 appends `hitl_raised` and `hitl_answered` events when a question for the owner is parked and
