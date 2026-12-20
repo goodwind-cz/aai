@@ -11,7 +11,7 @@ links:
   requirement: state-suite-ci-baseline
   rfc: smaller-node-core-and-faster-feedback
   pr:
-    - TBD
+    - 756
   commits: []
 ---
 

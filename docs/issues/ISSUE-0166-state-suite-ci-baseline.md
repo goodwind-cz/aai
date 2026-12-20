@@ -7,7 +7,7 @@ user_visible: false
 links:
   rfc: smaller-node-core-and-faster-feedback
   pr:
-    - TBD
+    - 756
   commits: []
 ---
 
