@@ -30,7 +30,7 @@ The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.
 ## Interfaces and contracts
 
 - `node .aai/scripts/ride-stall.mjs record [--root <checkout>] [--source <slug>]`: records when the ride has a focus, a valid STATE, no parked question, a next step the factory owns and no recorded pull request. Prints `ride-stall: recorded for <ref> (next: <step>)`, `ride-stall: already open for <ref>`, or `ride-stall: not stalled (<reason>)` with reason `no_focus`, `state_invalid`, `parked_question`, `owner_next` or `pr_recorded`. Exit 0 for those three, 2 for a usage error, 1 when the ride state cannot be read (one `NOTE` line, nothing written).
-- AAI Live merge: a recorder that exits non-zero, rejects or cannot start prints `aai-live: WARNING ci-metrics record for PR #<n> did not complete (<reason>)` on the server's stderr. The merge result and its timing do not change.
+- AAI Live merge: a recorder that exits non-zero, rejects or cannot start prints `aai-live: WARNING ci-metrics record for PR #<n> did not complete (<reason>)` on the server's stderr. A recorder that writes its record with `unknown` values relays its reason as one `aai-live: NOTE ci-metrics record for PR #<n> degraded (<reason>)` line. The merge result and its timing do not change.
 
 ## Limits and non-goals
 

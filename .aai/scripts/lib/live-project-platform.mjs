@@ -128,7 +128,10 @@ export function recordMergedPrCi(root, target, pr, run) {
     const args = [join(root, '.aai', 'scripts', 'ci-metrics.mjs'), 'record', '--pr', String(number), '--ref', ref, '--repo', target.slug];
     return run(root, process.execPath, args, { timeout: 300_000, repo: target.repo });
   }).then(result => {
-    if (result?.status !== 0) warn(`exit ${result?.status ?? 'unknown'}`);
+    if (result?.status !== 0) return warn(`exit ${result?.status ?? 'unknown'}`);
+    // Degrade-with-NOTE: a record written with unknown values says why on the server's stderr.
+    const note = String(result.stderr ?? '').split(/\r?\n/).find(line => line.startsWith('ci-metrics: NOTE '));
+    if (note) process.stderr.write(`aai-live: NOTE ci-metrics record for PR #${number} degraded (${note.slice('ci-metrics: NOTE '.length).replace(/\s+/g, ' ').slice(0, 200)})\n`);
   }, error => warn(error?.message ?? 'failed to start'));
 }
 

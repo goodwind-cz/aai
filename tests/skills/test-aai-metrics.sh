@@ -5540,7 +5540,10 @@ test_8515_unknown_stall_and_unreadable_state() {  # TEST-8515 / Spec-AC-05
   got="$(ci_last_record "$g/docs/ai/METRICS.jsonl" | node -e '
     let s = ""; process.stdin.on("data", c => s += c).on("end", () => { const r = JSON.parse(s); process.stdout.write(JSON.stringify([r.type, r.merged_utc, r.ci_wall_seconds, r.ci_reruns, r.rerun_jobs])); })')"
   [[ "$got" == '["pr_ci","unknown","unknown","unknown","unknown"]' ]] || log_fail "TEST-8515: no gh must record four unknown values: $got"
-  log_pass "TEST-8515: unended stall unknown, unreadable state exit 1 with one NOTE, no gh gives four unknowns"
+  # The recorder's degrade NOTE reaches the Live server's stderr as one line (PR #753 Codex P1).
+  [[ "$(grep -c '^aai-live: NOTE ci-metrics record for PR #42 degraded (' "$g/live-err.log" || true)" == 1 ]] \
+    || log_fail "TEST-8515: a degraded recorder must relay one NOTE line: $(cat "$g/live-err.log")"
+  log_pass "TEST-8515: unended stall unknown, unreadable state exit 1 with one NOTE, no gh gives four unknowns and one relayed NOTE"
 }
 
 main() {

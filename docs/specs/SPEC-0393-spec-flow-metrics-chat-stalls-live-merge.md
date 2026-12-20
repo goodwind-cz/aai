@@ -4,7 +4,7 @@ type: spec
 number: 393
 status: done
 mutation_gate: v1
-frozen_sha256: 0b285278cd95992372411795f6852f60a943cdc4e8a30961b748b357d8496e21
+frozen_sha256: 45b1cb02c051dee43c720baec0973f511617de807cf28ab7a5bf3df9c50f6535
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/flow-metrics-chat-stalls-live-merge.md
@@ -100,7 +100,7 @@ D2 (stall start outside AAI Live, Will do 1). A new CLI `node .aai/scripts/ride-
 D3 (stall end, Will do 1). `state.mjs`, after every successful STATE write by a mutating subcommand (the `MUTATORS` and `reset-block`), ends an open stall of the ride whose focus it wrote: the focus ref after the write gets `ride_stall_ended` `{ source: 'state', how: 'resumed' }`; `clear-focus`, and a `set-focus` that replaces the focused ref with another, end an open stall of the ref that was focused before with `how: 'closed'`. With no open stall nothing is appended (D1). The append is best effort, after the STATE write, like the existing `round_reset` and HITL appends: a failure prints one `WARNING` line and never changes the command's exit code. `log-tick` and `bind-check` are not STATE writes and end nothing. The following exact line is a contract (indentation free):
 - `if (stallOpen(events, ref)) appendFlowEvent(eventsPath, 'ride_stall_ended', ref, { source: 'state', how });`
 
-D4 (CI after an AAI Live merge, Will do 2). `mergeProjectPr` in `lib/live-project-platform.mjs`, once the platform confirms the PR `MERGED` with a merge commit (the submitted merge and the preflight that reports the merge already done), starts `node <root>/.aai/scripts/ci-metrics.mjs record --pr <n> --ref <ref> --repo <owner/name>` through its injected `run` from the project root, and returns its result without awaiting it. `ref` is the PR head branch after its type prefix (the SKILL_MERGE rule). A recorder that exits non-zero, rejects, or cannot be started prints one line `aai-live: WARNING ci-metrics record for PR #<n> did not complete (<reason>)` on stderr; it never changes the merge result, its error, or its timing. The idempotent re-read of an already merged PR (no merge this call) starts nothing. The recorder's own degrade (gh unavailable, an unreadable field) stays `ci-metrics.mjs`'s: the record is still written with `unknown` values. The following exact line is a contract (indentation free):
+D4 (CI after an AAI Live merge, Will do 2). `mergeProjectPr` in `lib/live-project-platform.mjs`, once the platform confirms the PR `MERGED` with a merge commit (the submitted merge and the preflight that reports the merge already done), starts `node <root>/.aai/scripts/ci-metrics.mjs record --pr <n> --ref <ref> --repo <owner/name>` through its injected `run` from the project root, and returns its result without awaiting it. `ref` is the PR head branch after its type prefix (the SKILL_MERGE rule). A recorder that exits non-zero, rejects, or cannot be started prints one line `aai-live: WARNING ci-metrics record for PR #<n> did not complete (<reason>)` on stderr; it never changes the merge result, its error, or its timing. The idempotent re-read of an already merged PR (no merge this call) starts nothing. The recorder's own degrade (gh unavailable, an unreadable field) stays `ci-metrics.mjs`'s: the record is still written with `unknown` values. A recorder that exits 0 with a `ci-metrics: NOTE` line on stderr has that NOTE relayed as one line `aai-live: NOTE ci-metrics record for PR #<n> degraded (<note>)` (Amendment 2026-12-20, PR #753 review). The following exact line is a contract (indentation free):
 - `recordMergedPrCi(root, target, pr, run);`
 
 Amendment (2026-12-20, implementation; contract class, signoff none, ACs unchanged). The TEST-8513 File path cell names `tests/skills/test-aai-metrics.sh` instead of `tests/skills/live-project-platform.test.mjs`: `mutation-run.mjs` drives only a bash suite with a `test_*` selector, and the mutation gate requires the record's suite to equal the row's File path. The case itself stays in `live-project-platform.test.mjs`; the bash wrapper runs it by name and requires it to pass.
@@ -108,6 +108,8 @@ Amendment (2026-12-20, implementation; contract class, signoff none, ACs unchang
 Amendment (2026-12-20, follow-up registry; measurement class, signoff none). The Links line now labels the two same-subject follow-ups this scope leaves open NOT CLOSED, so `follow-ups.mjs verify-closures` does not read them as claims.
 
 Amendment (2026-12-20, product docs; contract class, signoff none, ACs unchanged). The surface list gains `docs/product/flow-metrics-waits-stalls-ci.md`: two of its Limits lines (no stall outside AAI Live, no CI record after an AAI Live merge) are no longer true after this scope and are rewritten to point here.
+
+Amendment (2026-12-20, PR #753 Codex review; contract class, signoff none, ACs unchanged). D4 relays the recorder's degrade NOTE as one `aai-live: NOTE` line, so a Live merge whose CI record was written with `unknown` values says why (Degrade-with-NOTE). TEST-8515 gains the arm.
 
 Non-goals: matching CI runs to the PR instead of its branch name; typed-record rows in `metrics-report.mjs`; questions asked only in chat; CI job selection; a stall detector inside a harness Stop hook; a stall of a top-level chat session that ends its own turn with no coordinator.
 
