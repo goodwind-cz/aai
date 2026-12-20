@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T22:13:57.361Z",
+  "generatedAt": "2026-12-20T23:58:11.004Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -39,7 +39,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 1,
-    "delivered": 474,
+    "delivered": 475,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298205922
@@ -125,6 +125,27 @@
       "agent_minutes": null,
       "token_total": null,
       "spec": "docs/specs/SPEC-0394-spec-docs-index-lifecycle-triage.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-20",
+        "realized": "2026-12-20",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "state-suite-ci-baseline",
+      "title": "Measure a completed aai-state suite in CI",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0166-state-suite-ci-baseline.md",
+      "closed_on": "2026-12-20",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md",
       "validation": null,
       "review": null,
       "age": {
@@ -10114,6 +10135,27 @@
           "agent_minutes": null,
           "token_total": null,
           "spec": "docs/specs/SPEC-0394-spec-docs-index-lifecycle-triage.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-20",
+            "realized": "2026-12-20",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "state-suite-ci-baseline",
+          "title": "Measure a completed aai-state suite in CI",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0166-state-suite-ci-baseline.md",
+          "closed_on": "2026-12-20",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md",
           "validation": null,
           "review": null,
           "age": {
@@ -20710,6 +20752,15 @@
       "status": "missing",
       "path": null,
       "reason": null
+    },
+    {
+      "capability": "state-suite-ci-baseline",
+      "refs": [
+        "state-suite-ci-baseline"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "internal CI verification and timing"
     },
     {
       "capability": "strategy-scaled-evidence",
