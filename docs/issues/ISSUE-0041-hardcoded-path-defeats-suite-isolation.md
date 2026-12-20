@@ -3,6 +3,7 @@ id: hardcoded-path-defeats-suite-isolation
 type: issue
 number: 41
 status: deferred
+review_by: 2027-01-29
 links:
   pr: []
   commits: []

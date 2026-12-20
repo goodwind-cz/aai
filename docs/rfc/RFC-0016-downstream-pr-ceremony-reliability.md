@@ -189,15 +189,15 @@ until its replacement is explicitly decided and shipped.
 
 | Phase | Description | Status | Delivered by |
 |---|---|---|---|
-| A | Provider capability preflight and duplicate-safe PR resumption | not started | — |
+| A | Provider capability preflight and duplicate-safe PR resumption | in progress | A1 preflight closed in [CHANGE-0204](../issues/CHANGE-0204-pr-capability-preflight.md) and [SPEC-0210](../specs/SPEC-0210-spec-pr-capability-preflight.md). Duplicate-safe resumption remains open. |
 | B | Singleton reservation portability and bounded network diagnostics | not started | — |
 | C | Typed scope and authorized waiver writes | not started | — |
 | D | Explicit decision on inherited/global gate policy, then implementation | not started | — |
 | E | PR phase instrumentation and evidence-backed before/after measurement | not started | — |
 
-Phases are scope boundaries, not committed scheduling order. Planning can
-split A or C further and bring observational E forward. No child rides have
-been filed or approved by saving this intake.
+Phases are scope boundaries. Planning can split A or C further and bring
+observational E forward. Phase A1 is the only delivered slice recorded
+here. The remaining rollout scope awaits review and approval.
 
 ## Verification Expectations
 

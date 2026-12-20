@@ -6096,3 +6096,10 @@
 {"v":1,"ts":"2026-12-20T08:35:58Z","actor":"ales_holubec.net","event":"lane_decision","ref":"flow-metrics-chat-stalls-live-merge","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-20T09:02:17Z","actor":"ales_holubec.net","event":"full_sweep","ref":"flow-metrics-chat-stalls-live-merge","payload":{"head":"1cb6ab4950f7120c59c6770d39c8184564ab72cf","rc":0,"run_id":"test-20261220-083624"}}
 {"v":1,"ts":"2026-12-20T09:58:49Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"flow-metrics-chat-stalls-live-merge","payload":{"pr":753,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"d890f9d70f1c39d7b298d04f0ee73a6ce79e78f4"}}
+{"v":1,"ts":"2026-12-20T22:01:30Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"docs-index-lifecycle-triage","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-20T22:04:27Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-docs-index-lifecycle-triage","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-20T22:12:36Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"docs-index-lifecycle-triage","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-20T22:12:36Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"docs-index-lifecycle-triage","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/docs-index-regeneration.md"}}
+{"v":1,"ts":"2026-12-20T22:12:36Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-docs-index-lifecycle-triage","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-20T22:12:36Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-docs-index-lifecycle-triage","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-20T22:14:25Z","actor":"ales_holubec.net","event":"lane_decision","ref":"docs-index-lifecycle-triage","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

@@ -30,6 +30,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: Show actionable documentation lifecycle reviews
+
+- The documentation index and audit surface deferred review dates and RFCs that need roadmap reconciliation. Audit totals distinguish open work items from current product documents.
+
 ## [v2026.12.20] — feat: stalls of rides outside AAI Live, and CI records after an AAI Live merge
 
 A ride run outside AAI Live now records its stall. The new `ride-stall.mjs record --root

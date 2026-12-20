@@ -3,6 +3,7 @@ id: console-log-then-exit-across-41-clis
 type: techdebt
 number: 3
 status: deferred
+review_by: 2027-01-29
 links:
   pr: []
   commits: []

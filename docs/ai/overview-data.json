@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T09:10:32.477Z",
+  "generatedAt": "2026-12-20T22:13:57.361Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -39,7 +39,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 1,
-    "delivered": 473,
+    "delivered": 474,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298205922
@@ -111,6 +111,27 @@
         "realized": "2026-12-20",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "docs-index-lifecycle-triage",
+      "title": "Make lifecycle exceptions actionable in the documentation index",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0165-docs-index-lifecycle-triage.md",
+      "closed_on": "2026-12-20",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0394-spec-docs-index-lifecycle-triage.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -10079,6 +10100,27 @@
             "realized": "2026-12-20",
             "open_for_days": null,
             "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "docs-index-lifecycle-triage",
+          "title": "Make lifecycle exceptions actionable in the documentation index",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0165-docs-index-lifecycle-triage.md",
+          "closed_on": "2026-12-20",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0394-spec-docs-index-lifecycle-triage.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": null,
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -20242,6 +20284,7 @@
     {
       "capability": "docs-index-regeneration",
       "refs": [
+        "docs-index-lifecycle-triage",
         "index-schema-warning-prominence"
       ],
       "status": "documented",

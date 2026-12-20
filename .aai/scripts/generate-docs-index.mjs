@@ -31,7 +31,10 @@ import {
   parseFrontmatter, parseAcTable, parseReviewBy, extractReferences, extractDocPathReferences, toPosix,
   isGitWorkTree, normalizeAcStatus, detectNearMissAcTable, TERMINAL_DOC_STATUS,
 } from './lib/docs-model.mjs';
-import { runAudit, suggestedStep, loadConfig, firstCommitDate } from './lib/docs-audit-core.mjs';
+import {
+  runAudit, suggestedStep, loadConfig, firstCommitDate, lifecycleReviewsFor,
+  nextUnfinishedRolloutPhase, parentProgressFor,
+} from './lib/docs-audit-core.mjs';
 import { siblingTest } from './lib/product-translations.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { readDocHistory, docAge, prNumbers } from './lib/doc-age.mjs';
@@ -464,7 +467,8 @@ function main() {
         ? (numToken ? numToken[1] : `${prefix}-${String(num).padStart(4, '0')}`)
         : (fm.id ?? base);
       const unnumbered = /-DRAFT-/.test(base) && num == null;
-      docs.push({ path: rel, id: displayId, type, status, fm, ac: acTable, legacy: false, unnumbered, prs: prNumbers(content) });
+      const nextRolloutPhase = nextUnfinishedRolloutPhase(content);
+      docs.push({ path: rel, id: displayId, type, status, fm, ac: acTable, legacy: false, unnumbered, prs: prNumbers(content), nextRolloutPhase });
     }
   }
 
@@ -537,6 +541,11 @@ function main() {
   }
 
   const knownIds = new Set(docs.map(d => d.id));
+  const lifecycleDocs = docs.map(doc => ({
+    id: doc.fm?.id ?? doc.id, fileId: doc.id, rel: doc.path,
+    status: doc.status, fm: doc.fm, nextRolloutPhase: doc.nextRolloutPhase,
+  }));
+  const lifecycleReviews = lifecycleReviewsFor(lifecycleDocs, parentProgressFor(lifecycleDocs), todayUTC);
   const overdue = [];
   const deferredItems = [];
   const blockedItems = [];
@@ -561,6 +570,9 @@ function main() {
         }
       }
     }
+  }
+  for (const item of lifecycleReviews.filter(review => review.kind === 'overdue')) {
+    overdue.push({ doc: item.id, ac: 'Whole document', status: 'deferred', reviewBy: item.reviewBy, notes: item.action });
   }
 
   writeViolationsReport(skipped, acStatusViolations, nearMissWarnings, missingStatus);
@@ -652,6 +664,15 @@ function main() {
   };
   const section = (title, items, renderRow) => renderSection(lines, title, items, renderRow);
 
+  if (lifecycleReviews.length) {
+    lines.push(`[Drafts](#drafts-${draftMembers.length}) · [Implementing](#active-implementing-${activeMembers.length}) · [Done](#done-${doneMembers.length})`, '');
+    section('Lifecycle review queue', lifecycleReviews, items => {
+      const out = ['| ID | Reason | Review by (UTC) | Suggested next step | Path |', '|---|---|---|---|---|'];
+      for (const item of items) out.push(`| ${item.id} | ${item.reason} | ${item.reviewBy ?? '—'} | ${item.action.replace(/\\?\|/g, '\\|')} | ${item.rel} |`);
+      return out;
+    });
+  }
+
   section('Overdue reviews', overdue, items => {
     const out = ['| Doc | AC | Status | Was Due | Notes |', '|---|---|---|---|---|'];
     for (const e of items) out.push(`| ${e.doc} | ${e.ac} | ${e.status} | ${e.reviewBy} | ${e.notes} |`);
@@ -704,9 +725,7 @@ function main() {
     return out;
   });
 
-  // SPEC-0015 D5 — unnumbered DRAFT docs (`-DRAFT-` filename, number null) are
-  // placed here under their slug id and annotated distinctly, never emitted as a
-  // schema violation, coverage gap, or near-miss.
+  // Unnumbered tracked drafts use their slug until the allocator assigns a number.
   section('Drafts', draftMembers, items => {
     const out = ['| ID | Type | Path |', '|---|---|---|'];
     for (const d of items) out.push(`| ${d.id}${d.unnumbered ? ' (unnumbered draft)' : ''} | ${d.type} | ${d.path} |`);
