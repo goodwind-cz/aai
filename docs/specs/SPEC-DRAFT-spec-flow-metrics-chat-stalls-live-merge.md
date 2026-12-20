@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: af26b8451f77b91157f19cda226899d843f00eec7808853629497a38b165c066
+frozen_sha256: 11082ea2954046721d83b6d0c191ab7e64064d7203a644d45f85449d22353d61
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/flow-metrics-chat-stalls-live-merge.md
@@ -26,7 +26,7 @@ SPEC-FROZEN: true
 - Builds on: `docs/specs/SPEC-0392-spec-flow-metrics-waits-stalls-ci.md` (CHANGE-0292, PR #750): the flow events, their one writer `appendFlowEvent`, the fold `flowOf`, the AAI Live stall writer and `ci-metrics.mjs record`.
 - Code read: `.aai/scripts/lib/flow-metrics.mjs`, `.aai/scripts/ci-metrics.mjs`, `.aai/scripts/state.mjs` (`main`, `cmdSetHumanInput`, `cmdClearFocus`, `cmdSetFocus`), `.aai/scripts/ride-status.mjs` (`gather`, `blocker`, `nextDecision`), `.aai/scripts/orchestration-dispatch.mjs` (`decide` verdicts), `.aai/scripts/lib/live-project-platform.mjs` (`mergeProjectPr`, `execute`), `.aai/scripts/lib/live-project-runs.mjs` (the `ride_stalled` writer), `.aai/scripts/metrics-flush.mjs` (the `flow` key), `.aai/SUBAGENT_PROTOCOL.md` ("Nested dispatch"), `tests/skills/live-project-platform.test.mjs`, `tests/skills/test-aai-metrics.sh`, `tests/skills/test-aai-state.sh`.
 - Technology contract: `docs/TECHNOLOGY.md` (Node stdlib only, Bash 3.2 compatible suites, `gh` CLI for the platform).
-- Registry items closed by this scope: `fu-stall-outside-aai-live`, `fu-ci-metrics-after-live-merge` (both open in `follow-ups.mjs list`, raised by `flow-metrics-waits-stalls-ci`). `fu-ci-metrics-runs-by-pr-not-branch` and `fu-metrics-report-skips-typed-records` touch the same subject and stay open: the Won't do list excludes them.
+- Registry items closed by this scope: `fu-stall-outside-aai-live`, `fu-ci-metrics-after-live-merge` (both open in `follow-ups.mjs list`, raised by `flow-metrics-waits-stalls-ci`). `fu-ci-metrics-runs-by-pr-not-branch` and `fu-metrics-report-skips-typed-records` touch the same subject and are NOT CLOSED: the Won't do list excludes them.
 
 ## Confirmed Scope
 
