@@ -414,7 +414,7 @@ test('whole-document deferrals and rollout discrepancies reach the audit and tra
   assert.doesNotMatch(index, /ISSUE-0014|untracked\.md/);
   const audit = fileURLToPath(new URL('../../../.aai/scripts/docs-audit.mjs', import.meta.url));
   const report = execFileSync(process.execPath, [audit, '--no-event'], { cwd: project, encoding: 'utf8' });
-  assert.match(report, /Tracked: 9 open work items[^\n]*1 current product docs/);
+  assert.match(report, /Tracked: 9 open,[^\n]*1 current product docs/);
   assert.match(report, /\| ISSUE-0013 \| overdue \| 2000-01-01 \|/);
   assert.match(report, /Linked docs done[^\n]*Next unfinished phase/);
 });

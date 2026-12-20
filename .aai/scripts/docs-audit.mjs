@@ -585,7 +585,7 @@ function main() {
   // above: emitted only when there is something to report, so a corpus with no
   // near-miss finding keeps byte-identical output.
   if (counts.nearMiss > 0) lines.push(`- Near-miss AC tables: ${counts.nearMiss} (${counts.nearMissBlocking} blocking, ${counts.nearMiss - counts.nearMissBlocking} report-only)`);
-  lines.push(`- Tracked: ${counts.trackedOpen - counts.currentProduct} open work items, ${counts.trackedDone} done, ${counts.superseded} superseded/rejected${counts.currentProduct ? `, ${counts.currentProduct} current product docs` : ''}`);
+  lines.push(`- Tracked: ${counts.trackedOpen - counts.currentProduct} open, ${counts.trackedDone} done, ${counts.superseded} superseded/rejected${counts.currentProduct ? `, ${counts.currentProduct} current product docs` : ''}`);
   if (stranded.items.length) lines.push(`- Stranded intakes: ${stranded.items.length} (${[...new Set(stranded.items.map(i => i.id))].join(', ')})`);
   if (stranded.failed) lines.push(`- NOTE stranded-intake scan skipped: ${stranded.failed}`);
   // Degrade-with-NOTE (Codex P1 on PR #703): a scan that could not run says so even with no rows to show.
