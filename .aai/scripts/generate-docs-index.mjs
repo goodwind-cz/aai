@@ -664,26 +664,8 @@ function main() {
   };
   const section = (title, items, renderRow) => renderSection(lines, title, items, renderRow);
 
-  section('Overdue reviews', overdue, items => {
-    const out = ['| Doc | AC | Status | Was Due | Notes |', '|---|---|---|---|---|'];
-    for (const e of items) out.push(`| ${e.doc} | ${e.ac} | ${e.status} | ${e.reviewBy} | ${e.notes} |`);
-    return out;
-  });
-
-  // Unnumbered tracked drafts use their slug until the allocator assigns a number.
-  section('Drafts', draftMembers, items => {
-    const out = ['| ID | Type | Path |', '|---|---|---|'];
-    for (const d of items) out.push(`| ${d.id}${d.unnumbered ? ' (unnumbered draft)' : ''} | ${d.type} | ${d.path} |`);
-    return out;
-  });
-
-  section('Active (implementing)', activeMembers, items => {
-    const out = ['| ID | Type | Status | Progress | Path |', '|---|---|---|---|---|'];
-    for (const d of items) out.push(`| ${d.id} | ${d.type} | ${d.status} | ${progressFor(d)} | ${d.path} |`);
-    return out;
-  });
-
   if (lifecycleReviews.length) {
+    lines.push(`[Drafts](#drafts-${draftMembers.length}) · [Implementing](#active-implementing-${activeMembers.length}) · [Done](#done-${doneMembers.length})`, '');
     section('Lifecycle review queue', lifecycleReviews, items => {
       const out = ['| ID | Reason | Review by (UTC) | Suggested next step | Path |', '|---|---|---|---|---|'];
       for (const item of items) out.push(`| ${item.id} | ${item.reason} | ${item.reviewBy ?? '—'} | ${item.action.replace(/\\?\|/g, '\\|')} | ${item.rel} |`);
@@ -691,9 +673,15 @@ function main() {
     });
   }
 
-  section('Done', doneMembers, items => {
-    const out = ['| ID | Type | Path |', '|---|---|---|'];
-    for (const d of items) out.push(`| ${d.id} | ${d.type} | ${d.path} |`);
+  section('Overdue reviews', overdue, items => {
+    const out = ['| Doc | AC | Status | Was Due | Notes |', '|---|---|---|---|---|'];
+    for (const e of items) out.push(`| ${e.doc} | ${e.ac} | ${e.status} | ${e.reviewBy} | ${e.notes} |`);
+    return out;
+  });
+
+  section('Active (implementing)', activeMembers, items => {
+    const out = ['| ID | Type | Status | Progress | Path |', '|---|---|---|---|---|'];
+    for (const d of items) out.push(`| ${d.id} | ${d.type} | ${d.status} | ${progressFor(d)} | ${d.path} |`);
     return out;
   });
 
@@ -730,6 +718,19 @@ function main() {
       return out;
     });
   }
+
+  section('Done', doneMembers, items => {
+    const out = ['| ID | Type | Path |', '|---|---|---|'];
+    for (const d of items) out.push(`| ${d.id} | ${d.type} | ${d.path} |`);
+    return out;
+  });
+
+  // Unnumbered tracked drafts use their slug until the allocator assigns a number.
+  section('Drafts', draftMembers, items => {
+    const out = ['| ID | Type | Path |', '|---|---|---|'];
+    for (const d of items) out.push(`| ${d.id}${d.unnumbered ? ' (unnumbered draft)' : ''} | ${d.type} | ${d.path} |`);
+    return out;
+  });
 
   // SPEC-0006 Spec-AC-01 — doc-level whole-doc `deferred` section. Distinct from
   // the per-AC "Deferred items" section below (which lists deferred AC *rows*).

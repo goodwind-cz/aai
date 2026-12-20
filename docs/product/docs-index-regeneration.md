@@ -16,7 +16,7 @@ updated: 2026-12-20
 
 The docs index generator rebuilds `docs/INDEX.md` from the frontmatter of the project documents, on every docs commit through the installed pre-commit hook and on demand. A document whose frontmatter breaks the schema (for example an unknown `status`) cannot be indexed, so the generator leaves it out and keeps going. That used to be easy to miss: the one line about the dropped document sat in the middle of a long list of standing warnings. The generator now prints the dropped documents as a block at the very end of its output, headed `DROPPED from docs/INDEX.md`, with one line per document and one line telling you how to fix it. Documents that sit in no index section (coverage gaps) are summarised in a single line; the full list stays in the index under "Coverage gaps".
 
-Drafts, implementing work, and done items appear near the top of the index. The lifecycle review queue shows deferred documents and RFCs whose linked delivery and roadmap need reconciliation. Historic decisions, superseded work, and product documentation remain available in their existing sections.
+When there are lifecycle reviews, the top of the index links to Drafts, Implementing, and Done. The review queue shows deferred documents and RFCs whose linked delivery and roadmap need reconciliation. Historic decisions, superseded work, and product documentation remain available in their existing sections.
 
 ## How to use it
 

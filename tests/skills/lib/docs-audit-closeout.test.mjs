@@ -409,6 +409,7 @@ test('whole-document deferrals and rollout discrepancies reach the audit and tra
   const index = fs.readFileSync(path.join(project, 'docs/INDEX.md'), 'utf8');
   assert.match(index, /## Overdue reviews \([1-9][0-9]*\)[\s\S]*?ISSUE-0013 \| Whole document/);
   assert.match(index, /## Lifecycle review queue \([1-9][0-9]*\)[\s\S]*?RFC-0010[^\n]*Phase 1/);
+  assert.match(index, /\[Drafts\]\(#drafts-1\).*\[Implementing\]\(#active-implementing-2\).*\[Done\]\(#done-1\)/);
   assert.match(index, /## Product \(1\)/);
   assert.match(index, /## Done \(1\)/);
   assert.doesNotMatch(index, /ISSUE-0014|untracked\.md/);
