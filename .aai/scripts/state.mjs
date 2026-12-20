@@ -1816,7 +1816,7 @@ function endOpenStall(statePath, before, after, cmd) {
   try {
     const eventsPath = path.join(path.dirname(statePath), 'EVENTS.jsonl');
     let text;
-    try { text = fs.readFileSync(eventsPath, 'utf8'); } catch { return; }
+    try { text = fs.readFileSync(eventsPath, 'utf8'); } catch (err) { if (err.code === 'ENOENT') return; throw err; }
     if (!text.includes('ride_stalled')) return;
     const events = readFlowEvents(eventsPath) ?? [];
     const ends = [];

@@ -5401,7 +5401,20 @@ test_8511_stall_end_and_flush() {  # TEST-8511 / Spec-AC-02 (seam: state.mjs end
   got="$(stall_events "$c/docs/ai/EVENTS.jsonl")"
   [[ "$got" == *'ride_stall_ended|CHANGE-0001|{"source":"state","how":"closed"}' ]] || log_fail "TEST-8511: clear-focus must end the stall how closed: $got"
   [[ "$(event_count "$c/docs/ai/EVENTS.jsonl" ride_stall_ended CHANGE-0001)" == 1 ]] || log_fail "TEST-8511: clear-focus must append exactly one end"
-  log_pass "TEST-8511: set-phase ends once (resumed), the flush reads 3600 s, clear-focus ends how closed"
+  # A ledger that exists but cannot be read is a WARNING, never a silent skip (D3).
+  c="$(mk_stall_fixture t8511-unreadable)"
+  stall_record "$c"
+  chmod 000 "$c/docs/ai/EVENTS.jsonl"
+  if [[ -r "$c/docs/ai/EVENTS.jsonl" ]]; then
+    chmod 644 "$c/docs/ai/EVENTS.jsonl"
+    log_info "TEST-8511: NOTE the unreadable-ledger arm is skipped: mode 000 is still readable for this user (root)"
+  else
+    stall_state "$c" set-phase --ref CHANGE-0001 --phase planning --status in_progress
+    chmod 644 "$c/docs/ai/EVENTS.jsonl"
+    grep -qF 'state: WARNING set-phase: the STATE write is done but its ride_stall_ended event was not' "$c/state-out.log" \
+      || log_fail "TEST-8511: an unreadable ledger must print one WARNING: $(cat "$c/state-out.log")"
+  fi
+  log_pass "TEST-8511: set-phase ends once (resumed), the flush reads 3600 s, clear-focus ends how closed, an unreadable ledger warns"
 }
 
 test_8512_no_false_stall() {  # TEST-8512 / Spec-AC-03

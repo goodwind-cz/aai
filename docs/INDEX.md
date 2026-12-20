@@ -18,7 +18,7 @@ _None._
 
 _None._
 
-## Product (70)
+## Product (71)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -46,6 +46,7 @@ _None._
 | downstream-autopilot | downstream-autopilot | 1 | docs/product/downstream-autopilot.md |
 | factory-performance-report | factory-performance-report | 4 | docs/product/factory-performance-report.md |
 | feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 1 | docs/product/feedback-upsert-agent-drafted-description.md |
+| flow-metrics-chat-stalls-live-merge | flow-metrics-chat-stalls-live-merge | 1 | docs/product/flow-metrics-chat-stalls-live-merge.md |
 | flow-metrics-waits-stalls-ci | flow-metrics-waits-stalls-ci | 1 | docs/product/flow-metrics-waits-stalls-ci.md |
 | friction-capture-default-on | friction-capture-default-on | 1 | docs/product/friction-capture-default-on.md |
 | harness-skill-discovery | harness-skill-discovery | 1 | docs/product/harness-skill-discovery.md |

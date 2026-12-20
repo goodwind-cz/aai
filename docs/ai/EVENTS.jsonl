@@ -6078,3 +6078,6 @@
 {"v":1,"ts":"2026-12-19T17:24:12Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"flow-metrics-waits-stalls-ci","payload":{"pr":750,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"56bfd2f87d68cfc77dd7214d1409b63d0f90a7cb"}}
 {"v":1,"ts":"2026-12-20T06:06:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"flow-metrics-chat-stalls-live-merge","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-20T06:15:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-flow-metrics-chat-stalls-live-merge","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-20T07:19:34Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"flow-metrics-chat-stalls-live-merge","payload":{"head":"afda9836b0b95cd28143534aba6c2475352c3e0e","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-20T07:27:28Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"flow-metrics-chat-stalls-live-merge","payload":{"role":"code_review","head":"afda9836b0b95cd28143534aba6c2475352c3e0e","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-20T07:27:28Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"flow-metrics-chat-stalls-live-merge","payload":{"status":"pass","hash":"9a488c24c99fd396ac78a19b4744b78f1b581548b3d6f3da82f681720bdb6d00"}}

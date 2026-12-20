@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 11082ea2954046721d83b6d0c191ab7e64064d7203a644d45f85449d22353d61
+frozen_sha256: 0b285278cd95992372411795f6852f60a943cdc4e8a30961b748b357d8496e21
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/flow-metrics-chat-stalls-live-merge.md
@@ -58,7 +58,7 @@ Anything outside this list is an unannounced extra under the confirmed-scope rul
 | `.aai/scripts/lib/live-project-platform.mjs` | 2 | After a confirmed AAI Live merge, `ci-metrics.mjs record` starts without being awaited; a failure is one WARNING line. |
 | `.aai/system/PROFILES.yaml` | 1 | Governance pin: classify the new `.aai` file. |
 | `tests/skills/test-aai-metrics.sh`, `tests/skills/test-aai-state.sh`, `tests/skills/live-project-platform.test.mjs`, `tests/skills/suite-map.yaml` | 1, 2 | The tests of this scope and the `aai-metrics` suite-map glob for `ride-stall.mjs`. |
-| `docs/product/flow-metrics-chat-stalls-live-merge.md`, `docs/USER_GUIDE.md`, `CHANGELOG.md` | 1, 2 | Product doc, user docs, one `## [unreleased] — <title>` heading. |
+| `docs/product/flow-metrics-chat-stalls-live-merge.md`, `docs/product/flow-metrics-waits-stalls-ci.md`, `docs/USER_GUIDE.md`, `CHANGELOG.md` | 1, 2 | Product doc, the two Limits lines of the CHANGE-0292 product doc this scope makes stale, user docs, one `## [unreleased] — <title>` heading. |
 | Ride records (`docs/specs/` this spec, `docs/issues/` the intake, `docs/ai/` ledgers, roadmap, generated index and report pages) | 3 | The factory's own ride bookkeeping, written by its scripts; the two follow-ups are closed through `follow-ups.mjs close`. |
 
 Not changed: how CI runs are matched to a PR (`fu-ci-metrics-runs-by-pr-not-branch`), `metrics-report.mjs`, the HITL events, `ci-metrics.mjs` itself, `metrics-flush.mjs`, `ride-status.mjs` (stays read-only), the AAI Live run and answer modules, the hook overlays, CI job selection.
@@ -104,6 +104,10 @@ D4 (CI after an AAI Live merge, Will do 2). `mergeProjectPr` in `lib/live-projec
 - `recordMergedPrCi(root, target, pr, run);`
 
 Amendment (2026-12-20, implementation; contract class, signoff none, ACs unchanged). The TEST-8513 File path cell names `tests/skills/test-aai-metrics.sh` instead of `tests/skills/live-project-platform.test.mjs`: `mutation-run.mjs` drives only a bash suite with a `test_*` selector, and the mutation gate requires the record's suite to equal the row's File path. The case itself stays in `live-project-platform.test.mjs`; the bash wrapper runs it by name and requires it to pass.
+
+Amendment (2026-12-20, follow-up registry; measurement class, signoff none). The Links line now labels the two same-subject follow-ups this scope leaves open NOT CLOSED, so `follow-ups.mjs verify-closures` does not read them as claims.
+
+Amendment (2026-12-20, product docs; contract class, signoff none, ACs unchanged). The surface list gains `docs/product/flow-metrics-waits-stalls-ci.md`: two of its Limits lines (no stall outside AAI Live, no CI record after an AAI Live merge) are no longer true after this scope and are rewritten to point here.
 
 Non-goals: matching CI runs to the PR instead of its branch name; typed-record rows in `metrics-report.mjs`; questions asked only in chat; CI job selection; a stall detector inside a harness Stop hook; a stall of a top-level chat session that ends its own turn with no coordinator.
 
