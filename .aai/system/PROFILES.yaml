@@ -198,6 +198,9 @@ core:
   # core: SKILL_MERGE.prompt.md (core) records the merged PR's CI metrics
   # with it (spec-flow-metrics-waits-stalls-ci D5).
   - .aai/scripts/ci-metrics.mjs
+  # core: the coordinator rule in SUBAGENT_PROTOCOL.md (core) names it
+  # (spec-flow-metrics-chat-stalls-live-merge D2).
+  - .aai/scripts/ride-stall.mjs
   # core: a dispatch-text gate named by SUBAGENT_PROTOCOL.md (core), same
   # precedent as the other gates in this list.
   - .aai/scripts/check-dispatch-text.mjs

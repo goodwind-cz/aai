@@ -5299,6 +5299,253 @@ JSONL
   log_pass "TEST-8507: open question and open stall recorded as unknown with their counts"
 }
 
+# --- spec-flow-metrics-chat-stalls-live-merge TEST-8510..8512/8514/8515 -------
+# ride-stall.mjs records a stall of a ride outside AAI Live; state.mjs ends it;
+# the Live merge records CI. Fixtures are scratch ride checkouts and the stub gh.
+RIDE_STALL_CLI="$PROJECT_ROOT/.aai/scripts/ride-stall.mjs"
+STALL_STATE_CLI="$PROJECT_ROOT/.aai/scripts/state.mjs"
+STALL_PLATFORM_MODULE="$PROJECT_ROOT/.aai/scripts/lib/live-project-platform.mjs"
+
+# mk_stall_fixture <name> -> prints a scratch ride checkout: a STATE focused on
+# CHANGE-0001 and an open intake doc with an empty links.pr, no spec.
+mk_stall_fixture() {
+  local d="$TEST_DIR/$1"
+  rm -rf "${d:?}"
+  mkdir -p "$d/docs/ai" "$d/docs/issues"
+  cp "$PROJECT_ROOT/.aai/templates/STATE_TEMPLATE.yaml" "$d/docs/ai/STATE.yaml"
+  (cd "$PROJECT_ROOT" && node .aai/scripts/check-state.mjs --repair --state "$d/docs/ai/STATE.yaml" > "$d/setup.log" 2>&1) \
+    || log_fail "stall fixture: check-state --repair failed: $(cat "$d/setup.log")"
+  (cd "$PROJECT_ROOT" && env -u AAI_ROLE node .aai/scripts/state.mjs --state "$d/docs/ai/STATE.yaml" set-focus --type intake_change --ref CHANGE-0001 --path docs/issues/CHANGE-0001-x.md > "$d/setup.log" 2>&1) \
+    || log_fail "stall fixture: set-focus failed: $(cat "$d/setup.log")"
+  printf -- '---\nid: CHANGE-0001\ntype: change\nlinks:\n  pr: []\n---\n# x\n' > "$d/docs/issues/CHANGE-0001-x.md"
+  printf '%s' "$d"
+}
+
+# stall_record <root> [args...] — EC, OUT, ERR set.
+stall_record() {
+  local d="$1"
+  shift
+  OUT="$d/stall-out.log"; ERR="$d/stall-err.log"; EC=0
+  (cd "$PROJECT_ROOT" && env -u AAI_ROLE node "$RIDE_STALL_CLI" record --root "$d" "$@" > "$OUT" 2> "$ERR") || EC=$?
+}
+
+# stall_state <root> <subcommand args...> — a real state.mjs write on the fixture.
+stall_state() {
+  local d="$1"
+  shift
+  (cd "$PROJECT_ROOT" && env -u AAI_ROLE node "$STALL_STATE_CLI" --state "$d/docs/ai/STATE.yaml" "$@" > "$d/state-out.log" 2>&1) \
+    || log_fail "state.mjs $* failed: $(cat "$d/state-out.log")"
+}
+
+# stall_events <ledger> — one compact line per flow event: event|ref|payload.
+stall_events() {
+  node -e '
+    const fs = require("fs");
+    const L = fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map(JSON.parse);
+    process.stdout.write(L.map(e => e.event + "|" + e.ref + "|" + JSON.stringify(e.payload)).join("\n"));' "$1"
+}
+
+# stall_flow <ledger> <flow-fixture> <ts-start> <ts-end> — copy the ride's stall
+# events into a flush fixture with pinned instants, flush, print the flow object.
+stall_flush_flow() {
+  local ledger="$1" flowd="$2"; shift 2
+  node - "$ledger" "$flowd/docs/ai/EVENTS.jsonl" "$@" <<'NODE'
+const fs = require('fs');
+const L = fs.readFileSync(process.argv[2], 'utf8').split('\n').filter(Boolean).map(JSON.parse);
+const ts = process.argv.slice(4);
+L.forEach((e, i) => { e.ts = ts[i]; });
+fs.writeFileSync(process.argv[3], L.map(e => JSON.stringify(e)).join('\n') + '\n');
+NODE
+  run_flush "$flowd"
+  [[ "$EC" == 0 ]] || log_fail "flush must exit 0 (got $EC): $(cat "$OUT")"
+  flow_of_ledger "$flowd"
+}
+
+test_8510_ride_stall_record() {  # TEST-8510 / Spec-AC-01
+  log_info "Test: ride-stall record appends one ride_stalled for a stalled ride (TEST-8510)..."
+  local d got
+  d="$(mk_stall_fixture t8510)"
+  stall_record "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8510: record must exit 0 (got $EC): $(cat "$ERR")"
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stalled CHANGE-0001)" == 1 ]] \
+    || log_fail "TEST-8510: exactly one ride_stalled for CHANGE-0001 expected: $(cat "$d/docs/ai/EVENTS.jsonl" 2>&1) / $(cat "$OUT")"
+  got="$(node -e '
+    const L = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map(JSON.parse);
+    const e = L.find(x => x.event === "ride_stalled");
+    process.stdout.write(JSON.stringify([e.payload.source, typeof e.payload.next === "string" && e.payload.next.length > 0]));' "$d/docs/ai/EVENTS.jsonl")"
+  [[ "$got" == '["coordinator",true]' ]] || log_fail "TEST-8510: payload must carry source coordinator and a next step: $got"
+  log_pass "TEST-8510: one ride_stalled, source coordinator, a non-empty next"
+}
+
+test_8511_stall_end_and_flush() {  # TEST-8511 / Spec-AC-02 (seam: state.mjs ends, metrics-flush folds)
+  log_info "Test: a STATE write ends the stall once and the flush folds it (TEST-8511)..."
+  local d c got f
+  d="$(mk_stall_fixture t8511)"
+  stall_record "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8511: record must exit 0 (got $EC): $(cat "$ERR")"
+  stall_state "$d" set-phase --ref CHANGE-0001 --phase planning --status in_progress
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stall_ended CHANGE-0001)" == 1 ]] \
+    || log_fail "TEST-8511: set-phase must append one ride_stall_ended: $(cat "$d/docs/ai/EVENTS.jsonl")"
+  stall_state "$d" set-phase --ref CHANGE-0001 --phase planning --status in_progress
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stall_ended CHANGE-0001)" == 1 ]] \
+    || log_fail "TEST-8511: a second set-phase must append nothing: $(cat "$d/docs/ai/EVENTS.jsonl")"
+  got="$(stall_events "$d/docs/ai/EVENTS.jsonl")"
+  [[ "$got" == *'ride_stall_ended|CHANGE-0001|{"source":"state","how":"resumed"}' ]] || log_fail "TEST-8511: the end must be how resumed: $got"
+  f="$(mk_flow_fixture t8511-flow)"
+  got="$(stall_flush_flow "$d/docs/ai/EVENTS.jsonl" "$f" 2026-07-15T10:00:00Z 2026-07-15T11:00:00Z)"
+  [[ "$got" == '{"last":"flow","flow":{"hitl_wait_seconds":0,"hitl_questions":0,"stalled_seconds":3600,"stalls":1}}' ]] \
+    || log_fail "TEST-8511: flow is wrong: $got"
+  c="$(mk_stall_fixture t8511-clear)"
+  stall_record "$c"
+  stall_state "$c" clear-focus --ref CHANGE-0001
+  got="$(stall_events "$c/docs/ai/EVENTS.jsonl")"
+  [[ "$got" == *'ride_stall_ended|CHANGE-0001|{"source":"state","how":"closed"}' ]] || log_fail "TEST-8511: clear-focus must end the stall how closed: $got"
+  [[ "$(event_count "$c/docs/ai/EVENTS.jsonl" ride_stall_ended CHANGE-0001)" == 1 ]] || log_fail "TEST-8511: clear-focus must append exactly one end"
+  # A ledger that exists but cannot be read is a WARNING, never a silent skip (D3).
+  c="$(mk_stall_fixture t8511-unreadable)"
+  stall_record "$c"
+  chmod 000 "$c/docs/ai/EVENTS.jsonl"
+  if [[ -r "$c/docs/ai/EVENTS.jsonl" ]]; then
+    chmod 644 "$c/docs/ai/EVENTS.jsonl"
+    log_info "TEST-8511: NOTE the unreadable-ledger arm is skipped: mode 000 is still readable for this user (root)"
+  else
+    stall_state "$c" set-phase --ref CHANGE-0001 --phase planning --status in_progress
+    chmod 644 "$c/docs/ai/EVENTS.jsonl"
+    grep -qF 'state: WARNING set-phase: the STATE write is done but its ride_stall_ended event was not' "$c/state-out.log" \
+      || log_fail "TEST-8511: an unreadable ledger must print one WARNING: $(cat "$c/state-out.log")"
+  fi
+  log_pass "TEST-8511: set-phase ends once (resumed), the flush reads 3600 s, clear-focus ends how closed, an unreadable ledger warns"
+}
+
+test_8512_no_false_stall() {  # TEST-8512 / Spec-AC-03
+  log_info "Test: parked question, recorded PR, open stall and no stall write nothing (TEST-8512)..."
+  local d
+  d="$(mk_stall_fixture t8512-parked)"
+  stall_state "$d" set-human-input --required true --question 'Q?' --reason '[HITL-1] q'
+  stall_record "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8512: parked must exit 0 (got $EC): $(cat "$ERR")"
+  grep -qF 'ride-stall: not stalled (parked_question)' "$OUT" || log_fail "TEST-8512: parked must say parked_question: $(cat "$OUT")"
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stalled CHANGE-0001)" == 0 ]] || log_fail "TEST-8512: a parked question must record no stall"
+  d="$(mk_stall_fixture t8512-pr)"
+  printf -- '---\nid: CHANGE-0001\ntype: change\nlinks:\n  pr:\n    - https://github.com/acme/project/pull/7\n---\n# x\n' > "$d/docs/issues/CHANGE-0001-x.md"
+  stall_record "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8512: pr must exit 0 (got $EC): $(cat "$ERR")"
+  grep -qF 'ride-stall: not stalled (pr_recorded)' "$OUT" || log_fail "TEST-8512: a recorded PR must say pr_recorded: $(cat "$OUT") $(cat "$ERR")"
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stalled CHANGE-0001)" == 0 ]] || log_fail "TEST-8512: a recorded PR must record no stall"
+  d="$(mk_stall_fixture t8512-open)"
+  printf '%s\n' '{"v":1,"ts":"2026-07-15T08:00:00Z","actor":"test","event":"ride_stalled","ref":"CHANGE-0001","payload":{"source":"aai-live","mode":"ship"}}' > "$d/docs/ai/EVENTS.jsonl"
+  stall_record "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8512: open must exit 0 (got $EC): $(cat "$ERR")"
+  grep -qF 'ride-stall: already open for CHANGE-0001' "$OUT" || log_fail "TEST-8512: an open stall must say already open: $(cat "$OUT")"
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stalled CHANGE-0001)" == 1 ]] || log_fail "TEST-8512: the ledger must keep one ride_stalled: $(cat "$d/docs/ai/EVENTS.jsonl")"
+  d="$(mk_stall_fixture t8512-none)"
+  stall_state "$d" set-phase --ref CHANGE-0001 --phase planning --status in_progress
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stall_ended CHANGE-0001)" == 0 ]] || log_fail "TEST-8512: with no open stall a STATE write must append no end"
+  log_pass "TEST-8512: parked_question, pr_recorded, already open and no end without a stall"
+}
+
+# stall_live_run <script> — runs a node module script that imports recordMergedPrCi
+# with a real execFile-backed run (the module's own shape); stdout/stderr to files.
+stall_live_run() {
+  local d="$1" script="$2"
+  EC=0
+  (cd "$d" && GH_FIXTURE="$d/gh" PATH="${STALL_PATH:-$TEST_DIR/ci-bin:$PATH}" node --input-type=module -e "$script" "$d" "$STALL_PLATFORM_MODULE" > "$d/live-out.log" 2> "$d/live-err.log") || EC=$?
+}
+
+STALL_LIVE_SCRIPT='
+import { execFile } from "node:child_process";
+const [root, mod] = process.argv.slice(1);
+const { recordMergedPrCi } = await import(mod);
+const run = (cwd, command, args, { timeout = 30000, repo } = {}) => new Promise(resolve => {
+  const env = { ...process.env, GH_PROMPT_DISABLED: "1" };
+  if (repo) env.GH_REPO = repo;
+  execFile(command, args, { cwd, env, timeout, windowsHide: true }, (error, stdout, stderr) => resolve({ status: error ? error.code : 0, stdout, stderr }));
+});
+const target = { host: "github.com", slug: "acme/project", repo: "github.com/acme/project", number: 42 };
+const started = Date.now();
+const pending = recordMergedPrCi(root, target, { headRefName: "change/x" }, run);
+const returnedMs = Date.now() - started;
+await pending;
+process.stdout.write(JSON.stringify({ returnedMs, isPromise: typeof pending?.then === "function" }) + "\n");
+'
+
+test_8513_confirmed_merge_recorder_unit() {  # TEST-8513 / Spec-AC-04 (runs the node:test case of live-project-platform.test.mjs, so a mutation record can select it)
+  log_info "Test: a confirmed AAI Live merge starts the CI recorder without waiting for it (TEST-8513)..."
+  local log="$TEST_DIR/t8513.log" rc=0
+  (cd "$PROJECT_ROOT" && node --test --test-reporter=tap --test-name-pattern 'CI recorder' tests/skills/live-project-platform.test.mjs > "$log" 2>&1) || rc=$?
+  [[ "$rc" == 0 ]] || log_fail "TEST-8513: the recorder cases of live-project-platform.test.mjs failed (exit $rc): $(cat "$log")"
+  [[ "$(grep -c '^ok [0-9]* - a confirmed merge starts the CI recorder without waiting for it' "$log" || true)" == 1 ]] \
+    || log_fail "TEST-8513: the named case did not run and pass: $(cat "$log")"
+  log_pass "TEST-8513: the merge returns while the recorder never settles; one call with the PR, ref and repo"
+}
+
+test_8514_live_merge_recorder_seam() {  # TEST-8514 / Spec-AC-04 (seam: the real module and the real ci-metrics.mjs)
+  log_info "Test: recordMergedPrCi runs ci-metrics.mjs and reports a failed recorder as one WARNING (TEST-8514)..."
+  ci_write_stub_gh "$TEST_DIR/ci-bin"
+  local d="$TEST_DIR/t8514" got n
+  rm -rf "${d:?}"
+  mkdir -p "$d/docs/ai" "$d/.aai/scripts"
+  ln -s "$PROJECT_ROOT/.aai/scripts/ci-metrics.mjs" "$d/.aai/scripts/ci-metrics.mjs"
+  ln -s "$PROJECT_ROOT/.aai/scripts/lib" "$d/.aai/scripts/lib"
+  printf '# ledger\n' > "$d/docs/ai/METRICS.jsonl"
+  ci_write_merged_fixture "$d/gh"
+  stall_live_run "$d" "$STALL_LIVE_SCRIPT"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8514: the recorder script must exit 0 (got $EC): $(cat "$d/live-err.log")"
+  [[ "$(grep -c '"type":"pr_ci"' "$d/docs/ai/METRICS.jsonl" || true)" == 1 ]] \
+    || log_fail "TEST-8514: exactly one pr_ci record expected: $(cat "$d/docs/ai/METRICS.jsonl") $(cat "$d/live-err.log")"
+  got="$(ci_last_record "$d/docs/ai/METRICS.jsonl" | node -e '
+    let s = ""; process.stdin.on("data", c => s += c).on("end", () => { const r = JSON.parse(s); process.stdout.write(JSON.stringify([r.pr, r.task])); })')"
+  [[ "$got" == '[42,"x"]' ]] || log_fail "TEST-8514: the record must be for PR 42 and ref x: $got"
+  [[ ! -s "$d/live-err.log" ]] || log_fail "TEST-8514: a good recorder must print nothing on stderr: $(cat "$d/live-err.log")"
+  local b="$TEST_DIR/t8514-fail"
+  rm -rf "${b:?}"
+  mkdir -p "$b/.aai/scripts" "$b/gh"
+  printf 'process.exit(1);\n' > "$b/.aai/scripts/ci-metrics.mjs"
+  stall_live_run "$b" "$STALL_LIVE_SCRIPT"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8514: a failed recorder must not fail the caller (got $EC): $(cat "$b/live-err.log")"
+  n="$(grep -c '^aai-live: WARNING ci-metrics record for PR #42 did not complete (' "$b/live-err.log" || true)"
+  [[ "$n" == 1 ]] || log_fail "TEST-8514: exactly one WARNING line expected, got $n: $(cat "$b/live-err.log")"
+  [[ "$(grep -c '' "$b/live-err.log" || true)" == 1 ]] || log_fail "TEST-8514: stderr must hold only the WARNING line: $(cat "$b/live-err.log")"
+  got="$(node -e 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(JSON.stringify([r.isPromise, r.returnedMs < 1000]));' "$b/live-out.log")"
+  [[ "$got" == '[true,true]' ]] || log_fail "TEST-8514: the call must return a promise at once: $got"
+  log_pass "TEST-8514: one pr_ci record through the real recorder; a failing recorder gives exactly one WARNING and an immediate return"
+}
+
+test_8515_unknown_stall_and_unreadable_state() {  # TEST-8515 / Spec-AC-05
+  log_info "Test: an unended stall flushes unknown, unreadable state exits 1, no gh records unknown (TEST-8515)..."
+  local d f got
+  d="$(mk_stall_fixture t8515)"
+  stall_record "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8515: record must exit 0 (got $EC): $(cat "$ERR")"
+  f="$(mk_flow_fixture t8515-flow)"
+  got="$(stall_flush_flow "$d/docs/ai/EVENTS.jsonl" "$f" 2026-07-15T10:00:00Z)"
+  [[ "$got" == '{"last":"flow","flow":{"hitl_wait_seconds":0,"hitl_questions":0,"stalled_seconds":"unknown","stalls":1}}' ]] \
+    || log_fail "TEST-8515: an unended stall must flush unknown with its count: $got"
+  local u="$TEST_DIR/t8515-nostate"
+  rm -rf "${u:?}"
+  mkdir -p "$u"
+  stall_record "$u"
+  [[ "$EC" == 1 ]] || log_fail "TEST-8515: an unreadable state must exit 1 (got $EC): $(cat "$OUT") $(cat "$ERR")"
+  [[ "$(grep -c '^ride-stall: NOTE ' "$ERR" || true)" == 1 ]] || log_fail "TEST-8515: one NOTE line expected: $(cat "$ERR")"
+  [[ ! -e "$u/docs/ai/EVENTS.jsonl" ]] || log_fail "TEST-8515: an unreadable state must create no EVENTS file"
+  local g="$TEST_DIR/t8515-nogh" nobin="$TEST_DIR/t8515-nogh-bin"
+  rm -rf "${g:?}" "${nobin:?}"
+  mkdir -p "$g/docs/ai" "$g/.aai/scripts" "$g/gh" "$nobin"
+  ln -s "$CI_NODE" "$nobin/node"
+  ln -s "$PROJECT_ROOT/.aai/scripts/ci-metrics.mjs" "$g/.aai/scripts/ci-metrics.mjs"
+  ln -s "$PROJECT_ROOT/.aai/scripts/lib" "$g/.aai/scripts/lib"
+  printf '# ledger\n' > "$g/docs/ai/METRICS.jsonl"
+  STALL_PATH="$nobin" stall_live_run "$g" "$STALL_LIVE_SCRIPT"
+  [[ "$EC" == 0 ]] || log_fail "TEST-8515: the recorder script must exit 0 (got $EC): $(cat "$g/live-err.log")"
+  got="$(ci_last_record "$g/docs/ai/METRICS.jsonl" | node -e '
+    let s = ""; process.stdin.on("data", c => s += c).on("end", () => { const r = JSON.parse(s); process.stdout.write(JSON.stringify([r.type, r.merged_utc, r.ci_wall_seconds, r.ci_reruns, r.rerun_jobs])); })')"
+  [[ "$got" == '["pr_ci","unknown","unknown","unknown","unknown"]' ]] || log_fail "TEST-8515: no gh must record four unknown values: $got"
+  # The recorder's degrade NOTE reaches the Live server's stderr as one line (PR #753 Codex P1).
+  [[ "$(grep -c '^aai-live: NOTE ci-metrics record for PR #42 degraded (' "$g/live-err.log" || true)" == 1 ]] \
+    || log_fail "TEST-8515: a degraded recorder must relay one NOTE line: $(cat "$g/live-err.log")"
+  log_pass "TEST-8515: unended stall unknown, unreadable state exit 1 with one NOTE, no gh gives four unknowns and one relayed NOTE"
+}
+
 main() {
   echo "Testing $TEST_NAME (CHANGE-0009 TEST-006..014 + truth-scoring TEST-017/018 + SPEC-0054 TEST-001..005 + --sweep TEST-101..109 + --retire TEST-001..008 + token-capture-canary spec TEST-001..003 + token-economics-end-to-end TEST-001..004,011)"
   check_deps
@@ -5419,6 +5666,12 @@ main() {
   test_8507_flow_unknown
   test_8505_record_merged_pr
   test_8507_unknown_never_guessed
+  test_8510_ride_stall_record
+  test_8511_stall_end_and_flush
+  test_8512_no_false_stall
+  test_8513_confirmed_merge_recorder_unit
+  test_8514_live_merge_recorder_seam
+  test_8515_unknown_stall_and_unreadable_state
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

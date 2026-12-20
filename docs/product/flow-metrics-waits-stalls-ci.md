@@ -37,9 +37,9 @@ The metrics now record three kinds of waiting that used to show only in chat his
 
 ## Limits and non-goals
 
-- A ride run outside AAI Live (for example a chat session that ends without a pull request) records no stall.
+- A ride run outside AAI Live records a stall only when a coordinator records it with `ride-stall.mjs` (see [flow-metrics-chat-stalls-live-merge](flow-metrics-chat-stalls-live-merge.md)); a top-level chat session that ends its own turn records none.
 - Questions asked only in chat and dashboard intake cards record no wait; a question answered in chat is counted until the agent clears it in STATE.
-- A pull request merged in the AAI Live panel or by hand gets no CI record until `ci-metrics.mjs record` runs for it.
+- A pull request merged by hand gets no CI record until `ci-metrics.mjs record` runs for it; a merge confirmed by the AAI Live panel's merge call runs it (see [flow-metrics-chat-stalls-live-merge](flow-metrics-chat-stalls-live-merge.md)).
 - CI wall time covers the final head commit only. How CI jobs are selected did not change.
 - Creation and realization dates and the lead-time split are a separate feature.
 

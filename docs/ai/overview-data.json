@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-20T06:06:43.647Z",
+  "generatedAt": "2026-12-20T09:10:32.477Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-19",
+    "head_date": "2026-12-20",
     "note": null
   },
   "index": {
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "flow-metrics-chat-stalls-live-merge",
-      "title": "CHANGE DRAFT: flow metrics for chat-session stalls and AAI Live merges",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -52,18 +31,18 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 72,
+        "open_for_days": 73,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
-    "delivered": 472,
+    "drafts": 1,
+    "delivered": 473,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 297851131
+    "tokens_total": 298205922
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -86,7 +65,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 148,
+        "open_for_days": 149,
         "days_to_realize": null
       }
     },
@@ -107,12 +86,33 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 59,
+        "open_for_days": 60,
         "days_to_realize": null
       }
     }
   ],
   "delivered": [
+    {
+      "ref": "flow-metrics-chat-stalls-live-merge",
+      "title": "CHANGE DRAFT: flow metrics for chat-session stalls and AAI Live merges",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md",
+      "closed_on": "2026-12-20",
+      "agent_minutes": 61,
+      "token_total": 354791,
+      "spec": "docs/specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-flow-metrics-chat-stalls-live-merge-20261220T073211Z.md",
+      "age": {
+        "created": "2026-12-20",
+        "realized": "2026-12-20",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
     {
       "ref": "flow-metrics-waits-stalls-ci",
       "title": "CHANGE DRAFT: flow metrics for human waits, stalled rides and CI time",
@@ -10060,6 +10060,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "flow-metrics-chat-stalls-live-merge",
+          "title": "CHANGE DRAFT: flow metrics for chat-session stalls and AAI Live merges",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md",
+          "closed_on": "2026-12-20",
+          "agent_minutes": 61,
+          "token_total": 354791,
+          "spec": "docs/specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-flow-metrics-chat-stalls-live-merge-20261220T073211Z.md",
+          "age": {
+            "created": "2026-12-20",
+            "realized": "2026-12-20",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
         {
           "ref": "flow-metrics-waits-stalls-ci",
           "title": "CHANGE DRAFT: flow metrics for human waits, stalled rides and CI time",
@@ -20262,6 +20283,15 @@
       ],
       "status": "documented",
       "path": "docs/product/feedback-upsert-agent-drafted-description.md",
+      "reason": null
+    },
+    {
+      "capability": "flow-metrics-chat-stalls-live-merge",
+      "refs": [
+        "flow-metrics-chat-stalls-live-merge"
+      ],
+      "status": "documented",
+      "path": "docs/product/flow-metrics-chat-stalls-live-merge.md",
       "reason": null
     },
     {

@@ -31,12 +31,29 @@ function actorSlug() {
   }
 }
 
+// True when the ref's latest stall event (ride_stalled or ride_stall_ended), in
+// timestamp order with ties in ledger order, is a ride_stalled.
+export function stallOpen(events, ref) {
+  let latest = null;
+  let latestMs = -Infinity;
+  for (const e of Array.isArray(events) ? events : []) {
+    if (e.ref !== ref || !isStallEvent(e)) continue;
+    const ms = Date.parse(e.ts);
+    if (ms >= latestMs) { latest = e; latestMs = ms; }
+  }
+  return latest !== null && latest.event === STALL_OPEN;
+}
+
 // Appends one flow event line. Returns false (and writes nothing) when the
 // ledger's directory does not exist: a checkout without docs/ai keeps no ledger.
+// A ride_stalled while a stall of the ref is open, and a ride_stall_ended while
+// none is open, are refused the same way (one stall, one ending).
 export function appendFlowEvent(eventsPath, event, ref, payload) {
   if (!FLOW_EVENT_TYPES.includes(event)) throw new Error(`unknown flow event "${event}"`);
   if (typeof ref !== 'string' || ref === '') throw new Error('a flow event needs a ref');
   if (!fs.existsSync(path.dirname(eventsPath))) return false;
+  if (event === STALL_OPEN && stallOpen(readFlowEvents(eventsPath) ?? [], ref)) return false;
+  if (event === STALL_END && !stallOpen(readFlowEvents(eventsPath) ?? [], ref)) return false;
   const line = { v: 1, ts: nowIso(), actor: actorSlug(), event, ref, payload };
   fs.appendFileSync(eventsPath, `${JSON.stringify(line)}\n`);
   return true;

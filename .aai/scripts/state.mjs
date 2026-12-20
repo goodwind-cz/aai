@@ -147,7 +147,7 @@ import { extractUsageTotal } from './lib/usage-note.mjs';
 // spec-recheck-verdict-binding D1 to D3: the check_binding block and its one writer below.
 import { ROLE_KEYS, checkoutOf, gitHeadOf, planBindCheck } from './lib/check-binding.mjs';
 // spec-flow-metrics-waits-stalls-ci D1: the one writer of the flow events.
-import { appendFlowEvent, hitlTrigger } from './lib/flow-metrics.mjs';
+import { appendFlowEvent, hitlTrigger, readFlowEvents, stallOpen } from './lib/flow-metrics.mjs';
 
 setEngineFailPrefix('state');
 
@@ -1804,6 +1804,32 @@ function cmdBindCheck(statePath, flags) {
 
 // --- main ----------------------------------------------------------------------
 
+// spec-flow-metrics-chat-stalls-live-merge D3: after a STATE write, end an open
+// stall of the ride whose focus was written. `closed` for the ref that was
+// focused before a clear-focus or a focus switch, `resumed` for the focus after.
+function focusRefOf(lines) {
+  const v = readScalar(lines, 'current_focus', 'ref_id');
+  return v === null || v === undefined ? null : unquoteScalar(v);
+}
+
+function endOpenStall(statePath, before, after, cmd) {
+  try {
+    const eventsPath = path.join(path.dirname(statePath), 'EVENTS.jsonl');
+    let text;
+    try { text = fs.readFileSync(eventsPath, 'utf8'); } catch (err) { if (err.code === 'ENOENT') return; throw err; }
+    if (!text.includes('ride_stalled')) return;
+    const events = readFlowEvents(eventsPath) ?? [];
+    const ends = [];
+    if (before && (cmd === 'clear-focus' || before !== after)) ends.push([before, 'closed']);
+    if (after && cmd !== 'clear-focus') ends.push([after, 'resumed']);
+    for (const [ref, how] of ends) {
+      if (stallOpen(events, ref)) appendFlowEvent(eventsPath, 'ride_stall_ended', ref, { source: 'state', how });
+    }
+  } catch (err) {
+    console.error(`state: WARNING ${cmd}: the STATE write is done but its ride_stall_ended event was not (${err.message})`);
+  }
+}
+
 function main() {
   const { pos, flags } = parseArgs(process.argv.slice(2));
   const statePath = path.resolve(process.cwd(), typeof flags.state === 'string' ? flags.state : 'docs/ai/STATE.yaml');
@@ -1884,9 +1910,11 @@ function main() {
 
   if (cmd === 'reset-block') {
     const state = loadState(statePath);
+    const focusBefore = focusRefOf(state.lines);
     const msg = cmdResetBlock(state, pos, flags, statePath);
     bumpUpdatedAt(state.lines);
     writeState(statePath, state.lines, state.trailingNewline, state.raw);
+    endOpenStall(statePath, focusBefore, focusRefOf(state.lines), cmd);
     if (pendingRound !== null) {
       try {
         appendRoundReset(path.join(path.dirname(statePath), 'EVENTS.jsonl'), pendingRound.ref, pendingRound.payloads);
@@ -1901,9 +1929,11 @@ function main() {
   const fn = MUTATORS[cmd];
   if (!fn) fail(`unknown subcommand "${cmd}"`);
   const state = loadState(statePath);
+  const focusBefore = focusRefOf(state.lines);
   const msg = fn(state, flags);
   bumpUpdatedAt(state.lines);
   writeState(statePath, state.lines, state.trailingNewline, state.raw);
+  endOpenStall(statePath, focusBefore, focusRefOf(state.lines), cmd);
   if (pendingFlow !== null) {
     if (pendingFlow.ref === null) {
       console.error(`state: NOTE set-human-input: no current_focus.ref_id; the ${pendingFlow.event} event is skipped`);

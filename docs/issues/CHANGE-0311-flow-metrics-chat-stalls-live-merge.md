@@ -2,7 +2,7 @@
 id: flow-metrics-chat-stalls-live-merge
 type: change
 number: 311
-status: draft
+status: done
 links:
   spec: null
   pr: []

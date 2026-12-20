@@ -30,6 +30,19 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: stalls of rides outside AAI Live, and CI records after an AAI Live merge
+
+A ride run outside AAI Live now records its stall. The new `ride-stall.mjs record --root
+<checkout>` appends `ride_stalled` when the ride's own STATE has a focus, no parked question, a
+next step the factory owns and no recorded pull request; `.aai/SUBAGENT_PROTOCOL.md` has a
+coordinator run it when a ride reports that it finished with no PR URL, no HITL block and no
+refusal. The ride's next `state.mjs` write appends `ride_stall_ended` (`resumed`; `closed` on
+`clear-focus` or a switch to another ref). The one flow event writer now refuses a second open
+stall of a ref and an end with no open stall, for the AAI Live writers too. A merge confirmed
+in the AAI Live panel starts `ci-metrics.mjs record` without waiting for it; a recorder that
+fails prints one `aai-live: WARNING` line and never changes the merge result.
+Product doc: `docs/product/flow-metrics-chat-stalls-live-merge.md`.
+
 ## [unreleased] — feat: flow metrics for owner waits, stalled rides and CI time per PR
 
 The metrics now record three waits that lived only in chat history. `state.mjs set-human-input`

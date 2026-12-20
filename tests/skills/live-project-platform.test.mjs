@@ -31,13 +31,19 @@ function provider(t, options = {}) {
     if (executable === 'gh' && args[1] === 'view') {
       assert.deepEqual(args.slice(0, 5), ['pr', 'view', '42', '--repo', 'github.com/acme/project']);
       return ok({
-        number, url, state, headRefOid: currentHead, baseRefName: 'main', reviewDecision: 'APPROVED',
+        number, url, state, headRefOid: currentHead, headRefName: options.headBranch ?? 'feat/x', baseRefName: 'main', reviewDecision: 'APPROVED',
         statusCheckRollup: [{ name: 'CI before merge', status: 'COMPLETED', conclusion: 'SUCCESS' }],
         mergeCommit: state === 'MERGED' ? { oid: commit } : null,
       });
     }
+    if (executable === process.execPath && args[0] === join(root, '.aai', 'scripts', 'ci-metrics.mjs')) {
+      if (options.ciFails === 'reject') throw new Error('spawn failed');
+      if (options.ciFails) return { status: options.ciFails, stdout: '', stderr: '' };
+      return new Promise(() => {});
+    }
     if (executable === process.execPath) {
       assert.equal(args[0], join(root, '.aai', 'scripts', 'merge-cleanup.mjs'));
+      if (options.preflightDone) { state = 'MERGED'; return { status: 0, stdout: '', stderr: '' }; }
       assert.deepEqual(args.slice(1, 8), ['preflight', '--pr', '42', '--expect-head', head, '--directed-by', 'human']);
       assert.deepEqual(args.slice(10), ['--origin', root, '--json']);
       assert.equal(execOptions.repo, 'github.com/acme/project');
@@ -105,6 +111,50 @@ test('one reviewed merge trusts only push CI on the exact merge commit, not the 
   assert.equal(result.postMergeCi.commit, commit);
   assert.deepEqual(result.postMergeCi.runs.map(item => item.name), ['exact push']);
   assert.equal(calls.filter(call => call.executable === 'gh' && call.args[1] === 'merge').length, 1);
+});
+
+const ciCalls = calls => calls.filter(call => call.executable === process.execPath && call.args[0].endsWith('ci-metrics.mjs'));
+
+async function captureStderr(work) {
+  const lines = [];
+  const original = process.stderr.write;
+  process.stderr.write = chunk => { lines.push(String(chunk)); return true; };
+  try { return { result: await work(), lines }; } finally { process.stderr.write = original; }
+}
+
+test('a confirmed merge starts the CI recorder without waiting for it', async t => {
+  for (const [options, ref] of [[{}, 'x'], [{ headBranch: 'solo' }, 'solo'], [{ preflightDone: true }, 'x']]) {
+    const { root, run, calls } = provider(t, options);
+    const result = await mergeProjectPr(root, { number, url, head }, { run });
+    assert.equal(result.state, 'MERGED');
+    const recorder = ciCalls(calls);
+    assert.equal(recorder.length, 1);
+    assert.deepEqual(recorder[0].args, [join(root, '.aai', 'scripts', 'ci-metrics.mjs'),
+      'record', '--pr', '42', '--ref', ref, '--repo', 'acme/project']);
+    assert.equal(recorder[0].options.repo, 'github.com/acme/project');
+  }
+});
+
+test('the idempotent re-read of an already merged PR starts no CI recorder', async t => {
+  const { root, run, calls } = provider(t, { state: 'MERGED' });
+  const result = await mergeProjectPr(root, { number, url, head }, { run });
+  assert.equal(result.state, 'MERGED');
+  assert.equal(ciCalls(calls).length, 0);
+});
+
+test('a failing CI recorder prints one WARNING and leaves the merge result alone', async t => {
+  for (const ciFails of [1, 'reject']) {
+    const { root, run } = provider(t, { ciFails });
+    const { result, lines } = await captureStderr(async () => {
+      const merged = await mergeProjectPr(root, { number, url, head }, { run });
+      await new Promise(resolve => setImmediate(resolve));
+      return merged;
+    });
+    assert.equal(result.state, 'MERGED');
+    assert.equal(result.mergeCommit, commit);
+    const warnings = lines.filter(line => line.startsWith('aai-live: WARNING ci-metrics record for PR #42 did not complete ('));
+    assert.equal(warnings.length, 1);
+  }
 });
 
 test('queued merge reports the open state and refuses a second write for the same head', async t => {
