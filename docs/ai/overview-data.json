@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-20T23:58:11.004Z",
+  "generatedAt": "2026-12-21T09:39:52.921Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-20",
+    "head_date": "2026-12-21",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 73,
+        "open_for_days": 74,
         "days_to_realize": null
       }
     }
@@ -39,7 +39,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 1,
-    "delivered": 475,
+    "delivered": 476,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298205922
@@ -65,7 +65,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 149,
+        "open_for_days": 150,
         "days_to_realize": null
       }
     },
@@ -86,12 +86,33 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 60,
+        "open_for_days": 61,
         "days_to_realize": null
       }
     }
   ],
   "delivered": [
+    {
+      "ref": "pr-resume-identity",
+      "title": "Verify pull request identity when resuming an interrupted ride",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0167-pr-resume-identity.md",
+      "closed_on": "2026-12-21",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0396-spec-pr-resume-identity.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "flow-metrics-chat-stalls-live-merge",
       "title": "CHANGE DRAFT: flow metrics for chat-session stalls and AAI Live merges",
@@ -147,12 +168,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-20261220T235527Z-state-suite-ci-baseline.md",
       "age": {
-        "created": null,
-        "realized": null,
+        "created": "2026-12-21",
+        "realized": "2026-12-21",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10103,6 +10124,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "pr-resume-identity",
+          "title": "Verify pull request identity when resuming an interrupted ride",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0167-pr-resume-identity.md",
+          "closed_on": "2026-12-21",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0396-spec-pr-resume-identity.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": null,
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "flow-metrics-chat-stalls-live-merge",
           "title": "CHANGE DRAFT: flow metrics for chat-session stalls and AAI Live merges",
           "type": "change",
@@ -10157,12 +10199,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md",
           "validation": null,
-          "review": null,
+          "review": "docs/ai/reviews/review-20261220T235527Z-state-suite-ci-baseline.md",
           "age": {
-            "created": null,
-            "realized": null,
+            "created": "2026-12-21",
+            "realized": "2026-12-21",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
@@ -20693,6 +20735,7 @@
     {
       "capability": "ride-status-and-resume",
       "refs": [
+        "pr-resume-identity",
         "ride-status-and-resume"
       ],
       "status": "documented",

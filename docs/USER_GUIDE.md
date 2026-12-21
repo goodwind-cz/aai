@@ -2973,6 +2973,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Where a ride stands, and picking it up again
+
+One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
+
+[Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
+
 ### Docs index regeneration
 
 The docs index generator rebuilds `docs/INDEX.md` from the frontmatter of the project documents, on every docs commit through the installed pre-commit hook and on demand. A document whose frontmatter breaks the schema (for example an unknown `status`) cannot be indexed, so the generator leaves it out and keeps going. That used to be easy to miss: the one line about the dropped document sat in the middle of a long list of standing warnings. The generator now prints the dropped documents as a block at the very end of its output, headed `DROPPED from docs/INDEX.md`, with one line per document and one line telling you how to fix it. Documents that sit in no index section (coverage gaps) are summarised in a single line; the full list stays in the index under "Coverage gaps".
@@ -3218,12 +3224,6 @@ A local test run can skip a suite whose result is already known: when a suite pa
 Every coding agent AAI supports reads its own small instruction file in the project root: `CLAUDE.md`, `AGENTS.md`, `CODEX.md`, `GEMINI.md`, `.github/copilot-instructions.md` and `.cursor/rules/aai.mdc`, which the Agents Window of Grok Build (formerly Cursor) reads. Each one only points the agent at the canonical guide in `.aai/`. They used to be kept by hand, and they drifted: the Copilot file still listed 20 of the 42 skills, one of them already renamed.
 
 [Product doc](product/provider-adapter-registry.md) · [Spec](specs/SPEC-0253-spec-provider-adapter-registry-slice.md)
-
-### Where a ride stands, and picking it up again
-
-One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
-
-[Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
 
 ### AAI skills in Hermes Agent
 

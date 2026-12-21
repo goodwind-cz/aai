@@ -331,15 +331,22 @@ test('TEST-3151 strategy reuse is bound to the focus ref; the worktree part prin
 // --- TEST-3152 .. TEST-3155 ---------------------------------------------------------
 
 const BRANCH = 'feat/x';
+const GITHUB_ORIGIN = 'https://github.com/example/ride-fixture.git';
+
+function githubPull(number, headRefName = BRANCH, baseRefName = 'main') {
+  return { number, headRefName, baseRefName, state: 'OPEN', isCrossRepository: false,
+    url: `https://github.com/example/ride-fixture/pull/${number}` };
+}
 
 // A fixture clone of a real bare origin, on BRANCH. Returns the world plus the origin path.
-function clonedWorld(o = {}, { push = true, branch = BRANCH } = {}) {
+function clonedWorld(o = {}, { push = true, branch = BRANCH, upstream = GITHUB_ORIGIN } = {}) {
   const w = world(o);
   const origin = fs.mkdtempSync(path.join(os.tmpdir(), 'ride-status-origin-'));
   roots.push(origin);
   git(origin, 'init', '-q', '--bare', '-b', 'main');
   git(origin, 'symbolic-ref', 'HEAD', 'refs/heads/main');
-  git(w.root, 'remote', 'add', 'origin', origin);
+  git(w.root, 'config', `url.${origin}.insteadOf`, upstream);
+  git(w.root, 'remote', 'add', 'origin', upstream);
   git(w.root, 'checkout', '-q', '-b', branch);
   if (push) git(w.root, 'push', '-q', '-u', 'origin', branch);
   return { ...w, origin };
@@ -383,12 +390,23 @@ function ghStub() {
     + 'if [ -f "$GH_STUB_DIR/rc" ]; then exit "$(cat "$GH_STUB_DIR/rc")"; fi\n'
     + 'cat "$GH_STUB_DIR/answer.json"\n';
   fs.writeFileSync(path.join(bin, 'gh'), script, { mode: 0o755 });
+  const Git = run('sh', ['-c', 'command -v git'], REPO).stdout.trim();
+  write(path.join(bin, 'git'), `#!/bin/sh
+if [ "$1 $2" = "remote get-url" ]; then
+  case "$*" in
+    *--push*) "$AAI_REAL_GIT" config --get-all remote.origin.pushurl && exit 0 ;;
+  esac
+  exec "$AAI_REAL_GIT" config --get-all remote.origin.url
+fi
+exec "$AAI_REAL_GIT" "$@"
+`);
+  fs.chmodSync(path.join(bin, 'git'), 0o755);
   return {
     dir,
     answer(text) { fs.rmSync(path.join(dir, 'rc'), { force: true }); fs.writeFileSync(path.join(dir, 'answer.json'), text); },
     fail(rc) { fs.writeFileSync(path.join(dir, 'rc'), String(rc)); },
     calls() { try { return fs.readFileSync(path.join(dir, 'argv.log'), 'utf8').split('\n').filter(Boolean); } catch { return []; } },
-    env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, GH_STUB_DIR: dir },
+    env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, GH_STUB_DIR: dir, AAI_REAL_GIT: Git },
   };
 }
 
@@ -403,7 +421,7 @@ test('TEST-3153 pr_open: done with the listed number, not_done on an empty list,
   write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
   const stub = ghStub();
 
-  stub.answer('[{"number":41}]');
+  stub.answer(JSON.stringify([githubPull(41)]));
   const one = prProbe(w, stub);
   assert.equal(one.state, 'done');
   assert.deepEqual(one.prs, [41]);
@@ -424,13 +442,127 @@ test('TEST-3153 pr_open: done with the listed number, not_done on an empty list,
   assert.equal(quiet.calls().length, 0, 'platform none must not call the stub');
 });
 
+test('TEST-3153 PR resumption checks repository and both branches, and refuses ambiguity', () => {
+  const w = clonedWorld(focusOpts());
+  const stub = ghStub();
+  write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
+  stub.answer(JSON.stringify([githubPull(40, BRANCH, 'release'), githubPull(41)]));
+  assert.deepEqual(prProbe(w, stub).prs, [41]);
+  const release = run('node', [SCRIPT, 'probe', '--json', '--base', 'release', '--root', w.root], w.root, stub.env);
+  assert.equal(release.status, 0, release.stderr);
+  assert.deepEqual(JSON.parse(release.stdout).effects.pr_open.prs, [40]);
+  stub.answer(JSON.stringify([githubPull(41), githubPull(42)]));
+  assert.equal(prProbe(w, stub).state, 'unknown');
+  stub.answer(JSON.stringify([{ ...githubPull(41), url: 'https://github.com/example/other/pull/41' }]));
+  assert.equal(prProbe(w, stub).state, 'unknown');
+  stub.answer(JSON.stringify([{ ...githubPull(41), isCrossRepository: true }]));
+  assert.equal(prProbe(w, stub).state, 'not_done');
+  const called = stub.calls().length;
+  git(w.root, 'remote', 'set-url', '--push', 'origin', 'https://github.com/example/wrong-target.git');
+  assert.match(prProbe(w, stub).detail, /origin_fetch_push_mismatch/);
+  assert.equal(stub.calls().length, called, 'inconsistent remotes stop before a provider read');
+});
+
+test('TEST-3153 Azure resumption binds to the repository and matches the exact target', async () => {
+  const { findResumePr } = await import(pathToFileURL(path.join(REPO, '.aai/scripts/lib/platform-adapter.mjs')));
+  const origin = 'https://dev.azure.com/aa-org/aa-project/_git/aa-repo';
+  const w = clonedWorld(focusOpts(), { upstream: origin });
+  const repository = { id: 'a1111111-1111-1111-1111-111111111111', webUrl: origin,
+    project: { id: 'a2222222-2222-2222-2222-222222222222' } };
+  const entry = (number, target, repo = repository) => ({ pullRequestId: number, status: 'active',
+    sourceRefName: 'refs/heads/feat/x', targetRefName: `refs/heads/${target}`, repository: repo });
+  let entries = [entry(40, 'release'), entry(41, 'main')];
+  const runner = (command, argv) => {
+    assert.equal(command, 'az');
+    if (argv[1] === 'show') return { status: 0, stdout: JSON.stringify(repository) };
+    assert.deepEqual(argv.slice(0, 3), ['repos', 'pr', 'list']);
+    assert.equal(argv[argv.indexOf('--repository') + 1], repository.id);
+    assert.equal(argv[argv.indexOf('--detect') + 1], 'false');
+    return { status: 0, stdout: JSON.stringify(entries) };
+  };
+  const lookup = () => findResumePr({ platform: 'azure', root: w.root, origin,
+    head: BRANCH, base: 'main', runner, hostPlatform: 'linux' });
+  assert.equal(lookup().value?.number, 41);
+  entries.push(entry(42, 'main'));
+  assert.equal(lookup().reason, 'pr_ambiguous');
+  entries = [entry(41, 'main', { ...repository, id: 'a3333333-3333-3333-3333-333333333333' })];
+  assert.equal(lookup().ok, false);
+});
+
+test('TEST-3163 PR resumption finishes a push-before-create and offers the pending stamp after create', () => {
+  const w = clonedWorld({ noFocus: true, events: closeLineOf(REF) }, { branch: 'feat/demo' });
+  const stub = ghStub();
+  write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
+  write(path.join(w.root, INTAKE_REL), '---\nid: demo\ntype: issue\nnumber: 9001\nstatus: done\nlinks:\n  pr:\n    - TBD\n---\n\n# Demo\n');
+  git(w.root, 'add', INTAKE_REL);
+  git(w.root, 'commit', '-qm', 'close demo');
+  git(w.root, 'push', '-q', 'origin', 'feat/demo');
+  stub.answer('[]');
+  assert.equal(resumeOf(w, null, stub.env), 'resume: pr_step5 ref=demo');
+  stub.answer(JSON.stringify([githubPull(41, 'feat/demo')]));
+  assert.equal(resumeOf(w, null, stub.env), 'resume: pr_step5 ref=demo');
+  const stamp = run('node', [path.join(REPO, '.aai/scripts/close-work-item.mjs'), '--ref', REF, '--stamp-pr', '41'], w.root);
+  assert.equal(stamp.status, 0, stamp.stderr);
+  assert.match(fs.readFileSync(path.join(w.root, INTAKE_REL), 'utf8'), /- 41/);
+  assert.equal(resumeOf(w, null, stub.env), 'resume: pr_step5 ref=demo', 'uncommitted stamp still needs publication');
+  git(w.root, 'add', INTAKE_REL);
+  git(w.root, 'commit', '-qm', 'link demo');
+  git(w.root, 'push', '-q', 'origin', 'feat/demo');
+  assert.equal(resumeOf(w, null, stub.env), 'resume: merge pr=41');
+});
+
+test('TEST-3163 A pending stamp on a linked spec prevents a premature merge verdict', () => {
+  const w = clonedWorld({ noFocus: true, events: closeLineOf(REF) }, { branch: 'feat/demo' });
+  const stub = ghStub();
+  stub.answer(JSON.stringify([githubPull(41, 'feat/demo')]));
+  write(path.join(w.root, INTAKE_REL), '---\nid: "demo"\ntype: change\nstatus: done\nlinks:\n  pr: [41]\n---\n\n# Demo\n');
+  for (const requirement of [INTAKE_REL, 'CHANGE-9001']) {
+    write(path.join(w.root, SPEC_REL), `---\nid: spec-demo\ntype: spec\nstatus: done\nlinks:\n  requirement: ${requirement}\n  pr: [TBD]\n---\n\n# Spec\n`);
+    git(w.root, 'add', INTAKE_REL, SPEC_REL);
+    git(w.root, 'commit', '-qm', 'close demo');
+    git(w.root, 'push', '-q', 'origin', 'feat/demo');
+    assert.equal(resumeOf(w, null, stub.env), 'resume: pr_step5 ref=demo');
+  }
+  fs.unlinkSync(path.join(w.root, SPEC_REL));
+  assert.equal(resumeOf(w, null, stub.env), 'resume: pr_step5 ref=demo', 'a local deletion cannot hide a committed TBD stamp');
+  git(w.root, 'checkout', '-q', 'main');
+  const otherBranch = run('node', [SCRIPT, 'probe', '--json', '--branch', 'feat/demo', '--root', w.root], w.root, stub.env);
+  assert.equal(otherBranch.status, 0, otherBranch.stderr);
+  assert.equal(JSON.parse(otherBranch.stdout).resume, 'pr_step5 ref=demo', 'explicit branch proof comes from its own tree');
+});
+
+test('TEST-5104 An uncertain create is durable and cannot issue a second create', () => {
+  const w = clonedWorld({ noFocus: true, events: closeLineOf(REF) }, { branch: 'feat/demo' });
+  const stub = ghStub();
+  const bodyFile = path.join(stub.dir, 'body.md');
+  write(bodyFile, 'Test description\n');
+  stub.answer('[]');
+  write(path.join(stub.dir, 'bin/gh'), `#!/bin/sh
+printf '%s\\n' "$*" >> "$GH_STUB_DIR/argv.log"
+if [ "$2" = create ]; then exit 1; fi
+cat "$GH_STUB_DIR/answer.json"
+`);
+  const create = () => run('node', [path.join(REPO, '.aai/scripts/platform.mjs'), 'pr-create',
+    '--title', 'test', '--head', 'feat/demo', '--base', 'main', '--body-file', bodyFile,
+    '--resume-ref', REF, '--repo-root', w.root], w.root, stub.env);
+  assert.equal(create().status, 1);
+  assert.equal(resumeOf(w, null, stub.env), 'resume: pr_lookup_retry ref=demo');
+  const retry = create();
+  assert.equal(retry.status, 3);
+  assert.match(retry.stderr, /pr_create_uncertain/);
+  assert.equal(stub.calls().filter(call => call.startsWith('pr create ')).length, 1);
+  stub.answer(JSON.stringify([githubPull(41, 'feat/demo')]));
+  assert.match(create().stdout, /PR https:.*pull\/41/);
+  assert.equal(stub.calls().filter(call => call.startsWith('pr create ')).length, 1);
+});
+
 test('TEST-3154 the probe only reads: stub argv holds pr list --head calls and the bare origin refs do not change', () => {
   const w = clonedWorld(focusOpts());
   write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
   const stub = ghStub();
   const refsBefore = git(w.origin, 'for-each-ref');
   const lsBefore = git(w.root, 'ls-remote', 'origin');
-  for (const answer of ['[{"number":41}]', '[]']) { stub.answer(answer); prProbe(w, stub); }
+  for (const answer of [JSON.stringify([githubPull(41)]), '[]']) { stub.answer(answer); prProbe(w, stub); }
   stub.fail(1); prProbe(w, stub);
   const calls = stub.calls();
   assert.equal(calls.length, 3);
@@ -552,7 +684,7 @@ test('TEST-3161 the probe derives one resume verdict: merge, pr_step5, loop or n
     const w = clonedWorld(o, { branch: 'feat/demo' });
     write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
     const stub = ghStub();
-    stub.answer('[{"number":520}]');
+    stub.answer(JSON.stringify([githubPull(520, 'feat/demo')]));
     assert.equal(resumeOf(w, null, stub.env), 'resume: merge pr=520');
     stub.answer('[]');
     assert.equal(resumeOf(w, null, stub.env), `resume: pr_step5 ref=${REF}`, 'no open PR: finish the PR');
@@ -565,7 +697,7 @@ test('TEST-3162 SHIP INPUT binds each resume verdict to its own action, and the 
   const [merge, step5, retry, loop, none] = resumeClauses;
   assert.ok(merge.includes('STOP') && merge.includes('`/aai-merge <n>`'), `merge clause: ${merge}`);
   assert.ok(!/SKILL_PR|RUN step 2|ride-select/.test(merge), `merge clause must not resume anything: ${merge}`);
-  assert.ok(step5.includes('SKILL_PR') && step5.includes('PRECONDITIONS step 0') && step5.includes('set-focus') && step5.includes('step 5'), `pr_step5 clause keeps the step 0 gate and names step 5: ${step5}`);
+  assert.ok(step5.includes('SKILL_PR') && step5.includes('PRECONDITIONS') && step5.includes('set-focus') && step5.includes('step 5'), `pr_step5 clause keeps the step 0 gate and names step 5: ${step5}`);
   assert.ok(!/RUN step 2|ride-select/.test(step5), `pr_step5 clause must not start the loop: ${step5}`);
   assert.match(retry, /^`resume: pr_lookup_retry ref=<slug>`[^]*retry/i);
   assert.match(retry, /reason and `\/aai-ship` to retry this ref/);
@@ -594,7 +726,7 @@ test('TEST-3163 resume verdict hazards: a detached unclosed ride loops, merge ne
   git(ahead.root, 'add', '-A');
   git(ahead.root, 'commit', '-q', '-m', 'ahead');
   const stub = ghStub();
-  stub.answer('[{"number":520}]');
+  stub.answer(JSON.stringify([githubPull(520, 'feat/demo')]));
   assert.equal(resumeOf(ahead, null, stub.env), `resume: pr_step5 ref=${REF}`);
   git(ahead.root, 'push', '-q', 'origin', 'feat/demo');
   assert.equal(resumeOf(ahead, null, stub.env), 'resume: merge pr=520');
@@ -611,7 +743,7 @@ test('TEST-3163 resume verdict hazards: a detached unclosed ride loops, merge ne
 test('TEST-3164 the pr_step5 clause says where set-focus gets its flags and keeps the release-notes check', () => {
   const [, step5] = clauses();
   assert.ok(/--type/.test(step5) && /--path/.test(step5), `set-focus source of --type and --path: ${step5}`);
-  assert.ok(/through step 5/i.test(step5), `clause must cover steps up to step 5, step 3b included: ${step5}`);
+  assert.ok(/resume at step 5/i.test(step5) && /release-notes/i.test(step5), `clause must resume the existing commit and check its release notes: ${step5}`);
 });
 
 // codex-ship-operator-experience: prompt contracts are not client UI evidence.
@@ -638,13 +770,13 @@ test('TEST-5103 a closed ride survives an unknown lookup whether the remote bran
     write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
     const stub = ghStub(); stub.fail(1);
     assert.equal(resumeOf(w, null, stub.env), 'resume: pr_lookup_retry ref=demo');
-    stub.answer('[{"number":520}]');
+    stub.answer(JSON.stringify([githubPull(520, 'feat/demo')]));
     assert.equal(resumeOf(w, null, stub.env), 'resume: merge pr=520');
 
     git(w.root, 'commit', '-q', '--allow-empty', '-m', 'newer local close commit');
     stub.fail(1);
     assert.equal(resumeOf(w, null, stub.env), 'resume: pr_lookup_retry ref=demo', 'unpublished HEAD does not prove PR absence');
-    stub.answer('[{"number":520}]');
+    stub.answer(JSON.stringify([githubPull(520, 'feat/demo')]));
     assert.equal(resumeOf(w, null, stub.env), 'resume: pr_step5 ref=demo', 'a known open PR with an older head needs the push path');
   }
 });
@@ -678,16 +810,16 @@ test('TEST-5103 unrecorded generic GitLab resumes without a provider call while 
 
   for (const [origin, recorded, argv] of [
     ['https://github.com/team/project.git', null, /^pr list /],
-    ['https://dev.azure.com/team/project/_git/repo', null, /^repos pr list /],
-    ['https://gitlab.example.invalid/team/project.git', 'github', /^pr list /],
-    ['https://gitlab.example.invalid/team/project.git', 'azure', /^repos pr list /],
+    ['https://dev.azure.com/team/project/_git/repo', null, /^repos show /],
+    ['https://gitlab.example.invalid/team/project.git', 'github', null],
+    ['https://gitlab.example.invalid/team/project.git', 'azure', null],
   ]) {
     const before = stub.calls().length;
     const provider = lookup(origin, recorded);
     assert.equal(provider.resume, 'pr_lookup_retry ref=demo');
     assert.equal(provider.effects.pr_open.state, 'unknown');
     const calls = stub.calls().slice(before);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, argv ? 2 : 0);
     for (const call of calls) assert.match(call, argv);
   }
 });
@@ -731,7 +863,7 @@ cat "$GH_STUB_DIR/answer.json"
   };
   // One initial unknown followed by an actual provider response in the SAME command.
   for (const [answer, expectedState, prs] of [
-    ['[{"number":520}]', 'done', [520]],
+    [JSON.stringify([githubPull(520, 'feat/demo')]), 'done', [520]],
     ['[]', 'not_done', []],
   ]) {
     fs.rmSync(path.join(stub.dir, 'argv.log'), { force: true }); stub.answer(answer);
@@ -746,7 +878,7 @@ cat "$GH_STUB_DIR/answer.json"
   assert.equal(unknown.resume, 'pr_lookup_retry ref=demo');
   assert.equal(unknown.effects.pr_open.state, 'unknown'); assert.equal(stub.calls().length, 2);
   // A successful initial lookup has no retry fee.
-  stub.answer('[{"number":520}]');
+  stub.answer(JSON.stringify([githubPull(520, 'feat/demo')]));
   assert.equal(execute().effects.pr_open.state, 'done');
   assert.equal(stub.calls().length, 3);
 });
@@ -756,12 +888,11 @@ test('TEST-5104 standalone PR step 5 stops on unknown before push or create', ()
   const command = step.indexOf('`node .aai/scripts/ride-status.mjs probe --retry-unknown`');
   const guard = step.indexOf('`pr_open: unknown`');
   const push = step.indexOf('`<pin-guard> && git push -u origin');
-  const create = step.indexOf('`gh pr create');
-  const azureCreate = step.indexOf('`az repos pr create');
-  assert.ok(command >= 0 && command < guard && guard < push && push < create && push < azureCreate,
+  const create = step.indexOf('`node .aai/scripts/platform.mjs pr-create');
+  assert.ok(command >= 0 && command < guard && guard < push && push < create,
     'Step 5 must retry and then guard before any push or provider create');
   assert.match(step.slice(guard, push), /`pr_open: unknown`[^]*?STOP[^]*?before[^]*?push[^]*?create/);
-  assert.match(step.slice(command, push), /`pr_open: done` skips the create/);
+  assert.match(step.slice(command, push), /`pr_open: done`[^]*?reuse the verified PR/);
   assert.match(step.slice(command, push), /`pr_open: skipped`[^]*?GENERIC MODE/);
 });
 test('TEST-5107 actual merge checkpoint is exactly three lines with detailed evidence elsewhere', () => {

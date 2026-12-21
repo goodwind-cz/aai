@@ -304,7 +304,10 @@ PROCESS
      repo-local `docs/ai/pr-config.yaml` knob; absent == `none`, assume-none).
      Step 5d branches on it so a GitHub repo with NO reviewer bots never waits
      for Copilot/Codex comments that will never arrive.
-   - LANE (CHANGE lightweight-e2e-lane) — after the content commit and before
+   - On resume, reuse the lane decision already recorded for the content commit.
+     If classification is needed, run the lane gate without `--record`. Do
+     not append another event or amend the existing commit.
+   - LANE (CHANGE lightweight-e2e-lane) — on the initial run after the content commit and before
      the push (the final diff is known), classify the ride with the deterministic gate
      (NO agent judgment — a bad or inflated declaration can only ever pick the
      HEAVY lane, fail-closed). The lane verdict that governs step 5d is the one
@@ -339,33 +342,35 @@ PROCESS
    - SHARED-PAGE PUSH CHECK (Spec-AC-30): `node .aai/scripts/pr-platform.mjs
      --check-shared-page-conflicts` (github only, else SKIP, never blocks).
      Non-zero: STOP, coordinate with the named open PR(s) before pushing.
-   - Run `node .aai/scripts/ride-status.mjs probe --retry-unknown` first:
-     `pushed: done` skips the push; `pr_open: done` skips the create and uses
-     the listed PR (GitHub: `watch-ci.mjs --pr <n>`). Push the newer local head
-     if needed. On GitHub or Azure, `pr_open: unknown`: STOP before any push
+   - Run `node .aai/scripts/ride-status.mjs probe --retry-unknown` first.
+     `pushed: done` skips the push. `pr_open: done` means reuse the verified PR
+     number. Pass `--base <base>` for a non-default target. On GitHub or Azure,
+     `pr_open: unknown`: STOP before any push
      or create. A failed probe or `pr_open: skipped` also stops on these
      platforms. Report the reason and release the step-0 session lock.
      Only `pr_open: not_done` allows creation. Platform `unknown` or `none`
      continues to GENERIC MODE below.
-   - `github`/`azure`/`unknown` with a remote: `<pin-guard> && git push -u origin <branch>`.
-     `none`: skip the push entirely and go straight to GENERIC MODE below.
-   - Branch on the value the step-5 platform probe printed — NEVER guess:
-     - `github` -> `gh pr create --title "<conventional title>" --body <body>`,
-       then `node .aai/scripts/watch-ci.mjs --pr <n>` to poll CI to
-       settlement before step 5d (exit 0 pass, 5 fail, 3 degraded — a
-       degrade is never a pass).
-     - `azure` -> `node .aai/scripts/platform.mjs pr-create --title "<title>"
-       --base <base> --head <branch> --body-file <body-file>` (not `az repos pr create`:
-       it fits the body to Azure's 4000 characters and moves long sections to one
-       PR thread; exit 3 refuses before any host call; edit the body later only
-       with `platform.mjs pr-edit --pr <n> --body-file <f>`); add reviewers with
-       `az repos pr reviewer add --id <pr-id> --reviewers <email>`; step 5d's
-       thread polling uses PR-thread REST via `az devops invoke --area git
-       --resource pullRequestThreads` (NOTE: `az repos pr` has no `thread`
-       subgroup — verify the exact invoke form at first Azure adoption,
-       Spec-AC-06 evidence contract). Azure's
-       branch policy (required reviewers + build validation) is its gate job,
-       not a bot layer — see the 5d reviewer-fallback contract.
+   - If the branch still needs pushing, `github`/`azure`/`unknown` with a
+     remote: `<pin-guard> && git push -u origin <branch>`. For `none`, skip.
+   - For GitHub or Azure with no existing PR, run
+     `node .aai/scripts/platform.mjs pr-create --title "<title>" --base <base>
+     --head <branch> --body-file <body-file> --resume-ref <slug>` under the pin
+     guard. It records the attempt, calls `gh pr create` or the Azure Repos
+     API and verifies the returned PR. On an uncertain result, stop and rerun
+     the same probe to resolve the existing PR. Never issue an unguarded create.
+   - For either a recovered or a freshly created PR, check the exact closed
+     intake and paired spec at HEAD. If either still has a TBD PR number, run
+     `node .aai/scripts/close-work-item.mjs --ref <slug> --stamp-pr <verified-n>
+     [--spec <spec-slug>] --expect-branch <branch>`. Stage only those updated
+     documents, commit the stamp, repin and push before monitoring CI. Refusal
+     stops the ceremony. If both already carry that number, skip the stamp.
+     On GitHub, run `node .aai/scripts/watch-ci.mjs --pr <verified-n>` before
+     step 5d (exit 0 pass, 5 fail, 3 degraded).
+   - On Azure, ensure the required reviewers are assigned to the verified PR
+     (`az repos pr reviewer add --id <pr-id> --reviewers <email>`). Its branch
+     policy provides build validation and reviewer gates. Use PR-thread REST
+     through `az devops invoke --area git --resource pullRequestThreads`.
+     Use `platform.mjs pr-edit --pr <n> --body-file <f>` for later body edits.
      - `unknown` or `none` -> GENERIC MODE: skip platform PR mechanics
        entirely (no `gh`/`az` PR is opened). Dispatch
        .aai/SKILL_CODE_REVIEW.prompt.md on the final diff (branch vs base) —

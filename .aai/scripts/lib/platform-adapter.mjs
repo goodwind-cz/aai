@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { classify, extractHost, readOriginUrl } from '../pr-platform.mjs';
+import { classify, extractHost, githubApiHost, readOriginUrl } from '../pr-platform.mjs';
 import { LINE_PREFIX as ATTRIBUTION_PREFIX } from './attribution.mjs';
 
 export const PLATFORM_VALUES = ['github', 'azure', 'unknown', 'none'];
@@ -309,7 +309,9 @@ function githubRelease({ cwd, runner }) {
   return {
     authStatus: () => gh(['auth', 'status']),
     repoView: () => gh(['repo', 'view', '--json', 'nameWithOwner']),
-    prList: ({ repo: r, head, base, state, json }) => gh(['pr', 'list', ...repo(r), ...(head ? ['--head', head] : ['--base', base]), '--state', state, '--json', json]),
+    prList: ({ repo: r, head, base, state, json, limit }) => gh(['pr', 'list', ...repo(r),
+      ...(head ? ['--head', head] : []), ...(base ? ['--base', base] : []),
+      '--state', state, '--json', json, ...(limit ? ['--limit', String(limit)] : [])]),
     prView: ({ n, repo: r, json }) => gh(['pr', 'view', String(n), ...(r ? repo(r) : []), '--json', json]),
     // spec-azure-pr-description-over-limit D4: an over-limit body is created with a pending pointer, its moved
     // sections become one comment, and the description is then edited once to name that comment.
@@ -642,4 +644,43 @@ export function createAdapter(platform, { cwd, runner, hostPlatform } = {}) {
   if (platform === 'azure') return azureAdapter({ cwd, runner, hostPlatform });
   if (platform === 'unknown' || platform === 'none') return genericAdapter(platform);
   throw new Error(`createAdapter: no adapter for platform ${JSON.stringify(platform)}`);
+}
+
+// Use the repository-scoped read transport. Other adapter callers can still
+// ask for dependencies by either branch without changing their semantics.
+export function findResumePr({ platform, root, origin, head, base, runner, hostPlatform }) {
+  const release = createAdapter(platform, { cwd: root, runner, hostPlatform }).release;
+  const github = platform === 'github';
+  const repoId = github ? githubRepoSlug : azureRepoId;
+  const identity = repoId(origin);
+  const host = github ? githubApiHost(origin) : null;
+  if (!identity || (github && classify(host) !== 'github')) {
+    return bad('repo_unreadable', 'origin does not identify the selected PR repository');
+  }
+  if (!github) {
+    const view = readJson(release.repoView(), 'az repos show', 'Azure repository lookup');
+    if (!view.ok) return view;
+    if (view.value?.nameWithOwner !== identity) return bad('repo_mismatch', 'Azure repository identity differs from origin');
+  }
+  const limit = 100;
+  const list = readJson(release.prList({
+    repo: github ? `${host}/${identity}` : identity, head, base,
+    state: 'open', json: PR_FIELDS, limit,
+  }), 'PR lookup', 'read open pull requests');
+  if (!list.ok) return list;
+  if (!Array.isArray(list.value) || (github && list.value.length >= limit)) {
+    return bad('read_incomplete', 'PR lookup did not return a complete list');
+  }
+  for (const pr of list.value) {
+    if (!Number.isSafeInteger(pr?.number) || pr.number <= 0 ||
+        pr.state !== 'OPEN' || typeof pr.isCrossRepository !== 'boolean' ||
+        typeof pr.headRefName !== 'string' || typeof pr.baseRefName !== 'string' ||
+        repoId(pr.url) !== identity || (github && extractHost(pr.url) !== host) ||
+        !pr.url.endsWith(`/${github ? 'pull' : 'pullrequest'}/${pr.number}`)) {
+      return bad('read_invalid', 'PR lookup returned an unverified repository or pull request');
+    }
+  }
+  const matches = list.value.filter(pr => !pr.isCrossRepository && pr.headRefName === head && pr.baseRefName === base);
+  if (matches.length > 1) return bad('pr_ambiguous', 'more than one open PR matches the repository and branches');
+  return okv(matches[0] ?? null);
 }

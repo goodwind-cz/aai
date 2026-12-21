@@ -1174,7 +1174,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 94427 -> 94767: bootstrap-partial-and-tech (+340 B SKILL_BOOTSTRAP: partial-write safety rule, Not written report bullet, closing /aai-tech menu; measured against 2a76165f with /usr/bin/wc -c; credited 1:1).
   # Then 94767 -> 94955: update-prunes-stale-remote-branches (+188 B SKILL_UPDATE step 2 relays the Remote branch cleanup lines or the REMOTE-PRUNE SKIP line and says no branch is deleted; measured against d0ea9a01 with /usr/bin/wc -c; credited 1:1).
   # Then 94955 -> 95176: flow-metrics-waits-stalls-ci (+221 B SKILL_MERGE step 2 records the merged PR's CI metrics with ci-metrics.mjs; measured against 8d02fa63 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=95176
+  # Then 95176 -> 95683: pr-resume-identity (+382 B SKILL_PR and +125 B SKILL_SHIP).
+  local want_growth=95683
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1226,6 +1227,7 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 405 ))   # ride-cleanup-labelled-resources adds 405 B to SKILL_WORKTREE Cleanup sub-step 3b under its own entry
     rh_now=$(( rh_now - 405 ))   # intake-confirmed-scope adds 405 B to SKILL_SHIP defaults 1 and 5 under its own entry
     rh_now=$(( rh_now + 419 ))   # product-doc-on-every-path shrinks SKILL_SHIP step 4 by 419 B (Planning-decision note plus pointer at SKILL_PR 3c) under its own entry
+    rh_now=$(( rh_now - 125 ))   # pr-resume-identity accounts for its SKILL_SHIP delta separately
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0

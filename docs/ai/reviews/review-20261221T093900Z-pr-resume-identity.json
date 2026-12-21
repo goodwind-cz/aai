@@ -1,0 +1,18 @@
+{
+  "review": {
+    "scope": "RFC-0016 phase A2",
+    "spec": "docs/specs/SPEC-0396-spec-pr-resume-identity.md",
+    "spec_compliance": {
+      "verdict": "pass",
+      "ac_walk": [
+        {"ac": "Spec-AC-01", "call": "compliant", "citation": "TEST-3153 GitHub and Azure identity and ambiguity controls"},
+        {"ac": "Spec-AC-02", "call": "compliant", "citation": "TEST-3163 closed ride and committed stamp controls"},
+        {"ac": "Spec-AC-03", "call": "compliant", "citation": "TEST-5104 one create through uncertain response"}
+      ]
+    },
+    "code_quality": {"verdict": "pass", "findings": []},
+    "cannot_verify": [{"claim": "Live authenticated Azure completion", "closes_with": "Existing Azure adoption follow-up"}],
+    "security_relevant": true,
+    "overall": "pass"
+  }
+}

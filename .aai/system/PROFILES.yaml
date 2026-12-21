@@ -263,6 +263,7 @@ core:
   - .aai/scripts/lib/product-translations.mjs
   - .aai/scripts/lib/project-config.mjs
   - .aai/scripts/lib/prompt-hash.mjs
+  - .aai/scripts/lib/pr-resume.mjs
   # core: append-event.mjs (core, pr_sweep write side) and lane-gate.mjs
   # (core, --sweep-check read side) both import this — same precedent as
   # every other shared .aai/scripts/lib/*.mjs entry in this list.
