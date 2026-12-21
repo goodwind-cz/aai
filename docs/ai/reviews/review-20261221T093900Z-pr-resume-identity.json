@@ -5,14 +5,46 @@
     "spec_compliance": {
       "verdict": "pass",
       "ac_walk": [
-        {"ac": "Spec-AC-01", "call": "compliant", "citation": "TEST-3153 GitHub and Azure identity and ambiguity controls"},
-        {"ac": "Spec-AC-02", "call": "compliant", "citation": "TEST-3163 closed ride and committed stamp controls"},
-        {"ac": "Spec-AC-03", "call": "compliant", "citation": "TEST-5104 one create through uncertain response"}
+        {
+          "ac": "Spec-AC-01",
+          "call": "compliant",
+          "citation": "TEST-3153 GitHub and Azure identity and ambiguity controls"
+        },
+        {
+          "ac": "Spec-AC-02",
+          "call": "compliant",
+          "citation": "TEST-3163 closed ride and committed stamp controls"
+        },
+        {
+          "ac": "Spec-AC-03",
+          "call": "compliant",
+          "citation": "TEST-5104 one create through uncertain response"
+        }
       ]
     },
-    "code_quality": {"verdict": "pass", "findings": []},
-    "cannot_verify": [{"claim": "Live authenticated Azure completion", "closes_with": "Existing Azure adoption follow-up"}],
+    "code_quality": {
+      "verdict": "pass",
+      "findings": []
+    },
+    "cannot_verify": [
+      {
+        "claim": "Live authenticated Azure completion",
+        "closes_with": "Existing Azure adoption follow-up"
+      }
+    ],
     "security_relevant": true,
-    "overall": "pass"
+    "overall": "pass",
+    "external_findings": [
+      {
+        "comment": 4999369012,
+        "disposition": "real_fixed",
+        "regression": "TEST-3155"
+      },
+      {
+        "comment": 4999369030,
+        "disposition": "real_fixed",
+        "regression": "TEST-5104"
+      }
+    ]
   }
 }

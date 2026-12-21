@@ -274,12 +274,9 @@ function runPrWrite(sub, args) {
     if (view.error || view.status !== 0 || !repo) refuse('repo_unreadable', String(view.stderr || view.error?.message || '').split(/\r?\n/)[0]);
   }
   if (resume) {
-    try {
-      recordPrCreateAttempt(resume.file);
-    } catch (error) {
-      if (error.code === 'EEXIST') refuse('pr_create_uncertain', 'A previous create may have reached the host. Find and verify the existing PR before continuing.');
-      refuse('pr_create_attempt_unwritable', 'Could not record the create intent before contacting the host.');
-    }
+    const claim = recordPrCreateAttempt(resume.file);
+    if (claim.status === 'held') refuse('pr_create_uncertain', 'A previous create may have reached the host. Find and verify the existing PR before continuing.');
+    if (claim.status !== 'claimed') refuse('pr_create_attempt_unwritable', 'Could not record the create intent before contacting the host.');
   }
   const n = Number(opts.pr);
   const result = sub === 'pr-create'

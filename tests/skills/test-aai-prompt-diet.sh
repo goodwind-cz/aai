@@ -2966,7 +2966,7 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # stale-state-work-items-warning adds 276 B (STALE WORK ITEMS precondition, credited by its own entry).
   # product-doc-on-every-path adds 1028 B (step 3c PRODUCT DOCS with in-scope list, staging and audit re-run, credited by its own entry).
   # product-doc-translations adds 437 B (step 3c translation sentence, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 )) now growth _e entry='' n=0 lead
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 + 382 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -3008,7 +3008,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # intake-confirmed-scope separately credits 386 B of VALIDATION step 3b.
   # product-doc-on-every-path separately credits 1028 B of SKILL_PR step 3c PRODUCT DOCS.
   # product-doc-translations separately credits 437 B of SKILL_PR step 3c translation sentence.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 )) now growth _e entry='' n=0 ref lead
+  # pr-resume-identity separately credits 382 B of SKILL_PR recovery guidance.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 + 382 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

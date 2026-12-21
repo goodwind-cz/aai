@@ -556,6 +556,39 @@ cat "$GH_STUB_DIR/answer.json"
   assert.equal(stub.calls().filter(call => call.startsWith('pr create ')).length, 1);
 });
 
+test('TEST-5104 failed attempt-record write does not leave a pending create', async () => {
+  const { recordPrCreateAttempt } = await import(pathToFileURL(path.join(REPO, '.aai/scripts/lib/pr-resume.mjs')));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ride-attempt-'));
+  roots.push(root);
+  const marker = path.join(root, 'attempt');
+  const realWriteFile = fs.writeFileSync;
+  const realWrite = fs.writeSync;
+  const originalNoHardlink = process.env.AAI_RUNTIME_FILE_NO_HARDLINK;
+  const failWrite = () => { throw Object.assign(new Error('injected write failure'), { code: 'ENOSPC' }); };
+  try {
+    process.env.AAI_RUNTIME_FILE_NO_HARDLINK = '1';
+    fs.writeFileSync = (file, body, options) => {
+      if (file === marker && options?.flag === 'wx') {
+        realWriteFile(file, '', options);
+        failWrite();
+      }
+      return realWriteFile(file, body, options);
+    };
+    fs.writeSync = failWrite;
+    let result;
+    try { result = recordPrCreateAttempt(marker); } catch (error) { result = { status: 'error', code: error.code }; }
+    assert.deepEqual(result, { status: 'error', code: 'ENOSPC' });
+    assert.equal(fs.existsSync(marker), false, 'a failed write must not imply a provider create was attempted');
+  } finally {
+    fs.writeFileSync = realWriteFile;
+    fs.writeSync = realWrite;
+    if (originalNoHardlink === undefined) delete process.env.AAI_RUNTIME_FILE_NO_HARDLINK;
+    else process.env.AAI_RUNTIME_FILE_NO_HARDLINK = originalNoHardlink;
+  }
+  assert.deepEqual(recordPrCreateAttempt(marker), { status: 'claimed' });
+  assert.deepEqual(recordPrCreateAttempt(marker), { status: 'held' });
+});
+
 test('TEST-3154 the probe only reads: stub argv holds pr list --head calls and the bare origin refs do not change', () => {
   const w = clonedWorld(focusOpts());
   write(path.join(w.root, 'docs/ai/pr-config.yaml'), 'platform: github\n');
@@ -579,7 +612,7 @@ test('TEST-3155 closed and flushed come from the real ledgers; no focus gives no
   const ev = (o) => `${JSON.stringify({ ts: '2026-10-30T00:00:00Z', ...o })}\n`;
   const closeLine = ev({ event: 'work_item_closed', ref: REF, payload: {} });
   const reopenLine = ev({ event: 'doc_lifecycle', ref: REF, payload: { from: 'done', to: 'implementing' } });
-  const effects = (w) => JSON.parse(probe(w, '--json', '--branch', BRANCH).stdout).effects;
+  const effects = (w) => JSON.parse(probe(w, '--json').stdout).effects;
 
   assert.equal(effects(world({ ...focusOpts(), events: closeLine })).closed.state, 'done');
   assert.equal(effects(world({ ...focusOpts(), events: closeLine + reopenLine })).closed.state, 'not_done');

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { githubApiHost } from '../pr-platform.mjs';
 import { extractDocIds, parseFrontmatter } from './docs-model.mjs';
+import { claimExclusive } from './runtime-file.mjs';
 import { azureRepoId, findResumePr, githubRepoSlug, resolvePlatform } from './platform-adapter.mjs';
 
 export function prCreateAttemptPath(root, { platform, origin, head, base, ref }) {
@@ -24,8 +25,7 @@ export function prCreateAttemptPath(root, { platform, origin, head, base, ref })
 }
 
 export function recordPrCreateAttempt(file) {
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(file, 'create requested\n', { flag: 'wx', mode: 0o600 });
+  return claimExclusive(file, 'create requested\n');
 }
 
 export function hasPrCreateAttempt(file) {
