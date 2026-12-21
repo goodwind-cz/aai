@@ -1,7 +1,7 @@
 {
   "review": {
     "scope": "06acd6a3..fd87215d18d45de2c024333da506ffa07b0632df plus the working-tree RFC-0017 phase 0 evidence and scope documents",
-    "spec": "docs/specs/SPEC-DRAFT-spec-state-suite-ci-baseline.md",
+    "spec": "docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md",
     "spec_compliance": {
       "verdict": "pass",
       "ac_walk": [
@@ -24,6 +24,11 @@
           "ac": "confirmed-scope",
           "call": "compliant",
           "citation": "Isolated test setup and regression, RFC phase 0 measurement, and ride bookkeeping"
+        },
+        {
+          "ac": "Spec-AC-03",
+          "call": "compliant",
+          "citation": "Follow-up: TEST-2716, TEST-2825 and TEST-2623 passed after updating their phase 0 assertions. TEST-2716 verifies the hosted job link and timed suite PASS."
         }
       ]
     },
