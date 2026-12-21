@@ -1294,6 +1294,18 @@ suite_prepare() {
 # processes it is measuring.
 suite_execute() {
   local iso_base="$1" iso_root="$2" iso_target="$3" log_file="$4" use_tee="${5:-true}" rc=0
+  # The state suite probes the canonical path in its checkout. Fresh CI
+  # checkouts have no ignored runtime state, so provide it in this suite's copy.
+  if [[ -n "$iso_base" && "${iso_target##*/}" == test-aai-state.sh &&
+        ! -L "$iso_root/docs" && ! -L "$iso_root/docs/ai" &&
+        ! -e "$iso_root/docs/ai/STATE.yaml" && ! -L "$iso_root/docs/ai/STATE.yaml" ]] &&
+      command -v node >/dev/null 2>&1; then
+    (
+      cd "$iso_root" &&
+        node .aai/scripts/check-state.mjs --repair docs/ai/STATE.yaml &&
+        node .aai/scripts/check-state.mjs docs/ai/STATE.yaml
+    ) > "$log_file" 2>&1 || return 1
+  fi
   # Private XDG_CACHE_HOME per suite (test-infra-p2-fixes D2): pwsh keeps its
   # startup profile data there, so two suites in one wave must never share a
   # cache and none may reach the caller's. A disposable checkout carries it

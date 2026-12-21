@@ -1,0 +1,52 @@
+{
+  "review": {
+    "scope": "06acd6a3..fd87215d18d45de2c024333da506ffa07b0632df plus the working-tree RFC-0017 phase 0 evidence and scope documents",
+    "spec": "docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md",
+    "spec_compliance": {
+      "verdict": "pass",
+      "ac_walk": [
+        {
+          "ac": "Spec-AC-01",
+          "call": "compliant",
+          "citation": "tests/skills/test-framework.sh:1295 | TEST-001 selected isolated PASS"
+        },
+        {
+          "ac": "Spec-AC-02",
+          "call": "compliant",
+          "citation": "tests/skills/test-aai-suite-isolation.sh:2922 | TEST-002 shared runner isolation and seeded marker"
+        },
+        {
+          "ac": "Spec-AC-03",
+          "call": "compliant",
+          "citation": "docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md:303 | TEST-003 hosted shard 1, aai-state PASS 57.0 s"
+        },
+        {
+          "ac": "confirmed-scope",
+          "call": "compliant",
+          "citation": "Isolated test setup and regression, RFC phase 0 measurement, and ride bookkeeping"
+        },
+        {
+          "ac": "Spec-AC-03",
+          "call": "compliant",
+          "citation": "Follow-up: TEST-2716, TEST-2825 and TEST-2623 passed after updating their phase 0 assertions. TEST-2716 verifies the hosted job link and timed suite PASS."
+        }
+      ]
+    },
+    "code_quality": {
+      "verdict": "pass",
+      "findings": []
+    },
+    "cannot_verify": [
+      {
+        "claim": "Hosted runner friendly name independently of the supplied job metadata",
+        "closes_with": "Retained GitHub Actions job metadata with runner_name"
+      },
+      {
+        "claim": "Other hosted shards or performance over multiple runs",
+        "closes_with": "Separate complete shard results or a repeated calibration study"
+      }
+    ],
+    "security_relevant": true,
+    "overall": "pass"
+  }
+}
