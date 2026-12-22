@@ -2935,8 +2935,11 @@ test_060_skill_pr_prompt_free_of_pr_sweep() {
   if grep -qF 'links.commits' "$pr_doc"; then
     fail TEST-002 "SKILL_PR.prompt.md must not reference links.commits"
   fi
-  if grep -qF -e '--stamp-pr' "$pr_doc"; then
-    fail TEST-002 "SKILL_PR.prompt.md must not reference --stamp-pr"
+  local stamp_clause stamp_calls
+  stamp_clause="$(sed -n '/For either a recovered or a freshly created PR/,/If both already carry that number/p' "$pr_doc")"
+  stamp_calls="$(grep -cF -e '--stamp-pr' "$pr_doc" || true)"
+  if [[ "$stamp_calls" -ne 1 || "$stamp_clause" != *"TBD PR number"* || "$stamp_clause" != *"--stamp-pr <verified-n>"* ]]; then
+    fail TEST-002 "SKILL_PR may stamp a verified PR only to recover an existing TBD placeholder"
   fi
   if grep -qF 'close-before-push-guard.mjs' "$pr_doc"; then
     fail TEST-002 "SKILL_PR.prompt.md must not reference close-before-push-guard.mjs"

@@ -5,8 +5,9 @@ capability: ride-status-and-resume
 status: current
 delivered_by:
   - ride-status-and-resume
+  - pr-resume-identity
 spec: docs/specs/SPEC-0264-spec-ride-status-and-resume.md
-updated: 2026-10-31
+updated: 2026-12-21
 ---
 
 # Where a ride stands, and picking it up again
@@ -55,22 +56,26 @@ prints `pushed`, `pr_open`, `closed` and `flushed`, each `done`, `not_done`,
 request's number). Its last line, `resume:`, says how a
 no-argument `/aai-ship` continues: `merge pr=<n>` (the ride is closed, pushed
 and its pull request is open), `pr_step5 ref=<slug>` (the ride is closed but
-its branch is not pushed at its head or has no pull request), `loop` (the ride
+its branch needs pushing, has no pull request, or still needs a PR-number stamp), `loop` (the ride
 is still in progress), `pr_lookup_retry ref=<slug>` (the provider could not
-establish the PR state for a closed, pushed ride), or `none` (no ride to
+establish the PR state for a closed ride), or `none` (no ride to
 resume, for example a fresh branch or the base branch). Both modes take
 `--json`, `--state <path>` and `--root <dir>`. The probe also takes
-`--branch <name>` and `--retry-unknown`. Ship uses the latter to retry the
+`--branch <name>`, `--base <name>` and `--retry-unknown`. Ship uses the latter to retry the
 same branch once. If the result remains unknown, the same ride stays
-selected until its PR state can be established.
+selected until its PR state can be established. The probe verifies the
+origin repository and both branch names before reusing a PR. If a create may
+have reached the provider but the probe cannot find the PR, automatic
+creation stays paused. The create record is shared by worktrees of the same
+local clone. Once a matching PR appears, the ride can record its
+number in the already closed documents.
 
 Where the agents use it:
 
 - `/aai-ship` with no argument follows the `resume:` line. It continues a ride
   in progress; for a closed ride whose branch or pull request is not out yet
-  it re-runs the pull request step from its first gate (validation, review and
-  branch checks all run again); for a closed ride with its pull request open
-  it stops and points to `/aai-merge <n>`. A damaged state file stops it with a
+  it checks the existing commit and finishes the pending PR steps. Once the
+  number is recorded and pushed, it points to `/aai-merge <n>`. A damaged state file stops it with a
   pointer to `/aai-check-state`. With no ride to resume it picks the next
   roadmap item as before.
 - The pull request step runs the check first: a branch already pushed at its

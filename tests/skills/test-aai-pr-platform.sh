@@ -250,12 +250,12 @@ test_015_skill_pr_platform_gate() {
 
 # --- TEST-016 — grep-contract: az command names documented (Spec-AC-02) -----
 test_016_skill_pr_az_commands() {
-  log_info "TEST-016: SKILL_PR.prompt.md names the az repos pr command set..."
+  log_info "TEST-016: SKILL_PR.prompt.md names the scoped PR create and Azure review transports..."
   local ok=1
   [[ -f "$SKILL_PR_DOC" ]] || { log_fail "TEST-016: $SKILL_PR_DOC missing"; return; }
   local cmd
-  for cmd in "az repos pr create" "az repos pr reviewer add" "pullRequestThreads" "az devops invoke"; do
-    grep -qF "$cmd" "$SKILL_PR_DOC" || { log_info "TEST-016: '$cmd' not found"; ok=0; }
+  for cmd in "platform.mjs pr-create" "--resume-ref" "az repos pr reviewer add" "pullRequestThreads" "az devops invoke"; do
+    grep -qF -- "$cmd" "$SKILL_PR_DOC" || { log_info "TEST-016: '$cmd' not found"; ok=0; }
   done
   [[ $ok -eq 1 ]] && log_pass "TEST-016 az command set documented" || log_fail "TEST-016 az command set documented"
 }

@@ -6110,3 +6110,10 @@
 {"v":1,"ts":"2026-12-20T23:57:23Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-state-suite-ci-baseline","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-20T23:57:23Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-state-suite-ci-baseline","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-20T23:59:04Z","actor":"ales_holubec.net","event":"lane_decision","ref":"state-suite-ci-baseline","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-21T09:26:09Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"pr-resume-identity","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-21T09:26:57Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-resume-identity","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-21T09:39:43Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"pr-resume-identity","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-21T09:39:43Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"pr-resume-identity","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/ride-status-and-resume.md"}}
+{"v":1,"ts":"2026-12-21T09:39:43Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-resume-identity","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-21T09:39:43Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-pr-resume-identity","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-21T09:40:39Z","actor":"ales_holubec.net","event":"lane_decision","ref":"pr-resume-identity","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

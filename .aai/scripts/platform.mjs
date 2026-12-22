@@ -18,7 +18,7 @@
 // pr-create and pr-edit (spec-azure-pr-description-over-limit D6) write a PR
 // description through the adapter: the body is fitted to the host limit first
 // (Azure 4000, GitHub 65536 characters) and moved sections go to one PR thread.
-//   node .aai/scripts/platform.mjs pr-create --title <t> --base <b> --head <h> --body-file <f> [--repo-root <dir>]
+//   node .aai/scripts/platform.mjs pr-create --title <t> --base <b> --head <h> --body-file <f> [--resume-ref <ref>] [--repo-root <dir>]
 //   node .aai/scripts/platform.mjs pr-edit --pr <n> --body-file <f> [--repo-root <dir>]
 // They print `PR <url>` or `EDITED <n>`, then `OVERFLOW posted <location>` or
 // `OVERFLOW not_posted <reason>` when sections moved; exit 1 = a host write failed
@@ -32,15 +32,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
-import { sanitize } from './pr-platform.mjs';
+import { githubApiHost, sanitize } from './pr-platform.mjs';
 import {
   PR_CONFIG_REL, authStatus, azSpawnSpec, createAdapter, detectPlatform, isMismatch,
-  fitPrBody, readRecordedPlatform, resolvePlatform,
+  findResumePr, fitPrBody, githubRepoSlug, readRecordedPlatform, resolvePlatform,
 } from './lib/platform-adapter.mjs';
+
+import { prCreateAttemptPath, readPrOrigin, recordPrCreateAttempt } from './lib/pr-resume.mjs';
 
 const USAGE = 'Usage: node platform.mjs record [--repo-root <dir>] [--remote-url <url>] [--force] [--dry-run]\n'
   + '       node platform.mjs merge --pr <n> --expect-head <sha> --operator-merge [--repo-root <dir>]\n'
-  + '       node platform.mjs pr-create --title <t> --base <b> --head <h> --body-file <f> [--repo-root <dir>]\n'
+  + '       node platform.mjs pr-create --title <t> --base <b> --head <h> --body-file <f> [--resume-ref <ref>] [--repo-root <dir>]\n'
   + '       node platform.mjs pr-edit --pr <n> --body-file <f> [--repo-root <dir>]';
 const NEW_FILE_HEADER = [
   '# AAI PR-ceremony policy (docs/ai/pr-config.yaml). Parsed by a COLUMN-0 line scan; keep keys at column 0.',
@@ -214,7 +216,7 @@ function runMerge(args) {
   refuse('merge_rejected', `PR #${n} is ${after.state} after completion`);
 }
 
-const PR_WRITE_FLAGS = { 'pr-create': ['--title', '--base', '--head', '--body-file', '--repo-root'], 'pr-edit': ['--pr', '--body-file', '--repo-root'] };
+const PR_WRITE_FLAGS = { 'pr-create': ['--title', '--base', '--head', '--body-file', '--resume-ref', '--repo-root'], 'pr-edit': ['--pr', '--body-file', '--repo-root'] };
 
 function parsePrWriteArgs(sub, args) {
   const opts = {};
@@ -223,16 +225,34 @@ function parsePrWriteArgs(sub, args) {
     if (args[i + 1] === undefined) usageError(`${args[i]} requires a value`);
     opts[args[i].slice(2)] = args[i + 1];
   }
-  for (const flag of PR_WRITE_FLAGS[sub]) if (flag !== '--repo-root' && opts[flag.slice(2)] === undefined) usageError(`${flag} is required`);
+  for (const flag of PR_WRITE_FLAGS[sub]) if (flag !== '--repo-root' && flag !== '--resume-ref' && opts[flag.slice(2)] === undefined) usageError(`${flag} is required`);
   if (sub === 'pr-edit' && !/^[1-9][0-9]*$/.test(opts.pr)) usageError('--pr <n> must be a positive integer');
   return opts;
+}
+
+function prepareResumeCreate(root, platform, opts, origin) {
+  const identity = { platform, origin, head: opts.head, base: opts.base, ref: opts['resume-ref'] };
+  const lookup = () => findResumePr({ root, ...identity });
+  const result = lookup();
+  if (!result.ok) refuse(result.reason, result.detail);
+  if (result.value) {
+    console.log(`PR ${result.value.url}`);
+    exit(0);
+  }
+  return { origin, lookup, file: prCreateAttemptPath(root, identity) };
 }
 
 // D6: the /aai-pr create and description edit, through the adapter's fitted release writes.
 function runPrWrite(sub, args) {
   const opts = parsePrWriteArgs(sub, args);
   const repoRoot = path.resolve(opts['repo-root'] || gitToplevel() || process.cwd());
-  const eff = resolvePlatform({ repoRoot });
+  let origin;
+  if (opts['resume-ref']) {
+    try { origin = readPrOrigin(repoRoot); }
+    catch { refuse('origin_fetch_push_mismatch', 'origin must have one matching fetch and push endpoint'); }
+    if (!origin) refuse('repo_unreadable', 'origin is not configured');
+  }
+  const eff = resolvePlatform({ repoRoot, remoteUrl: origin });
   if (eff.mismatch) {
     console.log(`REFUSE platform_mismatch recorded=${eff.recorded} detected=${eff.detected} re-record: node .aai/scripts/platform.mjs record --force`);
     exit(3);
@@ -244,10 +264,20 @@ function runPrWrite(sub, args) {
   const fit = fitPrBody(text, eff.platform);
   if (fit.refused) refuse('description_over_limit', fit.refused);
   const release = createAdapter(eff.platform, { cwd: repoRoot }).release;
-  const view = release.repoView();
+  const resume = opts['resume-ref'] ? prepareResumeCreate(repoRoot, eff.platform, opts, origin) : null;
   let repo;
-  try { repo = JSON.parse(view.stdout).nameWithOwner; } catch { /* below */ }
-  if (view.error || view.status !== 0 || !repo) refuse('repo_unreadable', String(view.stderr || view.error?.message || '').split(/\r?\n/)[0]);
+  if (resume && eff.platform === 'github') {
+    repo = `${githubApiHost(resume.origin)}/${githubRepoSlug(resume.origin)}`;
+  } else {
+    const view = release.repoView();
+    try { repo = JSON.parse(view.stdout).nameWithOwner; } catch { /* below */ }
+    if (view.error || view.status !== 0 || !repo) refuse('repo_unreadable', String(view.stderr || view.error?.message || '').split(/\r?\n/)[0]);
+  }
+  if (resume) {
+    const claim = recordPrCreateAttempt(resume.file);
+    if (claim.status === 'held') refuse('pr_create_uncertain', 'A previous create may have reached the host. Find and verify the existing PR before continuing.');
+    if (claim.status !== 'claimed') refuse('pr_create_attempt_unwritable', 'Could not record the create intent before contacting the host.');
+  }
   const n = Number(opts.pr);
   const result = sub === 'pr-create'
     ? release.prCreate({ repo, base: opts.base, head: opts.head, title: opts.title, bodyFile: opts['body-file'] })
@@ -258,6 +288,12 @@ function runPrWrite(sub, args) {
     if (result.overflow) console.log(overflowLine(result.overflow));
     console.error(`platform: pr_write_failed ${String(result.stderr || result.error?.message || '').split(/\r?\n/).find((l) => l.trim()) || `exit ${result.status}`}`);
     exit(1);
+  }
+  if (resume) {
+    const verified = resume.lookup();
+    if (!verified.ok || !verified.value || verified.value.url !== String(result.stdout).trim().split('\n').pop().trim()) {
+      refuse('pr_create_uncertain', 'The create result could not be verified against the open PR for origin and both branches.');
+    }
   }
   console.log(sub === 'pr-create' ? `PR ${String(result.stdout).trim().split('\n').pop().trim()}` : `EDITED ${n}`);
   if (result.overflow) {

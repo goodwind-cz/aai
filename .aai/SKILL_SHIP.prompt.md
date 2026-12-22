@@ -11,8 +11,10 @@ INPUT
   `blocker.kind` `state_invalid`: STOP, print it, point to /aai-check-state.
   Else run `node .aai/scripts/ride-status.mjs probe --retry-unknown` and act on its `resume:` line:
   `resume: merge pr=<n>`: STOP, point to `/aai-merge <n>`;
-  `resume: pr_step5 ref=<slug>`: SKILL_PR PRECONDITIONS step 0 through step 5, after
-  `set-focus` (guard refuses a cleared focus; --type intake_<type>, --path from <slug>'s closed doc);
+  `resume: pr_step5 ref=<slug>`: after `set-focus` (--type and --path from the
+  closed intake), run SKILL_PR PRECONDITIONS, then resume at step 5. Verify the
+  committed scope and the step 3b release-notes gate on the existing commit.
+  Reuse the closeout and perform only the pending push, create or PR stamp;
   `resume: pr_lookup_retry ref=<slug>`: the probe already retried the same branch
   once. Never create while unknown, never run ride-select or intake. Relay its
   reason and `/aai-ship` to retry this ref; recovered merge/pr_step5 follows

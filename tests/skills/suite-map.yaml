@@ -607,6 +607,7 @@ suites:
 
   aai-ride-status:
     globs:
+      - .aai/scripts/lib/pr-resume.mjs
       - .aai/scripts/ride-status.mjs
       - .aai/scripts/autonomy.mjs
       - .aai/scripts/orchestration-dispatch.mjs

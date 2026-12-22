@@ -3,7 +3,7 @@
 // current ride (spec-ride-status-and-resume, RFC-0017 section 5 phase 4).
 //
 //   node .aai/scripts/ride-status.mjs [--json] [--state <p>] [--root <dir>]
-//   node .aai/scripts/ride-status.mjs probe [--retry-unknown] [--json] [--branch <b>] [--state <p>] [--root <dir>]
+//   node .aai/scripts/ride-status.mjs probe [--retry-unknown] [--json] [--branch <b>] [--base <b>] [--state <p>] [--root <dir>]
 //   node .aai/scripts/ride-status.mjs stop --context <path> [--state <p>] [--root <dir>]
 //
 // Status prints six labelled lines (or one JSON object): ride, current action,
@@ -23,12 +23,12 @@ import { execFileSync } from 'node:child_process';
 import { buildSnapshot, decide } from './orchestration-dispatch.mjs';
 import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-engine.mjs';
 import { parseFrontmatter } from './lib/docs-model.mjs';
-import { resolvePlatform, createAdapter } from './lib/platform-adapter.mjs';
+import { hasPendingPrStamp, probePrOpen } from './lib/pr-resume.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { loadOrDegrade, isStale } from './lib/runtime-file.mjs';
 
 function usage(msg) {
-  process.stderr.write(`${msg ? `ride-status: ${msg}\n` : ''}Usage: ride-status [probe [--retry-unknown]] [--json] [--state <path>] [--root <dir>] [--branch <b>]\n       ride-status stop --context <path> [--state <path>] [--root <dir>]\n`);
+  process.stderr.write(`${msg ? `ride-status: ${msg}\n` : ''}Usage: ride-status [probe [--retry-unknown]] [--json] [--state <path>] [--root <dir>] [--branch <b>] [--base <b>]\n       ride-status stop --context <path> [--state <path>] [--root <dir>]\n`);
   exit(2);
 }
 
@@ -40,7 +40,7 @@ function parseArgs(argv) {
     else if (t === 'stop' && i === 0) o.stop = true;
     else if (t === '--json') o.json = true;
     else if (t === '--retry-unknown' && o.probe) o.retryUnknown = true;
-    else if (t === '--state' || t === '--root' || (t === '--context' && o.stop) || (t === '--branch' && o.probe)) {
+    else if (t === '--state' || t === '--root' || (t === '--context' && o.stop) || ((t === '--branch' || t === '--base') && o.probe)) {
       const v = argv[i + 1];
       if (!v || v.startsWith('--')) usage(`${t} requires a value`);
       o[t.slice(2)] = v;
@@ -261,22 +261,9 @@ function probePushed(root, branch) {
   if (remote === '') return { state: 'not_done', detail: `remote branch ${branch} absent` };
   const remoteSha = remote.split(/\s+/)[0];
   let localSha;
-  try { localSha = gitOut(root, ['rev-parse', branch]); } catch { return { state: 'unknown', detail: `local branch ${branch} does not resolve` }; }
+  try { localSha = gitOut(root, ['rev-parse', '--verify', `refs/heads/${branch}`]); } catch { return { state: 'unknown', detail: `local branch ${branch} does not resolve` }; }
   if (remoteSha === localSha) return { state: 'done', detail: remoteSha };
   return { state: 'not_done', detail: `remote ${remoteSha} local ${localSha}` };
-}
-
-function probePrOpen(root, branch) {
-  if (!branch) return { state: 'unknown', detail: 'no branch (detached HEAD)', prs: [] };
-  const { platform, legacy } = resolvePlatform({ repoRoot: root });
-  if (legacy) return { state: 'skipped', detail: 'platform_generic', prs: [] };
-  if (!platform) return { state: 'skipped', detail: 'platform unknown or invalid', prs: [] };
-  let r;
-  try { r = createAdapter(platform, { cwd: root }).listDependents(branch, 'head'); } catch (err) { return { state: 'unknown', detail: String(err.message ?? err), prs: [] }; }
-  if (r.skip) return { state: 'skipped', detail: r.reason ?? 'platform_generic', prs: [] };
-  if (!r.ok) return { state: 'unknown', detail: r.reason ?? 'read_failed', prs: [] };
-  if (r.value.length === 0) return { state: 'not_done', detail: 'no open pull request for the branch', prs: [] };
-  return { state: 'done', detail: `listed ${r.value.join(',')}`, prs: r.value };
 }
 
 // D9: the one resume verdict SKILL_SHIP INPUT keys on. Derived read-only from the probe's own
@@ -287,12 +274,15 @@ function baseBranch(root, lines) {
 }
 
 // A cleared focus leaves only the close ledger: feat/<slug> (or <slug>) names the ref, closed unless a later reopen supersedes.
-function closedRefForBranch(root, branch) {
+function closedRefForBranch(root, branch, readCommitted) {
   const ref = branch.includes('/') ? branch.slice(branch.indexOf('/') + 1) : branch;
   let closeAt = -1;
   let reopenAt = -1;
   let text = '';
-  try { text = fs.readFileSync(path.join(root, 'docs/ai/EVENTS.jsonl'), 'utf8'); } catch { return null; }
+  try {
+    text = readCommitted ? gitOut(root, ['show', `refs/heads/${branch}:docs/ai/EVENTS.jsonl`])
+      : fs.readFileSync(path.join(root, 'docs/ai/EVENTS.jsonl'), 'utf8');
+  } catch { return null; }
   text.split(/\r?\n/).forEach((l, i) => {
     try {
       const e = JSON.parse(l);
@@ -304,46 +294,49 @@ function closedRefForBranch(root, branch) {
   return closeAt !== -1 && reopenAt < closeAt ? ref : null;
 }
 
-function resumeVerdict(g, branch, effects) {
+function resumeVerdict(g, branch, effects, ref, focusRef) {
   if (g.problems.length > 0) return 'none';
-  let ref = null;
-  if (g.focusRef) {
-    if (effects.closed.state !== 'done') return 'loop';
-    ref = g.focusRef;
-  } else if (branch) {
-    ref = closedRefForBranch(g.root, branch);
-  }
+  if (focusRef && effects.closed.state !== 'done') return 'loop';
   if (!branch || !ref || branch === baseBranch(g.root, g.lines)) return 'none';
   const { pushed, pr_open: pr } = effects;
   if (pr.state === 'unknown') return `pr_lookup_retry ref=${ref}`;
-  if (pr.state === 'done' && pushed.state === 'done') return `merge pr=${pr.prs[0]}`;
+  if (pr.state === 'done' && pushed.state === 'done' && !hasPendingPrStamp(g.root, branch, ref)) {
+    return `merge pr=${pr.prs[0]}`;
+  }
   return `pr_step5 ref=${ref}`;
 }
 
 function probe(o) {
   const g = gather(o);
-  let branch = o.branch;
-  if (branch == null) { try { branch = gitOut(g.root, ['branch', '--show-current']) || null; } catch { branch = null; } }
+  let checkoutBranch = null;
+  try { checkoutBranch = gitOut(g.root, ['branch', '--show-current']) || null; } catch { /* detached or unreadable */ }
+  const branch = o.branch ?? checkoutBranch;
+  const namedOtherBranch = branch !== checkoutBranch;
+  const focusRef = namedOtherBranch ? null : g.focusRef;
+  const lines = namedOtherBranch ? [] : g.lines;
   const snap = g.snapshot;
   let closed;
   let flushed;
   if (g.problems.length > 0) {
     closed = { state: 'unknown', detail: 'STATE invalid' };
     flushed = { state: 'unknown', detail: 'STATE invalid' };
-  } else if (!g.focusRef) {
+  } else if (!focusRef) {
     closed = { state: 'not_applicable', detail: 'no focus' };
     flushed = { state: 'not_applicable', detail: 'no focus' };
   } else {
     closed = { state: snap.close_event_present && !snap.close_event_superseded_by_reopen ? 'done' : 'not_done', detail: null };
     flushed = { state: snap.flushed ? 'done' : 'not_done', detail: null };
   }
-  const effects = { pushed: probePushed(g.root, branch), pr_open: probePrOpen(g.root, branch), closed, flushed };
+  const base = o.base ?? (readScalar(lines, 'worktree', 'base_ref') || baseBranch(g.root, lines))
+    .replace(/^(?:refs\/remotes\/)?origin\//, '');
+  const ref = focusRef ?? (branch ? closedRefForBranch(g.root, branch, namedOtherBranch) : null);
+  const effects = { pushed: probePushed(g.root, branch), pr_open: probePrOpen(g.root, branch, base, ref), closed, flushed };
   // Callers opt in to one extra lookup only for an unresolved closed ride. Keep
   // this snapshot and branch fixed; a second unknown never becomes a new ride.
-  if (o.retryUnknown && effects.pr_open.state === 'unknown' && resumeVerdict(g, branch, effects).startsWith('pr_lookup_retry ')) {
-    effects.pr_open = probePrOpen(g.root, branch);
+  if (o.retryUnknown && effects.pr_open.state === 'unknown' && resumeVerdict(g, branch, effects, ref, focusRef).startsWith('pr_lookup_retry ')) {
+    effects.pr_open = probePrOpen(g.root, branch, base, ref);
   }
-  return { ref_id: g.focusRef, branch, effects, resume: resumeVerdict(g, branch, effects) };
+  return { ref_id: focusRef, branch, effects, resume: resumeVerdict(g, branch, effects, ref, focusRef) };
 }
 
 function renderProbe(p) {
