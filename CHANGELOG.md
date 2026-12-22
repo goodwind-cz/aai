@@ -30,13 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: Resume an interrupted pull request safely
+## [v2026.12.22] — fix: Resume an interrupted pull request safely
 
 - AAI verifies the repository and both branch names before reusing a pull request.
   Resumption can fill in a missing PR number, and an uncertain create stops until
   a matching PR can be verified.
 
-## [unreleased] — fix: Show actionable documentation lifecycle reviews
+## [v2026.12.22] — fix: Show actionable documentation lifecycle reviews
 
 - The documentation index and audit surface deferred review dates and RFCs that need roadmap reconciliation. Audit totals distinguish open work items from current product documents.
 
