@@ -6134,3 +6134,4 @@
 {"v":1,"ts":"2026-12-23T02:06:19Z","actor":"ales_holubec.net","event":"lane_decision","ref":"tests-audit-with-remediation","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-23T08:09:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"tests-audit-first-batch","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-23T08:35:07Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"tests-audit-misses-empty-tests","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-23T09:05:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"security-audit-with-remediation","payload":{"from":"none","to":"draft"}}
