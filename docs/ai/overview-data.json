@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T23:48:40.715Z",
+  "generatedAt": "2026-12-23T23:54:45.071Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -22,6 +22,27 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0313-security-audit-with-remediation.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "typed-scope-and-waiver-writes",
+      "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -113,9 +134,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": "2026-12-23",
+        "created": null,
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -185,7 +206,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 8,
+    "drafts": 9,
     "delivered": 477,
     "in_progress": 2,
     "releases": 1,
