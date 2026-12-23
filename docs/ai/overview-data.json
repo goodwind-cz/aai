@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T08:35:11.082Z",
+  "generatedAt": "2026-12-23T09:05:44.084Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,6 +14,27 @@
     "tracking": "available"
   },
   "drafts": [
+    {
+      "ref": "security-audit-with-remediation",
+      "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0313-security-audit-with-remediation.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "tests-audit-first-batch",
       "title": "ISSUE DRAFT: first tests-audit batch, and two false duplicate findings",
@@ -50,9 +71,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-23",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -80,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
+    "drafts": 4,
     "delivered": 477,
     "in_progress": 2,
     "releases": 1,
