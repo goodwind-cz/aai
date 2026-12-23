@@ -12,7 +12,8 @@ links:
   requirement: tests-audit-with-remediation
   intake: docs/issues/CHANGE-0312-tests-audit-with-remediation.md
   rfc: null
-  pr: []
+  pr:
+    - 760
   commits: []
 ---
 
