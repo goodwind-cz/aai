@@ -1471,6 +1471,14 @@ test_9404_verify_records_and_red_stops() {
   out="$(ta_run --propose "$red_id" 2>&1)" || rc=$?
   [[ "$rc" == "3" ]] || log_fail "TEST-9404: a proposal after a red batch must exit 3 (got $rc)"
   assert_payload_contains "$out" "verification is red" "TEST-9404 red stop reason"
+  # the fix-then-re-verify path: a green re-run of the red batch lifts the stop
+  ta_run --verify --sweep-cmd 'true' > /dev/null || log_fail "TEST-9404: re-verifying the red batch after a fix must pass"
+  [[ "$(git ls-files tests/_archive | wc -l | tr -d ' ')" == "1" ]] || log_fail "TEST-9404: the archived file must still be tracked in tests/_archive/"
+  ta_run --status > /dev/null || log_fail "TEST-9404: --status failed"
+  node -e '
+    const lines = require("fs").readFileSync("docs/ai/tests-audit/ledger.jsonl", "utf8").trim().split("\n").map(JSON.parse);
+    if (lines.map((l) => l.status).join(",") !== "applied,red,pass") { console.error(lines.map((l) => l.status).join(",")); process.exit(1); }
+  ' || log_fail "TEST-9404: the ledger must read applied,red,pass after the re-verify"
   log_pass "TEST-9404 passed"
 }
 

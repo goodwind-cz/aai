@@ -46,7 +46,8 @@ R3) node .aai/scripts/tests-audit.mjs --apply
 R4) node .aai/scripts/tests-audit.mjs --verify
     It runs the full sweep and the mutation gate for the batch and records
     both in docs/ai/tests-audit/ledger.jsonl. Respect the machine's sweep
-    limits. A red result stops every later batch: fix or revert first.
+    limits. A red result stops every later batch: fix or revert, then
+    run --verify again.
 R5) Re-run the report and show the residual counts.
 
 OUTPUT FORMAT

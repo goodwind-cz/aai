@@ -245,13 +245,27 @@ function apply() {
     const dirty = git(['status', '--porcelain', '--', it.file]);
     if (dirty.stdout.trim()) refuse(`${it.file} has uncommitted changes`);
   }
+  const destOf = (it) => `${ARCHIVE_DIR}/${it.file.replace(/^tests\//, '')}`;
+  // every move is checked before the first one runs, so a refusal leaves
+  // the tree untouched (no half-applied batch without a ledger line)
+  for (const it of b.items) {
+    const dest = destOf(it);
+    if (fs.existsSync(abs(dest))) refuse(`${dest} already exists`);
+    fs.mkdirSync(path.dirname(abs(dest)), { recursive: true });
+    const dry = git(['mv', '-n', it.file, dest]);
+    if (dry.status !== 0) refuse(`git mv ${it.file} would fail: ${dry.stderr.trim()}`);
+  }
   const moved = [];
   const wiring = [];
   for (const it of b.items) {
-    const dest = `${ARCHIVE_DIR}/${it.file.replace(/^tests\//, '')}`;
-    fs.mkdirSync(path.dirname(abs(dest)), { recursive: true });
+    const dest = destOf(it);
     const mv = git(['mv', it.file, dest]);
-    if (mv.status !== 0) refuse(`git mv ${it.file} failed: ${mv.stderr.trim()}`);
+    if (mv.status !== 0) {
+      appendLedger({ batch_id: b.batch_id, status: 'applied', at: new Date().toISOString(), approved_by: b.approved_by, moved, wiring, error: `git mv ${it.file} failed: ${mv.stderr.trim()}` });
+      b.status = 'applied';
+      writeBatch(b);
+      refuse(`git mv ${it.file} failed after ${moved.length} move(s), recorded in the ledger: ${mv.stderr.trim()}`);
+    }
     const p = commentPrefix(dest);
     const covered = [...new Set([...(it.proof?.criteria || []).flatMap((c) => c.covered_by), ...(it.proof?.mutations || []).flatMap((m) => m.covered_by)])].sort();
     const header = [
@@ -309,7 +323,8 @@ function specsOf(b) {
 function verify(a) {
   const b = readBatch();
   const last = readLedger().filter((e) => b && e.batch_id === b.batch_id).pop();
-  if (!b || b.status !== 'applied' || !last || last.status !== 'applied') refuse('no applied, unverified batch to verify');
+  // an applied batch, or a red one being re-verified after a fix or revert
+  if (!b || !['applied', 'red'].includes(b.status) || !last || !['applied', 'red'].includes(last.status)) refuse('no applied or red batch to verify');
   const cmd = a.sweepCmd || DEFAULT_SWEEP;
   console.log(`Sweep: ${cmd}`);
   const sweep = spawnSync('bash', ['-c', cmd], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'] });
@@ -318,11 +333,11 @@ function verify(a) {
   const plan = scan(ROOT, batchScanOpts(b))._ctx.plan;
   for (const spec of specsOf(b)) {
     const specPath = plan.specPaths.get(spec);
-    if (!specPath) { gates.push({ spec, rc: null, note: 'spec not found: gate not run' }); continue; }
+    if (!specPath) { gates.push({ spec, rc: null, note: 'spec not found: gate could not run (counted red)' }); continue; }
     const g = spawnSync(process.execPath, [path.join(SCRIPTS_DIR, 'mutation-gate.mjs'), '--spec', specPath], { cwd: ROOT, encoding: 'utf8' });
     gates.push({ spec, path: specPath, rc: g.status, summary: (g.stdout || '').trim().split('\n').pop() || '' });
   }
-  const red = sweepRc !== 0 || gates.some((g) => g.rc !== 0 && g.rc !== null);
+  const red = sweepRc !== 0 || gates.some((g) => g.rc !== 0);
   const status = red ? 'red' : 'pass';
   appendLedger({ batch_id: b.batch_id, status, at: new Date().toISOString(), sweep: { cmd, rc: sweepRc }, mutation_gate: gates });
   b.status = status === 'pass' ? 'verified' : 'red';
