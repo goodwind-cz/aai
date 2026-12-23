@@ -1175,7 +1175,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 94767 -> 94955: update-prunes-stale-remote-branches (+188 B SKILL_UPDATE step 2 relays the Remote branch cleanup lines or the REMOTE-PRUNE SKIP line and says no branch is deleted; measured against d0ea9a01 with /usr/bin/wc -c; credited 1:1).
   # Then 94955 -> 95176: flow-metrics-waits-stalls-ci (+221 B SKILL_MERGE step 2 records the merged PR's CI metrics with ci-metrics.mjs; measured against 8d02fa63 with /usr/bin/wc -c; credited 1:1).
   # Then 95176 -> 95683: pr-resume-identity (+382 B SKILL_PR and +125 B SKILL_SHIP).
-  local want_growth=95683
+  # Then 95683 -> 98732: tests-audit-with-remediation (+3049 B, new SKILL_TESTS_AUDIT.prompt.md; measured against cbddc657 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=98732
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

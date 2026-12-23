@@ -91,7 +91,7 @@ function extractCriteria(content) {
 // Determine which criteria are covered by source test contents.
 // A criterion is considered "covered" if any source test's content
 // mentions the criterion text or its AC-<domain>-N tag.
-function findCoveredCriteria(sourceContents, criteria, domain) {
+export function findCoveredCriteria(sourceContents, criteria, domain) {
   const coveredIndexes = new Set();
   for (let i = 0; i < criteria.length; i++) {
     const crit = criteria[i];
@@ -130,14 +130,18 @@ function readCanonDomainMap(root) {
 
 // --- Phase 1: Build traceability matrix + coverage gap report + proposal ---
 
-export function runPhase1(root) {
+// buildTraceability(root, { warn }) -> the Phase 1 traceability matrix and
+// coverage report WITHOUT writing anything. runPhase1 below calls it and then
+// writes the proposal and the report; /aai-tests-audit (tests-audit.mjs)
+// calls it read-only, so the two skills share ONE matrix definition.
+export function buildTraceability(root, { warn = (m) => console.error(m) } = {}) {
   // Check for docs/canonical/ presence (soft prerequisite)
   const canonDocDir = path.join(root, CANONICAL_DOC_DIR);
   const canonDocsExist = fs.existsSync(canonDocDir);
   let degradedMode = false;
   if (!canonDocsExist) {
-    console.error('[WARN] docs/canonical/ directory not found — running in degraded mode');
-    console.error('[WARN] Mapping against raw docs/ docs instead of canonical docs');
+    warn('[WARN] docs/canonical/ directory not found — running in degraded mode');
+    warn('[WARN] Mapping against raw docs/ docs instead of canonical docs');
     degradedMode = true;
   }
 
@@ -208,6 +212,12 @@ export function runPhase1(root) {
     }
     coverage[domain] = { covered, uncovered, total: criteria.length };
   }
+
+  return { matrix, unclear, coverage, criteriaMap, domains, testFiles, degraded: degradedMode };
+}
+
+export function runPhase1(root) {
+  const { matrix, unclear, coverage, testFiles, degraded: degradedMode } = buildTraceability(root);
 
   // Build proposed domain assignment
   const proposedDomains = {};

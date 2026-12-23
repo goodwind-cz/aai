@@ -1140,6 +1140,402 @@ test_020() {
 }
 
 # ==============================================================================
+# /aai-tests-audit (CHANGE tests-audit-with-remediation, spec-tests-audit-with-remediation)
+# TEST-9401..TEST-9405. Every case builds its own fixture repository and runs
+# the real .aai/scripts/tests-audit.mjs against it (cwd = fixture); the
+# mutation gate --verify calls runs against the fixture's own specs and
+# records only. Nothing here reads or writes the real checkout.
+# ==============================================================================
+TESTS_AUDIT_SCRIPT="$PROJECT_ROOT/.aai/scripts/tests-audit.mjs"
+
+ta_record() {
+  # $1 spec dir, $2 TEST-id, $3 suite, $4 selector, $5 target, $6 mutation, $7 verdict
+  mkdir -p "docs/ai/tdd/$1"
+  cat > "docs/ai/tdd/$1/mutation-$2.txt" <<EOF
+mutation_record: v1
+spec_id: $1
+test_id: $2
+suite: $3
+selector: $4
+target: $5
+mutation: $6
+base_commit: 0000000000000000000000000000000000000000
+tree_hash: 0
+run_at_utc: 2026-12-01T00:00:00Z
+rc: 1
+verdict: $7
+first_fail: fixture
+---
+fixture tail
+EOF
+}
+
+# A fixture repository with one planted finding per class, a provably
+# redundant suite (redundant: its criterion and its mutation are also covered
+# by alpha) and a suspect one (its criterion is covered by nobody else).
+ta_fixture() {
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-tests-audit.XXXXXX")"
+  cd "$TEST_DIR"
+  git init -q
+  git config user.email "test@example.com"
+  git config user.name "AAI Test"
+  mkdir -p tests/skills/lib docs/specs docs/ai .aai/scripts
+  cat > tests/skills/suite-map.yaml <<'EOF'
+core:
+  - aai-alpha
+
+full_run_triggers:
+  shared_lib_globs:
+    - tests/skills/lib/**
+
+suites:
+  aai-alpha:
+    globs:
+      - .aai/scripts/tool.mjs
+
+  aai-beta:
+    companions:
+      - aai-redundant
+    globs:
+      - .aai/scripts/beta.mjs
+
+  aai-redundant:
+    globs:
+      - .aai/scripts/tool.mjs
+
+  aai-suspect:
+    globs:
+      - .aai/scripts/other.mjs
+EOF
+  printf '# weights\naai-alpha\t3\naai-beta\t2\naai-redundant\t4\naai-suspect\t1\n' > tests/skills/suite-weights.tsv
+  printf '1\ttest-aai-redundant.sh\n2\ttest-aai-alpha.sh\n' > tests/skills/lib/degenerate-pass-baseline.tsv
+  printf 'export const x = 1;\n' > .aai/scripts/tool.mjs
+  cat > tests/skills/test-aai-alpha.sh <<'EOF'
+#!/usr/bin/env bash
+test_001_tool() {
+  local out
+  out="$(node "$PROJECT_ROOT/.aai/scripts/tool.mjs")"
+  [[ "$out" == "" ]] || exit 1
+  echo "PASS: TEST-001"
+}
+test_002_never_called() {
+  echo "PASS: unused"
+}
+test_003_shadowed() {
+  echo first
+}
+test_003_shadowed() {
+  echo second
+}
+test_001_tool
+test_003_shadowed
+EOF
+  cat > tests/skills/test-aai-beta.sh <<'EOF'
+#!/usr/bin/env bash
+test_010_copy() {
+  local out
+  out="$(node "$PROJECT_ROOT/.aai/scripts/tool.mjs")"
+  [[ "$out" == "" ]] || exit 1
+  echo "PASS: TEST-010"
+}
+test_020_green() {
+  echo "SKIP: TEST-020 needs a token"
+}
+test_010_copy
+test_020_green
+EOF
+  cat > tests/skills/test-aai-orphan.sh <<'EOF'
+#!/usr/bin/env bash
+echo "PASS: no suite-map row"
+EOF
+  cat > tests/skills/test-aai-redundant.sh <<'EOF'
+#!/usr/bin/env bash
+node "$PROJECT_ROOT/.aai/scripts/gone-tool.mjs"
+EOF
+  cat > tests/skills/test-aai-suspect.sh <<'EOF'
+#!/usr/bin/env bash
+node "$PROJECT_ROOT/.aai/scripts/gone-other.mjs"
+EOF
+  cat > docs/specs/SPEC-0001-fixture.md <<'EOF'
+---
+id: spec-fixture
+type: spec
+number: 1
+status: done
+---
+
+# Fixture
+
+## Test Plan
+
+| Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
+|---------|---------|------|----------------------|-------------|----------|--------|
+| TEST-001 | Spec-AC-01 | unit | tests/skills/test-aai-alpha.sh | alpha | sed:s/1/2/ | green |
+| TEST-002 | Spec-AC-01 | unit | tests/skills/test-aai-redundant.sh | redundant | sed:s/1/2/ | green |
+| TEST-003 | Spec-AC-02 | unit | tests/skills/test-aai-suspect.sh | suspect | sed:s/1/3/ | green |
+| TEST-004 | Spec-AC-03 | unit | tests/skills/test-aai-beta.sh | beta | sed:s/1/4/ | green |
+EOF
+  ta_record spec-fixture TEST-001 tests/skills/test-aai-alpha.sh test_001_tool .aai/scripts/tool.mjs 'sed:s/1/2/' RED
+  ta_record spec-fixture TEST-002 tests/skills/test-aai-redundant.sh test_main .aai/scripts/tool.mjs 'sed:s/1/2/' RED
+  ta_record spec-fixture TEST-003 tests/skills/test-aai-suspect.sh test_main .aai/scripts/tool.mjs 'sed:s/1/3/' RED
+  ta_record spec-fixture TEST-004 tests/skills/test-aai-beta.sh test_020_green .aai/scripts/tool.mjs 'sed:s/1/4/' 'STAYED GREEN'
+  local run
+  for run in test-20261201-000000 test-20261202-000000; do
+    mkdir -p "tests/skills/results/$run"
+    printf 'PASS: TEST-010\nSKIP: TEST-020 needs a token\n' > "tests/skills/results/$run/aai-beta.log"
+    printf 'PASS\n' > "tests/skills/results/$run/aai-beta.result"
+  done
+  printf 'tests/skills/results/\ndocs/ai/reports/\ndocs/ai/tdd/\n' > .gitignore
+  git add -A
+  git commit -q --no-gpg-sign -m fixture
+}
+
+ta_run() { node "$TESTS_AUDIT_SCRIPT" "$@"; }
+
+# finding id for (class, file[, unit]) from the latest JSON report in $1
+ta_id() {
+  node -e '
+    const fs = require("fs"); const dir = process.argv[1];
+    const f = fs.readdirSync(dir).filter((n) => n.endsWith(".json")).sort().pop();
+    const r = JSON.parse(fs.readFileSync(dir + "/" + f, "utf8"));
+    const hit = r.findings.find((x) => x.class === process.argv[2] && x.file === process.argv[3] && (!process.argv[4] || x.unit === process.argv[4]));
+    process.stdout.write(hit ? hit.id : "");
+  ' "$1" "$2" "$3" "${4:-}"
+}
+
+ta_tree_digest() {
+  # every file outside .git and the report directory, with content hashes
+  find . -path ./.git -prune -o -path ./ta-out -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do
+    printf '%s %s\n' "$(git hash-object "$f")" "$f"
+  done
+}
+
+# TEST-9401 (Spec-AC-01): every class reported with class, file, TEST-id and
+# evidence; nothing written outside the report pair.
+test_9401_report_classes_and_read_only() {
+  log_info "--- TEST-9401: report lists every class with evidence and writes only its report ---"
+  ta_fixture
+  local before after out
+  before="$(ta_tree_digest)"
+  out="$(ta_run --out ta-out)" || log_fail "TEST-9401: report run exited non-zero"
+  after="$(ta_tree_digest)"
+  [[ "$before" == "$after" ]] || log_fail "TEST-9401: the report changed files outside its report directory"
+  local n
+  n="$(find ta-out -type f | wc -l | tr -d ' ')"
+  [[ "$n" == "2" ]] || log_fail "TEST-9401: expected exactly one .md and one .json report, found $n file(s)"
+  local json
+  json="$(ls ta-out/*.json)"
+  node -e '
+    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const want = [
+      ["orphan", "tests/skills/test-aai-orphan.sh", "file", "no suites.aai-orphan row"],
+      ["orphan", "tests/skills/test-aai-alpha.sh", "test_002_never_called", "no call site"],
+      ["duplicate", "tests/skills/test-aai-alpha.sh", "test_003_shadowed", "shadows"],
+      ["duplicate", "tests/skills/test-aai-beta.sh", "test_010_copy", "test-aai-alpha.sh"],
+      ["stale", "tests/skills/test-aai-redundant.sh", "file", ".aai/scripts/gone-tool.mjs"],
+      ["never-failing", "tests/skills/test-aai-beta.sh", "test_020_green", "STAYED GREEN"],
+      ["always-skipping", "tests/skills/test-aai-beta.sh", "file", "in 2 of 2 recorded run"],
+    ];
+    const bad = [];
+    for (const [cls, file, unit, ev] of want) {
+      const hit = r.findings.find((f) => f.class === cls && f.file === file && f.unit === unit && f.evidence.includes(ev));
+      if (!hit) bad.push(`${cls} ${file} ${unit} (evidence ~ ${ev})`);
+    }
+    const nf = r.findings.find((f) => f.class === "never-failing");
+    if (!nf || !nf.test_ids.includes("spec-fixture/TEST-004")) bad.push("never-failing finding carries no TEST-id spec-fixture/TEST-004");
+    const st = r.findings.find((f) => f.class === "stale" && f.file.endsWith("redundant.sh"));
+    if (!st || !st.test_ids.includes("spec-fixture/TEST-002")) bad.push("stale finding carries no TEST-id spec-fixture/TEST-002");
+    if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+  ' "$json" || log_fail "TEST-9401: a planted finding is missing or lacks its evidence"
+  assert_payload_contains "$out" "| never-failing |" "TEST-9401 digest table row"
+  assert_payload_contains "$out" "NEEDS-TRIAGE" "TEST-9401 verdict"
+  log_pass "TEST-9401 passed"
+}
+
+# TEST-9402 (Spec-AC-02): proof decides remove-candidate vs suspect; a
+# proposal admits only proven file-level items.
+test_9402_removal_needs_recorded_proof() {
+  log_info "--- TEST-9402: removal proposed only with recorded proof, else suspect ---"
+  ta_fixture
+  ta_run --out ta-out > /dev/null || log_fail "TEST-9402: report run failed"
+  local json
+  json="$(ls ta-out/*.json)"
+  node -e '
+    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const red = r.findings.find((f) => f.class === "stale" && f.file === "tests/skills/test-aai-redundant.sh");
+    const sus = r.findings.find((f) => f.class === "stale" && f.file === "tests/skills/test-aai-suspect.sh");
+    const bad = [];
+    if (!red || red.disposition !== "remove-candidate") bad.push(`redundant: want remove-candidate, got ${red && red.disposition}`);
+    else {
+      const c = red.proof.criteria.find((x) => x.criterion === "spec-fixture/Spec-AC-01");
+      if (!c || !c.covered_by.includes("tests/skills/test-aai-alpha.sh")) bad.push("redundant: criterion proof does not name alpha");
+      const m = red.proof.mutations[0];
+      if (!m || !m.covered_by.includes("spec-fixture/mutation-TEST-001.txt")) bad.push("redundant: mutation proof does not name the alpha record");
+    }
+    if (!sus || sus.disposition !== "suspect") bad.push(`suspect: want suspect, got ${sus && sus.disposition}`);
+    else if (!sus.missing.some((x) => x.includes("Spec-AC-02"))) bad.push("suspect: missing list does not name Spec-AC-02");
+    if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+  ' "$json" || log_fail "TEST-9402: dispositions or proofs are wrong"
+  local red_id sus_id fn_id out
+  red_id="$(ta_id ta-out stale tests/skills/test-aai-redundant.sh)"
+  sus_id="$(ta_id ta-out stale tests/skills/test-aai-suspect.sh)"
+  fn_id="$(ta_id ta-out orphan tests/skills/test-aai-alpha.sh test_002_never_called)"
+  [[ -n "$red_id" && -n "$sus_id" && -n "$fn_id" ]] || log_fail "TEST-9402: finding ids not found"
+  out="$(ta_run --propose "$red_id,$sus_id,$fn_id")" || log_fail "TEST-9402: --propose exited non-zero"
+  assert_payload_contains "$out" "1 item(s) admitted, 2 refused" "TEST-9402 propose summary"
+  node -e '
+    const b = JSON.parse(require("fs").readFileSync("docs/ai/tests-audit/batch.json", "utf8"));
+    const bad = [];
+    if (b.approved !== false) bad.push("a fresh proposal must not be approved");
+    if (b.items.length !== 1 || b.items[0].file !== "tests/skills/test-aai-redundant.sh") bad.push("only the redundant suite may be admitted");
+    if (!b.items[0].proof || !b.items[0].proof.criteria.length) bad.push("the admitted item carries no proof");
+    if (!b.refused.some((x) => x.reason.startsWith("suspect"))) bad.push("the suspect suite is not refused as suspect");
+    if (!b.refused.some((x) => x.reason.startsWith("function-level"))) bad.push("the function-level finding is not refused");
+    if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+  ' || log_fail "TEST-9402: the proposal admits an unproven item"
+  log_pass "TEST-9402 passed"
+}
+
+# TEST-9403 (Spec-AC-03): only an approved batch is applied; git mv into
+# tests/_archive/, reason and back-link header, wiring rows removed, nothing
+# deleted.
+test_9403_apply_approved_batch_by_git_mv() {
+  log_info "--- TEST-9403: apply only an approved batch, by git mv, with reason and back-link ---"
+  ta_fixture
+  ta_run --out ta-out > /dev/null || log_fail "TEST-9403: report run failed"
+  local red_id rc=0 files_before files_after
+  red_id="$(ta_id ta-out stale tests/skills/test-aai-redundant.sh)"
+  ta_run --propose "$red_id" > /dev/null || log_fail "TEST-9403: --propose failed"
+  ta_run --apply > /dev/null 2>&1 || rc=$?
+  [[ "$rc" == "3" ]] || log_fail "TEST-9403: --apply on an unapproved batch must exit 3 (got $rc)"
+  assert_file tests/skills/test-aai-redundant.sh
+  ta_run --approve --by "fixture owner" > /dev/null || log_fail "TEST-9403: --approve failed"
+  files_before="$(git ls-files | wc -l | tr -d ' ')"
+  ta_run --apply > /dev/null || log_fail "TEST-9403: --apply on the approved batch failed"
+  files_after="$(git ls-files | wc -l | tr -d ' ')"
+  [[ "$files_before" == "$files_after" ]] || log_fail "TEST-9403: tracked file count changed ($files_before -> $files_after): something was deleted"
+  assert_not_file tests/skills/test-aai-redundant.sh
+  assert_file tests/_archive/skills/test-aai-redundant.sh
+  local st
+  st="$(git status --porcelain -- tests)"
+  assert_payload_line_matches "$st" '^R[ M] tests/skills/test-aai-redundant\.sh -> tests/_archive/skills/test-aai-redundant\.sh$' "TEST-9403 staged rename"
+  [[ "$(head -1 tests/_archive/skills/test-aai-redundant.sh)" == "#!/usr/bin/env bash" ]] || log_fail "TEST-9403: the shebang must stay on line 1"
+  assert_contains tests/_archive/skills/test-aai-redundant.sh "# ARCHIVED by /aai-tests-audit"
+  assert_contains tests/_archive/skills/test-aai-redundant.sh "approved by fixture owner): stale:"
+  assert_contains tests/_archive/skills/test-aai-redundant.sh "# Original: tests/skills/test-aai-redundant.sh. Covered by: "
+  assert_contains tests/_archive/skills/test-aai-redundant.sh "tests/skills/test-aai-alpha.sh"
+  assert_not_contains tests/skills/suite-map.yaml "aai-redundant"
+  assert_contains tests/skills/suite-map.yaml "  aai-beta:"
+  assert_not_contains tests/skills/suite-map.yaml "companions:"
+  assert_not_contains tests/skills/suite-weights.tsv "aai-redundant"
+  assert_not_contains tests/skills/lib/degenerate-pass-baseline.tsv "test-aai-redundant.sh"
+  assert_contains tests/skills/lib/degenerate-pass-baseline.tsv "test-aai-alpha.sh"
+  TA_SELECT_SUITES="$PROJECT_ROOT/.aai/scripts/select-suites.mjs" node --input-type=module -e '
+    import fs from "node:fs";
+    const { parseSuiteMap } = await import(process.env.TA_SELECT_SUITES);
+    const m = parseSuiteMap(fs.readFileSync("tests/skills/suite-map.yaml", "utf8"));
+    const names = Object.keys(m.suites).join(",");
+    if (names !== "aai-alpha,aai-beta,aai-suspect") { console.error(names); process.exit(1); }
+  ' || log_fail "TEST-9403: suite-map no longer parses to the three remaining rows"
+  assert_contains docs/ai/tests-audit/ledger.jsonl '"status":"applied"'
+  log_pass "TEST-9403 passed"
+}
+
+# TEST-9404 (Spec-AC-04): --verify records the sweep and the mutation gate;
+# a red result stops later batches.
+test_9404_verify_records_and_red_stops() {
+  log_info "--- TEST-9404: sweep + mutation gate recorded after a batch; red stops further batches ---"
+  ta_fixture
+  ta_run --out ta-out > /dev/null || log_fail "TEST-9404: report run failed"
+  local red_id rc=0 out
+  red_id="$(ta_id ta-out stale tests/skills/test-aai-redundant.sh)"
+  ta_run --propose "$red_id" > /dev/null && ta_run --approve --by owner > /dev/null && ta_run --apply > /dev/null \
+    || log_fail "TEST-9404: propose/approve/apply failed"
+  ta_run --propose "$red_id" > /dev/null 2>&1 || rc=$?
+  [[ "$rc" == "3" ]] || log_fail "TEST-9404: a new proposal before --verify must exit 3 (got $rc)"
+  rc=0
+  out="$(ta_run --verify --sweep-cmd 'echo fixture-sweep; exit 1' 2>&1)" || rc=$?
+  [[ "$rc" == "5" ]] || log_fail "TEST-9404: a red sweep must exit 5 (got $rc)"
+  assert_payload_contains "$out" "fixture-sweep" "TEST-9404 sweep command ran"
+  assert_payload_contains "$out" "Mutation gate spec-fixture: rc=0" "TEST-9404 mutation gate ran for the batch spec"
+  node -e '
+    const lines = require("fs").readFileSync("docs/ai/tests-audit/ledger.jsonl", "utf8").trim().split("\n").map(JSON.parse);
+    const last = lines[lines.length - 1];
+    const bad = [];
+    if (last.status !== "red") bad.push(`last status ${last.status}`);
+    if (!last.sweep || last.sweep.rc !== 1) bad.push("sweep rc not recorded");
+    if (!Array.isArray(last.mutation_gate) || last.mutation_gate[0].spec !== "spec-fixture" || last.mutation_gate[0].rc !== 0) bad.push("mutation gate not recorded");
+    if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+  ' || log_fail "TEST-9404: the red verification is not recorded"
+  rc=0
+  out="$(ta_run --propose "$red_id" 2>&1)" || rc=$?
+  [[ "$rc" == "3" ]] || log_fail "TEST-9404: a proposal after a red batch must exit 3 (got $rc)"
+  assert_payload_contains "$out" "verification is red" "TEST-9404 red stop reason"
+  log_pass "TEST-9404 passed"
+}
+
+# TEST-9405 (Spec-AC-05): the report is idempotent and never reports an
+# archived test, before or after remediation.
+test_9405_rerun_idempotent_archive_ignored() {
+  log_info "--- TEST-9405: re-running after remediation is idempotent and ignores tests/_archive ---"
+  ta_fixture
+  ta_run --out ta-out > /dev/null || log_fail "TEST-9405: report run failed"
+  local red_id
+  red_id="$(ta_id ta-out stale tests/skills/test-aai-redundant.sh)"
+  ta_run --propose "$red_id" > /dev/null && ta_run --approve --by owner > /dev/null && ta_run --apply > /dev/null \
+    && ta_run --verify --sweep-cmd 'true' > /dev/null || log_fail "TEST-9405: remediation flow failed"
+  rm -rf ta-out
+  ta_run --out ta-out > /dev/null || log_fail "TEST-9405: first re-run failed"
+  sleep 1
+  ta_run --out ta-out > /dev/null || log_fail "TEST-9405: second re-run failed"
+  node -e '
+    const fs = require("fs");
+    const files = fs.readdirSync("ta-out").filter((n) => n.endsWith(".json")).sort();
+    if (files.length !== 2) { console.error(`want 2 reports, got ${files.length}`); process.exit(1); }
+    const [a, b] = files.map((n) => JSON.parse(fs.readFileSync("ta-out/" + n, "utf8")));
+    delete a.stamp; delete b.stamp;
+    if (JSON.stringify(a) !== JSON.stringify(b)) { console.error("two re-runs differ"); process.exit(1); }
+    const arch = a.findings.filter((f) => f.file.startsWith("tests/_archive/"));
+    if (arch.length) { console.error("archived test reported: " + arch.map((f) => f.id).join(",")); process.exit(1); }
+    if (a.findings.some((f) => f.file === "tests/skills/test-aai-redundant.sh")) { console.error("moved test still reported"); process.exit(1); }
+    if (!a.findings.some((f) => f.class === "orphan" && f.file === "tests/skills/test-aai-orphan.sh")) { console.error("the untouched orphan vanished"); process.exit(1); }
+  ' || log_fail "TEST-9405: re-runs are not idempotent or report the archive"
+  assert_contains docs/ai/tests-audit/ledger.jsonl '"status":"pass"'
+  log_pass "TEST-9405 passed"
+}
+
+# TEST-9406 (Spec-AC-06): the skill is wired for every harness and governed
+# like every other prompt; CHANGELOG and product doc describe it.
+test_9406_skill_wiring_and_docs() {
+  log_info "--- TEST-9406: /aai-tests-audit wrappers, PROFILES, CHANGELOG and product doc ---"
+  cd "$PROJECT_ROOT"
+  t9406_has() { grep -qF -- "$2" "$1" || log_fail "TEST-9406: expected '$2' in $1"; }
+  t9406_file() { [[ -f "$1" ]] || log_fail "TEST-9406: missing file $1"; }
+  local tree
+  for tree in .claude .agents .codex .gemini; do
+    t9406_file "$tree/skills/aai-tests-audit/SKILL.md"
+    t9406_has "$tree/skills/aai-tests-audit/SKILL.md" "Run by reading .aai/SKILL_TESTS_AUDIT.prompt.md first."
+  done
+  t9406_has .codex/skills/README.md "/aai-tests-audit"
+  t9406_has .gemini/skills/README.md "/aai-tests-audit"
+  t9406_has SKILLS.md "| aai-tests-audit |"
+  node .aai/scripts/sync-harness-skills.mjs --check > /dev/null 2>&1 || log_fail "TEST-9406: sync-harness-skills.mjs --check is not clean"
+  local f
+  for f in .aai/SKILL_TESTS_AUDIT.prompt.md .aai/scripts/tests-audit.mjs .aai/scripts/lib/tests-audit-core.mjs; do
+    t9406_has .aai/system/PROFILES.yaml "  - $f"
+  done
+  t9406_has .aai/system/DOCS_AI_CANON.list "tests-audit"
+  local n
+  # the heading stays [unreleased] until a release cut renames it to the dated version
+  n="$(grep -c '^## \[[^]]*\] — feat: /aai-tests-audit reports redundant tests and archives them only with proof$' CHANGELOG.md || true)"
+  [[ "$n" == "1" ]] || log_fail "TEST-9406: want exactly one CHANGELOG heading for /aai-tests-audit (got $n)"
+  t9406_has docs/product/tests-audit.md "remove-candidate"
+  t9406_has docs/product/tests-audit.md "git mv"
+  t9406_has docs/product/tests-audit.md "runs the full sweep and the mutation gate"
+  log_pass "TEST-9406 passed"
+}
+
+# ==============================================================================
 # Main
 # ==============================================================================
 run_all() {
@@ -1150,6 +1546,12 @@ run_all() {
     test_007 test_008 test_009 test_010 test_011 test_012
     test_013 test_014 test_015 test_016 test_017 test_018
     test_019 test_020
+    test_9401_report_classes_and_read_only
+    test_9402_removal_needs_recorded_proof
+    test_9403_apply_approved_batch_by_git_mv
+    test_9404_verify_records_and_red_stops
+    test_9405_rerun_idempotent_archive_ignored
+    test_9406_skill_wiring_and_docs
   )
   local total=${#tests[@]}
   local passed=0

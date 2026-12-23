@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: /aai-tests-audit reports redundant tests and archives them only with proof
+
+- New manual skill `/aai-tests-audit` (`.aai/scripts/tests-audit.mjs`) reports orphan, duplicate, stale, never-failing and always-skipping tests with their evidence. It reads the test-canon Phase 1 matrix, the spec Test Plans, the mutation records and the recorded suite runs, and writes only its report under `docs/ai/reports/`.
+- Each finding says whether removing it is proven safe: every criterion and every caught mutation must stay covered by a remaining test, otherwise the test is suspect and kept; a test no criterion describes is never touched.
+- The remediation mode works on batches the operator approves: `--propose`, `--approve --by`, `--apply` (moves files with `git mv` into `tests/_archive/` with a reason and back-link, removes only the suite-map, weight and pin rows the move needs) and `--verify` (full sweep and mutation gate, recorded in `docs/ai/tests-audit/ledger.jsonl`; a red result stops further batches). Nothing is deleted.
+
 ## [v2026.12.22] — fix: Resume an interrupted pull request safely
 
 - AAI verifies the repository and both branch names before reusing a pull request.

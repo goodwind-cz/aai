@@ -300,6 +300,7 @@ AAI uses two different classes of documentation:
 | `/aai-docs-audit` | Docs hygiene | Drift detection: claimed vs implemented |
 | `/aai-docs-canon` | Docs consolidation | Layered intake/specs/RFCs → canonical per-domain layer + archive |
 | `/aai-test-canon` | Test consolidation | Fragmented tests → canonical per-domain suites + RED stubs for gaps |
+| `/aai-tests-audit` | Test hygiene | Orphan, duplicate, stale, never-failing and always-skipping tests; archives a test only with proof and your approval |
 | `/aai-pr` | Open a PR | Scope-only staging, staged-vs-scope audit, PR body; never merges |
 | `/aai-merge` | Merge and clean up | You name the PR: gates, one pinned merge command, then archive-first cleanup of the merged ride |
 | `/aai-release` | Cut and finish a release | Preview safely; confirm the bound release PR through checks, merge, publication verification and cleanup |
@@ -1511,6 +1512,27 @@ node .aai/scripts/test-canon.mjs --phase2 --resync  # re-synthesize drifted doma
 
 If `docs/canonical/` is absent (docs-canon has not run), Phase 1 degrades
 gracefully and maps against raw `docs/` instead of blocking.
+
+#### `/aai-tests-audit`
+
+The reducing counterpart of `/aai-test-canon`: test-canon reorganises tests,
+the tests audit finds the ones you can do without. It reports orphan,
+duplicate, stale, never-failing and always-skipping tests with evidence, and
+for each one whether removing it is proven safe (every acceptance criterion
+and every mutation it catches stays covered by another test). The report
+writes only its own files under `docs/ai/reports/`.
+
+```bash
+node .aai/scripts/tests-audit.mjs                      # report (read-only)
+node .aai/scripts/tests-audit.mjs --propose <id>,<id>  # batch with proof
+node .aai/scripts/tests-audit.mjs --approve --by "<you>"
+node .aai/scripts/tests-audit.mjs --apply              # git mv to tests/_archive/
+node .aai/scripts/tests-audit.mjs --verify             # full sweep + mutation gate
+```
+
+A test without proof is `suspect` and kept; a test no criterion describes is
+never touched; nothing is deleted. A red `--verify` stops every later batch.
+See `docs/product/tests-audit.md`.
 
 ---
 

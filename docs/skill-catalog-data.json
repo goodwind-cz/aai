@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-20T08:34:42.703Z",
-  "skillsCount": 43,
-  "degradedCount": 28,
+  "generatedAt": "2026-12-22T23:55:30.383Z",
+  "skillsCount": 44,
+  "degradedCount": 29,
   "skills": [
     {
       "dir": "aai-auto-trigger",
@@ -396,6 +396,17 @@
       "promptFile": ".aai/SKILL_TEST_SKILLS.prompt.md",
       "goal": "Discover installed AAI skills and run their test suites via the real\nframework, `tests/skills/test-framework.sh`. Do NOT hand-roll a skill count,\na dependency table, or a report format — the framework computes all of it.",
       "notes": []
+    },
+    {
+      "dir": "aai-tests-audit",
+      "name": "aai-tests-audit",
+      "description": "Use when tests/ may hold orphan, duplicate, stale, never-failing or always-skipping tests, for a periodic test hygiene review, or to shrink the suite without losing coverage. Reports each finding with evidence and a removal proof; moves tests to tests/_archive/ only in the operator-approved remediation mode. Run by reading .aai/SKILL_TESTS_AUDIT.prompt.md first.",
+      "model": null,
+      "promptFile": ".aai/SKILL_TESTS_AUDIT.prompt.md",
+      "goal": null,
+      "notes": [
+        "NOTE: no \"## Goal\" section found in .aai/SKILL_TESTS_AUDIT.prompt.md"
+      ]
     },
     {
       "dir": "aai-update",
