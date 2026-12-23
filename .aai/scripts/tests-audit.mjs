@@ -34,6 +34,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { toPosix } from './lib/docs-model.mjs';
@@ -107,6 +108,10 @@ function writeBatch(b) {
   fs.mkdirSync(path.dirname(abs(BATCH_PATH)), { recursive: true });
   fs.writeFileSync(abs(BATCH_PATH), `${JSON.stringify(b, null, 2)}\n`);
 }
+// NB-1 (review round 1): approval binds to the exact items approved.
+function itemsDigest(b) {
+  return createHash('sha256').update(JSON.stringify(b.items)).digest('hex');
+}
 function refuse(msg) { console.error(`REFUSED: ${msg}`); exit(3); }
 
 // A red or unverified batch stops every later batch (AC-004).
@@ -175,6 +180,7 @@ function approve(a) {
   b.approved = true;
   b.approved_by = a.by;
   b.approved_at = new Date().toISOString();
+  b.approved_items_sha256 = itemsDigest(b);
   writeBatch(b);
   console.log(`Approved ${b.batch_id} (${b.items.length} item(s)) by ${a.by}`);
 }
@@ -232,12 +238,14 @@ function apply() {
   if (!b || b.status !== 'proposed') refuse(`no proposed batch at ${BATCH_PATH}`);
   if (b.approved !== true) refuse(`${b.batch_id} is not approved (run --approve --by <who> after the operator's explicit yes)`);
   if (!b.items.length) refuse(`${b.batch_id} admits no item`);
+  if (b.approved_items_sha256 !== itemsDigest(b)) refuse(`${b.batch_id} changed after its approval; propose and approve it again`);
   // the proof must still hold on the tree as it is now
   const result = scan(ROOT, batchScanOpts(b));
   const files = new Set(b.items.map((it) => it.file));
   for (const it of b.items) {
     const f = result.findings.find((x) => x.id === it.id);
     if (!f) refuse(`${it.id} (${it.file}) is no longer reported; re-run the report and propose again`);
+    if (f.file !== it.file || f.unit !== 'file') refuse(`${it.id} names ${f.file}, not ${it.file}`);
     const d = decide(result._ctx, f, files);
     if (d.disposition !== 'remove-candidate') refuse(`proof for ${it.id} no longer holds: ${d.missing.join('; ')}`);
     const tracked = git(['ls-files', '--error-unmatch', it.file]);

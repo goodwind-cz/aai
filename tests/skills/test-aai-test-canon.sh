@@ -1274,6 +1274,7 @@ status: done
 | TEST-002 | Spec-AC-01 | unit | tests/skills/test-aai-redundant.sh | redundant | sed:s/1/2/ | green |
 | TEST-003 | Spec-AC-02 | unit | tests/skills/test-aai-suspect.sh | suspect | sed:s/1/3/ | green |
 | TEST-004 | Spec-AC-03 | unit | tests/skills/test-aai-beta.sh | beta | sed:s/1/4/ | green |
+| TEST-005 | Spec-AC-02 | unit | tests/skills/test-aai-alpha.sh | dropped row is no coverage | sed:s/1/5/ | dropped |
 EOF
   ta_record spec-fixture TEST-001 tests/skills/test-aai-alpha.sh test_001_tool .aai/scripts/tool.mjs 'sed:s/1/2/' RED
   ta_record spec-fixture TEST-002 tests/skills/test-aai-redundant.sh test_main .aai/scripts/tool.mjs 'sed:s/1/2/' RED
@@ -1393,6 +1394,20 @@ test_9402_removal_needs_recorded_proof() {
     if (!b.refused.some((x) => x.reason.startsWith("function-level"))) bad.push("the function-level finding is not refused");
     if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
   ' || log_fail "TEST-9402: the proposal admits an unproven item"
+  # an untraced function inside an otherwise proven file keeps the file (review B1)
+  printf 'test_x_untraced() {\n  echo "untraced behaviour"\n}\ntest_x_untraced\n' >> tests/skills/test-aai-redundant.sh
+  git add -A && git commit -q --no-gpg-sign -m "untraced function" || log_fail "TEST-9402: fixture commit failed"
+  rm -rf ta-out2
+  ta_run --out ta-out2 > /dev/null || log_fail "TEST-9402: second report run failed"
+  node -e '
+    const fs = require("fs");
+    const f = fs.readdirSync("ta-out2").filter((n) => n.endsWith(".json")).pop();
+    const r = JSON.parse(fs.readFileSync("ta-out2/" + f, "utf8"));
+    const red = r.findings.find((x) => x.class === "stale" && x.file === "tests/skills/test-aai-redundant.sh");
+    if (!red || red.disposition !== "suspect" || !red.missing.some((m) => m.includes("function test_x_untraced"))) {
+      console.error(JSON.stringify(red && { d: red.disposition, m: red.missing })); process.exit(1);
+    }
+  ' || log_fail "TEST-9402: a file holding an untraced function must be suspect, never a remove-candidate"
   log_pass "TEST-9402 passed"
 }
 
@@ -1403,13 +1418,25 @@ test_9403_apply_approved_batch_by_git_mv() {
   log_info "--- TEST-9403: apply only an approved batch, by git mv, with reason and back-link ---"
   ta_fixture
   ta_run --out ta-out > /dev/null || log_fail "TEST-9403: report run failed"
-  local red_id rc=0 files_before files_after
+  local red_id rc=0 files_before files_after out
   red_id="$(ta_id ta-out stale tests/skills/test-aai-redundant.sh)"
   ta_run --propose "$red_id" > /dev/null || log_fail "TEST-9403: --propose failed"
   ta_run --apply > /dev/null 2>&1 || rc=$?
   [[ "$rc" == "3" ]] || log_fail "TEST-9403: --apply on an unapproved batch must exit 3 (got $rc)"
   assert_file tests/skills/test-aai-redundant.sh
   ta_run --approve --by "fixture owner" > /dev/null || log_fail "TEST-9403: --approve failed"
+  # an edit after the approval is refused (review NB-1)
+  cp docs/ai/tests-audit/batch.json batch.approved
+  node -e '
+    const fs = require("fs"); const b = JSON.parse(fs.readFileSync("docs/ai/tests-audit/batch.json", "utf8"));
+    b.items[0].file = "tests/skills/test-aai-alpha.sh"; fs.writeFileSync("docs/ai/tests-audit/batch.json", JSON.stringify(b));
+  '
+  rc=0
+  out="$(ta_run --apply 2>&1)" || rc=$?
+  [[ "$rc" == "3" ]] || log_fail "TEST-9403: --apply on a batch edited after approval must exit 3 (got $rc)"
+  assert_payload_contains "$out" "changed after its approval" "TEST-9403 approval binding"
+  assert_file tests/skills/test-aai-alpha.sh
+  mv batch.approved docs/ai/tests-audit/batch.json
   files_before="$(git ls-files | wc -l | tr -d ' ')"
   ta_run --apply > /dev/null || log_fail "TEST-9403: --apply on the approved batch failed"
   files_after="$(git ls-files | wc -l | tr -d ' ')"
@@ -1471,14 +1498,28 @@ test_9404_verify_records_and_red_stops() {
   out="$(ta_run --propose "$red_id" 2>&1)" || rc=$?
   [[ "$rc" == "3" ]] || log_fail "TEST-9404: a proposal after a red batch must exit 3 (got $rc)"
   assert_payload_contains "$out" "verification is red" "TEST-9404 red stop reason"
+  # a red mutation gate alone makes --verify red (review NB-3): the fixture
+  # spec opts into the gate, and its records do not satisfy it
+  cp docs/specs/SPEC-0001-fixture.md spec.bak
+  node -e '
+    const fs = require("fs"); const p = "docs/specs/SPEC-0001-fixture.md";
+    let t = fs.readFileSync(p, "utf8");
+    t = t.replace("number: 1\n", "number: 1\nmutation_gate: v1\n").replace("# Fixture\n", "# Fixture\n\n## Implementation strategy\n\n- Strategy: tdd\n");
+    fs.writeFileSync(p, t);
+  '
+  rc=0
+  out="$(ta_run --verify --sweep-cmd 'true' 2>&1)" || rc=$?
+  [[ "$rc" == "5" ]] || log_fail "TEST-9404: a red mutation gate with a green sweep must exit 5 (got $rc)"
+  assert_payload_line_matches "$out" '^Mutation gate spec-fixture: rc=[1-9]' "TEST-9404 gate red recorded"
+  mv spec.bak docs/specs/SPEC-0001-fixture.md
   # the fix-then-re-verify path: a green re-run of the red batch lifts the stop
   ta_run --verify --sweep-cmd 'true' > /dev/null || log_fail "TEST-9404: re-verifying the red batch after a fix must pass"
   [[ "$(git ls-files tests/_archive | wc -l | tr -d ' ')" == "1" ]] || log_fail "TEST-9404: the archived file must still be tracked in tests/_archive/"
   ta_run --status > /dev/null || log_fail "TEST-9404: --status failed"
   node -e '
     const lines = require("fs").readFileSync("docs/ai/tests-audit/ledger.jsonl", "utf8").trim().split("\n").map(JSON.parse);
-    if (lines.map((l) => l.status).join(",") !== "applied,red,pass") { console.error(lines.map((l) => l.status).join(",")); process.exit(1); }
-  ' || log_fail "TEST-9404: the ledger must read applied,red,pass after the re-verify"
+    if (lines.map((l) => l.status).join(",") !== "applied,red,red,pass") { console.error(lines.map((l) => l.status).join(",")); process.exit(1); }
+  ' || log_fail "TEST-9404: the ledger must read applied,red,red,pass after the re-verify"
   log_pass "TEST-9404 passed"
 }
 

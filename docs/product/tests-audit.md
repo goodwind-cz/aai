@@ -72,6 +72,8 @@ of remove-candidates:
   longer holds, a red or unverified earlier batch, a modified or untracked
   file), 5 verification red.
 - Nothing is ever deleted; `tests/_archive/` is never reported.
+- An approval covers exactly the approved items: a batch edited after `--approve` is refused.
+- A file is archived only when every test function in it is traced and has mutation evidence; a deferred, dropped or rejected Test Plan row is not coverage.
 
 ## Limits and non-goals
 

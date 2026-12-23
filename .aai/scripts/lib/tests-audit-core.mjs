@@ -61,6 +61,7 @@ const AAI_PATH_RE = /(?:\$\{?[A-Z_]*ROOT\}?\/|\$\{?[A-Z_]*REPO[A-Z_]*\}?\/|\$\{?
 // retirement check, not of a stale reference.
 const ABSENCE_WORDS_RE = /retired|removed|absent|deleted|no longer|not exist|must not|legacy|! -[ef] /i;
 const MIN_DUP_BODY_LINES = 4;
+const TERMINAL_NOT_GREEN = new Set(['deferred', 'dropped', 'rejected']);
 
 function sha(s) { return crypto.createHash('sha256').update(s).digest('hex'); }
 function rel(root, abs) { return toPosix(path.relative(root, abs)); }
@@ -191,6 +192,8 @@ export function collectTestPlanRows(root) {
       specPaths.set(specId, r);
       const tp = parseTestPlanTable(content);
       for (const row of tp.rows) {
+        // a row that will never run green (review round 1 NB-2) is no coverage
+        if (TERMINAL_NOT_GREEN.has(String(row.statusCell || '').trim().toLowerCase())) continue;
         const file = firstPath(row.fileCell);
         const acs = (String(row.acCell).match(/[A-Za-z]+-AC-[A-Za-z0-9-]+|\bAC-\d+\b/g) || []);
         const entry = { spec: specId, testId: row.testId, acs: acs.map((a) => `${specId}/${a}`) };
@@ -523,6 +526,16 @@ export function decide(ctx, f, excludedFiles) {
     }
     if (by.length) acProof.push({ criterion: ac, covered_by: [...new Set(by)].sort().slice(0, 5) });
     else missing.push(`criterion ${ac} has no remaining covering test`);
+  }
+  // B1 (review round 1): a file moves with every test function in it, so
+  // each of them must itself be traced and carry mutation evidence — an
+  // untraced function is never archived along with a proven neighbour.
+  if (isFile) {
+    const recs = ctx.recordsBySuite.get(f.file) || [];
+    for (const fn of ctx.shellFns.get(f.file) || []) {
+      if (!ctx.fnCriteria(f.file, fn.name).length) missing.push(`function ${fn.name} has no traced criterion and would move with the file`);
+      else if (!recs.some((r) => r.selector === fn.name)) missing.push(`function ${fn.name} has no mutation record: the mutations it catches are unknown`);
+    }
   }
   const own = (ctx.recordsBySuite.get(f.file) || []).filter((r) => isFile || r.selector === f.unit);
   const mutProof = [];

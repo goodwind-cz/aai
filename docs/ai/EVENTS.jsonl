@@ -6123,3 +6123,4 @@
 {"v":1,"ts":"2026-12-23T00:24:18Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":984,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-23T00:24:30Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"tests-audit-with-remediation","payload":{"from":"draft","to":"draft"}}
 {"v":1,"ts":"2026-12-23T01:02:30Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"tests-audit-with-remediation","payload":{"head":"eb47f24378b18e532326b44a9c335e3e4a641efb","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-23T01:05:25Z","actor":"ales_holubec.net","event":"round_reset","ref":"tests-audit-with-remediation","payload":{"block":"last_validation","from":"fail","forced":true}}
