@@ -6137,4 +6137,6 @@
 {"v":1,"ts":"2026-12-23T09:05:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"security-audit-with-remediation","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-23T20:32:01Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"domain-independent-idea-to-outcome","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-23T23:38:08Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"worktree-decision-bound-to-ride","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-23T23:43:34Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-codex-ship-reaches-pr","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-23T23:38:42Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"silent-loss-in-cleanup-hooks-and-sweep","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-23T23:44:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"typed-scope-and-waiver-writes","payload":{"from":"none","to":"draft"}}
