@@ -2,7 +2,7 @@
 id: tests-audit-first-batch
 type: issue
 number: 168
-status: draft
+status: done
 links:
   spec: null
   pr: []
@@ -34,6 +34,8 @@ links:
 - AC-002: `nested_suite_fail` lives in one shared library used by both suites and is tested once with the same assertions.
 - AC-003: `CBPG_SCRIPT`, `CLOSE_BEFORE_PUSH_GUARD` and any helper only they fed are gone; the absence test (TEST-006) stays.
 - AC-004: The duplicate rule does not flag functions that differ in a TEST id used as an argument, or that read a suite variable with a different value; a fixture of each fails on the old rule.
+  - Narrowed by the owner, 2026-12-23: the promise covers the Bash forms listed in decision D5 of the spec; every other form is a known limit, named in the spec and in `docs/product/tests-audit.md`.
+  - Narrowed again by the owner, 2026-12-23: a form is promised only as spelled in the TEST-9407 and TEST-9408 fixtures; every other spelling is a known limit.
 - AC-005: A full sweep passes after the batch.
 
 ## Verification

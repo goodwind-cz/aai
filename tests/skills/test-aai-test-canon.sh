@@ -1580,6 +1580,220 @@ test_9405_rerun_idempotent_archive_ignored() {
   log_pass "TEST-9405 passed"
 }
 
+# The duplicate rule (spec-tests-audit-first-batch D5): two suites whose
+# functions pair up as test_1xx in gamma against test_1xx/test_2xx in gamma or
+# delta. Everything the pairs of 9407 and 9408 do not name is identical.
+ta_dup_fixture() {
+  ta_fixture
+  cat > tests/skills/test-aai-gamma.sh <<'EOF'
+#!/usr/bin/env bash
+GATE_FILE=".aai/GAMMA.prompt.md"
+CASE_DIR="$PROJECT_ROOT/tests/gamma"
+CASE_FILE="$CASE_DIR/case.json"
+TOOL="$PROJECT_ROOT/.aai/scripts/tool.mjs"
+NOTE="gamma"
+setup() { WORK="$(mktemp -d "/tmp/gamma.XXXXXX")"; }
+test_101_budget() {
+  local n
+  n=$(wc -l < "$GATE_FILE")
+  [[ "$n" -le 120 ]] || log_fail "TEST-101 $GATE_FILE over budget"
+  log_pass "TEST-101 $GATE_FILE within budget"
+}
+test_102_case() {
+  if node --test --test-name-pattern=TEST-102 "$TOOL"; then
+    echo "PASS TEST-102"
+  else
+    echo "FAIL TEST-102" >&2
+    return 1
+  fi
+}
+test_103_case() {
+  if node --test --test-name-pattern=TEST-103 "$TOOL"; then
+    echo "PASS TEST-103"
+  else
+    echo "FAIL TEST-103" >&2
+    return 1
+  fi
+}
+test_104_case_file() {
+  local out
+  out="$(node "$TOOL" "$CASE_FILE")"
+  [[ "$out" == "ok" ]] || log_fail "TEST-104 wrong output"
+  log_pass "TEST-104 case file accepted"
+}
+test_105_real() {
+  local NOTE="same"
+  node "$TOOL" "$NOTE" > "$WORK/out" || log_fail "TEST-105 tool failed: $(cat "$WORK/out")"
+  [ -s "$WORK/out" ] || { echo "FAIL TEST-105 no output" >&2; return 1; }
+  log_pass "TEST-105 tool ran"
+}
+test_106_parsed_line() {
+  local rc=0
+  echo "PASS TEST-106" | node "$TOOL" || rc=$?
+  [ "$rc" -eq 0 ] || return 1
+  log_pass "line parsed"
+}
+test_107_parsed_line() {
+  local rc=0
+  echo "PASS TEST-107" | node "$TOOL" || rc=$?
+  [ "$rc" -eq 0 ] || return 1
+  log_pass "line parsed"
+}
+test_101_budget; test_102_case; test_103_case; test_104_case_file
+test_105_real; test_106_parsed_line; test_107_parsed_line
+EOF
+  cat > tests/skills/test-aai-delta.sh <<'EOF'
+#!/usr/bin/env bash
+GATE_FILE=".aai/DELTA.prompt.md"
+CASE_DIR="$PROJECT_ROOT/tests/delta"
+CASE_FILE="$CASE_DIR/case.json"
+TOOL="$PROJECT_ROOT/.aai/scripts/tool.mjs"
+NOTE="delta"
+setup() { WORK="$(mktemp -d "/tmp/delta.XXXXXX")"; }
+test_201_budget() {
+  local n
+  n=$(wc -l < "$GATE_FILE")
+  [[ "$n" -le 120 ]] || log_fail "TEST-201 $GATE_FILE over budget"
+  log_pass "TEST-201 $GATE_FILE within budget"
+}
+test_204_case_file() {
+  local out
+  out="$(node "$TOOL" "$CASE_FILE")"
+  [[ "$out" == "ok" ]] || log_fail "TEST-204 wrong output"
+  log_pass "TEST-204 case file accepted"
+}
+test_205_real() {
+  local NOTE="same"
+  node "$TOOL" "$NOTE" > "$WORK/out" || log_fail "TEST-205 tool failed: $(cat "$WORK/out")"
+  [ -s "$WORK/out" ] || { echo "FAIL TEST-205 no output" >&2; return 1; }
+  log_pass "TEST-205 tool ran"
+}
+test_201_budget; test_204_case_file; test_205_real
+EOF
+}
+
+# the duplicate findings of gamma and delta as "unit<-evidence" lines
+ta_dup_units() {
+  ta_run --json --out ta-out > ta-report.json || return 1
+  node -e '
+    const fs = require("fs"); const f = fs.readdirSync("ta-out").filter((n) => n.endsWith(".json")).sort().pop();
+    const r = JSON.parse(fs.readFileSync("ta-out/" + f, "utf8"));
+    for (const x of r.findings) if (x.class === "duplicate" && /-(gamma|delta)\.sh$/.test(x.file)) console.log(x.unit + "<-" + x.evidence);
+  '
+}
+
+# ta_shape <name> <head 1> <head 2> <body>: suites shape-<name>-1 and -2, each
+# with one test over <body>, where @ stands for the suite's number. The two
+# differ only where a head or an @ says so. An empty head is no head.
+ta_shape() {
+  local n head
+  for n in 1 2; do
+    head="$2"; [ "$n" = 1 ] || head="$3"
+    printf '#!/usr/bin/env bash\n%s\ntest_30%s_%s() {\n%s\n}\ntest_30%s_%s\n' \
+      "$head" "$n" "$1" "${4//@/$n}" "$n" "$1" > "tests/skills/test-aai-shape-$1-$n.sh"
+  done
+}
+
+# the shape names reported as duplicates, space separated
+ta_shape_hits() {
+  ta_run --json --out ta-out > ta-report.json || return 1
+  node -e '
+    const fs = require("fs"); const f = fs.readdirSync("ta-out").filter((n) => n.endsWith(".json")).sort().pop();
+    const r = JSON.parse(fs.readFileSync("ta-out/" + f, "utf8"));
+    console.log(r.findings.filter((x) => x.class === "duplicate" && /shape-/.test(x.file)).map((x) => x.unit.replace(/^test_30\d_/, "")).join(" "));
+  '
+}
+
+# TEST-9407 (Spec-AC-04): an id that is an argument or piped data is compared.
+test_9407_argument_ids_are_not_duplicates() {
+  log_info "--- TEST-9407: functions that differ in a TEST id used as data are not duplicates ---"
+  ta_dup_fixture
+  local got
+  got="$(ta_dup_units)" || log_fail "TEST-9407: report run exited non-zero"
+  case "$got" in *test_102_case*|*test_103_case*) log_fail "TEST-9407: a pair with another --test-name-pattern was reported: $got" ;; esac
+  case "$got" in *_parsed_line*) log_fail "TEST-9407: a pair with another piped id was reported: $got" ;; esac
+  # Output captured over several lines: the id is data in each shape.
+  local tail=$'\n  local rc=0\n  [ "$rc" -eq 0 ] || return 1\n  log_pass "ok"'
+  ta_shape continued_pipe "" "" $'  echo "PASS TEST-@" \\\n    | node tool.mjs'"$tail"
+  ta_shape piped_group "" "" $'  {\n    echo "PASS TEST-@"\n    echo "INFO: x"\n  } | node tool.mjs'"$tail"
+  ta_shape written_group "" "" $'  {\n    echo "PASS TEST-@"\n    echo "INFO: x"\n  } > "$TMPDIR/f"'"$tail"
+  ta_shape piped_loop "" "" $'  for i in 1 2; do\n    echo "PASS TEST-@"\n  done | node tool.mjs'"$tail"
+  ta_shape late_closer "" "" $'  {\n    echo "PASS TEST-@"\n    echo "INFO: x"; } | node tool.mjs'"$tail"
+  ta_shape substitution "" "" $'  out="$(\n    echo "PASS TEST-@"\n  )"'"$tail"
+  ta_shape subshell "" "" $'  (\n    echo "PASS TEST-@"\n  ) | node tool.mjs'"$tail"
+  ta_shape exec_file "" "" $'  exec > "$TMPDIR/f"\n  echo "PASS TEST-@"'"$tail"
+  ta_shape inner_function "" "" $'  emit() {\n    echo "PASS TEST-@"\n  }\n  emit | node tool.mjs'"$tail"
+  ta_shape quoted_program "" "" $'  node -e \'\n  ok TEST-@\n  \''"$tail"
+  # escaped, so that this file holds no heredoc opener outside a heredoc
+  ta_shape heredoc "" "" $'  node tool.mjs \x3c\x3cEOF\nPASS TEST-@\nEOF'"$tail"
+  # The same on one line: inside a substitution, or quoted for another command.
+  ta_shape line_substitution "" "" $'  out="$(echo "INFO: x"; echo "FAIL TEST-@")"\n  node tool.mjs "$out"'"$tail"
+  ta_shape process_substitution "" "" $'  node tool.mjs <(true; echo "PASS TEST-@")'"$tail"
+  ta_shape quoted_argument "" "" $'  add_suite foo \'true || log_fail "TEST-@ x"\''"$tail"
+  # A line that starts with # inside an open quote is text, not a comment.
+  ta_shape hash_line_argument "" "" $'  node tool.mjs \'\n# TEST-@ title\n\''"$tail"
+  ta_shape hash_line_program "" "" $'  node -e \'parse(String.raw`\n# TEST-@ title\n`)\''"$tail"
+  ta_shape hash_line_text "" "" $'  node tool.mjs "\n### MODIFIED REQ-@\n"'"$tail"
+  got="$(ta_shape_hits)" || log_fail "TEST-9407: report run over the shapes exited non-zero"
+  [[ -z "$got" ]] || log_fail "TEST-9407: pairs whose id is captured output were reported: $got"
+  log_pass "TEST-9407 passed"
+}
+
+# TEST-9408 (Spec-AC-04): the same text over another suite value is another test.
+test_9408_other_suite_values_are_not_duplicates() {
+  log_info "--- TEST-9408: functions that read a suite variable with another value are not duplicates ---"
+  ta_dup_fixture
+  local got
+  got="$(ta_dup_units)" || log_fail "TEST-9408: report run exited non-zero"
+  case "$got" in *_budget*) log_fail "TEST-9408: a pair that reads another GATE_FILE was reported: $got" ;; esac
+  case "$got" in *_case_file*) log_fail "TEST-9408: a pair whose variable resolves through another CASE_DIR was reported: $got" ;; esac
+  # Other ways to read or set a suite variable.
+  local tail=$'\n  local rc=0\n  [ "$rc" -eq 0 ] || return 1\n  log_pass "ok"'
+  ta_shape arithmetic 'LIMIT=100' 'LIMIT=200' $'  local n=5\n  (( n <= LIMIT ))'"$tail"
+  ta_shape double_bracket 'LIMIT=100' 'LIMIT=200' $'  local n=5\n  [[ $n -le LIMIT ]]'"$tail"
+  ta_shape child_env 'export TOOL=a.mjs' 'export TOOL=b.mjs' $'  node -e "import(process.env.TOOL)"'"$tail"
+  ta_shape word_in_local 'TOOL=a.mjs' 'TOOL=b.mjs' $'  local n=$(grep -c TOOL README)\n  node "$TOOL"'"$tail"
+  ta_shape read_before_local 'TOOL=a.mjs' 'TOOL=b.mjs' $'  node "$TOOL"\n  local TOOL=c.mjs'"$tail"
+  ta_shape local_from_itself 'TOOL=a.mjs' 'TOOL=b.mjs' $'  local TOOL="$TOOL"\n  node "$TOOL"'"$tail"
+  ta_shape local_in_branch 'TOOL=a.mjs' 'TOOL=b.mjs' $'  if [ -n "$CI" ]; then\n    local TOOL=c.mjs\n  fi\n  node "$TOOL"'"$tail"
+  ta_shape default_value ': "${TOOL:=a.mjs}"' ': "${TOOL:=b.mjs}"' $'  node "$TOOL"'"$tail"
+  ta_shape read_builtin 'read -r TOOL <<< a.mjs' 'read -r TOOL <<< b.mjs' $'  node "$TOOL"'"$tail"
+  ta_shape printf_v 'printf -v TOOL %s a.mjs' 'printf -v TOOL %s b.mjs' $'  node "$TOOL"'"$tail"
+  ta_shape array_element 'TOOLS[0]=a.mjs' 'TOOLS[0]=b.mjs' $'  node "${TOOLS[0]}"'"$tail"
+  ta_shape multi_line_value $'TOOL=$(\n  echo a.mjs\n)' $'TOOL=$(\n  echo b.mjs\n)' $'  node "$TOOL"'"$tail"
+  ta_shape mktemp_path 'F="$(mktemp -d)/case1.json"' 'F="$(mktemp -d)/case2.json"' $'  node tool.mjs "$F"'"$tail"
+  ta_shape after_local $'setup() {\n  local d; TOOL=a.mjs\n}' $'setup() {\n  local d; TOOL=b.mjs\n}' $'  node "$TOOL"'"$tail"
+  ta_shape quoted_export 'export "TOOL=a.mjs"' 'export "TOOL=b.mjs"' $'  node "$TOOL"'"$tail"
+  ta_shape nested_quote_hash 'T="$(grep "x # g1" f)"' 'T="$(grep "x # g2" f)"' $'  node tool.mjs "$T"'"$tail"
+  ta_shape quoted_export_hash 'export "T=build #1"' 'export "T=build #2"' $'  node tool.mjs "$T"'"$tail"
+  ta_shape quoted_export_lines $'export "T=a\n1"' $'export "T=a\n2"' $'  node tool.mjs "$T"'"$tail"
+  ta_shape append_index $'T=()\nT[${#T[@]}]=a.mjs' $'T=()\nT[${#T[@]}]=b.mjs' $'  node "${T[0]}"'"$tail"
+  ta_shape nested_arithmetic 'LIMIT=100' 'LIMIT=200' $'  local n=5\n  (( ((n)) <= LIMIT-1 ))'"$tail"
+  got="$(ta_shape_hits)" || log_fail "TEST-9408: report run over the shapes exited non-zero"
+  [[ -z "$got" ]] || log_fail "TEST-9408: pairs over another suite value were reported: $got"
+  log_pass "TEST-9408 passed"
+}
+
+# TEST-9409 (Spec-AC-04): the control, a pair that differs only in labels.
+test_9409_real_duplicates_still_reported() {
+  log_info "--- TEST-9409: functions that differ only in message ids are still duplicates ---"
+  ta_dup_fixture
+  local got
+  got="$(ta_dup_units)" || log_fail "TEST-9409: report run exited non-zero"
+  assert_payload_contains "$got" "test_105_real<-body identical after normalization to tests/skills/test-aai-delta.sh" "TEST-9409: the real duplicate pair"
+  # An apostrophe in a trailing comment must not pull the next line, which
+  # differs, into the value.
+  ta_shape comment_quote $'TOOL=a.mjs # don\'t rename\nOTHER=1' $'TOOL=a.mjs # don\'t rename\nOTHER=2' $'  local rc=0\n  node "$TOOL" || rc=$?\n  [ "$rc" -eq 0 ] || return 1\n  log_pass "ok"'
+  got="$(ta_shape_hits)" || log_fail "TEST-9409: report run over the shapes exited non-zero"
+  [[ "$got" == comment_quote ]] || log_fail "TEST-9409: a real duplicate after a trailing comment was missed, got: $got"
+  # A variable whose name is only a word of a message, an option letter or a
+  # part of a file name is not read.
+  ta_shape loose_words $'repo=1\nf=1\nmjs=1' $'repo=2\nf=2\nmjs=2' $'  local rc=0\n  node tool.mjs || rc=$?\n  [ -f out ] || return 1\n  log_pass "TEST-@ repo clean"'
+  got="$(ta_shape_hits)" || log_fail "TEST-9409: report run over the loose words exited non-zero"
+  case "$got" in *loose_words*) : ;; *) log_fail "TEST-9409: a real duplicate was missed because of a word that reads no variable, got: $got" ;; esac
+  log_pass "TEST-9409 passed"
+}
+
 # TEST-9406 (Spec-AC-06): the skill is wired for every harness and governed
 # like every other prompt; CHANGELOG and product doc describe it.
 test_9406_skill_wiring_and_docs() {
@@ -1631,6 +1845,9 @@ run_all() {
     test_9404_verify_records_and_red_stops
     test_9405_rerun_idempotent_archive_ignored
     test_9406_skill_wiring_and_docs
+    test_9407_argument_ids_are_not_duplicates
+    test_9408_other_suite_values_are_not_duplicates
+    test_9409_real_duplicates_still_reported
   )
   local total=${#tests[@]}
   local passed=0

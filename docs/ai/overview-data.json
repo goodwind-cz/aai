@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T09:05:44.084Z",
+  "generatedAt": "2026-12-23T17:08:50.507Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -22,27 +22,6 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0313-security-audit-with-remediation.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "tests-audit-first-batch",
-      "title": "ISSUE DRAFT: first tests-audit batch, and two false duplicate findings",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0168-tests-audit-first-batch.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -101,11 +80,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 477,
+    "drafts": 3,
+    "delivered": 478,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 298205922
+    "tokens_total": 298642782
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -174,6 +153,27 @@
         "realized": "2026-12-23",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "tests-audit-first-batch",
+      "title": "ISSUE DRAFT: first tests-audit batch, and two false duplicate findings",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0168-tests-audit-first-batch.md",
+      "closed_on": "2026-12-23",
+      "agent_minutes": 376,
+      "token_total": 436860,
+      "spec": "docs/specs/SPEC-0398-spec-tests-audit-first-batch.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-tests-audit-first-batch-20261223T170628Z.md",
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -10226,6 +10226,27 @@
             "realized": "2026-12-23",
             "open_for_days": null,
             "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "tests-audit-first-batch",
+          "title": "ISSUE DRAFT: first tests-audit batch, and two false duplicate findings",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0168-tests-audit-first-batch.md",
+          "closed_on": "2026-12-23",
+          "agent_minutes": 376,
+          "token_total": 436860,
+          "spec": "docs/specs/SPEC-0398-spec-tests-audit-first-batch.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-tests-audit-first-batch-20261223T170628Z.md",
+          "age": {
+            "created": "2026-12-23",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -20954,6 +20975,15 @@
       ],
       "status": "documented",
       "path": "docs/product/test-residue-safe-cleanup.md",
+      "reason": null
+    },
+    {
+      "capability": "tests-audit-first-batch",
+      "refs": [
+        "tests-audit-first-batch"
+      ],
+      "status": "documented",
+      "path": "docs/product/tests-audit.md",
       "reason": null
     },
     {

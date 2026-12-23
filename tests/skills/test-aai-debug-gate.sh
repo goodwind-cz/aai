@@ -3,10 +3,10 @@
 # Test: systematic-debugging gate skill
 # Grep-wiring suite for .aai/SKILL_DEBUG.prompt.md (root-cause-first debugging
 # protocol), its wiring into REMEDIATION (before the fix step, no obligation
-# lost), its three agent-tree wrappers, and the two survival invariants it
-# must not break (prompt-diet byte floor, repo-wide strict docs audit).
+# lost), its three agent-tree wrappers, and the survival invariant it must
+# not break (prompt-diet byte floor).
 #
-# Covers TEST-001..008 from docs/specs/SPEC-0027-spec-systematic-debugging.md.
+# Covers TEST-001..007 from docs/specs/SPEC-0027-spec-systematic-debugging.md.
 #
 # Shared-baseline caveat: the prompt-diet byte baseline constants live in
 # tests/skills/test-aai-prompt-diet.sh (TEST-010) and are deliberately NOT
@@ -180,14 +180,9 @@ test_007_prompt_diet_suite() {
   fi
 }
 
-# TEST-008 — repo-wide strict docs audit exits 0 (Seam S4)
-test_008_strict_audit() {
-  if node .aai/scripts/docs-audit.mjs --check --strict --no-event >/dev/null 2>&1; then
-    log_pass "TEST-008 repo-wide strict docs audit exits 0"
-  else
-    log_fail "TEST-008 repo-wide strict docs audit failed"
-  fi
-}
+# TEST-008 (the repository-wide strict docs audit) was one of five identical tests.
+# test_010_strict_audit in test-aai-constitution.sh stands in for it
+# (spec-tests-audit-first-batch, Removal proof).
 
 main() {
   echo "Testing: $TEST_NAME"
@@ -208,7 +203,6 @@ main() {
   test_005_remediation_wiring
   test_006_wrappers
   test_007_prompt_diet_suite
-  test_008_strict_audit
 
   echo ""
   if [[ $FAILED -eq 0 ]]; then

@@ -4,10 +4,10 @@
 # Grep-wiring suite for .aai/SKILL_SCOUT.prompt.md, .aai/SKILL_DESLOP.prompt.md,
 # .aai/SKILL_INTERROGATE.prompt.md (pro-workflow patterns per RES-0001 P3
 # rec 15), their nine agent-tree wrappers, catalog rows, the advisory-isolation
-# invariant (no gate/dispatch/workflow surface may reference them), and the two
-# survival invariants (prompt-diet byte floor, repo-wide strict docs audit).
+# invariant (no gate/dispatch/workflow surface may reference them), and the
+# survival invariant (prompt-diet byte floor).
 #
-# Covers TEST-001..014 from docs/specs/SPEC-0031-spec-advisory-skills.md.
+# Covers TEST-001..013 from docs/specs/SPEC-0031-spec-advisory-skills.md.
 #
 # Exit codes:
 #   0  - All tests passed
@@ -236,14 +236,9 @@ test_013_prompt_diet_floor() {
   fi
 }
 
-# TEST-014 — repo-wide strict docs audit exits 0 (Seam S4)
-test_014_strict_audit() {
-  if node .aai/scripts/docs-audit.mjs --check --strict --no-event >/dev/null 2>&1; then
-    log_pass "TEST-014 repo-wide strict docs audit exits 0"
-  else
-    log_fail "TEST-014 repo-wide strict docs audit failed"
-  fi
-}
+# TEST-014 (the repository-wide strict docs audit) was one of five identical tests.
+# test_010_strict_audit in test-aai-constitution.sh stands in for it
+# (spec-tests-audit-first-batch, Removal proof).
 
 main() {
   echo "Testing: $TEST_NAME"
@@ -270,7 +265,6 @@ main() {
   test_011_catalogs
   test_012_advisory_isolation
   test_013_prompt_diet_floor
-  test_014_strict_audit
 
   echo ""
   if [[ $FAILED -eq 0 ]]; then

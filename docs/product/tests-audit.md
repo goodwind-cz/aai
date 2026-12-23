@@ -21,7 +21,9 @@ point at it and the evidence:
 - orphan: a framework suite with no row in `tests/skills/suite-map.yaml`, a
   test file no runner or workflow names, or a `test_*` function nothing calls;
 - duplicate: a `test_*` function defined twice in one file, or two functions
-  whose bodies are the same once comments, spacing and TEST-ids are ignored;
+  whose bodies are the same once comments, spacing and the TEST-ids in their
+  messages are ignored, and which read the same values from the variables
+  their suites set;
 - stale: a test that runs a `.aai` script or prompt which no longer exists,
   or names a document id no file under `docs/` carries;
 - never-failing: the mutation records for a test exist and none is RED;
@@ -78,6 +80,22 @@ of remove-candidates:
 ## Limits and non-goals
 
 - The classes are heuristics tuned on this repository; the operator decides.
+- The duplicate rule reads shell as text and prefers to miss a duplicate over
+  naming two different tests. It sees a difference when a TEST-id is passed to
+  a command, piped, captured, written to a file or part of a heredoc in the
+  test, and when a suite variable the test reads has another value.
+- Two different tests can still be reported when they:
+  - call a suite helper of the same name that has another body, or the same body
+    over another suite value;
+  - read a variable that is reassigned between two calls in one file, or set
+    inside another test;
+  - read a value that comes from a heredoc, from a file through a `while read`
+    loop, or from a sourced library;
+  - use a spelling that has no fixture. A form is promised only as spelled in the
+    fixtures of TEST-9407 and TEST-9408 in
+    `tests/skills/test-aai-test-canon.sh`; every other spelling is a known limit,
+    for example `exec` to a file after `&&`, or `(( ))` over two lines.
+  Compare the two tests before you merge them.
 - Only whole files are archived. A function inside a suite is reported for a
   manual merge, never edited.
 - It never restructures tests into a canon layout, writes tests for

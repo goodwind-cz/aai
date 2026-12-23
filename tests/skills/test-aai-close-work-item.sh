@@ -89,7 +89,6 @@ cd "$PROJECT_ROOT"
 CLOSE_SCRIPT="$PROJECT_ROOT/.aai/scripts/close-work-item.mjs"
 DOCS_AUDIT="$PROJECT_ROOT/.aai/scripts/docs-audit.mjs"
 SKILL_PR="$PROJECT_ROOT/.aai/SKILL_PR.prompt.md"
-CLOSE_BEFORE_PUSH_GUARD="$PROJECT_ROOT/.aai/scripts/close-before-push-guard.mjs"
 VALIDATION_PROMPT="$PROJECT_ROOT/.aai/VALIDATION.prompt.md"
 TEST_SELF="$PROJECT_ROOT/tests/skills/test-aai-close-work-item.sh"
 GUARD_CONFIG_LIB="$PROJECT_ROOT/.aai/scripts/lib/guard-config.mjs"
@@ -232,15 +231,15 @@ PRE_G1_CLOSE_WORK_ITEM_BLOB="4594d98cb2598d2380116c0f48f70c6481c55278"
 # those commits from main's history entirely, and once GitHub auto-deletes
 # the now-merged branch, a CI checkout that fetches only main (however deep)
 # never sees the blob, while any developer's full local clone (which already
-# has every branch fetched) never notices. PRE_F2_CLOSE_WORK_ITEM_BLOB and
-# PRE_F3_GUARD_BLOB hit exactly this: both were recorded on the abandoned
+# has every branch fetched) never notices. PRE_F2_CLOSE_WORK_ITEM_BLOB
+# hit exactly this: it was recorded on the abandoned
 # fix/close-ceremony-ordering branch (PR #320's actual head branch, squash-
 # merged as 3ef4c4f), so a single-branch CI checkout of main never fetches
-# them (confirmed: `git ls-remote origin fix/close-ceremony-ordering` is now
-# empty). Fixed at the object layer, not by editing the pin: each orphaned
-# blob got a lightweight tag (test-fixture-pre-f2-close-work-item,
-# test-fixture-pre-f3-guard) pushed to origin so it stays permanently
-# fetchable — `actions/checkout@v4` does not pass --tags in its own fetch, so
+# it (confirmed: `git ls-remote origin fix/close-ceremony-ordering` is now
+# empty). Fixed at the object layer, not by editing the pin: the orphaned
+# blob got a lightweight tag (test-fixture-pre-f2-close-work-item) pushed to
+# origin so it stays permanently fetchable — `actions/checkout@v4` does not
+# pass --tags in its own fetch, so
 # this helper fetches the ONE named tag on demand rather than requiring a
 # workflow-wide `fetch-tags: true` change. Degrades gracefully: an offline or
 # already-fetched environment (PRE_G1_CLOSE_WORK_ITEM_BLOB above, or any full
@@ -281,17 +280,15 @@ pre_change_close_script() {
   echo "$_PRE_CHANGE_CLOSE_SCRIPT"
 }
 
-# PRE_F2_CLOSE_WORK_ITEM_BLOB / PRE_F3_GUARD_BLOB — the git blob shas of
-# close-work-item.mjs and close-before-push-guard.mjs exactly as PR #320
-# shipped them (the tree at this ride's own delivery commit, BEFORE the
-# F-2/F-3 remediation in this same scope), pinned the same N4/B2 way as
+# PRE_F2_CLOSE_WORK_ITEM_BLOB — the git blob sha of close-work-item.mjs
+# exactly as PR #320 shipped it (the tree at this ride's own delivery commit,
+# BEFORE the F-2 remediation in this same scope), pinned the same N4/B2 way as
 # PRE_G1_CLOSE_WORK_ITEM_BLOB above and for the same reason: HEAD becomes the
 # POST-remediation tree the moment this scope's own commit lands, so a
 # HEAD-relative "pre-change" lookup would silently start reading the FIXED
 # code. Recorded once, by hand, via `git ls-tree HEAD -- <path>` on the
 # pre-remediation tree.
 PRE_F2_CLOSE_WORK_ITEM_BLOB="d9832263af393402642630f568af2c314673c37b"
-PRE_F3_GUARD_BLOB="e0387cd52d2c4a77bd84341ac0ac26389da3b7ae"
 
 # pre_f2_close_script -> prints the path to a runnable copy of the PR #320
 # close-work-item.mjs BEFORE the F-2 (stale-scan silent-drop-on-read-error)
@@ -316,32 +313,6 @@ pre_f2_close_script() {
   printf '%s\n' "$content" > "$root/.aai/scripts/close-work-item.mjs"
   _PRE_F2_CLOSE_SCRIPT="$root/.aai/scripts/close-work-item.mjs"
   echo "$_PRE_F2_CLOSE_SCRIPT"
-}
-
-# pre_f3_guard_script -> prints the path to a runnable copy of the PR #320
-# close-before-push-guard.mjs BEFORE the F-3 (unhandled readFileSync
-# exception) remediation. Same sibling-swap discipline as
-# pre_change_close_script / pre_f2_close_script.
-_PRE_F3_GUARD_SCRIPT=""
-pre_f3_guard_script() {
-  if [[ -n "$_PRE_F3_GUARD_SCRIPT" && -f "$_PRE_F3_GUARD_SCRIPT" ]]; then
-    echo "$_PRE_F3_GUARD_SCRIPT"
-    return
-  fi
-  local root="$TEST_DIR/pre-f3-tree"
-  mkdir -p "$root/.aai"
-  cp -r "$PROJECT_ROOT/.aai/scripts" "$root/.aai/scripts"
-  local content
-  content=$(git_blob_with_tag_fallback "$PRE_F3_GUARD_BLOB" test-fixture-pre-f3-guard) \
-    || log_fail "pre_f3_guard_script: git cat-file of the pinned pre-F3 blob failed (even after fetching the anchor tag)"
-  case "$content" in
-    *"function fail("*)
-      log_fail "pre_f3_guard_script: the pinned pre-F3 blob unexpectedly already carries the fail() helper — PRE_F3_GUARD_BLOB points at the wrong object"
-      ;;
-  esac
-  printf '%s\n' "$content" > "$root/.aai/scripts/close-before-push-guard.mjs"
-  _PRE_F3_GUARD_SCRIPT="$root/.aai/scripts/close-before-push-guard.mjs"
-  echo "$_PRE_F3_GUARD_SCRIPT"
 }
 
 commit_fixture_docs() {
@@ -1075,16 +1046,6 @@ assert_exit() {
   local desc="$1" expected="$2" actual="$3"
   [[ "$actual" == "$expected" ]] \
     || log_fail "$desc: expected exit $expected, got $actual"
-}
-
-# run_guard <fixture_dir> <outfile> <errfile> <args...> — echoes the exit
-# code of close-before-push-guard.mjs (fu-close-before-push-ordering).
-run_guard() {
-  local dir="$1" outfile="$2" errfile="$3"
-  shift 3
-  local code=0
-  ( cd "$dir" && node "$CLOSE_BEFORE_PUSH_GUARD" "$@" > "$outfile" 2> "$errfile" ) || code=$?
-  echo "$code"
 }
 
 file_size() { wc -c < "$1" | tr -d ' '; }
@@ -3321,6 +3282,11 @@ test_062_close_before_push_guard() {
   log_info "TEST-006: close-before-push-guard.mjs is deleted and absent from repo (Spec-AC-06)..."
   [[ ! -f "$PROJECT_ROOT/.aai/scripts/close-before-push-guard.mjs" ]] \
     || log_fail "TEST-006: close-before-push-guard.mjs must be deleted"
+  # Nor may a suite point a variable at it again (spec-tests-audit-first-batch
+  # Spec-AC-03). The names are split so this line does not match itself.
+  local stale
+  stale="$(grep -nE "CBPG_""SCRIPT|CLOSE_BEFORE_PUSH_""GUARD" "$TEST_SELF" "$PROJECT_ROOT/tests/skills/test-aai-branch-guard.sh" || true)"
+  [[ -z "$stale" ]] || log_fail "TEST-006: a suite still points at the deleted script: $stale"
   log_pass "close-before-push-guard.mjs removed cleanly (Spec-AC-06, TEST-006)"
 }
 
@@ -3405,8 +3371,8 @@ test_064_stale_scan_read_error_named_warning() {
 }
 
 test_065_guard_unreadable_file_fails_closed() {
-  log_info "Test: close-before-push-guard tests retired with script deletion (SPEC-0227)..."
-  log_pass "retired with close-before-push-guard.mjs (SPEC-0227)"
+  log_info "Test: the pre-push close guard's unreadable-file check is retired with its script (SPEC-0227)..."
+  log_pass "retired with the pre-push close guard (SPEC-0227)"
 }
 
 # --- TEST-066 (PR #320 Copilot F-5): --stamp-pr's grammar is --ref + -------
