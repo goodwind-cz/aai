@@ -534,12 +534,14 @@ export function decide(ctx, f, excludedFiles) {
     const recs = ctx.recordsBySuite.get(f.file) || [];
     for (const fn of ctx.shellFns.get(f.file) || []) {
       if (!ctx.fnCriteria(f.file, fn.name).length) missing.push(`function ${fn.name} has no traced criterion and would move with the file`);
-      else if (!recs.some((r) => r.selector === fn.name)) missing.push(`function ${fn.name} has no mutation record: the mutations it catches are unknown`);
+      else if (!recs.some((r) => r.selector === fn.name && r.verdict !== 'INCONCLUSIVE')) missing.push(`function ${fn.name} has no conclusive mutation record: the mutations it catches are unknown`);
     }
   }
   const own = (ctx.recordsBySuite.get(f.file) || []).filter((r) => isFile || r.selector === f.unit);
   const mutProof = [];
-  if (!own.length) missing.push('no mutation evidence for this test: the mutations it catches are unknown');
+  // an INCONCLUSIVE run proves nothing about what the test catches (PR #760 review)
+  if (!own.some((r) => r.verdict !== 'INCONCLUSIVE')) missing.push('no conclusive mutation evidence for this test: the mutations it catches are unknown');
+  for (const rec of own.filter((r) => r.verdict === 'INCONCLUSIVE')) missing.push(`mutation record ${rec.path} is INCONCLUSIVE: what it catches is unknown`);
   for (const rec of own.filter((r) => r.verdict === 'RED')) {
     const cover = ctx.mut.records.filter((o) => o.verdict === 'RED' && o.key === rec.key && o !== rec
       && remainingFile(o.suite) && (o.suite !== f.file || (!isFile && o.selector !== f.unit)));

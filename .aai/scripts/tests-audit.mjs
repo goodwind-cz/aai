@@ -46,7 +46,11 @@ import {
 
 const ROOT = process.cwd();
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_SWEEP = 'env -u AAI_ROLE AAI_TEST_TIMEOUT=3600 bash tests/skills/test-framework.sh';
+// through the canonical test dispatcher (.aai/AGENTS.md): it owns the timeout
+// and reaps the whole process group (PR #760 review)
+const DEFAULT_SWEEP = process.platform === 'win32'
+  ? 'env -u AAI_ROLE AAI_TEST_TIMEOUT=3600 powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1 bash tests/skills/test-framework.sh'
+  : 'env -u AAI_ROLE AAI_TEST_TIMEOUT=3600 bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh';
 const PIN_FILES_DIR = 'tests/skills/lib';
 
 function usage(code, msg) {
@@ -162,7 +166,10 @@ function propose(a) {
     // proof against the batch as a whole: no item may be covered by another item
     const d = decide(result._ctx, f, files);
     if (d.disposition !== 'remove-candidate') { refused.push({ id: f.id, reason: `${d.disposition}: ${d.missing.join('; ')}` }); continue; }
-    items.push({ id: f.id, class: f.class, file: f.file, reason: `${f.class}: ${f.evidence}`, criteria: d.criteria, proof: d.proof });
+    // one move per file: several findings of one file merge into one item (PR #760 review)
+    const same = items.find((x) => x.file === f.file);
+    if (same) { same.ids.push(f.id); same.reason += `; ${f.class}: ${f.evidence}`; continue; }
+    items.push({ id: f.id, ids: [f.id], class: f.class, file: f.file, reason: `${f.class}: ${f.evidence}`, criteria: d.criteria, proof: d.proof });
   }
   const batch = { batch_id: `batch-${stampNow()}`, approved: false, approved_by: null, status: 'proposed', scan: { tdd_dir: a.tddDir || null, results_dir: a.resultsDir || null }, items, refused };
   writeBatch(batch);

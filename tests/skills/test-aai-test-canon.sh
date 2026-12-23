@@ -1251,6 +1251,7 @@ EOF
   cat > tests/skills/test-aai-redundant.sh <<'EOF'
 #!/usr/bin/env bash
 node "$PROJECT_ROOT/.aai/scripts/gone-tool.mjs"
+node "$PROJECT_ROOT/.aai/scripts/gone-two.mjs"
 EOF
   cat > tests/skills/test-aai-suspect.sh <<'EOF'
 #!/usr/bin/env bash
@@ -1394,6 +1395,32 @@ test_9402_removal_needs_recorded_proof() {
     if (!b.refused.some((x) => x.reason.startsWith("function-level"))) bad.push("the function-level finding is not refused");
     if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
   ' || log_fail "TEST-9402: the proposal admits an unproven item"
+  # two findings of one file become ONE move item (PR #760 review)
+  local both
+  both="$(node -e '
+    const fs = require("fs"); const f = fs.readdirSync("ta-out").filter((n) => n.endsWith(".json")).pop();
+    const r = JSON.parse(fs.readFileSync("ta-out/" + f, "utf8"));
+    process.stdout.write(r.findings.filter((x) => x.class === "stale" && x.file === "tests/skills/test-aai-redundant.sh").map((x) => x.id).join(","));
+  ')"
+  [[ "$both" == *,* ]] || log_fail "TEST-9402: the fixture must carry two stale findings for the redundant suite (got '$both')"
+  out="$(ta_run --propose "$both")" || log_fail "TEST-9402: --propose of two findings of one file failed"
+  assert_payload_contains "$out" "1 item(s) admitted, 0 refused" "TEST-9402 one item per file"
+  node -e '
+    const b = JSON.parse(require("fs").readFileSync("docs/ai/tests-audit/batch.json", "utf8"));
+    if (b.items.length !== 1 || b.items[0].ids.length !== 2) { console.error(JSON.stringify(b.items)); process.exit(1); }
+  ' || log_fail "TEST-9402: two findings of one file must merge into one item carrying both ids"
+  # an INCONCLUSIVE-only record is no mutation evidence (PR #760 review)
+  cp docs/ai/tdd/spec-fixture/mutation-TEST-002.txt rec.bak
+  sed 's/^verdict: RED$/verdict: INCONCLUSIVE/' rec.bak > docs/ai/tdd/spec-fixture/mutation-TEST-002.txt
+  rm -rf ta-inc
+  ta_run --out ta-inc > /dev/null || log_fail "TEST-9402: inconclusive report run failed"
+  node -e '
+    const fs = require("fs"); const f = fs.readdirSync("ta-inc").filter((n) => n.endsWith(".json")).pop();
+    const r = JSON.parse(fs.readFileSync("ta-inc/" + f, "utf8"));
+    const red = r.findings.find((x) => x.class === "stale" && x.file === "tests/skills/test-aai-redundant.sh");
+    if (!red || red.disposition !== "suspect" || !red.missing.some((m) => m.includes("INCONCLUSIVE"))) { console.error(JSON.stringify(red && red.missing)); process.exit(1); }
+  ' || log_fail "TEST-9402: a test whose only record is INCONCLUSIVE must be suspect"
+  mv rec.bak docs/ai/tdd/spec-fixture/mutation-TEST-002.txt
   # an untraced function inside an otherwise proven file keeps the file (review B1)
   printf 'test_x_untraced() {\n  echo "untraced behaviour"\n}\ntest_x_untraced\n' >> tests/skills/test-aai-redundant.sh
   git add -A && git commit -q --no-gpg-sign -m "untraced function" || log_fail "TEST-9402: fixture commit failed"
@@ -1574,6 +1601,9 @@ test_9406_skill_wiring_and_docs() {
     t9406_has .aai/system/PROFILES.yaml "  - $f"
   done
   t9406_has .aai/system/DOCS_AI_CANON.list "tests-audit"
+  # the default --verify sweep goes through the canonical dispatcher (PR #760 review)
+  t9406_has .aai/scripts/tests-audit.mjs "bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh"
+  t9406_has .aai/scripts/tests-audit.mjs "powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1"
   local n
   # the heading stays [unreleased] until a release cut renames it to the dated version
   n="$(grep -c '^## \[[^]]*\] — feat: /aai-tests-audit reports redundant tests and archives them only with proof$' CHANGELOG.md || true)"
