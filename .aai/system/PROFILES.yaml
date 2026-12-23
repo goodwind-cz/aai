@@ -388,6 +388,7 @@ extended:
   - .aai/SKILL_SHARE.prompt.md
   - .aai/SKILL_TEST_CANON.prompt.md
   - .aai/SKILL_TEST_SKILLS.prompt.md
+  - .aai/SKILL_TESTS_AUDIT.prompt.md
   - .aai/SKILL_VALIDATE_REPORT.prompt.md
   - .aai/SKILL_WRAP_UP.prompt.md
   - .aai/feedback.yaml
@@ -428,6 +429,7 @@ extended:
   - .aai/scripts/lib/friction-spool.mjs
   - .aai/scripts/lib/project-identity.mjs
   - .aai/scripts/lib/test-canon-core.mjs
+  - .aai/scripts/lib/tests-audit-core.mjs
   - .aai/scripts/live-parsers/claude-code.mjs
   - .aai/scripts/live-parsers/codex.mjs
   - .aai/scripts/live-parsers/gemini-cli.mjs
@@ -442,6 +444,7 @@ extended:
   - .aai/scripts/routine-emit.mjs
   - .aai/scripts/share-convert.mjs
   - .aai/scripts/test-canon.mjs
+  - .aai/scripts/tests-audit.mjs
   - .aai/scripts/validate-skills.mjs
   - .aai/scripts/validate-skills.ps1
   - .aai/scripts/validate-skills.sh

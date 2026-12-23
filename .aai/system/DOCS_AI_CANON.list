@@ -59,7 +59,9 @@ update-config.yaml
 .pre-compact-state-backup.yaml
 .session-context.md
 # Built-in workflow outputs (bot review: aai-docs-canon / aai-test-canon /
-# aai-share create these on their first run):
+# aai-share create these on their first run; aai-tests-audit keeps its
+# remediation batch and ledger here):
 docs-canon
 test-canon
+tests-audit
 published

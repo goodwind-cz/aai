@@ -375,6 +375,13 @@ a dependency table, or a report format — the framework computes all of it.</p>
   
   <p class="meta">.claude/skills/aai-test-skills/SKILL.md · .aai/SKILL_TEST_SKILLS.prompt.md</p>
 </div>
+<div class="skill-card" data-search="aai-tests-audit use when tests/ may hold orphan, duplicate, stale, never-failing or always-skipping tests, for a periodic test hygiene review, or to shrink the suite without losing coverage. reports each finding with evidence and a removal proof; moves tests to tests/_archive/ only in the operator-approved remediation mode. run by reading .aai/skill_tests_audit.prompt.md first. aai-tests-audit">
+  <h3>aai-tests-audit</h3>
+  <p class="desc"><strong>When to use:</strong> Use when tests/ may hold orphan, duplicate, stale, never-failing or always-skipping tests, for a periodic test hygiene review, or to shrink the suite without losing coverage. Reports each finding with evidence and a removal proof; moves tests to tests/_archive/ only in the operator-approved remediation mode. Run by reading .aai/SKILL_TESTS_AUDIT.prompt.md first.</p>
+  <p class="goal"><strong>Goal:</strong> —</p>
+  <ul class="notes"><li>NOTE: no &quot;## Goal&quot; section found in .aai/SKILL_TESTS_AUDIT.prompt.md</li></ul>
+  <p class="meta">.claude/skills/aai-tests-audit/SKILL.md · .aai/SKILL_TESTS_AUDIT.prompt.md</p>
+</div>
 <div class="skill-card" data-search="aai-update use when aai vendored files need refreshing after upstream changes, or to preview what an update would change in a target project. run by reading .aai/skill_update.prompt.md first. refresh the current project's vendored aai layer from the canonical repo's `main`,
 then report what changed and the recommended follow-up — in one deterministic run. aai-update">
   <h3>aai-update</h3>
@@ -436,7 +443,7 @@ the user chooses to continue in the current working tree.</p>
 </div>
 </div>
 
-<footer>43 skills (28 with extraction notes) · source: .claude/skills/*/SKILL.md + .aai/SKILL_*.prompt.md</footer>
+<footer>44 skills (29 with extraction notes) · source: .claude/skills/*/SKILL.md + .aai/SKILL_*.prompt.md</footer>
 <script>
   document.getElementById('search').addEventListener('input', function (e) {
     var term = e.target.value.trim().toLowerCase();

@@ -1738,10 +1738,20 @@ suites:
   aai-test-canon:
     globs:
       - .aai/scripts/test-canon.mjs
+      - .aai/scripts/lib/test-canon-core.mjs
       - .aai/SKILL_TEST_CANON.prompt.md
       - .claude/skills/aai-test-canon/**
       - .codex/skills/aai-test-canon/**
       - .gemini/skills/aai-test-canon/**
+      # tests-audit-with-remediation: /aai-tests-audit shares the test-canon
+      # Phase 1 matrix (buildTraceability), so its cases live in this suite.
+      - .aai/scripts/tests-audit.mjs
+      - .aai/scripts/lib/tests-audit-core.mjs
+      - .aai/SKILL_TESTS_AUDIT.prompt.md
+      - .agents/skills/aai-tests-audit/**
+      - .claude/skills/aai-tests-audit/**
+      - .codex/skills/aai-tests-audit/**
+      - .gemini/skills/aai-tests-audit/**
 
   aai-token-capture:
     globs:

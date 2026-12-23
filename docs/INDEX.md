@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-870)
+[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-872)
 
 ## Lifecycle review queue (11)
 
@@ -35,7 +35,7 @@ _None._
 
 _None._
 
-## Product (71)
+## Product (72)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -106,12 +106,13 @@ _None._
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
 | telemetry | telemetry | 6 | docs/product/telemetry.md |
 | test-residue-safe-cleanup | test-residue-safe-cleanup | 3 | docs/product/test-residue-safe-cleanup.md |
+| tests-audit | tests-audit | 1 | docs/product/tests-audit.md |
 | universal-routines | universal-routines | 2 | docs/product/universal-routines.md |
 | update-on-node | update-on-node | 1 | docs/product/update-on-node.md |
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (870)
+## Done (872)
 
 | ID | Type | Path |
 |---|---|---|
@@ -422,6 +423,7 @@ _None._
 | CHANGE-0309 | issues | docs/issues/CHANGE-0309-bootstrap-partial-and-tech.md |
 | CHANGE-0310 | issues | docs/issues/CHANGE-0310-update-prunes-stale-remote-branches.md |
 | CHANGE-0311 | issues | docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md |
+| CHANGE-0312 | issues | docs/issues/CHANGE-0312-tests-audit-with-remediation.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -982,15 +984,15 @@ _None._
 | SPEC-0394 | specs | docs/specs/SPEC-0394-spec-docs-index-lifecycle-triage.md |
 | SPEC-0395 | specs | docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md |
 | SPEC-0396 | specs | docs/specs/SPEC-0396-spec-pr-resume-identity.md |
+| SPEC-0397 | specs | docs/specs/SPEC-0397-spec-tests-audit-with-remediation.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
-| CHANGE-0312 | issues | docs/issues/CHANGE-0312-tests-audit-with-remediation.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -1015,7 +1017,7 @@ _None._
 
 _None._
 
-## Broken references (738)
+## Broken references (739)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1747,6 +1749,7 @@ _None._
 | tests/skills/test-aai-sync-docs.sh | docs/knowledge/PATTERNS_UNIVERSAL.md | NOT FOUND |
 | tests/skills/test-aai-sync-seed.sh | docs/x.md | NOT FOUND |
 | tests/skills/test-aai-tdd.sh | docs/specs/SPEC-CHANGE-001.md | NOT FOUND |
+| tests/skills/test-aai-test-canon.sh | docs/specs/SPEC-0001-fixture.md | NOT FOUND |
 | tests/skills/test-aai-test-residue.sh | docs/specs/fixture-spec.md | NOT FOUND |
 | tests/skills/test-aai-token-capture.sh | docs/ai/reports/validation-fixture.md | NOT FOUND |
 | tests/skills/test-aai-token-capture.sh | docs/issues/CHANGE-9001-fixture.md | NOT FOUND |
@@ -1796,4 +1799,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-22 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-23 — counts above use this date for overdue checks.

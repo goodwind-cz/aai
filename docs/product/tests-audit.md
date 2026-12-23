@@ -1,0 +1,91 @@
+---
+id: tests-audit
+type: product
+capability: tests-audit
+status: current
+delivered_by:
+  - tests-audit-with-remediation
+spec: docs/specs/SPEC-0397-spec-tests-audit-with-remediation.md
+updated: 2026-12-23
+---
+
+# Tests audit: find redundant tests and archive them only with proof
+
+## What it does
+
+`/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs
+`node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each
+with the test file, the test function where there is one, the TEST-ids that
+point at it and the evidence:
+
+- orphan: a framework suite with no row in `tests/skills/suite-map.yaml`, a
+  test file no runner or workflow names, or a `test_*` function nothing calls;
+- duplicate: a `test_*` function defined twice in one file, or two functions
+  whose bodies are the same once comments, spacing and TEST-ids are ignored;
+- stale: a test that runs a `.aai` script or prompt which no longer exists,
+  or names a document id no file under `docs/` carries;
+- never-failing: the mutation records for a test exist and none is RED;
+- always-skipping: the same SKIP line in every recorded run of a suite.
+
+Every finding carries a disposition. `untraced` means no acceptance
+criterion is known for the test, and the test is left alone. `suspect`
+means removing it would lose something: a criterion nobody else covers, a
+mutation only it catches, or no mutation evidence at all. `remove-candidate`
+means every criterion it covers (from the spec Test Plans and the
+test-canon Phase 1 matrix) and every mutation it catches is covered by a
+remaining test, and the finding records which ones.
+
+## How to use it
+
+Run `/aai-tests-audit` for the report. To shrink the suite, approve a batch
+of remove-candidates:
+
+1. `--propose <id>,<id>` writes the batch and refuses each item without
+   proof (and each function-level finding, which you merge by hand).
+2. `--approve --by "<you>"` records your approval of exactly that batch.
+3. `--apply` moves each file with `git mv` into `tests/_archive/`, adds a
+   header with the reason, the original path and the tests that cover it,
+   and removes only the suite-map, suite-weight and pin rows the move needs.
+4. `--verify` runs the full sweep and the mutation gate for the batch and
+   records both. A red result stops every later batch until it is fixed or
+   reverted.
+
+## Data model
+
+- Report: `docs/ai/reports/tests-audit-<stamp>.md` and `.json` (findings
+  with id, class, file, unit, line, TEST-ids, evidence, disposition, proof).
+- Batch: `docs/ai/tests-audit/batch.json` (items with reason and proof,
+  refused ids with reason, approval, status proposed, applied, verified or red).
+- Ledger: `docs/ai/tests-audit/ledger.jsonl`, one line per apply and per
+  verify, with the moves, the wiring changes, the sweep exit code and each
+  mutation gate exit code.
+- Inputs read: `tests/`, the Test Plans under `docs/specs`, `docs/issues` and
+  `docs/rfc`, the mutation records in `docs/ai/tdd/` and the run logs in
+  `tests/skills/results/` (`--tdd-dir` and `--results-dir` point elsewhere).
+
+## Interfaces and contracts
+
+- The report writes only its report pair. A missing evidence source is a
+  NOTE line naming the class that was not evaluated.
+- Finding ids are stable across runs; two runs give the same findings.
+- Exit codes: 0 done, 2 usage error, 3 refused (no approved batch, proof no
+  longer holds, a red or unverified earlier batch, a modified or untracked
+  file), 5 verification red.
+- Nothing is ever deleted; `tests/_archive/` is never reported.
+- An approval covers exactly the approved items: a batch edited after `--approve` is refused.
+- A file is archived only when every test function in it is traced and has mutation evidence; a deferred, dropped or rejected Test Plan row is not coverage.
+
+## Limits and non-goals
+
+- The classes are heuristics tuned on this repository; the operator decides.
+- Only whole files are archived. A function inside a suite is reported for a
+  manual merge, never edited.
+- It never restructures tests into a canon layout, writes tests for
+  uncovered criteria, or changes how CI selects jobs.
+- Tests no criterion describes are never touched.
+
+## Links
+
+- Spec: `docs/specs/SPEC-0397-spec-tests-audit-with-remediation.md`
+- Intake: `docs/issues/CHANGE-0312-tests-audit-with-remediation.md`
+- Prompt: `.aai/SKILL_TESTS_AUDIT.prompt.md`
