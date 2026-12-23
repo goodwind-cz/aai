@@ -12,7 +12,8 @@ links:
   requirement: tests-audit-first-batch
   intake: docs/issues/ISSUE-0168-tests-audit-first-batch.md
   rfc: null
-  pr: []
+  pr:
+    - 764
   commits: []
 ---
 

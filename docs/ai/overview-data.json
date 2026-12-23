@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T17:08:50.507Z",
+  "generatedAt": "2026-12-23T17:10:30.549Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -171,9 +171,9 @@
       "review": "docs/ai/reviews/review-tests-audit-first-batch-20261223T170628Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-23",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10244,9 +10244,9 @@
           "review": "docs/ai/reviews/review-tests-audit-first-batch-20261223T170628Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-23",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

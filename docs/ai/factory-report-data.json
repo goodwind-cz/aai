@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T17:08:59.458Z",
+  "generatedAt": "2026-12-23T17:10:38.875Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -11242,7 +11242,7 @@
         "id": "fu-delete-retired-legacy-migrations",
         "ref": "retire-legacy-migrations",
         "severity": "P3",
-        "age_days": 47,
+        "age_days": 48,
         "what": "In the release after the one that retires them, delete .aai/SKILL_CANONICALIZE.prompt.md, the four aai-canonicalize skill wrappers, and the four launchers aai-canonicalize.sh/.ps1 and migrate-yaml-to-jsonl.sh/.ps1, with their pins and diet-ledger lines",
         "status": "open"
       },
