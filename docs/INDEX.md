@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-870)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-870)
 
 ## Lifecycle review queue (11)
 
@@ -986,10 +986,11 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
+| CHANGE-0312 | issues | docs/issues/CHANGE-0312-tests-audit-with-remediation.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
