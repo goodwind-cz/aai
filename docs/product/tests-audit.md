@@ -27,14 +27,6 @@ point at it and the evidence:
 - never-failing: the mutation records for a test exist and none is RED;
 - always-skipping: the same SKIP line in every recorded run of a suite.
 
-The report is read-only. It writes one Markdown and one JSON file under
-`docs/ai/reports/` and nothing else. When the mutation records
-(`docs/ai/tdd/`) or the run logs (`tests/skills/results/`) are missing, a
-NOTE line says which class was not evaluated; `--tdd-dir` and
-`--results-dir` point it at another copy.
-
-## When a test may go
-
 Every finding carries a disposition. `untraced` means no acceptance
 criterion is known for the test, and the test is left alone. `suspect`
 means removing it would lose something: a criterion nobody else covers, a
@@ -43,22 +35,55 @@ means every criterion it covers (from the spec Test Plans and the
 test-canon Phase 1 matrix) and every mutation it catches is covered by a
 remaining test, and the finding records which ones.
 
-## Approved remediation
+## How to use it
 
-Only whole files that are remove-candidates can be archived, and only in
-batches you approve:
+Run `/aai-tests-audit` for the report. To shrink the suite, approve a batch
+of remove-candidates:
 
-1. `--propose <id>,<id>` writes `docs/ai/tests-audit/batch.json` and
-   refuses each item without proof (and each function-level finding, which
-   you merge by hand).
+1. `--propose <id>,<id>` writes the batch and refuses each item without
+   proof (and each function-level finding, which you merge by hand).
 2. `--approve --by "<you>"` records your approval of exactly that batch.
 3. `--apply` moves each file with `git mv` into `tests/_archive/`, adds a
-   header with the reason and the original path and the tests that cover
-   it, and removes only the suite-map, suite-weight and pin rows the move
-   needs. Nothing is deleted.
+   header with the reason, the original path and the tests that cover it,
+   and removes only the suite-map, suite-weight and pin rows the move needs.
 4. `--verify` runs the full sweep and the mutation gate for the batch and
-   records both in `docs/ai/tests-audit/ledger.jsonl`. A red result stops
-   every later batch until it is fixed or reverted.
+   records both. A red result stops every later batch until it is fixed or
+   reverted.
 
-Running the report again after a batch gives the same findings and never
-reports what is in `tests/_archive/`.
+## Data model
+
+- Report: `docs/ai/reports/tests-audit-<stamp>.md` and `.json` (findings
+  with id, class, file, unit, line, TEST-ids, evidence, disposition, proof).
+- Batch: `docs/ai/tests-audit/batch.json` (items with reason and proof,
+  refused ids with reason, approval, status proposed, applied, verified or red).
+- Ledger: `docs/ai/tests-audit/ledger.jsonl`, one line per apply and per
+  verify, with the moves, the wiring changes, the sweep exit code and each
+  mutation gate exit code.
+- Inputs read: `tests/`, the Test Plans under `docs/specs`, `docs/issues` and
+  `docs/rfc`, the mutation records in `docs/ai/tdd/` and the run logs in
+  `tests/skills/results/` (`--tdd-dir` and `--results-dir` point elsewhere).
+
+## Interfaces and contracts
+
+- The report writes only its report pair. A missing evidence source is a
+  NOTE line naming the class that was not evaluated.
+- Finding ids are stable across runs; two runs give the same findings.
+- Exit codes: 0 done, 2 usage error, 3 refused (no approved batch, proof no
+  longer holds, a red or unverified earlier batch, a modified or untracked
+  file), 5 verification red.
+- Nothing is ever deleted; `tests/_archive/` is never reported.
+
+## Limits and non-goals
+
+- The classes are heuristics tuned on this repository; the operator decides.
+- Only whole files are archived. A function inside a suite is reported for a
+  manual merge, never edited.
+- It never restructures tests into a canon layout, writes tests for
+  uncovered criteria, or changes how CI selects jobs.
+- Tests no criterion describes are never touched.
+
+## Links
+
+- Spec: `docs/specs/SPEC-DRAFT-spec-tests-audit-with-remediation.md`
+- Intake: `docs/issues/CHANGE-0312-tests-audit-with-remediation.md`
+- Prompt: `.aai/SKILL_TESTS_AUDIT.prompt.md`
