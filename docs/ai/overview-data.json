@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T08:09:42.816Z",
+  "generatedAt": "2026-12-23T08:35:11.082Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -22,6 +22,27 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0168-tests-audit-first-batch.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "tests-audit-misses-empty-tests",
+      "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -59,7 +80,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
+    "drafts": 3,
     "delivered": 477,
     "in_progress": 2,
     "releases": 1,
