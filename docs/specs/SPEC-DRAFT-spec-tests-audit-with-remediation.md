@@ -3,7 +3,7 @@ id: spec-tests-audit-with-remediation
 type: spec
 number: null
 status: implementing
-frozen_sha256: 58876665688becc447604eff37b1fcc9346f23a5af214a415930d06db54e5a52
+frozen_sha256: 5b3a55e39c97eb71377cb68342c8248c7c662e3349d0a5900e3fec3c902a38a5
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -120,7 +120,7 @@ None.
 
 Additive disclosure, recorded with the freeze: implementation began before this spec was frozen. The intake (`docs/issues/CHANGE-0312-tests-audit-with-remediation.md`, submitted through PR #759) had not reached origin/main yet, so the focus could not be set and the spec could not be frozen; the ride built the script, the tests and this draft in its worktree while waiting. Nothing outside the owner-confirmed scope was added. The RED evidence was taken on the pre-change tree (origin/main `cbddc657`, a detached copy carrying only the new suite file), so each TEST was still observed failing without the change; the mutation records were produced on the ride tree. The frozen text below is the contract the existing code and tests are held to by Validation and Code Review.
 
-Scope narrowing, disclosed (code review round 1, D-1): Will do 3 "merge duplicates" is delivered as archiving the redundant FILE of a duplicate pair through the same proven, approved `git mv` path; function-level duplicates are reported for a manual merge and never edited by the script, because a function merge is a test edit that cannot be a `git mv` and the confirmed scope forbids deleting test code. The owner's merge direction signs this narrowing.
+Scope narrowing, disclosed (code review round 1, D-1; wording corrected in round 2, NB-6): Will do 3 "merge duplicates" is NOT delivered by the script. Every duplicate finding is function-level (a shadowed or body-identical `test_*` function), and the script reports it for a manual merge and never edits a suite, because a function merge is a test edit that cannot be a `git mv` and the confirmed scope forbids deleting test code. Only whole files that are proven remove-candidates (orphan, stale, never-failing or always-skipping at file level) can be archived. The owner's merge direction signs this narrowing.
 
 ## Implementation plan
 
