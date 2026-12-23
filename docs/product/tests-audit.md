@@ -96,6 +96,14 @@ of remove-candidates:
     `tests/skills/test-aai-test-canon.sh`; every other spelling is a known limit,
     for example `exec` to a file after `&&`, or `(( ))` over two lines.
   Compare the two tests before you merge them.
+- Real duplicates can be missed, so an empty list does not prove that there are
+  none. Two tests that differ only in the TEST-ids of their messages are not
+  reported when:
+  - the test holds a quote, `$( )` or `( )` over several lines, an inner
+    function, or a block that is piped or written to a file;
+  - the message itself holds a `|` or `>`, or a `;`, `&` or backtick before the id.
+  In one check that copied tests and changed only the ids in their messages,
+  the rule reported 2218 copies, where the older, looser rule reported 3608.
 - Only whole files are archived. A function inside a suite is reported for a
   manual merge, never edited.
 - It never restructures tests into a canon layout, writes tests for

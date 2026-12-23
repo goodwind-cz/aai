@@ -6181,3 +6181,4 @@
 {"v":1,"ts":"2026-12-23T17:08:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-tests-audit-first-batch","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-23T17:08:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-tests-audit-first-batch","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-23T17:09:36Z","actor":"ales_holubec.net","event":"lane_decision","ref":"tests-audit-first-batch","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-23T23:31:24Z","actor":"ales_holubec.net","event":"round_extension","ref":"tests-audit-first-batch","payload":{"authority":"owner","reason":"owner answered 2 in chat to the PR #764 merge menu (relayed by the coordinator, seen 2026-12-24): fix the CI suite selection for nested-suite-fail.sh in this PR, with one more round of validation and review"}}

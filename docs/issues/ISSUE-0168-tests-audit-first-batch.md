@@ -38,6 +38,7 @@ links:
   - Narrowed by the owner, 2026-12-23: the promise covers the Bash forms listed in decision D5 of the spec; every other form is a known limit, named in the spec and in `docs/product/tests-audit.md`.
   - Narrowed again by the owner, 2026-12-23: a form is promised only as spelled in the TEST-9407 and TEST-9408 fixtures; every other spelling is a known limit.
 - AC-005: A full sweep passes after the batch.
+- AC-006: A change of only `tests/skills/lib/nested-suite-fail.sh` selects `aai-feedback-upsert` and `aai-friction-wiring` in CI; no other path selects differently.
 
 ## Verification
 
@@ -48,18 +49,20 @@ links:
 - Source: tests-audit report 2026-12-23, checked by reading the test bodies. Follow-up `fu-stale-cbpg-refs-two-suites`.
 
 ## Confirmed Scope
-Confirmed by: owner, 2026-12-23 (chat answer "1": merge the duplicates and fix the two stale references); the corrected duplicate list and the audit-rule fix confirmed by the orchestrator under the owner's standing grant 2026-12-13, 2026-12-23
+Confirmed by: owner, 2026-12-23 (chat answer "1": merge the duplicates and fix the two stale references); the corrected duplicate list and the audit-rule fix confirmed by the orchestrator under the owner's standing grant 2026-12-13, 2026-12-23; the CI selection of the shared library added by the owner (chat answer "2" to the PR #764 merge menu, relayed 2026-12-24)
 
 ### Will do
 - Reduce the five identical strict-audit tests to one, with proof that criteria and caught mutations stay covered.
 - Share `nested_suite_fail` and test it once.
 - Remove the stale references to `close-before-push-guard.mjs`.
 - Fix the duplicate rule so the two false pairs are not reported.
+- Make a change of only `tests/skills/lib/nested-suite-fail.sh` select `aai-feedback-upsert`, which tests it, and `aai-friction-wiring`, which also uses it.
 
 ### Won't do
 - Remove either test of the two false pairs.
-- Touch the other suites that also run the strict audit, the always-skipped tests TEST-313 and TEST-3121, or CI job selection.
+- Touch the other suites that also run the strict audit, the always-skipped tests TEST-313 and TEST-3121, or CI job selection for anything but that one library.
 - Add automatic merging of functions to the tool.
 
 ### Behaviour changes
 - Four fewer strict-audit runs and one fewer helper test per full sweep; the tests-audit report lists fewer duplicates.
+- A pull request that changes only the shared library also runs those two suites and their existing companion `aai-layer-profiles`.
