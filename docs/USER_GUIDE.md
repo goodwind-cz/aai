@@ -2995,6 +2995,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Tests audit: find redundant tests and archive them only with proof
+
+`/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs `node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each with the test file, the test function where there is one, the TEST-ids that point at it and the evidence:
+
+[Product doc](product/tests-audit.md) · [Spec](specs/SPEC-0397-spec-tests-audit-with-remediation.md)
+
 ### Where a ride stands, and picking it up again
 
 One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.

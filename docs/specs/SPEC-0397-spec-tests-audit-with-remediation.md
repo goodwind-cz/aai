@@ -1,8 +1,8 @@
 ---
 id: spec-tests-audit-with-remediation
 type: spec
-number: null
-status: implementing
+number: 397
+status: done
 frozen_sha256: 5b3a55e39c97eb71377cb68342c8248c7c662e3349d0a5900e3fec3c902a38a5
 mutation_gate: v1
 ceremony_level: 2

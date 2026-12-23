@@ -5,7 +5,7 @@ capability: tests-audit
 status: current
 delivered_by:
   - tests-audit-with-remediation
-spec: docs/specs/SPEC-DRAFT-spec-tests-audit-with-remediation.md
+spec: docs/specs/SPEC-0397-spec-tests-audit-with-remediation.md
 updated: 2026-12-23
 ---
 
@@ -86,6 +86,6 @@ of remove-candidates:
 
 ## Links
 
-- Spec: `docs/specs/SPEC-DRAFT-spec-tests-audit-with-remediation.md`
+- Spec: `docs/specs/SPEC-0397-spec-tests-audit-with-remediation.md`
 - Intake: `docs/issues/CHANGE-0312-tests-audit-with-remediation.md`
 - Prompt: `.aai/SKILL_TESTS_AUDIT.prompt.md`

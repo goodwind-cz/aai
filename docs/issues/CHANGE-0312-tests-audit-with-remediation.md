@@ -2,7 +2,7 @@
 id: tests-audit-with-remediation
 type: change
 number: 312
-status: draft
+status: done
 links:
   spec: null
   pr: []
