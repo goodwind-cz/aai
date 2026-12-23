@@ -6135,6 +6135,11 @@
 {"v":1,"ts":"2026-12-23T08:09:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"tests-audit-first-batch","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-23T08:35:07Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"tests-audit-misses-empty-tests","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-23T09:05:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"security-audit-with-remediation","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-23T20:32:01Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"domain-independent-idea-to-outcome","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-23T23:38:08Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"worktree-decision-bound-to-ride","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-23T23:43:34Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-codex-ship-reaches-pr","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-23T23:38:42Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"silent-loss-in-cleanup-hooks-and-sweep","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-23T23:44:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"typed-scope-and-waiver-writes","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-23T08:20:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-tests-audit-first-batch","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-23T08:28:07Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"tests-audit-first-batch","payload":{"role":"validation","head":"b7257205aa53260d0cec7acce58f0207d1ea9006","seen":"run_at:null"}}
 {"v":1,"ts":"2026-12-23T09:06:06Z","actor":"ales_holubec.net","event":"check_verdict","ref":"tests-audit-first-batch","payload":{"role":"validation","head":"b7257205aa53260d0cec7acce58f0207d1ea9006","status":"fail","security_relevant":false}}

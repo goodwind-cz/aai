@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T17:10:30.549Z",
+  "generatedAt": "2026-12-23T23:59:40.152Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -36,6 +36,27 @@
       }
     },
     {
+      "ref": "typed-scope-and-waiver-writes",
+      "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "tests-audit-misses-empty-tests",
       "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
       "type": "issue",
@@ -53,6 +74,69 @@
         "created": "2026-12-23",
         "realized": null,
         "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "worktree-decision-bound-to-ride",
+      "title": "ISSUE DRAFT: one ride's worktree decision skips the worktree gate of the next ride",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "silent-loss-in-cleanup-hooks-and-sweep",
+      "title": "ISSUE DRAFT: merge cleanup, the hooks merge and the review-sweep check miss a lost or changed file",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "live-codex-ship-reaches-pr",
+      "title": "ISSUE DRAFT: a Codex ship started from AAI Live cannot commit, push or open a pull request",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -76,11 +160,32 @@
         "open_for_days": 76,
         "days_to_realize": null
       }
+    },
+    {
+      "ref": "domain-independent-idea-to-outcome",
+      "title": "Can AAI take an idea to a verified outcome across domains?",
+      "type": "research",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/specs/RES-0005-domain-independent-idea-to-outcome.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/RES-0005-domain-independent-idea-to-outcome.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
+    "drafts": 8,
     "delivered": 478,
     "in_progress": 2,
     "releases": 1,
