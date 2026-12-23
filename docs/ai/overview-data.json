@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T20:32:07.444Z",
+  "generatedAt": "2026-12-23T23:38:46.686Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -78,6 +78,27 @@
       }
     },
     {
+      "ref": "silent-loss-in-cleanup-hooks-and-sweep",
+      "title": "ISSUE DRAFT: merge cleanup, the hooks merge and the review-sweep check miss a lost or changed file",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -113,16 +134,16 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-23",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
+    "drafts": 6,
     "delivered": 477,
     "in_progress": 2,
     "releases": 1,
