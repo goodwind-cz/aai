@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T16:57:44.736Z",
+  "generatedAt": "2026-12-24T17:49:37.511Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -297,9 +297,9 @@
       "review": "docs/ai/reviews/review-large-ledger-loses-committed-lines-20261224T144826Z.md",
       "age": {
         "created": "2026-12-24",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10496,9 +10496,9 @@
           "review": "docs/ai/reviews/review-large-ledger-loses-committed-lines-20261224T144826Z.md",
           "age": {
             "created": "2026-12-24",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
