@@ -6242,3 +6242,4 @@
 {"v":1,"ts":"2026-12-24T14:21:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-codex-ship-reaches-pr","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-24T14:21:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-codex-ship-reaches-pr","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-24T14:22:05Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-codex-ship-reaches-pr","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-24T15:59:23Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-codex-ship-reaches-pr","payload":{"head":"66766bfd8c72551641fc8063b9ffefc32adfa84c","rc":0,"run_id":"test-20261224-143600"}}
