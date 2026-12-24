@@ -677,6 +677,9 @@ suites:
       - .aai/scripts/lib/live-project-routes.mjs
       - .aai/scripts/lib/live-project-runs.mjs
       - .aai/scripts/lib/live-project-skills.mjs
+      - .aai/scripts/lib/live-ship-clone.mjs
+      - .aai/scripts/worktree-seed.mjs
+      - docs/product/live-agent-dashboard-served-locally.md
       - .aai/scripts/lib/live-spec-preview.mjs
       - .aai/scripts/lib/csv-broker.mjs
       - tests/skills/live-project-control.test.mjs

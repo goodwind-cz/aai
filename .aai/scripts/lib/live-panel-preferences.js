@@ -77,6 +77,11 @@
     ['Příprava pracovní kopie selhala: cesta už existuje a zůstává beze změny', 'Could not prepare the worktree: the path already exists and is left unchanged'],
     ['Příprava pracovní kopie selhala: větev už existuje a zůstává beze změny', 'Could not prepare the worktree: the branch already exists and is left unchanged'],
     ['Příprava pracovní kopie selhala', 'Could not prepare the worktree'],
+    ['Příprava vlastní kopie selhala: cesta už existuje a zůstává beze změny', 'Could not prepare the own clone: the path already exists and is left unchanged'],
+    ['Příprava vlastní kopie selhala', 'Could not prepare the own clone'],
+    ['Vlastní kopie tohoto běhu už neexistuje', 'The own clone of this run no longer exists'],
+    ['Úloha už pokračuje v této pracovní kopii; Codex ship začíná vždy ve vlastní nové kopii. Dokonči ji zde nebo ji přiřaď agentovi Claude Code.', 'This task is already in progress in this checkout; a Codex ship always starts in its own new clone. Finish it here or assign it to Claude Code.'],
+    ['Pull request z výsledku agenta se nepodařilo ověřit', 'The pull request in the agent\'s result could not be verified'],
   ]);
 
   function read(key) {

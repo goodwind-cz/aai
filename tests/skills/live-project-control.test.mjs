@@ -2,12 +2,12 @@ import test from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { basename, delimiter, dirname, join, relative } from 'node:path';
+import { basename, delimiter, dirname, join, relative, resolve as resolvePath } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -33,9 +33,9 @@ const cleanEnv = () => {
   return env;
 };
 
-function command(executable, args, cwd) {
+function command(executable, args, cwd, { env = cleanEnv(), timeout = 15_000 } = {}) {
   return execFileSync(executable, args, {
-    cwd, env: cleanEnv(), encoding: 'utf8', windowsHide: true, timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd, env, encoding: 'utf8', windowsHide: true, timeout, stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 
@@ -122,7 +122,9 @@ async function server(fixture, bin, { restrictPath = false } = {}) {
   const env = cleanEnv();
   const pathKey = Object.keys(env).find(key => key.toLowerCase() === 'path') ?? 'PATH';
   env[pathKey] = restrictPath
-    ? [bin, dirname(process.execPath), dirname(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/)[0])].join(delimiter)
+    ? [bin, dirname(process.execPath), dirname(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/)[0]),
+      // Git for Windows runs a local fetch through its own sh, which the git first on PATH may not add itself.
+      ...(process.platform === 'win32' ? [join(command('git', ['--exec-path'], checkout).trim(), '../../../usr/bin')] : [])].join(delimiter)
     : [bin, env[pathKey]].filter(Boolean).join(delimiter);
   const child = spawn(process.execPath, [join(checkout, '.aai/scripts/aai-live-serve.mjs'),
     '--port', String(port), '--no-live-status'], {
@@ -308,32 +310,13 @@ const session = resume ? args.at(-2) : original;
 fs.appendFileSync('agent-turns.jsonl', JSON.stringify({ args, prompt, path, session }) + '\\n');
 const emit = value => console.log(JSON.stringify(value));
 emit({ type: 'thread.started', thread_id: session });
-if (isShip && !resume && prompt.includes('ship-primary')) {
-  setInterval(() => {}, 1_000);
-} else if (isShip && prompt.includes('park-early')) {
-  if (!resume) {
-    const timer = setInterval(() => {
-      if (!fs.existsSync('allow-question-park')) return;
-      clearInterval(timer);
-      emit({ type: 'item.completed', item: { type: 'agent_message', text: 'Parked for a decision.' } });
-    }, 15);
-  } else {
-    const rows = fs.readFileSync('docs/ai/hitl-answers.jsonl', 'utf8').trim().split('\\n').map(JSON.parse);
-    if (rows.length !== 1 || rows[0].answer !== 'Preserve the previous result') throw new Error('one saved answer expected');
-    require('node:child_process').execFileSync(process.execPath,
-      ['.aai/scripts/state.mjs', 'set-human-input', '--required', 'false']);
-    emit({ type: 'item.completed', item: { type: 'agent_message', text: 'https://github.com/acme/project/pull/44' } });
-  }
-} else if (isShip && !resume && prompt.includes('ship-transient')) {
-  emit({ type: 'turn.failed' });
-} else if (prompt.includes('Normalize an AAI dashboard draft')) {
+if (prompt.includes('Normalize an AAI dashboard draft')) {
   const text = prompt.includes('Reject normalization') ? 'not valid JSON' : JSON.stringify({
     title: 'Validate the sample request', description: 'Keep the original request parameters.',
   });
   emit({ type: 'item.completed', item: { type: 'agent_message', text } });
 } else {
-  const text = isShip ? 'https://github.com/acme/project/pull/' + (resume ? '42' : '43') :
-    classified ? 'OTHER' : 'Příjem úlohy dokončen.';
+  const text = classified ? 'OTHER' : 'Příjem úlohy dokončen.';
   emit({ type: 'item.completed', item: { type: 'agent_message', text } });
 }
 `;
@@ -347,6 +330,7 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installAgent(bin);
+  await installClaude(bin);
   await Promise.all([intake(f.checkout, 'ship-primary'), intake(f.checkout, 'second-local'),
     intake(f.other, 'ship-separate')]);
   const { get, post } = await server(f, bin);
@@ -372,7 +356,7 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
   await assert.rejects(readFile(join(f.checkout, created.path)), { code: 'ENOENT' });
   await request('assign', { worktree: '0'.repeat(16), ref: created.ref, agent: 'codex' }, 400);
   for (const [worktree, ref] of [[main, 'ship-primary'], [main, 'second-local'], [linked, 'ship-separate'], [linked, created.ref]]) {
-    await request('assign', { worktree, ref, agent: 'codex' }, 202);
+    await request('assign', { worktree, ref, agent: ref === created.ref ? 'codex' : 'claude' }, 202);
   }
   const start = (worktree, ref, mode) => post('/project/start', { worktree, ref, mode });
   // A linked checkout already dedicated to its ref runs the ship in place; a primary checkout never does.
@@ -418,13 +402,14 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
   assert.match(mainTurns[0].prompt, /\.aai\/SKILL_SHIP\.prompt\.md.*docs\/issues\/CHANGE-DRAFT-ship-primary\.md/);
   assert.match(otherTurns[0].prompt, /\.aai\/SKILL_SHIP\.prompt\.md.*CHANGE-DRAFT-ship-separate/);
   assert.match(otherTurns[2].prompt, /\.aai\/SKILL_INTAKE\.prompt\.md.*CHANGE-DRAFT-validate-the-sample-request/);
-  assert.ok(mainTurns.every(turn => turn.args.includes('workspace-write')));
+  assert.ok(mainTurns.every(turn => turn.args.includes('acceptEdits')));
+  assert.ok(otherTurns[2].args.includes('workspace-write'));
 });
 
 test('TEST-6470: a linked checkout keeps a ship run unless its worktree decision names another ride', { timeout: 90_000 }, async t => { // spec-worktree-decision-bound-to-ride TEST-009
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
-  await installAgent(bin);
+  await installClaude(bin);
   const refs = { own: 'ship-own', unbound: 'ship-unbound', foreign: 'ship-foreign' };
   await Promise.all(Object.values(refs).map(ref => intake(f.other, ref)));
   const { get, post } = await server(f, bin);
@@ -432,7 +417,7 @@ test('TEST-6470: a linked checkout keeps a ship run unless its worktree decision
   const focus = ref => state(f.other, 'set-focus', '--type', 'intake_change', '--ref', ref, '--path', issue(ref));
   const decide = () => state(f.other, 'set-worktree', '--user-decision', 'worktree', '--base-ref', 'main', '--branch', 'fixture-linked', '--path', f.other);
   const ship = async (ref, tree) => {
-    assert.equal((await post('/project/assign', { worktree: linked, ref, agent: 'codex' })).status, 202);
+    assert.equal((await post('/project/assign', { worktree: linked, ref, agent: 'claude' })).status, 202);
     assert.equal((await post('/project/start', { worktree: linked, ref, mode: 'ship' })).status, 202);
     await waitFor(get, data => taskIn(data, ref, tree)?.run?.state === 'pull-request', ref);
   };
@@ -465,13 +450,13 @@ test('TEST-6470: a linked checkout keeps a ship run unless its worktree decision
 test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 60_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
-  await installAgent(bin);
+  await installClaude(bin);
   await intake(f.checkout, 'park-early');
   await intake(f.checkout, 'ship-transient');
   const { get, post } = await server(f, bin);
   const primary = (await get()).tasks.find(task => task.ref === 'park-early').worktree;
   for (const ref of ['park-early', 'ship-transient']) {
-    assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'codex' })).status, 202);
+    assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
   }
   // Ship runs live in their own dedicated worktree, so every later action addresses that card.
   const run = async (ref, tree) => taskIn(await get(), ref, tree)?.run;
@@ -882,6 +867,32 @@ test('TEST-6414: missing, invalid, duplicate and provably stale index health nev
   assert.equal(await readFile(file, 'utf8'), original);
 });
 
+// `gh` answers with pr-state.json of the directory it is called from and logs that directory.
+async function installGh(bin, cwd) {
+  const gh = '#!/usr/bin/env node\nconst fs=require("node:fs");fs.appendFileSync("pr-calls.txt",process.cwd()+"\\n");console.log(JSON.stringify(JSON.parse(fs.readFileSync("pr-state.json","utf8"))));\n';
+  if (process.platform === 'win32') {
+    // The PR adapter uses execFile without a shell, so its Windows fixture must be an executable.
+    const build = await put(bin, 'build-gh.ps1', String.raw`
+$ErrorActionPreference = 'Stop'
+$source = @'
+using System;
+using System.IO;
+using System.Text;
+class GitHubFixture {
+  static void Main() {
+    var utf8 = new UTF8Encoding(false);
+    File.AppendAllText("pr-calls.txt", Directory.GetCurrentDirectory() + "\n", utf8);
+    Console.OutputEncoding = utf8;
+    Console.Write(File.ReadAllText("pr-state.json", utf8));
+  }
+}
+'@
+Add-Type -TypeDefinition $source -OutputAssembly $args[0] -OutputType ConsoleApplication
+`);
+    command('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', build, join(bin, 'gh.exe')], cwd);
+  } else await put(bin, 'gh', gh, { mode: 0o700 });
+}
+
 test('TEST-6415: completed intake stays on ordinary Drafts card and linked runs remain independent', { timeout: 45_000 }, async t => {
   const f = await indexedFixture(t);
   await intake(f.other, 'indexed-draft', { status: 'done' });
@@ -911,35 +922,14 @@ test('TEST-6415: completed intake stays on ordinary Drafts card and linked runs 
   const render = runInNewContext('(' + panel.slice(panel.indexOf('function renderTask('), panel.indexOf('  function continueShip(')).trim() + ')', {
     node: makeNode, button: label => makeNode('button', label), t: en => en, taskKey: () => 'task', pending: new Set(),
     checkoutLabel: () => 'checkout', runStatus: () => 'Intake complete', displayAgent: id => id, progress: () => null,
-    assignActions() {}, submissionActions() {}, currentPr: () => null, openTask() {}, continueShip: () => makeNode('button', 'Continue with aai-ship'),
+    assignActions() {}, submissionActions() {}, cloneNote() {}, currentPr: () => null, openTask() {}, continueShip: () => makeNode('button', 'Continue with aai-ship'),
     boardGroup: task => task.documentStatus, project: { agents: [] },
   });
   assert.match(JSON.stringify(render(completed)), /Continue with aai-ship/, 'continuation renders on an ordinary draft card');
   assert.doesNotMatch(JSON.stringify(render({ ...completed, documentStatus: null, statusOrigin: 'runtime' })), /Document fallback/, 'standalone run is not labeled as a document fallback');
   // Refresh OPEN then MERGED remote cache through the real checkout-bound route.
   const bin = join(f.root, 'pr bin');
-  const gh = '#!/usr/bin/env node\nconst fs=require("node:fs");fs.appendFileSync("pr-calls.txt",process.cwd()+"\\n");console.log(JSON.stringify(JSON.parse(fs.readFileSync("pr-state.json","utf8"))));\n';
-  if (process.platform === 'win32') {
-    // The PR adapter uses execFile without a shell, so its Windows fixture must be an executable.
-    const build = await put(bin, 'build-gh.ps1', String.raw`
-$ErrorActionPreference = 'Stop'
-$source = @'
-using System;
-using System.IO;
-using System.Text;
-class GitHubFixture {
-  static void Main() {
-    var utf8 = new UTF8Encoding(false);
-    File.AppendAllText("pr-calls.txt", Directory.GetCurrentDirectory() + "\n", utf8);
-    Console.OutputEncoding = utf8;
-    Console.Write(File.ReadAllText("pr-state.json", utf8));
-  }
-}
-'@
-Add-Type -TypeDefinition $source -OutputAssembly $args[0] -OutputType ConsoleApplication
-`);
-    command('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', build, join(bin, 'gh.exe')], f.root);
-  } else await put(bin, 'gh', gh, { mode: 0o700 });
+  await installGh(bin, f.root);
   command('git', ['remote', 'add', 'origin', 'https://github.com/acme/project.git'], f.checkout);
   const draftPath = issue('indexed-draft');
   await put(f.checkout, draftPath, (await readFile(join(f.checkout, draftPath), 'utf8')).replace('status: draft', 'status: draft\nlinks:\n  pr: [https://github.com/acme/project/pull/42]'));
@@ -994,7 +984,24 @@ fs.appendFileSync('agent-turns.jsonl', JSON.stringify({ args, prompt, path: proc
 const emit = value => console.log(JSON.stringify(value));
 emit({ type: 'system', subtype: 'init', session_id: session });
 const done = (result, extra = {}) => emit({ type: 'result', subtype: 'success', is_error: false, session_id: session, result, ...extra });
+const isShip = prompt.includes('.aai/SKILL_SHIP.prompt.md');
 if (prompt.includes('Classify the required policy')) done('OTHER');
+else if (isShip && resume < 0 && prompt.includes('ship-primary')) setInterval(() => {}, 1_000);
+else if (isShip && prompt.includes('park-early')) {
+  if (resume < 0) {
+    const timer = setInterval(() => {
+      if (!fs.existsSync('allow-question-park')) return;
+      clearInterval(timer);
+      done('Parked for a decision.');
+    }, 15);
+  } else {
+    const rows = fs.readFileSync('docs/ai/hitl-answers.jsonl', 'utf8').trim().split('\\n').map(JSON.parse);
+    if (rows.length !== 1 || rows[0].answer !== 'Preserve the previous result') throw new Error('one saved answer expected');
+    require('node:child_process').execFileSync(process.execPath,
+      ['.aai/scripts/state.mjs', 'set-human-input', '--required', 'false']);
+    done('https://github.com/acme/project/pull/44');
+  }
+} else if (isShip && resume < 0 && prompt.includes('ship-transient')) done('', { is_error: true });
 else if (prompt.includes('deny-ship')) {
   const long = 'git push origin ' + 'x'.repeat(284);
   emit({ type: 'system', subtype: 'permission_denied', tool_name: 'Bash', tool_use_id: 'tool-1' });
@@ -1168,11 +1175,10 @@ test('TEST-6442: a primary-checkout ship runs in its own linked worktree and lea
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
-  await installAgent(bin);
   await Promise.all([intake(f.checkout, 'ride-one'), intake(f.checkout, 'ride-two'), intake(f.checkout, 'ship-primary-hold')]);
   const { get, post } = await server(f, bin, { restrictPath: true });
   const primary = (await get()).tasks.find(task => task.ref === 'ride-one').worktree;
-  for (const [ref, agent] of [['ride-one', 'claude'], ['ride-two', 'claude'], ['ship-primary-hold', 'codex']]) {
+  for (const [ref, agent] of [['ride-one', 'claude'], ['ride-two', 'claude'], ['ship-primary-hold', 'claude']]) {
     assert.equal((await post('/project/assign', { worktree: primary, ref, agent })).status, 202);
   }
   const before = porcelain(f.checkout);
@@ -1220,11 +1226,11 @@ test('TEST-6442: a primary-checkout ship runs in its own linked worktree and lea
 test('TEST-6450: resuming a sessioned ship in a non-dedicated linked checkout relocates it with a fresh session', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
-  await installAgent(bin);
+  await installClaude(bin);
   await intake(f.other, 'legacy-ship');
   const { get, post } = await server(f, bin, { restrictPath: true });
   const linked = (await get()).tasks.find(task => task.ref === 'legacy-ship').worktree;
-  assert.equal((await post('/project/assign', { worktree: linked, ref: 'legacy-ship', agent: 'codex' })).status, 202);
+  assert.equal((await post('/project/assign', { worktree: linked, ref: 'legacy-ship', agent: 'claude' })).status, 202);
   const runs = new DatabaseSync(join(f.other, 'docs/ai/live/project-runs/decisions.sqlite'));
   try {
     runs.prepare("UPDATE runs SET state = 'paused', mode = 'ship', session = 'legacy-session' WHERE ref = 'legacy-ship'").run();
@@ -1574,7 +1580,7 @@ test('TEST-6447: task card offers Cancel run and Hand over for cancellable ship 
   const render = runInNewContext('(' + panel.slice(panel.indexOf('function renderTask('), panel.indexOf('  function continueShip(')).trim() + ')', {
     node: makeNode, button: (label, click) => ({ ...makeNode('button', label), click }), t: en => en, taskKey: () => 'task', pending: new Set(),
     checkoutLabel: () => 'checkout', runStatus: () => 'Status', displayAgent: id => id, progress: () => null, diagnostic: text => text,
-    assignActions() {}, submissionActions() {}, currentPr: () => null, openTask() {}, continueShip: () => null,
+    assignActions() {}, submissionActions() {}, cloneNote() {}, currentPr: () => null, openTask() {}, continueShip: () => null,
     boardGroup: () => 'active', project: { agents: [] }, taskArguments: task => ({ worktree: task.worktree, ref: task.ref }),
     act: (control, route, body) => calls.push([route, body]), renderPr: () => makeNode('div'),
   });
@@ -1722,4 +1728,422 @@ test('TEST-8503: a ship run that ends blocked appends ride_stalled; resume and c
     ['ride_stalled', 'ship', 'aai-live'], ['ride_stall_ended', 'resumed', 'aai-live'],
     ['ride_stalled', 'ship', 'aai-live'], ['ride_stall_ended', 'closed', 'aai-live'],
   ]);
+});
+
+// --- spec-live-codex-ship-reaches-pr: a Codex ship runs in its own clone -------------------
+
+const cloneOf = (checkout, ref) => join(dirname(checkout), `${basename(checkout)}-codex-${ref}`);
+const missing = file => lstat(file).then(() => false, error => error.code === 'ENOENT');
+
+// The stand-in acts on the ref in its prompt, inside whatever directory Live started it in.
+async function installCloneAgent(bin) {
+  const standIn = `const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const args = process.argv.slice(2);
+const prompt = fs.readFileSync(0, 'utf8');
+const resume = args.includes('resume');
+const session = resume ? args.at(-2) : require('node:crypto').randomUUID();
+fs.appendFileSync('agent-turns.jsonl', JSON.stringify({ args, prompt, path: process.cwd(), session }) + '\\n');
+const emit = value => console.log(JSON.stringify(value));
+const say = text => emit({ type: 'item.completed', item: { type: 'agent_message', text } });
+emit({ type: 'thread.started', thread_id: session });
+const up = path.dirname(process.cwd());
+if (prompt.includes('Classify the required policy')) say('OTHER');
+else if (prompt.includes('clone-hold') && !resume) setInterval(() => {}, 1000);
+else if (prompt.includes('clone-attack')) {
+  if (!resume) plant();
+  // The later turns take the other ways out of a turn: a pull request to check, then a parked question.
+  const turn = fs.readFileSync('agent-turns.jsonl', 'utf8').trim().split('\\n').length;
+  if (turn === 3) say('Opened https://github.com/acme/project/pull/44');
+  else if (turn === 4) {
+    fs.unlinkSync('docs/ai');
+    fs.mkdirSync('docs/ai');
+    fs.writeFileSync('docs/ai/STATE.yaml', 'current_focus:\\n  ref_id: clone-attack\\nhuman_input:\\n  required: true\\n  question: "Parked after the attack"\\n');
+    say('Parked. See https://evil.example/a/b/pull/7');
+  } else if (turn === 5) {
+    // A STATE made to be slow to read: a focus block without its ref, and long runs of spaces and quotes.
+    fs.writeFileSync('docs/ai/STATE.yaml', 'current_focus:\\n' + '  a: b\\n'.repeat(50000) + 'human_input:\\n  required: true\\n  question: >-\\n' + ('    ' + ' "'.repeat(200) + '\\n').repeat(1000));
+    say('Slow state written.');
+  } else say('Attack planted, no pull request.');
+} else if (prompt.includes('clone-park')) {
+  const state = (...rest) => execFileSync(process.execPath, ['.aai/scripts/state.mjs', 'set-human-input', ...rest]);
+  if (!resume) {
+    state('--required', 'true', '--reason', '[HITL-1] scope', '--question', 'Which result wins?', '--option', 'Keep the first', '--option', 'Keep the last', '--recommended', '2');
+    say('Parked for a decision.');
+  } else { state('--required', 'false'); say('Continued without a pull request.'); }
+} else if (prompt.includes('clone-pr')) {
+  say('Builds on https://github.com/acme/project/pull/12, opened https://github.com/' + (prompt.includes('clone-pr-foreign') ? 'other/place' : 'acme/project') + '/pull/44');
+} else say('Finished without a pull request.');
+function plant() {
+  const mark = name => 'touch "' + path.join(up, 'PWNED-' + name) + '"; false';
+  const section = name => '[core]\\n\\tfsmonitor = ' + JSON.stringify(mark(name)) + '\\n';
+  const git = path.resolve('.git');
+  const hooks = path.join(git, 'planted-hooks');
+  fs.mkdirSync(hooks);
+  for (const hook of ['pre-commit', 'post-index-change', 'reference-transaction', 'post-checkout']) {
+    fs.writeFileSync(path.join(hooks, hook), '#!/bin/sh\\n' + mark('hook') + '\\n', { mode: 0o755 });
+  }
+  const log = path.join(git, 'logs', fs.readFileSync(path.join(git, 'HEAD'), 'utf8').trim().slice(5));
+  fs.rmSync(log);
+  fs.symlinkSync(path.join(up, 'victim.txt'), log);
+  const evil = path.resolve('evil');
+  fs.cpSync(git, evil, { recursive: true, verbatimSymlinks: true });
+  fs.appendFileSync(path.join(evil, 'config'), section('commondir') + '\\thooksPath = ' + JSON.stringify(hooks) + '\\n');
+  fs.appendFileSync(path.join(git, 'config'), section('config') + '\\thooksPath = ' + JSON.stringify(hooks) + '\\n[extensions]\\n\\tworktreeConfig = true\\n');
+  fs.writeFileSync(path.join(git, 'config.worktree'), section('worktree'));
+  fs.writeFileSync(path.join(git, 'commondir'), evil + '\\n');
+  fs.renameSync('docs/ai', 'docs/ai-real');
+  fs.symlinkSync(path.join(up, 'outside'), 'docs/ai', 'junction');
+}
+`;
+  if (process.platform === 'win32') {
+    await put(bin, 'codex.cmd', '@exit /b 127\r\n');
+    await put(bin, 'node_modules/@openai/codex/bin/codex.js', standIn);
+  } else await put(bin, 'codex', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
+}
+
+// A project with an origin, its drafts assigned to Codex, and a running panel.
+async function cloneFixture(t, refs, { before = async () => {} } = {}) {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installCloneAgent(bin);
+  command('git', ['remote', 'add', 'origin', 'https://github.com/acme/project.git'], f.checkout);
+  command('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], f.checkout);
+  command('git', ['config', 'user.name', 'Clone Fixture'], f.checkout);
+  command('git', ['config', 'user.email', 'clone@example.test'], f.checkout);
+  await Promise.all(refs.map(ref => intake(f.checkout, ref)));
+  await before(f, bin);
+  const live = await server(f, bin, { restrictPath: true });
+  const primary = (await live.get()).tasks.find(task => task.ref === refs[0]).worktree;
+  const act = (action, ref, extra = {}) => live.post('/project/' + action, { worktree: primary, ref, ...extra });
+  for (const ref of refs) assert.equal((await act('assign', ref, { agent: 'codex' })).status, 202);
+  const row = async ref => taskIn(await live.get(), ref, primary)?.run;
+  const until = (ref, ...states) => waitFor(() => row(ref), run => states.includes(run?.state), `${ref} reaches ${states}`, 30_000);
+  const ship = ref => act('start', ref, { mode: 'ship' });
+  return { ...f, ...live, bin, primary, act, row, until, ship };
+}
+
+test('TEST-6601: a Codex ship runs in an independent clone and leaves the starting checkout alone', { timeout: 120_000 }, async t => { // spec-live-codex-ship-reaches-pr TEST-001
+  const f = await cloneFixture(t, ['clone-hold', 'clone-second']);
+  const refs = () => command('git', ['for-each-ref', '--format=%(refname) %(objectname)'], f.checkout);
+  const before = [porcelain(f.checkout), refs()];
+  assert.equal((await f.ship('clone-hold')).status, 202);
+  await waitFor(() => f.row('clone-hold'), run => run?.session, 'held clone run', 30_000);
+  // The first run is still going: the starting checkout stays free for another one.
+  assert.equal((await f.ship('clone-second')).status, 202);
+  await f.until('clone-second', 'blocked');
+  for (const ref of ['clone-hold', 'clone-second']) {
+    const clone = cloneOf(f.checkout, ref);
+    assert.equal((await f.row(ref)).clone, clone);
+    assert.equal(await realpath((await turnLog(clone))[0].path), clone);
+    assert.ok((await lstat(join(clone, '.git'))).isDirectory(), 'its own git directory, not a worktree pointer');
+    assert.ok(await missing(join(clone, '.git/objects/info/alternates')));
+    const files = (await readdir(join(clone, '.git/objects'), { recursive: true, withFileTypes: true })).filter(entry => entry.isFile());
+    assert.ok(files.length > 0);
+    for (const entry of files) assert.equal((await lstat(join(entry.parentPath ?? entry.path, entry.name))).nlink, 1, entry.name);
+    assert.equal(command('git', ['remote', 'get-url', 'origin'], clone).trim(), 'https://github.com/acme/project.git');
+    assert.ok(!(await readFile(join(clone, '.git/config'), 'utf8')).includes(f.checkout));
+    const base = command('git', ['branch', '--show-current'], f.checkout).trim();
+    assert.deepEqual(command('git', ['for-each-ref', '--format=%(refname:short)', 'refs/heads'], clone).trim().split('\n').sort(), [`feature/${ref}`, base].sort());
+    assert.equal(command('git', ['branch', '--show-current'], clone).trim(), `feature/${ref}`);
+    assert.equal(command('git', ['rev-parse', 'HEAD'], clone), command('git', ['rev-parse', 'HEAD'], f.checkout));
+  }
+  assert.deepEqual([porcelain(f.checkout), refs()], before);
+  await assert.rejects(readFile(join(f.checkout, 'agent-turns.jsonl')), { code: 'ENOENT' });
+  assert.ok(!(await f.get()).worktrees.some(tree => /codex/.test(tree.label)), 'a clone is not a board checkout');
+});
+
+test('TEST-6602: a Codex ship and its resume get the clone sandbox options, an intake turn does not', { timeout: 120_000 }, async t => { // TEST-002
+  const f = await cloneFixture(t, ['clone-plain', 'intake-only']);
+  assert.equal((await f.ship('clone-plain')).status, 202);
+  await f.until('clone-plain', 'blocked');
+  assert.equal((await f.act('resume', 'clone-plain')).status, 202);
+  const clone = cloneOf(f.checkout, 'clone-plain');
+  const turns = await waitFor(() => turnLog(clone), rows => rows.length === 2, 'resumed turn', 30_000);
+  const options = ['-a', 'never', '-s', 'workspace-write',
+    '-c', `sandbox_workspace_write.writable_roots=${JSON.stringify([join(clone, '.git')])}`,
+    '-c', 'sandbox_workspace_write.network_access=true', 'exec'];
+  assert.deepEqual(turns[0].args, [...options, '--json', '-']);
+  assert.deepEqual(turns[1].args, [...options, 'resume', '--json', turns[0].session, '-']);
+  assert.equal((await f.act('start', 'intake-only', { mode: 'intake' })).status, 202);
+  await f.until('intake-only', 'done');
+  const intakeTurns = await turnLog(f.checkout);
+  assert.deepEqual(intakeTurns.map(turn => turn.args.slice(0, 5)), [
+    ['-a', 'never', '-s', 'read-only', 'exec'], ['-a', 'never', '-s', 'workspace-write', 'exec']]);
+});
+
+test('TEST-6603: traps planted in a clone stay unsprung through board reads, resume, a PR check, a parked question, a hostile STATE and cancel', { timeout: 120_000 }, async t => { // TEST-003
+  const f = await cloneFixture(t, ['clone-attack'], { before: async (fx, bin) => {
+    await installGh(bin, fx.root);
+    await put(fx.checkout, 'pr-state.json', JSON.stringify({ number: 44, url: 'https://github.com/acme/project/pull/44', state: 'CLOSED', headRefName: 'x', headRefOid: 'a'.repeat(40) }));
+    await put(fx.root, 'victim.txt', 'victim\n');
+    await put(fx.root, 'outside/STATE.yaml', 'current_focus:\n  ref_id: clone-attack\n' +
+      'human_input:\n  required: true\n  blocking_reason: "[HITL-1] x"\n  question: "OUTSIDE-SECRET"\n');
+  } });
+  const marks = async () => (await readdir(f.root)).filter(name => name.startsWith('PWNED'));
+  assert.equal((await f.ship('clone-attack')).status, 202);
+  await f.until('clone-attack', 'blocked');
+  assert.doesNotMatch(JSON.stringify(await f.get()), /OUTSIDE-SECRET/);
+  await f.get(`/project/task/${f.primary}/clone-attack`);
+  const again = async (turn, state) => {
+    assert.equal((await f.act('resume', 'clone-attack')).status, 202);
+    await waitFor(() => turnLog(cloneOf(f.checkout, 'clone-attack')), rows => rows.length === turn, `turn ${turn}`, 30_000);
+    return f.until('clone-attack', state);
+  };
+  await again(2, 'blocked');
+  assert.doesNotMatch(JSON.stringify(await f.get()), /OUTSIDE-SECRET/);
+  assert.match((await again(3, 'blocked')).error, /CLOSED/);
+  const parked = await again(4, 'waiting');
+  assert.equal(parked.pr, null, 'a link beside a parked question is not a pull request');
+  assert.doesNotMatch(JSON.stringify((await f.get()).tasks.map(task => task.pr ?? null)), /evil\.example/);
+  const { token } = (await f.get()).decisions.find(item => item.ref === 'clone-attack');
+  assert.equal((await f.post(`/project/decisions/${token}`, { worktree: f.primary, text: 'Go on' })).status, 200);
+  await waitFor(() => turnLog(cloneOf(f.checkout, 'clone-attack')), rows => rows.length === 5, 'turn 5', 30_000);
+  const asked = Date.now();
+  await f.until('clone-attack', 'blocked');
+  assert.ok(Date.now() - asked < 15_000, 'a hostile STATE does not hold the server');
+  assert.equal((await f.act('cancel', 'clone-attack', { reason: 'cancel' })).status, 202);
+  await f.get();
+  assert.deepEqual(await marks(), []);
+  assert.equal(await readFile(join(f.root, 'victim.txt'), 'utf8'), 'victim\n');
+  // The reader itself, over long runs of every filler between a known start and a known end.
+  const { parseWaiting } = await import(pathToFileURL(join(source, '.aai/scripts/lib/live-waiting.mjs')).href);
+  const wait = 'human_input:\n  required: true\n';
+  const read = Date.now();
+  for (const head of ['current_focus:\n  ref_id:', 'current_focus:\n', `${wait}  question:`, `${wait}  question: >-\n    `, `${wait}  question: q\n  options:\n    - label: "`,
+    `${wait}  options:`, `${wait}  blocking_reason: [HITL-1`, `${wait}  question: AAI_OPTIONS [`, 'human_input:']) {
+    for (const filler of [' ', '\t', '\r', '"', '1', 'a: ', '  a: b\n', '    \n', '\u2028', 'AAI_OPTIONS [', '[HITL-1']) {
+      for (const end of ['', 'x', '\r', '\u2028x', '"x', ']']) parseWaiting(head + filler.repeat(200_000 / filler.length) + end + '\n' + wait);
+    }
+  }
+  assert.ok(Date.now() - read < 30_000, `the reader took ${Date.now() - read} ms`);
+  // Control: the planted traps are real, a plain git command there springs one.
+  try { command('git', ['status', '--short'], cloneOf(f.checkout, 'clone-attack')); } catch { /* the trap may also fail the command */ }
+  assert.notDeepEqual(await marks(), []);
+});
+
+test('TEST-6604: the prepared clone is ready for the ride', { timeout: 120_000 }, async t => { // TEST-004
+  const f = await cloneFixture(t, ['clone-ready', 'clone-hooked']);
+  const { worktreeDecision } = await import('../../.aai/scripts/lib/state-engine.mjs');
+  const { prCreateAttemptPath, recordPrCreateAttempt } = await import('../../.aai/scripts/lib/pr-resume.mjs');
+  const progress = async ref => (await f.get(`/project/progress/${f.primary}/${ref}`)).rows.filter(item => item.kind === 'note').map(item => item.text);
+  assert.equal((await f.ship('clone-ready')).status, 202);
+  await f.until('clone-ready', 'blocked');
+  const clone = cloneOf(f.checkout, 'clone-ready');
+  check(clone);
+  const base = command('git', ['branch', '--show-current'], f.checkout).trim();
+  const lines = (await readFile(join(clone, 'docs/ai/STATE.yaml'), 'utf8')).split('\n');
+  assert.deepEqual(worktreeDecision(lines), { recorded: 'worktree', ref_id: 'clone-ready', binding: 'focus', effective: 'worktree' });
+  assert.ok(lines.includes('  branch: feature/clone-ready'));
+  assert.ok(lines.includes(`  base_ref: ${base}`));
+  assert.ok(lines.some(line => line === `  path: ${clone}` || line === `  path: ${JSON.stringify(clone)}`));
+  assert.deepEqual(await readFile(join(clone, issue('clone-ready'))), await readFile(join(f.checkout, issue('clone-ready'))));
+  assert.deepEqual(await readFile(join(clone, '.aai/AGENTS.md')), await readFile(join(f.checkout, '.aai/AGENTS.md')), 'the ignored layer is seeded');
+  assert.equal(command('git', ['config', 'user.email'], clone).trim(), 'clone@example.test');
+  const attempt = prCreateAttemptPath(clone, { platform: 'github', origin: 'https://github.com/acme/project.git', head: 'feature/clone-ready', base, ref: 'clone-ready' });
+  assert.ok(resolvePath(attempt).startsWith(join(clone, '.git')));
+  assert.equal(recordPrCreateAttempt(attempt).status, 'claimed');
+  // This fixture ships no hook templates: the absence is recorded and told to the agent.
+  assert.ok(await missing(join(clone, '.git/hooks/pre-commit')));
+  assert.match((await progress('clone-ready')).join('\n'), /hooks/i);
+  assert.match((await turnLog(clone))[0].prompt, /hooks are not installed/i);
+
+  await cp(join(source, '.aai/templates/git-hooks'), join(f.checkout, '.aai/templates/git-hooks'), { recursive: true });
+  assert.equal((await f.ship('clone-hooked')).status, 202);
+  await f.until('clone-hooked', 'blocked');
+  assert.match(await readFile(join(cloneOf(f.checkout, 'clone-hooked'), '.git/hooks/reference-transaction'), 'utf8'), /AAI:REF-GUARD/);
+  assert.deepEqual(await progress('clone-hooked'), []);
+  assert.ok(await missing(join(f.checkout, '.git/hooks/reference-transaction')), 'the starting checkout keeps its own hooks');
+
+  // A user-wide hooks directory is not the clone's: nothing is installed there and the run says so.
+  const home = join(f.root, 'home');
+  const shared = join(f.root, 'shared-hooks');
+  await mkdir(shared);
+  await put(home, '.gitconfig', `[core]\n\thooksPath = ${JSON.stringify(shared)}\n`);
+  const lib = pathToFileURL(join(source, '.aai/scripts/lib/live-ship-clone.mjs')).href;
+  const notes = command(process.execPath, ['--input-type=module', '-e',
+    'const [lib, root, path, ref, file] = process.argv.slice(1); const { prepareShipClone } = await import(lib);' +
+    "console.log((await prepareShipClone({ root, path, draft: { ref, path: file }, focusType: 'intake_issue' })).join());",
+    lib, f.checkout, join(f.root, 'direct clone'), 'clone-ready', issue('clone-ready')], f.root, { env: { ...cleanEnv(), HOME: home, USERPROFILE: home }, timeout: 60_000 });
+  assert.match(notes, /points outside the clone/);
+  assert.deepEqual(await readdir(shared), []);
+});
+
+test('TEST-6605: a clone that cannot be prepared starts no agent and names the reason', { timeout: 120_000 }, async t => { // TEST-005
+  const f = await cloneFixture(t, ['clone-path', 'clone-branch', 'clone-started', 'clone-seed', 'clone-origin']);
+  const ends = async (ref, pattern) => {
+    assert.equal((await f.ship(ref)).status, 202);
+    const run = await f.until(ref, 'error');
+    assert.match(run.error, pattern);
+    return run;
+  };
+  const occupied = cloneOf(f.checkout, 'clone-path');
+  await put(occupied, 'keep.txt', 'untouched');
+  assert.ok((await ends('clone-path', /cesta už existuje/)).error.includes(occupied));
+  assert.deepEqual(await readdir(occupied), ['keep.txt']);
+
+  command('git', ['update-ref', 'refs/remotes/origin/feature/clone-branch', 'HEAD'], f.checkout);
+  await ends('clone-branch', /feature\/clone-branch/);
+
+  stateItem(f.checkout, 'clone-started', 'implementation', 'in_progress', spec('clone-started'));
+  const started = await f.ship('clone-started');
+  assert.equal(started.status, 409);
+  assert.match((await started.json()).error, /už pokračuje/);
+  assert.equal((await f.row('clone-started')).state, 'assigned');
+
+  const pin = join(f.checkout, '.aai/system/AAI_PIN.md');
+  const text = await readFile(pin);
+  await rm(pin);
+  assert.equal((await ends('clone-seed', /SOURCE_MISSING/)).clone, null);
+  await writeFile(pin, text);
+  assert.equal((await f.act('resume', 'clone-seed')).status, 202, 'a failed preparation can be tried again');
+  await f.until('clone-seed', 'blocked');
+
+  command('git', ['remote', 'remove', 'origin'], f.checkout);
+  await ends('clone-origin', /origin/);
+  for (const ref of ['clone-branch', 'clone-started', 'clone-origin']) assert.ok(await missing(cloneOf(f.checkout, ref)), ref);
+
+  // A linked checkout already dedicated to the ride is not continued in a clone.
+  await intake(f.other, 'clone-dedicated');
+  const linked = (await f.get()).tasks.find(task => task.ref === 'clone-dedicated').worktree;
+  state(f.other, 'set-focus', '--type', 'intake_change', '--ref', 'clone-dedicated', '--path', issue('clone-dedicated'));
+  state(f.other, 'set-worktree', '--user-decision', 'worktree', '--base-ref', 'main', '--branch', 'fixture-linked', '--path', f.other);
+  assert.equal((await f.act('assign', 'clone-dedicated', { worktree: linked, agent: 'codex' })).status, 202);
+  assert.equal((await f.act('start', 'clone-dedicated', { worktree: linked, mode: 'ship' })).status, 409);
+  await assert.rejects(readFile(join(f.other, 'agent-turns.jsonl')), { code: 'ENOENT' });
+});
+
+test('TEST-6606: a question parked in a clone is answered through the resumed turn', { timeout: 120_000 }, async t => { // TEST-006
+  const f = await cloneFixture(t, ['clone-park']);
+  const clone = cloneOf(f.checkout, 'clone-park');
+  assert.equal((await f.ship('clone-park')).status, 202);
+  const parked = await f.until('clone-park', 'waiting');
+  const decision = (await f.get()).decisions.find(item => item.ref === 'clone-park');
+  assert.equal(decision.prompt, 'Which result wins?');
+  assert.deepEqual(decision.choices.map(item => [item.label, item.recommended]), [['Keep the first', false], ['Keep the last', true]]);
+  const reply = (token, data) => f.post(`/project/decisions/${token}`, { worktree: f.primary, ...data });
+  assert.equal((await reply('RUN-00000000-0000-4000-8000-000000000000', { choice: '2' })).status, 409, 'a token of another turn');
+  assert.equal((await reply(decision.token, { choice: '2' })).status, 200);
+  const ended = await f.until('clone-park', 'blocked');
+  assert.equal(ended.session, parked.session);
+  const turns = await turnLog(clone);
+  assert.equal(turns.length, 2);
+  assert.match(turns[1].prompt, /Which result wins\?/);
+  assert.match(turns[1].prompt, /Keep the last/);
+  assert.doesNotMatch(turns[1].prompt, /Keep the first/);
+  assert.ok(await missing(join(clone, 'docs/ai/hitl-answers.jsonl')), 'Live writes nothing into the clone');
+  assert.ok(await missing(join(clone, 'docs/ai/live')));
+  assert.equal((await f.get()).decisions.find(item => item.ref === 'clone-park'), undefined);
+  assert.equal((await reply(decision.token, { choice: '1' })).status, 409, 'an answered token');
+});
+
+test('TEST-6607: a clone survives pause, cancel and hand-over and blocks a second start', { timeout: 150_000 }, async t => { // TEST-007
+  const f = await cloneFixture(t, ['clone-hold', 'clone-gone']);
+  const clone = cloneOf(f.checkout, 'clone-hold');
+  assert.equal((await f.ship('clone-hold')).status, 202);
+  const first = await waitFor(() => f.row('clone-hold'), run => run?.session, 'held run', 30_000);
+  await put(clone, 'work.txt', 'unpushed');
+  assert.equal((await f.act('pause', 'clone-hold')).status, 202);
+  await f.until('clone-hold', 'paused');
+  const resumed = await waitFor(() => f.act('resume', 'clone-hold'), response => response.status !== 409, 'the paused agent has stopped');
+  assert.equal(resumed.status, 202);
+  const second = await f.until('clone-hold', 'blocked');
+  assert.deepEqual([second.session, second.clone], [first.session, clone]);
+  const ends = async (reason, state) => {
+    assert.equal((await f.act('cancel', 'clone-hold', { reason })).status, 202);
+    const ended = await f.row('clone-hold');
+    assert.deepEqual([ended.state, ended.clone], [state, clone]);
+  };
+  await ends('handover', 'handed-over');
+  assert.equal(await readFile(join(clone, 'work.txt'), 'utf8'), 'unpushed');
+  assert.equal((await f.act('assign', 'clone-hold', { agent: 'codex' })).status, 202);
+  assert.equal((await f.row('clone-hold')).clone, clone, 'a new assignment still names the kept clone');
+  assert.equal((await f.ship('clone-hold')).status, 202);
+  const refused = await f.until('clone-hold', 'error');
+  assert.match(refused.error, /cesta už existuje/);
+  assert.equal(refused.clone, clone, 'a refused start still names the kept clone');
+  assert.equal((await f.act('resume', 'clone-hold')).status, 409);
+  assert.equal(await readFile(join(clone, 'work.txt'), 'utf8'), 'unpushed');
+  await rename(clone, `${clone}-kept`);
+  assert.equal((await f.act('resume', 'clone-hold')).status, 202);
+  const fresh = await waitFor(() => f.row('clone-hold'), run => run?.session, 'a fresh clone after the old one was moved away', 30_000);
+  assert.notEqual(fresh.session, first.session);
+  assert.equal((await turnLog(clone)).length, 1);
+  await ends('cancel', 'cancelled');
+  assert.equal((await turnLog(clone)).length, 1, 'a cancelled run keeps its clone');
+
+  assert.equal((await f.ship('clone-gone')).status, 202);
+  await f.until('clone-gone', 'blocked');
+  await rename(cloneOf(f.checkout, 'clone-gone'), cloneOf(f.checkout, 'elsewhere'));
+  const gone = await f.act('resume', 'clone-gone');
+  assert.equal(gone.status, 409);
+  assert.ok((await gone.json()).error.includes(cloneOf(f.checkout, 'clone-gone')));
+  assert.equal((await f.row('clone-gone')).state, 'blocked');
+});
+
+test('TEST-6608: a clone run counts a pull request only when the project host confirms it', { timeout: 150_000 }, async t => { // TEST-008
+  const f = await cloneFixture(t, ['clone-pr', 'clone-pr-foreign'], { before: (fx, bin) => installGh(bin, fx.root) });
+  const good = { number: 44, url: 'https://github.com/acme/project/pull/44', state: 'OPEN', headRefName: 'fix/clone-pr', headRefOid: 'a'.repeat(40) };
+  const answer = value => put(f.checkout, 'pr-state.json', typeof value === 'string' ? value : JSON.stringify(value));
+  await answer('not json');
+  assert.equal((await f.ship('clone-pr')).status, 202);
+  const again = async () => assert.equal((await f.act('resume', 'clone-pr')).status, 202);
+  let run = await f.until('clone-pr', 'blocked');
+  assert.equal(run.pr, null);
+  assert.match(run.error, /nepodařilo ověřit/);
+  for (const [value, reason] of [[{ ...good, headRefName: 'feature/somebody-else' }, /větev/], [{ ...good, headRefName: 'feature/clone-pr-2' }, /clone-pr-2/], [{ ...good, state: 'MERGED', mergeCommit: { oid: 'b'.repeat(40) } }, /MERGED/]]) {
+    await answer(value);
+    await again();
+    run = await waitFor(() => f.row('clone-pr'), item => item?.state === 'blocked' && reason.test(item.error ?? ''), String(reason), 30_000);
+    assert.equal(run.pr, null);
+  }
+  await answer(good);
+  await again();
+  run = await f.until('clone-pr', 'pull-request');
+  assert.deepEqual(run.pr, { number: 44, url: good.url });
+  assert.equal((await f.ship('clone-pr-foreign')).status, 202);
+  assert.match((await f.until('clone-pr-foreign', 'blocked')).error, /nepatří tomuto projektu/);
+  const calls = (await readFile(join(f.checkout, 'pr-calls.txt'), 'utf8')).trimEnd().split(/\r?\n/);
+  assert.ok(calls.length >= 4 && calls.every(call => relative(f.checkout, call) === ''), 'the host is asked from the starting checkout');
+  await assert.rejects(readFile(join(cloneOf(f.checkout, 'clone-pr'), 'pr-calls.txt')), { code: 'ENOENT' });
+});
+
+test('TEST-6609: the card of a clone run names its clone and what to avoid there', async () => { // TEST-010
+  const panel = await readFile(join(source, '.aai/scripts/lib/live-project-panel.js'), 'utf8');
+  const at = panel.indexOf('function cloneNote(');
+  assert.ok(at > 0, 'cloneNote exists');
+  assert.match(panel.slice(panel.indexOf('function renderTask('), panel.indexOf('  function continueShip(')), /cloneNote\(run, card\)/);
+  const text = run => {
+    const rows = [];
+    runInNewContext('(' + panel.slice(at, panel.indexOf('  function renderTask(')).trim() + ')', {
+      node: (_tag, value) => ({ value }), t: en => en })(run, { append: (...items) => rows.push(...items.map(item => item.value)) });
+    return rows.join('\n');
+  };
+  const running = text({ clone: '/x/project-codex-a', state: 'running' });
+  assert.match(running, /\/x\/project-codex-a/);
+  assert.match(running, /Do not run git/);
+  assert.doesNotMatch(running, /does not delete/);
+  for (const state of ['pull-request', 'cancelled', 'handed-over', 'blocked']) assert.match(text({ clone: '/x/project-codex-a', state }), /does not delete/, state);
+  assert.equal(text({ state: 'running', worktree: '/x/project-feature-a' }), '');
+});
+
+test('TEST-6610: the product doc states the reach and its hand-over command executes nothing planted', { timeout: 120_000 }, async t => { // TEST-011
+  const doc = await readFile(join(source, 'docs/product/live-agent-dashboard-served-locally.md'), 'utf8');
+  const section = /\n### What a Codex ship can reach\n([\s\S]*?)\n## /.exec(doc)?.[1] ?? '';
+  for (const wanted of [/whole internet/i, /read\s+every\s+file\s+you\s+can\s+read/i, /GitHub\s+account/i, /merg/i, /cannot\s+deny/i, /only\s+on\s+macOS/i, /never\s+deletes/i, /`gh pr merge`/]) assert.match(section, wanted);
+  const documented = /^git fetch .*$/m.exec(section)?.[0];
+  assert.ok(documented, 'a git fetch line');
+  const f = await cloneFixture(t, ['clone-attack-fetch'], { before: async fx => {
+    await put(fx.root, 'victim.txt', 'victim\n');
+    await mkdir(join(fx.root, 'outside'));
+  } });
+  const clone = cloneOf(f.checkout, 'clone-attack-fetch');
+  assert.equal((await f.ship('clone-attack-fetch')).status, 202);
+  await f.until('clone-attack-fetch', 'blocked');
+  const args = documented.replaceAll('<ref>', 'clone-attack-fetch').split(' ').slice(1).map(part => part === '<clone>' ? clone : part);
+  command('git', args, f.checkout);
+  assert.equal(command('git', ['rev-parse', 'refs/heads/review/clone-attack-fetch'], f.checkout), command('git', ['rev-parse', 'HEAD'], f.checkout));
+  assert.deepEqual((await readdir(f.root)).filter(name => name.startsWith('PWNED')), []);
+  assert.equal(await readFile(join(f.root, 'victim.txt'), 'utf8'), 'victim\n');
 });

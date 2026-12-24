@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Copy the installed AAI snapshot into a linked worktree without changing Git or STATE.
+// --clone: the target is an own clone (AAI Live, Codex ship) still at the source's commit.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -57,9 +58,7 @@ function canonicalRoot(value, label) {
   if (path.resolve(git(root, ['rev-parse', '--show-toplevel'])) !== root) refuse('ROOT', `${label} is not a Git root: ${root}`);
   return root;
 }
-function seed(source, target) {
-  if (source === target || target.startsWith(source + path.sep) || source.startsWith(target + path.sep)) refuse('ROOT_OVERLAP', `${source} -> ${target}`);
-  const common = root => fs.realpathSync(path.resolve(root, git(root, ['rev-parse', '--git-common-dir'])));
+function checkLinked(source, target, common) {
   if (common(source) !== common(target)) refuse('FOREIGN_WORKTREE', `${source} -> ${target}`);
   if (fs.realpathSync(path.resolve(target, git(target, ['rev-parse', '--git-dir']))) === common(target)) refuse('NOT_LINKED_WORKTREE', target);
   const registered = git(source, ['worktree', 'list', '--porcelain']).split('\n').filter(line => line.startsWith('worktree ')).map(line => line.slice(9));
@@ -71,6 +70,16 @@ function seed(source, target) {
     catch { return false; }
   });
   if (!targetRegistered) refuse('NOT_REGISTERED', target);
+}
+function checkClone(source, target, common) {
+  if (common(source) === common(target) || !statNoLink(path.join(target, '.git')).isDirectory()) refuse('NOT_OWN_CLONE', target);
+  const [from, to] = [source, target].map(root => git(root, ['rev-parse', 'HEAD']));
+  if (from !== to) refuse('CLONE_HEAD', `${target} is at ${to}, ${source} at ${from}`);
+}
+function seed(source, target, clone) {
+  if (source === target || target.startsWith(source + path.sep) || source.startsWith(target + path.sep)) refuse('ROOT_OVERLAP', `${source} -> ${target}`);
+  const common = root => fs.realpathSync(path.resolve(root, git(root, ['rev-parse', '--git-common-dir'])));
+  (clone ? checkClone : checkLinked)(source, target, common);
   const { files, skipped } = inventory(source);
   const tracked = new Set(git(target, ['ls-files', '-z']).split('\0').filter(Boolean));
   const pending = [];
@@ -101,8 +110,9 @@ function seed(source, target) {
 }
 try {
   const args = process.argv.slice(2);
-  if (args.length !== 4 || args[0] !== '--source' || args[2] !== '--target') refuse('USAGE', 'worktree-seed.mjs --source <absolute-root> --target <absolute-root>');
-  seed(canonicalRoot(args[1], 'source'), canonicalRoot(args[3], 'target'));
+  const clone = args.length === 5 && args[4] === '--clone';
+  if ((args.length !== 4 && !clone) || args[0] !== '--source' || args[2] !== '--target') refuse('USAGE', 'worktree-seed.mjs --source <absolute-root> --target <absolute-root> [--clone]');
+  seed(canonicalRoot(args[1], 'source'), canonicalRoot(args[3], 'target'), clone);
 } catch (error) {
   console.error(`WORKTREE-SEED-REFUSED ${error.message}`);
   process.exitCode = 1;

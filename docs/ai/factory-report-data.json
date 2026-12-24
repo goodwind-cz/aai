@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-24T17:50:26.713Z",
+  "generatedAt": "2026-12-24T18:53:10.256Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 330,
-    "delivered": 888,
+    "rides": 331,
+    "delivered": 890,
     "active_weeks": 26,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (888 closes vs 330 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 888,
+    "note": "\"delivered\" counts every work_item_closed event (890 closes vs 331 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 890,
     "delivered_per_week_avg": 34.2,
     "delivered_by_week": {
       "2026-W27": 7,
@@ -40,7 +40,7 @@
       "2026-W49": 52,
       "2026-W50": 68,
       "2026-W51": 31,
-      "2026-W52": 15
+      "2026-W52": 17
     },
     "delivered_groups": [
       {
@@ -815,7 +815,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 160,
+        "count": 162,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -976,7 +976,9 @@
           "tests-audit-misses-empty-tests",
           "spec-tests-audit-misses-empty-tests",
           "large-ledger-loses-committed-lines",
-          "spec-large-ledger-loses-committed-lines"
+          "spec-large-ledger-loses-committed-lines",
+          "live-codex-ship-reaches-pr",
+          "spec-live-codex-ship-reaches-pr"
         ]
       }
     ],
@@ -4533,24 +4535,32 @@
         {
           "ref": "spec-large-ledger-loses-committed-lines",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "live-codex-ship-reaches-pr",
+          "lead_time_seconds": 9330
+        },
+        {
+          "ref": "spec-live-codex-ship-reaches-pr",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8800,
-      "mean_seconds": 63824.3,
-      "measured": 323,
-      "unmeasurable": 565
+      "median_seconds": 8833,
+      "mean_seconds": 63656.1,
+      "measured": 324,
+      "unmeasurable": 566
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 5522,
-      "mean": 11639.8,
-      "measured": 328
+      "median": 5536,
+      "mean": 11624.4,
+      "measured": 329
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 706916,
+        "duration_seconds": 708874,
         "tokens": 65467714
       },
       {
@@ -4560,17 +4570,17 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 368510,
+        "duration_seconds": 369918,
         "tokens": 37962540
       },
       {
         "role": "Remediation",
-        "duration_seconds": 680579,
+        "duration_seconds": 681400,
         "tokens": 28866669
       },
       {
         "role": "Validation",
-        "duration_seconds": 1486050,
+        "duration_seconds": 1488443,
         "tokens": 133733411
       },
       {
@@ -6234,6 +6244,11 @@
         "ref": "large-ledger-loses-committed-lines",
         "busy_seconds": 14254,
         "remediation_runs": 1
+      },
+      {
+        "ref": "live-codex-ship-reaches-pr",
+        "busy_seconds": 6580,
+        "remediation_runs": 2
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6280,7 +6295,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1052,
-      "total_runs": 2438,
+      "total_runs": 2447,
       "pct": 43,
       "by_week": [
         {
@@ -6436,8 +6451,8 @@
         {
           "week": "2026-W52",
           "runs_with_marker": 3,
-          "total_runs": 53,
-          "pct": 6
+          "total_runs": 62,
+          "pct": 5
         }
       ]
     },
@@ -6445,10 +6460,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 354,
+          "runs_total": 355,
           "runs_marked": 180,
           "runs_sentinel": 13,
-          "runs_unmarked": 161,
+          "runs_unmarked": 162,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
           "share_pct": 22
@@ -6465,30 +6480,30 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 483,
+          "runs_total": 486,
           "runs_marked": 233,
           "runs_sentinel": 35,
-          "runs_unmarked": 215,
+          "runs_unmarked": 218,
           "tokens_total": 37962540,
           "median_tokens_per_run": 134706,
           "share_pct": 13
         },
         {
           "role": "Remediation",
-          "runs_total": 452,
+          "runs_total": 454,
           "runs_marked": 157,
           "runs_sentinel": 65,
-          "runs_unmarked": 230,
+          "runs_unmarked": 232,
           "tokens_total": 28866669,
           "median_tokens_per_run": 139799,
           "share_pct": 10
         },
         {
           "role": "Validation",
-          "runs_total": 727,
+          "runs_total": 730,
           "runs_marked": 338,
           "runs_sentinel": 65,
-          "runs_unmarked": 324,
+          "runs_unmarked": 327,
           "tokens_total": 133733411,
           "median_tokens_per_run": 152790,
           "share_pct": 44
@@ -7561,14 +7576,14 @@
   "quality": {
     "first_pass_clean": {
       "clean": 133,
-      "flagged": 304,
+      "flagged": 305,
       "rate_pct": 44
     },
     "na_reliability": 26,
     "remediation_distribution": {
       "0": 138,
       "1": 50,
-      "2": 46,
+      "2": 47,
       "3": 35,
       "4": 19,
       "5": 6,
@@ -7582,7 +7597,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 273,
+      "PASS": 274,
       "null": 57
     },
     "review_events": 27,
@@ -7597,7 +7612,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 151,
+    "field_derived": 152,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9251,6 +9266,11 @@
         "ref": "large-ledger-loses-committed-lines",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "live-codex-ship-reaches-pr",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -9458,16 +9478,16 @@
     },
     {
       "week": "2026-W52",
-      "delivered": 15,
-      "median_lead_time_seconds": 20636,
-      "busy_seconds": 104182,
+      "delivered": 17,
+      "median_lead_time_seconds": 20460,
+      "busy_seconds": 110762,
       "tokens": 436860,
       "first_pass_rate": 0
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 7,
+      "rides": 8,
       "rides_unknown": 0,
       "questions": 2,
       "total_seconds": 8132,
@@ -9496,14 +9516,14 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 457,
-    "oldest_age_days": 102,
+    "open_count": 458,
+    "oldest_age_days": 103,
     "items": [
       {
         "id": "fu-azure-live-proof-on-adoption",
         "ref": "platform-portable-pr",
         "severity": "P3",
-        "age_days": 102,
+        "age_days": 103,
         "what": "the live Azure round-trip proof withdrawn from SPEC-0103/Spec-AC-06 and SPEC-0104/Spec-AC-03 still wants doing on the first real Azure adoption: run the az command shapes and the az-boards degrade path against a genuine Azure remote and log the round trip under docs/ai/reports/",
         "status": "open"
       },
@@ -9639,7 +9659,7 @@
         "id": "fu-deferred-row-empty-mutation-cell",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "a deferred/dropped/rejected Test Plan row with an empty Mutation cell is EXEMPT for the gate but still a mutation-cell-missing spec-freeze precondition (spec-freeze.mjs:93 vs mutation-gate.mjs:68)",
         "status": "open"
       },
@@ -9647,7 +9667,7 @@
         "id": "fu-runmain-runs-main-on-import",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "runMain(() => main()) unconditionally runs main on import (mutation-gate.mjs:299, docs-audit.mjs, check-state.mjs, append-event.mjs); harmless while nothing imports them, invisible to TEST-439",
         "status": "open"
       },
@@ -9655,7 +9675,7 @@
         "id": "fu-test439-single-line-guard-grep",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "doctor TEST-439 Part A greps a single line for the argv[1] main guard and Part B covers three scripts only — a line-split realpath-free guard passes, and mutation-run.mjs's guard is not in Part B",
         "status": "open"
       },
@@ -9663,7 +9683,7 @@
         "id": "fu-testplan-fallback-wrong-cell",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "positional fallback for an unrecognized Test Plan header can yield a silently WRONG cell (Type's value as the AC cell) and the test-plan-header-unmapped lint is in-flight-only, so a frozen spec carries it silently (unreachable on the live corpus: 0 of 1939 rows)",
         "status": "open"
       },
@@ -9695,7 +9715,7 @@
         "id": "fu-numbering-rewrites-dated-reports",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 97,
+        "age_days": 98,
         "what": "allocate-doc-number.mjs rewrites DRAFT paths inside historical review reports (docs/ai/reviews/*), so a quoted command names a numbered spec the reviewer never ran it against",
         "status": "open"
       },
@@ -9727,7 +9747,7 @@
         "id": "fu-changelog-merge-gate-optin",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Add the opt-in qualifier to the `pr_sweep` bullet in CHANGELOG.md's new entry.",
         "status": "open"
       },
@@ -9735,7 +9755,7 @@
         "id": "fu-changelog-shape-third-statement",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Widen TEST-570's statement count to the corpus and reconcile `aai-release.sh:383`, which prints a divergent `'## [unreleased] — <title>'` hint.",
         "status": "open"
       },
@@ -9743,7 +9763,7 @@
         "id": "fu-commits-cite-wrong-doc-ids",
         "ref": "close-ceremony-sweep",
         "severity": "P2",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Reword `1d2f95b9`, `15a178fc`, `838869fe`, whose subjects cite `CHANGE-0186 / SPEC-0180` — the dispatch-state-sweep ride merged as #382.",
         "status": "open"
       },
@@ -9751,7 +9771,7 @@
         "id": "fu-cwi-skip-shape-unify",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Give `close-work-item.mjs planStateReconcile` one `skip(reason, { commands, echo })` shape.",
         "status": "open"
       },
@@ -9759,7 +9779,7 @@
         "id": "fu-cwi-slug-distinctness",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "`new Set(slugs)` (or an explicit usage error) across `--ref` / `--spec` / `--paired` in `close-work-item.mjs:1795`.",
         "status": "open"
       },
@@ -9767,7 +9787,7 @@
         "id": "fu-docsmodel-split-generated-pages",
         "ref": "close-ceremony-sweep",
         "severity": "P2",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Move `SHARED_GENERATED_PAGES` out of `lib/docs-model.mjs` into `lib/generated-pages.mjs`.",
         "status": "open"
       },
@@ -9775,7 +9795,7 @@
         "id": "fu-lanegate-readstate-duplicate",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Collapse `lane-gate.mjs:391 resolveDefaultSpecFromState` and `:168 readStrategy` into one `readStateScalar(path, block, key)`.",
         "status": "open"
       },
@@ -9783,7 +9803,7 @@
         "id": "fu-leanaccepted-doc-level-scope",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Make `docs-model.mjs:1182-1187`'s `leanAccepted` a per-table fact, as `neitherParses` is documented to be.",
         "status": "open"
       },
@@ -9791,7 +9811,7 @@
         "id": "fu-parsesweepcount-name-mismatch",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Rename `parseSweepCount` to `parseNonNegativeInt` (or give it `{ min }`) and fix its doc comment, which still says \"a pr_sweep count field (--threads-",
         "status": "open"
       },
@@ -9799,7 +9819,7 @@
         "id": "fu-spec-ac-table-two-rules",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Pick one rule for the spec's AC Status table and state it in Verification.",
         "status": "open"
       },
@@ -9807,7 +9827,7 @@
         "id": "fu-vendordeps-rationale-stated-twice",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "Keep one statement of the v1/v2/v3 design rationale in `check-vendored-script-deps.mjs`; move the round-by-round narration to the amendments.",
         "status": "open"
       },
@@ -10247,7 +10267,7 @@
         "id": "fu-merge-policy-ride-pr-binding",
         "ref": "configurable-merge-policy-lanes",
         "severity": "P2",
-        "age_days": 80,
+        "age_days": 81,
         "what": "merge-policy.mjs reads ride inputs from STATE current_focus without binding them to the PR being judged",
         "status": "open"
       },
@@ -10375,7 +10395,7 @@
         "id": "fu-sync-seed-cache-no-ci-gain",
         "ref": "slowest-suite-hot-spots",
         "severity": "P2",
-        "age_days": 75,
+        "age_days": 76,
         "what": "aai-sync-seed CI weight stayed at 169 (was 168) after 19 first syncs moved to a cached golden; locally it dropped 245->201 s",
         "status": "open"
       },
@@ -10767,7 +10787,7 @@
         "id": "fu-learned-standing-annotation-anchor",
         "ref": "slim-standing-role-context",
         "severity": "P3",
-        "age_days": 62,
+        "age_days": 63,
         "what": "learned-standing lint treats 'guard shipped:'/'routed to canon' anywhere in an entry as shipped; anchor on the opening '(' annotation form",
         "status": "open"
       },
@@ -10895,7 +10915,7 @@
         "id": "fu-follow-ups-verify-closures-argv",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 60,
+        "age_days": 61,
         "what": "test-aai-follow-ups.sh:1815/1828 passes verify-closures --json (54 KB, growing with the ledger) as one argv element",
         "status": "open"
       },
@@ -11175,7 +11195,7 @@
         "id": "fu-aai-live-output-normalize",
         "ref": "node-first-small-pairs",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "aai-live.mjs:22 passes an absolute --output unnormalized; explorer.exe on Windows may get C:/ forward slashes",
         "status": "open"
       },
@@ -11375,7 +11395,7 @@
         "id": "fu-hook-cp-guard-midline",
         "ref": "git-hook-bodies-single-source",
         "severity": "P3",
-        "age_days": 46,
+        "age_days": 47,
         "what": "test-aai-git-hook-templates.sh:499 bare_cp_sites only catches line-leading cp; misses && cp, ( cp ) and cp -R .aai/scripts",
         "status": "open"
       },
@@ -11871,7 +11891,7 @@
         "id": "fu-hook-upgrade-resets-mode",
         "ref": "pre-commit-installer-on-node",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "an upgraded or rewritten hook takes mode 0777 minus umask, not its old mode",
         "status": "open"
       },
@@ -12191,7 +12211,7 @@
         "id": "fu-mutation-remedy-suffix-unconditional",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 28,
+        "age_days": 29,
         "what": "close-work-item appends the exit-8 mutation-gate remedy sentence to every pre-merge mutation refusal, including rows refused for reasons other than a missing record",
         "status": "open"
       },
@@ -12425,14 +12445,6 @@
         "severity": "P3",
         "age_days": 15,
         "what": "suites that re-measure prompt-diet ledger entries (merge-cleanup TEST-2923, retired-loop-runner TEST-3410) are not selected by select-suites for a prompt or ledger diff",
-        "status": "open"
-      },
-      {
-        "id": "fu-live-codex-ship-reaches-pr",
-        "ref": "live-claude-ship-denied-shell",
-        "severity": "P1",
-        "age_days": 14,
-        "what": "A Codex ship run from AAI Live cannot commit, push or open a PR under -s workspace-write (read-only .git, unverified network); prove narrow --add-dir/-c sandbox_workspace_write options with one live run or record a hand-over at the commit step",
         "status": "open"
       },
       {
@@ -13121,6 +13133,22 @@
         "severity": "P3",
         "age_days": 0,
         "what": "tests-audit: a << that opens no heredoc (1 << 28, or one inside a message) ends the no-check judging for the rest of the file; 241 of 4106 shell test functions in 8 suites are never judged",
+        "status": "open"
+      },
+      {
+        "id": "fu-live-state-reader-test-gap",
+        "ref": "live-codex-ship-reaches-pr",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "TEST-6603's slow-reader table misses a value ending in x plus U+2028, so the old regex of parseWaiting would pass",
+        "status": "open"
+      },
+      {
+        "id": "fu-live-clone-path-dropped",
+        "ref": "live-codex-ship-reaches-pr",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "a later start that is not a Codex ship clears the kept clone's path from the task card in AAI Live",
         "status": "open"
       },
       {
@@ -17529,6 +17557,36 @@
         ],
         "runs_marked": 4,
         "tokens_total": 444471,
+        "remediation_runs": 2,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
+        "ref": "live-codex-ship-reaches-pr",
+        "date_utc": "2026-12-24",
+        "runs_total": 9,
+        "elapsed_wall_seconds": 9043,
+        "agent_seconds": 6580,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 3
+          },
+          {
+            "role": "Remediation",
+            "runs": 2
+          },
+          {
+            "role": "Validation",
+            "runs": 3
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
         "remediation_runs": 2,
         "remediation_tokens": null,
         "remediation_share_pct": null
@@ -23239,7 +23297,7 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 153 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 154 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
     "NOTE 71 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"

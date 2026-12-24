@@ -26,8 +26,17 @@ const LABEL_MAX = 500;
 const LEGACY_MARKER = 'AAI_OPTIONS ';
 
 export function focusRef(stateText) {
-  const m = /^current_focus:\n(?:[ \t]+.*\n)*?[ \t]+ref_id:[ \t]*(.+)$/m.exec(stateText);
-  return m ? m[1].trim().replace(/^["']|["']$/g, '') : null;
+  // A run in its own clone writes this text, so here and in parseWaiting a value is cut at its colon and
+  // trimmed: a regex with two quantifiers over the same characters takes quadratic time or worse.
+  const lines = stateText.split('\n');
+  const start = lines.indexOf('current_focus:');
+  if (start < 0) return null;
+  for (let i = start + 1; /^[ \t]/.test(lines[i] ?? ''); i += 1) {
+    const field = lines[i].trim();
+    const value = field.startsWith('ref_id:') ? field.slice('ref_id:'.length).trim() : '';
+    if (value) return value.replace(/^["']|["']$/g, '');
+  }
+  return null;
 }
 
 // The `options:` field of the human_input block starting at `start`.
@@ -104,6 +113,11 @@ export function humanInputMenu(lines, start, question) {
 export function readWaiting(statePath) {
   let text; let stat;
   try { stat = fs.statSync(statePath); if (!stat.isFile() || stat.size > READ_CAP) throw new Error('not a small regular file'); text = fs.readFileSync(statePath, 'utf8'); } catch { return { waiting: null, degraded: [`STATE not readable: ${statePath}`] }; }
+  return parseWaiting(text, stat.mtime.toISOString());
+}
+
+// The same over text already read: a clone's STATE is read by lib/live-ship-clone.mjs.
+export function parseWaiting(text, since = null) {
   // CRLF-tolerant: a Windows-edited STATE must not silently read as "no wait".
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const start = lines.findIndex((l) => /^human_input:\s*$/.test(l));
@@ -112,9 +126,9 @@ export function readWaiting(statePath) {
   for (let i = start + 1; i < lines.length; i += 1) {
     const line = lines[i];
     if (/^\S/.test(line)) break;                       // next top-level key
-    const m = /^  ([a-z_]+):\s*(.*)$/.exec(line);
+    const m = /^  ([a-z_]+):/.exec(line);
     if (!m) continue;
-    let v = m[2].trim();
+    let v = line.slice(m[0].length).trim();
     // Block scalars. `state.mjs set-human-input` writes `question: >-` (folded,
     // strip) and the continuation lines carry the text; reading only the header
     // line rendered every real HITL as ">-". `>`/`>-` fold with spaces, `|`/`|-`
@@ -148,7 +162,7 @@ export function readWaiting(statePath) {
       // live block actually carries one.
       token: ((/\[(HITL-\d+)\]/.exec(`${block.blocking_reason || ''} ${block.question || ''}`) || [])[1]) || null,
       ref: focusRef(text),
-      since: stat.mtime.toISOString(), since_source: 'STATE.yaml mtime (rewritten by every tick — an upper bound on the wait, not the wait itself)',
+      since, since_source: 'STATE.yaml mtime (rewritten by every tick — an upper bound on the wait, not the wait itself)',
     },
     degraded: menu.degraded ? [menu.degraded] : [],
   };

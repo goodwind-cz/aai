@@ -170,6 +170,7 @@ async function projection(root, target, pr, run) {
   return {
     number: pr.number,
     head: exactHead(pr.headRefOid),
+    headRef: typeof pr.headRefName === 'string' ? pr.headRefName : null,
     url: projectLink(pr.url, target, pr.number),
     state: pr.state,
     isDraft: Boolean(pr.isDraft),
