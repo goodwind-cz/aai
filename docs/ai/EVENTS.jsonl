@@ -6256,3 +6256,4 @@
 {"v":1,"ts":"2026-12-24T12:42:29Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-tests-audit-misses-empty-tests","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-24T12:42:29Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-tests-audit-misses-empty-tests","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-24T12:43:45Z","actor":"ales_holubec.net","event":"lane_decision","ref":"tests-audit-misses-empty-tests","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-24T14:35:52Z","actor":"ales_holubec.net","event":"full_sweep","ref":"tests-audit-misses-empty-tests","payload":{"head":"0ce793d7956efe840b512b814b02dbdf5e39f03a","rc":0,"run_id":"test-20261224-132346"}}

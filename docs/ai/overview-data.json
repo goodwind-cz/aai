@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T13:22:54.453Z",
+  "generatedAt": "2026-12-24T14:45:19.172Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -248,7 +248,7 @@
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
       "closed_on": "2026-12-24",
-      "agent_minutes": 216,
+      "agent_minutes": 329,
       "token_total": null,
       "spec": "docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md",
       "validation": null,
@@ -10405,7 +10405,7 @@
           "statusOrigin": "index",
           "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
           "closed_on": "2026-12-24",
-          "agent_minutes": 216,
+          "agent_minutes": 329,
           "token_total": null,
           "spec": "docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md",
           "validation": null,

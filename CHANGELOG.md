@@ -33,7 +33,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 ## [unreleased] — fix: /aai-tests-audit reports tests that check nothing and says how many it could not judge
 
 - A shell test function whose every line only logs, echoes or does nothing is now reported as never-failing, without a mutation record. The rule names only the plain forms in its test fixtures and stays silent in doubt; `docs/product/tests-audit.md` names the limits.
-- The digest says next to the never-failing count how many shell test functions have no conclusive mutation record, so a zero is not read as proof. A NOTE names the suites and tests that the new rule could not judge.
+- The digest says next to the never-failing count how many shell test functions have no conclusive mutation record, so a zero is not read as proof. A NOTE names the tests that the report read but the new rule could not judge.
 - Tests only: seven retired tests that printed a pass line and checked nothing are removed. A comment in their suites names the spec that retired each one.
 
 ## [unreleased] — fix: a worktree decision counts only for the ride it was recorded for

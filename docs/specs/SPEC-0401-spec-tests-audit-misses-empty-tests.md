@@ -4,7 +4,7 @@ type: spec
 number: 401
 status: done
 mutation_gate: v1
-frozen_sha256: 939989aaeb998fb8fb212bba6184fbfd290393c88e2b67dfc81ba32cc9e1cd2d
+frozen_sha256: 5a0eef8135436d190b15add3f00577a41d067695c6af5bbe217c81531e80f71e
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/tests-audit.md
@@ -92,7 +92,7 @@ D4 (the figure). `scanned.without_conclusive_record` counts the shell test funct
 
 D5 (known limits, stated in the product doc). A test that checks nothing is missed when it uses any line outside D1, for example `printf`, `return 0`, `local`, a message with a variable, or two commands on one line; when D2 excludes it; and when it is not a shell `test_*` function. A function can be reported although it can fail when the suite's own `log_info` or `log_pass` does a check, or when what it prints is checked by another file, by a call spread over several lines, or by a runner that calls it through a variable. A fixture function inside a quoted text can be reported when an earlier `$'...'` with an escaped quote misleads the quote count.
 
-D7 (left-out tests are named, added after the freeze). AGENTS.md asks a generator to name what it skips. The report holds one NOTE with every file in which a shell test function starts in a D2 region, with their number and the total of the file, and one NOTE with every function whose lines are all inert and that only the name exclusions of D2 leave out. TEST-9453 checks both.
+D7 (left-out tests are named, added after the freeze). AGENTS.md asks a generator to name what it skips. The report holds one NOTE with every file in which a shell test function that the report reads starts in a D2 region, with their number and the total of the file, and one NOTE with every function whose lines are all inert and that only the name exclusions of D2 leave out. TEST-9453 checks both.
 
 D6 (the seven tests). Confirmed on `a3fd3f8a`: each body is one `log_info` and one `log_pass` with fixed text. They and their calls are removed. The frozen specs keep their rows; the precedent is SPEC-0398 D6. A comment at the place of each removed group names the function ids and the spec that retired them:
 

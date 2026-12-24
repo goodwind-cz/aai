@@ -107,10 +107,12 @@ of remove-candidates:
   such a test over naming one that can fail, so it says nothing about a test that:
   - has any other line, for example `printf`, `return 0`, `local`, a message
     with a variable, or two commands on one line;
-  - may be the text of a fixture, in a heredoc or an open quote. A `<<` that opens
-    no heredoc, for example a shift like `1 << 28` or one inside a message, ends
-    the judging for the rest of its file. A NOTE in the report names each such
+  - may be the text of a fixture, in a heredoc or an open quote. A shift such as
+    `1 << 28` ends the judging for the rest of its file. A NOTE names each such
     file and how many of its tests were not judged;
+  - stands after a `<<` and a word in a message or a comment, for example
+    `cat <<USAGE`. The report does not read the rest of that file, and no NOTE
+    says so;
   - is defined twice, or is named on a line that captures, pipes or writes output.
     A NOTE names each test that was left out only for this reason;
   - is not a shell `test_*` function.
