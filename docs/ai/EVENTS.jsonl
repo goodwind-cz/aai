@@ -6276,4 +6276,5 @@
 {"v":1,"ts":"2026-12-24T14:51:54Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-large-ledger-loses-committed-lines","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-24T14:53:19Z","actor":"ales_holubec.net","event":"lane_decision","ref":"large-ledger-loses-committed-lines","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-24T14:55:33Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1000,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-24T17:49:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"load-flaky-tests","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-24T17:57:16Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-typed-scope-and-waiver-writes","payload":{"from":"draft","to":"implementing"}}
