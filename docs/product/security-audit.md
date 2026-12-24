@@ -41,8 +41,12 @@ verdict is `INCOMPLETE` whenever one part is not complete.
 
 Run `/aai-security-audit`. Useful options of the script:
 
-- `--offline`: send nothing; the report lists the packages a lookup would send.
-- `--private <name,@scope>`: names that are never sent; it can be given more
+- `--offline`: send nothing; the report lists the packages in use and names
+  those a lookup would hold back.
+- `--public <name,@scope/*,owner/*>`: names that may be sent although no file
+  records where they come from. It can be given more than once.
+- `--private <name,@scope>`: names that are never sent, also when `--public`
+  or a file says they are public; it can be given more
   than once. An entry that matches no name in use stops the whole lookup, so a
   typing error cannot send the name it was meant to hold back.
 - `--verdicts <file>`: your decision per finding id, as
@@ -66,17 +70,21 @@ secret never does: rotate it at its provider first.
 - Batch and ledger: `docs/ai/security-audit/batch.json` and `ledger.jsonl`.
   The folder ignores itself in git, so open findings are not committed by
   accident.
-- What leaves the machine: the ecosystem and name of each public package, to
-  the OSV database (`api.osv.dev`), which also carries the GitHub, npm and
-  PyPI advisories. Versions are compared on your machine. A name is not sent
-  when the repository says it is not public: a lock entry from another
-  registry, a scope with its own registry, a package this repository defines,
-  or an action of an owner in the address of a remote. One private registry or
-  package index in the files the audit reads holds back every name of that
-  ecosystem whose public origin is not recorded in a lock file or a page. The
-  report names each one. Settings outside the repository, for example in your
-  home folder or in a shell script, are not read: use `--private` or
-  `--offline` for those.
+- What leaves the machine: the ecosystem and name of a package, to the OSV
+  database (`api.osv.dev`), which also carries the GitHub, npm and PyPI
+  advisories. Versions are compared on your machine. A name is sent only when
+  a file records that it is public, or you mark it with `--public`:
+
+  | Source | Sent without a mark |
+  |---|---|
+  | npm lock file | names without a scope whose address is on the public npm or Yarn registry |
+  | HTML page | names without a scope loaded from jsdelivr or unpkg, and known cdnjs libraries |
+  | Workflow | the well-known public actions in a fixed list, such as `actions/checkout` |
+  | Dockerfile, compose file | the supported images |
+  | `package.json` without a lock file, pip requirements, scoped npm names, other actions | nothing |
+
+  Every other package is named in the report as not looked up, with the
+  reason, and the advisories part is then `partial`, never `complete`.
 
 ## Interfaces and contracts
 
@@ -98,6 +106,9 @@ What it cannot see is also printed in every report:
   over lines, one in an archive, an image or UTF-16 text, one in a commit
   message, or one in commits that no ref reaches is not found. The audit never
   tests whether a credential works.
+- Public origin: the audit believes what a file says and does not ask the
+  registry. A lock file or page that gives a public address for a private
+  package would get its name sent: use `--private` for such names.
 - Vulnerabilities: `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock` and other lock
   formats are named but not read. Language runtimes, operating system
   packages, other images and tools installed by a script are not looked up.

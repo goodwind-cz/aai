@@ -198,18 +198,15 @@ export function severityOf(adv) {
 
 // ------------------------------------------------------------------ components
 
-export const UNSUPPORTED = new Set(['yarn.lock', 'pnpm-lock.yaml', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'pyproject.toml', 'go.mod', 'Gemfile.lock', 'Cargo.lock', 'composer.lock']);
-const PUBLIC_NPM = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)\//;
+export const UNSUPPORTED = new Set(['yarn.lock', 'pnpm-lock.yaml', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'pyproject.toml', 'Pipfile', 'setup.cfg', 'setup.py', 'bun.lock', 'bun.lockb', 'go.mod', 'Gemfile.lock', 'Cargo.lock', 'composer.lock']);
 const isWorkflow = (f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f) || /^action\.ya?ml$/.test(P.basename(f));
 const isLock = (f) => /^(package-lock|npm-shrinkwrap)\.json$/.test(P.basename(f));
 const isRequirements = (f) => /(^|[/._-])(requirements|constraints)([^/]*|\/[^/]+)\.(txt|in)$/i.test(f);
 const isDockerfile = (f) => /^(docker|container)file[^/]*$|\.(docker|container)file$/i.test(P.basename(f));
 const isCompose = (f) => /^(docker-)?compose([.-][^/]+)?\.ya?ml$/.test(P.basename(f));
 const isHtml = (f) => /\.html?$/i.test(f);
-// Package-manager settings; read only for where packages come from and for own names.
-export const SOURCE_CONFIG = ['.npmrc', '.yarnrc', '.yarnrc.yml', 'bunfig.toml', 'pnpm-workspace.yaml', 'pip.conf', 'pip.ini', 'uv.toml', 'poetry.toml', 'Pipfile', 'pyproject.toml', 'setup.cfg', 'setup.py'];
 export function isComponentFile(f) {
-  return SOURCE_CONFIG.includes(P.basename(f)) || isWorkflow(f) || isLock(f) || P.basename(f) === 'package.json' || isRequirements(f) || isDockerfile(f) || isCompose(f) || isHtml(f);
+  return isWorkflow(f) || isLock(f) || P.basename(f) === 'package.json' || isRequirements(f) || isDockerfile(f) || isCompose(f) || isHtml(f);
 }
 
 const IMAGES = {
@@ -223,79 +220,74 @@ const CDNJS = {
   jquery: 'jquery', vue: 'vue', react: 'react', 'chart.js': 'chart.js', d3: 'd3', axios: 'axios',
 };
 
-// Two spellings of one name, for the decision to hold a name back.
+// ------------------------------------------------------------------ public origin
+
+// A name is sent only when the files record a public origin for it, or the user
+// marks it as public (D4). Nothing is concluded from what a file does not say.
+//
+// npm: only an unscoped name. The public registry has no private unscoped
+// package; a scoped one can be private there, so its address proves nothing.
+const REGISTRIES = ['https://registry.npmjs.org/', 'https://registry.yarnpkg.com/'];
+const fromPublicRegistry = (name, resolved) => !name.startsWith('@') && REGISTRIES.some((u) => resolved.startsWith(`${u}${name}/-/`));
+
+// Actions: exact repositories whose page github.com served without a sign-in on
+// 2026-12-24. An owner is not enough: it can have private repositories too.
+const PUBLIC_ACTIONS = new Set(`actions/cache actions/checkout actions/configure-pages actions/create-github-app-token actions/dependency-review-action
+  actions/deploy-pages actions/download-artifact actions/github-script actions/labeler actions/setup-dotnet actions/setup-go actions/setup-java
+  actions/setup-node actions/setup-python actions/stale actions/upload-artifact actions/upload-pages-artifact aquasecurity/trivy-action
+  astral-sh/setup-uv aws-actions/configure-aws-credentials azure/login codecov/codecov-action denoland/setup-deno docker/build-push-action
+  docker/login-action docker/metadata-action docker/setup-buildx-action docker/setup-qemu-action dorny/paths-filter github/codeql-action
+  gitleaks/gitleaks-action google-github-actions/auth hashicorp/setup-terraform oven-sh/setup-bun peter-evans/create-pull-request
+  pnpm/action-setup reviewdog/action-setup ruby/setup-ruby shivammathur/setup-php softprops/action-gh-release tj-actions/changed-files
+  vampire/setup-wsl`.split(/\s+/));
+
 const foldName = (n) => normPy(String(n)).replace(/^@/, '');
+const keyOf = (c) => `${c.ecosystem}\0${c.name}`;
 
-// Is any package source in the repository not the public one? A sent name cannot
-// be taken back, so one such setting, wherever it is, holds back every name of
-// that ecosystem whose public origin is not recorded (scope settings: that scope).
-// → { npm: file | null, scopes: Map(scope -> file), pypi: file | null }
-function privateSources(files) {
-  const out = { npm: null, scopes: new Map(), pypi: null };
-  const urls = (t) => t.match(/[a-z][a-z0-9+.-]*:\/\/[^\s"',;)}\]]+/gi) || [];
-  const only = (re, t) => { const u = urls(t); return u.length > 0 && u.every((x) => re.test(x)); };
-  const PYPI = /^https:\/\/pypi\.org(\/|$)/; const NPM = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)(\/|$)/;
-  for (const [file, text] of files) {
-    const base = P.basename(file);
-    const recipe = isDockerfile(file) || isCompose(file) || isWorkflow(file);
-    const lines = text.split(/\r?\n/);
-    if (text.includes('\0') && (isRequirements(file) || SOURCE_CONFIG.includes(base))) { out.npm ||= file; out.pypi ||= file; }
-    // the name of an own package that is computed cannot be told from the names in use
-    if (base === 'setup.py' && /\bsetup\s*\(/.test(text) && !/\bname\s*=\s*["']/.test(text)) out.pypi ||= file;
-    lines.forEach((l, i) => {
-      if (/^\s*[#;]/.test(l)) return;
-      if (base === '.npmrc' || base === '.yarnrc') {
-        const m = l.match(/^\s*"?(?:(@[^:\s"]+):)?registry"?\s*[=\s]\s*(.+)$/);
-        if (m && !only(NPM, m[2])) { if (m[1]) out.scopes.set(m[1].toLowerCase(), file); else out.npm ||= file; }
-      } else if (['.yarnrc.yml', 'bunfig.toml', 'pnpm-workspace.yaml'].includes(base)) {
-        if (/registry\w*["']?\s*[:=]\s*\S/i.test(l) ? !only(NPM, l) : urls(l).length > 0 && !only(NPM, l) && /(?:@[\w.-]+|default)["']?\s*[:=]/.test(l)) out.npm ||= file;
-      } else if (recipe && /\b(?:npm|pnpm|yarn|bun)\b.*registry|(?:NPM|YARN|BUN)_\w*REGISTRY|\bregistry-url\b/i.test(l) && !only(NPM, l)) out.npm ||= file;
-      if (isRequirements(file)) {
-        const m = l.match(/^\s*(?:-i|-f|--(?:extra-)?index-url|--find-links|--no-index)(.*)$/);
-        if (m && !only(PYPI, m[1])) out.pypi ||= file;
-      } else if (recipe || ['pip.conf', 'pip.ini', 'uv.toml', 'poetry.toml', 'pyproject.toml', 'setup.cfg', 'Pipfile'].includes(base)) {
-        const set = /index[-_]urls?\b|find[-_]links\b|\bPIP_\w*(?:INDEX|LINKS)\w*|\bUV_\w*INDEX\w*|\bpip[\d.]*\s.*\s(?:-[if]|--no-index)/i.test(l) || (!recipe && /^\s*(?:no[-_]index\b|index\s*=\s*\[)/.test(l));
-        if (set && !only(PYPI, l)) out.pypi ||= file;
-        if (!recipe && /^\s*\[\[\s*(?:source|tool\.(?:poetry\.source|uv\.index|pdm\.source)|index)\s*\]\]/.test(l)) {
-          let end = i + 1; while (end < lines.length && !/^\s*\[/.test(lines[end])) end += 1;
-          const body = lines.slice(i + 1, end).join('\n');
-          if (!only(PYPI, body) && !(/^\s*name\s*=\s*["']pypi["']/im.test(body) && !/\burl\b/.test(body))) out.pypi ||= file;
-        }
-      }
-    });
-  }
-  return out;
+// --private: any spelling, and anything below a listed @scope or owner.
+export function listedPrivate(name, entry) {
+  const n = foldName(name); const p = foldName(entry.replace(/\/\*?$/, ''));
+  return n === p || n.startsWith(`${p}/`);
+}
+const isPrivateName = (c, privateNames) => privateNames.some((p) => listedPrivate(c.name, p));
+// --public: exactly this name, or @scope/* or owner/* for what is below it.
+export function listedPublic(c, entry) {
+  const spell = (n) => (c.ecosystem === 'PyPI' ? normPy(n) : c.ecosystem === 'GitHub Actions' ? n.toLowerCase() : n);
+  return entry.endsWith('/*') ? spell(c.name).startsWith(spell(entry.slice(0, -1))) : spell(c.name) === spell(entry);
 }
 
-// Names of the packages this repository defines, per ecosystem.
-function ownNames(files) {
-  const own = { npm: new Set(), PyPI: new Set() };
-  for (const [f, t] of files) {
-    const base = P.basename(f);
-    const py = { 'pyproject.toml': /^\s*name\s*=\s*["']([^"']+)["']/gm, 'setup.cfg': /^\s*name\s*=\s*(\S+)/gm, 'setup.py': /\bname\s*=\s*["']([^"']+)["']/g }[base];
-    if (py) for (const m of t.matchAll(py)) own.PyPI.add(foldName(m[1]));
-    if (base !== 'package.json' && !isLock(f)) continue;
-    let v; try { v = JSON.parse(t); } catch { for (const m of t.matchAll(/"name"\s*:\s*"([^"]+)"/g)) own.npm.add(foldName(m[1])); continue; }
-    if (v && typeof v.name === 'string') own.npm.add(foldName(v.name));
-    for (const [k, e] of Object.entries((isLock(f) && v && v.packages) || {})) if (!k.includes('node_modules/') && e && typeof e.name === 'string') own.npm.add(foldName(e.name));
+// Sets c.held on each component: null when its name may be sent, else why not.
+export function decide(components, { privateNames = [], publicNames = [] } = {}) {
+  const recorded = new Set(components.filter((c) => c.origin).map(keyOf));
+  const contrary = new Map(components.filter((c) => c.contrary).map((c) => [`${c.ecosystem}\0${foldName(c.name)}`, `${c.file}: ${c.contrary}`]));
+  for (const c of components) {
+    const against = contrary.get(`${c.ecosystem}\0${foldName(c.name)}`);
+    c.held = null;
+    if (c.unnamed) c.held = 'it is not a package name, or has the shape of a secret';
+    else if (isPrivateName(c, privateNames)) c.held = 'marked with --private';
+    else if (publicNames.some((p) => listedPublic(c, p))) c.held = null;
+    else if (against) c.held = against;
+    else if (!recorded.has(keyOf(c))) c.held = `no public origin is recorded${c.ecosystem === 'npm' && c.name.startsWith('@') ? ', and a scoped name can be private on the public registry too' : ''}; if it is public, allow it with --public`;
   }
-  return own;
 }
+
+// These sites serve public npm packages only.
+const onCdn = (name) => (name.startsWith('@') ? {} : { origin: 'a page loads it from a public CDN' });
 
 const NAME = { npm: /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/, 'GitHub Actions': /^[\w.-]+\/[\w.-]+$/ };
 
 // The values of `key:` on one YAML line, also inside { } and with quotes; '' when none is on the line.
 const yamlValues = (l, key) => [...l.matchAll(new RegExp(`(?:^\\s*(?:-\\s+)?|[{,]\\s*)["']?${key}["']?\\s*:(?=\\s|$)\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"',}#]+))?`, 'g'))].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
 
-// files: Map(path -> text). ctx: { owners: Set of lower-case owners of the
-// remotes, config: Map of source settings git does not track }.
-// → { components: [{ecosystem, name, version, file, line, set, note?, private?}], gaps: [text], unread: [file] }
-export function collectComponents(files, ctx = {}) {
+// files: Map(path -> text).
+// → { components: [{ecosystem, name, version, file, line, set, note?, origin?, contrary?, unnamed?}], gaps: [text], unread: [file] }
+// origin: what records that the name is public; contrary: what records that it is not from there.
+export function collectComponents(files) {
   const components = []; const gaps = []; const unread = [];
   const add = (c) => {
     // a URL can hold credentials: a version that is not a plain one is not shown
     if (!/^[\w.+~^<>=!*|,() -]*$/.test(c.version)) { c.version = '(not a plain version)'; c.set = null; }
-    if (SECRET_PATTERNS.some(([, re]) => re.test(c.name)) || (NAME[c.ecosystem] && !NAME[c.ecosystem].test(c.name))) { c.name = '(not a package name)'; c.private = 'it is not a package name, or has the shape of a secret'; }
+    if (SECRET_PATTERNS.some(([, re]) => re.test(c.name)) || (NAME[c.ecosystem] && !NAME[c.ecosystem].test(c.name))) { c.name = '(not a package name)'; c.unnamed = true; }
     components.push(c);
   };
   const image = (ref, file, line) => {
@@ -304,12 +296,12 @@ export function collectComponents(files, ctx = {}) {
     const base = m[1].replace(/^docker\.io\//, '').replace(/^library\//, '');
     const tag = m[2] || '';
     if (/\$/.test(ref)) { gaps.push(`${file}:${line}: image name with a variable`); return; }
-    if (IMAGES[base]) { add({ ecosystem: IMAGES[base][0], name: IMAGES[base][1], version: tag || '(no tag)', file, line, set: versionSet(tag, 'image') }); return; }
+    if (IMAGES[base]) { add({ origin: 'a fixed name of this tool', ecosystem: IMAGES[base][0], name: IMAGES[base][1], version: tag || '(no tag)', file, line, set: versionSet(tag, 'image') }); return; }
     if (GO_IMAGES[base]) {
       const set = versionSet(tag, 'image');
       const major = set && (set.point || set.lo).n[0];
       const name = set && GO_IMAGES[base][major];
-      if (name) { add({ ecosystem: 'Go', name, version: tag, file, line, set }); return; }
+      if (name) { add({ origin: 'a fixed name of this tool', ecosystem: 'Go', name, version: tag, file, line, set }); return; }
     }
     if (base !== 'scratch') gaps.push(`${file}:${line}: no advisory mapping for image ${clean}`);
   };
@@ -318,8 +310,6 @@ export function collectComponents(files, ctx = {}) {
     gaps.push(`${file}: not valid JSON, not read`); unread.push(file);
     return null;
   };
-  const src = privateSources(new Map([...files, ...(ctx.config || [])]));
-  const own = ownNames(files);
   const lockDirs = new Set([...files.keys()].filter(isLock).map((f) => P.dirname(f)));
 
   for (const [file, text] of files) {
@@ -338,7 +328,7 @@ export function collectComponents(files, ctx = {}) {
           if (v) { c.version = v[0]; c.note = `commit-pinned; version ${v[0]} is taken from the comment on the line`; }
           c.set = v ? versionSet(v[0], 'action') : null;
         } else c.set = versionSet(r[2], 'action');
-        if (ctx.owners?.has(r[1].split('/')[0].toLowerCase())) c.private = 'an action of this repository\'s own owner';
+        if (PUBLIC_ACTIONS.has(r[1].toLowerCase())) c.origin = 'a repository known to be public';
         add(c);
        }
       });
@@ -348,7 +338,8 @@ export function collectComponents(files, ctx = {}) {
       const lockEntry = (name, e) => {
         if (!e || typeof e !== 'object') return;
         const c = { ecosystem: 'npm', name: String(e.name || name), version: String(e.version || ''), file, set: versionSet(e.version, 'npm') };
-        if (e.link) { c.version = '(workspace link)'; c.set = null; c.private = 'a package of this repository'; } else if (!PUBLIC_NPM.test(String(e.resolved || ''))) c.private = 'the lock file does not say it comes from the public npm registry';
+        if (e.link) { c.version = '(workspace link)'; c.set = null; c.contrary = 'a package of this repository'; } else if (fromPublicRegistry(c.name, String(e.resolved))) c.origin = 'its address in the lock file';
+        else if (e.resolved && !REGISTRIES.some((u) => String(e.resolved).startsWith(u))) c.contrary = 'the lock file gives an address that is not the public npm registry';
         add(c);
       };
       if (v.packages && typeof v.packages === 'object') {
@@ -364,16 +355,11 @@ export function collectComponents(files, ctx = {}) {
       for (const key of ['dependencies', 'devDependencies', 'optionalDependencies']) {
         for (const [name, spec] of Object.entries(v[key] || {})) {
           const c = { ecosystem: 'npm', name, version: String(spec), file, set: versionSet(spec, 'npm') };
-          if (/[:/]/.test(String(spec))) { c.private = 'it is installed from a URL, a path or an alias'; } else {
-            if (src.npm) c.private = `${src.npm} names a registry that is not known to be the public one`;
-          }
+          if (/[:/]/.test(String(spec))) c.contrary = 'it is installed from a URL, a path or an alias';
           add(c);
         }
       }
     } else if (isRequirements(file)) {
-      // the settings of an included file that is not read here are not known
-      const includes = lines.map((l) => l.match(/^\s*(?:-r|-c|--requirement|--constraint)[\s=]*([^\s#]+)/)).filter(Boolean).map((m) => P.normalize(P.join(P.dirname(file), m[1])));
-      const blind = includes.some((f) => !isRequirements(f) || !files.has(f));
       lines.forEach((l, i) => {
         const s = l.replace(/(^|\s)#.*$/, '').replace(/\s*\\$/, '').trim();
         if (!s || s.startsWith('--hash')) return;
@@ -383,34 +369,38 @@ export function collectComponents(files, ctx = {}) {
         if (!m) return;
         const spec = m[2].replace(/;.*$/, '').replace(/\s--hash.*$/, '').trim();
         const c = { ecosystem: 'PyPI', name: normPy(m[1]), version: spec.replace(/^={2,3}\s*/, '') || '(any)', file, line: i + 1, set: versionSet(spec, 'pip') };
-        if (/^@|:\/\//.test(spec)) { c.private = 'it is installed from a URL'; } else if (src.pypi) c.private = `${src.pypi} names a package index that is not known to be the public one, or could not be read for one`;
-        else if (blind) c.private = 'its requirements file includes a file that is not read';
+        if (/^@|:\/\//.test(spec)) c.contrary = 'it is installed from a URL';
         add(c);
       });
     } else if (isDockerfile(file)) {
       const stages = new Set();
-      lines.forEach((l, i) => {
+      // one instruction can go over several lines; a place is the line it starts on
+      for (let i = 0; i < lines.length; i += 1) {
+        const at = i + 1; let l = lines[i];
+        if (/^\s*#/.test(l)) continue;
+        while (/\\\s*$/.test(l) && i + 1 < lines.length) { i += 1; l = l.replace(/\\\s*$/, ' ') + (/^\s*#/.test(lines[i]) ? '\\' : lines[i]); }
         const m = l.match(/^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/i);
-        if (!m) return;
-        if (!stages.has(m[1].toLowerCase())) image(m[1], file, i + 1);
-        if (m[2]) stages.add(m[2].toLowerCase());
-      });
+        const refs = m ? [m[1]] : /^\s*(?:COPY|ADD)\s/i.test(l) ? [...l.matchAll(/\s--from=(\S+)/gi)].map((x) => x[1])
+          : /^\s*RUN\s/i.test(l) ? [...l.matchAll(/\s--mount=(\S+)/gi)].flatMap((x) => [...x[1].matchAll(/(?:^|,)["']?from=([^,"']+)/gi)].map((y) => y[1])) : [];
+        for (const ref of refs.map((x) => x.replace(/["']/g, ''))) if (!stages.has(ref.toLowerCase()) && (m || !/^\d+$/.test(ref))) image(ref, file, at);
+        if (m && m[2]) stages.add(m[2].toLowerCase());
+      }
     } else if (isCompose(file)) {
       lines.forEach((l, i) => { for (const ref of yamlValues(l, 'image')) { if (ref) image(ref, file, i + 1); else gaps.push(`${file}:${i + 1}: an image line without a name`); } });
     } else if (isHtml(file)) {
       lines.forEach((l, i) => {
         const mentions = [...l.matchAll(/\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\/[^"'\s<>]/gi)].length;
         let read = 0;
-        for (const m of l.matchAll(/\/\/cdn\.jsdelivr\.net\/combine\/([^"'\s?]+)/gi)) {
+        for (const m of l.matchAll(/(?<=(?:^|["'\s=(<>,])(?:https?:)?)\/\/cdn\.jsdelivr\.net\/combine\/([^"'\s?]+)/gi)) {
           const parts = m[1].split(',').map((x) => x.match(/^npm\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/]+))?/i));
           if (parts.every(Boolean)) read += 1;
-          for (const x of parts.filter(Boolean)) add({ ecosystem: 'npm', name: x[1], version: x[2] || '(no version)', file, line: i + 1, set: versionSet(x[2], 'npm') });
+          for (const x of parts.filter(Boolean)) add({ ...onCdn(x[1]), ecosystem: 'npm', name: x[1], version: x[2] || '(no version)', file, line: i + 1, set: versionSet(x[2], 'npm') });
         }
-        for (const m of l.matchAll(/\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/"'\s?]+))?/gi)) { read += 1; add({ ecosystem: 'npm', name: m[1], version: m[2] || '(no version)', file, line: i + 1, set: versionSet(m[2], 'npm') }); }
+        for (const m of l.matchAll(/(?<=(?:^|["'\s=(<>,])(?:https?:)?)\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/"'\s?]+))?/gi)) { read += 1; add({ ...onCdn(m[1]), ecosystem: 'npm', name: m[1], version: m[2] || '(no version)', file, line: i + 1, set: versionSet(m[2], 'npm') }); }
         for (const m of l.matchAll(/\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/([a-z0-9._-]+)\/([^/"'\s?]+)/gi)) {
           read += 1;
           const name = CDNJS[m[1].toLowerCase()];
-          if (name) add({ ecosystem: 'npm', name, version: m[2], file, line: i + 1, set: versionSet(m[2], 'npm') });
+          if (name) add({ origin: 'a fixed name of this tool', ecosystem: 'npm', name, version: m[2], file, line: i + 1, set: versionSet(m[2], 'npm') });
           else gaps.push(`${file}:${i + 1}: no npm name is known for the cdnjs library ${m[1]} ${m[2]}`);
         }
         for (const m of l.matchAll(/<script\b[^>]*\ssrc\s*=\s*["']?(?:https?:)?\/\/([^"'\s>/]+)/gi)) if (!/^(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)$/i.test(m[1])) gaps.push(`${file}:${i + 1}: a script from another address is not looked up`);
@@ -418,24 +408,19 @@ export function collectComponents(files, ctx = {}) {
       });
     }
   }
-  for (const c of components) {
-    const scope = c.ecosystem === 'npm' && src.scopes.get(c.name.split('/')[0].toLowerCase());
-    if (!c.private && scope) c.private = `${scope} names a registry for its scope that is not known to be the public one`;
+  // a manifest is not read beside its lock file, so what the lock file lacks is named
+  for (const [file, text] of files) {
+    const dir = P.dirname(file);
+    const locks = [...files.keys()].filter((f) => isLock(f) && P.dirname(f) === dir);
+    if (P.basename(file) !== 'package.json' || !locks.length || locks.some((f) => unread.includes(f))) continue;
+    const v = json(file, text) || {};
+    const locked = new Set(components.filter((c) => locks.includes(c.file)).map((c) => c.name));
+    for (const key of ['dependencies', 'devDependencies', 'optionalDependencies']) for (const name of Object.keys(v[key] || {})) if (!locked.has(name)) gaps.push(`${file}: ${name} is not in the lock file beside it, so its version is not known`);
   }
-  for (const c of components) if (!c.private && own[c.ecosystem]?.has(foldName(c.name))) c.private = 'a package of this repository';
   return { components, gaps, unread };
 }
 
 // ------------------------------------------------------------------ lookup
-
-// A name listed with --private in any spelling, or anything below a listed @scope or owner.
-export function listedPrivate(name, entry) {
-  const n = foldName(name); const p = foldName(entry.replace(/\/\*?$/, ''));
-  return n === p || n.startsWith(`${p}/`);
-}
-export function isPrivateName(c, privateNames) {
-  return Boolean(c.private) || privateNames.some((p) => listedPrivate(c.name, p));
-}
 
 async function post(base, body) {
   let res;
@@ -463,22 +448,17 @@ async function queryAll(base, ecosystem, name) {
   }
 }
 
-// Look up every distinct public name once, eight at a time.
-// → { answers: Map("eco\0name" -> [advisories]), errors: Map(message -> [names]), skipped: [{name, why}] }
-export async function lookup(components, { base = OSV_URL, privateNames = [] } = {}) {
-  const held = new Set(); const wanted = new Map(); const skipped = new Map(); const answers = new Map(); const errors = new Map();
-  for (const c of components) {
-    if (isPrivateName(c, privateNames)) { held.add(`${c.ecosystem}\0${foldName(c.name)}`); skipped.set(`${c.ecosystem} ${c.name}`, c.private || 'listed with --private'); continue; }
-    wanted.set(`${c.ecosystem}\0${c.name}`, c);
-  }
-  // a name known to be private in one place is not sent for another
-  for (const c of components) if (held.has(`${c.ecosystem}\0${foldName(c.name)}`)) wanted.delete(`${c.ecosystem}\0${c.name}`);
+// Look up every distinct name that decide() did not hold back, eight at a time.
+// → { answers: Map("eco\0name" -> [advisories]), errors: Map("eco name" -> message) }
+export async function lookup(components, { base = OSV_URL } = {}) {
+  const answers = new Map(); const errors = new Map();
+  const wanted = new Map(components.filter((c) => c.held === null).map((c) => [keyOf(c), c]));
   const queue = [...wanted.entries()];
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [key, c] = next;
-      try { answers.set(key, await queryAll(base, c.ecosystem, c.name)); } catch (e) { errors.set(e.message, [...(errors.get(e.message) || []), c.name]); }
+      try { answers.set(key, await queryAll(base, c.ecosystem, c.name)); } catch (e) { errors.set(`${c.ecosystem} ${c.name}`, e.message); }
     }
   }));
-  return { answers, errors, skipped };
+  return { answers, errors };
 }

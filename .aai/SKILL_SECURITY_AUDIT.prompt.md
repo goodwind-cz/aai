@@ -11,8 +11,10 @@ HARD RULES
   tool: judge it by the file and the lines around it, else leave it
   unverified for the owner.
 - Audit mode writes one report pair and nothing else.
-- The advisory lookup sends package names only. Ask which names are private
-  and pass them with --private; with a doubt use --offline.
+- The advisory lookup sends package names only, and only those a file records
+  as public. Give the owner the names it did not look up. Pass --public only
+  for names the owner says are public; never decide it yourself. --private
+  always wins; with a doubt use --offline.
 - Scan no network, test no service, exploit nothing. Add no CI step or gate.
 - Unfixed findings go to the owner only: never into a commit, a pull request,
   an issue or another public place.
@@ -21,7 +23,7 @@ HARD RULES
 - The script is canonical; do not re-derive its findings.
 
 PROCESS
-1) Run: node .aai/scripts/security-audit.mjs [--private <name,@scope>] [--offline]
+1) Run: node .aai/scripts/security-audit.mjs [--private <names>] [--public <names>] [--offline]
    Exit 4: a part failed; report it and what is missing.
    Script missing: stop with "security-audit.mjs not found — run /aai-update".
 2) Read each open finding and give a verdict with a reason: confirmed,

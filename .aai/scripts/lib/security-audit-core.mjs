@@ -48,27 +48,28 @@ const utf8 = (latin1) => Buffer.from(latin1, 'latin1').toString('utf8');
 
 // Tracked regular files: [{ file, bytes (latin1) }], plus what was not read.
 export function readTracked(root) {
-  const files = new Map(); const notes = []; const errors = [];
+  const files = new Map(); const notes = []; const errors = []; const absent = [];
   const submodules = [];
   for (const row of git(root, ['ls-files', '-s', '-z']).split('\0').filter(Boolean)) {
     const m = row.match(/^(\d{6}) [0-9a-f]+ \d\t([\s\S]+)$/);
     const file = utf8(m[2]);
     if (m[1] === '160000') { submodules.push(file); continue; }
-    if (m[1] === '120000' || files.has(file)) continue;
+    if (m[1] === '120000') { absent.push(file); continue; }
+    if (files.has(file)) continue;
     const abs = path.join(root, file);
     try {
       // a tracked path below a link that points elsewhere is not followed either
       const st = fs.lstatSync(abs);
       const dir = fs.realpathSync(path.dirname(abs));
-      if (!st.isFile() || !(dir === root || dir.startsWith(root + path.sep))) { notes.push(`${file}: not a regular file inside the repository, not read`); continue; }
+      if (!st.isFile() || !(dir === root || dir.startsWith(root + path.sep))) { notes.push(`${file}: not a regular file inside the repository, not read`); absent.push(file); continue; }
       files.set(file, fs.readFileSync(abs, 'latin1'));
     } catch (e) {
-      if (e.code === 'ENOENT' || e.code === 'ENOTDIR') notes.push(`${file}: tracked but not on disk, only its history was read`);
+      if (e.code === 'ENOENT' || e.code === 'ENOTDIR') { notes.push(`${file}: tracked but not on disk, only its history was read`); absent.push(file); }
       else errors.push(`${file} could not be read (${e.code || 'error'})`);
     }
   }
   if (submodules.length) notes.push(`submodules are not read: ${submodules.join(', ')}`);
-  return { files, notes, errors };
+  return { files, notes, errors, absent };
 }
 
 // ------------------------------------------------------------------ secrets: the shared detector
@@ -420,11 +421,14 @@ export function maskShell(src) {
   return { masked: out.join(''), balanced: stack.length === 1 && heredocs.length === 0 };
 }
 
-// Where a command word may start, with leading assignments and sudo options.
-const CMD = String.raw`(?:^|[;&|({!\n\x60]|\)[ \t]*|(?<![\w-])(?:then|do|else|if|elif|while|until|time|exec|command|nohup|env|sudo(?:[ \t]+-\S+)*)[ \t])[ \t]*(?:[A-Za-z_]\w*=[^\s;&|]*[ \t]+)*`;
-const commandAt = (word) => new RegExp(`${CMD}(?<cmd>${word})(?=[\\s]|$)`, 'g');
+// Where a command word may start, with leading assignments, env and sudo with their options.
 const BIN = String.raw`\x01?(?:[^\s;&|()\x01\x02]{0,200}\/)?`; // \rm and /bin/rm are rm
-const SH = String.raw`(?:sudo(?:[ \t]+-\S+)*[ \t]+|(?:[^\s;&|()]{0,200}\/)?env[ \t]+)?(?:[^\s;&|()]{0,200}\/)?(?:ba|da|z|k)?sh(?=[\s;&|)\x60]|$)`;
+const SUDO = String.raw`${BIN}sudo(?:[ \t]+(?:-\w*[ughpCrtTUDR][ \t]+[^\s;&|()-][^\s;&|()]*|-[^\s;&|()]+|[A-Za-z_]\w*=[^\s;&|()]*)){0,50}`;
+const ENV = String.raw`${BIN}env(?:[ \t]+(?:-u[ \t]+[A-Za-z_]\w*|-[^\s;&|()]+|[A-Za-z_]\w*=[^\s;&|()]*)){0,50}`;
+const CMD = String.raw`(?:^|[;&|({!\n\x60]|\)[ \t]*|(?<![\w-])(?:then|do|else|if|elif|while|until|time|exec|command|nohup|${ENV}|${SUDO})[ \t])[ \t]*(?:[A-Za-z_]\w*=[^\s;&|]*[ \t]+)*`;
+const commandAt = (word) => new RegExp(`${CMD}(?<cmd>${word})(?=[\\s]|$)`, 'g');
+const SHELL = String.raw`${BIN}(?:ba|da|z|k)?sh`;
+const SH = String.raw`(?:[A-Za-z_]\w*=[^\s;&|]*[ \t]+){0,50}(?:(?:${SUDO}|${ENV})[ \t]+){0,3}${SHELL}(?=[\s;&|)\x60]|$)`;
 
 // The text of one simple command from `from`: up to ; & | newline or an
 // unmatched ) at depth 0. With `pipes` the whole pipeline.
@@ -488,9 +492,10 @@ export function scanShell(src) {
     const text = commandText(masked, end, true);
     if (new RegExp(`\\|&?\\s*${SH}`).test(text)) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
   });
-  each(String.raw`(?:[^\s;&|()]{0,200}\/)?(?:ba|da|z|k)?sh`, (start, end) => {
+  const fetched = `\\(\\s*${BIN}(?:curl|wget)\\s`;
+  each(SHELL, (start, end) => {
     const text = commandText(masked, end);
-    if (/<\(\s*(?:curl|wget)\s/.test(text) || (/\s-\w*c\s/.test(text) && /[$\x02]\(\s*(?:curl|wget)\s/.test(text))) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
+    if (new RegExp(`<${fetched}`).test(text) || (/\s-\w*c\s/.test(text) && new RegExp(`[$\\x02]${fetched}`).test(text))) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
   });
   each('eval', (start, end) => {
     const text = commandText(masked, end);
@@ -523,7 +528,7 @@ export function scanNode(src) {
     if (evals.some((m) => { const rest = code.slice(m.index + m[0].length); return !plain.test(rest) && !/^\s*\)/.test(rest); })) report('node-eval');
     for (const m of raw.matchAll(/(?<![\w$])exec(?:Sync)?\s*\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`)/g)) {
       const cmd = m[1] ?? m[2] ?? m[3];
-      if (new RegExp(`(?:^|[\\s;&|(])(?:curl|wget)\\s[^;]*\\|&?\\s*${SH}`).test(cmd)) report('node-pipe-to-shell');
+      if (new RegExp(`(?:^|[\\s;&|(/])(?:curl|wget)\\s[^;]*\\|&?\\s*${SH}`).test(cmd)) report('node-pipe-to-shell');
       if (m[3] !== undefined && /(?:^|[\s;&|(/])rm\s[^;|]*\$\{/.test(cmd)) report('node-rm-interpolated');
     }
     const mode = code.match(/(?<![\w$])chmod(?:Sync)?\s*\(.*,\s*0o?([0-7]{3,4})\s*[),]/) || raw.match(/(?<![\w$])chmod(?:Sync)?\s*\(.*,\s*['"]0?([0-7]{3,4})['"]\s*[),]/);
@@ -561,7 +566,7 @@ export const LIMITS = [
   'Secrets: only the patterns in the table below. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. Whether a credential is real or still works is never tested.',
   'Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.',
   'Risky patterns: only the spellings in the table below, in shell and Node files. Commands inside quoted text, heredocs, xargs, find -exec, CI workflow steps and PowerShell are not read. Whether an input can be controlled from outside needs a reader.',
-  'Not covered at all: application logic, access rights, CI permissions, servers and networks. A name is known to be private only from the files of the repository, not from settings in a home folder or a script; list others with --private or use --offline. The audit scans no network and tests no service.',
+  'Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. The notes name every other package. The audit scans no network and tests no service.',
 ];
 
 const cell = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
@@ -599,7 +604,7 @@ export function renderMarkdown(r) {
   out.push(`### Findings to read (${open.length})`, ...(open.length ? table(head, rows(open)) : ['none']), '');
   out.push(`### False positives and advisories that do not apply (${closed.length})`, ...(closed.length ? table(head, rows(closed)) : ['none']), '');
   if (r.components.length) {
-    out.push(`### Components in use (${r.components.length})`, ...table(['Package', 'Ecosystem', 'Version', 'File', 'Advisories'], r.components.map((c) => [c.name, c.ecosystem, c.version, `${c.file}${c.line ? `:${c.line}` : ''}`, c.advisories === null ? 'not looked up' : c.advisories === 0 ? 'OSV lists none' : c.advisories])));
+    out.push(`### Components in use (${r.components.length})`, ...table(['Package', 'Ecosystem', 'Version', 'File', 'Advisories'], r.components.map((c) => [c.name, c.ecosystem, c.version, `${c.file}${c.line ? `:${c.line}` : ''}`, c.advisories === null ? `not looked up${c.held ? ': see the notes' : ''}` : c.advisories === 0 ? 'OSV lists none' : c.advisories])));
     if (r.components.some((c) => c.advisories === 0)) out.push('', 'OSV lists no advisory for the packages marked "OSV lists none"; it also gives that answer for a name it does not know.');
     out.push('');
   }

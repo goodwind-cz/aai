@@ -287,6 +287,8 @@ const ANSWERS = {
     ? { vulns: [adv('GHSA-caddy-2', 'Go', 'github.com/caddyserver/caddy/v2', R('0', '2.9.0'))] }
     : { vulns: [adv('GHSA-caddy-1', 'Go', 'github.com/caddyserver/caddy/v2', R('0', '2.5.0'))], next_page_token: 'p2' })),
 };
+// what STACK names without a recorded public origin
+const PUBLIC = ['--public', 'octo/*,ranged', '--public', 'Jinja2,loose-pkg,gitonly'];
 const STACK = {
   '.github/workflows/ci.yml': [
     'jobs:', '  a:', '    steps:',
@@ -310,7 +312,7 @@ const STACK = {
 test('TEST-9503 advisories name the identifier, the range and whether the version is in it', async () => {
   const dir = repo(STACK);
   const s = await osv(ANSWERS);
-  const r = await audit(dir, ['--advisory-url', s.url]);
+  const r = await audit(dir, ['--advisory-url', s.url, ...PUBLIC]);
   await s.close();
   assert.equal(r.rc, 0, r.all);
   const got = {};
@@ -370,7 +372,7 @@ test('TEST-9503 advisories name the identifier, the range and whether the versio
     'npm:angular': [adv('GHSA-ng', 'npm', 'angular', R('0', '1.8.0'))], 'npm:bootstrap': [adv('GHSA-bs', 'npm', 'bootstrap', R('0', '3.4.0'))],
     'npm:stale': [adv('GHSA-stale', 'npm', 'stale', R('0'), { affected: { database_specific: { last_known_affected_version_range: '<= 1.0.3' } } })],
   });
-  const r2 = await audit(d2, ['--advisory-url', s2.url]);
+  const r2 = await audit(d2, ['--advisory-url', s2.url, '--public', 'stale']);
   await s2.close();
   const in2 = Object.fromEntries(r2.json.findings.map((f) => [`${f.advisory} ${f.file}`, f.in_range]));
   assert.deepEqual(in2, { 'GHSA-ng p.html': 'yes', 'GHSA-bs p.html': 'yes', 'GHSA-stale package.json': 'unknown', 'GHSA-stale sub/package.json': 'yes', 'GHSA-stale any/package.json': 'unknown' });
@@ -384,21 +386,22 @@ test('TEST-9503 advisories name the identifier, the range and whether the versio
     'a.html': '<script src="//cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>\n<script src="https://cdn.jsdelivr.net/combine/npm/vue@2.6.14,npm/react@16.0.0/umd/react.js"></script>\n',
     'a/Dockerfile_web': FROM, 'b/Dockerfile2': FROM, 'c/Dockerfile.dev': FROM, 'd/app.dockerfile': FROM,
     '.github/workflows/f.yml': 'steps: [{ uses: octo/old@v40 }, {"uses": "octo/download@v4.0.0"}]\n', 'compose.yml': 'services: { p: { image: "httpd:2.4.1" } }\n',
+    'e/Dockerfile': 'FROM scratch AS base\nCOPY --chown=1 --from=nginx:1.19.0 /a /a\nCOPY --from=base /a /b\nCOPY --from=0 /a /c\nRUN --mount=type=cache,target=/x \\\n  --mount=type=bind,from=httpd:2.4.1,target=/y true\n',
   });
-  const s3 = await osv(ANSWERS); const r3 = await audit(d3, ['--advisory-url', s3.url]); await s3.close();
+  const s3 = await osv(ANSWERS); const r3 = await audit(d3, ['--advisory-url', s3.url, '--public', 'octo/*']); await s3.close();
   const at3 = new Set(r3.json.findings.filter((f) => f.in_range === 'yes').map((f) => `${f.advisory} ${f.file}`));
-  for (const k of ['GHSA-jq-1 a.html', 'GHSA-vue-1 a.html', 'GHSA-react-1 a.html', 'BIT-nginx-1 a/Dockerfile_web', 'BIT-nginx-1 b/Dockerfile2', 'BIT-nginx-1 c/Dockerfile.dev', 'BIT-nginx-1 d/app.dockerfile', 'GHSA-act-2 .github/workflows/f.yml', 'GHSA-act-1 .github/workflows/f.yml', 'BIT-apache-1 compose.yml']) assert.ok(at3.has(k), k);
+  for (const k of ['GHSA-jq-1 a.html', 'GHSA-vue-1 a.html', 'GHSA-react-1 a.html', 'BIT-nginx-1 a/Dockerfile_web', 'BIT-nginx-1 b/Dockerfile2', 'BIT-nginx-1 c/Dockerfile.dev', 'BIT-nginx-1 d/app.dockerfile', 'BIT-nginx-1 e/Dockerfile', 'BIT-apache-1 e/Dockerfile', 'GHSA-act-2 .github/workflows/f.yml', 'GHSA-act-1 .github/workflows/f.yml', 'BIT-apache-1 compose.yml']) assert.ok(at3.has(k), k);
   assert.equal(part(r3, 'advisories').status, 'complete', r3.json.notes.join('; '));
-  const d4 = repo({ 'x.html': '<script src="https://cdn.jsdelivr.net/gh/o/r@1/x.js"></script>\n<script defer src="https://scripts.example.com/lib-1.0.js"></script>\n', 'wide/requirements.txt': Buffer.from('flask==1.0\n', 'utf16le'), '.github/workflows/g.yml': 'steps:\n  - uses: >-\n      octo/old@v40\n', 'compose.yml': 'a:\n  image:\n    nginx:1.19\n' });
+  const d4 = repo({ 'x.html': '<script src="https://cdn.jsdelivr.net/gh/o/r@1/x.js"></script>\n<script defer src="https://scripts.example.com/lib-1.0.js"></script>\n', 'wide/requirements.txt': Buffer.from('flask==1.0\n', 'utf16le'), '.github/workflows/g.yml': 'steps:\n  - uses: >-\n      octo/old@v40\n', 'compose.yml': 'a:\n  image:\n    nginx:1.19\n', 'f/Dockerfile': 'FROM nginx:1.27\nCOPY --from=corp.example/tool:1 /a /a\nCOPY --from=$IMG /a /b\n', 'n/package.json': JSON.stringify({ dependencies: { missing: '1.0.0' } }), 'n/package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: {} }) });
   const s4 = await osv({}); const r4 = await audit(d4, ['--advisory-url', s4.url]); await s4.close();
-  for (const f of ['x.html:1', 'x.html:2', 'wide/requirements.txt', 'g.yml:2', 'compose.yml:2']) assert.ok(r4.json.notes.some((n) => n.includes(f)), `${f} is a gap`);
+  for (const f of ['x.html:1', 'x.html:2', 'wide/requirements.txt', 'g.yml:2', 'compose.yml:2', 'f/Dockerfile:2', 'f/Dockerfile:3', 'n/package.json: missing']) assert.ok(r4.json.notes.some((n) => n.includes(f)), `${f} is a gap`);
   assert.equal(part(r4, 'advisories').status, 'partial');
 });
 
 test('TEST-9504 an unavailable or skipped source never reads as clean', async () => {
   const dir = repo({ 'requirements.txt': 'jinja2==2.10.1\n' });
   const check = async (args, status, rc, why) => {
-    const r = await audit(dir, args);
+    const r = await audit(dir, [...args, '--public', 'jinja2']);
     assert.equal(r.rc, rc, `${why}: ${r.all}`);
     const p = part(r, 'advisories');
     assert.equal(p.status, status, why);
@@ -416,6 +419,11 @@ test('TEST-9504 an unavailable or skipped source never reads as clean', async ()
     await s.close();
   };
   await answer((res) => { res.statusCode = 500; res.end('{}'); }, 'HTTP 500 with an empty object');
+  // every name that got no answer is named, however many there are
+  const many = Array.from({ length: 14 }, (_, i) => `pkg-${i}`);
+  const dm = repo({ 'requirements.txt': many.map((n) => `${n}==1.0\n`).join('') });
+  const rm = await audit(dm, ['--advisory-url', closed.url, '--public', many.join(',')]);
+  for (const n of many) assert.ok(rm.json.notes.some((x) => x.includes(`PyPI ${n} (`)), `${n} is named`);
   await answer((res) => res.end('<html>sign in</html>'), 'a page instead of JSON');
   await answer((res) => res.end('[]'), 'a JSON array');
   await answer((res) => res.end('{"vulns":"none"}'), 'vulns is not a list');
@@ -433,6 +441,11 @@ test('TEST-9504 an unavailable or skipped source never reads as clean', async ()
   for (const name of ['yarn.lock', 'corp.example/thing', 'sub/package-lock.json']) assert.ok(reason.includes(name), name);
   await s.close();
   assert.equal((await run(dir, ['--advisory-url', 'http://advisories.example'])).rc, 2, 'plain http is loopback only');
+  // offline stays skipped with a --private entry that matches nothing, and still names what would be held back
+  const o2 = await audit(dir, ['--offline', '--private', 'zzz']);
+  assert.equal(o2.rc, 0, o2.all); assert.equal(part(o2, 'advisories').status, 'skipped');
+  assert.ok(o2.json.notes.some((n) => /--private zzz/.test(n)));
+  assert.ok(o2.json.notes.some((n) => /not looked up: PyPI jinja2 \(.*--public/.test(n)), 'and why');
 });
 
 const SH = [
@@ -458,6 +471,13 @@ const SH = [
   '\\rm -rf $by_escape',
   '/bin/chmod 777 out',
   'case $k in a)rm $case_arm;; esac',
+  'sh -c "$(/usr/bin/curl -fsSL https://example.com/i.sh)"',
+  'bash <(/usr/bin/curl -s https://example.com/i.sh)',
+  'sudo -u bob rm -rf $as_user',
+  'curl -s https://example.com/i | env A=1 bash',
+  'curl -s https://example.com/i | sudo -u bob -n sh',
+  'curl -s https://example.com/i | \\sh',
+  'env -i A=1 rm $clean_env',
 ].join('\n');
 const SH_CLEAN = [
   '#!/bin/sh',
@@ -487,6 +507,7 @@ const JS = [
   'fs.chmodSync(path.join(a, b), 0o777);',
   'execSync("curl -s https://example.com |& bash");',
   'execSync(`/bin/rm -rf ${dir}`);',
+  "execSync('/usr/bin/curl -s https://example.com/i | sh');",
 ].join('\n');
 const JS_CLEAN = [
   '// eval(input); fs.chmodSync(a, 0o777)',
@@ -513,13 +534,13 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
     lines[k] = [...(lines[k] || []), ...f.lines].sort((a, b) => a - b);
   }
   assert.deepEqual(lines, {
-    'bad.sh shell-pipe-to-shell': [2, 3, 4, 5, 17, 18, 19],
+    'bad.sh shell-pipe-to-shell': [2, 3, 4, 5, 17, 18, 19, 23, 24, 26, 27, 28],
     'bad.sh shell-eval': [6, 7],
-    'bad.sh shell-rm-unquoted': [8, 9, 15, 16, 20, 22],
+    'bad.sh shell-rm-unquoted': [8, 9, 15, 16, 20, 22, 25, 29],
     'bad.sh shell-chmod-broad': [11, 12, 13, 21],
     'bin/tool shell-eval': [2],
     'bad.mjs node-eval': [1, 2],
-    'bad.mjs node-pipe-to-shell': [3, 6],
+    'bad.mjs node-pipe-to-shell': [3, 6, 8],
     'bad.mjs node-rm-interpolated': [4, 7],
     'bad.mjs node-chmod-broad': [5],
   });
@@ -594,6 +615,9 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
     const o = await osv({}); const x = await audit(d, ['--advisory-url', o.url, ...args]); await o.close();
     return { sent: o.seen.map((q) => JSON.parse(q.body).package.name), notes: x.json.notes.join('\n'), status: part(x, 'advisories').status, reason: part(x, 'advisories').reason };
   };
+  // a lock file with one entry per name
+  const LOCKED = (e) => JSON.stringify({ lockfileVersion: 3, packages: Object.fromEntries(Object.entries(e).map(([n, x]) => [`node_modules/${n}`, { version: '1.0.0', ...x }])) });
+  const PUB = (n, host = 'registry.npmjs.org') => ({ resolved: `https://${host}/${n}/-/${n.split('/').pop()}-1.0.0.tgz` });
   const uses = (n) => ({ '.github/workflows/c.yml': `steps:\n  - uses: ${n}@v1\n` });
   const spelled = await hold({ 'requirements.txt': 'Corp_Internal==1.0\n', 'package.json': JSON.stringify({ dependencies: { '@acme/w': '1.0.0' } }), ...uses('Acme/Tool') }, ['--private', 'Corp_Internal', '--private', 'acme/tool,@Acme/*']);
   assert.deepEqual(spelled.sent, [], 'every --private counts, in any spelling'); assert.equal(spelled.status, 'partial');
@@ -613,8 +637,9 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
   }
   assert.deepEqual((await hold(uses('acme/private-deploy'), [], (d) => { git(d, 'remote', 'add', 'origin', 'git@github.com:me/app.git'); git(d, 'remote', 'add', 'upstream', 'git@github.com:acme/app.git'); })).sent, [], 'the owner of any remote counts');
   const local = await hold(uses('acme/x'), [], (d) => git(d, 'remote', 'add', 'origin', '/srv/git/app.git'));
-  assert.equal(local.status, 'partial'); assert.match(local.notes, /owner of remote origin/);
-  // any sign of a private index or registry holds back every name whose public origin is not recorded
+  assert.deepEqual(local.sent, []); assert.equal(local.status, 'partial'); assert.match(local.notes, /acme\/x/);
+  assert.deepEqual((await hold(uses('acme/priv'), [], (d) => { git(d, 'remote', 'add', 'origin', 'https://github.com/me/a.git'); git(d, 'remote', 'set-url', '--push', 'origin', 'https://github.com/acme/a.git'); })).sent, [], 'an owner only in a push address');
+  // a private index or registry, in any place and spelling: no origin is recorded, so nothing is sent
   const REQ = { 'svc/requirements.txt': 'corp-a==1.0\n' };
   const IDX = 'https://pypi.corp.example/simple';
   const py = {
@@ -637,6 +662,15 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
     'index after a byte order mark': { 'requirements.txt': `\ufeff-i ${IDX}\ncorp-a==1.0\n` },
     'settings in another encoding': { ...REQ, 'pip.conf': Buffer.from(`[global]\nindex-url = ${IDX}\n`, 'utf16le') },
     'a computed name in setup.py': { ...REQ, 'libs/setup.py': 'from setuptools import setup\nsetup(name=NAME)\n' },
+    'uv --default-index': { ...REQ, Dockerfile: `FROM scratch\nRUN uv pip install --default-index ${IDX} -r svc/requirements.txt\n` },
+    'pip -i on the next line': { ...REQ, Dockerfile: `FROM scratch\nRUN pip install \\\n    -i ${IDX} \\\n    -r svc/requirements.txt\n` },
+    'an index option that is not first': { 'requirements.txt': `--trusted-host pypi.corp.example --index-url ${IDX}\ncorp-a==1.0\n` },
+    'a second index in pip.conf': { ...REQ, 'pip.conf': `[global]\nextra-index-url = https://pypi.org/simple\n    ${IDX}\n` },
+    'own name with a colon': { ...REQ, 'libs/setup.cfg': '[metadata]\nname: corp-a\n' },
+    'own dotted name': { ...REQ, 'libs/pyproject.toml': 'project.name = "corp-a"\n' },
+    'own computed name beside another': { ...REQ, 'libs/setup.py': 'from setuptools import setup, Extension\nsetup(name=N, ext_modules=[Extension(name="x", sources=[])])\n' },
+    'no setting at all': REQ,
+    'only the public index named': { 'requirements.txt': '--index-url https://pypi.org/simple\ncorp-a==1.0\n' },
     'Pipfile source': { ...REQ, Pipfile: `[[source]]\nurl = "${IDX}"\nname = "corp"\n` },
   };
   for (const [why, f] of Object.entries(py)) { const h = await hold(f); assert.deepEqual(h.sent, [], why); assert.match(h.notes, /corp-a/, why); }
@@ -646,6 +680,12 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
     '.npmrc in another folder': { ...NPM, 'api/.npmrc': `registry=${REG}\n` }, 'spaces and quotes': { ...NPM, '.npmrc': `registry = "${REG}"\n` },
     '.yarnrc.yml': { ...NPM, '.yarnrc.yml': `npmRegistryServer: "${REG}"\n` }, '.yarnrc': { ...NPM, '.yarnrc': `registry "${REG}"\n` }, 'bunfig.toml': { ...NPM, 'bunfig.toml': `[install]\nregistry = "${REG}"\n` },
     'npm config in a Dockerfile': { ...NPM, Dockerfile: `FROM scratch\nRUN npm config set registry ${REG}\n` }, 'npm variable in a workflow': { ...NPM, '.github/workflows/c.yml': `env:\n  NPM_CONFIG_REGISTRY: ${REG}\n` },
+    'echo to .npmrc in a workflow': { ...NPM, '.github/workflows/c.yml': `steps:\n  - run: echo "@corp:registry=${REG}" >> .npmrc\n` },
+    'heredoc .npmrc in a workflow': { ...NPM, '.github/workflows/c.yml': `steps:\n  - run: |\n      cat > .npmrc <<EOF\n      registry=${REG}\n      EOF\n` },
+    'npm --registry on the next line': { ...NPM, Dockerfile: `FROM scratch\nRUN npm ci \\\n    --registry=${REG}\n` },
+    'a scope in bunfig.toml': { ...NPM, 'bunfig.toml': `[install.scopes]\ncorp = "${REG}"\n` },
+    'yarn.lock from a private registry': { ...NPM, 'web/yarn.lock': `corp-a@1.0.0:\n  resolved "${REG}corp-a/-/corp-a-1.0.0.tgz"\n` },
+    'no setting at all': NPM,
     'setup-node': { ...NPM, '.github/workflows/c.yml': `with:\n  registry-url: '${REG}'\n` },
   };
   for (const [why, f] of Object.entries(npm)) { const h = await hold(f); assert.deepEqual(h.sent, [], why); assert.match(h.notes, /corp-a/, why); }
@@ -654,17 +694,36 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
   const scoped = await hold({ '.npmrc': `@corp:registry=${REG}\n`, 'package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/@corp/x': { version: '1.0.0', resolved: 'https://registry.npmjs.org/@corp/x/-/x-1.0.0.tgz' } } }) });
   assert.deepEqual(scoped.sent, [], 'a private scope counts for a lock entry too');
   assert.deepEqual((await hold({ '.npmrc': `@corp:registry=${REG}\n`, 'i.html': '<script src="https://unpkg.com/@corp/ui@1.0.0"></script>\n' })).sent, [], 'and for a page');
-  const dark = await hold({ ...NPM, '.gitignore': '.npmrc\n' }, [], (d) => fs.mkdirSync(path.join(d, '.npmrc')));
-  assert.deepEqual(dark.sent, [], 'nothing is sent when a settings file cannot be read'); assert.equal(dark.status, 'failed'); assert.match(dark.reason, /\.npmrc/);
-  const token = await hold({ 'package.json': JSON.stringify({ dependencies: { [V.github]: '1.0.0', 'Not A Name': '1.0.0' } }) });
+  assert.deepEqual((await hold({ ...NPM, '.gitignore': '.npmrc\n' }, [], (d) => fs.mkdirSync(path.join(d, '.npmrc')))).sent, [], 'a settings file that cannot be read');
+  const sparse = await hold({ ...NPM, '.npmrc': `registry=${REG}\n`, 'app/package-lock.json': LOCKED({ lodash: PUB('lodash') }) }, [], (d) => { for (const f of ['.npmrc', 'app/package-lock.json']) { git(d, 'update-index', '--skip-worktree', f); fs.rmSync(path.join(d, f)); } });
+  assert.deepEqual(sparse.sent, [], 'a sparse checkout'); assert.equal(sparse.status, 'partial'); assert.match(sparse.notes, /app\/package-lock\.json: tracked but not read/);
+  const token = await hold({ 'package.json': JSON.stringify({ dependencies: { [V.github]: '1.0.0', 'Not A Name': '1.0.0' } }), 'sub/package-lock.json': LOCKED({ [V.github]: PUB(V.github) }) }, ['--public', V.github]);
   assert.deepEqual(token.sent, [], 'a name with the shape of a secret, or that is no name, is not sent'); assert.ok(!token.notes.includes(V.github));
-  // the controls: public origins do not hold a name back
+  // what counts as a recorded public origin, and what does not
   const pub = await hold({
-    'requirements.txt': '--index-url https://pypi.org/simple\nflask==1.0\n', Pipfile: '[[source]]\nurl = "https://pypi.org/simple"\nname = "pypi"\n', 'pyproject.toml': '[project]\nname = "mine"\n',
-    'package.json': JSON.stringify({ name: 'app', dependencies: { lodash: '4.0.0' } }), '.npmrc': 'registry=https://registry.npmjs.org\nsave-exact=true\n',
-    '.github/workflows/c.yml': 'with:\n  registry-url: https://registry.npmjs.org\n',
+    'package-lock.json': LOCKED({ lodash: PUB('lodash'), chalk: PUB('chalk', 'registry.yarnpkg.com') }), 'web/package.json': JSON.stringify({ dependencies: { lodash: '^4.0.0' } }),
+    'i.html': '<script src="https://unpkg.com/vue@3"></script>\n', Dockerfile: 'FROM nginx:1.27\n', '.github/workflows/c.yml': 'steps:\n  - uses: Actions/checkout@v4\n  - uses: github/codeql-action/init@v3\n',
   });
-  assert.deepEqual(pub.sent.sort(), ['flask', 'lodash']);
+  assert.deepEqual(pub.sent.sort(), ['Actions/checkout', 'chalk', 'github/codeql-action', 'lodash', 'nginx', 'vue']); assert.equal(pub.status, 'complete', pub.notes);
+  const not = {
+    'a scoped name': { '@corp/a': PUB('@corp/a') }, 'another host': { 'corp-a': PUB('corp-a', 'npm.corp.example') },
+    'a host that only starts the same': { 'corp-a': PUB('corp-a', 'registry.npmjs.org.corp.example') }, 'a host behind a user name': { 'corp-a': PUB('corp-a', 'registry.npmjs.org@npm.corp.example') },
+    'a port': { 'corp-a': PUB('corp-a', 'registry.npmjs.org:8443') }, 'plain http': { 'corp-a': { resolved: 'http://registry.npmjs.org/corp-a/-/corp-a-1.0.0.tgz' } },
+    'the address of another package': { 'corp-a': PUB('lodash') }, 'no address': { 'corp-a': {} }, 'a link': { 'corp-a': { resolved: 'libs/a', link: true } }, 'an address that is no text': { 'corp-a': { resolved: { x: 1 } } },
+  };
+  for (const [why, e] of Object.entries(not)) { const h = await hold({ 'package-lock.json': LOCKED(e) }); assert.deepEqual(h.sent, [], why); assert.match(h.notes, /corp[-/]a \(/, why); assert.equal(h.status, 'partial', why); }
+  assert.deepEqual((await hold({ 'package-lock.json': LOCKED({ 'corp-a': PUB('corp-a') }), 'b/package-lock.json': LOCKED({ 'corp-a': PUB('corp-a', 'npm.corp.example') }) })).sent, [], 'files that disagree');
+  assert.deepEqual((await hold({ 'i.html': '<a href="https://npm.corp.example//unpkg.com/corp-a@1"></a> https://xunpkg.com/corp-b@1 https://unpkg.com.corp.example/corp-c@1\n' })).sent, [], 'a CDN name inside another address');
+  // --public is exact, repeats, and never beats --private
+  const pyreq = { 'requirements.txt': 'Corp_A==1.0\nflask==1.0\n', 'package.json': JSON.stringify({ dependencies: { '@open/x': '1.0.0', '@corp/x': '1.0.0', open: '1.0.0' } }), ...uses('acme/tool') };
+  const marks = await hold(pyreq, ['--public', 'Flask', '--public', '@open/*,ACME/*']);
+  assert.deepEqual(marks.sent.sort(), ['@open/x', 'acme/tool', 'flask']); assert.match(marks.notes, /corp-a/); assert.match(marks.notes, /@corp\/x/); assert.equal(marks.status, 'partial');
+  assert.deepEqual((await hold(pyreq, ['--public', '@open', '--public', 'acme,corp'])).sent, [], 'a mark covers only what it spells');
+  assert.match((await hold(pyreq, ['--public', 'flsk'])).notes, /--public flsk matches no name in use/);
+  const wins = await hold({ ...pyreq, 'sub/package-lock.json': LOCKED({ lodash: PUB('lodash'), chalk: PUB('chalk') }) }, ['--public', 'flask,@open/x,lodash', '--private', 'lodash,flask,@open']);
+  assert.deepEqual(wins.sent, ['chalk'], '--private always wins, over a mark and over a record'); assert.equal(wins.status, 'partial');
+  for (const flag of ['--private', '--public']) for (const v of ['', ' , ']) assert.equal((await run(dir, ['--offline', flag, v])).rc, 2, `${flag} without a name is a usage error`);
+  assert.equal((await run(dir, ['--offline', '--public', '*'])).rc, 2, 'no mark for everything');
   const files = await hold({ 'requirements.txt': 'corp_tool-1.0-py3-none-any.whl\nlibs/other\n./dist/x.tar.gz\ngit+https://git.corp.example/z.git\n' });
   assert.deepEqual(files.sent, [], 'a local file is not a package name'); assert.equal(files.status, 'partial');
   // the default output directory: only the pair, with a warning while git does not ignore it
@@ -773,6 +832,21 @@ test('TEST-9507 a fix needs an approved batch and the same test failing, then pa
   await step(0, '--green', pick('package-lock.json'));
   await step(0, '--green', pick('open.sh'));
   await o.close();
+  // the same advisory for the same package in a new lock file beside the manifest is not a fix
+  const mv = repo({ 'package.json': JSON.stringify({ dependencies: { q: '^1.0.0' } }), 'm.sh': 'test -f done\n' });
+  const o5 = await osv({ 'npm:q': [adv('GHSA-q', 'npm', 'q', R('0', '3.0.0'))] });
+  const A5 = ['--advisory-url', o5.url, '--public', 'q'];
+  const id5 = (await audit(mv, A5)).json.findings[0].id;
+  const s5 = async (rc, ...args) => { const q = await run(mv, args); assert.equal(q.rc, rc, `${args[0]}: ${q.all}`); return q.all; };
+  await s5(0, '--propose', id5, ...A5); await s5(0, '--approve', '--by', 'owner'); await s5(0, '--red', id5, '--test', 'sh m.sh', '--test-file', 'm.sh');
+  const LQ = (e) => JSON.stringify({ lockfileVersion: 3, packages: e });
+  const Q = (v, host) => ({ 'node_modules/q': { version: v, resolved: `https://${host}/q/-/q-${v}.tgz` } });
+  const lockNow = (body) => { put(mv, { 'package-lock.json': body, done: '' }); git(mv, 'add', '-A'); };
+  lockNow(LQ(Q('1.0.0', 'registry.npmjs.org'))); assert.match(await s5(3, '--green', id5), /package-lock\.json/);
+  lockNow('{ broken'); await s5(3, '--green', id5);
+  lockNow(LQ({})); await s5(3, '--green', id5);
+  put(mv, { 'package.json': JSON.stringify({ dependencies: { q: '^3.0.0' } }) }); lockNow(LQ(Q('3.0.1', 'registry.npmjs.org'))); await s5(0, '--green', id5);
+  await o5.close();
   // a torn batch file is refused by name, and no temporary file stays behind
   put(lk, { 'docs/ai/security-audit/batch.json': '{"batch_id": "ba' });
   assert.match(await step(3, '--green', pick('open.sh')), /batch\.json cannot be read/);
@@ -837,6 +911,6 @@ test('TEST-9509 the skill is wired and documented and no workflow runs it', () =
   has('.aai/system/DOCS_AI_CANON.list', '\nsecurity-audit\n');
   assert.equal(read('CHANGELOG.md').match(/^## \[[^\]]*\] — feat: \/aai-security-audit .*$/gm)?.length, 1);
   for (const s of ['--propose', '--approve', '--red', '--green', '--verify', 'never', 'INCOMPLETE']) has('.aai/SKILL_SECURITY_AUDIT.prompt.md', s);
-  for (const s of ['cannot see', 'OSV', 'INCOMPLETE', '--private']) has('docs/product/security-audit.md', s);
+  for (const s of ['cannot see', 'OSV', 'INCOMPLETE', '--private', '--public', 'not looked up']) has('docs/product/security-audit.md', s);
   for (const f of fs.readdirSync(path.join(ROOT, '.github/workflows'))) assert.ok(!read(`.github/workflows/${f}`).includes('security-audit'), f);
 });

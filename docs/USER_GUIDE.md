@@ -1545,6 +1545,7 @@ be checked makes the verdict `INCOMPLETE`.
 ```bash
 node .aai/scripts/security-audit.mjs                       # report (read-only)
 node .aai/scripts/security-audit.mjs --offline             # send nothing
+node .aai/scripts/security-audit.mjs --public flask,@babel/* # allow names no file shows to be public
 node .aai/scripts/security-audit.mjs --propose <id>,<id>   # confirmed findings only
 node .aai/scripts/security-audit.mjs --approve --by "<you>"
 node .aai/scripts/security-audit.mjs --red <id> --test "<command>" --test-file <path>
