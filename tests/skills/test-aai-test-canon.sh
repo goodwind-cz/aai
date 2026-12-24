@@ -1815,7 +1815,7 @@ ta_nf_units() {
 test_9451_tests_without_a_check_are_never_failing() {
   log_info "--- TEST-9451: a test without any check is never-failing, a test with one is not ---"
   ta_fixture
-  local got want
+  local got want name
   ta_nf_suite inert <<'SUITE'
 #!/usr/bin/env bash
 test_401_log_lines() {
@@ -1903,10 +1903,6 @@ test_514_multi_line_message() {
   log_info "x
   y $(node tool.mjs)"
 }
-test_515_message_names_a_heredoc() {
-  log_info "usage: cat <<USAGE"
-  node tool.mjs
-}
 test_516_block() {
   if node tool.mjs; then
     log_pass "x"
@@ -1946,7 +1942,6 @@ test_511_log_skip
 test_512_return
 test_513_continued
 test_514_multi_line_message
-test_515_message_names_a_heredoc
 test_516_block
 test_517_redefined
 test_521_suite_helper
@@ -1955,8 +1950,19 @@ got="$(test_518_captured)"; [[ "$got" == x ]] || exit 1
 test_519_piped | grep x || exit 1
 diff <(test_520_read_from) want || exit 1
 SUITE
-  got="$(ta_nf_units live)" || log_fail "TEST-9451: report run over the live tests exited non-zero"
-  [[ -z "$got" ]] || log_fail "TEST-9451: a test that can fail was reported: $got"
+  # In a suite of its own: a line that names a heredoc opener ends the judging of
+  # its whole file, so it would hide every case after it.
+  ta_nf_suite message <<'SUITE'
+test_515_message_names_a_heredoc() {
+  log_info "usage: cat <<USAGE"
+  node tool.mjs
+}
+test_515_message_names_a_heredoc
+SUITE
+  for name in live message; do
+    got="$(ta_nf_units "$name")" || log_fail "TEST-9451: report run over the live tests exited non-zero"
+    [[ -z "$got" ]] || log_fail "TEST-9451: a test that can fail was reported: $got"
+  done
   log_pass "TEST-9451 passed"
 }
 
@@ -2041,6 +2047,7 @@ SUITE
   # The control: a real test after a closed heredoc and a closed quote.
   ta_nf_suite real <<'SUITE'
 cat > a.sh <<'EOF'
+This apostrophe isn't an open quote of the suite.
 test_610_fixture() {
   log_pass "x"
 }

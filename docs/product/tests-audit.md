@@ -107,7 +107,10 @@ of remove-candidates:
   such a test over naming one that can fail, so it says nothing about a test that:
   - has any other line, for example `printf`, `return 0`, `local`, a message
     with a variable, or two commands on one line;
-  - may be the text of a fixture, in a heredoc or an open quote;
+  - may be the text of a fixture, in a heredoc or an open quote. A `<<` that opens
+    no heredoc, for example a shift like `1 << 28` or one inside a message, ends
+    the judging for the rest of its file, so a whole suite can be left out
+    without a word in the report;
   - is defined twice, or is named on a line that captures, pipes or writes output;
   - is not a shell `test_*` function.
   A form is promised only as spelled in the fixtures of TEST-9451 and TEST-9452
