@@ -1,8 +1,8 @@
 ---
 id: spec-tests-audit-misses-empty-tests
 type: spec
-number: null
-status: implementing
+number: 401
+status: done
 mutation_gate: v1
 frozen_sha256: a21c58ee8c1bf8e49f0b6b090b3841d3450b6cbb60bdeafa78e3e20c883687ea
 ceremony_level: 2
@@ -127,7 +127,7 @@ None.
 | Spec-AC-02 | WHEN a function without a check stands in a heredoc or a quoted text as spelled in a TEST-9452 fixture THEN the audit SHALL NOT report it as never-failing. | done | docs/ai/tdd/tests-audit-misses-empty-tests/red-9452.log, docs/ai/tdd/tests-audit-misses-empty-tests/green-9452.log, docs/ai/tdd/spec-tests-audit-misses-empty-tests/mutation-TEST-9452.txt | — | — |
 | Spec-AC-03 | The report digest SHALL name the number of shell test functions without a conclusive mutation record, and their total, next to the never-failing count. | done | docs/ai/tdd/tests-audit-misses-empty-tests/red-9453.log, docs/ai/tdd/tests-audit-misses-empty-tests/green-9453.log, docs/ai/tdd/spec-tests-audit-misses-empty-tests/mutation-TEST-9453.txt | — | — |
 | Spec-AC-04 | The seven functions of D6 and their calls SHALL be gone, a comment in each suite SHALL name each id with the spec that retired it, AND the report over this repository SHALL list none of them. | done | docs/ai/tdd/tests-audit-misses-empty-tests/red-9454.log, docs/ai/tdd/tests-audit-misses-empty-tests/green-9454.log, docs/ai/tdd/tests-audit-misses-empty-tests/audit-before.log, docs/ai/tdd/tests-audit-misses-empty-tests/audit-new-rule.log, docs/ai/tdd/tests-audit-misses-empty-tests/audit-after.log, docs/ai/tdd/spec-tests-audit-misses-empty-tests/mutation-TEST-9454.txt | — | — |
-| Spec-AC-05 | WHEN the change is applied THEN a full sweep SHALL pass AND every test function left in a suite SHALL still be called. | planned | — | — | — |
+| Spec-AC-05 | WHEN the change is applied THEN a full sweep SHALL pass AND every test function left in a suite SHALL still be called. | done | docs/ai/reports/VALIDATION-20261224-122000-tests-audit-misses-empty-tests.md, docs/ai/reports/evidence-tests-audit-misses-empty-tests-r2/ac05-sweep-evidence.txt, docs/ai/reports/VALIDATION-20261224-123500-tests-audit-misses-empty-tests.md, docs/ai/tdd/tests-audit-misses-empty-tests/green-487.log | — | — |
 
 ## Implementation plan
 

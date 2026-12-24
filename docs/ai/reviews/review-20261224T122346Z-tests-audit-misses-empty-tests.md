@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: 311e3dcf166ab0311d5209df9c4662f2cff4419c..3ab18065b5acc7155d2579a150791297bb31e67a
-  spec: docs/specs/SPEC-DRAFT-spec-tests-audit-misses-empty-tests.md
+  spec: docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md
   spec_compliance:
     verdict: pass
     ac_walk:

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T10:43:57.502Z",
+  "generatedAt": "2026-12-24T12:43:16.510Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -99,27 +99,6 @@
       }
     },
     {
-      "ref": "tests-audit-misses-empty-tests",
-      "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": "docs/specs/SPEC-DRAFT-spec-tests-audit-misses-empty-tests.md",
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "live-codex-ship-reaches-pr",
       "title": "ISSUE DRAFT: a Codex ship started from AAI Live cannot commit, push or open a pull request",
       "type": "issue",
@@ -206,8 +185,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 9,
-    "delivered": 481,
+    "drafts": 8,
+    "delivered": 482,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298642782
@@ -261,6 +240,27 @@
   ],
   "delivered": [
     {
+      "ref": "tests-audit-misses-empty-tests",
+      "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
+      "closed_on": "2026-12-24",
+      "agent_minutes": 216,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261224T122346Z-tests-audit-misses-empty-tests.md",
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "worktree-decision-bound-to-ride",
       "title": "ISSUE DRAFT: one ride's worktree decision skips the worktree gate of the next ride",
       "type": "issue",
@@ -276,9 +276,9 @@
       "review": "docs/ai/reviews/review-worktree-decision-bound-to-ride-r2-20261224T052221Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -297,9 +297,9 @@
       "review": "docs/ai/reviews/review-20261224T0524Z-silent-loss-in-cleanup-hooks-and-sweep.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10397,6 +10397,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "tests-audit-misses-empty-tests",
+          "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
+          "closed_on": "2026-12-24",
+          "agent_minutes": 216,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261224T122346Z-tests-audit-misses-empty-tests.md",
+          "age": {
+            "created": "2026-12-23",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "worktree-decision-bound-to-ride",
           "title": "ISSUE DRAFT: one ride's worktree decision skips the worktree gate of the next ride",
           "type": "issue",
@@ -10412,9 +10433,9 @@
           "review": "docs/ai/reviews/review-worktree-decision-bound-to-ride-r2-20261224T052221Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
@@ -10433,9 +10454,9 @@
           "review": "docs/ai/reviews/review-20261224T0524Z-silent-loss-in-cleanup-hooks-and-sweep.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
@@ -21242,6 +21263,15 @@
       "capability": "tests-audit-first-batch",
       "refs": [
         "tests-audit-first-batch"
+      ],
+      "status": "documented",
+      "path": "docs/product/tests-audit.md",
+      "reason": null
+    },
+    {
+      "capability": "tests-audit-misses-empty-tests",
+      "refs": [
+        "tests-audit-misses-empty-tests"
       ],
       "status": "documented",
       "path": "docs/product/tests-audit.md",
