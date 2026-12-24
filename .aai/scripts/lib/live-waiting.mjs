@@ -26,13 +26,15 @@ const LABEL_MAX = 500;
 const LEGACY_MARKER = 'AAI_OPTIONS ';
 
 export function focusRef(stateText) {
-  // Line by line, not one regex: a run in its own clone writes this text, and it must be read in linear time.
+  // A run in its own clone writes this text, so here and in parseWaiting a value is cut at its colon and
+  // trimmed: a regex with two quantifiers over the same characters takes quadratic time or worse.
   const lines = stateText.split('\n');
   const start = lines.indexOf('current_focus:');
   if (start < 0) return null;
   for (let i = start + 1; /^[ \t]/.test(lines[i] ?? ''); i += 1) {
-    const m = /^[ \t]+ref_id:[ \t]*(.+)$/.exec(lines[i]);
-    if (m) return m[1].trim().replace(/^["']|["']$/g, '');
+    const field = lines[i].trim();
+    const value = field.startsWith('ref_id:') ? field.slice('ref_id:'.length).trim() : '';
+    if (value) return value.replace(/^["']|["']$/g, '');
   }
   return null;
 }
@@ -124,9 +126,9 @@ export function parseWaiting(text, since = null) {
   for (let i = start + 1; i < lines.length; i += 1) {
     const line = lines[i];
     if (/^\S/.test(line)) break;                       // next top-level key
-    const m = /^  ([a-z_]+):\s*(.*)$/.exec(line);
+    const m = /^  ([a-z_]+):/.exec(line);
     if (!m) continue;
-    let v = m[2].trim();
+    let v = line.slice(m[0].length).trim();
     // Block scalars. `state.mjs set-human-input` writes `question: >-` (folded,
     // strip) and the continuation lines carry the text; reading only the header
     // line rendered every real HITL as ">-". `>`/`>-` fold with spaces, `|`/`|-`

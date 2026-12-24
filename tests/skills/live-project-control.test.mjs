@@ -1852,7 +1852,7 @@ test('TEST-6601: a Codex ship runs in an independent clone and leaves the starti
   assert.ok(!(await f.get()).worktrees.some(tree => /codex/.test(tree.label)), 'a clone is not a board checkout');
 });
 
-test('TEST-6602: only a Codex ship gets the clone sandbox options', { timeout: 120_000 }, async t => { // TEST-002
+test('TEST-6602: a Codex ship and its resume get the clone sandbox options, an intake turn does not', { timeout: 120_000 }, async t => { // TEST-002
   const f = await cloneFixture(t, ['clone-plain', 'intake-only']);
   assert.equal((await f.ship('clone-plain')).status, 202);
   await f.until('clone-plain', 'blocked');
@@ -1905,6 +1905,17 @@ test('TEST-6603: traps planted in a clone stay unsprung through board reads, res
   await f.get();
   assert.deepEqual(await marks(), []);
   assert.equal(await readFile(join(f.root, 'victim.txt'), 'utf8'), 'victim\n');
+  // The reader itself, over long runs of every filler between a known start and a known end.
+  const { parseWaiting } = await import(pathToFileURL(join(source, '.aai/scripts/lib/live-waiting.mjs')).href);
+  const wait = 'human_input:\n  required: true\n';
+  const read = Date.now();
+  for (const head of ['current_focus:\n  ref_id:', 'current_focus:\n', `${wait}  question:`, `${wait}  question: >-\n    `, `${wait}  question: q\n  options:\n    - label: "`,
+    `${wait}  options:`, `${wait}  blocking_reason: [HITL-1`, `${wait}  question: AAI_OPTIONS [`, 'human_input:']) {
+    for (const filler of [' ', '\t', '\r', '"', '1', 'a: ', '  a: b\n', '    \n', '\u2028', 'AAI_OPTIONS [', '[HITL-1']) {
+      for (const end of ['', 'x', '\r', '\u2028x', '"x', ']']) parseWaiting(head + filler.repeat(200_000 / filler.length) + end + '\n' + wait);
+    }
+  }
+  assert.ok(Date.now() - read < 30_000, `the reader took ${Date.now() - read} ms`);
   // Control: the planted traps are real, a plain git command there springs one.
   try { command('git', ['status', '--short'], cloneOf(f.checkout, 'clone-attack')); } catch { /* the trap may also fail the command */ }
   assert.notDeepEqual(await marks(), []);
@@ -2047,7 +2058,10 @@ test('TEST-6607: a clone survives pause, cancel and hand-over and blocks a secon
   assert.equal((await f.act('assign', 'clone-hold', { agent: 'codex' })).status, 202);
   assert.equal((await f.row('clone-hold')).clone, clone, 'a new assignment still names the kept clone');
   assert.equal((await f.ship('clone-hold')).status, 202);
-  assert.match((await f.until('clone-hold', 'error')).error, /cesta už existuje/);
+  const refused = await f.until('clone-hold', 'error');
+  assert.match(refused.error, /cesta už existuje/);
+  assert.equal(refused.clone, clone, 'a refused start still names the kept clone');
+  assert.equal((await f.act('resume', 'clone-hold')).status, 409);
   assert.equal(await readFile(join(clone, 'work.txt'), 'utf8'), 'unpushed');
   await rename(clone, `${clone}-kept`);
   assert.equal((await f.act('resume', 'clone-hold')).status, 202);
@@ -2060,9 +2074,9 @@ test('TEST-6607: a clone survives pause, cancel and hand-over and blocks a secon
   assert.equal((await f.ship('clone-gone')).status, 202);
   await f.until('clone-gone', 'blocked');
   await rename(cloneOf(f.checkout, 'clone-gone'), cloneOf(f.checkout, 'elsewhere'));
-  const refused = await f.act('resume', 'clone-gone');
-  assert.equal(refused.status, 409);
-  assert.ok((await refused.json()).error.includes(cloneOf(f.checkout, 'clone-gone')));
+  const gone = await f.act('resume', 'clone-gone');
+  assert.equal(gone.status, 409);
+  assert.ok((await gone.json()).error.includes(cloneOf(f.checkout, 'clone-gone')));
   assert.equal((await f.row('clone-gone')).state, 'blocked');
 });
 

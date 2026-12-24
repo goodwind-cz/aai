@@ -1065,8 +1065,8 @@ clone_row() {
   log_pass "$1 ($2): $3"
 }
 test_6601_clone_is_independent() { clone_row TEST-6601 TEST-001 'a Codex ship runs in an independent clone'; }
-test_6602_clone_sandbox_options() { clone_row TEST-6602 TEST-002 'only a Codex ship gets the clone sandbox options'; }
-test_6603_clone_attacks_execute_nothing() { clone_row TEST-6603 TEST-003 'planted traps stay unsprung on every way through a turn'; }
+test_6602_clone_sandbox_options() { clone_row TEST-6602 TEST-002 'a Codex ship and its resume get the clone sandbox options, an intake turn does not'; }
+test_6603_clone_planted_traps() { clone_row TEST-6603 TEST-003 'planted traps stay unsprung through resume, a PR check, a parked question, a hostile STATE and cancel'; }
 test_6604_clone_is_ready() { clone_row TEST-6604 TEST-004 'the prepared clone is ready for the ride'; }
 test_6605_clone_refusals() { clone_row TEST-6605 TEST-005 'a clone that cannot be prepared starts no agent'; }
 test_6606_clone_parked_answer() { clone_row TEST-6606 TEST-006 'a question parked in a clone is answered through the resumed turn'; }
@@ -1110,7 +1110,7 @@ main() {
   test_8503_live_stall_events
   test_6601_clone_is_independent
   test_6602_clone_sandbox_options
-  test_6603_clone_attacks_execute_nothing
+  test_6603_clone_planted_traps
   test_6604_clone_is_ready
   test_6605_clone_refusals
   test_6606_clone_parked_answer

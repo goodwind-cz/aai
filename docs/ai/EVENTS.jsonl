@@ -6233,3 +6233,5 @@
 {"v":1,"ts":"2026-12-24T11:43:57Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-codex-ship-reaches-pr","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-24T13:10:14Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-codex-ship-reaches-pr","payload":{"role":"code_review","head":"f7b8404701b6954072c016e5769c7a71f21db3ab","seen":"reports:0"}}
 {"v":1,"ts":"2026-12-24T13:10:15Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-codex-ship-reaches-pr","payload":{"status":"pass","hash":"af6cb7aca32d09e65ce6a7deaaa71db304e5715556c64998bc58065bbc395040"}}
+{"v":1,"ts":"2026-12-24T13:56:01Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-codex-ship-reaches-pr","payload":{"block":"code_review","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-24T13:56:01Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-codex-ship-reaches-pr","payload":{"block":"code_review","from":"fail","forced":false}}

@@ -598,7 +598,8 @@ async function executeCloneShip(root, runId, draft, agent, children, controller,
     try {
       notes = await prepareShipClone({ root, path: clone.path, draft, focusType: FOCUS_TYPE[draft.type] ?? 'maintenance', signal: controller.signal });
     } catch (error) {
-      change(root, 'UPDATE runs SET clone = NULL WHERE ref = ? AND run_id = ?', draft.ref, runId);
+      // A refused second start keeps naming the clone of the run before it.
+      change(root, 'UPDATE runs SET clone = ? WHERE ref = ? AND run_id = ?', clone.previous && cloneExists(clone.previous) ? clone.previous : null, draft.ref, runId);
       throw error;
     }
     controller.signal.throwIfAborted();
@@ -688,7 +689,7 @@ const conflict = message => Object.assign(new Error(message), { status: 409 });
 const shipsInClone = (mode, agent) => mode === 'ship' && agent === 'codex';
 
 function cloneFor(root, current, answer) {
-  if (!current.clone) {
+  if (!current.clone || (!current.session && !cloneExists(current.clone))) {
     if (runsInPlace(root, current.ref) || rideInProgress(root, current.ref)) throw conflict(CLONE_DEDICATED);
     return { path: shipClonePath(dirname(gitCommonDir(root)), current.ref), fresh: true };
   }
@@ -727,7 +728,7 @@ export function startDraft(root, ref, children, mode = 'intake', onPark) {
   launcher(current.agent, mode);
   const allowed = run => run.state === 'assigned' || (mode === 'ship' && run.mode === 'intake' && run.state === 'done');
   if (!allowed(current)) return false;
-  const clone = shipsInClone(mode, current.agent) ? cloneFor(root, { ...current, clone: null }) : null;
+  const clone = shipsInClone(mode, current.agent) ? { ...cloneFor(root, { ...current, clone: null }), previous: current.clone } : null;
   const runId = claim(root, ref, mode, allowed, current.agent, { clone });
   if (!runId) return false;
   if (clone) launchRun(root, runId, draft, current.agent, mode, children, null, false, null, clone);
