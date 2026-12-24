@@ -1658,9 +1658,11 @@ time, text), served as JSON on loopback only, so a long ship stays inspectable
 without growing without limit. Showing it in the task panel is follow-up
 `fu-live-run-progress-log-ui`.
 
-**Codex limit:** a Codex ship runs under workspace-write, which cannot write
-`.git` or reach the network, so it can change files but cannot commit, push or
-open the pull request. This is split to `fu-live-codex-ship-reaches-pr`.
+**Codex ship:** a Codex ship runs in its own clone beside the repository, with
+the network on, so it can commit, push and open the pull request. It cannot
+write your main repository, but it can read your files and use your signed-in
+GitHub account, merging included. Do not run git inside that clone; Live never
+deletes it. Details: [What a Codex ship can reach](product/live-agent-dashboard-served-locally.md#what-a-codex-ship-can-reach).
 
 **Refuses:** any `--host` beyond loopback (exit 2); a busy port (exit 1).
 Explicit catalog actions can write receipts and update the selected checkout.
@@ -2995,11 +2997,23 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Local project control dashboard
+
+The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
+
+[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+
 ### Where a ride stands, and picking it up again
 
 One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
 
 [Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
+
+### Review scopes with any file name, and validation waivers written by a command
+
+The list of files a review covers can now hold any file name, including names with spaces, commas, semicolons or accented letters. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
+
+[Product doc](product/typed-review-scope-and-waiver.md) · [Spec](specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md)
 
 ### Tests audit: find redundant tests and archive them only with proof
 
@@ -3072,12 +3086,6 @@ The project overview now shows, for every open draft and document, when it was c
 Every intake now ends by showing you, in plain language and in your language, three lists: what the work will do, what it will not do, and what will behave differently (new files or surfaces, changed defaults, CI or workflow changes, effects on other parts). The intake is not final, is not submitted and starts no ride until you confirm that scope. The confirmed scope is saved in the intake document and copied into the spec. Validation and Code Review compare what was delivered with it, and anything delivered beyond it without being announced blocks the pull request. A ride that finds it needs something extra stops and asks you instead of adding it.
 
 [Product doc](product/intake-confirmed-scope.md) · [Spec](specs/SPEC-0378-spec-intake-confirmed-scope.md)
-
-### Local project control dashboard
-
-The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
-
-[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
 ### The agent drafts a friction issue's description; the owner approves it
 

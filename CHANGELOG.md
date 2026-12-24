@@ -38,6 +38,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `validation-waiver.mjs write` writes a validation waiver. It needs the actor, the ride, the time, the reason and, for an owner waiver, the text that says where the owner decided. The rules for who may waive are unchanged.
 - The RFC-0016 status of phase B now says what was delivered and what is open.
 
+## [unreleased] — fix: a Codex ship from AAI Live opens its pull request
+
+A Codex ship started in AAI Live could change files but not commit, push or open a pull request. It now runs in its own clone beside the repository, `<repo>-codex-<ref>`, with network access. It cannot write the main repository or other worktrees. It can read your files, use the whole internet and use your signed-in GitHub account, merging included. Live runs no git and no project scripts in the clone after the agent starts, checks the pull request with GitHub before it counts it, and never deletes a clone. Do not run git inside a clone; the product page gives a safe command for taking over its branch. Claude Code ships and all intake turns are unchanged. The sandbox was verified only on macOS.
+
 ## [v2026.12.24] — fix: the pull request ceremony no longer deletes committed ledger lines past 1 MiB
 
 - `.aai/scripts/reconcile-telemetry.mjs` (step 2b of `/aai-pr`) read a sibling worktree's committed ledger through a 1 MiB limit. Past that size it took every line for uncommitted: it copied the ride's lines into the current branch and deleted them, committed ones included, from the sibling's working tree. It now moves only lines after the committed bytes and never writes those bytes.

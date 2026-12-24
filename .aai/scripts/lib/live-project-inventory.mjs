@@ -354,6 +354,12 @@ export function lookupIntake(root, ref) {
     spec: spec?.path ?? `docs/specs/SPEC-DRAFT-spec-${doc.ref}.md`, pr: pullRequest(doc, spec) };
 }
 
+// A ride whose STATE here already has a spec or a phase after planning: its state cannot be left behind.
+export function rideInProgress(root, ref) {
+  const item = workItemFor(stateFor(root), documentFor(root, documents(root), ref, doc => IN_FLIGHT_DOC_STATUS.has(doc.status)));
+  return Boolean(item && (cleanScalar(item.spec_path) || ![null, undefined, 'intake', 'planning'].includes(cleanScalar(item.phase))));
+}
+
 function knownOutcome(root, status, ref, paths, doc, spec) {
   const unknown = { status: 'unknown', ref: null, evidence: [] };
   if (!doc.aliases.includes(cleanScalar(ref)) || !['pass', 'fail', 'waived'].includes(cleanScalar(status))) return unknown;

@@ -9,7 +9,9 @@ import { intakeBinding } from './csv-spec.mjs';
 import { parseFrontmatter } from './docs-model.mjs';
 import { intakePath, intakeTypes } from './intake-doc.mjs';
 import { detectLiveAgents } from './live-agent-discovery.mjs';
-import { lookupIntake, projectDraftInput } from './live-project-inventory.mjs';
+import { lookupIntake, projectDraftInput, rideInProgress } from './live-project-inventory.mjs';
+import { readProjectPr } from './live-project-platform.mjs';
+import { CLONE_ERROR_PREFIX, CLONE_PATH_EXISTS, cloneExists, cloneSandboxArgs, cloneWaiting, prepareShipClone, shipClonePath } from './live-ship-clone.mjs';
 import { readScalar, unquoteScalar, worktreeDecision } from './state-engine.mjs';
 import { recordFlowEvent } from './flow-metrics.mjs';
 
@@ -31,6 +33,9 @@ const END_REASONS = Object.freeze({ cancel: ['cancelled', 'Běh byl zrušen oper
 export const ENDED_RUN_STATES = Object.freeze(['cancelled', 'handed-over', 'moved']);
 export const DENIAL_ERROR_PREFIX = 'Hostitel agentovi odepřel příkazy';
 export const WORKTREE_ERROR_PREFIX = 'Příprava pracovní kopie selhala';
+const CLONE_GONE = 'Vlastní kopie tohoto běhu už neexistuje';
+const CLONE_DEDICATED = 'Úloha už pokračuje v této pracovní kopii; Codex ship začíná vždy ve vlastní nové kopii. Dokonči ji zde nebo ji přiřaď agentovi Claude Code.';
+const PR_UNVERIFIED = 'Pull request z výsledku agenta se nepodařilo ověřit';
 const WORKTREE_PATH_EXISTS = 'cesta už existuje a zůstává beze změny';
 const WORKTREE_BRANCH_EXISTS = 'větev už existuje a zůstává beze změny';
 const FOCUS_TYPE = { change: 'intake_change', issue: 'intake_issue', requirement: 'intake_prd', research: 'intake_research',
@@ -97,6 +102,8 @@ function withRuns(root, write, use) {
       if (!columns.has('worktree')) db.exec('ALTER TABLE runs ADD COLUMN worktree TEXT');
       if (!columns.has('run_id')) db.exec('ALTER TABLE runs ADD COLUMN run_id TEXT');
       if (!columns.has('port')) db.exec('ALTER TABLE runs ADD COLUMN port INTEGER');
+      if (!columns.has('clone')) db.exec('ALTER TABLE runs ADD COLUMN clone TEXT');
+      if (!columns.has('parked')) db.exec('ALTER TABLE runs ADD COLUMN parked TEXT');
       db.exec(`CREATE TABLE IF NOT EXISTS progress (
         id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL, ts TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL
       )`);
@@ -176,7 +183,7 @@ function processAlive(pid) {
 
 function runState(row) {
   const current = { ...row, pr: row.pr ? JSON.parse(row.pr) : null, decision: row.decision ? JSON.parse(row.decision) : null,
-    denials: row.denials ? JSON.parse(row.denials) : null };
+    denials: row.denials ? JSON.parse(row.denials) : null, parked: row.parked ? JSON.parse(row.parked) : null };
   if (row.owner && !processAlive(row.owner)) {
     return { ...current, state: 'interrupted', error: 'Běh skončil před potvrzením výsledku.' };
   }
@@ -214,7 +221,7 @@ export function assignDraft(root, ref, agent) {
   // A cancelled or handed-over run returns to a clean assigned row so the task can start again.
   return change(root, `INSERT INTO runs (ref, agent, state) VALUES (?, ?, 'assigned')
     ON CONFLICT(ref) DO UPDATE SET agent = excluded.agent, state = 'assigned', owner = NULL, run_id = NULL, session = NULL, decision = NULL,
-      result = NULL, error = NULL, pr = NULL, completed_at = NULL, denials = NULL, resumed_answer = NULL
+      result = NULL, error = NULL, pr = NULL, completed_at = NULL, denials = NULL, resumed_answer = NULL, parked = NULL
     WHERE state IN ('assigned', 'cancelled', 'handed-over')`, draft.ref, agent) > 0;
 }
 
@@ -308,7 +315,7 @@ async function consume(children, root, command, args, input, onEvent, timeout, c
   }
 }
 
-async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake', edit = false, onSession = () => {}, onProgress = () => {}, controller } = {}) {
+async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake', edit = false, clone = null, onSession = () => {}, onProgress = () => {}, controller } = {}) {
   let session;
   let text;
   let failed = false;
@@ -326,7 +333,7 @@ async function agentTurn(children, root, agent, prompt, resume, { mode = 'intake
   const { executable, prefix } = launcher(agent, mode);
   const autonomous = mode === 'ship' || edit;
   const args = codex
-    ? ['-a', 'never', '-s', autonomous ? 'workspace-write' : 'read-only', 'exec', ...(resume ? ['resume', '--json', resume] : ['--json']), '-']
+    ? ['-a', 'never', '-s', autonomous ? 'workspace-write' : 'read-only', ...(clone ? cloneSandboxArgs(clone) : []), 'exec', ...(resume ? ['resume', '--json', resume] : ['--json']), '-']
     : ['-p', '--output-format', 'stream-json', '--verbose',
       ...(autonomous
         ? ['--permission-mode', 'acceptEdits', '--allowedTools', ...CLAUDE_ALLOWED_TOOLS, '--disallowedTools', CLAUDE_DISALLOWED_TOOLS]
@@ -570,66 +577,133 @@ function reportedChoices(text) {
   } catch { return null; }
 }
 
-async function executeWorkflow(root, runId, draft, agent, mode, children, controller, resume, afterDecision = false) {
+// The agent's text names pull requests, its own and maybe others; only the project's own host, asked from
+// this checkout, says which one is this ride's.
+async function confirmPr(root, ref, claims) {
+  let refusal;
+  for (const wanted of claims) {
+    try {
+      const found = await readProjectPr(root, wanted);
+      if (found.state !== 'OPEN') throw new Error(`PR #${found.number} je ve stavu ${found.state}.`);
+      if (!found.headRef?.split('/').includes(ref)) throw new Error(`větev ${found.headRef} PR #${found.number} nepatří této úloze.`);
+      return { number: found.number, url: found.url };
+    } catch (error) { refusal = error; }
+  }
+  throw refusal;
+}
+
+async function executeCloneShip(root, runId, draft, agent, children, controller, resume, clone) {
+  let notes = [];
+  if (clone.fresh) {
+    try {
+      notes = await prepareShipClone({ root, path: clone.path, draft, focusType: FOCUS_TYPE[draft.type] ?? 'maintenance', signal: controller.signal });
+    } catch (error) {
+      // A refused second start keeps naming the clone of the run before it.
+      change(root, 'UPDATE runs SET clone = ? WHERE ref = ? AND run_id = ?', clone.previous && cloneExists(clone.previous) ? clone.previous : null, draft.ref, runId);
+      throw error;
+    }
+    controller.signal.throwIfAborted();
+  }
+  return executeWorkflow(root, runId, draft, agent, 'ship', children, controller, resume, false, { ...clone, notes });
+}
+
+async function executeWorkflow(root, runId, draft, agent, mode, children, controller, resume, afterDecision = false, clone = null) {
+  const checkout = clone?.path ?? root;
   const skill = mode === 'ship' ? '.aai/SKILL_SHIP.prompt.md' : '.aai/SKILL_INTAKE.prompt.md';
   const target = JSON.stringify({ ref: draft.ref, intake: draft.path });
   const direction = [
     `Follow the project's AGENTS.md and execute the canonical AAI skill in ${skill} using the existing intake ${target}.`,
     resume ? 'Continue the same work item from its existing state and this persisted agent session.' : '',
     mode === 'intake' ? 'Complete intake only. Reuse the saved draft and stop before implementation.' : '',
-    afterDecision ? 'Read the accepted local answer via the canonical AAI HITL procedure, then continue.' : '',
+    clone ? 'This checkout is an own clone prepared for this ride alone, and its worktree decision is recorded: work here and create no worktree. The intake may have been renumbered since; find it by its ref.' : '',
+    ...(clone?.notes ?? []),
+    clone?.answer ? `The operator answered the question you parked, ${JSON.stringify(clone.question)}, with ${JSON.stringify(clone.answer)}. Apply that answer via the canonical AAI HITL procedure, then continue.` : '',
+    afterDecision && !clone ? 'Read the accepted local answer via the canonical AAI HITL procedure, then continue.' : '',
     'The browser operator is the only merge authority. Stop before merging even if a policy would otherwise allow a merge.',
     'Do not bypass any host approval or workspace permission. Report a blocker clearly when required.',
     'When you park a question in the canonical AAI state, ensure a HITL token is present and pass each meaningful option to state.mjs set-human-input as --option "<label>" (mark one with --recommended <n>), never inside the question text.',
   ].filter(Boolean).join('\n');
   const progress = progressRecorder(root, runId, draft.ref);
+  for (const note of clone?.notes ?? []) progress.add('note', note);
   let result;
   try {
-    result = await agentTurn(children, root, agent, direction, resume, {
-      mode, edit: true, controller, onSession: value => own(root, runId, 'UPDATE runs SET session = ? WHERE ref = ?', value, draft.ref),
+    result = await agentTurn(children, checkout, agent, direction, resume, {
+      mode, edit: true, controller, clone: clone?.path, onSession: value => own(root, runId, 'UPDATE runs SET session = ? WHERE ref = ?', value, draft.ref),
       onProgress: progress.add,
     });
   } finally { progress.flush(); }
-  const waiting = activeWaiting(root, draft.ref);
-  const prUrl = mode === 'ship' && result.text.match(/https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/);
-  const pr = prUrl ? JSON.stringify({ number: Number(prUrl[1]), url: prUrl[0] }) : null;
+  const waiting = clone ? cloneWaiting(clone.path, draft.ref) : activeWaiting(root, draft.ref);
+  const claims = mode === 'ship' ? [...result.text.matchAll(/https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/g)]
+    .map(match => ({ number: Number(match[1]), url: match[0] })) : [];
+  let claimed = claims[0] ?? null;
+  let unverified = null;
+  if (clone && claimed) {
+    claimed = null;
+    // A parked ride has no result yet: its links stay in the text only.
+    if (!waiting) {
+      const latest = [...new Map(claims.map(item => [item.url, item])).values()].slice(-5);
+      try { claimed = await confirmPr(root, draft.ref, latest); }
+      catch (error) { unverified = `${PR_UNVERIFIED}: ${error.message}`.slice(0, 500); }
+    }
+  }
+  const pr = claimed ? JSON.stringify(claimed) : null;
   const state = waiting ? 'waiting' : mode === 'intake' ? 'done' : pr ? 'pull-request' : 'blocked';
   const choices = waiting ? reportedChoices(result.text) : null;
+  const parked = clone && waiting ? JSON.stringify({ token: `RUN-${runId}`, question: String(waiting.question ?? waiting.blocking_reason ?? '').slice(0, 6_000),
+    options: waiting.options?.length ? waiting.options : choices ?? [], answer: null }) : null;
   const denied = result.denials.length > 0;
   const error = state === 'blocked' && denied
-    ? `${DENIAL_ERROR_PREFIX} (${result.denials.length}): ${result.denials[0].command || result.denials[0].tool}`.slice(0, 500) : null;
-  own(root, runId, 'UPDATE runs SET state = ?, owner = NULL, result = ?, pr = ?, decision = ?, completed_at = ?, denials = ?, error = ? WHERE ref = ?',
+    ? `${DENIAL_ERROR_PREFIX} (${result.denials.length}): ${result.denials[0].command || result.denials[0].tool}`.slice(0, 500) : unverified;
+  own(root, runId, 'UPDATE runs SET state = ?, owner = NULL, result = ?, pr = ?, decision = ?, completed_at = ?, denials = ?, error = ?, parked = ? WHERE ref = ?',
     state, result.text.split('\n').filter(line => !line.startsWith('AAI_OPTIONS ')).join('\n').slice(0, 6_000),
     pr, choices ? JSON.stringify(choices) : null, state === 'done' ? new Date().toISOString() : null,
-    denied ? JSON.stringify(result.denials) : null, error, draft.ref);
+    denied ? JSON.stringify(result.denials) : null, error, parked, draft.ref);
   // spec-flow-metrics-waits-stalls-ci D3: a ride that ended with no PR and no parked question.
   if (state === 'blocked' && mode === 'ship') recordFlowEvent(root, 'ride_stalled', draft.ref, { source: 'aai-live', mode });
   return state;
 }
 
-function claim(root, ref, mode, allowed, agent, answerId = null) {
+function claim(root, ref, mode, allowed, agent, { answerId = null, clone = null } = {}) {
   // A cancelled agent may still be inside its termination grace: no replacement shares its checkout until it has exited.
-  if (stoppingIn(root)) throw Object.assign(new Error(STOPPING_ERROR), { status: 409 });
+  if (stoppingIn(clone?.path ?? root)) throw conflict(STOPPING_ERROR);
   return withRuns(root, true, db => {
     db.exec('BEGIN IMMEDIATE');
     try {
       const current = db.prepare('SELECT * FROM runs WHERE ref = ?').get(ref);
       if (!current || current.agent !== agent || (answerId && current.resumed_answer === answerId) || !allowed(runState(current))) return null;
-      const others = db.prepare('SELECT owner FROM runs WHERE ref <> ? AND owner IS NOT NULL').all(ref);
+      // A run in its own clone neither occupies this checkout nor waits for it.
+      const others = clone ? [] : db.prepare('SELECT owner FROM runs WHERE ref <> ? AND owner IS NOT NULL AND clone IS NULL').all(ref);
       if (others.some(row => processAlive(row.owner))) throw new Error('V tomto checkoutu už běží jiná úloha.');
       const runId = randomUUID();
-      db.prepare("UPDATE runs SET state = 'starting', owner = ?, run_id = ?, mode = ?, error = NULL, decision = NULL, completed_at = NULL, resumed_answer = COALESCE(?, resumed_answer), port = ? WHERE ref = ?")
-        .run(process.pid, runId, mode, answerId, servingPort, ref);
+      const parked = clone && !clone.fresh && current.parked ? JSON.stringify({ ...JSON.parse(current.parked), answer: clone.answer ?? null }) : null;
+      db.prepare("UPDATE runs SET state = 'starting', owner = ?, run_id = ?, mode = ?, error = NULL, decision = NULL, completed_at = NULL, resumed_answer = COALESCE(?, resumed_answer), port = ?, clone = ?, session = CASE WHEN ? THEN NULL ELSE session END, parked = ? WHERE ref = ?")
+        .run(process.pid, runId, mode, answerId, servingPort, clone?.path ?? null, clone?.fresh ? 1 : 0, parked, ref);
       return runId;
     } finally { db.exec('COMMIT'); }
   });
 }
 
-function launchRun(root, runId, draft, agent, mode, children, resume, afterDecision, onPark) {
+const conflict = message => Object.assign(new Error(message), { status: 409 });
+
+// Every Codex ship runs in its own clone: a new one, or the one its row already names.
+const shipsInClone = (mode, agent) => mode === 'ship' && agent === 'codex';
+
+function cloneFor(root, current, answer) {
+  if (!current.clone || (!current.session && !cloneExists(current.clone))) {
+    if (runsInPlace(root, current.ref) || rideInProgress(root, current.ref)) throw conflict(CLONE_DEDICATED);
+    return { path: shipClonePath(dirname(gitCommonDir(root)), current.ref), fresh: true };
+  }
+  if (!cloneExists(current.clone)) throw conflict(`${CLONE_GONE}: ${current.clone}`);
+  if (!current.session) throw conflict(`${CLONE_ERROR_PREFIX}: ${CLONE_PATH_EXISTS}: ${current.clone}`);
+  return { path: current.clone, fresh: false, question: current.parked?.question, answer: answer ?? current.parked?.answer };
+}
+
+function launchRun(root, runId, draft, agent, mode, children, resume, afterDecision, onPark, clone = null) {
   const key = runKey(root, draft.ref);
   const controller = new AbortController();
   liveRuns.set(key, controller);
-  const job = mode === 'intake' && !resume ? executeDraft(root, runId, draft, agent, children, controller)
+  const job = clone ? executeCloneShip(root, runId, draft, agent, children, controller, resume, clone)
+    : mode === 'intake' && !resume ? executeDraft(root, runId, draft, agent, children, controller)
     : executeWorkflow(root, runId, draft, agent, mode, children, controller, resume, afterDecision);
   let parked = false;
   job.then(state => { parked = state === 'waiting'; }).catch(error => {
@@ -653,9 +727,12 @@ export function startDraft(root, ref, children, mode = 'intake', onPark) {
   if (!current || !['intake', 'ship'].includes(mode)) return false;
   launcher(current.agent, mode);
   const allowed = run => run.state === 'assigned' || (mode === 'ship' && run.mode === 'intake' && run.state === 'done');
-  const runId = claim(root, ref, mode, allowed, current.agent);
+  if (!allowed(current)) return false;
+  const clone = shipsInClone(mode, current.agent) ? { ...cloneFor(root, { ...current, clone: null }), previous: current.clone } : null;
+  const runId = claim(root, ref, mode, allowed, current.agent, { clone });
   if (!runId) return false;
-  if (mode === 'ship' && !runsInPlace(root, ref)) relocateShip(root, draft, current.agent, children, onPark);
+  if (clone) launchRun(root, runId, draft, current.agent, mode, children, null, false, null, clone);
+  else if (mode === 'ship' && !runsInPlace(root, ref)) relocateShip(root, draft, current.agent, children, onPark);
   else launchRun(root, runId, draft, current.agent, mode, children, current.session, false, onPark);
   return true;
 }
@@ -692,17 +769,24 @@ export function cancelDraft(root, ref, reason) {
   return true;
 }
 
-export function resumeDraft(root, ref, children, { answerId, onPark } = {}) {
+// `answer` belongs to a question parked in a clone; `answerId` to one recorded in this checkout.
+export function resumeDraft(root, ref, children, { answerId, answer, onPark } = {}) {
   const current = readProjectRuns(root).find(item => item.ref === ref);
-  const afterDecision = Boolean(answerId);
+  const afterDecision = Boolean(answerId ?? answer);
   if (!current || (!current.session && (afterDecision || current.state !== 'error'))) return false;
   const draft = lookupIntake(root, ref);
   launcher(current.agent, current.mode);
   const allowed = run => !processAlive(run.owner) &&
     (afterDecision ? ['waiting', 'interrupted'].includes(run.state) : ['paused', 'interrupted', 'blocked', 'error'].includes(run.state));
-  const runId = claim(root, ref, current.mode, allowed, current.agent, answerId);
+  if (!allowed(current)) return false;
+  const clone = shipsInClone(current.mode, current.agent) ? cloneFor(root, current, answer) : null;
+  const runId = claim(root, ref, current.mode, allowed, current.agent, { answerId, clone });
   if (!runId) return false;
   if (current.state === 'blocked') recordFlowEvent(root, 'ride_stall_ended', ref, { source: 'aai-live', how: 'resumed' });
+  if (clone) {
+    launchRun(root, runId, draft, current.agent, current.mode, children, clone.fresh ? null : current.session, false, null, clone);
+    return true;
+  }
   // Same rule as startDraft: a ship stays only in a checkout already dedicated to its ref, whatever its session.
   const stays = current.mode !== 'ship' || runsInPlace(root, ref);
   if (stays) launchRun(root, runId, draft, current.agent, current.mode, children, current.session, afterDecision, onPark);

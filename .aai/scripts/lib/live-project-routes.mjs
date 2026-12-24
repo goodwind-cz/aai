@@ -76,7 +76,12 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     if (!target) throw new Error('Pracovní kopie není součástí tohoto projektu.');
     return target;
   }
-  function decisionsFor(checkout) {
+  // Questions parked by runs in their own clones, from the run row: the clone itself is untrusted.
+  const cloneDecisions = checkout => readProjectRuns(checkout).filter(run => run.clone && run.state === 'waiting' && run.parked).map(run => ({
+    token: run.parked.token, ref: run.ref, prompt: run.parked.question, citations: [], agent: run.agent, session: run.session,
+    choices: run.parked.options, choice: null, applied: false }));
+  const decisionsFor = checkout => [...cloneDecisions(checkout), ...checkoutDecisions(checkout)];
+  function checkoutDecisions(checkout) {
     const decisions = dashboardIntakeCards(checkout);
     const waiting = getWaiting(checkout);
     if (!waiting?.token || !waiting.ref || !waiting.question || decisions.some(decision => decision.ref === waiting.ref && !decision.applied)) return decisions;
@@ -120,6 +125,16 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
     const value = typed ? typedText : choice;
     if (typeof value !== 'string') throw new Error('Zadej odpověď.');
     if (/^[a-f0-9]{64}$/.test(token)) return answerDashboardIntake(checkout, token, value);
+    if (token.startsWith('RUN-')) {
+      const run = readProjectRuns(checkout).find(item => item.clone && item.state === 'waiting' && item.parked?.token === token);
+      if (!run) return null;
+      const label = typed ? undefined : run.parked.options.find(item => item.id === value)?.label;
+      const reply = sanitizeBody(label ?? value);
+      if (!reply) throw new Error('Zadej odpověď.');
+      if (!resumeDraft(checkout, run.ref, children, { answer: reply })) return null;
+      recordFlowEvent(checkout, 'hitl_answered', run.ref, { source: 'aai-live' });
+      return { recorded: { token, ref: run.ref, answer: reply } };
+    }
     const waiting = getWaiting(checkout);
     if (!waiting?.ref || waiting.token !== token) return null;
     if (ENDED_RUN_STATES.includes(readProjectRuns(checkout).find(item => item.ref === waiting.ref)?.state)) return null;
@@ -214,7 +229,7 @@ export function projectRoutes({ root, port, capability, children, getWaiting }) 
         const draft = await prepareProjectDraft(target.root, data.title, data.description, children);
         return send(201, createProjectDraft(target.root, draft.title, draft.description));
       }
-      const decision = /^\/project\/decisions\/([a-f0-9]{64}|HITL-\d+)$/.exec(route);
+      const decision = /^\/project\/decisions\/([a-f0-9]{64}|HITL-\d+|RUN-[a-f0-9-]{36})$/.exec(route);
       if (decision) {
         const result = await answer(target.root, decision[1], data.choice, data.text);
         return result ? send(200, result) : send(409, { error: 'Tato otázka už není dostupná.' });
