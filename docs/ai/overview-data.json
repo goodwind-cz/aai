@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T17:50:00.117Z",
+  "generatedAt": "2026-12-24T18:06:06.197Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -99,27 +99,6 @@
       }
     },
     {
-      "ref": "live-codex-ship-reaches-pr",
-      "title": "ISSUE DRAFT: a Codex ship started from AAI Live cannot commit, push or open a pull request",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "load-flaky-tests",
       "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
       "type": "issue",
@@ -185,8 +164,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 8,
-    "delivered": 483,
+    "drafts": 7,
+    "delivered": 484,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298642782
@@ -295,6 +274,27 @@
       "spec": "docs/specs/SPEC-0400-spec-silent-loss-in-cleanup-hooks-and-sweep.md",
       "validation": null,
       "review": "docs/ai/reviews/review-20261224T0524Z-silent-loss-in-cleanup-hooks-and-sweep.md",
+      "age": {
+        "created": "2026-12-23",
+        "realized": "2026-12-24",
+        "open_for_days": null,
+        "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "live-codex-ship-reaches-pr",
+      "title": "ISSUE: a Codex ship started from AAI Live cannot commit, push or open a pull request",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md",
+      "closed_on": "2026-12-24",
+      "agent_minutes": 110,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261224T141549Z-live-codex-ship-reaches-pr.md",
       "age": {
         "created": "2026-12-23",
         "realized": "2026-12-24",
@@ -10473,6 +10473,27 @@
           "spec": "docs/specs/SPEC-0400-spec-silent-loss-in-cleanup-hooks-and-sweep.md",
           "validation": null,
           "review": "docs/ai/reviews/review-20261224T0524Z-silent-loss-in-cleanup-hooks-and-sweep.md",
+          "age": {
+            "created": "2026-12-23",
+            "realized": "2026-12-24",
+            "open_for_days": null,
+            "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "live-codex-ship-reaches-pr",
+          "title": "ISSUE: a Codex ship started from AAI Live cannot commit, push or open a pull request",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md",
+          "closed_on": "2026-12-24",
+          "agent_minutes": 110,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261224T141549Z-live-codex-ship-reaches-pr.md",
           "age": {
             "created": "2026-12-23",
             "realized": "2026-12-24",
@@ -20984,6 +21005,7 @@
     {
       "capability": "live-agent-dashboard-served-locally",
       "refs": [
+        "live-codex-ship-reaches-pr",
         "live-index-status",
         "live-intake-panel",
         "live-submit-intake",

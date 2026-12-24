@@ -6277,3 +6277,16 @@
 {"v":1,"ts":"2026-12-24T14:53:19Z","actor":"ales_holubec.net","event":"lane_decision","ref":"large-ledger-loses-committed-lines","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-24T14:55:33Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1000,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-24T17:49:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"load-flaky-tests","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-24T11:43:57Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-codex-ship-reaches-pr","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-24T13:10:14Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-codex-ship-reaches-pr","payload":{"role":"code_review","head":"f7b8404701b6954072c016e5769c7a71f21db3ab","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-24T13:10:15Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-codex-ship-reaches-pr","payload":{"status":"pass","hash":"af6cb7aca32d09e65ce6a7deaaa71db304e5715556c64998bc58065bbc395040"}}
+{"v":1,"ts":"2026-12-24T13:56:01Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-codex-ship-reaches-pr","payload":{"block":"code_review","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-24T13:56:01Z","actor":"ales_holubec.net","event":"round_reset","ref":"live-codex-ship-reaches-pr","payload":{"block":"code_review","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-24T14:08:44Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-codex-ship-reaches-pr","payload":{"role":"validation","head":"fde70019270e3fdb980f8a33ec17db2dde338243","seen":"run_at:2026-12-24T14:08:44Z"}}
+{"v":1,"ts":"2026-12-24T14:08:45Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-codex-ship-reaches-pr","payload":{"status":"pass","hash":"bb3bb62bdf0ab2faae1b16985f2af9c38d396d8520738394d14cba041f68e441"}}
+{"v":1,"ts":"2026-12-24T14:21:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-codex-ship-reaches-pr","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-24T14:21:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"live-codex-ship-reaches-pr","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/live-agent-dashboard-served-locally.md"}}
+{"v":1,"ts":"2026-12-24T14:21:13Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-codex-ship-reaches-pr","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-24T14:21:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-codex-ship-reaches-pr","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-24T14:22:05Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-codex-ship-reaches-pr","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-24T15:59:23Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-codex-ship-reaches-pr","payload":{"head":"66766bfd8c72551641fc8063b9ffefc32adfa84c","rc":0,"run_id":"test-20261224-143600"}}

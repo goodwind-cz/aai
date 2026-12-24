@@ -462,6 +462,17 @@
     if (actions.childElementCount) card.append(actions);
   }
 
+  // A Codex ship's own clone: everything in it was written by the run.
+  function cloneNote(run, card) {
+    if (run?.clone) {
+      card.append(node('p', `${t('Own clone', 'Vlastní kopie')}: ${run.clone}`, 'control-secondary'),
+        node('p', t('Do not run git, a git-aware shell prompt or an editor there: the run could have changed its settings and hooks. Fetch its branch into your own checkout instead.', 'Nespouštěj tam git, shell s git promptem ani editor: běh mohl změnit nastavení a hooky kopie. Větev si raději stáhni do vlastního checkoutu.'), 'control-secondary'));
+      if (!['starting', 'running', 'waiting'].includes(run.state)) {
+        card.append(node('p', t('AAI Live does not delete the clone. Delete it yourself once nothing in it is needed.', 'AAI Live kopii nemaže. Smaž ji, až z ní nebudeš nic potřebovat.'), 'control-secondary'));
+      }
+    }
+  }
+
   function renderTask(task) {
     const card = node('article', undefined, `control-task control-tone-${task.status}`);
     const caption = node('div', undefined, 'control-task-caption');
@@ -483,6 +494,7 @@
     if (progressBlock) card.append(progressBlock);
     if (run?.result) card.append(node('p', run.result, 'control-result'));
     if (run?.error || task.error) card.append(node('p', diagnostic(run?.error || task.error), 'control-error'));
+    cloneNote(run, card);
     if (Array.isArray(run?.denials) && run.denials.length) {
       const denied = node('ul', undefined, 'control-denials');
       for (const item of run.denials.slice(0, 5)) denied.append(node('li', String(item.command || item.tool)));
@@ -666,7 +678,7 @@
       card.append(options);
     }
     // A HITL decision keeps its free-text form under the options; an intake card stays option-only.
-    if (decision.token && (!decision.choices?.length || decision.token.startsWith('HITL-'))) {
+    if (decision.token && (!decision.choices?.length || /^(HITL|RUN)-/.test(decision.token))) {
       const form = node('form', undefined, 'control-actions');
       const input = node('input');
       input.required = true;

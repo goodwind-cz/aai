@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-8) · [Implementing](#active-implementing-2) · [Done](#done-883)
+[Drafts](#drafts-7) · [Implementing](#active-implementing-2) · [Done](#done-885)
 
 ## Lifecycle review queue (11)
 
@@ -77,7 +77,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 7 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 8 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
@@ -112,7 +112,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (883)
+## Done (885)
 
 | ID | Type | Path |
 |---|---|---|
@@ -576,6 +576,7 @@ _None._
 | ISSUE-0169 | issues | docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md |
 | ISSUE-0170 | issues | docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md |
 | ISSUE-0171 | issues | docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md |
+| ISSUE-0172 | issues | docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md |
 | ISSUE-0173 | issues | docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
@@ -995,12 +996,13 @@ _None._
 | SPEC-0399 | specs | docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md |
 | SPEC-0400 | specs | docs/specs/SPEC-0400-spec-silent-loss-in-cleanup-hooks-and-sweep.md |
 | SPEC-0401 | specs | docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md |
+| SPEC-0402 | specs | docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md |
 | SPEC-0403 | specs | docs/specs/SPEC-0403-spec-large-ledger-loses-committed-lines.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (8)
+## Drafts (7)
 
 | ID | Type | Path |
 |---|---|---|
@@ -1008,7 +1010,6 @@ _None._
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
-| ISSUE-0172 | issues | docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md |
 | ISSUE-0175 | issues | docs/issues/ISSUE-0175-load-flaky-tests.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 | RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
