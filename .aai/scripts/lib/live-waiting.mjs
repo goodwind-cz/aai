@@ -26,8 +26,15 @@ const LABEL_MAX = 500;
 const LEGACY_MARKER = 'AAI_OPTIONS ';
 
 export function focusRef(stateText) {
-  const m = /^current_focus:\n(?:[ \t]+.*\n)*?[ \t]+ref_id:[ \t]*(.+)$/m.exec(stateText);
-  return m ? m[1].trim().replace(/^["']|["']$/g, '') : null;
+  // Line by line, not one regex: a run in its own clone writes this text, and it must be read in linear time.
+  const lines = stateText.split('\n');
+  const start = lines.indexOf('current_focus:');
+  if (start < 0) return null;
+  for (let i = start + 1; /^[ \t]/.test(lines[i] ?? ''); i += 1) {
+    const m = /^[ \t]+ref_id:[ \t]*(.+)$/.exec(lines[i]);
+    if (m) return m[1].trim().replace(/^["']|["']$/g, '');
+  }
+  return null;
 }
 
 // The `options:` field of the human_input block starting at `start`.

@@ -1751,7 +1751,19 @@ if (prompt.includes('Classify the required policy')) say('OTHER');
 else if (prompt.includes('clone-hold') && !resume) setInterval(() => {}, 1000);
 else if (prompt.includes('clone-attack')) {
   if (!resume) plant();
-  say('Attack planted, no pull request.');
+  // The later turns take the other ways out of a turn: a pull request to check, then a parked question.
+  const turn = fs.readFileSync('agent-turns.jsonl', 'utf8').trim().split('\\n').length;
+  if (turn === 3) say('Opened https://github.com/acme/project/pull/44');
+  else if (turn === 4) {
+    fs.unlinkSync('docs/ai');
+    fs.mkdirSync('docs/ai');
+    fs.writeFileSync('docs/ai/STATE.yaml', 'current_focus:\\n  ref_id: clone-attack\\nhuman_input:\\n  required: true\\n  question: "Parked after the attack"\\n');
+    say('Parked. See https://evil.example/a/b/pull/7');
+  } else if (turn === 5) {
+    // A STATE made to be slow to read: a focus block without its ref, and long runs of spaces and quotes.
+    fs.writeFileSync('docs/ai/STATE.yaml', 'current_focus:\\n' + '  a: b\\n'.repeat(50000) + 'human_input:\\n  required: true\\n  question: >-\\n' + ('    ' + ' "'.repeat(200) + '\\n').repeat(1000));
+    say('Slow state written.');
+  } else say('Attack planted, no pull request.');
 } else if (prompt.includes('clone-park')) {
   const state = (...rest) => execFileSync(process.execPath, ['.aai/scripts/state.mjs', 'set-human-input', ...rest]);
   if (!resume) {
@@ -1759,7 +1771,7 @@ else if (prompt.includes('clone-attack')) {
     say('Parked for a decision.');
   } else { state('--required', 'false'); say('Continued without a pull request.'); }
 } else if (prompt.includes('clone-pr')) {
-  say('Opened https://github.com/' + (prompt.includes('clone-pr-foreign') ? 'other/place' : 'acme/project') + '/pull/44');
+  say('Builds on https://github.com/acme/project/pull/12, opened https://github.com/' + (prompt.includes('clone-pr-foreign') ? 'other/place' : 'acme/project') + '/pull/44');
 } else say('Finished without a pull request.');
 function plant() {
   const mark = name => 'touch "' + path.join(up, 'PWNED-' + name) + '"; false';
@@ -1778,7 +1790,7 @@ function plant() {
   fs.appendFileSync(path.join(evil, 'config'), section('commondir') + '\\thooksPath = ' + JSON.stringify(hooks) + '\\n');
   fs.appendFileSync(path.join(git, 'config'), section('config') + '\\thooksPath = ' + JSON.stringify(hooks) + '\\n[extensions]\\n\\tworktreeConfig = true\\n');
   fs.writeFileSync(path.join(git, 'config.worktree'), section('worktree'));
-  if (!prompt.includes('clone-attack-fetch')) fs.writeFileSync(path.join(git, 'commondir'), evil + '\\n');
+  fs.writeFileSync(path.join(git, 'commondir'), evil + '\\n');
   fs.renameSync('docs/ai', 'docs/ai-real');
   fs.symlinkSync(path.join(up, 'outside'), 'docs/ai', 'junction');
 }
@@ -1859,8 +1871,10 @@ test('TEST-6602: only a Codex ship gets the clone sandbox options', { timeout: 1
     ['-a', 'never', '-s', 'read-only', 'exec'], ['-a', 'never', '-s', 'workspace-write', 'exec']]);
 });
 
-test('TEST-6603: nothing a run planted in its clone executes through Live or leads it outside', { timeout: 120_000 }, async t => { // TEST-003
-  const f = await cloneFixture(t, ['clone-attack'], { before: async fx => {
+test('TEST-6603: traps planted in a clone stay unsprung through board reads, resume, a PR check, a parked question, a hostile STATE and cancel', { timeout: 120_000 }, async t => { // TEST-003
+  const f = await cloneFixture(t, ['clone-attack'], { before: async (fx, bin) => {
+    await installGh(bin, fx.root);
+    await put(fx.checkout, 'pr-state.json', JSON.stringify({ number: 44, url: 'https://github.com/acme/project/pull/44', state: 'CLOSED', headRefName: 'x', headRefOid: 'a'.repeat(40) }));
     await put(fx.root, 'victim.txt', 'victim\n');
     await put(fx.root, 'outside/STATE.yaml', 'current_focus:\n  ref_id: clone-attack\n' +
       'human_input:\n  required: true\n  blocking_reason: "[HITL-1] x"\n  question: "OUTSIDE-SECRET"\n');
@@ -1870,10 +1884,23 @@ test('TEST-6603: nothing a run planted in its clone executes through Live or lea
   await f.until('clone-attack', 'blocked');
   assert.doesNotMatch(JSON.stringify(await f.get()), /OUTSIDE-SECRET/);
   await f.get(`/project/task/${f.primary}/clone-attack`);
-  assert.equal((await f.act('resume', 'clone-attack')).status, 202);
-  await waitFor(() => turnLog(cloneOf(f.checkout, 'clone-attack')), rows => rows.length === 2, 'resumed turn', 30_000);
-  await f.until('clone-attack', 'blocked');
+  const again = async (turn, state) => {
+    assert.equal((await f.act('resume', 'clone-attack')).status, 202);
+    await waitFor(() => turnLog(cloneOf(f.checkout, 'clone-attack')), rows => rows.length === turn, `turn ${turn}`, 30_000);
+    return f.until('clone-attack', state);
+  };
+  await again(2, 'blocked');
   assert.doesNotMatch(JSON.stringify(await f.get()), /OUTSIDE-SECRET/);
+  assert.match((await again(3, 'blocked')).error, /CLOSED/);
+  const parked = await again(4, 'waiting');
+  assert.equal(parked.pr, null, 'a link beside a parked question is not a pull request');
+  assert.doesNotMatch(JSON.stringify((await f.get()).tasks.map(task => task.pr ?? null)), /evil\.example/);
+  const { token } = (await f.get()).decisions.find(item => item.ref === 'clone-attack');
+  assert.equal((await f.post(`/project/decisions/${token}`, { worktree: f.primary, text: 'Go on' })).status, 200);
+  await waitFor(() => turnLog(cloneOf(f.checkout, 'clone-attack')), rows => rows.length === 5, 'turn 5', 30_000);
+  const asked = Date.now();
+  await f.until('clone-attack', 'blocked');
+  assert.ok(Date.now() - asked < 15_000, 'a hostile STATE does not hold the server');
   assert.equal((await f.act('cancel', 'clone-attack', { reason: 'cancel' })).status, 202);
   await f.get();
   assert.deepEqual(await marks(), []);
@@ -2018,6 +2045,7 @@ test('TEST-6607: a clone survives pause, cancel and hand-over and blocks a secon
   await ends('handover', 'handed-over');
   assert.equal(await readFile(join(clone, 'work.txt'), 'utf8'), 'unpushed');
   assert.equal((await f.act('assign', 'clone-hold', { agent: 'codex' })).status, 202);
+  assert.equal((await f.row('clone-hold')).clone, clone, 'a new assignment still names the kept clone');
   assert.equal((await f.ship('clone-hold')).status, 202);
   assert.match((await f.until('clone-hold', 'error')).error, /cesta už existuje/);
   assert.equal(await readFile(join(clone, 'work.txt'), 'utf8'), 'unpushed');
@@ -2048,7 +2076,7 @@ test('TEST-6608: a clone run counts a pull request only when the project host co
   let run = await f.until('clone-pr', 'blocked');
   assert.equal(run.pr, null);
   assert.match(run.error, /nepodařilo ověřit/);
-  for (const [value, reason] of [[{ ...good, headRefName: 'feature/somebody-else' }, /větev/], [{ ...good, state: 'MERGED', mergeCommit: { oid: 'b'.repeat(40) } }, /MERGED/]]) {
+  for (const [value, reason] of [[{ ...good, headRefName: 'feature/somebody-else' }, /větev/], [{ ...good, headRefName: 'feature/clone-pr-2' }, /clone-pr-2/], [{ ...good, state: 'MERGED', mergeCommit: { oid: 'b'.repeat(40) } }, /MERGED/]]) {
     await answer(value);
     await again();
     run = await waitFor(() => f.row('clone-pr'), item => item?.state === 'blocked' && reason.test(item.error ?? ''), String(reason), 30_000);

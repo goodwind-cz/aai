@@ -221,7 +221,7 @@ export function assignDraft(root, ref, agent) {
   // A cancelled or handed-over run returns to a clean assigned row so the task can start again.
   return change(root, `INSERT INTO runs (ref, agent, state) VALUES (?, ?, 'assigned')
     ON CONFLICT(ref) DO UPDATE SET agent = excluded.agent, state = 'assigned', owner = NULL, run_id = NULL, session = NULL, decision = NULL,
-      result = NULL, error = NULL, pr = NULL, completed_at = NULL, denials = NULL, resumed_answer = NULL, clone = NULL, parked = NULL
+      result = NULL, error = NULL, pr = NULL, completed_at = NULL, denials = NULL, resumed_answer = NULL, parked = NULL
     WHERE state IN ('assigned', 'cancelled', 'handed-over')`, draft.ref, agent) > 0;
 }
 
@@ -577,12 +577,19 @@ function reportedChoices(text) {
   } catch { return null; }
 }
 
-// The agent's text names a pull request; only the project's own host, asked from this checkout, confirms it.
-async function confirmPr(root, ref, wanted) {
-  const found = await readProjectPr(root, wanted);
-  if (found.state !== 'OPEN') throw new Error(`PR #${found.number} je ve stavu ${found.state}.`);
-  if (!found.headRef?.includes(ref)) throw new Error(`větev ${found.headRef} PR #${found.number} nepatří této úloze.`);
-  return { number: found.number, url: found.url };
+// The agent's text names pull requests, its own and maybe others; only the project's own host, asked from
+// this checkout, says which one is this ride's.
+async function confirmPr(root, ref, claims) {
+  let refusal;
+  for (const wanted of claims) {
+    try {
+      const found = await readProjectPr(root, wanted);
+      if (found.state !== 'OPEN') throw new Error(`PR #${found.number} je ve stavu ${found.state}.`);
+      if (!found.headRef?.split('/').includes(ref)) throw new Error(`větev ${found.headRef} PR #${found.number} nepatří této úloze.`);
+      return { number: found.number, url: found.url };
+    } catch (error) { refusal = error; }
+  }
+  throw refusal;
 }
 
 async function executeCloneShip(root, runId, draft, agent, children, controller, resume, clone) {
@@ -625,12 +632,18 @@ async function executeWorkflow(root, runId, draft, agent, mode, children, contro
     });
   } finally { progress.flush(); }
   const waiting = clone ? cloneWaiting(clone.path, draft.ref) : activeWaiting(root, draft.ref);
-  const prUrl = mode === 'ship' && result.text.match(/https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/);
-  let claimed = prUrl ? { number: Number(prUrl[1]), url: prUrl[0] } : null;
+  const claims = mode === 'ship' ? [...result.text.matchAll(/https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/g)]
+    .map(match => ({ number: Number(match[1]), url: match[0] })) : [];
+  let claimed = claims[0] ?? null;
   let unverified = null;
-  if (clone && claimed && !waiting) {
-    try { claimed = await confirmPr(root, draft.ref, claimed); }
-    catch (error) { claimed = null; unverified = `${PR_UNVERIFIED}: ${error.message}`.slice(0, 500); }
+  if (clone && claimed) {
+    claimed = null;
+    // A parked ride has no result yet: its links stay in the text only.
+    if (!waiting) {
+      const latest = [...new Map(claims.map(item => [item.url, item])).values()].slice(-5);
+      try { claimed = await confirmPr(root, draft.ref, latest); }
+      catch (error) { unverified = `${PR_UNVERIFIED}: ${error.message}`.slice(0, 500); }
+    }
   }
   const pr = claimed ? JSON.stringify(claimed) : null;
   const state = waiting ? 'waiting' : mode === 'intake' ? 'done' : pr ? 'pull-request' : 'blocked';

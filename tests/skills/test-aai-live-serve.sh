@@ -1066,7 +1066,7 @@ clone_row() {
 }
 test_6601_clone_is_independent() { clone_row TEST-6601 TEST-001 'a Codex ship runs in an independent clone'; }
 test_6602_clone_sandbox_options() { clone_row TEST-6602 TEST-002 'only a Codex ship gets the clone sandbox options'; }
-test_6603_clone_attacks_execute_nothing() { clone_row TEST-6603 TEST-003 'nothing planted in a clone executes through Live'; }
+test_6603_clone_attacks_execute_nothing() { clone_row TEST-6603 TEST-003 'planted traps stay unsprung on every way through a turn'; }
 test_6604_clone_is_ready() { clone_row TEST-6604 TEST-004 'the prepared clone is ready for the ride'; }
 test_6605_clone_refusals() { clone_row TEST-6605 TEST-005 'a clone that cannot be prepared starts no agent'; }
 test_6606_clone_parked_answer() { clone_row TEST-6606 TEST-006 'a question parked in a clone is answered through the resumed turn'; }
