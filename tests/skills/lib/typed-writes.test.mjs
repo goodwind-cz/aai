@@ -232,6 +232,9 @@ test('TEST-004 a list outside the stored shape is named, never read in part', ()
     'broken string': '  scope:\n    - "docs/\\x.md"',
     'path outside the repository': '  scope:\n    - "../a.md"',
     'inline list': '  scope: [docs/a.md, docs/b.md]',
+    'comment above the list': '  scope: # reviewed\n    - "docs/a.md"',
+    'tag above the list': '  scope: !!seq\n    - "docs/a.md"',
+    'text continued on the next line': '  scope: docs/a.md\n    docs/b.md',
   };
   for (const [name, raw] of Object.entries(bad)) {
     setRawScope(root, raw);

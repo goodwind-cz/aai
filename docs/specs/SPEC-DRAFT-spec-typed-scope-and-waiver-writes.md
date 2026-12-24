@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: fb059bff7482a53593db7fff81833b657f7aa713d92da0621afd4a505d418bd8
+frozen_sha256: 778ee188f6c64cb98c0ac234ff04544c1d2d60ddbfbce87da66d4f34b38ad9b3
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/typed-review-scope-and-waiver.md
@@ -64,7 +64,7 @@ Confirmed by: owner, 2026-12-24 (chat answer "1" to the scope table)
 | `check-role-output.mjs` | admits returned `set-code-review` commands | none: `--scope-path` is an ordinary repeated flag; tested |
 | `lib/check-binding.mjs`, `lib/recheck.mjs`, `orchestration-dispatch.mjs`, `ride-status.mjs`, `aai-live-serve.mjs`, `generate-overview.mjs`, `merge-policy.mjs`, `pre-commit-checks.sh` | read other fields of the block | none |
 
-`code_review.scope`, prompts: PLANNING step 12 and SKILL_HITL HITL-8 (write it), SKILL_PR step 1 and SKILL_LOOP step 2b and 3b (read it), STATE_FALLBACK (hand edit). An agent reads either form as YAML.
+`code_review.scope`, prompts: PLANNING step 12 and SKILL_HITL HITL-8 (write it), IMPLEMENTATION step 10 and the SKILL_CODE_REVIEW state command (write it with `--scope`; unchanged, an ambiguous value is refused there with the `--scope-path` remedy), SKILL_PR step 1 and SKILL_LOOP step 2b and 3b (read it), STATE_FALLBACK (hand edit). An agent reads either form as YAML.
 
 Not this field: `worktree.inline_review_scope` is text for agents, no script parses it; the spec bullet `Inline review scope` is edited by `spec-scope-edit.mjs`. Both stay as they are.
 
@@ -75,7 +75,7 @@ The waiver record: written by hand through `set-validation --notes` and now by t
 - D1 Stored form. A scope is stored in one of two shapes under the same key, told apart by YAML type:
   - path list: `scope:` followed by one item per line, exactly four spaces, `- ` and a JSON-quoted string. Every item is one literal repository-relative path, never a range or a pattern. Written by `set-code-review --scope-path <path>`, repeated.
   - text: the folded scalar of today, written by `--scope`.
-  - A `scope:` with nested lines that are not all in the exact list shape is unreadable: the readers name it and take nothing from it, never a part of it.
+  - A `scope:` with nested lines that are not all in the exact list shape, or with further lines under a one-line value, is unreadable: the readers name it and take nothing from it, never a part of it.
 - D2 What a write refuses, exit 2, nothing written, with the `--scope-path` remedy where it helps.
   - `--scope-path`: an empty value, a control character or line separator, text that is not well-formed Unicode, leading or trailing whitespace, a backslash, an absolute path or a drive prefix, an empty, `.` or `..` segment. One trailing `/` (a directory) is allowed. `--scope-path` with `--scope` or `--clear scope` is refused.
   - `--scope` is ambiguous when:
@@ -148,7 +148,7 @@ None.
 | Spec-AC-03 | WHEN a scope is ambiguous or a list path is not a plain repository-relative path set-code-review SHALL exit 2 naming the cause and the remedy with STATE byte-identical, and the unattended gate SHALL offer no write command for it. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-005.log, docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-008.log | — | — |
 | Spec-AC-04 | WHEN validation-waiver.mjs write gets actor, ride, time, reason and for an operator the owner authority it SHALL store the formatWaiver record through state.mjs and the gate SHALL open with the same values. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-006.log | — | — |
 | Spec-AC-05 | WHEN an element is missing, the text cannot be stored unchanged, the verdict is not not_run, the ride is not in focus or the caller is a subagent the waiver command SHALL exit non-zero with STATE byte-identical. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-007.log | — | — |
-| Spec-AC-06 | WHEN both writes run from Windows PowerShell 5.1 and PowerShell 7 in the existing Windows job the readers SHALL return the same paths and the same reason. | blocked | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-010.log (PowerShell 7 only) | 2026-12-31 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
+| Spec-AC-06 | WHEN both writes run from Windows PowerShell 5.1 and PowerShell 7 in the existing Windows job the readers SHALL return the same paths and the same reason. | blocked | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-010.log (PowerShell 7 only) | 2027-01-14 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
 | Spec-AC-07 | The RFC-0016 row of phase B SHALL name the changes that delivered it and list the undelivered diagnostics as open. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-009.log | — | — |
 | Spec-AC-08 | The prompts that write the scope or check the waiver SHALL name the typed form, and one full sweep SHALL pass. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-011.log; full sweep test-20261224-200615 rc 0 at 6998b6ea | — | — |
 
@@ -186,6 +186,7 @@ Residual risks:
 
 - A path with a space or comma that does not exist yet, typed with `--scope`, still reads as two paths; the write cannot know, and `check-committed-scope --strict` then fails on the parts.
 - Windows PowerShell 5.1 turns non-ASCII text piped to a program into `?` unless `$OutputEncoding` is set. The command cannot see that; it prints what it stored, and the documented route is a file.
+- Windows PowerShell 5.1 drops a double quote inside an argument to a program. The Windows test has no such path (Windows file names cannot hold one); that case is proven under Node only.
 - The authority text is a claim, as `by=operator` is today. It lives in `last_validation.notes`; the ledger keeps the record without it.
 
 ## Verification

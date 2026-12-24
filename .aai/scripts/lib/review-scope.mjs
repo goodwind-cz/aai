@@ -60,7 +60,9 @@ export function readReviewScope(lines) {
   const nested = body.slice(at + 1, at + fieldSpan(body, at, 2));
   if (inline === '' && nested.length > 0) return listScope(nested);
   if (inline !== '[]' && /^[[{]/.test(inline)) return unreadable('an inline YAML collection');
-  const text = /^[>|][+-]?\d*$/.test(inline) ? nested.join(' ') : unquoteScalar(inline);
+  const isBlock = /^[>|][+-]?\d*$/.test(inline);
+  if (!isBlock && nested.some((l) => l.trim() !== '')) return unreadable(`more lines follow the value ${JSON.stringify(inline)}`);
+  const text = isBlock ? nested.join(' ') : unquoteScalar(inline);
   const entries = /^(?:null|~|\[\])?$/.test(inline) ? [] : textEntries(text);
   return { form: entries.length > 0 ? 'text' : 'empty', entries, problem: null };
 }

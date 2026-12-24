@@ -1038,7 +1038,7 @@ _None._
 
 | Source Doc | AC | Review-By | Notes |
 |---|---|---|---|
-| spec-typed-scope-and-waiver-writes | Spec-AC-06 | 2026-12-31 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
+| spec-typed-scope-and-waiver-writes | Spec-AC-06 | 2027-01-14 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
 
 ## Broken references (745)
 
