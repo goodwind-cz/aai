@@ -6291,3 +6291,5 @@
 {"v":1,"ts":"2026-12-24T14:22:05Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-codex-ship-reaches-pr","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-24T15:59:23Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-codex-ship-reaches-pr","payload":{"head":"66766bfd8c72551641fc8063b9ffefc32adfa84c","rc":0,"run_id":"test-20261224-143600"}}
 {"v":1,"ts":"2026-12-24T17:57:16Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-typed-scope-and-waiver-writes","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-24T21:11:01Z","actor":"ales_holubec.net","event":"full_sweep","ref":"typed-scope-and-waiver-writes","payload":{"head":"6998b6ea09955f879c86834ce0e903178ff27480","rc":0,"run_id":"test-20261224-200615"}}
+{"v":1,"ts":"2026-12-24T21:11:03Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"typed-scope-and-waiver-writes","payload":{"role":"validation","head":"6998b6ea09955f879c86834ce0e903178ff27480","seen":"run_at:null"}}

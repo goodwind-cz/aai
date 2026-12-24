@@ -30,7 +30,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-typed-scope-and-waiver-writes | specs | implementing | 6 done, 2 planned | docs/specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md |
+| spec-typed-scope-and-waiver-writes | specs | implementing | 7 done, 1 blocked | docs/specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md |
 
 ## Canonical layer (0)
 
@@ -1034,9 +1034,11 @@ _None._
 
 _None._
 
-## Blocked items (per-AC, across all specs) (0)
+## Blocked items (per-AC, across all specs) (1)
 
-_None._
+| Source Doc | AC | Review-By | Notes |
+|---|---|---|---|
+| spec-typed-scope-and-waiver-writes | Spec-AC-06 | 2026-12-31 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
 
 ## Broken references (745)
 

@@ -148,9 +148,9 @@ None.
 | Spec-AC-03 | WHEN a scope is ambiguous or a list path is not a plain repository-relative path set-code-review SHALL exit 2 naming the cause and the remedy with STATE byte-identical, and the unattended gate SHALL offer no write command for it. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-005.log, docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-008.log | — | — |
 | Spec-AC-04 | WHEN validation-waiver.mjs write gets actor, ride, time, reason and for an operator the owner authority it SHALL store the formatWaiver record through state.mjs and the gate SHALL open with the same values. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-006.log | — | — |
 | Spec-AC-05 | WHEN an element is missing, the text cannot be stored unchanged, the verdict is not not_run, the ride is not in focus or the caller is a subagent the waiver command SHALL exit non-zero with STATE byte-identical. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-007.log | — | — |
-| Spec-AC-06 | WHEN both writes run from Windows PowerShell 5.1 and PowerShell 7 in the existing Windows job the readers SHALL return the same paths and the same reason. | planned | — | — | — |
+| Spec-AC-06 | WHEN both writes run from Windows PowerShell 5.1 and PowerShell 7 in the existing Windows job the readers SHALL return the same paths and the same reason. | blocked | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-010.log (PowerShell 7 only) | 2026-12-31 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
 | Spec-AC-07 | The RFC-0016 row of phase B SHALL name the changes that delivered it and list the undelivered diagnostics as open. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-009.log | — | — |
-| Spec-AC-08 | The prompts that write the scope or check the waiver SHALL name the typed form, and one full sweep SHALL pass. | planned | — | — | — |
+| Spec-AC-08 | The prompts that write the scope or check the waiver SHALL name the typed form, and one full sweep SHALL pass. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-011.log; full sweep test-20261224-200615 rc 0 at 6998b6ea | — | — |
 
 ## Implementation plan
 
