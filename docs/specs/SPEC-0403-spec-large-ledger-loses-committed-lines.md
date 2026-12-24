@@ -12,7 +12,8 @@ links:
   requirement: large-ledger-loses-committed-lines
   intake: docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md
   rfc: null
-  pr: []
+  pr:
+    - 779
   commits: []
 ---
 
