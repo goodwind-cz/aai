@@ -135,6 +135,7 @@ full_run_triggers:
 suites:
   aai-intake-doc-pr:
     globs:
+      - .aai/scripts/lib/git-blob.mjs
       - .aai/scripts/intake-doc-*.mjs
       - .aai/scripts/lib/intake-doc.mjs
       - .aai/scripts/merge-cleanup.mjs
@@ -608,6 +609,7 @@ suites:
 
   aai-ride-status:
     globs:
+      - .aai/scripts/lib/git-blob.mjs
       - .aai/scripts/lib/pr-resume.mjs
       - .aai/scripts/ride-status.mjs
       - .aai/scripts/autonomy.mjs
@@ -1173,6 +1175,7 @@ suites:
 
   aai-metrics:
     globs:
+      - .aai/scripts/lib/git-blob.mjs
       - .aai/scripts/metrics-flush.mjs
       # spec-flow-metrics-waits-stalls-ci: the pr_ci recorder and the report's Flow arm are tested here.
       - .aai/scripts/ci-metrics.mjs
@@ -1359,6 +1362,8 @@ suites:
 
   aai-reconcile-telemetry:
     globs:
+      - .aai/scripts/lib/git-blob.mjs
+      - .aai/scripts/lib/check-binding.mjs
       - .aai/scripts/reconcile-telemetry.mjs
       - .aai/SKILL_PR.prompt.md
 
@@ -2009,6 +2014,7 @@ suites:
 
   aai-recheck:
     globs:
+      - .aai/scripts/lib/git-blob.mjs
       - .aai/scripts/lib/recheck.mjs
       - .aai/scripts/lib/check-binding.mjs
       - .aai/scripts/state.mjs

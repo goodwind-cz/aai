@@ -1550,6 +1550,41 @@ test('TEST-2740 a committed rewrite inside the delta range refuses delta even wh
   assert.ok(!k.reasons.includes('ledger_rewritten'), reasonsOf(k));
 });
 
+// ------------------------------------------------------------------ TEST-7957
+// spec-large-ledger-loses-committed-lines Spec-AC-04: a blob the tree names but the store lacks is
+// not an absent file.
+function dropBlob(root, spec) {
+  const oid = git(root, ['rev-parse', spec]);
+  fs.rmSync(path.join(root, '.git/objects', oid.slice(0, 2), oid.slice(2)));
+}
+
+test('TEST-7957 an unreadable ledger or report blob at the base refuses delta', async () => {
+  const L = await lib();
+  const judge = (root) => L.recheckMode({ root, ref: REF, role: 'Validation', env: DELTA_ENV });
+  const tracked = (name) => {
+    const fx = mkRepo(name, { verdicts: false, trackEvents: true });
+    appendEvents(fx.root, verdictEvents(fx.base));
+    const at = commitAll(fx.root, 'stamps false');
+    bindRounds(fx.root, ['validation', 'code_review']);
+    return { root: fx.root, at };
+  };
+  // the ledger is unchanged since the base, so only the base read can tell
+  const ledger = tracked('t7957-ledger');
+  touchTest(ledger.root);
+  assert.equal(judge(ledger.root).mode, 'delta', 'control: ' + reasonsOf(judge(ledger.root)));
+  dropBlob(ledger.root, ledger.at + ':docs/ai/EVENTS.jsonl');
+  const a = judge(ledger.root);
+  assert.equal(a.mode, 'full');
+  assert.ok(a.reasons.includes('ledger_rewritten'), reasonsOf(a));
+
+  const report = tracked('t7957-report');
+  touchTest(report.root);
+  dropBlob(report.root, report.at + ':' + VAL_REL);
+  const b = judge(report.root);
+  assert.equal(b.mode, 'full');
+  assert.ok(b.reasons.includes('prior_report_unreadable:' + VAL_REL), reasonsOf(b));
+});
+
 // ------------------------------------------------------------------ TEST-2741
 test('TEST-2741 append-event refuses check_dispatched and check_verdict when AAI_ROLE is set', () => {
   const { root } = mkRepo('t2741', { verdicts: false });

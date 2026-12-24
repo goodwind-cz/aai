@@ -69,6 +69,7 @@ test_3163_resume_hazards() { node_cases TEST-3163; }
 test_3164_step5_clause_flags() { node_cases TEST-3164; }
 test_5103_unknown_resume() { node_cases TEST-5103; }
 test_5104_ship_retry() { node_cases TEST-5104; }
+test_7956_large_ledger_closed_ride() { node_cases TEST-7956; }
 
 # test_3156: the three prompts name the script's real CLI form, in the stated order.
 test_3156_prompt_wiring() {
@@ -161,6 +162,7 @@ main() {
   test_3164_step5_clause_flags
   test_5103_unknown_resume
   test_5104_ship_retry
+  test_7956_large_ledger_closed_ride
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
