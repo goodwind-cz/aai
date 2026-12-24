@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T08:38:39.144Z",
+  "generatedAt": "2026-12-24T08:46:28.272Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -74,6 +74,27 @@
         "created": "2026-12-24",
         "realized": null,
         "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "question-is-a-menu-guard",
+      "title": "CHANGE DRAFT: a question to the user is a menu, and a guard keeps it so",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0316-question-is-a-menu-guard.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -162,6 +183,27 @@
       }
     },
     {
+      "ref": "large-ledger-loses-committed-lines",
+      "title": "ISSUE DRAFT: the PR ceremony deletes committed event lines from other worktrees once the ledger passes 1 MiB",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -218,16 +260,16 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 10,
+    "drafts": 12,
     "delivered": 478,
     "in_progress": 2,
     "releases": 1,
