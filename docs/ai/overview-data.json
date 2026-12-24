@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T08:52:19.153Z",
+  "generatedAt": "2026-12-24T08:59:39.760Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -141,27 +141,6 @@
       }
     },
     {
-      "ref": "silent-loss-in-cleanup-hooks-and-sweep",
-      "title": "ISSUE DRAFT: merge cleanup, the hooks merge and the review-sweep check miss a lost or changed file",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "live-codex-ship-reaches-pr",
       "title": "ISSUE DRAFT: a Codex ship started from AAI Live cannot commit, push or open a pull request",
       "type": "issue",
@@ -248,8 +227,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 11,
-    "delivered": 479,
+    "drafts": 10,
+    "delivered": 480,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298642782
@@ -303,6 +282,27 @@
   ],
   "delivered": [
     {
+      "ref": "silent-loss-in-cleanup-hooks-and-sweep",
+      "title": "ISSUE DRAFT: merge cleanup, the hooks merge and the review-sweep check miss a lost or changed file",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md",
+      "closed_on": "2026-12-24",
+      "agent_minutes": 388,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0400-spec-silent-loss-in-cleanup-hooks-and-sweep.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261224T0524Z-silent-loss-in-cleanup-hooks-and-sweep.md",
+      "age": {
+        "created": "2026-12-23",
+        "realized": "2026-12-24",
+        "open_for_days": null,
+        "days_to_realize": 1
+      }
+    },
+    {
       "ref": "domain-independent-idea-to-outcome",
       "title": "Can AAI take an idea to a verified outcome across domains?",
       "type": "research",
@@ -318,9 +318,9 @@
       "review": null,
       "age": {
         "created": "2026-12-23",
-        "realized": "2026-12-24",
+        "realized": null,
         "open_for_days": null,
-        "days_to_realize": 1
+        "days_to_realize": null
       }
     },
     {
@@ -10397,6 +10397,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "silent-loss-in-cleanup-hooks-and-sweep",
+          "title": "ISSUE DRAFT: merge cleanup, the hooks merge and the review-sweep check miss a lost or changed file",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md",
+          "closed_on": "2026-12-24",
+          "agent_minutes": 388,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0400-spec-silent-loss-in-cleanup-hooks-and-sweep.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261224T0524Z-silent-loss-in-cleanup-hooks-and-sweep.md",
+          "age": {
+            "created": "2026-12-23",
+            "realized": "2026-12-24",
+            "open_for_days": null,
+            "days_to_realize": 1
+          }
+        },
+        {
           "ref": "domain-independent-idea-to-outcome",
           "title": "Can AAI take an idea to a verified outcome across domains?",
           "type": "research",
@@ -10412,9 +10433,9 @@
           "review": null,
           "age": {
             "created": "2026-12-23",
-            "realized": "2026-12-24",
+            "realized": null,
             "open_for_days": null,
-            "days_to_realize": 1
+            "days_to_realize": null
           }
         },
         {
@@ -21122,6 +21143,15 @@
       "status": "documented",
       "path": "docs/product/shim-hard-rules.md",
       "reason": null
+    },
+    {
+      "capability": "silent-loss-in-cleanup-hooks-and-sweep",
+      "refs": [
+        "silent-loss-in-cleanup-hooks-and-sweep"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "internal fix of three existing checks; the existing merge cleanup product doc is updated in place"
     },
     {
       "capability": "state-bootstrap-template",

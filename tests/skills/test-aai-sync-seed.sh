@@ -1603,6 +1603,82 @@ test_790_ps1_user_edited_matcher_and_fields_preserved() {
   log_pass "TEST-790 aai-sync.ps1 preserves a user-edited matcher and user-added fields (1 left as-is, advisory named)"
 }
 
+# --- TEST-7804 (spec-silent-loss-in-cleanup-hooks-and-sweep Spec-AC-02) — a
+# matcher group is not emptied and deleted while it carries a key the last
+# shipped snapshot does not carry with the same value. The source ships a new
+# command under a NEW matcher, so the provably unmodified hook is a relocation
+# (rule 3). Expected: with a user key, or a shipped key whose value the user
+# changed, the group and its entry stay and the case is reported; without one,
+# or when the group keeps another entry, the relocation still happens.
+
+# Move the source's SessionStart hook to another matcher with a new command.
+_hooks_source_relocate() {
+  _hooks_source_edit_flag "$1" "--v2"
+  _hooks_edit_matcher "$1" "startup"
+}
+
+# Set one group-level key (JSON value) on SessionStart[0].
+_hooks_set_group_key() {
+  node -e '
+    const fs = require("fs"); const p = process.argv[1];
+    const j = JSON.parse(fs.readFileSync(p, "utf8"));
+    j.hooks.SessionStart[0][process.argv[2]] = JSON.parse(process.argv[3]);
+    fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");' "$1" "$2" "$3"
+}
+
+# Merge with the shared library CLI directly: <source> <target> <snapshot>.
+_hooks_merge_cli() { node "$PROJECT_ROOT/.aai/scripts/lib/merge-hooks-json.mjs" "$1" "$2" --shipped "$3"; }
+
+test_7804_hook_json_unshipped_group_key_blocks_emptying_move() {
+  log_info "TEST-7804: a relocation that would empty a matcher group with a key this engine did not ship is left as-is and reported..."
+  local fixture_src="$TMP_ROOT/grp-7804-src" dst="$TMP_ROOT/grp-7804" log="$TMP_ROOT/grp-7804.log" d="$TMP_ROOT/grp-7804-cli"
+  local before after newest rec_file="$TMP_ROOT/grp-7804-rec.txt" out
+  # (a) end to end through the sync: a user-added group key
+  _fixture_source_copy "$fixture_src"
+  _sync_cached sh "$SYNC_FIXTURE_CANON" "$dst" git
+  _hooks_set_group_key "$dst/hooks/hooks.json" note '"added by the user"'
+  before="$(_hooks_event_json "$dst/hooks/hooks.json" SessionStart)"
+  _hooks_source_relocate "$fixture_src/hooks/hooks.json"
+  bash "$fixture_src/.aai/scripts/aai-sync.sh" "$dst" >"$log" 2>&1 || log_fail "TEST-7804(a): sync failed: $(cat "$log")"
+  after="$(_hooks_event_json "$dst/hooks/hooks.json" SessionStart)"
+  [[ "$before" == "$after" ]] || log_fail "TEST-7804(a): the group with the user's key was changed:"$'\n'"  before: $before"$'\n'"  after:  $after"
+  grep -qF -- 'MERGE hooks/hooks.json: 0 hook(s) added, 0 updated, 0 already present, 1 left as-is' "$log" \
+    || log_fail "TEST-7804(a): stdout did not report the entry as left as-is: $(grep -F 'MERGE hooks/hooks.json' "$log" || cat "$log")"
+  newest="$(find "$dst/docs/ai/reports" -name 'sync-conflicts-*.md' -type f | LC_ALL=C sort | tail -n1)"
+  [[ -n "$newest" ]] || log_fail "TEST-7804(a): no advisory was written"
+  awk '/^- Path: hooks\/hooks\.json$/{getline; print; exit}' "$newest" > "$rec_file"
+  grep -qF -- '(note)' "$rec_file" || log_fail "TEST-7804(a): the advisory does not name the user's key: $(cat "$newest")"
+
+  # (b) a shipped group key whose value the user changed; (c) the same key unchanged: relocated
+  mkdir -p "$d"
+  cp "$PROJECT_ROOT/hooks/hooks.json" "$d/v1.json"
+  _hooks_set_group_key "$d/v1.json" note '{"a":1,"b":2}'
+  cp "$d/v1.json" "$d/v2.json"; _hooks_source_relocate "$d/v2.json"
+  cp "$d/v1.json" "$d/t-b.json"; cp "$d/v1.json" "$d/s-b.json"; _hooks_set_group_key "$d/t-b.json" note '{"a":1,"b":3}'
+  before="$(_hooks_event_json "$d/t-b.json" SessionStart)"
+  out="$(_hooks_merge_cli "$d/v2.json" "$d/t-b.json" "$d/s-b.json")" || log_fail "TEST-7804(b): merge failed: $out"
+  [[ "$(_hooks_event_json "$d/t-b.json" SessionStart)" == "$before" ]] || log_fail "TEST-7804(b): a group whose shipped key the user changed was deleted: $(cat "$d/t-b.json")"
+  case "$out" in *'1 left as-is'*'LEFT-AS-IS SessionStart'*'(note)'*) : ;; *) log_fail "TEST-7804(b): the conflict is not reported: $out" ;; esac
+  cp "$d/v1.json" "$d/t-c.json"; cp "$d/v1.json" "$d/s-c.json"; _hooks_set_group_key "$d/t-c.json" note '{"b":2,"a":1}'
+  out="$(_hooks_merge_cli "$d/v2.json" "$d/t-c.json" "$d/s-c.json")" || log_fail "TEST-7804(c): merge failed: $out"
+  case "$out" in '0 hook(s) added, 1 updated, 0 already present, 0 left as-is'*) : ;; *) log_fail "TEST-7804(c): a group with only shipped keys was not relocated: $out" ;; esac
+  [[ "$(_hooks_event_count "$d/t-c.json" SessionStart)" == 1 ]] || log_fail "TEST-7804(c): want one entry after the relocation: $(cat "$d/t-c.json")"
+  grep -qF -- '"matcher": "startup"' "$d/t-c.json" || log_fail "TEST-7804(c): the entry did not move to the new matcher: $(cat "$d/t-c.json")"
+
+  # (d) the group keeps another entry of the user: the hook moves, the group and its key stay
+  cp "$PROJECT_ROOT/hooks/hooks.json" "$d/v1d.json"; cp "$d/v1d.json" "$d/v2d.json"; _hooks_source_relocate "$d/v2d.json"
+  cp "$d/v1d.json" "$d/t-d.json"; cp "$d/v1d.json" "$d/s-d.json"
+  node -e '
+    const fs = require("fs"); const p = process.argv[1]; const j = JSON.parse(fs.readFileSync(p, "utf8"));
+    const g = j.hooks.SessionStart[0]; g.note = "mine"; g.hooks.push({ type: "command", command: "/opt/mine.sh" });
+    fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");' "$d/t-d.json"
+  out="$(_hooks_merge_cli "$d/v2d.json" "$d/t-d.json" "$d/s-d.json")" || log_fail "TEST-7804(d): merge failed: $out"
+  case "$out" in '0 hook(s) added, 1 updated, 0 already present, 0 left as-is'*) : ;; *) log_fail "TEST-7804(d): a move that leaves the group in place was refused: $out" ;; esac
+  [[ "$(node -e 'const g=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).hooks.SessionStart;console.log(g.length, g[0].note, g[0].hooks.map((h)=>h.command).join())' "$d/t-d.json")" == '2 mine /opt/mine.sh' ]] \
+    || log_fail "TEST-7804(d): the user's group lost its key or its entry: $(cat "$d/t-d.json")"
+  log_pass "TEST-7804 a group with an unshipped or changed key keeps its entry and is reported; groups with only shipped keys, or with another entry, relocate as before"
+}
+
 # --- TEST-791 (Spec-AC-16) — dotfiles under hooks/ are hooks too: a source
 # hooks/.hidden-hook.sh is synced and a target-only hooks/.local-only.sh is
 # preserved AND named, by the bash engine exactly as by the ps1 engine and
@@ -2494,6 +2570,7 @@ main() {
   test_788_ps1_engine_update_and_left_as_is_parity
   test_789_hook_json_user_edited_matcher_and_fields_preserved
   test_790_ps1_user_edited_matcher_and_fields_preserved
+  test_7804_hook_json_unshipped_group_key_blocks_emptying_move
   test_791_hooks_dotfiles_synced_and_preserved_cross_engine
   test_792_snapshot_unwritable_reports_true_state
   test_793_symlink_destination_refused_and_write_is_atomic
