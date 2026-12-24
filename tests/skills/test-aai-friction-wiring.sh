@@ -69,6 +69,8 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # (nested-suite-reruns-duplicate-sweep-time).
 # shellcheck source=lib/companion-assert.sh
 . "$SCRIPT_DIR/lib/companion-assert.sh"
+# shellcheck source=lib/nested-suite-fail.sh
+. "$SCRIPT_DIR/lib/nested-suite-fail.sh"
 cd "$PROJECT_ROOT"
 
 SCRIPT="$PROJECT_ROOT/.aai/scripts/aai-friction.mjs"
@@ -138,22 +140,6 @@ assert_not_contains_i() {
     *"$_n"*) eval "$_s"; log_fail "$_m" ;;
     *) eval "$_s" ;;
   esac
-}
-
-# Spec-AC-28 / D3: the same nesting-wrapper fix as test-aai-feedback-upsert.sh
-# — see that file's header comment for the full rationale. Writes the
-# complete nested output to a file, names the file and its line count, and
-# surfaces the matched failure lines instead of rendering everything into one
-# `log_fail` argument (which the framework's whole-log extraction then shows
-# only the first line of).
-nested_suite_fail() {
-  local label="$1" out="$2" code="$3"
-  local nfile="$TEST_DIR/nested-${label// /_}.log"
-  printf '%s\n' "$out" > "$nfile"
-  local n; n="$(wc -l < "$nfile" | tr -d ' ')"
-  local ctx
-  ctx="$(grep -nE '(^|[[:space:]])(FAIL|ERROR|not ok|✗)' "$nfile" 2>/dev/null | qhead -n 25 | sed 's/^/FAIL-CTX: /' || true)"
-  log_fail "$label failed (exit $code); nested output: $nfile ($n lines)"$'\n'"$ctx"
 }
 
 check_deps() {
@@ -295,38 +281,9 @@ test_006_companion_suites() {
   log_pass "Companion prompt-diet + layer-profiles suites are selected with this suite (TEST-006)"
 }
 
-# --- TEST-449 (Spec-AC-28): the same nesting-wrapper property, proven against
-# this file's own nested_suite_fail (the second nesting wrapper) -----------
-test_449_nested_failure_names_file_with_linecount() {
-  log_info "Test: nested_suite_fail writes the full nested output to a named file with its line count (TEST-449)..."
-  local payload
-  payload="$(printf 'INFO: step one\nPASS: step one ok\nINFO: step two\nPASS: step two ok\nINFO: step three\nFAIL: the real cause of the failure')"
-  local msg rc
-  set +e
-  msg="$(nested_suite_fail "probe label" "$payload" "1" 2>&1)"; rc=$?
-  set -e
-  [ "$rc" -ne 0 ] || log_fail "TEST-449: nested_suite_fail must exit non-zero"
-
-  local nfile
-  nfile="$(printf '%s\n' "$msg" | grep -oE "$TEST_DIR/nested-[^ ]*\.log" | qhead -1)"
-  [ -n "$nfile" ] || log_fail "TEST-449: message must name the nested-output file, got: $msg"
-  [ -f "$nfile" ] || log_fail "TEST-449: named file must actually exist: $nfile"
-
-  local file_lines stated_n
-  file_lines="$(wc -l < "$nfile" | tr -d ' ')"
-  stated_n="$(printf '%s\n' "$msg" | grep -oE '\([0-9]+ lines\)' | grep -oE '[0-9]+' | qhead -1)"
-  [ -n "$stated_n" ] || log_fail "TEST-449: message must state the file's line count, got: $msg"
-  [ "$stated_n" = "$file_lines" ] || log_fail "TEST-449: stated line count ($stated_n) must match the file's actual line count ($file_lines)"
-
-  grep -qF "step one ok" "$nfile" || log_fail "TEST-449: nested file lost early context lines: $(cat "$nfile")"
-  grep -qF "the real cause of the failure" "$nfile" || log_fail "TEST-449: nested file lost the actual FAIL line"
-
-  local matched
-  matched="$(printf '%s\n' "$msg" | grep -cE '(^|[[:space:]])(FAIL|ERROR|not ok|✗)' || true)"
-  [ "$matched" -gt 1 ] || log_fail "TEST-449: framework-style extraction over the wrapper's message must show more than one line, got $matched: $msg"
-
-  log_pass "nesting wrapper names a file + line count and survives whole-log extraction (TEST-449, Spec-AC-28)"
-}
+# TEST-449 tested this suite's own copy of nested_suite_fail. The copy is now
+# lib/nested-suite-fail.sh, tested by TEST-404 in test-aai-feedback-upsert.sh
+# (spec-tests-audit-first-batch, Removal proof).
 
 # --- TEST-007 (Spec-AC-01, integration): documented command runs e2e --------
 
@@ -676,7 +633,6 @@ main() {
   test_014_wrapup_triage_seam_b
   test_015_wrapup_step6_wired
   test_016_unwritable_spool_negative_control
-  test_449_nested_failure_names_file_with_linecount
 
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

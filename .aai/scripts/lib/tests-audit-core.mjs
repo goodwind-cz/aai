@@ -10,6 +10,7 @@
 //   duplicate        a test_* function defined twice in one file (the later
 //                    definition shadows the earlier one), or two test_*
 //                    functions whose bodies are identical after normalization
+//                    and read the same suite variable values
 //   stale            a test references a .aai script or prompt that does not
 //                    exist, or a document id no docs/ file carries
 //   never-failing    mutation records exist for the test and none is RED
@@ -145,14 +146,172 @@ export function stripHeredocs(content) {
   return lines.join('\n');
 }
 
-function normalizeBody(body, name) {
-  const kept = [];
-  for (const raw of body) {
-    const t = raw.trim();
-    if (!t || t.startsWith('#')) continue;
-    kept.push(t.split(name).join('<self>').replace(/TEST-\d+/g, 'TEST-#').replace(/\s+/g, ' '));
+// ---- when two test bodies are the same test. The text rules below are no Bash
+// parser. In doubt they see a difference: a missed duplicate costs a manual
+// look, a false one invites removing a live test.
+
+// Reads shell text on from a stack of open quotes and parentheses; a $( inside
+// double quotes opens a level of its own. Stops at a comment.
+function scanShell(text, open) {
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    const top = open[open.length - 1];
+    if (top === "'") { if (c === "'") open.pop(); } else if (c === '\\') i += 1;
+    else if (top === '"' ? c === '"' : c === ')' && top === '(') open.pop();
+    else if (c === '`') { if (top === '`') open.pop(); else open.push(c); }
+    else if (top === '"') { if (c === '$' && text[i + 1] === '(') { open.push('('); i += 1; } }
+    else if (c === '"' || c === "'" || c === '(') open.push(c);
+    else if (c === '#' && (i === 0 || /\s/.test(text[i - 1]))) return text.slice(0, i);
   }
-  return kept;
+  return text;
+}
+
+// A command that only reports: a log helper, or an echo/printf that starts
+// with a verdict word, up to the next operator or command substitution. A
+// TEST id there is a label. Anywhere else it is data and is compared.
+const MESSAGE_RE = /(?:^|;|&&|\|\||\{|\b(?:then|else|do)\b)\s*(?:log_(?:pass|passed|fail|info|skip|warn|success|error|ok)\b|(?:fail|pass|ok|skip)\s|(?:echo|printf)\s+["']?(?:PASS|FAIL|SKIP|INFO|WARN|ERROR|OK|ok|not ok)\b)(?:[^;&|`$]|\$(?!\())*/g;
+const PIPED_OR_WRITTEN = String.raw`(?:(?<!\|)\|(?!\|)|(?<![-=])>(?!&2|\s*\/dev\/null))`;
+const PIPED_OR_WRITTEN_RE = new RegExp(PIPED_OR_WRITTEN);
+const CAPTURING_RE = new RegExp(String.raw`(?:^|[\s;])(?:\}|\)|done|fi|esac)(?=[\s;|>\d]).*${PIPED_OR_WRITTEN}|^exec\b|^(?:function\s+)?[\w:.-]+\s*\(\s*\)|^function\s`);
+
+// Whether a body may send a message somewhere other than the log: a block that
+// is piped or written, an exec, an inner function, or a quote, substitution or
+// subshell that spans lines. Then every id in it is data.
+function capturesOutput(lines) {
+  return lines.some((t) => {
+    const open = [];
+    scanShell(t, open);
+    return open.length > 0 || CAPTURING_RE.test(t);
+  });
+}
+
+// Only a message outside every quote, substitution and subshell is masked.
+function maskMessageIds(line) {
+  const inside = (at) => { const open = []; scanShell(line.slice(0, at), open); return open.length > 0; };
+  return line.replace(MESSAGE_RE, (msg, at) => (inside(at) || PIPED_OR_WRITTEN_RE.test(line.slice(at)) ? msg : msg.replace(/TEST-\d+/g, 'TEST-#')));
+}
+
+// Whether each line is a comment. A # line inside an open quote is text.
+function commentLines(lines) {
+  const open = [];
+  return lines.map((line) => {
+    const quoted = ["'", '"'].includes(open[open.length - 1]);
+    if (!quoted && line.trim().startsWith('#')) return true;
+    scanShell(line, open);
+    return false;
+  });
+}
+
+// The body as compared: no comments or spacing, continued lines joined, its
+// own name and its message ids masked, heredoc text kept as written; and the
+// names it mentions that it does not declare itself.
+function normalizeBody(fn, rawLines) {
+  const code = [];
+  const heredoc = [];
+  const comment = commentLines(fn.body);
+  let open = '';
+  fn.body.forEach((line, i) => {
+    const t = line.trim();
+    const raw = rawLines[fn.line + i];
+    if (!t && raw && raw.trim()) heredoc.push(raw);
+    if (!t || (!open && comment[i])) return;
+    if (/(?:^|[^\\])\\$/.test(t)) { open += `${t.slice(0, -1)} `; return; }
+    code.push(open + t);
+    open = '';
+  });
+  if (open) code.push(open);
+  const mask = capturesOutput(code) ? (t) => t : maskMessageIds;
+  const lines = [...code.map((t) => mask(t).split(fn.name).join('<self>').replace(/\s+/g, ' ')), ...heredoc];
+  const shadowed = shadowedNames(fn);
+  return { lines, mentions: [...new Set(lines.flatMap((l) => [...namesRead(l)]))].filter((n) => !shadowed.has(n)) };
+}
+
+// The statement text from a position on, over as many lines as it spans. The
+// quote is the one already open there, as in export "NAME=value".
+function valueFrom(lines, i, at, quote) {
+  const open = quote ? [quote] : [];
+  let value = scanShell(lines[i].slice(at), open);
+  for (let j = i + 1; j < lines.length && (open.length > 0 || value.endsWith('\\')); j += 1) value += `\n${scanShell(lines[j], open)}`;
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+// Every value a file gives a variable outside its test_* functions, as
+// written: name -> [value text]. An empty initialisation is no value, and a
+// mktemp directory is the same value whatever its template.
+function suiteVariables(content, fns) {
+  const lines = content.split('\n');
+  for (const fn of fns) lines.fill('', fn.line - 1, fn.line + fn.body.length);
+  const vars = new Map();
+  const give = (name, value) => vars.set(name, [...(vars.get(name) || []), value]);
+  lines.forEach((line, i) => {
+    if (/^\s*#/.test(line)) return;
+    const local = line.match(/^\s*local\s[^;&|]*/);
+    for (const m of line.matchAll(/(?:^|[\s;&({]|(["']))([A-Za-z_]\w*)(?:\[(?:[^[\]]|\[[^\]]*\])*\])?\+?=/g)) {
+      if (local && m.index < local[0].length) continue;
+      const value = valueFrom(lines, i, m.index + m[0].length, m[1]).replace(/\$\(mktemp\b[^()]*\)/g, '<mktemp>');
+      if (!/^(?:""|'')?(?:\s*;.*)?$/.test(value)) give(m[2], value);
+    }
+    for (const m of line.matchAll(/\$\{([A-Za-z_]\w*):?=/g)) give(m[1], valueFrom(lines, i, 0));
+    for (const m of line.matchAll(/\b(?:for|select|printf\s+-v)\s+([A-Za-z_]\w*)/g)) give(m[1], valueFrom(lines, i, 0));
+    for (const m of line.matchAll(/\b(?:read|mapfile|readarray|getopts)\s([^;|&<]*)/g)) {
+      for (const name of wordsOf(m[1])) give(name, valueFrom(lines, i, 0));
+    }
+  });
+  return vars;
+}
+
+const wordsOf = (text) => new Set(text.match(/[A-Za-z_]\w*/g) || []);
+
+// The names a text may read: after a $; any word where Bash or a child reads
+// a variable without one (arithmetic, [[ ]], an expansion, a subscript, let,
+// process.env); and any other word that stands alone outside a message, so not
+// an option letter, an escape or part of a file name.
+function namesRead(text) {
+  const names = new Set();
+  const take = (re, src) => { for (const m of src.matchAll(re)) for (const w of wordsOf(m[1])) names.add(w); };
+  take(/\$\{?[#!]?([A-Za-z_]\w*)/g, text);
+  take(/\(\((.*)/g, text);
+  take(/\$\{([^}]*)/g, text);
+  take(/\w\[([^\]]*)\]/g, text);
+  take(/\blet\s(.*)/g, text);
+  take(/\benv\.([A-Za-z_]\w*)/g, text);
+  take(/\[\[\s(.*?)\s\]\]/g, text.replace(/\s-[a-z]+(?=\s)/g, ' '));
+  take(/(?<![\w.\/\\%-])([A-Za-z_]\w*)(?![\w.\/-])/g, text.replace(MESSAGE_RE, ' '));
+  return names;
+}
+
+// The names a body declares local before any other use of them: a top-level
+// `local` line that mentions the name once, as a declaration.
+function shadowedNames(fn) {
+  const comment = commentLines(fn.body);
+  const code = fn.body.filter((l, i) => l.trim() && !comment[i]);
+  const indent = code.length ? code[0].match(/^\s*/)[0] : '';
+  const seen = new Set();
+  const shadowed = new Set();
+  for (const line of code) {
+    if (line.startsWith(`${indent}local `)) {
+      const declared = line.slice(indent.length + 5).match(/^(?:\s+(?:-\w+|[A-Za-z_]\w*(?:=(?:"(?:[^"`$]|\$(?!\())*"|'[^']*'|[^\s"'`();&|]*))?)(?=[\s;]|$))*/)[0];
+      for (const [, n] of declared.replace(/"[^"]*"|'[^']*'/g, '').matchAll(/\s([A-Za-z_]\w*)/g)) {
+        if (!seen.has(n) && line.match(new RegExp(`\\b${n}\\b`, 'g')).length === 1) shadowed.add(n);
+      }
+    }
+    for (const w of wordsOf(line)) seen.add(w);
+  }
+  return shadowed;
+}
+
+// The suite variables a body mentions, followed through the values that
+// mention further ones, each with every value the file gives it. The same text
+// over another value (another prompt file, another script) is another test.
+function suiteValuesRead(norm, vars) {
+  const read = new Map();
+  const queue = [...norm.mentions];
+  for (const n of queue) {
+    if (read.has(n) || !vars.has(n)) continue;
+    read.set(n, `${n}=${vars.get(n).join('\u0000')}`);
+    for (const value of vars.get(n)) queue.push(...namesRead(value));
+  }
+  return [...read.values()].sort();
 }
 
 function hasDynamicDispatch(content) {
@@ -411,13 +570,15 @@ export function scan(root, { tddDir, resultsDir } = {}) {
   const bodyGroups = new Map();
   for (const [r, fns] of shellFns) {
     const byName = new Map();
+    const vars = suiteVariables(code.get(r), fns);
+    const rawLines = contents.get(r).split('\n');
     for (const fn of fns) {
       if (byName.has(fn.name)) {
         add({ class: 'duplicate', file: r, unit: fn.name, line: byName.get(fn.name), detail: 'shadowed', evidence: `${fn.name} defined at lines ${byName.get(fn.name)} and ${fn.line}; the later definition shadows the earlier one` });
       } else byName.set(fn.name, fn.line);
-      const norm = normalizeBody(fn.body, fn.name);
-      if (norm.length < MIN_DUP_BODY_LINES) continue;
-      const h = sha(norm.join('\n'));
+      const norm = normalizeBody(fn, rawLines);
+      if (norm.lines.length < MIN_DUP_BODY_LINES) continue;
+      const h = sha([...norm.lines, ...suiteValuesRead(norm, vars)].join('\n'));
       if (!bodyGroups.has(h)) bodyGroups.set(h, []);
       bodyGroups.get(h).push({ file: r, fn: fn.name, line: fn.line });
     }
