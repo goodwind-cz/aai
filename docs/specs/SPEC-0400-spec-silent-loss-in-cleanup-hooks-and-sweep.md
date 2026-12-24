@@ -12,7 +12,8 @@ links:
   requirement: silent-loss-in-cleanup-hooks-and-sweep
   intake: docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md
   rfc: null
-  pr: []
+  pr:
+    - 773
   commits: []
 ---
 
