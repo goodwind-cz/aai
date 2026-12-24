@@ -174,7 +174,7 @@ test('TEST-9501 secrets are reported by pattern and place, never by value', asyn
   const v = await audit(dir, ['--offline', '--verdicts', verdicts]);
   const f = v.json.findings.find((x) => x.id === id);
   assert.equal(f.status, 'confirmed');
-  assert.match(f.reason, /redacted/);
+  assert.match(f.reason, /withheld/);
   assert.ok(!(v.text + v.md + v.all).includes(V.github), 'a value in a verdict reason is filtered');
   fs.writeFileSync(verdicts, JSON.stringify({ [id]: { status: 'fine' } }));
   assert.equal((await run(dir, ['--offline', '--verdicts', verdicts])).rc, 2, 'an unknown status is a usage error');
@@ -328,7 +328,7 @@ test('TEST-9503 advisories name the identifier, the range and whether the versio
     [`GHSA-act-2 ${W} v40`]: 'yes',
     [`GHSA-act-2 ${W} v41.0.1`]: 'no',
     [`GHSA-act-3 ${W} v2.9.1`]: 'yes',
-    [`GHSA-act-3 ${W} ${'b2'.repeat(20)}`]: 'unknown',
+    [`GHSA-act-3 ${W} (a commit)`]: 'unknown',
     'GHSA-next-1 web/package-lock.json 13.4.0': 'yes',
     'GHSA-next-1 web/package-lock.json 14.9.0': 'no',
     'GHSA-next-2 web/package-lock.json 13.4.0': 'no',
@@ -396,6 +396,27 @@ test('TEST-9503 advisories name the identifier, the range and whether the versio
   const s4 = await osv({}); const r4 = await audit(d4, ['--advisory-url', s4.url]); await s4.close();
   for (const f of ['x.html:1', 'x.html:2', 'wide/requirements.txt', 'g.yml:2', 'compose.yml:2', 'f/Dockerfile:2', 'f/Dockerfile:3', 'n/package.json: missing']) assert.ok(r4.json.notes.some((n) => n.includes(f)), `${f} is a gap`);
   assert.equal(part(r4, 'advisories').status, 'partial');
+});
+
+test('TEST-9503 every file name and every spelling the spec names is read', async () => {
+  const at = (o) => Object.keys(o);
+  const JQ = JSON.stringify({ lockfileVersion: 2, packages: { 'node_modules/jquery': { version: '3.4.1', resolved: 'https://registry.npmjs.org/jquery/-/jquery-3.4.1.tgz' } } });
+  const use = 'steps:\n  - uses: actions/checkout@v1.0.0\n'; const cdn = (x) => `${x}\n`; const J = 'https://unpkg.com/jquery@3.4.1/x.js';
+  const files = {
+    '.github/workflows/a.yml': use, '.github/workflows/b.yaml': use, 'act/action.yml': use, 'act/action.yaml': use,
+    'l/npm-shrinkwrap.json': JQ, 'm/package-lock.json': JQ, 'o/package.json': JSON.stringify({ optionalDependencies: { jquery: '3.4.1' } }),
+    'requirements-dev.txt': 'flask==1.0\n', 'constraints.txt': 'flask==1.0\n', 'requirements/base.in': 'flask==1.0\n',
+    Containerfile: 'FROM nginx:1.19.0\n', 'c1/docker-compose.yml': 'image: nginx:1.19.0\n', 'c2/compose.prod.yaml': 'image: "docker.io/library/nginx:1.19.0@sha256:' + 'a'.repeat(64) + '"\n', 'c3/Dockerfile': 'FROM traefik:v3.0.0\nFROM caddy:2.8.4\n',
+    ...Object.fromEntries([`<script type="module" src="${J}"></script>`, `<script type="text/javascript" src="${J}"></script>`, `<link rel="preload" href="${J}">`, `<link rel="modulepreload" href="${J}">`, '<script src="https://cdn.jsdelivr.net/combine/npm/jquery@3.4.1"></script>'].map((x, i) => [`h${i}.htm`, cdn(x)])),
+  };
+  const s = await osv({ 'GitHub Actions:actions/checkout': [adv('GHSA-c', A, 'actions/checkout', R('0', '9'))], 'npm:jquery': [adv('GHSA-j', 'npm', 'jquery', R('0', '9.0.0'))], 'PyPI:flask': [adv('GHSA-f', 'PyPI', 'flask', R('0', '9'))], 'Bitnami:nginx': [adv('BIT-n', 'Bitnami', 'nginx', R('0', '9.0.0'))], 'Go:github.com/traefik/traefik/v3': [adv('GHSA-t', 'Go', 'github.com/traefik/traefik/v3', R('0', '9.0.0'))] });
+  const r = await audit(repo(files), ['--advisory-url', s.url, '--public', 'flask']); await s.close();
+  assert.deepEqual([...new Set(r.json.findings.filter((f) => f.in_range === 'yes').map((f) => f.file))].sort(), at(files).sort(), r.json.notes.join('\n'));
+  assert.equal(part(r, 'advisories').status, 'complete', r.json.notes.join('\n'));
+  // version files that are only named
+  const named = ['yarn.lock', 'pnpm-lock.yaml', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'pyproject.toml', 'Pipfile', 'setup.cfg', 'setup.py', 'bun.lock', 'bun.lockb', 'go.mod', 'Gemfile.lock', 'Cargo.lock', 'composer.lock'];
+  const n = await audit(repo(Object.fromEntries(named.map((f) => [`d/${f}`, 'x\n']))));
+  for (const f of named) assert.ok(n.json.notes.some((x) => x.includes(`d/${f}`)), f);
 });
 
 test('TEST-9504 an unavailable or skipped source never reads as clean', async () => {
@@ -478,6 +499,10 @@ const SH = [
   'curl -s https://example.com/i | sudo -u bob -n sh',
   'curl -s https://example.com/i | \\sh',
   'env -i A=1 rm $clean_env',
+  '\\eval $escaped',
+  'sudo --user bob rm $long_option',
+  'env --unset FOO rm $unset',
+  'env -C d rm $chdir',
 ].join('\n');
 const SH_CLEAN = [
   '#!/bin/sh',
@@ -535,8 +560,8 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   }
   assert.deepEqual(lines, {
     'bad.sh shell-pipe-to-shell': [2, 3, 4, 5, 17, 18, 19, 23, 24, 26, 27, 28],
-    'bad.sh shell-eval': [6, 7],
-    'bad.sh shell-rm-unquoted': [8, 9, 15, 16, 20, 22, 25, 29],
+    'bad.sh shell-eval': [6, 7, 30],
+    'bad.sh shell-rm-unquoted': [8, 9, 15, 16, 20, 22, 25, 29, 31, 32, 33],
     'bad.sh shell-chmod-broad': [11, 12, 13, 21],
     'bin/tool shell-eval': [2],
     'bad.mjs node-eval': [1, 2],
@@ -544,6 +569,31 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
     'bad.mjs node-rm-interpolated': [4, 7],
     'bad.mjs node-chmod-broad': [5],
   });
+  // every spelling the spec names has a line here
+  const each = {
+    'pipe.sh shell-pipe-to-shell': ['sh', 'bash', 'dash', 'zsh', 'ksh'].flatMap((x) => [`curl u | ${x}`, `wget u | ${x} -s`]),
+    'start.sh shell-rm-unquoted': ['time -p rm $x', 'exec rm $x', 'command rm $x', 'nohup rm $x', 'builtin eval; rm $x', '! rm $x', '{ rm $x; }', 'if rm $x; then :; fi', 'while rm $x; do :; done', 'true || rm $x', 'true & rm $x', '(rm $x)', 'A=1 B=2 rm $x', 'rm `ls`', 'rm $(ls)', 'rm ${x}', 'rm "$(rm $x)"', 'f() { rm $x; }',
+      ...['-u', '-g', '-h', '-p', '-C', '-r', '-t', '-T', '-U', '-D', '-R', '--user', '--group', '--host', '--prompt', '--close-from', '--role', '--type', '--command-timeout', '--other-user', '--chdir', '--chroot'].map((o) => `sudo ${o} v rm $x`),
+      'sudo -nu v rm $x', 'sudo -uv rm $x', 'sudo --user=v rm $x', 'sudo A=1 rm $x', 'sudo -- rm $x', ...['-u', '-C', '--unset', '--chdir'].map((o) => `env ${o} v rm $x`), 'env --unset=v rm $x', 'sudo env A=1 rm $x'],
+    'mode.sh shell-chmod-broad': ['chmod 777 f', 'chmod 0666 f', 'chmod 002 f', 'chmod o+w f', 'chmod a=rw f', 'chmod u+x,o+w f', 'chmod -R a+w f', "chmod '777' f"],
+    'x.js node-chmod-broad': ['fs.chmodSync(a, 0o777);', 'fs.chmod(a, 0o666, cb);', "fs.chmodSync(a, '777');", 'await chmod(a, 0o002);'],
+    'x.cjs node-eval': ['eval(x);', 'new Function(x)();', 'eval(`a${b}`);'],
+    'x.mjs node-rm-interpolated': ['exec(`rm ${d}`);', 'execSync(`cd a && rm -rf "${d}"`, o);', 'exec(`sudo rm ${d}`);'],
+  };
+  const heads = { 'a.bash': '', sh1: '#!/bin/sh\n', bash1: '#!/usr/bin/env bash\n', dash1: '#!/bin/dash\n', zsh1: '#!/bin/zsh\n', ksh1: '#!/bin/ksh\n' };
+  const er = await audit(repo({ ...Object.fromEntries(Object.entries(each).map(([k, l]) => [k.split(' ')[0], `${l.join('\n')}\n`])), ...Object.fromEntries(Object.entries(heads).map(([f, h]) => [f, `${h}rm $x\n`])), node1: '#!/usr/bin/env node\neval(x);\n', 'q.sh': 'command -v rm $x\necho rm $x\n' }));
+  for (const [k, l] of Object.entries(each)) { const [f, rule] = k.split(' '); const got = er.json.findings.filter((x) => x.file === f && x.rule === rule).flatMap((x) => x.lines).sort((a, b) => a - b); assert.deepEqual(got, l.map((_, i) => i + 1), k); }
+  for (const f of [...Object.keys(heads), 'node1']) assert.ok(er.json.findings.some((x) => x.file === f), f);
+  assert.ok(!er.json.findings.some((x) => x.file === 'q.sh'), 'a command that is only looked for or printed');
+  // the work is bounded, whatever a tracked file holds
+  const slow = {
+    'sudo.sh': `sudo ${'-p A=1 '.repeat(40000)}x\n`, 'env.sh': `env ${'A=b '.repeat(60000)}\n`, 'paren.sh': `${'(rm '.repeat(60000)}\n`, 'arith.sh': `${'(('.repeat(60000)}\n`, 'pipe.sh': `curl x ${'| rm $y '.repeat(30000)}\n`,
+    'long.mjs': `${'chmod(a, '.repeat(60000)}\n`, 'exec.mjs': `${'exec(`rm `, '.repeat(20000)}\n`, 'nested.sh': `${'rm $('.repeat(60000)}\n`, 'big.sh': `# ${'x'.repeat(3 * 1024 * 1024)}\nrm $x\n`,
+    'a.html': '<script '.repeat(60000), 'b.html': '<!--'.repeat(60000), 'c.html': `<a ${'x="'.repeat(60000)}`, 'requirements.txt': `a${' '.repeat(100000)}!\n${'a[,'.repeat(30000)}\n`, 'compose.yml': `${'{image: a, '.repeat(30000)}\n`,
+  };
+  const t0 = Date.now(); const sl = await audit(repo(slow)); const took = Date.now() - t0;
+  assert.ok(took < 15000, `crafted files took ${took} ms`); assert.equal(sl.rc, 0, sl.all);
+  assert.match(part(sl, 'shell patterns').reason, /big\.sh/, 'a file that is not read to its end is named'); assert.match(part(sl, 'node patterns').reason, /long\.mjs/);
   const same = risky.find((f) => f.file === 'bad.sh' && f.lines.includes(8));
   assert.deepEqual(same.lines, [8, 15], 'identical occurrences are one finding');
   assert.equal(part(r, 'shell patterns').status, 'partial');
@@ -567,6 +617,98 @@ function digest(dir) {
   walk(dir);
   return h.digest('hex');
 }
+
+// An invented secret in every field of every file type the audit reads must not
+// reach any output, state file or request, on good and on error paths.
+const CANARY = {
+  mixed: j('Xk29', 'fj3k', 'd9Qz', '71Lm'), aws: j('AK', 'IA', 'Q7ZP4MNB', '2XKD8WTR'), github: j('gh', 'p_', 'b7Rq3YtW5zVcM8nK1oS4uXdF6vI9hJ2eG0aP'),
+  slack: j('xo', 'xb-', '6620194837', '-Wn5Bt2Yr8Lq'), hex: j('9f3c71', 'e04b8a', '62d5f1', '07ce94'), under: j('Tq4_', 'vN8x_', 'Zr2k', '7Wp3'),
+  letters: j('QwEr', 'TyUi', 'OpAs'), digits: j('492911', '928374', '6655'), spelled: j('aG9sYS', '9tdW5k', '/x+Qz8='),
+};
+function canaryFiles(v) {
+  const lock3 = (e) => JSON.stringify({ name: v, version: v, lockfileVersion: 3, packages: { '': { name: v }, ...e } });
+  const NPM = 'https://registry.npmjs.org/';
+  return {
+    '.github/workflows/a.yml': `name: ${v}\nenv: { K: ${v} }\nsteps:\n  - uses: actions/checkout@${v}\n  - uses: ${v}/x@v1\n  - uses: x/${v}@v1\n  - uses: ${v}\n  - uses: actions/cache@${'c'.repeat(40)} # ${v}\n  - uses: docker://bot:${v}@reg.example/${v}:1\n  - uses: docker://nginx:${v}\n  - { uses: "a/b@${v}" }\n`,
+    'x/action.yml': `runs:\n  steps:\n    - uses: ${v}@${v}\n`,
+    'l3/package-lock.json': lock3({ [`node_modules/${v}`]: { version: '1.0.0', resolved: `${NPM}${v}/-/a.tgz` }, 'node_modules/okay': { version: v, resolved: `${NPM}okay/-/a.tgz` }, 'node_modules/other': { version: `1.0.0-${v}`, resolved: `https://bot:${v}@npm.example/${v}.tgz` }, 'node_modules/named': { name: v, version: '1.0.0' }, 'node_modules/linked': { link: true, resolved: v } }),
+    'l1/package-lock.json': JSON.stringify({ lockfileVersion: 1, dependencies: { [v]: { version: '1.0.0' }, gitdep: { version: `git+https://bot:${v}@git.example/x.git#${v}` }, nest: { version: v, dependencies: { [`@${v}/x`]: { version: v } } } } }),
+    'p/package.json': JSON.stringify({ name: v, dependencies: { [v]: '1.0.0', dep: v, url: `https://bot:${v}@h.example/x.tgz`, alias: `npm:${v}@1` }, devDependencies: { [`@s/${v}`]: `^${v}` }, optionalDependencies: { opt: `>=1.0.0 ${v}` } }),
+    'q/package.json': JSON.stringify({ dependencies: { [v]: '1.0.0' } }), 'q/package-lock.json': lock3({}),
+    'broken/package.json': `{ "dependencies": { "${v}": ${v}`, 'broken/package-lock.json': `${v}`,
+    'requirements.txt': `${v}\n${v}==1.0\nDB_PASSWORD=${v}\nflask==${v}\nflask[${v}]==1.0\nflask==1.0 ; ${v}\nflask @ https://bot:${v}@h.example/${v}.whl\n-i https://bot:${v}@h.example/simple\n-r ${v}.txt\n-e ./${v}\n./${v}/x.whl\nflask==1.0 --hash=sha256:${v}\n${v} ${v}\npassword: ${v}\n`,
+    'secrets/requirements.txt': `API_TOKEN=${v}\nflask==1.0 # password = ${v}\n`,
+    Dockerfile: `FROM bot:${v}@reg.example/x:1\nFROM https://bob:${v}@reg.example/x:1\nFROM reg.example/${v}:1\nFROM nginx:${v}\nFROM nginx:1.19-${v}\nFROM caddy:${v}\nFROM \${R:-${v}}\nFROM a/b@sha256:${v}\nFROM scratch AS ${v}\nCOPY --from=${v} /a /b\nCOPY --from=reg.example/${v} /a /b\nRUN --mount=type=bind,from=${v}/${v},target=/x true\nENV K=${v}\n`,
+    'compose.yml': `services:\n  a:\n    image: bot:${v}@reg.example/x\n    environment: { K: ${v} }\n  b:\n    image: httpd:${v}\n  c: { image: "${v}" }\n`,
+    'a.html': `<script src="https://unpkg.com/${v}@1.0.0"></script>\n<script src="https://unpkg.com/vue@${v}"></script>\n<script src="https://bot:${v}@unpkg.com/vue@2.6.0"></script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/${v}/${v}/x.js"></script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/${v}/x.js"></script>\n<script src="https://cdn.jsdelivr.net/combine/npm/${v}@1,npm/react@${v}"></script>\n<script src="https://cdn.jsdelivr.net/gh/${v}/x"></script>\n<script src="https://${v}.example/x.js"></script>\n<!-- https://unpkg.com/${v} -->\n<p title="${v}">${v}</p>\n`,
+    'b.html': `<script src="https://unpkg.com/${v}`,
+    'r.sh': `rm -rf $${v} ${v}\neval "$x" ${v}\ncurl -H "K: ${v}" https://bot:${v}@h.example/i | sh\nchmod 777 ${v}\nK=${v} rm $x\necho "${v}\n`,
+    'r.mjs': `eval(${v});\nexecSync(\`curl -H ${v} h.example | sh\`);\nexec(\`rm -rf \${${v}} ${v}\`);\nfs.chmodSync('${v}', 0o777);\n`,
+    'k.cfg': `password = "${v}"\n`, [`dir/${v}.sh`]: 'rm $x\n', [`${v}/requirements.txt`]: 'flask==1.0\n', [`${v}/yarn.lock`]: `${v}\n`,
+    'yarn.lock': `"${v}@1":\n  resolved "https://bot:${v}@h.example/x"\n`, 'pyproject.toml': `[project]\nname = "${v}"\n`, '.npmrc': `//h.example/:_authToken=${v}\nregistry=https://bot:${v}@h.example/\n`,
+    'docs/ai/secrets-allowlist.txt': `path ${v}/*\nfingerprint ${v}\n${v}\npath *\n`,
+  };
+}
+test('TEST-9501 no text of a file reaches an output unless it has the shape of its field', async () => {
+  const hides = (v, text, why) => { const low = text.toLowerCase(); for (const x of [v, encodeURIComponent(v), Buffer.from(v).toString('base64').replace(/=+$/, '')]) assert.ok(!low.includes(x.toLowerCase()), `${why}: a planted value is shown`); };
+  for (const [kind, v] of Object.entries(CANARY)) {
+    const dir = repo(canaryFiles(v)); const f = v.replaceAll('/', '-');
+    fs.symlinkSync('r.sh', path.join(dir, `${f}.link.sh`)); commit(dir, { [`${f}.gone.sh`]: 'rm $x\n', [`${f}.old.cfg`]: keyed(V.old) }, v); fs.rmSync(path.join(dir, `${f}.gone.sh`)); git(dir, 'rm', '-q', '--cached', `${f}.old.cfg`); git(dir, 'commit', '-q', '-m', v); git(dir, 'branch', f);
+    const heads = { id: v, summary: v, aliases: [v, 'CVE-2024-9'], database_specific: { severity: v } };
+    const evil = (name, ecosystem) => [{ ...heads, affected: [{ package: { ecosystem, name }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: v }, { fixed: v }] }], versions: [v] }] }, adv('GHSA-ok-1', ecosystem, name, [{ introduced: '0' }, { fixed: `9.0.0-${v}` }])];
+    const s = await osv(Object.fromEntries([['npm', 'vue'], ['npm', 'react'], ['npm', 'jquery'], ['npm', 'okay'], ['PyPI', 'flask'], ['Bitnami', 'nginx'], ['Bitnami', 'apache'], ['GitHub Actions', 'actions/checkout']].map(([e, n]) => [`${e}:${n}`, evil(n, e)])));
+    const A = ['--advisory-url', s.url, '--public', 'flask,dep,opt'];
+    const r = await audit(dir, [...A, '--json']);
+    assert.equal(r.rc, 0, r.stderr); assert.ok(s.seen.length >= 7, 'the lookup ran');
+    hides(v, r.all + r.md + r.text, kind); hides(v, JSON.stringify(s.seen), `${kind}, request`);
+    assert.match(r.text, /withheld/); assert.equal(part(r, 'advisories').status, 'partial');
+    assert.ok(r.json.notes.some((n) => /requirements\.txt:1\b/.test(n)), 'what is withheld has its file and line');
+    // offline, a failed source, a file that cannot be read, a tampered state, and every step
+    const more = [await audit(dir, ['--offline'])];
+    const bad = await osv(Object.fromEntries(['npm:vue', 'PyPI:flask'].map((k) => [k, (res) => { res.statusCode = 500; res.end(v); }]))); more.push(await audit(dir, ['--advisory-url', bad.url, '--public', 'flask'])); await bad.close();
+    for (const x of more) hides(v, x.all + x.md + x.text, `${kind}, second run`);
+    const vf = path.join(tmp('v'), 'v.json'); const ids = r.json.findings.filter((f) => f.class !== 'secret').map((f) => f.id);
+    fs.writeFileSync(vf, JSON.stringify(Object.fromEntries(ids.map((id) => [id, { status: 'confirmed', reason: `read ${v}` }]))));
+    const state = path.join(dir, 'docs/ai/security-audit'); const B = path.join(state, 'batch.json'); const L = path.join(state, 'ledger.jsonl');
+    const go = async (...a) => { const q = await run(dir, a); hides(v, q.all, `${kind}, ${a[0]}`); for (const f of [B, L]) if (fs.existsSync(f)) hides(v, fs.readFileSync(f, 'utf8'), `${kind}, ${a[0]}, state`); return q; };
+    const prop = await go('--propose', ids.join(','), ...A, '--verdicts', vf); assert.equal(prop.rc, 0); assert.match(prop.all, /its path is withheld/);
+    assert.equal((await go('--approve', '--by', 'owner')).rc, 0);
+    const one = JSON.parse(fs.readFileSync(B, 'utf8')).items.find((i) => i.file === 'r.sh').id;
+    put(dir, { 't.sh': `echo ${v}; echo ${v} >&2; exit 1\n` });
+    assert.ok([2, 3].includes((await go('--red', one, '--test', `sh t.sh ${v}`, '--test-file', 't.sh')).rc), 'a command with the shape of a secret is not recorded');
+    assert.equal((await go('--red', one, '--test', 'sh t.sh', '--test-file', 't.sh')).rc, 0);
+    await go('--green', one);
+    assert.equal((await go('--verify', '--reverted', '--sweep-cmd', `sh t.sh`)).rc, 5, 'the output of the sweep is not passed on');
+    await go('--status');
+    const tamper = async (f, body, ...a) => { fs.writeFileSync(f, body); const q = await run(dir, a); hides(v, q.all, `${kind}, tampered`); };
+    await tamper(L, `${JSON.stringify({ batch_id: v, at: v, status: v, id: v, sweep: { rc: v } })}\n`, '--status');
+    await tamper(L, `{ "${v}`, '--status'); fs.rmSync(B); fs.rmSync(L);
+    await tamper(B, JSON.stringify({ batch_id: v, items: [{ id: v, file: v }], approved: true }), '--green', v);
+    for (const item of [{ id: v, file: 'r.sh' }, { id: one, file: '../a:b' }]) { put(dir, { 'docs/ai/security-audit/batch.json': JSON.stringify({ batch_id: 'b', items: [item] }) }); const q = await run(dir, ['--approve', '--by', 'owner']); hides(v, q.all, `${kind}, tampered item`); assert.equal(q.rc, 3); assert.match(q.all, /cannot be read/); }
+    await tamper(B, JSON.stringify({ batch_id: v, items: [{ id: one, file: 'r.sh', rule: v, evidence: v, package: v, reason: v, lines: [v] }], refused: [{ id: v, reason: v }], scan: { url: v, privateNames: [v] } }), '--approve', '--by', 'owner');
+    hides(v, fs.readFileSync(B, 'utf8'), `${kind}, a tampered batch written again`); assert.match(fs.readFileSync(B, 'utf8'), /"approved": true/);
+    await tamper(vf, `{ ${v}`, '--offline', '--out', tmp('o'), '--verdicts', vf);
+    await tamper(vf, JSON.stringify({ [v]: { status: v, reason: v } }), '--offline', '--out', tmp('o'), '--verdicts', vf);
+    fs.chmodSync(path.join(dir, 'r.sh'), 0o000);
+    const dark = await run(dir, ['--offline', '--out', tmp('o')]); hides(v, dark.all, `${kind}, unreadable file`); assert.equal(dark.rc, 4);
+    fs.chmodSync(path.join(dir, 'r.sh'), 0o644);
+    await s.close();
+  }
+  // plain fields are shown: the shapes do not withhold ordinary names, versions, images and paths
+  const names = ['lodash', 'left-pad', 'socket.io', 'i18next', 'base64-js', 'd3', 'web3', 'JSONStream', 'uuid', 'es5-ext', 'h3', 'sha256-es', 'core-js-pure'];
+  const vers = ['1.0.0', '^1.2.3', '~0.4', '>=1.0.0 <2.0.0', '1.x', '*', 'latest', '2.0.0-rc.1', '^1.0.0 || ^2.0.0', '3.0.0-beta.12', '1.2.3 - 2.3.4', '5.0.0-alpha.20240101', '0.1'];
+  const plain = await audit(repo({ 'web app/package.json': JSON.stringify({ dependencies: Object.fromEntries(names.map((n, i) => [n, vers[i]])) }), 'src/a+b (copy)/requirements.txt': 'zope.interface==5.4.0\nSQLAlchemy~=1.4\nruamel.yaml>=0.17,<0.18\nh5py==3.1.0.post1\nPy_YAML==6.0rc1\n', 'log-20261224T111300Z/Dockerfile': 'FROM reg.example:5000/team/app-base:1.2-alpine3.18\nFROM python:3.12-slim-bookworm\nFROM bob:hunter@reg.example/team/tool:1\n' }));
+  assert.ok(!/withheld/.test(JSON.stringify({ ...plain.json, limits: [] })), plain.json.notes.join('\n'));
+  for (const x of [...names, 'zope-interface', 'web app/package.json', 'reg.example:5000/team/app-base:1.2-alpine3.18', 'python:3.12-slim-bookworm', 'log-20261224T111300Z/Dockerfile']) assert.ok(plain.text.includes(x), x);
+  assert.ok(plain.json.notes.some((n) => n.endsWith('image reg.example/team/tool:1')), 'user name and password are dropped, the image is named');
+  // a message shows a value only when it went through a shape
+  const o = await import(path.join(ROOT, '.aai/scripts/lib/security-output.mjs'));
+  assert.equal(String(o.T`a ${'raw'} b ${2} c ${o.S.path('x.sh')} d ${undefined} e ${{ toString: () => 'raw' }}`), 'a (withheld) b 2 c x.sh d (withheld) e (withheld)');
+  assert.throws(() => o.sayJson({ stamp: 'raw' }), TypeError); assert.throws(() => o.ask('http://127.0.0.1:1', 'npm', 'a b'), /not sent/);
+  // one module writes; the others have no way out
+  const src = (f) => fs.readFileSync(path.join(ROOT, '.aai/scripts', f), 'utf8');
+  for (const f of ['security-audit.mjs', 'lib/security-audit-core.mjs', 'lib/security-advisories.mjs']) assert.ok(!/console\.|process\.std(?:out|err)|writeFile|appendFile|createWriteStream|atomicWrite|\bfetch\(|'inherit'/.test(src(f)), `${f} writes on its own`);
+});
 
 test('TEST-9506 the audit writes only its report and sends only package names', async () => {
   const outside = path.join(tmp('outside'), 'o.cfg');
@@ -697,7 +839,8 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
   assert.deepEqual((await hold({ ...NPM, '.gitignore': '.npmrc\n' }, [], (d) => fs.mkdirSync(path.join(d, '.npmrc')))).sent, [], 'a settings file that cannot be read');
   const sparse = await hold({ ...NPM, '.npmrc': `registry=${REG}\n`, 'app/package-lock.json': LOCKED({ lodash: PUB('lodash') }) }, [], (d) => { for (const f of ['.npmrc', 'app/package-lock.json']) { git(d, 'update-index', '--skip-worktree', f); fs.rmSync(path.join(d, f)); } });
   assert.deepEqual(sparse.sent, [], 'a sparse checkout'); assert.equal(sparse.status, 'partial'); assert.match(sparse.notes, /app\/package-lock\.json: tracked but not read/);
-  const token = await hold({ 'package.json': JSON.stringify({ dependencies: { [V.github]: '1.0.0', 'Not A Name': '1.0.0' } }), 'sub/package-lock.json': LOCKED({ [V.github]: PUB(V.github) }) }, ['--public', V.github]);
+  const token = await hold({ 'package.json': JSON.stringify({ dependencies: { [V.github]: '1.0.0', 'Not A Name': '1.0.0' } }), 'sub/package-lock.json': LOCKED({ [V.github]: PUB(V.github) }) });
+  const typed = await run(dir, ['--offline', '--public', V.github]); assert.equal(typed.rc, 2); assert.ok(!typed.all.includes(V.github));
   assert.deepEqual(token.sent, [], 'a name with the shape of a secret, or that is no name, is not sent'); assert.ok(!token.notes.includes(V.github));
   // what counts as a recorded public origin, and what does not
   const pub = await hold({
@@ -714,10 +857,25 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
   for (const [why, e] of Object.entries(not)) { const h = await hold({ 'package-lock.json': LOCKED(e) }); assert.deepEqual(h.sent, [], why); assert.match(h.notes, /corp[-/]a \(/, why); assert.equal(h.status, 'partial', why); }
   assert.deepEqual((await hold({ 'package-lock.json': LOCKED({ 'corp-a': PUB('corp-a') }), 'b/package-lock.json': LOCKED({ 'corp-a': PUB('corp-a', 'npm.corp.example') }) })).sent, [], 'files that disagree');
   assert.deepEqual((await hold({ 'i.html': '<a href="https://npm.corp.example//unpkg.com/corp-a@1"></a> https://xunpkg.com/corp-b@1 https://unpkg.com.corp.example/corp-c@1\n' })).sent, [], 'a CDN name inside another address');
-  const lure = { query: '<a href="https://h.example/p?u=//unpkg.com/corp-a@1">', comma: '<a href="https://h.example/p,//unpkg.com/corp-a@1">', paren: '<a href="https://h.example/(//unpkg.com/corp-a@1">', quote: `<a href="https://h.example/?q='//unpkg.com/corp-a@1">`, space: '<a href="https://h.example/ //unpkg.com/corp-a@1">', text: 'see https://unpkg.com/corp-a@1', combine: '<a href="https://h.example/?u=//cdn.jsdelivr.net/combine/npm/corp-a@1">', attribute: '<a href="https://h.example/?src=//unpkg.com/corp-a@1">' };
-  for (const [why, x] of Object.entries(lure)) { const h = await hold({ 'i.html': `${x}\n` }); assert.deepEqual(h.sent, [], `an address that is not the start of src or href: ${why}`); assert.match(h.notes, /corp-a/, why); }
-  assert.deepEqual((await hold({ 'i.html': `<script src=//unpkg.com/a1@1></script>\n<link\nhref = 'https://unpkg.com/b1@1'>\n<script SRC="https://cdn.jsdelivr.net/npm/c1@1"></script>\n` })).sent.sort(), ['a1', 'b1', 'c1']);
+  // only the src of a script tag and the href of a loading link tag record an origin
+  const U = 'https://unpkg.com/corp-a@1/x.js'; const T = `<script src="${U}"></script>`;
+  const lure = {
+    query: '<script src="https://h.example/p?u=//unpkg.com/corp-a@1"></script>', comma: '<script src="https://h.example/p,//unpkg.com/corp-a@1"></script>', space: '<script src="https://h.example/ //unpkg.com/corp-a@1"></script>',
+    text: `see ${U}`, paragraph: `<p>set src = ${U} here</p>`, 'script text': `<script>\nconst src = "${U}";\n</script>`, 'a tag in a script': `<script>document.write('${T.replace('</script>', '')}')</script>`,
+    comment: `<!-- ${T} -->`, 'open comment': `<!-- ${T}`, style: `<style>${T}</style>`, textarea: `<textarea>${T}</textarea>`, title: `<title>${T}</title>`, template: `<template>${T}</template>`, noscript: `<noscript>${T}</noscript>`,
+    'escaped example': `<pre>&lt;script src="${U}"&gt;</pre>`, 'another tag': `<a href="${U}">x</a><img src="${U}">`, 'another attribute': `<script data-src="${U}" title='src="${U}"'></script>`, padded: `<script data-src${' '.repeat(300)}="${U}"></script>`,
+    'second src': `<script src="/x.js" src="${U}"></script>`, 'other link': `<link rel="canonical" href="${U}">`, 'a CDATA section': `<svg><![CDATA[ > ${T} ]]></svg>`, 'a data block': `<script type="text/plain" src="${U}"></script>`, 'dots in the path': '<script src="https://unpkg.com/corp-a/../vue@1"></script>', 'a page with an open quote later': `${T}<div title="`, 'open quote': `<div title="${T}`, 'open tag': `<script src="${U}"`, 'host in upper case': '<script src="https://UNPKG.com/corp-a@1"></script>',
+  };
+  for (const [why, x] of Object.entries(lure)) { const h = await hold({ 'i.html': `${x}\n` }); assert.deepEqual(h.sent, [], `no origin: ${why}`); assert.equal(h.status, 'partial', why); assert.match(h.notes, /i\.html/, why); }
+  assert.deepEqual((await hold({ 'i.html': `<script src=//unpkg.com/a1@1></script>\n<link rel=stylesheet\nhref = 'https://unpkg.com/b1@1'>\n<script defer SRC="https://cdn.jsdelivr.net/npm/c1@1"></script>\n<!-- x --><script src="https://me:pw@unpkg.com/d1@1"></script>\n` })).sent.sort(), ['a1', 'b1', 'c1', 'd1']);
+  // an address in the version field of a version 1 lock entry is a record against the name
+  for (const version of ['git+ssh://git@git.corp.example/corp-a.git#abc', 'https://npm.corp.example/corp-a.tgz', 'file:../corp-a', 'npm:other@1.0.0', 7]) assert.deepEqual((await hold({ 'i.html': `${T}\n`, 'package-lock.json': JSON.stringify({ lockfileVersion: 1, dependencies: { 'corp-a': { version } } }) })).sent, [], `version 1 lock: ${version}`);
+  // names that are also names of built-in object members
+  const odd = await hold({ Dockerfile: 'FROM constructor:1.2.3\nFROM toString\nFROM __proto__/x\n', 'i.html': '<script src="https://cdnjs.cloudflare.com/ajax/libs/constructor/1.0.0/x.js"></script>\n' });
+  assert.deepEqual(odd.sent, []); assert.equal(odd.status, 'partial'); assert.match(odd.notes, /image constructor/);
   assert.deepEqual((await hold({ 'package-lock.json': LOCKED({ 'corp-a': PUB('corp-a', 'npm.corp.example') }) }, ['--public', 'corp-a'])).sent, ['corp-a'], 'the mark of the user counts over a record');
+  const block = await hold({ '.github/workflows/c.yml': 'steps:\n  - run: |\n      uses: actions/checkout@v4\n  - uses: actions/cache@v4\n', Dockerfile: 'FROM scratch\nRUN <<EOF\nFROM nginx:1.19\nEOF\n' });
+  assert.deepEqual(block.sent, ['actions/cache'], 'text of a script in a workflow or a Dockerfile is no component');
   // --public is exact, repeats, and never beats --private
   const pyreq = { 'requirements.txt': 'Corp_A==1.0\nflask==1.0\n', 'package.json': JSON.stringify({ dependencies: { '@open/x': '1.0.0', '@corp/x': '1.0.0', open: '1.0.0' } }), ...uses('acme/tool') };
   const marks = await hold(pyreq, ['--public', 'Flask', '--public', '@open/*,ACME/*']);
@@ -910,7 +1068,7 @@ test('TEST-9509 the skill is wired and documented and no workflow runs it', () =
   for (const f of ['.codex/skills/README.md', '.gemini/skills/README.md', 'docs/skill-catalog-data.json', 'docs/USER_GUIDE.md']) has(f, 'aai-security-audit');
   has('SKILLS.md', '| aai-security-audit |');
   execFileSync(process.execPath, ['.aai/scripts/sync-harness-skills.mjs', '--check'], { cwd: ROOT, env, stdio: 'pipe' });
-  const files = ['.aai/SKILL_SECURITY_AUDIT.prompt.md', '.aai/scripts/security-audit.mjs', '.aai/scripts/lib/security-audit-core.mjs', '.aai/scripts/lib/security-advisories.mjs'];
+  const files = ['.aai/SKILL_SECURITY_AUDIT.prompt.md', '.aai/scripts/security-audit.mjs', '.aai/scripts/lib/security-audit-core.mjs', '.aai/scripts/lib/security-advisories.mjs', '.aai/scripts/lib/security-output.mjs'];
   for (const f of files) { has('.aai/system/PROFILES.yaml', `  - ${f}`); has('tests/skills/suite-map.yaml', `      - ${f}`); }
   has('.aai/system/DOCS_AI_CANON.list', '\nsecurity-audit\n');
   assert.equal(read('CHANGELOG.md').match(/^## \[[^\]]*\] — feat: \/aai-security-audit .*$/gm)?.length, 1);

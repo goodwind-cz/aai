@@ -2,12 +2,13 @@
 // (spec-security-audit-with-remediation D4): which components the tracked files
 // use, which versions a reference can mean, and what the public OSV database
 // says about them. Pure functions plus one fetch loop; the caller passes file
-// contents in. Only the ecosystem and the package name ever leave the machine.
+// contents in. What is shown or sent passes security-output.mjs.
 //
 // Node stdlib only (docs/TECHNOLOGY.md).
 
 import path from 'node:path';
-import { SECRET_PATTERNS } from './aai-redact.mjs';
+import { T, S, AuditError, errorText, ask, at, fits, join } from './security-output.mjs';
+import { lineFinder } from './security-audit-core.mjs';
 
 const P = path.posix;
 export const OSV_URL = 'https://api.osv.dev';
@@ -118,19 +119,20 @@ export function affectedOf(adv, eco, name) {
     matched = true;
     const own = [];
     for (const r of Array.isArray(a.ranges) ? a.ranges : []) {
-      if (r.type === 'GIT') continue;
+      if (!r || r.type === 'GIT') continue;
       let cur = null;
       for (const e of Array.isArray(r.events) ? r.events : []) {
+        if (!e) continue;
         if (e.introduced !== undefined) {
           if (cur) own.push(cur);
           const all = String(e.introduced) === '0';
           const lo = all ? null : parseVersion(e.introduced, { py });
-          cur = { lo, hi: null, incl: false, text: [all ? '' : `>= ${e.introduced}`], bad: !all && !lo };
+          cur = { lo, hi: null, incl: false, text: all ? [] : [T`>= ${S.version(String(e.introduced))}`], bad: !all && !lo };
         } else if (cur && (e.fixed !== undefined || e.last_affected !== undefined)) {
           const incl = e.fixed === undefined;
           const raw = incl ? e.last_affected : e.fixed;
           cur.hi = parseVersion(raw, { py }); cur.incl = incl; cur.bad = cur.bad || !cur.hi;
-          cur.text.push(`${incl ? '<=' : '<'} ${raw}`);
+          cur.text.push(incl ? T`<= ${S.version(String(raw))}` : T`< ${S.version(String(raw))}`);
           own.push(cur); cur = null;
         }
       }
@@ -141,7 +143,7 @@ export function affectedOf(adv, eco, name) {
     for (const r of own) {
       if (r.hi || !known) continue;
       r.known = parseVersion(known[2], { py }) || 'unreadable'; r.knownIncl = known[1] === '<=';
-      r.text.push(`(last known affected: ${known[1]} ${known[2]})`);
+      r.last = known[1] === '<=' ? T`(last known affected: <= ${S.version(known[2])})` : T`(last known affected: < ${S.version(known[2])})`;
     }
     const listed = (Array.isArray(a.versions) ? a.versions : []).map(String);
     versions.push(...listed); ranges.push(...own);
@@ -152,9 +154,10 @@ export function affectedOf(adv, eco, name) {
 }
 
 export function rangeText(aff) {
-  const parts = aff.ranges.map((r) => r.text.filter(Boolean).join(', ').replace(/^\(/, 'all versions (').replace(', (', ' (') || 'all versions');
-  if (!parts.length && aff.versions.length) parts.push(`versions ${aff.versions.slice(0, 12).join(', ')}${aff.versions.length > 12 ? ` and ${aff.versions.length - 12} more` : ''}`);
-  return parts.length ? [...new Set(parts)].join(' or ') : 'not stated as versions';
+  const parts = new Map(aff.ranges.map((r) => { const t = T`${r.text.length ? join(r.text) : T`all versions`}${r.last ? T` ${r.last}` : T``}`; return [String(t), t]; }));
+  if (parts.size) return join([...parts.values()], ' or ');
+  if (!aff.versions.length) return T`not stated as versions`;
+  return T`versions ${join(aff.versions.slice(0, 12).map((v) => S.version(v)))}${aff.versions.length > 12 ? T` and ${aff.versions.length - 12} more` : T``}`;
 }
 
 function pointIn(r, v) {
@@ -193,7 +196,7 @@ export function inRange(aff, set) {
 
 export function severityOf(adv) {
   const s = String(adv.database_specific?.severity || '').toLowerCase();
-  return { critical: 'critical', high: 'high', moderate: 'medium', medium: 'medium', low: 'low' }[s] || 'unknown';
+  return s === 'moderate' ? 'medium' : ['critical', 'high', 'medium', 'low'].includes(s) ? s : 'unknown';
 }
 
 // ------------------------------------------------------------------ components
@@ -209,16 +212,16 @@ export function isComponentFile(f) {
   return isWorkflow(f) || isLock(f) || P.basename(f) === 'package.json' || isRequirements(f) || isDockerfile(f) || isCompose(f) || isHtml(f);
 }
 
-const IMAGES = {
+const IMAGES = new Map(Object.entries({
   nginx: ['Bitnami', 'nginx'], httpd: ['Bitnami', 'apache'], haproxy: ['Bitnami', 'haproxy'], 'envoyproxy/envoy': ['Bitnami', 'envoy'],
-};
-const GO_IMAGES = { traefik: { 2: 'github.com/traefik/traefik/v2', 3: 'github.com/traefik/traefik/v3' }, caddy: { 2: 'github.com/caddyserver/caddy/v2' } };
+}));
+const GO_IMAGES = new Map([['traefik 2', 'github.com/traefik/traefik/v2'], ['traefik 3', 'github.com/traefik/traefik/v3'], ['caddy 2', 'github.com/caddyserver/caddy/v2']]);
 
 // cdnjs has its own library names; only these are known to be this npm package.
-const CDNJS = {
+const CDNJS = new Map(Object.entries({
   'angular.js': 'angular', 'twitter-bootstrap': 'bootstrap', 'lodash.js': 'lodash', 'moment.js': 'moment', 'handlebars.js': 'handlebars',
   jquery: 'jquery', vue: 'vue', react: 'react', 'chart.js': 'chart.js', d3: 'd3', axios: 'axios',
-};
+}));
 
 // ------------------------------------------------------------------ public origin
 
@@ -259,96 +262,215 @@ export function listedPublic(c, entry) {
 // Sets c.held on each component: null when its name may be sent, else why not.
 export function decide(components, { privateNames = [], publicNames = [] } = {}) {
   const recorded = new Set(components.filter((c) => c.origin).map(keyOf));
-  const contrary = new Map(components.filter((c) => c.contrary).map((c) => [`${c.ecosystem}\0${foldName(c.name)}`, `${c.file}: ${c.contrary}`]));
+  const contrary = new Map(components.filter((c) => c.contrary).map((c) => [`${c.ecosystem}\0${foldName(c.name)}`, T`${at(c.file)}: ${c.contrary}`]));
   for (const c of components) {
     const against = contrary.get(`${c.ecosystem}\0${foldName(c.name)}`);
     c.held = null;
-    if (c.unnamed) c.held = 'it is not a package name, or has the shape of a secret';
-    else if (isPrivateName(c, privateNames)) c.held = 'marked with --private';
+    if (c.unnamed) c.held = T`it does not have the shape of a package name`;
+    else if (isPrivateName(c, privateNames)) c.held = T`marked with --private`;
     else if (publicNames.some((p) => listedPublic(c, p))) c.held = null;
     else if (against) c.held = against;
-    else if (!recorded.has(keyOf(c))) c.held = `no public origin is recorded${c.ecosystem === 'npm' && c.name.startsWith('@') ? ', and a scoped name can be private on the public registry too' : ''}; if it is public, allow it with --public`;
+    else if (!recorded.has(keyOf(c))) c.held = T`no public origin is recorded${c.ecosystem === 'npm' && c.name.startsWith('@') ? T`, and a scoped name can be private on the public registry too` : T``}; if it is public, allow it with --public`;
   }
 }
 
-// These sites serve public npm packages only.
-// The address must be the start of a src or href value: a CDN host inside another
-// address, or in text, records nothing.
-const onCdn = (name, line, at) => (name.startsWith('@') || !/(?:^|\s)(?:src|href)\s*=\s*["']?(?:https?:)?$/i.test(line.slice(Math.max(0, at - 200), at)) ? {} : { origin: 'a page loads it from a public CDN' });
+// ------------------------------------------------------------------ pages
 
-const NAME = { npm: /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/, 'GitHub Actions': /^[\w.-]+\/[\w.-]+$/ };
+// A page records an origin only in the address a browser would load: the src of
+// a script tag or the href of a loading link tag (D4). These sites serve public
+// npm packages only.
+const CDN = /(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\//gi;
+// what these elements hold is text or is not loaded
+const INERT = new Set(['script', 'style', 'textarea', 'title', 'noscript', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext']);
 
-// The values of `key:` on one YAML line, also inside { } and with quotes; '' when none is on the line.
-const yamlValues = (l, key) => [...l.matchAll(new RegExp(`(?:^\\s*(?:-\\s+)?|[{,]\\s*)["']?${key}["']?\\s*:(?=\\s|$)\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"',}#]+))?`, 'g'))].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
+// → { tags: [{ name, attrs: Map, pos }], whole }, in one pass. whole is false
+// when a comment, a tag, a quoted value or such an element does not end.
+function pageTags(text) {
+  const tags = []; const n = text.length; let i = 0; let templates = 0;
+  const lower = text.replace(/[A-Z]+/g, (x) => x.toLowerCase());
+  const white = (c) => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f';
+  const over = { tags, whole: false };
+  for (;;) {
+    const lt = text.indexOf('<', i);
+    if (lt === -1) return { tags, whole: templates === 0 };
+    if (text.startsWith('<!--', lt)) { const e = text.indexOf('-->', lt + 4); if (e === -1) return over; i = e + 3; continue; }
+    if (text.startsWith('<![CDATA[', lt)) { const e = text.indexOf(']]>', lt); if (e === -1) return over; i = e + 3; continue; }
+    const close = text[lt + 1] === '/';
+    if (text[lt + 1] === '!' || text[lt + 1] === '?') { const e = text.indexOf('>', lt); if (e === -1) return over; i = e + 1; continue; }
+    let k = lt + (close ? 2 : 1);
+    if (!/[a-z]/.test(lower[k] || '')) { i = lt + 1; continue; }
+    const from = k; while (k < n && !white(text[k]) && text[k] !== '/' && text[k] !== '>') k += 1;
+    const name = lower.slice(from, k); const attrs = new Map();
+    for (;;) {
+      while (k < n && (white(text[k]) || text[k] === '/')) k += 1;
+      if (k >= n) return over;
+      if (text[k] === '>') break;
+      const a = k; k += 1; while (k < n && !white(text[k]) && text[k] !== '/' && text[k] !== '>' && text[k] !== '=') k += 1;
+      const key = lower.slice(a, k); let value = '';
+      while (k < n && white(text[k])) k += 1;
+      if (text[k] === '=') {
+        k += 1; while (k < n && white(text[k])) k += 1;
+        const q = text[k];
+        if (q === '"' || q === "'") { const e = text.indexOf(q, k + 1); if (e === -1) return over; value = text.slice(k + 1, e); k = e + 1; } else { const v = k; while (k < n && !white(text[k]) && text[k] !== '>') k += 1; value = text.slice(v, k); }
+      }
+      if (!attrs.has(key)) attrs.set(key, value); // the first one counts, as in a browser
+    }
+    i = k + 1;
+    if (name === 'template') { templates = Math.max(0, templates + (close ? -1 : 1)); continue; }
+    if (close) continue;
+    if (!templates) tags.push({ name, attrs, pos: lt });
+    if (INERT.has(name)) {
+      let e = i;
+      do { e = lower.indexOf(`</${name}`, e); if (e === -1) return over; e += name.length + 2; } while (e < n && !white(text[e]) && text[e] !== '/' && text[e] !== '>');
+      i = e - name.length - 2;
+    }
+  }
+}
+function loadedAddress({ name, attrs }) {
+  if (name === 'script' && /^(?:|module|(?:text|application)\/javascript)$/i.test(attrs.get('type') || '')) return attrs.get('src');
+  if (name === 'link' && /(?:^|\s)(?:stylesheet|preload|modulepreload)(?:\s|$)/i.test(attrs.get('rel') || '')) return attrs.get('href');
+  return undefined;
+}
+// The packages one address names, [[name, version, isCdnjs]], or null when it has another form.
+function cdnPackages(address) {
+  const m = address.trim().match(/^(?:https?:)?\/\/(unpkg\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\/([^?#\\%\s]*)(?:[?#]\S*)?$/);
+  if (!m || /(?:^|\/)\.\.?(?:\/|$)/.test(m[2])) return null;
+  const spec = (p) => { const x = p.match(/^((?:@[^/@]+\/)?[^/@]+)(?:@([^/@]+))?(?:\/.*)?$/); return x && [x[1], x[2] || '']; };
+  const all = (l) => (l.length && l.every(Boolean) ? l : null);
+  if (m[1] === 'unpkg.com') return all([spec(m[2])]);
+  if (m[1] === 'cdnjs.cloudflare.com') { const x = m[2].match(/^ajax\/libs\/([^/]+)\/([^/]+)(?:\/.*)?$/); return x && [[x[1], x[2], true]]; }
+  const npm = (p) => (p.startsWith('npm/') ? spec(p.slice(4)) : null);
+  return m[2].startsWith('combine/') ? all(m[2].slice(8).split(',').map(npm)) : all([npm(m[2])]);
+}
+
+// ------------------------------------------------------------------ YAML and Dockerfiles
+
+const MAX_LINE = 8192; // characters; a longer line is named, not read
+
+// The lines of a YAML file without comments and without the text of block
+// scalars ("run: |"), which is no key of the file.
+function yamlCode(lines) {
+  let block = -1;
+  return lines.map((l) => {
+    if (l.length > MAX_LINE) return '';
+    const indent = l.match(/^\s*/)[0].length;
+    if (block >= 0 && (indent > block || indent === l.length)) return '';
+    block = -1;
+    let quote = ''; let end = l.length;
+    for (let i = indent; i < l.length; i += 1) {
+      const c = l[i];
+      if (quote) { if (c === '\\' && quote === '"') i += 1; else if (c === quote) quote = ''; } else if ((c === '"' || c === "'") && /[\s{[,:-]/.test(l[i - 1] ?? ' ')) quote = c;
+      else if (c === '#' && /\s/.test(l[i - 1] ?? ' ')) { end = i; break; }
+    }
+    const code = l.slice(0, end).trimEnd();
+    if (/(?:^|[\s:-])[|>][-+0-9]{0,2}$/.test(code)) {
+      const lead = code.match(/^(?:\s*-(?=\s))*\s*/)[0];
+      block = /[|>]/.test(code[lead.length]) ? lead.lastIndexOf('-') : lead.length;
+    }
+    return code;
+  });
+}
+// The values of `key:` on one such line, also inside { } and with quotes; '' when none is on the line.
+const yamlValues = (l, key) => [...l.matchAll(new RegExp(`(?:^\\s*(?:-\\s+)*|[{,]\\s*)["']?${key}["']?\\s*:(?=\\s|$)\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"',}#]+))?`, 'g'))].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
+
+// The instructions of a Dockerfile: [{ text, line }]; the lines of a heredoc belong to none.
+function dockerInstructions(lines) {
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (/^\s*#/.test(lines[i])) continue;
+    const line = i + 1; const parts = [lines[i]];
+    while (parts.at(-1) !== null && /\\\s{0,50}$/.test(parts.at(-1)) && i + 1 < lines.length) { i += 1; while (i + 1 < lines.length && /^\s*#/.test(lines[i])) i += 1; parts.push(/^\s*#/.test(lines[i]) ? '' : lines[i]); }
+    const text = parts.map((p) => p.replace(/\\\s{0,50}$/, ' ')).join('');
+    let open = false;
+    if (/^\s*(?:RUN|COPY|ADD)\s/i.test(text)) {
+      for (const [, dash, word] of text.matchAll(/(?<!<)<<(-?)["']?([A-Za-z_]\w*)["']?/g)) {
+        do i += 1; while (i < lines.length && (dash ? lines[i].replace(/^\t+/, '') : lines[i]) !== word);
+        if (i >= lines.length) { open = true; break; }
+      }
+    }
+    out.push({ text, line, open });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ what the files name
+
+const REQUIREMENT = /^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[[A-Za-z0-9._,\s-]*\])?\s*(.*)$/;
+const PIP_SPEC = /^(?:===|==|~=|!=|<=|>=|<|>)\s*[A-Za-z0-9.*+!_-]+$/;
+const isAddress = (v) => /[:/]/.test(v);
 
 // files: Map(path -> text).
-// → { components: [{ecosystem, name, version, file, line, set, note?, origin?, contrary?, unnamed?}], gaps: [text], unread: [file] }
+// → { components: [{ecosystem, name, version, file, line, set, note?, origin?, contrary?, unnamed?}], gaps: [{ file, text }], unread: [file] }
 // origin: what records that the name is public; contrary: what records that it is not from there.
 export function collectComponents(files) {
   const components = []; const gaps = []; const unread = [];
-  const add = (c) => {
-    // a URL can hold credentials: a version that is not a plain one is not shown
-    if (!/^[\w.+~^<>=!*|,() -]*$/.test(c.version)) { c.version = '(not a plain version)'; c.set = null; }
-    if (SECRET_PATTERNS.some(([, re]) => re.test(c.name)) || (NAME[c.ecosystem] && !NAME[c.ecosystem].test(c.name))) { c.name = '(not a package name)'; c.unnamed = true; }
+  const gap = (file, line, why) => gaps.push({ file, text: T`${at(file, line)}: ${why}` });
+  // `name` is judged as the file spells it, before any folding
+  const add = (c, spelled = c.name) => {
+    if (!fits('name', spelled, c.ecosystem)) { c.unnamed = true; c.name = `\0${spelled}`; } // folding must not make it a name again
+    if (!fits('version', c.version)) { gap(c.file, c.line, T`a version that does not have the shape of one is withheld and not compared`); c.set = null; }
     components.push(c);
   };
   const image = (ref, file, line) => {
-    const clean = ref.replace(/@sha256:[0-9a-f]+$/i, '');
+    if (/\$/.test(ref)) { gap(file, line, T`image name with a variable`); return; }
+    const clean = ref.replace(/@sha256:.*$/i, '').replace(/^.*@/, ''); // no digest, no user name and password
     const m = clean.match(/^(.*?)(?::([^:/]+))?$/);
     const base = m[1].replace(/^docker\.io\//, '').replace(/^library\//, '');
-    const tag = m[2] || '';
-    if (/\$/.test(ref)) { gaps.push(`${file}:${line}: image name with a variable`); return; }
-    if (IMAGES[base]) { add({ origin: 'a fixed name of this tool', ecosystem: IMAGES[base][0], name: IMAGES[base][1], version: tag || '(no tag)', file, line, set: versionSet(tag, 'image') }); return; }
-    if (GO_IMAGES[base]) {
-      const set = versionSet(tag, 'image');
-      const major = set && (set.point || set.lo).n[0];
-      const name = set && GO_IMAGES[base][major];
-      if (name) { add({ origin: 'a fixed name of this tool', ecosystem: 'Go', name, version: tag, file, line, set }); return; }
-    }
-    if (base !== 'scratch') gaps.push(`${file}:${line}: no advisory mapping for image ${clean}`);
+    const tag = m[2] || ''; const set = versionSet(tag, 'image');
+    const c = { origin: 'a fixed name of this tool', version: tag || '(no tag)', file, line, set };
+    const go = set && GO_IMAGES.get(`${base} ${(set.point || set.lo).n[0]}`);
+    if (IMAGES.has(base)) { const [ecosystem, name] = IMAGES.get(base); add({ ...c, ecosystem, name }); } else if (go) add({ ...c, ecosystem: 'Go', name: go });
+    else if (base !== 'scratch') gap(file, line, T`no advisory mapping for image ${S.image(clean)}`);
   };
   const json = (file, text) => {
     try { const v = JSON.parse(text); if (v && typeof v === 'object') return v; } catch { /* named below, without the parser's quote of the file */ }
-    gaps.push(`${file}: not valid JSON, not read`); unread.push(file);
+    gap(file, 0, T`not valid JSON, not read`); unread.push(file);
     return null;
   };
   const lockDirs = new Set([...files.keys()].filter(isLock).map((f) => P.dirname(f)));
 
-  for (const [file, text] of files) {
-    const lines = text.split(/\r?\n/);
-    if (text.includes('\0')) { gaps.push(`${file}: not plain text, not read`); unread.push(file); continue; }
+  for (const [file, body] of files) {
+    if (body.includes('\0')) { gap(file, 0, T`not plain text, not read`); unread.push(file); continue; }
+    // a user name and password in an address are dropped before anything is read
+    const text = body.replace(/\/\/[^/\\\s"'<>]*@/g, '//');
+    const lines = isLock(file) || P.basename(file) === 'package.json' || isHtml(file) ? [] : text.split(/\r?\n/);
+    lines.forEach((l, i) => { if (l.length > MAX_LINE) { gap(file, i + 1, T`a line too long to read`); lines[i] = ''; } });
     if (isWorkflow(file)) {
-      lines.forEach((l, i) => {
-       for (const ref of yamlValues(l, 'uses')) {
-        if (ref.startsWith('./')) continue;
-        if (ref.startsWith('docker://')) { image(ref.slice(9), file, i + 1); continue; }
-        const r = ref.match(/^([^/@]+\/[^/@]+)(?:\/[^@]*)?@(.+)$/);
-        if (!r) { gaps.push(`${file}:${i + 1}: a uses line that is not owner/repo@ref`); continue; }
-        const c = { ecosystem: 'GitHub Actions', name: r[1], version: r[2], file, line: i + 1 };
-        if (/^[0-9a-f]{40}$/i.test(r[2])) {
-          const v = ((l.match(/\s#\s*(.*)$/) || [])[1] || '').match(/^v?\d+(\.\d+){0,2}(?=\s|$)/);
-          if (v) { c.version = v[0]; c.note = `commit-pinned; version ${v[0]} is taken from the comment on the line`; }
-          c.set = v ? versionSet(v[0], 'action') : null;
-        } else c.set = versionSet(r[2], 'action');
-        if (PUBLIC_ACTIONS.has(r[1].toLowerCase())) c.origin = 'a repository known to be public';
-        add(c);
-       }
+      yamlCode(lines).forEach((l, i) => {
+        for (const ref of yamlValues(l, 'uses')) {
+          if (ref.startsWith('./')) continue;
+          if (ref.startsWith('docker://')) { image(ref.slice(9), file, i + 1); continue; }
+          const r = ref.match(/^([^/@]+\/[^/@]+)(?:\/[^@]*)?@(.+)$/);
+          if (!r) { gap(file, i + 1, T`a uses line that is not owner/repo@ref`); continue; }
+          const c = { ecosystem: 'GitHub Actions', name: r[1], version: r[2], file, line: i + 1 };
+          if (/^[0-9a-f]{40}$/i.test(r[2])) {
+            const v = ((lines[i].match(/\s#\s*(.*)$/) || [])[1] || '').match(/^v?\d{1,9}(\.\d{1,9}){0,2}(?=\s|$)/);
+            c.version = v ? v[0] : '(a commit)';
+            if (v) c.note = T`commit-pinned; version ${S.version(v[0])} is taken from the comment on the line`;
+            c.set = v ? versionSet(v[0], 'action') : null;
+          } else c.set = versionSet(r[2], 'action');
+          if (PUBLIC_ACTIONS.has(r[1].toLowerCase())) c.origin = 'a repository known to be public';
+          add(c);
+        }
       });
     } else if (isLock(file)) {
       const v = json(file, text);
       if (!v) continue;
       const lockEntry = (name, e) => {
         if (!e || typeof e !== 'object') return;
-        const c = { ecosystem: 'npm', name: String(e.name || name), version: String(e.version || ''), file, set: versionSet(e.version, 'npm') };
-        if (e.link) { c.version = '(workspace link)'; c.set = null; c.contrary = 'a package of this repository'; } else if (fromPublicRegistry(c.name, String(e.resolved))) c.origin = 'its address in the lock file';
-        else if (e.resolved && !REGISTRIES.some((u) => String(e.resolved).startsWith(u))) c.contrary = 'the lock file gives an address that is not the public npm registry';
+        const c = { ecosystem: 'npm', name: typeof e.name === 'string' ? e.name : name, file, version: e.version === undefined ? '(no version)' : String(e.version), set: versionSet(e.version, 'npm') };
+        const plain = e.version === undefined || (typeof e.version === 'string' && !isAddress(e.version));
+        if (e.link) { c.version = '(workspace link)'; c.set = null; c.contrary = T`a package of this repository`; } else if (!plain) { c.version = '(an address)'; c.set = null; c.contrary = T`the lock file gives an address in place of a version`; } else if (e.resolved !== undefined) {
+          if (typeof e.resolved !== 'string' || !REGISTRIES.some((u) => e.resolved.startsWith(u))) c.contrary = T`the lock file gives an address that is not the public npm registry`;
+          else if (fromPublicRegistry(c.name, e.resolved)) c.origin = 'its address in the lock file';
+        }
         add(c);
       };
       if (v.packages && typeof v.packages === 'object') {
         for (const [k, e] of Object.entries(v.packages)) if (k.includes('node_modules/')) lockEntry(k.slice(k.lastIndexOf('node_modules/') + 13), e);
       } else {
-        const walk = (deps) => { for (const [k, e] of Object.entries(deps || {})) { lockEntry(k, e); if (e && e.dependencies) walk(e.dependencies); } };
-        walk(v.dependencies);
+        const todo = [v.dependencies];
+        for (const deps of todo) for (const [k, e] of Object.entries(deps || {})) { lockEntry(k, e); if (e && e.dependencies) todo.push(e.dependencies); }
       }
     } else if (P.basename(file) === 'package.json') {
       if (lockDirs.has(P.dirname(file))) continue;
@@ -357,83 +479,78 @@ export function collectComponents(files) {
       for (const key of ['dependencies', 'devDependencies', 'optionalDependencies']) {
         for (const [name, spec] of Object.entries(v[key] || {})) {
           const c = { ecosystem: 'npm', name, version: String(spec), file, set: versionSet(spec, 'npm') };
-          if (/[:/]/.test(String(spec))) c.contrary = 'it is installed from a URL, a path or an alias';
+          if (typeof spec !== 'string' || isAddress(spec)) { c.version = '(an address)'; c.set = null; c.contrary = T`it is installed from a URL, a path or an alias`; }
           add(c);
         }
       }
     } else if (isRequirements(file)) {
       lines.forEach((l, i) => {
-        const s = l.replace(/(^|\s)#.*$/, '').replace(/\s*\\$/, '').trim();
+        const s = l.replace(/(^|\s)#.*$/, '').trim().replace(/\\$/, '').trim();
         if (!s || s.startsWith('--hash')) return;
-        if (s.startsWith('-')) { if (/^(-[rce]|--requirement|--constraint|--editable)/.test(s)) gaps.push(`${file}:${i + 1}: an included file or editable install is not followed`); return; }
-        if (/^[^\s;@[]*(?:[/\\]|\.(?:whl|zip|tar\.gz|tgz)(?=[\s;@[]|$))/.test(s)) { gaps.push(`${file}:${i + 1}: a URL, a local file or a path is not looked up`); return; }
-        const m = s.match(/^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)$/);
-        if (!m) return;
-        const spec = m[2].replace(/;.*$/, '').replace(/\s--hash.*$/, '').trim();
-        const c = { ecosystem: 'PyPI', name: normPy(m[1]), version: spec.replace(/^={2,3}\s*/, '') || '(any)', file, line: i + 1, set: versionSet(spec, 'pip') };
-        if (/^@|:\/\//.test(spec)) c.contrary = 'it is installed from a URL';
-        add(c);
+        if (s.startsWith('-')) { if (/^(-[rce]|--requirement|--constraint|--editable)/.test(s)) gap(file, i + 1, T`an included file or editable install is not followed`); return; }
+        if (/^[^\s;@[]*(?:[/\\]|\.(?:whl|zip|tar\.gz|tgz)(?=[\s;@[]|$))/.test(s)) { gap(file, i + 1, T`a URL, a local file or a path is not looked up`); return; }
+        const m = s.match(REQUIREMENT);
+        const spec = m ? m[2].replace(/;.*$/, '').replace(/(^|\s)--.*$/, '').trim().replace(/^\((.*)\)$/, '$1') : '';
+        const url = spec.startsWith('@');
+        if (!m || !(url || spec === '' || spec.split(',').every((x) => PIP_SPEC.test(x.trim())))) { gap(file, i + 1, T`a line that is not a requirement is withheld and not read`); return; }
+        const c = { ecosystem: 'PyPI', name: normPy(m[1]), version: url ? '(an address)' : spec.replace(/^={2,3}\s*/, '') || '(any)', file, line: i + 1, set: url ? null : versionSet(spec, 'pip') };
+        if (url) c.contrary = T`it is installed from a URL`;
+        add(c, m[1]);
       });
     } else if (isDockerfile(file)) {
       const stages = new Set();
-      // one instruction can go over several lines; a place is the line it starts on
-      for (let i = 0; i < lines.length; i += 1) {
-        const at = i + 1; let l = lines[i];
-        if (/^\s*#/.test(l)) continue;
-        while (/\\\s*$/.test(l) && i + 1 < lines.length) { i += 1; l = l.replace(/\\\s*$/, ' ') + (/^\s*#/.test(lines[i]) ? '\\' : lines[i]); }
+      for (const { text: l, line, open } of dockerInstructions(lines)) {
+        if (open) { gap(file, line, T`a heredoc that does not end; the rest of the file is not read`); unread.push(file); }
         const m = l.match(/^\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/i);
         const refs = m ? [m[1]] : /^\s*(?:COPY|ADD)\s/i.test(l) ? [...l.matchAll(/\s--from=(\S+)/gi)].map((x) => x[1])
           : /^\s*RUN\s/i.test(l) ? [...l.matchAll(/\s--mount=(\S+)/gi)].flatMap((x) => [...x[1].matchAll(/(?:^|,)["']?from=([^,"']+)/gi)].map((y) => y[1])) : [];
-        for (const ref of refs.map((x) => x.replace(/["']/g, ''))) if (!stages.has(ref.toLowerCase()) && (m || !/^\d+$/.test(ref))) image(ref, file, at);
+        for (const ref of refs.map((x) => x.replace(/["']/g, ''))) if (!stages.has(ref.toLowerCase()) && (m || !/^\d+$/.test(ref))) image(ref, file, line);
         if (m && m[2]) stages.add(m[2].toLowerCase());
       }
     } else if (isCompose(file)) {
-      lines.forEach((l, i) => { for (const ref of yamlValues(l, 'image')) { if (ref) image(ref, file, i + 1); else gaps.push(`${file}:${i + 1}: an image line without a name`); } });
+      yamlCode(lines).forEach((l, i) => { for (const ref of yamlValues(l, 'image')) { if (ref) image(ref, file, i + 1); else gap(file, i + 1, T`an image line without a name`); } });
     } else if (isHtml(file)) {
-      lines.forEach((l, i) => {
-        const mentions = [...l.matchAll(/\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\/[^"'\s<>]/gi)].length;
-        let read = 0;
-        for (const m of l.matchAll(/\/\/cdn\.jsdelivr\.net\/combine\/([^"'\s?]+)/gi)) {
-          const parts = m[1].split(',').map((x) => x.match(/^npm\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/]+))?/i));
-          if (parts.every(Boolean)) read += 1;
-          for (const x of parts.filter(Boolean)) add({ ...onCdn(x[1], l, m.index), ecosystem: 'npm', name: x[1], version: x[2] || '(no version)', file, line: i + 1, set: versionSet(x[2], 'npm') });
+      const lineAt = lineFinder(text); const page = pageTags(text); let read = 0;
+      for (const tag of page.whole ? page.tags : []) {
+        const address = loadedAddress(tag); if (!address) continue;
+        const line = lineAt(tag.pos); const list = cdnPackages(address);
+        if (list) read += (address.match(CDN) || []).length;
+        else if (tag.name === 'script' && /^\s*(?:https?:)?\/\//i.test(address)) gap(file, line, T`a script from another address is not looked up`);
+        for (const [name, version, cdnjs] of list || []) {
+          const c = { ecosystem: 'npm', name: cdnjs ? CDNJS.get(name.toLowerCase()) : name, version: version || '(no version)', file, line, set: versionSet(version, 'npm') };
+          if (cdnjs) c.origin = 'a fixed name of this tool'; else if (!name.startsWith('@')) c.origin = 'a page loads it from a public CDN';
+          if (c.name) add(c); else gap(file, line, T`no npm name is known for the cdnjs library ${S.name(name, 'npm')} ${S.version(version)}`);
         }
-        for (const m of l.matchAll(/\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/"'\s?]+))?/gi)) { read += 1; add({ ...onCdn(m[1], l, m.index), ecosystem: 'npm', name: m[1], version: m[2] || '(no version)', file, line: i + 1, set: versionSet(m[2], 'npm') }); }
-        for (const m of l.matchAll(/\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/([a-z0-9._-]+)\/([^/"'\s?]+)/gi)) {
-          read += 1;
-          const name = CDNJS[m[1].toLowerCase()];
-          if (name) add({ origin: 'a fixed name of this tool', ecosystem: 'npm', name, version: m[2], file, line: i + 1, set: versionSet(m[2], 'npm') });
-          else gaps.push(`${file}:${i + 1}: no npm name is known for the cdnjs library ${m[1]} ${m[2]}`);
-        }
-        for (const m of l.matchAll(/<script\b[^>]*\ssrc\s*=\s*["']?(?:https?:)?\/\/([^"'\s>/]+)/gi)) if (!/^(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)$/i.test(m[1])) gaps.push(`${file}:${i + 1}: a script from another address is not looked up`);
-        if (mentions > read) gaps.push(`${file}:${i + 1}: a CDN address that is not read`);
-      });
+      }
+      if (!page.whole) { gap(file, 0, T`a tag, a comment or an element does not end, so no address in the page is read`); unread.push(file); } else {
+        const rest = (text.match(CDN) || []).length - read;
+        if (rest > 0) gap(file, 0, T`${rest} other mention(s) of a CDN address, in text, a comment or another tag, are not looked up`);
+      }
     }
   }
   // a manifest is not read beside its lock file, so what the lock file lacks is named
+  const inLock = new Map(); // folder → names in its lock files
+  for (const c of components) if (isLock(c.file)) { const d = P.dirname(c.file); if (!inLock.has(d)) inLock.set(d, new Set()); inLock.get(d).add(c.name); }
+  const lost = new Set(unread.filter(isLock).map((f) => P.dirname(f)));
   for (const [file, text] of files) {
     const dir = P.dirname(file);
-    const locks = [...files.keys()].filter((f) => isLock(f) && P.dirname(f) === dir);
-    if (P.basename(file) !== 'package.json' || !locks.length || locks.some((f) => unread.includes(f))) continue;
+    if (P.basename(file) !== 'package.json' || !lockDirs.has(dir) || lost.has(dir)) continue;
     const v = json(file, text) || {};
-    const locked = new Set(components.filter((c) => locks.includes(c.file)).map((c) => c.name));
-    for (const key of ['dependencies', 'devDependencies', 'optionalDependencies']) for (const name of Object.keys(v[key] || {})) if (!locked.has(name)) gaps.push(`${file}: ${name} is not in the lock file beside it, so its version is not known`);
+    for (const key of ['dependencies', 'devDependencies', 'optionalDependencies']) for (const name of Object.keys(v[key] || {})) if (!inLock.get(dir)?.has(name)) gap(file, 0, T`${S.name(name, 'npm')} is not in the lock file beside it, so its version is not known`);
   }
   return { components, gaps, unread };
 }
 
 // ------------------------------------------------------------------ lookup
 
-async function post(base, body) {
+async function post(base, ecosystem, name, token) {
   let res;
-  try {
-    res = await fetch(`${base}/v1/query`, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
-  } catch { throw new Error('the advisory source could not be reached'); }
-  if (!res.ok) throw new Error(`the advisory source answered HTTP ${res.status}`);
+  try { res = await ask(base, ecosystem, name, token); } catch (e) { throw e instanceof AuditError ? e : new AuditError(T`the advisory source could not be reached`); }
+  if (!res.ok) throw new AuditError(T`the advisory source answered HTTP ${res.status}`);
   let v;
-  try { v = await res.json(); } catch { throw new Error('the advisory source did not answer with JSON'); }
-  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'vulns' && k !== 'next_page_token')) throw new Error('the answer is not an OSV answer');
-  if (v.vulns !== undefined && (!Array.isArray(v.vulns) || v.vulns.some((a) => !a || typeof a.id !== 'string'))) throw new Error('the answer is not an OSV answer');
+  try { v = await res.json(); } catch { throw new AuditError(T`the advisory source did not answer with JSON`); }
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'vulns' && k !== 'next_page_token')) throw new AuditError(T`the answer is not an OSV answer`);
+  if (v.vulns !== undefined && (!Array.isArray(v.vulns) || v.vulns.some((a) => !a || typeof a.id !== 'string'))) throw new AuditError(T`the answer is not an OSV answer`);
   return v;
 }
 
@@ -441,25 +558,25 @@ async function queryAll(base, ecosystem, name) {
   const out = []; const tokens = new Set();
   let token;
   for (;;) {
-    const v = await post(base, { package: { ecosystem, name }, ...(token ? { page_token: token } : {}) });
+    const v = await post(base, ecosystem, name, token);
     out.push(...(v.vulns || []));
     token = v.next_page_token;
-    if (!token) return out.filter((a) => !a.withdrawn);
-    if (tokens.has(token)) throw new Error('the advisory source repeats a page');
+    if (!token || typeof token !== 'string') return out.filter((a) => !a.withdrawn);
+    if (tokens.has(token)) throw new AuditError(T`the advisory source repeats a page`);
     tokens.add(token);
   }
 }
 
 // Look up every distinct name that decide() did not hold back, eight at a time.
-// → { answers: Map("eco\0name" -> [advisories]), errors: Map("eco name" -> message) }
+// → { answers: Map("eco\0name" -> [advisories]), errors: [[component, Text]] }
 export async function lookup(components, { base = OSV_URL } = {}) {
-  const answers = new Map(); const errors = new Map();
+  const answers = new Map(); const errors = [];
   const wanted = new Map(components.filter((c) => c.held === null).map((c) => [keyOf(c), c]));
   const queue = [...wanted.entries()];
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [key, c] = next;
-      try { answers.set(key, await queryAll(base, c.ecosystem, c.name)); } catch (e) { errors.set(`${c.ecosystem} ${c.name}`, e.message); }
+      try { answers.set(key, await queryAll(base, c.ecosystem, c.name)); } catch (e) { errors.push([c, errorText(e)]); }
     }
   }));
   return { answers, errors };

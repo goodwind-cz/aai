@@ -21,7 +21,10 @@ three kinds of finding, each with its place, its evidence and a status
   this clone ever added. It uses the detector of the pre-commit secrets gate
   and the provider token shapes of the friction redactor, and respects
   `docs/ai/secrets-allowlist.txt`. The report names the rule and the place.
-  It never shows the value.
+  It never shows the value. Everywhere else a name, a version, an image or a
+  path is shown only when it has the shape of one; anything else reads
+  `(withheld)`, with the file and line, or the number of the file in
+  `git ls-files`.
 - Known vulnerabilities for the versions in use: GitHub Actions in workflows,
   npm and pip packages, the nginx, httpd, haproxy, envoy, traefik (2 and 3)
   and caddy (2) images in Dockerfiles and compose files, and frontend
@@ -78,7 +81,7 @@ secret never does: rotate it at its provider first.
   | Source | Sent without a mark |
   |---|---|
   | npm lock file | names without a scope whose address is on the public npm or Yarn registry |
-  | HTML page | names without a scope loaded from jsdelivr or unpkg, and known cdnjs libraries |
+  | HTML page | names without a scope that a script or stylesheet tag loads from jsdelivr or unpkg, and known cdnjs libraries. An address in text, a comment or a script does not count |
   | Workflow | the well-known public actions in a fixed list, such as `actions/checkout` |
   | Dockerfile, compose file | the supported images |
   | `package.json` without a lock file, pip requirements, scoped npm names, other actions | nothing |
@@ -96,7 +99,7 @@ secret never does: rotate it at its provider first.
   5 the sweep of a batch is red.
 - The script never edits project files. It keeps the order (approval, failing
   test, fix, passing test, sweep) and the evidence.
-- The output of a test command is neither stored nor shown.
+- The output of a test command and of the sweep is neither stored nor shown.
 
 ## Limits and non-goals
 
@@ -106,6 +109,9 @@ What it cannot see is also printed in every report:
   over lines, one in an archive, an image or UTF-16 text, one in a commit
   message, or one in commits that no ref reaches is not found. The audit never
   tests whether a credential works.
+- Withheld text: a secret that reads like an ordinary word, name or version,
+  such as two words with a hyphen, cannot be told apart from one and is shown
+  when it stands where a name belongs. Read the report before you share it.
 - Public origin: the audit believes what a file says and does not ask the
   registry. A lock file or page that gives a public address for a private
   package would get its name sent: use `--private` for such names.
@@ -116,7 +122,8 @@ What it cannot see is also printed in every report:
   advisories. A cdnjs library is looked up only when its npm name is known; the
   report names the others. In range does not mean exploitable.
 - Patterns: commands inside quoted text, heredocs, `xargs`, `find -exec`,
-  workflow steps and PowerShell are not read.
+  `timeout`, workflow steps and PowerShell are not read. Very large scripts and
+  lines are named, not read.
 - It scans no network, tests no service, exploits nothing, rotates no secret,
   and adds no CI step or gate.
 

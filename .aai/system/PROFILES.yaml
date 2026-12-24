@@ -431,6 +431,7 @@ extended:
   - .aai/scripts/lib/friction-spool.mjs
   - .aai/scripts/lib/project-identity.mjs
   - .aai/scripts/lib/security-advisories.mjs
+  - .aai/scripts/lib/security-output.mjs
   - .aai/scripts/lib/security-audit-core.mjs
   - .aai/scripts/lib/test-canon-core.mjs
   - .aai/scripts/lib/tests-audit-core.mjs

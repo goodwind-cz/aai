@@ -6243,3 +6243,5 @@
 {"v":1,"ts":"2026-12-24T13:33:00Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"security-audit-with-remediation","payload":{"role":"code_review","head":"2ef77b3194e30726c637faa51244246307effa04","seen":"reports:3"}}
 {"v":1,"ts":"2026-12-24T13:33:00Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"security-audit-with-remediation","payload":{"status":"pass","hash":"64dfeb7569eef49a0a084d32629abfce9f90f423eb5b8cfe934bdc0517245498"}}
 {"v":1,"ts":"2026-12-24T13:39:16Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
+{"v":1,"ts":"2026-12-24T13:48:26Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-24, option 'Jeste jedno kolo' (one more round), relayed by the coordinator: one more round on the whole scope, no change of scope"}}
+{"v":1,"ts":"2026-12-24T13:48:26Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}

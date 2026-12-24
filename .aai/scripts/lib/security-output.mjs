@@ -1,0 +1,239 @@
+// security-output.mjs — the one way out of /aai-security-audit
+// (spec-security-audit-with-remediation D10). Every byte the audit prints,
+// writes or sends passes through this file.
+//
+// THE RULE THIS FILE KEEPS: text that was read from a file is shown only in a
+// field whose shape it has. Everything else reads "(withheld)", with the place.
+//   - A message is a Text, made with the T`...` template. A value inside it is
+//     shown only when it is a number or a Text; a plain string is withheld, so
+//     a forgotten check hides too much instead of showing a secret.
+//   - A record (finding, component, batch, ledger line) is built by publish()
+//     from its table below: one shape per field, unknown fields are dropped.
+//   - The writers at the end take only a Text or a published record.
+//
+// Node stdlib only (docs/TECHNOLOGY.md).
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { SECRET_PATTERNS } from './aai-redact.mjs';
+import { atomicWrite } from './runtime-file.mjs';
+
+export const WITHHELD = '(withheld)';
+
+// ------------------------------------------------------------------ does it look like a secret
+
+const TOKENS = SECRET_PATTERNS.map(([, re]) => new RegExp(re.source, 'i')); // a changed case is still the value
+const STAMP = /^(?:19|20)\d{6}(?:\d{6}|T\d{4,6}Z?)?$/;
+// One unbroken run of letters and digits that is not a word, a word with a
+// number (sha256, i18n, utf8) or a time stamp; ten letters without a vowel are no word.
+function tokenLike(run) {
+  if (run.length < 8 || STAMP.test(run)) return false;
+  if ((run.match(/\d+/g) || []).length > 1 || run.length > 40 || /\d{9}|[b-df-hj-np-tv-xz]{10}/i.test(run)) return true;
+  const turns = (run.match(/[a-z][A-Z]/g) || []).length;
+  return turns > 3 && run.length / turns < 3.5;
+}
+export function secretLike(text) {
+  return TOKENS.some((re) => re.test(text)) || (text.match(/[A-Za-z0-9]+/g) || []).some(tokenLike);
+}
+// Stricter, for names and versions: also a long run that mixes lower case, upper
+// case and digits, and more than two numbers spread over the parts of a name.
+const mixed = (run) => run.length >= 8 && /[a-z]/.test(run) && /[A-Z]/.test(run) && /\d/.test(run);
+const oddName = (v) => (v.match(/[A-Za-z0-9]+/g) || []).some(mixed) || (v.match(/\d+/g) || []).length > 2;
+
+// ------------------------------------------------------------------ text
+
+const KEY = Symbol('text');
+export class Text {
+  #s;
+  constructor(key, s) { if (key !== KEY) throw new TypeError('a Text is made by T or a shape'); this.#s = s; }
+  toString() { return this.#s; }
+  toJSON() { return this.#s; }
+}
+const text = (s) => new Text(KEY, s);
+const shown = (v) => (v instanceof Text ? String(v) : typeof v === 'number' && Number.isFinite(v) ? String(v) : WITHHELD);
+// a note without its line number, to compare the notes of two runs
+export const withoutLine = (t) => text(shown(t).replace(/:\d+: /, ': '));
+// T`fixed words ${Text or number}`
+export const T = (parts, ...values) => text(parts.reduce((out, p, i) => out + shown(values[i - 1]) + p));
+export const join = (list, sep = ', ') => text(list.map(shown).join(sep));
+export const isText = (v) => v instanceof Text;
+// An error whose message may be shown.
+export class AuditError extends Error {
+  constructor(t) { super(shown(t)); this.text = t; }
+}
+export const errorText = (e) => (e instanceof AuditError ? e.text : T`an unexpected ${S.code(e?.code || e?.name)}`);
+
+// ------------------------------------------------------------------ shapes: raw value → string, or null
+
+const NUM = String.raw`\d{1,9}`;
+const WORD = String.raw`(?:[a-z]{1,12}|[A-Z][a-z]{0,11}|[A-Z]{1,12})`;
+const PRE = String.raw`(?:[-._+]${WORD}[-._]?\d{0,8}|[-.]\d{1,8})`;
+const PLAIN = new RegExp(`^[vV]?${NUM}(?:\\.(?:${NUM}|[xX*])){0,4}(?:${WORD}\\d{0,8})?(?:${PRE}){0,4}$`);
+const LABEL = /^\((?:a commit|workspace link|no version|no tag|any|an address)\)$/;
+const versionWord = (w) => /^(?:\*|x|X|latest|next|-|\|\||[<>=!~^]{1,3})$/.test(w) || (PLAIN.test(w.replace(/^[<>=!~^]{1,3}/, '')) && !(w.match(/[A-Za-z0-9]+/g) || []).some(mixed));
+const words = (s, max) => { const w = s.trim().split(/[\s,]+/); return w.length <= max ? w : []; };
+
+const NAMES = {
+  npm: /^(?:@[a-z0-9][a-z0-9._-]{0,60}\/)?[A-Za-z0-9_][A-Za-z0-9._-]{0,80}$/,
+  PyPI: /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,80}[A-Za-z0-9])?$/,
+  'GitHub Actions': /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,80}$/,
+  Bitnami: /^(?:nginx|apache|haproxy|envoy)$/,
+  Go: /^github\.com\/(?:traefik\/traefik\/v[23]|caddyserver\/caddy\/v2)$/,
+};
+const REF = /^(?:main|master|develop|trunk|latest|stable|nightly|next|beta|HEAD|release\/v?\d{1,4}(?:\.\d{1,4}){0,2}|releases\/v?\d{1,4}(?:\.\d{1,4}){0,2})$/;
+const oneOf = (...list) => { const set = new Set(list); return (v) => (set.has(v) ? v : null); };
+const like = (re) => (v) => (re.test(v) ? v : null);
+const safe = (fn) => (v, ...more) => { if (v instanceof Text) return String(v); if (typeof v !== 'string') return null; const r = fn(v, ...more); return r === null || secretLike(v) ? null : r; };
+
+const places = new Map(); // tracked file → its number in git ls-files
+export function numberPaths(files) { files.forEach((f, i) => places.set(f, i + 1)); }
+
+const RAW = {
+  path: safe((v) => (/^[\p{L}\p{M}\p{N} ._\-+@#~,()[\]{}&'"\\|!%^$/]{1,400}$/u.test(v) ? v : null)),
+  name: safe((v, eco) => (Object.hasOwn(NAMES, eco) && /[A-Za-z]/.test(v) && NAMES[eco].test(v) && !oddName(v) ? v : null)),
+  version: safe((v) => (LABEL.test(v) || (v.length <= 120 && REF.test(v)) ? v : v.length <= 120 && words(v, 12).length && words(v, 12).every(versionWord) ? v : null)),
+  // [host[:port]/]path[:tag]; user names, passwords and digests are dropped before this
+  image: safe((v) => {
+    const m = v.match(/^((?:[A-Za-z0-9.-]{1,80}(?::\d{1,5})?\/)?[a-z0-9][a-z0-9._/-]{0,120})(?::([A-Za-z0-9_][A-Za-z0-9_.-]{0,60}))?$/);
+    if (!m || oddName(m[1].replace(/^[^/]*[.:][^/]*\//, ''))) return null;
+    return m[2] === undefined || versionWord(m[2]) || /^[a-z]{1,16}$/.test(m[2]) ? v : `${m[1]}:${WITHHELD}`;
+  }),
+  advisory: safe(like(/^[A-Za-z][A-Za-z0-9]{1,15}(?:[-_:][A-Za-z0-9._]{1,24}){1,6}$/)),
+  code: safe(like(/^[A-Z][A-Za-z_]{1,40}$/)),
+  commit: (v) => (typeof v === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(v) ? v : null),
+  id: (v) => (typeof v === 'string' && /^(?:secret|vuln|risk)-[0-9a-f]{8}$/.test(v) ? v : null),
+  batch: (v) => (typeof v === 'string' && /^batch-\d{8}T\d{6}Z-[0-9a-f]{4}$/.test(v) ? v : null),
+  stamp: (v) => (typeof v === 'string' && /^\d{4}-?\d\d-?\d\dT\d\d:?\d\d:?\d\d(?:\.\d{1,3})?Z$/.test(v) ? v : null),
+  sha: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : null),
+  // a sentence a person wrote: words, places and numbers, nothing that looks like a secret or an assignment
+  prose: safe((v) => (v.length <= 1000 && /^[\p{L}\p{M}\p{N}\s.,;:!?'"()[\]/@#%&+*<>^~|_—–-]*$/u.test(v.replace(/(^|\s)[<>=!~]{1,2}=(?=\s)/g, ' ')) && !/:\/\/[^\s/]*@/.test(v) ? v.replace(/\s+/g, ' ') : null)),
+  // an entry of --private or --public, and the address of the advisory source
+  listed: safe(like(/^[@\w.~*/-]{1,200}$/)),
+  source: safe(like(/^https?:\/\/[^\s@]{1,300}$/)),
+  // what the user typed on the command line
+  typed: (v) => (typeof v === 'string' && v.length <= 1000 && !/[\0-\x1f\x7f]/.test(v) && !TOKENS.some((re) => re.test(v)) ? v : null),
+  command: safe((v) => (v.length <= 1000 && !/[\0-\x08\x0b-\x1f\x7f]|:\/\/[^\s/]*@/.test(v) ? v : null)),
+  text: (v) => (v instanceof Text ? String(v) : null),
+  int: (v) => (Number.isInteger(v) && v >= 0 ? v : null),
+  bool: (v) => v === true,
+};
+export const fits = (shape, v, ...more) => RAW[shape](v, ...more) !== null;
+// S.path(x), S.name(x, ecosystem), ...: a Text of the value, or of "(withheld)"
+export const S = Object.fromEntries(Object.entries(RAW).map(([k, fn]) => [k, (v, ...more) => { const r = fn(v, ...more); return text(r === null ? WITHHELD : String(r)); }]));
+S.path = (v) => { const r = RAW.path(v); return text(r ?? (places.has(v) ? `(withheld path: file ${places.get(v)} of git ls-files)` : '(withheld path)')); };
+export const at = (file, line) => (line ? T`${S.path(file)}:${line}` : S.path(file));
+
+// ------------------------------------------------------------------ records
+
+const list = (fn) => (v) => (Array.isArray(v) ? v.map((x) => fn(x)).filter((x) => x !== null) : []);
+const or = (fn, other = WITHHELD) => (v, rec) => fn(v, rec) ?? other;
+const file = (v) => String(S.path(v));
+const STATUS = oneOf('confirmed', 'unverified', 'false-positive');
+const SEVERITY = oneOf('critical', 'high', 'medium', 'low', 'unknown');
+const CLASS = oneOf('secret', 'vulnerability', 'risky-pattern');
+const RULE = oneOf('secret_pem', 'secret_aws', 'secret_token', 'twilio_sid', 'credential_value', 'known-advisory', 'shell-pipe-to-shell', 'shell-eval', 'shell-rm-unquoted', 'shell-chmod-broad', 'node-eval', 'node-pipe-to-shell', 'node-rm-interpolated', 'node-chmod-broad');
+const ECOSYSTEM = oneOf(...Object.keys(NAMES));
+const PART = oneOf('secrets in files', 'secrets in history', 'advisories', 'shell patterns', 'node patterns');
+const packaged = (v, rec) => RAW.name(v, rec.ecosystem) ?? WITHHELD;
+
+const FINDING = {
+  id: or(RAW.id), class: or(CLASS), rule: or(RULE), severity: or(SEVERITY), where: oneOf('history', 'file'), file, line: RAW.int, lines: list(RAW.int), commit: RAW.commit,
+  package: packaged, ecosystem: or(ECOSYSTEM), version: or(RAW.version), advisory: or(RAW.advisory), aliases: list(RAW.advisory), affected_range: or(RAW.prose), in_range: or(oneOf('yes', 'no', 'unknown')),
+  evidence: or(RAW.prose), status: or(STATUS), reason: or(RAW.prose),
+};
+const TABLES = {
+  finding: FINDING,
+  component: { name: packaged, ecosystem: or(ECOSYSTEM), version: or(RAW.version), file, line: RAW.int, advisories: (v) => RAW.int(v), held: RAW.text },
+  coverage: { part: or(PART), status: or(oneOf('complete', 'partial', 'skipped', 'failed')), reason: or(RAW.text) },
+  scan: { offline: RAW.bool, url: or(RAW.source), privateNames: list(RAW.listed), publicNames: list(RAW.listed) },
+  refused: { id: or(RAW.id), reason: or(RAW.prose) },
+  sweep: { cmd: or(RAW.command), rc: RAW.int },
+};
+const rec = (table) => (v) => publishOne(table, v);
+TABLES.result = { stamp: or(RAW.stamp), verdict: or(RAW.text), coverage: list(rec('coverage')), findings: list(rec('finding')), components: list(rec('component')), notes: list(RAW.text), limits: list(RAW.text) };
+TABLES.batch = { batch_id: or(RAW.batch), approved: RAW.bool, approved_by: RAW.prose, approved_at: RAW.stamp, approved_items_sha256: RAW.sha, scan: rec('scan'), items: list(rec('finding')), refused: list(rec('refused')) };
+TABLES.ledger = {
+  batch_id: or(RAW.batch), at: or(RAW.stamp), status: or(oneOf('approved', 'red-test', 'fixed', 'pass', 'red', 'reverted')), approved_by: RAW.prose, items: list(RAW.id), id: RAW.id,
+  test: RAW.command, test_file: RAW.typed, test_sha256: RAW.sha, rc: RAW.int, unread: RAW.bool, gaps: list((v) => (v instanceof Text ? String(v) : RAW.prose(v))), elsewhere: list(file), rule_lines_after: RAW.int, sweep: rec('sweep'),
+};
+
+const published = new WeakSet();
+function publishOne(table, v) {
+  const out = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, fn] of Object.entries(TABLES[table])) if (Object.hasOwn(v, k) && v[k] !== undefined) out[k] = fn(v[k], v);
+  if (table === 'result') out.counts = countFindings(out.findings);
+  published.add(out);
+  return out;
+}
+export const publish = (table, v) => publishOne(table, v);
+// counts are made here, from fields already shaped
+function countFindings(findings) {
+  const c = {};
+  for (const f of findings) { c[f.status] = c[f.status] || {}; c[f.status][f.severity] = (c[f.status][f.severity] || 0) + 1; }
+  return c;
+}
+
+// ------------------------------------------------------------------ writers
+
+const must = (v) => { if (!published.has(v)) throw new TypeError('only a published record is written'); return v; };
+export const say = (t) => { console.log(shown(t)); };
+export const warn = (t) => { console.error(shown(t)); };
+export const sayJson = (r) => { console.log(JSON.stringify(must(r), null, 2)); };
+export function writeReport(base, result, markdown) {
+  must(result);
+  fs.writeFileSync(`${base}.md`, shown(markdown), { mode: 0o600 });
+  fs.writeFileSync(`${base}.json`, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
+}
+// the report on the terminal
+export function sayReport(r, target) {
+  must(r);
+  const open = r.findings.filter((f) => f.status !== 'false-positive');
+  const lines = [`Security audit ${r.stamp}`, r.verdict, ...r.coverage.map((c) => `  ${c.part}: ${c.status} — ${c.reason}`),
+    ...open.slice(0, 40).map((f) => `  ${f.id} ${f.status} ${f.severity} ${describe(f)}${f.package ? ` ${f.package} ${f.version}` : ''}`)];
+  if (open.length > 40) lines.push(`  ... and ${open.length - 40} more in the report`);
+  lines.push(...r.notes.map((n) => `  NOTE: ${n}`), `Report: ${shown(S.typed(target))}.md (+ .json)`);
+  console.log(lines.join('\n'));
+}
+export function writeState(dir, name, record, { append = false } = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  // open findings must not be committed by accident
+  if (!fs.existsSync(path.join(dir, '.gitignore'))) fs.writeFileSync(path.join(dir, '.gitignore'), '*\n');
+  if (append) fs.appendFileSync(path.join(dir, name), `${JSON.stringify(must(record))}\n`);
+  else atomicWrite(path.join(dir, name), `${JSON.stringify(must(record), null, 2)}\n`);
+}
+// The one request: an ecosystem and a name that has the shape of one.
+export function ask(base, ecosystem, name, pageToken) {
+  if (ECOSYSTEM(ecosystem) === null || RAW.name(name, ecosystem) === null) throw new AuditError(T`a name without the shape of a package name is not sent`);
+  const body = { package: { ecosystem, name }, ...(typeof pageToken === 'string' ? { page_token: pageToken } : {}) };
+  return fetch(`${base}/v1/query`, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+}
+
+// ------------------------------------------------------------------ the report
+
+const cell = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
+const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)];
+const where = (f) => { const l = f.lines?.length ? f.lines.join(', ') : f.line; return `${f.file}${l ? `:${l}` : ''}${f.commit ? ` in commit ${f.commit.slice(0, 12)}` : ''}`; };
+export const place = (f) => text(where(must(f)));
+export const describe = (f) => text(`${must(f).advisory || f.rule} ${where(f)}`);
+
+// `rules`: [[rule, Text]], what the audit looks for
+export function renderMarkdown(r, rules) {
+  must(r);
+  const out = [`## Security Audit — ${r.stamp}`, '', '### Verdict', r.verdict, '', '### Coverage', ...table(['Part', 'Status', 'What was read, or why not'], r.coverage.map((c) => [c.part, c.status, c.reason])), ''];
+  const open = r.findings.filter((f) => f.status !== 'false-positive');
+  const closed = r.findings.filter((f) => f.status === 'false-positive');
+  const rows = (l) => l.map((f) => [f.id, f.status, f.severity, f.advisory || f.rule, where(f), f.package ? `${f.package} ${f.version}` : '', f.package ? `${f.affected_range} — in range: ${f.in_range}` : f.evidence, f.reason]);
+  const head = ['Id', 'Status', 'Severity', 'Rule or advisory', 'Place', 'Package and version', 'Evidence or affected range', 'Reason'];
+  out.push(`### Findings to read (${open.length})`, ...(open.length ? table(head, rows(open)) : ['none']), '');
+  out.push(`### False positives and advisories that do not apply (${closed.length})`, ...(closed.length ? table(head, rows(closed)) : ['none']), '');
+  if (r.components.length) {
+    out.push(`### Components in use (${r.components.length})`, ...table(['Package', 'Ecosystem', 'Version', 'File', 'Advisories'], r.components.map((c) => [c.name, c.ecosystem, c.version, `${c.file}${c.line ? `:${c.line}` : ''}`, c.advisories === null ? `not looked up${c.held ? ': see the notes' : ''}` : c.advisories === 0 ? 'OSV lists none' : c.advisories])));
+    if (r.components.some((c) => c.advisories === 0)) out.push('', 'OSV lists no advisory for the packages marked "OSV lists none"; it also gives that answer for a name it does not know.');
+    out.push('');
+  }
+  if (r.notes.length) out.push('### Notes', ...r.notes.map((n) => `- ${n.replace(/[\r\n]+/g, ' ')}`), '');
+  out.push('### What this audit looks for', ...table(['Rule', 'Meaning'], rules.map(([k, v]) => [k, shown(v)])), '');
+  out.push('### What this audit cannot see', ...r.limits.map((l) => `- ${l}`), '');
+  return text(`${out.join('\n')}\n`);
+}
