@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: /aai-tests-audit reports tests that check nothing and says how many it could not judge
+
+- A shell test function whose every line only logs, echoes or does nothing is now reported as never-failing, without a mutation record. The rule names only the plain forms in its test fixtures and stays silent in doubt; `docs/product/tests-audit.md` names the limits.
+- The digest says next to the never-failing count how many shell test functions have no conclusive mutation record, so a zero is not read as proof.
+- Tests only: seven retired tests that printed a pass line and checked nothing are removed. A comment in their suites names the spec that retired each one.
+
 ## [unreleased] — fix: /aai-tests-audit no longer reports different tests as duplicates
 
 - Two test functions with the same text are now reported as duplicates only when they also test the same thing. A `TEST-<n>` id passed to a command counts as a difference (before, every id was ignored), and so does a suite variable that holds another value, such as another prompt file. The rule reads shell as text and promises only the spellings in its test fixtures; `docs/product/tests-audit.md` names the limits.

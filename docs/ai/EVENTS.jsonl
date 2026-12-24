@@ -6194,3 +6194,6 @@
 {"v":1,"ts":"2026-12-24T08:38:35Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"strategy-report-pilot","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-24T01:04:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"domain-independent-idea-to-outcome","payload":{"from":"draft","to":"done"}}
 {"v":1,"ts":"2026-12-24T01:04:40Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"domain-independent-idea-to-outcome","payload":{"validation":"not_run","code_review":"not_run","notes":"research desk study: no Validation or Code Review role ran; one separate agent reviewed the document, recorded in its Independent check section"}}
+{"v":1,"ts":"2026-12-24T08:44:31Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-tests-audit-misses-empty-tests","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-24T08:58:45Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"tests-audit-misses-empty-tests","payload":{"role":"validation","head":"6196532aeb0431e2740fe327a6749566cbd2e46d","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-24T09:00:17Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"tests-audit-misses-empty-tests","payload":{"role":"validation","head":"94995504746acb163cd2e76d4c6927c8a1e5b22d","seen":"run_at:null"}}

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T08:52:19.153Z",
+  "generatedAt": "2026-12-24T08:59:42.961Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -92,9 +92,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -109,7 +109,7 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-tests-audit-misses-empty-tests.md",
       "validation": null,
       "review": null,
       "age": {
@@ -197,9 +197,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -239,9 +239,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     }
@@ -318,9 +318,9 @@
       "review": null,
       "age": {
         "created": "2026-12-23",
-        "realized": "2026-12-24",
+        "realized": null,
         "open_for_days": null,
-        "days_to_realize": 1
+        "days_to_realize": null
       }
     },
     {
@@ -360,9 +360,9 @@
       "review": "docs/ai/reviews/review-tests-audit-first-batch-20261224T031553Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10412,9 +10412,9 @@
           "review": null,
           "age": {
             "created": "2026-12-23",
-            "realized": "2026-12-24",
+            "realized": null,
             "open_for_days": null,
-            "days_to_realize": 1
+            "days_to_realize": null
           }
         },
         {
@@ -10454,9 +10454,9 @@
           "review": "docs/ai/reviews/review-tests-audit-first-batch-20261224T031553Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
