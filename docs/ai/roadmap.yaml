@@ -256,6 +256,8 @@ pairs:
     status: done
   - capability: flow-metrics-chat-stalls-live-merge
     status: done
+  - capability: security-audit-with-remediation
+    status: active
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

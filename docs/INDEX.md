@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-9) · [Implementing](#active-implementing-2) · [Done](#done-874)
+[Drafts](#drafts-9) · [Implementing](#active-implementing-3) · [Done](#done-874)
 
 ## Lifecycle review queue (11)
 
@@ -24,18 +24,19 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-security-audit-with-remediation | specs | implementing | 9 planned | docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (72)
+## Product (73)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -101,6 +102,7 @@ _None._
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
 | routing-table-freshness | routing-table-freshness | 1 | docs/product/routing-table-freshness.md |
+| security-audit | security-audit | 1 | docs/product/security-audit.md |
 | shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
 | stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |

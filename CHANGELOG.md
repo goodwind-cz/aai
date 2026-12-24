@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: /aai-security-audit reports secrets, known vulnerabilities and risky scripts, and fixes only approved batches
+
+- New manual skill `/aai-security-audit` (`.aai/scripts/security-audit.mjs`) reports committed secrets in tracked files and in the git history (rule and place only, never the value), known vulnerabilities for the CI actions, npm and pip packages, proxy and server images and frontend libraries in use (advisory, affected range, and whether your version is in it), and risky shell and Node patterns. It writes only its report.
+- The advisory lookup sends package names only, to the public OSV database; `--offline` sends nothing and `--private` keeps names back. A part that could not be checked makes the verdict `INCOMPLETE`; the report never says that there are no vulnerabilities, and it lists what it cannot see.
+- Fixes run only on a batch you approve. Each one needs the same test recorded failing before it and passing after it, and `--verify` runs the full sweep; a red sweep stops every later batch. Secrets are never changed: their owner rotates them.
+
 ## [unreleased] — fix: /aai-tests-audit no longer reports different tests as duplicates
 
 - Two test functions with the same text are now reported as duplicates only when they also test the same thing. A `TEST-<n>` id passed to a command counts as a difference (before, every id was ignored), and so does a suite variable that holds another value, such as another prompt file. The rule reads shell as text and promises only the spellings in its test fixtures; `docs/product/tests-audit.md` names the limits.

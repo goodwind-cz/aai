@@ -21,14 +21,9 @@
 // a one-line headline, consumed by both the capture and the transmit pass.
 export const MAX_SUMMARY_LEN = 500;
 
-// Deny-by-default detectors. Order matters only for the reported reason; a single
-// match is enough to fail closed. Each entry is [class, RegExp].
-// Because `summary` is opt-in, off by default, and the contract is fail-closed
-// DROP-on-uncertainty (a dropped summary just costs a human title, the record
-// still persists), these detectors err AGGRESSIVELY toward dropping. False
-// positives are cheap; a leaked secret/identity token is not.
-const DETECTORS = [
-  // Secret shapes -----------------------------------------------------------
+// The provider secret shapes, [class, RegExp]. Exported: /aai-security-audit reads
+// this same list, so there is one source for them.
+export const SECRET_PATTERNS = [
   ['secret_pem', /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/],
   ['secret_aws', /\bAKIA[0-9A-Z]{16}\b/],
   // Provider token prefixes, hyphen OR underscore separated (Stripe sk_live_/
@@ -39,6 +34,17 @@ const DETECTORS = [
   // prefix list above so it does not false-drop AAI skill names (SKILL_*) or
   // ordinary AC-/SK-initial words, which are not 30-hex runs.
   ['twilio_sid', /\b(?:AC|SK)[0-9a-fA-F]{30,}\b/],
+];
+
+// Deny-by-default detectors. Order matters only for the reported reason; a single
+// match is enough to fail closed. Each entry is [class, RegExp].
+// Because `summary` is opt-in, off by default, and the contract is fail-closed
+// DROP-on-uncertainty (a dropped summary just costs a human title, the record
+// still persists), these detectors err AGGRESSIVELY toward dropping. False
+// positives are cheap; a leaked secret/identity token is not.
+const DETECTORS = [
+  // Secret shapes -----------------------------------------------------------
+  ...SECRET_PATTERNS,
   // A generic long secret/id run: hex >=32 (MD5/SHA/client_secret), base64 with
   // symbols >=32, OR any >=20-char alphanumeric/underscore/hyphen token THAT
   // CONTAINS A DIGIT (secret/id-shaped) — the digit requirement avoids dropping

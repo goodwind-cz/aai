@@ -947,6 +947,28 @@ ENVV
   log_pass "Unterminated-quote safe direction: bare/non-empty double/single-quoted EOF arms classify missing; properly-closed multiline/quoted-empty/unquoted negative controls unchanged; no sentinel leak (TEST-011)"
 }
 
+# ==============================================================================
+# /aai-security-audit (spec-security-audit-with-remediation, TEST-9501..9509):
+# the cases live in lib/security-audit.test.mjs, on fixture repositories and a
+# loopback advisory server; this suite hosts them because both concern secrets.
+# ==============================================================================
+run_security_audit_test() {
+  local id="$1" out rc=0
+  out="$(env -u AAI_ROLE node --test --test-name-pattern "$id" "$PROJECT_ROOT/tests/skills/lib/security-audit.test.mjs" 2>&1)" || rc=$?
+  [[ "$rc" -eq 0 ]] || { printf '%s\n' "$out" >&2; log_fail "$id: node --test exited $rc"; }
+  [[ "$out" =~ pass\ [1-9] ]] || { printf '%s\n' "$out" >&2; log_fail "$id: zero passing tests for the pattern"; }
+  log_pass "$id passed"
+}
+test_9501_secrets_without_values() { run_security_audit_test TEST-9501; }
+test_9502_history_reading() { run_security_audit_test TEST-9502; }
+test_9503_advisories_and_ranges() { run_security_audit_test TEST-9503; }
+test_9504_unavailable_is_not_clean() { run_security_audit_test TEST-9504; }
+test_9505_risky_patterns() { run_security_audit_test TEST-9505; }
+test_9506_writes_report_sends_names() { run_security_audit_test TEST-9506; }
+test_9507_approved_batch_red_then_green() { run_security_audit_test TEST-9507; }
+test_9508_sweep_red_stops_batches() { run_security_audit_test TEST-9508; }
+test_9509_skill_wiring_and_docs() { run_security_audit_test TEST-9509; }
+
 main() {
   echo "=== $TEST_NAME ==="
   check_deps
@@ -969,6 +991,15 @@ main() {
   test_009_never_echo_multiline
   test_010_full_suite_regression
   test_011_unterminated_quote_safe_direction
+  test_9501_secrets_without_values
+  test_9502_history_reading
+  test_9503_advisories_and_ranges
+  test_9504_unavailable_is_not_clean
+  test_9505_risky_patterns
+  test_9506_writes_report_sends_names
+  test_9507_approved_batch_red_then_green
+  test_9508_sweep_red_stops_batches
+  test_9509_skill_wiring_and_docs
 
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

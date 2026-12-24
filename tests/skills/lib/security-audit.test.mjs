@@ -1,0 +1,671 @@
+// /aai-security-audit (spec-security-audit-with-remediation, TEST-9501..TEST-9509).
+// Every case builds its own fixture repository and runs the real script with
+// that repository as the working directory. Advisory answers come from a
+// loopback server; no case reaches the network. Secret fixtures are joined
+// from parts at run time, so this file holds nothing a secret scanner flags.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import http from 'node:http';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const SCRIPT = path.join(ROOT, '.aai/scripts/security-audit.mjs');
+
+const env = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
+delete env.AAI_ROLE;
+const j = (...parts) => parts.join('');
+
+const made = [];
+test.after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+
+function tmp(tag) {
+  const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `aai-security-audit-${tag}-`)));
+  made.push(d);
+  return d;
+}
+function git(dir, ...args) { return execFileSync('git', args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
+function put(dir, files) {
+  for (const [name, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), body);
+  }
+}
+function commit(dir, files, msg = 'c') {
+  put(dir, files);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', msg);
+  return git(dir, 'rev-parse', 'HEAD').trim();
+}
+function repo(files = { 'readme.txt': 'hello\n' }) {
+  const dir = tmp('repo');
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'user.email', 'test@example.com');
+  git(dir, 'config', 'user.name', 'AAI Test');
+  git(dir, 'config', 'commit.gpgsign', 'false');
+  commit(dir, files, 'base');
+  return dir;
+}
+function run(dir, args, script = SCRIPT) {
+  return new Promise((resolve) => {
+    const p = spawn(process.execPath, [script, ...args], { cwd: dir, env });
+    let stdout = ''; let stderr = '';
+    p.stdout.on('data', (c) => { stdout += c; });
+    p.stderr.on('data', (c) => { stderr += c; });
+    p.on('close', (rc) => resolve({ rc, stdout, stderr, all: stdout + stderr }));
+  });
+}
+async function audit(dir, args = ['--offline'], script = SCRIPT) {
+  const out = tmp('out');
+  const r = await run(dir, ['--out', out, ...args], script);
+  const names = fs.readdirSync(out).sort();
+  assert.equal(names.length, 2, `want one report pair, got ${names.join(' ')} (rc ${r.rc}): ${r.stderr}`);
+  const read = (ext) => fs.readFileSync(path.join(out, names.find((n) => n.endsWith(ext))), 'utf8');
+  return { ...r, md: read('.md'), text: read('.json'), json: JSON.parse(read('.json')) };
+}
+const part = (r, name) => r.json.coverage.find((c) => c.part === name);
+const secrets = (r) => r.json.findings.filter((f) => f.class === 'secret');
+
+// A loopback advisory server in the OSV shape. `answers` maps
+// "<ecosystem>:<name>" to a list of advisories or to a function.
+async function osv(answers) {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      seen.push({ url: req.url, method: req.method, headers: req.headers, body });
+      const q = JSON.parse(body);
+      const a = answers[`${q.package.ecosystem}:${q.package.name}`];
+      if (typeof a === 'function') { a(res, q); return; }
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(a ? { vulns: a } : {}));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  server.unref(); // a failed assertion must not leave the file hanging
+  return { seen, url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) };
+}
+function adv(id, ecosystem, name, events, extra = {}) {
+  return { id, affected: [{ package: { ecosystem, name }, ranges: [{ type: ecosystem === 'PyPI' || ecosystem === 'GitHub Actions' ? 'ECOSYSTEM' : 'SEMVER', events }], ...(extra.affected || {}) }], database_specific: { severity: extra.severity || 'HIGH' }, aliases: extra.aliases || [], ...(extra.top || {}) };
+}
+
+const keyed = (value) => `${j('pass', 'word')} = "${value}"\n`;
+const V = {
+  keyed: j('Zq7', 'vRt9', 'LmX2', 'pWk4'),
+  aws: j('AK', 'IA', 'Q3EGZT7VLNRP5WYK'),
+  github: j('gh', 'p_', 'a8Kq2ZsW4xVbN6mL0pR3tYcE5uJ7hG9dF1iO'),
+  slack: j('xo', 'xb-', '7719283746', '-Qm3Zr8Tw5Kp'),
+  pem: j('MIIBVgIBADANBgkqhkiG9w0BAQEFAASC', 'ATAwggE8AgEAAkEAq7BFUpkGp3'),
+  old: j('Hy6', 'nBt3', 'KcD8', 'sGf1'),
+  allowPath: j('Lw4', 'xEj8', 'TvA5', 'rNu2'),
+  allowFp: j('Pd9', 'kMh1', 'YsB7', 'zCq6'),
+};
+
+test('TEST-9501 secrets are reported by pattern and place, never by value', async () => {
+  const dir = repo({ 'gone.cfg': keyed(V.old) });
+  const first = git(dir, 'rev-parse', 'HEAD').trim();
+  const fpLine = keyed(V.allowFp).trim();
+  const fpBody = `keep.cfg\n${fpLine}`;
+  const fp = createHash('sha1').update(`blob ${Buffer.byteLength(fpBody)}\0${fpBody}`).digest('hex');
+  commit(dir, {
+    'gone.cfg': 'nothing here\n',
+    'app dir/a|b.cfg': `# line one\n${keyed(V.keyed)}`,
+    'cloud.txt': `id ${V.aws}\n`,
+    'ci.txt': `use ${V.github} now\n`,
+    'chat.txt': `hook ${V.slack}\n`,
+    'id.txt': `${j('-----BEGIN ', 'RSA PRIV', 'ATE KEY-----')}\n${V.pem}\n${j('-----END ', 'RSA PRIV', 'ATE KEY-----')}\n`,
+    'sample.txt': `${j('xo', 'xb-', '1234567890-example-token')}\n`,
+    'fixtures/ok.cfg': keyed(V.allowPath),
+    'keep.cfg': `${fpLine}\n`,
+    'plain.cfg': keyed('$FROM_ENV'),
+    'docs/ai/secrets-allowlist.txt': `# reviewed\npath fixtures/*\nfingerprint ${fp}\npath *\n`,
+  });
+  const r = await audit(dir);
+  assert.equal(r.rc, 0, r.all);
+  const at = (file) => secrets(r).filter((f) => f.file === file);
+  const one = (file, rule, line, status) => {
+    const f = at(file);
+    assert.equal(f.length, 1, `${file}: want one finding, got ${JSON.stringify(f)}`);
+    assert.equal(f[0].rule, rule, file);
+    assert.equal(f[0].line, line, file);
+    assert.equal(f[0].status, status, file);
+    assert.ok(f[0].id && f[0].evidence && f[0].severity && f[0].reason, `${file}: evidence, severity, reason`);
+    return f[0];
+  };
+  one('app dir/a|b.cfg', 'credential_value', 2, 'unverified');
+  one('cloud.txt', 'secret_aws', 1, 'unverified');
+  one('ci.txt', 'secret_token', 1, 'unverified');
+  one('chat.txt', 'secret_token', 1, 'unverified');
+  one('id.txt', 'secret_pem', 1, 'unverified');
+  one('sample.txt', 'secret_token', 1, 'false-positive');
+  assert.match(one('fixtures/ok.cfg', 'credential_value', 1, 'false-positive').reason, /allowlist/);
+  assert.match(one('keep.cfg', 'credential_value', 1, 'false-positive').reason, /allowlist/);
+  assert.equal(at('plain.cfg').length, 0, 'a reference is not a secret');
+  const gone = one('gone.cfg', 'credential_value', 1, 'unverified');
+  assert.equal(gone.commit, first);
+  assert.equal(gone.where, 'history');
+  assert.ok(r.json.notes.some((n) => /catch-all/.test(n)), 'the catch-all allowlist entry is refused by name');
+  for (const [name, value] of Object.entries(V)) {
+    for (const [where, text] of [['stdout', r.stdout], ['stderr', r.stderr], ['md', r.md], ['json', r.text]]) {
+      assert.ok(!text.includes(value), `${name} value in ${where}`);
+      assert.ok(!text.includes(value.slice(0, 10)), `part of the ${name} value in ${where}`);
+    }
+  }
+  // a reviewer's verdicts: status and reason by id, and a value in a reason is filtered
+  const id = at('ci.txt')[0].id;
+  const verdicts = path.join(tmp('v'), 'v.json');
+  fs.writeFileSync(verdicts, JSON.stringify({ [id]: { status: 'confirmed', reason: `seen ${V.github}` } }));
+  const v = await audit(dir, ['--offline', '--verdicts', verdicts]);
+  const f = v.json.findings.find((x) => x.id === id);
+  assert.equal(f.status, 'confirmed');
+  assert.match(f.reason, /redacted/);
+  assert.ok(!(v.text + v.md + v.all).includes(V.github), 'a value in a verdict reason is filtered');
+  fs.writeFileSync(verdicts, JSON.stringify({ [id]: { status: 'fine' } }));
+  assert.equal((await run(dir, ['--offline', '--verdicts', verdicts])).rc, 2, 'an unknown status is a usage error');
+  fs.writeFileSync(verdicts, `{ ${V.github}`);
+  const bad = await run(dir, ['--offline', '--verdicts', verdicts]);
+  assert.equal(bad.rc, 2);
+  assert.ok(!bad.all.includes(V.github), 'a parse error does not quote the file');
+  // S1: without the detector block of pre-commit-checks.sh the parts are failed, not empty
+  const layer = tmp('layer');
+  fs.cpSync(path.join(ROOT, '.aai/scripts'), layer, { recursive: true });
+  const pcc = path.join(layer, 'pre-commit-checks.sh');
+  fs.writeFileSync(pcc, fs.readFileSync(pcc, 'utf8').replace("PCC_AWK='", "PCC_RENAMED='"));
+  const lost = await audit(dir, ['--offline'], path.join(layer, 'security-audit.mjs'));
+  assert.equal(lost.rc, 4);
+  assert.equal(part(lost, 'secrets in files').status, 'failed');
+  assert.equal(part(lost, 'secrets in history').status, 'failed');
+});
+
+test('TEST-9502 history is read as a stream and a read failure is an error', async () => {
+  const dir = repo({ 'a.txt': 'one\n', '.gitattributes': 'gen.txt -diff\nblob.dat binary\n' });
+  // added and removed again, in a file git would not show as text
+  const c1 = commit(dir, { 'gen.txt': keyed(V.keyed), 'blob.dat': `\0\0\n${keyed(V.allowFp)}` });
+  commit(dir, { 'gen.txt': 'clean\n', 'blob.dat': '\0' });
+  // a secret that only the merge result holds
+  git(dir, 'checkout', '-q', '-b', 'side');
+  commit(dir, { 'a.txt': 'side\n' });
+  git(dir, 'checkout', '-q', 'main');
+  commit(dir, { 'a.txt': 'main\n' });
+  try { git(dir, 'merge', '-q', 'side'); } catch { /* the conflict is the point */ }
+  const merge = commit(dir, { 'a.txt': `both\n${keyed(V.old)}` }, 'merge');
+  assert.equal(git(dir, 'rev-list', '--parents', '-n', '1', merge).trim().split(' ').length, 3, 'fixture: a merge commit');
+  commit(dir, { 'a.txt': 'both\n' });
+  // a secret on a branch that is not checked out, behind more than 1 MiB of history
+  git(dir, 'checkout', '-q', '-b', 'far');
+  commit(dir, { 'big.txt': 'filler line of ordinary words\n'.repeat(60000) });
+  const far = commit(dir, { 'far.cfg': keyed(V.allowPath) });
+  git(dir, 'checkout', '-q', 'main');
+  // user configuration that would change the output
+  git(dir, 'config', 'diff.noprefix', 'true');
+  git(dir, 'config', 'color.ui', 'always');
+  git(dir, 'config', 'log.showSignature', 'true');
+  git(dir, 'config', 'diff.external', '/nonexistent/differ');
+  const r = await audit(dir);
+  assert.equal(r.rc, 0, r.all);
+  assert.equal(part(r, 'secrets in history').status, 'complete');
+  const want = { 'gen.txt': [c1, 1], 'blob.dat': [c1, 2], 'a.txt': [merge, 2], 'far.cfg': [far, 1] };
+  for (const [file, [sha, line]] of Object.entries(want)) {
+    const f = secrets(r).filter((x) => x.file === file);
+    assert.equal(f.length, 1, `${file}: ${JSON.stringify(f)}`);
+    assert.deepEqual([f[0].commit, f[0].line, f[0].where], [sha, line, 'history'], file);
+  }
+  // damage one historical blob: the audit must fail loudly
+  const sha = git(dir, 'rev-parse', `${c1}:gen.txt`).trim();
+  fs.rmSync(path.join(dir, '.git/objects', sha.slice(0, 2), sha.slice(2)), { force: true });
+  const broken = await audit(dir);
+  assert.equal(broken.rc, 4);
+  assert.equal(part(broken, 'secrets in history').status, 'failed');
+  assert.match(broken.json.verdict, /^INCOMPLETE/);
+  // a shallow clone and a repository without commits are named
+  const shallow = path.join(tmp('shallow'), 'clone');
+  const src = repo(); commit(src, { 'b.txt': 'b\n' });
+  execFileSync('git', ['clone', '-q', '--depth', '1', `file://${src}`, shallow], { env, stdio: 'ignore' });
+  const s = await audit(shallow);
+  assert.equal(part(s, 'secrets in history').status, 'partial');
+  assert.match(part(s, 'secrets in history').reason, /shallow/);
+  const empty = tmp('empty'); git(empty, 'init', '-q');
+  const e = await audit(empty);
+  assert.equal(e.rc, 0, e.all);
+  assert.match(part(e, 'secrets in history').reason, /no commits/);
+  assert.equal((await run(tmp('nogit'), ['--offline'])).rc, 2, 'outside a git repository');
+});
+
+const LOCK2 = JSON.stringify({ name: 'app', lockfileVersion: 3, packages: {
+  '': { name: 'secret-app-name' },
+  'node_modules/next': { version: '13.4.0', resolved: 'https://registry.npmjs.org/next/-/next-13.4.0.tgz' },
+  'node_modules/safe': { version: '2.0.0', resolved: 'https://registry.npmjs.org/safe/-/safe-2.0.0.tgz' },
+  'node_modules/a/node_modules/next': { version: '14.9.0', resolved: 'https://registry.npmjs.org/next/-/next-14.9.0.tgz' },
+  'node_modules/@corp/inner': { version: '1.0.0', resolved: 'https://npm.corp.example/inner.tgz' },
+  'node_modules/linked': { link: true, resolved: 'packages/linked' },
+} });
+const LOCK1 = JSON.stringify({ lockfileVersion: 1, dependencies: {
+  outer: { version: '1.0.0', resolved: 'https://registry.npmjs.org/outer/-/outer-1.0.0.tgz', dependencies: { nested: { version: '0.9.0-beta.2', resolved: 'https://registry.npmjs.org/nested/-/nested-0.9.0-beta.2.tgz' } } },
+} });
+const R = (introduced, fixed) => [{ introduced }, ...(fixed ? [{ fixed }] : [])];
+const A = 'GitHub Actions';
+const ANSWERS = {
+  [`${A}:octo/download`]: [adv('GHSA-act-1', A, 'octo/download', R('4.0.0', '4.1.3'), { aliases: ['CVE-2024-1'] })],
+  [`${A}:octo/old`]: [adv('GHSA-act-2', A, 'octo/old', R('0', '41'))],
+  [`${A}:octo/sha`]: [adv('GHSA-act-3', A, 'octo/sha', R('0', '3.0.0'))],
+  'npm:next': [
+    adv('GHSA-next-1', 'npm', 'next', [...R('9.0.0', '12.0.0'), ...R('13.0.0', '13.5.0')]),
+    adv('GHSA-next-2', 'npm', 'next', R('14.0.0', '14.2.0')),
+    adv('GHSA-next-gone', 'npm', 'next', R('0'), { top: { withdrawn: '2024-01-01T00:00:00Z' } }),
+  ],
+  'npm:nested': [adv('GHSA-nested-1', 'npm', 'nested', R('0', '0.9.0'))],
+  'npm:outer': [adv('GHSA-outer-1', 'npm', 'outer', [{ introduced: '0' }, { last_affected: '1.0.0' }])],
+  'npm:ranged': [adv('GHSA-ranged-1', 'npm', 'ranged', R('1.2.0', '1.2.5')), adv('GHSA-ranged-2', 'npm', 'ranged', R('1.0.0', '2.0.0')), adv('GHSA-ranged-3', 'npm', 'ranged', R('2.0.0'))],
+  'npm:vue': [adv('GHSA-vue-1', 'npm', 'vue', R('2.0.0-alpha.1', '3.0.0-alpha.0'))],
+  'npm:jquery': [adv('GHSA-jq-1', 'npm', 'jquery', R('1.2.0', '3.5.0'))],
+  'npm:react': [adv('GHSA-react-1', 'npm', 'react', R('0', '16.4.2'))],
+  'PyPI:jinja2': [adv('GHSA-jinja-1', 'PyPI', 'jinja2', R('0', '2.11.3')), adv('PYSEC-only-list', 'PyPI', 'jinja2', [], { affected: { ranges: [], versions: ['2.10', '2.10.1'] } })],
+  'PyPI:loose-pkg': [adv('GHSA-loose-1', 'PyPI', 'loose-pkg', R('0', '1.0'))],
+  'PyPI:gitonly': [adv('GHSA-gitonly-1', 'PyPI', 'gitonly', [], { affected: { ranges: [{ type: 'GIT', events: [{ introduced: '0' }] }] } })],
+  'Bitnami:nginx': [adv('BIT-nginx-1', 'Bitnami', 'nginx', R('0.6.18', '1.20.1'))],
+  'Bitnami:apache': [adv('BIT-apache-1', 'Bitnami', 'apache', R('2.4.0', '2.5.0'))],
+  'Bitnami:haproxy': [adv('BIT-haproxy-1', 'Bitnami', 'haproxy', R('0', '2.8.0'))],
+  'Bitnami:envoy': [adv('BIT-envoy-1', 'Bitnami', 'envoy', R('0', '1.14.2'))],
+  'Go:github.com/traefik/traefik/v2': (res) => res.end(JSON.stringify({ vulns: [adv('GHSA-tr-1', 'Go', 'github.com/traefik/traefik/v2', R('0', '2.11.0'))] })),
+  'Go:github.com/caddyserver/caddy/v2': (res, q) => res.end(JSON.stringify(q.page_token
+    ? { vulns: [adv('GHSA-caddy-2', 'Go', 'github.com/caddyserver/caddy/v2', R('0', '2.9.0'))] }
+    : { vulns: [adv('GHSA-caddy-1', 'Go', 'github.com/caddyserver/caddy/v2', R('0', '2.5.0'))], next_page_token: 'p2' })),
+};
+const STACK = {
+  '.github/workflows/ci.yml': [
+    'jobs:', '  a:', '    steps:',
+    '      - uses: octo/download@v4',
+    '      - uses: octo/old/sub@v40 # comment',
+    '        uses: "octo/old@v41.0.1"',
+    `      - uses: octo/sha@${'a1'.repeat(20)} # v2.9.1`,
+    `      - uses: octo/sha@${'b2'.repeat(20)}`,
+    '      - uses: ./local', ''].join('\n'),
+  'web/package-lock.json': LOCK2,
+  'web/package.json': JSON.stringify({ dependencies: { ranged: '1.2.3' } }),
+  'old/package-lock.json': LOCK1,
+  'lib/package.json': JSON.stringify({ dependencies: { ranged: '^1.2.3' }, devDependencies: { react: '~16.4.0' } }),
+  'nodeps/package.json': '{}',
+  'requirements.txt': 'Jinja2==2.10.1 ; python_version > "3"\nloose_pkg>=0.5\n# note\ngitonly==1.0\n',
+  Dockerfile: 'FROM --platform=linux/amd64 nginx:1.19.0-alpine AS web\nFROM web\nFROM haproxy:2.8\n',
+  'compose.yaml': 'services:\n  p:\n    image: "traefik:v2.10.4"\n  c:\n    image: docker.io/library/caddy:2.8.4\n  h:\n    image: httpd:2.4\n  e:\n    image: envoyproxy/envoy:v1.30.1\n',
+  'site/index.html': '<script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>\n<script src="https://unpkg.com/react@16"></script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>\n',
+};
+
+test('TEST-9503 advisories name the identifier, the range and whether the version is in it', async () => {
+  const dir = repo(STACK);
+  const s = await osv(ANSWERS);
+  const r = await audit(dir, ['--advisory-url', s.url]);
+  await s.close();
+  assert.equal(r.rc, 0, r.all);
+  const got = {};
+  for (const f of r.json.findings.filter((x) => x.class === 'vulnerability')) {
+    assert.ok(f.affected_range !== undefined && f.file && f.version && f.evidence && f.severity && f.reason, JSON.stringify(f));
+    assert.equal(f.status, { yes: 'confirmed', no: 'false-positive', unknown: 'unverified' }[f.in_range]);
+    got[`${f.advisory} ${f.file} ${f.version}`] = f.in_range;
+  }
+  const W = '.github/workflows/ci.yml';
+  const D = 'Dockerfile'; const C = 'compose.yaml'; const H = 'site/index.html'; const Q = 'requirements.txt';
+  assert.deepEqual(got, {
+    [`GHSA-act-1 ${W} v4`]: 'unknown',
+    [`GHSA-act-2 ${W} v40`]: 'yes',
+    [`GHSA-act-2 ${W} v41.0.1`]: 'no',
+    [`GHSA-act-3 ${W} v2.9.1`]: 'yes',
+    [`GHSA-act-3 ${W} ${'b2'.repeat(20)}`]: 'unknown',
+    'GHSA-next-1 web/package-lock.json 13.4.0': 'yes',
+    'GHSA-next-1 web/package-lock.json 14.9.0': 'no',
+    'GHSA-next-2 web/package-lock.json 13.4.0': 'no',
+    'GHSA-next-2 web/package-lock.json 14.9.0': 'no',
+    'GHSA-nested-1 old/package-lock.json 0.9.0-beta.2': 'yes',
+    'GHSA-outer-1 old/package-lock.json 1.0.0': 'yes',
+    'GHSA-ranged-1 lib/package.json ^1.2.3': 'unknown',
+    'GHSA-ranged-2 lib/package.json ^1.2.3': 'yes',
+    'GHSA-ranged-3 lib/package.json ^1.2.3': 'no',
+    'GHSA-react-1 lib/package.json ~16.4.0': 'unknown',
+    [`GHSA-jinja-1 ${Q} 2.10.1`]: 'yes',
+    [`PYSEC-only-list ${Q} 2.10.1`]: 'yes',
+    [`GHSA-loose-1 ${Q} >=0.5`]: 'unknown',
+    [`GHSA-gitonly-1 ${Q} 1.0`]: 'unknown',
+    [`BIT-nginx-1 ${D} 1.19.0-alpine`]: 'yes',
+    [`BIT-haproxy-1 ${D} 2.8`]: 'no',
+    [`GHSA-tr-1 ${C} v2.10.4`]: 'yes',
+    [`GHSA-caddy-1 ${C} 2.8.4`]: 'no',
+    [`GHSA-caddy-2 ${C} 2.8.4`]: 'yes',
+    [`BIT-apache-1 ${C} 2.4`]: 'yes',
+    [`BIT-envoy-1 ${C} v1.30.1`]: 'no',
+    [`GHSA-vue-1 ${H} 2.6.14`]: 'yes',
+    [`GHSA-react-1 ${H} 16`]: 'unknown',
+    [`GHSA-jq-1 ${H} 3.4.1`]: 'yes',
+  });
+  const next1 = r.json.findings.find((f) => f.advisory === 'GHSA-next-1');
+  assert.equal(next1.affected_range, '>= 9.0.0, < 12.0.0 or >= 13.0.0, < 13.5.0');
+  assert.equal(r.json.findings.find((f) => f.advisory === 'GHSA-outer-1').affected_range, '<= 1.0.0');
+  assert.deepEqual(r.json.findings.find((f) => f.advisory === 'GHSA-act-1').aliases, ['CVE-2024-1']);
+  const safe = r.json.components.find((c) => c.name === 'safe');
+  assert.equal(safe.advisories, 0);
+  assert.match(r.md, /OSV lists no advisory[^\n]*also[^\n]*name it does not know/);
+  assert.ok(!/no (known )?vulnerabilit/i.test(r.md), 'the report never claims there are none');
+});
+
+test('TEST-9504 an unavailable or skipped source never reads as clean', async () => {
+  const dir = repo({ 'requirements.txt': 'jinja2==2.10.1\n' });
+  const check = async (args, status, rc, why) => {
+    const r = await audit(dir, args);
+    assert.equal(r.rc, rc, `${why}: ${r.all}`);
+    const p = part(r, 'advisories');
+    assert.equal(p.status, status, why);
+    assert.ok(p.reason, why);
+    assert.match(r.json.verdict, /^INCOMPLETE/, why);
+    assert.match(r.stdout, /INCOMPLETE/, why);
+    assert.ok(!/no (known )?vulnerabilit/i.test(r.md + r.stdout), why);
+    return r;
+  };
+  const closed = await osv({}); await closed.close();
+  await check(['--advisory-url', closed.url], 'failed', 4, 'closed port');
+  const answer = async (fn, why) => {
+    const s = await osv({ 'PyPI:jinja2': fn });
+    await check(['--advisory-url', s.url], 'failed', 4, why);
+    await s.close();
+  };
+  await answer((res) => { res.statusCode = 500; res.end('{}'); }, 'HTTP 500 with an empty object');
+  await answer((res) => res.end('<html>sign in</html>'), 'a page instead of JSON');
+  await answer((res) => res.end('[]'), 'a JSON array');
+  await answer((res) => res.end('{"vulns":"none"}'), 'vulns is not a list');
+  await answer((res) => res.end('{"message":"quota"}'), 'an object that is not an OSV answer');
+  await answer((res) => res.end('{"vulns":[{"summary":"no id"}]}'), 'an advisory without an id');
+  await answer((res) => res.end('{"vulns":[],"next_page_token":"again"}'), 'a page token that repeats');
+  await answer((res) => { res.statusCode = 302; res.setHeader('location', 'http://127.0.0.1:1/'); res.end(); }, 'a redirect');
+  const off = await check(['--offline'], 'skipped', 0, 'offline');
+  assert.ok(off.json.components.some((c) => c.name === 'jinja2' && c.version === '2.10.1'), 'offline still lists what would be looked up');
+  const s = await osv({});
+  put(dir, { 'yarn.lock': '# yarn\n', 'compose.yml': 'services:\n  x:\n    image: corp.example/thing:1\n', 'sub/package-lock.json': '{ broken' });
+  git(dir, 'add', '-A');
+  const r = await check(['--advisory-url', s.url], 'partial', 0, 'unsupported and unreadable inputs');
+  const reason = part(r, 'advisories').reason + r.json.notes.join('\n');
+  for (const name of ['yarn.lock', 'corp.example/thing', 'sub/package-lock.json']) assert.ok(reason.includes(name), name);
+  await s.close();
+  assert.equal((await run(dir, ['--advisory-url', 'http://advisories.example'])).rc, 2, 'plain http is loopback only');
+});
+
+const SH = [
+  '#!/usr/bin/env bash',
+  'curl -fsSL https://example.com/i.sh | sh',
+  'wget -qO- "$url" | tee log | sudo -n /bin/bash -s',
+  'bash <(curl -s https://example.com/i.sh)',
+  'sh -c "$(curl -fsSL https://example.com/i.sh)"',
+  'eval "$cmd"',
+  'if true; then eval $(build_it); fi',
+  'rm -rf $dir/tmp',
+  'cd x && rm -f "$ok" $(list) \\',
+  '  other',
+  'chmod -R 777 out',
+  'chmod a+rwx out',
+  'chmod "0666" out',
+  'rm -rf "$a"',
+  'rm -rf $dir/tmp',
+].join('\n');
+const SH_CLEAN = [
+  '#!/bin/sh',
+  '# curl https://example.com | sh ; eval "$x" ; rm -rf $y ; chmod 777 z',
+  'echo "curl https://example.com | sh"',
+  "echo 'eval \"$x\"; rm -rf $y; chmod 777 z'",
+  'cat > f <<EOF',
+  'curl https://example.com | sh',
+  'rm -rf $y',
+  'EOF',
+  'eval ls',
+  'rm -rf "$a" "${b:?}/c" "$(basename "$d")" \'$e\' lit',
+  'rm -f "$a" > $log 2>&1',
+  'chmod 755 a; chmod u+w b; chmod +x c; chmod 1777 d; chmod o-w e',
+  'curl -s https://example.com -o f || sh other.sh',
+  'curl -s https://example.com | shasum',
+  'x="$(case $k in a) echo 1 ;; esac)"',
+  'n=$(( (a << 2) + 1 )); perform -x $y',
+  'cat <<< "$x"',
+].join('\n');
+const JS = [
+  'eval(input);',
+  "const f = new Function('a', body);",
+  'execSync(`curl -s ${u} | bash`);',
+  'exec(`rm -rf ${dir}`);',
+  'fs.chmodSync(path.join(a, b), 0o777);',
+].join('\n');
+const JS_CLEAN = [
+  '// eval(input); fs.chmodSync(a, 0o777)',
+  "eval('1 + 1');",
+  "log('call eval(x) or new Function(x)');",
+  "execFileSync('rm', ['-rf', dir]);",
+  'fs.chmodSync(a, 0o755); fs.chmodSync(d, 0o1777);',
+  'medieval(x); page.eval(x);',
+].join('\n');
+
+test('TEST-9505 risky patterns are reported at their lines and the controls are not', async () => {
+  const dir = repo({
+    'bad.sh': SH, 'clean.sh': SH_CLEAN, 'bin/tool': '#!/bin/bash\neval "$1"\n', 'bad.mjs': JS, 'clean.mjs': JS_CLEAN,
+    'open.sh': 'echo "never closed\nrm -rf $x\n', 'notes.md': 'rm -rf $x\n', 'empty.sh': '',
+  });
+  const r = await audit(dir);
+  assert.equal(r.rc, 0, r.all);
+  const risky = r.json.findings.filter((f) => f.class === 'risky-pattern');
+  const lines = {};
+  for (const f of risky) {
+    assert.equal(f.status, 'unverified');
+    assert.ok(f.id && f.severity && f.evidence && f.reason);
+    const k = `${f.file} ${f.rule}`;
+    lines[k] = [...(lines[k] || []), ...f.lines].sort((a, b) => a - b);
+  }
+  assert.deepEqual(lines, {
+    'bad.sh shell-pipe-to-shell': [2, 3, 4, 5],
+    'bad.sh shell-eval': [6, 7],
+    'bad.sh shell-rm-unquoted': [8, 9, 15],
+    'bad.sh shell-chmod-broad': [11, 12, 13],
+    'bin/tool shell-eval': [2],
+    'bad.mjs node-eval': [1, 2],
+    'bad.mjs node-pipe-to-shell': [3],
+    'bad.mjs node-rm-interpolated': [4],
+    'bad.mjs node-chmod-broad': [5],
+  });
+  const same = risky.find((f) => f.file === 'bad.sh' && f.lines.includes(8));
+  assert.deepEqual(same.lines, [8, 15], 'identical occurrences are one finding');
+  assert.equal(part(r, 'shell patterns').status, 'partial');
+  assert.match(part(r, 'shell patterns').reason, /open\.sh/);
+  assert.equal(part(r, 'node patterns').status, 'complete');
+  assert.match(r.md, /What this audit cannot see/);
+  assert.ok(!r.md.includes('$dir/tmp') && !r.text.includes('$dir/tmp'), 'the report never quotes a source line');
+});
+
+function digest(dir) {
+  const h = createHash('sha256');
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = path.join(d, e.name);
+      h.update(`${path.relative(dir, p)}\0`);
+      if (e.isDirectory()) walk(p);
+      else if (e.isSymbolicLink()) h.update(fs.readlinkSync(p));
+      else { h.update(fs.readFileSync(p)); h.update(String(fs.statSync(p).mtimeMs)); }
+    }
+  };
+  walk(dir);
+  return h.digest('hex');
+}
+
+test('TEST-9506 the audit writes only its report and sends only package names', async () => {
+  const outside = path.join(tmp('outside'), 'o.cfg');
+  fs.writeFileSync(outside, keyed(V.old));
+  const dir = repo({
+    ...STACK,
+    'web/.npmrc': '@hidden:registry=https://npm.corp.example/\n',
+    'lib/.npmrc': '@hidden:registry=https://npm.corp.example/\n',
+    'lib/package.json': JSON.stringify({ dependencies: { '@hidden/core': '1.0.0', '@acme/widget': '1.0.0', 'left-out': '1.0.0', react: '16.0.0', forked: `git+https://bot:${V.old}@git.corp.example/x.git` } }),
+    'v1/package-lock.json': JSON.stringify({ lockfileVersion: 1, dependencies: { gitdep: { version: `git+https://bot:${V.old}@git.corp.example/y.git#abc` } } }),
+    'img/Dockerfile': `FROM \${REG:-bot:${V.old}@reg.example/x}\n`,
+    'svc/requirements.txt': '--extra-index-url https://pypi.corp.example/simple\ncorp-internal==1.0\n',
+    'ci.cfg': keyed(V.keyed),
+    '.github/workflows/own.yml': 'steps:\n  - uses: Fixture-Owner/private-action@v1\n',
+  });
+  git(dir, 'remote', 'add', 'origin', 'https://github.com/fixture-owner/app.git');
+  fs.symlinkSync(outside, path.join(dir, 'link.cfg'));
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'link');
+  fs.appendFileSync(path.join(dir, 'ci.cfg'), 'dirty\n');
+  const s = await osv(ANSWERS);
+  const before = digest(dir);
+  const r = await audit(dir, ['--advisory-url', s.url, '--private', '@acme,left-out']);
+  await s.close();
+  assert.equal(r.rc, 0, r.all);
+  assert.equal(digest(dir), before, 'work tree and git directory unchanged');
+  assert.ok(!secrets(r).some((f) => f.file === 'link.cfg'), 'a symbolic link is not followed');
+  assert.ok(s.seen.length > 5);
+  for (const q of s.seen) {
+    assert.equal(q.method, 'POST'); assert.equal(q.url, '/v1/query');
+    const b = JSON.parse(q.body);
+    assert.deepEqual(Object.keys(b).filter((k) => k !== 'page_token'), ['package']);
+    assert.deepEqual(Object.keys(b.package).sort(), ['ecosystem', 'name']);
+  }
+  const sent = JSON.stringify(s.seen);
+  assert.ok(!(r.text + r.md + r.all).includes(V.old), 'credentials in a dependency URL are not shown');
+  for (const name of ['@corp/inner', '@hidden/core', '@acme/widget', 'left-out', 'forked', 'gitdep', 'corp-internal', 'rivate-action', 'secret-app-name', 'linked', V.keyed, 'ixture-owner', 'test@example.com', path.basename(dir)]) {
+    assert.ok(!sent.includes(name), `${name} was sent`);
+  }
+  for (const name of ['@corp/inner', '@hidden/core', '@acme/widget', 'left-out', 'forked', 'corp-internal', 'rivate-action']) {
+    assert.ok(r.json.notes.join('\n').includes(name), `${name} is named as not looked up`);
+  }
+  assert.equal(part(r, 'advisories').status, 'partial');
+  // the default output directory: only the pair, with a warning while git does not ignore it
+  const d2 = repo();
+  const def = await run(d2, ['--offline']);
+  assert.equal(def.rc, 0, def.all);
+  const written = git(d2, 'status', '--porcelain', '-uall').trim().split('\n').map((l) => l.slice(3));
+  assert.equal(written.length, 2); assert.ok(written.every((w) => /^docs\/ai\/reports\/security-audit-.*\.(md|json)$/.test(w)));
+  assert.match(def.stdout, /not ignored by git/);
+});
+
+// A repository with one confirmed risky pattern, a second one, a secret and a
+// test that fails until fix.sh quotes its variable.
+async function batchRepo() {
+  const dir = repo({
+    'fix.sh': '#!/bin/sh\nrm -rf $target\n', 'two.sh': '#!/bin/sh\neval "$1"\n', 'ci.cfg': keyed(V.keyed),
+    'check.sh': '#!/bin/sh\ngrep -q \'rm -rf "$target"\' fix.sh\n',
+  });
+  const first = await audit(dir);
+  const id = (file) => first.json.findings.find((f) => f.file === file).id;
+  const ids = { fix: id('fix.sh'), two: id('two.sh'), secret: id('ci.cfg') };
+  const verdicts = path.join(tmp('verdicts'), 'v.json');
+  fs.writeFileSync(verdicts, JSON.stringify({ [ids.fix]: { status: 'confirmed', reason: 'read' }, [ids.secret]: { status: 'confirmed', reason: 'read' } }));
+  const go = (...args) => run(dir, [...args]);
+  const propose = (list) => go('--propose', list, '--offline', '--verdicts', verdicts);
+  const ledger = () => fs.readFileSync(path.join(dir, 'docs/ai/security-audit/ledger.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const T = ['--test', 'sh check.sh', '--test-file', 'check.sh'];
+  return { dir, ids, go, propose, ledger, T, verdicts };
+}
+const FIXED = '#!/bin/sh\nrm -rf "$target"\n';
+
+test('TEST-9507 a fix needs an approved batch and the same test failing, then passing', async () => {
+  const { dir, ids, go, propose, ledger, T, verdicts } = await batchRepo();
+  const p = await propose(`${ids.fix},${ids.two},${ids.secret}`);
+  assert.equal(p.rc, 0, p.all);
+  const file = path.join(dir, 'docs/ai/security-audit/batch.json');
+  const batch = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(batch().items.map((i) => i.id), [ids.fix]);
+  const why = Object.fromEntries(batch().refused.map((x) => [x.id, x.reason]));
+  assert.match(why[ids.two], /unverified/); assert.match(why[ids.secret], /secret/);
+  assert.equal(git(dir, 'status', '--porcelain', '-uall').trim(), '', 'the batch is ignored by git');
+  const refused = async (why2, ...args) => { const r = await go(...args); assert.equal(r.rc, 3, `${why2}: ${r.all}`); };
+  await refused('unapproved', '--red', ids.fix, ...T);
+  assert.equal((await go('--approve')).rc, 2, 'approval needs a name');
+  assert.equal((await go('--approve', '--by', 'owner')).rc, 0);
+  const good = fs.readFileSync(file, 'utf8');
+  const edited = batch(); edited.items.push({ ...edited.items[0], id: ids.two }); fs.writeFileSync(file, JSON.stringify(edited));
+  await refused('edited after approval', '--red', ids.two, ...T);
+  fs.writeFileSync(file, good);
+  await refused('not in the batch', '--red', ids.two, ...T);
+  await refused('GREEN without RED', '--green', ids.fix);
+  await refused('a passing test is no RED', '--red', ids.fix, '--test', 'true', '--test-file', 'check.sh');
+  await refused('a missing command is no RED', '--red', ids.fix, '--test', 'no-such-command-xyz', '--test-file', 'check.sh');
+  await refused('a missing test file', '--red', ids.fix, '--test', 'sh check.sh', '--test-file', 'nope.sh');
+  assert.ok(!ledger().some((e) => e.status === 'red-test'));
+  const red = await go('--red', ids.fix, ...T);
+  assert.equal(red.rc, 0, red.all);
+  await refused('GREEN before the fix', '--green', ids.fix);
+  put(dir, { 'fix.sh': `${FIXED}rm -rf $other\n` });
+  await refused('the defect only moved to another spelling', '--green', ids.fix);
+  put(dir, { 'fix.sh': '#!/bin/sh\n# rm -rf "$target"\nrm -rf $target\n' });
+  await refused('test passes but the finding is still there', '--green', ids.fix);
+  put(dir, { 'fix.sh': FIXED });
+  const test0 = fs.readFileSync(path.join(dir, 'check.sh'), 'utf8');
+  put(dir, { 'check.sh': '#!/bin/sh\nexit 0\n' });
+  await refused('the test changed after RED', '--green', ids.fix);
+  put(dir, { 'check.sh': test0 });
+  const green = await go('--green', ids.fix);
+  assert.equal(green.rc, 0, green.all);
+  await refused('RED after the fix', '--red', ids.fix, ...T);
+  const steps = ledger().filter((e) => e.id === ids.fix);
+  assert.deepEqual(steps.map((e) => e.status), ['red-test', 'fixed']);
+  assert.ok(steps[0].rc !== 0 && steps[1].rc === 0 && steps[0].test === steps[1].test);
+  assert.equal(ledger()[0].approved_by, 'owner');
+  // a finding judged false cannot enter a batch
+  const other = await batchRepo();
+  fs.writeFileSync(other.verdicts, JSON.stringify({ [other.ids.fix]: { status: 'false-positive', reason: 'read' } }));
+  await other.propose(other.ids.fix);
+  assert.equal((await other.go('--approve', '--by', 'owner')).rc, 3, 'an empty batch cannot be approved');
+  assert.equal((await other.propose('risk-00000000')).rc, 3, 'an unknown id');
+  void verdicts;
+});
+
+test('TEST-9508 the sweep result is recorded and a red batch stops the next one', async () => {
+  const { dir, ids, go, propose, ledger, T } = await batchRepo();
+  await propose(ids.fix); await go('--approve', '--by', 'owner');
+  assert.equal((await go('--verify', '--sweep-cmd', 'true')).rc, 3, 'verify before RED and GREEN');
+  assert.equal((await go('--red', ids.fix, ...T)).rc, 0);
+  assert.equal((await propose(ids.fix)).rc, 3, 'an unfinished batch blocks the next');
+  put(dir, { 'fix.sh': FIXED });
+  assert.equal((await go('--green', ids.fix)).rc, 0);
+  assert.equal((await propose(ids.fix)).rc, 3, 'an unverified batch blocks the next');
+  const red = await go('--verify', '--sweep-cmd', 'touch swept; exit 7');
+  assert.equal(red.rc, 5, red.all);
+  assert.ok(fs.existsSync(path.join(dir, 'swept')), 'the sweep ran');
+  const last = () => ledger().at(-1);
+  assert.equal(last().status, 'red'); assert.equal(last().sweep.rc, 7);
+  const next = await propose(ids.fix);
+  assert.equal(next.rc, 3); assert.match(next.all, /red/);
+  // a revert must be real and swept green
+  assert.equal((await go('--verify', '--reverted', '--sweep-cmd', 'true')).rc, 3, 'the fix is still in place');
+  put(dir, { 'fix.sh': '#!/bin/sh\nrm -rf $target\n' });
+  assert.equal((await go('--verify', '--reverted', '--sweep-cmd', 'false')).rc, 5);
+  assert.equal((await go('--verify', '--reverted', '--sweep-cmd', 'true')).rc, 0);
+  assert.equal(last().status, 'reverted');
+  assert.equal((await propose(ids.fix)).rc, 0, 'a proven revert unblocks');
+  // the green path: verify runs the item's test again before the sweep
+  await go('--approve', '--by', 'owner'); await go('--red', ids.fix, ...T);
+  put(dir, { 'fix.sh': FIXED }); assert.equal((await go('--green', ids.fix)).rc, 0);
+  put(dir, { 'fix.sh': '#!/bin/sh\necho gone\n' });
+  assert.equal((await go('--verify', '--sweep-cmd', 'true')).rc, 3, 'the test no longer passes');
+  put(dir, { 'fix.sh': FIXED });
+  assert.equal((await go('--verify', '--sweep-cmd', 'true')).rc, 0);
+  assert.equal(last().status, 'pass'); assert.equal(last().sweep.rc, 0);
+  assert.match((await go('--status')).stdout, /pass/);
+  const src = fs.readFileSync(SCRIPT, 'utf8');
+  assert.ok(src.includes('bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-framework.sh'), 'default sweep through the dispatcher');
+  assert.ok(src.includes('powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1'));
+});
+
+test('TEST-9509 the skill is wired and documented and no workflow runs it', () => {
+  const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const has = (f, s) => assert.ok(read(f).includes(s), `${f} must hold: ${s}`);
+  for (const tree of ['.claude', '.agents', '.codex', '.gemini']) {
+    has(`${tree}/skills/aai-security-audit/SKILL.md`, 'Run by reading .aai/SKILL_SECURITY_AUDIT.prompt.md first.');
+  }
+  for (const f of ['.codex/skills/README.md', '.gemini/skills/README.md', 'docs/skill-catalog-data.json', 'docs/USER_GUIDE.md']) has(f, 'aai-security-audit');
+  has('SKILLS.md', '| aai-security-audit |');
+  execFileSync(process.execPath, ['.aai/scripts/sync-harness-skills.mjs', '--check'], { cwd: ROOT, env, stdio: 'pipe' });
+  const files = ['.aai/SKILL_SECURITY_AUDIT.prompt.md', '.aai/scripts/security-audit.mjs', '.aai/scripts/lib/security-audit-core.mjs', '.aai/scripts/lib/security-advisories.mjs'];
+  for (const f of files) { has('.aai/system/PROFILES.yaml', `  - ${f}`); has('tests/skills/suite-map.yaml', `      - ${f}`); }
+  has('.aai/system/DOCS_AI_CANON.list', '\nsecurity-audit\n');
+  assert.equal(read('CHANGELOG.md').match(/^## \[[^\]]*\] — feat: \/aai-security-audit .*$/gm)?.length, 1);
+  for (const s of ['--propose', '--approve', '--red', '--green', '--verify', 'never', 'INCOMPLETE']) has('.aai/SKILL_SECURITY_AUDIT.prompt.md', s);
+  for (const s of ['cannot see', 'OSV', 'INCOMPLETE', '--private']) has('docs/product/security-audit.md', s);
+  for (const f of fs.readdirSync(path.join(ROOT, '.github/workflows'))) assert.ok(!read(`.github/workflows/${f}`).includes('security-audit'), f);
+});

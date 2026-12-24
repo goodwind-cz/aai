@@ -1,0 +1,601 @@
+// security-audit-core.mjs — the local parts of /aai-security-audit
+// (spec-security-audit-with-remediation D2, D3, D5, D6, D7): secrets in tracked
+// files and in the history, risky patterns in shell and Node scripts, and the
+// report. Read-only; the CLI (security-audit.mjs) owns every write.
+//
+// THE RULE THIS FILE KEEPS: no line of the audited repository, no part of one,
+// no length and no digest of a secret ever leaves these functions. A hit holds
+// its text only in memory; a finding holds a rule name and a place.
+//
+// Node stdlib only (docs/TECHNOLOGY.md).
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { SECRET_PATTERNS } from './aai-redact.mjs';
+
+const GIT_ENV = { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' };
+const GIT_BASE = ['-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', '-c', 'log.showRoot=true', '-c', 'log.showSignature=false', '-c', 'diff.suppressBlankEmpty=false'];
+
+// ------------------------------------------------------------------ output filter
+
+const FILTERS = SECRET_PATTERNS.map(([name, re]) => [name, new RegExp(re.source, `${re.flags.replace('g', '')}g`)]);
+// The last filter before any output: whatever looks like a secret is replaced.
+export function scrub(text) {
+  let out = String(text);
+  for (const [name, re] of FILTERS) out = out.replace(re, `[redacted:${name}]`);
+  return out;
+}
+export function scrubDeep(v) {
+  if (typeof v === 'string') return scrub(v);
+  if (Array.isArray(v)) return v.map(scrubDeep);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubDeep(x)]));
+  return v;
+}
+
+const sha = (s, algo = 'sha256') => createHash(algo).update(s).digest('hex');
+export const findingId = (prefix, ...parts) => `${prefix}-${sha(parts.join('\0')).slice(0, 8)}`;
+
+// ------------------------------------------------------------------ git
+
+export function git(root, args) {
+  const r = spawnSync('git', [...GIT_BASE, ...args], { cwd: root, env: GIT_ENV, encoding: 'latin1', maxBuffer: 1 << 30 });
+  if (r.error || r.status !== 0) throw new Error(`git ${args[0]} failed (${r.error ? r.error.code : `exit ${r.status}`})`);
+  return r.stdout;
+}
+const utf8 = (latin1) => Buffer.from(latin1, 'latin1').toString('utf8');
+
+// Tracked regular files: [{ file, bytes (latin1) }], plus what was not read.
+export function readTracked(root) {
+  const files = new Map(); const notes = []; const errors = [];
+  const submodules = [];
+  for (const row of git(root, ['ls-files', '-s', '-z']).split('\0').filter(Boolean)) {
+    const m = row.match(/^(\d{6}) [0-9a-f]+ \d\t([\s\S]+)$/);
+    const file = utf8(m[2]);
+    if (m[1] === '160000') { submodules.push(file); continue; }
+    if (m[1] === '120000' || files.has(file)) continue;
+    const abs = path.join(root, file);
+    try {
+      // a tracked path below a link that points elsewhere is not followed either
+      const st = fs.lstatSync(abs);
+      const dir = fs.realpathSync(path.dirname(abs));
+      if (!st.isFile() || !(dir === root || dir.startsWith(root + path.sep))) { notes.push(`${file}: not a regular file inside the repository, not read`); continue; }
+      files.set(file, fs.readFileSync(abs, 'latin1'));
+    } catch (e) {
+      if (e.code === 'ENOENT' || e.code === 'ENOTDIR') notes.push(`${file}: tracked but not on disk, only its history was read`);
+      else errors.push(`${file} could not be read (${e.code || 'error'})`);
+    }
+  }
+  if (submodules.length) notes.push(`submodules are not read: ${submodules.join(', ')}`);
+  return { files, notes, errors };
+}
+
+// ------------------------------------------------------------------ secrets: the shared detector
+
+// The pre-commit secrets gate is the one source of the line detector: its awk
+// program, prefilter and minimum length are read from the script itself.
+export function loadGateDetector(scriptsDir) {
+  let src;
+  try { src = fs.readFileSync(path.join(scriptsDir, 'pre-commit-checks.sh'), 'utf8').replace(/\r\n/g, '\n'); } catch { throw new Error('pre-commit-checks.sh, the source of the secret detector, is missing'); }
+  const awk = src.match(/^PCC_AWK='\n([^']+)'$/m);
+  const pre = src.match(/^PCC_PRE='([^']+)'$/m);
+  const min = src.match(/^PCC_VALUE_MINLEN=(\d+)$/m);
+  if (!awk || !pre || !min) throw new Error('the secret detector could not be read from pre-commit-checks.sh');
+  return { awk: awk[1], pre: pre[1], minlen: min[1] };
+}
+
+// The gate's file-name rules: which rule set a path gets.
+function pathRules(file) {
+  const base = file.slice(file.lastIndexOf('/') + 1);
+  const dotenv = /^\.env(\..*)?$/.test(base) || base.endsWith('.env');
+  if (/^docs\/ai\/(reports|tdd|validation|reviews)\//.test(file) && !dotenv) return '00';
+  if (!/\.env|credentials|secret/.test(file)) return '00';
+  if (/^\.env\.(example|sample|template|dist|defaults)$/.test(base)) return '10';
+  const data = dotenv || /\.(yaml|yml|json|toml|ini|cfg|conf|properties|tfvars|txt|xml|plist)$/.test(base) || !/.\../.test(base);
+  return data ? '12' : '11';
+}
+
+function awkHits(detector, rules, texts) {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env, LC_ALL: 'C', PCC_FILE: '', PCC_FPBASE: '', PCC_FPLIST: '', PCC_FPON: '0' };
+    const p = spawn('awk', ['-v', `nh=${rules[0]}`, '-v', `ak=${rules[1]}`, '-v', `minlen=${detector.minlen}`, detector.awk], { env, stdio: ['pipe', 'pipe', 'ignore'] });
+    let out = '';
+    p.stdout.setEncoding('latin1');
+    p.stdout.on('data', (c) => { out += c; });
+    p.on('error', () => reject(new Error('awk, which runs the secret detector, could not be started')));
+    p.stdin.on('error', () => {}); // the exit check below reports it
+    p.on('close', (rc) => {
+      const rows = out.split('\n');
+      if (rc !== 0 || rows.pop() !== 'done') { reject(new Error('the secret detector did not finish')); return; }
+      resolve(rows.map((n) => Number(n) - 1));
+    });
+    p.stdin.end(Buffer.from(texts.length ? `${texts.join('\n')}\n` : '', 'latin1'));
+  });
+}
+
+const BATCH_BYTES = 32 * 1024 * 1024;
+const TOKENS = SECRET_PATTERNS.filter(([name]) => name !== 'secret_pem');
+const PLACEHOLDER = /example|dummy|placeholder|redacted|changeme|change[_-]me|replace[_-]?me|xxxx|your[_-]/i;
+
+// Feeds lines to both sources. A hit is { file, line, commit, text, names }.
+class SecretScanner {
+  constructor(detector) {
+    this.detector = detector;
+    this.pre = Object.fromEntries(['00', '10', '11', '12'].map((r) => [r, new RegExp(`${detector.pre}${r[0] === '1' ? '|://' : ''}${r[1] !== '0' ? '|:|=' : ''}`, 'i')]));
+    this.groups = {};
+    this.hits = new Map();
+    this.pend = false;
+  }
+
+  hit(meta, name) {
+    const key = `${meta.file}\0${meta.commit}\0${meta.line}`;
+    const h = this.hits.get(key) || { ...meta, names: [] };
+    if (!h.names.includes(name)) h.names.push(name);
+    this.hits.set(key, h);
+  }
+
+  add(rules, meta) {
+    for (const [name, re] of TOKENS) if (re.test(meta.text)) this.hit(meta, name);
+    const begin = meta.text.includes('-----BEGIN');
+    if (!this.pend && !begin && !this.pre[rules].test(meta.text)) return;
+    const g = this.groups[rules] || (this.groups[rules] = { texts: [], metas: [], bytes: 0 });
+    g.texts.push(meta.text); g.metas.push(meta); g.bytes += meta.text.length;
+    // the detector judges a private-key header by the next line that is not blank
+    if (begin) this.pend = true; else if (meta.text.trim() !== '') this.pend = false;
+  }
+
+  // End of one file: a key header at its end must not meet the next file's text.
+  endOfText(rules) {
+    if (this.pend && this.groups[rules]) { this.groups[rules].texts.push('.'); this.groups[rules].metas.push(null); }
+    this.pend = false;
+  }
+
+  get full() { return !this.pend && Object.values(this.groups).some((g) => g.bytes > BATCH_BYTES); }
+
+  async flush() {
+    const groups = this.groups; this.groups = {};
+    for (const [rules, g] of Object.entries(groups)) {
+      for (const i of await awkHits(this.detector, rules, g.texts)) if (g.metas[i]) this.hit(g.metas[i], 'gate');
+    }
+  }
+}
+
+function nameOf(hit) {
+  const token = hit.names.find((n) => n !== 'gate');
+  if (token) return token;
+  const known = SECRET_PATTERNS.find(([, re]) => re.test(hit.text));
+  if (known) return known[0];
+  return /\bASIA[0-9A-Z]{16}\b/.test(hit.text) ? 'secret_aws' : /\bgh[usr]_[A-Za-z0-9]{36}/.test(hit.text) ? 'secret_token' : /PRIVATE KEY/.test(hit.text) ? 'secret_pem' : 'credential_value';
+}
+
+export async function scanTrackedSecrets(files, detector) {
+  const s = new SecretScanner(detector);
+  for (const [file, body] of files) {
+    const rules = pathRules(file);
+    const lines = body.replaceAll('\0', '\n').split('\n');
+    lines.forEach((l, i) => s.add(rules, { file, line: i + 1, commit: null, text: l.endsWith('\r') ? l.slice(0, -1) : l }));
+    s.endOfText(rules);
+    if (s.full) await s.flush();
+  }
+  await s.flush();
+  return [...s.hits.values()];
+}
+
+// Every line a commit reachable from any ref adds, streamed. `tracked` holds
+// the "path NUL line" keys already reported from the files on disk.
+export async function scanHistorySecrets(root, detector, tracked) {
+  const count = Number(git(root, ['rev-list', '--all', '--count']).trim());
+  if (!count) return { hits: [], commits: 0 };
+  const s = new SecretScanner(detector);
+  const seenLines = new Set();
+  const p = spawn('git', [...GIT_BASE, 'log', '--all', '--reverse', '--format=%x00commit %H', '-p', '-U0', '--text',
+    '--cc', // a merge result: the lines no parent has
+    '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-notes', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/'],
+  { cwd: root, env: GIT_ENV, stdio: ['ignore', 'pipe', 'ignore'] });
+  const closed = new Promise((resolve) => { p.on('error', () => resolve('could not be started')); p.on('close', (rc, sig) => resolve(sig ? `signal ${sig}` : rc)); });
+  let commit = null; let commits = 0; let file = null; let rules = '00'; let hunk = false; let columns = 1; let next = 0;
+  const onLine = (raw) => {
+    if (raw.startsWith('\0commit ')) { s.endOfText(rules); commit = raw.slice(8); commits += 1; file = null; hunk = false; return; }
+    if (raw.startsWith('diff ')) { s.endOfText(rules); file = null; hunk = false; return; }
+    if (!hunk && raw.startsWith('+++ ')) {
+      const name = raw.slice(4).replace(/\t$/, '');
+      file = name === '/dev/null' ? null : utf8(name.replace(/^"?b\//, (x) => (x[0] === '"' ? '"' : '')));
+      if (file) rules = pathRules(file);
+      return;
+    }
+    const at = raw.match(/^(@{2,}) .*?\+(\d+)(?:,\d+)? @+/);
+    if (at) { hunk = true; columns = at[1].length - 1; next = Number(at[2]); return; }
+    if (!hunk || !file) return;
+    const marks = raw.slice(0, columns);
+    if (marks.includes('-') || raw[0] === '\\') return;
+    const line = next; next += 1;
+    if (marks !== '+'.repeat(columns)) return;
+    let text = raw.slice(columns);
+    if (text.endsWith('\r')) text = text.slice(0, -1);
+    if (text.includes('\0')) text = text.replaceAll('\0', ' ');
+    // the same line of the same file, added again later, is one finding; the
+    // lines around a private-key header are always kept together
+    if (!s.pend && !text.includes('-----BEGIN')) {
+      const key = sha(`${file}\0${text}`, 'sha1').slice(0, 20);
+      if (seenLines.has(key)) return;
+      seenLines.add(key);
+    }
+    s.add(rules, { file, line, commit, text });
+  };
+  let tail = '';
+  p.stdout.setEncoding('latin1');
+  for await (const chunk of p.stdout) {
+    const lines = (tail + chunk).split('\n');
+    tail = lines.pop();
+    for (const l of lines) onLine(l);
+    if (s.full) await s.flush();
+  }
+  if (tail) onLine(tail);
+  const rc = await closed;
+  if (rc !== 0) throw new Error(`git log failed (${typeof rc === 'number' ? `exit ${rc}` : rc})`);
+  if (commits !== count) throw new Error(`git log gave ${commits} of ${count} commits`);
+  await s.flush();
+  return { hits: [...s.hits.values()].filter((h) => !tracked.has(`${h.file}\0${h.text}`)), commits };
+}
+
+// ------------------------------------------------------------------ the reviewed exceptions
+
+// docs/ai/secrets-allowlist.txt, the gate's own list: "path <glob>" and
+// "fingerprint <hex>". → { match(hit) → reason | null, notes }
+export function loadAllowlist(body) {
+  const globs = []; const prints = new Set(); const notes = [];
+  (body || '').replace(/^\u00ef\u00bb\u00bf/, '').split('\n').forEach((raw, i) => {
+    const l = raw.trim();
+    const p = l.match(/^path\s+(.+)$/);
+    const f = l.match(/^fingerprint\s+([0-9a-f]{40}|[0-9a-f]{64})$/);
+    if (f) prints.add(f[1]);
+    else if (p) {
+      const g = utf8(p[1]);
+      const re = new RegExp(`^${g.replace(/\[(!|\^)?((?:\]|[^\]])[^\]]*)\]|[*?]|[^*?[]+|\[/g, (t, neg, set) => (set !== undefined ? `[${neg ? '^' : ''}${set.replace(/[\\\]^]/g, '\\$&')}]` : t === '*' ? '[\\s\\S]*' : t === '?' ? '[\\s\\S]' : t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')))}$`);
+      if (['zz-aai-allowlist-probe', 'zz/aai/allowlist/probe.zz'].some((x) => re.test(x))) notes.push(`secrets allowlist line ${i + 1}: catch-all entry ignored`);
+      else globs.push(re);
+    }
+  });
+  const fingerprint = (hit, algo) => {
+    const b = Buffer.concat([Buffer.from(`${hit.file}\n`, 'utf8'), Buffer.from(hit.text.replace(/^[ \t]+|[ \t]+$/g, ''), 'latin1')]);
+    return createHash(algo).update(`blob ${b.length}\0`).update(b).digest('hex');
+  };
+  return {
+    notes,
+    match(hit) {
+      if (globs.some((re) => re.test(hit.file))) return 'reviewed exception: a path entry of docs/ai/secrets-allowlist.txt';
+      if (prints.size && (prints.has(fingerprint(hit, 'sha1')) || prints.has(fingerprint(hit, 'sha256')))) return 'reviewed exception: a fingerprint entry of docs/ai/secrets-allowlist.txt';
+      return null;
+    },
+  };
+}
+
+const SECRET_RULES = {
+  secret_pem: 'a private key header with a key body',
+  secret_aws: 'the shape of an AWS access key id',
+  secret_token: 'a provider token prefix (such as GitHub, Slack, Stripe, Google or an sk- key)',
+  twilio_sid: 'the shape of a Twilio account or key id',
+  credential_value: 'a credential-like name with a value that is not a word, a reference or a placeholder',
+};
+const secretEvidence = (rule) => `the line holds ${SECRET_RULES[rule]}; the value is not shown`;
+
+export function secretFindings(hits, allow) {
+  return hits.map((hit) => {
+    const rule = nameOf(hit);
+    const evidence = secretEvidence(rule);
+    const token = TOKENS.find(([name]) => name === rule);
+    const shown = token && (hit.text.match(token[1]) || [])[0];
+    const allowed = allow.match(hit);
+    const reason = allowed || (shown && PLACEHOLDER.test(shown) ? 'the matched text holds a placeholder word' : null);
+    return {
+      id: findingId('secret', rule, hit.file, hit.commit || '', hit.line), class: 'secret', rule, severity: 'high',
+      where: hit.commit ? 'history' : 'file', file: hit.file, line: hit.line, ...(hit.commit ? { commit: hit.commit } : {}),
+      evidence, status: reason ? 'false-positive' : 'unverified',
+      reason: reason || 'the audit never tests whether a credential is real or still works',
+    };
+  });
+}
+
+// ------------------------------------------------------------------ risky patterns: shell
+
+// Same-length copy of a script in which everything that is not code is set
+// aside: comments and heredoc bodies become blanks, quoted text becomes \x01,
+// an expansion inside double quotes becomes \x02. An unquoted expansion keeps
+// its $. Text inside $( ) and backticks is code again.
+export function maskShell(src) {
+  const out = src.split('');
+  const put = (i, c) => { if (out[i] !== '\n') out[i] = c; };
+  const stack = [{ mode: 'code', close: null, depth: 0, cases: 0 }];
+  let heredocs = [];
+  const n = src.length;
+  let i = 0;
+  const skipQuoted = (j) => { // j at a quote; returns the index after its end
+    const q = src[j];
+    let k = j + 1;
+    while (k < n && src[k] !== q) k += q === '"' && src[k] === '\\' ? 2 : 1;
+    return k + 1;
+  };
+  // ${ ... } or $(( ... )): blanked as one word
+  const skipParam = (j) => {
+    let depth = 0; let k = j;
+    while (k < n) {
+      const c = src[k];
+      if (c === '\\') { k += 2; continue; }
+      if (c === '"' || (c === "'" && stack.at(-1).mode === 'code')) { k = skipQuoted(k); continue; }
+      if (c === '{') depth += 1;
+      if (c === '}') { depth -= 1; if (!depth) return k + 1; }
+      k += 1;
+    }
+    return n;
+  };
+  const arithmeticEnd = (j) => { // j at "(("; index after the matching "))" or -1
+    let depth = 0;
+    for (let k = j; k < n; k += 1) {
+      if (src[k] === '(') depth += 1;
+      else if (src[k] === ')') { depth -= 1; if (depth === 1 && src[k + 1] === ')') return k + 2; if (depth <= 1) return -1; }
+      else if (src[k] === "'" || src[k] === '"' || src[k] === '\n' && src[k + 1] === '\n') return -1;
+    }
+    return -1;
+  };
+  const expansion = (quoted) => {
+    const mark = quoted ? '\x02' : '$';
+    const c = src[i + 1];
+    if (c === '(' && src[i + 2] === '(') {
+      const end = arithmeticEnd(i + 1);
+      if (end > 0) { for (; i < end; i += 1) put(i, '\x01'); return; }
+    }
+    if (c === '(') { put(i, mark); i += 2; stack.push({ mode: 'code', close: ')', depth: 0, cases: 0 }); return; }
+    if (c === '{') { const end = Math.min(skipParam(i + 1), n); put(i, mark); for (i += 1; i < end; i += 1) put(i, '\x03'); return; }
+    if (!quoted && c === "'") { put(i, '\x01'); i += 1; let k = i + 1; while (k < n && src[k] !== "'") k += src[k] === '\\' ? 2 : 1; for (; i <= k && i < n; i += 1) put(i, '\x01'); return; }
+    if (!quoted && c === '"') { put(i, '\x01'); i += 1; return; }
+    if (c && /[A-Za-z0-9_@*#?!-]/.test(c)) { put(i, mark); i += 1; return; }
+    if (quoted) put(i, '\x01');
+    i += 1;
+  };
+  while (i < n) {
+    const f = stack.at(-1);
+    const c = src[i];
+    if (f.mode === 'dq') {
+      if (c === '"') { put(i, '\x01'); i += 1; stack.pop(); } else if (c === '\\') { put(i, '\x01'); put(i + 1, '\x01'); i += 2; } else if (c === '$') expansion(true);
+      else if (c === '`') { put(i, '\x02'); i += 1; stack.push({ mode: 'code', close: '`', depth: 0, cases: 0 }); } else { put(i, '\x01'); i += 1; }
+      continue;
+    }
+    if (c === '\\') {
+      if (src[i + 1] === '\n') { out[i] = ' '; out[i + 1] = ' '; } else { put(i, '\x01'); if (i + 1 < n) put(i + 1, '\x01'); }
+      i += 2; continue;
+    }
+    if (c === '\n') {
+      i += 1;
+      const pending = heredocs; heredocs = [];
+      for (const h of pending) {
+        while (i < n) {
+          let end = src.indexOf('\n', i); if (end === -1) end = n;
+          const line = src.slice(i, end);
+          for (let k = i; k < end; k += 1) out[k] = ' ';
+          i = Math.min(end + 1, n);
+          if ((h.dash ? line.replace(/^\t+/, '') : line).replace(/\r$/, '') === h.word) { h.done = true; break; }
+        }
+        if (!h.done) return { masked: out.join(''), balanced: false };
+      }
+      continue;
+    }
+    if (c === "'") { const end = Math.min(skipQuoted(i), n + 1); if (end > n) return { masked: out.join(''), balanced: false }; for (; i < end; i += 1) put(i, '\x01'); continue; }
+    if (c === '"') { put(i, '\x01'); i += 1; stack.push({ mode: 'dq' }); continue; }
+    if (c === '#' && (i === 0 || /[\s;&|(]/.test(src[i - 1]))) { while (i < n && src[i] !== '\n' && !(f.close === '`' && src[i] === '`')) { out[i] = ' '; i += 1; } continue; }
+    if (c === '$') { expansion(false); continue; }
+    if (c === '`') {
+      if (f.close === '`') { stack.pop(); if (stack.at(-1).mode === 'dq') put(i, '\x02'); } else stack.push({ mode: 'code', close: '`', depth: 0, cases: 0 });
+      i += 1; continue;
+    }
+    if (c === '<' && src[i + 1] === '<') {
+      if (src[i + 2] === '<') { i += 3; continue; }
+      const m = src.slice(i, i + 200).match(/^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\?([A-Za-z0-9_.+!%-]+))/);
+      if (m) { heredocs.push({ dash: m[1] === '-', word: m[2] ?? m[3] ?? m[4] }); for (let k = i; k < i + m[0].length; k += 1) out[k] = '\x01'; i += m[0].length; continue; }
+    }
+    if (c === '(') {
+      if (src[i + 1] === '(') { const end = arithmeticEnd(i); if (end > 0) { for (; i < end; i += 1) put(i, '\x01'); continue; } }
+      f.depth += 1; i += 1; continue;
+    }
+    if (c === ')') {
+      if (f.depth > 0) f.depth -= 1;
+      else if (f.close === ')' && f.cases === 0) stack.pop();
+      i += 1; continue;
+    }
+    if (/[ce]/.test(c) && (i === 0 || /[\s;&|(`]/.test(src[i - 1]))) {
+      const w = src.slice(i, i + 5);
+      if (/^case\s/.test(w)) f.cases += 1;
+      else if (/^esac(?:[\s;&|)`]|$)/.test(w) && f.cases > 0) f.cases -= 1;
+    }
+    i += 1;
+  }
+  return { masked: out.join(''), balanced: stack.length === 1 && heredocs.length === 0 };
+}
+
+// Where a command word may start, with leading assignments and sudo options.
+const CMD = String.raw`(?:^|[;&|({!\n\x60]|\)[ \t]|(?<![\w-])(?:then|do|else|if|elif|while|until|time|exec|command|nohup|env|sudo(?:[ \t]+-\S+)*)[ \t])[ \t]*(?:[A-Za-z_]\w*=[^\s;&|]*[ \t]+)*`;
+const commandAt = (word) => new RegExp(`${CMD}(?<cmd>${word})(?=[\\s]|$)`, 'g');
+const SH = String.raw`(?:sudo(?:[ \t]+-\S+)*[ \t]+|env[ \t]+)?(?:[^\s;&|()]*\/)?(?:ba|da|z|k)?sh(?=[\s;&|)\x60]|$)`;
+
+// The text of one simple command from `from`: up to ; & | newline or an
+// unmatched ) at depth 0. With `pipes` the whole pipeline.
+function commandText(masked, from, pipes = false) {
+  let depth = 0; let i = from;
+  for (; i < masked.length; i += 1) {
+    const c = masked[i];
+    if (c === '(') depth += 1;
+    else if (c === ')') { if (!depth) break; depth -= 1; } else if (!depth) {
+      if (c === ';' || c === '`') break;
+      if (c === '\n') { if (!(pipes && /\|[ \t]*$/.test(masked.slice(Math.max(from, i - 20), i)))) break; }
+      if (c === '&' && masked[i - 1] !== '>' && masked[i + 1] !== '>') break;
+      if (c === '|') { if (!pipes || masked[i + 1] === '|') break; }
+    }
+  }
+  return masked.slice(from, i);
+}
+// Drop "$( ... )": what is inside is a command of its own.
+function withoutQuotedCommands(s) {
+  let out = ''; let i = 0;
+  while (i < s.length) {
+    if (s[i] === '\x02' && s[i + 1] === '(') {
+      let depth = 0; i += 1;
+      do { if (s[i] === '(') depth += 1; else if (s[i] === ')') depth -= 1; i += 1; } while (depth && i < s.length);
+    } else { out += s[i]; i += 1; }
+  }
+  return out;
+}
+const hasBareExpansion = (args) => /[$`]/.test(withoutQuotedCommands(args).replace(/\d*(?:&>|>>?|<)[ \t]*&?[^\s]+/g, ' '));
+
+function broadMode(mode) {
+  if (/^[0-7]{3,4}$/.test(mode)) return (Number(mode.at(-1)) & 2) !== 0 && !(mode.length === 4 && Number(mode[0]) & 1);
+  return mode.split(',').some((p) => { const m = p.match(/^([ugoa]*)[+=]([rwxXst]*)$/); return m && /[oa]/.test(m[1]) && m[2].includes('w') && !m[2].includes('t'); });
+}
+
+const RISKY = {
+  'shell-pipe-to-shell': ['high', 'a download by curl or wget is run by a shell without being checked first'],
+  'shell-eval': ['medium', 'eval runs text that contains an expansion; if any of it comes from outside, it runs as code'],
+  'shell-rm-unquoted': ['medium', 'rm gets an unquoted expansion; a space, a glob character or an empty value changes what is deleted'],
+  'shell-chmod-broad': ['medium', 'the mode lets every user of the machine write the file'],
+  'node-eval': ['medium', 'eval or new Function runs text that is not one plain string'],
+  'node-pipe-to-shell': ['high', 'a shell command run from Node pipes a download into a shell'],
+  'node-rm-interpolated': ['medium', 'a shell command run from Node gives rm an interpolated value'],
+  'node-chmod-broad': ['medium', 'the mode lets every user of the machine write the file'],
+};
+
+// → [{ rule, line, shape }]; shape is a digestable form without quoted text.
+export function scanShell(src) {
+  const { masked, balanced } = maskShell(src);
+  const hits = [];
+  const each = (word, fn) => {
+    const re = commandAt(word);
+    for (let m = re.exec(masked); m; m = re.exec(masked)) {
+      const start = m.index + m[0].length - m.groups.cmd.length;
+      re.lastIndex = start + m.groups.cmd.length;
+      fn(start, start + m.groups.cmd.length);
+    }
+  };
+  const report = (rule, start, text) => hits.push({ rule, line: src.slice(0, start).split('\n').length, shape: text.replace(/\s+/g, ' ').trim() });
+  each('curl|wget', (start, end) => {
+    const text = commandText(masked, end, true);
+    if (new RegExp(`\\|\\s*${SH}`).test(text)) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
+  });
+  each(String.raw`(?:[^\s;&|()]*\/)?(?:ba|da|z|k)?sh`, (start, end) => {
+    const text = commandText(masked, end);
+    if (/<\(\s*(?:curl|wget)\s/.test(text) || (/\s-\w*c\s/.test(text) && /[$\x02]\(\s*(?:curl|wget)\s/.test(text))) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
+  });
+  each('eval', (start, end) => {
+    const text = commandText(masked, end);
+    if (/[$\x02`]/.test(text) || masked[end + text.length] === '`') report('shell-eval', start, text);
+  });
+  each('rm', (start, end) => {
+    const rmArgs = commandText(masked, end) + (masked[end + commandText(masked, end).length] === '`' ? '`' : '');
+    if (hasBareExpansion(rmArgs)) report('shell-rm-unquoted', start, rmArgs);
+  });
+  each('chmod', (start, end) => {
+    const text = commandText(masked, end);
+    const mode = src.slice(end, end + text.length).replace(/\\\n/g, ' ').trim().split(/\s+/).find((w) => !/^-[A-Za-z-]/.test(w)) || '';
+    if (broadMode(mode.replace(/^(["'])(.*)\1$/, '$2'))) report('shell-chmod-broad', start, `${mode} ${text}`);
+  });
+  return { hits, balanced };
+}
+
+// ------------------------------------------------------------------ risky patterns: Node
+
+export function scanNode(src) {
+  const hits = [];
+  src.split('\n').forEach((raw, i) => {
+    if (/^\s*(\/\/|\*|\/\*)/.test(raw)) return;
+    // plain strings lose their text; templates stay, they can hold code
+    const code = raw.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, (m) => m[0] + '\x01'.repeat(m.length - 2) + m[0]);
+    const shape = code.replace(/`[^`]*`/g, '``').replace(/\s+/g, ' ').trim();
+    const report = (rule) => hits.push({ rule, line: i + 1, shape });
+    const plain = /^\s*(?:'[^']*'|"[^"]*"|`[^`$]*`)\s*\)/;
+    const evals = [...code.matchAll(/(?<![\w.$])eval\s*\(|(?<![\w.$])new\s+Function\s*\(/g)];
+    if (evals.some((m) => { const rest = code.slice(m.index + m[0].length); return !plain.test(rest) && !/^\s*\)/.test(rest); })) report('node-eval');
+    for (const m of raw.matchAll(/(?<![\w$])exec(?:Sync)?\s*\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`)/g)) {
+      const cmd = m[1] ?? m[2] ?? m[3];
+      if (new RegExp(`(?:^|[\\s;&|(])(?:curl|wget)\\s[^;]*\\|\\s*${SH}`).test(cmd)) report('node-pipe-to-shell');
+      if (m[3] !== undefined && /(?:^|[\s;&|(])rm\s[^;|]*\$\{/.test(cmd)) report('node-rm-interpolated');
+    }
+    const mode = code.match(/(?<![\w$])chmod(?:Sync)?\s*\(.*,\s*0o?([0-7]{3,4})\s*[),]/) || raw.match(/(?<![\w$])chmod(?:Sync)?\s*\(.*,\s*['"]0?([0-7]{3,4})['"]\s*[),]/);
+    if (mode && /chmod/.test(code) && broadMode(mode[1])) report('node-chmod-broad');
+  });
+  return hits;
+}
+
+export function scanRisky(files) {
+  const findings = new Map(); const unbalanced = []; const counts = { shell: 0, node: 0 };
+  for (const [file, body] of files) {
+    const text = utf8(body).replace(/\r\n/g, '\n');
+    const bang = text.startsWith('#!') ? text.slice(2, text.indexOf('\n') === -1 ? undefined : text.indexOf('\n')) : '';
+    let hits = [];
+    if (/\.(sh|bash)$/.test(file) || /\b(?:ba|da|z|k)?sh\b/.test(bang)) {
+      counts.shell += 1;
+      const r = scanShell(text);
+      hits = r.hits;
+      if (!r.balanced) unbalanced.push(file);
+    } else if (/\.(mjs|cjs|js)$/.test(file) || /\bnode\b/.test(bang)) { counts.node += 1; hits = scanNode(text); }
+    for (const h of hits) {
+      const id = findingId('risk', h.rule, file, h.shape);
+      const f = findings.get(id);
+      if (f) { if (!f.lines.includes(h.line)) f.lines.push(h.line); continue; }
+      const [severity, meaning] = RISKY[h.rule];
+      findings.set(id, { id, class: 'risky-pattern', rule: h.rule, severity, file, line: h.line, lines: [h.line], evidence: meaning, status: 'unverified', reason: 'a text rule matched; a reviewer decides whether the value can be controlled from outside' });
+    }
+  }
+  return { findings: [...findings.values()], unbalanced, counts };
+}
+
+// ------------------------------------------------------------------ report
+
+export const LIMITS = [
+  'Secrets: only the patterns in the table below. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. Whether a credential is real or still works is never tested.',
+  'Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.',
+  'Risky patterns: only the spellings in the table below, in shell and Node files. Commands inside quoted text, heredocs, xargs, find -exec, CI workflow steps and PowerShell are not read. Whether an input can be controlled from outside needs a reader.',
+  'Not covered at all: application logic, access rights, CI permissions, servers and networks. A name is known to be private only from the files of the repository; list others with --private. The audit scans no network and tests no service.',
+];
+
+const cell = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
+const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)];
+const RANK = { critical: 0, high: 1, medium: 2, low: 3, unknown: 4 };
+const STATUS = { confirmed: 0, unverified: 1, 'false-positive': 2 };
+export function sortFindings(list) {
+  return [...list].sort((a, b) => STATUS[a.status] - STATUS[b.status] || (RANK[a.severity] ?? 4) - (RANK[b.severity] ?? 4) || (a.class < b.class ? -1 : a.class > b.class ? 1 : 0) || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0) || (a.line || 0) - (b.line || 0) || (a.id < b.id ? -1 : 1));
+}
+export function place(f) {
+  const at = f.lines ? f.lines.join(', ') : f.line;
+  return `${f.file}${at ? `:${at}` : ''}${f.commit ? ` in commit ${f.commit.slice(0, 12)}` : ''}`;
+}
+
+export function countFindings(findings) {
+  const c = {};
+  for (const f of findings) { c[f.status] = c[f.status] || {}; c[f.status][f.severity] = (c[f.status][f.severity] || 0) + 1; }
+  return c;
+}
+
+export function verdictOf(coverage, findings) {
+  const open = coverage.filter((c) => c.status !== 'complete');
+  const n = (s) => findings.filter((f) => f.status === s).length;
+  const counts = `${n('confirmed')} confirmed, ${n('unverified')} unverified, ${n('false-positive')} false positive`;
+  if (open.length) return `INCOMPLETE — not fully checked: ${open.map((c) => `${c.part} (${c.status})`).join(', ')}. Findings so far: ${counts}.`;
+  return n('confirmed') + n('unverified') ? `FINDINGS — ${counts}.` : `NOTHING OPEN in what was checked — ${counts}. See what this audit cannot see.`;
+}
+
+export function renderMarkdown(r) {
+  const out = [`## Security Audit — ${r.stamp}`, '', '### Verdict', r.verdict, '', '### Coverage', ...table(['Part', 'Status', 'What was read, or why not'], r.coverage.map((c) => [c.part, c.status, c.reason])), ''];
+  const open = r.findings.filter((f) => f.status !== 'false-positive');
+  const closed = r.findings.filter((f) => f.status === 'false-positive');
+  const rows = (list) => list.map((f) => [f.id, f.status, f.severity, f.advisory || f.rule, place(f), f.package ? `${f.package} ${f.version}` : '', f.package ? `${f.affected_range} — in range: ${f.in_range}` : f.evidence, f.reason]);
+  const head = ['Id', 'Status', 'Severity', 'Rule or advisory', 'Place', 'Package and version', 'Evidence or affected range', 'Reason'];
+  out.push(`### Findings to read (${open.length})`, ...(open.length ? table(head, rows(open)) : ['none']), '');
+  out.push(`### False positives and advisories that do not apply (${closed.length})`, ...(closed.length ? table(head, rows(closed)) : ['none']), '');
+  if (r.components.length) {
+    out.push(`### Components in use (${r.components.length})`, ...table(['Package', 'Ecosystem', 'Version', 'File', 'Advisories'], r.components.map((c) => [c.name, c.ecosystem, c.version, `${c.file}${c.line ? `:${c.line}` : ''}`, c.advisories === null ? 'not looked up' : c.advisories === 0 ? 'OSV lists none' : c.advisories])));
+    if (r.components.some((c) => c.advisories === 0)) out.push('', 'OSV lists no advisory for the packages marked "OSV lists none"; it also gives that answer for a name it does not know.');
+    out.push('');
+  }
+  if (r.notes.length) out.push('### Notes', ...r.notes.map((n) => `- ${n.replace(/[\r\n]+/g, ' ')}`), '');
+  out.push('### What this audit looks for', ...table(['Rule', 'Meaning'], [...Object.entries(SECRET_RULES).map(([k, v]) => [k, `the line holds ${v}`]), ...Object.entries(RISKY).map(([k, v]) => [k, v[1]])]), '');
+  out.push('### What this audit cannot see', ...LIMITS.map((l) => `- ${l}`), '');
+  return `${out.join('\n')}\n`;
+}

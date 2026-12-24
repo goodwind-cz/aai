@@ -1176,7 +1176,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 94955 -> 95176: flow-metrics-waits-stalls-ci (+221 B SKILL_MERGE step 2 records the merged PR's CI metrics with ci-metrics.mjs; measured against 8d02fa63 with /usr/bin/wc -c; credited 1:1).
   # Then 95176 -> 95683: pr-resume-identity (+382 B SKILL_PR and +125 B SKILL_SHIP).
   # Then 95683 -> 98755: tests-audit-with-remediation (+3072 B, new SKILL_TESTS_AUDIT.prompt.md; measured against cbddc657 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=98755
+  # Then 98755 -> 101902: security-audit-with-remediation (+3147 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
+  local want_growth=101902
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

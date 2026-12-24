@@ -301,6 +301,7 @@ AAI uses two different classes of documentation:
 | `/aai-docs-canon` | Docs consolidation | Layered intake/specs/RFCs → canonical per-domain layer + archive |
 | `/aai-test-canon` | Test consolidation | Fragmented tests → canonical per-domain suites + RED stubs for gaps |
 | `/aai-tests-audit` | Test hygiene | Orphan, duplicate, stale, never-failing and always-skipping tests; archives a test only with proof and your approval |
+| `/aai-security-audit` | Security review | Committed secrets, known vulnerabilities for the versions in use, risky scripts; never shows a value, fixes only batches you approve |
 | `/aai-pr` | Open a PR | Scope-only staging, staged-vs-scope audit, PR body; never merges |
 | `/aai-merge` | Merge and clean up | You name the PR: gates, one pinned merge command, then archive-first cleanup of the merged ride |
 | `/aai-release` | Cut and finish a release | Preview safely; confirm the bound release PR through checks, merge, publication verification and cleanup |
@@ -1533,6 +1534,26 @@ node .aai/scripts/tests-audit.mjs --verify             # full sweep + mutation g
 A test without proof is `suspect` and kept; a test no criterion describes is
 never touched; nothing is deleted. A red `--verify` stops every later batch.
 See `docs/product/tests-audit.md`.
+
+#### `/aai-security-audit`
+
+Reports committed secrets (files and history, rule and place only), known
+vulnerabilities for the versions the repository uses, and risky shell and Node
+patterns. The advisory lookup sends package names only. A part that could not
+be checked makes the verdict `INCOMPLETE`.
+
+```bash
+node .aai/scripts/security-audit.mjs                       # report (read-only)
+node .aai/scripts/security-audit.mjs --offline             # send nothing
+node .aai/scripts/security-audit.mjs --propose <id>,<id>   # confirmed findings only
+node .aai/scripts/security-audit.mjs --approve --by "<you>"
+node .aai/scripts/security-audit.mjs --red <id> --test "<command>" --test-file <path>
+node .aai/scripts/security-audit.mjs --green <id>          # after the fix
+node .aai/scripts/security-audit.mjs --verify              # tests + full sweep
+```
+
+Secrets are never changed by the skill: rotate them at their provider. See
+`docs/product/security-audit.md`.
 
 ---
 

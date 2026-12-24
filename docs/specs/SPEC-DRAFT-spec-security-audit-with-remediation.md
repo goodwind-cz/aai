@@ -1,0 +1,183 @@
+---
+id: spec-security-audit-with-remediation
+type: spec
+number: null
+status: implementing
+frozen_sha256: c8e8791a4fbe52f0ffa8481ba7aabbf3609870d70a6a961b3cdc26a43bce3196
+mutation_gate: v1
+ceremony_level: 2
+user_visible: true
+product_doc: docs/product/security-audit.md
+links:
+  requirement: security-audit-with-remediation
+  intake: docs/issues/CHANGE-0313-security-audit-with-remediation.md
+  rfc: null
+  pr: []
+  commits: []
+---
+
+# /aai-security-audit: report secrets, known vulnerabilities and risky scripts, fix only approved batches
+
+SPEC-FROZEN: true
+
+## Links
+
+- Requirement: `docs/issues/CHANGE-0313-security-audit-with-remediation.md` (id `security-audit-with-remediation`).
+- Code: new `.aai/scripts/security-audit.mjs` (CLI), `.aai/scripts/lib/security-audit-core.mjs` (secrets, risky patterns, rendering) and `.aai/scripts/lib/security-advisories.mjs` (components, version ranges, advisory lookup).
+- Reused, one source for secret patterns: the reviewed line detector `PCC_AWK` with its `PCC_PRE` prefilter and minimum length, read at run time from `.aai/scripts/pre-commit-checks.sh` (that file is not changed), and the provider token shapes of `.aai/scripts/lib/aai-redact.mjs`, which only gains an exported `SECRET_PATTERNS` constant holding its existing four secret entries (same expressions, same order, same behaviour).
+- Reused, unchanged: `.aai/scripts/lib/cli-pipe-guard.mjs`; the reviewed exceptions in `docs/ai/secrets-allowlist.txt`.
+- Model: `/aai-tests-audit` (`.aai/scripts/tests-audit.mjs`, SPEC-0397).
+- Technology contract: `docs/TECHNOLOGY.md` (Node stdlib only; Bash 3.2 compatible suites).
+- Registry items closed by this scope: none. `node .aai/scripts/follow-ups.mjs list` holds items on the pre-commit secrets gate (`fu-sg-*`), which concern the shared detector itself; this scope reads that detector and does not change it.
+
+## Confirmed Scope
+Confirmed by: owner, 2026-12-23 (chat answers: "Jako výše + opravy po schválení", then "Upravit rozsah" with "Prověřit exploity na používané technologie", then "Zranitelnosti pro zjištěné verze")
+
+### Will do
+- Read-only report of committed secrets (pattern name and location only), known vulnerabilities for the versions in use (CI actions, npm and pip dependencies, pinned proxy, server and frontend-framework versions), and risky patterns in shell and Node scripts.
+- Remediation after the owner approves each batch: concrete safe fixes, each with a failing-then-passing test and a full sweep.
+
+### Won't do
+- Print, change, rotate or send out secret values.
+- Scan the network, test a live or external service, or exploit anything actively.
+- Add a CI step or blocking gate.
+- Change scripts that have no security defect.
+
+### Behaviour changes
+- New manual-only skill `/aai-security-audit` and its script.
+- Approved remediation batches may change files in `.aai/scripts` and `tests/skills`.
+
+## Frontmatter status values
+- draft: spec being written, not yet ready for implementation
+- implementing: spec frozen, work in flight
+- done: all Spec-AC reached terminal status; validation PASS recorded
+- deferred: entire spec postponed; explain reason in this section
+- rejected: spec was abandoned; explain rationale
+- superseded: replaced by a newer spec; set links to the replacement
+
+## Implementation strategy
+
+- Strategy: tdd
+- Rationale: every behaviour is decided by the script on a fixture repository and a loopback advisory server, so each test reproduces deterministically and is observed failing on the pre-change tree.
+
+## Isolation and review
+
+- Worktree recommendation: recommended
+- Worktree rationale: new scripts and shared index pages while other rides are in flight.
+- User decision: worktree
+- Base ref: main
+- Worktree branch/path: `change/security-audit-with-remediation` at `/Users/ales/Projects/aai-worktrees/security-audit`
+- Inline review scope: `.aai/scripts/security-audit.mjs`, `.aai/scripts/lib/security-audit-core.mjs`, `.aai/scripts/lib/security-advisories.mjs`, `.aai/scripts/lib/aai-redact.mjs`, `.aai/SKILL_SECURITY_AUDIT.prompt.md`, `.aai/system/PROFILES.yaml`, `.aai/system/DOCS_AI_CANON.list`, the four `aai-security-audit` wrappers and the generated indexes, `SKILLS.md`, `docs/USER_GUIDE.md`, `docs/SKILL_CATALOG.html`, `docs/skill-catalog-data.json`, `tests/skills/lib/security-audit.test.mjs`, `tests/skills/test-aai-secrets-preflight.sh`, `tests/skills/test-aai-harness-shims.sh`, `tests/skills/test-aai-prompt-diet.sh`, `tests/skills/lib/prompt-diet-ledger.sh`, `tests/skills/suite-map.yaml`, `CHANGELOG.md`, `docs/product/security-audit.md`, the intake and this spec, against main.
+- Code review required: true
+
+## Scope
+
+D1 (promise). The report promises only the spellings D2, D4 and D5 name; each has a fixture in the Test Plan. Everything else is listed in the report's section "What this audit cannot see" (D7). A finding is a candidate to read, not a proof.
+
+D2 (secrets). Sources: every tracked regular file as it is on disk (symbolic links are not followed; submodules are named in a NOTE), and every line added by a commit reachable from any ref of the clone, merge results included. A line is a finding when the pre-commit detector reports it (keyed credential values, AWS key ids, GitHub tokens, private keys with a body; file-name rules as in the gate) or when it matches a token shape of `SECRET_PATTERNS` (AWS key id, provider token prefix, Twilio id). The rule name is `secret_pem`, `secret_aws`, `secret_token`, `twilio_sid`, or `credential_value` for a detector hit with no more specific name. A history line that is also in the tracked file of the same path is reported once, as the tracked finding. The report carries rule, path, line and, for history, the commit; it never quotes the line, a part of it, its length or a digest of it. Status is `false-positive` when the allowlist covers the line (a path glob or a fingerprint) or the matched token holds a placeholder word; otherwise `unverified`, because the audit never tests whether a credential works.
+
+D3 (history reading). The audit streams `git log --all` output instead of buffering it, with text conversion, external diff, colour, rename detection and lazy object fetching switched off and binary or `-diff` files read as text. A non-zero git exit, a signal, or a commit count that differs from `git rev-list --all --count` makes the part `failed`: the report says so and the exit code is 4. A shallow clone is a NOTE and makes the part `partial`.
+
+D4 (known vulnerabilities). Components in use are read from: `uses: owner/repo@ref` lines in `.github/workflows/*.yml`, `*.yaml` and `action.yml` files; `package-lock.json` or `npm-shrinkwrap.json` (versions 1, 2 and 3); the `dependencies`, `devDependencies` and `optionalDependencies` of a `package.json` with no lock file beside it; `requirements*.txt` and `constraints*.txt`; image names in `Dockerfile*`, `Containerfile` and compose files for nginx, httpd, haproxy, envoy, traefik (2 and 3) and caddy (2); and frontend libraries loaded in tracked HTML from jsdelivr, unpkg or cdnjs. Advisories come from the public OSV database (`https://api.osv.dev/v1/query`), which carries the GitHub, npm, PyPI, Go and Bitnami advisories. It replaces `npm audit` and `pip-audit`: those need their own tools and send a whole dependency tree, OSV needs one request per package name. Only the ecosystem and the package name are sent; the version is compared locally. A name is not sent when its source is known to be non-public (a lock entry not resolved from the public npm registry, an `.npmrc` registry for that scope, a requirements file with its own index, an action of the repository's own owner) or when `--private <name or @scope>` lists it; each such name is a NOTE. Each advisory becomes a finding with its identifier, aliases, the affected range and `in_range`: `yes` (status confirmed), `no` (status false-positive, reason not in range) or `unknown` (status unverified). An exact version is a point. A floating reference (`@v4`, `^1.2.3`, `~1.2`, `nginx:1.25`) is the interval of versions it can resolve to: `yes` only when the whole interval is affected, `no` only when none of it is, else `unknown`. A commit-pinned action uses the version in its trailing comment, else its version is unknown. Withdrawn advisories are skipped.
+
+D5 (risky patterns). Shell files (`.sh`, `.bash`, or a sh, bash, dash, zsh or ksh shebang) are read by a small lexer that sets aside comments, quoted text and heredoc bodies; Node files (`.mjs`, `.js`, `.cjs`, or a node shebang) are read line by line. Rules:
+- `shell-pipe-to-shell`: `curl` or `wget` piped into sh, bash, dash, zsh or ksh; `bash <(curl ...)`; `sh -c "$(curl ...)"`.
+- `shell-eval`: `eval` with a variable or a command substitution in its arguments.
+- `shell-rm-unquoted`: `rm` with an unquoted variable or command substitution in its arguments.
+- `shell-chmod-broad`: `chmod` with a mode that lets everyone write (last octal digit with the write bit, or `o` or `a` plus or equals `w`), except a sticky mode.
+- `node-eval`: `eval(` or `new Function(` with an argument that is not one plain string.
+- `node-pipe-to-shell`, `node-rm-interpolated`: an `exec` or `execSync` call whose first argument, on the same line, pipes `curl` or `wget` into a shell, or is a template with `rm` and an interpolation after it.
+- `node-chmod-broad`: `chmod` or `chmodSync` with an octal literal that lets everyone write, except a sticky mode.
+Identical occurrences of one rule in one file are one finding listing every line. The evidence is the rule's meaning and the location; the report never quotes the source line. Status is `unverified` until a reviewer decides. A shell file the lexer cannot read to a balanced end makes the part `partial` and is named.
+
+D6 (report). The default run writes exactly `security-audit-<stamp>.md` and `.json` under `docs/ai/reports` (or `--out <dir>`) and nothing else. Every finding has id, class (`secret`, `vulnerability`, `risky-pattern`), rule or advisory, severity, file or package with version, evidence, status (`confirmed`, `false-positive`, `unverified`) and reason. `--verdicts <file>` applies a reviewer's status and reason by finding id. A last filter replaces any text in any output that matches `SECRET_PATTERNS`. A NOTE says when the report directory is not ignored by git. Exit codes: 0 report written or step done; 2 usage error; 3 refused; 4 report written, but a part failed; 5 verification red.
+
+D7 (honest coverage). The report has a "Coverage" table with one status per part (secrets in files, secrets in history, advisories, shell patterns, Node patterns): `complete`, `partial`, `skipped` or `failed`, with the reason. An unreachable, refusing or malformed advisory source is `failed`; `--offline` is `skipped`; an unsupported manifest (`yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `pyproject.toml`, `go.mod`, `Gemfile.lock`, `Cargo.lock`, `composer.lock`), an image with no advisory mapping or a name that was not sent is `partial`. The verdict line is `INCOMPLETE` whenever a part is not `complete`, and never says that there are no vulnerabilities; for a package OSV answers with an empty result the report says that OSV lists none, which is also its answer for a name it does not know.
+
+D8 (remediation). State lives in `docs/ai/security-audit/` (`batch.json`, `ledger.jsonl`), which the script makes ignored by git with its own `.gitignore`, so unfixed findings are not committed by accident. `--propose <ids>` admits only findings with status `confirmed` of class `vulnerability` or `risky-pattern`; a secret is always refused, because changing or rotating it is the owner's action. `--approve --by <who>` binds the approval to a digest of the items. `--red <id> --test "<command>" --test-file <path>` refuses an unapproved or edited batch, requires the finding to be still reported, runs the command and records RED only for a real failure (not exit 0, 126, 127, a signal or a timeout) with the digest of the test file. `--green <id>` requires that RED, an unchanged test file, exit 0 from the same command and the finding to be gone. The agent writes the fix between the two; the script never edits project files. The output of the test command is not stored. `--verify [--sweep-cmd <command>]` requires GREEN for every item, runs each test again, then the full sweep through the canonical dispatcher, and records `pass` or `red` (exit 5). A started batch that is not `pass` refuses every later `--propose`, `--approve` and `--red` of another batch. `--verify --reverted` closes a red or abandoned batch: it requires every item to be reported again and a green sweep.
+
+D9 (skill). `.aai/SKILL_SECURITY_AUDIT.prompt.md`, the `.claude` wrapper and its generated mirrors, PROFILES extended entries for the four new `.aai` files, a `DOCS_AI_CANON.list` entry `security-audit`, a prompt-diet ledger entry with its pin, the `aai-secrets-preflight` suite-map row widened to the new files, one CHANGELOG entry and the product doc. No CI step and no gate is added.
+
+## Acceptance Criteria Mapping
+
+| Requirement | Spec-AC | Verification | Observable and evidence |
+|-------------|---------|--------------|-------------------------|
+| Intake AC-001, Will do 1 | Spec-AC-01 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9501_secrets_without_values` | Exit 0. Each planted secret is reported by rule, file, line and commit; no planted value occurs in the report, stdout or stderr. RED on the pre-change tree. |
+| Intake AC-001, Will do 1 | Spec-AC-02 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9502_history_reading` | Exit 0. Secrets added and removed, in a merge result and in a `-diff` file are found; more than 1 MiB of history output is read; a git failure gives `failed` and exit 4. RED on the pre-change tree. |
+| Intake AC-002, Will do 1 | Spec-AC-03 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9503_advisories_and_ranges` | Exit 0. Findings name the advisory, the range and in_range yes, no or unknown for every source of D4. RED on the pre-change tree. |
+| Intake AC-002 | Spec-AC-04 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9504_unavailable_is_not_clean` | Exit 0. Unreachable, refusing and malformed sources exit 4 with `failed`; `--offline` and unsupported manifests are named; the verdict is INCOMPLETE in every case. RED on the pre-change tree. |
+| Intake AC-001, Will do 1 | Spec-AC-05 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9505_risky_patterns` | Exit 0. Every D5 spelling is reported at its line and every negative control is not. RED on the pre-change tree. |
+| Intake AC-005 | Spec-AC-06 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9506_writes_report_sends_names` | Exit 0. The tree and the git directory outside the report directory are byte-identical; the requests a loopback server received hold only ecosystem and name, and no private name. RED on the pre-change tree. |
+| Intake AC-003, Will do 2 | Spec-AC-07 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9507_approved_batch_red_then_green` | Exit 0. Unapproved, edited, secret and unverified items are refused; RED and GREEN are recorded only in that order with the same test. RED on the pre-change tree. |
+| Intake AC-004, Will do 2 | Spec-AC-08 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9508_sweep_red_stops_batches` | Exit 0. The sweep result is recorded; red exits 5 and blocks later batches until pass or a proven revert. RED on the pre-change tree. |
+| Will do 1 and 2, Behaviour changes 1 | Spec-AC-09 | `env -u AAI_ROLE bash tests/skills/test-aai-secrets-preflight.sh test_9509_skill_wiring_and_docs` | Exit 0. Wrappers, indexes, PROFILES, canon list, suite map, CHANGELOG and product doc name the skill; no workflow names it. RED on the pre-change tree. |
+
+## Constitution deviations
+
+None.
+
+## Acceptance Criteria Status
+
+| Spec-AC | Description | Status | Evidence | Review-By | Notes |
+|---------|-------------|--------|----------|-----------|-------|
+| Spec-AC-01 | WHEN a tracked file or an added history line matches a D2 pattern THEN the audit SHALL report its rule, path, line, commit for history, and status, AND no secret value SHALL appear in the report, stdout or stderr. | planned | — | — | |
+| Spec-AC-02 | WHEN the history is read THEN every added line of every commit reachable from a ref SHALL be scanned as a stream, AND a git failure or a missing commit SHALL give status failed and exit 4, never an empty result. | planned | — | — | |
+| Spec-AC-03 | WHEN OSV lists an advisory for a component in use THEN the finding SHALL name the advisory, the affected range and whether the version is in it: yes, no or unknown. | planned | — | — | |
+| Spec-AC-04 | WHEN the advisory source is unavailable, switched off or cannot cover a component THEN the report SHALL say so and its verdict SHALL be INCOMPLETE. | planned | — | — | |
+| Spec-AC-05 | WHEN a shell or Node script holds a D5 spelling THEN the audit SHALL report its rule, file and lines, AND SHALL NOT report the negative controls. | planned | — | — | |
+| Spec-AC-06 | WHEN the audit runs THEN it SHALL write only its report pair, AND SHALL send only ecosystem and package names, never a name known to be private. | planned | — | — | |
+| Spec-AC-07 | WHEN a remediation step runs THEN it SHALL be refused without an approved, unchanged batch, AND a fix SHALL count only with the same test recorded failing before it and passing after it. | planned | — | — | |
+| Spec-AC-08 | WHEN a batch is verified THEN the full sweep SHALL run and its result SHALL be recorded, AND a red or unfinished batch SHALL refuse every later batch. | planned | — | — | |
+| Spec-AC-09 | The skill SHALL have the four wrappers, the index and catalog rows, the PROFILES, canon list and suite-map entries, one CHANGELOG heading and the product doc, AND no CI workflow SHALL run it. | planned | — | — | |
+
+## Implementation plan
+
+Engine in two library modules, CLI in `security-audit.mjs`; tests in one node test file driven by nine selectors of the existing `tests/skills/test-aai-secrets-preflight.sh` (no new suite, so no CI weight or timeout changes). Secret fixtures are built at run time from parts, so no file in the repository holds a string a secret scanner flags.
+
+Seams:
+- S1 `pre-commit-checks.sh` to the audit: TEST-9501 runs the real detector text read from the real script, and a missing or renamed `PCC_AWK` block makes the parts `failed`.
+- S2 `aai-redact.mjs` export: TEST-9501 finds a provider token by its shape, and `test-aai-redact.sh` stays green.
+- S3 the allowlist: TEST-9501 uses the path and fingerprint entry forms of `docs/ai/secrets-allowlist.txt`, the fingerprint computed as the gate prints it.
+- S4 the advisory protocol: TEST-9503 and TEST-9504 use a loopback server that answers in the OSV shape, with pages. The live service is exercised only by the real report run.
+- S5 git: TEST-9502 uses real repositories, a merge, attributes and a damaged object.
+
+Edge cases: a repository with no commits; no manifests at all; a path with a space or a pipe character; an empty `package.json`; an advisory with several affected intervals, with `last_affected`, or with only commit ranges.
+
+## Test Plan
+
+| Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
+|---------|---------|------|----------------------|-------------|----------|--------|
+| TEST-9501 | Spec-AC-01 | integration | tests/skills/test-aai-secrets-preflight.sh | `test_9501_secrets_without_values`: planted keyed value, AWS id, GitHub, Slack-like and private-key fixtures in files and history; allowlist path and fingerprint; placeholder; verdicts file; output holds no planted value. RED pre-change: no script. | sed:s/const evidence = secretEvidence\(rule\);/const evidence = secretEvidence(rule) + hit.text;/ in .aai/scripts/lib/security-audit-core.mjs puts the line into the evidence | green |
+| TEST-9502 | Spec-AC-02 | integration | tests/skills/test-aai-secrets-preflight.sh | `test_9502_history_reading`: removed secret, merge-only line, `-diff` attribute, history output above 1 MiB, damaged object gives failed and exit 4, shallow clone and empty repository named. RED pre-change: no script. | sed:s/'--cc', // in .aai/scripts/lib/security-audit-core.mjs drops what only a merge result adds | green |
+| TEST-9503 | Spec-AC-03 | integration | tests/skills/test-aai-secrets-preflight.sh | `test_9503_advisories_and_ranges`: every component source of D4 against a loopback advisory server; yes, no and unknown; intervals, last_affected, prerelease, pages, withdrawn. RED pre-change: no script. | sed:s/if \(inside === 'all'\) return 'yes';/if (inside === 'all') return 'no';/ in .aai/scripts/lib/security-advisories.mjs calls an affected version safe | green |
+| TEST-9504 | Spec-AC-04 | integration | tests/skills/test-aai-secrets-preflight.sh | `test_9504_unavailable_is_not_clean`: closed port, HTTP 500, malformed body, repeating page token, offline, unsupported lock file, unmapped image. RED pre-change: no script. | sed:s/if \(!res\.ok\) throw/if (false) throw/ in .aai/scripts/lib/security-advisories.mjs reads an error answer as no advisory | green |
+| TEST-9505 | Spec-AC-05 | integration | tests/skills/test-aai-secrets-preflight.sh | `test_9505_risky_patterns`: one positive per spelling of D5 with its line, negative controls (quoted, comment, heredoc, string, sticky mode, literal eval), unbalanced file named. RED pre-change: no script. | sed:s/if \(hasBareExpansion\(rmArgs\)\)/if (false)/ in .aai/scripts/lib/security-audit-core.mjs drops the unquoted rm rule | green |
+| TEST-9506 | Spec-AC-06 | integration | tests/skills/test-aai-secrets-preflight.sh | `test_9506_writes_report_sends_names`: digest of the work tree and git directory before and after; recorded request bodies; private scope, private index, own-owner action and `--private` names absent. RED pre-change: no script. | sed:s/if \(isPrivateName\(c, privateNames\)\)/if (false)/ in .aai/scripts/lib/security-advisories.mjs sends a private name | green |
+| TEST-9507 | Spec-AC-07 | integration | tests/skills/test-aai-secrets-preflight.sh | `test_9507_approved_batch_red_then_green`: refusals (unapproved, edited, secret, unverified, passing test as RED, missing command as RED, GREEN without RED, changed test, finding still there) and the accepted path. RED pre-change: no script. | sed:s/if \(b\.approved_items_sha256 !== itemsDigest\(b\)\) refuse/if (false) refuse/ in .aai/scripts/security-audit.mjs accepts a batch edited after its approval | green |
+| TEST-9508 | Spec-AC-08 | integration | tests/skills/test-aai-secrets-preflight.sh | `test_9508_sweep_red_stops_batches`: verify before GREEN refused; red sweep recorded, exit 5, later proposal refused; pass and proven revert unblock. RED pre-change: no script. | sed:s/if \(last\.status === 'red'\) refuse/if (false) refuse/ in .aai/scripts/security-audit.mjs lets a batch follow a red one | green |
+| TEST-9509 | Spec-AC-09 | inspection | tests/skills/test-aai-secrets-preflight.sh | `test_9509_skill_wiring_and_docs`: wrappers, indexes, sync check, PROFILES, canon list, suite map, CHANGELOG, product doc, no workflow reference. RED pre-change: no wrapper. | sed:s/SKILL_SECURITY_AUDIT\.prompt\.md first/SKILL_SECURITY_AUDT.prompt.md first/ in .claude/skills/aai-security-audit/SKILL.md breaks the pointer | green |
+
+Updated existing assertions (not new rows): the wrapper counts and generated-row list of `tests/skills/test-aai-harness-shims.sh`, and the TEST-012 pin of `tests/skills/test-aai-prompt-diet.sh`.
+
+Material untested risk: the live OSV service (shape or availability) is seen only in the real report run; the risky-pattern and lexer rules are text rules, so other spellings are missed by design and listed in the report; whether a scoped npm name on the public registry is private cannot be known, which is why `--private` exists.
+
+## Verification
+
+- RED: each selector exits non-zero on the pre-change tree; logs under `docs/ai/tdd/spec-security-audit-with-remediation/`.
+- GREEN: each selector exits 0, and `test-aai-secrets-preflight.sh`, `test-aai-redact.sh`, `test-aai-prompt-diet.sh`, `test-aai-layer-profiles.sh`, `test-aai-harness-shims.sh` and `test-aai-hygiene-pack.sh` pass whole.
+- Suites: selected plus CORE each round; one full sweep with `AAI_TEST_TIMEOUT=3600` before close.
+- `node .aai/scripts/spec-lint.mjs --path <this spec>` exits 0.
+- One real report over this repository with advisory lookups, kept outside the repository and given to the owner; its findings are never put in the pull request.
+
+## Evidence contract
+
+TDD strategy: stored RED and GREEN logs per test and mutation records under `docs/ai/tdd/spec-security-audit-with-remediation/`, one independent `VALIDATION-*.md` report, and one code review over the inline review scope.
+
+### Evidence by strategy
+
+| Strategy     | Evidence this spec may demand                                   |
+|--------------|-----------------------------------------------------------------|
+| tdd / hybrid | stored RED artifact per AC-gating test (docs/ai/tdd/) plus the full verification matrix — unchanged |
+| loop         | per-TEST-xxx green runs; RED-proof observed, storage optional    |
+| direct       | targeted regression tests green (exit codes) plus the scoped diff — NO stored RED artifact, NO matrix beyond the declared versions |
+| untested     | the recorded strategy rationale plus the scoped diff — no test suites demanded for the scope itself |
