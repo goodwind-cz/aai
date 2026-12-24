@@ -1,8 +1,8 @@
 ---
 id: spec-live-codex-ship-reaches-pr
 type: spec
-number: null
-status: implementing
+number: 402
+status: done
 mutation_gate: v1
 frozen_sha256: 94a3e264e15c1d4524482f5400dd8c2577be6e06f1e90e83431e540e5a7cf44d
 ceremony_level: 2

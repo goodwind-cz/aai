@@ -5,7 +5,7 @@ security_relevant: true
 ```yaml
 review:
   scope: origin/main...HEAD (dd626cea), 23 files
-  spec: docs/specs/SPEC-DRAFT-spec-live-codex-ship-reaches-pr.md
+  spec: docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md
   spec_compliance:
     verdict: fail
     ac_walk:

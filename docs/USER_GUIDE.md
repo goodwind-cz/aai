@@ -2997,17 +2997,23 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
-### Tests audit: find redundant tests and archive them only with proof
+### Local project control dashboard
 
-`/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs `node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each with the test file, the test function where there is one, the TEST-ids that point at it and the evidence:
+The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
 
-[Product doc](product/tests-audit.md) · [Spec](specs/SPEC-0397-spec-tests-audit-with-remediation.md)
+[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
 ### Where a ride stands, and picking it up again
 
 One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
 
 [Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
+
+### Tests audit: find redundant tests and archive them only with proof
+
+`/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs `node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each with the test file, the test function where there is one, the TEST-ids that point at it and the evidence:
+
+[Product doc](product/tests-audit.md) · [Spec](specs/SPEC-0397-spec-tests-audit-with-remediation.md)
 
 ### Docs index regeneration
 
@@ -3074,12 +3080,6 @@ The project overview now shows, for every open draft and document, when it was c
 Every intake now ends by showing you, in plain language and in your language, three lists: what the work will do, what it will not do, and what will behave differently (new files or surfaces, changed defaults, CI or workflow changes, effects on other parts). The intake is not final, is not submitted and starts no ride until you confirm that scope. The confirmed scope is saved in the intake document and copied into the spec. Validation and Code Review compare what was delivered with it, and anything delivered beyond it without being announced blocks the pull request. A ride that finds it needs something extra stops and asks you instead of adding it.
 
 [Product doc](product/intake-confirmed-scope.md) · [Spec](specs/SPEC-0378-spec-intake-confirmed-scope.md)
-
-### Local project control dashboard
-
-The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
-
-[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
 ### The agent drafts a friction issue's description; the owner approves it
 

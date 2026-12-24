@@ -2,10 +2,11 @@
 id: live-codex-ship-reaches-pr
 type: issue
 number: 172
-status: draft
+status: done
 user_visible: true
+capability: live-agent-dashboard-served-locally
 links:
-  spec: docs/specs/SPEC-DRAFT-spec-live-codex-ship-reaches-pr.md
+  spec: docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md
   pr: []
   commits: []
 ---
