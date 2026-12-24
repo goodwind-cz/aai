@@ -20,7 +20,7 @@ worktree is created.
 
 **When invoked by orchestration:**
 - Use this command when `worktree.recommendation` is `recommended` or `required`
-  and `worktree.user_decision` is `undecided` or `worktree.ref_id` is another ride's or empty.
+  and `worktree.user_decision` is `undecided` (so is one whose `worktree.ref_id` is not this ride).
 - `required` means strongly recommended for safety. The user may still explicitly
   override to inline mode, but the decision and risk must be recorded.
 - A worktree is not required for code review. Review operates on a clean diff

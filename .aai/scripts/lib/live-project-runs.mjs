@@ -485,7 +485,7 @@ function isLinkedCheckout(root) {
 
 // A ship run stays where it is only in a linked checkout that was already dedicated to this ref.
 // A decision that names no ride (an older STATE) does not move the run: the focus and the path
-// tie the checkout to the ref, and the dispatcher asks the worktree question again inside the run.
+// already tie the checkout to the ref. The dispatcher asks the question again where rule 8 applies.
 function runsInPlace(root, ref) {
   const lines = stateLines(root);
   if (!lines || !isLinkedCheckout(root)) return false;

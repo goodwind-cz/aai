@@ -104,8 +104,9 @@ decision ledger and writes nothing in either mode.
   `ref_binding=focus` for the current ride's own decision, `ref_binding=other`
   for a decision left by another ride, and `ref_binding=none` when no decision
   or no ride is recorded. With `other`, or with a decision recorded by an older
-  version that names no ride, the loop asks the worktree question again; the
-  dispatcher's reasons name the cause. `--json` also carries the recorded ride
+  version that names no ride, the loop asks the worktree question again where
+  that question applies (a recommended or required worktree, or a protected
+  level 3 ride); the dispatcher's reasons name the cause. `--json` also carries the recorded ride
   as `decisions.worktree.ref_id`.
 - `/aai-ship`, the pull request step and the loop prompts changed as listed
-  above; no decision rule of the dispatcher changed.
+  above.

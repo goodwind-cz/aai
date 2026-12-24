@@ -3354,7 +3354,7 @@ test_086_worktree_block_both_shapes_valid() {  # TEST-011 / Spec-AC-05
 test_087_worktree_gate_canon_names_ride() {  # TEST-012 / Spec-AC-01
   log_info "Test: the canon that states the worktree gate names worktree.ref_id (TEST-012)..."
   local f
-  for f in ROLE_COMMON.md SKILL_WORKTREE.prompt.md SKILL_CHECK_STATE.prompt.md; do
+  for f in ROLE_COMMON.md SKILL_WORKTREE.prompt.md SKILL_CHECK_STATE.prompt.md SKILL_CODE_REVIEW.prompt.md; do
     grep -qF 'worktree.ref_id' "$PROJECT_ROOT/.aai/$f" || log_fail "TEST-012: .aai/$f must name worktree.ref_id"
   done
   grep -qF 'user_decision / ref_id (the ride)' "$PROJECT_ROOT/.aai/STATE_FALLBACK.md" || log_fail "TEST-012: STATE_FALLBACK must list ref_id beside user_decision"
