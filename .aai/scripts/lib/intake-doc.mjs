@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseFrontmatter } from './docs-model.mjs';
 import { changedGitlinks } from './merge-outcomes.mjs';
+import { committedBytes } from './git-blob.mjs';
 // spec-open-work-age D5: docs/ai/EVENTS.jsonl carries the intake's one creation event; guardIntake holds
 // its change to exactly that line (eventsChangeOk).
 export const EVENTS_PATH = 'docs/ai/EVENTS.jsonl';
@@ -15,9 +16,9 @@ export function isCreationEvent(line, id) {
     return e?.event === 'doc_lifecycle' && e.ref === id && e.payload?.from === 'none' && e.payload?.to === 'draft';
   } catch { return false; }
 }
+// '' when the commit has no such file; an unreadable file throws, so it is never taken for an empty one.
 function blob(cwd, rev, rel) {
-  const r = spawnSync('git', ['cat-file', '-e', `${rev}:${rel}`], { cwd, encoding: 'utf8', timeout: 30000 });
-  return r.status === 0 ? git(cwd, ['show', `${rev}:${rel}`]) : '';
+  return committedBytes(cwd, rev, rel)?.toString('utf8') ?? '';
 }
 // The head EVENTS file must be the base file plus exactly one line, that line the intake's creation event.
 function eventsChangeOk(cwd, base, head, id) {

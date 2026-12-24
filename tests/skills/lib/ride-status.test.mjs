@@ -545,6 +545,35 @@ test('TEST-3163 A pending stamp on a linked spec prevents a premature merge verd
   assert.equal(JSON.parse(otherBranch.stdout).resume, 'pr_step5 ref=demo', 'explicit branch proof comes from its own tree');
 });
 
+// spec-large-ledger-loses-committed-lines Spec-AC-04: the close ledger of a named branch is read through git.
+test('TEST-7956 a named closed branch resumes with a ledger over 1 MiB; an unreadable ledger is an error', () => {
+  const filler = `${JSON.stringify({ v: 1, event: 'ac_status', ref: 'filler', pad: 'x'.repeat(240) })}\n`.repeat(5000);
+  const w = clonedWorld({ noFocus: true, events: filler + closeLineOf(REF) }, { branch: 'feat/demo' });
+  git(w.root, 'checkout', '-q', '-b', 'feat/no-ledger');
+  git(w.root, 'rm', '-q', 'docs/ai/EVENTS.jsonl');
+  git(w.root, 'commit', '-qm', 'no ledger');
+  git(w.root, 'checkout', '-q', 'main');
+  const stub = ghStub();
+  stub.answer('[]');
+  const named = (branch) => run('node', [SCRIPT, 'probe', '--json', '--branch', branch, '--root', w.root], w.root, stub.env);
+  const resume = (branch) => {
+    const r = named(branch);
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout).resume;
+  };
+  assert.ok(git(w.root, 'cat-file', '-s', 'feat/demo:docs/ai/EVENTS.jsonl').trim() > 1024 * 1024, 'fixture ledger is over 1 MiB');
+  assert.equal(resume('feat/demo'), 'pr_step5 ref=demo');
+  assert.equal(resume('feat/no-ledger'), 'none');
+  assert.equal(resume('feat/unknown'), 'none');
+
+  const oid = git(w.root, 'rev-parse', 'feat/demo:docs/ai/EVENTS.jsonl').trim();
+  const loose = path.join(w.root, '.git/objects', oid.slice(0, 2), oid.slice(2));
+  fs.rmSync(loose);
+  const broken = named('feat/demo');
+  assert.notEqual(broken.status, 0, `an unreadable ledger must not answer: ${broken.stdout}`);
+  assert.match(broken.stderr, /docs\/ai\/EVENTS\.jsonl/);
+});
+
 test('TEST-5104 An uncertain create is durable and cannot issue a second create', () => {
   const w = clonedWorld({ noFocus: true, events: closeLineOf(REF) }, { branch: 'feat/demo' });
   const stub = ghStub();
