@@ -8,12 +8,15 @@
 //                                          path per line, never a range or pattern
 //   text        scope: >-  ...             whitespace or comma separated tokens,
 //                                          each a path or an A..B / A...B range
+//                                          (A... and ...B too: Git reads HEAD)
 // Nested lines in any other shape are unreadable as a whole, never read in part.
 //
 //   readReviewScope(lines) -> { form: absent | empty | text | list | unreadable,
 //                               entries: [{ kind: path | range, value }], problem }
 //   scopeListLines(indent, name, paths) -> the stored lines
 //   scopePathProblem(path)              -> why it cannot be a list item, or null
+//   straySpan(block, at)                -> [from, to) of the lines after the field
+//                                          that a hand edit cut off from it
 //   scopeTextProblem(text, root)        -> why the text is ambiguous, or null
 //
 // Node stdlib plus lib/state-engine.mjs only.
@@ -31,8 +34,11 @@ const LIST_ITEM_RE = /^ {4}- ("(?:[^"\\]|\\.)*")$/;
 const REVISION_RE = /^(?![-/.])(?!.*\.\.)[^\s[?*\\:,;]*[^\s[?*\\:,;/.]$/;
 
 function rangeOf(token) {
-  const m = /^(.+?)\.{2,3}([^.].*)$/.exec(token);
-  return m !== null && REVISION_RE.test(m[1]) && REVISION_RE.test(m[2]);
+  const m = /^(.*?)(\.{2,3})([^.].*|)$/.exec(token);
+  if (m === null) return false;
+  const [, from, dots, to] = m;
+  if (from === '' || to === '') return dots === '...' && REVISION_RE.test(from || to);
+  return REVISION_RE.test(from) && REVISION_RE.test(to);
 }
 
 function textEntries(text) {
@@ -48,6 +54,17 @@ const unreadable = (why) => ({
     + 'Write it again: node .aai/scripts/state.mjs set-code-review --scope-path <path> [--scope-path <path>]...',
 });
 
+// A comment at or left of the key ends the field's span, although YAML goes on
+// reading the lines below it. Empty when only blanks and comments follow.
+export function straySpan(block, at) {
+  const from = at + fieldSpan(block, at, 2);
+  let to = from;
+  for (let i = from; i < block.length && !/^ {2}[A-Za-z_][\w-]*:/.test(block[i]); i += 1) {
+    if (!/^\s*(?:#|$)/.test(block[i])) to = i + 1;
+  }
+  return [from, to];
+}
+
 export function readReviewScope(lines) {
   const none = { form: 'absent', entries: [], problem: null };
   const block = findBlock(lines, 'code_review');
@@ -58,6 +75,8 @@ export function readReviewScope(lines) {
   if (at === -1) return none;
   const inline = body[at].slice(body[at].indexOf(':') + 1).trim();
   const nested = body.slice(at + 1, at + fieldSpan(body, at, 2));
+  const [from, to] = straySpan(body, at);
+  if (to > from) return unreadable(`a comment cuts off the line ${JSON.stringify(body[to - 1])}`);
   if (inline === '' && nested.length > 0) return listScope(nested);
   if (inline !== '[]' && /^[[{]/.test(inline)) return unreadable('an inline YAML collection');
   const isBlock = /^[>|][+-]?\d*$/.test(inline);

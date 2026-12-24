@@ -1040,7 +1040,7 @@ _None._
 |---|---|---|---|
 | spec-typed-scope-and-waiver-writes | Spec-AC-06 | 2027-01-14 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
 
-## Broken references (745)
+## Broken references (746)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1180,6 +1180,7 @@ _None._
 | tests/skills/lib/typed-writes.test.mjs | docs/b.md | NOT FOUND |
 | tests/skills/lib/typed-writes.test.mjs | docs/c.md | NOT FOUND |
 | tests/skills/lib/typed-writes.test.mjs | docs/issues/ride-one.md | NOT FOUND |
+| tests/skills/lib/typed-writes.test.mjs | docs/new.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/ai/reports/VALIDATION-fixture.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/ai/reviews/REVIEW-mismatched.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/issues/CHANGE-0169-delivered.md | NOT FOUND |

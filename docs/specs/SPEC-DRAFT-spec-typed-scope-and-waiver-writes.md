@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 778ee188f6c64cb98c0ac234ff04544c1d2d60ddbfbce87da66d4f34b38ad9b3
+frozen_sha256: 9b47a2e5ee2c1acdfa3aebd7b35dbbe8626e63518a84c1d097eef858b391445e
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/typed-review-scope-and-waiver.md
@@ -75,7 +75,7 @@ The waiver record: written by hand through `set-validation --notes` and now by t
 - D1 Stored form. A scope is stored in one of two shapes under the same key, told apart by YAML type:
   - path list: `scope:` followed by one item per line, exactly four spaces, `- ` and a JSON-quoted string. Every item is one literal repository-relative path, never a range or a pattern. Written by `set-code-review --scope-path <path>`, repeated.
   - text: the folded scalar of today, written by `--scope`.
-  - A `scope:` with nested lines that are not all in the exact list shape, or with further lines under a one-line value, is unreadable: the readers name it and take nothing from it, never a part of it.
+  - A `scope:` with nested lines that are not all in the exact list shape, or with further lines under a one-line value, or with lines cut off from it by a comment at the key or the margin, is unreadable: the readers name it and take nothing from it, never a part of it. The next `--scope-path` or `--scope` write replaces all of it.
 - D2 What a write refuses, exit 2, nothing written, with the `--scope-path` remedy where it helps.
   - `--scope-path`: an empty value, a control character or line separator, text that is not well-formed Unicode, leading or trailing whitespace, a backslash, an absolute path or a drive prefix, an empty, `.` or `..` segment. One trailing `/` (a directory) is allowed. `--scope-path` with `--scope` or `--clear scope` is refused.
   - `--scope` is ambiguous when:
@@ -83,12 +83,13 @@ The waiver record: written by hand through `set-validation --notes` and now by t
     - a token starts or ends with a quote character, which is an attempt to quote a path;
     - it names, at the start of a token, an existing file or directory whose name contains whitespace or a comma;
     - a token reads as a range and a file of that name exists.
-- D3 One reader, `lib/review-scope.mjs`, for both scripts. Text splits on whitespace and commas. A token is a range only when it is `A..B` or `A...B` and both sides can be Git revisions (none of the characters Git forbids in a revision, no side that starts with `-`, `/` or `.` or ends with `/` or `.`); every other token is a path, a leading `./` removed, a token starting with `-` ignored by the product-doc reader as today. Plain words stay tokens, so descriptive texts in use today are stored and read as before.
+- D3 One reader, `lib/review-scope.mjs`, for both scripts. Text splits on whitespace and commas. A token is a range only when it is `A..B`, `A...B`, `A...` or `...B` (Git reads a missing side as `HEAD`) and every given side can be a Git revision (none of the characters Git forbids in a revision, no side that starts with `-`, `/` or `.` or ends with `/` or `.`); every other token is a path, a leading `./` removed, a token starting with `-` ignored by the product-doc reader as today. Plain words stay tokens, so descriptive texts in use today are stored and read as before.
 - D4 Waiver command. `validation-waiver.mjs write --by operator|agent --ref <ref> --at <UTC> --reason-file <path|-> [--authority-file <path|->] [--state <path>]`.
   - Every element is required and has no default. `--by operator` also requires the authority text, which says where the owner decided; `--by agent` refuses it. That is stricter than typing the record by hand, and the hand route stays as it is.
   - Free text travels by file or standard input, never as an argument. UTF-8 (with or without a byte order mark) and UTF-16 with a byte order mark are read; anything else is refused. Surrounding whitespace is removed; the text must be one line without control characters, and without a second record. The reason cannot hold a double quote because the record grammar cannot.
-  - The record comes from `formatWaiver`, unchanged. The write is `state.mjs set-validation --status not_run --ref <ref> --notes "<record> Owner authority: <text>"`, started without a shell, so every guard of the state writer applies.
-  - Refused before the write: a verdict other than `not_run` (a recorded FAIL is never waived), a ride that is not the focused one, a time more than 300 s ahead.
+  - The record comes from `formatWaiver`, unchanged. The write is `state.mjs set-validation --status not_run --ref <ref> --notes "<record> Owner authority: <text>" --keep-verdict`, started without a shell, so every guard of the state writer applies.
+  - `--keep-verdict` makes `state.mjs` refuse, exit 1, while a pass or fail is recorded in `last_validation` or in the ride's own record under `metrics.work_items`, which another ride's flush leaves behind. The check runs on the content the same call writes back, so a verdict recorded meanwhile is not replaced. A recorded FAIL is never waived by this command; after a remediation the ordinary reset to `not_run` clears it.
+  - Refused before the write: a ride that is not the focused one, a time more than 300 s ahead.
   - After the write the command reads the STATE back through the gate and fails unless the gate opens with the same values. It prints the stored record. Replaced notes are printed, never dropped silently.
 - D5 RFC-0016. Phase C is marked done by this change. Phase B is `partly delivered`: see Findings.
 
@@ -176,7 +177,7 @@ All rows live in `tests/skills/test-aai-typed-writes.sh` unless a mutation names
 | TEST-004 | Spec-AC-02 | integration | tests/skills/test-aai-typed-writes.sh | a list with an unquoted item, a wrong indent or a stray line is named as unreadable by both readers, no path is taken from it, strict mode fails | review-scope.mjs `sed:s/if \(!m\) return unreadable/if (!m) continue; if (false) return unreadable/` | green |
 | TEST-005 | Spec-AC-03 | integration | tests/skills/test-aai-typed-writes.sh | every refusal of D2 exits 2 with its cause and leaves STATE byte-identical; neighbouring valid texts (prose, ranges, comma list, apostrophe inside a name, words of a spaced path that does not exist) are stored | review-scope.mjs `sed:s/const AMBIGUOUS = .*/const AMBIGUOUS = [];/` | green |
 | TEST-006 | Spec-AC-04 | integration | tests/skills/test-aai-typed-writes.sh | a record written from a file and from standard input, in UTF-8, UTF-8 with mark and UTF-16 with mark, opens the gate with the exact actor, ride, time and reason; the authority text is stored beside it; a flush of another ride keeps the record; replaced notes are printed | validation-waiver.mjs `sed:s/utf-16le/latin1/` | green |
-| TEST-007 | Spec-AC-05 | integration | tests/skills/test-aai-typed-writes.sh | each missing element, authority with an agent, a double quote, two lines, a second record, invalid UTF-8, an impossible or future time, a fail or pass verdict, a foreign ride and AAI_ROLE=subagent exit non-zero with STATE byte-identical | validation-waiver.mjs `sed:s/block\.status !== 'not_run'/false/` | green |
+| TEST-007 | Spec-AC-05 | integration | tests/skills/test-aai-typed-writes.sh | each missing element, authority with an agent, a double quote, two lines, a second record, invalid UTF-8, an impossible or future time, a fail or pass verdict in last_validation or only on the ride itself, a foreign ride and AAI_ROLE=subagent exit non-zero with STATE byte-identical | state.mjs `sed:s/flags\.keep_verdict !== undefined/false/` | green |
 | TEST-008 | Spec-AC-03 | integration | tests/skills/test-aai-typed-writes.sh | unattended-gate HITL-8 gives an empty target command for an ambiguous answer and the usual one for a plain path list | unattended-gate.mjs `sed:s/scopeTextProblem\(answer, process\.cwd\(\)\)/null/` | green |
 | TEST-009 | Spec-AC-07 | static | tests/skills/test-aai-typed-writes.sh | the phase B row names SPEC-0320 and SPEC-0326 and is not marked not started | RFC-0016-downstream-pr-ceremony-reliability.md `sed:s/SPEC-0326/SPEC-9999/g` | green |
 | TEST-010 | Spec-AC-06 | static | tests/skills/test-aai-typed-writes.sh | the Pester file covers both writes without a skip and the workflow path lists name it and the two scripts; where pwsh and Pester exist the file is run | typed-writes.Tests.ps1 `sed:s/--scope-path/--scope/g` | green |
@@ -187,6 +188,7 @@ Residual risks:
 - A path with a space or comma that does not exist yet, typed with `--scope`, still reads as two paths; the write cannot know, and `check-committed-scope --strict` then fails on the parts.
 - Windows PowerShell 5.1 turns non-ASCII text piped to a program into `?` unless `$OutputEncoding` is set. The command cannot see that; it prints what it stored, and the documented route is a file.
 - Windows PowerShell 5.1 drops a double quote inside an argument to a program. The Windows test has no such path (Windows file names cannot hold one); that case is proven under Node only.
+- `--scope-path` stores any literal path, also one that looks like a range (`main...HEAD`) or a pattern (`src/*.md`); a missing one is named by the later check. `--scope` does not notice an existing path with a space written in another letter case, after a bracket or with a doubled `/`.
 - The authority text is a claim, as `by=operator` is today. It lives in `last_validation.notes`; the ledger keeps the record without it.
 
 ## Verification

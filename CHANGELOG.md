@@ -33,9 +33,9 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 ## [unreleased] — feat: review scopes with any file name, and a command for validation waivers
 
 - `state.mjs set-code-review --scope-path <path>` (one flag per path) stores the review scope as a list. Names with spaces, commas, semicolons and accented letters come back unchanged in every reader (CHANGE-0314, RFC-0016 phase C).
-- `--scope` still takes plain paths and diff ranges. A text that can be read in two ways is now refused when it is written, exit 2, and the message names `--scope-path`. Existing STATE files are read as before and are not rewritten.
+- `--scope` still takes plain paths and diff ranges. A text that can be read in two ways is now refused when it is written, exit 2, and the message names `--scope-path`. Existing STATE files are not rewritten, and a scope that `state.mjs` wrote is read as before. A scope edited by hand into another shape is now reported as not readable instead of being read in part.
 - `check-committed-scope.mjs` and the product documentation check now read a text scope the same way; the second one used to miss comma-separated and accented paths.
-- `validation-waiver.mjs write` writes a validation waiver. It needs the actor, the ride, the time, the reason and, for an owner waiver, the text that says where the owner decided. The rules for who may waive are unchanged.
+- `validation-waiver.mjs write` writes a validation waiver. It needs the actor, the ride, the time, the reason and, for an owner waiver, the text that says where the owner decided. It refuses while the ride has a recorded pass or fail (`state.mjs set-validation --keep-verdict`). The rules for who may waive are unchanged.
 - The RFC-0016 status of phase B now says what was delivered and what is open.
 
 ## [unreleased] — fix: a Codex ship from AAI Live opens its pull request

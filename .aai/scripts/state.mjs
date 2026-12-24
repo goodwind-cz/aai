@@ -16,6 +16,7 @@
 //   set-validation --status <s> [--ref <id>] [--model <id>] [--evidence <p>]...
 //                  [--notes <text>]
 //                  [--clear <f,f>]        (--clear alone allowed; no run_at_utc stamp)
+//                  [--keep-verdict]       (refuse, exit 1, over a recorded pass or fail)
 //                  --model = the VALIDATOR's model id (CHANGE-0010 D2): when a
 //                  verdict (pass|fail) is set it is compared against the last
 //                  Implementation/TDD Implementation run's model_id for the ref
@@ -142,7 +143,7 @@ import {
   setField, nullFieldIfPresent, appendListItems, readScalar, unquoteScalar,
   lastImplementerModel,
 } from './lib/state-engine.mjs';
-import { scopeListLines, scopePathProblem, scopeTextProblem } from './lib/review-scope.mjs';
+import { scopeListLines, scopePathProblem, scopeTextProblem, straySpan } from './lib/review-scope.mjs';
 // Single JS parser of the docs-audit.yaml guard dials (CHANGE-0009 D8).
 import { readGuardConfig } from './lib/guard-config.mjs';
 import { ROUND_CAP_EXIT, appendRoundReset, resetGate } from './round-budget.mjs';
@@ -265,7 +266,7 @@ const GLOBAL_FLAGS = ['state', 'ticks', 'help'];
 const CMD_FLAGS = {
   'set-focus': ['type', 'ref', 'path', 'spec_path', 'clear'],
   'set-phase': ['ref', 'phase', 'status', 'path', 'spec_path'],
-  'set-validation': ['status', 'ref', 'model', 'evidence', 'notes', 'clear'],
+  'set-validation': ['status', 'ref', 'model', 'evidence', 'notes', 'clear', 'keep_verdict'],
   'set-code-review': ['status', 'required', 'scope', 'scope_path', 'base_ref', 'head_ref', 'report', 'notes', 'clear'],
   'set-strategy': ['selected', 'source', 'rationale', 'ref'],
   'set-worktree': ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale', 'ref', 'clear'],
@@ -322,6 +323,7 @@ const CMD_FLAG_META = {
     evidence: {},
     notes: {},
     clear: {},
+    keep_verdict: { bool: true },
   },
   'set-code-review': {
     status: { enum: REVIEW_STATUSES },
@@ -985,6 +987,22 @@ function stampPerRefValidation(bl, ref, status, atIso) {
   bl.splice(vIdx, vEnd - vIdx, ...freshLines);
 }
 
+// The verdict this STATE holds for `ref`: last_validation, else the ride's own
+// record that another ride's flush leaves behind. null when there is none.
+function recordedVerdict(lines, ref) {
+  const last = readScalar(lines, 'last_validation', 'status');
+  if (last === 'pass' || last === 'fail') return `last_validation records ${last} for ${readScalar(lines, 'last_validation', 'ref_id') ?? 'no ride'}`;
+  const block = findBlock(lines, 'metrics');
+  if (!block) return null;
+  const at = lines.findIndex((l, i) => i > block.start && i < block.end && l.trimEnd() === `    ${ref}:`);
+  for (let i = at + 1, inside = false; at !== -1 && i < block.end && !(lines[i].trim() !== '' && indentOf(lines[i]) <= 4); i += 1) {
+    if (indentOf(lines[i]) === 6) inside = /^ {6}validation:\s*$/.test(lines[i]);
+    const m = inside && /^ {8}status:\s*(pass|fail)\s*$/.exec(lines[i]);
+    if (m) return `the record of ${ref} holds ${m[1]}`;
+  }
+  return null;
+}
+
 function cmdSetValidation(state, flags) {
   const clears = resolveClearList('set-validation', flags);
   // `--clear` alone is a valid invocation (SPEC-0014 D1); --status stays
@@ -995,6 +1013,12 @@ function cmdSetValidation(state, flags) {
   const model = strFlag(flags, 'model', 'set-validation');
   const notes = strFlag(flags, 'notes', 'set-validation');
   const evidence = Array.isArray(flags.evidence) ? flags.evidence.map(String) : undefined;
+  // Checked on the lines this call writes back, so a verdict recorded meanwhile
+  // meets the concurrency check of the commit, never a stale answer.
+  if (flags.keep_verdict !== undefined) {
+    const held = recordedVerdict(state.lines, ref ?? null);
+    if (held) fail(`set-validation: REFUSED (--keep-verdict) — ${held}; nothing written`, 1);
+  }
 
   // Validator-independence check (CHANGE-0010 D2) — runs ONLY when a verdict
   // is being set (pass|fail); placed BEFORE editBlock so an enforce refusal
@@ -1095,6 +1119,10 @@ function cmdSetCodeReview(state, flags) {
   const notes = strFlag(flags, 'notes', 'set-code-review');
   const reports = Array.isArray(flags.report) ? flags.report.map(String) : undefined;
   editBlock(state.lines, 'code_review', bl => {
+    if (scope !== undefined || scopePaths !== undefined || clears.includes('scope')) {
+      const at = bl.findIndex(l => /^ {2}scope:(\s|$)/.test(l));
+      if (at !== -1) { const [from, to] = straySpan(bl, at); bl.splice(from, to - from); }
+    }
     applyClears(bl, 'set-code-review', clears);
     if (required !== undefined) setField(bl, 2, 'required', [scalarLine(2, 'required', required)]);
     if (status !== undefined) setField(bl, 2, 'status', [scalarLine(2, 'status', status)]);

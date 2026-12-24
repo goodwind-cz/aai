@@ -210,13 +210,15 @@ test('TEST-003 ranges expand in both readers, alone and beside a path', () => {
   const root = mkRepo();
   write(path.join(root, 'docs/changed name.md'), 'x\n');
   commitAll(root, 'second');
-  for (const range of ['HEAD~1..HEAD', 'HEAD~1...HEAD', 'main~1..main']) {
+  for (const range of ['HEAD~1..HEAD', 'HEAD~1...HEAD', 'main~1..main', 'HEAD~1...']) {
     ok(state(root, 'set-code-review', '--scope', range), range);
     const c = committedScope(root, '--strict');
     assert.equal(c.rc, 0, c.all);
     assert.equal(c.json.checked, 1, range);
     assert.deepEqual(productScope(root).files, ['docs/changed name.md'], range);
   }
+  ok(state(root, 'set-code-review', '--scope', '...HEAD~1'), 'a range from HEAD');
+  assert.match(committedScope(root).json.degraded[0], /range \.\.\.HEAD~1 names no changed path/);
   ok(state(root, 'set-code-review', '--scope', 'HEAD~1..HEAD README.md'), 'range and path');
   assert.equal(committedScope(root, '--strict').json.checked, 2);
   assert.deepEqual(productScope(root).files, ['README.md', 'docs/changed name.md']);
@@ -235,8 +237,13 @@ test('TEST-004 a list outside the stored shape is named, never read in part', ()
     'comment above the list': '  scope: # reviewed\n    - "docs/a.md"',
     'tag above the list': '  scope: !!seq\n    - "docs/a.md"',
     'text continued on the next line': '  scope: docs/a.md\n    docs/b.md',
+    'item below a comment at the margin': '  scope:\n    - "docs/a.md"\n# reviewed\n    - "docs/b.md"',
+    'item below a comment at the key': '  scope:\n    - "docs/a.md"\n  # reviewed\n    - "docs/b.md"',
+    'text below a comment': '  scope: >-\n    docs/a.md\n# reviewed\n    docs/b.md',
   };
+  const fresh = readState(root);
   for (const [name, raw] of Object.entries(bad)) {
+    fs.writeFileSync(statePath(root), fresh);
     setRawScope(root, raw);
     const c = committedScope(root, '--strict');
     assert.equal(c.rc, 1, `${name}: ${c.all}`);
@@ -246,7 +253,12 @@ test('TEST-004 a list outside the stored shape is named, never read in part', ()
     const p = productScope(root);
     assert.equal(p.files, null, name);
     assert.ok(p.notes.some((n) => /code_review\.scope is not readable/.test(n)), `${name}: ${JSON.stringify(p.notes)}`);
+    ok(state(root, 'set-code-review', '--scope-path', 'docs/new.md'), name);
+    assert.deepEqual(committedNames(root), ['docs/new.md'], `${name}: the named remedy must replace all of it`);
   }
+  fs.writeFileSync(statePath(root), fresh);
+  setRawScope(root, '  scope:\n    - "docs/a.md"\n  # reviewed');
+  assert.deepEqual(committedNames(root), ['docs/a.md'], 'a comment below the whole list hides nothing');
 });
 
 test('TEST-005 an ambiguous scope is refused before the write', () => {
@@ -424,6 +436,26 @@ test('TEST-007 a recorded verdict is never turned into a waiver', () => {
     assert.equal(r.rc, 1, r.all);
     assert.match(r.err, new RegExp(verdict));
     assert.equal(readState(root), before);
+  }
+});
+
+test('TEST-007 a verdict recorded only on the ride itself is kept too', () => {
+  for (const verdict of ['fail', 'pass']) {
+    const root = mkRepo();
+    write(path.join(root, 'reason.txt'), REASON);
+    write(path.join(root, 'authority.txt'), AUTHORITY);
+    ok(state(root, 'append-run', '--ref', RIDE, '--role', 'Planning', '--model', 'claude-opus-5-6', '--started', AT), 'append-run');
+    ok(state(root, 'set-validation', '--status', verdict, '--ref', RIDE), verdict);
+    // Another ride's flush resets last_validation and leaves the ride's own record.
+    ok(state(root, 'set-validation', '--status', 'not_run', '--ref', 'ride-two'), 'other ride');
+    const before = readState(root);
+    assert.match(before, new RegExp(`validation:\\n        status: ${verdict}`));
+    const r = waiver(root, operatorArgs(root));
+    assert.equal(r.rc, 1, r.all);
+    assert.match(r.err, new RegExp(`${RIDE}.*${verdict}`));
+    assert.equal(readState(root), before);
+    ok(state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE), 'the reset after a remediation');
+    ok(waiver(root, operatorArgs(root)), 'a ride without a verdict');
   }
 });
 

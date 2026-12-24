@@ -51,10 +51,12 @@ On Windows PowerShell 5.1 use files for text with accented letters: its pipeline
 - `state.mjs set-code-review --scope-path <path>` (repeatable): stores the list. Refused with exit 2: an empty path, an absolute path or drive letter, a backslash, `.` or `..` segments, whitespace at either end, control characters, or use together with `--scope`.
 - `state.mjs set-code-review --scope <text>`: refused with exit 2 when the text holds `;`, a backslash, `*`, `?` or a quoted path, when it names an existing file whose name has a space or comma, or when a range is also a file name. The message names the cause and `--scope-path`.
 - `check-committed-scope.mjs --from-state` and the product documentation check read a scope the same way. Text splits at spaces and commas. A list edited by hand into another shape is reported as not readable, and nothing from it is used.
-- `validation-waiver.mjs write`: exit 0 written and read back, 1 refused because of the current state (a recorded pass or fail, another ride in focus), 2 a missing value or text that cannot be stored unchanged (a double quote in the reason, more than one line, more than 8000 characters), 3 a subagent may not write.
+- `validation-waiver.mjs write`: exit 0 written and read back, 1 refused because of the current state (a pass or fail recorded last or for this ride, another ride in focus), 2 a missing value or text that cannot be stored unchanged (a double quote in the reason, more than one line, more than 8000 characters), 3 a subagent may not write.
+- `state.mjs set-validation --keep-verdict`: refused with exit 1 while a pass or fail is recorded; the waiver command uses it.
 - `unattended-gate.mjs`: an ambiguous scope answer gives no command, so the ride stops for a person.
 
 ## Limits
 
 - A path with a space that does not exist yet, written with `--scope`, is still read as two paths. The check before the pull request then reports the parts as missing. Use `--scope-path`.
+- `--scope-path` takes the path literally. A range or a pattern given there is stored as a file name, and the check before the pull request reports it as missing.
 - The command records who waived and the stated authority; it cannot verify them.
