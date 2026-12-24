@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T15:22:55.390Z",
+  "generatedAt": "2026-12-24T17:50:00.117Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -120,6 +120,27 @@
       }
     },
     {
+      "ref": "load-flaky-tests",
+      "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0175-load-flaky-tests.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -164,7 +185,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 7,
+    "drafts": 8,
     "delivered": 483,
     "in_progress": 2,
     "releases": 1,
@@ -234,9 +255,9 @@
       "review": "docs/ai/reviews/review-20261224T144320Z-tests-audit-misses-empty-tests.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10412,9 +10433,9 @@
           "review": "docs/ai/reviews/review-20261224T144320Z-tests-audit-misses-empty-tests.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
