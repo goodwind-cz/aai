@@ -80,8 +80,8 @@ secret never does: rotate it at its provider first.
 
   | Source | Sent without a mark |
   |---|---|
-  | npm lock file | names without a scope whose address is on the public npm or Yarn registry |
-  | HTML page | names without a scope that a script or stylesheet tag loads from jsdelivr or unpkg, and known cdnjs libraries. An address in text, a comment or a script does not count |
+  | npm lock file | names without a scope whose address is exactly the public npm address of that name and version, and only while no other file says something else about the name (a git address, a folder, another registry, a package of your own) |
+  | HTML page | eleven well-known libraries, such as jquery, vue and bootstrap. Any other library a page loads needs `--public` |
   | Workflow | the well-known public actions in a fixed list, such as `actions/checkout` |
   | Dockerfile, compose file | the supported images |
   | `package.json` without a lock file, pip requirements, scoped npm names, other actions | nothing |
@@ -113,7 +113,7 @@ What it cannot see is also printed in every report:
   such as two words with a hyphen, cannot be told apart from one and is shown
   when it stands where a name belongs. Read the report before you share it.
 - Public origin: the audit believes what a file says and does not ask the
-  registry. A lock file or page that gives a public address for a private
+  registry. A lock file that gives a public address for a private
   package would get its name sent: use `--private` for such names.
 - Vulnerabilities: `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock` and other lock
   formats are named but not read. Language runtimes, operating system
@@ -122,7 +122,9 @@ What it cannot see is also printed in every report:
   advisories. A cdnjs library is looked up only when its npm name is known; the
   report names the others. In range does not mean exploitable.
 - Patterns: commands inside quoted text, heredocs, `xargs`, `find -exec`,
-  `timeout`, workflow steps and PowerShell are not read. Very large scripts and
+  `timeout`, workflow steps and PowerShell are not read. A command whose name
+  comes from a variable (`$run rm $x`) is named as not judged when a pattern may
+  stand in its arguments, and the part is then `partial`. Very large scripts and
   lines are named, not read.
 - It scans no network, tests no service, exploits nothing, rotates no secret,
   and adds no CI step or gate.

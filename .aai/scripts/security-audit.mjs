@@ -45,7 +45,7 @@ import { fileURLToPath } from 'node:url';
 import { exit, runMain, ExitSignal } from './lib/cli-pipe-guard.mjs';
 import { loadOrDegrade } from './lib/runtime-file.mjs';
 import {
-  git, readTracked, loadGateDetector, scanTrackedSecrets, scanHistorySecrets, loadAllowlist, secretFindings,
+  git, readTracked, loadGateDetector, scanTrackedSecrets, scanHistorySecrets, sameSecret, loadAllowlist, secretFindings,
   scanRisky, findingId, sortFindings, verdictOf, LIMITS, RULES,
 } from './lib/security-audit-core.mjs';
 import { OSV_URL, UNSUPPORTED, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, decide, listedPrivate, listedPublic } from './lib/security-advisories.mjs';
@@ -131,13 +131,13 @@ function loadVerdicts(file) {
 // absent: tracked files that were not read, for example in a sparse checkout.
 async function scanAdvisories(files, opts, { readable, absent }) {
   const texts = new Map([...files].filter(([f]) => isComponentFile(f)).map(([f, b]) => [f, Buffer.from(b, 'latin1').toString('utf8').replace(/^\ufeff/, '')]));
-  const { components, gaps, unread } = collectComponents(texts);
+  const { components, against, gaps, unread } = collectComponents(texts);
   const more = (text, file = null) => gaps.push({ file, text });
   const known = (f) => isComponentFile(f) || UNSUPPORTED.has(path.posix.basename(f));
   for (const f of absent.filter(known)) more(T`${at(f)}: tracked but not read, so what it names is not looked up`, f);
   const unsupported = [...files.keys()].filter((f) => UNSUPPORTED.has(path.posix.basename(f)));
   if (unsupported.length) more(T`version files this audit does not read: ${join(unsupported.map((f) => at(f)))}`);
-  decide(components, opts);
+  decide(components, { ...opts, against });
   // a mistyped --private entry must not send the name it was meant to hold back
   const typos = opts.recheck ? [] : opts.privateNames.filter((p) => !components.some((c) => listedPrivate(c.name, p)));
   for (const p of typos) more(T`--private ${S.typed(p)} matches no name in use`);
@@ -206,7 +206,7 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
     try {
       if (!detector) throw why;
       const hits = await scanTrackedSecrets(files, detector);
-      tracked = new Set(hits.map((h) => `${h.file}\0${h.text}`));
+      tracked = new Set(hits.map(sameSecret));
       findings.push(...secretFindings(hits, allow));
       coverage.push({ part: 'secrets in files', ...readState(T`${files.size} tracked files as they are on disk`) });
     } catch (e) { coverage.push({ part: 'secrets in files', status: 'failed', reason: errorText(e) }); }
@@ -226,10 +226,11 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
   }
   if (classes.includes('risky-pattern')) {
     const r = scanRisky(files);
-    findings.push(...r.findings); unread.push(...r.partly.shell, ...r.partly.node);
+    findings.push(...r.findings); unread.push(...r.partly.shell, ...r.partly.node, ...[...r.unknown.shell, ...r.unknown.node].map((u) => u.file));
     for (const [kind, what] of [['shell', T`shell files`], ['node', T`Node files`]]) {
       const c = readState(T`${r.counts[kind]} ${what}`);
       if (r.partly[kind].length && c.status === 'complete') { c.status = 'partial'; c.reason = T`${c.reason}; not read to the end, because of open quotes or brackets, or for their size: ${join(r.partly[kind].map((f) => at(f)))}`; }
+      if (r.unknown[kind].length && c.status !== 'failed') { c.status = 'partial'; c.reason = T`${c.reason}; not judged, because the command is not known from the file: ${join(r.unknown[kind].map((u) => at(u.file, u.line)))}`; }
       coverage.push({ part: `${kind} patterns`, ...c });
     }
   }
@@ -407,7 +408,7 @@ async function checkFixed(b, items, steps) {
     if (fileDigest(before.test_file) !== before.test_sha256) refuse(T`${S.path(before.test_file)} changed after the failing run of ${S.id(item.id)}; it must be the same test`);
     const rc = runTest(before.test);
     if (rc !== 0) refuse(T`the test of ${S.id(item.id)} does not pass (${rc === null ? T`stopped` : T`exit ${rc}`})`);
-    if (unread.includes(item.file) && !before.unread) refuse(T`${S.path(item.file)} cannot be read to its end any more, so ${S.id(item.id)} cannot be checked`);
+    if (unread.includes(item.file) && !before.unread) refuse(T`${S.path(item.file)} cannot be read or judged to its end any more, so ${S.id(item.id)} cannot be checked`);
     if (item.class === 'vulnerability') {
       if (components.some((c) => c.ecosystem === item.ecosystem && c.name === item.package && c.advisories === null)) refuse(T`${S.name(item.package, item.ecosystem)} is no longer looked up, so ${S.id(item.id)} cannot be checked`);
       const fresh = gapsOf(gaps, item).filter((g) => !(before.gaps || []).includes(String(g)));
