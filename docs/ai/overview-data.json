@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T08:46:28.272Z",
+  "generatedAt": "2026-12-24T08:52:19.153Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -225,27 +225,6 @@
       }
     },
     {
-      "ref": "domain-independent-idea-to-outcome",
-      "title": "Can AAI take an idea to a verified outcome across domains?",
-      "type": "research",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/specs/RES-0005-domain-independent-idea-to-outcome.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": "docs/specs/RES-0005-domain-independent-idea-to-outcome.md",
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "strategy-report-pilot",
       "title": "Does an extended AAI path produce a better supported strategy report?",
       "type": "research",
@@ -260,17 +239,17 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": "2026-12-24",
+        "created": null,
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": null,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 12,
-    "delivered": 478,
+    "drafts": 11,
+    "delivered": 479,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298642782
@@ -324,6 +303,27 @@
   ],
   "delivered": [
     {
+      "ref": "domain-independent-idea-to-outcome",
+      "title": "Can AAI take an idea to a verified outcome across domains?",
+      "type": "research",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/specs/RES-0005-domain-independent-idea-to-outcome.md",
+      "closed_on": "2026-12-24",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/RES-0005-domain-independent-idea-to-outcome.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-23",
+        "realized": "2026-12-24",
+        "open_for_days": null,
+        "days_to_realize": 1
+      }
+    },
+    {
       "ref": "tests-audit-with-remediation",
       "title": "CHANGE DRAFT: tests audit with approved remediation (/aai-tests-audit)",
       "type": "change",
@@ -360,9 +360,9 @@
       "review": "docs/ai/reviews/review-tests-audit-first-batch-20261224T031553Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": "2026-12-24",
+        "realized": null,
         "open_for_days": null,
-        "days_to_realize": 1
+        "days_to_realize": null
       }
     },
     {
@@ -10397,6 +10397,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "domain-independent-idea-to-outcome",
+          "title": "Can AAI take an idea to a verified outcome across domains?",
+          "type": "research",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/specs/RES-0005-domain-independent-idea-to-outcome.md",
+          "closed_on": "2026-12-24",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/RES-0005-domain-independent-idea-to-outcome.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-23",
+            "realized": "2026-12-24",
+            "open_for_days": null,
+            "days_to_realize": 1
+          }
+        },
+        {
           "ref": "tests-audit-with-remediation",
           "title": "CHANGE DRAFT: tests audit with approved remediation (/aai-tests-audit)",
           "type": "change",
@@ -10433,9 +10454,9 @@
           "review": "docs/ai/reviews/review-tests-audit-first-batch-20261224T031553Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": "2026-12-24",
+            "realized": null,
             "open_for_days": null,
-            "days_to_realize": 1
+            "days_to_realize": null
           }
         },
         {
