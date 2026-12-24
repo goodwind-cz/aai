@@ -6189,4 +6189,5 @@
 {"v":1,"ts":"2026-12-23T17:09:36Z","actor":"ales_holubec.net","event":"lane_decision","ref":"tests-audit-first-batch","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-23T23:31:24Z","actor":"ales_holubec.net","event":"round_extension","ref":"tests-audit-first-batch","payload":{"authority":"owner","reason":"owner answered 2 in chat to the PR #764 merge menu (relayed by the coordinator, seen 2026-12-24): fix the CI suite selection for nested-suite-fail.sh in this PR, with one more round of validation and review"}}
 {"v":1,"ts":"2026-12-24T03:06:10Z","actor":"ales_holubec.net","event":"full_sweep","ref":"tests-audit-first-batch","payload":{"head":"c6ed69b3e534f6456af320e7369540b321505c44","rc":0,"run_id":"test-20261224-020914"}}
+{"v":1,"ts":"2026-12-24T08:37:37Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"large-ledger-loses-committed-lines","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-24T08:38:06Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"question-is-a-menu-guard","payload":{"from":"none","to":"draft"}}
