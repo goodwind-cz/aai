@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-24T08:59:52.887Z",
+  "generatedAt": "2026-12-24T09:47:57.198Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 327,
-    "delivered": 882,
+    "rides": 328,
+    "delivered": 884,
     "active_weeks": 26,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (882 closes vs 327 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 882,
-    "delivered_per_week_avg": 33.9,
+    "note": "\"delivered\" counts every work_item_closed event (884 closes vs 328 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 884,
+    "delivered_per_week_avg": 34,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -40,7 +40,7 @@
       "2026-W49": 52,
       "2026-W50": 68,
       "2026-W51": 31,
-      "2026-W52": 9
+      "2026-W52": 11
     },
     "delivered_groups": [
       {
@@ -815,7 +815,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 154,
+        "count": 156,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -970,7 +970,9 @@
           "spec-tests-audit-first-batch",
           "domain-independent-idea-to-outcome",
           "silent-loss-in-cleanup-hooks-and-sweep",
-          "spec-silent-loss-in-cleanup-hooks-and-sweep"
+          "spec-silent-loss-in-cleanup-hooks-and-sweep",
+          "worktree-decision-bound-to-ride",
+          "spec-worktree-decision-bound-to-ride"
         ]
       }
     ],
@@ -4503,24 +4505,32 @@
         {
           "ref": "spec-silent-loss-in-cleanup-hooks-and-sweep",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "worktree-decision-bound-to-ride",
+          "lead_time_seconds": 20283
+        },
+        {
+          "ref": "spec-worktree-decision-bound-to-ride",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8662,
-      "mean_seconds": 64248.1,
-      "measured": 320,
-      "unmeasurable": 562
+      "median_seconds": 8688,
+      "mean_seconds": 64111.2,
+      "measured": 321,
+      "unmeasurable": 563
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 5490,
-      "mean": 11580.6,
-      "measured": 325
+      "median": 5499,
+      "mean": 11607,
+      "measured": 326
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 698295,
+        "duration_seconds": 701385,
         "tokens": 65467714
       },
       {
@@ -4530,22 +4540,22 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 366817,
+        "duration_seconds": 367278,
         "tokens": 37962540
       },
       {
         "role": "Remediation",
-        "duration_seconds": 679790,
+        "duration_seconds": 679925,
         "tokens": 28866669
       },
       {
         "role": "Validation",
-        "duration_seconds": 1443487,
+        "duration_seconds": 1459944,
         "tokens": 133733411
       },
       {
         "role": "Planning",
-        "duration_seconds": 290734,
+        "duration_seconds": 290747,
         "tokens": 21627303
       },
       {
@@ -6189,6 +6199,11 @@
         "ref": "silent-loss-in-cleanup-hooks-and-sweep",
         "busy_seconds": 23256,
         "remediation_runs": 2
+      },
+      {
+        "ref": "worktree-decision-bound-to-ride",
+        "busy_seconds": 20156,
+        "remediation_runs": 1
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6235,7 +6250,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1052,
-      "total_runs": 2411,
+      "total_runs": 2418,
       "pct": 44,
       "by_week": [
         {
@@ -6391,8 +6406,8 @@
         {
           "week": "2026-W52",
           "runs_with_marker": 3,
-          "total_runs": 26,
-          "pct": 12
+          "total_runs": 33,
+          "pct": 9
         }
       ]
     },
@@ -6400,10 +6415,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 351,
+          "runs_total": 352,
           "runs_marked": 180,
           "runs_sentinel": 13,
-          "runs_unmarked": 158,
+          "runs_unmarked": 159,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
           "share_pct": 22
@@ -6420,40 +6435,40 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 477,
+          "runs_total": 479,
           "runs_marked": 233,
           "runs_sentinel": 35,
-          "runs_unmarked": 209,
+          "runs_unmarked": 211,
           "tokens_total": 37962540,
           "median_tokens_per_run": 134706,
           "share_pct": 13
         },
         {
           "role": "Remediation",
-          "runs_total": 447,
+          "runs_total": 448,
           "runs_marked": 157,
           "runs_sentinel": 65,
-          "runs_unmarked": 225,
+          "runs_unmarked": 226,
           "tokens_total": 28866669,
           "median_tokens_per_run": 139799,
           "share_pct": 10
         },
         {
           "role": "Validation",
-          "runs_total": 717,
+          "runs_total": 719,
           "runs_marked": 338,
           "runs_sentinel": 65,
-          "runs_unmarked": 314,
+          "runs_unmarked": 316,
           "tokens_total": 133733411,
           "median_tokens_per_run": 152790,
           "share_pct": 44
         },
         {
           "role": "Planning",
-          "runs_total": 263,
+          "runs_total": 264,
           "runs_marked": 109,
           "runs_sentinel": 24,
-          "runs_unmarked": 130,
+          "runs_unmarked": 131,
           "tokens_total": 21627303,
           "median_tokens_per_run": 165323,
           "share_pct": 7
@@ -7516,13 +7531,13 @@
   "quality": {
     "first_pass_clean": {
       "clean": 133,
-      "flagged": 301,
+      "flagged": 302,
       "rate_pct": 44
     },
     "na_reliability": 26,
     "remediation_distribution": {
       "0": 138,
-      "1": 48,
+      "1": 49,
       "2": 46,
       "3": 34,
       "4": 19,
@@ -7537,7 +7552,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 270,
+      "PASS": 271,
       "null": 57
     },
     "review_events": 27,
@@ -7552,7 +7567,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 148,
+    "field_derived": 149,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9191,6 +9206,11 @@
         "ref": "silent-loss-in-cleanup-hooks-and-sweep",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "worktree-decision-bound-to-ride",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -9398,16 +9418,16 @@
     },
     {
       "week": "2026-W52",
-      "delivered": 9,
-      "median_lead_time_seconds": 26334,
-      "busy_seconds": 50039,
+      "delivered": 11,
+      "median_lead_time_seconds": 20636,
+      "busy_seconds": 70195,
       "tokens": 436860,
       "first_pass_rate": 0
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 4,
+      "rides": 5,
       "rides_unknown": 0,
       "questions": 2,
       "total_seconds": 8132,
@@ -9436,7 +9456,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 452,
+    "open_count": 454,
     "oldest_age_days": 102,
     "items": [
       {
@@ -10115,7 +10135,7 @@
         "id": "fu-classify-trial-fold-race",
         "ref": "amendment-signature-asks-the-owner-too-often",
         "severity": "P3",
-        "age_days": 82,
+        "age_days": 83,
         "what": "cmdClassify's trial-fold preflight is a read-before-write snapshot, so two classify calls racing on the same (ts, ref) overlay key can each pass their own preflight and then land in an order the real fold tie-breaks differently",
         "status": "open"
       },
@@ -10587,7 +10607,7 @@
         "id": "fu-release-notes-heading-multiset",
         "ref": "release-command-finish",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "heading-identity accept counts a rolled heading once per PR, so one surviving byte-identical heading satisfies two PRs with identical headings (also the notes.includes(title) accept)",
         "status": "open"
       },
@@ -10755,7 +10775,7 @@
         "id": "fu-docs-audit-bypass-node-shim",
         "ref": "docs-audit-suite-speed",
         "severity": "P3",
-        "age_days": 61,
+        "age_days": 62,
         "what": "TEST-2206 is a static scan; deliberate indirection (\"$NODE\", command -v node, absolute node path, built script path, other launchers) bypasses it and no runtime check sees a real-corpus launch outside the helper",
         "status": "open"
       },
@@ -11032,14 +11052,6 @@
         "status": "open"
       },
       {
-        "id": "fu-worktree-decision-not-ref-bound",
-        "ref": "ride-status-and-resume",
-        "severity": "P2",
-        "age_days": 53,
-        "what": "worktree.user_decision carries no ref; set-worktree writes none and rule 8 never compares refs, so one ride's decision can skip the gate for the next (incl. L3)",
-        "status": "open"
-      },
-      {
         "id": "fu-probe-pr-head-matches-forks",
         "ref": "ride-status-and-resume",
         "severity": "P3",
@@ -11187,7 +11199,7 @@
         "id": "fu-reuse-overlaps-mutation",
         "ref": "reuse-for-docs-reading-suites",
         "severity": "P3",
-        "age_days": 51,
+        "age_days": 52,
         "what": "no Test Plan mutation reddens the arm/collect overlaps() guard in .aai/scripts/suite-reuse.mjs (TEST-3269 mutation targets checkout-trace.mjs only)",
         "status": "open"
       },
@@ -11195,7 +11207,7 @@
         "id": "fu-reuse-arm-dir-nonexist-case",
         "ref": "reuse-for-docs-reading-suites",
         "severity": "P3",
-        "age_days": 51,
+        "age_days": 52,
         "what": "overlap guard falls back to path.resolve for a nonexistent root, losing the on-disk case fix; resolve the longest existing parent",
         "status": "open"
       },
@@ -11651,7 +11663,7 @@
         "id": "fu-test-3796-tmpdir-leak-on-failure",
         "ref": "allocator-research-hotfix-types",
         "severity": "P3",
-        "age_days": 37,
+        "age_days": 38,
         "what": "TEST-3796 (test-aai-doc-numbering.sh) creates its symlink dir under TMPDIR outside TEST_DIR, so a failing run leaves it behind",
         "status": "open"
       },
@@ -12707,7 +12719,7 @@
         "id": "fu-ride-sweep-windows-docker-exe",
         "ref": "ride-cleanup-labelled-resources",
         "severity": "P3",
-        "age_days": 11,
+        "age_days": 12,
         "what": "ride-sweep resolveCli checks only the literal name docker in PATH, so native Windows (docker.exe) skips Docker objects",
         "status": "open"
       },
@@ -12715,7 +12727,7 @@
         "id": "fu-ride-sweep-no-cli-clean-noop",
         "ref": "ride-cleanup-labelled-resources",
         "severity": "P3",
-        "age_days": 11,
+        "age_days": 12,
         "what": "when no container CLI is resolved, /aai-merge journals the ride-sweep step as a clean noop; the NOTE goes to stderr and is dropped. Child JSON should carry docker_considered:false and the step detail ', docker not considered' (stay noop). Also fix the listIds comment (says [] on no answer; returns null)",
         "status": "open"
       },
@@ -13045,6 +13057,30 @@
         "severity": "P3",
         "age_days": 0,
         "what": "the duplicate rule misses many real duplicates that differ only in message ids (about 39% fewer copies reported than by the old rule in the review's copy test), and docs/product/tests-audit.md does not say when",
+        "status": "open"
+      },
+      {
+        "id": "fu-worktree-decision-keeps-old-details",
+        "ref": "worktree-decision-bound-to-ride",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "set-worktree --user-decision stamps the new ride but keeps the previous ride's inline_review_scope, path, branch and base_ref, so a bare decision presents ride A's scope as ride B's to Code Review and SKILL_PR",
+        "status": "open"
+      },
+      {
+        "id": "fu-reask-inside-own-worktree",
+        "ref": "worktree-decision-bound-to-ride",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "a ride already in its own worktree that is asked again has no plain re-confirm: Setup Worktree tries to add a second one, and autonomy high at L3 with an optional recommendation replaces a recorded worktree decision by inline",
+        "status": "open"
+      },
+      {
+        "id": "fu-reconcile-telemetry-1mib-head",
+        "ref": "worktree-decision-bound-to-ride",
+        "severity": "P1",
+        "age_days": 0,
+        "what": "reconcile-telemetry.mjs reads the HEAD ledger with the default 1 MiB buffer; EVENTS.jsonl is 1.24 MB, the read fails with ENOBUFS and is taken as an absent file, so the source cleanup deletes committed lines from sibling worktrees",
         "status": "open"
       },
       {
@@ -15212,6 +15248,40 @@
         "remediation_runs": 4,
         "remediation_tokens": 527617,
         "remediation_share_pct": 24
+      },
+      {
+        "ref": "worktree-decision-bound-to-ride",
+        "date_utc": "2026-12-24",
+        "runs_total": 7,
+        "elapsed_wall_seconds": 20238,
+        "agent_seconds": 20156,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 2
+          },
+          {
+            "role": "Remediation",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 2
+          },
+          {
+            "role": "Planning",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 1,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
       },
       {
         "ref": "slowest-suite-hot-spots",
@@ -23037,7 +23107,7 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 150 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 151 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
     "NOTE 71 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"

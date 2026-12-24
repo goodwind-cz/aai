@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { buildSnapshot, decide } from './orchestration-dispatch.mjs';
-import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-engine.mjs';
+import { loadState, findBlock, readScalar, unquoteScalar, worktreeDecision } from './lib/state-engine.mjs';
 import { parseFrontmatter } from './lib/docs-model.mjs';
 import { hasPendingPrStamp, probePrOpen } from './lib/pr-resume.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
@@ -130,6 +130,7 @@ function gather(o) {
     if (pr.length === 0) pr = asList(readDoc(root, snapshot.focus.primary_path)?.links?.pr);
   }
   const stratRef = readScalar(lines, 'implementation_strategy', 'ref_id');
+  const wt = worktreeDecision(lines);
   return {
     root, statePath, snapshot, problems, lines, d, focusRef,
     view: {
@@ -163,7 +164,7 @@ function gather(o) {
         },
         worktree: {
           recommendation: readScalar(lines, 'worktree', 'recommendation'),
-          user_decision: readScalar(lines, 'worktree', 'user_decision'), ref_binding: 'none',
+          user_decision: wt.recorded, ref_id: wt.ref_id, ref_binding: wt.binding,
         },
         // spec-autonomy-setting-auto-picks-recommended D5: the focus ref's auto-picked decisions.
         auto_picked: focusRef ? autoPicked(root, focusRef) : [],

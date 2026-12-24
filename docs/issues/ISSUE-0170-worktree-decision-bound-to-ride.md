@@ -2,10 +2,11 @@
 id: worktree-decision-bound-to-ride
 type: issue
 number: 170
-status: draft
+status: done
 links:
   spec: null
-  pr: []
+  pr:
+    - 772
   commits: []
 ---
 

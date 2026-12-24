@@ -20,7 +20,7 @@ worktree is created.
 
 **When invoked by orchestration:**
 - Use this command when `worktree.recommendation` is `recommended` or `required`
-  and `worktree.user_decision` is `undecided`.
+  and `worktree.user_decision` is `undecided` (so is one whose `worktree.ref_id` is not this ride).
 - `required` means strongly recommended for safety. The user may still explicitly
   override to inline mode, but the decision and risk must be recorded.
 - A worktree is not required for code review. Review operates on a clean diff
@@ -72,6 +72,7 @@ worktree is created.
      ```yaml
      worktree:
        user_decision: worktree
+       ref_id: <ref_id>
        base_ref: <base>
        branch: <branch>
        path: <worktree_path>
@@ -93,6 +94,7 @@ worktree is created.
      ```yaml
      worktree:
        user_decision: inline
+       ref_id: <ref_id>
        base_ref: <base-or-null>
        branch: null
        path: null

@@ -836,6 +836,9 @@ test_012_full_reset_cleanup() {
   # scope_ref_id stamped by an OLDER flush must not survive a FULL reset.
   awk '/^code_review:/{print; print "  scope_ref_id: CHANGE-9999"; next} {print}' \
     "$d/docs/ai/STATE.yaml" > "$d/docs/ai/STATE.yaml.tmp" && mv "$d/docs/ai/STATE.yaml.tmp" "$d/docs/ai/STATE.yaml"
+  # spec-worktree-decision-bound-to-ride TEST-008: the ride of a decision goes with the decision.
+  awk '{print} /^  user_decision:/ {print "  ref_id: CHANGE-9999"}' \
+    "$d/docs/ai/STATE.yaml" > "$d/docs/ai/STATE.yaml.tmp" && mv "$d/docs/ai/STATE.yaml.tmp" "$d/docs/ai/STATE.yaml"
   run_flush "$d"
   [[ "$EC" == 0 ]] || log_fail "flush must exit 0 (got $EC): $(cat "$OUT")"
   local st="$d/docs/ai/STATE.yaml"
@@ -846,6 +849,7 @@ test_012_full_reset_cleanup() {
   sed -n '/^implementation_strategy:/,/^[a-z_]*:/p' "$st" | qgrep -qE '^ {2}selected: undecided$' || log_fail "strategy must reset to undecided"
   sed -n '/^worktree:/,/^[a-z_]*:/p' "$st" | qgrep -qE '^ {2}recommendation: not_needed$' || log_fail "worktree.recommendation must reset"
   sed -n '/^worktree:/,/^[a-z_]*:/p' "$st" | qgrep -qE '^ {2}user_decision: undecided$' || log_fail "worktree.user_decision must reset"
+  sed -n '/^worktree:/,/^[a-z_]*:/p' "$st" | qgrep -qE '^ {2}ref_id: null$' || log_fail "TEST-008: worktree.ref_id must be null after a full reset: $(sed -n '/^worktree:/,/^[a-z_]*:/p' "$st")"
   sed -n '/^code_review:/,/^[a-z_]*:/p' "$st" | qgrep -qE '^ {2}required: false$' || log_fail "code_review.required must reset"
   sed -n '/^code_review:/,/^[a-z_]*:/p' "$st" | qgrep -qE '^ {2}scope_ref_id: null$' || log_fail "code_review.scope_ref_id (stamped by an older flush) must be cleared to null on a full reset (NON-BLOCKING-A)"
   sed -n '/^current_focus:/,/^[a-z_]*:/p' "$st" | qgrep -qE '^ {2}type: none$' || log_fail "focus type must reset to none"

@@ -88,6 +88,7 @@ implementation_strategy:
 worktree:
   recommendation: optional
   user_decision: inline
+  ref_id: CHANGE-0001
   base_ref: main
   branch: null
   path: null
@@ -1071,6 +1072,7 @@ implementation_strategy:
 worktree:
   recommendation: optional
   user_decision: inline
+  ref_id: CHANGE-0001
   base_ref: main
   branch: null
   path: null

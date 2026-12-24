@@ -78,6 +78,7 @@ function stateText(o) {
   }
   out.push('implementation_strategy:', `  selected: ${o.strategy ?? 'tdd'}`, `  ref_id: ${noFocus ? 'null' : (o.stratRef ?? REF)}`);
   out.push('worktree:', `  recommendation: ${o.wtRec ?? 'not_needed'}`, `  user_decision: ${o.wtDec ?? 'worktree'}`);
+  if (o.wtRef !== undefined) out.push(`  ref_id: ${o.wtRef}`);
   const rv = o.review ?? { required: false, status: 'not_run', paths: [] };
   out.push('code_review:', `  required: ${rv.required}`, `  status: ${rv.status}`, `  report_paths:${list(rv.paths, '    ')}`);
   const va = o.validation ?? { status: 'not_run', ref: null, paths: [] };
@@ -188,7 +189,7 @@ test('TEST-3145 --json carries the same values under the D2 keys', () => {
   assert.equal(typeof j.next_decision.command, 'string');
   assert.equal(typeof j.next_decision.why, 'string');
   assert.deepEqual(j.decisions.strategy, { selected: 'tdd', ref_id: REF, reused: true });
-  assert.deepEqual(j.decisions.worktree, { recommendation: 'not_needed', user_decision: 'worktree', ref_binding: 'none' });
+  assert.deepEqual(j.decisions.worktree, { recommendation: 'not_needed', user_decision: 'worktree', ref_id: null, ref_binding: 'none' });
 });
 
 test('TEST-3146 a null focus prints ride: none, the five other labels, exit 0, and json ref_id null', () => {
@@ -326,6 +327,19 @@ test('TEST-3151 strategy reuse is bound to the focus ref; the worktree part prin
   assert.equal(o.current_action.rule, '7');
   assert.equal(o.decisions.worktree.ref_binding, 'none');
   assert.match(status(other).stdout, /ref_binding=none$/m);
+});
+
+test('TEST-3165 the worktree decision reports the ride it is bound to', () => { // spec-worktree-decision-bound-to-ride TEST-006
+  for (const [wtRef, wtDec, binding, ref] of [
+    [REF, 'worktree', 'focus', REF], [`'${REF}'`, 'inline', 'focus', REF], ['OTHER-1', 'inline', 'other', 'OTHER-1'],
+    [undefined, 'inline', 'none', null], ['null', 'inline', 'none', null], ['null', 'undecided', 'none', null],
+  ]) {
+    const w = world({ wtRec: 'recommended', wtDec, wtRef });
+    const j = json(w);
+    assert.deepEqual(j.decisions.worktree, { recommendation: 'recommended', user_decision: wtDec, ref_id: ref, ref_binding: binding });
+    assert.match(status(w).stdout, new RegExp(`worktree=recommended/${wtDec} ref_binding=${binding}$`, 'm'));
+    assert.equal(j.current_action.rule === '8', binding !== 'focus', `rule 8 agrees with the binding ${binding}`);
+  }
 });
 
 // --- TEST-3152 .. TEST-3155 ---------------------------------------------------------

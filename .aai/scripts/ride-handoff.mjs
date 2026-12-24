@@ -469,6 +469,7 @@ function buildWorktreeLines(wLines, ref, parts, info, originLines) {
   if (parts.tdd) replaceBlock(lines, 'tdd_cycle', parts.tdd);
   editBlock(lines, 'worktree', (bl) => {
     setField(bl, 2, 'user_decision', [scalarLine(2, 'user_decision', 'worktree')]);
+    setField(bl, 2, 'ref_id', [scalarLine(2, 'ref_id', yq(ref))]);
     setField(bl, 2, 'base_ref', [scalarLine(2, 'base_ref', yq(info.baseRef))]);
     setField(bl, 2, 'branch', [scalarLine(2, 'branch', info.branch ? yq(info.branch) : 'null')]);
     setField(bl, 2, 'path', [scalarLine(2, 'path', yq(info.path))]);

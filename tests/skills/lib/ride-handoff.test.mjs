@@ -282,6 +282,22 @@ test('TEST-002 an origin worktree block that names this worktree is reset', () =
   assert.equal(topBlock(read(w.oState), 'worktree'), templateBlock('worktree'));
 });
 
+test('TEST-015 the handed-over worktree decision names the ride', () => { // spec-worktree-decision-bound-to-ride TEST-007
+  const state = ORIGIN_STATE.replace('branch: change/foreign-beta', 'branch: change/ride-demo')
+    .replace(/^( {2}user_decision: .*)$/m, `$1\n  ref_id: ${R}`);
+  assert.match(topBlock(state, 'worktree'), /ref_id: ride-demo/, 'control: the origin decision names the ride');
+  const w = world({ state });
+  okOut(w);
+  const block = topBlock(read(w.wState), 'worktree');
+  assert.match(block, /^ {2}user_decision: worktree$/m);
+  assert.match(block, /^ {2}ref_id: ride-demo$/m);
+  assert.match(topBlock(read(w.oState), 'worktree'), /^ {2}ref_id: null$/m, 'the reset origin block names no ride');
+  const d = JSON.parse(run(process.execPath, [DISPATCH, '--state', w.wState, '--root', w.wt], w.wt).stdout);
+  assert.equal(d.state_summary.worktree.user_decision, 'worktree');
+  assert.equal('uncounted_decision' in d.state_summary.worktree, false);
+  assert.notEqual(d.rule, '8', 'the handed-over ride is not asked again');
+});
+
 test('TEST-003 the run count is conserved: moved, not copied', () => {
   const w = world();
   const before = read(w.oState);
@@ -346,8 +362,10 @@ test('TEST-004 check-state is clean on both files and the real dispatcher agrees
     ['frozen spec', fx('SPEC.md').replace('# Demo ride spec', '# Demo ride spec\n\nSPEC-FROZEN: true')],
   ];
   const seen = new Set();
+  // the origin decision names the ride, as set-worktree records it
+  const bound = ORIGIN_STATE.replace(/^( {2}user_decision: .*)$/m, `$1\n  ref_id: ${R}`);
   for (const [label, specText] of shapes) {
-    const w = world();
+    const w = world({ state: bound });
     write(path.join(w.origin, SPEC_REL), specText);
     const beforeD = dispatchOf(w.origin, w.oState);
     // the worktree is named through a symlink: the registered (real) path must still be recognised

@@ -60,7 +60,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { specContentHash, acTableGreen, SHARED_GENERATED_PAGES } from './lib/docs-model.mjs';
 import { splitLines, duplicateKeys, inlineChildConflicts } from './lib/state-core.mjs';
-import { findBlock, readScalar, indentOf, unquoteScalar, agentRunsFor, lastImplementerModel } from './lib/state-engine.mjs';
+import { findBlock, readScalar, indentOf, unquoteScalar, agentRunsFor, lastImplementerModel, worktreeDecision } from './lib/state-engine.mjs';
 import { computeEffectivePromptHash, componentHashes, shortHash } from './lib/prompt-hash.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { detectHarness, HARNESS_VALUES } from './lib/harness.mjs';
@@ -121,7 +121,7 @@ const RULES = [
   { id: '5', when: 'focus spec_path null or spec file missing; spec-close-leaves-state-stale D7 — a CLOSED focus (close_event_present AND NOT close_event_superseded_by_reopen) never gets Planning here: needs_llm closed_focus_stale_state instead (STATE stayed stale after a close, D8 re-open lane excepted)', then: 'dispatch Planning, or needs_llm closed_focus_stale_state on a closed focus' },
   { id: '6', when: 'spec not frozen (no SPEC-FROZEN: true) or frontmatter status not draft/implementing; ceremony L0 (RFC-0009) prunes the status arm (tech-note doc), never the marker arm; spec-close-leaves-state-stale D7 — same closed-focus guard as rule 5', then: 'dispatch Planning, or needs_llm closed_focus_stale_state on a closed focus' },
   { id: '7', when: 'implementation_strategy.selected missing or undecided', then: 'dispatch Planning' },
-  { id: '8', when: 'worktree.recommendation in {recommended, required} AND user_decision == undecided; ceremony L3 (RFC-0009): undecided gates for ANY recommendation (worktree mandatory)', then: 'dispatch Implementation Preparation / Worktree decision (.aai/SKILL_WORKTREE.prompt.md)' },
+  { id: '8', when: 'worktree.recommendation in {recommended, required} AND user_decision == undecided (a decision counts only when worktree.ref_id is the focus ref; one of another ride or without a ride is undecided, named in reasons); ceremony L3 (RFC-0009): undecided gates for ANY recommendation (worktree mandatory)', then: 'dispatch Implementation Preparation / Worktree decision (.aai/SKILL_WORKTREE.prompt.md)' },
   { id: '9x', when: 'phase in {planning done, preparation} AND the frozen spec\'s AC table is fully green AND its AC/test content hash matches the last recorded phase_confirmed event for the ref (or, with no prior confirmation, an implementer agent_run for the ref exists); CHANGE-0120 confirm-by-script', then: 'no action required (phase confirmed by script — NO agent dispatched); with --confirm the tick records a phase_confirmed EVENTS line carrying the hash the next tick compares against. ANY delta, a non-green AC table, or missing prior green falls through to 9a/9b/9c' },
   { id: '9a', when: 'phase in {planning done, preparation} AND strategy == tdd', then: 'dispatch TDD Implementation (.aai/SKILL_TDD.prompt.md)' },
   { id: '9b', when: 'phase in {planning done, preparation} AND strategy == hybrid', then: 'dispatch TDD Implementation (the role reads the spec TEST-xxx ordering)' },
@@ -590,11 +590,14 @@ function decideRuleTable(snapshot, opts = {}) {
   // Rule 8 — worktree recommendation gate. L3 tightens: the recommendation is
   // coerced to `required` (worktree decision mandatory for protected surfaces).
   if (s.worktree && s.worktree.user_decision === 'undecided') {
+    const uncounted = s.worktree.uncounted_decision;
+    const why = !uncounted ? [] : [uncounted.ref_id == null
+      ? 'worktree_decision_without_ride' : `worktree_decision_of_other_ride:${uncounted.ref_id}`];
     const legacyArm = ['recommended', 'required'].includes(s.worktree.recommendation);
-    if (legacyArm) return dispatchFor('Implementation Preparation / Worktree decision', s, '8');
+    if (legacyArm) return dispatchFor('Implementation Preparation / Worktree decision', s, '8', { reasons: why });
     if (lvl === 3) {
       return dispatchFor('Implementation Preparation / Worktree decision', s, '8',
-        { reasons: ['l3_worktree_mandatory'] });
+        { reasons: ['l3_worktree_mandatory', ...why] });
     }
   }
   // The remaining rules read the focus work item.
@@ -1087,10 +1090,15 @@ export function buildSnapshot(statePath, root) {
   if (stratRef != null && focusRef != null && stratRef !== focusRef) {
     strategySelected = 'undecided';
   }
+  checkEnum(readScalar(lines, 'worktree', 'user_decision'), USER_DECISIONS, 'worktree.user_decision');
+  const decision = worktreeDecision(lines);
   const worktree = {
     recommendation: checkEnum(readScalar(lines, 'worktree', 'recommendation'), RECOMMENDATIONS, 'worktree.recommendation'),
-    user_decision: checkEnum(readScalar(lines, 'worktree', 'user_decision'), USER_DECISIONS, 'worktree.user_decision'),
+    user_decision: decision.effective,
   };
+  if (decision.effective !== decision.recorded) {
+    worktree.uncounted_decision = { user_decision: decision.recorded, ref_id: decision.ref_id };
+  }
   const validation = {
     status: checkEnum(readScalar(lines, 'last_validation', 'status'), VALIDATION_STATUSES, 'last_validation.status', { required: true }),
     ref_id: readScalar(lines, 'last_validation', 'ref_id'),
