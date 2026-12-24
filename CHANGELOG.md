@@ -37,6 +37,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - Four more readers mistook a large or unreadable committed file for a missing one: the EVENTS shrink warning of `metrics-flush.mjs`, `ride-status.mjs probe --branch`, the delta re-check decision and the intake documentation guard. The first now prints `NOT CHECKED`; the others stop or fall back to the full check.
 - To look for past loss in a project whose `docs/ai/EVENTS.jsonl` or `docs/ai/METRICS.jsonl` is over 1 MiB, run `git diff HEAD --numstat -- docs/ai/EVENTS.jsonl docs/ai/METRICS.jsonl` in every worktree, before committing there. Deleted lines are the damage and are still in git. For loss already committed, `git log --numstat -- docs/ai/EVENTS.jsonl docs/ai/METRICS.jsonl` shows the commits that deleted lines.
 
+## [unreleased] — fix: merge cleanup, the hooks merge and the review-sweep check report a file they could not prove safe
+
+- `/aai-merge` cleanup keeps a ride worktree, as `worktree_dirty` with the file named, when a file marked `skip-worktree` or `assume-unchanged` differs from the index. `git status` hides such an edit, so the worktree was removed with it. Files a sparse checkout leaves out do not block.
+- An AAI update no longer deletes a hook matcher group that carries a key AAI did not ship (or whose value you changed). The hook stays where it is and is reported as left as-is.
+- The review-sweep check no longer reads a ledger blob missing from the object store as an absent file, so a rewritten ledger does not pass as an append. A partial clone still works while its remote can be reached.
+
 ## [unreleased] — fix: /aai-tests-audit no longer reports different tests as duplicates
 
 - Two test functions with the same text are now reported as duplicates only when they also test the same thing. A `TEST-<n>` id passed to a command counts as a difference (before, every id was ignored), and so does a suite variable that holds another value, such as another prompt file. The rule reads shell as text and promises only the spellings in its test fixtures; `docs/product/tests-audit.md` names the limits.
