@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T09:47:57.198Z",
+  "generatedAt": "2026-12-24T10:45:21.020Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10263,7 +10263,7 @@
         "id": "fu-review-log-attribution",
         "ref": "pr-generic-url-validity",
         "severity": "P3",
-        "age_days": 76,
+        "age_days": 77,
         "what": "Generated overview attributes a PR434 compatibility test log as the layer-profiles code review",
         "status": "open"
       },
@@ -10503,7 +10503,7 @@
         "id": "fu-docs-index-violations-self-ref",
         "ref": "docs-index-broken-refs-scope",
         "severity": "P3",
-        "age_days": 69,
+        "age_days": 70,
         "what": "A clean tree lists docs/INDEX.violations.md as a broken ref because the generator names that optional companion",
         "status": "open"
       },
@@ -10511,7 +10511,7 @@
         "id": "fu-source-ref-walk-vanished-skip",
         "ref": "docs-index-broken-refs-scope",
         "severity": "P2",
-        "age_days": 69,
+        "age_days": 70,
         "what": "Source-ref walk readFileSync throws ENOENT when a tracked tests or .aai/scripts file is deleted but not staged",
         "status": "open"
       },
@@ -10815,7 +10815,7 @@
         "id": "fu-expert-fetch-import-pin-comment",
         "ref": "node-first-third-slice",
         "severity": "P3",
-        "age_days": 60,
+        "age_days": 61,
         "what": "TEST-2612 import pin misses a dynamic import split by a comment, import /* c */ ('x')",
         "status": "open"
       },
@@ -11319,7 +11319,7 @@
         "id": "fu-factory-report-waiver-history",
         "ref": "spec-factory-report-waiver-history",
         "severity": "P2",
-        "age_days": 46,
+        "age_days": 47,
         "what": "Factory report caption claims a waived ride ran NO validation, including rides with an immutable executed FAIL and an explicit aggregate exception; close writer also defaults close telemetry to pass.",
         "status": "open"
       },
@@ -11327,7 +11327,7 @@
         "id": "fu-overview-unflushed-time",
         "ref": "spec-overview-unflushed-time",
         "severity": "P2",
-        "age_days": 46,
+        "age_days": 47,
         "what": "Generated overview reports agent_minutes=0 for a closed ride with measured role runs when metrics-flush refuses scoped validation exception; actual observations remain in local STATE.",
         "status": "open"
       },
@@ -11815,7 +11815,7 @@
         "id": "fu-update-local-own-signal-test",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "No test covers the own-signal check after a local-checkout git command in aai-update.mjs resolveSource",
         "status": "open"
       },
@@ -11823,7 +11823,7 @@
         "id": "fu-update-shell-scan-bare-launcher",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "TEST-3960 shell scan does not flag a bare launcher call without --repo/--dry-run outside run_update, nor a case assertion whose log_fail was replaced",
         "status": "open"
       },
@@ -12559,7 +12559,7 @@
         "id": "fu-ledger-show-default-maxbuffer",
         "ref": "pr-sweep-blob-maxbuffer",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "metrics-flush.mjs eventsAppendOnlyWarning and reconcile-telemetry.mjs headBlobOrNull git-show growing ledgers at the 1 MiB default buffer",
         "status": "open"
       },
