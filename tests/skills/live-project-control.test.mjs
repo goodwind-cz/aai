@@ -7,7 +7,7 @@ import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { basename, delimiter, dirname, join, relative } from 'node:path';
+import { basename, delimiter, dirname, join, relative, resolve as resolvePath } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -122,7 +122,9 @@ async function server(fixture, bin, { restrictPath = false } = {}) {
   const env = cleanEnv();
   const pathKey = Object.keys(env).find(key => key.toLowerCase() === 'path') ?? 'PATH';
   env[pathKey] = restrictPath
-    ? [bin, dirname(process.execPath), dirname(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/)[0])].join(delimiter)
+    ? [bin, dirname(process.execPath), dirname(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], { encoding: 'utf8' }).split(/\r?\n/)[0]),
+      // Git for Windows runs a local fetch through its own sh, which the git first on PATH may not add itself.
+      ...(process.platform === 'win32' ? [join(command('git', ['--exec-path'], checkout).trim(), '../../../usr/bin')] : [])].join(delimiter)
     : [bin, env[pathKey]].filter(Boolean).join(delimiter);
   const child = spawn(process.execPath, [join(checkout, '.aai/scripts/aai-live-serve.mjs'),
     '--port', String(port), '--no-live-status'], {
@@ -1940,7 +1942,7 @@ test('TEST-6604: the prepared clone is ready for the ride', { timeout: 120_000 }
   assert.deepEqual(await readFile(join(clone, '.aai/AGENTS.md')), await readFile(join(f.checkout, '.aai/AGENTS.md')), 'the ignored layer is seeded');
   assert.equal(command('git', ['config', 'user.email'], clone).trim(), 'clone@example.test');
   const attempt = prCreateAttemptPath(clone, { platform: 'github', origin: 'https://github.com/acme/project.git', head: 'feature/clone-ready', base, ref: 'clone-ready' });
-  assert.ok(attempt.startsWith(join(clone, '.git')));
+  assert.ok(resolvePath(attempt).startsWith(join(clone, '.git')));
   assert.equal(recordPrCreateAttempt(attempt).status, 'claimed');
   // This fixture ships no hook templates: the absence is recorded and told to the agent.
   assert.ok(await missing(join(clone, '.git/hooks/pre-commit')));
