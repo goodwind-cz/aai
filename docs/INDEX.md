@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-10) · [Implementing](#active-implementing-2) · [Done](#done-872)
+[Drafts](#drafts-9) · [Implementing](#active-implementing-2) · [Done](#done-873)
 
 ## Lifecycle review queue (11)
 
@@ -112,7 +112,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (872)
+## Done (873)
 
 | ID | Type | Path |
 |---|---|---|
@@ -590,6 +590,7 @@ _None._
 | RES-0002 | specs | docs/specs/RES-0002-mechanical-context-offload-to-cheap-tier.md |
 | RES-0003 | specs | docs/specs/RES-0003-polydao-graph-loop-ideas-for-aai.md |
 | RES-0004 | specs | docs/specs/RES-0004-longhorizon-harness-adoption.md |
+| RES-0005 | specs | docs/specs/RES-0005-domain-independent-idea-to-outcome.md |
 | RESEARCH-0001 | specs | docs/specs/RESEARCH-0001-spec-kit-comparative.md |
 | SPEC-0001 | specs | docs/specs/SPEC-0001-docs-hygiene-and-drift-audit.md |
 | SPEC-0002 | specs | docs/specs/SPEC-0002-docs-canonicalization-skill.md |
@@ -989,7 +990,7 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (10)
+## Drafts (9)
 
 | ID | Type | Path |
 |---|---|---|
@@ -1002,7 +1003,6 @@ _None._
 | ISSUE-0171 | issues | docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md |
 | ISSUE-0172 | issues | docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
-| RES-0005 | specs | docs/specs/RES-0005-domain-independent-idea-to-outcome.md |
 
 ## Deferred (whole-doc) (9)
 
@@ -1808,4 +1808,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-23 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-24 — counts above use this date for overdue checks.
