@@ -20,6 +20,7 @@ import {
   AMBIGUOUS_HEAD, boundBinding, gitBytes, gitHeadOf, gitOut, judgeBinding, markerOfReports, markerOfText, readBinding, readSticky,
   readCheckState, refMatches, roleReportsOf,
 } from './check-binding.mjs';
+import { committedBytes } from './git-blob.mjs';
 import { loadConfig } from './docs-audit-core.mjs';
 import { SHARED_GENERATED_PAGES } from './docs-model.mjs';
 
@@ -112,8 +113,7 @@ const EVENTS_REL = 'docs/ai/EVENTS.jsonl';
 // ledger that did not exist yet cannot have been rewritten). null when git cannot say.
 function eventsBlob(root, rev) {
   try {
-    if (!git_ok(root, ['cat-file', '-e', `${rev}:${EVENTS_REL}`])) return Buffer.alloc(0);
-    return gitBuf(root, ['show', `${rev}:${EVENTS_REL}`]);
+    return committedBytes(root, rev, EVENTS_REL) ?? Buffer.alloc(0);
   } catch {
     return null;
   }
@@ -352,10 +352,11 @@ export function recheckMode({ root, ref, role, env = process.env, statePath = nu
     // refuses delta when the delta touched it (an edit there could flip the marker).
     // A report written after the base is the judged round's own output and is read live.
     let text;
-    const atBase = base && !gitFailed && git_ok(root, ['cat-file', '-e', `${base}:${p}`]);
-    if (atBase && changed.includes(p)) reasons.push(`prior_report_changed:${p}`);
+    const inRepo = !path.isAbsolute(p) && !path.normalize(p).startsWith('..');
     try {
-      text = atBase ? git(root, ['show', `${base}:${p}`]) : fs.readFileSync(path.resolve(root, p), 'utf8');
+      const atBase = base && !gitFailed && inRepo ? committedBytes(root, base, p) : null;
+      if (atBase !== null && changed.includes(p)) reasons.push(`prior_report_changed:${p}`);
+      text = atBase !== null ? atBase.toString('utf8') : fs.readFileSync(path.resolve(root, p), 'utf8');
     } catch {
       reasons.push(`prior_report_unreadable:${p}`);
       continue;

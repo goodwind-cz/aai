@@ -36,30 +36,37 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - The advisory lookup sends package names only, to the public OSV database, and only names for which a file records a public origin or which `--public` marks; `--private` always wins, `--offline` sends nothing, and the report names every package that was not looked up. A part that could not be checked makes the verdict `INCOMPLETE`; the report never says that there are no vulnerabilities, and it lists what it cannot see.
 - Fixes run only on a batch you approve. Each one needs the same test recorded failing before it and passing after it, and `--verify` runs the full sweep; a red sweep stops every later batch. Secrets are never changed: their owner rotates them.
 
-## [unreleased] — fix: /aai-tests-audit reports tests that check nothing and says how many it could not judge
+## [v2026.12.24] — fix: the pull request ceremony no longer deletes committed ledger lines past 1 MiB
+
+- `.aai/scripts/reconcile-telemetry.mjs` (step 2b of `/aai-pr`) read a sibling worktree's committed ledger through a 1 MiB limit. Past that size it took every line for uncommitted: it copied the ride's lines into the current branch and deleted them, committed ones included, from the sibling's working tree. It now moves only lines after the committed bytes and never writes those bytes.
+- A ledger it cannot read, one whose committed content changed, and one in the middle of a merge or commit are named as `REFUSED <worktree>` and left as they are. The other worktrees are processed and the run exits 3.
+- Four more readers mistook a large or unreadable committed file for a missing one: the EVENTS shrink warning of `metrics-flush.mjs`, `ride-status.mjs probe --branch`, the delta re-check decision and the intake documentation guard. The first now prints `NOT CHECKED`; the others stop or fall back to the full check.
+- To look for past loss in a project whose `docs/ai/EVENTS.jsonl` or `docs/ai/METRICS.jsonl` is over 1 MiB, run `git diff HEAD --numstat -- docs/ai/EVENTS.jsonl docs/ai/METRICS.jsonl` in every worktree, before committing there. Deleted lines are the damage and are still in git. For loss already committed, `git log --numstat -- docs/ai/EVENTS.jsonl docs/ai/METRICS.jsonl` shows the commits that deleted lines.
+
+## [v2026.12.24] — fix: /aai-tests-audit reports tests that check nothing and says how many it could not judge
 
 - A shell test function whose every line only logs, echoes or does nothing is now reported as never-failing, without a mutation record. The rule names only the plain forms in its test fixtures and stays silent in doubt; `docs/product/tests-audit.md` names the limits.
 - The digest says next to the never-failing count how many shell test functions have no conclusive mutation record, so a zero is not read as proof. A NOTE names the tests that the report read but the new rule could not judge.
 - Tests only: seven retired tests that printed a pass line and checked nothing are removed. A comment in their suites names the spec that retired each one.
 
-## [unreleased] — fix: a worktree decision counts only for the ride it was recorded for
+## [v2026.12.24] — fix: a worktree decision counts only for the ride it was recorded for
 
 - `state.mjs set-worktree --user-decision` now records the ride in `worktree.ref_id` (from the new `--ref`, else the ride in focus) and refuses a decision it cannot tie to a ride. The dispatcher no longer lets one ride's decision skip the worktree question of the next ride, protected (L3) rides included; its reasons name the ride the old decision belongs to.
 - After the update, a ride in progress whose recorded worktree decision names no ride is asked the worktree question once more where that question applies (a recommended or required worktree, or an L3 ride). No state file is rewritten.
 - `ride-status.mjs` reports the real binding (`ref_binding=focus`, `other` or `none`), the overview shows only the current ride's decision, and an AAI Live ship run no longer stays in a checkout whose worktree decision names another ride.
 
-## [unreleased] — fix: merge cleanup, the hooks merge and the review-sweep check report a file they could not prove safe
+## [v2026.12.24] — fix: merge cleanup, the hooks merge and the review-sweep check report a file they could not prove safe
 
 - `/aai-merge` cleanup keeps a ride worktree, as `worktree_dirty` with the file named, when a file marked `skip-worktree` or `assume-unchanged` differs from the index. `git status` hides such an edit, so the worktree was removed with it. Files a sparse checkout leaves out do not block.
 - An AAI update no longer deletes a hook matcher group that carries a key AAI did not ship (or whose value you changed). The hook stays where it is and is reported as left as-is.
 - The review-sweep check no longer reads a ledger blob missing from the object store as an absent file, so a rewritten ledger does not pass as an append. A partial clone still works while its remote can be reached.
 
-## [unreleased] — fix: /aai-tests-audit no longer reports different tests as duplicates
+## [v2026.12.24] — fix: /aai-tests-audit no longer reports different tests as duplicates
 
 - Two test functions with the same text are now reported as duplicates only when they also test the same thing. A `TEST-<n>` id passed to a command counts as a difference (before, every id was ignored), and so does a suite variable that holds another value, such as another prompt file. The rule reads shell as text and promises only the spellings in its test fixtures; `docs/product/tests-audit.md` names the limits.
 - First batch from the report, tests only: five identical repository-wide strict docs audits are one test, and two copies of a helper with a test each are one shared library with one test. What the removed tests covered and caught is recorded in the spec. A change of only that library now runs both suites that use it in CI.
 
-## [unreleased] — feat: /aai-tests-audit reports redundant tests and archives them only with proof
+## [v2026.12.24] — feat: /aai-tests-audit reports redundant tests and archives them only with proof
 
 - New manual skill `/aai-tests-audit` (`.aai/scripts/tests-audit.mjs`) reports orphan, duplicate, stale, never-failing and always-skipping tests with their evidence. It reads the test-canon Phase 1 matrix, the spec Test Plans, the mutation records and the recorded suite runs, and writes only its report under `docs/ai/reports/`.
 - Each finding says whether removing it is proven safe: every criterion and every caught mutation must stay covered by a remaining test, otherwise the test is suspect and kept; a test no criterion describes is never touched.

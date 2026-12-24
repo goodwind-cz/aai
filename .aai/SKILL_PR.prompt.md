@@ -152,6 +152,8 @@ PROCESS
    - Exit 1 (write happened, post-write verify failed): STOP the ceremony —
      the partial write was reverted and the source is untouched; investigate
      before retrying.
+   - Exit 3: relay each `REFUSED <worktree>` line to the user and proceed.
+     Nothing changed in that ledger; its stranded lines still need a hand.
    - FALLBACK: if `reconcile-telemetry.mjs` is absent (older layer), NOTE it
      and proceed — the step 5b merge-conflict union step remains the backstop.
 

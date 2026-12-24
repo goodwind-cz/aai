@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T16:20:54.426Z",
+  "generatedAt": "2026-12-24T17:50:13.066Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -27,7 +27,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-security-audit-with-remediation-20261224T133753Z.md",
+      "review": "docs/ai/reviews/review-security-audit-with-remediation-20261224T174604Z.md",
       "age": {
         "created": "2026-12-23",
         "realized": null,
@@ -120,27 +120,6 @@
       }
     },
     {
-      "ref": "large-ledger-loses-committed-lines",
-      "title": "ISSUE DRAFT: the PR ceremony deletes committed event lines from other worktrees once the ledger passes 1 MiB",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-24",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -185,8 +164,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 8,
-    "delivered": 482,
+    "drafts": 7,
+    "delivered": 483,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298642782
@@ -255,9 +234,9 @@
       "review": "docs/ai/reviews/review-20261224T144320Z-tests-audit-misses-empty-tests.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -300,6 +279,27 @@
         "realized": "2026-12-24",
         "open_for_days": null,
         "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "large-ledger-loses-committed-lines",
+      "title": "ISSUE DRAFT: the PR ceremony deletes committed event lines from other worktrees once the ledger passes 1 MiB",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md",
+      "closed_on": "2026-12-24",
+      "agent_minutes": 238,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0403-spec-large-ledger-loses-committed-lines.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-large-ledger-loses-committed-lines-20261224T144826Z.md",
+      "age": {
+        "created": "2026-12-24",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -10412,9 +10412,9 @@
           "review": "docs/ai/reviews/review-20261224T144320Z-tests-audit-misses-empty-tests.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
@@ -10457,6 +10457,27 @@
             "realized": "2026-12-24",
             "open_for_days": null,
             "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "large-ledger-loses-committed-lines",
+          "title": "ISSUE DRAFT: the PR ceremony deletes committed event lines from other worktrees once the ledger passes 1 MiB",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md",
+          "closed_on": "2026-12-24",
+          "agent_minutes": 238,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0403-spec-large-ledger-loses-committed-lines.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-large-ledger-loses-committed-lines-20261224T144826Z.md",
+          "age": {
+            "created": "2026-12-24",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -20911,6 +20932,15 @@
       "status": "missing",
       "path": null,
       "reason": null
+    },
+    {
+      "capability": "large-ledger-loses-committed-lines",
+      "refs": [
+        "large-ledger-loses-committed-lines"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "internal fix of existing scripts; no capability is added or changed"
     },
     {
       "capability": "learned-append-gate",

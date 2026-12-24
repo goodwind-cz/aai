@@ -1177,8 +1177,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 95176 -> 95683: pr-resume-identity (+382 B SKILL_PR and +125 B SKILL_SHIP).
   # Then 95683 -> 98755: tests-audit-with-remediation (+3072 B, new SKILL_TESTS_AUDIT.prompt.md; measured against cbddc657 with /usr/bin/wc -c; credited 1:1).
   # Then 98755 -> 99107: worktree-decision-bound-to-ride (+352 B: ROLE_COMMON +107, SKILL_WORKTREE +101, SKILL_CODE_REVIEW +56, SKILL_CHECK_STATE +54, STATE_FALLBACK +34; measured against a5f92176 with /usr/bin/wc -c; credited 1:1).
-  # Then 99107 -> 102404: security-audit-with-remediation (+3297 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
-  local want_growth=102404
+  # Then 99107 -> 99257: large-ledger-loses-committed-lines (+150 B SKILL_PR step 2b exit 3 bullet; measured against 16457c03 with /usr/bin/wc -c; credited 1:1).
+  # Then 99257 -> 102554: security-audit-with-remediation (+3297 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
+  local want_growth=102554
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2971,7 +2972,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # stale-state-work-items-warning adds 276 B (STALE WORK ITEMS precondition, credited by its own entry).
   # product-doc-on-every-path adds 1028 B (step 3c PRODUCT DOCS with in-scope list, staging and audit re-run, credited by its own entry).
   # product-doc-translations adds 437 B (step 3c translation sentence, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 + 382 )) now growth _e entry='' n=0 lead
+  # large-ledger-loses-committed-lines adds 150 B (step 2b exit 3 bullet, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 + 382 + 150 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -3014,7 +3016,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # product-doc-on-every-path separately credits 1028 B of SKILL_PR step 3c PRODUCT DOCS.
   # product-doc-translations separately credits 437 B of SKILL_PR step 3c translation sentence.
   # pr-resume-identity separately credits 382 B of SKILL_PR recovery guidance.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 + 382 )) now growth _e entry='' n=0 ref lead
+  # large-ledger-loses-committed-lines separately credits 150 B of SKILL_PR step 2b exit 3 bullet.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 + 382 + 150 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
