@@ -26,8 +26,13 @@ point at it and the evidence:
   their suites set;
 - stale: a test that runs a `.aai` script or prompt which no longer exists,
   or names a document id no file under `docs/` carries;
-- never-failing: the mutation records for a test exist and none is RED;
+- never-failing: every line of a shell `test_*` function only logs, echoes or
+  does nothing, or the mutation records for a test exist and none is RED;
 - always-skipping: the same SKIP line in every recorded run of a suite.
+
+Next to the never-failing count, the digest says how many shell test functions
+have no conclusive mutation record. Those tests were not judged by a record,
+so a count of zero does not prove that every test can fail.
 
 Every finding carries a disposition. `untraced` means no acceptance
 criterion is known for the test, and the test is left alone. `suspect`
@@ -96,6 +101,31 @@ of remove-candidates:
     `tests/skills/test-aai-test-canon.sh`; every other spelling is a known limit,
     for example `exec` to a file after `&&`, or `(( ))` over two lines.
   Compare the two tests before you merge them.
+- A test counts as one without any check only when each line, apart from
+  comments, is `log_info`, `log_pass` or `echo` with quoted texts or plain
+  words and nothing to expand, or `:` or `true` alone. The rule prefers to miss
+  such a test over naming one that can fail, so it says nothing about a test that:
+  - has any other line, for example `printf`, `return 0`, `local`, a message
+    with a variable, or two commands on one line;
+  - may be the text of a fixture, in a heredoc or an open quote. A shift such as
+    `1 << 28` ends the judging for the rest of its file. A NOTE names each such
+    file and how many of its tests were not judged;
+  - stands after a `<<` and a word in a message or a comment, for example
+    `cat <<USAGE`. The report does not read the rest of that file, and no NOTE
+    says so;
+  - is defined twice, or is named on a line that captures, pipes or writes output.
+    A NOTE names each test that was left out only for this reason;
+  - is not a shell `test_*` function.
+  A form is promised only as spelled in the fixtures of TEST-9451 and TEST-9452
+  in `tests/skills/test-aai-test-canon.sh`.
+- A test that can fail can still be reported when:
+  - the suite's own `log_info`, `log_pass` or `echo` does a check;
+  - what the test prints is checked by another file, by a call spread over
+    several lines, or by a runner that calls it through a variable.
+- A fixture function inside a quoted text can be reported when an earlier line
+  misleads the quote count, for example `$'...'` with an escaped quote.
+- The total of shell test functions can include fixture functions, and it counts
+  a function that is defined twice as two.
 - Real duplicates can be missed, so an empty list does not prove that there are
   none. Two tests that differ only in the TEST-ids of their messages are not
   reported when:

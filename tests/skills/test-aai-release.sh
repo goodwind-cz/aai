@@ -1317,27 +1317,13 @@ test_035_fallback_incomplete_exits_18() {
   log_pass "TEST-035 pre-existing release branch cleanly recreated from base without error"
 }
 
-# --- Retired fallback checks (Spec-AC-03) -----------------------------------
-
-test_625_fallback_branch_failure_reports() {
-  log_info "TEST-625: retired with fallback removal (Spec-AC-03)..."
-  log_pass "TEST-625 retired"
-}
-
-test_626_fallback_reset_failure_reports() {
-  log_info "TEST-626: retired with fallback removal (Spec-AC-03)..."
-  log_pass "TEST-626 retired"
-}
-
-test_627_ps1_fallback_guarded() {
-  log_info "TEST-627: retired with fallback removal (Spec-AC-03)..."
-  log_pass "TEST-627 retired"
-}
-
-test_648_fallback_branch_conflict_names_ref() {
-  log_info "TEST-648: retired with fallback removal (Spec-AC-03)..."
-  log_pass "TEST-648 retired"
-}
+# --- Retired fallback checks (TEST-625..627 and TEST-648 of SPEC-0184) -------
+# These tests checked nothing after their retirement and were removed
+# (spec-tests-audit-misses-empty-tests).
+# test_625_fallback_branch_failure_reports: retired by SPEC-0228 Spec-AC-03.
+# test_626_fallback_reset_failure_reports: retired by SPEC-0228 Spec-AC-03.
+# test_627_ps1_fallback_guarded: retired by SPEC-0228 Spec-AC-03.
+# test_648_fallback_branch_conflict_names_ref: retired by SPEC-0228 Spec-AC-03.
 
 # --- TEST-036 (Spec-AC-04): golden flow coupling removed --------------------
 
@@ -2922,10 +2908,6 @@ main() {
   test_745_live_same_version_acceptance
   test_034_exit_codes_documented
   test_035_fallback_incomplete_exits_18
-  test_625_fallback_branch_failure_reports
-  test_626_fallback_reset_failure_reports
-  test_627_ps1_fallback_guarded
-  test_648_fallback_branch_conflict_names_ref
   test_036_golden_flow_record_precondition
   test_570_changelog_shape_is_documented
 

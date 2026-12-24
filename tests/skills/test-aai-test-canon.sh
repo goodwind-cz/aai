@@ -1144,7 +1144,8 @@ test_020() {
 # TEST-9401..TEST-9405. Every case builds its own fixture repository and runs
 # the real .aai/scripts/tests-audit.mjs against it (cwd = fixture); the
 # mutation gate --verify calls runs against the fixture's own specs and
-# records only. Nothing here reads or writes the real checkout.
+# records only. Nothing here writes the real checkout; only TEST-9406 and
+# TEST-9454 read it.
 # ==============================================================================
 TESTS_AUDIT_SCRIPT="$PROJECT_ROOT/.aai/scripts/tests-audit.mjs"
 
@@ -1343,7 +1344,7 @@ test_9401_report_classes_and_read_only() {
       const hit = r.findings.find((f) => f.class === cls && f.file === file && f.unit === unit && f.evidence.includes(ev));
       if (!hit) bad.push(`${cls} ${file} ${unit} (evidence ~ ${ev})`);
     }
-    const nf = r.findings.find((f) => f.class === "never-failing");
+    const nf = r.findings.find((f) => f.class === "never-failing" && f.unit === "test_020_green");
     if (!nf || !nf.test_ids.includes("spec-fixture/TEST-004")) bad.push("never-failing finding carries no TEST-id spec-fixture/TEST-004");
     const st = r.findings.find((f) => f.class === "stale" && f.file.endsWith("redundant.sh"));
     if (!st || !st.test_ids.includes("spec-fixture/TEST-002")) bad.push("stale finding carries no TEST-id spec-fixture/TEST-002");
@@ -1794,6 +1795,369 @@ test_9409_real_duplicates_still_reported() {
   log_pass "TEST-9409 passed"
 }
 
+# ta_nf_suite <name>: a suite from stdin, registered in the fixture's suite map
+ta_nf_suite() {
+  cat > "tests/skills/test-aai-$1.sh"
+  printf '\n  aai-%s:\n    globs:\n      - .aai/scripts/tool.mjs\n' "$1" >> tests/skills/suite-map.yaml
+}
+
+# the never-failing findings of the suite named $1 as "unit<-evidence" lines
+ta_nf_units() {
+  ta_run --json --out ta-out > ta-report.json || return 1
+  node -e '
+    const r = JSON.parse(require("fs").readFileSync("ta-report.json", "utf8"));
+    for (const x of r.findings) if (x.class === "never-failing" && x.file === `tests/skills/test-aai-${process.argv[1]}.sh`) console.log(`${x.unit}<-${x.evidence}`);
+  ' "$1"
+}
+
+# TEST-9451 (spec-tests-audit-misses-empty-tests Spec-AC-01): a test whose body
+# holds only log, echo or no-op lines is never-failing without a record.
+test_9451_tests_without_a_check_are_never_failing() {
+  log_info "--- TEST-9451: a test without any check is never-failing, a test with one is not ---"
+  ta_fixture
+  local got want name
+  ta_nf_suite inert <<'SUITE'
+#!/usr/bin/env bash
+test_401_log_lines() {
+  log_info "TEST-401: retired; it's gone (AC-1) & done | > !"
+  log_pass 'retired "for good" $(not run)'
+}
+test_402_echo_lines() {
+  # a comment
+
+  echo "PASS: one" two=2
+  echo
+}
+test_403_no_op() {
+  :
+  true
+}
+function test_404_function_keyword {
+  log_pass "ok"
+}
+test_405_also_stayed_green() { # a trailing comment
+  log_pass "ok"
+}
+test_401_log_lines; test_402_echo_lines
+test_403_no_op || exit 1
+test_404_function_keyword
+test_405_also_stayed_green
+SUITE
+  ta_record spec-fixture TEST-405 tests/skills/test-aai-inert.sh test_405_also_stayed_green .aai/scripts/tool.mjs 'sed:s/1/6/' 'STAYED GREEN'
+  got="$(ta_nf_units inert)" || log_fail "TEST-9451: report run exited non-zero"
+  want='test_401_log_lines<-no check: all 2 line(s) are log, echo or no-op
+test_402_echo_lines<-no check: all 2 line(s) are log, echo or no-op
+test_403_no_op<-no check: all 2 line(s) are log, echo or no-op
+test_404_function_keyword<-no check: all 1 line(s) are log, echo or no-op
+test_405_also_stayed_green<-no check: all 1 line(s) are log, echo or no-op; STAYED GREEN in 1 of 1 mutation record(s), RED in none: spec-fixture/mutation-TEST-405.txt (sed:s/1/6/ on .aai/scripts/tool.mjs)'
+  [[ "$got" == "$want" ]] || log_fail "TEST-9451: the tests without a check are not reported as expected, got: $got"
+
+  # Every test below can fail, or somebody may check what it prints.
+  ta_nf_suite live <<'SUITE'
+#!/usr/bin/env bash
+test_501_command() {
+  log_info "x"
+  node tool.mjs
+  log_pass "x"
+}
+test_502_substitution() {
+  log_pass "$(node tool.mjs)"
+}
+test_503_backtick() {
+  log_pass "`node tool.mjs`"
+}
+test_504_variable() {
+  log_pass "got $UNSET_UNDER_SET_U"
+}
+test_505_bracket() {
+  [[ -f out ]]
+  log_pass "x"
+}
+test_506_and_list() {
+  log_info "x" && node tool.mjs
+}
+test_507_semicolon() {
+  log_info "x"; node tool.mjs
+}
+test_508_pipe() {
+  echo "x" | node tool.mjs
+}
+test_509_written() {
+  echo "x" > "/no/such/dir/f"
+}
+test_510_log_fail() {
+  log_fail "x"
+}
+test_511_log_skip() {
+  log_skip "x"
+}
+test_512_return() {
+  log_info "x"
+  return 1
+}
+test_513_continued() {
+  log_info "x" \
+    && node tool.mjs
+}
+test_514_multi_line_message() {
+  log_info "x
+  y $(node tool.mjs)"
+}
+test_516_block() {
+  if node tool.mjs; then
+    log_pass "x"
+  fi
+}
+test_517_redefined() {
+  log_pass "x"
+}
+test_517_redefined() { node tool.mjs; }
+test_518_captured() {
+  echo "x"
+}
+test_519_piped() {
+  echo "x"
+}
+test_520_read_from() {
+  echo "x"
+}
+test_521_suite_helper() {
+  setup_case
+  log_pass "x"
+}
+test_522_arithmetic() {
+  echo $((1/0))
+}
+test_501_command
+test_502_substitution
+test_503_backtick
+test_504_variable
+test_505_bracket
+test_506_and_list
+test_507_semicolon
+test_508_pipe
+test_509_written
+test_510_log_fail
+test_511_log_skip
+test_512_return
+test_513_continued
+test_514_multi_line_message
+test_516_block
+test_517_redefined
+test_521_suite_helper
+test_522_arithmetic
+got="$(test_518_captured)"; [[ "$got" == x ]] || exit 1
+test_519_piped | grep x || exit 1
+diff <(test_520_read_from) want || exit 1
+SUITE
+  # In a suite of its own: a line that names a heredoc opener ends the judging of
+  # its whole file, so it would hide every case after it.
+  ta_nf_suite message <<'SUITE'
+test_515_message_names_a_heredoc() {
+  log_info "usage: cat <<USAGE"
+  node tool.mjs
+}
+test_515_message_names_a_heredoc
+SUITE
+  for name in live message; do
+    got="$(ta_nf_units "$name")" || log_fail "TEST-9451: report run over the live tests exited non-zero"
+    [[ -z "$got" ]] || log_fail "TEST-9451: a test that can fail was reported: $got"
+  done
+  log_pass "TEST-9451 passed"
+}
+
+# TEST-9452 (Spec-AC-02): the text of a fixture is not a test of the suite.
+test_9452_fixture_functions_are_not_reported() {
+  log_info "--- TEST-9452: functions inside heredocs and quoted texts are not reported ---"
+  ta_fixture
+  local got name
+  # Suites of their own, so that one fixture cannot hide the next.
+  ta_nf_suite plain <<'SUITE'
+cat > a.sh <<'EOF'
+test_601_heredoc() {
+  log_pass "x"
+}
+test_601_heredoc
+EOF
+SUITE
+  ta_nf_suite dash <<'SUITE'
+cat > a.sh <<-EOF
+test_602_dash() {
+  log_pass "x"
+}
+test_602_dash
+	EOF
+SUITE
+  ta_nf_suite backslash <<'SUITE'
+cat > a.sh <<\EOF
+test_603_backslash() {
+  log_pass "x"
+}
+test_603_backslash
+EOF
+SUITE
+  ta_nf_suite spaces <<'SUITE'
+cat > a.sh <<"END OF FILE"
+test_604_spaces() {
+  log_pass "x"
+}
+test_604_spaces
+END OF FILE
+SUITE
+  ta_nf_suite arithmetic <<'SUITE'
+(( 1 )) && cat > a.sh <<EOF
+test_605_arithmetic_line() {
+  log_pass "x"
+}
+test_605_arithmetic_line
+EOF
+SUITE
+  ta_nf_suite indented <<'SUITE'
+cat > a.sh <<EOF
+  EOF
+test_606_indented_terminator() {
+  log_pass "x"
+}
+test_606_indented_terminator
+EOF
+SUITE
+  ta_nf_suite single <<'SUITE'
+bash -c '
+test_607_single_quoted() {
+  log_pass "x"
+}
+test_607_single_quoted'
+SUITE
+  ta_nf_suite double <<'SUITE'
+bash -c "
+test_608_double_quoted() {
+  log_pass 'x'
+}
+test_608_double_quoted"
+SUITE
+  ta_nf_suite second <<'SUITE'
+cat > a.sh <<ONE; cat > b.sh <<TWO
+ONE
+test_609_second_heredoc() {
+  log_pass "x"
+}
+test_609_second_heredoc
+TWO
+SUITE
+  # The control: a real test after a closed heredoc and a closed quote.
+  ta_nf_suite real <<'SUITE'
+cat > a.sh <<'EOF'
+This apostrophe isn't an open quote of the suite.
+test_610_fixture() {
+  log_pass "x"
+}
+test_610_fixture
+EOF
+bash -c '
+true'
+test_611_real() {
+  log_pass "x"
+}
+test_611_real
+SUITE
+  for name in plain dash backslash spaces arithmetic indented single double second; do
+    got="$(ta_nf_units "$name")" || log_fail "TEST-9452: report run exited non-zero"
+    [[ -z "$got" ]] || log_fail "TEST-9452: a fixture function ($name) was reported: $got"
+  done
+  got="$(ta_nf_units real)" || log_fail "TEST-9452: report run exited non-zero"
+  [[ "$got" == "test_611_real<-no check: all 1 line(s) are log, echo or no-op" ]] \
+    || log_fail "TEST-9452: want only the real test, got: $got"
+  log_pass "TEST-9452 passed"
+}
+
+# TEST-9453 (Spec-AC-03): a zero is not read as proof.
+test_9453_digest_names_unjudged_tests() {
+  log_info "--- TEST-9453: the digest names the tests without a conclusive mutation record ---"
+  ta_fixture
+  local out
+  # Six functions; test_001 (RED) and test_020 (STAYED GREEN) are judged.
+  out="$(ta_run --out ta-out)" || log_fail "TEST-9453: report run exited non-zero"
+  assert_payload_contains "$out" " (4 of 6 shell test functions have no conclusive mutation record) | Always-skipping" "TEST-9453 digest"
+  ta_record spec-fixture TEST-001 tests/skills/test-aai-alpha.sh test_001_tool .aai/scripts/tool.mjs 'sed:s/1/2/' INCONCLUSIVE
+  ta_run --json --out ta-out > ta-report.json || log_fail "TEST-9453: second report run exited non-zero"
+  node -e '
+    const s = JSON.parse(require("fs").readFileSync("ta-report.json", "utf8")).scanned;
+    if (s.without_conclusive_record !== 5 || s.shell_test_functions !== 6) { console.error(JSON.stringify(s)); process.exit(1); }
+  ' || log_fail "TEST-9453: an INCONCLUSIVE record must not count as a judged test"
+  out="$(ta_run --out ta-out --tdd-dir no-such-dir)" || log_fail "TEST-9453: report run without records exited non-zero"
+  assert_payload_contains "$out" " (6 of 6 shell test functions have no conclusive mutation record)" "TEST-9453 digest without records"
+  assert_payload_contains "$out" "never-failing judged only by test bodies without a check" "TEST-9453 note without records"
+  # A test that the no-check rule leaves out is named with the reason.
+  ta_nf_suite shifted <<'SUITE'
+test_701_before() {
+  node tool.mjs
+}
+node -e "console.log(1 << 28)"
+test_702_after() {
+  log_pass "retired"
+}
+test_701_before
+test_702_after
+SUITE
+  ta_nf_suite captured <<'SUITE'
+test_711_captured() {
+  echo "x"
+}
+test_712_twice() {
+  log_pass "x"
+}
+test_712_twice() { node tool.mjs; }
+test_713_live() {
+  node tool.mjs
+}
+got="$(test_711_captured)"
+test_712_twice
+got="$(test_713_live)"
+SUITE
+  out="$(ta_run --out ta-out)" || log_fail "TEST-9453: report run with left-out tests exited non-zero"
+  assert_payload_contains "$out" "- NOTE: no-check rule: 1 shell test function(s) not judged, their text may be fixture text after a heredoc opener or an open quote: tests/skills/test-aai-shifted.sh (1 of 2)
+" "TEST-9453 note on a possible fixture region"
+  assert_payload_contains "$out" "- NOTE: no-check rule: 3 shell test function(s) with only log, echo or no-op lines not reported, defined twice or named on a line that captures, pipes or writes: tests/skills/test-aai-alpha.sh (test_003_shadowed), tests/skills/test-aai-captured.sh (test_711_captured, test_712_twice)
+" "TEST-9453 note on a possible reader"
+  log_pass "TEST-9453 passed"
+}
+
+# TEST-9454 (Spec-AC-04): the seven retired stubs are gone, and each id stays
+# traceable to the spec that retired it.
+test_9454_retired_stub_tests_are_gone() {
+  log_info "--- TEST-9454: the seven tests without a check are gone from their suites ---"
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-tests-audit.XXXXXX")"
+  cd "$PROJECT_ROOT"
+  local suite name spec hits listed
+  node "$TESTS_AUDIT_SCRIPT" --json --out "$TEST_DIR/ta-repo" --tdd-dir "$TEST_DIR/none" --results-dir "$TEST_DIR/none" > "$TEST_DIR/ta-repo.json" \
+    || log_fail "TEST-9454: the report over this repository exited non-zero"
+  listed="$(node -e '
+    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    console.log(r.findings.filter((f) => f.class === "never-failing").map((f) => f.unit).join(" "));
+  ' "$TEST_DIR/ta-repo.json")" || log_fail "TEST-9454: the report is not readable"
+  # The fixtures of this suite must not hide its call list from the audit.
+  hits="$(node -e '
+    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    console.log(r.findings.filter((f) => f.class === "orphan" && f.file === "tests/skills/test-aai-test-canon.sh").map((f) => f.unit).join(" "));
+  ' "$TEST_DIR/ta-repo.json")" || log_fail "TEST-9454: the report is not readable"
+  [[ -z "$hits" ]] || log_fail "TEST-9454: called tests of this suite are reported as orphans: $hits"
+  while read -r suite name spec; do
+    case " $listed " in *" $name "*) log_fail "TEST-9454: the report still lists $name" ;; esac
+    hits="$(grep -F "$name" "tests/skills/test-aai-$suite.sh" || true)"
+    [[ "$hits" == "# $name: retired by $spec." ]] \
+      || log_fail "TEST-9454: want one comment line in the $suite suite, '# $name: retired by $spec.', got: $hits"
+  done <<'ROWS'
+close-work-item test_061_stale_tbd_warning_fires_and_clears SPEC-0227 Spec-AC-05
+close-work-item test_064_stale_scan_read_error_named_warning SPEC-0227 Spec-AC-05
+close-work-item test_065_guard_unreadable_file_fails_closed SPEC-0227 Spec-AC-06
+release test_625_fallback_branch_failure_reports SPEC-0228 Spec-AC-03
+release test_626_fallback_reset_failure_reports SPEC-0228 Spec-AC-03
+release test_627_ps1_fallback_guarded SPEC-0228 Spec-AC-03
+release test_648_fallback_branch_conflict_names_ref SPEC-0228 Spec-AC-03
+ROWS
+  log_pass "TEST-9454 passed"
+}
+
 # TEST-9406 (Spec-AC-06): the skill is wired for every harness and governed
 # like every other prompt; CHANGELOG and product doc describe it.
 test_9406_skill_wiring_and_docs() {
@@ -1848,6 +2212,10 @@ run_all() {
     test_9407_argument_ids_are_not_duplicates
     test_9408_other_suite_values_are_not_duplicates
     test_9409_real_duplicates_still_reported
+    test_9451_tests_without_a_check_are_never_failing
+    test_9452_fixture_functions_are_not_reported
+    test_9453_digest_names_unjudged_tests
+    test_9454_retired_stub_tests_are_gone
   )
   local total=${#tests[@]}
   local passed=0
