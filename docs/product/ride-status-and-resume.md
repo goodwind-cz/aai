@@ -6,8 +6,9 @@ status: current
 delivered_by:
   - ride-status-and-resume
   - pr-resume-identity
+  - worktree-decision-bound-to-ride
 spec: docs/specs/SPEC-0264-spec-ride-status-and-resume.md
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 # Where a ride stands, and picking it up again

@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-10) · [Implementing](#active-implementing-3) · [Done](#done-872)
+[Drafts](#drafts-9) · [Implementing](#active-implementing-2) · [Done](#done-874)
 
 ## Lifecycle review queue (11)
 
@@ -24,13 +24,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-worktree-decision-bound-to-ride | specs | implementing | 5 done | docs/specs/SPEC-DRAFT-spec-worktree-decision-bound-to-ride.md |
 
 ## Canonical layer (0)
 
@@ -97,7 +96,7 @@ _None._
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
 | ride-completion | ride-completion | 1 | docs/product/ride-completion.md |
-| ride-status-and-resume | ride-status-and-resume | 2 | docs/product/ride-status-and-resume.md |
+| ride-status-and-resume | ride-status-and-resume | 3 | docs/product/ride-status-and-resume.md |
 | risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
@@ -113,7 +112,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (872)
+## Done (874)
 
 | ID | Type | Path |
 |---|---|---|
@@ -573,6 +572,7 @@ _None._
 | ISSUE-0165 | issues | docs/issues/ISSUE-0165-docs-index-lifecycle-triage.md |
 | ISSUE-0166 | issues | docs/issues/ISSUE-0166-state-suite-ci-baseline.md |
 | ISSUE-0167 | issues | docs/issues/ISSUE-0167-pr-resume-identity.md |
+| ISSUE-0170 | issues | docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -986,11 +986,12 @@ _None._
 | SPEC-0395 | specs | docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md |
 | SPEC-0396 | specs | docs/specs/SPEC-0396-spec-pr-resume-identity.md |
 | SPEC-0397 | specs | docs/specs/SPEC-0397-spec-tests-audit-with-remediation.md |
+| SPEC-0399 | specs | docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (10)
+## Drafts (9)
 
 | ID | Type | Path |
 |---|---|---|
@@ -999,7 +1000,6 @@ _None._
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | ISSUE-0168 | issues | docs/issues/ISSUE-0168-tests-audit-first-batch.md |
 | ISSUE-0169 | issues | docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md |
-| ISSUE-0170 | issues | docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md |
 | ISSUE-0171 | issues | docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md |
 | ISSUE-0172 | issues | docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |

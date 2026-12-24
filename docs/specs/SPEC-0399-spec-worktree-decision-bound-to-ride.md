@@ -1,8 +1,8 @@
 ---
 id: spec-worktree-decision-bound-to-ride
 type: spec
-number: null
-status: implementing
+number: 399
+status: done
 mutation_gate: v1
 frozen_sha256: 4f026c4bac0c77ed8a638fef6f543d9ce4756b9748445f3e49d1a7eab7a20071
 ceremony_level: 3
@@ -130,7 +130,7 @@ None.
 | Spec-AC-02 | WHEN a decision recorded for ride A stands and ride B at L3 is in focus the dispatcher SHALL answer rule 8 and name ride A in its reasons, until ride B records its own decision. | done | docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-004.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-004.log | — | — |
 | Spec-AC-03 | WHEN a recorded decision names no ride the dispatcher SHALL treat it as undecided and give the reason worktree_decision_without_ride. | done | docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-005.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-005.log | — | — |
 | Spec-AC-04 | WHEN the decision names the focused ride, handoff, flush, AAI Live, overview and ride-status SHALL behave as before, and ride-status SHALL report the binding focus, other or none. | done | docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-006.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-006.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-007.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-007.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-008.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-008.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-009.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-009.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-010.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-010.log | — | — |
-| Spec-AC-05 | check-state SHALL accept a worktree block with and without ref_id, a fresh STATE SHALL carry it as null, and the full sweep SHALL pass. | done | docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-011.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-011.log | — | Full sweep: run once in final validation, before its verdict |
+| Spec-AC-05 | check-state SHALL accept a worktree block with and without ref_id, a fresh STATE SHALL carry it as null, and the full sweep SHALL pass. | done | docs/ai/tdd/spec-worktree-decision-bound-to-ride/red-TEST-011.log, docs/ai/tdd/spec-worktree-decision-bound-to-ride/green-TEST-011.log, docs/ai/reports/VALIDATION-20261224T040850Z-worktree-decision-bound-to-ride-r2.md | — | Full sweep test-20261224-042034, rc 0, 155 passed and 1 skipped of 156 |
 
 ## Implementation plan
 

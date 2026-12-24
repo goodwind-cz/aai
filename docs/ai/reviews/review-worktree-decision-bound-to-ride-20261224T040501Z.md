@@ -7,7 +7,7 @@ security_relevant: false
 ```yaml
 review:
   scope: 3576660f3662180b353588f473f9ecede053eca2...b5c76947b41289e861e0fe849e2b64492bb4b6de
-  spec: docs/specs/SPEC-DRAFT-spec-worktree-decision-bound-to-ride.md
+  spec: docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md
   spec_compliance:
     verdict: pass
     ac_walk:

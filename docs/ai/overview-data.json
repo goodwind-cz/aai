@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T00:38:35.955Z",
+  "generatedAt": "2026-12-24T05:24:06.857Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -50,9 +50,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-23",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -71,9 +71,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -120,27 +120,6 @@
       }
     },
     {
-      "ref": "worktree-decision-bound-to-ride",
-      "title": "ISSUE DRAFT: one ride's worktree decision skips the worktree gate of the next ride",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": "docs/specs/SPEC-DRAFT-spec-worktree-decision-bound-to-ride.md",
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "silent-loss-in-cleanup-hooks-and-sweep",
       "title": "ISSUE DRAFT: merge cleanup, the hooks merge and the review-sweep check miss a lost or changed file",
       "type": "issue",
@@ -155,9 +134,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-23",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -176,9 +155,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-23",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -227,8 +206,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 10,
-    "delivered": 477,
+    "drafts": 9,
+    "delivered": 478,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298205922
@@ -281,6 +260,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "worktree-decision-bound-to-ride",
+      "title": "ISSUE DRAFT: one ride's worktree decision skips the worktree gate of the next ride",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md",
+      "closed_on": "2026-12-24",
+      "agent_minutes": 336,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-worktree-decision-bound-to-ride-20261224T040501Z.md",
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "tests-audit-with-remediation",
       "title": "CHANGE DRAFT: tests audit with approved remediation (/aai-tests-audit)",
@@ -10333,6 +10333,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "worktree-decision-bound-to-ride",
+          "title": "ISSUE DRAFT: one ride's worktree decision skips the worktree gate of the next ride",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md",
+          "closed_on": "2026-12-24",
+          "agent_minutes": 336,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-worktree-decision-bound-to-ride-20261224T040501Z.md",
+          "age": {
+            "created": "2026-12-23",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "tests-audit-with-remediation",
           "title": "CHANGE DRAFT: tests audit with approved remediation (/aai-tests-audit)",
@@ -21153,6 +21174,15 @@
       ],
       "status": "documented",
       "path": "docs/product/windows-test-wrapper.md",
+      "reason": null
+    },
+    {
+      "capability": "worktree-decision-bound-to-ride",
+      "refs": [
+        "worktree-decision-bound-to-ride"
+      ],
+      "status": "documented",
+      "path": "docs/product/ride-status-and-resume.md",
       "reason": null
     }
   ]
