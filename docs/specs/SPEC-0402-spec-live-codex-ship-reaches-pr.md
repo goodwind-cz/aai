@@ -11,7 +11,8 @@ product_doc: docs/product/live-agent-dashboard-served-locally.md
 links:
   requirement: live-codex-ship-reaches-pr
   rfc: null
-  pr: []
+  pr:
+    - 780
   commits: []
 ---
 

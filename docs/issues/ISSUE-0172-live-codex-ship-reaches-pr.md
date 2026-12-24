@@ -7,7 +7,8 @@ user_visible: true
 capability: live-agent-dashboard-served-locally
 links:
   spec: docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md
-  pr: []
+  pr:
+    - 780
   commits: []
 ---
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T16:00:10.565Z",
+  "generatedAt": "2026-12-24T16:13:49.538Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -11431,7 +11431,7 @@
         "id": "fu-hook-gate-empty-target-nogh",
         "ref": "hook-gate-on-node",
         "severity": "P3",
-        "age_days": 44,
+        "age_days": 45,
         "what": "operator-marker merge with no PR target and gh absent is still allowed without a sweep check",
         "status": "open"
       },
@@ -12351,7 +12351,7 @@
         "id": "fu-azure-docnum-release-orphan",
         "ref": "azure-rejects-doc-number-reservation-push",
         "severity": "P3",
-        "age_days": 27,
+        "age_days": 28,
         "what": "a non-collision failure on member k whose release of earlier claims also fails leaves the family's own ref, so --reserve later exits 4; let --reserve recognise its own orphan or renumber",
         "status": "open"
       },
@@ -13023,7 +13023,7 @@
         "id": "fu-ci-metrics-runs-by-pr-not-branch",
         "ref": "flow-metrics-waits-stalls-ci",
         "severity": "P3",
-        "age_days": 4,
+        "age_days": 5,
         "what": "ci-metrics.mjs counts reruns over every workflow run of the PR head branch name, so a fork PR from main or a reused branch name adds other runs to ci_reruns and rerun_jobs",
         "status": "open"
       },
@@ -13031,7 +13031,7 @@
         "id": "fu-metrics-report-skips-typed-records",
         "ref": "flow-metrics-waits-stalls-ci",
         "severity": "P3",
-        "age_days": 4,
+        "age_days": 5,
         "what": "metrics-report.mjs lists typed METRICS records (pr_ci, worktree_create) as n/a rows in its Per Work Item table",
         "status": "open"
       },
