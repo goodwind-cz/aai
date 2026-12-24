@@ -868,6 +868,9 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
   };
   for (const [why, x] of Object.entries(lure)) { const h = await hold({ 'i.html': `${x}\n` }); assert.deepEqual(h.sent, [], `no origin: ${why}`); assert.equal(h.status, 'partial', why); assert.match(h.notes, /i\.html/, why); }
   assert.deepEqual((await hold({ 'i.html': `<script src=//unpkg.com/a1@1></script>\n<link rel=stylesheet\nhref = 'https://unpkg.com/b1@1'>\n<script defer SRC="https://cdn.jsdelivr.net/npm/c1@1"></script>\n<!-- x --><script src="https://me:pw@unpkg.com/d1@1"></script>\n` })).sent.sort(), ['a1', 'b1', 'c1', 'd1']);
+  // text that only the exact rules for the end of a script and of a comment set aside
+  for (const x of [`<script><!--<script></script>${T}--></script>`, `</ ${T}`]) { const h = await hold({ 'i.html': `${x}\n` }); assert.deepEqual(h.sent, [], x); assert.equal(h.status, 'partial'); }
+  for (const x of ['<script><!-- a --></script>', '<script><!--><script ></script>', '<script><!-- </script>', '<script><!-- <script> </script> --> </script>', '</>']) assert.deepEqual((await hold({ 'i.html': `${x}${T}\n` })).sent, ['corp-a'], x);
   // an address in the version field of a version 1 lock entry is a record against the name
   for (const version of ['git+ssh://git@git.corp.example/corp-a.git#abc', 'https://npm.corp.example/corp-a.tgz', 'file:../corp-a', 'npm:other@1.0.0', 7]) assert.deepEqual((await hold({ 'i.html': `${T}\n`, 'package-lock.json': JSON.stringify({ lockfileVersion: 1, dependencies: { 'corp-a': { version } } }) })).sent, [], `version 1 lock: ${version}`);
   // names that are also names of built-in object members

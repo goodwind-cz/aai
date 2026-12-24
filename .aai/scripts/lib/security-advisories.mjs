@@ -283,6 +283,16 @@ const CDN = /(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\//gi;
 // what these elements hold is text or is not loaded
 const INERT = new Set(['script', 'style', 'textarea', 'title', 'noscript', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext']);
 
+// Where the text of a script ends, by the rules of HTML: after "<!--" a "<script"
+// opens a second level, whose "</script" does not end the element.
+function scriptEnd(lower, from) {
+  const mark = /<!--|-->|<(\/?)script(?=[\s/>])/g; mark.lastIndex = from; let level = 0;
+  for (let m = mark.exec(lower); m; m = mark.exec(lower)) {
+    if (m[0] === '<!--') { if (!level) { level = 1; mark.lastIndex = m.index + 2; } } else if (m[0] === '-->') level = 0;
+    else if (!m[1]) { if (level) level = 2; } else if (level === 2) level = 1; else return m.index;
+  }
+  return -1;
+}
 // → { tags: [{ name, attrs: Map, pos }], whole }, in one pass. whole is false
 // when a comment, a tag, a quoted value or such an element does not end.
 function pageTags(text) {
@@ -298,7 +308,9 @@ function pageTags(text) {
     const close = text[lt + 1] === '/';
     if (text[lt + 1] === '!' || text[lt + 1] === '?') { const e = text.indexOf('>', lt); if (e === -1) return over; i = e + 1; continue; }
     let k = lt + (close ? 2 : 1);
-    if (!/[a-z]/.test(lower[k] || '')) { i = lt + 1; continue; }
+    if (!/[a-z]/.test(lower[k] || '')) { // "</" without a name opens a comment that ends at the next ">"
+      const e = close ? text.indexOf('>', k) : lt; if (e === -1) return over; i = e + 1; continue;
+    }
     const from = k; while (k < n && !white(text[k]) && text[k] !== '/' && text[k] !== '>') k += 1;
     const name = lower.slice(from, k); const attrs = new Map();
     for (;;) {
@@ -319,7 +331,7 @@ function pageTags(text) {
     if (name === 'template') { templates = Math.max(0, templates + (close ? -1 : 1)); continue; }
     if (close) continue;
     if (!templates) tags.push({ name, attrs, pos: lt });
-    if (INERT.has(name)) {
+    if (name === 'script') { i = scriptEnd(lower, i); if (i === -1) return over; } else if (INERT.has(name)) {
       let e = i;
       do { e = lower.indexOf(`</${name}`, e); if (e === -1) return over; e += name.length + 2; } while (e < n && !white(text[e]) && text[e] !== '/' && text[e] !== '>');
       i = e - name.length - 2;

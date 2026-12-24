@@ -6245,3 +6245,4 @@
 {"v":1,"ts":"2026-12-24T13:39:16Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
 {"v":1,"ts":"2026-12-24T13:48:26Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-24, option 'Jeste jedno kolo' (one more round), relayed by the coordinator: one more round on the whole scope, no change of scope"}}
 {"v":1,"ts":"2026-12-24T13:48:26Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
+{"v":1,"ts":"2026-12-24T16:13:56Z","actor":"ales_holubec.net","event":"full_sweep","ref":"security-audit-with-remediation","payload":{"head":"34de2f78bf9ba7147883a74316c4720d2e71ca6a","rc":0,"run_id":"test-20261224-144150"}}
