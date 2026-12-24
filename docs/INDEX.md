@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-7) · [Implementing](#active-implementing-2) · [Done](#done-883)
+[Drafts](#drafts-7) · [Implementing](#active-implementing-3) · [Done](#done-883)
 
 ## Lifecycle review queue (11)
 
@@ -18,24 +18,25 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 | ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 | RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
-| RFC-0016 | 4/6 resolved linked documents done; parent is draft | — | Phase B (not started). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+| RFC-0016 | 4/7 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Overdue reviews (0)
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-typed-scope-and-waiver-writes | specs | implementing | 6 done, 2 planned | docs/specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (72)
+## Product (73)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -107,6 +108,7 @@ _None._
 | telemetry | telemetry | 6 | docs/product/telemetry.md |
 | test-residue-safe-cleanup | test-residue-safe-cleanup | 3 | docs/product/test-residue-safe-cleanup.md |
 | tests-audit | tests-audit | 1 | docs/product/tests-audit.md |
+| typed-review-scope-and-waiver | typed-review-scope-and-waiver | 1 | docs/product/typed-review-scope-and-waiver.md |
 | universal-routines | universal-routines | 2 | docs/product/universal-routines.md |
 | update-on-node | update-on-node | 1 | docs/product/update-on-node.md |
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
@@ -1034,7 +1036,7 @@ _None._
 
 _None._
 
-## Broken references (739)
+## Broken references (745)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1169,6 +1171,11 @@ _None._
 | tests/skills/lib/suite-reuse.test.mjs | docs/new-untracked.md | NOT FOUND |
 | tests/skills/lib/suite-reuse.test.mjs | docs/x.md | NOT FOUND |
 | tests/skills/lib/suite-reuse.test.mjs | docs/y.md | NOT FOUND |
+| tests/skills/lib/typed-writes.test.mjs | docs/a..b.md | NOT FOUND |
+| tests/skills/lib/typed-writes.test.mjs | docs/a.md | NOT FOUND |
+| tests/skills/lib/typed-writes.test.mjs | docs/b.md | NOT FOUND |
+| tests/skills/lib/typed-writes.test.mjs | docs/c.md | NOT FOUND |
+| tests/skills/lib/typed-writes.test.mjs | docs/issues/ride-one.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/ai/reports/VALIDATION-fixture.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/ai/reviews/REVIEW-mismatched.md | NOT FOUND |
 | tests/skills/live-project-control.test.mjs | docs/issues/CHANGE-0169-delivered.md | NOT FOUND |
@@ -1777,6 +1784,7 @@ _None._
 | tests/skills/test-aai-userguide-rollup.sh | docs/product/feature-real.md | NOT FOUND |
 | tests/skills/test-aai-userguide-rollup.sh | docs/specs/SPEC-9999-spec-widget-export.md | NOT FOUND |
 | tests/skills/test-aai-win-fallback.sh | docs/a.md | NOT FOUND |
+| tests/skills/typed-writes.Tests.ps1 | docs/issues/ride-one.md | NOT FOUND |
 
 ## Rejected / Superseded (28)
 

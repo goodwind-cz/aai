@@ -248,6 +248,14 @@ export function yq(value) {
   return needsQuoting(s) ? `'${s.replace(/'/g, "''")}'` : s;
 }
 
+// A YAML double-quoted scalar accepts every JSON string escape. JSON.stringify
+// leaves a few code points raw that YAML 1.1 readers treat as line breaks
+// (U+0085, U+2028, U+2029) or refuse as non-printable, so those are escaped too.
+export function yamlQuoted(text) {
+  return JSON.stringify(text).replace(/[\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/g,
+    ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 // Free-text values are always written as `>-` block scalars (D2 normalization).
 export function textFieldLines(indent, name, text) {
   const sp = ' '.repeat(indent);

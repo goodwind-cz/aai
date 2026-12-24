@@ -1,0 +1,464 @@
+// typed-writes.test.mjs — TEST-001..TEST-011 of spec-typed-scope-and-waiver-writes.
+//
+// Every test builds a throwaway git repository holding a copy of the scripts
+// under test, writes through the real CLIs and reads through the real readers.
+// Test names start with their spec TEST id (the suite selects by that prefix).
+
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const RIDE = 'ride-one';
+const AT = '2026-12-24T10:00:00Z';
+const roots = [];
+after(() => { for (const r of roots) fs.rmSync(r, { recursive: true, force: true }); });
+
+function run(cmd, args, cwd, { env = {}, input } = {}) {
+  const e = { ...process.env };
+  delete e.AAI_ROLE;
+  Object.assign(e, {
+    GIT_AUTHOR_NAME: 'AAI Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
+    GIT_COMMITTER_NAME: 'AAI Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
+    GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+  }, env);
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: e, input, maxBuffer: 64 * 1024 * 1024 });
+  return { rc: r.status, out: r.stdout ?? '', err: r.stderr ?? '', all: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+}
+function ok(r, what) { assert.equal(r.rc, 0, `${what} must exit 0, got ${r.rc}: ${r.all}`); return r; }
+const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+
+function mkRepo() {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aai typed writes ')));
+  roots.push(root);
+  fs.cpSync(path.join(REPO, '.aai', 'scripts'), path.join(root, '.aai', 'scripts'), { recursive: true });
+  fs.cpSync(path.join(REPO, '.aai', 'templates'), path.join(root, '.aai', 'templates'), { recursive: true });
+  write(path.join(root, '.gitignore'), '.aai/\ndocs/ai/STATE.yaml\n');
+  write(path.join(root, 'README.md'), 'fixture\n');
+  write(path.join(root, 'docs/ai/STATE.yaml'), fs.readFileSync(path.join(REPO, '.aai/templates/STATE_TEMPLATE.yaml'), 'utf8'));
+  git(root, 'init', '-q', '-b', 'main');
+  commitAll(root, 'init');
+  ok(state(root, 'set-focus', '--type', 'intake_change', '--ref', RIDE, '--path', 'docs/issues/ride-one.md'), 'set-focus');
+  return root;
+}
+function git(root, ...args) { return ok(run('git', args, root), `git ${args.join(' ')}`).out; }
+function commitAll(root, msg) { git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', msg); }
+const script = (root, name) => path.join(root, '.aai/scripts', name);
+const statePath = (root) => path.join(root, 'docs/ai/STATE.yaml');
+const readState = (root) => fs.readFileSync(statePath(root), 'utf8');
+const state = (root, ...args) => run('node', [script(root, 'state.mjs'), ...args], root);
+const scopePathArgs = (paths) => paths.flatMap((p) => ['--scope-path', p]);
+
+// The stored `scope` field, whole, as text.
+function scopeField(root) {
+  const lines = readState(root).split('\n');
+  const block = lines.indexOf('code_review:');
+  const at = lines.findIndex((l, i) => i > block && /^ {2}scope:/.test(l));
+  let end = at + 1;
+  while (end < lines.length && /^ {3,}/.test(lines[end])) end += 1;
+  return lines.slice(at, end).join('\n');
+}
+function setRawScope(root, raw) {
+  const lines = readState(root).split('\n');
+  const block = lines.indexOf('code_review:');
+  const at = lines.findIndex((l, i) => i > block && /^ {2}scope:/.test(l));
+  let end = at + 1;
+  while (end < lines.length && (/^ {3,}/.test(lines[end]) || /^ {2}- /.test(lines[end]))) end += 1;
+  lines.splice(at, end - at, ...raw.split('\n'));
+  fs.writeFileSync(statePath(root), lines.join('\n'));
+}
+
+function committedScope(root, ...extra) {
+  const r = run('node', [script(root, 'check-committed-scope.mjs'), '--from-state', '--json', ...extra], root);
+  return { ...r, json: JSON.parse(r.out) };
+}
+// What check-committed-scope reads, taken from its "not on disk" lines: the
+// fixture never creates these paths.
+const NOT_ON_DISK = ': not on disk (deleted in the worktree?)';
+function committedNames(root) {
+  return committedScope(root).json.degraded.filter((d) => d.endsWith(NOT_ON_DISK)).map((d) => d.slice(0, -NOT_ON_DISK.length)).sort();
+}
+function productScope(root) {
+  const code = `import { scopeFiles } from ${JSON.stringify(new URL(`file://${script(root, 'lib/product-doc-decision.mjs')}`).href)};
+    process.stdout.write(JSON.stringify(scopeFiles({ root: process.cwd(), ref: ${JSON.stringify(RIDE)}, commits: [] })));`;
+  return JSON.parse(ok(run('node', ['--input-type=module', '-e', code], root), 'scopeFiles').out);
+}
+
+const HARD = [
+  'docs/my file, v2; final.md',
+  'docs/příliš žluťoučký kůň.md',
+  'app/[...slug]/page.tsx',
+  'docs/a..b.md',
+  "docs/it's #1 'quoted'.md",
+  'docs/日本 語.md',
+  'src dir/',
+];
+
+test('TEST-001 a path list comes back byte-identical in both readers', () => {
+  const root = mkRepo();
+  for (const p of HARD) write(path.join(root, p.endsWith('/') ? `${p}inner file.md` : p), 'one\n');
+  commitAll(root, 'hard names');
+  ok(state(root, 'set-code-review', ...scopePathArgs(HARD)), 'set-code-review --scope-path');
+  assert.equal(scopeField(root), ['  scope:', ...HARD.map((p) => `    - ${JSON.stringify(p)}`)].join('\n'));
+  assert.match(readState(root), /^ {2}scope_ref_id: ride-one$/m);
+  ok(run('node', [script(root, 'check-state.mjs')], root), 'check-state');
+
+  const clean = committedScope(root, '--strict');
+  assert.equal(clean.rc, 0, clean.all);
+  assert.equal(clean.json.checked, HARD.length);
+  assert.deepEqual(clean.json.degraded, []);
+  assert.deepEqual(productScope(root).files, [...HARD].sort());
+
+  for (const p of HARD) fs.appendFileSync(path.join(root, p.endsWith('/') ? `${p}inner file.md` : p), 'two\n');
+  assert.deepEqual(committedScope(root, '--strict').json.mismatches.sort(), [...HARD].sort());
+});
+
+test('TEST-001 a double quote in a path is stored and read back', () => {
+  const root = mkRepo();
+  ok(state(root, 'set-code-review', '--scope-path', 'docs/say "hi".md'), 'set-code-review');
+  assert.equal(scopeField(root), '  scope:\n    - "docs/say \\"hi\\".md"');
+  assert.deepEqual(committedNames(root), ['docs/say "hi".md']);
+  assert.deepEqual(productScope(root).files, ['docs/say "hi".md']);
+});
+
+test('TEST-002 the list survives a block reset and a partial flush, and --scope replaces it', () => {
+  const root = mkRepo();
+  const list = [HARD[0], HARD[1]];
+  ok(state(root, 'set-code-review', '--required', 'true', '--status', 'pass', ...scopePathArgs(list)), 'set-code-review');
+  const stored = ['  scope:', ...list.map((p) => `    - ${JSON.stringify(p)}`)].join('\n');
+  assert.equal(scopeField(root), stored);
+  ok(state(root, 'reset-block', 'code_review', '--force'), 'reset-block');
+  assert.equal(scopeField(root), stored, 'reset-block must keep the list');
+
+  // A partial flush: ride-one is done, ride-two is still open.
+  write(path.join(root, 'docs/ai/METRICS.jsonl'), '# ledger\n');
+  write(path.join(root, 'PRICING.yaml'), 'schema_version: 2\nmodels: {}\n');
+  ok(state(root, 'set-phase', '--ref', RIDE, '--phase', 'validation', '--status', 'done'), 'set-phase');
+  ok(state(root, 'set-phase', '--ref', 'ride-two', '--phase', 'implementation', '--status', 'in_progress'), 'set-phase two');
+  ok(state(root, 'append-run', '--ref', RIDE, '--role', 'Validation', '--model', 'claude-sonnet-5-5', '--started', AT, '--verdict', 'pass'), 'append-run');
+  ok(state(root, 'set-validation', '--status', 'pass', '--ref', RIDE), 'set-validation');
+  ok(state(root, 'set-code-review', '--status', 'pass'), 'review pass');
+  const flush = run('node', [script(root, 'metrics-flush.mjs'), '--state', statePath(root), '--metrics', 'docs/ai/METRICS.jsonl', '--pricing', 'PRICING.yaml', '--ticks', 'docs/ai/LOOP_TICKS.jsonl'], root);
+  ok(flush, 'metrics-flush');
+  assert.match(readState(root), /reset after flush of ride-one/, `the flush must have reset the block: ${flush.all}`);
+  assert.equal(scopeField(root), stored, 'a partial flush must keep the list');
+
+  ok(state(root, 'set-code-review', '--scope', 'docs/ src/'), 'text scope');
+  assert.equal(scopeField(root), '  scope: >-\n    docs/ src/');
+  ok(state(root, 'set-code-review', ...scopePathArgs(list)), 'list again');
+  assert.equal(scopeField(root), stored);
+  ok(state(root, 'set-code-review', '--clear', 'scope'), 'clear');
+  assert.equal(scopeField(root), '  scope: null');
+});
+
+test('TEST-002 a ride handoff copies the list, and a returned --scope-path command is admitted', () => {
+  const root = mkRepo();
+  const list = [HARD[0], HARD[2]];
+  write(path.join(root, 'docs/issues/ride-one.md'), '---\nid: ride-one\ntype: change\nstatus: draft\n---\n# Ride one\n');
+  commitAll(root, 'intake');
+  ok(state(root, 'set-phase', '--ref', RIDE, '--phase', 'planning', '--status', 'in_progress', '--path', 'docs/issues/ride-one.md'), 'set-phase');
+  ok(state(root, 'set-code-review', '--required', 'true', ...scopePathArgs(list)), 'set-code-review');
+  const before = scopeField(root);
+  assert.match(before, /^ {2}scope:\n/);
+  const wt = `${root} wt`;
+  roots.push(wt);
+  git(root, 'worktree', 'add', '-q', '-b', 'ride', wt, 'main');
+  fs.cpSync(path.join(root, '.aai'), path.join(wt, '.aai'), { recursive: true });
+  ok(run('node', [script(wt, 'check-state.mjs'), '--repair'], wt), 'check-state --repair');
+  ok(run('node', [script(root, 'ride-handoff.mjs'), 'out', '--ref', RIDE, '--worktree', wt, '--base-ref', 'main'], root), 'handoff');
+  assert.equal(scopeField(wt), before);
+
+  const msg = path.join(root, 'result.md');
+  write(msg, ['```yaml', 'subagent_result:', '  scope: ride-one', '  role: Planning', '  status: PASS',
+    '  started_utc: 2026-01-05T00:00:00Z', '  ended_utc: 2026-01-05T00:01:00Z', '  duration_seconds: 60',
+    '  model_id: claude-opus-5-5', '  evidence:', '    - command: echo ok', '      exit_code: 0', '      output_snippet: "ok"',
+    '  files_changed: []', '  blockers: []', '  state_update_commands:',
+    "    - node .aai/scripts/state.mjs set-code-review --status not_run --required true --scope-path 'docs/my file, v2; final.md' --scope-path docs/b.md",
+    '```', ''].join('\n'));
+  const chk = run('node', [script(root, 'check-role-output.mjs'), '--file', msg, '--now', '2026-06-01T00:00:00Z'], root);
+  assert.ok(!chk.all.includes('E-STATE-UPDATE-COMMAND'), chk.all);
+});
+
+const TEXTS = [
+  ['folded, spaces', '  scope: >-\n    docs/a.md docs/b.md\n    docs/c.md', ['docs/a.md', 'docs/b.md', 'docs/c.md']],
+  ['commas without spaces', '  scope: >-\n    docs/a.md,docs/b.md', ['docs/a.md', 'docs/b.md']],
+  ['commas with spaces', '  scope: docs/a.md, docs/b.md', ['docs/a.md', 'docs/b.md']],
+  ['quoted inline', '  scope: "docs/a.md docs/b.md"', ['docs/a.md', 'docs/b.md']],
+  ['literal block', '  scope: |\n    docs/a.md\n    docs/b.md', ['docs/a.md', 'docs/b.md']],
+  ['leading dot slash', '  scope: ./docs/a.md', ['docs/a.md']],
+  ['non-ASCII', '  scope: docs/kůň.md docs/b.md', ['docs/b.md', 'docs/kůň.md']],
+  ['bracketed dots are a path', '  scope: >-\n    app/[...slug]/page.tsx', ['app/[...slug]/page.tsx']],
+  ['prose', '  scope: src and tests', ['and', 'src', 'tests']],
+  ['one directory', '  scope: src/lib/', ['src/lib/']],
+  ['null', '  scope: null', []],
+];
+
+test('TEST-003 a stored text scope has one reading in both readers', () => {
+  const root = mkRepo();
+  for (const [name, raw, want] of TEXTS) {
+    setRawScope(root, raw);
+    assert.deepEqual(committedNames(root), want, `check-committed-scope: ${name}`);
+    assert.deepEqual(productScope(root).files ?? [], want, `product-doc reader: ${name}`);
+  }
+});
+
+test('TEST-003 ranges expand in both readers, alone and beside a path', () => {
+  const root = mkRepo();
+  write(path.join(root, 'docs/changed name.md'), 'x\n');
+  commitAll(root, 'second');
+  for (const range of ['HEAD~1..HEAD', 'HEAD~1...HEAD', 'main~1..main']) {
+    ok(state(root, 'set-code-review', '--scope', range), range);
+    const c = committedScope(root, '--strict');
+    assert.equal(c.rc, 0, c.all);
+    assert.equal(c.json.checked, 1, range);
+    assert.deepEqual(productScope(root).files, ['docs/changed name.md'], range);
+  }
+  ok(state(root, 'set-code-review', '--scope', 'HEAD~1..HEAD README.md'), 'range and path');
+  assert.equal(committedScope(root, '--strict').json.checked, 2);
+  assert.deepEqual(productScope(root).files, ['README.md', 'docs/changed name.md']);
+});
+
+test('TEST-004 a list outside the stored shape is named, never read in part', () => {
+  const root = mkRepo();
+  const bad = {
+    'unquoted item': '  scope:\n    - "docs/a.md"\n    - docs/b.md',
+    'wrong indent': '  scope:\n      - "docs/a.md"',
+    'item at the key column': '  scope:\n  - "docs/a.md"',
+    'stray line': '  scope:\n    - "docs/a.md"\n      docs/b.md',
+    'broken string': '  scope:\n    - "docs/\\x.md"',
+    'path outside the repository': '  scope:\n    - "../a.md"',
+    'inline list': '  scope: [docs/a.md, docs/b.md]',
+  };
+  for (const [name, raw] of Object.entries(bad)) {
+    setRawScope(root, raw);
+    const c = committedScope(root, '--strict');
+    assert.equal(c.rc, 1, `${name}: ${c.all}`);
+    assert.equal(c.json.checked, 0, name);
+    assert.equal(c.json.degraded.length, 1, `${name}: ${c.out}`);
+    assert.match(c.json.degraded[0], /code_review\.scope is not readable.*--scope-path/, name);
+    const p = productScope(root);
+    assert.equal(p.files, null, name);
+    assert.ok(p.notes.some((n) => /code_review\.scope is not readable/.test(n)), `${name}: ${JSON.stringify(p.notes)}`);
+  }
+});
+
+test('TEST-005 an ambiguous scope is refused before the write', () => {
+  const root = mkRepo();
+  write(path.join(root, 'docs/my file.md'), 'x\n');
+  write(path.join(root, 'docs/a,b.md'), 'x\n');
+  write(path.join(root, 'my dir/x.md'), 'x\n');
+  write(path.join(root, 'docs/a..b.md'), 'x\n');
+  const refused = [
+    [['--scope', 'a.md;b.md'], /;/],
+    [['--scope', 'docs\\a.md'], /backslash/],
+    [['--scope', 'src/*.md'], /pattern/],
+    [['--scope', 'src/?.md'], /pattern/],
+    [['--scope', '"docs/x y.md"'], /quote/],
+    [['--scope', "a.md 'b c.md'"], /quote/],
+    [['--scope', 'a\u0001b'], /control/],
+    [['--scope', 'docs/my file.md'], /docs\/my file\.md/],
+    [['--scope', 'README.md docs/my file.md'], /docs\/my file\.md/],
+    [['--scope', './docs/my file.md'], /docs\/my file\.md/],
+    [['--scope', 'docs/a,b.md'], /docs\/a,b\.md/],
+    [['--scope', 'my dir/x.md'], /my dir/],
+    [['--scope', 'docs/a..b.md'], /range/],
+    [['--scope-path', ''], /empty/],
+    [['--scope-path'], /needs a path/],
+    [['--scope-path', ' docs/a.md'], /whitespace/],
+    [['--scope-path', 'docs/a.md '], /whitespace/],
+    [['--scope-path', 'docs\\a.md'], /backslash/],
+    [['--scope-path', '/etc/x'], /repository-relative/],
+    [['--scope-path', 'C:/x.md'], /repository-relative/],
+    [['--scope-path', '../x.md'], /segment/],
+    [['--scope-path', './x.md'], /segment/],
+    [['--scope-path', 'a//b.md'], /segment/],
+    [['--scope-path', 'a\nb.md'], /control/],
+    [['--scope-path', 'a\u2028b.md'], /control/],
+    [['--scope-path', 'docs/a.md', '--scope-path', '../x.md'], /segment/],
+    [['--scope-path', 'docs/a.md', '--scope', 'docs/b.md'], /--scope/],
+    [['--scope-path', 'docs/a.md', '--clear', 'scope'], /contradicts/],
+  ];
+  const before = readState(root);
+  for (const [args, cause] of refused) {
+    const r = state(root, 'set-code-review', ...args);
+    assert.equal(r.rc, 2, `${JSON.stringify(args)} must exit 2, got ${r.rc}: ${r.all}`);
+    assert.match(r.err, cause, JSON.stringify(args));
+    if (args[0] === '--scope') assert.match(r.err, /--scope-path/, JSON.stringify(args));
+    assert.equal(readState(root), before, `${JSON.stringify(args)} must not write`);
+  }
+});
+
+test('TEST-005 neighbouring valid scopes are stored', () => {
+  const root = mkRepo();
+  write(path.join(root, 'docs/my file.md'), 'x\n');
+  for (const text of ['src/ and tests/', 'implementation-diff', 'HEAD~1..HEAD', 'origin/main...HEAD', 'docs/a.md, docs/b.md',
+    'docs/a.md,docs/b.md', "docs/it's.md", 'docs/ my notes', 'docs/my other.md', 'a.md\nb.md', 'v1.0..v1.1']) {
+    const r = state(root, 'set-code-review', '--scope', text);
+    assert.equal(r.rc, 0, `${JSON.stringify(text)}: ${r.all}`);
+    assert.equal(scopeField(root), `  scope: >-\n${text.split('\n').map((l) => `    ${l}`).join('\n')}`);
+  }
+});
+
+// --- waiver -------------------------------------------------------------------
+
+const REASON = 'ověřeno ručně: 3 z 3 kroků; round two isn\'t worth it #1';
+const AUTHORITY = 'chat, 2026-12-24, answer "2" to the validation question';
+const waiver = (root, args, opts) => run('node', [script(root, 'validation-waiver.mjs'), ...args], root, opts);
+const gate = (root) => {
+  const r = waiver(root, ['--state', statePath(root), '--json']);
+  return { rc: r.rc, json: JSON.parse(r.out) };
+};
+const bom16 = (t) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(t, 'utf16le')]);
+const operatorArgs = (root, over = {}) => {
+  const v = { by: 'operator', ref: RIDE, at: AT, 'reason-file': path.join(root, 'reason.txt'), 'authority-file': path.join(root, 'authority.txt'), ...over };
+  return ['write', ...Object.entries(v).filter(([, x]) => x !== null).flatMap(([k, x]) => [`--${k}`, x])];
+};
+
+test('TEST-006 a written waiver opens the gate with the same values', () => {
+  const root = mkRepo();
+  const encodings = {
+    'utf-8': Buffer.from(`${REASON}\n`),
+    'utf-8 with mark': Buffer.from(`\ufeff${REASON}\r\n`),
+    'utf-16 with mark': bom16(`${REASON}\r\n`),
+  };
+  write(path.join(root, 'authority.txt'), `${AUTHORITY}\n`);
+  for (const [name, bytes] of Object.entries(encodings)) {
+    for (const via of ['file', 'stdin']) {
+      ok(state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE, '--clear', 'notes'), 'reset');
+      assert.equal(gate(root).rc, 1, 'the gate must start closed');
+      fs.writeFileSync(path.join(root, 'reason.txt'), bytes);
+      const r = via === 'file' ? waiver(root, operatorArgs(root)) : waiver(root, operatorArgs(root, { 'reason-file': '-' }), { input: bytes });
+      ok(r, `write ${name} ${via}`);
+      assert.ok(r.out.includes(`reason="${REASON}"`), r.out);
+      const g = gate(root);
+      assert.equal(g.rc, 0, JSON.stringify(g.json));
+      assert.deepEqual(g.json.waiver, { by: 'operator', ref: RIDE, at: AT, reason: REASON });
+      assert.ok(readState(root).includes(`Owner authority: ${AUTHORITY}`), readState(root));
+    }
+  }
+  ok(run('node', [script(root, 'check-state.mjs')], root), 'check-state');
+});
+
+test('TEST-006 an agent waiver needs no authority, and replaced notes are printed', () => {
+  const root = mkRepo();
+  ok(state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE, '--notes', 'an older note'), 'older note');
+  const r = ok(waiver(root, operatorArgs(root, { by: 'agent', 'reason-file': '-', 'authority-file': null }), { input: 'docs only' }), 'agent waiver');
+  assert.match(r.out, /an older note/);
+  assert.equal(gate(root).json.reason, 'self_waived_by_agent');
+  assert.ok(!readState(root).includes('Owner authority'));
+});
+
+test('TEST-006 a flush of another ride keeps the written waiver', () => {
+  const root = mkRepo();
+  write(path.join(root, 'reason.txt'), REASON);
+  write(path.join(root, 'authority.txt'), AUTHORITY);
+  ok(waiver(root, operatorArgs(root)), 'write');
+  write(path.join(root, 'docs/ai/METRICS.jsonl'), '# ledger\n');
+  write(path.join(root, 'PRICING.yaml'), 'schema_version: 2\nmodels: {}\n');
+  ok(state(root, 'set-phase', '--ref', RIDE, '--phase', 'validation', '--status', 'in_progress'), 'phase one');
+  ok(state(root, 'set-phase', '--ref', 'ride-two', '--phase', 'validation', '--status', 'done'), 'phase two');
+  ok(state(root, 'append-run', '--ref', 'ride-two', '--role', 'Validation', '--model', 'claude-sonnet-5-5', '--started', AT, '--verdict', 'pass'), 'run');
+  // ride-two's PASS arrives through its own set-validation; the note stays.
+  ok(state(root, 'set-validation', '--status', 'pass', '--ref', 'ride-two'), 'ride-two pass');
+  const f = ok(run('node', [script(root, 'metrics-flush.mjs'), '--state', statePath(root), '--metrics', 'docs/ai/METRICS.jsonl', '--pricing', 'PRICING.yaml', '--ticks', 'docs/ai/LOOP_TICKS.jsonl'], root), 'flush');
+  assert.match(readState(root), /PRESERVED unflushed validation waiver/, f.all);
+  assert.ok(readState(root).includes(`reason="${REASON}"`));
+});
+
+test('TEST-007 a waiver that is incomplete or not storable is refused before the write', () => {
+  const root = mkRepo();
+  const file = (name, bytes) => { fs.writeFileSync(path.join(root, name), bytes); return path.join(root, name); };
+  file('reason.txt', REASON);
+  file('authority.txt', AUTHORITY);
+  const future = new Date(Date.now() + 3600e3).toISOString().replace(/\.\d+Z$/, 'Z');
+  const bad = {
+    'no actor': [{ by: null }, /--by/],
+    'unknown actor': [{ by: 'owner' }, /--by/],
+    'no ride': [{ ref: null }, /--ref/],
+    'no time': [{ at: null }, /--at/],
+    'impossible time': [{ at: '2026-13-45T99:00:00Z' }, /--at/],
+    'future time': [{ at: future }, /future/],
+    'no reason': [{ 'reason-file': null }, /--reason-file/],
+    'reason file missing': [{ 'reason-file': path.join(root, 'none.txt') }, /cannot be read/],
+    'empty reason': [{ 'reason-file': file('empty.txt', ' \n') }, /empty/],
+    'double quote': [{ 'reason-file': file('quote.txt', 'said "no"') }, /double quote/],
+    'two lines': [{ 'reason-file': file('two.txt', 'one\ntwo') }, /one line/],
+    'second record': [{ 'reason-file': file('record.txt', 'x [AAI-VALIDATION-WAIVER v2') }, /record/],
+    'invalid utf-8': [{ 'reason-file': file('latin.txt', Buffer.from([0x6b, 0xf9, 0xf2])) }, /UTF-8/],
+    'no authority': [{ 'authority-file': null }, /--authority-file/],
+    'empty authority': [{ 'authority-file': path.join(root, 'empty.txt') }, /empty/],
+    'record in authority': [{ 'authority-file': path.join(root, 'record.txt') }, /record/],
+    'authority with an agent': [{ by: 'agent' }, /--authority-file/],
+    'both from standard input': [{ 'reason-file': '-', 'authority-file': '-' }, /standard input/],
+    'another ride': [{ ref: 'ride-two' }, /ride-two/],
+    'unknown flag': [{ reason: 'typed' }, /--reason/],
+  };
+  const before = readState(root);
+  for (const [name, [over, cause]] of Object.entries(bad)) {
+    const r = waiver(root, operatorArgs(root, over), { input: 'x' });
+    assert.notEqual(r.rc, 0, `${name} must be refused: ${r.all}`);
+    assert.match(r.err, cause, name);
+    assert.equal(readState(root), before, `${name} must not write`);
+  }
+  const sub = waiver(root, operatorArgs(root), { env: { AAI_ROLE: 'subagent' } });
+  assert.equal(sub.rc, 3, sub.all);
+  assert.equal(readState(root), before, 'a subagent must not write');
+  ok(waiver(root, operatorArgs(root)), 'the unchanged control');
+});
+
+test('TEST-007 a recorded verdict is never turned into a waiver', () => {
+  for (const verdict of ['fail', 'pass']) {
+    const root = mkRepo();
+    write(path.join(root, 'reason.txt'), REASON);
+    write(path.join(root, 'authority.txt'), AUTHORITY);
+    ok(state(root, 'set-validation', '--status', verdict, '--ref', RIDE), verdict);
+    const before = readState(root);
+    const r = waiver(root, operatorArgs(root));
+    assert.equal(r.rc, 1, r.all);
+    assert.match(r.err, new RegExp(verdict));
+    assert.equal(readState(root), before);
+  }
+});
+
+test('TEST-008 the unattended gate offers no command for an ambiguous scope', () => {
+  const root = mkRepo();
+  write(path.join(root, 'docs/my file.md'), 'x\n');
+  const ask = (answer) => JSON.parse(run('node', [script(root, 'unattended-gate.mjs'), 'classify', '--trigger', 'HITL-8', '--ref', RIDE,
+    '--question', 'q', '--answer', answer, '--ledger', path.join(root, 'decisions.jsonl'), '--json'], root).out);
+  for (const answer of ['docs/my file.md', 'a.md;b.md', 'src/*.md']) assert.equal(ask(answer).target_command, '', answer);
+  assert.equal(ask('docs/a.md docs/b.md').target_command, "node .aai/scripts/state.mjs set-code-review --scope 'docs/a.md docs/b.md'");
+});
+
+// --- static rows ----------------------------------------------------------------
+
+const repoText = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
+
+test('TEST-009 the RFC-0016 phase B row names its changes and its open part', () => {
+  const rfc = repoText('docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md');
+  const row = rfc.split('\n').filter((l) => /^\|\s*B\b/.test(l));
+  assert.equal(row.length, 1, 'exactly one phase B row');
+  for (const needle of ['SPEC-0320', 'SPEC-0326', 'partly delivered', 'open']) assert.ok(row[0].includes(needle), `${needle}: ${row[0]}`);
+  assert.ok(!/not started/.test(row[0]), row[0]);
+  assert.ok(!/Phases B through E/.test(rfc), 'the prose must not call phase B unreviewed');
+});
+
+test('TEST-010 the Windows job runs both writes and is triggered by their scripts', () => {
+  const ps = repoText('tests/skills/typed-writes.Tests.ps1');
+  for (const needle of ['--scope-path', 'validation-waiver.mjs', '--reason-file', 'check-committed-scope.mjs']) assert.ok(ps.includes(needle), needle);
+  assert.ok(!/-Skip\b|Set-ItResult/.test(ps), 'no case may skip');
+  const wf = repoText('.github/workflows/ps1-quality.yml').split('\n').map((l) => l.trim());
+  for (const p of ["- '.aai/scripts/state.mjs'", "- '.aai/scripts/validation-waiver.mjs'", "- '.aai/scripts/lib/review-scope.mjs'", "- 'tests/skills/*.Tests.ps1'"]) {
+    assert.equal(wf.filter((l) => l === p).length, 2, `${p} must be in the push and the pull_request list`);
+  }
+});
+
+test('TEST-011 the prompts name the typed writes', () => {
+  for (const f of ['.aai/PLANNING.prompt.md', '.aai/SKILL_HITL.prompt.md', '.aai/STATE_FALLBACK.md']) {
+    assert.ok(repoText(f).includes('--scope-path'), f);
+  }
+  assert.ok(repoText('.aai/SKILL_PR.prompt.md').includes('validation-waiver.mjs write'), 'SKILL_PR');
+});

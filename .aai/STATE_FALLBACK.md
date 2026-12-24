@@ -28,7 +28,8 @@ Edit only the fields your role's primary-path command would have written, plus
 - strategy (`set-strategy`): implementation_strategy.selected / source / rationale
 - worktree (`set-worktree`): worktree.recommendation / user_decision / ref_id (the ride) / base_ref /
   branch / path / inline_review_scope / rationale
-- code review (`set-code-review`): code_review.required / status / scope /
+- code review (`set-code-review`): code_review.required / status / scope
+  (`--scope-path`: one `    - "<path>"` line per path; `--scope`: text) /
   base_ref / head_ref / report_paths / notes
 - validation (`set-validation`): last_validation.status / run_at_utc /
   evidence_paths / notes (real measured run_at_utc only)

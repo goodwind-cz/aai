@@ -1,0 +1,60 @@
+---
+id: typed-review-scope-and-waiver
+type: product
+capability: typed-review-scope-and-waiver
+status: current
+delivered_by:
+  - typed-scope-and-waiver-writes
+spec: docs/specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md
+updated: 2026-12-24
+---
+
+# Review scopes with any file name, and validation waivers written by a command
+
+## What it does
+
+The list of files a review covers can now hold any file name, including names with spaces, commas, semicolons or accented letters. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
+
+A validation waiver, the recorded decision to open a pull request without a validation run, is written by one command instead of typing a fixed text format by hand. Who may waive and what must be named has not changed.
+
+## How to use it
+
+Write a list of paths, one flag per path. A folder ends with `/`:
+
+```
+node .aai/scripts/state.mjs set-code-review --scope-path "docs/my file, v2.md" --scope-path src/lib/
+```
+
+A range or plain paths still work as text:
+
+```
+node .aai/scripts/state.mjs set-code-review --scope "main...HEAD"
+```
+
+Write a waiver. The reason and the owner's authority come from files, or one of them from standard input with `-`:
+
+```
+node .aai/scripts/validation-waiver.mjs write --by operator --ref <ride> --at 2026-12-24T10:00:00Z --reason-file reason.txt --authority-file authority.txt
+```
+
+`authority.txt` says where the owner decided, for example `chat, 2026-12-24, answer "2"`. A waiver the agent gives itself uses `--by agent` and no authority file; it is reported as self-waived, as before.
+
+On Windows PowerShell 5.1 use files for text with accented letters: its pipeline replaces them with `?` unless `$OutputEncoding` is set to UTF-8.
+
+## Data model
+
+- `docs/ai/STATE.yaml`, `code_review.scope`: either text as before, or a list with one quoted path per line. Existing files are not rewritten.
+- `docs/ai/STATE.yaml`, `last_validation.notes`: the waiver record in its unchanged format, followed by `Owner authority: <text>` for an owner waiver.
+
+## Interfaces and contracts
+
+- `state.mjs set-code-review --scope-path <path>` (repeatable): stores the list. Refused with exit 2: an empty path, an absolute path or drive letter, a backslash, `.` or `..` segments, whitespace at either end, control characters, or use together with `--scope`.
+- `state.mjs set-code-review --scope <text>`: refused with exit 2 when the text holds `;`, a backslash, `*`, `?` or a quoted path, when it names an existing file whose name has a space or comma, or when a range is also a file name. The message names the cause and `--scope-path`.
+- `check-committed-scope.mjs --from-state` and the product documentation check read a scope the same way. Text splits at spaces and commas. A list edited by hand into another shape is reported as not readable, and nothing from it is used.
+- `validation-waiver.mjs write`: exit 0 written and read back, 1 refused because of the current state (a recorded pass or fail, another ride in focus), 2 a missing value or text that cannot be stored unchanged (a double quote in the reason, more than one line, more than 8000 characters), 3 a subagent may not write.
+- `unattended-gate.mjs`: an ambiguous scope answer gives no command, so the ride stops for a person.
+
+## Limits
+
+- A path with a space that does not exist yet, written with `--scope`, is still read as two paths. The check before the pull request then reports the parts as missing. Use `--scope-path`.
+- The command records who waived and the stated authority; it cannot verify them.

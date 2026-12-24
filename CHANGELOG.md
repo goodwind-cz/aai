@@ -30,6 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: review scopes with any file name, and a command for validation waivers
+
+- `state.mjs set-code-review --scope-path <path>` (one flag per path) stores the review scope as a list. Names with spaces, commas, semicolons and accented letters come back unchanged in every reader (CHANGE-0314, RFC-0016 phase C).
+- `--scope` still takes plain paths and diff ranges. A text that can be read in two ways is now refused when it is written, exit 2, and the message names `--scope-path`. Existing STATE files are read as before and are not rewritten.
+- `check-committed-scope.mjs` and the product documentation check now read a text scope the same way; the second one used to miss comma-separated and accented paths.
+- `validation-waiver.mjs write` writes a validation waiver. It needs the actor, the ride, the time, the reason and, for an owner waiver, the text that says where the owner decided. The rules for who may waive are unchanged.
+- The RFC-0016 status of phase B now says what was delivered and what is open.
+
 ## [v2026.12.24] — fix: the pull request ceremony no longer deletes committed ledger lines past 1 MiB
 
 - `.aai/scripts/reconcile-telemetry.mjs` (step 2b of `/aai-pr`) read a sibling worktree's committed ledger through a 1 MiB limit. Past that size it took every line for uncommitted: it copied the ride's lines into the current branch and deleted them, committed ones included, from the sibling's working tree. It now moves only lines after the committed bytes and never writes those bytes.

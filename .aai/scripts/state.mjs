@@ -25,8 +25,12 @@
 //                  <dirname(state)>/docs-audit.yaml: NO write + exit 1. Missing
 //                  data (no --model, unresolvable ref, no implementer run)
 //                  skips safely with a stderr info line and exit 0.
-//   set-code-review [--status <s>] [--required <b>] [--scope <t>] [--base-ref <r>]
-//                   [--head-ref <r>] [--report <p>]... [--notes <t>] [--clear <f,f>] (>=1 flag)
+//   set-code-review [--status <s>] [--required <b>] [--scope-path <p>]... [--scope <t>]
+//                   [--base-ref <r>] [--head-ref <r>] [--report <p>]... [--notes <t>]
+//                   [--clear <f,f>] (>=1 flag)
+//                  --scope-path stores a list of literal repo-relative paths;
+//                  --scope stores text (plain paths or a diff range) and exits 2
+//                  when the text can be read two ways (lib/review-scope.mjs).
 //   set-strategy --selected <s> [--source <p>] [--rationale <t>] [--ref <id>]
 //                  <s> = loop | tdd | hybrid | direct | untested | undecided.
 //                  `untested` (no-tests lane) REQUIRES a non-empty --rationale
@@ -134,10 +138,11 @@ import {
   setEngineFailPrefix, engineFail, nowIso,
   loadState, writeState, bumpUpdatedAt,
   findBlock, editBlock, fieldSpan, fieldRe, scalarLine, indentOf,
-  yq, textFieldLines, listFieldLines,
+  yq, yamlQuoted, textFieldLines, listFieldLines,
   setField, nullFieldIfPresent, appendListItems, readScalar, unquoteScalar,
   lastImplementerModel,
 } from './lib/state-engine.mjs';
+import { scopeListLines, scopePathProblem, scopeTextProblem } from './lib/review-scope.mjs';
 // Single JS parser of the docs-audit.yaml guard dials (CHANGE-0009 D8).
 import { readGuardConfig } from './lib/guard-config.mjs';
 import { ROUND_CAP_EXIT, appendRoundReset, resetGate } from './round-budget.mjs';
@@ -226,7 +231,7 @@ function fail(msg, code = 2) {
 // class the W5 strict-flag hardening exists to prevent.
 // `option` and `recommended` accumulate too: a repeated --recommended must be
 // REFUSED (at most one recommended option), not silently last-wins.
-const MULTI_FLAGS = new Set(['evidence', 'report', 'clear', 'option', 'recommended']);
+const MULTI_FLAGS = new Set(['evidence', 'report', 'clear', 'option', 'recommended', 'scope_path']);
 
 function parseArgs(argv) {
   const pos = [];
@@ -261,7 +266,7 @@ const CMD_FLAGS = {
   'set-focus': ['type', 'ref', 'path', 'spec_path', 'clear'],
   'set-phase': ['ref', 'phase', 'status', 'path', 'spec_path'],
   'set-validation': ['status', 'ref', 'model', 'evidence', 'notes', 'clear'],
-  'set-code-review': ['status', 'required', 'scope', 'base_ref', 'head_ref', 'report', 'notes', 'clear'],
+  'set-code-review': ['status', 'required', 'scope', 'scope_path', 'base_ref', 'head_ref', 'report', 'notes', 'clear'],
   'set-strategy': ['selected', 'source', 'rationale', 'ref'],
   'set-worktree': ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale', 'ref', 'clear'],
   'set-tdd-cycle': ['status', 'test_id', 'spec_path', 'test_path', 'red', 'green', 'refactor'],
@@ -322,6 +327,7 @@ const CMD_FLAG_META = {
     status: { enum: REVIEW_STATUSES },
     required: { enum: BOOLS },
     scope: {},
+    scope_path: {},
     base_ref: {},
     head_ref: {},
     report: {},
@@ -1047,15 +1053,43 @@ function cmdSetValidation(state, flags) {
     : `set-validation: cleared ${clears.join(',')}`;
 }
 
+// The checkout a STATE file belongs to: docs/ai/STATE.yaml sits two folders
+// under its root; any other --state path belongs to the current directory.
+function projectRootOf(statePath) {
+  const dir = path.dirname(path.resolve(statePath));
+  return dir.split(path.sep).slice(-2).join('/') === 'docs/ai' ? path.dirname(path.dirname(dir)) : process.cwd();
+}
+
+// Validates --scope-path before any write; undefined when the flag is absent.
+function scopePathsFlag(flags, clears) {
+  const paths = flags.scope_path;
+  if (paths === undefined) return undefined;
+  if (flags.scope !== undefined) fail('set-code-review: --scope-path and --scope are two forms of one field — give one');
+  if (clears.includes('scope')) fail('set-code-review: --clear scope contradicts --scope-path in the same invocation');
+  for (const p of paths) {
+    const problem = p === true ? '--scope-path needs a path' : scopePathProblem(p);
+    if (problem) fail(`set-code-review: ${problem} — nothing written`);
+  }
+  return paths;
+}
+
 function cmdSetCodeReview(state, flags) {
   const clears = resolveClearList('set-code-review', flags);
-  const known = ['status', 'required', 'scope', 'base_ref', 'head_ref', 'report', 'notes'];
+  const known = ['status', 'required', 'scope', 'scope_path', 'base_ref', 'head_ref', 'report', 'notes'];
   if (clears.length === 0 && !known.some(k => flags[k] !== undefined)) {
-    fail('set-code-review: at least one of --status/--required/--scope/--base-ref/--head-ref/--report/--notes/--clear is required');
+    fail('set-code-review: at least one of --status/--required/--scope/--scope-path/--base-ref/--head-ref/--report/--notes/--clear is required');
   }
   const status = enumFlag(flags, 'status', REVIEW_STATUSES, 'set-code-review');
   const required = enumFlag(flags, 'required', BOOLS, 'set-code-review');
+  const scopePaths = scopePathsFlag(flags, clears);
   const scope = strFlag(flags, 'scope', 'set-code-review');
+  if (scope !== undefined) {
+    const problem = scopeTextProblem(scope, projectRootOf(state.statePath));
+    if (problem) {
+      fail(`set-code-review: --scope is ambiguous: ${problem} — nothing written. Name each path on its own: `
+        + '--scope-path <path> [--scope-path <path>]...');
+    }
+  }
   const baseRef = strFlag(flags, 'base-ref', 'set-code-review');
   const headRef = strFlag(flags, 'head-ref', 'set-code-review');
   const notes = strFlag(flags, 'notes', 'set-code-review');
@@ -1064,8 +1098,10 @@ function cmdSetCodeReview(state, flags) {
     applyClears(bl, 'set-code-review', clears);
     if (required !== undefined) setField(bl, 2, 'required', [scalarLine(2, 'required', required)]);
     if (status !== undefined) setField(bl, 2, 'status', [scalarLine(2, 'status', status)]);
-    if (scope !== undefined) {
-      setField(bl, 2, 'scope', textFieldLines(2, 'scope', scope));
+    if (scope !== undefined || scopePaths !== undefined) {
+      setField(bl, 2, 'scope', scopePaths !== undefined
+        ? scopeListLines(2, 'scope', scopePaths)
+        : textFieldLines(2, 'scope', scope));
       // NON-BLOCKING-A (review-telemetry-fields-not-prose-20260913T105322Z):
       // scope_ref_id is a PROVENANCE stamp on the scope, only ever written by
       // metrics-flush.mjs's applyPartialReset — this ride's own scope write
@@ -1221,14 +1257,6 @@ function cmdSetTddCycle(state, flags) {
 // folded question text (two heuristic rounds failed in opposite directions).
 const HUMAN_INPUT_OPTIONS_MAX = 10;
 const HUMAN_INPUT_LABEL_MAX = 500;
-
-// A YAML double-quoted scalar accepts every JSON string escape. JSON.stringify
-// leaves a few code points raw that YAML 1.1 readers treat as line breaks
-// (U+0085, U+2028, U+2029) or refuse as non-printable, so those are escaped too.
-function yamlQuoted(text) {
-  return JSON.stringify(text).replace(/[\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/g,
-    ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
-}
 
 // Validates --option/--recommended BEFORE any write (exit 2 on refusal) and
 // returns the list to write, or null when the call carries no options.

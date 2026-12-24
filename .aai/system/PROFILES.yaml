@@ -273,6 +273,7 @@ core:
   - .aai/scripts/lib/recheck.mjs
   - .aai/scripts/lib/owner-decision-citations.mjs
   - .aai/scripts/lib/resolve-base.mjs
+  - .aai/scripts/lib/review-scope.mjs
   - .aai/scripts/lib/repo-tripwire.sh
   - .aai/scripts/lib/runtime-file.mjs
   - .aai/scripts/lib/session-lock.mjs
