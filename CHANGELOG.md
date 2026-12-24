@@ -36,6 +36,17 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - After the update, a ride in progress whose recorded worktree decision names no ride is asked the worktree question once more where that question applies (a recommended or required worktree, or an L3 ride). No state file is rewritten.
 - `ride-status.mjs` reports the real binding (`ref_binding=focus`, `other` or `none`), the overview shows only the current ride's decision, and an AAI Live ship run no longer stays in a checkout whose worktree decision names another ride.
 
+## [unreleased] — fix: merge cleanup, the hooks merge and the review-sweep check report a file they could not prove safe
+
+- `/aai-merge` cleanup keeps a ride worktree, as `worktree_dirty` with the file named, when a file marked `skip-worktree` or `assume-unchanged` differs from the index. `git status` hides such an edit, so the worktree was removed with it. Files a sparse checkout leaves out do not block.
+- An AAI update no longer deletes a hook matcher group that carries a key AAI did not ship (or whose value you changed). The hook stays where it is and is reported as left as-is.
+- The review-sweep check no longer reads a ledger blob missing from the object store as an absent file, so a rewritten ledger does not pass as an append. A partial clone still works while its remote can be reached.
+
+## [unreleased] — fix: /aai-tests-audit no longer reports different tests as duplicates
+
+- Two test functions with the same text are now reported as duplicates only when they also test the same thing. A `TEST-<n>` id passed to a command counts as a difference (before, every id was ignored), and so does a suite variable that holds another value, such as another prompt file. The rule reads shell as text and promises only the spellings in its test fixtures; `docs/product/tests-audit.md` names the limits.
+- First batch from the report, tests only: five identical repository-wide strict docs audits are one test, and two copies of a helper with a test each are one shared library with one test. What the removed tests covered and caught is recorded in the spec. A change of only that library now runs both suites that use it in CI.
+
 ## [unreleased] — feat: /aai-tests-audit reports redundant tests and archives them only with proof
 
 - New manual skill `/aai-tests-audit` (`.aai/scripts/tests-audit.mjs`) reports orphan, duplicate, stale, never-failing and always-skipping tests with their evidence. It reads the test-canon Phase 1 matrix, the spec Test Plans, the mutation records and the recorded suite runs, and writes only its report under `docs/ai/reports/`.

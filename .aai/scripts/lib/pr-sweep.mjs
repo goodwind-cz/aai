@@ -167,9 +167,12 @@ function isIndexMdRegenOnlySafe(before, after) {
 // when the path does not exist there (a ledger created AFTER recordHead is
 // legitimately absent at recordHead — its whole content at currentHead is
 // then trivially an "append" onto nothing). Any OTHER git failure (bad ref,
-// no git, not a repo) throws, so the caller's catch-all can fail closed
-// (deny) rather than silently reading a missing blob as an empty-and-safe
-// ledger.
+// no git, not a repo, a blob or tree object that cannot be read) throws, so
+// the caller's catch-all can fail closed (deny) rather than silently reading a
+// missing blob as an empty-and-safe ledger. "Absent" is decided by `git
+// ls-tree` over the commit's own tree: it exits 0 and lists no entry for the
+// path. In a partial clone git fetches a missing blob on demand, so a read
+// throws only when that fetch fails too.
 //
 // Node's execFileSync buffer defaults to 1 MiB and the append-only ledgers
 // outgrew it (EVENTS.jsonl passed 1 MiB on 2026-12-10), so every read sets
@@ -189,18 +192,19 @@ function readGitBlob(repoRoot, ref, path, maxBuffer = GIT_READ_MAX_BUFFER) {
   } catch (err) {
     if (err?.code || typeof err?.status !== 'number') throw err; // pr-sweep: not a git exit, a read failure
     // git show exits non-zero both for "path missing at this ref" (fine,
-    // treat as empty) and for a genuine failure (bad ref, not a repo --
-    // must NOT be swallowed the same way). Distinguish the only way
-    // available without parsing stderr text: ask git separately whether the
-    // ref itself resolves at all.
+    // treat as empty) and for a genuine failure (bad ref, not a repo, an
+    // unreadable object -- must NOT be swallowed the same way). Distinguish
+    // without parsing stderr text: ask git whether the tree names the path.
+    let listed;
     try {
-      execFileSync('git', ['cat-file', '-e', `${ref}^{commit}`], {
-        cwd: repoRoot, stdio: ['ignore', 'ignore', 'ignore'],
+      listed = execFileSync('git', ['ls-tree', '--full-tree', '-z', ref, '--', path], {
+        cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer,
       });
     } catch {
-      throw err; // the ref itself is bad -- a real failure, not "path absent"
+      throw err; // the ref or a tree on the way is unreadable -- a real failure, not "path absent"
     }
-    return null; // ref resolves, path just isn't there at this ref
+    if (listed !== '') throw err; // the tree names the path, so its blob is unreadable
+    return null; // the tree was read and does not name the path
   }
 }
 

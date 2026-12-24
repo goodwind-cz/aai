@@ -31,6 +31,11 @@
 //      nothing anyone authored. (Validation round 2, BLOCKING-3: proving the
 //      `command` alone and then replacing the whole object silently dropped
 //      a user-edited matcher or a user-added `timeout`.)
+//      A move that would empty the group, and so delete it, needs one more
+//      proof: every key of that group except `matcher` and `hooks` has the
+//      same canonical JSON value in the snapshot's group. Otherwise rule 4
+//      applies and the group keeps its entry. A move that leaves other
+//      entries behind deletes no group and is not affected.
 //   4. In every other same-key-differing case — no snapshot, the snapshot
 //      disagrees with the destination in ANY field or in the matcher, or
 //      more than one candidate on either side — the files alone cannot tell
@@ -115,7 +120,7 @@ function readJsonObjectOrNull(p) {
   }
 }
 
-// { key -> [{hook, matcher}, ...] } over one event's matcher groups; a hook
+// { key -> [{hook, matcher, group}, ...] } over one event's matcher groups; a hook
 // with no path key is not indexed (exact-command only).
 function keyIndex(groups) {
   const idx = new Map();
@@ -124,7 +129,7 @@ function keyIndex(groups) {
       const k = hookPathKey(h.command);
       if (k === null) continue;
       if (!idx.has(k)) idx.set(k, []);
-      idx.get(k).push({ hook: h, matcher: g.matcher });
+      idx.get(k).push({ hook: h, matcher: g.matcher, group: g });
     }
   }
   return idx;
@@ -134,6 +139,13 @@ function keyIndex(groups) {
 function differingKeys(a, b) {
   const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
   return [...keys].filter((k) => canonicalJson(a?.[k]) !== canonicalJson(b?.[k])).sort();
+}
+
+// Keys of a target matcher group that the last-shipped group does not carry
+// with the same value: deleting the group would lose them.
+function unshippedGroupKeys(group, shippedGroup) {
+  return Object.keys(group).filter((k) => k !== 'matcher' && k !== 'hooks'
+    && !(Object.hasOwn(shippedGroup, k) && canonicalJson(group[k]) === canonicalJson(shippedGroup[k]))).sort();
 }
 
 /**
@@ -286,6 +298,9 @@ export function mergeHooksJson(tplPath, dstPath, opts = {}) {
                 reason = `the target entry's fields differ from what this engine last shipped (${differingKeys(s.hook, targetHook).join(', ')} edited locally)`;
               } else if (s.matcher !== c.group.matcher) {
                 reason = `the target entry sits under matcher ${JSON.stringify(c.group.matcher ?? null)}, not the ${JSON.stringify(s.matcher ?? null)} this engine last shipped it under (edited locally)`;
+              } else if (m.matcher !== c.group.matcher && c.group.hooks.length === 1) {
+                const extra = unshippedGroupKeys(c.group, s.group);
+                if (extra.length > 0) reason = `moving the entry to matcher ${JSON.stringify(m.matcher ?? null)} would delete its group, whose keys this engine did not ship with these values (${extra.join(', ')})`;
               }
             }
             if (reason !== null) {

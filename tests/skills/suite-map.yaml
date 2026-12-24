@@ -568,6 +568,7 @@ suites:
       - .aai/scripts/aai-feedback-upsert.mjs
       # TEST-7326 and TEST-1312 assert on the prompt text.
       - .aai/SKILL_FEEDBACK_UPSERT.prompt.md
+      - tests/skills/lib/nested-suite-fail.sh
 
   aai-learned-routing:
     globs:
@@ -730,6 +731,7 @@ suites:
       - .aai/scripts/aai-feedback-triage.mjs
       - .aai/scripts/aai-friction.mjs
       - .aai/system/FRICTION_PROTOCOL.md
+      - tests/skills/lib/nested-suite-fail.sh
 
   aai-friction:
     companions:
@@ -1859,6 +1861,7 @@ suites:
   aai-merge-cleanup:
     globs:
       - .aai/scripts/merge-cleanup.mjs
+      - .aai/scripts/lib/hidden-edits.mjs
       - .aai/scripts/lib/merge-outcomes.mjs
       - .aai/scripts/metrics-flush.mjs
       - .aai/scripts/lib/metrics-flush-record.mjs

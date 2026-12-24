@@ -38,11 +38,10 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 GUARD="${AAI_BRANCH_GUARD:-$PROJECT_ROOT/.aai/scripts/branch-guard.mjs}"
 STATE_CLI="$PROJECT_ROOT/.aai/scripts/state.mjs"
 
-# CHANGE-0180 D4 — the three ceremony scripts that re-check the HEAD pin via
+# CHANGE-0180 D4 — the two ceremony scripts that re-check the HEAD pin via
 # --expect-branch (TEST-405..408). Overridable so a RED phase can point at a
 # pre-change (flag-less) copy and observe the genuine failure.
 CCS_SCRIPT="${AAI_CHECK_COMMITTED_SCOPE:-$PROJECT_ROOT/.aai/scripts/check-committed-scope.mjs}"
-CBPG_SCRIPT="${AAI_CLOSE_BEFORE_PUSH_GUARD:-$PROJECT_ROOT/.aai/scripts/close-before-push-guard.mjs}"
 CWI_SCRIPT="${AAI_CLOSE_WORK_ITEM:-$PROJECT_ROOT/.aai/scripts/close-work-item.mjs}"
 
 # Wiring targets (grep asserts).
@@ -647,10 +646,10 @@ test_406() {
   log_pass "detached HEAD and a renamed pinned branch each report distinctly, never as a concurrent session, with distinct exit codes ($detached_rc vs $renamed_rc)"
 }
 
-# --- TEST-407 — a pin in place + HEAD moved -> all three ceremony scripts
+# --- TEST-407 — a pin in place + HEAD moved -> both ceremony scripts
 #     refuse BEFORE writing (CHANGE-0180 D4, Spec-AC-03) ---------------------
 test_407() {
-  log_info "TEST-407: pin + moved HEAD -> check-committed-scope, close-before-push-guard and close-work-item all refuse before writing..."
+  log_info "TEST-407: pin + moved HEAD -> check-committed-scope and close-work-item both refuse before writing..."
   local repo; repo="$(make_repo t407)"
   ( cd "$repo" && git checkout -qb feat/ceremony ) \
     || log_fail "fixture setup: could not create feat/ceremony"
@@ -689,7 +688,7 @@ test_407() {
   log_pass "both ceremony scripts refuse before writing when HEAD moved under the pin; git log/status unchanged"
 }
 
-# --- TEST-408 — no pin file -> all three scripts + branch-guard.mjs are
+# --- TEST-408 — no pin file -> both scripts + branch-guard.mjs are
 #     byte-identical to their pre-change selves (CHANGE-0180 AC-004) --------
 test_408() {
   log_info "TEST-408: with no pin file, --expect-branch/--verify-pin are no-ops — stdout+exit identical to the pre-change scripts..."
@@ -779,7 +778,7 @@ test_408() {
   count="$(wc -l < "$shim/calls" | tr -d ' ')"
   [[ "$count" == 0 ]] || log_fail "TEST-004: --verify-pin with no pin file ran $count git subprocess(es), want 0"
 
-  log_pass "no pin file -> all three ceremony scripts and branch-guard.mjs are byte-identical to their pre-change selves"
+  log_pass "no pin file -> both ceremony scripts and branch-guard.mjs are byte-identical to their pre-change selves"
 }
 
 # --- TEST-450 — a missing --expect-branch VALUE must REFUSE (usage), never
@@ -934,12 +933,12 @@ test_453() {
   log_pass "SKILL_PR.prompt.md and SKILL_WORKTREE.prompt.md both wire the CHANGE-0180 mechanism"
 }
 
-# --- TEST-454 — END TO END: pin -> the ceremony's OWN commit -> all three
+# --- TEST-454 — END TO END: pin -> the ceremony's OWN commit -> both
 #     --expect-branch call sites pass; a GENUINE concurrent HEAD move at each
 #     still refuses with its documented code (remediation round 4 BLOCKING-1:
 #     the wired mechanism used to refuse the ceremony that armed it) --------
 test_454() {
-  log_info "TEST-454: pin -> commit -> check-committed-scope/close-work-item/close-before-push-guard all pass; a genuinely concurrent HEAD move at each still refuses..."
+  log_info "TEST-454: pin -> commit -> check-committed-scope and close-work-item both pass; a genuinely concurrent HEAD move at each still refuses..."
   local repo; repo="$(make_repo t454)"
   mkdir -p "$repo/docs/ai" "$repo/docs/issues"
   : > "$repo/docs/ai/EVENTS.jsonl"
@@ -961,8 +960,7 @@ YAML
   run_guard "$repo" --pin
   [[ "$RC" -eq 0 ]] || log_fail "step 0 --pin must exit 0 (got $RC; stderr: $ERR)"
 
-  # A resolvable, already-closed work-item doc for close-before-push-guard's
-  # OWN real check (not merely the pin re-check).
+  # A real, already-closed work-item doc for the committed-scope check at 4a.
   cat > "$repo/docs/issues/CHANGE-0001-t454.md" <<'EOF'
 ---
 id: t454-slug
@@ -990,7 +988,7 @@ EOF
   # exported checkBranchPin, exactly what verifyExpectedBranch calls and maps
   # to exit 7), not the full close ceremony: that needs a live
   # STATE.yaml/active_work_items entry this narrow end-to-end probe does not
-  # set up. All three ceremony scripts share ONE implementation, so this
+  # set up. Both ceremony scripts share ONE implementation, so this
   # exercises the identical code path close-work-item.mjs's CLI would.
   out="$(run_out "$repo" node --input-type=module -e "
     import { checkBranchPin } from '$GUARD';
@@ -1056,7 +1054,7 @@ test_455() {
   #     refuses, naming feat/a as the ACTUAL branch. Under M-2
   #     (`wantBranch = pin.branch`, ignoring the argument entirely),
   #     `pin.branch` IS "feat/a" — the branch HEAD is genuinely still on — so
-  #     the check would wrongly report ok, at all three call sites.
+  #     the check would wrongly report ok, at both call sites.
   local out rc
   out="$(run_out "$repo" node "$CCS_SCRIPT" --from-state --strict --rev HEAD --expect-branch feat/b 2>&1)"; rc=$?
   [[ "$rc" -eq 3 ]] || log_fail "check-committed-scope.mjs: staying on the pinned branch feat/a but naming --expect-branch feat/b must refuse (exit 3; got $rc; output: $out)"
@@ -1136,7 +1134,7 @@ test_459() {
 #     pin REFUSES (never silently reads as "no pin"); ENOENT (no pin file at
 #     all) stays the documented Spec-AC-04 no-op ---------------------------
 test_460() {
-  log_info "TEST-460: a malformed/unreadable HEAD pin refuses (code 8) at branch-guard.mjs and at all three --expect-branch ceremony call sites; ENOENT stays a no-op..."
+  log_info "TEST-460: a malformed/unreadable HEAD pin refuses (code 8) at branch-guard.mjs and at both --expect-branch ceremony call sites; ENOENT stays a no-op..."
   local repo; repo="$(make_repo t460)"
   ( cd "$repo" && git checkout -qb feat/malformed ) \
     || log_fail "fixture setup: could not create feat/malformed"

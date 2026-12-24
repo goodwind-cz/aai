@@ -2262,6 +2262,28 @@ test_1762_learned_history_selects_its_readers() {
   log_pass "TEST-1762: the history file selects aai-learned-routing, aai-hygiene-pack and aai-canon"
 }
 
+test_9410_nested_fail_library_selects_its_suites() {  # spec-tests-audit-first-batch Spec-AC-06 / TEST-9410
+  log_info "Test: a change of only lib/nested-suite-fail.sh selects the suite that tests it and the suite that uses it (TEST-9410)..."
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-suite-select.XXXXXX")"
+  local lib="tests/skills/lib/nested-suite-fail.sh" suite missing=""
+  real_select "$lib"
+  for suite in aai-feedback-upsert aai-friction-wiring; do
+    case $'\n'"$OUT"$'\n' in
+      *$'\n'"SELECTED $suite reason=$lib"$'\n'*) ;;
+      *) missing="$missing $suite" ;;
+    esac
+  done
+  [[ -z "$missing" ]] || log_fail "TEST-9410: a change of only $lib does not select:$missing, got: $OUT"
+  # Control: another file of the same directory selects neither.
+  real_select tests/skills/lib/some-other-helper.sh
+  for suite in aai-feedback-upsert aai-friction-wiring; do
+    case "$OUT" in
+      *" $suite "*) log_fail "TEST-9410: an unrelated library must not select $suite, got: $OUT" ;;
+    esac
+  done
+  log_pass "TEST-9410: lib/nested-suite-fail.sh selects aai-feedback-upsert and aai-friction-wiring, another library does not"
+}
+
 test_2302_doc_only_selects_content_not_engine() {  # Spec-AC-02 / TEST-2302
   log_info "Test: document-only diff selects CORE aai-docs-content, never the engine (TEST-2302)..."
   local map="$PROJECT_ROOT/tests/skills/suite-map.yaml"
@@ -2875,6 +2897,7 @@ main() {
   test_3281_no_early_closing_reader_in_suite
   test_1761_leg_walls_bound
   test_1762_learned_history_selects_its_readers
+  test_9410_nested_fail_library_selects_its_suites
   test_2302_doc_only_selects_content_not_engine
   test_2302b_shared_docs_paths_skip_engine
   test_2305_engine_inputs_select_engine

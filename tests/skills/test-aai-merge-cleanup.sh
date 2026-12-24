@@ -5310,6 +5310,113 @@ test_4713_refused_sweep_is_retained_not_fatal() {
   echo 'PASS: TEST-4713 a refusing sweep is retained with its exit code and never stops the run; a kept worktree keeps the sweep'
 }
 
+# --- spec-silent-loss-in-cleanup-hooks-and-sweep: TEST-7801 (flag-hidden edit refused), TEST-7802 (the late
+# check), TEST-7803 (what a flag alone does not block: no difference, a sparse checkout), TEST-7806 (wiring) ----
+
+# hide_edit <checkout> <flag> <file>: edit a tracked file and hide it with an index flag; git status must stay empty.
+hide_edit() {
+  printf 'local work git status does not show\n' >> "$1/$3"
+  run git -C "$1" update-index "$2" "$3"
+  [[ -z "$(git -C "$1" status --porcelain)" ]] || fail SETUP "hide_edit $2 $3: git status shows the edit (the flag hides nothing)"
+}
+
+test_7801_hidden_edit_keeps_worktree() {
+  local arm sig target want_path
+  for arm in skip assume ignorestat deleted mode submodule tail; do
+    if [[ "$arm" == submodule ]]; then build_sub_world "hid_$arm"; else build_world "hid_$arm"; fi
+    target="$RIDE/UNRELATED.txt"; want_path='UNRELATED.txt'
+    case "$arm" in
+      skip) hide_edit "$RIDE" --skip-worktree UNRELATED.txt ;;
+      assume) hide_edit "$RIDE" --assume-unchanged UNRELATED.txt ;;
+      ignorestat) run git -C "$RIDE" config core.ignoreStat true   # git then flags every index entry it writes
+                  hide_edit "$RIDE" --assume-unchanged UNRELATED.txt ;;
+      deleted) run git -C "$RIDE" update-index --assume-unchanged UNRELATED.txt; run rm "$RIDE/UNRELATED.txt"
+               [[ -z "$(git -C "$RIDE" status --porcelain)" ]] || fail SETUP 'deleted arm: git status shows the deletion' ;;
+      mode) run git -C "$RIDE" config core.fileMode true
+            run git -C "$RIDE" update-index --skip-worktree UNRELATED.txt; run chmod +x "$RIDE/UNRELATED.txt"
+            [[ -z "$(git -C "$RIDE" status --porcelain)" ]] || fail SETUP 'mode arm: git status shows the mode change' ;;
+      submodule) hide_edit "$RIDE/sub" --skip-worktree sub.txt; target="$RIDE/sub/sub.txt"; want_path='sub/sub.txt' ;;
+      tail) hide_edit "$RIDE" --skip-worktree UNRELATED.txt; printf '%s\n' "$LOCAL_LINE_A" >> "$RIDE/$EV" ;;
+    esac
+    sig="$(wt_sig)"
+    plan_keeps TEST-7801 worktree_dirty "$RIDE: $want_path ("
+    keep_arm TEST-7801 worktree_dirty "$RIDE: $want_path (" remove-worktree
+    [[ "$(wt_sig)" == "$sig" ]] || fail TEST-7801 "arm $arm: the worktree files, status, HEAD or branch ref changed"
+    want TEST-7801 "$ENG_OUT" '  delete-branch: retained (kept_with_worktree'
+    case "$arm" in
+      deleted) [[ ! -e "$target" ]] || fail TEST-7801 'arm deleted: the engine restored the file' ;;
+      mode) [[ -x "$target" ]] || fail TEST-7801 'arm mode: the mode change is gone' ;;
+      *) want TEST-7801 "$(cat "$target")" 'local work git status does not show' ;;
+    esac
+    if [[ "$arm" == tail ]]; then
+      [[ "$(count_line "$ORIGIN/$EV" "$LOCAL_LINE_A")" == 0 ]] || fail TEST-7801 'arm tail: the ledger tail moved although the worktree was refused'
+    fi
+  done
+  echo 'PASS: TEST-7801 a change hidden by skip-worktree or assume-unchanged keeps the worktree and is named'
+}
+
+test_7802_hidden_edit_found_by_the_late_check() {
+  build_world hid_late
+  run git -C "$RIDE" update-index --skip-worktree UNRELATED.txt
+  AAI_MERGE_CLEANUP_TEST_SEAMS=1 AAI_MERGE_CLEANUP_TOUCH_AT='before-remove-verify:UNRELATED.txt' run_engine apply --pr "$PR" --pid 4242
+  [[ -d "$RIDE" ]] || fail TEST-7802 'the ride worktree was removed with an edit made after the first check'
+  [[ "$ENG_RC" -eq 4 ]] || fail TEST-7802 "apply exited $ENG_RC, want 4 (out: $ENG_OUT $ENG_ERR)"
+  want TEST-7802 "$ENG_OUT" "STOPPED worktree_dirty $RIDE: UNRELATED.txt ("
+  want TEST-7802 "$(cat "$RIDE/UNRELATED.txt")" 'written by another session'
+  [[ -z "$(git -C "$RIDE" status --porcelain)" ]] || fail SETUP 'git status shows the late edit (the flag hides nothing)'
+  # the edit goes, the flag stays: the re-run finishes
+  run git -C "$RIDE" show HEAD:UNRELATED.txt > "$RIDE/UNRELATED.txt"
+  run_engine apply --pr "$PR" --pid 4242
+  [[ "$ENG_RC" -eq 0 && ! -e "$RIDE" ]] || fail TEST-7802 "re-run exited $ENG_RC or left the worktree (out: $ENG_OUT $ENG_ERR)"
+  echo 'PASS: TEST-7802 the check before the removal finds a hidden edit made after the first check'
+}
+
+# removed_ok <arm>: apply finishes and the ride worktree is gone.
+removed_ok() {
+  run_engine apply --pr "$PR" --pid 4242
+  [[ "$ENG_RC" -eq 0 ]] || fail TEST-7803 "arm $1: apply exited $ENG_RC, want 0 (out: $ENG_OUT $ENG_ERR)"
+  want TEST-7803 "$ENG_OUT" '  remove-worktree: done'
+  [[ ! -e "$RIDE" ]] || fail TEST-7803 "arm $1: the worktree was kept: $ENG_OUT"
+}
+
+test_7803_marked_without_difference_and_sparse_removed() {
+  # flags on files whose bytes equal the index, one of them rewritten with the same bytes (only stat data differs)
+  build_world hid_same
+  run git -C "$RIDE" update-index --skip-worktree UNRELATED.txt
+  run git -C "$RIDE" update-index --assume-unchanged .gitignore
+  run cp "$RIDE/UNRELATED.txt" "$W/same.txt"; run rm "$RIDE/UNRELATED.txt"; run cp "$W/same.txt" "$RIDE/UNRELATED.txt"
+  run touch -t 202001010000 "$RIDE/.gitignore"
+  want SETUP "$(git -C "$RIDE" ls-files -v)" 'S UNRELATED.txt'
+  want SETUP "$(git -C "$RIDE" ls-files -v)" 'h .gitignore'
+  removed_ok same
+
+  # a real sparse checkout: tracked files are absent and carry the skip-worktree flag
+  build_world hid_sparse
+  run git -C "$RIDE" sparse-checkout set docs/ai
+  [[ ! -e "$RIDE/$NUM_ISSUE" ]] || fail SETUP 'sparse arm: the file outside the cone is still there'
+  want SETUP "$(git -C "$RIDE" ls-files -v)" "S $NUM_ISSUE"
+  removed_ok sparse
+
+  # the same sparse checkout with an edited file outside the cone, flag kept by git's own setting: refused
+  build_world hid_sparse_edit
+  run git -C "$RIDE" sparse-checkout set docs/ai
+  run git -C "$RIDE" config sparse.expectFilesOutsideOfPatterns true
+  run mkdir -p "$RIDE/docs/issues"
+  printf 'edited outside the cone\n' > "$RIDE/$NUM_ISSUE"
+  [[ -z "$(git -C "$RIDE" status --porcelain)" ]] || fail SETUP 'sparse edit arm: git status shows the edit'
+  keep_arm TEST-7803 worktree_dirty "$RIDE: $NUM_ISSUE (" remove-worktree
+  [[ "$(cat "$RIDE/$NUM_ISSUE")" == 'edited outside the cone' ]] || fail TEST-7803 'sparse edit arm: the edit is gone'
+  echo 'PASS: TEST-7803 a flag without a difference and a sparse checkout do not block; a present edited file outside the cone does'
+}
+
+test_7806_hidden_edits_wiring() {
+  local row
+  row="$(awk '/^  aai-merge-cleanup:/{f=1;next} /^  [a-z]/{f=0} f' "$ROOT/tests/skills/suite-map.yaml")"
+  want TEST-7806 "$row" '      - .aai/scripts/lib/hidden-edits.mjs'
+  want TEST-7806 "$(cat "$ROOT/.aai/system/PROFILES.yaml")" '  - .aai/scripts/lib/hidden-edits.mjs'
+  echo 'PASS: TEST-7806 the hidden-edit module is vendored and selects this suite'
+}
+
 case "$SELECTED" in
   '') test_6141_inline_squash; test_6142_inline_dirty; test_6143_inline_moved; test_6144_inline_destination; test_6145_inline_resume; test_6146_inline_proofs; test_6147_inline_submodules; test_6148_inline_switch_failure; test_005_apply_readback_gate;
      test_008_base_sync_preserves_work; test_009_base_sync_refusals; test_010_worktree_and_branch_cleanup; test_011_worktree_refusals
@@ -5339,7 +5446,9 @@ case "$SELECTED" in
      test_3759_interrupted_cleanup_writes_once; test_3760_run_in_main_ledger_not_rewritten; test_3761_run_merged_on_base_not_yet_pulled
      test_3772_unreadable_base_ledger_keeps_the_step; test_3773_unwritable_tmpdir_keeps_the_step; test_3774_plan_names_the_temp_write_failure
      test_3771_test_026_is_hermetic
-     test_4045_sync_refuses_parent_link; test_4046_resume_refuses_parent_link ;;
+     test_4045_sync_refuses_parent_link; test_4046_resume_refuses_parent_link
+     test_7801_hidden_edit_keeps_worktree; test_7802_hidden_edit_found_by_the_late_check; test_7803_marked_without_difference_and_sparse_removed
+     test_7806_hidden_edits_wiring ;;
   TEST-059|test_059_lane_gate_passes_without_pr_sweep) test_059_lane_gate_passes_without_pr_sweep ;;
   TEST-060|test_060_skill_pr_prompt_free_of_pr_sweep) test_060_skill_pr_prompt_free_of_pr_sweep ;;
   TEST-061|test_061_prompt_diet_passes) test_061_prompt_diet_passes ;;
@@ -5457,5 +5566,9 @@ case "$SELECTED" in
   TEST-6146|test_6146_inline_proofs) test_6146_inline_proofs ;;
   TEST-6147|test_6147_inline_submodules) test_6147_inline_submodules ;;
   TEST-6148|test_6148_inline_switch_failure) test_6148_inline_switch_failure ;;
+  TEST-7801|test_7801_hidden_edit_keeps_worktree) test_7801_hidden_edit_keeps_worktree ;;
+  TEST-7802|test_7802_hidden_edit_found_by_the_late_check) test_7802_hidden_edit_found_by_the_late_check ;;
+  TEST-7803|test_7803_marked_without_difference_and_sparse_removed) test_7803_marked_without_difference_and_sparse_removed ;;
+  TEST-7806|test_7806_hidden_edits_wiring) test_7806_hidden_edits_wiring ;;
   *) fail SELECTOR "unknown test $SELECTED" ;;
 esac
