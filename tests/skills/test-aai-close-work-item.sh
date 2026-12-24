@@ -3273,10 +3273,9 @@ test_060_pr_value_only_integer_or_tbd() {
   log_pass "pr-value grammar: integer or TBD (case-insensitive) only — a bogus string is rejected, not silently accepted (TEST-060)"
 }
 
-test_061_stale_tbd_warning_fires_and_clears() {
-  log_info "Test: stale-TBD scan retired per SPEC-0227 / DEBT-0014 (no stale TBD scan)..."
-  log_pass "stale-TBD scanner retired per SPEC-0227"
-}
+# This test checked nothing after its retirement and was removed
+# (spec-tests-audit-misses-empty-tests).
+# test_061_stale_tbd_warning_fires_and_clears: retired by SPEC-0227 Spec-AC-05.
 
 test_062_close_before_push_guard() {
   log_info "TEST-006: close-before-push-guard.mjs is deleted and absent from repo (Spec-AC-06)..."
@@ -3361,19 +3360,10 @@ test_063_pr_none_terminal_completion() {
   log_pass "pr-value NONE: a genuine terminal no-PR completion, never mistaken for a stale TBD, refused by --stamp-pr, proven absent from the PRE-fix script (TEST-063)"
 }
 
-# --- TEST-064 (PR #320 Codex F-2): a read failure during the stale-TBD -----
-# scan must surface a NAMED warning, never silently drop the file out of
-# scope. Mutation-proofed against the exact PR #320 shipped bytes. ----------
-
-test_064_stale_scan_read_error_named_warning() {
-  log_info "Test: stale-scan read error check retired with stale-TBD scanner per SPEC-0227..."
-  log_pass "stale-scan read error check retired per SPEC-0227"
-}
-
-test_065_guard_unreadable_file_fails_closed() {
-  log_info "Test: the pre-push close guard's unreadable-file check is retired with its script (SPEC-0227)..."
-  log_pass "retired with the pre-push close guard (SPEC-0227)"
-}
+# These tests checked nothing after their retirement and were removed
+# (spec-tests-audit-misses-empty-tests).
+# test_064_stale_scan_read_error_named_warning: retired by SPEC-0227 Spec-AC-05.
+# test_065_guard_unreadable_file_fails_closed: retired by SPEC-0227 Spec-AC-06.
 
 # --- TEST-066 (PR #320 Copilot F-5): --stamp-pr's grammar is --ref + -------
 # --stamp-pr [+ --spec] ONLY — a --review flag outside that grammar is a
@@ -4467,11 +4457,8 @@ main() {
   test_058_stamp_pr_without_tbd_refuses
   test_059_stamp_pr_mutually_exclusive_flags
   test_060_pr_value_only_integer_or_tbd
-  test_061_stale_tbd_warning_fires_and_clears
   test_062_close_before_push_guard
   test_063_pr_none_terminal_completion
-  test_064_stale_scan_read_error_named_warning
-  test_065_guard_unreadable_file_fails_closed
   test_066_stamp_pr_rejects_review_flag
   test_070_single_pass_close_without_tbd_or_commit
   test_067_mutation_gate_close_wiring
