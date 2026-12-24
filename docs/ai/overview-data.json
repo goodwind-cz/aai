@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T03:16:58.813Z",
+  "generatedAt": "2026-12-24T08:38:09.591Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -74,6 +74,27 @@
         "created": "2026-12-24",
         "realized": null,
         "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "question-is-a-menu-guard",
+      "title": "CHANGE DRAFT: a question to the user is a menu, and a guard keeps it so",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0316-question-is-a-menu-guard.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -206,7 +227,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 9,
+    "drafts": 10,
     "delivered": 478,
     "in_progress": 2,
     "releases": 1,
@@ -294,12 +315,12 @@
       "token_total": 436860,
       "spec": "docs/specs/SPEC-0398-spec-tests-audit-first-batch.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-tests-audit-first-batch-20261223T170628Z.md",
+      "review": "docs/ai/reviews/review-tests-audit-first-batch-20261224T031553Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": "2026-12-23",
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": 0
+        "days_to_realize": 1
       }
     },
     {
@@ -10367,12 +10388,12 @@
           "token_total": 436860,
           "spec": "docs/specs/SPEC-0398-spec-tests-audit-first-batch.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-tests-audit-first-batch-20261223T170628Z.md",
+          "review": "docs/ai/reviews/review-tests-audit-first-batch-20261224T031553Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": "2026-12-23",
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": 0
+            "days_to_realize": 1
           }
         },
         {
