@@ -29,6 +29,8 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # (nested-suite-reruns-duplicate-sweep-time).
 # shellcheck source=lib/companion-assert.sh
 . "$SCRIPT_DIR/lib/companion-assert.sh"
+# shellcheck source=lib/nested-suite-fail.sh
+. "$SCRIPT_DIR/lib/nested-suite-fail.sh"
 cd "$PROJECT_ROOT"
 SCRIPT="$PROJECT_ROOT/.aai/scripts/aai-feedback-upsert.mjs"
 FRICTION_SCRIPT="$PROJECT_ROOT/.aai/scripts/aai-friction.mjs"
@@ -40,26 +42,6 @@ log_fail() { echo "FAIL: $*" >&2; exit 1; }
 log_info() { echo "INFO: $*"; }
 log_skip() { echo "SKIP: $*"; exit 42; }
 
-# Spec-AC-28 / D3: a nested suite's failure used to be rendered into ONE
-# log_fail argument via `grep -n -A40 "FAIL"` piped into `head -60`. Since the nested
-# suite's own `log_fail` exits immediately, its FAIL line is almost always
-# the LAST line of its output, so `-A40` (context AFTER the match) captures
-# nothing beyond that single line — the framework's own whole-log
-# failure-line extraction (test-framework.sh) then shows only that first
-# line, and every line of real diagnostic context (the nested suite's own
-# INFO/PASS progress up to the failure) is lost. This writes the complete
-# nested output to a file, names that file and its line count, and surfaces
-# the actual matched failure lines (prefixed so the outer FAIL/ERROR
-# extraction keeps more than one of them) instead of a single truncated line.
-nested_suite_fail() {
-  local label="$1" out="$2" code="$3"
-  local nfile="$TEST_DIR/nested-${label// /_}.log"
-  printf '%s\n' "$out" > "$nfile"
-  local n; n="$(wc -l < "$nfile" | tr -d ' ')"
-  local ctx
-  ctx="$(grep -nE '(^|[[:space:]])(FAIL|ERROR|not ok|✗)' "$nfile" 2>/dev/null | qhead -n 25 | sed 's/^/FAIL-CTX: /' || true)"
-  log_fail "$label failed (exit $code); nested output: $nfile ($n lines)"$'\n'"$ctx"
-}
 command -v node >/dev/null 2>&1 || log_skip "node not found"
 
 # Mock gh: $1 records calls; SEARCH_RESULT controls the search response.

@@ -3,10 +3,10 @@
 # Test: verification-before-completion gate skill
 # Grep-wiring suite for .aai/SKILL_VERIFY.prompt.md (new gate prompt), its
 # wiring into IMPLEMENTATION/VALIDATION/SKILL_TDD, its three agent-tree
-# wrappers, and the two survival invariants it must not break (prompt-diet
-# byte floor, repo-wide strict docs audit).
+# wrappers, and the survival invariant it must not break (prompt-diet byte
+# floor).
 #
-# Covers TEST-001..008 from
+# Covers TEST-001..007 from
 # docs/specs/SPEC-0025-spec-verification-before-completion.md.
 #
 # Exit codes:
@@ -172,14 +172,9 @@ test_007_wrappers() {
   [[ $ok -eq 1 ]] && log_pass "TEST-007 aai-verify wrappers x3 trees" || log_fail "TEST-007 aai-verify wrappers"
 }
 
-# TEST-008 — repo-wide strict docs audit exits 0 (Seam S4)
-test_008_strict_audit() {
-  if node .aai/scripts/docs-audit.mjs --check --strict --no-event >/dev/null 2>&1; then
-    log_pass "TEST-008 repo-wide strict docs audit exits 0"
-  else
-    log_fail "TEST-008 repo-wide strict docs audit failed"
-  fi
-}
+# TEST-008 (the repository-wide strict docs audit) was one of five identical tests.
+# test_010_strict_audit in test-aai-constitution.sh stands in for it
+# (spec-tests-audit-first-batch, Removal proof).
 
 main() {
   echo "Testing: $TEST_NAME"
@@ -194,7 +189,6 @@ main() {
   test_005_wiring_pointers
   test_006_prompt_diet_floor
   test_007_wrappers
-  test_008_strict_audit
 
   echo ""
   if [[ $FAILED -eq 0 ]]; then

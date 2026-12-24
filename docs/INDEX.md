@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-10) · [Implementing](#active-implementing-2) · [Done](#done-872)
+[Drafts](#drafts-9) · [Implementing](#active-implementing-2) · [Done](#done-874)
 
 ## Lifecycle review queue (11)
 
@@ -112,7 +112,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (872)
+## Done (874)
 
 | ID | Type | Path |
 |---|---|---|
@@ -572,6 +572,7 @@ _None._
 | ISSUE-0165 | issues | docs/issues/ISSUE-0165-docs-index-lifecycle-triage.md |
 | ISSUE-0166 | issues | docs/issues/ISSUE-0166-state-suite-ci-baseline.md |
 | ISSUE-0167 | issues | docs/issues/ISSUE-0167-pr-resume-identity.md |
+| ISSUE-0168 | issues | docs/issues/ISSUE-0168-tests-audit-first-batch.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -985,18 +986,18 @@ _None._
 | SPEC-0395 | specs | docs/specs/SPEC-0395-spec-state-suite-ci-baseline.md |
 | SPEC-0396 | specs | docs/specs/SPEC-0396-spec-pr-resume-identity.md |
 | SPEC-0397 | specs | docs/specs/SPEC-0397-spec-tests-audit-with-remediation.md |
+| SPEC-0398 | specs | docs/specs/SPEC-0398-spec-tests-audit-first-batch.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (10)
+## Drafts (9)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0313 | issues | docs/issues/CHANGE-0313-security-audit-with-remediation.md |
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
-| ISSUE-0168 | issues | docs/issues/ISSUE-0168-tests-audit-first-batch.md |
 | ISSUE-0169 | issues | docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md |
 | ISSUE-0170 | issues | docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md |
 | ISSUE-0171 | issues | docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md |
@@ -1808,4 +1809,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-23 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-24 — counts above use this date for overdue checks.

@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: /aai-tests-audit no longer reports different tests as duplicates
+
+- Two test functions with the same text are now reported as duplicates only when they also test the same thing. A `TEST-<n>` id passed to a command counts as a difference (before, every id was ignored), and so does a suite variable that holds another value, such as another prompt file. The rule reads shell as text and promises only the spellings in its test fixtures; `docs/product/tests-audit.md` names the limits.
+- First batch from the report, tests only: five identical repository-wide strict docs audits are one test, and two copies of a helper with a test each are one shared library with one test. What the removed tests covered and caught is recorded in the spec. A change of only that library now runs both suites that use it in CI.
+
 ## [unreleased] — feat: /aai-tests-audit reports redundant tests and archives them only with proof
 
 - New manual skill `/aai-tests-audit` (`.aai/scripts/tests-audit.mjs`) reports orphan, duplicate, stale, never-failing and always-skipping tests with their evidence. It reads the test-canon Phase 1 matrix, the spec Test Plans, the mutation records and the recorded suite runs, and writes only its report under `docs/ai/reports/`.
