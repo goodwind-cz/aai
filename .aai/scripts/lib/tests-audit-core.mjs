@@ -692,7 +692,7 @@ export function scan(root, { tddDir, resultsDir } = {}) {
     regionCount += leftOut.region.length;
     readerCount += leftOut.reader.length;
   }
-  if (regionCount) notes.push(`no-check rule: ${regionCount} shell test function(s) not judged, their text may be fixture text after a << or an open quote: ${notJudged.region.join(', ')}`);
+  if (regionCount) notes.push(`no-check rule: ${regionCount} shell test function(s) not judged, their text may be fixture text after a heredoc opener or an open quote: ${notJudged.region.join(', ')}`);
   if (readerCount) notes.push(`no-check rule: ${readerCount} shell test function(s) with only log, echo or no-op lines not reported, defined twice or named on a line that captures, pipes or writes: ${notJudged.reader.join(', ')}`);
   const byUnit = new Map();
   for (const rec of mut.records) {

@@ -2115,7 +2115,7 @@ test_712_twice
 got="$(test_713_live)"
 SUITE
   out="$(ta_run --out ta-out)" || log_fail "TEST-9453: report run with left-out tests exited non-zero"
-  assert_payload_contains "$out" "- NOTE: no-check rule: 1 shell test function(s) not judged, their text may be fixture text after a << or an open quote: tests/skills/test-aai-shifted.sh (1 of 2)
+  assert_payload_contains "$out" "- NOTE: no-check rule: 1 shell test function(s) not judged, their text may be fixture text after a heredoc opener or an open quote: tests/skills/test-aai-shifted.sh (1 of 2)
 " "TEST-9453 note on a possible fixture region"
   assert_payload_contains "$out" "- NOTE: no-check rule: 3 shell test function(s) with only log, echo or no-op lines not reported, defined twice or named on a line that captures, pipes or writes: tests/skills/test-aai-alpha.sh (test_003_shadowed), tests/skills/test-aai-captured.sh (test_711_captured, test_712_twice)
 " "TEST-9453 note on a possible reader"
@@ -2135,6 +2135,12 @@ test_9454_retired_stub_tests_are_gone() {
     const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
     console.log(r.findings.filter((f) => f.class === "never-failing").map((f) => f.unit).join(" "));
   ' "$TEST_DIR/ta-repo.json")" || log_fail "TEST-9454: the report is not readable"
+  # The fixtures of this suite must not hide its call list from the audit.
+  hits="$(node -e '
+    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    console.log(r.findings.filter((f) => f.class === "orphan" && f.file === "tests/skills/test-aai-test-canon.sh").map((f) => f.unit).join(" "));
+  ' "$TEST_DIR/ta-repo.json")" || log_fail "TEST-9454: the report is not readable"
+  [[ -z "$hits" ]] || log_fail "TEST-9454: called tests of this suite are reported as orphans: $hits"
   while read -r suite name spec; do
     case " $listed " in *" $name "*) log_fail "TEST-9454: the report still lists $name" ;; esac
     hits="$(grep -F "$name" "tests/skills/test-aai-$suite.sh" || true)"
