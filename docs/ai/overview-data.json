@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T08:41:20.957Z",
+  "generatedAt": "2026-12-24T08:46:28.272Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -92,9 +92,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": "2026-12-24",
+        "created": null,
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -244,11 +244,32 @@
         "open_for_days": 1,
         "days_to_realize": null
       }
+    },
+    {
+      "ref": "strategy-report-pilot",
+      "title": "Does an extended AAI path produce a better supported strategy report?",
+      "type": "research",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/specs/RES-0006-strategy-report-pilot.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/RES-0006-strategy-report-pilot.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-24",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 11,
+    "drafts": 12,
     "delivered": 478,
     "in_progress": 2,
     "releases": 1,

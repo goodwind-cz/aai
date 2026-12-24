@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-11) · [Implementing](#active-implementing-2) · [Done](#done-874)
+[Drafts](#drafts-12) · [Implementing](#active-implementing-2) · [Done](#done-874)
 
 ## Lifecycle review queue (11)
 
@@ -991,7 +991,7 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (11)
+## Drafts (12)
 
 | ID | Type | Path |
 |---|---|---|
@@ -1006,6 +1006,7 @@ _None._
 | ISSUE-0173 | issues | docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 | RES-0005 | specs | docs/specs/RES-0005-domain-independent-idea-to-outcome.md |
+| RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 
 ## Deferred (whole-doc) (9)
 
