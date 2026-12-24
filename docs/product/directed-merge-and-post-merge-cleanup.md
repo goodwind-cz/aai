@@ -103,7 +103,12 @@ of improvising:
 - **Kept.** Your uncommitted work in a worktree, a main checkout on another
   branch or with its own commits, a staged roadmap change, a branch that moved.
   Nothing there is touched; the step is reported as `Kept: ...` and the other
-  steps finish.
+  steps finish. This covers an edit that `git status` does not show because the
+  file is marked `skip-worktree` or `assume-unchanged`: the worktree is kept as
+  `worktree_dirty` and the file is named, also inside a submodule. A marked file
+  that equals the index does not block, and neither do the files a sparse
+  checkout leaves out. In a sparse checkout a marked file that someone deleted
+  looks the same as a left-out file, so it is not reported.
 - **Retried.** A failed fetch or a dropped connection during the cleanup. The
   agent reruns the same block without asking, at most twice in a row; the
   second retry only when the item, origin HEAD, the journal's done lines or the

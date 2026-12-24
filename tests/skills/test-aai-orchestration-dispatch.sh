@@ -247,6 +247,7 @@ implementation_strategy:
 worktree:
   recommendation: $wrec
   user_decision: $wdec
+  ref_id: ${WT_REF-CHANGE-0001}
   base_ref: main
   branch: null
   path: null
@@ -4784,6 +4785,73 @@ test_192_stale_strategy_is_undecided() {  # SPEC-0192 TEST-005 / Spec-AC-04
   log_pass "leftover untested with disagreeing ref_id yields rule 7 Planning (SPEC-0192 TEST-005)"
 }
 
+# --- worktree-decision-bound-to-ride ------------------------------------------
+
+# assert_worktree_rule <label> <js-expression over o>
+assert_worktree_rule() {
+  node -e '
+    const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    if (!(new Function("o", "return (" + process.argv[2] + ")"))(o)) {
+      console.error("rule=" + o.rule + " reasons=" + JSON.stringify(o.reasons) + " worktree=" + JSON.stringify(o.state_summary.worktree));
+      process.exit(1);
+    }' "$OUT" "$2" || log_fail "$1 (exit $EC): $(cat "$ERR")"
+}
+
+test_193_worktree_decision_of_other_ride() {  # spec-worktree-decision-bound-to-ride TEST-004 / Spec-AC-02 (SEAM state.mjs -> dispatcher)
+  log_info "Test: ride A's worktree decision does not open the gate for ride B at L3 (TEST-004)..."
+  local d s
+  d="$(mk_root t193-other)"
+  s="$d/docs/ai/STATE.yaml"
+  write_spec "$d/docs/specs/SPEC-0001-fx.md" draft true
+  sed -i.bak 's/^status: draft$/status: draft\
+ceremony_level: 3/' "$d/docs/specs/SPEC-0001-fx.md"
+  grep -qxF 'ceremony_level: 3' "$d/docs/specs/SPEC-0001-fx.md" || log_fail "TEST-004: the fixture spec must be L3"
+  write_dstate "$s" not_run not_run planning done tdd optional undecided
+  st_cli() { (cd "$PROJECT_ROOT" && env -u AAI_ROLE node .aai/scripts/state.mjs --state "$s" "$@") > "$d/cli.log" 2>&1 || log_fail "TEST-004: state.mjs $*: $(cat "$d/cli.log")"; }
+  st_cli set-focus --type intake_issue --ref ride-a --path docs/issues/CHANGE-0001-fixture.md
+  st_cli set-worktree --recommendation required --user-decision inline
+  st_cli set-focus --type intake_change --ref CHANGE-0001 --path docs/issues/CHANGE-0001-fixture.md --spec-path docs/specs/SPEC-0001-fx.md
+  st_cli set-strategy --selected tdd
+  local rec
+  for rec in required optional; do
+    st_cli set-worktree --recommendation "$rec"
+    run_dispatch "$d"
+    assert_worktree_rule "TEST-004: ride B ($rec, L3) must get the worktree gate and see ride-a named" \
+      'o.verdict === "dispatch" && o.rule === "8" && o.reasons.includes("worktree_decision_of_other_ride:ride-a") && o.state_summary.worktree.user_decision === "undecided"'
+  done
+  assert_worktree_rule "TEST-004: an optional recommendation at L3 keeps its own reason" 'o.reasons.includes("l3_worktree_mandatory")'
+  st_cli set-worktree --user-decision inline
+  run_dispatch "$d"
+  assert_worktree_rule "TEST-004: ride B's own decision must open the gate" \
+    'o.verdict === "dispatch" && o.rule === "9a" && o.state_summary.worktree.user_decision === "inline" && !("uncounted_decision" in o.state_summary.worktree)'
+  log_pass "a decision of ride A gives ride B the worktree gate until ride B decides (TEST-004)"
+}
+
+test_194_worktree_decision_without_ride() {  # TEST-005 / Spec-AC-03
+  log_info "Test: a worktree decision with no recorded ride is undecided, with the reason (TEST-005)..."
+  local d s shape
+  d="$(mk_root t194-noride)"
+  s="$d/docs/ai/STATE.yaml"
+  for shape in absent null; do
+    WT_REF=null write_dstate "$s" not_run not_run implementation in_progress tdd required worktree
+    if [[ "$shape" == absent ]]; then
+      sed -i.bak '/^  ref_id: null$/d' "$s"
+    fi
+    [[ "$(grep -c '^  ref_id: null$' "$s")" == "$([[ "$shape" == null ]] && echo 1 || echo 0)" ]] || log_fail "TEST-005: the $shape fixture has the wrong shape: $(cat "$s")"
+    run_dispatch "$d"
+    assert_worktree_rule "TEST-005: ref_id $shape must give rule 8 with its reason" \
+      'o.rule === "8" && o.reasons.includes("worktree_decision_without_ride") && o.state_summary.worktree.user_decision === "undecided"'
+  done
+  # Negative controls: no gate where rule 8 never asked, and no reason where nothing was decided.
+  WT_REF=null write_dstate "$s" not_run not_run implementation in_progress tdd optional worktree
+  run_dispatch "$d"
+  assert_worktree_rule "TEST-005: optional at L2 must not gate" 'o.rule === "11"'
+  write_dstate "$s" not_run not_run implementation in_progress tdd required undecided
+  run_dispatch "$d"
+  assert_worktree_rule "TEST-005: a plain undecided keeps rule 8 without a new reason" 'o.rule === "8" && o.reasons.length === 0'
+  log_pass "a decision that names no ride is asked again and says why (TEST-005)"
+}
+
 # --- done-work-item-stays-in-current-focus: rule 4b precondition (TEST-1393..1396, 1740, 1744) ----
 # A closed focus with no flushable telemetry must not be dispatched to a role
 # that cannot act; it reports needs_llm naming the sanctioned exit instead.
@@ -5096,6 +5164,8 @@ main() {
   test_065_effort_suffix_note
   test_567_rule_4a_single_retarget
   test_192_stale_strategy_is_undecided
+  test_193_worktree_decision_of_other_ride
+  test_194_worktree_decision_without_ride
   test_1393_rule_4b_unflushable_reports
   test_1394_rule_4b_flushable_still_dispatches
   test_1395_snapshot_reports_real_run_count

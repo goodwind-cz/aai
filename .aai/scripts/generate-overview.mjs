@@ -21,6 +21,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { extractUsageTotal } from './lib/usage-note.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { splitLines } from './lib/state-core.mjs';
+import { worktreeDecision } from './lib/state-engine.mjs';
 import { toPosix } from './lib/docs-model.mjs';
 import { resolveProjectIdentity } from './lib/project-identity.mjs';
 import { productCoverage } from './lib/product-doc-decision.mjs';
@@ -139,13 +141,14 @@ function readState() {
   };
   const focusRef = scalar('current_focus', 'ref_id');
   const workItem = findActiveWorkItem(raw, focusRef);
+  const decision = worktreeDecision(splitLines(raw).lines);
   return {
     focus_ref: focusRef,
     focus_type: scalar('current_focus', 'type'),
     focus_phase: workItem ? workItem.phase : null,
     strategy: scalar('implementation_strategy', 'selected'),
     worktree_recommendation: scalar('worktree', 'recommendation'),
-    worktree_user_decision: scalar('worktree', 'user_decision'),
+    worktree_user_decision: decision.effective,
     validation_status: scalar('last_validation', 'status'),
     review_status: scalar('code_review', 'status'),
     human_required: scalar('human_input', 'required') === 'true',

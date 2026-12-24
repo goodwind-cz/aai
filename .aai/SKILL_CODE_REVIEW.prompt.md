@@ -46,7 +46,8 @@ Accepted review scopes:
 
 Before reviewing:
 1. Read `docs/ai/STATE.yaml`.
-2. Determine `worktree.user_decision` and `worktree.inline_review_scope`.
+2. Determine `worktree.user_decision` (it counts only when `worktree.ref_id` is
+   this ride) and `worktree.inline_review_scope`.
 3. Run `git status --porcelain`.
 4. Establish exactly one review scope.
 5. If inline mode is selected and unrelated changes exist outside the scope,

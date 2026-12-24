@@ -70,7 +70,8 @@ INVARIANT CHECKS (run all, report each)
     FAIL otherwise
     PASS if worktree.user_decision is one of: undecided, worktree, inline, waived
     FAIL otherwise
-    WARN if worktree.recommendation is recommended or required AND worktree.user_decision == undecided
+    WARN if worktree.recommendation is recommended or required AND (worktree.user_decision == undecided
+         OR worktree.ref_id != current_focus.ref_id)
          AND any active_work_item has phase == implementation
 
   [INV-13] code_review status

@@ -204,6 +204,7 @@ implementation_strategy:
 worktree:
   recommendation: $wrec
   user_decision: $wdec
+  ref_id: ${10:-$ref}
   base_ref: main
   branch: null
   path: null
@@ -621,6 +622,23 @@ test_dph05_data_json_mirrors_render() {
     grep -qF "$v" "$html" || log_fail "SEAM violated: HTML must show in_flight value '$v' present in overview-data.json"
   done
   log_pass "SEAM: overview-data.json in_flight block matches the same run's rendered HTML (dev-progress-hub TEST-005)"
+}
+
+test_dph07_worktree_decision_of_the_focused_ride() {  # spec-worktree-decision-bound-to-ride TEST-010 / Spec-AC-04
+  log_info "Test: the overview shows only the focused ride's worktree decision (TEST-010)..."
+  local d ref want got
+  d="$(mk_repo dph07)"
+  write_tick "$d/docs/ai/LOOP_TICKS.jsonl" 1 "Planning" "FIX-DPH7" 10 "h1.0"
+  for ref in FIX-DPH7 OTHER-1 null; do
+    if [[ "$ref" == FIX-DPH7 ]]; then want=waived; else want=undecided; fi
+    write_state_yaml "$d/docs/ai/STATE.yaml" "FIX-DPH7" "intake_issue" "planning" "tdd" "required" "waived" "not_run" "not_run" "$ref"
+    run_overview "$d"
+    [[ "$EC" == 0 ]] || log_fail "TEST-010: overview must exit 0: $(cat "$OUT")"
+    got="$(node_get "$d/docs/ai/overview-data.json" 'm.in_flight?.worktree?.user_decision')"
+    [[ "$got" == "$want" ]] || log_fail "TEST-010: decision of $ref must show as $want, got $got"
+    grep -qF "worktree: required / $want" "$d/docs/ai/overview.html" || log_fail "TEST-010: the page must show required / $want for $ref"
+  done
+  log_pass "the overview shows a worktree decision only for its own ride (TEST-010)"
 }
 
 test_dph06_closed_ride_not_in_flight() {  # TEST-009 / Spec-AC-03 (spec-dispatch-state-sweep D3)
@@ -1476,6 +1494,7 @@ main() {
   test_dph04_malformed_line_no_slot_consumed
   test_dph05_data_json_mirrors_render
   test_dph06_closed_ride_not_in_flight
+  test_dph07_worktree_decision_of_the_focused_ride
   test_555_overview_tracked_only
   test_556_no_untracked_state_in_tracked_pages
   test_596_nested_tracked_doc_keeps_its_real_path
