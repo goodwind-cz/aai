@@ -8,7 +8,7 @@
 # --with-claude-hooks opt-in merge, and the SKILL_PR AAI_OPERATOR_MERGE
 # marker documentation (constitution article 7, strict).
 #
-# Covers TEST-001..015 from docs/specs/SPEC-0029-spec-hook-enforced-gates.md.
+# Covers TEST-001..014 from docs/specs/SPEC-0029-spec-hook-enforced-gates.md.
 #
 # NOTE: this repo itself keeps the overlay UNINSTALLED (opt-in means opt-in);
 # these tests exercise the template and adapter directly in fixtures
@@ -534,14 +534,9 @@ test_014_prompt_diet_floor() {
   fi
 }
 
-# TEST-015 — repo-wide strict docs audit stays CLEAN with the new docs
-test_015_strict_audit() {
-  if node .aai/scripts/docs-audit.mjs --check --strict --no-event >/dev/null 2>&1; then
-    log_pass "TEST-015 repo-wide strict docs audit clean"
-  else
-    log_fail "TEST-015 repo-wide strict docs audit failed"
-  fi
-}
+# TEST-015 (the repository-wide strict docs audit) was one of five identical tests.
+# test_010_strict_audit in test-aai-constitution.sh stands in for it
+# (spec-tests-audit-first-batch, Removal proof).
 
 # TEST-574 (Spec-AC-34, close-ceremony-sweep): the merge gate CALLS
 # lane-gate.mjs --sweep-check --pr <N> rather than restating its predicate
@@ -1614,7 +1609,6 @@ main() {
   test_012_skill_pr_marker
   test_013_repo_uninstalled
   test_014_prompt_diet_floor
-  test_015_strict_audit
   test_016_merge_gate_sweep_check
   test_017_merge_gate_quoted_pr_number
   test_018_merge_gate_capability_absent_allows
