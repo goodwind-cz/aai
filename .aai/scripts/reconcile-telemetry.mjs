@@ -323,43 +323,28 @@ function cleanupSource(sib, relPath, ref, matcher, carriedLines, destPresenceSet
   return { removed: pieces.length - kept.length };
 }
 
-// Processes one destination file end-to-end: union -> write+verify -> git add
-// -> cleanup (unless disabled). Returns a report object; throws-free — errors
-// are surfaced via `ok: false`, a refused source cleanup via `source.refused`.
-function processFile(rootAbs, relPath, sources, matcher, args) {
-  const allCarried = sources.flatMap((s) => s.carriedLines);
-  let union;
-  try { union = computeUnion(rootAbs, relPath, allCarried); }
-  catch (e) { return { relPath, ok: false, reason: `destination read failed: ${e.message}` }; }
+// Writes one destination file: write+verify -> git add. Returns the failure
+// reason, or null.
+function carryFile(rootAbs, relPath, union) {
+  if (union.toAppend.length === 0) return null;
+  const written = writeAndVerify(union.destPath, union.existingContent, union.toAppend);
+  if (!written.ok) return written.reason;
+  try { git(rootAbs, ['add', relPath]); } catch (e) { return `git add failed: ${e.message}`; }
+  return null;
+}
 
-  let writeResult = { changed: false, ok: true };
-  if (union.toAppend.length > 0) {
-    writeResult = writeAndVerify(union.destPath, union.existingContent, union.toAppend);
-    if (!writeResult.ok) return { relPath, ok: false, reason: writeResult.reason };
+// Cleans every source of one ledger. A refused source is marked, not thrown.
+function cleanSources(relPath, sources, matcher, union, args) {
+  const reports = [];
+  const destSet = new Set(splitLines(readFileOrNull(union.destPath)).map((l) => l.trim()));
+  for (const s of sources) {
+    if (s.carriedLines.length === 0) continue;
     try {
-      git(rootAbs, ['add', relPath]);
-    } catch (e) {
-      return { relPath, ok: false, reason: `git add failed: ${e.message}` };
-    }
+      const { removed } = cleanupSource(s.sib, relPath, args.ref, matcher, s.carriedLines, destSet);
+      if (removed > 0) reports.push({ sibling: s.sib, removed });
+    } catch (e) { s.refused = reasonOf(e); }
   }
-
-  const cleanupReports = [];
-  if (!args.noSourceCleanup && allCarried.length > 0) {
-    const destContent = readFileOrNull(union.destPath);
-    const destSet = new Set(splitLines(destContent).map((l) => l.trim()));
-    for (const s of sources) {
-      if (s.carriedLines.length === 0) continue;
-      try {
-        const { removed } = cleanupSource(s.sib, relPath, args.ref, matcher, s.carriedLines, destSet);
-        if (removed > 0) cleanupReports.push({ sibling: s.sib, removed });
-      } catch (e) { s.refused = reasonOf(e); }
-    }
-  }
-
-  return {
-    relPath, ok: true, allCarried, toAppend: union.toAppend,
-    cleanup: cleanupReports,
-  };
+  return reports;
 }
 
 // --- main -----------------------------------------------------------------------
@@ -410,28 +395,31 @@ function main() {
     finish();
   }
 
-  const metricsResult = processFile(rootAbs, args.metrics, metricsSources, metricsMatches, args);
-  if (!metricsResult.ok) {
-    console.error(`${PREFIX}: ${args.metrics} — ${metricsResult.reason} — reverted, source untouched, ceremony STOPPED`);
-    exit(1);
+  // Both destinations are read before either is written, and both are written
+  // before any source is cleaned, so exit 1 always leaves every source as it was.
+  const ledgers = [
+    { file: args.metrics, sources: metricsSources, matcher: metricsMatches, carried: metricsAllCarried },
+    { file: args.events, sources: eventsSources, matcher: eventsMatches, carried: eventsAllCarried },
+  ];
+  for (const l of ledgers) {
+    try { l.union = computeUnion(rootAbs, l.file, l.carried); }
+    catch (e) { fail(`${l.file} — destination read failed: ${e.message} — nothing written, sources untouched, ceremony STOPPED`, 1); }
   }
-  const eventsResult = processFile(rootAbs, args.events, eventsSources, eventsMatches, args);
-  if (!eventsResult.ok) {
-    console.error(`${PREFIX}: ${args.events} — ${eventsResult.reason} — reverted, source untouched, ceremony STOPPED`);
-    exit(1);
+  for (const l of ledgers) {
+    const reason = carryFile(rootAbs, l.file, l.union);
+    if (reason) fail(`${l.file} — ${reason} — sources untouched, ceremony STOPPED`, 1);
   }
 
-  const alreadyPresentMetrics = metricsResult.allCarried.length - metricsResult.toAppend.length;
-  const alreadyPresentEvents = eventsResult.allCarried.length - eventsResult.toAppend.length;
+  const [metrics, events] = ledgers.map((l) => ({ added: l.union.toAppend.length, present: l.carried.length - l.union.toAppend.length }));
   console.log(
-    `${PREFIX}: ref=${args.ref} carried metrics=${metricsResult.toAppend.length} events=${eventsResult.toAppend.length} `
-    + `(already-present metrics=${alreadyPresentMetrics} events=${alreadyPresentEvents})`,
+    `${PREFIX}: ref=${args.ref} carried metrics=${metrics.added} events=${events.added} `
+    + `(already-present metrics=${metrics.present} events=${events.present})`,
   );
 
   if (args.noSourceCleanup) {
     console.log(`${PREFIX}: source cleanup skipped (--no-source-cleanup)`);
   } else {
-    const allCleanup = [...metricsResult.cleanup, ...eventsResult.cleanup];
+    const allCleanup = ledgers.flatMap((l) => cleanSources(l.file, l.sources, l.matcher, l.union, args));
     if (allCleanup.length === 0) {
       console.log(`${PREFIX}: no source cleanup needed`);
     } else {

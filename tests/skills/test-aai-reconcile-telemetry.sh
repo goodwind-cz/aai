@@ -647,6 +647,21 @@ test_7952_unreadable_is_not_absent() {
   grep -qxF "$line" "$wt/docs/ai/EVENTS.jsonl" || log_fail "TEST-7952: the line of an uncommitted ledger was not carried"
   [[ ! -s "$main/docs/ai/EVENTS.jsonl" ]] || log_fail "TEST-7952: the line of an uncommitted ledger was not cleaned"
 
+  # One destination cannot be read: the other ledger is neither written nor cleaned.
+  main=$(new_main_repo t7952-dest-main)
+  wt=$(add_worktree "$main" t7952-dest-wt ride-x)
+  strand_line "$main" docs/ai/METRICS.jsonl '{"ref_id":"ride-x","stranded":1}'
+  strand_line "$main" docs/ai/EVENTS.jsonl "$line"
+  cp "$main/docs/ai/METRICS.jsonl" "$TEST_DIR/t7952.source"
+  rm -f "$wt/docs/ai/EVENTS.jsonl"
+  mkdir "$wt/docs/ai/EVENTS.jsonl"
+  code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x)
+  assert_exit "TEST-7952 one unreadable destination" 1 "$code"
+  blob_is "$wt" HEAD:docs/ai/METRICS.jsonl "$wt/docs/ai/METRICS.jsonl" \
+    || log_fail "TEST-7952: METRICS.jsonl was written although the EVENTS.jsonl destination cannot be read"
+  cmp -s "$TEST_DIR/t7952.source" "$main/docs/ai/METRICS.jsonl" \
+    || log_fail "TEST-7952: the METRICS.jsonl source was cleaned although the run stopped"
+
   # git cannot list the worktrees: not an inline scope.
   local shim="$TEST_DIR/t7952-shim" real; real=$(command -v git)
   mkdir -p "$shim"
