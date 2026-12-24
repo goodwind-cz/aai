@@ -31,7 +31,8 @@ three kinds of finding, each with its place, its evidence and a status
   libraries loaded from jsdelivr, unpkg or cdnjs. Each finding names the
   advisory, the affected range and whether your version is in it: yes, no or
   unknown. A floating reference such as `actions/checkout@v4` or `^1.2.3` is
-  compared as the whole interval of versions it can mean.
+  compared as the whole interval of versions it can mean. A version the audit
+  cannot compare is reported as unknown, never as not affected.
 - Risky patterns in shell and Node scripts: a download piped into a shell,
   `eval` over an expansion, `rm` with an unquoted expansion, and a `chmod`
   that lets everyone write.
@@ -80,7 +81,7 @@ secret never does: rotate it at its provider first.
 
   | Source | Sent without a mark |
   |---|---|
-  | npm lock file | names without a scope whose address is exactly the public npm address of that name and version, and only while no other file says something else about the name (a git address, a folder, another registry, a package of your own) |
+  | npm lock file | names without a scope whose address is exactly the public npm address of that name and version, and only while no other file says something else about the name (a git address, a folder, another registry, a package of your own). An entry the audit does not fully understand holds back every name in it |
   | HTML page | eleven well-known libraries, such as jquery, vue and bootstrap. Any other library a page loads needs `--public` |
   | Workflow | the well-known public actions in a fixed list, such as `actions/checkout` |
   | Dockerfile, compose file | the supported images |
@@ -121,11 +122,13 @@ What it cannot see is also printed in every report:
   OSV answers a name it does not know the same way as a package without
   advisories. A cdnjs library is looked up only when its npm name is known; the
   report names the others. In range does not mean exploitable.
-- Patterns: commands inside quoted text, heredocs, `xargs`, `find -exec`,
-  `timeout`, workflow steps and PowerShell are not read. A command whose name
-  comes from a variable (`$run rm $x`) is named as not judged when a pattern may
-  stand in its arguments, and the part is then `partial`. Very large scripts and
-  lines are named, not read.
+- Patterns: a pattern in a form that is not judged is named with its line, and
+  the part is then `partial`: in quoted text or a heredoc, in a variable, as an
+  argument of another program (`xargs`, `timeout`, `ssh`) or after a command
+  whose name comes from a variable (`$run rm $x`). Workflow steps, PowerShell
+  and other languages are not read, and a command that is wholly in a variable
+  is not seen where it runs. Very large scripts and commands are named, not
+  read.
 - It scans no network, tests no service, exploits nothing, rotates no secret,
   and adds no CI step or gate.
 

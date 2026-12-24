@@ -15,49 +15,61 @@ export const OSV_URL = 'https://api.osv.dev';
 
 // ------------------------------------------------------------------ versions
 
-// { n: [ints], pre: [ids] | null } or null. Missing parts read as 0.
-export function parseVersion(raw, { py = false } = {}) {
-  const m = String(raw).trim().match(/^[vV]?(\d+(?:\.\d+)*)(.*)$/);
-  if (!m) return null;
-  const n = m[1].split('.').map(Number);
-  let rest = m[2];
+// A number of more than 15 digits is not exact in JavaScript, so it has no known order.
+const LONG = /\d{16}/;
+// PEP 440, in every spelling pip reads as the same version.
+const PEP440 = /^v?(?:(\d+)!)?(\d+(?:\.\d+)*)(?:[-_.]?(alpha|a|beta|b|preview|pre|c|rc)[-_.]?(\d*))?(?:-(\d+)|[-_.]?(?:post|rev|r)[-_.]?(\d*))?([-_.]?dev[-_.]?(\d*))?(?:\+([a-z0-9]+(?:[-_.][a-z0-9]+)*))?$/;
+const PRE_KIND = { a: 1, alpha: 1, b: 2, beta: 2, c: 3, rc: 3, pre: 3, preview: 3 };
+
+// A version with a known order, or null. { n: [ints], pre: [ids] | null } in general,
+// where missing parts read as 0; { n, rank, local } for Python.
+export function parseVersion(raw, { py = false, npm = false } = {}) {
+  const s = String(raw).trim();
+  if (LONG.test(s)) return null;
   if (py) {
-    if (rest === '') return { n, pre: null };
-    if (/^[-_.]?(a|b|c|rc|alpha|beta|pre|preview|dev)[-_.]?\d*$/i.test(rest)) return { n, pre: [rest.toLowerCase()], opaque: true };
-    return null; // post releases, epochs and local versions are not compared
+    const m = s.toLowerCase().match(PEP440);
+    if (!m) return null;
+    const post = m[5] ?? m[6]; const dev = m[7] !== undefined;
+    // before every prerelease: a dev release of the version itself; after them: the version
+    const pre = m[3] ? [PRE_KIND[m[3]], Number(m[4] || 0)] : [post === undefined && dev ? 0 : 4, 0];
+    return { n: [Number(m[1] || 0), ...m[2].split('.').map(Number)], rank: [...pre, post === undefined ? -1 : Number(post || 0), dev ? Number(m[8] || 0) : Infinity], local: m[9] || '' };
   }
-  rest = rest.replace(/\+[0-9A-Za-z.-]+$/, '');
-  if (rest === '') return { n, pre: null };
-  if (!/^-[0-9A-Za-z.-]+$/.test(rest)) return null;
-  return { n, pre: rest.slice(1).split('.') };
+  const m = s.match(/^[vV]?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/);
+  // outside npm "1.2.3-4" can also be a later build of 1.2.3
+  return m && { n: m[1].split('.').map(Number), pre: m[2] ? m[2].split('.') : null, build: !npm && /^\d+$/.test(m[2] || '') };
 }
 
 // -1, 0, 1, or null when the order is not known.
 export function compareVersions(a, b) {
+  if (!a || !b || !a.rank !== !b.rank) return null;
   const len = Math.max(a.n.length, b.n.length);
   for (let i = 0; i < len; i += 1) {
     const d = (a.n[i] || 0) - (b.n[i] || 0);
     if (d) return d < 0 ? -1 : 1;
   }
+  if (a.rank) {
+    for (let i = 0; i < a.rank.length; i += 1) if (a.rank[i] !== b.rank[i]) return a.rank[i] < b.rank[i] ? -1 : 1;
+    return a.local === b.local ? 0 : null; // a local build can hold a fix, or not
+  }
   if (!a.pre && !b.pre) return 0;
+  if ((a.build && !b.pre) || (b.build && !a.pre)) return null;
   if (!a.pre) return 1;
   if (!b.pre) return -1;
-  if (a.opaque || b.opaque) return a.pre[0] === b.pre[0] ? 0 : null;
   for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i += 1) {
     const x = a.pre[i]; const y = b.pre[i];
     if (x === undefined) return -1;
     if (y === undefined) return 1;
     if (x === y) continue;
     const nx = /^\d+$/.test(x); const ny = /^\d+$/.test(y);
-    if (nx && ny) return Number(x) < Number(y) ? -1 : 1;
+    if (nx && ny) { if (Number(x) === Number(y)) continue; return Number(x) < Number(y) ? -1 : 1; }
     if (nx !== ny) return nx ? -1 : 1;
     return x < y ? -1 : 1;
   }
   return 0;
 }
 
-// What a reference can resolve to: { point } | { lo, hi } (hi exclusive, null
-// for no upper bound) | null when unknown.
+// What a reference can resolve to: { point, text } | { lo, hi } (hi exclusive, null
+// for no upper bound) | null when unknown. point is null when it has no known order.
 const floor = (n) => ({ n, pre: ['0'] }); // below every release and prerelease of n
 function interval(nums) {
   const up = [...nums]; up[up.length - 1] += 1;
@@ -67,10 +79,11 @@ export function versionSet(ref, kind) {
   const s = String(ref || '').trim();
   if (kind === 'pip') {
     const exact = s.match(/^={2,3}\s*([^\s,*]+)$/);
-    if (exact) { const v = parseVersion(exact[1], { py: true }); return { point: v, text: exact[1] }; }
-    const from = s.match(/^>=\s*(\d+(?:\.\d+)*)$/);
-    return from ? { lo: { n: from[1].split('.').map(Number), pre: null }, hi: null } : null;
+    if (exact) return { point: parseVersion(exact[1], { py: true }), text: exact[1] };
+    const from = s.match(/^>=\s*(\d+(?:\.\d+)*)$/); const lo = from && parseVersion(from[1], { py: true });
+    return lo ? { lo, hi: null } : null;
   }
+  if (LONG.test(s)) return null;
   const nums = s.match(/^[vV]?(\d+)(?:\.(\d+))?(?:\.(\d+))?(.*)$/);
   const parts = nums ? nums.slice(1, 4).filter((x) => x !== undefined).map(Number) : [];
   if (kind === 'npm') {
@@ -90,11 +103,11 @@ export function versionSet(ref, kind) {
   }
   if (!nums) return null;
   if (kind === 'image') { // a variant suffix (-alpine, -bookworm) is not a prerelease
-    if (/^-(rc|alpha\d|beta)/i.test(nums[4]) && parts.length === 3) return { point: parseVersion(s) };
+    if (/^-(rc|alpha(?![a-z])|beta|dev|pre|canary|nightly|snapshot|m\d)/i.test(nums[4])) return parts.length === 3 ? { point: parseVersion(s), text: s } : null;
     if (nums[4] !== '' && !/^-[A-Za-z]/.test(nums[4])) return null;
-    return parts.length === 3 ? { point: { n: parts, pre: null } } : interval(parts);
+    return parts.length === 3 ? { point: { n: parts, pre: null }, text: parts.join('.') } : interval(parts);
   }
-  if (parts.length === 3) { const v = parseVersion(s); return v && { point: v }; }
+  if (parts.length === 3) return { point: parseVersion(s), text: s };
   return nums[4] === '' ? interval(parts) : null;
 }
 
@@ -107,50 +120,70 @@ export function sameName(eco, a, b) {
   return a === b;
 }
 
-// Affected intervals of one advisory for one package.
+// The affected intervals of one range entry, in the order of the versions, whatever the
+// order of its events. An event that is not understood makes the whole entry undecided.
+function intervalsOf(r, kind) {
+  const events = [];
+  let bad = !['SEMVER', 'ECOSYSTEM'].includes(r.type) || !Array.isArray(r.events) || !r.events.length;
+  for (const e of bad && !Array.isArray(r.events) ? [] : r.events) {
+    const known = e && typeof e === 'object' ? ['introduced', 'last_affected', 'fixed'].filter((k) => e[k] !== undefined) : [];
+    if (known.length !== 1 || Object.keys(e).length !== 1) { bad = true; continue; }
+    const raw = String(e[known[0]]); const all = known[0] === 'introduced' && raw === '0';
+    const v = all ? null : parseVersion(raw, kind);
+    if (!all && !v) bad = true;
+    events.push({ type: known[0], raw, all, v });
+  }
+  if (!bad) {
+    const rank = { introduced: 0, last_affected: 1, fixed: 2 };
+    events.sort((a, b) => (a.all || b.all ? Number(b.all) - Number(a.all) : compareVersions(a.v, b.v) || rank[a.type] - rank[b.type]));
+    // the same version introduced and fixed, or an order that is not known, says nothing
+    for (let i = 1; i < events.length; i += 1) { const [a, b] = [events[i - 1], events[i]]; if (!a.all && !b.all && (compareVersions(a.v, b.v) ?? 0) === 0 && a.type !== b.type && b.type === 'fixed') bad = true; if (!a.all && compareVersions(a.v, b.v) === null) bad = true; }
+  }
+  const own = []; let cur = null;
+  for (const e of events) {
+    if (e.type === 'introduced') {
+      if (!cur) cur = { lo: e.v, hi: null, incl: false, text: e.all ? [] : [T`>= ${S.version(e.raw)}`], bad: false };
+      else if (bad) { own.push(cur); cur = { lo: e.v, hi: null, incl: false, text: [T`>= ${S.version(e.raw)}`], bad }; }
+    } else if (cur) {
+      cur.hi = e.v; cur.incl = e.type === 'last_affected'; cur.text.push(cur.incl ? T`<= ${S.version(e.raw)}` : T`< ${S.version(e.raw)}`);
+      own.push(cur); cur = null;
+    } else bad = true; // an end without a start
+  }
+  if (cur) own.push(cur);
+  if (bad) { if (!own.length) own.push({ lo: null, hi: null, incl: false, text: [T`a range that is not understood`] }); for (const x of own) x.bad = true; }
+  return own;
+}
 // → { ranges: [{lo, hi, incl, bad}], versions, listOnly, blind }: listOnly when an entry has
-// only a version list, blind when it has only commit ranges or nothing.
+// only a version list, blind when a part of it cannot be compared: commit ranges alone,
+// nothing at all, or a field of another form.
 export function affectedOf(adv, eco, name) {
-  const py = eco === 'PyPI';
+  const kind = { py: eco === 'PyPI', npm: eco === 'npm' };
   const ranges = []; const versions = [];
   let blind = false; let matched = false; let listOnly = false;
   for (const a of Array.isArray(adv.affected) ? adv.affected : []) {
     if (!a || !a.package || a.package.ecosystem !== eco || !sameName(eco, String(a.package.name), name)) continue;
     matched = true;
-    const own = [];
+    const own = []; let commits = false;
+    if (a.ranges !== undefined && !Array.isArray(a.ranges)) blind = true;
     for (const r of Array.isArray(a.ranges) ? a.ranges : []) {
-      if (!r || r.type === 'GIT') continue;
-      let cur = null;
-      for (const e of Array.isArray(r.events) ? r.events : []) {
-        if (!e) continue;
-        if (e.introduced !== undefined) {
-          if (cur) own.push(cur);
-          const all = String(e.introduced) === '0';
-          const lo = all ? null : parseVersion(e.introduced, { py });
-          cur = { lo, hi: null, incl: false, text: all ? [] : [T`>= ${S.version(String(e.introduced))}`], bad: !all && !lo };
-        } else if (cur && (e.fixed !== undefined || e.last_affected !== undefined)) {
-          const incl = e.fixed === undefined;
-          const raw = incl ? e.last_affected : e.fixed;
-          cur.hi = parseVersion(raw, { py }); cur.incl = incl; cur.bad = cur.bad || !cur.hi;
-          cur.text.push(incl ? T`<= ${S.version(String(raw))}` : T`< ${S.version(String(raw))}`);
-          own.push(cur); cur = null;
-        }
-      }
-      if (cur) own.push(cur);
+      if (!r || typeof r !== 'object') blind = true; else if (r.type === 'GIT') commits = true; else own.push(...intervalsOf(r, kind));
     }
     // an open range can carry the last version known to be affected: later ones are not known
-    const known = String(a.database_specific?.last_known_affected_version_range || '').match(/^\s*(<=?)\s*(\S+)\s*$/);
+    const last = a.database_specific?.last_known_affected_version_range;
+    const known = String(last ?? '').match(/^\s*(<=?)\s*(\S+)\s*$/);
     for (const r of own) {
-      if (r.hi || !known) continue;
-      r.known = parseVersion(known[2], { py }) || 'unreadable'; r.knownIncl = known[1] === '<=';
-      r.last = known[1] === '<=' ? T`(last known affected: <= ${S.version(known[2])})` : T`(last known affected: < ${S.version(known[2])})`;
+      if (r.hi || last === undefined || last === null) continue;
+      r.known = (known && parseVersion(known[2], kind)) || 'unreadable'; r.knownIncl = known?.[1] === '<=';
+      r.last = !known ? T`(the last known affected version cannot be read)` : r.knownIncl ? T`(last known affected: <= ${S.version(known[2])})` : T`(last known affected: < ${S.version(known[2])})`;
     }
+    if (a.versions !== undefined && !(Array.isArray(a.versions) && a.versions.every((v) => typeof v === 'string'))) blind = true;
     const listed = (Array.isArray(a.versions) ? a.versions : []).map(String);
-    versions.push(...listed); ranges.push(...own);
-    if (!own.length && !listed.length) blind = true;
+    for (const v of listed) versions.push(v);
+    ranges.push(...own);
+    if (!own.length && (commits || !listed.length)) blind = true;
     if (!own.length && listed.length) listOnly = true;
   }
-  return { ranges, versions, listOnly, blind: blind || !matched };
+  return { ranges, versions, kind, listOnly, blind: blind || !matched };
 }
 
 export function rangeText(aff) {
@@ -177,19 +210,22 @@ function overlap(r, set) {
   return fromStart && toEnd ? 'all' : 'some';
 }
 
-// 'yes' | 'no' | 'unknown'
+// 'yes' | 'no' | 'unknown'. 'no' needs every range and every listed version compared.
 export function inRange(aff, set) {
   if (!set) return 'unknown';
   if (set.point !== undefined) {
-    if (set.text !== undefined && aff.versions.includes(set.text)) return 'yes';
+    if (aff.versions.includes(set.text)) return 'yes';
     if (!set.point) return 'unknown';
-    if (aff.versions.some((x) => { const v = parseVersion(x, { py: true }); return v && compareVersions(v, set.point) === 0; })) return 'yes';
+    const listed = aff.versions.map((x) => compareVersions(parseVersion(x, aff.kind), set.point));
+    if (listed.includes(0)) return 'yes';
     const hits = aff.ranges.map((r) => pointIn(r, set.point));
     if (hits.includes(true)) return 'yes';
-    return hits.includes(null) || aff.blind ? 'unknown' : 'no';
+    return hits.includes(null) || listed.includes(null) || aff.blind ? 'unknown' : 'no';
   }
   const covers = aff.ranges.map((r) => overlap(r, set));
-  const inside = covers.includes('all') ? 'all' : covers.includes('some') || aff.blind || aff.listOnly ? 'some' : 'none';
+  // a listed version that the reference can resolve to, or that has no known order
+  const listed = aff.versions.some((x) => { const [lo, hi] = [compareVersions(parseVersion(x, aff.kind), set.lo), set.hi === null ? -1 : compareVersions(parseVersion(x, aff.kind), set.hi)]; return lo === null || hi === null || (lo >= 0 && hi < 0); });
+  const inside = covers.includes('all') ? 'all' : covers.includes('some') || listed || aff.blind || aff.listOnly ? 'some' : 'none';
   if (inside === 'all') return 'yes';
   return inside === 'some' ? 'unknown' : 'no';
 }
@@ -201,7 +237,9 @@ export function severityOf(adv) {
 
 // ------------------------------------------------------------------ components
 
-export const UNSUPPORTED = new Set(['yarn.lock', 'pnpm-lock.yaml', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'pyproject.toml', 'Pipfile', 'setup.cfg', 'setup.py', 'bun.lock', 'bun.lockb', 'go.mod', 'Gemfile.lock', 'Cargo.lock', 'composer.lock']);
+export const UNSUPPORTED = new Set(['yarn.lock', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'pyproject.toml', 'Pipfile', 'setup.cfg', 'setup.py', 'bun.lock', 'bun.lockb', 'go.mod', 'Gemfile.lock', 'Cargo.lock', 'composer.lock']);
+// Those of them that can say where an npm package comes from.
+export const NPM_MENTIONS = new Set(['yarn.lock', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'bun.lock', 'bun.lockb']);
 const isWorkflow = (f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f) || /^action\.ya?ml$/.test(P.basename(f));
 const isLock = (f) => /^(package-lock|npm-shrinkwrap)\.json$/.test(P.basename(f));
 const isRequirements = (f) => /(^|[/._-])(requirements|constraints)([^/]*|\/[^/]+)\.(txt|in)$/i.test(f);
@@ -243,8 +281,32 @@ const isPublicEntry = (name, { version, resolved }) => typeof version === 'strin
 // range of versions, as whole words.
 const RANGE_WORD = /^(?:\|\||-|latest|next|[<>]=?|[~^=]|(?:[<>]=?|[~^=])?v?(?:\d{1,9}|[xX*])(?:\.(?:\d{1,9}|[xX*])){0,2}(?:-[0-9A-Za-z-]{1,40}(?:\.[0-9A-Za-z-]{1,40}){0,5})?)$/;
 const isRange = (v) => typeof v === 'string' && v.length <= 200 && !/\.(?:tgz|tar)/i.test(v) && v.trim().split(/ +/).every((w) => w === '' || RANGE_WORD.test(w));
-// The package a key of `overrides` or `resolutions` is about: its last name, without a version.
-const keyName = (k) => { const m = k.match(/(?:^|[/>])((?:@[^/@>]+\/)?[^/@>]+)(?:@[^>]*)?$/); return m ? m[1] : k; };
+const isAlias = (v) => { const m = typeof v === 'string' && v.match(/^npm:([^@]+)@(.+)$/); return Boolean(m) && NPM_NAME.test(m[1]) && isRange(m[2]); };
+// Every package name a text can stand for. A key or an address of a manifest is not
+// parsed: which part of "x@>1>corp-a@>=2" or "file:..%2Fcorp-a-1.0.0.tgz" is the
+// package is not decided, so each word of it counts, also without a version or an ending.
+function wordsOf(text) {
+  const out = new Set();
+  const plain = text.replace(/\0/g, '').replace(/\\u([0-9A-Fa-f]{4})/g, (_, x) => String.fromCharCode(parseInt(x, 16)));
+  for (const t of [plain, plain.replace(/%([0-9A-Fa-f]{2})/g, (_, x) => String.fromCharCode(parseInt(x, 16)))]) {
+    for (const [w] of t.matchAll(/(?:@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+/g)) {
+      for (const x of w[0] === '@' ? [w, w.slice(w.indexOf('/') + 1)] : [w]) {
+        const bare = x.replace(/(?:\.(?:tgz|tar|gz|zip|git|js|cjs|mjs|patch))+$/i, '').replace(/^[._-]+|[._-]+$/g, '');
+        out.add(x); out.add(bare);
+        for (const m of bare.slice(0, 300).matchAll(/[-_.]+v?(?=\d)/g)) out.add(bare.slice(0, m.index));
+      }
+    }
+  }
+  out.delete('');
+  return out;
+}
+// Fields of a manifest or a lock entry that say nothing about where a package comes from.
+const QUIET = new Set(`version description keywords homepage bugs license licenses author contributors maintainers funding repository
+  files main module browser types typings type bin man directories exports imports scripts config engines engineStrict devEngines packageManager volta os cpu libc
+  private publishConfig sideEffects
+  gypfile readme readmeFilename gitHead eslintConfig prettier jest babel browserslist commitlint husky nyc ava mocha c8 release renovate stylelint standard xo
+  peerDependenciesMeta dependenciesMeta onlyBuiltDependencies neverBuiltDependencies ignoredBuiltDependencies trustedDependencies`.split(/\s+/));
+const QUIET_IN_LOCK = new Set('resolved integrity shasum deprecated dev devOptional optional peer extraneous link inBundle hasInstallScript hasShrinkwrap'.split(' ')); // resolved is judged with the entry
 
 // Actions: exact repositories whose page github.com served without a sign-in on
 // 2026-12-24. An owner is not enough: it can have private repositories too.
@@ -363,10 +425,11 @@ function dockerInstructions(lines) {
 const REQUIREMENT = /^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(?:\[[A-Za-z0-9._,\s-]*\])?\s*(.*)$/;
 const PIP_SPEC = /^(?:===|==|~=|!=|<=|>=|<|>)\s*[A-Za-z0-9.*+!_-]+$/;
 
-// files: Map(path -> text).
+// files, mentions: Map(path -> text); mentions are the version files that are not read, but
+// can say where an npm package comes from.
 // → { components: [{ecosystem, name, version, file, line, set, note?, origin?, unnamed?}], against, gaps: [{ file, text }], unread: [file] }
 // origin: what records that the name is public; against: [{ ecosystem, name, why }], what records that it is not from there.
-export function collectComponents(files) {
+export function collectComponents(files, mentions = new Map()) {
   const components = []; const against = []; const gaps = []; const unread = [];
   const gap = (file, line, why) => gaps.push({ file, text: T`${at(file, line)}: ${why}` });
   // `name` is judged as the file spells it, before any folding
@@ -375,7 +438,9 @@ export function collectComponents(files) {
     if (!fits('version', c.version)) { gap(c.file, c.line, T`a version that does not have the shape of one is withheld and not compared`); c.set = null; }
     components.push(c);
   };
-  const contrary = (name, file, why) => against.push({ ecosystem: 'npm', name, why: T`${at(file)}: ${why}` });
+  const said = new Set();
+  const contrary = (name, file, why) => { const key = foldName(name); if (said.has(key)) return; said.add(key); against.push({ ecosystem: 'npm', name, why: T`${at(file)}: ${why}` }); };
+  const everyWord = (text, file, why) => { for (const w of wordsOf(text)) contrary(w, file, why); };
   const image = (ref, file, line) => {
     if (/\$/.test(ref)) { gap(file, line, T`image name with a variable`); return; }
     if (ref === 'scratch') return;
@@ -388,28 +453,40 @@ export function collectComponents(files) {
   const json = (file, text) => {
     try { const v = JSON.parse(text); if (v && typeof v === 'object') return v; } catch { /* named below, without the parser's quote of the file */ }
     gap(file, 0, T`not valid JSON, not read`); unread.push(file);
+    everyWord(text, file, T`a file that is not read holds this word`);
     return null;
   };
-  // Every place where a manifest or a lock file says how a name is installed: a
-  // value that is no range of versions is a record against the name.
-  const installs = (o, file, nested = false) => {
-    const todo = [[o, '']];
-    for (const [x, parent] of todo) for (const [k, v] of Object.entries(x || {})) {
-      const name = k === '.' ? parent : keyName(k);
-      if (nested && v && typeof v === 'object' && !Array.isArray(v)) todo.push([v, name]);
-      else if (!isRange(v)) contrary(name, file, T`it is installed from a URL, a path or an alias`);
+  // Every place where a manifest or a lock file can say how a name is installed. Only a
+  // range of versions says nothing against a name; after anything else, each word of the
+  // key and of the value is held back. `around`: the keys above count too.
+  const ORIGIN = T`it is installed from a URL, a path or an alias, or an entry with this word is not understood`;
+  const installs = (o, file, { nested = false, around = false, above = '' } = {}) => {
+    const todo = [[o, above]];
+    for (const [x, over] of todo) {
+      if (typeof x !== 'object' || x === null) { if (typeof x === 'string' && !isRange(x)) everyWord(isAlias(x) ? over : `${over} ${x}`, file, ORIGIN); continue; }
+      for (const [k, v] of Object.entries(x)) {
+        const list = Array.isArray(x); const key = list || k === '.' ? over : around ? `${over} ${k}` : k;
+        if (around && !over && QUIET.has(k)) continue;
+        if (v && typeof v === 'object' && (nested || around || list)) todo.push([v, key]);
+        else if (typeof v === 'string') todo.push([v, key]);
+        else if (!nested && !around) { everyWord(key, file, ORIGIN); if (v && typeof v === 'object') todo.push([v, key]); } // a plain list of dependencies holds texts only
+      }
     }
   };
   const FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'];
-  const manifest = (v, file) => {
+  const manifest = (v, file, inLock = false) => {
     if (typeof v.name === 'string') contrary(v.name, file, T`a package of this repository has this name`);
-    for (const x of [...FIELDS.map((k) => v[k]), v.peerDependencies]) if (x && typeof x === 'object') installs(x, file);
-    for (const x of [v.overrides, v.resolutions, v.pnpm?.overrides]) if (x && typeof x === 'object') installs(x, file, true);
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'name' || QUIET.has(k) || (inLock && QUIET_IN_LOCK.has(k)) || x === null || x === undefined) continue;
+      if ([...FIELDS, 'peerDependencies'].includes(k)) installs(x, file);
+      else if (k === 'overrides' || k === 'resolutions') installs(x, file, { nested: true });
+      else if (k === 'pnpm' && typeof x === 'object') { installs(x.overrides, file, { nested: true }); installs({ ...x, overrides: undefined }, file, { around: true }); } else installs([x], file, { around: true });
+    }
   };
   const lockDirs = new Set([...files.keys()].filter(isLock).map((f) => P.dirname(f)));
 
   for (const [file, body] of files) {
-    if (body.includes('\0')) { gap(file, 0, T`not plain text, not read`); unread.push(file); continue; }
+    if (body.includes('\0')) { gap(file, 0, T`not plain text, not read`); unread.push(file); if (isLock(file) || P.basename(file) === 'package.json') everyWord(body, file, T`a file that is not read holds this word`); continue; }
     const text = body;
     const lines = isLock(file) || P.basename(file) === 'package.json' || isHtml(file) ? [] : text.split(/\r?\n/);
     lines.forEach((l, i) => { if (l.length > MAX_LINE) { gap(file, i + 1, T`a line too long to read`); lines[i] = ''; } });
@@ -439,6 +516,7 @@ export function collectComponents(files) {
         if (!e || typeof e !== 'object') { contrary(key, file, T`an entry of the lock file that cannot be read`); return; }
         const name = typeof e.name === 'string' ? e.name : key;
         const c = { ecosystem: 'npm', name, file, version: e.version === undefined ? '(no version)' : String(e.version), set: versionSet(e.version, 'npm') };
+        if (!isPublicEntry(name, e)) for (const x of [e.resolved, e.version, e.from]) if (typeof x === 'string' && /[^0-9A-Za-z.+-]/.test(x)) everyWord(x, file, ORIGIN);
         if (name !== key) contrary(key, file, T`the lock file installs another package under this name`);
         if (e.link) { c.version = '(workspace link)'; c.set = null; contrary(name, file, T`a package of this repository`); } else if (isPublicEntry(name, e)) c.origin = 'its address in the lock file';
         else {
@@ -447,11 +525,13 @@ export function collectComponents(files) {
         }
         if (list) add(c);
       };
+      if (typeof v.name === 'string') contrary(v.name, file, T`a package of this repository has this name`);
       const packages = v.packages && typeof v.packages === 'object' ? v.packages : null;
       for (const [k, e] of Object.entries(packages || {})) {
         const i = k.lastIndexOf('node_modules/');
         if (i >= 0) lockEntry(k.slice(i + 13), e, true);
-        if (e && typeof e === 'object') manifest(i >= 0 ? { ...e, name: undefined } : e, file);
+        else if (k) everyWord(k, file, T`a package of this repository`);
+        if (e && typeof e === 'object') manifest(i >= 0 ? { ...e, name: undefined } : e, file, true);
       }
       // the tree of version 1; version 2 holds it beside `packages`, where it can still speak against a name
       const todo = [v.dependencies];
@@ -514,6 +594,11 @@ export function collectComponents(files) {
       const rest = (text.match(CDN) || []).length - read;
       if (rest > 0) gap(file, 0, T`${rest} other mention(s) of a CDN address, in text or in a tag of another form, are not looked up`);
     }
+  }
+  // a file that is not read and names another place than the two public registries
+  for (const [file, text] of mentions) {
+    const rest = text.replace(/\0/g, '').replace(/\bsha\d+-[A-Za-z0-9+/=]+/g, '').replace(/https:\/\/registry\.(?:npmjs\.org|yarnpkg\.com)\//g, '');
+    if (P.basename(file) === 'pnpm-workspace.yaml' || /\/\/|git@|@(?!npm:)[a-z]+:|\b(?:file|link|portal|workspace|patch|exec|git|directory|github|gitlab|bitbucket):|\.\.?\//i.test(rest)) everyWord(text, file, T`a file that is not read holds this word beside an address or a path`);
   }
   // versions are read from the lock file, so what it lacks is named
   const inLock = new Map(); // folder → names in its lock files

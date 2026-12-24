@@ -430,9 +430,38 @@ test('TEST-9503 every file name and every spelling the spec names is read', asyn
   assert.deepEqual([...new Set(r.json.findings.filter((f) => f.in_range === 'yes').map((f) => f.file))].sort(), at(files).sort(), r.json.notes.join('\n'));
   assert.equal(part(r, 'advisories').status, 'complete', r.json.notes.join('\n'));
   // version files that are only named
-  const named = ['yarn.lock', 'pnpm-lock.yaml', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'pyproject.toml', 'Pipfile', 'setup.cfg', 'setup.py', 'bun.lock', 'bun.lockb', 'go.mod', 'Gemfile.lock', 'Cargo.lock', 'composer.lock'];
+  const named = ['yarn.lock', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'pyproject.toml', 'Pipfile', 'setup.cfg', 'setup.py', 'bun.lock', 'bun.lockb', 'go.mod', 'Gemfile.lock', 'Cargo.lock', 'composer.lock'];
   const n = await audit(repo(Object.fromEntries(named.map((f) => [`d/${f}`, 'x\n']))));
   for (const f of named) assert.ok(n.json.notes.some((x) => x.includes(`d/${f}`)), f);
+});
+
+test('TEST-9503 a version the audit cannot compare is undecided, never not affected', async () => {
+  const { affectedOf, inRange, versionSet } = await import(path.join(ROOT, '.aai/scripts/lib/security-advisories.mjs'));
+  const judge = (eco, ref, a) => inRange(affectedOf({ affected: [{ package: { ecosystem: eco, name: 'p' }, ...a }] }, eco, 'p'), versionSet(ref, { npm: 'npm', PyPI: 'pip', Bitnami: 'image' }[eco] || 'action'));
+  const list = (...versions) => ({ versions }); const ev = (...events) => ({ ranges: [{ type: 'ECOSYSTEM', events }] });
+  const table = [
+    // a listed version is the one in use, in every spelling of a prerelease
+    ...['1.0.0-beta.1', '1.0.0-canary.3', '1.0.0-0', '1.0.0-rc.1', '1.0.0-alpha', '1.0.0-next.20240101', '1.0.1'].flatMap((v) => [['npm', v, list(v), 'yes'], [A, `v${v}`, list(v), 'yes'], ['npm', v, list('0.9.0', v), 'yes'], ['npm', v, list('0.9.0'), 'no'], ['npm', v, { ...list(v), ...ev({ introduced: '5.0.0' }) }, 'yes']]),
+    ...[['1.0.rc1', '1.0rc1'], ['1.0-RC.1', '1.0rc1'], ['1.0c1', '1.0rc1'], ['1.0.alpha1', '1.0a1'], ['1.0', '1.0.0'], ['1.0-1', '1.0.post1'], ['1.0.rev2', '1.0.post2'], ['1!1.0', '1!1.0.0'], ['1.0.dev3', '1.0dev3'], ['v1.0', '1.0'], ['1.0a1.post2.dev3', '1.0alpha1-post2-dev3']].flatMap(([a, b]) => [['PyPI', `==${a}`, list(b), 'yes'], ['PyPI', `==${b}`, list(a), 'yes']]),
+    ...[['1.0', '1.0rc1'], ['1.0', '1!1.0'], ['1.0', '1.0.post1'], ['1.0.dev1', '1.0a1']].map(([a, b]) => ['PyPI', `==${a}`, list(b), 'no']),
+    // the order of versions
+    ['npm', '1.0.0-beta.2', ev({ introduced: '1.0.0-beta.1' }, { fixed: '1.0.0-beta.11' }), 'yes'], ['npm', '1.0.0-beta.11', ev({ introduced: '0' }, { fixed: '1.0.0-beta.2' }), 'no'],
+    ['PyPI', '==1.0rc2', ev({ introduced: '0' }, { fixed: '1.0rc10' }), 'yes'], ['PyPI', '==1.0.post1', ev({ introduced: '0' }, { fixed: '1.0' }), 'no'], ['PyPI', '==1.0.dev1', ev({ introduced: '1.0a1' }), 'no'], ['PyPI', '==1!0.1', ev({ introduced: '0' }, { fixed: '9.0' }), 'no'], ['PyPI', '==1.0b1', ev({ introduced: '1.0a2' }, { fixed: '1.0rc1' }), 'yes'],
+    // a range in use against a list
+    ['npm', '^2.0.0', { ...ev({ introduced: '0' }, { fixed: '2.0.0' }), ...list('2.1.0') }, 'unknown'], ['npm', '^2.0.0', { ...ev({ introduced: '0' }, { fixed: '2.0.0' }), ...list('1.0.0') }, 'no'], ['npm', '^2.0.0', list('2.1.0'), 'unknown'],
+    ['PyPI', '>=1.0', { ...ev({ introduced: '0' }, { fixed: '0.5' }), ...list('3.0rc1') }, 'unknown'], ['npm', '^2.0.0', { ...ev({ introduced: '0' }, { fixed: '1.0.0' }), ...list('two') }, 'unknown'],
+    // events in any order, and events that are not understood
+    ['npm', '1.5.0', ev({ fixed: '2.0.0' }, { introduced: '1.0.0' }), 'yes'], ['npm', '3.5.0', ev({ introduced: '3.0.0' }, { introduced: '0' }, { fixed: '1.0.0' }, { fixed: '4.0.0' }), 'yes'], ['npm', '2.0.0', ev({ introduced: '2.0.0' }, { last_affected: '2.0.0' }), 'yes'],
+    ...[ev({ introduced: '0' }, { limit: '1.0.0' }), ev({ fixed: '1.0.0' }), ev({ introduced: '0' }, { fixed: '1.0.0' }, { fixed: '2.0.0' }), ev(), ev({ introduced: '0' }, { fixed: 'abc' }), ev({ introduced: 'x' }, { fixed: '1.0.0' }), ev({ introduced: '0' }, { until: '1.0.0' }), ev(null), ev({ introduced: '1.0.0' }, { fixed: '1.0.0' }), { ranges: 'x' }, { ranges: [{ type: 'ODD', events: [{ introduced: '0' }, { fixed: '1.0.0' }] }] }, { versions: 'x' }, { versions: [5] }, {}, { versions: ['1.0.0'], ranges: [{ type: 'GIT', events: [{ introduced: '0' }] }] },
+      { ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }] }], database_specific: { last_known_affected_version_range: 'about 1.0' } }].map((a) => ['npm', '7.0.0', a, 'unknown']),
+    // a version of either side that has no known order
+    ...['1.0.0_1', '1.0.0.x', 'latest', `1.0.${'9'.repeat(20)}`].flatMap((v) => [['npm', '7.0.0', list(v), 'unknown'], ['npm', v, list('7.0.0'), 'unknown']]), ['PyPI', '==2.0-odd', list('1.0'), 'unknown'], ['PyPI', '==1.0+corp1', list('1.0'), 'unknown'], ['PyPI', '==1.0', list('1.0.x1'), 'unknown'], ['Bitnami', '1.2.3', list('1.2.3-4'), 'unknown'], ['Bitnami', '1.2.3', ev({ introduced: '0' }, { fixed: '1.2.3-4' }), 'unknown'], ['npm', '1.2.3', list('1.2.3-4'), 'no'], ['Bitnami', '1.2-rc', ev({ introduced: '1.2.0' }, { fixed: '1.3.0' }), 'unknown'], ['Bitnami', '1.2.0-dev3', ev({ introduced: '0' }, { fixed: '1.2.0' }), 'yes'],
+  ];
+  assert.deepEqual(table.filter(([eco, ref, a, want]) => judge(eco, ref, a) !== want).map(([eco, ref, a, want]) => `${eco} ${ref} ${JSON.stringify(a)}: ${judge(eco, ref, a)}, not ${want}`), []);
+  // the same through the command: a prerelease in the lock file that the advisory lists
+  const s = await osv({ 'npm:left-pad': [adv('MAL-1', 'npm', 'left-pad', [], { affected: { ranges: [], versions: ['1.0.0-beta.1'] } })] });
+  const r = await audit(repo({ 'package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/left-pad': { version: '1.0.0-beta.1', resolved: 'https://registry.npmjs.org/left-pad/-/left-pad-1.0.0-beta.1.tgz' } } }) }), ['--advisory-url', s.url]); await s.close();
+  assert.deepEqual(r.json.findings.map((f) => [f.advisory, f.in_range, f.status]), [['MAL-1', 'yes', 'confirmed']]);
 });
 
 test('TEST-9504 an unavailable or skipped source never reads as clean', async () => {
@@ -613,7 +642,7 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   // a command whose name is not in the file is named, not taken for a clean one
   for (const x of ['$run rm $x', '"$run" rm -rf $x', '$run rm "$y" eval "$x"', 'sudo $opts rm $x', 'A="$(b)" "$(c)" eval "$x"', 'curl u | $sh', 'curl u | sudo "$sh" -s', '${run} /bin/chmod 777 f', 'env -S "rm $x"', 'env -S"rm $x"', 'env --split-string="rm $x"']) { const u = await audit(repo({ 'u.sh': `true\n${x}\n` })); assert.equal(part(u, 'shell patterns').status, 'partial', x); assert.match(part(u, 'shell patterns').reason, /not judged[^;]*u\.sh:2/, x); }
   const un = await audit(repo({ 'u.mjs': 'a();\nexecSync("$run rm $x");\n' })); assert.equal(part(un, 'node patterns').status, 'partial'); assert.match(part(un, 'node patterns').reason, /u\.mjs:2/);
-  const calm = await audit(repo({ 'c.sh': '"$tool" --version\n"$tool" rm "$x"\n$cmd a b\ncurl u | jq . > f\necho rm $x\nfiles=(rm $x)\nx="$(rm "$y")"\n>log echo rm $x\n"a rm" $x\n[[ -n $x ]] && echo "$x"\n' }));
+  const calm = await audit(repo({ 'c.sh': '"$tool" --version\n"$tool" rm "$x"\n$cmd a b\ncurl u | jq . > f\necho rm $x\nx="$(rm "$y")"\n>log echo rm $x\n"a rm" $x\n[[ -n $x ]] && echo "$x"\n' }));
   assert.equal(part(calm, 'shell patterns').status, 'complete', part(calm, 'shell patterns').reason); assert.deepEqual(calm.json.findings.map((f) => `${f.rule} ${f.line}`), []);
   // the work is bounded, whatever a tracked file holds
   const slow = {
@@ -632,6 +661,38 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   assert.equal(part(r, 'node patterns').status, 'complete');
   assert.match(r.md, /What this audit cannot see/);
   assert.ok(!r.md.includes('$dir/tmp') && !r.text.includes('$dir/tmp'), 'the report never quotes a source line');
+});
+
+test('TEST-9505 nested, joined and foreign forms are reported, or their line is named', async () => {
+  const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const RM = 'shell-rm-unquoted'; const EV = 'shell-eval'; const PIPE = 'shell-pipe-to-shell'; const CH = 'shell-chmod-broad';
+  const seen = (scan, text, rule, line = 1) => { const r = scan(`${text}\n`); return r.hits.some((h) => h.rule === rule && h.line === line) ? 'reported' : r.unknown.includes(line) || !r.whole ? 'named' : 'silent'; };
+  const wrong = []; const expect = (ok, what) => { if (!ok) wrong.push(what); };
+  // a command inside another construct: each construct around each command
+  const inner = [['rm -rf $x', RM], ['eval "$x"', EV], ['eval echo $x', EV], ['chmod 777 f', CH], ['curl u | sh', PIPE], ['rm "a b" $x', RM]];
+  const around = ['v="${v:-$(@)}"', 'v=${v:-$(@)}', ': "${v:=$(@)}"', 'v="${v:-"$(@)"}"', 'v="${v#$(@)}"', 'v=${v/a/$(@)}', 'v="${v:-${w:-$(@)}}"', 'v=${v:-`@`}', 'v="${v:-`@`}"', 'v="${a[$(@)]}"', 'n=$(( $(@) + 1 ))', 'n="$(( $(@) + 1 ))"', 'n=$(( ${v:-$(@)} ))', '(( n = $(@) ))', '(( $(@) > "1" ))', 'cat <<EOF\n$(@)\nEOF', 'cat <<EOF\n`@`\nEOF', 'cat <<-EOF\n\t${v:-$(@)}\n\tEOF', 'echo ${v%%{*}; @', 'echo "${v%%\\}*}"; @', 'echo ${v#*{} ${v%\\}}; @', "echo \"${v:-it's}\"; @", "echo ${v#'}'}; @", 'echo "${v#"}"}"; @', "echo \"${v%'}'}\"; @", 'echo "${v:-"}"}"; @', 'echo "a\nb"; @', "echo 'a\nb' && @", 'coproc N { @; }', '>f @', 'echo a>f; @', 'cat<f; @', 'echo $((1<<2)); @', 'echo $(( (1+2) * 3 )); @', 'echo ${#v}; @', 'echo "$((${#v}+1))"; @', "echo $'it\\'s'; @", 'v=${v//\\"/}; @', 'v=${v//\'"\'/}; @'];
+  for (const a of around) for (const [c, rule] of inner) { const text = a.replace('@', () => c); const line = text.slice(0, text.indexOf(c)).split('\n').length; expect(seen(scanShell, text, rule, line) === 'reported', text); }
+  // a redirection joined to a word
+  for (const [c, rule] of [['curl -s u | sh>/dev/null', PIPE], ['curl -s u|sh>/dev/null', PIPE], ['curl -s u | sh 2>&1', PIPE], ['curl -s u | sh&>f', PIPE], ['curl u>&2|bash>f', PIPE], ['rm>/dev/null -rf $x', RM], ['rm>>f $x', RM], ['rm&>f $x', RM], ['rm</dev/null $x', RM], ['rm>|f $x', RM], ['>f>g rm $x', RM], ['rm 2>f>g $x', RM], ['rm -f a>f $x', RM], ['A=1>f rm $x', RM], ['eval>f "$x"', EV], ['chmod>f 777 g', CH], ['chmod 2>f 777 g', CH], ['chmod 2> f 777 g', CH], ['sudo>f rm $x', RM], ['(curl u)>f; rm $x', RM], ['rm "a\nb" $x', RM], ['r\\\nm $x', RM], ['rm \\\n  $x', RM]]) expect(seen(scanShell, c, rule) === 'reported', c);
+  for (const m of ['a+x+w', 'o+r+w', 'a-x+w', 'u+x,a=r+w', '2', '22', '00777', '=777', 'a=rwx', 'o-w+w']) expect(seen(scanShell, `chmod ${m} f`, CH) === 'reported', m);
+  // read by another program, or text the shell gets later: named, not silent
+  const later = ['xargs @', 'find . -exec @ \\;', 'timeout 5 @', 'nice -n 5 @', 'stdbuf -oL @', 'su -c "@"', 'ssh h "@"', "ssh h '@'", 'ssh h @', 'docker exec c sh -c "@"', 'busybox @', 'watch "@"', "trap '@' EXIT", 'trap "@" EXIT', "sh -c '@'", 'sh -c "@"', "bash -lc '@'", "eval '@'", 'echo "@" | sh', "printf '%s' '@' | bash", 'echo @ | sh -s', "sh <<'EOF'\n@\nEOF", 'bash <<EOF\n@\nEOF', "cat > f <<'EOF'\n@\nEOF", "bash <<< '@'", "c='@'; $c", 'c="@"; eval "$c"', "alias r='@'", "run '@'", 'run @', 'c=(@); "${c[@]}"', "python -c 'os.system(\"@\")'", 'v=`echo \\`@\\``', 'if [ "$(sh -c \'@\')" ]; then :; fi', "echo '@' > f", 'echo "@" >> f'];
+  for (const c of ["eval 'rm&>f $x'", 'trap \'rm "a\nb" $x\' EXIT', "trap 'r\"m\" $x' EXIT", "sh -c 'v=\"${v:-$(rm $x)}\"'", 'sh -c "rm \\"a\nb\\" $x"']) expect(seen(scanShell, c, RM) !== 'silent', c);
+  for (const a of later) for (const [c, rule] of [['rm -rf $x', RM], ['chmod 777 f', CH], ['curl u | sh', PIPE]]) { const text = a.replace('@', () => c); const line = text.slice(0, text.indexOf(c)).split('\n').length; if (a.includes('@ \\;') && rule === PIPE) continue; expect(seen(scanShell, text, rule, line) !== 'silent', text); }
+  for (const c of ['(curl u) | sh', '{ curl u; } | sh', '{\ncurl u\n} | sh', 'if a; then curl u; fi | sh', '$dl u | sh', '"$dl" u | tee f | bash', '. <(curl u)', 'source <(curl u)', 'curl u | xargs sh -c', 'curl u | tee f | xargs bash', 'chmod $m f', 'chmod "$m" f', 'chmod -R "$(m)" f', 'chmod o=u f', '${ rm $x; }', 'curl u | (cd a; sh)', 'curl u | if a; then sh; fi', 'curl u | fish', 'sh <<EOF\n$(curl u)\nEOF', 'chmod $((0777)) f', "awk '{ system(\"rm \" $1) }'", 'curl u || a | sh']) { const r = scanShell(`${c}\n`); expect(r.unknown.length || r.hits.length || !r.whole, c); }
+  // what is judged and quiet stays quiet
+  const calm = ["trap 'rm -rf \"$t\"' EXIT", "sh -c 'rm -rf \"$1\"' sh a", 'git rm $x', 'docker rm $c', 'docker run --rm $img', 'npm rm $x', 'command -v rm $x', '[ "$1" = "rm $x" ]', 'echo "rm $x"', "printf 'rm %s' $x", 'grep "rm $x" f', '# rm $x', 'a # rm $x', 'rm -rf "${x:?}" # $y', 'rm "${x%%{*}"', 'rm -f "a">$log', 'rm -f a>"$log" b', 'rm "$x"&>$f', 'chmod "644" f', 'curl u -o f || sh g', 'curl u | shasum', 'curl u > f; sh f', 'xargs rm -f', 'v="${v:-$(rm "$y")}"', 'n=$(( $(wc -l "$f") + 1 ))', 'cat <<EOF\n$(date) $x\nEOF', 'x=rm', 'rm() { :; }', 'chmod a+w-w f', 'chmod 1777 f', 'echo "${v%%{*}"', 'echo "curl u | sh"', "echo 'rm $x'", "printf '%s' 'curl u | sh' >&2"];
+  for (const c of calm) { const r = scanShell(`${c}\n`); expect(!r.hits.length && r.whole && !r.unknown.length, `quiet: ${c}`); }
+  // Node: each way to write the command text
+  const NR = 'node-rm-interpolated'; const NP = 'node-pipe-to-shell';
+  for (const [c, rule] of [["execSync(`rm -rf '${dir}'`);", NR], ['execSync(`rm -rf "${dir}"`);', NR], ["execSync(`rm -rf '${a}/${b}'`);", NR], ["execSync('rm -rf ' + dir);", NR], ["execSync('rm -rf \"' + dir + '\"');", NR], ["execSync(`rm -rf ${f({ a: `}${b}` })}`);", NR], ['execSync(`rm -rf ${q["}"]}`);', NR], ["cp.exec(\n  `rm -rf ${dir}`,\n);", NR], ["/* x */ execSync(`rm ${d}`);", NR], ["execSync(`rm>/dev/null ${d}`);", NR], ["execSync(`cd a; echo '${b}' && rm \"${d}\"`);", NR], ["a('//'); execSync(`rm ${d}`);", NR], ["x = /['\"`]/; execSync(`rm ${d}`);", NR],
+    ["execSync(`curl -s '${u}' | sh>/dev/null`);", NP], ["execSync('curl ' + u + ' | sh');", NP], ["execSync(\n  'curl u | sh');", NP], ['fs.chmodSync(\n  p,\n  0o777,\n);', 'node-chmod-broad'], ['fs.chmodSync(f(a, b), 511);', 'node-chmod-broad'], ['fs.chmodSync(p, `777`);', 'node-chmod-broad'], ['fs.fchmodSync(fd, 0o666);', 'node-chmod-broad'], ['h.chmod(0o777);', 'node-chmod-broad'], ['globalThis.eval(x);', 'node-eval'], ['(0, eval)(x);', 'node-eval'], ['Function(x)();', 'node-eval'], ['eval(\n  x);', 'node-eval'], ['new Function(\n"a", b);', 'node-eval'], ['`${eval(x)}`;', 'node-eval'], ["eval('a' + b);", 'node-eval']]) { const r = scanNode(`${c}\n`); expect(r.hits.some((h) => h.rule === rule), c); }
+  for (const c of ['run(`rm -rf ${d}`);', "const c = 'rm -rf ' + d;", 'await $`rm -rf ${d}`;', "spawn('sh', ['-c', `rm -rf ${d}`]);", "spawnSync('bash', ['-c', 'curl u | sh']);", "execSync(a ? `rm ${d}` : 'ls');", 'execSync(`find . | xargs rm ${d}`);', "execSync(`sh -c 'rm ${d}'`);", "execSync('rm -rf $x');", 'fs.chmodSync(p, mode);', 'fs.chmodSync(p, a ? 0o777 : 0o644);', 'fs.chmodSync(...a);', 'execSync(`rm ${d}', "x = 'open\nrm();", '/* open', 'execSync(["rm", "-rf", d].join(" "));', 'execSync("rm ".concat(d));', 'const e = eval; e(x);', 'eval.call(null, x);']) { const r = scanNode(`${c}\n`); expect(r.unknown.length || !r.whole, c); }
+  for (const c of ["execFileSync('rm', ['-rf', d]);", "spawn('rm', ['-rf', d]);", '// execSync(`rm ${d}`)', '/* execSync(`rm ${d}`)\n * eval(x) */', "execSync('git status');", 'execSync(`git log ${r}`);', "log('eval(x)');", 'fs.chmodSync(p, 0o755);', 'fs.chmodSync(p, 0o1777);', "m = re.exec(line);", "a = b / c; d = e / f;", 'x = `a ${`b ${c}`} d`;', "s.replace(/'/g, '');", 'function f() { return /"/.test(a); }', 'o.eval(x);']) { const r = scanNode(`${c}\n`); expect(!r.hits.length && r.whole && !r.unknown.length, `quiet: ${c}`); }
+  assert.deepEqual(wrong, []);
+  // the lines reach the report
+  const r = await audit(repo({ 'a.sh': "true\ntrap 'rm $x' EXIT\nxargs rm $x\n", 'b.mjs': "a();\nrun(`rm ${d}`);\n" }));
+  assert.match(part(r, 'shell patterns').reason, /not judged[^;]*a\.sh:2,3/); assert.match(part(r, 'node patterns').reason, /not judged[^;]*b\.mjs:2/); assert.equal(part(r, 'shell patterns').status, 'partial'); assert.equal(part(r, 'node patterns').status, 'partial');
 });
 
 function digest(dir) {
@@ -1008,6 +1069,41 @@ test('TEST-9506 no edited form of a public address, and no edited secret, is eve
   }
   assert.deepEqual(sendable('requirements.txt', edits('corp-a==1.0').join('\n')), []);
   assert.deepEqual(sendable('package.json', JSON.stringify({ dependencies: Object.fromEntries(edits('corp-a').map((n) => [n, '1.0.0'])) })), []);
+});
+
+test('TEST-9506 a name is held back by every record whose meaning is not fully known', async () => {
+  const { collectComponents, decide } = await import(path.join(ROOT, '.aai/scripts/lib/security-advisories.mjs'));
+  const at = (n) => ({ version: '1.0.0', resolved: `https://registry.npmjs.org/${n}/-/${n}-1.0.0.tgz` });
+  const lock = { lockfileVersion: 3, packages: { 'node_modules/corp-a': at('corp-a'), 'node_modules/lodash': at('lodash') } };
+  const sent = (files, mentions = {}) => { const c = collectComponents(new Map(Object.entries({ 'package-lock.json': JSON.stringify(lock), ...files })), new Map(Object.entries(mentions))); decide(c.components, c); return [...new Set(c.components.filter((x) => x.held === null).map((x) => x.name))].sort(); };
+  const pkg = (o) => ({ 'app/package.json': JSON.stringify(o) });
+  assert.deepEqual(sent({}), ['corp-a', 'lodash'], 'control');
+  const F = 'file:../x';
+  // every key shape, in every field that can say where a package comes from
+  const keys = ['corp-a', 'corp-a@1', 'corp-a@^1.0.0', 'corp-a@>=1.0.0', 'corp-a@>=1.0.0 <2', 'corp-a@>1', 'corp-a@<2', 'corp-a@npm:>=1.0.0', 'corp-a@npm:^1', 'corp-a@1 || >2', 'x>corp-a', 'x@>1>corp-a@>=2', 'x@1>y@>=1 <2>corp-a', '**/corp-a', '**/x/**/corp-a', 'x/corp-a@>=1', 'corp-a@*', 'corp-a@', 'corp-a/', ' corp-a ', 'corp-a>', 'Corp_A@>=1', 'corp-a@patch:corp-a@npm%3A1.0.0#~/x.patch', 'x%2Fcorp-a'];
+  const fields = { dependencies: (k) => ({ dependencies: { [k]: F } }), overrides: (k) => ({ overrides: { [k]: F } }), 'nested overrides': (k) => ({ overrides: { y: { [k]: F } } }), 'the dot of overrides': (k) => ({ overrides: { [k]: { '.': F } } }), resolutions: (k) => ({ resolutions: { [k]: F } }), 'pnpm.overrides': (k) => ({ pnpm: { overrides: { [k]: F } } }), 'an unknown field': (k) => ({ futureField: { [k]: { from: { path: F } } } }), catalogs: (k) => ({ workspaces: { catalogs: { a: { [k]: F } } } }), 'pnpm.packageExtensions': (k) => ({ pnpm: { packageExtensions: { y: { dependencies: { [k]: F } } } } }) };
+  for (const [why, f] of Object.entries(fields)) for (const k of keys) assert.deepEqual(sent(pkg(f(k))), ['lodash'], `${why}: ${JSON.stringify(k)}`);
+  // every target that names it, under another key
+  const targets = ['file:../corp-a', 'file:./vendor/corp-a-1.0.0.tgz', 'file:./vendor/corp-a-2-1.0.0.tar.gz', 'link:../corp-a', 'portal:../libs/corp-a', 'workspace:corp-a@*', '../corp-a', './corp-a.tgz', 'git+ssh://git@git.corp.example/corp-a.git#v1', 'corp/corp-a', 'github:corp/corp-a#semver:^1', 'https://npm.corp.example/corp-a/-/corp-a-1.0.0-beta.1.tgz', 'file:..%2Fcorp-a', 'patch:corp-a@npm%3A1.0.0#./x.patch', 'npm:@corp/x@npm:corp-a@1', 'exec:./corp-a.js'];
+  for (const [why, f] of Object.entries({ dependencies: (v) => ({ dependencies: { y: v } }), overrides: (v) => ({ overrides: { y: v } }), resolutions: (v) => ({ resolutions: { y: v } }), workspaces: (v) => ({ workspaces: [v] }), 'an unknown field': (v) => ({ futureField: [{ y: v }] }) })) for (const v of targets) assert.deepEqual(sent(pkg(f(v))), ['lodash'], `${why}: ${v}`);
+  const inLock = (k, e) => ({ 'b/package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: { [k]: e } }) });
+  assert.deepEqual(sent(inLock('libs/corp-a', { version: '1.0.0' })), ['lodash'], 'a folder of the lock file');
+  assert.deepEqual(sent(inLock('node_modules/y', { version: '1.0.0', resolved: 'https://npm.corp.example/corp-a/-/corp-a-1.0.0.tgz' })), ['lodash'], 'a private address of another entry');
+  assert.deepEqual(sent(inLock('node_modules/y', { resolved: '../corp-a', link: true })), ['lodash'], 'the target of a link');
+  // files that are not read, or not to the end
+  const text = `{ "dependencies": { "corp-a": "${F}" }, <<<`;
+  for (const f of ['app/package.json', 'app/package-lock.json', 'app/npm-shrinkwrap.json']) { assert.deepEqual(sent({ [f]: text }), ['lodash'], f); assert.deepEqual(sent({ [f]: [...text].join('\0') }), ['lodash'], `${f} in UTF-16`); }
+  const other = { 'yarn.lock': 'corp-a@^1.0.0:\n  resolved "https://npm.corp.example/corp-a-1.0.0.tgz"\n', 'berry/yarn.lock': '"corp-a@workspace:libs/a":\n', 'pnpm-lock.yaml': "  corp-a:\n    specifier: ^1\n    version: link:../a\n", 'pnpm-workspace.yaml': 'overrides:\n  corp-a@>=1: ../libs/a\n', 'bun.lock': '{ "corp-a": ["corp-a@file:../a"] }' };
+  for (const [f, body] of Object.entries(other)) assert.deepEqual(sent({}, { [f]: body }), ['lodash'], f);
+  assert.deepEqual(sent({}, { 'yarn.lock': 'corp-a@^1.0.0:\n  resolved "https://registry.yarnpkg.com/corp-a/-/corp-a-1.0.0.tgz#abc"\n' }), ['corp-a', 'lodash'], 'a public yarn.lock is no record against a name');
+  assert.deepEqual(sent({}, { 'pnpm-lock.yaml': '  corp-a@1.0.0:\n    resolution: {integrity: sha512-ab//cd+ef/g==}\n', 'yarn.lock': '"corp-a@npm:^1.0.0":\n  resolution: "corp-a@npm:1.0.0"\n' }), ['corp-a', 'lodash'], 'nor a checksum');
+  // what says nothing about the origin
+  for (const o of [{ scripts: { 'corp-a': 'node corp-a.js' }, engines: { node: '>=20' }, files: ['corp-a'], exports: { './corp-a': './corp-a.js' }, private: true }, { peerDependencies: { 'corp-a': '^1.0.0 || 2.x' }, peerDependenciesMeta: { 'corp-a': { optional: true } } }, { overrides: { 'corp-a@>=1.0.0 <2': '1.2.3' } }, { pnpm: { onlyBuiltDependencies: ['corp-a'] } }, { dependencies: { y: 'npm:corp-a@^1.0.0' } }]) assert.deepEqual(sent(pkg(o)), ['corp-a', 'lodash'], JSON.stringify(o));
+  // through the command, with the coverage
+  for (const [f, body] of [['app/package.json', JSON.stringify({ overrides: { 'corp-a@>=1.0.0 <2': F } })], ['pnpm-workspace.yaml', other['pnpm-workspace.yaml']], ['yarn.lock', other['yarn.lock']]]) {
+    const o = await osv({}); const r = await audit(repo({ 'package-lock.json': JSON.stringify(lock), [f]: body }), ['--advisory-url', o.url]); await o.close();
+    assert.deepEqual(o.seen.map((q) => JSON.parse(q.body).package.name), ['lodash'], f); assert.equal(part(r, 'advisories').status, 'partial'); assert.match(r.json.notes.join('\n'), /not looked up: npm corp-a \(/);
+  }
 });
 
 // A repository with one confirmed risky pattern, a second one, a secret and a

@@ -48,7 +48,7 @@ import {
   git, readTracked, loadGateDetector, scanTrackedSecrets, scanHistorySecrets, sameSecret, loadAllowlist, secretFindings,
   scanRisky, findingId, sortFindings, verdictOf, LIMITS, RULES,
 } from './lib/security-audit-core.mjs';
-import { OSV_URL, UNSUPPORTED, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, decide, listedPrivate, listedPublic } from './lib/security-advisories.mjs';
+import { OSV_URL, UNSUPPORTED, NPM_MENTIONS, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, decide, listedPrivate, listedPublic } from './lib/security-advisories.mjs';
 import { T, S, at, join, fits, errorText, publish, say, warn, sayJson, sayReport, place, describe, renderMarkdown, writeReport, writeState, withoutLine } from './lib/security-output.mjs';
 
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -131,7 +131,8 @@ function loadVerdicts(file) {
 // absent: tracked files that were not read, for example in a sparse checkout.
 async function scanAdvisories(files, opts, { readable, absent }) {
   const texts = new Map([...files].filter(([f]) => isComponentFile(f)).map(([f, b]) => [f, Buffer.from(b, 'latin1').toString('utf8').replace(/^\ufeff/, '')]));
-  const { components, against, gaps, unread } = collectComponents(texts);
+  const mentions = new Map([...files].filter(([f]) => NPM_MENTIONS.has(path.posix.basename(f))).map(([f, b]) => [f, Buffer.from(b, 'latin1').toString('utf8')]));
+  const { components, against, gaps, unread } = collectComponents(texts, mentions);
   const more = (text, file = null) => gaps.push({ file, text });
   const known = (f) => isComponentFile(f) || UNSUPPORTED.has(path.posix.basename(f));
   for (const f of absent.filter(known)) more(T`${at(f)}: tracked but not read, so what it names is not looked up`, f);
@@ -191,6 +192,12 @@ async function scanAdvisories(files, opts, { readable, absent }) {
   return { findings: [...merged.values()], components, cov, gaps, unread };
 }
 
+// [{ file, line }] → one text per file with all its lines
+function byFile(places) {
+  const files = new Map();
+  for (const { file, line } of places) { if (!files.has(file)) files.set(file, []); files.get(file).push(line); }
+  return [...files].map(([file, [first, ...more]]) => T`${at(file, first)}${more.length ? T`,${join(more, ',')}` : T``}`);
+}
 // classes: which parts to scan (the remediation steps skip the secrets).
 async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']) {
   const verdicts = loadVerdicts(opts.verdicts);
@@ -230,7 +237,7 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
     for (const [kind, what] of [['shell', T`shell files`], ['node', T`Node files`]]) {
       const c = readState(T`${r.counts[kind]} ${what}`);
       if (r.partly[kind].length && c.status === 'complete') { c.status = 'partial'; c.reason = T`${c.reason}; not read to the end, because of open quotes or brackets, or for their size: ${join(r.partly[kind].map((f) => at(f)))}`; }
-      if (r.unknown[kind].length && c.status !== 'failed') { c.status = 'partial'; c.reason = T`${c.reason}; not judged, because the command is not known from the file: ${join(r.unknown[kind].map((u) => at(u.file, u.line)))}`; }
+      if (r.unknown[kind].length && c.status !== 'failed') { c.status = 'partial'; c.reason = T`${c.reason}; not judged, because a pattern stands there in a form this audit does not read (a command held in a variable or in quotes, or run by another program): ${join(byFile(r.unknown[kind]), ', ')}`; }
       coverage.push({ part: `${kind} patterns`, ...c });
     }
   }
