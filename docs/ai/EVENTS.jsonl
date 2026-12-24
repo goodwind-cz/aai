@@ -6234,3 +6234,4 @@
 {"v":1,"ts":"2026-12-24T09:12:12Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"security-audit-with-remediation","payload":{"role":"validation","head":"4c08a76e87a73ec48eb9f6cc7d4f82477c5b5f7f","seen":"run_at:null"}}
 {"v":1,"ts":"2026-12-24T10:49:39Z","actor":"ales_holubec.net","event":"full_sweep","ref":"security-audit-with-remediation","payload":{"head":"4c08a76e87a73ec48eb9f6cc7d4f82477c5b5f7f","rc":1,"run_id":"test-20261224-092144"}}
 {"v":1,"ts":"2026-12-24T11:19:02Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"standing-a","reason":"the new advisory lookup itself could send private package names; the hazard comes from this feature and cannot ship separately"}}
+{"v":1,"ts":"2026-12-24T11:32:09Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
