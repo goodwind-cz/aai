@@ -6317,3 +6317,4 @@
 {"v":1,"ts":"2026-12-24T20:40:44Z","actor":"ales_holubec.net","event":"check_verdict","ref":"security-audit-with-remediation","payload":{"role":"validation","head":"836396920b6f4e0506b488b3d7532de2dac960e0","status":"pass","security_relevant":true}}
 {"v":1,"ts":"2026-12-24T20:40:44Z","actor":"ales_holubec.net","event":"check_verdict","ref":"security-audit-with-remediation","payload":{"role":"code_review","head":"2ef77b3194e30726c637faa51244246307effa04","status":"fail","security_relevant":true}}
 {"v":1,"ts":"2026-12-24T20:40:44Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"security-audit-with-remediation","payload":{"status":"pass","hash":"b893fe716a8f6ec44b0adbf0ef31092a795f2b8007d2ad9cd297140f6d53d131"}}
+{"v":1,"ts":"2026-12-24T20:48:33Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
