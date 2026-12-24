@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T05:24:06.857Z",
+  "generatedAt": "2026-12-24T05:27:24.657Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -273,12 +273,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-worktree-decision-bound-to-ride-20261224T040501Z.md",
+      "review": "docs/ai/reviews/review-worktree-decision-bound-to-ride-r2-20261224T052221Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10346,12 +10346,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-worktree-decision-bound-to-ride-20261224T040501Z.md",
+          "review": "docs/ai/reviews/review-worktree-decision-bound-to-ride-r2-20261224T052221Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {

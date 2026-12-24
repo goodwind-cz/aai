@@ -11,7 +11,8 @@ product_doc: docs/product/ride-status-and-resume.md
 links:
   requirement: worktree-decision-bound-to-ride
   rfc: null
-  pr: []
+  pr:
+    - 772
   commits: []
 ---
 
