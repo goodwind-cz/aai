@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-9) · [Implementing](#active-implementing-3) · [Done](#done-879)
+[Drafts](#drafts-8) · [Implementing](#active-implementing-3) · [Done](#done-881)
 
 ## Lifecycle review queue (11)
 
@@ -114,7 +114,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (879)
+## Done (881)
 
 | ID | Type | Path |
 |---|---|---|
@@ -575,6 +575,7 @@ _None._
 | ISSUE-0166 | issues | docs/issues/ISSUE-0166-state-suite-ci-baseline.md |
 | ISSUE-0167 | issues | docs/issues/ISSUE-0167-pr-resume-identity.md |
 | ISSUE-0168 | issues | docs/issues/ISSUE-0168-tests-audit-first-batch.md |
+| ISSUE-0169 | issues | docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md |
 | ISSUE-0170 | issues | docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md |
 | ISSUE-0171 | issues | docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
@@ -994,11 +995,12 @@ _None._
 | SPEC-0398 | specs | docs/specs/SPEC-0398-spec-tests-audit-first-batch.md |
 | SPEC-0399 | specs | docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md |
 | SPEC-0400 | specs | docs/specs/SPEC-0400-spec-silent-loss-in-cleanup-hooks-and-sweep.md |
+| SPEC-0401 | specs | docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (9)
+## Drafts (8)
 
 | ID | Type | Path |
 |---|---|---|
@@ -1006,7 +1008,6 @@ _None._
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
-| ISSUE-0169 | issues | docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md |
 | ISSUE-0172 | issues | docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md |
 | ISSUE-0173 | issues | docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |

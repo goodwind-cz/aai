@@ -36,6 +36,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - The advisory lookup sends package names only, to the public OSV database, and only names for which a file records a public origin or which `--public` marks; `--private` always wins, `--offline` sends nothing, and the report names every package that was not looked up. A part that could not be checked makes the verdict `INCOMPLETE`; the report never says that there are no vulnerabilities, and it lists what it cannot see.
 - Fixes run only on a batch you approve. Each one needs the same test recorded failing before it and passing after it, and `--verify` runs the full sweep; a red sweep stops every later batch. Secrets are never changed: their owner rotates them.
 
+## [unreleased] — fix: /aai-tests-audit reports tests that check nothing and says how many it could not judge
+
+- A shell test function whose every line only logs, echoes or does nothing is now reported as never-failing, without a mutation record. The rule names only the plain forms in its test fixtures and stays silent in doubt; `docs/product/tests-audit.md` names the limits.
+- The digest says next to the never-failing count how many shell test functions have no conclusive mutation record, so a zero is not read as proof. A NOTE names the tests that the report read but the new rule could not judge.
+- Tests only: seven retired tests that printed a pass line and checked nothing are removed. A comment in their suites names the spec that retired each one.
+
 ## [unreleased] — fix: a worktree decision counts only for the ride it was recorded for
 
 - `state.mjs set-worktree --user-decision` now records the ride in `worktree.ref_id` (from the new `--ref`, else the ride in focus) and refuses a decision it cannot tie to a ride. The dispatcher no longer lets one ride's decision skip the worktree question of the next ride, protected (L3) rides included; its reasons name the ride the old decision belongs to.
