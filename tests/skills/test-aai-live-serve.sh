@@ -1036,6 +1036,13 @@ test_6511_panel_keeps_free_text() {  # TEST-6511 / Spec-AC-07
   log_pass "TEST-6511: the panel keeps a free-text form beside the option buttons"
 }
 
+test_6470_ship_stays_with_its_own_decision() {  # spec-worktree-decision-bound-to-ride TEST-009 / Spec-AC-04
+  node --test --test-reporter=tap --test-name-pattern '^TEST-6470' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t6470.out" 2>&1 \
+    || log_fail "TEST-009 (TEST-6470): ship checkout and worktree decision: $(tail -40 "$TEST_DIR/t6470.out")"
+  grep -q '^# pass 1$' "$TEST_DIR/t6470.out" || log_fail "TEST-6470: the node test did not run: $(tail -20 "$TEST_DIR/t6470.out")"
+  log_pass "TEST-6470: a ship run stays in a linked checkout unless its decision names another ride"
+}
+
 test_8501_live_answer_event() {  # TEST-8501 / Spec-AC-02 (spec-flow-metrics-waits-stalls-ci)
   node --test --test-reporter=tap --test-name-pattern '^TEST-8501' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/t8501.out" 2>&1 \
     || log_fail "TEST-8501: live answer event: $(tail -40 "$TEST_DIR/t8501.out")"
@@ -1080,6 +1087,7 @@ main() {
   test_6510_producers_pass_options
   test_6502_panel_choices_from_state
   test_6511_panel_keeps_free_text
+  test_6470_ship_stays_with_its_own_decision
   test_8501_live_answer_event
   test_8503_live_stall_events
   node --test "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \

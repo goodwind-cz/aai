@@ -144,6 +144,7 @@ implementation_strategy:
 worktree:
   recommendation: $wrec
   user_decision: $wdec
+  ref_id: CHANGE-0001
   base_ref: main
   branch: null
   path: null

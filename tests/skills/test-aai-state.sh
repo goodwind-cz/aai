@@ -3271,6 +3271,97 @@ test_083_intake_ref_binds_when_focus_unset() {  # SPEC-0192 TEST-008 / Spec-AC-0
   log_pass "intake --ref with unset focus then set-focus NEW keeps matching stamp (TEST-008)"
 }
 
+# --- worktree-decision-bound-to-ride -------------------------------------------
+
+# wt_block <state-file>: the worktree block.
+wt_block() { sed -n '/^worktree:/,/^[a-z]/p' "$1"; }
+
+test_084_worktree_decision_records_ride() {  # spec-worktree-decision-bound-to-ride TEST-001 / Spec-AC-01
+  log_info "Test: set-worktree --user-decision stamps worktree.ref_id (TEST-001)..."
+  local s="$TEST_DIR/t84-state.yaml" d
+  for d in worktree inline waived; do
+    write_state_fixture "$s"
+    st "$s" "$TEST_DIR/t84.log" set-worktree --user-decision "$d" || log_fail "TEST-001: $d must exit 0: $(cat "$TEST_DIR/t84.log")"
+    wt_block "$s" > "$TEST_DIR/t84-block.txt"
+    grep -qxF "  user_decision: $d" "$TEST_DIR/t84-block.txt" || log_fail "TEST-001: $d not recorded: $(cat "$TEST_DIR/t84-block.txt")"
+    grep -qxF '  ref_id: CHANGE-0001' "$TEST_DIR/t84-block.txt" || log_fail "TEST-001: $d must record the focused ride: $(cat "$TEST_DIR/t84-block.txt")"
+  done
+  ck "$s" "$TEST_DIR/t84-ck.log" || log_fail "TEST-001: check-state after the stamp: $(cat "$TEST_DIR/t84-ck.log")"
+
+  # A recommendation-only call for the next ride leaves the decision and its ride alone.
+  st "$s" "$TEST_DIR/t84.log" set-focus --type intake_issue --ref ISSUE-0099 --path docs/issues/ISSUE-0099.md || log_fail "TEST-001: set-focus: $(cat "$TEST_DIR/t84.log")"
+  st "$s" "$TEST_DIR/t84.log" set-worktree --recommendation required || log_fail "TEST-001: recommendation-only must exit 0: $(cat "$TEST_DIR/t84.log")"
+  wt_block "$s" > "$TEST_DIR/t84-block.txt"
+  grep -qxF '  user_decision: waived' "$TEST_DIR/t84-block.txt" || log_fail "TEST-001: recommendation-only changed the decision: $(cat "$TEST_DIR/t84-block.txt")"
+  grep -qxF '  ref_id: CHANGE-0001' "$TEST_DIR/t84-block.txt" || log_fail "TEST-001: recommendation-only moved the decision to another ride: $(cat "$TEST_DIR/t84-block.txt")"
+
+  # undecided is no decision: it needs no ride and names none.
+  st "$s" "$TEST_DIR/t84.log" set-focus --type none || log_fail "TEST-001: clear focus: $(cat "$TEST_DIR/t84.log")"
+  st "$s" "$TEST_DIR/t84.log" set-worktree --user-decision undecided || log_fail "TEST-001: undecided with no focus must exit 0: $(cat "$TEST_DIR/t84.log")"
+  wt_block "$s" > "$TEST_DIR/t84-block.txt"
+  grep -qxF '  ref_id: null' "$TEST_DIR/t84-block.txt" || log_fail "TEST-001: undecided must null the ride: $(cat "$TEST_DIR/t84-block.txt")"
+
+  # An explicit --ref binds when nothing is in focus.
+  st "$s" "$TEST_DIR/t84.log" set-worktree --user-decision inline --ref ISSUE-0086 || log_fail "TEST-001: --ref with no focus must exit 0: $(cat "$TEST_DIR/t84.log")"
+  wt_block "$s" > "$TEST_DIR/t84-block.txt"
+  grep -qxF '  ref_id: ISSUE-0086' "$TEST_DIR/t84-block.txt" || log_fail "TEST-001: --ref must be recorded: $(cat "$TEST_DIR/t84-block.txt")"
+  log_pass "every worktree decision records its ride; undecided names none; a recommendation moves nothing (TEST-001)"
+}
+
+test_085_worktree_decision_unresolved_ride_refused() {  # TEST-002 / Spec-AC-01
+  log_info "Test: set-worktree refuses a decision without a resolvable ride (TEST-002)..."
+  local s="$TEST_DIR/t85-state.yaml" snap="$TEST_DIR/t85-snapshot.yaml" lg="$TEST_DIR/t85.log" ec
+  write_state_fixture "$s"
+  cp "$s" "$snap"
+  ec=0; st "$s" "$lg" set-worktree --user-decision inline --ref ISSUE-0099 || ec=$?
+  [[ "$ec" == 2 ]] || log_fail "TEST-002: a ref that is not in focus must exit 2 (got $ec): $(cat "$lg")"
+  grep -qF -- '--ref ISSUE-0099 disagrees with current_focus.ref_id CHANGE-0001' "$lg" || log_fail "TEST-002: the refusal must name both refs: $(cat "$lg")"
+  cmp -s "$s" "$snap" || log_fail "TEST-002: the ref mismatch wrote STATE"
+  for args in "--ref CHANGE-0001 --recommendation required" "--ref CHANGE-0001 --user-decision undecided" "--ref CHANGE-0001"; do
+    ec=0
+    # shellcheck disable=SC2086
+    st "$s" "$lg" set-worktree $args || ec=$?
+    [[ "$ec" == 2 ]] || log_fail "TEST-002: '$args' must exit 2 (got $ec): $(cat "$lg")"
+    grep -qF 'user-decision' "$lg" || log_fail "TEST-002: '$args' must name --user-decision: $(cat "$lg")"
+    cmp -s "$s" "$snap" || log_fail "TEST-002: '$args' wrote STATE"
+  done
+  st "$s" "$lg" set-focus --type none || log_fail "TEST-002: clear focus: $(cat "$lg")"
+  cp "$s" "$snap"
+  ec=0; st "$s" "$lg" set-worktree --user-decision worktree || ec=$?
+  [[ "$ec" == 2 ]] || log_fail "TEST-002: no focus and no --ref must exit 2 (got $ec): $(cat "$lg")"
+  grep -qF -- '--ref is required when current_focus.ref_id is unset' "$lg" || log_fail "TEST-002: the refusal must name --ref: $(cat "$lg")"
+  ec=0; st "$s" "$lg" set-worktree --user-decision worktree --ref null || ec=$?
+  [[ "$ec" == 2 ]] || log_fail "TEST-002: --ref null must exit 2 (got $ec): $(cat "$lg")"
+  cmp -s "$s" "$snap" || log_fail "TEST-002: an unresolved ride wrote STATE"
+  log_pass "a decision without a resolvable ride, or a ref without a decision, exits 2 and writes nothing (TEST-002)"
+}
+
+test_086_worktree_block_both_shapes_valid() {  # TEST-011 / Spec-AC-05
+  log_info "Test: check-state accepts the worktree block with and without ref_id (TEST-011)..."
+  local s="$TEST_DIR/t86-state.yaml" fresh="$TEST_DIR/t86-fresh"
+  write_state_fixture "$s"
+  qgrep -q '^  ref_id:' <<< "$(wt_block "$s")" && log_fail "TEST-011: the old-shape fixture must have no worktree.ref_id"
+  ck "$s" "$TEST_DIR/t86.log" || log_fail "TEST-011: the old shape must pass: $(cat "$TEST_DIR/t86.log")"
+  awk '/^worktree:/ {print; print "  ref_id: CHANGE-0001"; next} {print}' "$s" > "$s.new"
+  ck "$s.new" "$TEST_DIR/t86.log" || log_fail "TEST-011: the new shape must pass: $(cat "$TEST_DIR/t86.log")"
+  mkdir -p "$fresh/docs/ai" "$fresh/.aai/templates"
+  cp "$PROJECT_ROOT/.aai/templates/STATE_TEMPLATE.yaml" "$fresh/.aai/templates/"
+  (cd "$fresh" && node "$PROJECT_ROOT/.aai/scripts/check-state.mjs" --repair) > "$TEST_DIR/t86.log" 2>&1 || log_fail "TEST-011: --repair: $(cat "$TEST_DIR/t86.log")"
+  grep -qxF '  ref_id: null' <<< "$(wt_block "$fresh/docs/ai/STATE.yaml")" || log_fail "TEST-011: a fresh STATE must carry worktree.ref_id: null: $(wt_block "$fresh/docs/ai/STATE.yaml")"
+  log_pass "both worktree shapes pass check-state and a fresh STATE carries ref_id: null (TEST-011)"
+}
+
+test_087_worktree_gate_canon_names_ride() {  # TEST-012 / Spec-AC-01
+  log_info "Test: the canon that states the worktree gate names worktree.ref_id (TEST-012)..."
+  local f
+  for f in ROLE_COMMON.md SKILL_WORKTREE.prompt.md SKILL_CHECK_STATE.prompt.md; do
+    grep -qF 'worktree.ref_id' "$PROJECT_ROOT/.aai/$f" || log_fail "TEST-012: .aai/$f must name worktree.ref_id"
+  done
+  grep -qF 'user_decision / ref_id (the ride)' "$PROJECT_ROOT/.aai/STATE_FALLBACK.md" || log_fail "TEST-012: STATE_FALLBACK must list ref_id beside user_decision"
+  grep -qF 'user_decision: undecided, ref_id: null' "$PROJECT_ROOT/.aai/STATE_FALLBACK.md" || log_fail "TEST-012: the STATE_FALLBACK flush reset must null the ride"
+  log_pass "the worktree gate canon binds the decision to its ride (TEST-012)"
+}
+
 test_077_rguard_directory_symlink() {  # TEST-039 / Spec-AC-12 (validation-round1 B1)
   log_info "Test: R-GUARD judges a --state path's REAL directory target, not its spelling — a directory symlink into the repo's docs/ai is refused byte-identically, a plain .. traversal into the repo still refuses, a symlink to a scratch dir is allowed, and a not-yet-existing scratch leaf is allowed through the guard (TEST-039)..."
 
@@ -3616,7 +3707,7 @@ t76_flags_for() {
     set-validation) echo "--status --ref --model --evidence --notes --clear" ;;
     set-code-review) echo "--status --required --scope --base-ref --head-ref --report --notes --clear" ;;
     set-strategy) echo "--selected --source --rationale --ref" ;;
-    set-worktree) echo "--recommendation --user-decision --base-ref --branch --path --inline-scope --rationale --clear" ;;
+    set-worktree) echo "--recommendation --user-decision --base-ref --branch --path --inline-scope --rationale --ref --clear" ;;
     set-tdd-cycle) echo "--status --test-id --spec-path --test-path --red --green --refactor" ;;
     set-human-input) echo "--required --question --reason" ;;
     append-run) echo "--ref --role --model --started --note --tokens-in --tokens-out --tdd-tests --prompt-hash --harness --tokens-total --verdict --requested-model --actual-model" ;;
@@ -3907,6 +3998,10 @@ main() {
   test_081_strategy_unbound_refused
   test_082_untested_rationale_and_legacy_ref
   test_083_intake_ref_binds_when_focus_unset
+  test_084_worktree_decision_records_ride
+  test_085_worktree_decision_unresolved_ride_refused
+  test_086_worktree_block_both_shapes_valid
+  test_087_worktree_gate_canon_names_ride
   test_6500_options_written_in_order
   test_6504_repark_clears_stale_options
   test_6505_recommended_at_most_one

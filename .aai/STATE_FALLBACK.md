@@ -26,7 +26,7 @@ Edit only the fields your role's primary-path command would have written, plus
 - phase (`set-phase`): active_work_items entry phase/status (create the entry
   for the scope if missing); spec_path where the command took --spec-path
 - strategy (`set-strategy`): implementation_strategy.selected / source / rationale
-- worktree (`set-worktree`): worktree.recommendation / user_decision / base_ref /
+- worktree (`set-worktree`): worktree.recommendation / user_decision / ref_id (the ride) / base_ref /
   branch / path / inline_review_scope / rationale
 - code review (`set-code-review`): code_review.required / status / scope /
   base_ref / head_ref / report_paths / notes
@@ -44,7 +44,7 @@ Edit only the fields your role's primary-path command would have written, plus
 - flush resets (METRICS_FLUSH step 5d — apply ALL by hand):
   - last_validation → status: not_run, run_at_utc: null, ref_id: null, evidence_paths: [], notes: null
   - implementation_strategy → selected: undecided, source: null, rationale: null
-  - worktree → recommendation: not_needed, user_decision: undecided, base_ref: null,
+  - worktree → recommendation: not_needed, user_decision: undecided, ref_id: null, base_ref: null,
     branch: null, path: null, inline_review_scope: null, rationale: null
   - code_review → required: false, status: not_run, scope: null, base_ref: null,
     head_ref: null, report_paths: [], notes: null

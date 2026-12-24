@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a worktree decision counts only for the ride it was recorded for
+
+- `state.mjs set-worktree --user-decision` now records the ride in `worktree.ref_id` (from the new `--ref`, else the ride in focus) and refuses a decision it cannot tie to a ride. The dispatcher no longer lets one ride's decision skip the worktree question of the next ride, protected (L3) rides included; its reasons name the ride the old decision belongs to.
+- After the update, a ride in progress whose recorded worktree decision names no ride is asked the worktree question once more where that question applies (a recommended or required worktree, or an L3 ride). No state file is rewritten.
+- `ride-status.mjs` reports the real binding (`ref_binding=focus`, `other` or `none`), the overview shows only the current ride's decision, and an AAI Live ship run no longer stays in a checkout whose worktree decision names another ride.
+
 ## [unreleased] — feat: /aai-tests-audit reports redundant tests and archives them only with proof
 
 - New manual skill `/aai-tests-audit` (`.aai/scripts/tests-audit.mjs`) reports orphan, duplicate, stale, never-failing and always-skipping tests with their evidence. It reads the test-canon Phase 1 matrix, the spec Test Plans, the mutation records and the recorded suite runs, and writes only its report under `docs/ai/reports/`.

@@ -10,7 +10,7 @@ import { parseFrontmatter } from './docs-model.mjs';
 import { intakePath, intakeTypes } from './intake-doc.mjs';
 import { detectLiveAgents } from './live-agent-discovery.mjs';
 import { lookupIntake, projectDraftInput } from './live-project-inventory.mjs';
-import { readScalar, unquoteScalar } from './state-engine.mjs';
+import { readScalar, unquoteScalar, worktreeDecision } from './state-engine.mjs';
 import { recordFlowEvent } from './flow-metrics.mjs';
 
 const MAX_TURN_MS = 180_000;
@@ -484,11 +484,14 @@ function isLinkedCheckout(root) {
 }
 
 // A ship run stays where it is only in a linked checkout that was already dedicated to this ref.
+// A decision that names no ride (an older STATE) does not move the run: the focus and the path
+// tie the checkout to the ref, and the dispatcher asks the worktree question again inside the run.
 function runsInPlace(root, ref) {
   const lines = stateLines(root);
   if (!lines || !isLinkedCheckout(root)) return false;
   const field = (block, name) => unquoteScalar(readScalar(lines, block, name) ?? '');
-  return field('worktree', 'user_decision') === 'worktree' && field('current_focus', 'ref_id') === ref &&
+  const decision = worktreeDecision(lines);
+  return decision.recorded === 'worktree' && decision.binding !== 'other' && field('current_focus', 'ref_id') === ref &&
     Boolean(field('worktree', 'path')) && sameDirectory(field('worktree', 'path'), root);
 }
 

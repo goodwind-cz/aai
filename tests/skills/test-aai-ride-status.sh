@@ -56,6 +56,7 @@ test_3148_agrees_with_dispatcher() { node_cases TEST-3148; }
 test_3149_blocker_kinds() { node_cases TEST-3149; }
 test_3150_next_decision() { node_cases TEST-3150; }
 test_3151_strategy_reuse() { node_cases TEST-3151; }
+test_3165_worktree_binding() { ( node_cases TEST-3165 ) || log_fail "TEST-006 (spec-worktree-decision-bound-to-ride): the reported binding is wrong"; }
 test_3152_probe_pushed() { node_cases TEST-3152; }
 test_3153_probe_pr_open() { node_cases TEST-3153; }
 test_3154_probe_reads_only() { node_cases TEST-3154; }
@@ -144,6 +145,7 @@ main() {
   test_3149_blocker_kinds
   test_3150_next_decision
   test_3151_strategy_reuse
+  test_3165_worktree_binding
   test_3152_probe_pushed
   test_3153_probe_pr_open
   test_3154_probe_reads_only

@@ -86,7 +86,7 @@ below names only its own "covered by" scope and its evidence shape.
 Applies to `.aai/ORCHESTRATION_PARALLEL.prompt.md`, `.aai/IMPLEMENTATION.prompt.md`
 step 5, and `.aai/SKILL_TDD.prompt.md` Phase 0 step 6.
 Condition: `worktree.recommendation` is `recommended` or `required` AND
-`worktree.user_decision` is `undecided`.
+`worktree.user_decision` is `undecided`, or `worktree.ref_id` is not the focused ride.
 Action: dispatch `.aai/SKILL_WORKTREE.prompt.md` operation `recommendation gate`
 and STOP until the user answers. Never create a worktree without user
 confirmation. Each caller below adds its own handling for the already-decided

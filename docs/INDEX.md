@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-6) · [Implementing](#active-implementing-2) · [Done](#done-872)
+[Drafts](#drafts-6) · [Implementing](#active-implementing-3) · [Done](#done-872)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-worktree-decision-bound-to-ride | specs | implementing | 5 done | docs/specs/SPEC-DRAFT-spec-worktree-decision-bound-to-ride.md |
 
 ## Canonical layer (0)
 
@@ -1804,4 +1805,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-23 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-24 — counts above use this date for overdue checks.
