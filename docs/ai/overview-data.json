@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T14:21:19.554Z",
+  "generatedAt": "2026-12-24T16:00:11.911Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -99,27 +99,6 @@
       }
     },
     {
-      "ref": "tests-audit-misses-empty-tests",
-      "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "large-ledger-loses-committed-lines",
       "title": "ISSUE DRAFT: the PR ceremony deletes committed event lines from other worktrees once the ledger passes 1 MiB",
       "type": "issue",
@@ -185,8 +164,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 8,
-    "delivered": 482,
+    "drafts": 7,
+    "delivered": 483,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298642782
@@ -239,6 +218,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "tests-audit-misses-empty-tests",
+      "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
+      "closed_on": "2026-12-24",
+      "agent_minutes": 329,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261224T144320Z-tests-audit-misses-empty-tests.md",
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "worktree-decision-bound-to-ride",
       "title": "ISSUE DRAFT: one ride's worktree decision skips the worktree gate of the next ride",
@@ -297,9 +297,9 @@
       "review": "docs/ai/reviews/review-20261224T141549Z-live-codex-ship-reaches-pr.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10397,6 +10397,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "tests-audit-misses-empty-tests",
+          "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md",
+          "closed_on": "2026-12-24",
+          "agent_minutes": 329,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0401-spec-tests-audit-misses-empty-tests.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261224T144320Z-tests-audit-misses-empty-tests.md",
+          "age": {
+            "created": "2026-12-23",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "worktree-decision-bound-to-ride",
           "title": "ISSUE DRAFT: one ride's worktree decision skips the worktree gate of the next ride",
           "type": "issue",
@@ -10454,9 +10475,9 @@
           "review": "docs/ai/reviews/review-20261224T141549Z-live-codex-ship-reaches-pr.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
@@ -21264,6 +21285,15 @@
       "capability": "tests-audit-first-batch",
       "refs": [
         "tests-audit-first-batch"
+      ],
+      "status": "documented",
+      "path": "docs/product/tests-audit.md",
+      "reason": null
+    },
+    {
+      "capability": "tests-audit-misses-empty-tests",
+      "refs": [
+        "tests-audit-misses-empty-tests"
       ],
       "status": "documented",
       "path": "docs/product/tests-audit.md",

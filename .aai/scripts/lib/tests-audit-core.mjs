@@ -13,7 +13,9 @@
 //                    and read the same suite variable values
 //   stale            a test references a .aai script or prompt that does not
 //                    exist, or a document id no docs/ file carries
-//   never-failing    mutation records exist for the test and none is RED
+//   never-failing    mutation records exist for the test and none is RED, or
+//                    every line of a test_* body only logs, echoes or does
+//                    nothing
 //   always-skipping  the same SKIP line in every recorded run of a suite
 //
 // Traceability (test -> acceptance criteria) has two sources: the
@@ -314,6 +316,57 @@ function suiteValuesRead(norm, vars) {
   return [...read.values()].sort();
 }
 
+// ---- when a test checks nothing. An allow list of whole lines: in doubt a line
+// may fail, because a false finding invites removing a live test. An argument
+// is a quoted text without an expansion, or a plain word.
+const INERT_LINE_RE = /^\s*(?:(?:log_info|log_pass|echo)(?:\s+(?:"[^"$`\\]*"|'[^']*'|[\w.,:/=-]+))*|:|true)\s*$/;
+
+// The lines that may be the text of a fixture: every heredoc, where any << with
+// a delimiter counts as an opener and runs to its exact terminator or to the end
+// of the file, and every line that starts inside an open quote or parenthesis.
+function maybeFixtureLines(lines) {
+  const inside = new Set();
+  lines.forEach((line, i) => {
+    for (const m of line.matchAll(/(?<!<)<<(-?)(?!<)\s*((?:'[^']*'|"[^"]*"|\\.|[^\s;|&<>()'"\\])+)/g)) {
+      const word = m[2].replace(/['"\\]/g, '');
+      for (let j = i + 1; j < lines.length && (m[1] ? lines[j].replace(/^\t+/, '') : lines[j]) !== word; j += 1) inside.add(j);
+    }
+  });
+  const open = [];
+  lines.forEach((line, i) => {
+    if (inside.has(i)) return;
+    if (open.length > 0) inside.add(i);
+    scanShell(line, open);
+  });
+  return inside;
+}
+
+// The number of inert lines of a test that has no other line, else 0. It reads
+// the raw file: parseShellFunctions saw a text whose heredocs were blanked. A
+// name that is defined twice, or whose output a line may capture, is not judged.
+// leftOut collects what these two exclusions skipped, for the report.
+function uncheckedLines(fn, rawLines, inside, leftOut) {
+  const end = fn.line + fn.body.length;
+  // A function that only holds a heredoc has a check line: name just the ones
+  // whose head stands in a region.
+  if (inside.has(fn.line - 1)) leftOut.region.push(fn.name);
+  if (rawLines[end] !== '}') return 0;
+  for (let at = fn.line - 1; at <= end; at += 1) if (inside.has(at)) return 0;
+  let n = 0;
+  for (const line of rawLines.slice(fn.line, end)) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    if (!INERT_LINE_RE.test(line)) return 0;
+    n += 1;
+  }
+  const named = rawLines.filter((l) => new RegExp(`\\b${fn.name}\\b`).test(l));
+  const defined = named.join('\n').match(new RegExp(`\\bfunction\\s+${fn.name}\\b|\\b${fn.name}\\s*\\(\\s*\\)`, 'g')) || [];
+  if (defined.length > 1 || named.some((l) => /\$\(|`|<\(/.test(l) || PIPED_OR_WRITTEN_RE.test(l))) {
+    if (n && !leftOut.reader.includes(fn.name)) leftOut.reader.push(fn.name);
+    return 0;
+  }
+  return n;
+}
+
 function hasDynamicDispatch(content) {
   return /declare\s+-F|compgen\s+-A\s+function|typeset\s+-f/.test(content);
 }
@@ -488,7 +541,7 @@ export function scan(root, { tddDir, resultsDir } = {}) {
   else notes.push(`test-canon matrix: ${canon.mapped} of ${canon.scanned} test file(s) mapped to a domain`);
   const mut = collectMutationRecords(tddDir);
   notes.push(...mut.notes);
-  if (!mut.present) notes.push(`mutation evidence absent (${tddDir ? toPosix(tddDir) : 'docs/ai/tdd'} not found): never-failing class not evaluated; every removal is suspect`);
+  if (!mut.present) notes.push(`mutation evidence absent (${tddDir ? toPosix(tddDir) : 'docs/ai/tdd'} not found): never-failing judged only by test bodies without a check; every removal is suspect`);
   const runs = collectRunResults(resultsDir);
   if (!runs.present) notes.push(`run results absent (${resultsDir ? toPosix(resultsDir) : 'tests/skills/results'} not found): always-skipping class not evaluated`);
 
@@ -618,21 +671,47 @@ export function scan(root, { tddDir, resultsDir } = {}) {
     });
   }
 
-  // ---- never-failing
+  // ---- never-failing: no check in the body, then no RED mutation record
+  const unchecked = new Map();
+  const notJudged = { region: [], reader: [] };
+  let regionCount = 0;
+  let readerCount = 0;
+  for (const [r, fns] of shellFns) {
+    const rawLines = contents.get(r).split('\n');
+    const inside = maybeFixtureLines(rawLines);
+    const leftOut = { region: [], reader: [] };
+    for (const fn of fns) {
+      const n = uncheckedLines(fn, rawLines, inside, leftOut);
+      if (!n) continue;
+      const f = { class: 'never-failing', file: r, unit: fn.name, line: fn.line, evidence: `no check: all ${n} line(s) are log, echo or no-op` };
+      add(f);
+      unchecked.set(`${r}\u0000${fn.name}`, f);
+    }
+    if (leftOut.region.length) notJudged.region.push(`${r} (${leftOut.region.length} of ${fns.length})`);
+    if (leftOut.reader.length) notJudged.reader.push(`${r} (${leftOut.reader.join(', ')})`);
+    regionCount += leftOut.region.length;
+    readerCount += leftOut.reader.length;
+  }
+  if (regionCount) notes.push(`no-check rule: ${regionCount} shell test function(s) not judged, their text may be fixture text after a heredoc opener or an open quote: ${notJudged.region.join(', ')}`);
+  if (readerCount) notes.push(`no-check rule: ${readerCount} shell test function(s) with only log, echo or no-op lines not reported, defined twice or named on a line that captures, pipes or writes: ${notJudged.reader.join(', ')}`);
   const byUnit = new Map();
   for (const rec of mut.records) {
     const k = `${rec.suite}\u0000${rec.selector}`;
     if (!byUnit.has(k)) byUnit.set(k, []);
     byUnit.get(k).push(rec);
   }
-  for (const recs of byUnit.values()) {
+  for (const [k, recs] of byUnit) {
     const { suite, selector } = recs[0];
     if (!contents.has(suite)) { notes.push(`mutation records name ${suite}, which is not a scanned test file: skipped`); continue; }
     if (recs.some((x) => x.verdict === 'RED')) continue;
     const green = recs.filter((x) => x.verdict === 'STAYED GREEN');
     if (!green.length) continue;
-    add({ class: 'never-failing', file: suite, unit: selector, line: null, evidence: `STAYED GREEN in ${green.length} of ${recs.length} mutation record(s), RED in none: ${green.map((g) => `${g.path} (${g.mutation} on ${g.target})`).join('; ')}` });
+    const evidence = `STAYED GREEN in ${green.length} of ${recs.length} mutation record(s), RED in none: ${green.map((g) => `${g.path} (${g.mutation} on ${g.target})`).join('; ')}`;
+    if (unchecked.has(k)) unchecked.get(k).evidence += `; ${evidence}`;
+    else add({ class: 'never-failing', file: suite, unit: selector, line: null, evidence });
   }
+  const judged = new Set(mut.records.filter((r) => r.verdict !== 'INCONCLUSIVE').map((r) => `${r.suite}\u0000${r.selector}`));
+  const shellTests = [...shellFns].flatMap(([r, fns]) => fns.map((fn) => `${r}\u0000${fn.name}`));
 
   // ---- always-skipping
   for (const [suite, s] of runs.suites) {
@@ -658,7 +737,7 @@ export function scan(root, { tddDir, resultsDir } = {}) {
   const dispositions = { 'remove-candidate': 0, suspect: 0, untraced: 0 };
   for (const f of findings) dispositions[f.disposition] += 1;
   return {
-    scanned: { test_files: testFiles.length, shell_test_functions: [...shellFns.values()].reduce((n, x) => n + x.length, 0), mutation_records: mut.records.length, recorded_runs: runs.runs, test_plan_files: plan.byFile.size },
+    scanned: { test_files: testFiles.length, shell_test_functions: shellTests.length, without_conclusive_record: shellTests.filter((k) => !judged.has(k)).length, mutation_records: mut.records.length, recorded_runs: runs.runs, test_plan_files: plan.byFile.size },
     counts, dispositions, findings, notes: [...new Set(notes)],
     _ctx: ctx,
   };
@@ -721,7 +800,7 @@ export function renderMarkdown(result, { date, stamp }) {
   const L = [];
   L.push(`## Tests Audit — ${date}`);
   L.push(`- Scanned: ${result.scanned.test_files} test files, ${result.scanned.shell_test_functions} shell test functions, ${result.scanned.mutation_records} mutation records, ${result.scanned.recorded_runs} recorded runs`);
-  L.push(`- Orphan: ${c.orphan} | Duplicate: ${c.duplicate} | Stale: ${c.stale} | Never-failing: ${c['never-failing']} | Always-skipping: ${c['always-skipping']}`);
+  L.push(`- Orphan: ${c.orphan} | Duplicate: ${c.duplicate} | Stale: ${c.stale} | Never-failing: ${c['never-failing']} (${result.scanned.without_conclusive_record} of ${result.scanned.shell_test_functions} shell test functions have no conclusive mutation record) | Always-skipping: ${c['always-skipping']}`);
   L.push(`- Remove-candidate (proof recorded): ${result.dispositions['remove-candidate']} | Suspect (kept): ${result.dispositions.suspect} | Untraced (kept untouched): ${result.dispositions.untraced}`);
   for (const n of result.notes) L.push(`- NOTE: ${n}`);
   L.push('');

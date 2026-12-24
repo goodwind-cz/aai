@@ -2,10 +2,11 @@
 id: tests-audit-misses-empty-tests
 type: issue
 number: 169
-status: draft
+status: done
 links:
   spec: null
-  pr: []
+  pr:
+    - 778
   commits: []
 ---
 
