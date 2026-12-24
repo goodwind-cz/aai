@@ -6219,3 +6219,4 @@
 {"v":1,"ts":"2026-12-24T05:27:56Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-silent-loss-in-cleanup-hooks-and-sweep","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-24T05:28:47Z","actor":"ales_holubec.net","event":"lane_decision","ref":"silent-loss-in-cleanup-hooks-and-sweep","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-24T09:04:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-large-ledger-loses-committed-lines","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-24T10:24:33Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"large-ledger-loses-committed-lines","payload":{"role":"validation","head":"81dcd327503df105005977a2663c4bd1b6653267","seen":"run_at:null"}}
