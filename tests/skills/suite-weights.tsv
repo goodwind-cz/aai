@@ -123,6 +123,8 @@ aai-shim-hard-rules	512
 aai-intake-confirmed-scope	512
 # sample aai-live-intake-queue fallback unsampled (new suite; no successful hosted observation)
 aai-live-intake-queue	512
+# sample aai-typed-writes fallback unsampled (new suite; no successful hosted observation)
+aai-typed-writes	512
 # sample aai-issues measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=2,1,1,2,2
 aai-issues	2
 # sample aai-layer-drift measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=3,2,2,2,2
