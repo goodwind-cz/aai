@@ -1057,6 +1057,25 @@ test_8503_live_stall_events() {  # TEST-8503 / Spec-AC-03 (spec-flow-metrics-wai
   log_pass "TEST-8503: a blocked ship run appends ride_stalled; resume and cancel append ride_stall_ended"
 }
 
+# spec-live-codex-ship-reaches-pr: the rows live in the node suite; main runs that suite whole,
+# so these wrappers only make each row selectable by name.
+clone_row() {
+  node --test --test-reporter=tap --test-name-pattern "^$1:" "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/$1.out" 2>&1 \
+    || log_fail "$1 ($2): $3: $(tail -60 "$TEST_DIR/$1.out")"
+  grep -q '^# pass 1$' "$TEST_DIR/$1.out" || log_fail "$1 ($2): the node test did not run: $(tail -20 "$TEST_DIR/$1.out")"
+  log_pass "$1 ($2): $3"
+}
+test_6601_clone_is_independent() { clone_row TEST-6601 TEST-001 'a Codex ship runs in an independent clone'; }
+test_6602_clone_sandbox_options() { clone_row TEST-6602 TEST-002 'only a Codex ship gets the clone sandbox options'; }
+test_6603_clone_attacks_execute_nothing() { clone_row TEST-6603 TEST-003 'nothing planted in a clone executes through Live'; }
+test_6604_clone_is_ready() { clone_row TEST-6604 TEST-004 'the prepared clone is ready for the ride'; }
+test_6605_clone_refusals() { clone_row TEST-6605 TEST-005 'a clone that cannot be prepared starts no agent'; }
+test_6606_clone_parked_answer() { clone_row TEST-6606 TEST-006 'a question parked in a clone is answered through the resumed turn'; }
+test_6607_clone_life_cycle() { clone_row TEST-6607 TEST-007 'a clone survives pause, cancel and hand-over'; }
+test_6608_clone_pull_request_check() { clone_row TEST-6608 TEST-008 'a pull request counts only when the host confirms it'; }
+test_6609_clone_card() { clone_row TEST-6609 TEST-010 'the card names the clone and what to avoid there'; }
+test_6610_clone_product_doc() { clone_row TEST-6610 TEST-011 'the product doc states the reach and a safe hand-over command'; }
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$ENGINE" ] || log_fail "engine missing: $ENGINE"

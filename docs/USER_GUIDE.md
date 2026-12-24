@@ -1658,9 +1658,11 @@ time, text), served as JSON on loopback only, so a long ship stays inspectable
 without growing without limit. Showing it in the task panel is follow-up
 `fu-live-run-progress-log-ui`.
 
-**Codex limit:** a Codex ship runs under workspace-write, which cannot write
-`.git` or reach the network, so it can change files but cannot commit, push or
-open the pull request. This is split to `fu-live-codex-ship-reaches-pr`.
+**Codex ship:** a Codex ship runs in its own clone beside the repository, with
+the network on, so it can commit, push and open the pull request. It cannot
+write your main repository, but it can read your files and use your signed-in
+GitHub account, merging included. Do not run git inside that clone; Live never
+deletes it. Details: [What a Codex ship can reach](product/live-agent-dashboard-served-locally.md#what-a-codex-ship-can-reach).
 
 **Refuses:** any `--host` beyond loopback (exit 2); a busy port (exit 1).
 Explicit catalog actions can write receipts and update the selected checkout.

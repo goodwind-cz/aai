@@ -3,13 +3,14 @@ id: live-codex-ship-reaches-pr
 type: issue
 number: 172
 status: draft
+user_visible: true
 links:
-  spec: null
+  spec: docs/specs/SPEC-DRAFT-spec-live-codex-ship-reaches-pr.md
   pr: []
   commits: []
 ---
 
-# ISSUE DRAFT: a Codex ship started from AAI Live cannot commit, push or open a pull request
+# ISSUE: a Codex ship started from AAI Live cannot commit, push or open a pull request
 
 ## Summary
 
@@ -26,44 +27,61 @@ links:
 | workspace-write | main or linked | denied | denied | denied | denied |
 | plus the whole `.git` and network | main | works | works | writable | denied |
 | plus the whole `.git` and network | linked worktree | denied | works | writable | denied |
-| plus `objects`, `refs`, `logs`, `worktrees/<name>` and network | linked worktree | works | works | denied | denied |
+| plus `objects`, `refs`, `logs`, `worktrees/<name>` and network | linked worktree | works | works | denied, but see the correction | denied |
 
-- With the last set `git fetch` returned 0. `git push` was tried only against a local remote that was itself made writable; it returned 0, but a `packed-refs.lock` error was printed during the run and the upstream was not set.
-- A Live ship always runs in a linked worktree (`prepareShipWorktree`, `runsInPlace`), so the last set fits it.
+- The last set was first taken to be the fix. Correction, measured 2026-12-24 (codex-cli 0.172.0, macOS, git 2.54.0): it is neither safe nor sufficient.
+
+### Correction: why the narrow set of a linked worktree is refused
+
+| Path the run could write | What an operator's plain git then did outside the sandbox |
+|---|---|
+| `worktrees/<name>/config.worktree` | `git status` executed a command planted as `core.fsmonitor` (this repository has `extensions.worktreeConfig=true`) |
+| `worktrees/<name>/commondir` | redirected to a planted git directory; `git status` executed its `core.fsmonitor` command |
+| `logs/**` | a log replaced by a symlink to a hook; `git commit` appended its reflog line to that hook |
+
+- The first two can be closed by listing files. The third cannot: without write access to `logs` a commit fails (exit 128).
+- `platform.mjs pr-create --resume-ref` records its attempt in `<common git dir>/aai/pr-create-attempts/`, outside the set, so a ride could not open its pull request.
+- The `packed-refs.lock` message is not automatic maintenance. Git tries that lock on every ref deletion, ordinary commits included. Commit, fetch, push, merge and `checkout -b` still exit 0; `git branch -D` and `git gc` fail.
 
 ## Expected Behaviour
 
-- A Codex ship from AAI Live reaches an open pull request, with no more access than that needs.
+- Every Codex ship from AAI Live runs in its own clone and reaches an open pull request. It cannot write the main repository's git directory, its other local branches or any other checkout.
 
 ## Acceptance Criteria
 
-- AC-001: A Codex ship turn gets write access to the needed parts of the shared git directory and to the network, as command options for that run only. The hooks directory and the config of the repository stay read-only.
-- AC-002: If the ship is not in a linked worktree, or the git paths cannot be resolved, the extra access is not given and the run says why.
-- AC-003: Codex intake turns keep their current options.
-- AC-004: The upstream and `packed-refs` behaviour is resolved or shown to be harmless for commit, push and PR creation.
-- AC-005: One live Codex ship started from a private AAI Live instance opens a pull request. The evidence names the commit, the PR and the options used; the PR is then closed and its branch deleted.
-- AC-006: The product doc states what a Codex ship may reach, and that Live cannot deny it single commands such as `gh pr merge` the way it does for Claude Code.
-- AC-007: On platforms where the sandbox was not tried, the doc says so.
+- AC-001: A Codex ship runs in its own clone: no shared or hardlinked objects, no alternates, `origin` is the real remote. The run can write the clone and its `.git` and use the network, by options for that run only; the main repository's git directory and working tree stay unwritable.
+- AC-002: Live never runs git, hooks or project scripts inside the clone after the agent has started. What Live reads there is read as bounded plain files. The three attacks above execute nothing through Live.
+- AC-003: Codex intake turns and all Claude Code runs keep their current options and checkout rules.
+- AC-004: The clone is ready for the ride: intake file, installed AAI layer, STATE with focus and ride-bound worktree decision, hooks or a stated absence, and a writable create-attempt record. A clone that cannot be prepared starts no agent and says why.
+- AC-005: Pause, resume, a parked question, cancel, hand over, name collision and a finished run behave as specified. Live never deletes a clone an agent has worked in.
+- AC-006: One live Codex ship started from a private AAI Live instance opens a pull request. The evidence names the commit, the PR and the options used; the PR is then closed and its branch deleted.
+- AC-007: The product doc states what a Codex ship may reach (the whole internet, reading the user's files, whatever the signed-in GitHub account allows, merging included), that Live cannot deny it single commands, how to continue its work by hand safely, and that platforms where the sandbox was not tried are unproven.
 
 ## Verification
 
-- Fixture tests on the built command line, RED on the current code; `codex sandbox` probes in a disposable repository; one live run; one full sweep.
+- Fixture tests, RED on the current code; `codex sandbox` probes in a disposable repository; one live run; one full sweep.
 
 ## Notes
 
 - Starts after `worktree-decision-bound-to-ride`, which touches the same file.
 
 ## Confirmed Scope
-Confirmed by: owner, 2026-12-24 (chat answer "1" to the scope table)
+Confirmed by: owner, 2026-12-24 (chat answer "1" to the first scope table; then the menu option "Vlastní kopie repa", relayed by the coordinating agent, which replaces the linked-worktree part. The lists below restate that decision.)
 
 ### Will do
-- Give Codex ship runs from AAI Live write access to the needed parts of `.git` and to the network.
+- Give each Codex ship run from AAI Live its own clone, with write access to that clone and to the network.
+- Prepare, resume, end and explain that clone in AAI Live, treating everything the run wrote as untrusted.
 - Prove it by one live run up to a pull request.
+- Say plainly in the product doc what such a run can reach.
 
 ### Won't do
 - Turn the sandbox off, or write to the user's Codex configuration.
 - Change intake turns or Claude Code runs.
+- Give a run write access to the main repository's git directory.
 - Merge anything from the live run.
+- Delete a clone that may hold unpushed work.
 
 ### Behaviour changes
-- An autonomous Codex ship can reach the whole internet and can change other branches of the repository.
+- An autonomous Codex ship can reach the whole internet and use the signed-in GitHub account, so it can change other remote branches.
+- A Codex ship no longer runs in a linked worktree. A ride that already has its own worktree is not continued by a Codex ship.
+- Each Codex ship leaves a clone beside the project until the operator deletes it.

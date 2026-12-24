@@ -290,8 +290,26 @@ test_011_subdirectory_source_root() {
   echo 'PASS: TEST-011 subdirectory source root'
 }
 
+# spec-live-codex-ship-reaches-pr TEST-009: an independent clone is seeded only on request and only at the same commit.
+test_012_own_clone() {
+  local clone="$SCRATCH/own clone" linked id='TEST-012 (live-codex-ship TEST-009)'
+  run git clone -q --no-hardlinks "$SOURCE" "$clone"
+  refuses "$id" FOREIGN_WORKTREE node "$SEED" --source "$SOURCE" --target "$clone"
+  [[ ! -e "$clone/.aai/scripts/check-state.mjs" ]] || fail "$id" 'a refused seed copied files'
+  new_worktree linked_twelve
+  linked="$WT"
+  refuses "$id" NOT_OWN_CLONE node "$SEED" --source "$SOURCE" --target "$linked" --clone
+  run git -C "$clone" -c user.name=F -c user.email=f@example.invalid commit -q --allow-empty -m other
+  refuses "$id" CLONE_HEAD node "$SEED" --source "$SOURCE" --target "$clone" --clone
+  [[ ! -e "$clone/.aai/scripts/check-state.mjs" ]] || fail "$id" 'a clone at another commit was seeded'
+  run git -C "$clone" update-ref HEAD "$(git -C "$SOURCE" rev-parse HEAD)"
+  node "$SEED" --source "$SOURCE" --target "$clone" --clone || fail "$id" 'an own clone was refused'
+  diff -rq -x cache "$SOURCE/.aai" "$clone/.aai" || fail "$id" 'different .aai inventory or bytes'
+  echo 'PASS: TEST-012 own clone'
+}
+
 case "$SELECTED" in
-  '') test_001_core; test_002_extended; test_003_initializer; test_004_safety; test_005_gate; test_006_tracked; test_007_ignored; test_008_spaces; test_009_drift; test_010_distribution; test_011_subdirectory_source_root ;;
+  '') test_001_core; test_002_extended; test_003_initializer; test_004_safety; test_005_gate; test_006_tracked; test_007_ignored; test_008_spaces; test_009_drift; test_010_distribution; test_011_subdirectory_source_root; test_012_own_clone ;;
   TEST-001|test_001_core) test_001_core ;;
   TEST-002|test_002_extended) test_002_extended ;;
   TEST-003|test_003_initializer) test_003_initializer ;;
@@ -303,5 +321,6 @@ case "$SELECTED" in
   TEST-009|test_009_drift) test_009_drift ;;
   TEST-010|test_010_distribution) test_010_distribution ;;
   TEST-011|test_011_subdirectory_source_root) test_011_subdirectory_source_root ;;
+  TEST-012|test_012_own_clone) test_012_own_clone ;;
   *) fail SELECTOR "unknown test $SELECTED" ;;
 esac

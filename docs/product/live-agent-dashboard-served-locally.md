@@ -11,8 +11,9 @@ delivered_by:
   - live-index-status
   - live-submit-intake
   - live-intake-panel
+  - live-codex-ship-reaches-pr
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-13
+updated: 2026-12-24
 ---
 
 # Local project control dashboard
@@ -94,7 +95,7 @@ recorded outcomes. The roles, tests and session details remain available below.
 
 ## Ship runs
 
-**Spustit aai-ship** from the primary checkout first prepares a dedicated
+With Claude Code, **Spustit aai-ship** from the primary checkout first prepares a dedicated
 linked worktree, `<repo>-feature-<ref>` on branch `feature/<ref>`, through
 the standard worktree setup. The agent runs there with a new session, and the
 primary checkout's files and HEAD stay as they were. The original run row
@@ -107,9 +108,64 @@ On Claude Code a ship or edit turn runs with an explicit allowlist:
 `gh pr merge` denied. Live passes no bypass mode and no settings flag, and it
 writes no settings file. Any command the host denies is recorded on the run.
 A run that ends without a pull request after a denial is **blocked**, and the
-card lists up to five denied commands. A Codex ship under `workspace-write`
-cannot write `.git` or reach the network, so it does not open a pull request
-yet.
+card lists up to five denied commands.
+With Codex, every ship runs in **its own clone**, `<repo>-codex-<ref>` beside
+the primary checkout, on branch `feature/<ref>`. Live copies the commit you
+started from and the known remote branches into it, sets `origin` to the
+project's own remote, and adds the intake, the AAI layer, a STATE with the
+worktree decision already recorded, and the AAI hooks. If the hooks cannot be
+installed, the run says so and continues. Uncommitted changes other than the
+intake are not carried over. The run stays on the original task card, and
+other tasks can start from the same checkout meanwhile. A clone that cannot be
+prepared starts no agent and the card names the reason. A task that already
+has a spec or a later phase in the checkout is refused: finish it there.
+
+A question the run parks appears on the board like any other, and your answer
+resumes the same session. A pull request counts only after GitHub confirms, for
+your own checkout, that it is open, belongs to this project and comes from a
+branch named after the task. Otherwise the run is **blocked** with the reason.
+
+### What a Codex ship can reach
+
+The run uses Codex's `workspace-write` sandbox and never asks for approval.
+For this one run Live adds the clone's own `.git` directory and the network.
+Live does not change your Codex configuration, and intake turns keep no `.git`
+and no network.
+
+- It **cannot write** your main repository, its `.git`, its local branches,
+  other worktrees or your home directory. The system's temporary directories
+  stay writable, as in every `workspace-write` run.
+- It **can read every file you can read**, including your main repository, and
+  it has the **whole internet**, so it could send what it reads elsewhere.
+- It **can use your signed-in GitHub account** for whatever that account
+  allows: pushing to other remote branches, changing pull requests and merging.
+  The ride's instructions say not to merge. Codex cannot deny single commands,
+  so unlike with Claude Code `gh pr merge` is not blocked. Protect important
+  branches on GitHub.
+- This was proven only on macOS. On Linux and Windows the same options are
+  passed, but what the sandbox does with them there is not verified.
+
+Everything in the clone was written by the run, including its git settings and
+hooks. **Do not run git, a git-aware shell prompt or an editor in it.** Any of
+them can execute what the run left there. AAI Live itself only reads one plain
+file from it. To continue the work by hand, fetch the branch into your own
+checkout and review it before you check it out:
+
+```bash
+git fetch --no-tags --no-recurse-submodules <clone> feature/<ref>:refs/heads/review/<ref>
+```
+
+This brings over committed work only. Copy uncommitted files one by one as
+plain files. A pushed branch is also available from `origin`.
+
+Pause, cancel and hand over keep the clone, and starting the task again is
+refused while its path exists. AAI Live **never deletes** a clone an agent has
+worked in, because it may hold work that was not pushed. After the pull request
+is merged, or once you need nothing from it, delete the directory yourself.
+Each clone holds a full copy of the files and of the fetched history. Git LFS
+content, submodules and local-only git settings are not copied.
+
+### Ending a run
 
 **Cancel run** (**Zrušit běh**) and **Hand over** (**Předat jinam**) end a
 running or parked ship with a reason. The agent's process group receives
@@ -226,8 +282,9 @@ shows the merge commit and CI for that commit separately from the PR checks.
 The board reads project documents, AAI state and runtime ledgers. Local run
 records retain the checkout, work item and harness session. AAI's state has
 one workflow focus per checkout, so the dashboard admits one browser-run at a
-time per checkout. A linked checkout can run its own task. A run row also
-records the denied commands, the dedicated worktree a ship moved to, the
+time per checkout. A linked checkout can run its own task, and Codex ships in
+their own clones do not count. A run row also
+records the clone and the question parked in it, and the denied commands, the dedicated worktree a ship moved to, the
 serving port and a per-claim run id. Progress rows sit beside the run rows in
 the same gitignored ledger. A parked decision's options live in STATE as
 `human_input.options`, one item per option with `label` and `recommended`; the
@@ -240,7 +297,8 @@ intake documents of the served checkout and `gh pr list`; nothing is stored.
 Project actions use a loopback-only endpoint. `POST /project/cancel` takes
 exactly `worktree`, `ref` and `reason` (`cancel` or `handover`).
 `GET /project/progress/<worktree id>/<ref>` returns `{ rows: [{ ts, kind, text }] }`
-oldest first. Claude ship and edit turns get the allowlist above. Other agent
+oldest first. Claude ship and edit turns get the allowlist above. Codex ship
+turns get their clone's `.git` and the network. Other agent
 turns keep their normal workspace permissions. A blocked permission or required decision
 remains visible as a task outcome. Merge requires a distinct owner action.
 `/data.json` carries `intakes`: `pull_requests` (`status` `ok`, `pending`,
@@ -250,7 +308,8 @@ there as `text/plain`, 404 for any other key and 403 for a non-loopback Host.
 
 ## Limits and non-goals
 
-The board is served locally. A Codex ship cannot yet reach a pull request.
+The board is served locally. A Codex ship cannot be stopped from merging by a
+per-command rule; see [What a Codex ship can reach](#what-a-codex-ship-can-reach).
 The progress record has no panel view yet. GitHub is the supported platform for the
 exact-head merge action. The roadmap covers issue import, usage and cost
 views, deployment, and authenticated remote access.
@@ -259,6 +318,7 @@ views, deployment, and authenticated remote access.
 
 - Workflow progress: `docs/specs/SPEC-0339-spec-live-workflow-progress.md`
 - Live panel and answer channel: `docs/specs/SPEC-0167-spec-live-agent-dashboard-served-locally.md`
+- Codex ship in its own clone: `docs/specs/SPEC-DRAFT-spec-live-codex-ship-reaches-pr.md`
 - Ship permissions, worktree and cancel: `docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md`
 - Decision options: `docs/specs/SPEC-0361-spec-decision-menu-options-parser.md`
 - Intake rules: `docs/product/intake-project-rules.md`

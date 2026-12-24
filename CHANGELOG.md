@@ -30,6 +30,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a Codex ship from AAI Live opens its pull request
+
+A Codex ship started in AAI Live could change files but not commit, push or open a pull request. It now runs in its own clone beside the repository, `<repo>-codex-<ref>`, with network access. It cannot write the main repository or other worktrees. It can read your files, use the whole internet and use your signed-in GitHub account, merging included. Live runs no git and no project scripts in the clone after the agent starts, checks the pull request with GitHub before it counts it, and never deletes a clone. Do not run git inside a clone; the product page gives a safe command for taking over its branch. Claude Code ships and all intake turns are unchanged. The sandbox was verified only on macOS.
+
 ## [unreleased] — fix: a worktree decision counts only for the ride it was recorded for
 
 - `state.mjs set-worktree --user-decision` now records the ride in `worktree.ref_id` (from the new `--ref`, else the ride in focus) and refuses a decision it cannot tie to a ride. The dispatcher no longer lets one ride's decision skip the worktree question of the next ride, protected (L3) rides included; its reasons name the ride the old decision belongs to.

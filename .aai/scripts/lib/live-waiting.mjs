@@ -104,6 +104,11 @@ export function humanInputMenu(lines, start, question) {
 export function readWaiting(statePath) {
   let text; let stat;
   try { stat = fs.statSync(statePath); if (!stat.isFile() || stat.size > READ_CAP) throw new Error('not a small regular file'); text = fs.readFileSync(statePath, 'utf8'); } catch { return { waiting: null, degraded: [`STATE not readable: ${statePath}`] }; }
+  return parseWaiting(text, stat.mtime.toISOString());
+}
+
+// The same over text already read: a clone's STATE is read by lib/live-ship-clone.mjs.
+export function parseWaiting(text, since = null) {
   // CRLF-tolerant: a Windows-edited STATE must not silently read as "no wait".
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const start = lines.findIndex((l) => /^human_input:\s*$/.test(l));
@@ -148,7 +153,7 @@ export function readWaiting(statePath) {
       // live block actually carries one.
       token: ((/\[(HITL-\d+)\]/.exec(`${block.blocking_reason || ''} ${block.question || ''}`) || [])[1]) || null,
       ref: focusRef(text),
-      since: stat.mtime.toISOString(), since_source: 'STATE.yaml mtime (rewritten by every tick — an upper bound on the wait, not the wait itself)',
+      since, since_source: 'STATE.yaml mtime (rewritten by every tick — an upper bound on the wait, not the wait itself)',
     },
     degraded: menu.degraded ? [menu.degraded] : [],
   };
