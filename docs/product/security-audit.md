@@ -42,7 +42,9 @@ verdict is `INCOMPLETE` whenever one part is not complete.
 Run `/aai-security-audit`. Useful options of the script:
 
 - `--offline`: send nothing; the report lists the packages a lookup would send.
-- `--private <name,@scope>`: names that are never sent.
+- `--private <name,@scope>`: names that are never sent; it can be given more
+  than once. An entry that matches no name in use stops the whole lookup, so a
+  typing error cannot send the name it was meant to hold back.
 - `--verdicts <file>`: your decision per finding id, as
   `{"<id>": {"status": "confirmed", "reason": "..."}}`.
 - `--out <dir>`: where the report goes.
@@ -68,9 +70,13 @@ secret never does: rotate it at its provider first.
   the OSV database (`api.osv.dev`), which also carries the GitHub, npm and
   PyPI advisories. Versions are compared on your machine. A name is not sent
   when the repository says it is not public: a lock entry from another
-  registry, an `.npmrc` registry for the scope, a requirements file with its
-  own index, a package this repository defines, or an action of an owner in the
-  address of a remote. Names listed with `--private` match in any spelling.
+  registry, a scope with its own registry, a package this repository defines,
+  or an action of an owner in the address of a remote. One private registry or
+  package index in the files the audit reads holds back every name of that
+  ecosystem whose public origin is not recorded in a lock file or a page. The
+  report names each one. Settings outside the repository, for example in your
+  home folder or in a shell script, are not read: use `--private` or
+  `--offline` for those.
 
 ## Interfaces and contracts
 

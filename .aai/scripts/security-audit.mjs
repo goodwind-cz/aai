@@ -46,7 +46,7 @@ import {
   git, readTracked, loadGateDetector, scanTrackedSecrets, scanHistorySecrets, loadAllowlist, secretFindings,
   scanRisky, findingId, scrub, scrubDeep, sortFindings, place, countFindings, verdictOf, renderMarkdown, LIMITS,
 } from './lib/security-audit-core.mjs';
-import { OSV_URL, UNSUPPORTED, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, listedPrivate } from './lib/security-advisories.mjs';
+import { OSV_URL, UNSUPPORTED, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, listedPrivate, SOURCE_CONFIG } from './lib/security-advisories.mjs';
 
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STATE_DIR = 'docs/ai/security-audit';
@@ -73,15 +73,18 @@ function usage(code, msg) {
 function parseArgs(argv) {
   const a = { mode: 'report', scan: { offline: false, url: OSV_URL, privateNames: [], verdicts: null } };
   const values = { '--out': 'out', '--by': 'by', '--test': 'test', '--test-file': 'testFile', '--sweep-cmd': 'sweepCmd' };
+  const once = new Set();
   const modes = { '--propose': true, '--red': true, '--green': true, '--approve': false, '--verify': false, '--status': false };
   for (let i = 0; i < argv.length; i += 1) {
     const t = argv[i];
     const val = () => { if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) usage(2, `${t} needs a value`); i += 1; return argv[i]; };
+    if (t !== '--private' && t.startsWith('--') && once.has(t)) usage(2, `${t} is given twice`);
+    once.add(t);
     if (t === '--help' || t === '-h') usage(0);
     else if (t === '--json') a.json = true;
     else if (t === '--offline') a.scan.offline = true;
     else if (t === '--reverted') a.reverted = true;
-    else if (t === '--private') a.scan.privateNames = val().split(',').map((s) => s.trim()).filter(Boolean);
+    else if (t === '--private') a.scan.privateNames.push(...val().split(',').map((s) => s.trim()).filter(Boolean));
     else if (t === '--verdicts') a.scan.verdicts = path.resolve(val());
     else if (t === '--advisory-url') {
       a.scan.url = val().replace(/\/+$/, '');
@@ -130,28 +133,32 @@ function remoteOwners() {
   return { owners, unknown };
 }
 
-// The .npmrc files npm would read here although git does not track them.
-function untrackedNpmrc(texts) {
+// Package-source settings the tools would read here although git does not track them.
+function untrackedConfig(texts) {
   const dirs = new Set(['.']);
   for (const f of texts.keys()) for (let d = path.posix.dirname(f); d !== '.'; d = path.posix.dirname(d)) dirs.add(d);
-  const out = [];
-  for (const dir of dirs) {
-    const f = path.posix.join(dir, '.npmrc');
+  const out = new Map(); const dark = [];
+  for (const dir of dirs) for (const name of SOURCE_CONFIG) {
+    const f = path.posix.join(dir, name);
     if (texts.has(f)) continue;
-    try { out.push({ dir, text: fs.readFileSync(abs(f), 'utf8') }); } catch { /* there is none */ }
+    try { out.set(f, fs.readFileSync(abs(f), 'utf8')); } catch (e) { if (!['ENOENT', 'ENOTDIR'].includes(e.code)) dark.push(f); }
   }
-  return out;
+  return { config: out, dark };
 }
 
-async function scanAdvisories(files, opts) {
-  const texts = new Map([...files].filter(([f]) => isComponentFile(f)).map(([f, b]) => [f, Buffer.from(b, 'latin1').toString('utf8')]));
+async function scanAdvisories(files, opts, readable) {
+  const texts = new Map([...files].filter(([f]) => isComponentFile(f)).map(([f, b]) => [f, Buffer.from(b, 'latin1').toString('utf8').replace(/^\ufeff/, '')]));
+  const { config, dark } = untrackedConfig(texts);
   const { owners, unknown } = remoteOwners();
-  const { components, gaps, unread } = collectComponents(texts, { owners, npmrc: untrackedNpmrc(texts) });
+  const { components, gaps, unread } = collectComponents(texts, { owners, config });
   if (components.some((c) => c.ecosystem === 'GitHub Actions')) for (const r of unknown) gaps.push(`the owner of remote ${r} cannot be read from its address; list private actions with --private`);
-  for (const p of opts.privateNames) if (!components.some((c) => listedPrivate(c.name, p))) gaps.push(`--private ${p} matches no name in use`);
+  // a mistyped --private entry must not send the name it was meant to hold back
+  const typos = opts.recheck ? [] : opts.privateNames.filter((p) => !components.some((c) => listedPrivate(c.name, p)));
   const unsupported = [...files.keys()].filter((f) => UNSUPPORTED.has(path.posix.basename(f)));
   if (unsupported.length) gaps.push(`version files this audit does not read: ${unsupported.join(', ')}`);
-  const res = opts.offline ? { answers: new Map(), errors: new Map(), skipped: new Map() } : await lookup(components, { base: opts.url, privateNames: opts.privateNames });
+  // without every settings file a private name cannot be told from a public one
+  const blocked = typos.length ? `--private ${typos.join(', ')} matches no name in use; correct or drop it` : dark.length ? `${dark.join(', ')} cannot be read` : readable ? '' : 'a tracked file cannot be read';
+  const res = opts.offline || blocked ? { answers: new Map(), errors: new Map(), skipped: new Map() } : await lookup(components, { base: opts.url, privateNames: opts.privateNames });
   for (const [name, why] of res.skipped) gaps.push(`not looked up: ${name} (${why})`);
   const merged = new Map();
   for (const c of components) {
@@ -181,7 +188,8 @@ async function scanAdvisories(files, opts) {
   const names = new Set(components.map((c) => `${c.ecosystem} ${c.name}`)).size;
   const what = components.length ? `${names} package name(s) in use` : 'no supported component found';
   let cov;
-  if (res.errors.size) cov = { status: 'failed', reason: [...res.errors].map(([m, n]) => `${m}: ${n.length} of ${names} name(s) not checked (${n.slice(0, 10).join(', ')}${n.length > 10 ? ', ...' : ''})`).join('; ') };
+  if (blocked) cov = { status: 'failed', reason: `nothing was looked up: ${blocked}` };
+  else if (res.errors.size) cov = { status: 'failed', reason: [...res.errors].map(([m, n]) => `${m}: ${n.length} of ${names} name(s) not checked (${n.slice(0, 10).join(', ')}${n.length > 10 ? ', ...' : ''})`).join('; ') };
   else if (opts.offline) cov = { status: 'skipped', reason: `--offline: nothing was looked up; ${what}` };
   else if (gaps.length) cov = { status: 'partial', reason: `${what}; ${gaps.length} gap(s), named in the notes` };
   else cov = { status: 'complete', reason: components.length ? `${what}, looked up in OSV` : 'no supported component found' };
@@ -217,9 +225,9 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
     } catch (e) { coverage.push({ part: 'secrets in history', status: 'failed', reason: e.message }); }
   }
   if (classes.includes('vulnerability')) {
-    const v = await scanAdvisories(files, opts);
+    const v = await scanAdvisories(files, opts, !errors.length);
     findings.push(...v.findings); components = v.components; notes.push(...v.notes); unread.push(...v.unread);
-    coverage.push({ part: 'advisories', ...(errors.length ? readState() : v.cov) });
+    coverage.push({ part: 'advisories', ...v.cov });
   }
   if (classes.includes('risky-pattern')) {
     const r = scanRisky(files);
@@ -297,7 +305,7 @@ function requireNoOpenBatch(except = null) {
 }
 
 async function rescan(opts) {
-  const r = await scan({ ...opts, verdicts: null }, ['vulnerability', 'risky-pattern']);
+  const r = await scan({ ...opts, verdicts: null, recheck: true }, ['vulnerability', 'risky-pattern']);
   if (r.failed) refuse(`the findings could not be checked again: ${r.coverage.filter((c) => c.status === 'failed').map((c) => `${c.part}: ${c.reason}`).join('; ')}`);
   return r;
 }
@@ -324,8 +332,8 @@ async function propose(a) {
     if (f.class === 'secret') refused.push({ id, reason: 'a secret is never changed by this skill; its owner rotates it and removes it' });
     else if (f.status !== 'confirmed') refused.push({ id, reason: `the finding is ${f.status}; only a confirmed finding is fixed (give a verdict with --verdicts)` });
     else {
-      const { class: cls, rule, severity, file, lines, package: pkg, version, advisory, affected_range: range, evidence, reason } = f;
-      items.push({ id, class: cls, rule, severity, file, lines, package: pkg, version, advisory, affected_range: range, evidence, reason });
+      const { class: cls, rule, severity, file, lines, package: pkg, ecosystem, version, advisory, affected_range: range, evidence, reason } = f;
+      items.push({ id, class: cls, rule, severity, file, lines, package: pkg, ecosystem, version, advisory, affected_range: range, evidence, reason });
     }
   }
   if (!items.length) refuse(`no finding can enter a batch: ${refused.map((x) => `${x.id}: ${x.reason}`).join('; ')}`);
@@ -372,6 +380,8 @@ function fileDigest(file) {
   try { return createHash('sha256').update(fs.readFileSync(abs(file))).digest('hex'); } catch { return refuse(`the test file ${file} cannot be read`); }
 }
 
+const gapsOf = (notes, file) => notes.filter((n) => n.startsWith(`${file}:`)).map((n) => n.slice(file.length + 1).replace(/^\d+: /, ''));
+
 async function red(a) {
   if (!a.test || !a.testFile) usage(2, '--red needs --test "<command>" and --test-file <path>');
   const { b, steps } = approvedBatch();
@@ -379,14 +389,14 @@ async function red(a) {
   const item = itemOf(b, a);
   if (lastOf(steps, item.id, 'fixed')) refuse(`${item.id} is already fixed in ${b.batch_id}`);
   const digest = fileDigest(a.testFile);
-  const { findings, unread } = await rescan(b.scan);
+  const { findings, unread, notes } = await rescan(b.scan);
   const there = stillReported(findings, item);
   if (!there.length) refuse(`${item.id} is no longer reported: the test must fail before the fix, not after it`);
   const rc = runTest(a.test);
   if (rc === null) refuse('the test was stopped by a signal or the time limit; that is not a failing test');
   if (rc === 0) refuse('the test passes before the fix, so it proves nothing about it');
   if (rc === 126 || rc === 127) refuse(`the test command could not be run (exit ${rc})`);
-  record(b, { status: 'red-test', id: item.id, test: a.test, test_file: a.testFile, test_sha256: digest, rc, unread: unread.includes(item.file), ...(item.class === 'risky-pattern' ? { rule_lines_after: ruleLines(findings, item) - there[0].lines.length } : {}) });
+  record(b, { status: 'red-test', id: item.id, test: a.test, test_file: a.testFile, test_sha256: digest, rc, unread: unread.includes(item.file), gaps: gapsOf(notes, item.file), ...(item.class === 'risky-pattern' ? { rule_lines_after: ruleLines(findings, item) - there[0].lines.length } : {}) });
   say(`RED recorded for ${item.id} (exit ${rc}). Apply the fix, then run --green ${item.id}.`);
 }
 
@@ -401,13 +411,18 @@ async function green(a) {
 }
 
 async function checkFixed(b, items, steps) {
-  const { findings, unread } = await rescan(b.scan);
+  const { findings, unread, notes, components } = await rescan(b.scan);
   for (const item of items) {
     const before = lastOf(steps, item.id, 'red-test');
     if (fileDigest(before.test_file) !== before.test_sha256) refuse(`${before.test_file} changed after the failing run of ${item.id}; it must be the same test`);
     const rc = runTest(before.test);
     if (rc !== 0) refuse(`the test of ${item.id} does not pass (${rc === null ? 'stopped' : `exit ${rc}`})`);
     if (unread.includes(item.file) && !before.unread) refuse(`${item.file} cannot be read to its end any more, so ${item.id} cannot be checked`);
+    if (item.class === 'vulnerability') {
+      if (components.some((c) => c.file === item.file && c.ecosystem === item.ecosystem && c.name === item.package && c.advisories === null)) refuse(`${item.package} in ${item.file} is no longer looked up, so ${item.id} cannot be checked`);
+      const fresh = gapsOf(notes, item.file).filter((g) => !(before.gaps || []).includes(g));
+      if (fresh.length) refuse(`${item.id} cannot be checked: ${item.file} now has a part that is not read (${fresh.join('; ')})`);
+    }
     const left = stillReported(findings, item);
     if (left.length) refuse(`${item.id} is still reported: ${left.map(place).join('; ')}`);
     if (item.class === 'risky-pattern' && ruleLines(findings, item) > before.rule_lines_after) refuse(`${item.file} still has a line of the same kind (${item.rule}) in place of the one of ${item.id}`);
@@ -419,7 +434,8 @@ async function verify(a) {
   if (a.reverted) {
     if (!steps.some((e) => e.status !== 'approved')) refuse(`${b.batch_id} was never started; propose another one`);
     const { findings } = await rescan(b.scan);
-    const gone = b.items.filter((i) => !stillReported(findings, i).length);
+    // an item this batch did not touch, or whose file another change removed, is not in its way
+    const gone = b.items.filter((i) => !stillReported(findings, i).length && lastOf(steps, i.id, 'red-test') && (lastOf(steps, i.id, 'fixed') || fs.existsSync(abs(i.file))));
     if (gone.length) refuse(`not taken back: ${gone.map((i) => i.id).join(', ')} is not reported, so its change is still in place`);
   } else {
     const open = b.items.filter((i) => !lastOf(steps, i.id, 'fixed'));

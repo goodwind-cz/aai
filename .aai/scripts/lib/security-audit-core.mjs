@@ -423,8 +423,8 @@ export function maskShell(src) {
 // Where a command word may start, with leading assignments and sudo options.
 const CMD = String.raw`(?:^|[;&|({!\n\x60]|\)[ \t]*|(?<![\w-])(?:then|do|else|if|elif|while|until|time|exec|command|nohup|env|sudo(?:[ \t]+-\S+)*)[ \t])[ \t]*(?:[A-Za-z_]\w*=[^\s;&|]*[ \t]+)*`;
 const commandAt = (word) => new RegExp(`${CMD}(?<cmd>${word})(?=[\\s]|$)`, 'g');
-const BIN = String.raw`\x01?(?:[^\s;&|()\x01\x02]*\/)?`; // \rm and /bin/rm are rm
-const SH = String.raw`(?:sudo(?:[ \t]+-\S+)*[ \t]+|(?:[^\s;&|()]*\/)?env[ \t]+)?(?:[^\s;&|()]*\/)?(?:ba|da|z|k)?sh(?=[\s;&|)\x60]|$)`;
+const BIN = String.raw`\x01?(?:[^\s;&|()\x01\x02]{0,200}\/)?`; // \rm and /bin/rm are rm
+const SH = String.raw`(?:sudo(?:[ \t]+-\S+)*[ \t]+|(?:[^\s;&|()]{0,200}\/)?env[ \t]+)?(?:[^\s;&|()]{0,200}\/)?(?:ba|da|z|k)?sh(?=[\s;&|)\x60]|$)`;
 
 // The text of one simple command from `from`: up to ; & | newline or an
 // unmatched ) at depth 0. With `pipes` the whole pipeline.
@@ -488,7 +488,7 @@ export function scanShell(src) {
     const text = commandText(masked, end, true);
     if (new RegExp(`\\|&?\\s*${SH}`).test(text)) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
   });
-  each(String.raw`(?:[^\s;&|()]*\/)?(?:ba|da|z|k)?sh`, (start, end) => {
+  each(String.raw`(?:[^\s;&|()]{0,200}\/)?(?:ba|da|z|k)?sh`, (start, end) => {
     const text = commandText(masked, end);
     if (/<\(\s*(?:curl|wget)\s/.test(text) || (/\s-\w*c\s/.test(text) && /[$\x02]\(\s*(?:curl|wget)\s/.test(text))) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
   });
@@ -523,8 +523,8 @@ export function scanNode(src) {
     if (evals.some((m) => { const rest = code.slice(m.index + m[0].length); return !plain.test(rest) && !/^\s*\)/.test(rest); })) report('node-eval');
     for (const m of raw.matchAll(/(?<![\w$])exec(?:Sync)?\s*\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`)/g)) {
       const cmd = m[1] ?? m[2] ?? m[3];
-      if (new RegExp(`(?:^|[\\s;&|(])(?:curl|wget)\\s[^;]*\\|\\s*${SH}`).test(cmd)) report('node-pipe-to-shell');
-      if (m[3] !== undefined && /(?:^|[\s;&|(])rm\s[^;|]*\$\{/.test(cmd)) report('node-rm-interpolated');
+      if (new RegExp(`(?:^|[\\s;&|(])(?:curl|wget)\\s[^;]*\\|&?\\s*${SH}`).test(cmd)) report('node-pipe-to-shell');
+      if (m[3] !== undefined && /(?:^|[\s;&|(/])rm\s[^;|]*\$\{/.test(cmd)) report('node-rm-interpolated');
     }
     const mode = code.match(/(?<![\w$])chmod(?:Sync)?\s*\(.*,\s*0o?([0-7]{3,4})\s*[),]/) || raw.match(/(?<![\w$])chmod(?:Sync)?\s*\(.*,\s*['"]0?([0-7]{3,4})['"]\s*[),]/);
     if (mode && /chmod/.test(code) && broadMode(mode[1])) report('node-chmod-broad');
@@ -561,7 +561,7 @@ export const LIMITS = [
   'Secrets: only the patterns in the table below. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. Whether a credential is real or still works is never tested.',
   'Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.',
   'Risky patterns: only the spellings in the table below, in shell and Node files. Commands inside quoted text, heredocs, xargs, find -exec, CI workflow steps and PowerShell are not read. Whether an input can be controlled from outside needs a reader.',
-  'Not covered at all: application logic, access rights, CI permissions, servers and networks. A name is known to be private only from the files of the repository; list others with --private. The audit scans no network and tests no service.',
+  'Not covered at all: application logic, access rights, CI permissions, servers and networks. A name is known to be private only from the files of the repository, not from settings in a home folder or a script; list others with --private or use --offline. The audit scans no network and tests no service.',
 ];
 
 const cell = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');

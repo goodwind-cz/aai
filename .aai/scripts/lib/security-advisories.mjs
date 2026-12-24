@@ -7,6 +7,7 @@
 // Node stdlib only (docs/TECHNOLOGY.md).
 
 import path from 'node:path';
+import { SECRET_PATTERNS } from './aai-redact.mjs';
 
 const P = path.posix;
 export const OSV_URL = 'https://api.osv.dev';
@@ -202,11 +203,13 @@ const PUBLIC_NPM = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)\//;
 const isWorkflow = (f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f) || /^action\.ya?ml$/.test(P.basename(f));
 const isLock = (f) => /^(package-lock|npm-shrinkwrap)\.json$/.test(P.basename(f));
 const isRequirements = (f) => /^(requirements|constraints)[^/]*\.txt$/.test(P.basename(f));
-const isDockerfile = (f) => /^(Dockerfile|Containerfile)([.-].+)?$|\.Dockerfile$/.test(P.basename(f));
+const isDockerfile = (f) => /^(docker|container)file[^/]*$|\.(docker|container)file$/i.test(P.basename(f));
 const isCompose = (f) => /^(docker-)?compose([.-][^/]+)?\.ya?ml$/.test(P.basename(f));
 const isHtml = (f) => /\.html?$/i.test(f);
+// Package-manager settings; read only for where packages come from and for own names.
+export const SOURCE_CONFIG = ['.npmrc', '.yarnrc', '.yarnrc.yml', 'bunfig.toml', 'pnpm-workspace.yaml', 'pip.conf', 'pip.ini', 'uv.toml', 'poetry.toml', 'Pipfile', 'pyproject.toml', 'setup.cfg', 'setup.py'];
 export function isComponentFile(f) {
-  return isWorkflow(f) || isLock(f) || P.basename(f) === 'package.json' || P.basename(f) === '.npmrc' || isRequirements(f) || isDockerfile(f) || isCompose(f) || isHtml(f);
+  return SOURCE_CONFIG.includes(P.basename(f)) || isWorkflow(f) || isLock(f) || P.basename(f) === 'package.json' || isRequirements(f) || isDockerfile(f) || isCompose(f) || isHtml(f);
 }
 
 const IMAGES = {
@@ -221,16 +224,78 @@ const CDNJS = {
 };
 
 // Two spellings of one name, for the decision to hold a name back.
-const foldName = (n) => normPy(String(n));
+const foldName = (n) => normPy(String(n)).replace(/^@/, '');
+
+// Is any package source in the repository not the public one? A sent name cannot
+// be taken back, so one such setting, wherever it is, holds back every name of
+// that ecosystem whose public origin is not recorded (scope settings: that scope).
+// → { npm: file | null, scopes: Map(scope -> file), pypi: file | null }
+function privateSources(files) {
+  const out = { npm: null, scopes: new Map(), pypi: null };
+  const urls = (t) => t.match(/[a-z][a-z0-9+.-]*:\/\/[^\s"',;)}\]]+/gi) || [];
+  const only = (re, t) => { const u = urls(t); return u.length > 0 && u.every((x) => re.test(x)); };
+  const PYPI = /^https:\/\/pypi\.org(\/|$)/; const NPM = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)(\/|$)/;
+  for (const [file, text] of files) {
+    const base = P.basename(file);
+    const recipe = isDockerfile(file) || isCompose(file) || isWorkflow(file);
+    const lines = text.split(/\r?\n/);
+    if (text.includes('\0') && (isRequirements(file) || SOURCE_CONFIG.includes(base))) { out.npm ||= file; out.pypi ||= file; }
+    // the name of an own package that is computed cannot be told from the names in use
+    if (base === 'setup.py' && /\bsetup\s*\(/.test(text) && !/\bname\s*=\s*["']/.test(text)) out.pypi ||= file;
+    lines.forEach((l, i) => {
+      if (/^\s*[#;]/.test(l)) return;
+      if (base === '.npmrc' || base === '.yarnrc') {
+        const m = l.match(/^\s*"?(?:(@[^:\s"]+):)?registry"?\s*[=\s]\s*(.+)$/);
+        if (m && !only(NPM, m[2])) { if (m[1]) out.scopes.set(m[1].toLowerCase(), file); else out.npm ||= file; }
+      } else if (['.yarnrc.yml', 'bunfig.toml', 'pnpm-workspace.yaml'].includes(base)) {
+        if (/registry\w*["']?\s*[:=]\s*\S/i.test(l) ? !only(NPM, l) : urls(l).length > 0 && !only(NPM, l) && /(?:@[\w.-]+|default)["']?\s*[:=]/.test(l)) out.npm ||= file;
+      } else if (recipe && /\b(?:npm|pnpm|yarn|bun)\b.*registry|(?:NPM|YARN|BUN)_\w*REGISTRY|\bregistry-url\b/i.test(l) && !only(NPM, l)) out.npm ||= file;
+      if (isRequirements(file)) {
+        const m = l.match(/^\s*(?:-i|-f|--(?:extra-)?index-url|--find-links|--no-index)(.*)$/);
+        if (m && !only(PYPI, m[1])) out.pypi ||= file;
+      } else if (recipe || ['pip.conf', 'pip.ini', 'uv.toml', 'poetry.toml', 'pyproject.toml', 'setup.cfg', 'Pipfile'].includes(base)) {
+        const set = /index[-_]urls?\b|find[-_]links\b|\bPIP_\w*(?:INDEX|LINKS)\w*|\bUV_\w*INDEX\w*|\bpip[\d.]*\s.*\s(?:-[if]|--no-index)/i.test(l) || (!recipe && /^\s*(?:no[-_]index\b|index\s*=\s*\[)/.test(l));
+        if (set && !only(PYPI, l)) out.pypi ||= file;
+        if (!recipe && /^\s*\[\[\s*(?:source|tool\.(?:poetry\.source|uv\.index|pdm\.source)|index)\s*\]\]/.test(l)) {
+          let end = i + 1; while (end < lines.length && !/^\s*\[/.test(lines[end])) end += 1;
+          const body = lines.slice(i + 1, end).join('\n');
+          if (!only(PYPI, body) && !(/^\s*name\s*=\s*["']pypi["']/im.test(body) && !/\burl\b/.test(body))) out.pypi ||= file;
+        }
+      }
+    });
+  }
+  return out;
+}
+
+// Names of the packages this repository defines, per ecosystem.
+function ownNames(files) {
+  const own = { npm: new Set(), PyPI: new Set() };
+  for (const [f, t] of files) {
+    const base = P.basename(f);
+    const py = { 'pyproject.toml': /^\s*name\s*=\s*["']([^"']+)["']/gm, 'setup.cfg': /^\s*name\s*=\s*(\S+)/gm, 'setup.py': /\bname\s*=\s*["']([^"']+)["']/g }[base];
+    if (py) for (const m of t.matchAll(py)) own.PyPI.add(foldName(m[1]));
+    if (base !== 'package.json' && !isLock(f)) continue;
+    let v; try { v = JSON.parse(t); } catch { for (const m of t.matchAll(/"name"\s*:\s*"([^"]+)"/g)) own.npm.add(foldName(m[1])); continue; }
+    if (v && typeof v.name === 'string') own.npm.add(foldName(v.name));
+    for (const [k, e] of Object.entries((isLock(f) && v && v.packages) || {})) if (!k.includes('node_modules/') && e && typeof e.name === 'string') own.npm.add(foldName(e.name));
+  }
+  return own;
+}
+
+const NAME = { npm: /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/, 'GitHub Actions': /^[\w.-]+\/[\w.-]+$/ };
+
+// The values of `key:` on one YAML line, also inside { } and with quotes; '' when none is on the line.
+const yamlValues = (l, key) => [...l.matchAll(new RegExp(`(?:^\\s*(?:-\\s+)?|[{,]\\s*)["']?${key}["']?\\s*:(?=\\s|$)\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"',}#]+))?`, 'g'))].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
 
 // files: Map(path -> text). ctx: { owners: Set of lower-case owners of the
-// remotes, npmrc: [{dir, text}] also those git does not track }.
+// remotes, config: Map of source settings git does not track }.
 // → { components: [{ecosystem, name, version, file, line, set, note?, private?}], gaps: [text], unread: [file] }
 export function collectComponents(files, ctx = {}) {
   const components = []; const gaps = []; const unread = [];
   const add = (c) => {
     // a URL can hold credentials: a version that is not a plain one is not shown
     if (!/^[\w.+~^<>=!*|,() -]*$/.test(c.version)) { c.version = '(not a plain version)'; c.set = null; }
+    if (SECRET_PATTERNS.some(([, re]) => re.test(c.name)) || (NAME[c.ecosystem] && !NAME[c.ecosystem].test(c.name))) { c.name = '(not a package name)'; c.private = 'it is not a package name, or has the shape of a secret'; }
     components.push(c);
   };
   const image = (ref, file, line) => {
@@ -253,42 +318,29 @@ export function collectComponents(files, ctx = {}) {
     gaps.push(`${file}: not valid JSON, not read`); unread.push(file);
     return null;
   };
-  const npmrc = [...files].filter(([f]) => P.basename(f) === '.npmrc').map(([f, t]) => ({ dir: P.dirname(f), text: t })).concat(ctx.npmrc || []);
-  // packages this repository defines itself
-  const ownNames = new Set();
-  for (const [f, t] of files) {
-    if (P.basename(f) !== 'package.json' && !isLock(f)) continue;
-    let v; try { v = JSON.parse(t); } catch { continue; }
-    if (v && typeof v.name === 'string') ownNames.add(foldName(v.name));
-    for (const [k, e] of Object.entries((isLock(f) && v && v.packages) || {})) if (!k.includes('node_modules/') && e && typeof e.name === 'string') ownNames.add(foldName(e.name));
-  }
-  const nonPublic = (file, name) => npmrc.some(({ dir, text }) => {
-    if (dir !== '.' && P.dirname(file) !== dir && !file.startsWith(`${dir}/`)) return false;
-    const scope = name.startsWith('@') ? name.split('/')[0] : null;
-    return text.split('\n').some((l) => {
-      const m = l.trim().match(/^(?:(@[^:\s]+):)?registry\s*=\s*(\S+)/);
-      return m && !PUBLIC_NPM.test(`${m[2].replace(/\/$/, '')}/`) && (m[1] ? m[1] === scope : true);
-    });
-  });
+  const src = privateSources(new Map([...files, ...(ctx.config || [])]));
+  const own = ownNames(files);
   const lockDirs = new Set([...files.keys()].filter(isLock).map((f) => P.dirname(f)));
 
   for (const [file, text] of files) {
     const lines = text.split(/\r?\n/);
+    if (text.includes('\0')) { gaps.push(`${file}: not plain text, not read`); unread.push(file); continue; }
     if (isWorkflow(file)) {
       lines.forEach((l, i) => {
-        const m = l.match(/^\s*(?:-\s+)?uses:\s*['"]?([^'"\s#]+)['"]?\s*(?:#\s*(.*))?$/);
-        if (!m || m[1].startsWith('./')) return;
-        if (m[1].startsWith('docker://')) { image(m[1].slice(9), file, i + 1); return; }
-        const r = m[1].match(/^([^/@]+\/[^/@]+)(?:\/[^@]*)?@(.+)$/);
-        if (!r) { gaps.push(`${file}:${i + 1}: a uses line that is not owner/repo@ref`); return; }
+       for (const ref of yamlValues(l, 'uses')) {
+        if (ref.startsWith('./')) continue;
+        if (ref.startsWith('docker://')) { image(ref.slice(9), file, i + 1); continue; }
+        const r = ref.match(/^([^/@]+\/[^/@]+)(?:\/[^@]*)?@(.+)$/);
+        if (!r) { gaps.push(`${file}:${i + 1}: a uses line that is not owner/repo@ref`); continue; }
         const c = { ecosystem: 'GitHub Actions', name: r[1], version: r[2], file, line: i + 1 };
         if (/^[0-9a-f]{40}$/i.test(r[2])) {
-          const v = (m[2] || '').match(/^v?\d+(\.\d+){0,2}(?=\s|$)/);
+          const v = ((l.match(/\s#\s*(.*)$/) || [])[1] || '').match(/^v?\d+(\.\d+){0,2}(?=\s|$)/);
           if (v) { c.version = v[0]; c.note = `commit-pinned; version ${v[0]} is taken from the comment on the line`; }
           c.set = v ? versionSet(v[0], 'action') : null;
         } else c.set = versionSet(r[2], 'action');
         if (ctx.owners?.has(r[1].split('/')[0].toLowerCase())) c.private = 'an action of this repository\'s own owner';
         add(c);
+       }
       });
     } else if (isLock(file)) {
       const v = json(file, text);
@@ -312,22 +364,27 @@ export function collectComponents(files, ctx = {}) {
       for (const key of ['dependencies', 'devDependencies', 'optionalDependencies']) {
         for (const [name, spec] of Object.entries(v[key] || {})) {
           const c = { ecosystem: 'npm', name, version: String(spec), file, set: versionSet(spec, 'npm') };
-          if (/[:/]/.test(String(spec))) { c.private = 'it is installed from a URL, a path or an alias'; } else if (nonPublic(file, name)) c.private = 'an .npmrc names another registry for it';
+          if (/[:/]/.test(String(spec))) { c.private = 'it is installed from a URL, a path or an alias'; } else {
+            if (src.npm) c.private = `${src.npm} names a registry that is not known to be the public one`;
+          }
           add(c);
         }
       }
     } else if (isRequirements(file)) {
-      const own = lines.some((l) => /^\s*(-i|--index-url|--extra-index-url|-f|--find-links)\b/.test(l));
+      // the settings of an included file that is not read here are not known
+      const includes = lines.map((l) => l.match(/^\s*(?:-r|-c|--requirement|--constraint)[\s=]*([^\s#]+)/)).filter(Boolean).map((m) => P.normalize(P.join(P.dirname(file), m[1])));
+      const blind = includes.some((f) => !isRequirements(f) || !files.has(f));
       lines.forEach((l, i) => {
         const s = l.replace(/(^|\s)#.*$/, '').replace(/\s*\\$/, '').trim();
         if (!s || s.startsWith('--hash')) return;
-        if (s.startsWith('-')) { if (/^(-r|-c|-e|--requirement|--constraint|--editable)\b/.test(s)) gaps.push(`${file}:${i + 1}: an included file or editable install is not followed`); return; }
+        if (s.startsWith('-')) { if (/^(-[rce]|--requirement|--constraint|--editable)/.test(s)) gaps.push(`${file}:${i + 1}: an included file or editable install is not followed`); return; }
         if (/^[^\s;@[]*(?:[/\\]|\.(?:whl|zip|tar\.gz|tgz)(?=[\s;@[]|$))/.test(s)) { gaps.push(`${file}:${i + 1}: a URL, a local file or a path is not looked up`); return; }
         const m = s.match(/^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)$/);
         if (!m) return;
         const spec = m[2].replace(/;.*$/, '').replace(/\s--hash.*$/, '').trim();
         const c = { ecosystem: 'PyPI', name: normPy(m[1]), version: spec.replace(/^={2,3}\s*/, '') || '(any)', file, line: i + 1, set: versionSet(spec, 'pip') };
-        if (/^@|:\/\//.test(spec)) { c.private = 'it is installed from a URL'; } else if (own) c.private = 'the requirements file names its own package index';
+        if (/^@|:\/\//.test(spec)) { c.private = 'it is installed from a URL'; } else if (src.pypi) c.private = `${src.pypi} names a package index that is not known to be the public one, or could not be read for one`;
+        else if (blind) c.private = 'its requirements file includes a file that is not read';
         add(c);
       });
     } else if (isDockerfile(file)) {
@@ -339,19 +396,33 @@ export function collectComponents(files, ctx = {}) {
         if (m[2]) stages.add(m[2].toLowerCase());
       });
     } else if (isCompose(file)) {
-      lines.forEach((l, i) => { const m = l.match(/^\s*image:\s*['"]?([^'"\s#]+)/); if (m) image(m[1], file, i + 1); });
+      lines.forEach((l, i) => { for (const ref of yamlValues(l, 'image')) { if (ref) image(ref, file, i + 1); else gaps.push(`${file}:${i + 1}: an image line without a name`); } });
     } else if (isHtml(file)) {
       lines.forEach((l, i) => {
-        for (const m of l.matchAll(/https?:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/"'\s?]+))?/gi)) add({ ecosystem: 'npm', name: m[1], version: m[2] || '(no version)', file, line: i + 1, set: versionSet(m[2], 'npm') });
-        for (const m of l.matchAll(/https?:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/([a-z0-9._-]+)\/([^/"'\s?]+)/gi)) {
+        const mentions = [...l.matchAll(/\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\/[^"'\s<>]/gi)].length;
+        let read = 0;
+        for (const m of l.matchAll(/\/\/cdn\.jsdelivr\.net\/combine\/([^"'\s?]+)/gi)) {
+          const parts = m[1].split(',').map((x) => x.match(/^npm\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/]+))?/i));
+          if (parts.every(Boolean)) read += 1;
+          for (const x of parts.filter(Boolean)) add({ ecosystem: 'npm', name: x[1], version: x[2] || '(no version)', file, line: i + 1, set: versionSet(x[2], 'npm') });
+        }
+        for (const m of l.matchAll(/\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/"'\s?]+))?/gi)) { read += 1; add({ ecosystem: 'npm', name: m[1], version: m[2] || '(no version)', file, line: i + 1, set: versionSet(m[2], 'npm') }); }
+        for (const m of l.matchAll(/\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/([a-z0-9._-]+)\/([^/"'\s?]+)/gi)) {
+          read += 1;
           const name = CDNJS[m[1].toLowerCase()];
           if (name) add({ ecosystem: 'npm', name, version: m[2], file, line: i + 1, set: versionSet(m[2], 'npm') });
           else gaps.push(`${file}:${i + 1}: no npm name is known for the cdnjs library ${m[1]} ${m[2]}`);
         }
+        for (const m of l.matchAll(/<script\b[^>]*\ssrc\s*=\s*["']?(?:https?:)?\/\/([^"'\s>/]+)/gi)) if (!/^(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)$/i.test(m[1])) gaps.push(`${file}:${i + 1}: a script from another address is not looked up`);
+        if (mentions > read) gaps.push(`${file}:${i + 1}: a CDN address that is not read`);
       });
     }
   }
-  for (const c of components) if (c.ecosystem === 'npm' && !c.private && ownNames.has(foldName(c.name))) c.private = 'a package of this repository';
+  for (const c of components) {
+    const scope = c.ecosystem === 'npm' && src.scopes.get(c.name.split('/')[0].toLowerCase());
+    if (!c.private && scope) c.private = `${scope} names a registry for its scope that is not known to be the public one`;
+  }
+  for (const c of components) if (!c.private && own[c.ecosystem]?.has(foldName(c.name))) c.private = 'a package of this repository';
   return { components, gaps, unread };
 }
 
