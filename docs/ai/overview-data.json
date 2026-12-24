@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T17:49:37.511Z",
+  "generatedAt": "2026-12-24T18:06:06.197Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -99,6 +99,27 @@
       }
     },
     {
+      "ref": "load-flaky-tests",
+      "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0175-load-flaky-tests.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -143,7 +164,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 6,
+    "drafts": 7,
     "delivered": 484,
     "in_progress": 2,
     "releases": 1,

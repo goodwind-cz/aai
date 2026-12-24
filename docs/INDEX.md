@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-6) · [Implementing](#active-implementing-2) · [Done](#done-885)
+[Drafts](#drafts-7) · [Implementing](#active-implementing-2) · [Done](#done-885)
 
 ## Lifecycle review queue (11)
 
@@ -1002,7 +1002,7 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (6)
+## Drafts (7)
 
 | ID | Type | Path |
 |---|---|---|
@@ -1010,6 +1010,7 @@ _None._
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
+| ISSUE-0175 | issues | docs/issues/ISSUE-0175-load-flaky-tests.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 | RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 

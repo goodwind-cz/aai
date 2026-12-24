@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T17:49:36.483Z",
+  "generatedAt": "2026-12-24T18:06:05.227Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10267,7 +10267,7 @@
         "id": "fu-merge-policy-ride-pr-binding",
         "ref": "configurable-merge-policy-lanes",
         "severity": "P2",
-        "age_days": 80,
+        "age_days": 81,
         "what": "merge-policy.mjs reads ride inputs from STATE current_focus without binding them to the PR being judged",
         "status": "open"
       },
@@ -12211,7 +12211,7 @@
         "id": "fu-mutation-remedy-suffix-unconditional",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 28,
+        "age_days": 29,
         "what": "close-work-item appends the exit-8 mutation-gate remedy sentence to every pre-merge mutation refusal, including rows refused for reasons other than a missing record",
         "status": "open"
       },
@@ -12827,7 +12827,7 @@
         "id": "fu-live-intake-scan-async",
         "ref": "live-intake-panel",
         "severity": "P3",
-        "age_days": 10,
+        "age_days": 11,
         "what": "move the stranded-intake scan (one git diff per fetched origin branch) off the /data.json request path in aai-live-serve",
         "status": "open"
       },
