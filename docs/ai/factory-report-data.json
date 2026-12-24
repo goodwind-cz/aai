@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T12:43:29.457Z",
+  "generatedAt": "2026-12-24T12:45:16.819Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10091,7 +10091,7 @@
         "id": "fu-backlog-is-not-queryable",
         "ref": "polydao-graph-loop-ideas-for-aai",
         "severity": "P2",
-        "age_days": 86,
+        "age_days": 87,
         "what": "the ride selector cannot ask the backlog what needs doing: it walks an ordered roadmap list and skips done, while the state that knows (follow-up ledger, doc lifecycle, mutation-record drift, ac_evidence gaps) is never read as a selection source",
         "status": "open"
       },
@@ -12771,7 +12771,7 @@
         "id": "fu-nlb-stranded-section-report-only",
         "ref": "intake-lands-on-main",
         "severity": "P3",
-        "age_days": 10,
+        "age_days": 11,
         "what": "nothing-left-behind.mjs reportOnly list lacks the docs-audit Stranded intakes section, so with an unresolvable base ref and other findings it lists stranded intakes as findings to fix",
         "status": "open"
       },

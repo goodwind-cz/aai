@@ -12,7 +12,8 @@ links:
   requirement: tests-audit-misses-empty-tests
   intake: docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md
   rfc: null
-  pr: []
+  pr:
+    - 778
   commits: []
 ---
 
