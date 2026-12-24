@@ -202,7 +202,7 @@ export const UNSUPPORTED = new Set(['yarn.lock', 'pnpm-lock.yaml', 'poetry.lock'
 const PUBLIC_NPM = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)\//;
 const isWorkflow = (f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f) || /^action\.ya?ml$/.test(P.basename(f));
 const isLock = (f) => /^(package-lock|npm-shrinkwrap)\.json$/.test(P.basename(f));
-const isRequirements = (f) => /^(requirements|constraints)[^/]*\.txt$/.test(P.basename(f));
+const isRequirements = (f) => /(^|[/._-])(requirements|constraints)([^/]*|\/[^/]+)\.(txt|in)$/i.test(f);
 const isDockerfile = (f) => /^(docker|container)file[^/]*$|\.(docker|container)file$/i.test(P.basename(f));
 const isCompose = (f) => /^(docker-)?compose([.-][^/]+)?\.ya?ml$/.test(P.basename(f));
 const isHtml = (f) => /\.html?$/i.test(f);
