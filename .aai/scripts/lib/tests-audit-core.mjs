@@ -344,8 +344,12 @@ function maybeFixtureLines(lines) {
 // The number of inert lines of a test that has no other line, else 0. It reads
 // the raw file: parseShellFunctions saw a text whose heredocs were blanked. A
 // name that is defined twice, or whose output a line may capture, is not judged.
-function uncheckedLines(fn, rawLines, inside) {
+// leftOut collects what these two exclusions skipped, for the report.
+function uncheckedLines(fn, rawLines, inside, leftOut) {
   const end = fn.line + fn.body.length;
+  // A function that only holds a heredoc has a check line: name just the ones
+  // whose head stands in a region.
+  if (inside.has(fn.line - 1)) leftOut.region.push(fn.name);
   if (rawLines[end] !== '}') return 0;
   for (let at = fn.line - 1; at <= end; at += 1) if (inside.has(at)) return 0;
   let n = 0;
@@ -356,7 +360,10 @@ function uncheckedLines(fn, rawLines, inside) {
   }
   const named = rawLines.filter((l) => new RegExp(`\\b${fn.name}\\b`).test(l));
   const defined = named.join('\n').match(new RegExp(`\\bfunction\\s+${fn.name}\\b|\\b${fn.name}\\s*\\(\\s*\\)`, 'g')) || [];
-  if (defined.length > 1 || named.some((l) => /\$\(|`|<\(/.test(l) || PIPED_OR_WRITTEN_RE.test(l))) return 0;
+  if (defined.length > 1 || named.some((l) => /\$\(|`|<\(/.test(l) || PIPED_OR_WRITTEN_RE.test(l))) {
+    if (n && !leftOut.reader.includes(fn.name)) leftOut.reader.push(fn.name);
+    return 0;
+  }
   return n;
 }
 
@@ -666,17 +673,27 @@ export function scan(root, { tddDir, resultsDir } = {}) {
 
   // ---- never-failing: no check in the body, then no RED mutation record
   const unchecked = new Map();
+  const notJudged = { region: [], reader: [] };
+  let regionCount = 0;
+  let readerCount = 0;
   for (const [r, fns] of shellFns) {
     const rawLines = contents.get(r).split('\n');
     const inside = maybeFixtureLines(rawLines);
+    const leftOut = { region: [], reader: [] };
     for (const fn of fns) {
-      const n = uncheckedLines(fn, rawLines, inside);
+      const n = uncheckedLines(fn, rawLines, inside, leftOut);
       if (!n) continue;
       const f = { class: 'never-failing', file: r, unit: fn.name, line: fn.line, evidence: `no check: all ${n} line(s) are log, echo or no-op` };
       add(f);
       unchecked.set(`${r}\u0000${fn.name}`, f);
     }
+    if (leftOut.region.length) notJudged.region.push(`${r} (${leftOut.region.length} of ${fns.length})`);
+    if (leftOut.reader.length) notJudged.reader.push(`${r} (${leftOut.reader.join(', ')})`);
+    regionCount += leftOut.region.length;
+    readerCount += leftOut.reader.length;
   }
+  if (regionCount) notes.push(`no-check rule: ${regionCount} shell test function(s) not judged, their text may be fixture text after a << or an open quote: ${notJudged.region.join(', ')}`);
+  if (readerCount) notes.push(`no-check rule: ${readerCount} shell test function(s) with only log, echo or no-op lines not reported, defined twice or named on a line that captures, pipes or writes: ${notJudged.reader.join(', ')}`);
   const byUnit = new Map();
   for (const rec of mut.records) {
     const k = `${rec.suite}\u0000${rec.selector}`;

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T12:45:16.819Z",
+  "generatedAt": "2026-12-24T12:58:22.141Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -9476,7 +9476,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 455,
+    "open_count": 456,
     "oldest_age_days": 102,
     "items": [
       {
@@ -10811,7 +10811,7 @@
         "id": "fu-append-run-started-guard",
         "ref": "ci-node-24-baseline",
         "severity": "P3",
-        "age_days": 61,
+        "age_days": 62,
         "what": "state.mjs append-run accepts a --started before the ref's previous run ended (placeholder 09:00:00Z recorded a 10738 s TDD run)",
         "status": "open"
       },
@@ -10851,7 +10851,7 @@
         "id": "fu-recheck-duplicate-level-keys",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 60,
+        "age_days": 61,
         "what": "ceremonyLevelAt in lib/recheck.mjs takes the first ceremony_level key of a spec frontmatter and ignores a duplicate key that says another level (validation r1 N4)",
         "status": "open"
       },
@@ -10859,7 +10859,7 @@
         "id": "fu-recheck-glob-matcher-limits",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 60,
+        "age_days": 61,
         "what": "the protectedMatch glob matcher in lib/recheck.mjs handles only star and double star, with no character classes, braces or negation, while protected_paths_l3 entries are free text (validation r1 N6)",
         "status": "open"
       },
@@ -11123,7 +11123,7 @@
         "id": "fu-resume-reused-branch-old-slug",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "probe resume gives pr_step5 for a re-created branch named after an old closed slug (feat/x, fix/x, x)",
         "status": "open"
       },
@@ -11131,7 +11131,7 @@
         "id": "fu-probe-names-first-of-many-prs",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "ride-status probe names only the first open PR when several match the branch",
         "status": "open"
       },
@@ -11379,7 +11379,7 @@
         "id": "fu-followups-correct-source-only",
         "ref": "release-on-node",
         "severity": "P3",
-        "age_days": 45,
+        "age_days": 46,
         "what": "follow-ups.mjs close --correct refuses a correction that changes only --source (follow-ups.mjs:714-717), forcing a fake --resolved-by to fix a wrong closure sha",
         "status": "open"
       },
@@ -11387,7 +11387,7 @@
         "id": "fu-spec-lint-inline-closure-label",
         "ref": "release-on-node",
         "severity": "P3",
-        "age_days": 45,
+        "age_days": 46,
         "what": "spec-lint does not flag a 'Registry items closed by this scope:' label that shares a block with non-closed fu- ids; verify-closures then reads them as closure claims",
         "status": "open"
       },
@@ -12587,7 +12587,7 @@
         "id": "fu-azure-release-signin-preflight",
         "ref": "azure-pr-write-transport",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "the Azure release finish checks no az login session before it pushes the release branch; a PAT-only setup pushes, then refuses azure-command at the PR write",
         "status": "open"
       },
@@ -13117,6 +13117,14 @@
         "severity": "P3",
         "age_days": 0,
         "what": "tests-audit: a << that opens no heredoc (1 << 28, or one inside a message) ends the no-check judging for the rest of the file; 241 of 4106 shell test functions in 8 suites are never judged",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-tests-audit-misses-empty-tests",
+        "ref": "tests-audit-misses-empty-tests",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-tests-audit-misses-empty-tests: D7 added: two NOTE lines in the report name the files and the tests that the no-check rule leaves out; TEST-9453 checks both",
         "status": "open"
       }
     ]

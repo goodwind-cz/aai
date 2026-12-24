@@ -2087,6 +2087,38 @@ test_9453_digest_names_unjudged_tests() {
   out="$(ta_run --out ta-out --tdd-dir no-such-dir)" || log_fail "TEST-9453: report run without records exited non-zero"
   assert_payload_contains "$out" " (6 of 6 shell test functions have no conclusive mutation record)" "TEST-9453 digest without records"
   assert_payload_contains "$out" "never-failing judged only by test bodies without a check" "TEST-9453 note without records"
+  # A test that the no-check rule leaves out is named with the reason.
+  ta_nf_suite shifted <<'SUITE'
+test_701_before() {
+  node tool.mjs
+}
+node -e "console.log(1 << 28)"
+test_702_after() {
+  log_pass "retired"
+}
+test_701_before
+test_702_after
+SUITE
+  ta_nf_suite captured <<'SUITE'
+test_711_captured() {
+  echo "x"
+}
+test_712_twice() {
+  log_pass "x"
+}
+test_712_twice() { node tool.mjs; }
+test_713_live() {
+  node tool.mjs
+}
+got="$(test_711_captured)"
+test_712_twice
+got="$(test_713_live)"
+SUITE
+  out="$(ta_run --out ta-out)" || log_fail "TEST-9453: report run with left-out tests exited non-zero"
+  assert_payload_contains "$out" "- NOTE: no-check rule: 1 shell test function(s) not judged, their text may be fixture text after a << or an open quote: tests/skills/test-aai-shifted.sh (1 of 2)
+" "TEST-9453 note on a possible fixture region"
+  assert_payload_contains "$out" "- NOTE: no-check rule: 3 shell test function(s) with only log, echo or no-op lines not reported, defined twice or named on a line that captures, pipes or writes: tests/skills/test-aai-alpha.sh (test_003_shadowed), tests/skills/test-aai-captured.sh (test_711_captured, test_712_twice)
+" "TEST-9453 note on a possible reader"
   log_pass "TEST-9453 passed"
 }
 

@@ -109,9 +109,10 @@ of remove-candidates:
     with a variable, or two commands on one line;
   - may be the text of a fixture, in a heredoc or an open quote. A `<<` that opens
     no heredoc, for example a shift like `1 << 28` or one inside a message, ends
-    the judging for the rest of its file, so a whole suite can be left out
-    without a word in the report;
-  - is defined twice, or is named on a line that captures, pipes or writes output;
+    the judging for the rest of its file. A NOTE in the report names each such
+    file and how many of its tests were not judged;
+  - is defined twice, or is named on a line that captures, pipes or writes output.
+    A NOTE names each test that was left out only for this reason;
   - is not a shell `test_*` function.
   A form is promised only as spelled in the fixtures of TEST-9451 and TEST-9452
   in `tests/skills/test-aai-test-canon.sh`.
