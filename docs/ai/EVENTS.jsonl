@@ -6194,3 +6194,4 @@
 {"v":1,"ts":"2026-12-24T08:38:35Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"strategy-report-pilot","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-24T01:04:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"domain-independent-idea-to-outcome","payload":{"from":"draft","to":"done"}}
 {"v":1,"ts":"2026-12-24T01:04:40Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"domain-independent-idea-to-outcome","payload":{"validation":"not_run","code_review":"not_run","notes":"research desk study: no Validation or Code Review role ran; one separate agent reviewed the document, recorded in its Independent check section"}}
+{"v":1,"ts":"2026-12-24T09:04:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-large-ledger-loses-committed-lines","payload":{"from":"draft","to":"implementing"}}

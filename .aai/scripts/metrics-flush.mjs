@@ -170,6 +170,7 @@ import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { isMetricsFlushRecord } from './lib/metrics-flush-record.mjs';
 // spec-recheck-verdict-binding D6: the check_binding block follows the flush of the ref it names.
 import { clearCheckBinding, removeCheckBinding } from './lib/check-binding.mjs';
+import { committedBytes } from './lib/git-blob.mjs';
 
 setEngineFailPrefix('metrics-flush');
 
@@ -1665,7 +1666,7 @@ function handleRetire(ctx) {
 //   S3a — the same check narrowed to a rigor-DOWNGRADE lane (untested |
 //              direct), the exact class SPEC-0109 RR-3 asked R-GUARD to watch.
 //   S3b — EVENTS.jsonl append-only predicate: EVENTS *is* committed, so a
-//              working-tree line count below `git show HEAD:` = a truncation/
+//              working-tree line count below the committed one = a truncation/
 //              rewrite (append-only violation). Degrades silently outside git.
 // None of this makes a rogue subagent write impossible; it is a forensic
 // detector for the case S1's env-marker guard (state.mjs) cannot stop
@@ -1678,8 +1679,9 @@ function nlCount(s) {
 }
 
 // EVENTS.jsonl append-only predicate: working-tree line count vs HEAD. Returns a
-// WARNING string on a shrink, else null. Best-effort — any git error / untracked
-// file / non-repo degrades to null (no false WARN, no hard git dependency).
+// WARNING string on a shrink, else null. Outside a repository, before the first
+// commit and for an untracked file it is null; a committed file that git cannot
+// read gives a NOT CHECKED warning (spec-large-ledger-loses-committed-lines).
 function eventsAppendOnlyWarning(eventsPath) {
   try {
     if (!fs.existsSync(eventsPath)) return null;
@@ -1692,9 +1694,16 @@ function eventsAppendOnlyWarning(eventsPath) {
     // /tmp -> /private/tmp, /var -> /private/var).
     const rel = path.relative(top, fs.realpathSync(eventsPath));
     if (rel.startsWith('..') || path.isAbsolute(rel)) return null;   // outside this repo
-    const head = spawnSync('git', ['-C', top, 'show', `HEAD:${rel}`], { encoding: 'utf8' });
-    if (head.status !== 0) return null;   // untracked, no HEAD, or not in this tree
-    const headLines = nlCount(head.stdout);
+    if (spawnSync('git', ['-C', top, 'rev-parse', '--verify', '--quiet', 'HEAD']).status !== 0) return null;   // no commit yet
+    let headBytes;
+    try {
+      headBytes = committedBytes(top, 'HEAD', rel);
+    } catch (e) {
+      return `WARNING R-GUARD EVENTS append-only — NOT CHECKED: git cannot read HEAD:${rel} `
+        + `(${String(e.stderr || e.message).trim().split('\n')[0]})`;
+    }
+    if (headBytes === null) return null;   // not in this tree
+    const headLines = nlCount(headBytes.toString('utf8'));
     const workLines = nlCount(fs.readFileSync(eventsPath, 'utf8'));
     if (workLines < headLines) {
       // dispatch-state-sweep D18 (Spec-AC-20): EVENTS.jsonl is append-only

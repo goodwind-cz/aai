@@ -18,7 +18,7 @@
 //   node .aai/scripts/reconcile-telemetry.mjs --ref <slug>
 //     [--metrics <path>] [--events <path>]   # repo-relative, default docs/ai/*
 //     [--no-source-cleanup]                   # carry+stage only; skip source scrub
-//     [--dry-run]                             # print the plan JSON, write nothing, exit 0
+//     [--dry-run]                             # print the plan JSON, write nothing
 //
 // DETECTION (no STATE read — STATE is gitignored and absent in a worktree):
 //   `git worktree list --porcelain` enumerates every linked worktree. The
@@ -26,10 +26,18 @@
 //   list; every OTHER worktree is a candidate SOURCE. Zero siblings (a normal,
 //   non-worktree checkout) is a verified no-op.
 //
-// HARVEST: for each sibling, per file, the lines present in that sibling's
-//   CURRENT working tree but absent from its own HEAD blob (a multiset line
-//   diff — the "working-tree lines minus HEAD-blob lines" equivalent the spec
-//   sanctions) are the UNCOMMITTED-ADDED candidates — never committed history.
+// HARVEST: for each sibling, per file, the committed bytes at that sibling's
+//   HEAD (as a checkout holds them) must be an exact prefix of the file on
+//   disk; the lines after that prefix are the uncommitted candidates. A file
+//   absent at HEAD is uncommitted as a whole. A file that holds no line of the
+//   ref is skipped before git is asked.
+//
+// REFUSAL (spec-large-ledger-loses-committed-lines D2): a ledger or committed
+//   blob that cannot be read, committed bytes that are not that prefix, and a
+//   ledger with staged or unmerged changes beside a line of the ref (a merge in
+//   progress) each print `REFUSED <worktree>: <file>: <reason>` on stderr.
+//   Nothing is carried from or removed in that file of that worktree; the other
+//   worktrees are processed as usual and the run exits 3.
 //
 // FILTER: a METRICS candidate matches --ref when its parsed `ref_id` equals
 //   the ref or `String(ref_id).split('/')` includes it (flush's `refMatches`
@@ -40,21 +48,24 @@
 //
 // CARRY: matched candidates are appended (source order, dedup by full-line
 //   trimmed identity against the destination) onto the CURRENT tree's same
-//   file; the destination is created fresh if absent. Changed destinations
+//   file, after its existing bytes; it is created fresh if absent. Changed destinations
 //   are `git add`-ed. A post-write VERIFY confirms every carried line is
 //   present; on mismatch the partial write is reverted and the run exits 1
 //   (fail-closed) without touching the source.
 //
 // CLEAN (default on; `--no-source-cleanup` skips): once a candidate is
 //   confirmed present in the destination, that EXACT uncommitted-added line
-//   is removed from the SOURCE sibling's working tree — a pure relocation of
-//   a stray edit, never a rewrite of committed telemetry.
+//   is removed from the SOURCE sibling's working tree. The source is read and
+//   its committed prefix compared again first, and the write starts at the end
+//   of that prefix, so committed bytes are not written.
 //
 // EXIT CONTRACT (frozen)
 //   0 = reconciled (carried, reports counts) OR nothing to carry (reports why).
-//   1 = a write happened and post-write VERIFY failed, or a write/stage
-//       operation raised an error — fail-closed, nonzero, ceremony STOPS.
+//   1 = a write happened and post-write VERIFY failed, a write/stage
+//       operation raised an error, or the destination or the worktree list
+//       could not be read — fail-closed, nonzero, ceremony STOPS.
 //   2 = usage error (missing/invalid --ref, unknown flag); nothing written.
+//   3 = done, except for the worktrees named REFUSED (--dry-run too).
 //
 // Node stdlib only (docs/TECHNOLOGY.md); no network; deterministic.
 
@@ -62,6 +73,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { committedBytes } from './lib/git-blob.mjs';
 
 const PREFIX = 'reconcile-telemetry';
 
@@ -115,13 +127,12 @@ function currentRoot() {
   return realpathOrSelf(out.trim());
 }
 
-// Every linked worktree path, per `git worktree list --porcelain`. Fail-safe:
-// a git error here (should not happen once we have a root) yields a single-
-// entry list (the root itself) — i.e. treated as inline/no siblings.
+// Every linked worktree path, per `git worktree list --porcelain`. A git error
+// stops the run: "no siblings" would report stranded telemetry as absent.
 function listWorktrees(root) {
   let out;
   try { out = git(root, ['worktree', 'list', '--porcelain']); }
-  catch { return [root]; }
+  catch (e) { return fail(`cannot list the worktrees of ${root}: ${reasonOf(e)}`, 1); }
   const paths = [];
   for (const line of out.split('\n')) {
     if (line.startsWith('worktree ')) paths.push(realpathOrSelf(line.slice('worktree '.length).trim()));
@@ -129,24 +140,38 @@ function listWorktrees(root) {
   return paths.length ? paths : [root];
 }
 
-// Returns the file's blob content at HEAD, or null if the path does not
-// exist at HEAD (untracked, or the sibling has no matching commit) — any
-// git failure is treated the same way (fail-safe: the whole working file is
-// then treated as "added", still subject to the ref filter downstream).
-function headBlobOrNull(repoRoot, relPath) {
-  try { return git(repoRoot, ['show', `HEAD:${relPath}`], { silent: true }); }
-  catch { return null; }
+// True when the file differs between HEAD and the index, or is unmerged.
+function hasStagedChange(repoRoot, relPath) {
+  try {
+    git(repoRoot, ['--literal-pathspecs', 'diff', '--cached', '--quiet', 'HEAD', '--', relPath]);
+    return false;
+  } catch (e) {
+    if (e.status === 1) return true;
+    throw e;
+  }
 }
 
+function reasonOf(e) {
+  return String(e.stderr || e.message).trim().split('\n')[0];
+}
+
+// The file's bytes, or null when there is no such file; any other error throws.
 function readFileOrNull(p) {
-  try { return fs.readFileSync(p, 'utf8'); } catch { return null; }
+  try { return fs.readFileSync(p); }
+  catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+    throw e;
+  }
 }
 
 // --- line-set helpers ----------------------------------------------------------
 
+const LF = 10;
+const CR = 13;
+
 function splitLines(content) {
   if (content === null || content === undefined) return [];
-  const parts = content.split(/\r?\n/);
+  const parts = content.toString('utf8').split(/\r?\n/);
   if (parts.length && parts[parts.length - 1] === '') parts.pop();
   return parts;
 }
@@ -156,22 +181,12 @@ function isCommentOrBlank(line) {
   return t === '' || t.startsWith('#');
 }
 
-// Multiset diff: for each line in `workingLines` (in order), decide whether
-// it is protected (present in HEAD, one occurrence consumed) or "added"
-// (working-tree-only). Blank lines are never counted either way.
-function computeAddedFlags(headContent, workingContent) {
-  const headLines = splitLines(headContent);
-  const headCount = new Map();
-  for (const l of headLines) headCount.set(l, (headCount.get(l) || 0) + 1);
-
-  const workingLines = splitLines(workingContent);
-  const addedFlags = workingLines.map((line) => {
-    if (line.trim() === '') return false;
-    const c = headCount.get(line) || 0;
-    if (c > 0) { headCount.set(line, c - 1); return false; }
-    return true;
-  });
-  return { workingLines, addedFlags };
+// True when `head` is an exact prefix of `bytes` that ends on a line boundary.
+function committedPrefixHolds(bytes, head) {
+  if (!bytes.subarray(0, head.length).equals(head)) return false;
+  if (head.length === 0 || bytes.length === head.length || head[head.length - 1] === LF) return true;
+  const next = bytes[head.length];
+  return next === LF || (next === CR && bytes[head.length + 1] === LF);
 }
 
 function metricsMatches(obj, ref) {
@@ -188,31 +203,43 @@ function eventsMatches(obj, ref) {
   return r === ref || String(r).startsWith(`${ref}/`);
 }
 
-// Harvest one (sibling, relPath) pair: returns workingLines + a parallel
-// carriedFlags array (position-accurate, for later surgical cleanup) + the
-// ordered list of carried line strings.
-function harvestFile(sib, relPath, ref, matcher) {
-  const abs = path.join(sib, relPath);
-  const workingContent = readFileOrNull(abs);
-  if (workingContent === null) {
-    return { sib, workingLines: [], carriedFlags: [], carriedLines: [] };
-  }
-  const headContent = headBlobOrNull(sib, relPath);
-  const { workingLines, addedFlags } = computeAddedFlags(headContent, workingContent);
+function lineMatches(line, ref, matcher) {
+  if (isCommentOrBlank(line)) return false;
+  let obj;
+  try { obj = JSON.parse(line.trim()); } catch { return false; } // fail-safe: never carry garbage
+  return matcher(obj, ref);
+}
 
-  const carriedFlags = new Array(workingLines.length).fill(false);
-  const carriedLines = [];
-  for (let i = 0; i < workingLines.length; i += 1) {
-    if (!addedFlags[i]) continue;
-    const line = workingLines[i];
-    if (isCommentOrBlank(line)) continue;
-    let obj;
-    try { obj = JSON.parse(line.trim()); } catch { continue; } // fail-safe: never carry garbage
-    if (!matcher(obj, ref)) continue;
-    carriedFlags[i] = true;
-    carriedLines.push(line);
+// The uncommitted part of one sibling's ledger: { bytes, prefixLength }, null
+// when the ledger is not on disk or holds no line of the ref. Throws when it
+// cannot be read, or when the committed bytes are not its exact prefix.
+function uncommittedPart(sib, relPath, ref, matcher) {
+  const bytes = readFileOrNull(path.join(sib, relPath));
+  if (bytes === null || !splitLines(bytes).some((l) => lineMatches(l, ref, matcher))) return null;
+  const head = committedBytes(sib, 'HEAD', relPath, { filters: true }) ?? Buffer.alloc(0);
+  if (!committedPrefixHolds(bytes, head)) {
+    throw new Error('its committed content is no longer an exact prefix of the file on disk');
   }
-  return { sib, workingLines, carriedFlags, carriedLines };
+  return { bytes, prefixLength: head.length };
+}
+
+// Harvest one (sibling, relPath) pair: the uncommitted lines of the ref, in
+// order, or the reason this ledger is refused.
+function harvestFile(sib, relPath, ref, matcher) {
+  try {
+    const part = uncommittedPart(sib, relPath, ref, matcher);
+    if (part === null) return { sib, carriedLines: [] };
+    const { bytes, prefixLength } = part;
+    const tail = bytes.subarray(prefixLength);
+    const carriedLines = splitLines(tail).filter((l) => lineMatches(l, ref, matcher));
+    if (carriedLines.length === 0) return { sib, carriedLines };
+    if (hasStagedChange(sib, relPath)) {
+      throw new Error('it has staged or unmerged changes (a merge or commit in progress)');
+    }
+    return { sib, carriedLines };
+  } catch (e) {
+    return { sib, carriedLines: [], refused: reasonOf(e) };
+  }
 }
 
 // --- destination union / write / verify -----------------------------------------
@@ -231,73 +258,83 @@ function computeUnion(rootAbs, relPath, allCarried) {
     seenThisRun.add(t);
     toAppend.push(line);
   }
-  return { destPath, existingContent, existingLines, toAppend };
+  return { destPath, existingContent, toAppend };
 }
 
-// Writes existingLines+toAppend, then re-reads and verifies every appended
-// line is present. On any failure (write error, or a post-write mismatch)
-// the destination is reverted to its pre-write state and ok:false is
-// returned — the caller fails closed (exit 1), never touching the source.
-function writeAndVerify(destPath, existingContent, existingLines, toAppend) {
-  const newLines = [...existingLines, ...toAppend];
-  const newContent = `${newLines.join('\n')}\n`;
+// Appends toAppend after the existing bytes, then re-reads and verifies those
+// bytes and every appended line. On any failure (write error, or a post-write
+// mismatch) the appended part is taken back and ok:false is returned — the
+// caller fails closed (exit 1), never touching the source.
+function writeAndVerify(destPath, existingContent, toAppend) {
+  const existing = existingContent ?? Buffer.alloc(0);
+  const glue = existing.length > 0 && existing[existing.length - 1] !== LF ? '\n' : '';
+  const revert = () => {
+    try {
+      if (existingContent === null) fs.rmSync(destPath, { force: true });
+      else fs.truncateSync(destPath, existing.length);
+    } catch { /* best-effort revert; the failure is already fatal */ }
+  };
   try {
     fs.mkdirSync(path.dirname(destPath), { recursive: true });
-    fs.writeFileSync(destPath, newContent);
+    fs.appendFileSync(destPath, `${glue}${toAppend.join('\n')}\n`);
   } catch (e) {
+    revert();
     return { changed: false, ok: false, reason: `write failed: ${e.message}` };
   }
 
   let verifyContent;
-  try { verifyContent = fs.readFileSync(destPath, 'utf8'); }
+  try { verifyContent = fs.readFileSync(destPath); }
   catch (e) { return { changed: false, ok: false, reason: `post-write read failed: ${e.message}` }; }
 
   const verifySet = new Set(splitLines(verifyContent).map((l) => l.trim()));
   const missing = toAppend.filter((l) => !verifySet.has(l.trim()));
-  if (missing.length > 0) {
-    try {
-      if (existingContent === null) fs.rmSync(destPath, { force: true });
-      else fs.writeFileSync(destPath, existingContent);
-    } catch { /* best-effort revert; the failure below is already fatal */ }
+  if (missing.length > 0 || !verifyContent.subarray(0, existing.length).equals(existing)) {
+    revert();
     return { changed: false, ok: false, reason: `verify mismatch: ${missing.length} carried line(s) missing after write` };
   }
   return { changed: true, ok: true };
 }
 
-// Removes exactly the carried-and-confirmed occurrences from a sibling's
-// working-tree file (position-accurate against the harvestFile snapshot),
-// leaving every protected (committed) and wrong-ref occurrence untouched.
-function cleanupSource(sib, relPath, workingLines, carriedFlags, destPresenceSet) {
-  const kept = [];
-  const removed = [];
-  for (let i = 0; i < workingLines.length; i += 1) {
-    if (carriedFlags[i] && destPresenceSet.has(workingLines[i].trim())) {
-      removed.push(workingLines[i]);
-      continue;
-    }
-    kept.push(workingLines[i]);
-  }
-  if (removed.length === 0) return { changed: false, removed: [] };
-  const abs = path.join(sib, relPath);
-  const newContent = kept.length ? `${kept.join('\n')}\n` : '';
-  fs.writeFileSync(abs, newContent);
-  return { changed: true, removed };
+// Removes the carried lines that the destination now holds from the
+// uncommitted part of a sibling's ledger. The file is read again, so lines
+// appended since the harvest are kept and changed committed bytes refuse. The
+// kept lines are written first and the rest is cut off after them.
+function cleanupSource(sib, relPath, ref, matcher, carriedLines, destPresenceSet) {
+  const part = uncommittedPart(sib, relPath, ref, matcher);
+  if (part === null) return { removed: 0 };
+  const { bytes, prefixLength } = part;
+  const carried = new Set(carriedLines);
+  const text = bytes.subarray(prefixLength).toString('latin1'); // one character per byte: kept lines stay exact
+  const pieces = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const kept = pieces.filter((piece) => {
+    const line = Buffer.from(piece, 'latin1').toString('utf8').replace(/\r?\n$/, '');
+    return !(carried.has(line) && destPresenceSet.has(line.trim()));
+  });
+  if (kept.length === pieces.length) return { removed: 0 };
+  // The line break that ended an unterminated committed last line goes with the lines it introduced.
+  const keptText = kept.join('');
+  const keptBytes = Buffer.from(/^\r?\n$/.test(keptText) && prefixLength > 0 && bytes[prefixLength - 1] !== LF ? '' : keptText, 'latin1');
+  const fd = fs.openSync(path.join(sib, relPath), 'r+');
+  try {
+    let done = 0;
+    while (done < keptBytes.length) done += fs.writeSync(fd, keptBytes, done, keptBytes.length - done, prefixLength + done);
+    fs.ftruncateSync(fd, prefixLength + keptBytes.length);
+  } finally { fs.closeSync(fd); }
+  return { removed: pieces.length - kept.length };
 }
 
-// Processes one destination file end-to-end: union -> write+verify (unless
-// dry-run) -> git add -> cleanup (unless disabled). Returns a report object;
-// throws-free — errors are surfaced via `ok: false`.
-function processFile(rootAbs, relPath, sources, args) {
+// Processes one destination file end-to-end: union -> write+verify -> git add
+// -> cleanup (unless disabled). Returns a report object; throws-free — errors
+// are surfaced via `ok: false`, a refused source cleanup via `source.refused`.
+function processFile(rootAbs, relPath, sources, matcher, args) {
   const allCarried = sources.flatMap((s) => s.carriedLines);
-  const union = computeUnion(rootAbs, relPath, allCarried);
-
-  if (args.dryRun) {
-    return { relPath, ok: true, allCarried, toAppend: union.toAppend, changed: false, cleanup: [] };
-  }
+  let union;
+  try { union = computeUnion(rootAbs, relPath, allCarried); }
+  catch (e) { return { relPath, ok: false, reason: `destination read failed: ${e.message}` }; }
 
   let writeResult = { changed: false, ok: true };
   if (union.toAppend.length > 0) {
-    writeResult = writeAndVerify(union.destPath, union.existingContent, union.existingLines, union.toAppend);
+    writeResult = writeAndVerify(union.destPath, union.existingContent, union.toAppend);
     if (!writeResult.ok) return { relPath, ok: false, reason: writeResult.reason };
     try {
       git(rootAbs, ['add', relPath]);
@@ -312,14 +349,16 @@ function processFile(rootAbs, relPath, sources, args) {
     const destSet = new Set(splitLines(destContent).map((l) => l.trim()));
     for (const s of sources) {
       if (s.carriedLines.length === 0) continue;
-      const res = cleanupSource(s.sib, relPath, s.workingLines, s.carriedFlags, destSet);
-      if (res.changed) cleanupReports.push({ sibling: s.sib, removed: res.removed.length });
+      try {
+        const { removed } = cleanupSource(s.sib, relPath, args.ref, matcher, s.carriedLines, destSet);
+        if (removed > 0) cleanupReports.push({ sibling: s.sib, removed });
+      } catch (e) { s.refused = reasonOf(e); }
     }
   }
 
   return {
     relPath, ok: true, allCarried, toAppend: union.toAppend,
-    changed: writeResult.changed, cleanup: cleanupReports,
+    cleanup: cleanupReports,
   };
 }
 
@@ -336,6 +375,13 @@ function main() {
 
   const metricsAllCarried = metricsSources.flatMap((s) => s.carriedLines);
   const eventsAllCarried = eventsSources.flatMap((s) => s.carriedLines);
+  const refusals = () => [[args.metrics, metricsSources], [args.events, eventsSources]]
+    .flatMap(([file, sources]) => sources.filter((s) => s.refused).map((s) => ({ sibling: s.sib, file, reason: s.refused })));
+  const finish = () => {
+    const refused = refusals();
+    for (const r of refused) console.error(`${PREFIX}: REFUSED ${r.sibling}: ${r.file}: ${r.reason} — left unchanged`);
+    exit(refused.length > 0 ? 3 : 0);
+  };
   const totalCarried = metricsAllCarried.length + eventsAllCarried.length;
   const noop = siblings.length === 0 || totalCarried === 0;
 
@@ -348,10 +394,11 @@ function main() {
         ...metricsSources.filter((s) => s.carriedLines.length).map((s) => ({ sibling: s.sib, file: args.metrics, count: s.carriedLines.length })),
         ...eventsSources.filter((s) => s.carriedLines.length).map((s) => ({ sibling: s.sib, file: args.events, count: s.carriedLines.length })),
       ],
+      refused: refusals(),
       noop,
     };
     console.log(JSON.stringify(plan, null, 2));
-    exit(0);
+    finish();
   }
 
   if (siblings.length === 0) {
@@ -360,15 +407,15 @@ function main() {
   }
   if (totalCarried === 0) {
     console.log(`${PREFIX}: nothing to carry for ref=${args.ref} (checked ${siblings.length} sibling worktree(s))`);
-    exit(0);
+    finish();
   }
 
-  const metricsResult = processFile(rootAbs, args.metrics, metricsSources, args);
+  const metricsResult = processFile(rootAbs, args.metrics, metricsSources, metricsMatches, args);
   if (!metricsResult.ok) {
     console.error(`${PREFIX}: ${args.metrics} — ${metricsResult.reason} — reverted, source untouched, ceremony STOPPED`);
     exit(1);
   }
-  const eventsResult = processFile(rootAbs, args.events, eventsSources, args);
+  const eventsResult = processFile(rootAbs, args.events, eventsSources, eventsMatches, args);
   if (!eventsResult.ok) {
     console.error(`${PREFIX}: ${args.events} — ${eventsResult.reason} — reverted, source untouched, ceremony STOPPED`);
     exit(1);
@@ -394,7 +441,7 @@ function main() {
     }
   }
 
-  exit(0);
+  finish();
 }
 
 runMain(() => main());

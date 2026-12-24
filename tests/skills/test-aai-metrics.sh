@@ -2311,6 +2311,39 @@ test_132_rguard_events_appendonly() {  # r-guard TEST-RG-FLUSH-07 / Spec-AC-07
   log_pass "R-GUARD Stage 3: EVENTS.jsonl shrink vs HEAD flagged; append-only + non-git silent (Spec-AC-07)"
 }
 
+test_7955_large_events_shrink_is_reported() {  # spec-large-ledger-loses-committed-lines Spec-AC-04
+  log_info "TEST-7955: a shrunk EVENTS ledger over 1 MiB is reported; an unreadable one is named..."
+  local d kind oid
+  for kind in shrunk unreadable nocommit; do
+    d="$(mk_repo "t7955-$kind")"
+    git init -q "$d"
+    git -C "$d" config user.email test@example.com
+    git -C "$d" config user.name "AAI Test"
+    node -e 'require("fs").writeFileSync(process.argv[1], ("{\"pad\":\"" + "x".repeat(240) + "\"}\n").repeat(5000))' "$d/docs/ai/EVENTS.jsonl"
+    if [[ "$kind" != nocommit ]]; then
+      git -C "$d" add docs/ai/EVENTS.jsonl
+      git -C "$d" commit -q -m "seed events"
+    fi
+    if [[ "$kind" == shrunk ]]; then
+      node -e 'const fs=require("fs"),f=process.argv[1];fs.writeFileSync(f, fs.readFileSync(f,"utf8").split("\n").slice(3).join("\n"))' "$d/docs/ai/EVENTS.jsonl"
+    elif [[ "$kind" == unreadable ]]; then
+      oid="$(git -C "$d" rev-parse HEAD:docs/ai/EVENTS.jsonl)"
+      rm -f "$d/.git/objects/${oid:0:2}/${oid:2}"
+    fi
+    write_flush_state "$d/docs/ai/STATE.yaml" single
+    write_ticks "$d/docs/ai/LOOP_TICKS.jsonl"
+    write_golden_doc "$d"
+    run_flush "$d"
+    [[ "$EC" == 0 ]] || log_fail "TEST-7955 ($kind): the flush must exit 0 (got $EC): $(cat "$OUT")"
+    case "$kind" in
+      shrunk) grep -qF 'has 4997 line(s) but HEAD has 5000' "$OUT" || log_fail "TEST-7955: the shrink of a large ledger is not reported: $(cat "$OUT")" ;;
+      unreadable) grep -qF 'EVENTS append-only — NOT CHECKED' "$OUT" || log_fail "TEST-7955: the unreadable committed ledger is not named: $(cat "$OUT")" ;;
+      nocommit) if grep -qF 'EVENTS append-only' "$OUT"; then log_fail "TEST-7955: a repository without a commit must stay silent: $(cat "$OUT")"; fi ;;
+    esac
+  done
+  log_pass "TEST-7955: large shrink reported, unreadable blob named, no commit silent"
+}
+
 # --- telemetry-fields-not-prose: TEST-135..143 --------------------------------
 #
 # write_gate_state <file> <ref> <vstatus> <vref> <agent_runs_yaml> [extra_ref_block]
@@ -5601,6 +5634,7 @@ main() {
   test_130_rguard_flush_provenance_warn
   test_131_rguard_flush_rigor_downgrade
   test_132_rguard_events_appendonly
+  test_7955_large_events_shrink_is_reported
   test_133_model_marker_grep_contract
   test_135_field_basis_reliability
   test_136_note_fallback_reliability

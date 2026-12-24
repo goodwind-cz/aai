@@ -25,6 +25,7 @@ import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-eng
 import { parseFrontmatter } from './lib/docs-model.mjs';
 import { hasPendingPrStamp, probePrOpen } from './lib/pr-resume.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { committedBytes } from './lib/git-blob.mjs';
 import { loadOrDegrade, isStale } from './lib/runtime-file.mjs';
 
 function usage(msg) {
@@ -273,16 +274,24 @@ function baseBranch(root, lines) {
   return readScalar(lines, 'worktree', 'base_ref') || 'main';
 }
 
+// The close ledger a local branch commits, or null when there is no such branch or ledger. A ledger
+// git cannot read throws: "not closed" would send a finished ride through the loop again.
+function committedEvents(root, branch) {
+  const rev = `refs/heads/${branch}`;
+  try { gitOut(root, ['rev-parse', '--verify', '--quiet', rev]); } catch { return null; }
+  try { return committedBytes(root, rev, 'docs/ai/EVENTS.jsonl')?.toString('utf8') ?? null; } catch (e) {
+    throw new Error(`cannot read docs/ai/EVENTS.jsonl of branch ${branch}: ${String(e.stderr || e.message).trim().split('\n')[0]}`);
+  }
+}
+
 // A cleared focus leaves only the close ledger: feat/<slug> (or <slug>) names the ref, closed unless a later reopen supersedes.
 function closedRefForBranch(root, branch, readCommitted) {
   const ref = branch.includes('/') ? branch.slice(branch.indexOf('/') + 1) : branch;
   let closeAt = -1;
   let reopenAt = -1;
-  let text = '';
-  try {
-    text = readCommitted ? gitOut(root, ['show', `refs/heads/${branch}:docs/ai/EVENTS.jsonl`])
-      : fs.readFileSync(path.join(root, 'docs/ai/EVENTS.jsonl'), 'utf8');
-  } catch { return null; }
+  const live = path.join(root, 'docs/ai/EVENTS.jsonl');
+  const text = readCommitted ? committedEvents(root, branch) : fs.existsSync(live) && fs.readFileSync(live, 'utf8');
+  if (!text) return null;
   text.split(/\r?\n/).forEach((l, i) => {
     try {
       const e = JSON.parse(l);

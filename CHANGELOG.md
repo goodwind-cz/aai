@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: the pull request ceremony no longer deletes committed ledger lines past 1 MiB
+
+- `.aai/scripts/reconcile-telemetry.mjs` (step 2b of `/aai-pr`) read a sibling worktree's committed ledger through a 1 MiB limit. Past that size it took every line for uncommitted: it copied the ride's lines into the current branch and deleted them, committed ones included, from the sibling's working tree. It now moves only lines after the committed bytes and never writes those bytes.
+- A ledger it cannot read, one whose committed content changed, and one in the middle of a merge or commit are named as `REFUSED <worktree>` and left as they are. The other worktrees are processed and the run exits 3.
+- Four more readers mistook a large or unreadable committed file for a missing one: the EVENTS shrink warning of `metrics-flush.mjs`, `ride-status.mjs probe --branch`, the delta re-check decision and the intake documentation guard. The first now prints `NOT CHECKED`; the others stop or fall back to the full check.
+- To look for past loss in a project whose `docs/ai/EVENTS.jsonl` or `docs/ai/METRICS.jsonl` is over 1 MiB, run `git diff HEAD --numstat -- docs/ai/EVENTS.jsonl docs/ai/METRICS.jsonl` in every worktree, before committing there. Deleted lines are the damage and are still in git. For loss already committed, `git log --numstat -- docs/ai/EVENTS.jsonl docs/ai/METRICS.jsonl` shows the commits that deleted lines.
+
 ## [unreleased] — fix: /aai-tests-audit no longer reports different tests as duplicates
 
 - Two test functions with the same text are now reported as duplicates only when they also test the same thing. A `TEST-<n>` id passed to a command counts as a difference (before, every id was ignored), and so does a suite variable that holds another value, such as another prompt file. The rule reads shell as text and promises only the spellings in its test fixtures; `docs/product/tests-audit.md` names the limits.

@@ -100,12 +100,12 @@ else process.exit(1);`;
   git(f.repo, 'config', 'remote.origin.url', origin);
   const realGit = run(f.repo, 'which', ['git']).stdout.trim();
   const transport = `#!/usr/bin/env node
-const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.GIT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf='+process.env.FIXTURE_ORIGIN,...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);if(process.env.CONCURRENT_MAIN&&a.includes('push')&&a.some(x=>String(x).endsWith(':refs/heads/main'))){const c=process.env.GIT_LOG+'.concurrent';const n=fs.existsSync(c)?Number(fs.readFileSync(c,'utf8')):0;fs.writeFileSync(c,String(n+1));if(n===0||process.env.CONCURRENT_MAIN==='always')cp.execFileSync(process.execPath,[process.env.CONCURRENT_SCRIPT,String(n)],{stdio:'inherit'});}const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});if(process.env.LOST_REPLY&&r.status===0&&a.includes('push')&&a.some(x=>String(x).endsWith(':refs/heads/main'))){process.stderr.write('fatal: the remote end hung up unexpectedly'+String.fromCharCode(10));process.exit(128);}process.exit(r.status??1);`;
+const cp=require('child_process'),fs=require('fs');const a=process.argv.slice(2);fs.appendFileSync(process.env.TRANSPORT_LOG,JSON.stringify(a)+String.fromCharCode(10));const network=a.some(x=>['fetch','push','ls-remote'].includes(x));const p=network?['-c','url.'+process.env.FIXTURE_BARE+'.insteadOf='+process.env.FIXTURE_ORIGIN,...a]:a;if(process.env.FAIL_BRANCH_PUSH&&a.includes('push')&&a.some(x=>x.includes('refs/heads/codex/intake/')))process.exit(1);if(process.env.CONCURRENT_MAIN&&a.includes('push')&&a.some(x=>String(x).endsWith(':refs/heads/main'))){const c=process.env.TRANSPORT_LOG+'.concurrent';const n=fs.existsSync(c)?Number(fs.readFileSync(c,'utf8')):0;fs.writeFileSync(c,String(n+1));if(n===0||process.env.CONCURRENT_MAIN==='always')cp.execFileSync(process.execPath,[process.env.CONCURRENT_SCRIPT,String(n)],{stdio:'inherit'});}const r=cp.spawnSync(${JSON.stringify(realGit)},p,{stdio:'inherit'});if(process.env.LOST_REPLY&&r.status===0&&a.includes('push')&&a.some(x=>String(x).endsWith(':refs/heads/main'))){process.stderr.write('fatal: the remote end hung up unexpectedly'+String.fromCharCode(10));process.exit(128);}process.exit(r.status??1);`;
   fs.writeFileSync(path.join(bin, 'git'), transport, {
     mode:0o755
   });
   return {
-    PATH:bin + path.delimiter + process.env.PATH, HOST_LOG:log, HOST_STATE:state, FIXTURE_ORIGIN:origin, FIXTURE_REPO:f.repo, FIXTURE_BARE:f.bare, GIT_LOG:path.join(f.root, 'git.log')
+    PATH:bin + path.delimiter + process.env.PATH, HOST_LOG:log, HOST_STATE:state, FIXTURE_ORIGIN:origin, FIXTURE_REPO:f.repo, FIXTURE_BARE:f.bare, TRANSPORT_LOG:path.join(f.root, 'git.log')
   };
 }
 function send(f, env) {
@@ -320,7 +320,7 @@ test('TEST-007 PASS gitlink transitions refuse standalone, before push and direc
     const submitted = send(f, env);
     assert.notEqual(submitted.status, 0, kind);
     assert.match(submitted.stderr, /gitlink/, kind);
-    assert.equal(calls(env.GIT_LOG).filter(args => args[0] === 'push').length, 0, `${kind}: must refuse before attempting push`);
+    assert.equal(calls(env.TRANSPORT_LOG).filter(args => args[0] === 'push').length, 0, `${kind}: must refuse before attempting push`);
     assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
     assert(!fs.existsSync(env.HOST_STATE));
     assertNoHostWrites(env);
@@ -454,7 +454,7 @@ test('TEST-010 PASS documented CI command accepts valid, rejects gitlink and wri
     else assert.match(result.stderr, /gitlink/);
     assert.deepEqual(snapshot(), before, 'CI guard must not mutate refs, index, config or checkout');
     assert.deepEqual(calls(env.HOST_LOG), [], 'CI must make zero gh/az calls, including policy writes');
-    assert.equal(calls(env.GIT_LOG).filter(args => ['push', 'config', 'update-ref'].includes(args[0])).length, 0);
+    assert.equal(calls(env.TRANSPORT_LOG).filter(args => ['push', 'config', 'update-ref'].includes(args[0])).length, 0);
   }
 });
 test('TEST-012 companion smoke: helper profile classifications are complete', ()=> {
@@ -703,7 +703,7 @@ test('TEST-7334 PASS --local stays offline and leaves a pending marker', t => {
   assert.match(r.stdout, /^INTAKE PENDING .*intake-pending[\\/]example\.json$/m);
   assert.equal(JSON.parse(fs.readFileSync(marker(f), 'utf8')).reason, 'local only (--local)');
   assert.ok(!fs.existsSync(env.HOST_LOG), 'no gh call');
-  assert.equal(calls(env.GIT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x))).length, 0);
+  assert.equal(calls(env.TRANSPORT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x))).length, 0);
   assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
 });
 test('TEST-7335 PASS a later successful submission clears the pending marker', t => {
@@ -897,7 +897,7 @@ test('TEST-7367 PASS intake.merge local behaves as --local', t => {
   assert.match(r.stdout, new RegExp('^INTAKE LOCAL ' + draft + '$', 'm'));
   assert.equal(JSON.parse(fs.readFileSync(marker(f), 'utf8')).reason, 'local only (intake.merge: local)');
   assert.ok(!fs.existsSync(env.HOST_LOG), 'no gh call');
-  assert.equal(calls(env.GIT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x))).length, 0);
+  assert.equal(calls(env.TRANSPORT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x))).length, 0);
   assert.equal(git(f.bare, 'for-each-ref', '--format=%(refname)', 'refs/heads/codex/intake'), '');
 });
 test('TEST-7368 PASS an invalid intake setting is an error, and absent settings mean push and 30 minutes', async t => {
@@ -916,7 +916,7 @@ test('TEST-7368 PASS an invalid intake setting is an error, and absent settings 
     assert.match(r.stderr, /^INTAKE SUBMIT REFUSE docs\/ai\/project-config\.yaml: line \d+: /m, body);
     assert.match(r.stderr, reason, body);
     assert.ok(!fs.existsSync(env.HOST_LOG), body + ' made a gh call');
-    assert.equal(calls(env.GIT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x))).length, 0, body);
+    assert.equal(calls(env.TRANSPORT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x))).length, 0, body);
     assert.ok(fs.existsSync(marker(f)), body);
   }
   const { loadProjectConfig, intakeSettings } = await import(pathToFileURL(path.join(ROOT, '.aai/scripts/lib/project-config.mjs')).href);
@@ -1087,6 +1087,35 @@ test('TEST-7805 PASS the guard accepts only the one creation line as an EVENTS c
     }
   }
 });
+// spec-large-ledger-loses-committed-lines Spec-AC-04: a base ledger the tree names but git cannot read
+// is not an empty one, so an intake may not replace it with its single line.
+test('TEST-7958 PASS an intake that replaces the ledger is refused when the base blob is unreadable', t => {
+  const event = JSON.stringify({ v: 1, ts: '2026-12-14T00:00:00Z', actor: 'fixture', event: 'doc_lifecycle', ref: 'example', payload: { from: 'none', to: 'draft' } }) + '\n';
+  const first = fixture(t);
+  numbered(first);
+  put(first.repo, EVENTS, event);
+  git(first.repo, 'add', EVENTS);
+  git(first.repo, 'commit', '-qm', 'first ledger');
+  const absent = check(first, git(first.repo, 'rev-parse', 'HEAD'));
+  assert.equal(absent.status, 0, 'a base without a ledger was refused: ' + absent.stderr);
+  const f = fixture(t);
+  put(f.repo, EVENTS, '{"v":1,"event":"ac_status","ref":"older"}\n');
+  git(f.repo, 'add', EVENTS);
+  git(f.repo, 'commit', '-qm', 'base ledger');
+  const base = git(f.repo, 'rev-parse', 'HEAD');
+  const oid = git(f.repo, 'rev-parse', base + ':' + EVENTS);
+  numbered(f);
+  put(f.repo, EVENTS, event);
+  git(f.repo, 'add', EVENTS);
+  git(f.repo, 'commit', '-qm', 'intake replaces the ledger');
+  const head = git(f.repo, 'rev-parse', 'HEAD');
+  const judge = () => run(f.repo, process.execPath, [guard, '--base', base, '--head', head, '--expect-head', head, '--intake', intake]);
+  assert.match(judge().stderr, /out-of-scope EVENTS change/, 'control: the readable base refuses the replacement');
+  fs.rmSync(path.join(f.repo, '.git/objects', oid.slice(0, 2), oid.slice(2)));
+  const r = judge();
+  assert.notEqual(r.status, 0, 'the unreadable base ledger was accepted as empty');
+  assert.match(r.stderr, /git cat-file blob [0-9a-f]+:docs\/ai\/EVENTS\.jsonl/, 'the refusal does not name the unreadable blob');
+});
 // spec-doctor-gh-cli TEST-9124 (Spec-AC-05): a missing or unauthenticated gh is named in the exit-3
 // refusal, with the same remedy line the doctor's CAT-23 prints (lib/platform-adapter.mjs hostCliLine).
 test('TEST-9124 PASS a missing or unauthenticated gh is named in the exit-3 refusal with the shared remedy', async t => {
@@ -1125,7 +1154,7 @@ function protect(f) {
   const hook = path.join(f.bare, 'hooks', 'pre-receive');
   fs.writeFileSync(hook, '#!/bin/sh\nwhile read o n r; do\n  if [ "$r" = refs/heads/main ]; then\n    echo "error: GH006: Protected branch update failed for refs/heads/main." >&2\n    exit 1\n  fi\ndone\nexit 0\n', { mode: 0o755 });
 }
-const pushesToMain = env => calls(env.GIT_LOG).filter(args => args.includes('push') && args.some(x => String(x).endsWith(':refs/heads/main')));
+const pushesToMain = env => calls(env.TRANSPORT_LOG).filter(args => args.includes('push') && args.some(x => String(x).endsWith(':refs/heads/main')));
 const prCalls = env => fs.existsSync(env.HOST_LOG) ? calls(env.HOST_LOG).filter(args => args[0] === 'pr') : [];
 // A second writer of the origin's main, run by the git transport stub just before a push to main.
 function concurrent(f, env, mode, kind) {
@@ -1306,7 +1335,8 @@ test('TEST-8305 PASS the background process accepts an already merged PR and fai
 });
 // A clone with the template hook installed, AAI_GIT_WRITE unset, its checkout dirty.
 // The guard's own files (the guard, its imports and INTAKE_COMMON.md), committed so .aai/ is tracked as in this repo.
-const GUARD_FILES = ['.aai/scripts/intake-doc-guard.mjs', '.aai/scripts/lib/intake-doc.mjs', '.aai/scripts/lib/docs-model.mjs', '.aai/scripts/lib/merge-outcomes.mjs', '.aai/INTAKE_COMMON.md'];
+const GUARD_FILES = ['.aai/scripts/intake-doc-guard.mjs', '.aai/scripts/lib/intake-doc.mjs', '.aai/scripts/lib/docs-model.mjs', '.aai/scripts/lib/merge-outcomes.mjs',
+  ...['git-blob', 'check-binding', 'state-core', 'state-engine', 'iso-time'].map(m => `.aai/scripts/lib/${m}.mjs`), '.aai/INTAKE_COMMON.md'];
 const guardFiles = (prefix = '') => Object.fromEntries(GUARD_FILES.map(rel => [prefix + rel, fs.readFileSync(path.join(ROOT, rel), 'utf8')]));
 // A commit on <parent> built with a private index: the checkout is never touched. A { link } value is a symlink.
 function treeCommit(repo, parent, files) {
@@ -1512,7 +1542,7 @@ test('TEST-8310 PASS the doctor names the intake-only exception and the template
 });
 // spec-intake-identity-refusal-names-field (TEST-8401..8402)
 const refuse = r => (r.stderr.match(/^INTAKE SUBMIT REFUSE .*$/m) || [''])[0];
-const networkCalls = env => calls(env.GIT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x)));
+const networkCalls = env => calls(env.TRANSPORT_LOG).filter(args => args.some(x => ['fetch', 'push', 'ls-remote'].includes(x)));
 const withHeader = (...edits) => edits.reduce((text, [from, to]) => text.replace(from, to), content);
 test('TEST-8401 PASS each failing identity check is named with its expected value, before any network or host call', t => {
   const cases = [

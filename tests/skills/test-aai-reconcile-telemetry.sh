@@ -40,6 +40,10 @@
 #     METRICS.jsonl/EVENTS.jsonl as expected companions in the staged-vs-scope
 #     audit.
 #
+#   - TEST-7951..7954, TEST-7959 (spec-large-ledger-loses-committed-lines):
+#     ledgers over 1 MiB, unreadable against absent, the committed prefix proof,
+#     a merge in progress, and the wiring.
+#
 # Bonus (not a Spec-AC-gating test; fixture-diversity "mid-operation failure"
 # item): a destination path that cannot be written (a directory in place of
 # the file) makes the write step fail closed — exit 1, source untouched.
@@ -511,6 +515,237 @@ test_009_bonus_write_failure_fails_closed() {
   log_pass "Mid-operation write failure fails closed; source untouched (BONUS)"
 }
 
+# --- spec-large-ledger-loses-committed-lines: TEST-7951..7954, TEST-7959 ----------
+
+# grow_ledger <file> <ref>: append committed-style lines past 1 MiB. One line of
+# <ref> sits early in the block, one line ends in CRLF.
+grow_ledger() {
+  node -e '
+    const fs = require("fs");
+    const [file, ref] = process.argv.slice(1);
+    const pad = "x".repeat(220);
+    let out = "";
+    for (let i = 0; i < 5000; i += 1) {
+      const r = i === 7 ? ref : "filler-" + i;
+      out += JSON.stringify({ v: 1, ref: r, ref_id: r, event: "ac_status", n: i, pad }) + (i === 9 ? "\r\n" : "\n");
+    }
+    fs.appendFileSync(file, out);
+    if (fs.statSync(file).size <= 1024 * 1024) process.exit(1);
+  ' "$1" "$2"
+}
+
+# new_large_repo <name> <ref>: a main checkout whose two committed ledgers are over 1 MiB.
+new_large_repo() {
+  local dir; dir=$(new_main_repo "$1")
+  grow_ledger "$dir/docs/ai/EVENTS.jsonl" "$2" || log_fail "$1 setup: EVENTS.jsonl is not over 1 MiB"
+  grow_ledger "$dir/docs/ai/METRICS.jsonl" "$2" || log_fail "$1 setup: METRICS.jsonl is not over 1 MiB"
+  git -C "$dir" config core.autocrlf false
+  git -C "$dir" add -A
+  git -C "$dir" commit -q -m "large ledgers"
+  echo "$dir"
+}
+
+# blob_is <repo> <rev:path> <file>: the file holds exactly the committed bytes.
+blob_is() { git -C "$1" cat-file blob "$2" | cmp -s - "$3"; }
+
+# drop_object <repo> <spec>: remove one loose object from the shared store.
+drop_object() {
+  local oid store
+  oid=$(git -C "$1" rev-parse "$2")
+  store=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)
+  rm -f "$store/objects/${oid:0:2}/${oid:2}"
+  if git -C "$1" cat-file -e "$oid" 2>/dev/null; then log_fail "fixture: object $oid is still readable"; fi
+}
+
+test_7951_large_ledger_moves_only_uncommitted() {
+  log_info "TEST-7951: ledgers over 1 MiB -> only uncommitted lines of the ride move"
+  local main; main=$(new_large_repo t7951-main ride-x)
+  local wt; wt=$(add_worktree "$main" t7951-wt ride-x)
+  local other; other=$(add_worktree "$main" t7951-other other)
+  local bare; bare=$(add_worktree "$main" t7951-noeol noeol)
+  local f line foreign last
+  foreign=$(events_line "someone-else" "ac_status" "f")
+  for f in EVENTS METRICS; do
+    line="{\"v\":1,\"ref\":\"ride-x\",\"ref_id\":\"ride-x\",\"stranded\":\"$f\"}"
+    last="{\"v\":1,\"ref\":\"ride-x\",\"ref_id\":\"ride-x\",\"noeol\":\"$f\"}"
+    printf '%s\n%s\n' "$foreign" "$line" >> "$main/docs/ai/$f.jsonl"
+    printf '%s' "$last" >> "$bare/docs/ai/$f.jsonl"
+  done
+
+  local out="$TEST_DIR/t7951.out" err="$TEST_DIR/t7951.err" code
+  code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x)
+  assert_exit "TEST-7951 reconcile" 0 "$code"
+  for f in EVENTS METRICS; do
+    line="{\"v\":1,\"ref\":\"ride-x\",\"ref_id\":\"ride-x\",\"stranded\":\"$f\"}"
+    last="{\"v\":1,\"ref\":\"ride-x\",\"ref_id\":\"ride-x\",\"noeol\":\"$f\"}"
+    { git -C "$main" cat-file blob "HEAD:docs/ai/$f.jsonl"; printf '%s\n' "$foreign"; } | cmp -s - "$main/docs/ai/$f.jsonl" \
+      || log_fail "TEST-7951: main $f.jsonl is not the committed bytes plus the foreign line"
+    blob_is "$other" "HEAD:docs/ai/$f.jsonl" "$other/docs/ai/$f.jsonl" \
+      || log_fail "TEST-7951: a sibling with nothing stranded had $f.jsonl changed"
+    blob_is "$bare" "HEAD:docs/ai/$f.jsonl" "$bare/docs/ai/$f.jsonl" \
+      || log_fail "TEST-7951: $f.jsonl of the sibling with an unterminated last line is not its committed bytes"
+    { git -C "$wt" cat-file blob "HEAD:docs/ai/$f.jsonl"; printf '%s\n%s\n' "$line" "$last"; } | cmp -s - "$wt/docs/ai/$f.jsonl" \
+      || log_fail "TEST-7951: the destination $f.jsonl is not its committed bytes plus the stranded lines"
+  done
+  grep -qF "carried metrics=2 events=2" "$out" || log_fail "TEST-7951: wrong carry counts: $(cat "$out")"
+
+  # A second run finds nothing, and changes nothing.
+  code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x)
+  assert_exit "TEST-7951 second run" 0 "$code"
+  grep -qF "nothing to carry" "$out" || log_fail "TEST-7951: the second run is not a no-op: $(cat "$out")"
+  log_pass "Large ledgers: committed bytes stay everywhere, stranded lines move (TEST-7951)"
+}
+
+# refused_unchanged <id> <desc> <exit> <wt> <victim> [args...]: the run exits <exit>,
+# names <victim> as REFUSED for EVENTS.jsonl and leaves its ledger byte for byte.
+refused_unchanged() {
+  local id="$1" desc="$2" want="$3" wt="$4" victim="$5"; shift 5
+  local before="$TEST_DIR/refused.before" out="$TEST_DIR/refused.out" err="$TEST_DIR/refused.err" code
+  cp "$victim/docs/ai/EVENTS.jsonl" "$before"
+  code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x "$@")
+  cmp -s "$before" "$victim/docs/ai/EVENTS.jsonl" || log_fail "$id: $desc: the ledger of $victim was changed"
+  assert_exit "$id: $desc" "$want" "$code"
+  grep "REFUSED" "$err" | qgrep -qF "$(node -p 'require("fs").realpathSync(process.argv[1])' "$victim"): docs/ai/EVENTS.jsonl" \
+    || log_fail "$id: $desc: $victim is not named as REFUSED: $(cat "$err")"
+}
+
+test_7952_unreadable_is_not_absent() {
+  log_info "TEST-7952: an unreadable ledger is refused by name, an absent one is not"
+  local line='{"v":1,"ref":"ride-x","stranded":1}' main wt sick kind
+  for kind in blob tree; do
+    main=$(new_main_repo "t7952-$kind-main")
+    wt=$(add_worktree "$main" "t7952-$kind-wt" ride-x)
+    sick=$(add_worktree "$main" "t7952-$kind-sick" sick)
+    # The sibling commits its own version, so only its objects go missing.
+    strand_line "$sick" docs/ai/EVENTS.jsonl '{"v":1,"ref":"ride-x","committed":1}'
+    git -C "$sick" commit -qam "sibling ledger"
+    strand_line "$sick" docs/ai/EVENTS.jsonl "$line"
+    strand_line "$main" docs/ai/EVENTS.jsonl '{"v":1,"ref":"ride-x","healthy":1}'
+    if [[ "$kind" == blob ]]; then drop_object "$sick" HEAD:docs/ai/EVENTS.jsonl; else drop_object "$sick" HEAD:docs/ai; fi
+
+    refused_unchanged TEST-7952 "missing $kind, dry run" 3 "$wt" "$sick" --dry-run
+    node -e '
+      const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      if (p.refused.length !== 1 || p.carry.events.length !== 1) process.exit(1);
+    ' "$TEST_DIR/refused.out" || log_fail "TEST-7952: the dry-run plan does not list the refusal: $(cat "$TEST_DIR/refused.out")"
+    refused_unchanged TEST-7952 "missing $kind" 3 "$wt" "$sick"
+    if grep -qF "$line" "$wt/docs/ai/EVENTS.jsonl"; then log_fail "TEST-7952: a line was carried from the refused sibling"; fi
+    grep -qF '"healthy":1' "$wt/docs/ai/EVENTS.jsonl" || log_fail "TEST-7952: the healthy sibling was not processed"
+    blob_is "$main" HEAD:docs/ai/EVENTS.jsonl "$main/docs/ai/EVENTS.jsonl" || log_fail "TEST-7952: the healthy sibling was not cleaned"
+    refused_unchanged TEST-7952 "missing $kind, only the refusal left" 3 "$wt" "$sick" --no-source-cleanup
+  done
+
+  # Absent at a readable HEAD: every line is uncommitted and moves.
+  main=$(new_main_repo t7952-absent-main)
+  git -C "$main" rm -q docs/ai/EVENTS.jsonl
+  git -C "$main" commit -q -m "no ledger"
+  wt=$(add_worktree "$main" t7952-absent-wt ride-x)
+  strand_line "$main" docs/ai/EVENTS.jsonl "$line"
+  local out="$TEST_DIR/t7952.out" err="$TEST_DIR/t7952.err" code
+  code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x)
+  assert_exit "TEST-7952 absent at HEAD" 0 "$code"
+  grep -qxF "$line" "$wt/docs/ai/EVENTS.jsonl" || log_fail "TEST-7952: the line of an uncommitted ledger was not carried"
+  [[ ! -s "$main/docs/ai/EVENTS.jsonl" ]] || log_fail "TEST-7952: the line of an uncommitted ledger was not cleaned"
+
+  # git cannot list the worktrees: not an inline scope.
+  local shim="$TEST_DIR/t7952-shim" real; real=$(command -v git)
+  mkdir -p "$shim"
+  printf '#!/bin/sh\n[ "$1" = worktree ] && exit 128\nexec "%s" "$@"\n' "$real" > "$shim/git"
+  chmod +x "$shim/git"
+  code=0
+  ( cd "$wt" && PATH="$shim:$PATH" node "$RECONCILE" --ref ride-x > "$out" 2> "$err" ) || code=$?
+  assert_exit "TEST-7952 worktree list fails" 1 "$code"
+  grep -qF "worktree" "$err" || log_fail "TEST-7952: the failed worktree list is not named: $(cat "$err")"
+
+  # Files on disk without read permission (root reads them anyway).
+  if [[ "$(id -u)" != 0 ]]; then
+    main=$(new_main_repo t7952-mode-main)
+    wt=$(add_worktree "$main" t7952-mode-wt ride-x)
+    strand_line "$main" docs/ai/EVENTS.jsonl "$line"
+    chmod 000 "$main/docs/ai/EVENTS.jsonl"
+    code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x)
+    chmod 644 "$main/docs/ai/EVENTS.jsonl"
+    assert_exit "TEST-7952 unreadable source file" 3 "$code"
+    grep -qF "REFUSED" "$err" || log_fail "TEST-7952: the unreadable source file is not named: $(cat "$err")"
+    cp "$wt/docs/ai/EVENTS.jsonl" "$TEST_DIR/t7952.dest"
+    chmod 200 "$wt/docs/ai/EVENTS.jsonl"
+    code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x)
+    chmod 644 "$wt/docs/ai/EVENTS.jsonl"
+    assert_exit "TEST-7952 unreadable destination" 1 "$code"
+    cmp -s "$TEST_DIR/t7952.dest" "$wt/docs/ai/EVENTS.jsonl" || log_fail "TEST-7952: an unreadable destination was written"
+    grep -qxF "$line" "$main/docs/ai/EVENTS.jsonl" || log_fail "TEST-7952: the source was cleaned although the destination was unreadable"
+  fi
+  log_pass "Unreadable ledgers are refused by name; an absent one is carried (TEST-7952)"
+}
+
+test_7953_prefix_proof_before_rewrite() {
+  log_info "TEST-7953: a source whose committed bytes changed is refused"
+  local line='{"v":1,"ref":"ride-x","stranded":1}' arm main wt ledger
+  for arm in edited removed inserted glued; do
+    main=$(new_main_repo "t7953-$arm-main")
+    ledger="$main/docs/ai/EVENTS.jsonl"
+    printf '{"ref":"a","n":1}\n{"ref":"ride-x","n":2}\n{"ref":"c","n":3}\n' > "$ledger"
+    git -C "$main" commit -qam "three lines"
+    wt=$(add_worktree "$main" "t7953-$arm-wt" ride-x)
+    case "$arm" in
+      edited)   printf '{"ref":"a","n":1}\n{"ref":"ride-x","n":99}\n{"ref":"c","n":3}\n%s\n' "$line" > "$ledger" ;;
+      removed)  printf '{"ref":"ride-x","n":2}\n{"ref":"c","n":3}\n%s\n' "$line" > "$ledger" ;;
+      inserted) printf '{"ref":"a","n":1}\n%s\n{"ref":"ride-x","n":2}\n{"ref":"c","n":3}\n' "$line" > "$ledger" ;;
+      glued)
+        printf '{"ref":"a","n":1}\n{"ref":"c","n":3}' > "$ledger"
+        git -C "$main" commit -qam "no final newline"
+        printf ' \n%s\n' "$line" >> "$ledger" ;;
+    esac
+    refused_unchanged TEST-7953 "$arm" 3 "$wt" "$main"
+    [[ -z "$(git -C "$wt" status --porcelain)" ]] || log_fail "TEST-7953: $arm: the destination changed"
+  done
+
+  # Nearest valid case: the committed last line has no newline and is intact.
+  main=$(new_main_repo t7953-ok-main)
+  printf '{"ref":"ride-x","n":1}' > "$main/docs/ai/EVENTS.jsonl"
+  git -C "$main" commit -qam "no final newline"
+  wt=$(add_worktree "$main" t7953-ok-wt ride-x)
+  printf '\n%s\n' "$line" >> "$main/docs/ai/EVENTS.jsonl"
+  local code; code=$(run_reconcile "$wt" "$TEST_DIR/t7953.out" "$TEST_DIR/t7953.err" --ref ride-x)
+  assert_exit "TEST-7953 intact unterminated line" 0 "$code"
+  [[ "$(cat "$main/docs/ai/EVENTS.jsonl")" == '{"ref":"ride-x","n":1}' ]] || log_fail "TEST-7953: the intact committed line was not kept"
+  [[ "$(cat "$wt/docs/ai/EVENTS.jsonl")" == '{"ref":"ride-x","n":1}'$'\n'"$line" ]] \
+    || log_fail "TEST-7953: the destination is not its committed line plus the carried one: $(cat "$wt/docs/ai/EVENTS.jsonl")"
+  log_pass "Changed committed bytes are refused before any rewrite (TEST-7953)"
+}
+
+test_7954_merge_in_progress_is_refused() {
+  log_info "TEST-7954: a sibling in the middle of a merge keeps the lines the merge brings"
+  local main; main=$(new_main_repo t7954-main)
+  local wt; wt=$(add_worktree "$main" t7954-wt ride-x)
+  local sib; sib=$(add_worktree "$main" t7954-sib sib)
+  strand_line "$main" docs/ai/EVENTS.jsonl '{"v":1,"ref":"ride-x","committed_on_main":1}'
+  git -C "$main" commit -qam "ride line on main"
+  echo x > "$sib/own.txt"
+  git -C "$sib" add own.txt
+  git -C "$sib" commit -q -m "own work"
+  git -C "$sib" merge -q --no-commit main > /dev/null 2>&1 || log_fail "TEST-7954 setup: the merge failed"
+  grep -qF committed_on_main "$sib/docs/ai/EVENTS.jsonl" || log_fail "TEST-7954 setup: the merge brought no line"
+  refused_unchanged TEST-7954 "merge in progress" 3 "$wt" "$sib"
+  git -C "$sib" commit -q --no-edit
+  blob_is "$main" main:docs/ai/EVENTS.jsonl "$sib/docs/ai/EVENTS.jsonl" || log_fail "TEST-7954: the finished merge lost a line"
+  log_pass "A merge in progress is left alone (TEST-7954)"
+}
+
+test_7959_wiring() {
+  log_info "TEST-7959: the new module and exit 3 are wired"
+  local map="$PROJECT_ROOT/tests/skills/suite-map.yaml" suite block
+  grep -qxF '  - .aai/scripts/lib/git-blob.mjs' "$PROJECT_ROOT/.aai/system/PROFILES.yaml" \
+    || log_fail "TEST-7959: PROFILES.yaml does not list lib/git-blob.mjs"
+  for suite in aai-reconcile-telemetry aai-metrics aai-ride-status aai-recheck aai-intake-doc-pr; do
+    block=$(awk -v s="  $suite:" '$0 == s { on = 1; next } on && /^  [a-z]/ { exit } on' "$map")
+    [[ "$block" == *'- .aai/scripts/lib/git-blob.mjs'* ]] || log_fail "TEST-7959: suite-map row $suite does not list lib/git-blob.mjs"
+  done
+  block=$(awk '/^2b\. /{ on = 1 } /^3\. AUDIT/{ exit } on' "$SKILL_PR")
+  [[ "$block" == *'Exit 3'*'REFUSED'* ]] || log_fail "TEST-7959: SKILL_PR step 2b does not explain exit 3"
+  log_pass "Profile, suite map and SKILL_PR exit 3 (TEST-7959)"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   check_deps
@@ -531,6 +766,11 @@ main() {
   test_007_dedupe_and_dry_run
   test_008_skill_pr_grep_guard
   test_009_bonus_write_failure_fails_closed
+  test_7951_large_ledger_moves_only_uncommitted
+  test_7952_unreadable_is_not_absent
+  test_7953_prefix_proof_before_rewrite
+  test_7954_merge_in_progress_is_refused
+  test_7959_wiring
 
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

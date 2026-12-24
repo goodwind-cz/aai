@@ -55,6 +55,11 @@ run_recheck_node_tests() {
   fi
 }
 
+test_7957_unreadable_base_blob_is_full() {
+  run_recheck_node_tests TEST-7957
+  log_pass "TEST-7957: an unreadable ledger or report blob at the base refuses the delta round"
+}
+
 test_2701_baseline_table_matches_metrics() {
   run_recheck_node_tests TEST-2701
   log_pass "TEST-2701: the Measured baseline table equals the values recomputed from METRICS.jsonl"
@@ -552,6 +557,7 @@ main() {
   test_2838_unparsable_item_kept
   test_2839_duplicate_items_merged
   test_2820_default_on
+  test_7957_unreadable_base_blob_is_full
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
