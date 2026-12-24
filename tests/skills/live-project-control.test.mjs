@@ -421,6 +421,47 @@ test('TEST-004: typed dashboard actions launch intake and ship in the exact chec
   assert.ok(mainTurns.every(turn => turn.args.includes('workspace-write')));
 });
 
+test('TEST-6470: a linked checkout keeps a ship run unless its worktree decision names another ride', { timeout: 90_000 }, async t => { // spec-worktree-decision-bound-to-ride TEST-009
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installAgent(bin);
+  const refs = { own: 'ship-own', unbound: 'ship-unbound', foreign: 'ship-foreign' };
+  await Promise.all(Object.values(refs).map(ref => intake(f.other, ref)));
+  const { get, post } = await server(f, bin);
+  const linked = (await get()).tasks.find(task => task.ref === refs.own).worktree;
+  const focus = ref => state(f.other, 'set-focus', '--type', 'intake_change', '--ref', ref, '--path', issue(ref));
+  const decide = () => state(f.other, 'set-worktree', '--user-decision', 'worktree', '--base-ref', 'main', '--branch', 'fixture-linked', '--path', f.other);
+  const ship = async (ref, tree) => {
+    assert.equal((await post('/project/assign', { worktree: linked, ref, agent: 'codex' })).status, 202);
+    assert.equal((await post('/project/start', { worktree: linked, ref, mode: 'ship' })).status, 202);
+    await waitFor(get, data => taskIn(data, ref, tree)?.run?.state === 'pull-request', ref);
+  };
+  const file = join(f.other, 'docs/ai/STATE.yaml');
+  const inPlace = async () => (await turnLog(f.other).catch(() => [])).length;
+
+  focus(refs.own);
+  decide();
+  assert.match(await readFile(file, 'utf8'), /worktree:[\s\S]*?ref_id: ship-own/);
+  await ship(refs.own, linked);
+  assert.equal(await inPlace(), 1, 'the ride\'s own decision keeps the run in place');
+
+  focus(refs.unbound);
+  decide();
+  const text = await readFile(file, 'utf8');
+  const legacy = text.replace(/^(worktree:\n(?: {2}.*\n)*?) {2}ref_id: .*\n/m, '$1');
+  assert.notEqual(legacy, text);
+  await put(f.other, 'docs/ai/STATE.yaml', legacy);
+  await ship(refs.unbound, linked);
+  assert.equal(await inPlace(), 2, 'a decision with no ride keeps the run in place');
+
+  focus(refs.own);
+  decide();
+  focus(refs.foreign);
+  await ship(refs.foreign);
+  assert.equal(await inPlace(), 2, 'another ride\'s decision does not host this run');
+  assert.equal((await turnLog(dedicated(f.checkout, refs.foreign))).length, 1);
+});
+
 test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 60_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');

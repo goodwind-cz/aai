@@ -352,6 +352,25 @@ export function unquoteScalar(v) {
   return v;
 }
 
+// --- worktree decision (read-only) ---------------------------------------------
+//
+// A recorded worktree decision counts only for the ride it names
+// (worktree.ref_id): `effective` is `undecided` for another ride's decision and
+// for one that names no ride. `binding` is `focus`, `other`, or `none` when no
+// decision or no ride is recorded.
+export function worktreeDecision(lines) {
+  const read = (block, field) => {
+    const v = readScalar(lines, block, field);
+    return v === null ? null : unquoteScalar(v);
+  };
+  const recorded = read('worktree', 'user_decision');
+  const refId = read('worktree', 'ref_id');
+  const decided = recorded !== null && recorded !== 'undecided';
+  let binding = 'none';
+  if (decided && refId !== null) binding = refId === read('current_focus', 'ref_id') ? 'focus' : 'other';
+  return { recorded, ref_id: refId, binding, effective: decided && binding !== 'focus' ? 'undecided' : recorded };
+}
+
 // --- metrics.work_items agent_runs scan (read-only) ----------------------------
 //
 // One scan shared by state.mjs (validator independence), metrics-flush.mjs and

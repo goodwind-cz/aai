@@ -5528,6 +5528,63 @@ test_6581_read_at_base_reads_ledger_over_1mib() {
   [[ $ok -eq 1 ]] && log_pass "TEST-6581: readAtBase reads ledgers over 1 MiB and never reads a failed read as absent"
 }
 
+# --- TEST-7805 (spec-silent-loss-in-cleanup-hooks-and-sweep Spec-AC-03) -------
+# "The path is not in this commit" and "the blob cannot be read" are different
+# answers. Each arm deletes the loose object from the scratch repository's own
+# object store (or uses a partial clone) and asks the same predicate.
+
+# mbx_drop_object <repo> <oid> — remove one loose object; fails when it is not loose.
+mbx_drop_object() {
+  local f="${1:?}/.git/objects/${2:0:2}/${2:2}"
+  [[ -f "$f" ]] || return 1
+  rm -f "$f"
+}
+
+test_7805_unreadable_record_blob_or_tree_denies() {
+  log_info "TEST-7805: a ledger blob or tree the object store cannot read denies; an absent path and a partial clone keep working"
+  mk
+  local repo="$TEST_DIR/repo" ok=1 out empty record rewritten appended blob tree
+  new_repo "$repo"
+  echo seed > "$repo/README.md"; commit_all "$repo" "no ledger"; empty="$(head_sha "$repo")"
+  mkdir -p "$repo/docs/ai"
+  printf '{"n":1}\n{"n":2}\n' > "$repo/docs/ai/EVENTS.jsonl"; commit_all "$repo" "record head"; record="$(head_sha "$repo")"
+  printf '{"n":1}\n{"n":2}\n{"n":3}\n' > "$repo/docs/ai/EVENTS.jsonl"; commit_all "$repo" "append"; appended="$(head_sha "$repo")"
+  printf '{"n":"rewritten"}\n' > "$repo/docs/ai/EVENTS.jsonl"; commit_all "$repo" "rewrite"; rewritten="$(head_sha "$repo")"
+  # controls on the complete object store
+  out="$(mbx_safe "$repo" "$empty" "$record") $(mbx_safe "$repo" "$record" "$appended") $(mbx_safe "$repo" "$record" "$rewritten")"
+  [[ "$out" == "true true false" ]] || { log_fail "TEST-7805(controls): created, appended, rewritten ledger answered: $out, want 'true true false'"; ok=0; }
+
+  # partial clones (no blobs): the read fetches what it needs; with the remote gone it denies
+  git -C "$repo" config uploadpack.allowFilter true
+  git -C "$repo" config uploadpack.allowAnySHA1InWant true
+  local pc
+  for pc in reachable gone; do
+    git clone -q --no-checkout --filter=blob:none "file://$repo" "$TEST_DIR/pc-$pc" 2>/dev/null || { log_fail "TEST-7805: SETUP partial clone"; return; }
+    blob="$(git -C "$repo" rev-parse "$record:docs/ai/EVENTS.jsonl")"
+    out="$(git -C "$TEST_DIR/pc-$pc" rev-list --objects --all --missing=print)"
+    case "$out" in *"?$blob"*) : ;; *) log_fail "TEST-7805: SETUP the partial clone holds the ledger blob"; return ;; esac
+  done
+  out="$(mbx_safe "$TEST_DIR/pc-reachable" "$record" "$appended") $(mbx_safe "$TEST_DIR/pc-reachable" "$record" "$rewritten") $(mbx_safe "$TEST_DIR/pc-reachable" "$empty" "$record")"
+  [[ "$out" == "true false true" ]] || { log_fail "TEST-7805(partial): append, rewrite, created in a partial clone answered: $out, want 'true false true'"; ok=0; }
+  # the current side is present, only the record side is missing and cannot be fetched
+  git -C "$TEST_DIR/pc-gone" cat-file -e "$rewritten:docs/ai/EVENTS.jsonl" || { log_fail "TEST-7805: SETUP current blob fetch"; return; }
+  git -C "$TEST_DIR/pc-gone" remote set-url origin "file://$TEST_DIR/no-such-repo"
+  out="$(mbx_safe "$TEST_DIR/pc-gone" "$record" "$rewritten")"
+  [[ "$out" == "false" ]] || { log_fail "TEST-7805(partial, remote gone): a rewrite reads as safe: $out"; ok=0; }
+
+  # a damaged store: the record side's blob, then the record side's tree
+  cp -R "$repo" "$TEST_DIR/no-blob"
+  mbx_drop_object "$TEST_DIR/no-blob" "$blob" || { log_fail "TEST-7805: SETUP the ledger blob is not loose"; return; }
+  out="$(mbx_safe "$TEST_DIR/no-blob" "$record" "$rewritten") $(mbx_safe "$TEST_DIR/no-blob" "$record" "$appended")"
+  [[ "$out" == "false false" ]] || { log_fail "TEST-7805(blob missing): rewrite and append over an unreadable record side answered: $out, want 'false false'"; ok=0; }
+  cp -R "$repo" "$TEST_DIR/no-tree"
+  tree="$(git -C "$repo" rev-parse "$record:docs/ai")"
+  mbx_drop_object "$TEST_DIR/no-tree" "$tree" || { log_fail "TEST-7805: SETUP the tree is not loose"; return; }
+  out="$(mbx_safe "$TEST_DIR/no-tree" "$record" "$rewritten")"
+  [[ "$out" == "false" ]] || { log_fail "TEST-7805(tree missing): a rewrite over an unreadable record tree reads as safe: $out"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-7805: an unreadable record-side blob or tree denies; an absent path is still an empty ledger and a partial clone reads through its remote"
+}
+
 test_6582_wiring_and_changelog() {
   log_info "TEST-6582: the merge-policy suite row names lib/pr-sweep.mjs, each gate git read sets maxBuffer, one changelog heading"
   local ok=1 n
@@ -5635,6 +5692,7 @@ main() {
   test_6580_stale_head_reads_ledger_over_1mib
   test_6581_read_at_base_reads_ledger_over_1mib
   test_6582_wiring_and_changelog
+  test_7805_unreadable_record_blob_or_tree_denies
   # 1523 last: it asserts over its OWN gh-argv log, built from calls this
   # function makes itself (standalone-runnable), not a suite-wide shared log.
   test_1523_gh_argv_only_pr_view

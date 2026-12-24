@@ -1178,6 +1178,7 @@ function applyFullReset(lines, carryWaiver = null) {
   editBlock(lines, 'worktree', bl => {
     setField(bl, 2, 'recommendation', [scalarLine(2, 'recommendation', 'not_needed')]);
     setField(bl, 2, 'user_decision', [scalarLine(2, 'user_decision', 'undecided')]);
+    nullFieldIfPresent(bl, 2, 'ref_id');
     for (const f of ['base_ref', 'branch', 'path', 'inline_review_scope', 'rationale']) {
       setField(bl, 2, f, [scalarLine(2, f, 'null')]);
     }

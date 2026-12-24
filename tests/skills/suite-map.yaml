@@ -1861,6 +1861,7 @@ suites:
   aai-merge-cleanup:
     globs:
       - .aai/scripts/merge-cleanup.mjs
+      - .aai/scripts/lib/hidden-edits.mjs
       - .aai/scripts/lib/merge-outcomes.mjs
       - .aai/scripts/metrics-flush.mjs
       - .aai/scripts/lib/metrics-flush-record.mjs

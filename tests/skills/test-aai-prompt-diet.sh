@@ -1176,7 +1176,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 94955 -> 95176: flow-metrics-waits-stalls-ci (+221 B SKILL_MERGE step 2 records the merged PR's CI metrics with ci-metrics.mjs; measured against 8d02fa63 with /usr/bin/wc -c; credited 1:1).
   # Then 95176 -> 95683: pr-resume-identity (+382 B SKILL_PR and +125 B SKILL_SHIP).
   # Then 95683 -> 98755: tests-audit-with-remediation (+3072 B, new SKILL_TESTS_AUDIT.prompt.md; measured against cbddc657 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=98755
+  # Then 98755 -> 99107: worktree-decision-bound-to-ride (+352 B: ROLE_COMMON +107, SKILL_WORKTREE +101, SKILL_CODE_REVIEW +56, SKILL_CHECK_STATE +54, STATE_FALLBACK +34; measured against a5f92176 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=99107
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -1229,6 +1230,7 @@ test_012_growth_sum_matches_ledger() {
     rh_now=$(( rh_now - 405 ))   # intake-confirmed-scope adds 405 B to SKILL_SHIP defaults 1 and 5 under its own entry
     rh_now=$(( rh_now + 419 ))   # product-doc-on-every-path shrinks SKILL_SHIP step 4 by 419 B (Planning-decision note plus pointer at SKILL_PR 3c) under its own entry
     rh_now=$(( rh_now - 125 ))   # pr-resume-identity accounts for its SKILL_SHIP delta separately
+    rh_now=$(( rh_now - 101 ))   # worktree-decision-bound-to-ride adds 101 B to SKILL_WORKTREE (gate condition, ref_id examples) under its own entry
     if [[ -z "$rh_entry" ]]; then
       log_info "TEST-012 (ride-state-handoff TEST-013): no ride-state-handoff-to-worktree ledger entry (prompts grew $(( rh_now - rh_then )) B)"
       ok=0
@@ -2922,6 +2924,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 5 ))    # intake-lands-on-main credits INTAKE_COMMON outside this glob
   growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
   growth=$(( growth + 489 ))  # product-doc-on-every-path credits INTAKE_COMMON +489 outside this glob
+  growth=$(( growth + 141 ))  # worktree-decision-bound-to-ride credits ROLE_COMMON +107 and STATE_FALLBACK +34 outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -3053,6 +3056,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 5 ))    # intake-lands-on-main credits INTAKE_COMMON outside this glob
   growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
   growth=$(( growth + 489 ))  # product-doc-on-every-path credits INTAKE_COMMON +489 outside this glob
+  growth=$(( growth + 141 ))  # worktree-decision-bound-to-ride credits ROLE_COMMON +107 and STATE_FALLBACK +34 outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

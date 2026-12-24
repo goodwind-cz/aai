@@ -36,6 +36,18 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - The digest says next to the never-failing count how many shell test functions have no conclusive mutation record, so a zero is not read as proof.
 - Tests only: seven retired tests that printed a pass line and checked nothing are removed. A comment in their suites names the spec that retired each one.
 
+## [unreleased] — fix: a worktree decision counts only for the ride it was recorded for
+
+- `state.mjs set-worktree --user-decision` now records the ride in `worktree.ref_id` (from the new `--ref`, else the ride in focus) and refuses a decision it cannot tie to a ride. The dispatcher no longer lets one ride's decision skip the worktree question of the next ride, protected (L3) rides included; its reasons name the ride the old decision belongs to.
+- After the update, a ride in progress whose recorded worktree decision names no ride is asked the worktree question once more where that question applies (a recommended or required worktree, or an L3 ride). No state file is rewritten.
+- `ride-status.mjs` reports the real binding (`ref_binding=focus`, `other` or `none`), the overview shows only the current ride's decision, and an AAI Live ship run no longer stays in a checkout whose worktree decision names another ride.
+
+## [unreleased] — fix: merge cleanup, the hooks merge and the review-sweep check report a file they could not prove safe
+
+- `/aai-merge` cleanup keeps a ride worktree, as `worktree_dirty` with the file named, when a file marked `skip-worktree` or `assume-unchanged` differs from the index. `git status` hides such an edit, so the worktree was removed with it. Files a sparse checkout leaves out do not block.
+- An AAI update no longer deletes a hook matcher group that carries a key AAI did not ship (or whose value you changed). The hook stays where it is and is reported as left as-is.
+- The review-sweep check no longer reads a ledger blob missing from the object store as an absent file, so a rewritten ledger does not pass as an append. A partial clone still works while its remote can be reached.
+
 ## [unreleased] — fix: /aai-tests-audit no longer reports different tests as duplicates
 
 - Two test functions with the same text are now reported as duplicates only when they also test the same thing. A `TEST-<n>` id passed to a command counts as a difference (before, every id was ignored), and so does a suite variable that holds another value, such as another prompt file. The rule reads shell as text and promises only the spellings in its test fixtures; `docs/product/tests-audit.md` names the limits.

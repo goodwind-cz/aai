@@ -422,6 +422,23 @@ test_7308_loop_hitl_profiles_wiring() {
   log_pass "TEST-7308: SKILL_LOOP and ORCHESTRATION relay autonomy_high_split to SKILL_HITL ROUND-CAP SPLIT; PROFILES classifies autonomy.mjs"
 }
 
+test_7309_l3_pick_names_its_ride() {  # spec-worktree-decision-bound-to-ride TEST-003 / Spec-AC-01
+  new_tmp
+  local d="$TMP_ROOT/r" st rc before
+  mk_dispatch_root "$d" not_run not_run implementation
+  st="$d/docs/ai/STATE.yaml"
+  config "$d" 'autonomy: high'
+  before="$(cat "$st")"
+  rc=0; (cd "$d" && node "$AUTONOMY" decide --stop l3_worktree --ref CHANGE-0002 --recommendation recommended --state "$st") > "$TMP_ROOT/f.log" 2>&1 || rc=$?
+  [[ "$rc" == 1 ]] || log_fail "TEST-003: a pick for a ride not in focus must exit 1, got $rc: $(cat "$TMP_ROOT/f.log")"
+  [[ "$(cat "$st")" == "$before" ]] || log_fail "TEST-003: a refused pick wrote STATE"
+  [[ ! -s "$d/docs/ai/decisions.jsonl" ]] || log_fail "TEST-003: a refused pick was logged"
+  rc=0; (cd "$d" && node "$AUTONOMY" decide --stop l3_worktree --ref CHANGE-0001 --recommendation recommended --state "$st") > "$TMP_ROOT/o.log" 2>&1 || rc=$?
+  [[ "$rc" == 0 ]] || log_fail "TEST-003: the focused ride's pick exited $rc: $(cat "$TMP_ROOT/o.log")"
+  [[ "$(wt_field "$st" ref_id)" == CHANGE-0001 ]] || log_fail "TEST-003: the pick must record its ride: $(grep -A9 '^worktree:' "$st")"
+  log_pass "TEST-003: the L3 auto-pick records its ride and refuses one that is not in focus"
+}
+
 main() {
   check_deps
   test_7300_standard_is_unchanged
@@ -433,6 +450,7 @@ main() {
   test_7306_invalid_values_fall_back
   test_7307_ride_status_lists_auto_picks
   test_7308_loop_hitl_profiles_wiring
+  test_7309_l3_pick_names_its_ride
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
