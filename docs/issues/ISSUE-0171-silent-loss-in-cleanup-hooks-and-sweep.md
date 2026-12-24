@@ -2,7 +2,7 @@
 id: silent-loss-in-cleanup-hooks-and-sweep
 type: issue
 number: 171
-status: draft
+status: done
 links:
   spec: null
   pr: []

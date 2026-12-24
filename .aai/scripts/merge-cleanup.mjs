@@ -5,8 +5,7 @@
 // Never executes a merge; host reads and fetch precede local archive-first cleanup. Node stdlib only.
 //
 // Test seams (AAI_MERGE_CLEANUP_GH_NODE, _STOP_AFTER, _CRASH_AT) are honoured
-// ONLY when AAI_MERGE_CLEANUP_TEST_SEAMS=1 is also set; in production they are
-// inert, so a stray variable can neither replace gh nor stop a run.
+// ONLY when AAI_MERGE_CLEANUP_TEST_SEAMS=1 is also set; in production they are inert.
 //
 // Archives precede removal; current Git proofs govern each retry. Protected objects
 // remain and other steps continue. The ride's roadmap and ledger tails reach base.
@@ -22,6 +21,7 @@ import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { status as lockStatus, release as lockRelease } from './lib/session-lock.mjs';
 import { parseFrontmatter } from './lib/docs-model.mjs';
 import { recoverStateCopy } from './lib/metrics-flush-record.mjs';
+import { hiddenEditDetail } from './lib/hidden-edits.mjs';
 import { rideSweepStep, rideSweepTargets } from './lib/ride-sweep-step.mjs';
 import { createAdapter, resolvePlatform, githubRepoSlug } from './lib/platform-adapter.mjs';
 import {
@@ -819,14 +819,14 @@ function ledgerTails(ctx, wt) {
 }
 
 // First eligibility failure as [reason, detail], else null. D7: with allowTails a worktree whose only
-// changes are append-only ledger tails is clean; the strict form is the late check before the removal.
+// changes are append-only ledger tails is clean; the strict form is the late check before the removal. Both refuse a flag-hidden edit.
 function worktreeVerdict(ctx, wt, { allowTails = false } = {}) {
   if (!fs.existsSync(wt.path)) return ['worktree_missing', wt.path];
   const cwd = realOr(process.cwd());
   if (cwd === wt.path || cwd.startsWith(wt.path + path.sep)) return ['cwd_inside_target', wt.path];
   const st = git(wt.path, ['status', '--porcelain', '--ignore-submodules=dirty', '--untracked-files=normal']);
-  if (st.status !== 0) return ['worktree_dirty', wt.path];
-  if (st.stdout.trim() !== '' && !(allowTails && ledgerTails(ctx, wt) !== null)) return ['worktree_dirty', wt.path];
+  if (st.status !== 0 || (st.stdout.trim() !== '' && !(allowTails && ledgerTails(ctx, wt) !== null))) return ['worktree_dirty', wt.path];
+  const hidden = hiddenEditDetail(wt.path, submoduleMembers(wt.path).members); if (hidden) return ['worktree_dirty', hidden];
   const blockers = submoduleBlockers(wt.path);
   if (blockers.length > 0) return blockerVerdict(blockers);
   if (wt.head !== ctx.head) return ['tip_mismatch', `${ctx.headRef} at ${wt.head || 'unknown'}, PR head ${ctx.head}`];

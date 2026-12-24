@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: merge cleanup, the hooks merge and the review-sweep check report a file they could not prove safe
+
+- `/aai-merge` cleanup keeps a ride worktree, as `worktree_dirty` with the file named, when a file marked `skip-worktree` or `assume-unchanged` differs from the index. `git status` hides such an edit, so the worktree was removed with it. Files a sparse checkout leaves out do not block.
+- An AAI update no longer deletes a hook matcher group that carries a key AAI did not ship (or whose value you changed). The hook stays where it is and is reported as left as-is.
+- The review-sweep check no longer reads a ledger blob missing from the object store as an absent file, so a rewritten ledger does not pass as an append. A partial clone still works while its remote can be reached.
+
 ## [unreleased] — feat: /aai-tests-audit reports redundant tests and archives them only with proof
 
 - New manual skill `/aai-tests-audit` (`.aai/scripts/tests-audit.mjs`) reports orphan, duplicate, stale, never-failing and always-skipping tests with their evidence. It reads the test-canon Phase 1 matrix, the spec Test Plans, the mutation records and the recorded suite runs, and writes only its report under `docs/ai/reports/`.
