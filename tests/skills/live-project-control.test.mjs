@@ -33,9 +33,9 @@ const cleanEnv = () => {
   return env;
 };
 
-function command(executable, args, cwd) {
+function command(executable, args, cwd, { env = cleanEnv(), timeout = 15_000 } = {}) {
   return execFileSync(executable, args, {
-    cwd, env: cleanEnv(), encoding: 'utf8', windowsHide: true, timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd, env, encoding: 'utf8', windowsHide: true, timeout, stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 
@@ -1915,6 +1915,19 @@ test('TEST-6604: the prepared clone is ready for the ride', { timeout: 120_000 }
   assert.match(await readFile(join(cloneOf(f.checkout, 'clone-hooked'), '.git/hooks/reference-transaction'), 'utf8'), /AAI:REF-GUARD/);
   assert.deepEqual(await progress('clone-hooked'), []);
   assert.ok(await missing(join(f.checkout, '.git/hooks/reference-transaction')), 'the starting checkout keeps its own hooks');
+
+  // A user-wide hooks directory is not the clone's: nothing is installed there and the run says so.
+  const home = join(f.root, 'home');
+  const shared = join(f.root, 'shared-hooks');
+  await mkdir(shared);
+  await put(home, '.gitconfig', `[core]\n\thooksPath = ${JSON.stringify(shared)}\n`);
+  const lib = pathToFileURL(join(source, '.aai/scripts/lib/live-ship-clone.mjs')).href;
+  const notes = command(process.execPath, ['--input-type=module', '-e',
+    'const [lib, root, path, ref, file] = process.argv.slice(1); const { prepareShipClone } = await import(lib);' +
+    "console.log((await prepareShipClone({ root, path, draft: { ref, path: file }, focusType: 'intake_issue' })).join());",
+    lib, f.checkout, join(f.root, 'direct clone'), 'clone-ready', issue('clone-ready')], f.root, { env: { ...cleanEnv(), HOME: home, USERPROFILE: home }, timeout: 60_000 });
+  assert.match(notes, /points outside the clone/);
+  assert.deepEqual(await readdir(shared), []);
 });
 
 test('TEST-6605: a clone that cannot be prepared starts no agent and names the reason', { timeout: 120_000 }, async t => { // TEST-005

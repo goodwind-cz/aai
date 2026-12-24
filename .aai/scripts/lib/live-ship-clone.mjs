@@ -8,7 +8,7 @@
 import { execFile } from 'node:child_process';
 import { closeSync, constants, copyFileSync, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readSync,
   realpathSync, renameSync, rmSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { gitEnv } from './check-binding.mjs';
 import { parseWaiting } from './live-waiting.mjs';
 
@@ -89,7 +89,12 @@ export async function prepareShipClone({ root, path, draft, focusType, signal })
     await node(own('state.mjs'), ['set-worktree', '--user-decision', 'worktree', '--base-ref', base || head, '--branch', branch, '--path', path], 'state set-worktree');
     await node(own('check-state.mjs'), [], 'check-state');
     const notes = [];
-    await node(own('install-pre-commit-hook.mjs'), [], 'install-pre-commit-hook').catch(error => {
+    // A user-wide core.hooksPath would send the installer outside the clone.
+    const hooks = resolve(path, await git(['rev-parse', '--git-path', 'hooks']));
+    const installed = hooks === join(path, '.git', 'hooks')
+      ? node(own('install-pre-commit-hook.mjs'), [], 'install-pre-commit-hook')
+      : Promise.reject(new Error(`core.hooksPath points outside the clone: ${hooks}`));
+    await installed.catch(error => {
       if (signal?.aborted) throw error;
       notes.push(`The AAI git hooks are not installed in this clone (${error.message.slice(0, 200)}). Run the checks they would run yourself.`);
     });

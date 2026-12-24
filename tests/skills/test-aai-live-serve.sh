@@ -1057,8 +1057,7 @@ test_8503_live_stall_events() {  # TEST-8503 / Spec-AC-03 (spec-flow-metrics-wai
   log_pass "TEST-8503: a blocked ship run appends ride_stalled; resume and cancel append ride_stall_ended"
 }
 
-# spec-live-codex-ship-reaches-pr: the rows live in the node suite; main runs that suite whole,
-# so these wrappers only make each row selectable by name.
+# spec-live-codex-ship-reaches-pr: the rows live in the node suite; each wrapper makes one selectable by name.
 clone_row() {
   node --test --test-reporter=tap --test-name-pattern "^$1:" "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" > "$TEST_DIR/$1.out" 2>&1 \
     || log_fail "$1 ($2): $3: $(tail -60 "$TEST_DIR/$1.out")"
@@ -1109,7 +1108,17 @@ main() {
   test_6470_ship_stays_with_its_own_decision
   test_8501_live_answer_event
   test_8503_live_stall_events
-  node --test "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
+  test_6601_clone_is_independent
+  test_6602_clone_sandbox_options
+  test_6603_clone_attacks_execute_nothing
+  test_6604_clone_is_ready
+  test_6605_clone_refusals
+  test_6606_clone_parked_answer
+  test_6607_clone_life_cycle
+  test_6608_clone_pull_request_check
+  test_6609_clone_card
+  test_6610_clone_product_doc
+  node --test --test-skip-pattern '^TEST-66(0[1-9]|10):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }
