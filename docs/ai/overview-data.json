@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-23T23:38:12.237Z",
+  "generatedAt": "2026-12-24T00:38:35.955Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-23",
+    "head_date": "2026-12-24",
     "note": null
   },
   "index": {
@@ -31,7 +31,49 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "typed-scope-and-waiver-writes",
+      "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "pr-phase-timing",
+      "title": "CHANGE DRAFT: record how long each step of the PR ceremony takes (RFC-0016, phase E)",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0315-pr-phase-timing.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -52,7 +94,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -73,7 +115,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -85,6 +127,48 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-worktree-decision-bound-to-ride.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": 1,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "silent-loss-in-cleanup-hooks-and-sweep",
+      "title": "ISSUE DRAFT: merge cleanup, the hooks merge and the review-sweep check miss a lost or changed file",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "live-codex-ship-reaches-pr",
+      "title": "ISSUE DRAFT: a Codex ship started from AAI Live cannot commit, push or open a pull request",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -115,7 +199,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 76,
+        "open_for_days": 77,
         "days_to_realize": null
       }
     },
@@ -136,14 +220,14 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 6,
+    "drafts": 10,
     "delivered": 477,
     "in_progress": 2,
     "releases": 1,
@@ -170,7 +254,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 152,
+        "open_for_days": 153,
         "days_to_realize": null
       }
     },
@@ -191,7 +275,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 63,
+        "open_for_days": 64,
         "days_to_realize": null
       }
     }
