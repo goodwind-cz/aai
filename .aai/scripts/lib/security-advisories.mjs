@@ -272,7 +272,9 @@ export function decide(components, { privateNames = [], publicNames = [] } = {})
 }
 
 // These sites serve public npm packages only.
-const onCdn = (name) => (name.startsWith('@') ? {} : { origin: 'a page loads it from a public CDN' });
+// The address must be the start of a src or href value: a CDN host inside another
+// address, or in text, records nothing.
+const onCdn = (name, line, at) => (name.startsWith('@') || !/(?:^|\s)(?:src|href)\s*=\s*["']?(?:https?:)?$/i.test(line.slice(Math.max(0, at - 200), at)) ? {} : { origin: 'a page loads it from a public CDN' });
 
 const NAME = { npm: /^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/, 'GitHub Actions': /^[\w.-]+\/[\w.-]+$/ };
 
@@ -391,12 +393,12 @@ export function collectComponents(files) {
       lines.forEach((l, i) => {
         const mentions = [...l.matchAll(/\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\/[^"'\s<>]/gi)].length;
         let read = 0;
-        for (const m of l.matchAll(/(?<=(?:^|["'\s=(<>,])(?:https?:)?)\/\/cdn\.jsdelivr\.net\/combine\/([^"'\s?]+)/gi)) {
+        for (const m of l.matchAll(/\/\/cdn\.jsdelivr\.net\/combine\/([^"'\s?]+)/gi)) {
           const parts = m[1].split(',').map((x) => x.match(/^npm\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/]+))?/i));
           if (parts.every(Boolean)) read += 1;
-          for (const x of parts.filter(Boolean)) add({ ...onCdn(x[1]), ecosystem: 'npm', name: x[1], version: x[2] || '(no version)', file, line: i + 1, set: versionSet(x[2], 'npm') });
+          for (const x of parts.filter(Boolean)) add({ ...onCdn(x[1], l, m.index), ecosystem: 'npm', name: x[1], version: x[2] || '(no version)', file, line: i + 1, set: versionSet(x[2], 'npm') });
         }
-        for (const m of l.matchAll(/(?<=(?:^|["'\s=(<>,])(?:https?:)?)\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/"'\s?]+))?/gi)) { read += 1; add({ ...onCdn(m[1]), ecosystem: 'npm', name: m[1], version: m[2] || '(no version)', file, line: i + 1, set: versionSet(m[2], 'npm') }); }
+        for (const m of l.matchAll(/\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/"'\s?]+))?/gi)) { read += 1; add({ ...onCdn(m[1], l, m.index), ecosystem: 'npm', name: m[1], version: m[2] || '(no version)', file, line: i + 1, set: versionSet(m[2], 'npm') }); }
         for (const m of l.matchAll(/\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/([a-z0-9._-]+)\/([^/"'\s?]+)/gi)) {
           read += 1;
           const name = CDNJS[m[1].toLowerCase()];

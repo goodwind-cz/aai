@@ -3,7 +3,7 @@ id: spec-security-audit-with-remediation
 type: spec
 number: null
 status: implementing
-frozen_sha256: 139f389025b9b0962b309c75ae2352cc5b0cca3cef6a35f409a348f84311a567
+frozen_sha256: d2a7ab9b299ae88232fa6c460405790150ba6bc93a7f5751dcd15bba249c7356
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -81,14 +81,14 @@ D3 (history reading). The audit streams `git log --all` output instead of buffer
 D4 (known vulnerabilities). Components in use are read from: `uses: owner/repo@ref` lines in `.github/workflows/*.yml`, `*.yaml` and `action.yml` files; `package-lock.json` or `npm-shrinkwrap.json` (versions 1, 2 and 3); the `dependencies`, `devDependencies` and `optionalDependencies` of a `package.json` with no lock file beside it; `requirements*.txt` and `constraints*.txt`; image names in `Dockerfile*`, `Containerfile` and compose files for nginx, httpd, haproxy, envoy, traefik (2 and 3) and caddy (2); and frontend libraries loaded in tracked HTML from jsdelivr, unpkg or cdnjs (cdnjs has its own names: only those in a short fixed list are mapped to an npm name, any other is a gap). Advisories come from the public OSV database (`https://api.osv.dev/v1/query`), which carries the GitHub, npm, PyPI, Go and Bitnami advisories. It replaces `npm audit` and `pip-audit`: those need their own tools and send a whole dependency tree, OSV needs one request per package name. Only the ecosystem and the package name are sent; the version is compared locally. A name is sent only when its public origin is recorded or the user marks it as public; everything else, including what cannot be read, is not looked up.
 
 What counts as a recorded public origin:
-- npm: an unscoped name whose lock file entry has a `resolved` address that starts with exactly `https://registry.npmjs.org/<that name>/-/` or `https://registry.yarnpkg.com/<that name>/-/`; or an unscoped name in an address on a tracked HTML page that starts with the host `cdn.jsdelivr.net/npm`, `cdn.jsdelivr.net/combine` or `unpkg.com`. The public registry has no private unscoped package. A scoped name can be private on the same registry, so no address counts for it.
+- npm: an unscoped name whose lock file entry has a `resolved` address that starts with exactly `https://registry.npmjs.org/<that name>/-/` or `https://registry.yarnpkg.com/<that name>/-/`; or an unscoped name in a `src` or `href` value on a tracked HTML page, when that value starts with `cdn.jsdelivr.net/npm`, `cdn.jsdelivr.net/combine` or `unpkg.com` after an optional `http:` or `https:` and `//`. The same address in text, in a script or inside another address records nothing. The public registry has no private unscoped package. A scoped name can be private on the same registry, so no address counts for it.
 - GitHub Actions: a repository in the fixed list `PUBLIC_ACTIONS`, exact owner and name. The criterion for the list is that `https://github.com/<owner>/<name>` answered HTTP 200 without a sign-in on 2026-12-24. An owner alone never counts.
 - Images and cdnjs libraries: the name sent is a fixed name of this tool (for example Bitnami `nginx`), not a text from the repository.
 - PyPI: nothing. A requirements file does not record where a package comes from, so every name needs the mark.
 
 A record counts for the name in the whole repository, unless another file read records something else for it (an address outside the public registry, a workspace link, a URL, a path or an alias): then the name is held back. The audit does not look for private registry or index settings, and concludes nothing from their absence.
 
-User marks, each repeatable: `--public <name>` allows exactly that name, `@scope/*` or `owner/*` what is below it; there is no mark for everything. `--private <name or @scope>` holds a name back in any spelling and always wins. An empty value is a usage error. A `--private` entry that matches no name in use stops the whole lookup (`failed`), because it may be a typing error; with `--offline` it is a NOTE. A name with the shape of a secret is never sent, whatever the marks.
+User marks, each repeatable: `--public <name>` allows exactly that name, `@scope/*` or `owner/*` what is below it; there is no mark for everything. The mark counts over a record of another source. `--private <name or @scope>` holds a name back in any spelling and always wins. An empty value is a usage error. A `--private` entry that matches no name in use stops the whole lookup (`failed`), because it may be a typing error; with `--offline` it is a NOTE. A name with the shape of a secret is never sent, whatever the marks.
 
 What the record cannot prove: it is what the file says and is not checked with the registry. A lock file or page edited by hand, or written by a client that records the public address for a package it serves from elsewhere, can name a private package. A repository in the list can have become private later. That a name is public says nothing about the version in use being the public one. The use of a public package is itself visible to the advisory source.
 
