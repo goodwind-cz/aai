@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T09:47:46.954Z",
+  "generatedAt": "2026-12-24T12:14:55.176Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -92,9 +92,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -155,9 +155,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -197,9 +197,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     }
@@ -207,7 +207,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 9,
-    "delivered": 481,
+    "delivered": 482,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 298642782
@@ -297,6 +297,27 @@
       "review": "docs/ai/reviews/review-20261224T0524Z-silent-loss-in-cleanup-hooks-and-sweep.md",
       "age": {
         "created": "2026-12-23",
+        "realized": "2026-12-24",
+        "open_for_days": null,
+        "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "sandbox-test-codex-ship",
+      "title": "SANDBOX TEST (do not merge): one line in docs/README.md",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0174-sandbox-test-codex-ship.md",
+      "closed_on": "2026-12-24",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
         "realized": null,
         "open_for_days": null,
         "days_to_realize": null
@@ -318,9 +339,9 @@
       "review": null,
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -360,9 +381,9 @@
       "review": "docs/ai/reviews/review-tests-audit-first-batch-20261224T031553Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10433,6 +10454,27 @@
           "review": "docs/ai/reviews/review-20261224T0524Z-silent-loss-in-cleanup-hooks-and-sweep.md",
           "age": {
             "created": "2026-12-23",
+            "realized": "2026-12-24",
+            "open_for_days": null,
+            "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "sandbox-test-codex-ship",
+          "title": "SANDBOX TEST (do not merge): one line in docs/README.md",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0174-sandbox-test-codex-ship.md",
+          "closed_on": "2026-12-24",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": null,
             "realized": null,
             "open_for_days": null,
             "days_to_realize": null
@@ -10454,9 +10496,9 @@
           "review": null,
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
@@ -10496,9 +10538,9 @@
           "review": "docs/ai/reviews/review-tests-audit-first-batch-20261224T031553Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {

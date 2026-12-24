@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-9) · [Implementing](#active-implementing-2) · [Done](#done-879)
+[Drafts](#drafts-9) · [Implementing](#active-implementing-2) · [Done](#done-880)
 
 ## Lifecycle review queue (11)
 
@@ -112,7 +112,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (879)
+## Done (880)
 
 | ID | Type | Path |
 |---|---|---|
@@ -575,6 +575,7 @@ _None._
 | ISSUE-0168 | issues | docs/issues/ISSUE-0168-tests-audit-first-batch.md |
 | ISSUE-0170 | issues | docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md |
 | ISSUE-0171 | issues | docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md |
+| ISSUE-0174 | issues | docs/issues/ISSUE-0174-sandbox-test-codex-ship.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |

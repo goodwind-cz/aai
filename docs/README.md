@@ -31,3 +31,4 @@ AAI. For installation and orientation, start at the repository
 - Agent guide: [.aai/AGENTS.md](../.aai/AGENTS.md) · Human playbook: [.aai/PLAYBOOK.md](../.aai/PLAYBOOK.md).
 - Self-hosting contract: [.aai/system/SELF_HOSTING.md](../.aai/system/SELF_HOSTING.md).
 - Change history: [CHANGELOG.md](../CHANGELOG.md).
+Sandbox test line, do not merge.
