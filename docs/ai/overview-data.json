@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-24T00:23:45.389Z",
+  "generatedAt": "2026-12-24T03:16:58.813Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-23",
+    "head_date": "2026-12-24",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -52,7 +52,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -71,9 +71,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-24",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -94,7 +94,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -115,7 +115,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -136,7 +136,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -157,7 +157,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -178,7 +178,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 76,
+        "open_for_days": 77,
         "days_to_realize": null
       }
     },
@@ -199,7 +199,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     }
@@ -233,7 +233,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 152,
+        "open_for_days": 153,
         "days_to_realize": null
       }
     },
@@ -254,7 +254,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 63,
+        "open_for_days": 64,
         "days_to_realize": null
       }
     }
@@ -290,7 +290,7 @@
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0168-tests-audit-first-batch.md",
       "closed_on": "2026-12-23",
-      "agent_minutes": 376,
+      "agent_minutes": 446,
       "token_total": 436860,
       "spec": "docs/specs/SPEC-0398-spec-tests-audit-first-batch.md",
       "validation": null,
@@ -10363,7 +10363,7 @@
           "statusOrigin": "index",
           "path": "docs/issues/ISSUE-0168-tests-audit-first-batch.md",
           "closed_on": "2026-12-23",
-          "agent_minutes": 376,
+          "agent_minutes": 446,
           "token_total": 436860,
           "spec": "docs/specs/SPEC-0398-spec-tests-audit-first-batch.md",
           "validation": null,
