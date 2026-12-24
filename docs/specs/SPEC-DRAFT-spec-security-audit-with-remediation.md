@@ -3,7 +3,7 @@ id: spec-security-audit-with-remediation
 type: spec
 number: null
 status: implementing
-frozen_sha256: 8badc1f8c56cef543cd846c2e8bbb7befa9254c347c0d415e140d2b83e2fea83
+frozen_sha256: bf3e5f491a395e3177501e3bb38a2139188cf1147933f49dcb3c574fd1f5cee1
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -87,7 +87,7 @@ What counts as a recorded public origin. The whole value is compared with one fo
 - HTML pages: nothing else. A page is not read as HTML; whether a tag is live, in a comment or in the text of a script is not decided. A `script` or `link` tag of the plain form (attributes with quoted values or none, one `src` or `href`) names a component with its version, and its name needs the mark unless it is one of these libraries. Any other mention of the three sites is a gap.
 - PyPI: nothing. A requirements file does not record where a package comes from, so every name needs the mark.
 
-A record counts for the name in the whole repository, unless another file read says something else about it; then the name is held back, in any spelling. That is: another lock file entry for the name that has not the exact form (another address, no address, an address in place of a version, a link, an alias); a value that is not a range of versions, for the name in `dependencies`, `devDependencies`, `optionalDependencies`, `peerDependencies`, `overrides`, `resolutions` or `pnpm.overrides` of any `package.json`, also one beside a lock file, or in an entry of a lock file; and a package of this repository with that name. A file that is only named (`yarn.lock`, a sparse checkout) is not searched for such a record; it makes the part `partial`. The audit does not look for private registry or index settings, and concludes nothing from their absence.
+A record counts for the name in the whole repository, unless another file read says something else about it; then the name is held back, in any spelling. That is: another lock file entry for the name that has not the exact form (another address, no address, an address in place of a version, a link, an alias); a value that is neither a range of versions nor the tag `latest` or `next`, for the name in `dependencies`, `devDependencies`, `optionalDependencies`, `peerDependencies`, `overrides`, `resolutions` or `pnpm.overrides` of any `package.json`, also one beside a lock file, or in an entry of a lock file; and a package of this repository with that name. A file that is only named (`yarn.lock`, a sparse checkout) is not searched for such a record; it makes the part `partial`. The audit does not look for private registry or index settings, and concludes nothing from their absence.
 
 User marks, each repeatable: `--public <name>` allows exactly that name, `@scope/*` or `owner/*` what is below it; there is no mark for everything. The mark counts over a record of another source. `--private <name or @scope>` holds a name back in any spelling and always wins. An empty value is a usage error. A `--private` entry that matches no name in use stops the whole lookup (`failed`), because it may be a typing error; with `--offline` it is a NOTE. A name with the shape of a secret is never sent, whatever the marks.
 

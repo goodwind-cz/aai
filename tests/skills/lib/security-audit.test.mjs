@@ -532,7 +532,7 @@ const SH_CLEAN = [
   'eval ls',
   'rm -rf "$a" "${b:?}/c" "$(basename "$d")" \'$e\' lit',
   'rm -f "$a" > $log 2>&1',
-  'chmod 755 a; chmod u+w b; chmod +x c; chmod 1777 d; chmod o-w e',
+  'chmod 755 a; chmod u+w b; chmod +x c; chmod 1777 d; chmod o-w e; chmod o+w,+t d; chmod a+rwxt d; chmod +t,a+w d',
   'curl -s https://example.com -o f || sh other.sh',
   'curl -s https://example.com | shasum',
   'x="$(case $k in a) echo 1 ;; esac)"',

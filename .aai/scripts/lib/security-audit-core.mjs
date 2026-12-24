@@ -616,7 +616,8 @@ const hasBareExpansion = (args) => /[$\x0e]/.test(withoutQuotedCommands(args).re
 
 function broadMode(mode) {
   if (/^[0-7]{3,4}$/.test(mode)) return (Number(mode.at(-1)) & 2) !== 0 && !(mode.length === 4 && Number(mode[0]) & 1);
-  return mode.split(',').some((p) => { const m = p.match(/^([ugoa]*)[+=]([rwxXst]*)$/); return m && /[oa]/.test(m[1]) && m[2].includes('w') && !m[2].includes('t'); });
+  if (/[+=][rwxXs]*t/.test(mode)) return false; // sticky, in any part
+  return mode.split(',').some((p) => { const m = p.match(/^([ugoa]*)[+=]([rwxXst]*)$/); return m && /[oa]/.test(m[1]) && m[2].includes('w'); });
 }
 
 const RISKY = {
