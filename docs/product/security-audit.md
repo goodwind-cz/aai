@@ -69,13 +69,15 @@ secret never does: rotate it at its provider first.
   PyPI advisories. Versions are compared on your machine. A name is not sent
   when the repository says it is not public: a lock entry from another
   registry, an `.npmrc` registry for the scope, a requirements file with its
-  own index, or an action of the repository's own owner.
+  own index, a package this repository defines, or an action of an owner in the
+  address of a remote. Names listed with `--private` match in any spelling.
 
 ## Interfaces and contracts
 
 - The report run writes only its report pair and changes no file and no git
   state.
-- Exit codes: 0 done; 2 usage error; 3 refused; 4 the report was written but a
+- Exit codes: 0 done; 2 usage error, or a report directory that cannot be
+  written; 3 refused; 4 the report was written but a
   part failed, for example an unreachable advisory source or a git error;
   5 the sweep of a batch is red.
 - The script never edits project files. It keeps the order (approval, failing
@@ -94,7 +96,8 @@ What it cannot see is also printed in every report:
   formats are named but not read. Language runtimes, operating system
   packages, other images and tools installed by a script are not looked up.
   OSV answers a name it does not know the same way as a package without
-  advisories. In range does not mean exploitable.
+  advisories. A cdnjs library is looked up only when its npm name is known; the
+  report names the others. In range does not mean exploitable.
 - Patterns: commands inside quoted text, heredocs, `xargs`, `find -exec`,
   workflow steps and PowerShell are not read.
 - It scans no network, tests no service, exploits nothing, rotates no secret,

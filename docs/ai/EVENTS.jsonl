@@ -6195,3 +6195,5 @@
 {"v":1,"ts":"2026-12-24T01:04:40Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"domain-independent-idea-to-outcome","payload":{"from":"draft","to":"done"}}
 {"v":1,"ts":"2026-12-24T01:04:40Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"domain-independent-idea-to-outcome","payload":{"validation":"not_run","code_review":"not_run","notes":"research desk study: no Validation or Code Review role ran; one separate agent reviewed the document, recorded in its Independent check section"}}
 {"v":1,"ts":"2026-12-24T08:46:07Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-security-audit-with-remediation","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-24T09:12:12Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"security-audit-with-remediation","payload":{"role":"validation","head":"4c08a76e87a73ec48eb9f6cc7d4f82477c5b5f7f","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-24T10:49:39Z","actor":"ales_holubec.net","event":"full_sweep","ref":"security-audit-with-remediation","payload":{"head":"4c08a76e87a73ec48eb9f6cc7d4f82477c5b5f7f","rc":1,"run_id":"test-20261224-092144"}}

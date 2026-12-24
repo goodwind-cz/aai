@@ -98,6 +98,7 @@ const keyed = (value) => `${j('pass', 'word')} = "${value}"\n`;
 const V = {
   keyed: j('Zq7', 'vRt9', 'LmX2', 'pWk4'),
   aws: j('AK', 'IA', 'Q3EGZT7VLNRP5WYK'),
+  aws2: j('AK', 'IA', 'W6HJXU4MBKTC9DZF'),
   github: j('gh', 'p_', 'a8Kq2ZsW4xVbN6mL0pR3tYcE5uJ7hG9dF1iO'),
   slack: j('xo', 'xb-', '7719283746', '-Qm3Zr8Tw5Kp'),
   pem: j('MIIBVgIBADANBgkqhkiG9w0BAQEFAASC', 'ATAwggE8AgEAAkEAq7BFUpkGp3'),
@@ -107,6 +108,7 @@ const V = {
 };
 
 test('TEST-9501 secrets are reported by pattern and place, never by value', async () => {
+  const DOC_KEY = j('AK', 'IA', 'IOSFODNN7', 'EXAMPLE');
   const dir = repo({ 'gone.cfg': keyed(V.old) });
   const first = git(dir, 'rev-parse', 'HEAD').trim();
   const fpLine = keyed(V.allowFp).trim();
@@ -120,6 +122,10 @@ test('TEST-9501 secrets are reported by pattern and place, never by value', asyn
     'chat.txt': `hook ${V.slack}\n`,
     'id.txt': `${j('-----BEGIN ', 'RSA PRIV', 'ATE KEY-----')}\n${V.pem}\n${j('-----END ', 'RSA PRIV', 'ATE KEY-----')}\n`,
     'sample.txt': `${j('xo', 'xb-', '1234567890-example-token')}\n`,
+    'doc.txt': `id ${DOC_KEY}\n`,
+    'doc-and-key.txt': `old ${DOC_KEY} new ${V.aws2}\n`,
+    'doc-and-value.txt': `${DOC_KEY} ${keyed(V.old)}`,
+    'q"uo\\te\u00e9.cfg': keyed(V.keyed),
     'fixtures/ok.cfg': keyed(V.allowPath),
     'keep.cfg': `${fpLine}\n`,
     'plain.cfg': keyed('$FROM_ENV'),
@@ -143,6 +149,11 @@ test('TEST-9501 secrets are reported by pattern and place, never by value', asyn
   one('chat.txt', 'secret_token', 1, 'unverified');
   one('id.txt', 'secret_pem', 1, 'unverified');
   one('sample.txt', 'secret_token', 1, 'false-positive');
+  one('doc.txt', 'secret_aws', 1, 'false-positive');
+  one('doc-and-key.txt', 'secret_aws', 1, 'unverified');
+  one('doc-and-value.txt', 'secret_aws', 1, 'unverified');
+  one('q"uo\\te\u00e9.cfg', 'credential_value', 1, 'unverified');
+  assert.equal(secrets(r).filter((f) => f.file.includes('.cfg') && f.file.includes('uo')).length, 1, 'a quoted path is one finding');
   assert.match(one('fixtures/ok.cfg', 'credential_value', 1, 'false-positive').reason, /allowlist/);
   assert.match(one('keep.cfg', 'credential_value', 1, 'false-positive').reason, /allowlist/);
   assert.equal(at('plain.cfg').length, 0, 'a reference is not a secret');
@@ -349,6 +360,24 @@ test('TEST-9503 advisories name the identifier, the range and whether the versio
   assert.equal(safe.advisories, 0);
   assert.match(r.md, /OSV lists no advisory[^\n]*also[^\n]*name it does not know/);
   assert.ok(!/no (known )?vulnerabilit/i.test(r.md), 'the report never claims there are none');
+  // cdnjs names that are not npm names, and an advisory that only says the last version known to be affected
+  const cdn = (name, v) => `<script src="https://cdnjs.cloudflare.com/ajax/libs/${name}/${v}/x.min.js"></script>\n`;
+  const d2 = repo({
+    'p.html': cdn('angular.js', '1.2.0') + cdn('twitter-bootstrap', '3.3.0') + cdn('some-widget', '1.0.0'),
+    'package.json': JSON.stringify({ dependencies: { stale: '2.0.0' } }), 'sub/package.json': JSON.stringify({ dependencies: { stale: '1.0.3' } }), 'any/package.json': JSON.stringify({ dependencies: { stale: '^1.0.0' } }),
+  });
+  const s2 = await osv({
+    'npm:angular': [adv('GHSA-ng', 'npm', 'angular', R('0', '1.8.0'))], 'npm:bootstrap': [adv('GHSA-bs', 'npm', 'bootstrap', R('0', '3.4.0'))],
+    'npm:stale': [adv('GHSA-stale', 'npm', 'stale', R('0'), { affected: { database_specific: { last_known_affected_version_range: '<= 1.0.3' } } })],
+  });
+  const r2 = await audit(d2, ['--advisory-url', s2.url]);
+  await s2.close();
+  const in2 = Object.fromEntries(r2.json.findings.map((f) => [`${f.advisory} ${f.file}`, f.in_range]));
+  assert.deepEqual(in2, { 'GHSA-ng p.html': 'yes', 'GHSA-bs p.html': 'yes', 'GHSA-stale package.json': 'unknown', 'GHSA-stale sub/package.json': 'yes', 'GHSA-stale any/package.json': 'unknown' });
+  assert.match(r2.json.findings.find((f) => f.advisory === 'GHSA-stale').affected_range, /last known affected: <= 1\.0\.3/);
+  assert.equal(part(r2, 'advisories').status, 'partial');
+  assert.ok(r2.json.notes.some((n) => /some-widget/.test(n)), 'a cdnjs name with no known npm name is a gap');
+  assert.ok(!s2.seen.some((q) => /some-widget/.test(q.body)));
 });
 
 test('TEST-9504 an unavailable or skipped source never reads as clean', async () => {
@@ -407,6 +436,13 @@ const SH = [
   'chmod "0666" out',
   'rm -rf "$a"',
   'rm -rf $dir/tmp',
+  '/bin/rm -rf $by_path',
+  '/usr/bin/curl -s https://example.com/i | sh',
+  'curl -s https://example.com/i |& bash',
+  'curl -s https://example.com/i | /usr/bin/env bash',
+  '\\rm -rf $by_escape',
+  '/bin/chmod 777 out',
+  'case $k in a)rm $case_arm;; esac',
 ].join('\n');
 const SH_CLEAN = [
   '#!/bin/sh',
@@ -426,6 +462,7 @@ const SH_CLEAN = [
   'x="$(case $k in a) echo 1 ;; esac)"',
   'n=$(( (a << 2) + 1 )); perform -x $y',
   'cat <<< "$x"',
+  'echo \\$x \\rm; ./my-rm $x; tools/farm $x',
 ].join('\n');
 const JS = [
   'eval(input);',
@@ -459,10 +496,10 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
     lines[k] = [...(lines[k] || []), ...f.lines].sort((a, b) => a - b);
   }
   assert.deepEqual(lines, {
-    'bad.sh shell-pipe-to-shell': [2, 3, 4, 5],
+    'bad.sh shell-pipe-to-shell': [2, 3, 4, 5, 17, 18, 19],
     'bad.sh shell-eval': [6, 7],
-    'bad.sh shell-rm-unquoted': [8, 9, 15],
-    'bad.sh shell-chmod-broad': [11, 12, 13],
+    'bad.sh shell-rm-unquoted': [8, 9, 15, 16, 20, 22],
+    'bad.sh shell-chmod-broad': [11, 12, 13, 21],
     'bin/tool shell-eval': [2],
     'bad.mjs node-eval': [1, 2],
     'bad.mjs node-pipe-to-shell': [3],
@@ -534,6 +571,30 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
     assert.ok(r.json.notes.join('\n').includes(name), `${name} is named as not looked up`);
   }
   assert.equal(part(r, 'advisories').status, 'partial');
+  // names that are private by another spelling, by the workspace, by an ignored .npmrc or by the remote
+  const hold = async (files, args = [], prepare = () => {}) => {
+    const d = repo(files); prepare(d);
+    const o = await osv({}); const x = await audit(d, ['--advisory-url', o.url, ...args]); await o.close();
+    return { sent: o.seen.map((q) => JSON.parse(q.body).package.name), notes: x.json.notes.join('\n'), status: part(x, 'advisories').status };
+  };
+  const uses = (n) => ({ '.github/workflows/c.yml': `steps:\n  - uses: ${n}@v1\n` });
+  const spelled = await hold({ 'requirements.txt': 'Corp_Internal==1.0\n', 'package.json': JSON.stringify({ dependencies: { '@acme/w': '1.0.0' } }), ...uses('Acme/Tool') }, ['--private', 'Corp_Internal,acme/tool,@Acme/*,nowhere']);
+  assert.deepEqual(spelled.sent, []); assert.match(spelled.notes, /nowhere/, 'a --private entry that matches nothing is named'); assert.equal(spelled.status, 'partial');
+  const ws = await hold({
+    'package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: { '': {}, 'node_modules/@corp/core': { resolved: 'packages/core', link: true }, 'packages/core': { name: '@corp/core', version: '1.0.0' } } }),
+    'packages/web/package.json': JSON.stringify({ name: '@corp/web', dependencies: { '@corp/core': '^1.0.0', 'corp-lib': '^1.0.0' } }), 'packages/lib/package.json': JSON.stringify({ name: 'corp-lib' }),
+  });
+  assert.deepEqual(ws.sent, [], 'packages of this repository are not sent'); assert.match(ws.notes, /@corp\/core/); assert.match(ws.notes, /corp-lib/);
+  const ignored = await hold({ 'package.json': JSON.stringify({ dependencies: { '@hid/x': '1.0.0' } }), 'app/package.json': JSON.stringify({ dependencies: { '@hid/y': '1.0.0' } }), '.gitignore': '.npmrc\n' }, [], (d) => put(d, { '.npmrc': `@hid:registry=https://npm.corp.example/\n//npm.corp.example/:_authToken=${V.old}\n` }));
+  assert.deepEqual(ignored.sent, [], 'an .npmrc that git ignores counts');
+  for (const url of ['git@github.com-work:acme/app.git', 'ssh://git@ssh.github.com:443/acme/app.git', 'git@ghe.corp.example:acme/app.git', 'https://user@ghe.corp.example/acme/app']) {
+    assert.deepEqual((await hold(uses('Acme/private-deploy'), [], (d) => git(d, 'remote', 'add', 'origin', url))).sent, [], url);
+  }
+  assert.deepEqual((await hold(uses('acme/private-deploy'), [], (d) => { git(d, 'remote', 'add', 'origin', 'git@github.com:me/app.git'); git(d, 'remote', 'add', 'upstream', 'git@github.com:acme/app.git'); })).sent, [], 'the owner of any remote counts');
+  const local = await hold(uses('acme/x'), [], (d) => git(d, 'remote', 'add', 'origin', '/srv/git/app.git'));
+  assert.equal(local.status, 'partial'); assert.match(local.notes, /owner of remote origin/);
+  const files = await hold({ 'requirements.txt': 'corp_tool-1.0-py3-none-any.whl\nlibs/other\n./dist/x.tar.gz\ngit+https://git.corp.example/z.git\n' });
+  assert.deepEqual(files.sent, [], 'a local file is not a package name'); assert.equal(files.status, 'partial');
   // the default output directory: only the pair, with a warning while git does not ignore it
   const d2 = repo();
   const def = await run(d2, ['--offline']);
@@ -541,6 +602,9 @@ test('TEST-9506 the audit writes only its report and sends only package names', 
   const written = git(d2, 'status', '--porcelain', '-uall').trim().split('\n').map((l) => l.slice(3));
   assert.equal(written.length, 2); assert.ok(written.every((w) => /^docs\/ai\/reports\/security-audit-.*\.(md|json)$/.test(w)));
   assert.match(def.stdout, /not ignored by git/);
+  put(d2, { 'plain-file': 'x' });
+  const bad = await run(d2, ['--offline', '--out', path.join(d2, 'plain-file', 'x')]);
+  assert.equal(bad.rc, 2, bad.all); assert.match(bad.all, /cannot be written/); assert.ok(!/Report:/.test(bad.all));
 });
 
 // A repository with one confirmed risky pattern, a second one, a secret and a
@@ -565,6 +629,9 @@ const FIXED = '#!/bin/sh\nrm -rf "$target"\n';
 
 test('TEST-9507 a fix needs an approved batch and the same test failing, then passing', async () => {
   const { dir, ids, go, propose, ledger, T, verdicts } = await batchRepo();
+  const none = await propose(ids.secret);
+  assert.equal(none.rc, 3, 'a batch without an admitted item is refused'); assert.match(none.all, /secret is never changed/);
+  assert.ok(!fs.existsSync(path.join(dir, 'docs/ai/security-audit/batch.json')), 'and nothing is recorded');
   const p = await propose(`${ids.fix},${ids.two},${ids.secret}`);
   assert.equal(p.rc, 0, p.all);
   const file = path.join(dir, 'docs/ai/security-audit/batch.json');
@@ -613,6 +680,29 @@ test('TEST-9507 a fix needs an approved batch and the same test failing, then pa
   assert.equal((await other.go('--approve', '--by', 'owner')).rc, 3, 'an empty batch cannot be approved');
   assert.equal((await other.propose('risk-00000000')).rc, 3, 'an unknown id');
   void verdicts;
+  // a file that can no longer be read is not a fix
+  const LOCK = (v) => JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/p': { version: v, resolved: 'https://registry.npmjs.org/p/-/p.tgz' } } });
+  const lk = repo({ 'package-lock.json': LOCK('1.0.0'), 'open.sh': '#!/bin/sh\nrm -rf $T\n', 'l.sh': '! grep -q 1.0.0 package-lock.json\n', 'o.sh': '! grep -q "^rm -rf .T" open.sh\n' });
+  const o = await osv({ 'npm:p': [adv('GHSA-p', 'npm', 'p', R('0', '2.0.0'))] });
+  const seen = await audit(lk, ['--advisory-url', o.url]);
+  const pick = (f) => seen.json.findings.find((x) => x.file === f).id;
+  const vp = path.join(tmp('v'), 'v.json'); fs.writeFileSync(vp, JSON.stringify({ [pick('open.sh')]: { status: 'confirmed', reason: 'read' } }));
+  const step = async (rc, ...args) => { const q = await run(lk, args); assert.equal(q.rc, rc, `${args[0]}: ${q.all}`); return q.all; };
+  await step(0, '--propose', `${pick('package-lock.json')},${pick('open.sh')}`, '--advisory-url', o.url, '--verdicts', vp);
+  await step(0, '--approve', '--by', 'owner');
+  await step(0, '--red', pick('package-lock.json'), '--test', 'sh l.sh', '--test-file', 'l.sh');
+  await step(0, '--red', pick('open.sh'), '--test', 'sh o.sh', '--test-file', 'o.sh');
+  put(lk, { 'package-lock.json': '<<<<<<< broken\n', 'open.sh': "#!/bin/sh\necho 'x\n  rm -rf $T\n" });
+  assert.match(await step(3, '--green', pick('package-lock.json')), /cannot be read/);
+  assert.match(await step(3, '--green', pick('open.sh')), /cannot be read/);
+  put(lk, { 'package-lock.json': LOCK('2.0.0'), 'open.sh': '#!/bin/sh\nrm -rf "$T"\n' });
+  await step(0, '--green', pick('package-lock.json'));
+  await step(0, '--green', pick('open.sh'));
+  await o.close();
+  // a torn batch file is refused by name, and no temporary file stays behind
+  put(lk, { 'docs/ai/security-audit/batch.json': '{"batch_id": "ba' });
+  assert.match(await step(3, '--green', pick('open.sh')), /batch\.json cannot be read/);
+  assert.deepEqual(fs.readdirSync(path.join(lk, 'docs/ai/security-audit')).sort(), ['.gitignore', 'batch.json', 'ledger.jsonl']);
 });
 
 test('TEST-9508 the sweep result is recorded and a red batch stops the next one', async () => {

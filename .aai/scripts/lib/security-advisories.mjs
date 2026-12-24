@@ -135,6 +135,13 @@ export function affectedOf(adv, eco, name) {
       }
       if (cur) own.push(cur);
     }
+    // an open range can carry the last version known to be affected: later ones are not known
+    const known = String(a.database_specific?.last_known_affected_version_range || '').match(/^\s*(<=?)\s*(\S+)\s*$/);
+    for (const r of own) {
+      if (r.hi || !known) continue;
+      r.known = parseVersion(known[2], { py }) || 'unreadable'; r.knownIncl = known[1] === '<=';
+      r.text.push(`(last known affected: ${known[1]} ${known[2]})`);
+    }
     const listed = (Array.isArray(a.versions) ? a.versions : []).map(String);
     versions.push(...listed); ranges.push(...own);
     if (!own.length && !listed.length) blind = true;
@@ -144,7 +151,7 @@ export function affectedOf(adv, eco, name) {
 }
 
 export function rangeText(aff) {
-  const parts = aff.ranges.map((r) => r.text.filter(Boolean).join(', ') || 'all versions');
+  const parts = aff.ranges.map((r) => r.text.filter(Boolean).join(', ').replace(/^\(/, 'all versions (').replace(', (', ' (') || 'all versions');
   if (!parts.length && aff.versions.length) parts.push(`versions ${aff.versions.slice(0, 12).join(', ')}${aff.versions.length > 12 ? ` and ${aff.versions.length - 12} more` : ''}`);
   return parts.length ? [...new Set(parts)].join(' or ') : 'not stated as versions';
 }
@@ -153,6 +160,7 @@ function pointIn(r, v) {
   if (r.bad) return null;
   if (r.lo) { const c = compareVersions(v, r.lo); if (c === null) return null; if (c < 0) return false; }
   if (r.hi) { const c = compareVersions(v, r.hi); if (c === null) return null; if (r.incl ? c > 0 : c >= 0) return false; }
+  if (r.known) { const c = r.known === 'unreadable' ? null : compareVersions(v, r.known); if (c === null || (r.knownIncl ? c > 0 : c >= 0)) return null; }
   return true;
 }
 // How much of [set.lo, set.hi) the affected range r covers.
@@ -161,7 +169,7 @@ function overlap(r, set) {
   if (r.hi) { const c = compareVersions(r.hi, set.lo); if (c === null) return 'some'; if (r.incl ? c < 0 : c <= 0) return 'none'; }
   if (r.lo && set.hi) { const c = compareVersions(r.lo, set.hi); if (c === null) return 'some'; if (c >= 0) return 'none'; }
   const fromStart = !r.lo || (compareVersions(r.lo, set.lo) ?? 1) <= 0;
-  const toEnd = !r.hi || (set.hi !== null && (compareVersions(r.hi, set.hi) ?? -1) >= 0);
+  const toEnd = r.known ? r.known !== 'unreadable' && set.hi !== null && (compareVersions(r.known, set.hi) ?? -1) >= 0 : !r.hi || (set.hi !== null && (compareVersions(r.hi, set.hi) ?? -1) >= 0);
   return fromStart && toEnd ? 'all' : 'some';
 }
 
@@ -206,10 +214,20 @@ const IMAGES = {
 };
 const GO_IMAGES = { traefik: { 2: 'github.com/traefik/traefik/v2', 3: 'github.com/traefik/traefik/v3' }, caddy: { 2: 'github.com/caddyserver/caddy/v2' } };
 
-// files: Map(path -> text). ctx: { owner: lower-case origin owner or null }.
-// → { components: [{ecosystem, name, version, kind, file, line, set, note?, private?}], gaps: [text] }
+// cdnjs has its own library names; only these are known to be this npm package.
+const CDNJS = {
+  'angular.js': 'angular', 'twitter-bootstrap': 'bootstrap', 'lodash.js': 'lodash', 'moment.js': 'moment', 'handlebars.js': 'handlebars',
+  jquery: 'jquery', vue: 'vue', react: 'react', 'chart.js': 'chart.js', d3: 'd3', axios: 'axios',
+};
+
+// Two spellings of one name, for the decision to hold a name back.
+const foldName = (n) => normPy(String(n));
+
+// files: Map(path -> text). ctx: { owners: Set of lower-case owners of the
+// remotes, npmrc: [{dir, text}] also those git does not track }.
+// → { components: [{ecosystem, name, version, file, line, set, note?, private?}], gaps: [text], unread: [file] }
 export function collectComponents(files, ctx = {}) {
-  const components = []; const gaps = [];
+  const components = []; const gaps = []; const unread = [];
   const add = (c) => {
     // a URL can hold credentials: a version that is not a plain one is not shown
     if (!/^[\w.+~^<>=!*|,() -]*$/.test(c.version)) { c.version = '(not a plain version)'; c.set = null; }
@@ -232,10 +250,18 @@ export function collectComponents(files, ctx = {}) {
   };
   const json = (file, text) => {
     try { const v = JSON.parse(text); if (v && typeof v === 'object') return v; } catch { /* named below, without the parser's quote of the file */ }
-    gaps.push(`${file}: not valid JSON, not read`);
+    gaps.push(`${file}: not valid JSON, not read`); unread.push(file);
     return null;
   };
-  const npmrc = [...files].filter(([f]) => P.basename(f) === '.npmrc').map(([f, t]) => ({ dir: P.dirname(f), text: t }));
+  const npmrc = [...files].filter(([f]) => P.basename(f) === '.npmrc').map(([f, t]) => ({ dir: P.dirname(f), text: t })).concat(ctx.npmrc || []);
+  // packages this repository defines itself
+  const ownNames = new Set();
+  for (const [f, t] of files) {
+    if (P.basename(f) !== 'package.json' && !isLock(f)) continue;
+    let v; try { v = JSON.parse(t); } catch { continue; }
+    if (v && typeof v.name === 'string') ownNames.add(foldName(v.name));
+    for (const [k, e] of Object.entries((isLock(f) && v && v.packages) || {})) if (!k.includes('node_modules/') && e && typeof e.name === 'string') ownNames.add(foldName(e.name));
+  }
   const nonPublic = (file, name) => npmrc.some(({ dir, text }) => {
     if (dir !== '.' && P.dirname(file) !== dir && !file.startsWith(`${dir}/`)) return false;
     const scope = name.startsWith('@') ? name.split('/')[0] : null;
@@ -261,16 +287,16 @@ export function collectComponents(files, ctx = {}) {
           if (v) { c.version = v[0]; c.note = `commit-pinned; version ${v[0]} is taken from the comment on the line`; }
           c.set = v ? versionSet(v[0], 'action') : null;
         } else c.set = versionSet(r[2], 'action');
-        if (ctx.owner && r[1].split('/')[0].toLowerCase() === ctx.owner) c.private = 'an action of this repository\'s own owner';
+        if (ctx.owners?.has(r[1].split('/')[0].toLowerCase())) c.private = 'an action of this repository\'s own owner';
         add(c);
       });
     } else if (isLock(file)) {
       const v = json(file, text);
       if (!v) continue;
       const lockEntry = (name, e) => {
-        if (!e || typeof e !== 'object' || e.link) return;
+        if (!e || typeof e !== 'object') return;
         const c = { ecosystem: 'npm', name: String(e.name || name), version: String(e.version || ''), file, set: versionSet(e.version, 'npm') };
-        if (!PUBLIC_NPM.test(String(e.resolved || ''))) c.private = 'the lock file does not say it comes from the public npm registry';
+        if (e.link) { c.version = '(workspace link)'; c.set = null; c.private = 'a package of this repository'; } else if (!PUBLIC_NPM.test(String(e.resolved || ''))) c.private = 'the lock file does not say it comes from the public npm registry';
         add(c);
       };
       if (v.packages && typeof v.packages === 'object') {
@@ -296,6 +322,7 @@ export function collectComponents(files, ctx = {}) {
         const s = l.replace(/(^|\s)#.*$/, '').replace(/\s*\\$/, '').trim();
         if (!s || s.startsWith('--hash')) return;
         if (s.startsWith('-')) { if (/^(-r|-c|-e|--requirement|--constraint|--editable)\b/.test(s)) gaps.push(`${file}:${i + 1}: an included file or editable install is not followed`); return; }
+        if (/^[^\s;@[]*(?:[/\\]|\.(?:whl|zip|tar\.gz|tgz)(?=[\s;@[]|$))/.test(s)) { gaps.push(`${file}:${i + 1}: a URL, a local file or a path is not looked up`); return; }
         const m = s.match(/^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)$/);
         if (!m) return;
         const spec = m[2].replace(/;.*$/, '').replace(/\s--hash.*$/, '').trim();
@@ -316,17 +343,27 @@ export function collectComponents(files, ctx = {}) {
     } else if (isHtml(file)) {
       lines.forEach((l, i) => {
         for (const m of l.matchAll(/https?:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/((?:@[a-z0-9._-]+\/)?[a-z0-9._-]+)(?:@([^/"'\s?]+))?/gi)) add({ ecosystem: 'npm', name: m[1], version: m[2] || '(no version)', file, line: i + 1, set: versionSet(m[2], 'npm') });
-        for (const m of l.matchAll(/https?:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/([a-z0-9._-]+)\/([^/"'\s?]+)/gi)) add({ ecosystem: 'npm', name: m[1], version: m[2], file, line: i + 1, set: versionSet(m[2], 'npm'), note: 'cdnjs library name read as the npm package name' });
+        for (const m of l.matchAll(/https?:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/([a-z0-9._-]+)\/([^/"'\s?]+)/gi)) {
+          const name = CDNJS[m[1].toLowerCase()];
+          if (name) add({ ecosystem: 'npm', name, version: m[2], file, line: i + 1, set: versionSet(m[2], 'npm') });
+          else gaps.push(`${file}:${i + 1}: no npm name is known for the cdnjs library ${m[1]} ${m[2]}`);
+        }
       });
     }
   }
-  return { components, gaps };
+  for (const c of components) if (c.ecosystem === 'npm' && !c.private && ownNames.has(foldName(c.name))) c.private = 'a package of this repository';
+  return { components, gaps, unread };
 }
 
 // ------------------------------------------------------------------ lookup
 
+// A name listed with --private in any spelling, or anything below a listed @scope or owner.
+export function listedPrivate(name, entry) {
+  const n = foldName(name); const p = foldName(entry.replace(/\/\*?$/, ''));
+  return n === p || n.startsWith(`${p}/`);
+}
 export function isPrivateName(c, privateNames) {
-  return Boolean(c.private) || privateNames.some((p) => c.name === p || (p.startsWith('@') && !p.includes('/') && c.name.startsWith(`${p}/`)));
+  return Boolean(c.private) || privateNames.some((p) => listedPrivate(c.name, p));
 }
 
 async function post(base, body) {
@@ -358,13 +395,13 @@ async function queryAll(base, ecosystem, name) {
 // Look up every distinct public name once, eight at a time.
 // → { answers: Map("eco\0name" -> [advisories]), errors: Map(message -> [names]), skipped: [{name, why}] }
 export async function lookup(components, { base = OSV_URL, privateNames = [] } = {}) {
-  const wanted = new Map(); const skipped = new Map(); const answers = new Map(); const errors = new Map();
+  const held = new Set(); const wanted = new Map(); const skipped = new Map(); const answers = new Map(); const errors = new Map();
   for (const c of components) {
-    if (isPrivateName(c, privateNames)) { skipped.set(`${c.ecosystem} ${c.name}`, c.private || 'listed with --private'); continue; }
+    if (isPrivateName(c, privateNames)) { held.add(`${c.ecosystem}\0${foldName(c.name)}`); skipped.set(`${c.ecosystem} ${c.name}`, c.private || 'listed with --private'); continue; }
     wanted.set(`${c.ecosystem}\0${c.name}`, c);
   }
   // a name known to be private in one place is not sent for another
-  for (const c of components) if (skipped.has(`${c.ecosystem} ${c.name}`)) wanted.delete(`${c.ecosystem}\0${c.name}`);
+  for (const c of components) if (held.has(`${c.ecosystem}\0${foldName(c.name)}`)) wanted.delete(`${c.ecosystem}\0${c.name}`);
   const queue = [...wanted.entries()];
   await Promise.all(Array.from({ length: 8 }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {

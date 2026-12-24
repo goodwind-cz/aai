@@ -182,6 +182,13 @@ export async function scanTrackedSecrets(files, detector) {
   return [...s.hits.values()];
 }
 
+// git writes a path with a quote, a backslash or a control character C-quoted.
+function unquotePath(name) {
+  if (!/^".*"$/.test(name)) return name;
+  const short = { a: '\x07', b: '\b', t: '\t', n: '\n', v: '\v', f: '\f', r: '\r' };
+  return name.slice(1, -1).replace(/\\([0-7]{3}|.)/g, (_, x) => (x.length === 3 ? String.fromCharCode(parseInt(x, 8)) : short[x] || x));
+}
+
 // Every line a commit reachable from any ref adds, streamed. `tracked` holds
 // the "path NUL line" keys already reported from the files on disk.
 export async function scanHistorySecrets(root, detector, tracked) {
@@ -200,7 +207,7 @@ export async function scanHistorySecrets(root, detector, tracked) {
     if (raw.startsWith('diff ')) { s.endOfText(rules); file = null; hunk = false; return; }
     if (!hunk && raw.startsWith('+++ ')) {
       const name = raw.slice(4).replace(/\t$/, '');
-      file = name === '/dev/null' ? null : utf8(name.replace(/^"?b\//, (x) => (x[0] === '"' ? '"' : '')));
+      file = name === '/dev/null' ? null : utf8(unquotePath(name).replace(/^b\//, ''));
       if (file) rules = pathRules(file);
       return;
     }
@@ -284,10 +291,11 @@ export function secretFindings(hits, allow) {
   return hits.map((hit) => {
     const rule = nameOf(hit);
     const evidence = secretEvidence(rule);
-    const token = TOKENS.find(([name]) => name === rule);
-    const shown = token && (hit.text.match(token[1]) || [])[0];
+    // a placeholder only when the gate's detector passes the line and every token on it is one
+    const tokens = TOKENS.flatMap(([, re]) => [...hit.text.matchAll(new RegExp(re.source, `${re.flags.replace('g', '')}g`))].map((m) => m[0]));
+    const sample = !hit.names.includes('gate') && tokens.length > 0 && tokens.every((t) => PLACEHOLDER.test(t));
     const allowed = allow.match(hit);
-    const reason = allowed || (shown && PLACEHOLDER.test(shown) ? 'the matched text holds a placeholder word' : null);
+    const reason = allowed || (sample ? 'the matched text holds a placeholder word' : null);
     return {
       id: findingId('secret', rule, hit.file, hit.commit || '', hit.line), class: 'secret', rule, severity: 'high',
       where: hit.commit ? 'history' : 'file', file: hit.file, line: hit.line, ...(hit.commit ? { commit: hit.commit } : {}),
@@ -362,7 +370,7 @@ export function maskShell(src) {
       continue;
     }
     if (c === '\\') {
-      if (src[i + 1] === '\n') { out[i] = ' '; out[i + 1] = ' '; } else { put(i, '\x01'); if (i + 1 < n) put(i + 1, '\x01'); }
+      if (src[i + 1] === '\n') { out[i] = ' '; out[i + 1] = ' '; } else { put(i, '\x01'); if (i + 1 < n && !/[a-z]/.test(src[i + 1])) put(i + 1, '\x01'); }
       i += 2; continue;
     }
     if (c === '\n') {
@@ -413,9 +421,10 @@ export function maskShell(src) {
 }
 
 // Where a command word may start, with leading assignments and sudo options.
-const CMD = String.raw`(?:^|[;&|({!\n\x60]|\)[ \t]|(?<![\w-])(?:then|do|else|if|elif|while|until|time|exec|command|nohup|env|sudo(?:[ \t]+-\S+)*)[ \t])[ \t]*(?:[A-Za-z_]\w*=[^\s;&|]*[ \t]+)*`;
+const CMD = String.raw`(?:^|[;&|({!\n\x60]|\)[ \t]*|(?<![\w-])(?:then|do|else|if|elif|while|until|time|exec|command|nohup|env|sudo(?:[ \t]+-\S+)*)[ \t])[ \t]*(?:[A-Za-z_]\w*=[^\s;&|]*[ \t]+)*`;
 const commandAt = (word) => new RegExp(`${CMD}(?<cmd>${word})(?=[\\s]|$)`, 'g');
-const SH = String.raw`(?:sudo(?:[ \t]+-\S+)*[ \t]+|env[ \t]+)?(?:[^\s;&|()]*\/)?(?:ba|da|z|k)?sh(?=[\s;&|)\x60]|$)`;
+const BIN = String.raw`\x01?(?:[^\s;&|()\x01\x02]*\/)?`; // \rm and /bin/rm are rm
+const SH = String.raw`(?:sudo(?:[ \t]+-\S+)*[ \t]+|(?:[^\s;&|()]*\/)?env[ \t]+)?(?:[^\s;&|()]*\/)?(?:ba|da|z|k)?sh(?=[\s;&|)\x60]|$)`;
 
 // The text of one simple command from `from`: up to ; & | newline or an
 // unmatched ) at depth 0. With `pipes` the whole pipeline.
@@ -427,7 +436,7 @@ function commandText(masked, from, pipes = false) {
     else if (c === ')') { if (!depth) break; depth -= 1; } else if (!depth) {
       if (c === ';' || c === '`') break;
       if (c === '\n') { if (!(pipes && /\|[ \t]*$/.test(masked.slice(Math.max(from, i - 20), i)))) break; }
-      if (c === '&' && masked[i - 1] !== '>' && masked[i + 1] !== '>') break;
+      if (c === '&' && masked[i - 1] !== '>' && masked[i + 1] !== '>' && !(pipes && masked[i - 1] === '|')) break;
       if (c === '|') { if (!pipes || masked[i + 1] === '|') break; }
     }
   }
@@ -475,9 +484,9 @@ export function scanShell(src) {
     }
   };
   const report = (rule, start, text) => hits.push({ rule, line: src.slice(0, start).split('\n').length, shape: text.replace(/\s+/g, ' ').trim() });
-  each('curl|wget', (start, end) => {
+  each(`${BIN}(?:curl|wget)`, (start, end) => {
     const text = commandText(masked, end, true);
-    if (new RegExp(`\\|\\s*${SH}`).test(text)) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
+    if (new RegExp(`\\|&?\\s*${SH}`).test(text)) report('shell-pipe-to-shell', start, masked.slice(start, end) + text);
   });
   each(String.raw`(?:[^\s;&|()]*\/)?(?:ba|da|z|k)?sh`, (start, end) => {
     const text = commandText(masked, end);
@@ -487,11 +496,11 @@ export function scanShell(src) {
     const text = commandText(masked, end);
     if (/[$\x02`]/.test(text) || masked[end + text.length] === '`') report('shell-eval', start, text);
   });
-  each('rm', (start, end) => {
+  each(`${BIN}rm`, (start, end) => {
     const rmArgs = commandText(masked, end) + (masked[end + commandText(masked, end).length] === '`' ? '`' : '');
     if (hasBareExpansion(rmArgs)) report('shell-rm-unquoted', start, rmArgs);
   });
-  each('chmod', (start, end) => {
+  each(`${BIN}chmod`, (start, end) => {
     const text = commandText(masked, end);
     const mode = src.slice(end, end + text.length).replace(/\\\n/g, ' ').trim().split(/\s+/).find((w) => !/^-[A-Za-z-]/.test(w)) || '';
     if (broadMode(mode.replace(/^(["'])(.*)\1$/, '$2'))) report('shell-chmod-broad', start, `${mode} ${text}`);

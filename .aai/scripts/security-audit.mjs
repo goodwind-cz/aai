@@ -29,7 +29,8 @@
 //   0  report written / step done / sweep green
 //   2  usage error
 //   3  refused (nothing was recorded)
-//   4  report written, but a part of the audit failed: read its Coverage table
+//   4  report written, but a part of the audit failed: read its Coverage table;
+//      or an unexpected error stopped the step, named on stderr
 //   5  sweep red (recorded)
 //
 // Node stdlib only (docs/TECHNOLOGY.md).
@@ -40,11 +41,12 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { exit, runMain, ExitSignal } from './lib/cli-pipe-guard.mjs';
+import { atomicWrite, loadOrDegrade } from './lib/runtime-file.mjs';
 import {
   git, readTracked, loadGateDetector, scanTrackedSecrets, scanHistorySecrets, loadAllowlist, secretFindings,
   scanRisky, findingId, scrub, scrubDeep, sortFindings, place, countFindings, verdictOf, renderMarkdown, LIMITS,
 } from './lib/security-audit-core.mjs';
-import { OSV_URL, UNSUPPORTED, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf } from './lib/security-advisories.mjs';
+import { OSV_URL, UNSUPPORTED, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, listedPrivate } from './lib/security-advisories.mjs';
 
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STATE_DIR = 'docs/ai/security-audit';
@@ -112,16 +114,41 @@ function loadVerdicts(file) {
 
 // ------------------------------------------------------------------ scan
 
-function originOwner() {
-  let url;
-  try { url = git(ROOT, ['remote', 'get-url', 'origin']).trim(); } catch { return null; }
-  const m = url.match(/github\.com[:/]([^/]+)\//i);
-  return m ? m[1].toLowerCase() : null;
+// The owners in the paths of all remotes, on any host and in any URL form.
+function remoteOwners() {
+  const owners = new Set(); const unknown = [];
+  let names = [];
+  try { names = git(ROOT, ['remote']).split('\n').filter(Boolean); } catch { /* no remote */ }
+  for (const name of names) {
+    let url = '';
+    try { url = git(ROOT, ['remote', 'get-url', name]).trim(); } catch { /* named below */ }
+    const m = url.match(/^(?!file:)[a-z][a-z0-9+.-]*:\/\/[^/]+\/(.+)$/i) || url.match(/^(?:[^/@]+@)?[^/:@]{2,}:(?!\/\/)(.+)$/);
+    const dirs = m ? m[1].split('/').filter(Boolean).slice(0, -1) : [];
+    for (const d of dirs) owners.add(d.toLowerCase());
+    if (!dirs.length) unknown.push(name);
+  }
+  return { owners, unknown };
+}
+
+// The .npmrc files npm would read here although git does not track them.
+function untrackedNpmrc(texts) {
+  const dirs = new Set(['.']);
+  for (const f of texts.keys()) for (let d = path.posix.dirname(f); d !== '.'; d = path.posix.dirname(d)) dirs.add(d);
+  const out = [];
+  for (const dir of dirs) {
+    const f = path.posix.join(dir, '.npmrc');
+    if (texts.has(f)) continue;
+    try { out.push({ dir, text: fs.readFileSync(abs(f), 'utf8') }); } catch { /* there is none */ }
+  }
+  return out;
 }
 
 async function scanAdvisories(files, opts) {
   const texts = new Map([...files].filter(([f]) => isComponentFile(f)).map(([f, b]) => [f, Buffer.from(b, 'latin1').toString('utf8')]));
-  const { components, gaps } = collectComponents(texts, { owner: originOwner() });
+  const { owners, unknown } = remoteOwners();
+  const { components, gaps, unread } = collectComponents(texts, { owners, npmrc: untrackedNpmrc(texts) });
+  if (components.some((c) => c.ecosystem === 'GitHub Actions')) for (const r of unknown) gaps.push(`the owner of remote ${r} cannot be read from its address; list private actions with --private`);
+  for (const p of opts.privateNames) if (!components.some((c) => listedPrivate(c.name, p))) gaps.push(`--private ${p} matches no name in use`);
   const unsupported = [...files.keys()].filter((f) => UNSUPPORTED.has(path.posix.basename(f)));
   if (unsupported.length) gaps.push(`version files this audit does not read: ${unsupported.join(', ')}`);
   const res = opts.offline ? { answers: new Map(), errors: new Map(), skipped: new Map() } : await lookup(components, { base: opts.url, privateNames: opts.privateNames });
@@ -158,14 +185,14 @@ async function scanAdvisories(files, opts) {
   else if (opts.offline) cov = { status: 'skipped', reason: `--offline: nothing was looked up; ${what}` };
   else if (gaps.length) cov = { status: 'partial', reason: `${what}; ${gaps.length} gap(s), named in the notes` };
   else cov = { status: 'complete', reason: components.length ? `${what}, looked up in OSV` : 'no supported component found' };
-  return { findings: [...merged.values()], components: components.map(({ set, note, private: why, ...c }) => c), cov, notes: gaps };
+  return { findings: [...merged.values()], components: components.map(({ set, note, private: why, ...c }) => c), cov, notes: gaps, unread };
 }
 
 // classes: which parts to scan (the remediation steps skip the secrets).
 async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']) {
   const verdicts = loadVerdicts(opts.verdicts);
   const { files, notes, errors } = readTracked(ROOT);
-  const coverage = []; let findings = []; let components = [];
+  const coverage = []; const unread = []; let findings = []; let components = [];
   const readState = (reason) => (errors.length ? { status: 'failed', reason: errors.join('; ') } : { status: 'complete', reason });
   if (classes.includes('secret')) {
     const allow = loadAllowlist(files.get(ALLOWLIST));
@@ -191,12 +218,12 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
   }
   if (classes.includes('vulnerability')) {
     const v = await scanAdvisories(files, opts);
-    findings.push(...v.findings); components = v.components; notes.push(...v.notes);
+    findings.push(...v.findings); components = v.components; notes.push(...v.notes); unread.push(...v.unread);
     coverage.push({ part: 'advisories', ...(errors.length ? readState() : v.cov) });
   }
   if (classes.includes('risky-pattern')) {
     const r = scanRisky(files);
-    findings.push(...r.findings);
+    findings.push(...r.findings); unread.push(...r.unbalanced);
     const shell = readState(`${r.counts.shell} shell files`);
     if (r.unbalanced.length && shell.status === 'complete') { shell.status = 'partial'; shell.reason = `${r.counts.shell} shell files; quotes or brackets could not be followed to the end of: ${r.unbalanced.join(', ')}`; }
     coverage.push({ part: 'shell patterns', ...shell }, { part: 'node patterns', ...readState(`${r.counts.node} Node files`) });
@@ -204,24 +231,24 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
   for (const f of findings) if (Object.hasOwn(verdicts, f.id)) { f.status = verdicts[f.id].status; f.reason = `reviewer: ${verdicts[f.id].reason}`; }
   if (classes.length === 3) for (const id of Object.keys(verdicts)) if (!findings.some((f) => f.id === id)) notes.push(`--verdicts names ${id}, which is not a finding of this run`);
   findings = sortFindings(findings);
-  return { findings, components, coverage, notes, failed: coverage.some((c) => c.status === 'failed') };
+  return { findings, components, coverage, notes, unread, failed: coverage.some((c) => c.status === 'failed') };
 }
 
 // ------------------------------------------------------------------ report
 
 async function report(a) {
+  const outDir = path.resolve(a.out || abs('docs/ai/reports'));
+  try { fs.mkdirSync(outDir, { recursive: true }); fs.accessSync(outDir, fs.constants.W_OK); } catch (e) { usage(2, `the report directory cannot be written (${e.code})`); }
   const r = await scan(a.scan);
   const stamp = stampNow();
-  const outDir = path.resolve(a.out || abs('docs/ai/reports'));
   const base = path.join(outDir, `security-audit-${stamp}`);
   const result = scrubDeep({
     stamp, verdict: verdictOf(r.coverage, r.findings), coverage: r.coverage, counts: countFindings(r.findings),
     findings: r.findings, components: r.components, notes: r.notes, limits: LIMITS,
   });
-  const rel = path.relative(fs.realpathSync(ROOT), path.join(fs.existsSync(outDir) ? fs.realpathSync(outDir) : outDir, 'x.md'));
+  const rel = path.relative(fs.realpathSync(ROOT), path.join(fs.realpathSync(outDir), 'x.md'));
   const inRepo = !rel.startsWith('..') && !path.isAbsolute(rel);
   if (inRepo && spawnSync('git', ['check-ignore', '-q', rel], { cwd: ROOT }).status !== 0) result.notes.push('the report directory is not ignored by git: do not commit this report while a finding is open');
-  fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(`${base}.md`, scrub(renderMarkdown(result)), { mode: 0o600 });
   fs.writeFileSync(`${base}.json`, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
   if (a.json) console.log(JSON.stringify(result, null, 2));
@@ -248,11 +275,15 @@ function writeState(file, body, append = false) {
   fs.mkdirSync(abs(STATE_DIR), { recursive: true });
   // open findings must not be committed by accident
   if (!fs.existsSync(abs(`${STATE_DIR}/.gitignore`))) fs.writeFileSync(abs(`${STATE_DIR}/.gitignore`), '*\n');
-  (append ? fs.appendFileSync : fs.writeFileSync)(abs(file), body);
+  (append ? fs.appendFileSync : atomicWrite)(abs(file), body);
 }
 const record = (b, entry) => writeState(LEDGER, `${JSON.stringify(scrubDeep({ batch_id: b.batch_id, at: new Date().toISOString(), ...entry }))}\n`, true);
 const itemsDigest = (b) => createHash('sha256').update(JSON.stringify([b.batch_id, b.items, b.scan])).digest('hex');
-const readBatch = () => (fs.existsSync(abs(BATCH)) ? readJson(abs(BATCH), () => refuse(`${BATCH} cannot be read`)) : refuse(`no batch at ${BATCH}; run --propose first`));
+function readBatch() {
+  const { status, data } = loadOrDegrade(abs(BATCH), { isShape: (b) => b && typeof b.batch_id === 'string' && Array.isArray(b.items) });
+  if (status === 'absent') refuse(`no batch at ${BATCH}; run --propose first`);
+  return status === 'ok' ? data : refuse(`${BATCH} cannot be read`);
+}
 
 // A started batch must end in pass or a proven revert before anything else.
 function requireNoOpenBatch(except = null) {
@@ -268,7 +299,7 @@ function requireNoOpenBatch(except = null) {
 async function rescan(opts) {
   const r = await scan({ ...opts, verdicts: null }, ['vulnerability', 'risky-pattern']);
   if (r.failed) refuse(`the findings could not be checked again: ${r.coverage.filter((c) => c.status === 'failed').map((c) => `${c.part}: ${c.reason}`).join('; ')}`);
-  return r.findings;
+  return r;
 }
 // Still there: the same rule in the same file, or the same advisory for the
 // same package in the same file, whatever the version is now.
@@ -297,6 +328,7 @@ async function propose(a) {
       items.push({ id, class: cls, rule, severity, file, lines, package: pkg, version, advisory, affected_range: range, evidence, reason });
     }
   }
+  if (!items.length) refuse(`no finding can enter a batch: ${refused.map((x) => `${x.id}: ${x.reason}`).join('; ')}`);
   const b = scrubDeep({ batch_id: `batch-${stampNow()}-${createHash('sha256').update(String(process.hrtime.bigint())).digest('hex').slice(0, 4)}`, approved: false, scan: a.scan, items, refused });
   writeState(BATCH, `${JSON.stringify(b, null, 2)}\n`);
   say(`Proposed ${b.batch_id}: ${items.length} item(s) admitted, ${refused.length} refused -> ${BATCH}`);
@@ -310,7 +342,6 @@ function approve(a) {
   requireNoOpenBatch();
   const b = readBatch();
   if (b.approved) refuse(`${b.batch_id} is already approved`);
-  if (!b.items.length) refuse(`${b.batch_id} admits no item`);
   Object.assign(b, { approved: true, approved_by: a.by, approved_at: new Date().toISOString(), approved_items_sha256: itemsDigest(b) });
   writeState(BATCH, `${JSON.stringify(b, null, 2)}\n`);
   record(b, { status: 'approved', approved_by: a.by, items: b.items.map((i) => i.id) });
@@ -348,14 +379,14 @@ async function red(a) {
   const item = itemOf(b, a);
   if (lastOf(steps, item.id, 'fixed')) refuse(`${item.id} is already fixed in ${b.batch_id}`);
   const digest = fileDigest(a.testFile);
-  const findings = await rescan(b.scan);
+  const { findings, unread } = await rescan(b.scan);
   const there = stillReported(findings, item);
   if (!there.length) refuse(`${item.id} is no longer reported: the test must fail before the fix, not after it`);
   const rc = runTest(a.test);
   if (rc === null) refuse('the test was stopped by a signal or the time limit; that is not a failing test');
   if (rc === 0) refuse('the test passes before the fix, so it proves nothing about it');
   if (rc === 126 || rc === 127) refuse(`the test command could not be run (exit ${rc})`);
-  record(b, { status: 'red-test', id: item.id, test: a.test, test_file: a.testFile, test_sha256: digest, rc, ...(item.class === 'risky-pattern' ? { rule_lines_after: ruleLines(findings, item) - there[0].lines.length } : {}) });
+  record(b, { status: 'red-test', id: item.id, test: a.test, test_file: a.testFile, test_sha256: digest, rc, unread: unread.includes(item.file), ...(item.class === 'risky-pattern' ? { rule_lines_after: ruleLines(findings, item) - there[0].lines.length } : {}) });
   say(`RED recorded for ${item.id} (exit ${rc}). Apply the fix, then run --green ${item.id}.`);
 }
 
@@ -370,12 +401,13 @@ async function green(a) {
 }
 
 async function checkFixed(b, items, steps) {
-  const findings = await rescan(b.scan);
+  const { findings, unread } = await rescan(b.scan);
   for (const item of items) {
     const before = lastOf(steps, item.id, 'red-test');
     if (fileDigest(before.test_file) !== before.test_sha256) refuse(`${before.test_file} changed after the failing run of ${item.id}; it must be the same test`);
     const rc = runTest(before.test);
     if (rc !== 0) refuse(`the test of ${item.id} does not pass (${rc === null ? 'stopped' : `exit ${rc}`})`);
+    if (unread.includes(item.file) && !before.unread) refuse(`${item.file} cannot be read to its end any more, so ${item.id} cannot be checked`);
     const left = stillReported(findings, item);
     if (left.length) refuse(`${item.id} is still reported: ${left.map(place).join('; ')}`);
     if (item.class === 'risky-pattern' && ruleLines(findings, item) > before.rule_lines_after) refuse(`${item.file} still has a line of the same kind (${item.rule}) in place of the one of ${item.id}`);
@@ -386,7 +418,7 @@ async function verify(a) {
   const { b, steps } = approvedBatch();
   if (a.reverted) {
     if (!steps.some((e) => e.status !== 'approved')) refuse(`${b.batch_id} was never started; propose another one`);
-    const findings = await rescan(b.scan);
+    const { findings } = await rescan(b.scan);
     const gone = b.items.filter((i) => !stillReported(findings, i).length);
     if (gone.length) refuse(`not taken back: ${gone.map((i) => i.id).join(', ')} is not reported, so its change is still in place`);
   } else {
