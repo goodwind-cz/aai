@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-9) · [Implementing](#active-implementing-3) · [Done](#done-879)
+[Drafts](#drafts-8) · [Implementing](#active-implementing-2) · [Done](#done-881)
 
 ## Lifecycle review queue (11)
 
@@ -24,13 +24,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-large-ledger-loses-committed-lines | specs | implementing | 5 implementing | docs/specs/SPEC-DRAFT-spec-large-ledger-loses-committed-lines.md |
 
 ## Canonical layer (0)
 
@@ -113,7 +112,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (879)
+## Done (881)
 
 | ID | Type | Path |
 |---|---|---|
@@ -576,6 +575,7 @@ _None._
 | ISSUE-0168 | issues | docs/issues/ISSUE-0168-tests-audit-first-batch.md |
 | ISSUE-0170 | issues | docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md |
 | ISSUE-0171 | issues | docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md |
+| ISSUE-0173 | issues | docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -993,11 +993,12 @@ _None._
 | SPEC-0398 | specs | docs/specs/SPEC-0398-spec-tests-audit-first-batch.md |
 | SPEC-0399 | specs | docs/specs/SPEC-0399-spec-worktree-decision-bound-to-ride.md |
 | SPEC-0400 | specs | docs/specs/SPEC-0400-spec-silent-loss-in-cleanup-hooks-and-sweep.md |
+| SPEC-0403 | specs | docs/specs/SPEC-0403-spec-large-ledger-loses-committed-lines.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (9)
+## Drafts (8)
 
 | ID | Type | Path |
 |---|---|---|
@@ -1007,7 +1008,6 @@ _None._
 | CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
 | ISSUE-0169 | issues | docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md |
 | ISSUE-0172 | issues | docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md |
-| ISSUE-0173 | issues | docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 | RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 

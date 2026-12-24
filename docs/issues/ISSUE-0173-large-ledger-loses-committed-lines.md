@@ -2,7 +2,7 @@
 id: large-ledger-loses-committed-lines
 type: issue
 number: 173
-status: draft
+status: done
 links:
   spec: null
   pr: []

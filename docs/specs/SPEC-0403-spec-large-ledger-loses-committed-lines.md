@@ -1,8 +1,8 @@
 ---
 id: spec-large-ledger-loses-committed-lines
 type: spec
-number: null
-status: implementing
+number: 403
+status: done
 mutation_gate: v1
 frozen_sha256: 9548af6f3c0b298656ece49ca68c3d10222296572cfb9220c3667a71ed51c779
 ceremony_level: 2
@@ -122,11 +122,11 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN the committed ledgers are over 1 MiB THEN the step SHALL move only uncommitted lines of the ride, and every committed byte SHALL stay in place in each source and in the destination. | implementing | docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7951.log, mutation-TEST-7951.txt | — | — |
-| Spec-AC-02 | WHEN a ledger, its committed blob or a tree on the way to it cannot be read THEN the step SHALL change nothing for that ledger in that worktree, name the worktree on stderr and exit 3, and still process the others; WHEN the readable tree has no such file THEN the whole file SHALL count as uncommitted. | implementing | docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7952.log, mutation-TEST-7952.txt | — | — |
-| Spec-AC-03 | WHEN the committed bytes are not an exact prefix of the source ledger, or the ledger has staged or unmerged changes beside a line of the ride, THEN the step SHALL refuse that ledger and leave it byte for byte as it was. | implementing | docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7953.log, red-7954.log, mutation-TEST-7953.txt, mutation-TEST-7954.txt | — | — |
-| Spec-AC-04 | Table D6 SHALL list the other git readers with their effect; each "wrong answer" row other than the PR #773 one SHALL be fixed with a test. | implementing | docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7955.log to red-7958.log, mutation-TEST-7955.txt to mutation-TEST-7958.txt | — | — |
-| Spec-AC-05 | Each fixed defect SHALL have a test that fails on origin/main and passes here; the new module and exit 3 SHALL be wired; one full sweep SHALL pass. | implementing | docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7959.log, mutation-TEST-7959.txt | — | full sweep and PR checks pending |
+| Spec-AC-01 | WHEN the committed ledgers are over 1 MiB THEN the step SHALL move only uncommitted lines of the ride, and every committed byte SHALL stay in place in each source and in the destination. | done | docs/ai/reports/VALIDATION-large-ledger-loses-committed-lines-20261224T144036Z.md; docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7951.log, mutation-TEST-7951.txt | — | — |
+| Spec-AC-02 | WHEN a ledger, its committed blob or a tree on the way to it cannot be read THEN the step SHALL change nothing for that ledger in that worktree, name the worktree on stderr and exit 3, and still process the others; WHEN the readable tree has no such file THEN the whole file SHALL count as uncommitted. | done | docs/ai/reports/VALIDATION-large-ledger-loses-committed-lines-20261224T144036Z.md; docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7952.log, mutation-TEST-7952.txt | — | — |
+| Spec-AC-03 | WHEN the committed bytes are not an exact prefix of the source ledger, or the ledger has staged or unmerged changes beside a line of the ride, THEN the step SHALL refuse that ledger and leave it byte for byte as it was. | done | docs/ai/reports/VALIDATION-large-ledger-loses-committed-lines-20261224T144036Z.md; docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7953.log, red-7954.log, mutation-TEST-7953.txt, mutation-TEST-7954.txt | — | — |
+| Spec-AC-04 | Table D6 SHALL list the other git readers with their effect; each "wrong answer" row other than the PR #773 one SHALL be fixed with a test. | done | docs/ai/reports/VALIDATION-large-ledger-loses-committed-lines-20261224T144036Z.md; docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7955.log to red-7958.log, mutation-TEST-7955.txt to mutation-TEST-7958.txt | — | — |
+| Spec-AC-05 | Each fixed defect SHALL have a test that fails on origin/main and passes here; the new module and exit 3 SHALL be wired; one full sweep SHALL pass. | done | docs/ai/reports/VALIDATION-large-ledger-loses-committed-lines-20261224T144036Z.md; docs/ai/tdd/spec-large-ledger-loses-committed-lines/: red-7959.log, mutation-TEST-7959.txt | — | full sweep test-20261224-133036 rc 0 |
 
 ## Implementation plan
 
