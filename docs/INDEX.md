@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-9) · [Implementing](#active-implementing-3) · [Done](#done-874)
+[Drafts](#drafts-11) · [Implementing](#active-implementing-3) · [Done](#done-875)
 
 ## Lifecycle review queue (11)
 
@@ -114,7 +114,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (874)
+## Done (875)
 
 | ID | Type | Path |
 |---|---|---|
@@ -593,6 +593,7 @@ _None._
 | RES-0002 | specs | docs/specs/RES-0002-mechanical-context-offload-to-cheap-tier.md |
 | RES-0003 | specs | docs/specs/RES-0003-polydao-graph-loop-ideas-for-aai.md |
 | RES-0004 | specs | docs/specs/RES-0004-longhorizon-harness-adoption.md |
+| RES-0005 | specs | docs/specs/RES-0005-domain-independent-idea-to-outcome.md |
 | RESEARCH-0001 | specs | docs/specs/RESEARCH-0001-spec-kit-comparative.md |
 | SPEC-0001 | specs | docs/specs/SPEC-0001-docs-hygiene-and-drift-audit.md |
 | SPEC-0002 | specs | docs/specs/SPEC-0002-docs-canonicalization-skill.md |
@@ -993,19 +994,21 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (9)
+## Drafts (11)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0313 | issues | docs/issues/CHANGE-0313-security-audit-with-remediation.md |
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
+| CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
 | ISSUE-0169 | issues | docs/issues/ISSUE-0169-tests-audit-misses-empty-tests.md |
 | ISSUE-0170 | issues | docs/issues/ISSUE-0170-worktree-decision-bound-to-ride.md |
 | ISSUE-0171 | issues | docs/issues/ISSUE-0171-silent-loss-in-cleanup-hooks-and-sweep.md |
 | ISSUE-0172 | issues | docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md |
+| ISSUE-0173 | issues | docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
-| RES-0005 | specs | docs/specs/RES-0005-domain-independent-idea-to-outcome.md |
+| RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 
 ## Deferred (whole-doc) (9)
 
