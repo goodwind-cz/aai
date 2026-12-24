@@ -65,6 +65,7 @@ test_007_refusals_and_guard() { node_cases TEST-007; }
 test_008_crash_and_resume() { node_cases TEST-008; }
 test_009_reconcile() { node_cases TEST-009; }
 test_010_reconcile_refusals() { node_cases TEST-010; }
+test_015_decision_names_ride() { ( node_cases TEST-015 ) || log_fail "TEST-007 (spec-worktree-decision-bound-to-ride): the handed-over decision does not name the ride"; }
 test_3748_reconcile_after_recovery() { node_cases TEST-3748; }
 
 # TEST-012 / Spec-AC-12: the canon names the handoff, and never a whole-STATE copy.
@@ -147,6 +148,7 @@ main() {
   test_010_reconcile_refusals
   test_3748_reconcile_after_recovery
   test_012_prompt_wiring
+  test_015_decision_names_ride
   test_014_scope_companions
   echo ""
   log_pass "All $TEST_NAME tests passed"

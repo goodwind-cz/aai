@@ -41,6 +41,7 @@ worktree:
   path: null
   inline_review_scope: null
   rationale: null
+  ref_id: null
 code_review:
   required: false
   status: not_run

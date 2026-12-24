@@ -125,7 +125,7 @@ function runDecide(flags, root, ledger) {
   const already = readLedger(ledger).some((r) => r.ref_id === ref && r.stop === stop
     && r.picked === rec.picked && (stop !== 'review_round_cap' || r.round === rec.round));
   if (stop === 'l3_worktree') {
-    const args = [path.join(HERE, 'state.mjs'), 'set-worktree', '--user-decision', rec.picked, '--rationale', 'autonomy-high'];
+    const args = [path.join(HERE, 'state.mjs'), 'set-worktree', '--user-decision', rec.picked, '--ref', ref, '--rationale', 'autonomy-high'];
     if (str(flags, 'state') !== null) args.push('--state', path.resolve(flags.state));
     try {
       execFileSync(process.execPath, args, { cwd: root, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });

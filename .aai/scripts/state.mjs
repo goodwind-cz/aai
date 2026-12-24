@@ -35,7 +35,11 @@
 //                  current_focus.ref_id. Mismatch or neither set: exit 2, no write.
 //   set-worktree [--recommendation <r>] [--user-decision <d>] [--base-ref <r>]
 //                [--branch <b>] [--path <p>] [--inline-scope <t>] [--rationale <t>]
-//                [--clear <f,f>] (>=1 flag)
+//                [--ref <id>] [--clear <f,f>] (>=1 flag)
+//                  --user-decision worktree|inline|waived records its ride in
+//                  worktree.ref_id, bound like set-strategy (--ref, else
+//                  current_focus.ref_id; mismatch or neither: exit 2, no write).
+//                  undecided nulls the ride. --ref needs one of the three.
 //
 // `--clear <field,field,...>` (SPEC-0014 F1): explicitly null stale fields via
 // closed per-subcommand whitelists (see CLEAR_FIELDS) — scalars/free-text to
@@ -259,7 +263,7 @@ const CMD_FLAGS = {
   'set-validation': ['status', 'ref', 'model', 'evidence', 'notes', 'clear'],
   'set-code-review': ['status', 'required', 'scope', 'base_ref', 'head_ref', 'report', 'notes', 'clear'],
   'set-strategy': ['selected', 'source', 'rationale', 'ref'],
-  'set-worktree': ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale', 'clear'],
+  'set-worktree': ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale', 'ref', 'clear'],
   'set-tdd-cycle': ['status', 'test_id', 'spec_path', 'test_path', 'red', 'green', 'refactor'],
   'set-human-input': ['required', 'question', 'reason', 'option', 'recommended'],
   'append-run': ['ref', 'role', 'model', 'started', 'note', 'tokens_in', 'tokens_out', 'tdd_tests', 'prompt_hash',
@@ -338,6 +342,7 @@ const CMD_FLAG_META = {
     path: {},
     inline_scope: {},
     rationale: {},
+    ref: {},
     clear: {},
   },
   'set-tdd-cycle': {
@@ -1079,25 +1084,32 @@ function cmdSetCodeReview(state, flags) {
   return 'set-code-review: applied';
 }
 
+// The ride a recorded decision belongs to: --ref when given, else the focused
+// ride. A --ref that disagrees with the focus, or no ride at all, is refused.
+function resolveRideRef(state, flags, cmd) {
+  const explicitRef = strFlag(flags, 'ref', cmd);
+  const focusRaw = readScalar(state.lines, 'current_focus', 'ref_id');
+  const focusRef = focusRaw == null ? null : unquoteScalar(focusRaw);
+  if (explicitRef !== undefined && focusRef != null && explicitRef !== focusRef) {
+    fail(`${cmd}: --ref ${explicitRef} disagrees with current_focus.ref_id ${focusRef}`);
+  }
+  const rideRef = explicitRef !== undefined ? explicitRef : focusRef;
+  if (rideRef == null) {
+    fail(`${cmd}: --ref is required when current_focus.ref_id is unset`);
+  }
+  return rideRef;
+}
+
 function cmdSetStrategy(state, flags) {
   const selected = enumFlag(flags, 'selected', STRATEGIES, 'set-strategy', { required: true });
   const source = strFlag(flags, 'source', 'set-strategy');
   const rationale = strFlag(flags, 'rationale', 'set-strategy');
-  const explicitRef = strFlag(flags, 'ref', 'set-strategy');
   // implementation-mode-choice: the no-tests lane must record WHY (audit trail;
   // never a silent rigor downgrade). Reject pre-write so nothing is written.
   if (selected === 'untested' && (rationale === undefined || rationale.trim() === '')) {
     fail('set-strategy: --selected untested requires a non-empty --rationale (the no-tests lane must record why tests are skipped)');
   }
-  const focusRaw = readScalar(state.lines, 'current_focus', 'ref_id');
-  const focusRef = focusRaw == null ? null : unquoteScalar(focusRaw);
-  if (explicitRef !== undefined && focusRef != null && explicitRef !== focusRef) {
-    fail(`set-strategy: --ref ${explicitRef} disagrees with current_focus.ref_id ${focusRef}`);
-  }
-  const bindRef = explicitRef !== undefined ? explicitRef : focusRef;
-  if (bindRef == null) {
-    fail('set-strategy: --ref is required when current_focus.ref_id is unset');
-  }
+  const bindRef = resolveRideRef(state, flags, 'set-strategy');
   editBlock(state.lines, 'implementation_strategy', bl => {
     setField(bl, 2, 'selected', [scalarLine(2, 'selected', selected)]);
     if (source !== undefined) setField(bl, 2, 'source', [scalarLine(2, 'source', yq(source))]);
@@ -1110,7 +1122,7 @@ function cmdSetStrategy(state, flags) {
 
 function cmdSetWorktree(state, flags) {
   const clears = resolveClearList('set-worktree', flags);
-  const known = ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale'];
+  const known = ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale', 'ref'];
   if (clears.length === 0 && !known.some(k => flags[k] !== undefined)) {
     fail('set-worktree: at least one of --recommendation/--user-decision/--base-ref/--branch/--path/--inline-scope/--rationale/--clear is required');
   }
@@ -1121,10 +1133,18 @@ function cmdSetWorktree(state, flags) {
   const p = strFlag(flags, 'path', 'set-worktree');
   const inlineScope = strFlag(flags, 'inline-scope', 'set-worktree');
   const rationale = strFlag(flags, 'rationale', 'set-worktree');
+  const decided = dec !== undefined && dec !== 'undecided';
+  if (refFlag(flags, 'ref', 'set-worktree') !== undefined && !decided) {
+    fail('set-worktree: --ref names the ride of a decision and needs --user-decision worktree | inline | waived');
+  }
+  const rideRef = decided ? resolveRideRef(state, flags, 'set-worktree') : null;
   editBlock(state.lines, 'worktree', bl => {
     applyClears(bl, 'set-worktree', clears);
     if (rec !== undefined) setField(bl, 2, 'recommendation', [scalarLine(2, 'recommendation', rec)]);
-    if (dec !== undefined) setField(bl, 2, 'user_decision', [scalarLine(2, 'user_decision', dec)]);
+    if (dec !== undefined) {
+      setField(bl, 2, 'user_decision', [scalarLine(2, 'user_decision', dec)]);
+      setField(bl, 2, 'ref_id', [scalarLine(2, 'ref_id', rideRef === null ? 'null' : yq(rideRef))]);
+    }
     if (baseRef !== undefined) setField(bl, 2, 'base_ref', [scalarLine(2, 'base_ref', yq(baseRef))]);
     if (branch !== undefined) setField(bl, 2, 'branch', [scalarLine(2, 'branch', yq(branch))]);
     if (p !== undefined) setField(bl, 2, 'path', [scalarLine(2, 'path', yq(p))]);

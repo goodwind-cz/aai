@@ -6,8 +6,9 @@ status: current
 delivered_by:
   - ride-status-and-resume
   - pr-resume-identity
+  - worktree-decision-bound-to-ride
 spec: docs/specs/SPEC-0264-spec-ride-status-and-resume.md
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 # Where a ride stands, and picking it up again
@@ -39,7 +40,7 @@ current action: phase=code_review status=in_progress; dispatcher: dispatch rule 
 evidence: validation=not_run; review=not_run required=true; tdd=GREEN mutation_records=20; pr=none
 blocker: none
 next decision: loop: /aai-loop - dispatch of Validation by rule 11
-decisions: strategy=tdd ref=ride-status-and-resume reused=true; worktree=recommended/worktree ref_binding=none
+decisions: strategy=tdd ref=ride-status-and-resume reused=true; worktree=recommended/worktree ref_binding=focus
 ```
 
 With no ride in focus the first line reads `ride: none (no current focus)`.
@@ -99,8 +100,14 @@ decision ledger and writes nothing in either mode.
   questions; it never pushes, creates, closes or flushes.
 - Routine decisions survive a resume: a strategy recorded for the ride is
   reused (`reused=true`) and a recorded worktree decision is not asked again.
-- Known limit: the worktree decision is not yet tied to the ride it was made
-  for, so the status line prints `ref_binding=none`; tracked as follow-up
-  `fu-worktree-decision-not-ref-bound`.
+- A worktree decision counts only for the ride it was made for
+  (`worktree.ref_id` in the state file). The status line prints
+  `ref_binding=focus` for the current ride's own decision, `ref_binding=other`
+  for a decision left by another ride, and `ref_binding=none` when no decision
+  or no ride is recorded. With `other`, or with a decision recorded by an older
+  version that names no ride, the loop asks the worktree question again where
+  that question applies (a recommended or required worktree, or a protected
+  level 3 ride); the dispatcher's reasons name the cause. `--json` also carries the recorded ride
+  as `decisions.worktree.ref_id`.
 - `/aai-ship`, the pull request step and the loop prompts changed as listed
-  above; no decision rule of the dispatcher changed.
+  above.

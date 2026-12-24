@@ -6218,3 +6218,15 @@
 {"v":1,"ts":"2026-12-24T05:27:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-silent-loss-in-cleanup-hooks-and-sweep","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-24T05:27:56Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-silent-loss-in-cleanup-hooks-and-sweep","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-24T05:28:47Z","actor":"ales_holubec.net","event":"lane_decision","ref":"silent-loss-in-cleanup-hooks-and-sweep","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-23T23:45:58Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-worktree-decision-bound-to-ride","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-24T01:38:17Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":994,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-24T01:39:14Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":994,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-24T03:58:24Z","actor":"ales_holubec.net","event":"full_sweep","ref":"worktree-decision-bound-to-ride","payload":{"head":"b5c76947b41289e861e0fe849e2b64492bb4b6de","rc":0,"run_id":"test-20261224-030019"}}
+{"v":1,"ts":"2026-12-24T04:08:28Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":994,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-24T05:18:17Z","actor":"ales_holubec.net","event":"full_sweep","ref":"worktree-decision-bound-to-ride","payload":{"head":"325d350f80919608799b25ef0b27b4efe5cab927","rc":0,"run_id":"test-20261224-042034"}}
+{"v":1,"ts":"2026-12-24T05:24:01Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"worktree-decision-bound-to-ride","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-24T05:24:01Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"worktree-decision-bound-to-ride","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/ride-status-and-resume.md"}}
+{"v":1,"ts":"2026-12-24T05:24:01Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-worktree-decision-bound-to-ride","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-24T05:24:01Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-worktree-decision-bound-to-ride","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-24T05:24:44Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":994,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-24T05:25:38Z","actor":"ales_holubec.net","event":"lane_decision","ref":"worktree-decision-bound-to-ride","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
