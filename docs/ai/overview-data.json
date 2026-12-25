@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T10:15:52.370Z",
+  "generatedAt": "2026-12-25T17:31:50.151Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -57,27 +57,6 @@
       }
     },
     {
-      "ref": "question-is-a-menu-guard",
-      "title": "CHANGE DRAFT: a question to the user is a menu, and a guard keeps it so",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0316-question-is-a-menu-guard.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-24",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -122,11 +101,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 5,
-    "delivered": 487,
+    "drafts": 4,
+    "delivered": 488,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 299413401
+    "tokens_total": 299656270
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -189,12 +168,33 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0405-spec-pr-phase-timing.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-pr-phase-timing-r5-20261225.md",
+      "review": "docs/ai/reviews/review-pr-phase-timing-r7-20261225.md",
       "age": {
         "created": "2026-12-24",
         "realized": "2026-12-25",
         "open_for_days": null,
         "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "question-is-a-menu-guard",
+      "title": "CHANGE DRAFT: a question to the user is a menu, and a guard keeps it so",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0316-question-is-a-menu-guard.md",
+      "closed_on": "2026-12-25",
+      "agent_minutes": 199,
+      "token_total": 242869,
+      "spec": "docs/specs/SPEC-0407-spec-question-is-a-menu-guard.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-question-is-a-menu-guard-20261225T171752Z.md",
+      "age": {
+        "created": "2026-12-24",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -234,9 +234,9 @@
       "review": "docs/ai/reviews/review-20261225T085910Z-merge-gate-hanging-call.md",
       "age": {
         "created": "2026-12-25",
-        "realized": null,
+        "realized": "2026-12-25",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10451,12 +10451,33 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0405-spec-pr-phase-timing.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-pr-phase-timing-r5-20261225.md",
+          "review": "docs/ai/reviews/review-pr-phase-timing-r7-20261225.md",
           "age": {
             "created": "2026-12-24",
             "realized": "2026-12-25",
             "open_for_days": null,
             "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "question-is-a-menu-guard",
+          "title": "CHANGE DRAFT: a question to the user is a menu, and a guard keeps it so",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0316-question-is-a-menu-guard.md",
+          "closed_on": "2026-12-25",
+          "agent_minutes": 199,
+          "token_total": 242869,
+          "spec": "docs/specs/SPEC-0407-spec-question-is-a-menu-guard.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-question-is-a-menu-guard-20261225T171752Z.md",
+          "age": {
+            "created": "2026-12-24",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -10496,9 +10517,9 @@
           "review": "docs/ai/reviews/review-20261225T085910Z-merge-gate-hanging-call.md",
           "age": {
             "created": "2026-12-25",
-            "realized": null,
+            "realized": "2026-12-25",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
@@ -21286,6 +21307,15 @@
       ],
       "status": "documented",
       "path": "docs/product/provider-adapter-registry.md",
+      "reason": null
+    },
+    {
+      "capability": "question-is-a-menu-guard",
+      "refs": [
+        "question-is-a-menu-guard"
+      ],
+      "status": "documented",
+      "path": "docs/product/question-is-a-menu-guard.md",
       "reason": null
     },
     {

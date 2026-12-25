@@ -1,8 +1,8 @@
 ---
 id: spec-question-is-a-menu-guard
 type: spec
-number: null
-status: implementing
+number: 407
+status: done
 frozen_sha256: 3afbc68056c5566c4e07a082a42719dc5653965475994881e0ec3e840ede5d8d
 ceremony_level: 2
 user_visible: true
@@ -146,13 +146,13 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---|---|---|---|---|---|
-| Spec-AC-01 | The rule in `.aai/AGENTS.md` and `.aai/ROLE_COMMON.md` SHALL say that a dismissed or interrupted menu postpones only that question and that options in text are allowed only without a menu tool. | planned | — | — | — |
-| Spec-AC-02 | WHEN the final message asks for a choice from numbered options in one of the promised forms and a menu tool is available THEN the Stop hook SHALL return the turn with an instruction that names the tool. | planned | — | — | — |
-| Spec-AC-03 | The guard SHALL return at most one answer per user prompt, also when its record cannot be written, and WHEN it cannot read the message THEN the turn SHALL end with a message that says so. | planned | — | — | — |
-| Spec-AC-04 | Numbered steps, reports and tables without a request to choose in a promised form, quoted text, code blocks, subagents, non-interactive runs and harnesses without a menu tool SHALL let the turn end silently, except for the false hits this spec counts. | planned | — | — | — |
-| Spec-AC-05 | The committed samples SHALL include the rewritten messages of 2026-12-23 and 2026-12-24 in Czech and hand-made ones in Czech and English, and this spec SHALL state the misses and false hits. | planned | — | — | — |
-| Spec-AC-06 | The guard SHALL work through the overlay command of Claude Code and through `codex-hook.mjs`, and the product doc SHALL say where it is not active. | planned | — | — | — |
-| Spec-AC-07 | The guard SHALL read no transcript for Claude Code and at most the first MiB for Codex, SHALL be judged by CPU time against a reference, and one full sweep SHALL pass. | planned | — | — | — |
+| Spec-AC-01 | The rule in `.aai/AGENTS.md` and `.aai/ROLE_COMMON.md` SHALL say that a dismissed or interrupted menu postpones only that question and that options in text are allowed only without a menu tool. | done | `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9601.txt` | — | — |
+| Spec-AC-02 | WHEN the final message asks for a choice from numbered options in one of the promised forms and a menu tool is available THEN the Stop hook SHALL return the turn with an instruction that names the tool. | done | `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9603.txt`, `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9606.txt` | — | — |
+| Spec-AC-03 | The guard SHALL return at most one answer per user prompt, also when its record cannot be written, and WHEN it cannot read the message THEN the turn SHALL end with a message that says so. | done | `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9603.txt`, `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9604.txt`, `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9605.txt` | — | — |
+| Spec-AC-04 | Numbered steps, reports and tables without a request to choose in a promised form, quoted text, code blocks, subagents, non-interactive runs and harnesses without a menu tool SHALL let the turn end silently, except for the false hits this spec counts. | done | `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9602.txt`, `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9604.txt`, `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9605.txt` | — | — |
+| Spec-AC-05 | The committed samples SHALL include the rewritten messages of 2026-12-23 and 2026-12-24 in Czech and hand-made ones in Czech and English, and this spec SHALL state the misses and false hits. | done | `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9602.txt` | — | — |
+| Spec-AC-06 | The guard SHALL work through the overlay command of Claude Code and through `codex-hook.mjs`, and the product doc SHALL say where it is not active. | done | `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9605.txt`, `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9606.txt` | — | — |
+| Spec-AC-07 | The guard SHALL read no transcript for Claude Code and at most the first MiB for Codex, SHALL be judged by CPU time against a reference, and one full sweep SHALL pass. | done | `docs/ai/tdd/spec-question-is-a-menu-guard/mutation-TEST-9607.txt`, full sweep test-20261225-160607 at 96ca5af3 rc 0 (157 passed, 1 skipped) | — | — |
 
 ## Implementation plan
 
@@ -164,14 +164,14 @@ None.
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---|---|---|---|---|---|---|
-| TEST-9601 | Spec-AC-01 | unit | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9601_rule`: both canon files hold the rule | sed:s/A dismissed or interrupted menu/A menu/ in .aai/ROLE_COMMON.md | pending |
-| TEST-9602 | Spec-AC-04, Spec-AC-05 | unit | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9602_samples`: every committed sample is judged as recorded, the known misses and false hits included, and the table of this spec holds their numbers | sed:s/if \(marked\[0\] /if (false && marked[0] / in .aai/scripts/menu-guard.mjs | pending |
-| TEST-9603 | Spec-AC-02, Spec-AC-03 | integration | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9603_claude_once`: a block with the instruction, none for the same prompt again, none for a continued turn, none without a writable record | sed:s/if \(claimed\.status === 'held'\) return null;// in .aai/scripts/menu-guard.mjs | pending |
-| TEST-9604 | Spec-AC-03, Spec-AC-04 | integration | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9604_claude_not_active`: subagent, print mode, SDK, `dontAsk`, missing message, damaged input | sed:s/ \|\| event\.agent_id// in .aai/scripts/menu-guard.mjs | pending |
-| TEST-9605 | Spec-AC-03, Spec-AC-04, Spec-AC-06 | integration | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9605_codex`: through `codex-hook.mjs` with rollout fixtures: interactive with a menu tool, exec, subagent, no list, no tool, Plan mode | sed:s/if \(source !== 'cli' && source !== 'vscode'\) return null;// in .aai/scripts/menu-guard.mjs | pending |
-| TEST-9606 | Spec-AC-02, Spec-AC-06 | integration | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9606_overlay`: the command of the overlay in a fixture project, without the script, without node, and with both | sed:s/node \\"\$G\\" claude/node \\"$G\\"/ in .aai/templates/hooks/settings-hooks.json | pending |
-| TEST-9607 | Spec-AC-07 | unit | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9607_cost`: a tool list behind the first MiB is not seen, and hostile messages of 1 MiB cost no more CPU than a multiple of a linear reference | sed:s/const ROLLOUT_HEAD = 1048576;/const ROLLOUT_HEAD = 104857600;/ in .aai/scripts/menu-guard.mjs | pending |
-| TEST-9608 | Spec-AC-07 | integration | tests/skills/test-framework.sh | `AAI_TEST_TIMEOUT=3600 AAI_TEST_PARALLEL=3 bash tests/skills/test-framework.sh`: one full sweep, exit 0 | none, sweep | pending |
+| TEST-9601 | Spec-AC-01 | unit | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9601_rule`: both canon files hold the rule | sed:s/A dismissed or interrupted menu/A menu/ in .aai/ROLE_COMMON.md | green |
+| TEST-9602 | Spec-AC-04, Spec-AC-05 | unit | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9602_samples`: every committed sample is judged as recorded, the known misses and false hits included, and the table of this spec holds their numbers | sed:s/if \(marked\[0\] /if (false && marked[0] / in .aai/scripts/menu-guard.mjs | green |
+| TEST-9603 | Spec-AC-02, Spec-AC-03 | integration | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9603_claude_once`: a block with the instruction, none for the same prompt again, none for a continued turn, none without a writable record | sed:s/if \(claimed\.status === 'held'\) return null;// in .aai/scripts/menu-guard.mjs | green |
+| TEST-9604 | Spec-AC-03, Spec-AC-04 | integration | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9604_claude_not_active`: subagent, print mode, SDK, `dontAsk`, missing message, damaged input | sed:s/ \|\| event\.agent_id// in .aai/scripts/menu-guard.mjs | green |
+| TEST-9605 | Spec-AC-03, Spec-AC-04, Spec-AC-06 | integration | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9605_codex`: through `codex-hook.mjs` with rollout fixtures: interactive with a menu tool, exec, subagent, no list, no tool, Plan mode | sed:s/if \(source !== 'cli' && source !== 'vscode'\) return null;// in .aai/scripts/menu-guard.mjs | green |
+| TEST-9606 | Spec-AC-02, Spec-AC-06 | integration | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9606_overlay`: the command of the overlay in a fixture project, without the script, without node, and with both | sed:s/node \\"\$G\\" claude/node \\"$G\\"/ in .aai/templates/hooks/settings-hooks.json | green |
+| TEST-9607 | Spec-AC-07 | unit | tests/skills/test-aai-menu-guard.sh | `bash tests/skills/test-aai-menu-guard.sh test_9607_cost`: a tool list behind the first MiB is not seen, and hostile messages of 1 MiB cost no more CPU than a multiple of a linear reference | sed:s/const ROLLOUT_HEAD = 1048576;/const ROLLOUT_HEAD = 104857600;/ in .aai/scripts/menu-guard.mjs | green |
+| TEST-9608 | Spec-AC-07 | integration | tests/skills/test-framework.sh | `AAI_TEST_TIMEOUT=3600 AAI_TEST_PARALLEL=3 bash tests/skills/test-framework.sh`: one full sweep, exit 0 | none, sweep | green |
 
 Material untested risk: an interactive Codex session with its hook trusted was not driven, only its payload and rollout as documented and as found on disk; the desktop and VS Code entry points of Claude Code were not driven; Windows was not run.
 

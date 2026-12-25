@@ -3001,7 +3001,7 @@ read its gate warning) to see which section is missing.
 
 When an agent needs your decision, it should show a clickable menu, not a numbered list you answer by typing. If you dismiss a menu, only that one question is postponed; the next one is a menu again. An optional check in Claude Code and Codex helps with this: when an answer ends in a numbered list to choose from, the check sends it back once and the agent asks with the menu.
 
-[Product doc](product/question-is-a-menu-guard.md) · [Spec](specs/SPEC-DRAFT-spec-question-is-a-menu-guard.md)
+[Product doc](product/question-is-a-menu-guard.md) · [Spec](specs/SPEC-0407-spec-question-is-a-menu-guard.md)
 
 ### Local project control dashboard
 

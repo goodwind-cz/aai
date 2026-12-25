@@ -5,7 +5,7 @@ capability: question-is-a-menu-guard
 status: current
 delivered_by:
   - question-is-a-menu-guard
-spec: docs/specs/SPEC-DRAFT-spec-question-is-a-menu-guard.md
+spec: docs/specs/SPEC-0407-spec-question-is-a-menu-guard.md
 updated: 2026-12-25
 ---
 
@@ -46,4 +46,4 @@ One empty record per answer sent back, in `aai/menu-guard/` inside the project's
 ## Links
 
 - Request: [A question is a menu](../issues/CHANGE-0316-question-is-a-menu-guard.md)
-- Spec: [A Stop guard sends back a choice written as numbered text](../specs/SPEC-DRAFT-spec-question-is-a-menu-guard.md)
+- Spec: [A Stop guard sends back a choice written as numbered text](../specs/SPEC-0407-spec-question-is-a-menu-guard.md)

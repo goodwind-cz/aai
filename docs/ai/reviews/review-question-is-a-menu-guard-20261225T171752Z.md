@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: git diff origin/main...HEAD (683bd141..96ca5af3, branch feat/question-is-a-menu-guard)
-  spec: docs/specs/SPEC-DRAFT-spec-question-is-a-menu-guard.md
+  spec: docs/specs/SPEC-0407-spec-question-is-a-menu-guard.md
   spec_compliance:
     verdict: pass
     ac_walk:
