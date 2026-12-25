@@ -32,6 +32,8 @@
 //                  --scope-path stores a list of literal repo-relative paths;
 //                  --scope stores text (plain paths or a diff range) and exits 2
 //                  when the text can be read two ways (lib/review-scope.mjs).
+//                  On a STATE edited by hand these writes can still damage the
+//                  file and exit 0; not every such edit is noticed.
 //   set-strategy --selected <s> [--source <p>] [--rationale <t>] [--ref <id>]
 //                  <s> = loop | tdd | hybrid | direct | untested | undecided.
 //                  `untested` (no-tests lane) REQUIRES a non-empty --rationale
@@ -1441,11 +1443,8 @@ function cmdAppendRun(state, flags) {
   const duration = Math.max(0, Math.round((Date.parse(ended) - Date.parse(started)) / 1000));
 
   const runLines = [`        - role: ${role}`, `          model_id: ${yq(model)}`];
-  if (note !== undefined) {
-    const segs = String(note).split(/\r?\n/).map(s => s.trim()).filter(s => s !== '');
-    runLines.push('          note: >-');
-    for (const seg of segs) runLines.push(`            ${seg}`);
-  }
+  // An empty note is no note.
+  if (note !== undefined && note.trim() !== '') runLines.push(...textFieldLines(10, 'note', note));
   runLines.push(
     `          started_utc: ${started}`,
     `          ended_utc: ${ended}`,

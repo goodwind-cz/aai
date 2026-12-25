@@ -646,6 +646,51 @@ test('TEST-007 every form the tools write is accepted', () => {
   ok(waiver(root, operatorArgs(root)), 'after a reset');
 });
 
+// Every value a state.mjs command takes, given empty or blank, or as text with
+// a bare carriage return: refused, or stored in a form the waiver command reads.
+test('TEST-007 an empty or blank value leaves STATE in the form the tools write', () => {
+  const root = mkRepo();
+  toolState(root);
+  const full = readState(root);
+  const commands = {
+    'set-focus': [['--type', 'intake_change', '--ref', RIDE, '--path', 'p.md'], ['--path', '--spec-path']],
+    'set-phase': [['--ref', RIDE, '--phase', 'validation', '--status', 'in_progress'], ['--path', '--spec-path']],
+    'set-validation': [['--status', 'not_run', '--ref', RIDE], ['--model', '--evidence', '--notes']],
+    'set-code-review': [['--status', 'not_run'], ['--scope', '--scope-path', '--base-ref', '--head-ref', '--report', '--notes']],
+    'set-strategy': [['--selected', 'tdd', '--source', 'user'], ['--rationale']],
+    'set-worktree': [['--user-decision', 'worktree', '--ref', RIDE], ['--base-ref', '--branch', '--path', '--inline-scope', '--rationale']],
+    'set-tdd-cycle': [['--status', 'red'], ['--test-id', '--spec-path', '--test-path', '--red', '--green', '--refactor']],
+    'set-human-input': [['--required', 'false'], ['--question', '--reason']],
+    'append-run': [['--ref', RIDE, '--role', 'Planning', '--started', AT, '--model', 'claude-opus-5-6'],
+      ['--note', '--requested-model', '--actual-model', '--prompt-hash', '--harness', '--verdict', '--tokens-in', '--tokens-total']],
+  };
+  let written = 0;
+  for (const [command, [args, flags]] of Object.entries(commands)) {
+    for (const flag of flags) {
+      for (const value of ['', ' ', '\n \n', 'one\rtwo: x']) {
+        const what = `${command} ${flag} ${JSON.stringify(value)}`;
+        fs.writeFileSync(statePath(root), full);
+        const at = args.indexOf(flag);
+        const r = state(root, command, ...(at === -1 ? args : args.filter((_, i) => i !== at && i !== at + 1)), flag, value);
+        if (r.rc !== 0) {
+          assert.equal(readState(root), full, `${what}: refused but written`);
+          continue;
+        }
+        written += 1;
+        assert.doesNotMatch(readState(root), /\r|note: >-\n(?! {12}\S)/, what);
+        if (command === 'set-human-input') continue;
+        ok(state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE, '--keep-verdict'), what);
+      }
+    }
+  }
+  assert.ok(written > 40, `only ${written} writes`);
+  // The blank note that append-run wrote before this fix.
+  const old = full.replace('          note: >-\n            one: note\n            # two\n', () => '          note: >-\n');
+  assert.notEqual(old, full);
+  fs.writeFileSync(statePath(root), old);
+  ok(waiver(root, operatorArgs(root)), 'a blank note of an older version');
+});
+
 test('TEST-007 any other form is refused before the write, and the line is named', () => {
   const lastFail = (t, header, status) => t.replace('\nlast_validation:\n  status: not_run\n', () => `\n${header}\n${status}\n`);
   const own = `\n    ${RIDE}:\n`;

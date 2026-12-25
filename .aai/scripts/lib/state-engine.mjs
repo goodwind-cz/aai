@@ -257,10 +257,11 @@ export function yamlQuoted(text) {
 }
 
 // Free-text values are always written as `>-` block scalars (D2 normalization).
+// A bare CR is a line break to YAML, so it splits the text too.
 export function textFieldLines(indent, name, text) {
   const sp = ' '.repeat(indent);
   const out = [`${sp}${name}: >-`];
-  const segs = String(text).split(/\r?\n/).map(s => s.trim()).filter(s => s !== '');
+  const segs = String(text).split(/\r\n?|\n/).map(s => s.trim()).filter(s => s !== '');
   if (segs.length === 0) return [scalarLine(indent, name, 'null')];
   for (const seg of segs) out.push(`${sp}  ${seg}`);
   return out;
@@ -359,7 +360,7 @@ export const REF_RE = /^[A-Z]+-\d+$/;
 export const SLUG_RE = /^(?=[a-z0-9-]{3,53}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VERDICT = v => ['pass', 'fail', 'not_run'].includes(v);
 const SCALAR = v => !needsQuoting(v) || /^'(?:[^']|'')*'$/.test(v);   // the two forms of yq()
-const RUN_FIELDS = { role: SCALAR, note: 'text' };
+const RUN_FIELDS = { role: SCALAR, note: 'text' };   // append-run once wrote an empty note as `>-` alone
 for (const name of ['model_id', 'started_utc', 'ended_utc', 'duration_seconds', 'tokens_in', 'tokens_out', 'cost_usd', 'tdd_tests',
   'prompt_hash', 'harness', 'tokens_total', 'verdict', 'requested_model', 'actual_model', 'requested_effort', 'effort_applied',
   'cache_read_tokens', 'cache_creation_tokens', 'usage_basis', 'amended_at_utc']) RUN_FIELDS[name] = SCALAR;
@@ -393,11 +394,11 @@ class FormError extends Error {
 export function readVerdicts(lines, ref) {
   const values = new Map();   // '<region>/<key>/...' -> value
 
-  const text = (at, indent, end) => {
+  const text = (at, indent, end, path) => {
     const re = new RegExp(`^ {${indent}}\\S`);
     let i = at + 1;
     while (i < end && re.test(lines[i])) i += 1;
-    if (i === at + 1) throw new FormError(at, 'a text without a line');
+    if (i === at + 1 && !path.endsWith('/note')) throw new FormError(at, 'a text without a line');
     return i;
   };
   const list = (at, indent, end) => {
