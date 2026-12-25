@@ -30,7 +30,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-merge-gate-hanging-call | specs | implementing | 5 done, 1 planned | docs/specs/SPEC-DRAFT-spec-merge-gate-hanging-call.md |
+| spec-merge-gate-hanging-call | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-merge-gate-hanging-call.md |
 
 ## Canonical layer (0)
 

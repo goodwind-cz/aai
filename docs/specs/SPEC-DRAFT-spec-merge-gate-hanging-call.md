@@ -128,7 +128,7 @@ None.
 | Spec-AC-03 | WHEN a check runs out of time THEN the gate SHALL return without waiting for it or its children, also when they ignore SIGTERM or hold a pipe, and on POSIX no process of its group SHALL be left. | done | docs/ai/tdd/spec-merge-gate-hanging-call/green-suite.log (TEST-8903, TEST-8906); section What stays behind after a check is killed | — | — |
 | Spec-AC-04 | WHEN gh is missing or answers with an error THEN the decision and its text SHALL equal those of the module at f43c5984. | done | docs/ai/tdd/spec-merge-gate-hanging-call/green-suite.log (TEST-8904) | — | — |
 | Spec-AC-05 | The commit, state-dump and stop-nudge gates SHALL run their calls without a limit and decide as before. | done | docs/ai/tdd/spec-merge-gate-hanging-call/green-suite.log (TEST-8905) | — | — |
-| Spec-AC-06 | Each new test SHALL fail when the limit is removed, SHALL not judge by elapsed time, and one full sweep SHALL pass. | planned | — | — | — |
+| Spec-AC-06 | Each new test SHALL fail when the limit is removed, SHALL not judge by elapsed time, and one full sweep SHALL pass. | done | docs/ai/tdd/spec-merge-gate-hanging-call/: mutation-TEST-8901.txt to mutation-TEST-8906.txt, limit-removed-TEST-8901.log to -8906.log; full sweep test-20261225-055657, 155 passed, 1 skipped, 0 failed (sweep-test-20261225-055657.log) | — | — |
 
 ## Implementation plan
 
@@ -147,7 +147,7 @@ None.
 | TEST-8904 | Spec-AC-04 | integration | tests/skills/test-aai-hook-gate.sh | `bash tests/skills/test-aai-hook-gate.sh test_8904_answers_decide_as_before`: a missing gh, a failing gh, a gh with a useless answer and a gh that answers give the exit code and bytes of the module at f43c5984 on every path; the same gh hanging is denied | sed:s/const timedOut = .*;/const timedOut = r.status !== 0;/ in .aai/scripts/hook-gate.mjs | green |
 | TEST-8905 | Spec-AC-05 | integration | tests/skills/test-aai-hook-gate.sh | `bash tests/skills/test-aai-hook-gate.sh test_8905_other_gates_unlimited`: with a budget of 1 ms the commit gate still waits for its check and follows its exit code, state-dump and stop-nudge decide as before, and only the merge gate denies | sed:s/commit: commitGate/commit: (i, d) => commitGate(i, withBudget(d, i.budgetMs ?? MERGE_BUDGET_MS))/ in .aai/scripts/hook-gate.mjs | green |
 | TEST-8906 | Spec-AC-03 | integration | tests/skills/lib/hook-gate-budget.test.mjs | `node --test --test-name-pattern TEST-8906 tests/skills/lib/hook-gate-budget.test.mjs`: the module alone against a hanging gh with a child on its pipe, on Windows in CI and on POSIX in the suite; denied, and the process the gate started is gone | sed:s/timeout: opts\.timeoutMs, // in .aai/scripts/hook-gate.mjs | green |
-| TEST-8907 | Spec-AC-06 | integration | tests/skills/test-framework.sh | `AAI_TEST_TIMEOUT=3600 AAI_TEST_PARALLEL=3 bash tests/skills/test-framework.sh`: one full sweep, exit 0 | none, sweep | pending |
+| TEST-8907 | Spec-AC-06 | integration | tests/skills/test-framework.sh | `AAI_TEST_TIMEOUT=3600 AAI_TEST_PARALLEL=3 bash tests/skills/test-framework.sh`: one full sweep, exit 0 | none, sweep | green |
 
 In addition every test of TEST-8901 to TEST-8906 is run once with the limit removed (`MERGE_BUDGET_MS` and the timeout gone) and must fail.
 
