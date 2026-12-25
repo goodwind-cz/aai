@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Test: aai-hook-gate
-# (docs/specs/SPEC-0283-spec-hook-gate-on-node.md, TEST-3500..3523)
+# (docs/specs/SPEC-0283-spec-hook-gate-on-node.md, TEST-3500..3523; id spec-merge-gate-hanging-call, TEST-8901..8906)
 #
 # The Claude hook gate decides in one Node module (.aai/scripts/hook-gate.mjs) behind the bash launcher
 # .aai/scripts/claude-hook-gate.sh. Every case works in fresh mktemp fixtures with a stub gh first on PATH;
@@ -27,6 +27,7 @@ PROJECT_ROOT="${SCRIPT_DIR%/tests/skills}"
 MJS="$PROJECT_ROOT/.aai/scripts/hook-gate.mjs"
 LAUNCHER="${AAI_HOOK_GATE_LAUNCHER:-$PROJECT_ROOT/.aai/scripts/claude-hook-gate.sh}"
 NODE_TEST="${AAI_HOOK_GATE_NODE_TEST:-$PROJECT_ROOT/tests/skills/lib/hook-gate.test.mjs}"
+BUDGET_TEST="$PROJECT_ROOT/tests/skills/lib/hook-gate-budget.test.mjs"
 SPEC_ID="spec-hook-gate-on-node"
 CD_LEAK="$PROJECT_ROOT/.aai/scripts/check-cd-subshell-leak.mjs"
 
@@ -52,13 +53,13 @@ setup_fixture() {
   TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-hook-gate-suite.XXXXXX")"
 }
 
-# run_node_tests <TEST id>: the module and node test file must exist; cases named with the id must
+# run_node_tests <TEST id> [<node test file>]: the module and node test file must exist; cases named with the id must
 # pass; zero passing tests is a failure (a pattern that matches nothing is not a pass).
 run_node_tests() {
-  local id="$1" out rc=0
+  local id="$1" file="${2:-$NODE_TEST}" out rc=0
   [[ -f "$MJS" ]] || log_fail "$id: .aai/scripts/hook-gate.mjs does not exist"
-  [[ -f "$NODE_TEST" ]] || log_fail "$id: tests/skills/lib/hook-gate.test.mjs does not exist"
-  out="$(env -u AAI_ROLE -u AAI_GIT_WRITE node --test --test-name-pattern "$id" "$NODE_TEST" 2>&1)" || rc=$?
+  [[ -f "$file" ]] || log_fail "$id: tests/skills/lib/${file##*/} does not exist"
+  out="$(env -u AAI_ROLE -u AAI_GIT_WRITE node --test --test-name-pattern "$id" "$file" 2>&1)" || rc=$?
   [[ "$rc" == 0 ]] || { printf '%s\n' "$out" >&2; log_fail "$id: node --test exited $rc"; }
   [[ "$out" =~ pass\ [1-9] ]] || { printf '%s\n' "$out" >&2; log_fail "$id: node --test reported zero passing tests for the pattern"; }
 }
@@ -469,8 +470,38 @@ test_3522_empty_path_entry() {
   log_pass "TEST-3522: an empty PATH entry is the current directory when the module looks for gh"
 }
 
+test_8901_every_call_denies() {
+  run_node_tests TEST-8901 "$BUDGET_TEST"
+  log_pass "TEST-8901: every check of every merge path that runs out of time denies the merge and is named"
+}
+
+test_8902_one_budget() {
+  run_node_tests TEST-8902 "$BUDGET_TEST"
+  log_pass "TEST-8902: all checks of one merge decision share 45 s and none starts after it"
+}
+
+test_8903_hung_process() {
+  run_node_tests TEST-8903 "$BUDGET_TEST"
+  log_pass "TEST-8903: a check that hangs, ignores SIGTERM or leaves a child on its pipe denies through the launcher and leaves no process of its group"
+}
+
+test_8904_answers_decide_as_before() {
+  run_node_tests TEST-8904 "$BUDGET_TEST"
+  log_pass "TEST-8904: a missing gh and every answer of gh decide as the module at f43c5984 did"
+}
+
+test_8905_other_gates_unlimited() {
+  run_node_tests TEST-8905 "$BUDGET_TEST"
+  log_pass "TEST-8905: the commit, state-dump and stop-nudge gates have no limit"
+}
+
+test_8906_module_alone() {
+  run_node_tests TEST-8906 "$BUDGET_TEST"
+  log_pass "TEST-8906: the module alone denies a hanging gh and ends the process it started"
+}
+
 main() {
-  echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3500..3523)"
+  echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3500..3523, spec-merge-gate-hanging-call TEST-8901..8906)"
   check_deps
   setup_fixture
   test_3500_seam
@@ -497,6 +528,12 @@ main() {
   test_3521_inherited_errexit
   test_3522_empty_path_entry
   test_3523_crash_deny
+  test_8901_every_call_denies
+  test_8902_one_budget
+  test_8903_hung_process
+  test_8904_answers_decide_as_before
+  test_8905_other_gates_unlimited
+  test_8906_module_alone
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-7) · [Implementing](#active-implementing-2) · [Done](#done-887)
+[Drafts](#drafts-7) · [Implementing](#active-implementing-3) · [Done](#done-887)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-merge-gate-hanging-call | specs | implementing | 5 done, 1 planned | docs/specs/SPEC-DRAFT-spec-merge-gate-hanging-call.md |
 
 ## Canonical layer (0)
 
@@ -1038,7 +1039,7 @@ _None._
 
 _None._
 
-## Broken references (739)
+## Broken references (740)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1077,6 +1078,7 @@ _None._
 | tests/skills/lib/aai-update.test.mjs | docs/ai/reports/sync-conflicts-m.md | NOT FOUND |
 | tests/skills/lib/docnum-timeouts-fixture.mjs | docs/rfc/RFC-0001-net.md | NOT FOUND |
 | tests/skills/lib/docnum-timeouts-fixture.mjs | docs/rfc/RFC-DRAFT-net.md | NOT FOUND |
+| tests/skills/lib/hook-gate-budget.test.mjs | docs/changed.md | NOT FOUND |
 | tests/skills/lib/hook-gate.test.mjs | docs/base.md | NOT FOUND |
 | tests/skills/lib/hook-gate.test.mjs | docs/changed.md | NOT FOUND |
 | tests/skills/lib/install-parity.test.mjs | docs/ai/reports/doctor-20261110T185419Z-hosta.md | NOT FOUND |

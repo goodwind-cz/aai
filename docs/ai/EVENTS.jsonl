@@ -6315,3 +6315,4 @@
 {"v":1,"ts":"2026-12-25T00:00:27Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"load-flaky-tests","payload":{"head":"659ae39dd456b5e8e77cf69883e62279a7442ca3","clean":false,"flags":1}}
 {"v":1,"ts":"2026-12-25T00:07:44Z","actor":"ales_holubec.net","event":"lane_decision","ref":"load-flaky-tests","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-25T01:22:02Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"merge-gate-hanging-call","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-25T05:17:38Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-merge-gate-hanging-call","payload":{"from":"draft","to":"implementing"}}

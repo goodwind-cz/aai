@@ -546,6 +546,13 @@ jobs:
           & .aai/scripts/aai-run-tests.ps1 node --test tests/skills/live-project-control.test.mjs tests/skills/live-project-platform.test.mjs tests/skills/live-project-update.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Merge gate time budget under native Windows
+        if: needs.select.outputs.mode == 'full' || contains(needs.select.outputs.suites, 'aai-hook-gate')
+        shell: pwsh
+        run: |
+          & .aai/scripts/aai-run-tests.ps1 node --test --test-reporter=spec tests/skills/lib/hook-gate-budget.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   # Aggregating gate: carries the EXACT name branch protection already
   # requires ("skill test suite (tests/skills/, via test-framework.sh)").
   # skills-selected and skills-full are mutually exclusive (one is always
