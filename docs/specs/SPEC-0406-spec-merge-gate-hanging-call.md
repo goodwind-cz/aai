@@ -1,8 +1,8 @@
 ---
 id: spec-merge-gate-hanging-call
 type: spec
-number: null
-status: implementing
+number: 406
+status: done
 frozen_sha256: 207f41611c80e45ff243c57c2722967e8764a6459a9ddcbf61405ea4729f894a
 ceremony_level: 3
 user_visible: true
@@ -128,7 +128,7 @@ None.
 | Spec-AC-03 | WHEN a check runs out of time THEN the gate SHALL return without waiting for it or its children, also when they ignore SIGTERM or hold a pipe, and on POSIX no process of its group SHALL be left. | done | docs/ai/tdd/spec-merge-gate-hanging-call/green-suite.log (TEST-8903, TEST-8906); section What stays behind after a check is killed | — | — |
 | Spec-AC-04 | WHEN gh is missing or answers with an error THEN the decision and its text SHALL equal those of the module at f43c5984. | done | docs/ai/tdd/spec-merge-gate-hanging-call/green-suite.log (TEST-8904) | — | — |
 | Spec-AC-05 | The commit, state-dump and stop-nudge gates SHALL run their calls without a limit and decide as before. | done | docs/ai/tdd/spec-merge-gate-hanging-call/green-suite.log (TEST-8905) | — | — |
-| Spec-AC-06 | Each new test SHALL fail when the limit is removed, SHALL not judge by elapsed time, and one full sweep SHALL pass. | done | docs/ai/tdd/spec-merge-gate-hanging-call/: mutation-TEST-8901.txt to mutation-TEST-8906.txt, limit-removed-TEST-8901.log to -8906.log; full sweep test-20261225-055657, 155 passed, 1 skipped, 0 failed (sweep-test-20261225-055657.log) | — | — |
+| Spec-AC-06 | Each new test SHALL fail when the limit is removed, SHALL not judge by elapsed time, and one full sweep SHALL pass. | done | docs/ai/tdd/spec-merge-gate-hanging-call/: mutation-TEST-8901.txt to mutation-TEST-8906.txt, limit-removed-TEST-8901.log to -8906.log; final full sweep test-20261225-074035, 155 passed, 1 skipped, 0 failed (sweep-test-20261225-074035.log) | — | — |
 
 ## Implementation plan
 

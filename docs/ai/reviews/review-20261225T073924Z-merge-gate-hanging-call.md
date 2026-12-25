@@ -5,7 +5,7 @@ security_relevant: true
 ```yaml
 review:
   scope: "origin/main...HEAD (HEAD 72e67a99)"
-  spec: docs/specs/SPEC-DRAFT-spec-merge-gate-hanging-call.md
+  spec: docs/specs/SPEC-0406-spec-merge-gate-hanging-call.md
   spec_compliance:
     verdict: pass
     ac_walk:

@@ -2,7 +2,7 @@
 id: merge-gate-hanging-call
 type: issue
 number: 176
-status: draft
+status: done
 links:
   spec: null
   pr: []
