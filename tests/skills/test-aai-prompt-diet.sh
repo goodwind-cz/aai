@@ -1179,8 +1179,9 @@ test_012_growth_sum_matches_ledger() {
   # Then 95683 -> 98755: tests-audit-with-remediation (+3072 B, new SKILL_TESTS_AUDIT.prompt.md; measured against cbddc657 with /usr/bin/wc -c; credited 1:1).
   # Then 98755 -> 99107: worktree-decision-bound-to-ride (+352 B: ROLE_COMMON +107, SKILL_WORKTREE +101, SKILL_CODE_REVIEW +56, SKILL_CHECK_STATE +54, STATE_FALLBACK +34; measured against a5f92176 with /usr/bin/wc -c; credited 1:1).
   # Then 99107 -> 99257: large-ledger-loses-committed-lines (+150 B SKILL_PR step 2b exit 3 bullet; measured against 16457c03 with /usr/bin/wc -c; credited 1:1).
-  # Then 99993 -> 103558: security-audit-with-remediation (+3565 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
-  local want_growth=103558
+  # Then 99993 -> 100145: question-is-a-menu-guard (+152 B ROLE_COMMON OPERATOR INTERACTION; measured against 683bd141 with /usr/bin/wc -c; credited 1:1).
+  # Then 100145 -> 103710: security-audit-with-remediation (+3565 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
+  local want_growth=103710
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2928,6 +2929,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
   growth=$(( growth + 489 ))  # product-doc-on-every-path credits INTAKE_COMMON +489 outside this glob
   growth=$(( growth + 141 ))  # worktree-decision-bound-to-ride credits ROLE_COMMON +107 and STATE_FALLBACK +34 outside this glob
+  growth=$(( growth + 152 ))  # question-is-a-menu-guard credits ROLE_COMMON +152 outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -3062,6 +3064,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
   growth=$(( growth + 489 ))  # product-doc-on-every-path credits INTAKE_COMMON +489 outside this glob
   growth=$(( growth + 141 ))  # worktree-decision-bound-to-ride credits ROLE_COMMON +107 and STATE_FALLBACK +34 outside this glob
+  growth=$(( growth + 152 ))  # question-is-a-menu-guard credits ROLE_COMMON +152 outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

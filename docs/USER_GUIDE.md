@@ -3021,6 +3021,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Questions come as a menu
+
+When an agent needs your decision, it should show a clickable menu, not a numbered list you answer by typing. If you dismiss a menu, only that one question is postponed; the next one is a menu again. An optional check in Claude Code and Codex helps with this: when an answer ends in a numbered list to choose from, the check sends it back once and the agent asks with the menu.
+
+[Product doc](product/question-is-a-menu-guard.md) · [Spec](specs/SPEC-0407-spec-question-is-a-menu-guard.md)
+
 ### Local project control dashboard
 
 The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
@@ -3503,6 +3509,11 @@ from tracked project files and STATE. Do not copy hook event data from another
 session. Turn contexts expire after 24 hours; later hook invocations reap only
 owned expired context, claim and temporary files. No active ride creates no
 context. Remove the three entries to opt out.
+
+The same `Stop` entry also runs the menu check: an answer that ends in a numbered
+list to choose from is sent back once so that the agent asks with the menu. See
+[Questions come as a menu](product/question-is-a-menu-guard.md), also for the
+Claude Code setup.
 
 The payload and output follow [Codex command hook documentation](https://developers.openai.com/codex/hooks#stop).
 Automated tests exercise actual JSON payloads and local CLI behavior. Native
