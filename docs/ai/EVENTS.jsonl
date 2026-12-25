@@ -6328,3 +6328,4 @@
 {"v":1,"ts":"2026-12-25T08:38:03Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-merge-gate-hanging-call","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-25T08:38:03Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-merge-gate-hanging-call","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-25T08:38:37Z","actor":"ales_holubec.net","event":"lane_decision","ref":"merge-gate-hanging-call","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-25T09:17:27Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"merge-gate-hanging-call","payload":{"pr":786,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"4203a492252c5192cc26a1ecccbd534b0568e6c0"}}
