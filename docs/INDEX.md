@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-5) · [Implementing](#active-implementing-2) · [Done](#done-891)
+[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-893)
 
 ## Lifecycle review queue (11)
 
@@ -35,7 +35,7 @@ _None._
 
 _None._
 
-## Product (72)
+## Product (73)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -92,6 +92,7 @@ _None._
 | product-docs-enforced | product-docs-enforced | 3 | docs/product/product-docs-enforced.md |
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
 | provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
+| question-is-a-menu-guard | question-is-a-menu-guard | 1 | docs/product/question-is-a-menu-guard.md |
 | release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
@@ -112,7 +113,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (891)
+## Done (893)
 
 | ID | Type | Path |
 |---|---|---|
@@ -425,6 +426,7 @@ _None._
 | CHANGE-0311 | issues | docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md |
 | CHANGE-0312 | issues | docs/issues/CHANGE-0312-tests-audit-with-remediation.md |
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
+| CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -1004,17 +1006,17 @@ _None._
 | SPEC-0404 | specs | docs/specs/SPEC-0404-spec-load-flaky-tests.md |
 | SPEC-0405 | specs | docs/specs/SPEC-0405-spec-pr-phase-timing.md |
 | SPEC-0406 | specs | docs/specs/SPEC-0406-spec-merge-gate-hanging-call.md |
+| SPEC-0407 | specs | docs/specs/SPEC-0407-spec-question-is-a-menu-guard.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (5)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0313 | issues | docs/issues/CHANGE-0313-security-audit-with-remediation.md |
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
-| CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 | RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 

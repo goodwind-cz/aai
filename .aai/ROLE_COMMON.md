@@ -126,9 +126,11 @@ A spec without that section is grandfathered: its frozen scope applies as before
 ## OPERATOR INTERACTION (ship, HITL, directed merge)
 
 For a genuine decision present 2–3 actionable options, recommended option first.
-Use `request_user_input_async` when available (including Codex Default); use
-`request_user_input` only when the Plan tool actually exists. Otherwise show
-identical numbered options in text and wait. Bind the decision artifact to the
+Use `AskUserQuestion` (Claude Code) or `request_user_input_async` when available
+(including Codex Default); use `request_user_input` only when the Plan tool
+actually exists. Only without a menu tool show identical numbered options in
+text and wait. A dismissed or interrupted menu postpones only that one question;
+ask the next one with a menu again. Bind the decision artifact to the
 current ref, question id, and PR plus expected head when relevant; record the
 explicit answer and mark it applied once after the target succeeds. A blank answer refuses
 authority; stale or ambiguous answers leave the gate raised. Never infer merge,
