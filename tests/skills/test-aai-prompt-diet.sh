@@ -2928,6 +2928,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
   growth=$(( growth + 489 ))  # product-doc-on-every-path credits INTAKE_COMMON +489 outside this glob
   growth=$(( growth + 141 ))  # worktree-decision-bound-to-ride credits ROLE_COMMON +107 and STATE_FALLBACK +34 outside this glob
+  growth=$(( growth + 152 ))  # question-is-a-menu-guard credits ROLE_COMMON +152 outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -3062,6 +3063,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 1561 )) # intake-confirmed-scope credits INTAKE_COMMON +953 and ROLE_COMMON +608 outside this glob
   growth=$(( growth + 489 ))  # product-doc-on-every-path credits INTAKE_COMMON +489 outside this glob
   growth=$(( growth + 141 ))  # worktree-decision-bound-to-ride credits ROLE_COMMON +107 and STATE_FALLBACK +34 outside this glob
+  growth=$(( growth + 152 ))  # question-is-a-menu-guard credits ROLE_COMMON +152 outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

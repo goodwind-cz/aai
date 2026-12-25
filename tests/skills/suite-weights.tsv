@@ -332,4 +332,4 @@ aai-phase5-closeout	35
 # sample aai-ride-sweep fallback unsampled (new suite; no successful hosted observation)
 aai-ride-sweep	512
 # sample aai-menu-guard fallback unsampled (new suite; no successful hosted observation)
-aai-menu-guard	15
+aai-menu-guard	512

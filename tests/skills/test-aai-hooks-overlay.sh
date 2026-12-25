@@ -150,7 +150,7 @@ test_002_template_structure() {
     if (!all.every(c => c.type === "command")) throw new Error("every hook must be type command");
     console.log("ok");
   ' "$TEMPLATE" 2>&1); then
-    log_pass "TEST-002 template structure: 3 PreToolUse(Bash) gates + 1 Stop nudge, all command hooks"
+    log_pass "TEST-002 template structure: 3 PreToolUse(Bash) gates + Stop nudge and menu guard, all command hooks"
   else
     log_fail "TEST-002 template structure: $out"
   fi
@@ -192,8 +192,8 @@ test_004_fail_open_shape() {
     console.log(cmds.length);
     require("fs").writeFileSync(process.argv[2] + "/cmds.txt", cmds.join("\n") + "\n");
   ' "$TEMPLATE" "$d" 2>/dev/null || echo 0)
-  if [[ "$n" -ne 4 ]]; then
-    log_fail "TEST-004 expected 4 command strings in template, got $n"
+  if [[ "$n" -ne 5 ]]; then
+    log_fail "TEST-004 expected 5 command strings in template, got $n"
     return
   fi
   # round 8 / Copilot: an UNQUOTED `case $cmd in *$1*)` glob match on a
@@ -236,7 +236,7 @@ test_004_fail_open_shape() {
     i=$((i+1))
     # Guard shape: the adapter path is named, and its existence is tested
     # with `if [ -f ... ]` before any invocation (absence degrades to exit 0).
-    if ! _cmd_has 'claude-hook-gate.sh' \
+    if ! { _cmd_has 'claude-hook-gate.sh' || _cmd_has 'menu-guard.mjs'; } \
        || ! _cmd_has 'if [ -f '; then
       log_info "TEST-004: command $i lacks the adapter-absence guard: $cmd"
       ok=0
@@ -248,7 +248,7 @@ test_004_fail_open_shape() {
       ok=0
     fi
   done < "$d/cmds.txt"
-  [[ $ok -eq 1 ]] && log_pass "TEST-004 all 4 commands guard adapter absence and exit 0 without the .aai layer" \
+  [[ $ok -eq 1 ]] && log_pass "TEST-004 all 5 commands guard the absence of their script and exit 0 without the .aai layer" \
                   || log_fail "TEST-004 fail-open shape"
 }
 

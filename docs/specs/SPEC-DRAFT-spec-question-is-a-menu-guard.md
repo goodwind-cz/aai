@@ -3,7 +3,7 @@ id: spec-question-is-a-menu-guard
 type: spec
 number: null
 status: implementing
-frozen_sha256: c683073ccb39c4b35fbd9b701f08bb1ae7b3140aed926272a6b3d63f083c9417
+frozen_sha256: 3afbc68056c5566c4e07a082a42719dc5653965475994881e0ec3e840ede5d8d
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/question-is-a-menu-guard.md
@@ -52,7 +52,7 @@ Confirmed by: owner, 2026-12-24 (menu answer "Pravidlo i hlídání")
 - User decision: worktree
 - Base ref: main
 - Worktree branch/path: `feat/question-is-a-menu-guard` in `/Users/ales/Projects/aai-worktrees/menu-guard`
-- Inline review scope: `.aai/AGENTS.md`, `.aai/ROLE_COMMON.md`, `.aai/scripts/menu-guard.mjs`, `.aai/scripts/codex-hook.mjs`, `.aai/templates/hooks/settings-hooks.json`, `.aai/system/PROFILES.yaml`, `tests/skills/test-aai-menu-guard.sh`, `tests/skills/lib/menu-guard.test.mjs`, `tests/skills/fixtures/menu-guard-samples.mjs`, `tests/skills/test-aai-hooks-overlay.sh`, `tests/skills/test-aai-prompt-diet.sh`, `tests/skills/lib/prompt-diet-ledger.sh`, `tests/skills/suite-map.yaml`, `tests/skills/suite-weights.tsv`, `docs/product/question-is-a-menu-guard.md`, `docs/USER_GUIDE.md`, `CHANGELOG.md`, the intake and this spec, against main.
+- Inline review scope: `.aai/AGENTS.md`, `.aai/ROLE_COMMON.md`, `.aai/scripts/menu-guard.mjs`, `.aai/scripts/codex-hook.mjs`, `.aai/templates/hooks/settings-hooks.json`, `.aai/system/PROFILES.yaml`, `tests/skills/test-aai-menu-guard.sh`, `tests/skills/lib/menu-guard.test.mjs`, `tests/skills/fixtures/menu-guard-samples.mjs`, `tests/skills/test-aai-hooks-overlay.sh`, `tests/skills/test-aai-prompt-diet.sh`, `tests/skills/lib/prompt-diet-ledger.sh`, `tests/skills/suite-map.yaml`, `tests/skills/suite-weights.tsv`, `tests/skills/test-aai-hygiene-pack.sh`, `tests/skills/test-aai-merge-cleanup.sh`, `tests/skills/test-aai-suite-select.sh`, `.github/workflows/skill-suite.yml`, `docs/product/question-is-a-menu-guard.md`, `docs/USER_GUIDE.md`, `CHANGELOG.md`, the intake and this spec, against main.
 - Code review required: true
 - No protected (L3) file is touched: `hook-gate.mjs` and `claude-hook-gate.sh` stay as they are.
 
