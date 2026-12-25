@@ -6,7 +6,7 @@ status: current
 delivered_by:
   - typed-scope-and-waiver-writes
 spec: docs/specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Review scopes with any file name, and validation waivers written by a command
@@ -51,17 +51,20 @@ On Windows PowerShell 5.1 use files for text with accented letters: its pipeline
 - `state.mjs set-code-review --scope-path <path>` (repeatable): stores the list. Refused with exit 2: an empty path, an absolute path or drive letter, a backslash, `.` or `..` segments, whitespace at either end, control characters, or use together with `--scope`.
 - `state.mjs set-code-review --scope <text>`: refused with exit 2 when the text holds `;`, a backslash, `*`, `?` or a quoted path, when it names an existing file whose name has a space or comma, or when a range is also a file name. The message names the cause and `--scope-path`.
 - `check-committed-scope.mjs --from-state` and the product documentation check read a scope the same way. Text splits at spaces and commas. A list edited by hand into another shape is reported as not readable, and nothing from it is used.
-- `validation-waiver.mjs write`: exit 0 written and read back, 1 refused because of the current state (a pass or fail recorded last or for this ride, another ride in focus), 2 a missing value or text that cannot be stored unchanged (a double quote in the reason, more than one line, more than 8000 characters), 3 a subagent may not write.
-- A scope write, a scope clear and a waiver write change only their own entries. If lines edited by hand make that unsafe, the command exits 1, names the lines and writes nothing; correct them by hand first. Two shapes that only a hand edit can make are not caught; see Limits.
-- `state.mjs set-validation --keep-verdict`: refused with exit 1 while a pass or fail is recorded; the waiver command uses it.
+- `validation-waiver.mjs write`: exit 0 written and read back, 1 refused because of the current state (a pass or fail recorded last or for this ride, another ride in focus, or a file that is not in the form the tools write), 2 a missing value or text that cannot be stored unchanged (a double quote in the reason, more than one line, more than 8000 characters), 3 a subagent may not write.
+- A scope write and a scope clear change only their own entries. If lines edited by hand make that unsafe, the command exits 1, names the lines and writes nothing; correct them by hand first. Three shapes that only a hand edit can make are not caught; see Limits.
+- A waiver is written only when `last_validation` and `metrics` stand in the exact form the AAI tools write. Otherwise the command exits 1, names the first line that does not fit and writes nothing. Bring that line into the form of `.aai/templates/STATE_TEMPLATE.yaml` and run the command again.
+- `state.mjs set-validation --keep-verdict`: refused with exit 1 while a pass or fail is recorded or the file is not in that form; the waiver command uses it.
 - `unattended-gate.mjs`: an ambiguous scope answer gives no command, so the ride stops for a person.
 
 ## Limits
 
 - A path with a space that does not exist yet, written with `--scope`, is still read as two paths. The check before the pull request then reports the parts as missing. Use `--scope-path`.
 - `--scope-path` takes the path literally. A range or a pattern given there is stored as a file name, and the check before the pull request reports it as missing.
-- Blank lines at the end of a neighbouring text can be lost. This happens when the last value of the block, at any depth, is `|+` or `>+` text that ends in blank lines, and the write has to add a field that is not there yet, for example `scope_ref_id`. The command exits 0 and the new field goes above the blank lines. The same holds for a waiver in `last_validation` and in the record of the last ride under `metrics`.
+- A scope write can lose blank lines at the end of a neighbouring text. This happens when the last value of the block, at any depth, is `|+` or `>+` text that ends in blank lines, and the write has to add a field that is not there yet, for example `scope_ref_id`. The command exits 0 and the new field goes above the blank lines.
 - `code_review` must be a plain `code_review:` line with one field per line under it. If the key is quoted, has a space before the colon or uses `? `, a scope write adds a second block that hides the first. If the fields stand in one `{...}` line indented by two spaces under the key, or the whole file is one `{...}`, the file can no longer be read. The command exits 0 in both cases.
+- If a `---` or `...` line stands right after `code_review`, a scope field that is not there yet is added below that line, in the next YAML document. The command exits 0.
+- The waiver command also refuses harmless hand edits in `last_validation` and `metrics`, for example a comment, a quoted key or a key of your own.
 - The characters U+FFFE and U+FFFF in a reason, an authority text or a `--scope` text are stored as given, and a strict YAML parser then rejects `docs/ai/STATE.yaml`.
 - Scripts from before this change read a list of paths as an empty scope: `check-committed-scope.mjs` then reports nothing to check and exits 0 unless `--strict` is given. Update all scripts of a project together.
 - The command records who waived and the stated authority; it cannot verify them.

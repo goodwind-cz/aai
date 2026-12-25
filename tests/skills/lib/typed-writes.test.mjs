@@ -598,69 +598,186 @@ test('TEST-006 a waiver write is not timed as the PR precondition check', () => 
   assert.equal(steps(), 2, 'the check is one step');
 });
 
-test('TEST-007 a ride record on one line is refused, not overlooked', () => {
-  const root = mkRepo();
+// A STATE written only by the tools, with every field append-run can write.
+function toolState(root, verdict = 'not_run') {
   write(path.join(root, 'reason.txt'), REASON);
   write(path.join(root, 'authority.txt'), AUTHORITY);
-  const fresh = readState(root);
-  const record = `{ ${RIDE}: { validation: { status: fail } } }`;
-  for (const metrics of [`metrics:\n  work_items: ${record}\n`, `metrics:\n  { work_items: ${record} }\n`, `metrics: { work_items: ${record} }\n`,
-    `metrics:\n  work_items:\n    ${record}\n`, `metrics:\n  work_items:\n    ${RIDE}:\n      { validation: { status: fail } }\n`]) {
-    const text = fresh.replace(/^metrics:\n(?:[ #].*\n)*/m, () => metrics);
-    assert.ok(text.includes('{ validation: { status: fail } }'));
-    fs.writeFileSync(statePath(root), text);
-    const w = waiver(root, operatorArgs(root));
-    assert.equal(w.rc, 1, `${metrics}: ${w.all}`);
-    assert.equal(readState(root), text);
+  const runs = [['ride-zero', 'Planning'], [RIDE, 'Implementation'], ['RIDE-2', 'Code Review']];
+  for (const [ref, role] of runs) {
+    ok(state(root, 'append-run', '--ref', ref, '--role', role, '--model', 'claude-opus-5-6', '--started', AT, '--note', 'one: note\n# two', '--tokens-in', '1',
+      '--tokens-out', '2', '--tdd-tests', '3', '--prompt-hash', 'a'.repeat(64), '--harness', 'claude', '--verdict', 'pass', '--requested-model', 'a: b',
+      '--actual-model', 'claude-opus-5-6', '--requested-effort', 'high', '--effort-applied', 'param', '--cache-read', '4', '--cache-creation', '5'), `run of ${ref}`);
+    ok(state(root, 'amend-run', '--ref', ref, '--role', role, '--started', AT, '--tokens-total', '9'), `amended run of ${ref}`);
   }
-  fs.writeFileSync(statePath(root), fresh.replace(/^ {2}work_items:$/m, '  work_items: {}'));
-  ok(waiver(root, operatorArgs(root)), 'an empty record');
+  ok(state(root, 'append-run', '--ref', RIDE, '--role', 'Validation', '--model', 'claude-sonnet-5-5', '--started', AT, '--verdict', 'pass', '--tokens-total', '7'), 'second run');
+  ok(state(root, 'set-validation', '--status', 'pass', '--ref', 'ride-zero', '--model', 'claude-sonnet-5-5'), 'another ride');
+  ok(state(root, 'set-validation', '--status', verdict, '--ref', RIDE), 'the own record');
+  ok(state(root, 'set-validation', '--status', 'not_run', '--ref', 'RIDE-2', '--evidence', 'docs/a: b.md', '--evidence', 'plain.md', '--notes', 'line one\nline # two'), 'the last status');
+  return readState(root);
+}
+
+test('TEST-007 every form the tools write is accepted', () => {
+  const root = mkRepo();
+  const template = readState(root);
+  const full = toolState(root);
+  for (const field of ['tdd_tests', 'prompt_hash', 'cache_creation_tokens', 'amended_at_utc', 'usage_basis', 'requested_effort']) assert.ok(full.includes(`          ${field}: `), field);
+  const accepted = {
+    'the template': template,
+    'every field': full,
+    'CRLF': full.replace(/\n/g, '\r\n'),
+    'the first template (work_items: {})': template.replace(/^ {2}work_items:$/m, '  work_items: {}'),
+    'an entry without runs (agent_runs: [])': template.replace(/^ {2}work_items:$/m, `  work_items:\n    ${RIDE}:\n      human_time_minutes:\n        intake: 5\n        reviews: null\n      agent_runs: []`),
+    'the first STATE creators (validator_ref)': template.replace(/^last_validation:\n(?: .*\n)*/m, () => 'last_validation:\n  status: not_run\n  run_at_utc: null\n'
+      + '  validator_ref: .aai/VALIDATION.prompt.md\n  evidence_paths: []\n  notes: "No validation run yet."\n'),
+    'no metrics block': template.replace(/^metrics:\n(?:[ #].*\n)*/m, () => ''),
+    'blank lines and a comment between the blocks': full.replace('\nmetrics:\n', '\n\n# margin\n\nmetrics:\n'),
+  };
+  for (const [name, text] of Object.entries(accepted)) {
+    fs.writeFileSync(statePath(root), text);
+    ok(waiver(root, operatorArgs(root)), name);
+    assert.equal(gate(root).rc, 0, name);
+    ok(waiver(root, operatorArgs(root)), `${name}, written again`);
+    ok(run('node', [script(root, 'check-state.mjs')], root), `check-state: ${name}`);
+  }
+  fs.writeFileSync(statePath(root), full);
+  ok(state(root, 'set-validation', '--status', 'fail', '--ref', RIDE), 'a verdict');
+  ok(state(root, 'reset-block', 'last_validation'), 'reset by a remediation');
+  ok(state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE), 'the own record');
+  ok(waiver(root, operatorArgs(root)), 'after a reset');
+});
+
+test('TEST-007 any other form is refused before the write, and the line is named', () => {
+  const lastFail = (t, header, status) => t.replace('\nlast_validation:\n  status: not_run\n', () => `\n${header}\n${status}\n`);
+  const own = `\n    ${RIDE}:\n`;
+  // Each entry: the changed text, and the line the message must hold.
+  const cases = (t) => {
+    const ownAt = t.indexOf(own);
+    const inOwn = (from, to) => t.slice(0, ownAt) + t.slice(ownAt).replace(from, () => to);
+    const record = /\n {6}validation:\n {8}status: \S+\n {8}at: \S+/;
+    const status = /\n {6}validation:\n {8}status: (\S+)/.exec(t.slice(ownAt))[1];
+    const block = /\nmetrics:\n(?:[ #].*\n)+/.exec(t)[0];
+    return {
+      // validation round 6 B1
+      'last: space before the colon': [t.replace('\nlast_validation:\n', '\nlast_validation :\n'), 'last_validation :'],
+      'last: space before the colon, fail': [lastFail(t, 'last_validation :', '  status: fail'), 'last_validation :'],
+      'last: quoted key': [lastFail(t, '"last_validation":', '  status: fail'), '\\"last_validation\\":'],
+      'last: single-quoted key': [lastFail(t, "'last_validation':", '  status: fail'), "'last_validation':"],
+      'last: question mark key': [lastFail(t, '? last_validation\n:', '  status: fail'), '? last_validation'],
+      'last: flow under the key': [t.replace('\nlast_validation:\n  status: not_run\n', '\nlast_validation:\n  {status: fail}\n'), '  {status: fail}'],
+      'last: flow on the key line': [t.replace('\nlast_validation:\n', '\nlast_validation: {status: fail}\n'), 'last_validation: {status: fail}'],
+      'last: anchor': [t.replace('\nlast_validation:\n', '\nlast_validation: &v\n'), 'last_validation: &v'],
+      'last: merge key': [t.replace('\nlast_validation:\n', '\nlast_validation:\n  <<: *v\n'), '  <<: *v'],
+      'last: indented by 4': [t.replace('\nlast_validation:\n  status:', '\nlast_validation:\n    status:'), '    status: not_run'],
+      'last: status key with a space': [t.replace('\n  status: not_run\n  run_at', '\n  status : not_run\n  run_at'), '  status : not_run'],
+      'last: quoted status key': [t.replace('\n  status: not_run\n  run_at', '\n  "status": not_run\n  run_at'), '  \\"status\\": not_run'],
+      'last: status twice': [t.replace('\n  status: not_run\n  run_at', '\n  status: not_run\n  status: not_run\n  run_at'), '  status: not_run'],
+      'last: unknown field': [t.replace('\n  status: not_run\n  run_at', '\n  status: not_run\n  verdict: fail\n  run_at'), '  verdict: fail'],
+      'last: comment inside': [t.replace('\n  status: not_run\n  run_at', '\n  status: not_run\n  # fail\n  run_at'), '  # fail'],
+      'last: comment at the margin': [t.replace('\n  status: not_run\n  run_at', '\n  status: not_run\n# fail\n  run_at'), '# fail'],
+      'last: blank line inside': [t.replace('\n  status: not_run\n  run_at', '\n  status: not_run\n\n  run_at'), ''],
+      'last: continued status': [t.replace('\n  status: not_run\n  run_at', '\n  status: not_run\n    fail\n  run_at'), '    fail'],
+      'last: kept notes': [t.replace('  notes: >-\n', '  notes: |+\n'), '  notes: |+'],
+      'last: tab': [t.replace('\n  status: not_run\n  run_at', '\n  status:\tnot_run\n  run_at'), '  status:\\tnot_run'],
+      // validation round 6 B2
+      'own: ride key with a space': [inOwn(own, `\n    ${RIDE} :\n`), `    ${RIDE} :`],
+      'own: record key with a space': [inOwn('\n      validation:\n', '\n      validation :\n'), '      validation :'],
+      'own: metrics indented by 4': [t.replace(block, () => block.replace(/\n {2}(?=.)/g, '\n    ').replace(/^ {2}(?= )/gm, '    ')), '      work_items:'],
+      'own: merge key in the ride': [inOwn(record, '\n      <<: *failed'), '      <<: *failed'],
+      'own: merge key in the record': [inOwn('\n      validation:\n', '\n      validation:\n        <<: *failed\n'), '        <<: *failed'],
+      'own: merge key in work_items': [t.replace('\n  work_items:\n', '\n  work_items:\n    <<: *all\n'), '    <<: *all'],
+      'own: anchor on the ride': [inOwn(own, `\n    ${RIDE}: &r\n`), `    ${RIDE}: &r`],
+      'own: alias as the record': [inOwn(record, '\n      validation: *failed'), '      validation: *failed'],
+      'own: quoted ride': [inOwn(own, `\n    "${RIDE}":\n`), `    \\"${RIDE}\\":`],
+      'own: quoted record key': [inOwn('\n      validation:\n', "\n      'validation':\n"), "      'validation':"],
+      'own: question mark ride': [inOwn(own, `\n    ? ${RIDE}\n    :\n`), `    ? ${RIDE}`],
+      'own: comment after the ride': [inOwn(own, `\n    ${RIDE}: # mine\n`), `    ${RIDE}: # mine`],
+      'own: flow record': [inOwn(record, `\n      validation: {status: ${status}}`), `      validation: {status: ${status}}`],
+      'own: flow ride': [t.replace('\n  work_items:\n', `\n  work_items:\n    {${RIDE}: {validation: {status: fail}}}\n`), `    {${RIDE}: {validation: {status: fail}}}`],
+      'own: flow work_items': [t.replace(block, () => `\nmetrics:\n  work_items: {${RIDE}: {validation: {status: fail}}}\n`), `  work_items: {${RIDE}: {validation: {status: fail}}}`],
+      'own: flow metrics': [t.replace(block, () => `\nmetrics: {work_items: {${RIDE}: {validation: {status: fail}}}}\n`), `metrics: {work_items: {${RIDE}: {validation: {status: fail}}}}`],
+      'own: ride twice': [inOwn(own, `\n    ${RIDE}:\n      agent_runs: []\n    ${RIDE}:\n`), `    ${RIDE}:`],
+      'own: record twice': [inOwn(record, `\n      validation:\n        status: not_run\n        at: ${AT}\n      validation:\n        status: fail\n        at: ${AT}`), '      validation:'],
+      'own: record without a status': [inOwn(record, `\n      validation:\n        at: ${AT}`), '      validation:'],
+      'own: extra field in the record': [inOwn(/(\n {6}validation:\n {8}status: \S+)/, `\n      validation:\n        status: ${status}\n        by: someone`), '        by: someone'],
+      'own: status with a comment': [inOwn(/\n {6}validation:\n {8}status: \S+/, `\n      validation:\n        status: ${status} # by hand`), `        status: ${status} # by hand`],
+      'own: comment before the status': [inOwn('\n      validation:\n', '\n      validation:\n# cut\n'), '# cut'],
+      'own: unknown entry of the ride': [inOwn(own, `${own}      verdict: fail\n`), '      verdict: fail'],
+      'cut off by a top-level value': [inOwn('\n      validation:\n', '\nnote: x\n      validation:\n'), '      validation:'],
+      'cut off by a quoted top-level value': [inOwn('\n      validation:\n', '\nnote: "x"\n      validation:\n'), '      validation:'],
+      'cut off by an empty top-level list': [inOwn('\n      validation:\n', '\nnote: []\n\n      validation:\n'), '      validation:'],
+      'cut off by a top-level key': [inOwn('\n      validation:\n', '\nnote:\n      validation:\n'), '      validation:'],
+      'cut off before the ride': [inOwn(own, `\nnote:\n# c\n    ${RIDE}:\n`), `    ${RIDE}:`],
+      'cut off by a second stamp': [inOwn('\n      validation:\n', '\nupdated_at_utc: x\n      validation:\n'), '      validation:'],
+      'metrics: space before the colon': [t.replace('\nmetrics:\n', '\nmetrics :\n'), 'metrics :'],
+      'metrics: quoted key': [t.replace('\nmetrics:\n', '\n"metrics":\n'), '\\"metrics\\":'],
+      'metrics: second key': [t.replace('\n  work_items:\n', '\n  items: x\n  work_items:\n'), '  items: x'],
+      'work_items: space before the colon': [t.replace('\n  work_items:\n', '\n  work_items :\n'), '  work_items :'],
+      'the whole file in one flow value': [`{last_validation: {status: not_run}, current_focus: {ref_id: ${RIDE}}}\n`, '{last_validation: {status: not_run}'],
+      'a merge key at the margin': [`${t}<<: *all\n`, '<<: *all'],
+      'a second document': [`${t}---\nlast_validation:\n  status: fail\n`, '---'],
+      'an end mark': [`${t}...\n`, '...'],
+      'a header inside a quoted value': [t.replace('\nlast_validation:\n', '\nnote: "x\n\nlast_validation:\n'), 'note: \\"x'],
+    };
+  };
+  for (const verdict of ['fail', 'pass', 'not_run']) {
+    const root = mkRepo();
+    const text = toolState(root, verdict);
+    for (const [name, [changed, line]] of Object.entries(cases(text))) {
+      const what = `${name}, own record ${verdict}`;
+      assert.notEqual(changed, text, `${what}: the case changes nothing`);
+      fs.writeFileSync(statePath(root), changed);
+      const w = waiver(root, operatorArgs(root));
+      assert.notEqual(w.rc, 0, `${what}: accepted: ${w.all}`);
+      assert.equal(readState(root), changed, `${what}: STATE changed: ${w.all}`);
+      assert.ok(/line \d+/.test(w.err) && w.err.includes(line), `${what}: the line is not named: ${w.err}`);
+      assert.match(w.err, /nothing written/, what);
+      const direct = state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE, '--keep-verdict');
+      assert.notEqual(direct.rc, 0, `${what}: state.mjs accepted`);
+      assert.equal(readState(root), changed, `${what}: state.mjs changed STATE`);
+    }
+    fs.writeFileSync(statePath(root), text);
+    assert.equal(waiver(root, operatorArgs(root)).rc, verdict === 'not_run' ? 0 : 1, `the unchanged text, own record ${verdict}`);
+  }
 });
 
 test('TEST-007 a waiver write changes no byte outside its own entries, or nothing at all', () => {
   const root = mkRepo();
-  write(path.join(root, 'reason.txt'), REASON);
-  write(path.join(root, 'authority.txt'), AUTHORITY);
   const r = rng(314);
-  const notes = [['  notes: null', true], ['  notes: >-\n    an earlier note', true], ['  notes: "one line"', true], ['  notes: >-\n    one\n\n    two', true],
-    ['  notes: "one\n  two"', false], ['  "notes": x', false], ['  notes: &n x', false], ['  notes: >-\n    one\n  # cut\n    two', false], ['  notes: [a,\n  b]', false]];
-  const records = [['      validation:\n        status: not_run\n        at: 2026-12-24T09:00:00Z', true], [null, true],
-    ['      validation:\n        status: not_run\n        by: someone', false], ['      validation:\n        status: not_run\n        # why\n        at: x', false],
-    ['      validation:\n        status: not_run\n# cut\n        at: x', false]];
-  const rideKeys = ['    ride-two:', '    "ride-two":', '    ride.two:', '    ride-two: # c'];
-  const neighbour = '      validation:\n        status: pass\n        at: 2026-12-24T08:00:00Z';
+  const full = toolState(root).split('\n');
+  const from = full.indexOf('last_validation:');
+  const to = full.findIndex((l) => l.startsWith('updated_at_utc:'));
+  const mask = (text) => text.replace(/^( {2}run_at_utc|updated_at_utc| {8}at): \S+/gm, '$1: T');
+  const odd = [...FOREIGN, ...CUT, '  status: fail', '      validation:', '        status: fail', '    ride-one:', '\t', '...', '    text', '  notes: null'];
   const counts = { written: 0, refused: 0 };
-  for (let n = 0; n < 120; n += 1) {
-    const [note, noteOk] = notes[r(2) ? r(4) : r(notes.length)];
-    const [record, recordOk] = records[r(2) ? r(2) : r(records.length)];
-    const pre = distinct(pickSome(r, FOREIGN, 2));
-    const post = distinct(pickSome(r, FOREIGN, 3)).filter((s) => !pre.includes(s) || /^\s*(?:#.*)?$/.test(s));
-    const cut = r(6) === 0 ? CUT[r(CUT.length)] : null;
-    const next = rideKeys[r(rideKeys.length)];
-    const eol = EOLS[r(EOLS.length)];
-    const build = (v) => layout([
-      'current_focus:', `  ref_id: ${RIDE}`, 'last_validation:', ...pre, '  status: not_run', `  run_at_utc: ${v.at}`, `  ref_id: ${v.ref}`, v.note, ...(cut ? [cut] : []), ...post,
-      'metrics:', '  work_items:', `    ${RIDE}:`, '      agent_runs: []', ...(v.record ? [v.record] : []), next, '      agent_runs: []', neighbour, `updated_at_utc: ${v.stamp}`, ''].join('\n'), eol);
-    const before = build({ at: 'null', ref: 'null', note, record, stamp: AT });
+  for (let n = 0; n < 150; n += 1) {
+    const lines = [...full];
+    const at = from + r(to - from);
+    const kind = r(5);
+    if (kind === 1) lines.splice(at, 0, odd[r(odd.length)]);
+    if (kind === 2) lines[at] = ` ${lines[at]}`;
+    if (kind === 3) lines[at] = lines[at].replace(':', ' :');
+    if (kind === 4) lines.splice(at, 1);
+    const before = layout(lines.join('\n'), EOLS[r(EOLS.length)]);
     fs.writeFileSync(statePath(root), before);
     const w = waiver(root, operatorArgs(root));
     const after = readState(root);
-    const what = `case ${n} over ${JSON.stringify(before)}: ${w.all}`;
+    const what = `case ${n}, kind ${kind}, line ${at} ${JSON.stringify(full[at])}: ${w.all}`;
     if (w.rc !== 0) {
       assert.equal(after, before, `refused but written: ${what}`);
-      // The gate reads last_validation only down to a comment at the margin.
-      assert.ok(!(noteOk && recordOk) || cut || eol === 'mixed' || pre.some((s) => s.startsWith('#')), `a plain block must be writable: ${what}`);
+      assert.ok(kind !== 0 || /mixes line endings/.test(w.err), `a tool-written text must be accepted: ${what}`);
       counts.refused += 1;
       continue;
     }
-    const at = /^ {2}run_at_utc: (\S+)/m.exec(after)[1];
-    const own = /^ {6}validation:\r?\n {8}status: not_run\r?\n {8}at: (\S+)/m.exec(after)?.[1];
-    const stored = `[AAI-VALIDATION-WAIVER v2 by=operator ref=${RIDE} at=${AT} reason="${REASON}"] Owner authority: ${AUTHORITY}`;
-    assert.equal(after, build({ at, ref: RIDE, note: `  notes: >-\n    ${stored}`, stamp: /^updated_at_utc: (\S+)/m.exec(after)[1],
-      record: `      validation:\n        status: not_run\n        at: ${own}` }), what);
+    // Outside last_validation and the own record only the stamp may differ.
+    const cut = (text) => {
+      const t = mask(text.replace(/\r\n/g, '\n').replace(/\n$/, ''));
+      return t.replace(/^last_validation:\n(?: .*\n)*/m, 'L\n').replace(/(\n {4}ride-one:\n(?: {6}.*\n)*?) {6}validation:\n(?: {8}.*\n){2}/, '$1');
+    };
+    assert.equal(cut(after), cut(before), what);
+    assert.equal(/\r\n/.test(after), /\r\n/.test(before), what);
     counts.written += 1;
   }
-  assert.ok(counts.written > 30 && counts.refused > 20, JSON.stringify(counts));
+  assert.ok(counts.written > 25 && counts.refused > 50, JSON.stringify(counts));
 });
 
 test('TEST-008 the unattended gate offers no command for an ambiguous scope', () => {

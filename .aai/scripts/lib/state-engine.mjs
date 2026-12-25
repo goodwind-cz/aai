@@ -348,6 +348,163 @@ function endsInside(text) {
   return open === 0;
 }
 
+// --- the exact form of the verdict regions (spec-typed-scope-and-waiver-writes D4)
+
+// What state.mjs, metrics-flush, ride-handoff, check-state --repair and
+// STATE_TEMPLATE.yaml write into `last_validation` and `metrics`: one field per
+// line, two spaces per level, no quotes around a key. A new field in one of the
+// writers belongs here too (TEST-007 writes every field and reads it back).
+export const REF_RE = /^[A-Z]+-\d+$/;
+// Doc-id slug shape.
+export const SLUG_RE = /^(?=[a-z0-9-]{3,53}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const VERDICT = v => ['pass', 'fail', 'not_run'].includes(v);
+const SCALAR = v => !needsQuoting(v) || /^'(?:[^']|'')*'$/.test(v);   // the two forms of yq()
+const RUN_FIELDS = { role: SCALAR, note: 'text' };
+for (const name of ['model_id', 'started_utc', 'ended_utc', 'duration_seconds', 'tokens_in', 'tokens_out', 'cost_usd', 'tdd_tests',
+  'prompt_hash', 'harness', 'tokens_total', 'verdict', 'requested_model', 'actual_model', 'requested_effort', 'effort_applied',
+  'cache_read_tokens', 'cache_creation_tokens', 'usage_basis', 'amended_at_utc']) RUN_FIELDS[name] = SCALAR;
+const RIDE = {
+  human_time_minutes: { fields: { intake: SCALAR, reviews: SCALAR } },
+  agent_runs: 'runs',
+  validation: { fields: { status: VERDICT, at: SCALAR }, required: ['status', 'at'] },
+};
+// The STATE creators before STATE_TEMPLATE.yaml wrote validator_ref and this note.
+const FIRST_NOTE = '"No validation run yet."';
+const REGIONS = {
+  last_validation: {
+    fields: { status: VERDICT, run_at_utc: SCALAR, ref_id: SCALAR, validator_ref: SCALAR, evidence_paths: 'list', notes: 'text' },
+    required: ['status'],
+  },
+  // `{}` is what the first version of the template wrote.
+  metrics: { fields: { work_items: { rides: true, empty: '{}' } }, required: ['work_items'] },
+};
+
+// True for a top-level value ('=' and its text) that may go on below its line.
+const runsOn = v => BLOCK_SCALAR_REST_RE.test(v.slice(1)) || !endsInside(v.slice(1));
+
+class FormError extends Error {
+  constructor(at, why) { super(why); this.at = at; }
+}
+
+// Reads the two regions, or names the first line that is not in the form above:
+// { last, own } with the status of last_validation and of the ride's own record
+// (null when there is none), or { line, text, why }. Whatever this function does
+// not recognise is a refusal, never "no verdict".
+export function readVerdicts(lines, ref) {
+  const values = new Map();   // '<region>/<key>/...' -> value
+
+  const text = (at, indent, end) => {
+    const re = new RegExp(`^ {${indent}}\\S`);
+    let i = at + 1;
+    while (i < end && re.test(lines[i])) i += 1;
+    if (i === at + 1) throw new FormError(at, 'a text without a line');
+    return i;
+  };
+  const list = (at, indent, end) => {
+    let i = at + 1;
+    while (i < end && lines[i].startsWith(`${' '.repeat(indent)}- `)) {
+      if (!SCALAR(lines[i].slice(indent + 2))) throw new FormError(i, 'not a list item the tools write');
+      i += 1;
+    }
+    if (i === at + 1) throw new FormError(at, 'a list without an item');
+    return i;
+  };
+  const runs = (at, indent, end, path) => {
+    let i = at + 1;
+    for (let n = 0; i < end && lines[i].startsWith(`${' '.repeat(indent)}- `); n += 1) {
+      i = fields(i, indent + 2, end, { fields: RUN_FIELDS, required: ['role'] }, `${path}/${n}`, true);
+    }
+    if (i === at + 1) throw new FormError(at, 'a list without an item');
+    return i;
+  };
+  // One mapping whose keys stand at `indent`. With `dash` its first line opens a list item.
+  const fields = (from, indent, end, spec, path, dash = false) => {
+    const seen = new Set();
+    let i = from;
+    while (i < end) {
+      const line = dash && i === from ? lines[i].replace('- ', '  ') : lines[i];
+      if (/^\s*[^\s#]/.test(line) && indentOf(line) < indent) break;
+      const m = new RegExp(`^ {${indent}}([A-Za-z0-9_-]+):(?: (\\S.*))?$`).exec(line);
+      if (!m) throw new FormError(i, 'not a line the tools write here');
+      const [, key, value] = m;
+      let kind = Object.hasOwn(spec.fields ?? {}, key) ? spec.fields[key] : undefined;
+      if (spec.rides && (REF_RE.test(key) || SLUG_RE.test(key))) kind = { fields: RIDE };
+      if (kind === undefined) throw new FormError(i, 'a key the tools do not write here');
+      if (seen.has(key)) throw new FormError(i, 'the key stands twice');
+      seen.add(key);
+      const at = `${path}/${key}`;
+      if (typeof kind === 'function') {
+        if (value === undefined || !kind(value)) throw new FormError(i, 'not a value the tools write');
+        values.set(at, value);
+        i += 1;
+      } else if (typeof kind === 'object') {
+        if (value !== undefined && value !== kind.empty) throw new FormError(i, 'a value on the line of the key');
+        i = value === undefined ? fields(i + 1, indent + 2, end, kind, at) : i + 1;
+      } else if (value === (kind === 'text' ? 'null' : '[]') || (at === 'last_validation/notes' && value === FIRST_NOTE)) {
+        i += 1;
+      } else if (value !== (kind === 'text' ? '>-' : undefined)) {
+        throw new FormError(i, 'not a value the tools write');
+      } else {
+        i = { text, list, runs }[kind](i, indent + 2, end, at);
+      }
+    }
+    for (const key of spec.required ?? []) if (!seen.has(key)) throw new FormError(from - 1, `${key} is missing under it`);
+    return i;
+  };
+
+  try {
+    const starts = { last_validation: -1, metrics: -1 };
+    const top = new Set();
+    let open = null;   // the value of the last top-level key; undefined while its first own line is awaited
+    lines.forEach((l, i) => {
+      if (/^(?:#|\s*$)/.test(l)) return;
+      if (l.startsWith(' ')) {
+        // A stray top-level line would cut the lines below it off from their region.
+        if (open === undefined && indentOf(l) !== 2 && !/^\s*#/.test(l)) throw new FormError(i, 'the first line under a top-level key is not indented by 2 spaces');
+        if (open === undefined && !/^\s*#/.test(l)) open = 'fields';
+        if (open === null || (!/^(?:fields|items)$/.test(open ?? 'fields') && !runsOn(open))) throw new FormError(i, 'the line belongs to no top-level key');
+        return;
+      }
+      if (open === undefined && l.startsWith('- ')) open = 'items';
+      if (open === 'items' && l.startsWith('- ')) return;
+      const m = /^([A-Za-z_][\w-]*):(?:\s+(\S.*))?$/.exec(l.trimEnd());
+      if (!m) throw new FormError(i, 'not a top-level key the tools write');
+      const key = m[1];
+      if (top.has(key)) throw new FormError(i, 'the key stands twice');
+      top.add(key);
+      open = m[2] === undefined || m[2].startsWith('#') ? undefined : `=${m[2]}`;
+      if (!Object.hasOwn(starts, key)) return;
+      if (l !== `${key}:`) throw new FormError(i, 'something follows the key');
+      starts[key] = i;
+    });
+    if (starts.last_validation === -1) throw new FormError(0, 'the file has no last_validation');
+    for (const [key, start] of Object.entries(starts)) {
+      if (start === -1) continue;   // no `metrics:` at all: STATE from before the first run
+      const over = valueOver(lines, start);
+      if (over !== null) throw new FormError(lines.indexOf(over), `a value that starts here runs over ${key}`);
+      let end = start + 1;
+      while (end < lines.length && !/^[^\s#]/.test(lines[end])) end += 1;
+      while (end > start + 1 && /^(?:#|\s*$)/.test(lines[end - 1])) end -= 1;
+      const odd = lines.findIndex((l, i) => i > start && i < end && /[\u0085\u2028\u2029]/.test(l));
+      if (odd !== -1) throw new FormError(odd, 'a character that some YAML readers take as a line break');
+      let from = start + 1;
+      while (key === 'metrics' && from < end && /^ {2}#/.test(lines[from])) from += 1;   // the comment of the template
+      const stop = fields(from, 2, end, REGIONS[key], key);
+      if (stop < end) throw new FormError(stop, 'not a line the tools write here');
+    }
+  } catch (err) {
+    if (!(err instanceof FormError)) throw err;
+    return { line: err.at + 1, text: lines[err.at] ?? '', why: err.message };
+  }
+  return { last: values.get('last_validation/status'), own: values.get(`metrics/work_items/${ref}/validation/status`) ?? null };
+}
+
+// The refusal text for a { line, text, why } of readVerdicts.
+export function formRefusal({ line, text, why }) {
+  return `line ${line} ${JSON.stringify(text)} is not in the form the AAI tools write (${why}), so a recorded verdict could be missed. Correct that line by hand to the form of `
+    + '.aai/templates/STATE_TEMPLATE.yaml and run the command again';
+}
+
 // Replace (or create at end of block) the field `name` at `indent` inside a
 // top-level block's lines. `newLines` is the full replacement line array.
 export function setField(blockLines, indent, name, newLines) {

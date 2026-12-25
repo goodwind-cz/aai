@@ -166,7 +166,8 @@
 //   one. Free text comes from a file or standard input (-) because a shell
 //   may change it in an argument. The record is formatWaiver's, written through
 //   state.mjs set-validation and read back through the gate. A recorded pass or
-//   fail is never replaced. Exit: 0 written, 1 refused by the state, 2 usage or
+//   fail is never replaced, and STATE is accepted only in the form the tools
+//   write (readVerdicts), so that none can be overlooked. Exit: 0 written, 1 refused by the state, 2 usage or
 //   text that cannot be stored unchanged, 3 state.mjs's single-writer refusal.
 //
 // Exit codes of the check: 0 gate OPEN | 1 gate BLOCKED (incl. unreadable state) | 2 usage.
@@ -178,6 +179,8 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { timeStep } from './lib/pr-timing.mjs';
+import { splitLines } from './lib/state-core.mjs';
+import { formRefusal, readVerdicts } from './lib/state-engine.mjs';
 
 export const WAIVER_SENTINEL = 'AAI-VALIDATION-WAIVER';
 export const WAIVER_VERSION = 2;
@@ -654,10 +657,11 @@ function writeMain(argv) {
 
   if (!existsSync(statePath)) refuseWrite(`no STATE file at ${statePath}`, 1);
   const before = readFileSync(statePath, 'utf8');
+  const form = readVerdicts(splitLines(before).lines, ref);
+  if (form.line !== undefined) refuseWrite(formRefusal(form), 1);
   const block = readValidationBlock(before);
   const focus = readFocusRef(before);
   if (focus !== ref) refuseWrite(`the ride in focus is ${focus ?? 'unset'}, not ${ref}`, 1);
-  if (block === null || block.status === null) refuseWrite('last_validation cannot be read', 1);
   if (block.status !== 'not_run') {
     refuseWrite(`last_validation records ${block.status} for ${block.ref_id ?? 'no ride'}; a waiver never replaces a verdict`, 1);
   }

@@ -141,7 +141,7 @@ import {
   findBlock, editBlock, entryProblem, valueOver, fieldSpan, fieldRe, scalarLine, indentOf,
   yq, yamlQuoted, textFieldLines, listFieldLines,
   setField, nullFieldIfPresent, appendListItems, readScalar, unquoteScalar,
-  lastImplementerModel,
+  lastImplementerModel, readVerdicts, formRefusal, REF_RE, SLUG_RE,
 } from './lib/state-engine.mjs';
 import { scopeListLines, scopePathProblem, scopeTextProblem } from './lib/review-scope.mjs';
 // Single JS parser of the docs-audit.yaml guard dials (CHANGE-0009 D8).
@@ -200,12 +200,11 @@ const EFFORT_APPLIED_VALUES = ['param', 'not_supported', 'overridden', 'direct']
 const VERDICT_VALUES = ['pass', 'fail', 'none'];
 const VERDICT_REQUIRED_ROLES = ['Validation', 'Code Review'];
 
-const REF_RE = /^[A-Z]+-\d+$/;
+// REF_RE (display ids) and SLUG_RE live in lib/state-engine.mjs.
 // CHANGE-0012 / spec-slug-refs-across-tooling D1: SLUG shape — aligned with the
 // SPEC-0015 deriveSlug output (lowercase kebab, max 48 chars) plus an optional
 // 4-char base36 collision suffix (53 total); min 3 as a typo guard. DISJOINT
 // from REF_RE by construction (case), so no ref can match both.
-const SLUG_RE = /^(?=[a-z0-9-]{3,53}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Review W1 (CHANGE-0012): bare YAML-1.1 boolean/null keywords that SLUG_RE
 // would otherwise accept but YAML parsers silently re-type when unquoted.
 const YAML_KEYWORD_SLUGS = new Set(['null', 'true', 'false', 'yes', 'off']);
@@ -1010,42 +1009,13 @@ function onlyEntries(state, cmd, block, names) {
 }
 
 // The verdict this STATE holds for `ref`: last_validation, else the ride's own
-// record that another ride's flush leaves behind. null when there is none. Only
-// an exact not_run is no verdict, so one spelled by hand is kept too.
-function recordedVerdict(lines, ref) {
-  const last = readScalar(lines, 'last_validation', 'status');
-  if (last !== null && last !== 'not_run') {
-    return `last_validation records ${last} for ${readScalar(lines, 'last_validation', 'ref_id') ?? 'no ride'}`;
-  }
-  const block = findBlock(lines, 'metrics');
-  if (!block || ref === null) return null;
-  // Records on one line cannot be read here, so they count as a verdict.
-  const flow = lines.slice(block.start, block.end)
-    .find((l, i) => (i === 0 ? /^metrics:\s+\{\s*[^\s}]/ : /^\s*\{\s*[^\s}]|^ {2}work_items:\s+\{\s*[^\s}]/).test(l));
-  if (flow !== undefined) return `the ride records are on one line: ${flow.trim()}`;
-  const key = l => /^ *(["']?)([^"':]+)\1\s*:/.exec(l)?.[2];
-  const under = (from, indent) => {
-    let to = from + 1;
-    while (to < block.end && (lines[to].trim() === '' || indentOf(lines[to]) > indent || /^\s*#/.test(lines[to]))) to += 1;
-    return to;
-  };
-  for (let i = block.start + 1; i < block.end; i += 1) {
-    if (indentOf(lines[i]) !== 4 || key(lines[i]) !== ref) continue;
-    if (!/:\s*(?:#.*)?$/.test(lines[i])) return `the record of ${ref} is on one line: ${lines[i].trim()}`;
-    for (let j = i + 1, end = under(i, 4); j < end; j += 1) {
-      if (indentOf(lines[j]) !== 6 || key(lines[j]) !== 'validation') continue;
-      const record = lines.slice(j, under(j, 6)).map(l => l.trim()).filter(l => l !== '' && !l.startsWith('#'));
-      const status = record.filter(l => key(l) === 'status');
-      if (record[0] !== 'validation:' || status.length !== 1 || status[0] !== 'status: not_run') {
-        return `the record of ${ref} holds ${status.join(', ') || record.join(' ')}`;
-      }
-      let to = j + 1;
-      while (to < end && /^ {8}(?:status|at): [^\s#][^#]*$/.test(lines[to])) to += 1;
-      const rest = lines.slice(to, under(j, 6)).filter(l => indentOf(l) > 6);
-      if (rest.length > 0) return `the record of ${ref} holds more than status and at: ${JSON.stringify(rest)}`;
-    }
-  }
-  return null;
+// record that another ride's flush leaves behind. null when both are not_run or
+// absent; a STATE in any other form than the tools write is refused whole.
+function recordedVerdict(lines, ref, cmd) {
+  const read = readVerdicts(lines, ref);
+  if (read.line !== undefined) fail(`${cmd}: REFUSED — ${formRefusal(read)}; nothing written`, 1);
+  if (read.last !== 'not_run') return `last_validation records ${read.last} for ${readScalar(lines, 'last_validation', 'ref_id') ?? 'no ride'}`;
+  return read.own === null || read.own === 'not_run' ? null : `the record of ${ref} holds status: ${read.own}`;
 }
 
 function cmdSetValidation(state, flags) {
@@ -1061,9 +1031,9 @@ function cmdSetValidation(state, flags) {
   // Checked on the lines this call writes back, so a verdict recorded meanwhile
   // meets the concurrency check of the commit, never a stale answer.
   if (flags.keep_verdict !== undefined) {
-    const held = recordedVerdict(state.lines, ref ?? null);
+    const held = recordedVerdict(state.lines, ref ?? null, 'set-validation');
     if (held) fail(`set-validation: REFUSED (--keep-verdict) — ${held}; nothing written`, 1);
-    onlyEntries(state, 'set-validation', 'last_validation', ['status', 'run_at_utc', 'ref_id', 'notes']);
+    onlyEntries(state, 'set-validation', 'last_validation', []);   // line endings and encoding; the form is checked above
   }
 
   // Validator-independence check (CHANGE-0010 D2) — runs ONLY when a verdict
