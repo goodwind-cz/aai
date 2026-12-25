@@ -191,7 +191,7 @@ build_waiver_fixture() {
   local d="$1" version="$2"
   mkdir -p "$d/.aai/scripts/lib" "$d/.aai/system" "$d/tests/skills"
   cp "$PROJECT_ROOT/.aai/scripts/validation-waiver.mjs" "$d/.aai/scripts/validation-waiver.mjs"
-  cp "$PROJECT_ROOT/.aai/scripts/lib/cli-pipe-guard.mjs" "$d/.aai/scripts/lib/cli-pipe-guard.mjs"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/"*.mjs "$d/.aai/scripts/lib/"
   sed -i.bak "s/^export const WAIVER_VERSION = [0-9][0-9]*;/export const WAIVER_VERSION = ${version};/" \
     "$d/.aai/scripts/validation-waiver.mjs"
   rm -f "$d/.aai/scripts/validation-waiver.mjs.bak"

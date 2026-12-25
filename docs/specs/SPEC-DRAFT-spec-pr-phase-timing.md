@@ -1,0 +1,203 @@
+---
+id: spec-pr-phase-timing
+type: spec
+number: null
+status: implementing
+frozen_sha256: e99221b0bc1207d171150ee58e20c1b19f07dceaf0b8a84253a9e781a6bcbc43
+ceremony_level: 3
+user_visible: true
+product_doc: docs/product/telemetry.md
+links:
+  requirement: pr-phase-timing
+  intake: docs/issues/CHANGE-0315-pr-phase-timing.md
+  rfc: RFC-0016
+  pr: []
+  commits: []
+---
+
+# The PR ceremony records how long each of its steps takes
+
+SPEC-FROZEN: true
+
+## Links
+
+- Requirement: `docs/issues/CHANGE-0315-pr-phase-timing.md` (id `pr-phase-timing`), RFC-0016 phase E.
+- Technology contract: `docs/TECHNOLOGY.md` (Node stdlib only, Bash 3.2 compatible suites).
+- Registry items closed by this scope: none.
+
+## Confirmed Scope
+Confirmed by: owner, 2026-12-24 (chat answer "1" to the scope table)
+
+### Will do
+- Measure and show how long the steps of a pull request take.
+
+### Won't do
+- Block or delay a pull request because of timing.
+- Promise or claim a speedup.
+
+### Behaviour changes
+- Each PR ceremony adds a timing record.
+
+## Implementation strategy
+
+- Strategy: loop
+- Rationale: one small recorder with one call in each of seven scripts; the new suite is written first and observed failing, then the whole Test Plan is implemented in one pass.
+
+## Isolation and review
+
+- Worktree recommendation: required
+- Worktree rationale: the scope edits `.aai/scripts/allocate-doc-number.mjs`, a protected (L3) surface.
+- User decision: worktree
+- Base ref: main
+- Worktree branch/path: `feat/pr-phase-timing`, `/Users/ales/Projects/aai-worktrees/pr-timing`
+- Inline review scope: the files named in the implementation plan, against main.
+- Code review required: true
+
+## Design
+
+### D1. Where the record goes
+
+| Candidate | Verdict | Reason |
+|---|---|---|
+| `docs/ai/EVENTS.jsonl` (`flow` events) | rejected | Tracked. A line written by the close, the push, the create or the stamp dirties the tree after staging. Committing it moves the head, which makes `pr_sweep` stale, and the last push can never be committed by itself. |
+| `docs/ai/LOOP_TICKS.jsonl` (loop ticks) | rejected | Ignored by git in new projects, but still tracked in a project that never ran the state migration, where it has the same defect. It is one file per worktree and the post-merge cleanup deletes it with the worktree, so the record of a merged ride would be gone. |
+| `<git common dir>/aai/pr-steps.jsonl` | chosen | Git can never stage or report it, so no gate, tree hash or sweep record sees it. One file serves every worktree of the clone and it survives the removal of a worktree. `lib/pr-resume.mjs` already keeps the create attempts of the ceremony in that directory. |
+
+It is never committed. It is local to one clone: another machine or a fresh
+clone does not have it.
+
+### D2. The record
+
+One JSON line when a step starts and one when it ends, appended by
+`.aai/scripts/lib/pr-timing.mjs`. Both lines carry `run`, `attempt`, `step`,
+`tool`, `ref`, `repo`, `base`, `branch`, `head` and `ts`. The end line adds
+`outcome` (`ok`, `refused`, `failed`, `interrupted`), `exit_code` and
+`duration_ms`. `repo` is the owner/name of `origin` without credentials, else
+the path of the main checkout. `head` is the commit at the start of the step.
+
+- The end line is written when the process of the script exits, with its real exit code. A killed process writes no end line.
+- `duration_ms` comes from the monotonic clock of the process, so a wall clock that moves cannot make it negative.
+- Each script names the exit codes that are refusals; every other nonzero code is `failed`.
+
+### D3. Runs
+
+`branch-guard.mjs --base <base> --pr-run`, the first command of the ceremony,
+opens a run. It takes the ride from `current_focus.ref_id`. Every other script
+looks up the newest run of the current branch and records only when that run
+was opened and its opening guard passed. So the same scripts used outside a
+ceremony, and every ceremony that never opened a run, record nothing and print
+nothing. A resumed ceremony starts again at the preconditions and is a new run.
+An agent passes no time and no run id.
+
+### D4. Who records
+
+| Step | Recorded by |
+|---|---|
+| preconditions | `branch-guard.mjs --pr-run`, `validation-waiver.mjs`, `pr-preflight.mjs`, one attempt each |
+| numbering | `allocate-doc-number.mjs` (allocation and `--reserve`) |
+| staging | new `pr-step.mjs git add <path>` |
+| close | `close-work-item.mjs` |
+| push | new `pr-step.mjs git push -u origin <branch>` |
+| PR creation | `platform.mjs pr-create` |
+| PR stamping | `close-work-item.mjs --stamp-pr` |
+
+Staging and push are bare git commands without a script. The smallest honest
+record is a wrapper that runs exactly that git command, passes its output and
+exit code through, and records it like the others. It accepts only `git add`
+and `git push`. `SKILL_PR` names it behind the existing pin guard.
+
+Not recorded: the session lock, the stale-work-items menu, the commit, the
+gates between close and push, CI and the review sweep. Their time, the agent's
+own time and the time spent waiting for a person fall between the recorded
+steps and are shown there as one figure that is not split.
+
+### D5. Failure
+
+A record that cannot be written prints one `NOTE pr-timing: ...` line on stderr.
+Output on stdout, exit code and effect of the step stay the same. No lock is
+taken and nothing waits for the record; each git lookup is bounded to 5 seconds.
+
+### D6. The report
+
+`loop-digest.mjs`, the digest that `/aai-profile` uses, gets a section "PR
+ceremony". `--ref <slug>` shows every run of that ride, from any worktree of the
+clone and after the worktree is gone. Without `--ref` the section shows the ride
+of the newest run on the current branch, if there is one. The section shows per
+attempt the step, the tool, the start, the duration and the outcome, and per run:
+
+- the time inside recorded steps, the elapsed time from the first to the last record, and the difference as time outside recorded steps;
+- a step with no record as `no record`, and an attempt with a start and no end as `unknown`, `no end recorded (interrupted or still running)`;
+- an attempt that follows an unsuccessful attempt of the same step in the ride with the note `again after <outcome>`;
+- any total that includes an unknown part, or a clock that went backwards, as `unknown`;
+- human waiting, tokens and cost as `unknown`, because nothing in the ceremony measures them.
+
+With `--json` the data is added as `prCeremony` only when `--ref` is given, so
+the digest the loop reads each tick does not grow. Lines that cannot be read are
+counted and named.
+
+## Acceptance Criteria Mapping
+
+| Requirement | Spec-AC | Will do item | Verification |
+|---|---|---|---|
+| AC-001 | Spec-AC-01, Spec-AC-02 | measure | TEST-8101, TEST-8102, TEST-8103 |
+| AC-002 | Spec-AC-03 | measure | TEST-8101, TEST-8104 |
+| AC-003 | Spec-AC-04 | measure | TEST-8101, TEST-8107 |
+| AC-004 | Spec-AC-05 | show | TEST-8105 |
+| AC-005 | Spec-AC-06 | measure | TEST-8106 |
+| AC-006 | Spec-AC-07 | measure | one full sweep |
+
+Each TEST runs as `bash tests/skills/test-aai-pr-timing.sh <function>`; exit 0 is the observable.
+
+## Constitution deviations
+
+None.
+
+## Acceptance Criteria Status
+
+| Spec-AC | Description | Status | Evidence | Review-By | Notes |
+|---|---|---|---|---|---|
+| Spec-AC-01 | WHEN a ceremony runs from preconditions to PR stamping THEN each of the seven steps SHALL have a start, an end, a duration and an outcome, and the ceremony SHALL end with a clean tree, an unchanged `docs/ai` ledger apart from the close events, and nothing left to commit. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
+| Spec-AC-02 | WHEN a step is refused, fails, is killed or runs again in a resumed ceremony THEN the record SHALL show the refusal, the failure, a start without an end, and the later attempt. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
+| Spec-AC-03 | Every line SHALL name ride, repository, base, head and run; two attempts of a ceremony SHALL have different runs, and a run SHALL never receive steps of another branch or steps after a refused opening. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
+| Spec-AC-04 | The scripts of D4 SHALL record themselves and `SKILL_PR` SHALL name `--pr-run` and `pr-step.mjs`; outside an open run they SHALL write and print nothing about timing. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
+| Spec-AC-05 | `loop-digest.mjs --ref` SHALL show the steps of the ride; an attempt without an end, a clock that went backwards, human waiting, tokens and cost SHALL read unknown and never zero or negative. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
+| Spec-AC-06 | WHEN the record cannot be written THEN the step SHALL print a NOTE on stderr and keep its stdout, exit code and effect. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
+| Spec-AC-07 | One full sweep SHALL pass. | planned | — | — | — |
+
+## Implementation plan
+
+- New: `.aai/scripts/lib/pr-timing.mjs` (recorder and reader), `.aai/scripts/pr-step.mjs`, `tests/skills/test-aai-pr-timing.sh`, `tests/skills/lib/pr-timing.test.mjs`.
+- One call each: `branch-guard.mjs`, `validation-waiver.mjs`, `pr-preflight.mjs`, `allocate-doc-number.mjs` (L3), `platform.mjs`, `close-work-item.mjs` (hash pin, re-pinned last).
+- Report: `loop-digest.mjs`; prompts `SKILL_PR.prompt.md`, `SKILL_PROFILE.prompt.md`.
+- Companions: `PROFILES.yaml`, `suite-map.yaml`, prompt-diet ledger and its two checkpoints, `close-work-item-pin.sh`, the SKILL_PR command reader in `test-aai-branch-guard.sh`, `docs/product/telemetry.md`, `CHANGELOG.md`, `docs/ai/roadmap.yaml`, the rollout table of RFC-0016.
+
+Seams: each real script to the record (the complete fixture ceremony runs the
+real scripts against a local bare remote and a stub `gh`), the record to the
+digest, the record to git status and the pushed branch, and the prompt text to
+the commands the suite runs.
+
+## Test Plan
+
+| Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
+|---|---|---|---|---|---|---|
+| TEST-8101 | Spec-AC-01, Spec-AC-03, Spec-AC-04 | e2e | tests/skills/lib/pr-timing.test.mjs | Complete ceremony with the real scripts, a local bare remote and a stub gh: all seven steps have start, end and ok; every line carries the identity; status is clean, the remote head equals HEAD. | — | green |
+| TEST-8102 | Spec-AC-02 | integration | tests/skills/lib/pr-timing.test.mjs | A closed validation gate, a preflight refusal and a failed push are recorded as refused, refused and failed with the exit code. | — | green |
+| TEST-8103 | Spec-AC-02 | integration | tests/skills/lib/pr-timing.test.mjs | A push killed while running leaves a start without an end; the resumed ceremony is a new run whose push is ok and is reported as again after the interrupted one. | — | green |
+| TEST-8104 | Spec-AC-03 | integration | tests/skills/lib/pr-timing.test.mjs | Runs of two branches in two worktrees stay apart; after a refused opening nothing is added; credentials of origin never reach the record. | — | green |
+| TEST-8105 | Spec-AC-05 | unit | tests/skills/lib/pr-timing.test.mjs | Digest over fixture records: missing end, backward clock, bad duration, unreadable line, ride without a run; markdown and JSON say unknown or null, never 0 or a negative number; default JSON has no prCeremony. | — | green |
+| TEST-8106 | Spec-AC-06 | integration | tests/skills/lib/pr-timing.test.mjs | With a directory in place of the record file, a guard, a stage and a push keep stdout, exit code and effect and print one NOTE. | — | green |
+| TEST-8107 | Spec-AC-04 | integration | tests/skills/lib/pr-timing.test.mjs | Without an open run no record file appears and stderr has no pr-timing text; SKILL_PR names `--pr-run` on the first guard and the wrapper on staging and push; the wrapper refuses any other command. | — | green |
+| TEST-8108 | Spec-AC-07 | e2e | tests/skills/test-framework.sh | One full sweep. | — | pending |
+
+Residual risks: the record is local to one clone. Two ceremonies on the same
+branch at the same time would share the newest run. A step script that is used
+by hand on the branch after its ceremony is counted in the last run.
+
+## Verification
+
+- `bash tests/skills/test-aai-pr-timing.sh` exits 0.
+- `env -u AAI_ROLE AAI_TEST_TIMEOUT=3600 AAI_TEST_PARALLEL=3 bash tests/skills/test-framework.sh` passes.
+
+## Evidence contract
+
+Per test: command, exit code and the red and green output under `docs/ai/tdd/spec-pr-phase-timing/`.

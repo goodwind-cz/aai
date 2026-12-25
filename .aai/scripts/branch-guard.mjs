@@ -16,7 +16,7 @@
 //
 // CLI: node branch-guard.mjs [--base <branch>] [--suggest] [--state <path>]
 //                             [--pin] [--verify-pin [--expect-branch <branch>]]
-//                             [--sync-ready [--pre-commit-head <sha>]]
+//                             [--sync-ready [--pre-commit-head <sha>]] [--pr-run]
 //   --base <branch>  base branch to compare against; default `main`.
 //   --state <path>   override the STATE.yaml path; default
 //                    <git-toplevel>/docs/ai/STATE.yaml (works from any subdir).
@@ -30,6 +30,9 @@
 //                    shared across a linked worktree — and structurally
 //                    uncommittable, so it owes no `.gitignore` entry. Exit 0
 //                    on success.
+//   --pr-run         guard mode only: open a run in the PR timing record
+//                    (lib/pr-timing.mjs, in the git common directory). The
+//                    guard's checks, output and exit codes do not change.
 //   --verify-pin     re-read the pin and compare it to the CURRENT branch +
 //                    HEAD sha. No pin file at all -> exit 0 (a ceremony that
 //                    never pinned is unaffected — CHANGE-0180 AC-004 — and
@@ -125,6 +128,7 @@ import { fileURLToPath } from 'node:url';
 import { splitLines } from './lib/state-core.mjs';
 import { readScalar, unquoteScalar } from './lib/state-engine.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { timeStep } from './lib/pr-timing.mjs';
 
 // Recognized NON-work-item branch prefixes. A CLOSED allowlist: a branch whose
 // name starts with one of these legitimately has no work item to verify against
@@ -272,7 +276,7 @@ function readFocus(statePath) {
 }
 
 function parseArgs(argv) {
-  const opts = { base: 'main', suggest: false, state: null, pin: false, verifyPin: false, expectBranch: null, syncReady: false, preCommitHead: null };
+  const opts = { base: 'main', suggest: false, state: null, pin: false, verifyPin: false, expectBranch: null, syncReady: false, preCommitHead: null, prRun: false };
   for (let i = 2; i < argv.length; i += 1) {
     const tok = argv[i];
     if (tok === '--base' || tok === '--state') {
@@ -297,6 +301,8 @@ function parseArgs(argv) {
       }
       opts.expectBranch = v;
       i += 1;
+    } else if (tok === '--pr-run') {
+      opts.prRun = true;
     } else if (tok === '--sync-ready') {
       opts.syncReady = true;
     } else if (tok === '--pre-commit-head') {
@@ -308,7 +314,7 @@ function parseArgs(argv) {
       opts.preCommitHead = v;
       i += 1;
     } else if (tok === '-h' || tok === '--help') {
-      console.error('Usage: node branch-guard.mjs [--base <branch>] [--suggest] [--state <path>] [--pin] [--verify-pin [--expect-branch <branch>]] [--sync-ready [--pre-commit-head <sha>]]');
+      console.error('Usage: node branch-guard.mjs [--base <branch>] [--suggest] [--state <path>] [--pin] [--verify-pin [--expect-branch <branch>]] [--sync-ready [--pre-commit-head <sha>]] [--pr-run]');
       exit(4);
     } else {
       console.error(`branch-guard: unknown flag "${tok}"`);
@@ -691,6 +697,15 @@ function reportNotInWorkTree(probe) {
 function main() {
   const opts = parseArgs(process.argv);
   const cwd = process.cwd();
+
+  if (opts.prRun) {
+    if (opts.pin || opts.verifyPin || opts.syncReady || opts.suggest) {
+      console.error('branch-guard: --pr-run cannot be combined with --pin, --verify-pin, --sync-ready or --suggest');
+      exit(4);
+    }
+    const statePath = resolveStatePath(opts, cwd);
+    timeStep('preconditions', { tool: 'branch-guard.mjs', open: true, base: opts.base, refused: [1, 2, 3, 4], ref: statePath ? readFocus(statePath).refId : null });
+  }
 
   // --pin / --verify-pin are their own modes, dispatched before every other
   // check below (guard-mode, --suggest): neither reads STATE or the ref_id at

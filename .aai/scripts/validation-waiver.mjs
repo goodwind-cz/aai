@@ -165,6 +165,7 @@ import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { timeStep } from './lib/pr-timing.mjs';
 
 export const WAIVER_SENTINEL = 'AAI-VALIDATION-WAIVER';
 export const WAIVER_VERSION = 2;
@@ -665,5 +666,6 @@ function realOrResolve(p) {
   try { return realpathSync(p); } catch { return resolve(p); }
 }
 if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) {
+  timeStep('preconditions', { tool: 'validation-waiver.mjs', refused: [1] });
   runMain(() => main(process.argv.slice(2)));
 }

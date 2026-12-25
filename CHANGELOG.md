@@ -30,6 +30,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: the PR ceremony records how long each of its steps takes
+
+Every `/aai-pr` run now records the start, end and outcome of its steps: preconditions, numbering, staging, close, push, PR creation and PR stamping. `node .aai/scripts/loop-digest.mjs --ref <ride slug>` shows them, one table per run, and `/aai-profile` uses the same digest. An interrupted step, human waiting, tokens and cost read `unknown`, never zero. The record is `aai/pr-steps.jsonl` inside the project's git directory: it is never committed, it stays on the machine that ran the ceremony, and all worktrees share it. Staging and push now run through the new `.aai/scripts/pr-step.mjs`, which runs the same git command. If a time cannot be written, a NOTE says so and the pull request goes on. Pull requests opened before the update have no times.
+
 ## [unreleased] — fix(tests): tests that failed only on a busy machine judge the code again
 
 Internal, nothing changes for users. Nine tests in seven suites failed when the

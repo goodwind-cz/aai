@@ -1,0 +1,359 @@
+// pr-timing.test.mjs — spec-pr-phase-timing: the step record of the PR ceremony and the digest that shows it.
+// Everything runs in a scratch repository: origin is a GitHub ssh address whose transport is a stub that serves
+// a local bare repository, and gh is a stub. Nothing reaches a real remote or host.
+// Run one case: node --test --test-name-pattern TEST-8101 tests/skills/lib/pr-timing.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const SCRATCH = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aai-pr-timing-')));
+process.on('exit', () => { if (!process.env.KEEP_TEST_DIR) fs.rmSync(SCRATCH, { recursive: true, force: true }); });
+
+const REF = 'demo-ride';
+const BRANCH = `feat/${REF}`;
+const STEPS = ['preconditions', 'numbering', 'staging', 'close', 'push', 'pr_create', 'pr_stamp'];
+const IDENTITY = ['ref', 'repo', 'base', 'branch', 'head', 'run', 'attempt', 'step', 'tool', 'ts'];
+let seq = 0;
+
+const GH_STUB = `#!/usr/bin/env node
+const fs = require('fs');
+const a = process.argv.slice(2);
+const made = process.env.STUB_PR_FILE;
+const pr = { number: 7, url: 'https://github.com/example/widgets/pull/7', state: 'OPEN', isCrossRepository: false, headRefName: '${BRANCH}', baseRefName: 'main', isDraft: false };
+if (a[0] === '--version') console.log('gh version 2.0.0');
+else if (a[0] === 'auth') console.log('ok');
+else if (a[0] === 'repo') {
+  if (process.env.STUB_REPO_FAIL) { console.error('HTTP 404: Not Found'); process.exit(1); }
+  console.log(JSON.stringify({ nameWithOwner: 'example/widgets', url: 'https://github.com/example/widgets' }));
+} else if (a[0] === 'pr' && a[1] === 'list') console.log(JSON.stringify(fs.existsSync(made) ? [pr] : []));
+else if (a[0] === 'pr' && a[1] === 'create') { fs.writeFileSync(made, 'x'); console.log(pr.url); }
+else { console.error('unexpected gh ' + a.join(' ')); process.exit(9); }
+`;
+
+function world() {
+  const dir = path.join(SCRATCH, `w${seq += 1}`);
+  const root = path.join(dir, 'repo');
+  const bare = path.join(dir, 'origin.git');
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(path.join(bin, 'gh'), GH_STUB, { mode: 0o755 });
+  // git calls: ssh [opts] <host> "git-receive-pack 'example/widgets.git'"; serve the bare repository instead.
+  fs.writeFileSync(path.join(bin, 'stub-ssh'), `#!/usr/bin/env bash
+for last; do :; done
+case "$last" in
+  git-receive-pack*) exec git receive-pack ${JSON.stringify(bare)} ;;
+  git-upload-pack*) exec git upload-pack ${JSON.stringify(bare)} ;;
+esac
+exit 9
+`, { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GIT_SSH_COMMAND: path.join(bin, 'stub-ssh'), GIT_SSH_VARIANT: 'ssh',
+    STUB_PR_FILE: path.join(dir, 'pr-made'), GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' };
+  for (const k of ['AAI_ROLE', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_HOST', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[k];
+  const w = { dir, root, bare, env };
+  w.raw = (cmd, args, cwd = root) => spawnSync(cmd, args, { cwd, env: w.env, encoding: 'utf8' });
+  w.git = (...args) => {
+    const r = w.raw('git', args);
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  w.node = (script, args, cwd) => w.raw(process.execPath, [`.aai/scripts/${script}`, ...args], cwd);
+  w.must = (script, ...args) => {
+    const r = w.node(script, args);
+    assert.equal(r.status, 0, `${script} ${args.join(' ')}: ${r.stdout}${r.stderr}`);
+    assert.doesNotMatch(r.stderr, /pr-timing/);
+    return r;
+  };
+  w.write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  };
+  w.file = path.join(root, '.git', 'aai', 'pr-steps.jsonl');
+  w.lines = () => (fs.existsSync(w.file) ? fs.readFileSync(w.file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+  w.ceremony = (ref = REF) => JSON.parse(w.must('loop-digest.mjs', '--json', '--ref', ref).stdout).prCeremony;
+
+  assert.equal(spawnSync('git', ['init', '-q', '--bare', '-b', 'main', bare], { env }).status, 0);
+  fs.mkdirSync(root);
+  fs.cpSync(path.join(ROOT, '.aai'), path.join(root, '.aai'), { recursive: true, filter: (s) => !s.endsWith(`${path.sep}cache`) });
+  for (const [k, v] of [['user.email', 't@t'], ['user.name', 't'], ['commit.gpgsign', 'false'], ['core.hooksPath', path.join(dir, 'no-hooks')]]) {
+    if (!fs.existsSync(path.join(root, '.git'))) w.git('init', '-q', '-b', 'main');
+    w.git('config', k, v);
+  }
+  w.git('remote', 'add', 'origin', 'git@github.com:example/widgets.git');
+  w.write('.gitignore', 'docs/ai/STATE.yaml\ndocs/ai/LOOP_TICKS.jsonl\ndocs/INDEX.audit.md\n');
+  w.write('docs/ai/EVENTS.jsonl', '');
+  w.write('app.txt', 'one\n');
+  w.write(`docs/issues/CHANGE-DRAFT-${REF}.md`, `---\nid: ${REF}\ntype: change\nnumber: null\nstatus: draft\nuser_visible: false\nproduct_doc: skip — fixture\nlinks:\n  pr: []\n  commits: []\n---\n\n# Demo ride\n\n## Summary\n\n- A demo.\n`);
+  w.git('add', '-A');
+  w.git('commit', '-qm', 'base');
+  w.git('push', '-q', '-u', 'origin', 'main');
+  w.git('checkout', '-qb', BRANCH);
+  w.must('check-state.mjs', '--repair');
+  w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', REF, '--path', `docs/issues/CHANGE-DRAFT-${REF}.md`);
+  w.must('state.mjs', 'set-validation', '--status', 'pass', '--ref', REF, '--notes', 'fixture');
+  return w;
+}
+
+const open = (w) => w.must('branch-guard.mjs', '--base', 'main', '--pr-run');
+function preflightArgs(w) {
+  const f = path.join(w.dir, 'preflight.json');
+  fs.writeFileSync(f, JSON.stringify({ schema_version: 1, repo_root: w.root, remote_name: 'origin', source_branch: BRANCH, target_branch: 'main', repository: 'example/widgets' }));
+  return ['--input', f, '--json'];
+}
+const ends = (w) => w.lines().filter((l) => l.phase === 'end').map((l) => [l.step, l.tool, l.outcome, l.exit_code]);
+
+test('TEST-8101 a complete ceremony records its seven steps and leaves nothing to commit', () => {
+  const w = world();
+  open(w);
+  w.must('validation-waiver.mjs', '--state', 'docs/ai/STATE.yaml');
+  w.must('pr-preflight.mjs', ...preflightArgs(w));
+  w.must('allocate-doc-number.mjs', '--path', `docs/issues/CHANGE-DRAFT-${REF}.md`, '--base-ref', 'origin/main');
+  const doc = fs.readdirSync(path.join(w.root, 'docs/issues')).find((f) => f.endsWith(`-${REF}.md`));
+  assert.doesNotMatch(doc, /DRAFT/);
+  w.write('app.txt', 'two\n');
+  w.must('pr-step.mjs', 'git', 'add', 'app.txt', 'docs');
+  w.must('close-work-item.mjs', '--ref', REF, '--review', 'none', '--pr', 'TBD');
+  w.must('pr-step.mjs', 'git', 'add', 'docs');
+  w.git('commit', '-qm', 'feat: demo');
+  assert.equal(w.git('status', '--porcelain'), '', 'the record does not dirty the tree after the commit');
+  w.must('pr-step.mjs', 'git', 'push', '-q', '-u', 'origin', BRANCH);
+  const body = path.join(w.dir, 'body.md');
+  fs.writeFileSync(body, '## Summary\ndemo\n');
+  assert.match(w.must('platform.mjs', 'pr-create', '--title', 'demo', '--base', 'main', '--head', BRANCH, '--body-file', body, '--resume-ref', REF).stdout, /pull\/7/);
+  w.must('close-work-item.mjs', '--ref', REF, '--stamp-pr', '7');
+  w.must('pr-step.mjs', 'git', 'add', 'docs');
+  w.git('commit', '-qm', 'docs: stamp');
+  w.must('pr-step.mjs', 'git', 'push', '-q', '-u', 'origin', BRANCH);
+
+  assert.equal(w.git('status', '--porcelain'), '', 'nothing is left uncommitted after the last push');
+  assert.equal(w.git('rev-parse', 'HEAD'), w.raw('git', ['--git-dir', w.bare, 'rev-parse', BRANCH]).stdout.trim());
+  const events = fs.readFileSync(path.join(w.root, 'docs/ai/EVENTS.jsonl'), 'utf8');
+  assert.match(events, /work_item_closed/);
+  assert.doesNotMatch(events, /pr_step/);
+  assert.equal(w.raw('git', ['log', '--all', '-S', 'duration_ms', '--format=%H', '--', 'docs']).stdout, '');
+
+  const lines = w.lines();
+  assert.equal(new Set(lines.map((l) => l.run)).size, 1);
+  for (const l of lines) {
+    for (const k of IDENTITY) assert.ok(typeof l[k] === 'string' && l[k] !== '', `${k} in ${JSON.stringify(l)}`);
+    assert.deepEqual([l.ref, l.repo, l.base, l.branch], [REF, 'example/widgets', 'main', BRANCH]);
+    assert.match(l.head, /^[0-9a-f]{40}$/);
+  }
+  assert.equal(new Set(lines.map((l) => l.head)).size, 3, 'each step names the head it ran on');
+  const c = w.ceremony();
+  assert.equal(c.runs.length, 1);
+  const [run] = c.runs;
+  assert.deepEqual(run.no_record, []);
+  assert.deepEqual([...new Set(run.attempts.map((a) => a.step))].sort(), [...STEPS].sort());
+  assert.deepEqual(run.attempts.filter((a) => a.step === 'preconditions').map((a) => a.tool), ['branch-guard.mjs', 'validation-waiver.mjs', 'pr-preflight.mjs']);
+  for (const a of run.attempts) {
+    assert.equal(a.outcome, 'ok', JSON.stringify(a));
+    assert.ok(Number.isInteger(a.duration_ms) && a.duration_ms >= 0 && a.ended !== null);
+  }
+  assert.ok(run.recorded_ms > 0 && run.elapsed_ms > 0 && run.outside_ms >= 0);
+});
+
+test('TEST-8102 refused and failed steps are recorded with their exit code', () => {
+  const w = world();
+  open(w);
+  w.must('state.mjs', 'set-validation', '--status', 'fail', '--ref', REF, '--notes', 'fixture');
+  assert.equal(w.node('validation-waiver.mjs', ['--state', 'docs/ai/STATE.yaml']).status, 1);
+  w.env.STUB_REPO_FAIL = '1';
+  assert.equal(w.node('pr-preflight.mjs', preflightArgs(w)).status, 3);
+  w.must('branch-guard.mjs', '--pin');
+  assert.equal(w.node('close-work-item.mjs', ['--ref', REF, '--review', 'none', '--expect-branch', 'feat/other']).status, 7);
+  assert.equal(w.node('close-work-item.mjs', ['--ref', 'no-such-ride', '--review', 'none']).status, 2);
+  assert.equal(w.node('pr-step.mjs', ['git', 'add', 'no-such-file']).status, 128);
+  fs.renameSync(w.bare, `${w.bare}.gone`);
+  const push = w.node('pr-step.mjs', ['git', 'push', '-u', 'origin', BRANCH]);
+  assert.equal(push.status, 128);
+  assert.match(push.stderr, /Could not read from remote|does not appear to be a git repository/);
+  assert.deepEqual(ends(w), [
+    ['preconditions', 'branch-guard.mjs', 'ok', 0],
+    ['preconditions', 'validation-waiver.mjs', 'refused', 1],
+    ['preconditions', 'pr-preflight.mjs', 'refused', 3],
+    ['close', 'close-work-item.mjs', 'refused', 7],
+    ['close', 'close-work-item.mjs', 'failed', 2],
+    ['staging', 'pr-step.mjs', 'failed', 128],
+    ['push', 'pr-step.mjs', 'failed', 128],
+  ]);
+});
+
+test('TEST-8103 an interrupted push has no end and the resumed ceremony is a new run', async () => {
+  const w = world();
+  open(w);
+  // The push reaches this hook and waits there until the whole group is killed.
+  const hooks = path.join(w.dir, 'no-hooks');
+  const reached = path.join(w.dir, 'reached');
+  fs.mkdirSync(hooks);
+  fs.writeFileSync(path.join(hooks, 'pre-push'), `#!/usr/bin/env bash\necho x > ${JSON.stringify(reached)}\nsleep 600\n`, { mode: 0o755 });
+  const child = spawn(process.execPath, ['.aai/scripts/pr-step.mjs', 'git', 'push', '-u', 'origin', BRANCH], { cwd: w.root, env: w.env, detached: true, stdio: 'ignore' });
+  const gone = new Promise((resolve) => child.on('exit', resolve));
+  while (!fs.existsSync(reached)) {
+    assert.equal(child.exitCode, null, 'the push ended before the hook was reached');
+    await new Promise((r) => { setTimeout(r, 20); });
+  }
+  process.kill(-child.pid, 'SIGKILL');
+  await gone;
+  fs.rmSync(hooks, { recursive: true });
+
+  let c = w.ceremony();
+  assert.equal(c.runs.length, 1);
+  assert.deepEqual([c.runs[0].attempts[1].outcome, c.runs[0].attempts[1].duration_ms, c.runs[0].attempts[1].ended], ['no_end', null, null]);
+  assert.deepEqual([c.runs[0].recorded_ms, c.runs[0].outside_ms], [null, null]);
+
+  open(w);
+  w.must('pr-step.mjs', 'git', 'push', '-q', '-u', 'origin', BRANCH);
+  c = w.ceremony();
+  assert.equal(c.runs.length, 2);
+  assert.notEqual(c.runs[0].run, c.runs[1].run);
+  assert.deepEqual(c.runs[1].attempts.map((a) => [a.step, a.outcome, a.again_after]), [['preconditions', 'ok', null], ['push', 'ok', 'no_end']]);
+  assert.equal(c.runs[0].attempts.length, 2, 'the first run is not extended');
+  const md = w.must('loop-digest.mjs', '--ref', REF).stdout;
+  assert.match(md, /\| push \| pr-step\.mjs \| [^|]+ \| unknown \| no end recorded \(interrupted or still running\) \|/);
+  assert.match(md, /again after an attempt without an end/);
+
+  // git itself killed, the wrapper alive: the end says interrupted.
+  fs.mkdirSync(hooks);
+  fs.writeFileSync(path.join(hooks, 'pre-push'), '#!/usr/bin/env bash\nkill -9 "$PPID"\n', { mode: 0o755 });
+  w.write('app.txt', 'three\n');
+  w.git('commit', '-qam', 'more');
+  assert.equal(w.node('pr-step.mjs', ['git', 'push', 'origin', BRANCH]).status, 137);
+  assert.deepEqual(ends(w).pop(), ['push', 'pr-step.mjs', 'interrupted', 137]);
+});
+
+test('TEST-8104 runs of two rides stay apart, a refused opening takes no steps, credentials are not kept', () => {
+  const w = world();
+  w.git('remote', 'set-url', 'origin', 'https://someone:SYNTHETIC-SECRET@github.com/example/widgets.git');
+  open(w);
+  const other = path.join(w.dir, 'other');
+  w.git('worktree', 'add', '-q', '-b', 'feat/second-ride', other, 'main');
+  for (const args of [['check-state.mjs', '--repair'], ['state.mjs', 'set-focus', '--type', 'intake_change', '--ref', 'second-ride', '--path', 'docs/issues/x.md'], ['branch-guard.mjs', '--base', 'main', '--pr-run'], ['pr-step.mjs', 'git', 'add', 'app.txt']]) {
+    const r = w.node(args[0], args.slice(1), other);
+    assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`);
+  }
+  w.must('pr-step.mjs', 'git', 'add', 'app.txt');
+  const steps = (ref) => w.ceremony(ref).runs.map((r) => [r.ref, r.branch, r.attempts.length]);
+  assert.deepEqual(steps(REF), [[REF, BRANCH, 2]]);
+  assert.deepEqual(steps('second-ride'), [['second-ride', 'feat/second-ride', 2]]);
+  assert.doesNotMatch(fs.readFileSync(w.file, 'utf8'), /SYNTHETIC|someone/);
+  assert.equal(w.lines()[0].repo, 'example/widgets');
+
+  // The record outlives the worktree, and the digest finds it from the main checkout.
+  w.git('worktree', 'remove', '--force', other);
+  assert.deepEqual(steps('second-ride'), [['second-ride', 'feat/second-ride', 2]]);
+
+  w.git('checkout', '-q', 'main');
+  assert.equal(w.node('branch-guard.mjs', ['--base', 'main', '--pr-run']).status, 1);
+  const before = w.lines().length;
+  assert.deepEqual(ends(w).pop(), ['preconditions', 'branch-guard.mjs', 'refused', 1]);
+  w.must('pr-step.mjs', 'git', 'add', 'app.txt');
+  assert.equal(w.lines().length, before, 'a refused opening is not extended');
+
+  // Without a hosted origin the repository is the path of the main checkout.
+  w.git('checkout', '-q', BRANCH);
+  w.git('remote', 'remove', 'origin');
+  open(w);
+  assert.equal(w.lines().pop().repo, w.root);
+});
+
+test('TEST-8105 the digest shows what was not measured as unknown', () => {
+  const w = world();
+  const none = w.must('loop-digest.mjs', '--ref', REF).stdout;
+  assert.match(none, /No ceremony of this ride is recorded in this clone/);
+  assert.doesNotMatch(w.must('loop-digest.mjs').stdout, /PR ceremony/);
+  const id = (run, attempt, step) => ({ v: 1, type: 'pr_step', run, attempt, step, tool: 't.mjs', ref: REF, repo: 'example/widgets', base: 'main', branch: BRANCH, head: 'a'.repeat(40) });
+  const start = (run, attempt, step, ts) => JSON.stringify({ ...id(run, attempt, step), phase: 'start', ts });
+  const end = (run, attempt, step, ts, duration_ms) => JSON.stringify({ ...id(run, attempt, step), phase: 'end', ts, outcome: 'ok', exit_code: 0, duration_ms });
+  fs.mkdirSync(path.dirname(w.file), { recursive: true });
+  fs.writeFileSync(w.file, [
+    start('r1', 'a1', 'close', '2026-01-01T10:00:00.000Z'), end('r1', 'a1', 'close', '2026-01-01T10:01:05.000Z', 65000),
+    start('r1', 'a2', 'push', '2026-01-01T10:11:05.000Z'), end('r1', 'a2', 'push', '2026-01-01T10:11:05.500Z', 500),
+    'not json', '{"type":"pr_step"}',
+    start('r2', 'b1', 'push', '2026-01-01T12:00:00.000Z'), end('r2', 'b1', 'push', '2026-01-01T11:00:00.000Z', 40),
+    start('r3', 'c1', 'push', '2026-01-01T13:00:00.000Z'), end('r3', 'c1', 'push', '2026-01-01T13:00:01.000Z', -5),
+    start('r4', 'd1', 'push', '2026-01-01T14:00:00.000Z'),
+  ].join('\n'));
+  const c = w.ceremony();
+  assert.equal(c.unreadable, 2);
+  assert.deepEqual(c.runs.map((r) => [r.recorded_ms, r.elapsed_ms, r.outside_ms]), [
+    [65500, 665500, 600000], [40, null, null], [null, 1000, null], [null, null, null],
+  ]);
+  for (const r of c.runs) {
+    assert.deepEqual([r.human_wait_ms, r.tokens, r.cost_usd], [null, null, null]);
+    for (const a of r.attempts) assert.ok(a.duration_ms === null || a.duration_ms >= 0);
+  }
+  assert.deepEqual(c.runs[0].no_record, ['preconditions', 'numbering', 'staging', 'pr_create', 'pr_stamp']);
+  const md = w.must('loop-digest.mjs').stdout;
+  assert.match(md, /\| close \| t\.mjs \| 2026-01-01T10:00:00\.000Z \| 1m 5s \| ok \|/);
+  assert.match(md, /Outside recorded steps: 10m 0s/);
+  assert.match(md, /No record in this run: preconditions, numbering, staging, pr_create, pr_stamp/);
+  assert.equal(md.split('Human waiting: unknown. Tokens: unknown. Cost: unknown.').length, 5);
+  assert.match(md, /NOTE: 2 unreadable line\(s\) skipped/);
+  assert.doesNotMatch(md, /-\d+ ms|-\d+s/);
+  const open4 = md.slice(md.indexOf('### Run 4 of 4'));
+  assert.match(open4, /First to last record: unknown/, 'one lone start measures no time');
+  assert.ok(!('prCeremony' in JSON.parse(w.must('loop-digest.mjs', '--json').stdout)));
+  assert.equal(w.node('loop-digest.mjs', ['--ref']).status, 2);
+});
+
+test('TEST-8106 a record that cannot be written changes neither output nor exit code nor effect', () => {
+  const plain = world();
+  const broken = world();
+  fs.mkdirSync(broken.file, { recursive: true });
+  const both = (script, args) => [plain, broken].map((w) => w.node(script, args));
+  let [a, b] = both('branch-guard.mjs', ['--base', 'main', '--pr-run']);
+  assert.deepEqual([b.status, b.stdout], [a.status, a.stdout]);
+  assert.equal(a.stderr, '');
+  assert.match(b.stderr, /^NOTE pr-timing: the start of preconditions is not recorded \([^\n]+\); the step itself is not affected\n$/);
+  for (const w of [plain, broken]) w.write('app.txt', 'two\n');
+  [a, b] = both('pr-step.mjs', ['git', 'add', 'app.txt']);
+  assert.deepEqual([a.status, b.status], [0, 0]);
+  assert.match(b.stderr, /^NOTE pr-timing: the start of staging/);
+  for (const w of [plain, broken]) assert.equal(w.git('diff', '--cached', '--name-only'), 'app.txt');
+  for (const w of [plain, broken]) w.git('commit', '-qm', 'x');
+  [a, b] = both('pr-step.mjs', ['git', 'push', '-q', '-u', 'origin', BRANCH]);
+  assert.deepEqual([a.status, b.status], [0, 0]);
+  assert.equal(broken.raw('git', ['--git-dir', broken.bare, 'rev-parse', BRANCH]).stdout.trim(), broken.git('rev-parse', 'HEAD'));
+
+  // A refusal stays a refusal, and a record lost between start and end is named.
+  [a, b] = both('validation-waiver.mjs', ['--state', 'missing.yaml']);
+  assert.deepEqual([b.status, b.stdout], [a.status, a.stdout]);
+  assert.equal(b.status, 1);
+  fs.writeFileSync(path.join(plain.dir, 'lose.mjs'), `import { timeStep } from ${JSON.stringify(path.join(plain.root, '.aai/scripts/lib/pr-timing.mjs'))};
+import fs from 'node:fs';
+timeStep('close', { tool: 'x' });
+fs.rmSync(${JSON.stringify(plain.file)});
+fs.mkdirSync(${JSON.stringify(plain.file)});
+process.exit(3);
+`);
+  const lost = plain.raw(process.execPath, [path.join(plain.dir, 'lose.mjs')]);
+  assert.equal(lost.status, 3);
+  assert.match(lost.stderr, /^NOTE pr-timing: the end of close is not recorded/);
+});
+
+test('TEST-8107 outside a ceremony nothing is recorded; SKILL_PR names the recording commands', () => {
+  const w = world();
+  w.must('branch-guard.mjs', '--base', 'main');
+  w.must('validation-waiver.mjs', '--state', 'docs/ai/STATE.yaml');
+  w.must('pr-preflight.mjs', ...preflightArgs(w));
+  w.must('allocate-doc-number.mjs', '--path', `docs/issues/CHANGE-DRAFT-${REF}.md`, '--base-ref', 'origin/main');
+  w.must('pr-step.mjs', 'git', 'add', 'docs');
+  w.must('close-work-item.mjs', '--ref', REF, '--review', 'none');
+  assert.equal(fs.existsSync(w.file), false);
+  for (const args of [[], ['git'], ['git', 'commit', '-m', 'x'], ['git', 'toString'], ['rm', 'add']]) {
+    assert.equal(w.node('pr-step.mjs', args).status, 2, args.join(' '));
+  }
+  assert.equal(w.node('branch-guard.mjs', ['--pr-run', '--pin']).status, 4);
+
+  const prompt = fs.readFileSync(path.join(ROOT, '.aai/SKILL_PR.prompt.md'), 'utf8');
+  const guard = prompt.indexOf('branch-guard.mjs --base <base> --pr-run`');
+  assert.ok(guard > 0 && guard < prompt.indexOf('pr-preflight.mjs'));
+  assert.ok(prompt.includes('`<pin-guard> && node .aai/scripts/pr-step.mjs git add <path>`'));
+  assert.ok(prompt.includes('`<pin-guard> && node .aai/scripts/pr-step.mjs git push -u origin <branch>`'));
+  assert.doesNotMatch(prompt, /`<pin-guard> && git push/);
+});

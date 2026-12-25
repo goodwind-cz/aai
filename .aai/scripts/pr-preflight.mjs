@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { timeStep } from './lib/pr-timing.mjs';
 import { classify, extractHost, githubApiHost, sanitize } from './pr-platform.mjs';
 
 const LIMIT = 1024 * 1024;
@@ -284,4 +285,7 @@ try {
 function realOrResolve(p) {
   try { return fs.realpathSync(p); } catch { return path.resolve(p); }
 }
-if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) await main();
+if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) {
+  timeStep('preconditions', { tool: 'pr-preflight.mjs', refused: [2, 3, 124] });
+  await main();
+}

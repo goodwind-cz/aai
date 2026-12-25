@@ -11,7 +11,7 @@ files are staged, committed, and pushed, and the PR body carries the evidence
 trail (Spec-AC / TEST table, review status, links).
 
 PRECONDITIONS (all must hold before any git write)
-- 0. BRANCH HYGIENE — run `node .aai/scripts/branch-guard.mjs --base <base>`
+- 0. BRANCH HYGIENE — run `node .aai/scripts/branch-guard.mjs --base <base> --pr-run`
   (base ref from `docs/ai/STATE.yaml` `worktree.base_ref`, default `main`)
   BEFORE any other precondition or git write, so it gates staging AND push.
   Exit 0: proceed. Non-zero: STOP — print the guard's stderr remediation
@@ -136,7 +136,8 @@ PROCESS
    list (step 3 treats it as an expected companion); the agent still never merges.
 
 2. STAGE — stage ONLY in-scope paths:
-   - `<pin-guard> && git add <path>` per in-scope file. NEVER use `git add -A` or `git add .`
+   - `<pin-guard> && node .aai/scripts/pr-step.mjs git add <path>` per in-scope file (the wrapper
+     only records the step's time; never type a time). NEVER use `git add -A` or `git add .`
      (both are forbidden — they are exactly how unrelated in-flight files get
      bundled into a feature commit).
 
@@ -176,7 +177,7 @@ PROCESS
    unreleased notes in root `CHANGELOG.md`, or a final PR body line
    `no-notes: <nonempty reason>`. User-facing docs are shipped (list: docs/product/release-notes-gate.md); tests, evidence and other docs are exempt.
    Use the entry shape stated in CHANGELOG.md's own preamble; stage its notes
-   (`<pin-guard> && git add CHANGELOG.md`).
+   (`<pin-guard> && node .aai/scripts/pr-step.mjs git add CHANGELOG.md`).
    Write the final proposed PR body to `<pr-body-file>` in private temporary
    storage, then run before commit or push:
      node .aai/scripts/release-notes-gate.mjs --staged --body-file <pr-body-file>
@@ -197,7 +198,7 @@ PROCESS
    frozen spec + implementation. An existing doc is UPDATED in place, never a
    second file; close-work-item.mjs stamps delivered_by/updated. The doc is an
    expected companion: add it to the in-scope list, stage it
-   (`<pin-guard> && git add docs/product/<capability>.md`) and re-run step 3's
+   (`<pin-guard> && node .aai/scripts/pr-step.mjs git add docs/product/<capability>.md`) and re-run step 3's
    staged-vs-scope audit before the check.
    With `product_docs.translations` set in docs/ai/project-config.yaml, write
    every configured translation of that doc in the same change at its
@@ -263,7 +264,7 @@ PROCESS
      closed ride must stop publishing as the in-flight scope
      (fu-overview-shows-closed-ride-inflight).
    - Stage the mutated doc(s) + docs/ai/EVENTS.jsonl
-     (`<pin-guard> && git add <doc>... docs/ai/EVENTS.jsonl`) so their
+     (`<pin-guard> && node .aai/scripts/pr-step.mjs git add <doc>... docs/ai/EVENTS.jsonl`) so their
      closure is committed directly as part of step 4's single content commit
      (Spec-AC-05 / DEBT-0014: zero ceremony commits added after content).
    - Merge boundary unchanged: this step never merges, and never pushes.
@@ -353,7 +354,7 @@ PROCESS
      Only `pr_open: not_done` allows creation. Platform `unknown` or `none`
      continues to GENERIC MODE below.
    - If the branch still needs pushing, `github`/`azure`/`unknown` with a
-     remote: `<pin-guard> && git push -u origin <branch>`. For `none`, skip.
+     remote: `<pin-guard> && node .aai/scripts/pr-step.mjs git push -u origin <branch>`. For `none`, skip.
    - For GitHub or Azure with no existing PR, run
      `node .aai/scripts/platform.mjs pr-create --title "<title>" --base <base>
      --head <branch> --body-file <body-file> --resume-ref <slug>` under the pin
@@ -364,7 +365,7 @@ PROCESS
      intake and paired spec at HEAD. If either still has a TBD PR number, run
      `node .aai/scripts/close-work-item.mjs --ref <slug> --stamp-pr <verified-n>
      [--spec <spec-slug>] --expect-branch <branch>`. Stage only those updated
-     documents, commit the stamp, repin and push before monitoring CI. Refusal
+     documents, commit the stamp, repin and push (same wrapper) before monitoring CI. Refusal
      stops the ceremony. If both already carry that number, skip the stamp.
      On GitHub, run `node .aai/scripts/watch-ci.mjs --pr <verified-n>` before
      step 5d (exit 0 pass, 5 fail, 3 degraded).
@@ -563,5 +564,6 @@ STRICT RULES
 FINAL OUTPUT
 - Scope list, staged list (post-audit), commit SHA(s), branch, PR URL.
 - Any out-of-scope dirty files left untouched (named).
+- Step times: `node .aai/scripts/loop-digest.mjs --ref <slug>`.
 
 BEGIN NOW.

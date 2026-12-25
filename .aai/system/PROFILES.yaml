@@ -271,6 +271,8 @@ core:
   # (core, --sweep-check read side) both import this — same precedent as
   # every other shared .aai/scripts/lib/*.mjs entry in this list.
   - .aai/scripts/lib/pr-sweep.mjs
+  # core: every step script of the PR ceremony imports it.
+  - .aai/scripts/lib/pr-timing.mjs
   - .aai/scripts/lib/recheck.mjs
   - .aai/scripts/lib/owner-decision-citations.mjs
   - .aai/scripts/lib/resolve-base.mjs
@@ -301,6 +303,7 @@ core:
   - .aai/scripts/orchestration-mode.mjs
   - .aai/scripts/pr-platform.mjs
   - .aai/scripts/pr-preflight.mjs
+  - .aai/scripts/pr-step.mjs
   - .aai/scripts/pre-commit-checks.ps1
   - .aai/scripts/pre-commit-checks.sh
   - .aai/scripts/reconcile-telemetry.mjs

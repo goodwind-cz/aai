@@ -211,6 +211,7 @@ import { unresolvedCitations, planEvidenceRescue, copyEvidenceRescue } from './l
 import { loadState, findBlock, readScalar, unquoteScalar } from './lib/state-engine.mjs';
 import { duplicateKeys, splitLines } from './lib/state-core.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { timeStep } from './lib/pr-timing.mjs';
 import { checkBranchPin } from './branch-guard.mjs';
 
 const ROOT = process.cwd();
@@ -1883,6 +1884,8 @@ function verifyExpectedBranch(expectBranch) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
+  // Exit 6 means the close stood (spec-pr-phase-timing D2).
+  if (!args.dryRun) timeStep(args.stampPr === null ? 'close' : 'pr_stamp', { tool: 'close-work-item.mjs', ok: [6], refused: [3, 4, 5, 7, 8] });
   verifyExpectedBranch(args.expectBranch);
 
   // fu-close-requires-pr-before-it-exists — --stamp-pr is a SEPARATE, narrow

@@ -1385,8 +1385,9 @@ if (mode === 'audit') {
   console.log(out.length ? out.join('\n') : 'OK');
 } else if (mode === 'cmd') {
   const [kind, branch, p, msg, guard] = rest;
-  const want = { stage: GUARD + 'git add <path>', commit: GUARD + 'git commit -F <message-file>', push: GUARD + 'git push -u origin <branch>', amend: GUARD + 'git add <path> && git commit --amend' }[kind];
-  const alt = { stage: 'git add <path>', commit: 'git commit -F <message-file>', push: 'git push -u origin <branch>', amend: 'git add <path> && git commit --amend' }[kind];
+  const STEP = 'node .aai/scripts/pr-step.mjs ';
+  const want = { stage: GUARD + STEP + 'git add <path>', commit: GUARD + 'git commit -F <message-file>', push: GUARD + STEP + 'git push -u origin <branch>', amend: GUARD + 'git add <path> && git commit --amend' }[kind];
+  const alt = { stage: STEP + 'git add <path>', commit: 'git commit -F <message-file>', push: STEP + 'git push -u origin <branch>', amend: 'git add <path> && git commit --amend' }[kind];
   let found = null;
   for (const line of lines) {
     for (const span of line.match(/`[^`]+`/g) || []) {
@@ -1398,6 +1399,7 @@ if (mode === 'audit') {
   if (!found) { console.error(`no ${kind} command in ${doc}`); process.exit(3); }
   console.log(found.replaceAll('<pin-guard>', 'node .aai/scripts/branch-guard.mjs --verify-pin --expect-branch <branch>')
     .replaceAll('node .aai/scripts/branch-guard.mjs', `node ${JSON.stringify(guard)}`)
+    .replaceAll('node .aai/scripts/pr-step.mjs', `node ${JSON.stringify(guard.replace(/branch-guard\.mjs$/, 'pr-step.mjs'))}`)
     .replaceAll('<branch>', branch).replaceAll('<path>', p).replaceAll('<message-file>', msg));
 }
 JS
@@ -1473,7 +1475,7 @@ test_462() {
   # the push reddens the ordering audit; a commit with its guard removed lands
   # on the wrong branch and reddens the storage assertion.
   local mut="$TMP_ROOT/SKILL_PR.mutated.md"
-  sed 's/`<pin-guard> \&\& git push -u origin <branch>`/`git push -u origin <branch> \&\& <pin-guard>`/' "$SKILL_PR_DOC" > "$mut"
+  sed 's/`<pin-guard> \&\& node .aai\/scripts\/pr-step.mjs git push -u origin <branch>`/`node .aai\/scripts\/pr-step.mjs git push -u origin <branch> \&\& <pin-guard>`/' "$SKILL_PR_DOC" > "$mut"
   audit="$(PIN_GUARD_DEF="$PIN_GUARD_DEF" node "$h" audit "$mut")"
   [[ "$audit" == *UNGUARDED* ]] || log_fail "TEST-002 mutation: a guard after the push must redden the order audit (got: $audit)"
   sed 's/<pin-guard> \&\& git commit -F <message-file>/git commit -F <message-file>/g' "$SKILL_PR_DOC" > "$mut"
