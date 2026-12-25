@@ -657,6 +657,9 @@ function writeMain(argv) {
   const focus = readFocusRef(before);
   if (focus !== ref) refuseWrite(`the ride in focus is ${focus ?? 'unset'}, not ${ref}`, 1);
   if (block === null || block.status === null) refuseWrite('last_validation cannot be read', 1);
+  if (block.status !== 'not_run') {
+    refuseWrite(`last_validation records ${block.status} for ${block.ref_id ?? 'no ride'}; a waiver never replaces a verdict`, 1);
+  }
   const notes = authority === null ? record : `${record} Owner authority: ${authority}`;
   const stateCli = join(dirname(fileURLToPath(import.meta.url)), 'state.mjs');
   const r = spawnSync(process.execPath,

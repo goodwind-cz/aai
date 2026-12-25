@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 9b47a2e5ee2c1acdfa3aebd7b35dbbe8626e63518a84c1d097eef858b391445e
+frozen_sha256: a443fee537102bbf1c0cf363ad5b1ea6ea4e34d7f9e91c48e6e37007636131d9
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/typed-review-scope-and-waiver.md
@@ -88,7 +88,7 @@ The waiver record: written by hand through `set-validation --notes` and now by t
   - Every element is required and has no default. `--by operator` also requires the authority text, which says where the owner decided; `--by agent` refuses it. That is stricter than typing the record by hand, and the hand route stays as it is.
   - Free text travels by file or standard input, never as an argument. UTF-8 (with or without a byte order mark) and UTF-16 with a byte order mark are read; anything else is refused. Surrounding whitespace is removed; the text must be one line without control characters, and without a second record. The reason cannot hold a double quote because the record grammar cannot.
   - The record comes from `formatWaiver`, unchanged. The write is `state.mjs set-validation --status not_run --ref <ref> --notes "<record> Owner authority: <text>" --keep-verdict`, started without a shell, so every guard of the state writer applies.
-  - `--keep-verdict` makes `state.mjs` refuse, exit 1, while a pass or fail is recorded in `last_validation` or in the ride's own record under `metrics.work_items`, which another ride's flush leaves behind. The check runs on the content the same call writes back, so a verdict recorded meanwhile is not replaced. A recorded FAIL is never waived by this command; after a remediation the ordinary reset to `not_run` clears it.
+  - `--keep-verdict` makes `state.mjs` refuse, exit 1, unless the status is exactly `not_run` (or absent) in `last_validation` and in the ride's own record under `metrics.work_items`, which another ride's flush leaves behind; so a verdict spelled by hand (`"fail"`, `FAIL`, `fail # note`) is kept too. The command itself also refuses any `last_validation` status but `not_run`. The check runs on the content the same call writes back, so a verdict recorded meanwhile is not replaced. A recorded FAIL is never waived by this command; after a remediation the ordinary reset to `not_run` clears it.
   - Refused before the write: a ride that is not the focused one, a time more than 300 s ahead.
   - After the write the command reads the STATE back through the gate and fails unless the gate opens with the same values. It prints the stored record. Replaced notes are printed, never dropped silently.
 - D5 RFC-0016. Phase C is marked done by this change. Phase B is `partly delivered`: see Findings.

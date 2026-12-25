@@ -259,6 +259,11 @@ test('TEST-004 a list outside the stored shape is named, never read in part', ()
   fs.writeFileSync(statePath(root), fresh);
   setRawScope(root, '  scope:\n    - "docs/a.md"\n  # reviewed');
   assert.deepEqual(committedNames(root), ['docs/a.md'], 'a comment below the whole list hides nothing');
+  const others = '  # note\n  "pr link": null\n  my.key: v';
+  setRawScope(root, `  scope:\n    - "docs/a.md"\n${others}`);
+  assert.deepEqual(committedNames(root), ['docs/a.md'], 'another field ends the scope however its key is spelled');
+  ok(state(root, 'set-code-review', '--scope-path', 'docs/new.md'), 'rewrite');
+  assert.ok(readState(root).includes(others), 'and a rewrite keeps it');
 });
 
 test('TEST-005 an ambiguous scope is refused before the write', () => {
@@ -457,6 +462,39 @@ test('TEST-007 a verdict recorded only on the ride itself is kept too', () => {
     ok(state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE), 'the reset after a remediation');
     ok(waiver(root, operatorArgs(root)), 'a ride without a verdict');
   }
+});
+
+test('TEST-007 a verdict spelled by hand is kept too', () => {
+  const root = mkRepo();
+  write(path.join(root, 'reason.txt'), REASON);
+  write(path.join(root, 'authority.txt'), AUTHORITY);
+  ok(state(root, 'append-run', '--ref', RIDE, '--role', 'Planning', '--model', 'claude-opus-5-6', '--started', AT), 'append-run');
+  ok(state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE), 'not_run');
+  const fresh = readState(root);
+  const last = /(\nlast_validation:\n  status:) not_run\n/;
+  const own = /\n      validation:\n        status: not_run\n/;
+  assert.match(fresh, last);
+  assert.match(fresh, own);
+  for (const spelled of ['"fail"', "'pass'", 'fail # by hand', 'FAIL', 'failed', 'waived', '>-\n          fail']) {
+    const edits = {
+      last: fresh.replace(last, (m, key) => `${key} ${spelled}\n`),
+      own: fresh.replace(own, () => `\n      validation:\n        status: ${spelled}\n`),
+      'own, one line': fresh.replace(own, () => `\n      validation: { status: ${spelled.split(/\s/)[0]} }\n`),
+      'own, quoted ride': fresh.replace(own, () => `\n      validation:\n        status: ${spelled}\n`).replace(`\n    ${RIDE}:\n`, () => `\n    "${RIDE}":\n`),
+    };
+    for (const [where, text] of Object.entries(edits)) {
+      assert.notEqual(text, fresh, where);
+      fs.writeFileSync(statePath(root), text);
+      const r = waiver(root, operatorArgs(root));
+      assert.equal(r.rc, 1, `${spelled} in ${where}: ${r.all}`);
+      assert.equal(readState(root), text, `${spelled} in ${where} must stay`);
+      const direct = state(root, 'set-validation', '--status', 'not_run', '--ref', RIDE, '--keep-verdict');
+      assert.equal(direct.rc, 1, `state.mjs, ${spelled} in ${where}: ${direct.all}`);
+      assert.equal(readState(root), text);
+    }
+  }
+  fs.writeFileSync(statePath(root), fresh);
+  ok(waiver(root, operatorArgs(root)), 'not_run in both places');
 });
 
 test('TEST-008 the unattended gate offers no command for an ambiguous scope', () => {

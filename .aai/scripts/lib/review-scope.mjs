@@ -54,12 +54,15 @@ const unreadable = (why) => ({
     + 'Write it again: node .aai/scripts/state.mjs set-code-review --scope-path <path> [--scope-path <path>]...',
 });
 
+// Any field of the block, however its key is spelled.
+const FIELD_RE = /^ {2}(?:"[^"]*"|'[^']*'|[^\s#"'-][^:]*):(?:\s|$)/;
+
 // A comment at or left of the key ends the field's span, although YAML goes on
 // reading the lines below it. Empty when only blanks and comments follow.
 export function straySpan(block, at) {
   const from = at + fieldSpan(block, at, 2);
   let to = from;
-  for (let i = from; i < block.length && !/^ {2}[A-Za-z_][\w-]*:/.test(block[i]); i += 1) {
+  for (let i = from; i < block.length && !FIELD_RE.test(block[i]); i += 1) {
     if (!/^\s*(?:#|$)/.test(block[i])) to = i + 1;
   }
   return [from, to];

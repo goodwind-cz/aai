@@ -16,7 +16,7 @@
 //   set-validation --status <s> [--ref <id>] [--model <id>] [--evidence <p>]...
 //                  [--notes <text>]
 //                  [--clear <f,f>]        (--clear alone allowed; no run_at_utc stamp)
-//                  [--keep-verdict]       (refuse, exit 1, over a recorded pass or fail)
+//                  [--keep-verdict]       (refuse, exit 1, over any recorded status but not_run)
 //                  --model = the VALIDATOR's model id (CHANGE-0010 D2): when a
 //                  verdict (pass|fail) is set it is compared against the last
 //                  Implementation/TDD Implementation run's model_id for the ref
@@ -988,17 +988,31 @@ function stampPerRefValidation(bl, ref, status, atIso) {
 }
 
 // The verdict this STATE holds for `ref`: last_validation, else the ride's own
-// record that another ride's flush leaves behind. null when there is none.
+// record that another ride's flush leaves behind. null when there is none. Only
+// an exact not_run is no verdict, so one spelled by hand is kept too.
 function recordedVerdict(lines, ref) {
   const last = readScalar(lines, 'last_validation', 'status');
-  if (last === 'pass' || last === 'fail') return `last_validation records ${last} for ${readScalar(lines, 'last_validation', 'ref_id') ?? 'no ride'}`;
+  if (last !== null && last !== 'not_run') {
+    return `last_validation records ${last} for ${readScalar(lines, 'last_validation', 'ref_id') ?? 'no ride'}`;
+  }
   const block = findBlock(lines, 'metrics');
-  if (!block) return null;
-  const at = lines.findIndex((l, i) => i > block.start && i < block.end && l.trimEnd() === `    ${ref}:`);
-  for (let i = at + 1, inside = false; at !== -1 && i < block.end && !(lines[i].trim() !== '' && indentOf(lines[i]) <= 4); i += 1) {
-    if (indentOf(lines[i]) === 6) inside = /^ {6}validation:\s*$/.test(lines[i]);
-    const m = inside && /^ {8}status:\s*(pass|fail)\s*$/.exec(lines[i]);
-    if (m) return `the record of ${ref} holds ${m[1]}`;
+  if (!block || ref === null) return null;
+  const key = l => /^ *(["']?)([^"':]+)\1\s*:/.exec(l)?.[2];
+  const under = (from, indent) => {
+    let to = from + 1;
+    while (to < block.end && (lines[to].trim() === '' || indentOf(lines[to]) > indent || /^\s*#/.test(lines[to]))) to += 1;
+    return to;
+  };
+  for (let i = block.start + 1; i < block.end; i += 1) {
+    if (indentOf(lines[i]) !== 4 || key(lines[i]) !== ref) continue;
+    for (let j = i + 1, end = under(i, 4); j < end; j += 1) {
+      if (indentOf(lines[j]) !== 6 || key(lines[j]) !== 'validation') continue;
+      const record = lines.slice(j, under(j, 6)).map(l => l.trim()).filter(l => l !== '' && !l.startsWith('#'));
+      const status = record.filter(l => key(l) === 'status');
+      if (record[0] !== 'validation:' || status.length !== 1 || status[0] !== 'status: not_run') {
+        return `the record of ${ref} holds ${status.join(', ') || record.join(' ')}`;
+      }
+    }
   }
   return null;
 }
