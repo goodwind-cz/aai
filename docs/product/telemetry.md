@@ -63,6 +63,8 @@ one capability:
   preconditions, numbering, staging, close, push, PR creation and PR stamping.
   The scripts write the times, not the agent. A step that was cut off has no
   end and reads `unknown`. A ceremony that was started again is a separate run.
+  `git add` and `git push` run as plain commands, so permission rules for them
+  apply as before. Test runs add no steps.
 
 ## How to use it
 

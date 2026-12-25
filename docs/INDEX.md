@@ -1039,7 +1039,7 @@ _None._
 
 _None._
 
-## Broken references (740)
+## Broken references (741)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1122,6 +1122,7 @@ _None._
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reviews/REVIEW-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/specs/SPEC-0367-spec-azure-pr-description-over-limit.md | NOT FOUND |
+| tests/skills/lib/pr-timing.test.mjs | docs/issues/none.md | NOT FOUND |
 | tests/skills/lib/pr-timing.test.mjs | docs/issues/x.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/alpha.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/stray.md | NOT FOUND |

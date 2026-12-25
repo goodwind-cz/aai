@@ -20,6 +20,16 @@ const STEPS = ['preconditions', 'numbering', 'staging', 'close', 'push', 'pr_cre
 const IDENTITY = ['ref', 'repo', 'base', 'branch', 'head', 'run', 'attempt', 'step', 'tool', 'ts'];
 let seq = 0;
 
+// The two timed git commands exactly as SKILL_PR gives them, with the placeholders filled in.
+const PROMPT = fs.readFileSync(path.join(ROOT, '.aai/SKILL_PR.prompt.md'), 'utf8');
+const TIMED = Object.fromEntries([['staging', 'git add <path>'], ['push', 'git push -u origin <branch>']].map(([step, command]) => {
+  const form = `node .aai/scripts/pr-step.mjs start ${step}; <pin-guard> && ${command}; node .aai/scripts/pr-step.mjs end ${step} --exit $?`;
+  assert.equal(PROMPT.split(`\`${form}\``).length, 2, `SKILL_PR gives the ${step} command once`);
+  return [step, (git, branch) => form.replace(command, git).replace('<pin-guard>', `node .aai/scripts/branch-guard.mjs --verify-pin --expect-branch ${branch}`)];
+}));
+const ADD = (what) => ['staging', `git add ${what}`];
+const PUSH = ['push', `git push -q -u origin ${BRANCH}`];
+
 const GH_STUB = `#!/usr/bin/env node
 const fs = require('fs');
 const a = process.argv.slice(2);
@@ -53,7 +63,8 @@ exit 9
 `, { mode: 0o755 });
   const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GIT_SSH_COMMAND: path.join(bin, 'stub-ssh'), GIT_SSH_VARIANT: 'ssh',
     STUB_PR_FILE: path.join(dir, 'pr-made'), GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' };
-  for (const k of ['AAI_ROLE', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_HOST', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[k];
+  for (const k of ['AAI_ROLE', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_HOST', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
+    'AAI_RESIDUE_IN_TEST', 'NODE_TEST_CONTEXT']) delete env[k];
   const w = { dir, root, bare, env };
   w.raw = (cmd, args, cwd = root) => spawnSync(cmd, args, { cwd, env: w.env, encoding: 'utf8' });
   w.git = (...args) => {
@@ -67,6 +78,12 @@ exit 9
     assert.equal(r.status, 0, `${script} ${args.join(' ')}: ${r.stdout}${r.stderr}`);
     assert.doesNotMatch(r.stderr, /pr-timing/);
     return r;
+  };
+  w.timed = ([step, git], { cwd, branch = BRANCH } = {}) => w.raw('bash', ['-c', TIMED[step](git, branch)], cwd);
+  w.mustTimed = (command, at) => {
+    const r = w.timed(command, at);
+    assert.equal(r.status, 0, `${command[1]}: ${r.stdout}${r.stderr}`);
+    assert.doesNotMatch(r.stderr, /pr-timing/);
   };
   w.write = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -95,6 +112,7 @@ exit 9
   w.must('check-state.mjs', '--repair');
   w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', REF, '--path', `docs/issues/CHANGE-DRAFT-${REF}.md`);
   w.must('state.mjs', 'set-validation', '--status', 'pass', '--ref', REF, '--notes', 'fixture');
+  w.must('branch-guard.mjs', '--pin');
   return w;
 }
 
@@ -115,19 +133,19 @@ test('TEST-8101 a complete ceremony records its seven steps and leaves nothing t
   const doc = fs.readdirSync(path.join(w.root, 'docs/issues')).find((f) => f.endsWith(`-${REF}.md`));
   assert.doesNotMatch(doc, /DRAFT/);
   w.write('app.txt', 'two\n');
-  w.must('pr-step.mjs', 'git', 'add', 'app.txt', 'docs');
+  w.mustTimed(ADD('app.txt docs'));
   w.must('close-work-item.mjs', '--ref', REF, '--review', 'none', '--pr', 'TBD');
-  w.must('pr-step.mjs', 'git', 'add', 'docs');
+  w.mustTimed(ADD('docs'));
   w.git('commit', '-qm', 'feat: demo');
   assert.equal(w.git('status', '--porcelain'), '', 'the record does not dirty the tree after the commit');
-  w.must('pr-step.mjs', 'git', 'push', '-q', '-u', 'origin', BRANCH);
+  w.mustTimed(PUSH);
   const body = path.join(w.dir, 'body.md');
   fs.writeFileSync(body, '## Summary\ndemo\n');
   assert.match(w.must('platform.mjs', 'pr-create', '--title', 'demo', '--base', 'main', '--head', BRANCH, '--body-file', body, '--resume-ref', REF).stdout, /pull\/7/);
   w.must('close-work-item.mjs', '--ref', REF, '--stamp-pr', '7');
-  w.must('pr-step.mjs', 'git', 'add', 'docs');
+  w.mustTimed(ADD('docs'));
   w.git('commit', '-qm', 'docs: stamp');
-  w.must('pr-step.mjs', 'git', 'push', '-q', '-u', 'origin', BRANCH);
+  w.mustTimed(PUSH);
 
   assert.equal(w.git('status', '--porcelain'), '', 'nothing is left uncommitted after the last push');
   assert.equal(w.git('rev-parse', 'HEAD'), w.raw('git', ['--git-dir', w.bare, 'rev-parse', BRANCH]).stdout.trim());
@@ -164,12 +182,11 @@ test('TEST-8102 refused and failed steps are recorded with their exit code', () 
   assert.equal(w.node('validation-waiver.mjs', ['--state', 'docs/ai/STATE.yaml']).status, 1);
   w.env.STUB_REPO_FAIL = '1';
   assert.equal(w.node('pr-preflight.mjs', preflightArgs(w)).status, 3);
-  w.must('branch-guard.mjs', '--pin');
   assert.equal(w.node('close-work-item.mjs', ['--ref', REF, '--review', 'none', '--expect-branch', 'feat/other']).status, 7);
   assert.equal(w.node('close-work-item.mjs', ['--ref', 'no-such-ride', '--review', 'none']).status, 2);
-  assert.equal(w.node('pr-step.mjs', ['git', 'add', 'no-such-file']).status, 128);
+  assert.equal(w.timed(ADD('no-such-file')).status, 128);
   fs.renameSync(w.bare, `${w.bare}.gone`);
-  const push = w.node('pr-step.mjs', ['git', 'push', '-u', 'origin', BRANCH]);
+  const push = w.timed(PUSH);
   assert.equal(push.status, 128);
   assert.match(push.stderr, /Could not read from remote|does not appear to be a git repository/);
   assert.deepEqual(ends(w), [
@@ -181,6 +198,35 @@ test('TEST-8102 refused and failed steps are recorded with their exit code', () 
     ['staging', 'pr-step.mjs', 'failed', 128],
     ['push', 'pr-step.mjs', 'failed', 128],
   ]);
+  for (const l of w.lines().filter((e) => e.phase === 'end')) assert.ok(l.duration_ms >= 0 && l.duration_ms < 120000, `${l.step} ${l.duration_ms}`);
+
+  // The pin guard still stands in front of the git command: a moved HEAD writes nothing.
+  w.git('checkout', '-q', '-b', `${BRANCH}-other`);
+  open(w);
+  w.write('app.txt', 'two\n');
+  const guarded = w.timed(ADD('app.txt'));
+  assert.equal(guarded.status, 7, guarded.stderr);
+  assert.equal(w.git('diff', '--cached', '--name-only'), '');
+  assert.deepEqual(ends(w).pop(), ['staging', 'pr-step.mjs', 'refused', 7]);
+});
+
+test('TEST-8102 an end without its own start is not recorded and keeps the exit code', () => {
+  const w = world();
+  open(w);
+  const lone = () => {
+    const before = w.lines().length;
+    const r = w.node('pr-step.mjs', ['end', 'push', '--exit', '5']);
+    assert.equal(r.status, 5);
+    assert.match(r.stderr, /^NOTE pr-timing: the end of push is not recorded \(no start of this command\)/);
+    assert.equal(w.lines().length, before);
+  };
+  lone();
+  if (process.platform !== 'win32') { // another shell started a push and was cut off
+    assert.equal(w.raw('bash', ['-c', 'node .aai/scripts/pr-step.mjs start push; exit 0']).status, 0);
+    lone();
+  }
+  w.mustTimed(ADD('app.txt'));
+  assert.deepEqual(ends(w).pop(), ['staging', 'pr-step.mjs', 'ok', 0]);
 });
 
 test('TEST-8103 an interrupted push has no end and the resumed ceremony is a new run', async () => {
@@ -191,7 +237,7 @@ test('TEST-8103 an interrupted push has no end and the resumed ceremony is a new
   const reached = path.join(w.dir, 'reached');
   fs.mkdirSync(hooks);
   fs.writeFileSync(path.join(hooks, 'pre-push'), `#!/usr/bin/env bash\necho x > ${JSON.stringify(reached)}\nsleep 600\n`, { mode: 0o755 });
-  const child = spawn(process.execPath, ['.aai/scripts/pr-step.mjs', 'git', 'push', '-u', 'origin', BRANCH], { cwd: w.root, env: w.env, detached: true, stdio: 'ignore' });
+  const child = spawn('bash', ['-c', TIMED.push(PUSH[1], BRANCH)], { cwd: w.root, env: w.env, detached: true, stdio: 'ignore' });
   const gone = new Promise((resolve) => child.on('exit', resolve));
   while (!fs.existsSync(reached)) {
     assert.equal(child.exitCode, null, 'the push ended before the hook was reached');
@@ -207,7 +253,7 @@ test('TEST-8103 an interrupted push has no end and the resumed ceremony is a new
   assert.deepEqual([c.runs[0].recorded_ms, c.runs[0].outside_ms], [null, null]);
 
   open(w);
-  w.must('pr-step.mjs', 'git', 'push', '-q', '-u', 'origin', BRANCH);
+  w.mustTimed(PUSH);
   c = w.ceremony();
   assert.equal(c.runs.length, 2);
   assert.notEqual(c.runs[0].run, c.runs[1].run);
@@ -217,12 +263,12 @@ test('TEST-8103 an interrupted push has no end and the resumed ceremony is a new
   assert.match(md, /\| push \| pr-step\.mjs \| [^|]+ \| unknown \| no end recorded \(interrupted or still running\) \|/);
   assert.match(md, /again after an attempt without an end/);
 
-  // git itself killed, the wrapper alive: the end says interrupted.
+  // git itself killed, the shell alive: the end says interrupted.
   fs.mkdirSync(hooks);
   fs.writeFileSync(path.join(hooks, 'pre-push'), '#!/usr/bin/env bash\nkill -9 "$PPID"\n', { mode: 0o755 });
   w.write('app.txt', 'three\n');
   w.git('commit', '-qam', 'more');
-  assert.equal(w.node('pr-step.mjs', ['git', 'push', 'origin', BRANCH]).status, 137);
+  assert.equal(w.timed(PUSH).status, 137);
   assert.deepEqual(ends(w).pop(), ['push', 'pr-step.mjs', 'interrupted', 137]);
 });
 
@@ -232,11 +278,12 @@ test('TEST-8104 runs of two rides stay apart, a refused opening takes no steps, 
   open(w);
   const other = path.join(w.dir, 'other');
   w.git('worktree', 'add', '-q', '-b', 'feat/second-ride', other, 'main');
-  for (const args of [['check-state.mjs', '--repair'], ['state.mjs', 'set-focus', '--type', 'intake_change', '--ref', 'second-ride', '--path', 'docs/issues/x.md'], ['branch-guard.mjs', '--base', 'main', '--pr-run'], ['pr-step.mjs', 'git', 'add', 'app.txt']]) {
+  for (const args of [['check-state.mjs', '--repair'], ['state.mjs', 'set-focus', '--type', 'intake_change', '--ref', 'second-ride', '--path', 'docs/issues/x.md'], ['branch-guard.mjs', '--base', 'main', '--pr-run'], ['branch-guard.mjs', '--pin']]) {
     const r = w.node(args[0], args.slice(1), other);
     assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`);
   }
-  w.must('pr-step.mjs', 'git', 'add', 'app.txt');
+  assert.equal(w.timed(ADD('app.txt'), { cwd: other, branch: 'feat/second-ride' }).status, 0);
+  w.mustTimed(ADD('app.txt'));
   const steps = (ref) => w.ceremony(ref).runs.map((r) => [r.ref, r.branch, r.attempts.length]);
   assert.deepEqual(steps(REF), [[REF, BRANCH, 2]]);
   assert.deepEqual(steps('second-ride'), [['second-ride', 'feat/second-ride', 2]]);
@@ -251,7 +298,8 @@ test('TEST-8104 runs of two rides stay apart, a refused opening takes no steps, 
   assert.equal(w.node('branch-guard.mjs', ['--base', 'main', '--pr-run']).status, 1);
   const before = w.lines().length;
   assert.deepEqual(ends(w).pop(), ['preconditions', 'branch-guard.mjs', 'refused', 1]);
-  w.must('pr-step.mjs', 'git', 'add', 'app.txt');
+  w.must('branch-guard.mjs', '--pin');
+  w.mustTimed(ADD('app.txt'), { branch: 'main' });
   assert.equal(w.lines().length, before, 'a refused opening is not extended');
 
   // Without a hosted origin the repository is the path of the main checkout.
@@ -272,7 +320,8 @@ test('TEST-8104 a run names the ride of its branch, never the focus of another r
   const v = world();
   v.git('checkout', '-qb', 'chore/bump-deps');
   assert.match(open(v).stdout, /no work item claimed/);
-  v.must('pr-step.mjs', 'git', 'add', 'app.txt');
+  v.must('branch-guard.mjs', '--pin');
+  v.mustTimed(ADD('app.txt'), { branch: 'chore/bump-deps' });
   assert.equal(v.ceremony().runs.length, 0, 'the focused ride gets no run of another branch');
   assert.ok(v.lines().every((l) => l.ref === null));
   const md = v.must('loop-digest.mjs').stdout;
@@ -378,14 +427,25 @@ test('TEST-8106 a record that cannot be written changes neither output nor exit 
   assert.equal(a.stderr, '');
   assert.match(b.stderr, /^NOTE pr-timing: the start of preconditions is not recorded \([^\n]+\); the step itself is not affected\n$/);
   for (const w of [plain, broken]) w.write('app.txt', 'two\n');
-  [a, b] = both('pr-step.mjs', ['git', 'add', 'app.txt']);
+  [a, b] = [plain, broken].map((w) => w.timed(ADD('app.txt')));
   assert.deepEqual([a.status, b.status], [0, 0]);
   assert.match(b.stderr, /^NOTE pr-timing: the start of staging/);
   for (const w of [plain, broken]) assert.equal(w.git('diff', '--cached', '--name-only'), 'app.txt');
   for (const w of [plain, broken]) w.git('commit', '-qm', 'x');
-  [a, b] = both('pr-step.mjs', ['git', 'push', '-q', '-u', 'origin', BRANCH]);
+  [a, b] = [plain, broken].map((w) => w.timed(PUSH));
   assert.deepEqual([a.status, b.status], [0, 0]);
   assert.equal(broken.raw('git', ['--git-dir', broken.bare, 'rev-parse', BRANCH]).stdout.trim(), broken.git('rev-parse', 'HEAD'));
+
+  // A timing library that does not even load changes nothing for the git command.
+  const lib = path.join(broken.root, '.aai/scripts/lib/pr-timing.mjs');
+  const source = fs.readFileSync(lib);
+  fs.writeFileSync(lib, 'throw new Error("broken");\n');
+  for (const [args, code] of [[['start', 'push'], 0], [['end', 'push', '--exit', '0'], 0], [['end', 'push', '--exit', '128'], 128]]) {
+    const r = broken.node('pr-step.mjs', args);
+    assert.equal(r.status, code);
+    assert.match(r.stderr, /^NOTE pr-timing: push is not recorded \(broken\)/);
+  }
+  fs.writeFileSync(lib, source);
 
   // A refusal stays a refusal, and a record lost between start and end is named.
   [a, b] = both('validation-waiver.mjs', ['--state', 'missing.yaml']);
@@ -409,25 +469,72 @@ test('TEST-8107 outside a ceremony nothing is recorded; SKILL_PR names the recor
   w.must('validation-waiver.mjs', '--state', 'docs/ai/STATE.yaml');
   w.must('pr-preflight.mjs', ...preflightArgs(w));
   w.must('allocate-doc-number.mjs', '--path', `docs/issues/CHANGE-DRAFT-${REF}.md`, '--base-ref', 'origin/main');
-  w.must('pr-step.mjs', 'git', 'add', 'docs');
+  w.mustTimed(ADD('docs'));
   w.must('close-work-item.mjs', '--ref', REF, '--review', 'none', '--pr', 'TBD');
-  w.must('pr-step.mjs', 'git', 'add', 'docs');
+  w.mustTimed(ADD('docs'));
   w.git('commit', '-qm', 'feat: demo');
-  w.must('pr-step.mjs', 'git', 'push', '-q', '-u', 'origin', BRANCH);
+  w.mustTimed(PUSH);
   const body = path.join(w.dir, 'body.md');
   fs.writeFileSync(body, '## Summary\ndemo\n');
   assert.match(w.must('platform.mjs', 'pr-create', '--title', 'demo', '--base', 'main', '--head', BRANCH, '--body-file', body, '--resume-ref', REF).stdout, /pull\/7/);
   w.must('close-work-item.mjs', '--ref', REF, '--stamp-pr', '7');
   assert.equal(fs.existsSync(w.file), false, 'none of the seven steps writes a record');
-  for (const args of [[], ['git'], ['git', 'commit', '-m', 'x'], ['git', 'toString'], ['rm', 'add']]) {
+  for (const args of [[], ['git', 'push', 'origin', BRANCH], ['start'], ['start', 'commit'], ['start', 'push', 'x'], ['end', 'push'], ['end', 'push', '--exit'], ['end', 'push', '--exit', '256'], ['end', 'push', '--exit', '0', 'x']]) {
     assert.equal(w.node('pr-step.mjs', args).status, 2, args.join(' '));
   }
   assert.equal(w.node('branch-guard.mjs', ['--pr-run', '--pin']).status, 4);
 
-  const prompt = fs.readFileSync(path.join(ROOT, '.aai/SKILL_PR.prompt.md'), 'utf8');
-  const guard = prompt.indexOf('branch-guard.mjs --base <base> --pr-run`');
-  assert.ok(guard > 0 && guard < prompt.indexOf('pr-preflight.mjs'));
-  assert.ok(prompt.includes('`<pin-guard> && node .aai/scripts/pr-step.mjs git add <path>`'));
-  assert.ok(prompt.includes('`<pin-guard> && node .aai/scripts/pr-step.mjs git push -u origin <branch>`'));
-  assert.doesNotMatch(prompt, /`<pin-guard> && git push/);
+  const guard = PROMPT.indexOf('branch-guard.mjs --base <base> --pr-run`');
+  assert.ok(guard > 0 && guard < PROMPT.indexOf('pr-preflight.mjs'));
+  // No git command hides behind a script: permission rules and hooks see each one (TIMED holds the exact forms).
+  assert.doesNotMatch(PROMPT, /\.mjs git /);
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, '.aai/scripts/pr-step.mjs'), 'utf8'), /child_process/);
+  for (const [, args] of fs.readFileSync(path.join(ROOT, '.aai/scripts/lib/pr-timing.mjs'), 'utf8').matchAll(/\bgit\(\w+, \[([^\]]*)\]/g)) {
+    assert.match(args, /^'(rev-parse|remote', 'get-url)'/, 'the recorder only reads the repository');
+  }
+});
+
+test('TEST-8109 no script writes into the record of the checkout a test runs in', () => {
+  const w = world();
+  open(w);
+  // Every caller of the recorder, in one shell. Most of them refuse here; a refusal is a record too.
+  const input = path.join(w.dir, 'bad.json');
+  fs.writeFileSync(input, '{}');
+  const callers = ['branch-guard.mjs --base main --pr-run', 'validation-waiver.mjs --state docs/ai/STATE.yaml', `pr-preflight.mjs --input ${input} --json`,
+    'allocate-doc-number.mjs --path docs/issues/none.md', 'close-work-item.mjs --ref none --review none', 'close-work-item.mjs --ref none --stamp-pr 7',
+    'platform.mjs pr-create --title x --base main --head none --body-file none', 'pr-step.mjs start staging', 'pr-step.mjs end staging --exit 0'];
+  const used = fs.readdirSync(path.join(ROOT, '.aai/scripts')).filter((f) => f.endsWith('.mjs') && fs.readFileSync(path.join(ROOT, '.aai/scripts', f), 'utf8').includes('/pr-timing.mjs')
+    && f !== 'loop-digest.mjs');
+  assert.deepEqual([...new Set(callers.map((c) => c.split(' ')[0]))].sort(), used.sort(), 'the list names every script that records');
+  const all = callers.map((c) => `node .aai/scripts/${c}`).join('; ');
+
+  const same = (before, what) => assert.ok(fs.readFileSync(w.file).equals(before), `${what} changed the record`);
+  let before = fs.readFileSync(w.file);
+  w.raw('bash', ['.aai/scripts/aai-run-tests.sh', 'bash', '-c', `${all}; echo x > ran`]);
+  assert.ok(fs.existsSync(path.join(w.root, 'ran')), 'the test runner ran the scripts in this checkout');
+  same(before, 'the test runner');
+  w.env.NODE_TEST_CONTEXT = 'child-v8';
+  w.raw('bash', ['-c', all]);
+  delete w.env.NODE_TEST_CONTEXT;
+  same(before, 'a node test file');
+
+  // The same commands in the ceremony are recorded, the refused preflight with them.
+  w.raw('bash', ['-c', all]);
+  const added = ends(w).slice(1);
+  assert.equal(added.length, callers.length - 1, 'start and end of pr-step.mjs are one step');
+  assert.deepEqual(added.find(([, tool]) => tool === 'pr-preflight.mjs'), ['preconditions', 'pr-preflight.mjs', 'refused', 2]);
+
+  // A suite started directly: the four that run these scripts in their own checkout.
+  fs.cpSync(path.join(ROOT, 'tests/skills'), path.join(w.root, 'tests/skills'), { recursive: true });
+  before = fs.readFileSync(w.file);
+  for (const args of [['test-aai-pr-preflight.sh', 'test_004'], ['test-aai-pr-waiver.sh', '01'],
+    ['test-aai-doctor.sh', 'test_439_argv1_guard_resolves_symlinks'], ['test-aai-metrics.sh', 'test_3740_recovery_then_flush_then_pr_gate']]) {
+    const r = w.raw('bash', [`tests/skills/${args[0]}`, args[1]]);
+    assert.equal(r.status, 0, `${args[0]}: ${r.stdout}${r.stderr}`);
+    same(before, args[0]);
+  }
+  // Every other suite that names one of them has the same protection.
+  const names = new RegExp(`(${used.join('|').replaceAll('.', '\\.')})`);
+  const suites = fs.readdirSync(path.join(ROOT, 'tests/skills')).filter((f) => /^test-.*\.sh$/.test(f)).map((f) => [f, fs.readFileSync(path.join(ROOT, 'tests/skills', f), 'utf8')]);
+  assert.deepEqual(suites.filter(([, text]) => names.test(text) && !/^\s*(export |process\.env\.)AAI_RESIDUE_IN_TEST ?= ?'?1/m.test(text)).map(([f]) => f), []);
 });

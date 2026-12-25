@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T04:32:08.798Z",
+  "generatedAt": "2026-12-25T06:12:27.080Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -210,12 +210,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0405-spec-pr-phase-timing.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-pr-phase-timing-r2-20261225.md",
+      "review": "docs/ai/reviews/review-pr-phase-timing-r4-20261225.md",
       "age": {
         "created": "2026-12-24",
-        "realized": null,
+        "realized": "2026-12-25",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10451,12 +10451,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0405-spec-pr-phase-timing.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-pr-phase-timing-r2-20261225.md",
+          "review": "docs/ai/reviews/review-pr-phase-timing-r4-20261225.md",
           "age": {
             "created": "2026-12-24",
-            "realized": null,
+            "realized": "2026-12-25",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {

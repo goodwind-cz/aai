@@ -2,7 +2,7 @@
 #
 # Test: the step record of the PR ceremony (spec-pr-phase-timing).
 #
-# TEST-8101..TEST-8107 run as node:test cases in tests/skills/lib/pr-timing.test.mjs,
+# TEST-8101..TEST-8107 and TEST-8109 run as node:test cases in tests/skills/lib/pr-timing.test.mjs,
 # each selected by its TEST id prefix.
 #
 # Exit codes:
@@ -54,6 +54,7 @@ test_8104_runs_stay_apart() { node_cases TEST-8104; }
 test_8105_unknown_is_unknown() { node_cases TEST-8105; }
 test_8106_unwritable_record() { node_cases TEST-8106; }
 test_8107_outside_a_ceremony_and_wiring() { node_cases TEST-8107; }
+test_8109_tests_never_record() { node_cases TEST-8109; }
 
 main() {
   echo "Testing $TEST_NAME (spec-pr-phase-timing)"
@@ -65,6 +66,7 @@ main() {
   test_8105_unknown_is_unknown
   test_8106_unwritable_record
   test_8107_outside_a_ceremony_and_wiring
+  test_8109_tests_never_record
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

@@ -3,7 +3,7 @@ id: spec-pr-phase-timing
 type: spec
 number: 405
 status: done
-frozen_sha256: 20c5cd649a3530e107034f9b2ccdd2fdc95f0e6113a1ab95d03b2d695c7d1a9e
+frozen_sha256: 395559c0f19554deac0fbeac866377d7f6881656fd7f57f3d2e29e087aa4c08b
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/telemetry.md
@@ -77,7 +77,8 @@ One JSON line when a step starts and one when it ends, appended by
 the path of the main checkout. `head` is the commit at the start of the step.
 
 - The end line is written when the process of the script exits, with its real exit code. A killed process writes no end line.
-- `duration_ms` comes from the monotonic clock of the process, so a wall clock that moves cannot make it negative.
+- `duration_ms` comes from the monotonic clock, so a wall clock that moves cannot make it negative.
+- For staging and push the start line also holds the monotonic clock (`mono_ms`) and the id of the shell (`shell`), because start and end are two processes. An end is written only for an unfinished start of the same shell (on Windows the id is not compared). A clock that went backwards, for example after a reboot, gives no duration.
 - Each script names the exit codes that are refusals; every other nonzero code is `failed`.
 
 ### D3. Runs
@@ -90,7 +91,7 @@ branch shows it as `ride unknown`. Every other script
 looks up the newest run of the current branch and records only when that run
 was opened and its opening guard passed. So the same scripts used outside a
 ceremony, and every ceremony that never opened a run, record nothing and print
-nothing. A resumed ceremony starts again at the preconditions and is a new run.
+nothing. A test records nothing either, see D7. A resumed ceremony starts again at the preconditions and is a new run.
 An agent passes no time and no run id.
 
 ### D4. Who records
@@ -99,19 +100,25 @@ An agent passes no time and no run id.
 |---|---|
 | preconditions | `branch-guard.mjs --pr-run`, `validation-waiver.mjs`, `pr-preflight.mjs`, one attempt each |
 | numbering | `allocate-doc-number.mjs` (allocation and `--reserve`) |
-| staging | new `pr-step.mjs git add <path>` |
+| staging | new `pr-step.mjs start staging` and `pr-step.mjs end staging --exit <code>` |
 | close | `close-work-item.mjs` |
-| push | new `pr-step.mjs git push -u origin <branch>` |
+| push | new `pr-step.mjs start push` and `pr-step.mjs end push --exit <code>` |
 | PR creation | `platform.mjs pr-create` |
 | PR stamping | `close-work-item.mjs --stamp-pr` |
 
-Staging and push are bare git commands without a script. The smallest honest
-record is a wrapper that runs exactly that git command, passes its output and
-exit code through, and records it like the others. It accepts only `git add`
-and `git push`. `SKILL_PR` names it behind the existing pin guard.
+Staging and push are bare git commands without a script. They stay literal
+commands in `SKILL_PR`, so a permission rule or hook of a project that matches
+`git push` or `git add` still sees them:
+
+`node .aai/scripts/pr-step.mjs start push; <pin-guard> && git push -u origin <branch>; node .aai/scripts/pr-step.mjs end push --exit $?`
+
+`pr-step.mjs` runs no git command that changes anything. `start` always exits 0.
+`end` exits with the code it was given, also when the timing library cannot be
+loaded, so the whole command returns the code of git. A refusal of the pin guard
+is recorded as `refused` and git does not run.
 
 Not recorded: the session lock, the stale-work-items menu, the commit, staging
-of resolved merge conflicts, the
+of resolved merge conflicts, the staging inside an amend repair, the
 gates between close and push, CI and the review sweep. Their time, the agent's
 own time and the time spent waiting for a person fall between the recorded
 steps and are shown there as one figure that is not split.
@@ -140,13 +147,22 @@ With `--json` the data is added as `prCeremony` only when `--ref` is given, so
 the digest the loop reads each tick does not grow. Lines that cannot be read are
 counted and named.
 
+### D7. Tests
+
+A suite started in the checkout of a ride must not add steps to that ride. The
+recorder writes nothing when `AAI_RESIDUE_IN_TEST` is set or node reports a test
+file (`NODE_TEST_CONTEXT`). `test-framework.sh`, `aai-run-tests.sh` and
+`mutation-run.mjs` already export the first for everything they start, and every
+suite that names one of the scripts of D4 sets it itself, so it also holds for a
+suite started directly.
+
 ## Acceptance Criteria Mapping
 
 | Requirement | Spec-AC | Will do item | Verification |
 |---|---|---|---|
 | AC-001 | Spec-AC-01, Spec-AC-02 | measure | TEST-8101, TEST-8102, TEST-8103 |
 | AC-002 | Spec-AC-03 | measure | TEST-8101, TEST-8104 |
-| AC-003 | Spec-AC-04 | measure | TEST-8101, TEST-8107 |
+| AC-003 | Spec-AC-04 | measure | TEST-8101, TEST-8107, TEST-8109 |
 | AC-004 | Spec-AC-05 | show | TEST-8105 |
 | AC-005 | Spec-AC-06 | measure | TEST-8106 |
 | AC-006 | Spec-AC-07 | measure | one full sweep |
@@ -164,7 +180,7 @@ None.
 | Spec-AC-01 | WHEN a ceremony runs from preconditions to PR stamping THEN each of the seven steps SHALL have a start, an end, a duration and an outcome, and the ceremony SHALL end with a clean tree, an unchanged `docs/ai` ledger apart from the close events, and nothing left to commit. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-02 | WHEN a step is refused, fails, is killed or runs again in a resumed ceremony THEN the record SHALL show the refusal, the failure, a start without an end, and the later attempt. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-03 | Every line SHALL name ride (null when the branch belongs to no known ride), repository, base, head and run; two attempts of a ceremony SHALL have different runs, and a run SHALL never receive steps of another branch or steps after a refused opening. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
-| Spec-AC-04 | The scripts of D4 SHALL record themselves and `SKILL_PR` SHALL name `--pr-run` and `pr-step.mjs`; outside an open run they SHALL write and print nothing about timing. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
+| Spec-AC-04 | The scripts of D4 SHALL record themselves and `SKILL_PR` SHALL name `--pr-run` and `pr-step.mjs`; outside an open run and in a test they SHALL write and print nothing about timing; the prompt SHALL keep `git add` and `git push` as commands of their own. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-05 | `loop-digest.mjs --ref` SHALL show the steps of the ride; an attempt without an end, a clock that went backwards, human waiting, tokens and cost SHALL read unknown and never zero or negative. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-06 | WHEN the record cannot be written THEN the step SHALL print a NOTE on stderr and keep its stdout, exit code and effect. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-07 | One full sweep SHALL pass. | done | docs/ai/tdd/spec-pr-phase-timing/full-sweep.log | — | — |
@@ -186,19 +202,21 @@ the commands the suite runs.
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---|---|---|---|---|---|---|
 | TEST-8101 | Spec-AC-01, Spec-AC-03, Spec-AC-04 | e2e | tests/skills/lib/pr-timing.test.mjs | Complete ceremony with the real scripts, a local bare remote and a stub gh: all seven steps have start, end and ok; every line carries the identity; status is clean, the remote head equals HEAD. | — | green |
-| TEST-8102 | Spec-AC-02 | integration | tests/skills/lib/pr-timing.test.mjs | A closed validation gate, a preflight refusal and a failed push are recorded as refused, refused and failed with the exit code. | — | green |
+| TEST-8102 | Spec-AC-02 | integration | tests/skills/lib/pr-timing.test.mjs | A closed validation gate, a preflight refusal and a failed push are recorded as refused, refused and failed with the exit code; the pin guard refuses before git runs; an end without its own start is not recorded. | — | green |
 | TEST-8103 | Spec-AC-02 | integration | tests/skills/lib/pr-timing.test.mjs | A push killed while running leaves a start without an end; the resumed ceremony is a new run whose push is ok and is reported as again after the interrupted one. | — | green |
 | TEST-8104 | Spec-AC-03 | integration | tests/skills/lib/pr-timing.test.mjs | Runs of two branches in two worktrees stay apart; after a refused opening nothing is added; credentials of origin never reach the record. | — | green |
 | TEST-8105 | Spec-AC-05 | unit | tests/skills/lib/pr-timing.test.mjs | Digest over fixture records: missing end, backward clock, bad duration, unreadable line, ride without a run; markdown and JSON say unknown or null, never 0 or a negative number; default JSON has no prCeremony. | — | green |
-| TEST-8106 | Spec-AC-06 | integration | tests/skills/lib/pr-timing.test.mjs | With a directory in place of the record file, a guard, a stage and a push keep stdout, exit code and effect and print one NOTE. | — | green |
-| TEST-8107 | Spec-AC-04 | integration | tests/skills/lib/pr-timing.test.mjs | Without an open run no record file appears and stderr has no pr-timing text; SKILL_PR names `--pr-run` on the first guard and the wrapper on staging and push; the wrapper refuses any other command. | — | green |
+| TEST-8106 | Spec-AC-06 | integration | tests/skills/lib/pr-timing.test.mjs | With a directory in place of the record file, a guard, a stage and a push keep stdout, exit code and effect and print a NOTE; so do they when the timing library does not load. | — | green |
+| TEST-8107 | Spec-AC-04 | integration | tests/skills/lib/pr-timing.test.mjs | Without an open run no record file appears and stderr has no pr-timing text; SKILL_PR names `--pr-run` on the first guard and the timed staging and push with literal git commands; `pr-step.mjs` accepts no command to run. | — | green |
+| TEST-8109 | Spec-AC-04 | integration | tests/skills/lib/pr-timing.test.mjs | With an open run, every recording script started by the test runner or from a node test file, and the preflight and waiver suites started directly, leave the record byte-identical; the same commands in the ceremony are recorded, a refused preflight included; every suite that names a recording script sets the marker. | — | green |
 | TEST-8108 | Spec-AC-07 | e2e | tests/skills/test-framework.sh | One full sweep. | — | green |
 
 Residual risks: the record is local to one clone. Two ceremonies on the same
 branch at the same time would share the newest run. A step script that is used
 by hand on the branch after its ceremony is counted in the last run. When the
 opening of a run cannot be written but later lines can, those steps join the
-previous run of the branch; a NOTE names the lost opening.
+previous run of the branch; a NOTE names the lost opening. A probe of a step
+script by hand during a ceremony, outside any test, is recorded as a step.
 
 ## Verification
 

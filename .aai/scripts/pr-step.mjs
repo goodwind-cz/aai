@@ -1,37 +1,29 @@
 #!/usr/bin/env node
-// pr-step.mjs — run the staging or the push of the PR ceremony and record how
-// long it took (spec-pr-phase-timing D4). These two steps are bare git
-// commands, so this wrapper is the script that performs them.
+// pr-step.mjs — record when the staging or the push of the PR ceremony starts
+// and ends (spec-pr-phase-timing D4). It never runs git add or git push: they
+// stay commands of their own, visible to every permission rule and hook that
+// matches them. One shell command holds all three parts:
 //
-//   node .aai/scripts/pr-step.mjs git add <path>...
-//   node .aai/scripts/pr-step.mjs git push -u origin <branch>
+//   node .aai/scripts/pr-step.mjs start push; <pin-guard> && git push -u origin <branch>; node .aai/scripts/pr-step.mjs end push --exit $?
 //
-// It runs exactly that git command, passes its output and exit code through,
-// and refuses any other command. Exit: git's own code, 128+n when signal n
-// killed git, 2 usage, 127 when git cannot be started.
-import { spawnSync } from 'node:child_process';
-import os from 'node:os';
-import { exit, runMain } from './lib/cli-pipe-guard.mjs';
-import { timeStep } from './lib/pr-timing.mjs';
+// `start` always exits 0. `end` exits with the code it is given, also when the
+// time cannot be recorded, so the whole command ends with the code of git.
+// Exit 2: usage.
+const STEPS = ['staging', 'push'];
+const [verb, step, flag, code, ...more] = process.argv.slice(2);
+const started = verb === 'start' && flag === undefined;
+const ended = verb === 'end' && flag === '--exit' && /^\d{1,3}$/.test(code ?? '') && Number(code) < 256 && more.length === 0;
 
-const STEP = { add: 'staging', push: 'push' };
-
-function main([bin, verb, ...rest]) {
-  if (bin !== 'git' || !Object.hasOwn(STEP, verb ?? '')) {
-    console.error('Usage: node pr-step.mjs git add <path>... | git push <args>...');
-    exit(2);
+if (!STEPS.includes(step) || !(started || ended)) {
+  console.error('Usage: node pr-step.mjs start staging|push | end staging|push --exit <exit code of the git command>');
+  process.exitCode = 2;
+} else {
+  process.exitCode = ended ? Number(code) : 0;
+  try {
+    const { startStep, endStep } = await import('./lib/pr-timing.mjs');
+    if (started) startStep(step, { tool: 'pr-step.mjs' });
+    else endStep(step, { tool: 'pr-step.mjs', code: Number(code) });
+  } catch (err) {
+    console.error(`NOTE pr-timing: ${step} is not recorded (${String(err?.message ?? err).split('\n')[0]}); the step itself is not affected`);
   }
-  const timed = timeStep(STEP[verb], { tool: 'pr-step.mjs' });
-  const r = spawnSync('git', [verb, ...rest], { stdio: 'inherit' });
-  if (r.signal) {
-    timed.outcome = 'interrupted';
-    exit(128 + (os.constants.signals[r.signal] ?? 0));
-  }
-  if (r.error) {
-    console.error(`pr-step: cannot run git (${r.error.message})`);
-    exit(127);
-  }
-  exit(r.status);
 }
-
-runMain(() => main(process.argv.slice(2)));

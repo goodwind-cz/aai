@@ -50,6 +50,7 @@
 # Exit codes: 0 pass | 1 fail | 42 skipped (missing deps)
 
 set -euo pipefail
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 
 TEST_NAME="aai-canon"
 TEST_DIR=""
@@ -1455,7 +1456,7 @@ test_692_grammar_rendered_from_code() {
   # admitted SILENTLY. Assert the print actually happens against the LIVE
   # tree, naming one of the three measured v1 sites and its declared reason
   # verbatim from CANON.yaml.
-  assert_payload_contains "$(cat "$CANON_ERR")" 'canon-check-waiver-legacy: tests/skills/test-aai-pr-waiver.sh:412 v1 reason="pre-scope-binding grammar (bot review PR #303 F-1); refused by name as waiver_obsolete_version, never honoured, kept only in fixtures that prove the refusal"' \
+  assert_payload_contains "$(cat "$CANON_ERR")" 'canon-check-waiver-legacy: tests/skills/test-aai-pr-waiver.sh:413 v1 reason="pre-scope-binding grammar (bot review PR #303 F-1); refused by name as waiver_obsolete_version, never honoured, kept only in fixtures that prove the refusal"' \
     "TEST-692: a declared LEGACY waiver-version literal must never be admitted silently — its reason must be printed whenever it is matched (CANON.yaml's own text)" || return 1
 
   # The path is INTERPOLATED into the script, never passed as process.argv[1]:

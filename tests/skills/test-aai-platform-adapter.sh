@@ -9,6 +9,7 @@
 # deny-by-default stubs that log every call; PATH holds only stubs plus node and git.
 # Usage: test-aai-platform-adapter.sh [test_xxx | TEST-xxx]
 set -euo pipefail
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 
 case "$0" in /*) HERE="${0%/*}" ;; */*) HERE="$PWD/${0%/*}" ;; *) HERE="$PWD" ;; esac
 ROOT="$HERE/../.."

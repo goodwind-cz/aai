@@ -30,6 +30,7 @@
 #   42 - Tests skipped (missing dependencies)
 
 set -uo pipefail
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 
 TEST_NAME="aai-doctor"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/pipe-safe.sh"
