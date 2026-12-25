@@ -1263,16 +1263,29 @@ export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
 // with test- or test_, holds .test. or .spec., or ends in -test or _test before the extension.
 export const isTestFile = (file) => /(?:^|\/)(?:tests?|__tests__)\//.test(file) || /(?:^|\/)(?:test[-_][^/]*|[^/]*\.(?:test|spec)\.[^/]*|[^/]*[-_]test\.[^/.]+)$/.test(file);
 
+const scriptText = (body) => utf8(body).replace(/^\ufeff/, '').replace(/\r\n/g, '\n');
+// → line number → a digest of the line's text without its indent; lines that a
+// backslash joins have one digest, of all of them
+export function lineKeys(body) {
+  const rows = scriptText(body).split('\n'); const keys = [];
+  for (let i = 0; i < rows.length;) {
+    let end = i; while (end < rows.length - 1 && rows[end].match(/\\*$/)[0].length % 2) end += 1;
+    const key = sha(rows.slice(i, end + 1).map((l) => l.trimStart()).join('\n')).slice(0, 8);
+    for (; i <= end; i += 1) keys.push(key);
+  }
+  return (line) => keys[line - 1];
+}
+
 const MAX_SCRIPT = 2 * 1024 * 1024; // bytes; a larger script is named, not read
 export function scanRisky(files) {
-  const findings = new Map(); const partly = { shell: [], node: [] }; const unknown = { shell: [], node: [] }; const counts = { shell: 0, node: 0 };
+  const findings = new Map(); const partly = { shell: [], node: [] }; const unknown = { shell: [], node: [] }; const seen = { shell: new Set(), node: new Set() };
   for (const [file, body] of files) {
     const bang = /^(?:\u00ef\u00bb\u00bf)?#!/.test(body) ? body.slice(2, 202).split('\n')[0] : '';
     const kind = /\.(sh|bash)$/.test(file) || /\b(?:ba|da|z|k)?sh\b/.test(bang) ? 'shell' : /\.(mjs|cjs|js)$/.test(file) || /\bnode\b/.test(bang) ? 'node' : null;
     if (!kind) continue;
-    counts[kind] += 1;
+    seen[kind].add(file);
     if (body.length > MAX_SCRIPT) { partly[kind].push(file); continue; }
-    const text = utf8(body).replace(/^\ufeff/, '').replace(/\r\n/g, '\n');
+    const text = scriptText(body);
     const { hits, whole, unknown: lines } = kind === 'shell' ? scanShell(text) : scanNode(text);
     if (!whole) partly[kind].push(file);
     addAll(unknown[kind], lines.map((line) => ({ file, line })));
@@ -1284,7 +1297,7 @@ export function scanRisky(files) {
       findings.set(id, { id, class: 'risky-pattern', rule: h.rule, severity, file, line: h.line, lines: [h.line], evidence: meaning, status: 'unverified', reason: T`a text rule matched; a reviewer decides whether the value can be controlled from outside` });
     }
   }
-  return { findings: [...findings.values()], partly, unknown, counts };
+  return { findings: [...findings.values()], partly, unknown, seen };
 }
 
 // ------------------------------------------------------------------ report

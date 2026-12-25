@@ -116,6 +116,7 @@ const RAW = {
   text: (v) => (v instanceof Text ? String(v) : null),
   int: (v) => (Number.isInteger(v) && v >= 0 ? v : null),
   bool: (v) => v === true,
+  key: (v) => (typeof v === 'string' && /^[0-9a-f]{8}$/.test(v) ? v : null),
 };
 export const fits = (shape, v, ...more) => RAW[shape](v, ...more) !== null;
 // S.path(x), S.name(x, ecosystem), ...: a Text of the value, or of "(withheld)"
@@ -157,7 +158,7 @@ TABLES.unjudged = { stamp: or(RAW.stamp), parts: list(rec('places')) };
 TABLES.batch = { batch_id: or(RAW.batch), approved: RAW.bool, approved_by: RAW.prose, approved_at: RAW.stamp, approved_items_sha256: RAW.sha, scan: rec('scan'), items: list(rec('finding')), refused: list(rec('refused')) };
 TABLES.ledger = {
   batch_id: or(RAW.batch), at: or(RAW.stamp), status: or(oneOf('approved', 'red-test', 'fixed', 'pass', 'red', 'reverted')), approved_by: RAW.prose, items: list(RAW.id), id: RAW.id,
-  test: RAW.command, test_file: RAW.typed, test_sha256: RAW.sha, rc: RAW.int, unread: RAW.bool, gaps: list((v) => (v instanceof Text ? String(v) : RAW.prose(v))), elsewhere: list(file), rule_lines_after: RAW.int, not_judged: RAW.int, judged_by: RAW.prose, sweep: rec('sweep'),
+  test: RAW.command, test_file: RAW.typed, test_sha256: RAW.sha, rc: RAW.int, unread: RAW.bool, gaps: list((v) => (v instanceof Text ? String(v) : RAW.prose(v))), elsewhere: list(file), rule_lines_after: RAW.int, not_judged: list(RAW.key), judged_by: RAW.prose, read: list(RAW.key), unseen: oneOf('open', 'gone'), sweep: rec('sweep'),
 };
 
 const published = new WeakSet();

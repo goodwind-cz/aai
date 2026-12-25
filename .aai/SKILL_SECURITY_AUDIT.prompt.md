@@ -48,7 +48,7 @@ R2) After the owner's explicit yes to exactly this batch:
 R3) Per item: write a test that shows the defect, run
     --red <id> --test "<command>" --test-file <path>, make the smallest safe
     fix, run --green <id>. Do not touch code without a confirmed finding.
-    If --green names lines it does not judge, read them; only when they are
+    If --green names lines or files it cannot judge, read them; if they are
     safe repeat it with --judged-by "<who read them>".
 R4) --verify runs every test again and the full sweep and records the result.
     Respect the machine's sweep limits. Red stops every later batch: fix it

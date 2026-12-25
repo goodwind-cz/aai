@@ -67,9 +67,11 @@ secret never does: rotate it at its provider first.
 3. For each item: `--red <id> --test "<command>" --test-file <path>` records
    that the test fails before the fix; after the fix `--green <id>` records
    that the same test passes and the finding is gone. For a script pattern this
-   is no proof: when the file has new lines the audit does not judge, `--green`
-   shows them and stops until someone has read them and it is repeated with
-   `--judged-by "<who read them>"`.
+   is no proof: when the file has lines the audit does not judge and that were
+   not there at `--red`, or when it can no longer read the file, `--green` says
+   so and stops until someone has read it and it is repeated with
+   `--judged-by "<who read it>"`. It compares only the text of these lines, not
+   the values they take from other lines.
 4. `--verify` runs each test again and the full sweep. A red sweep stops every
    later batch until it is fixed, or taken back with `--verify --reverted`.
 

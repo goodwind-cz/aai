@@ -1405,10 +1405,16 @@ test('TEST-9507 a fix needs an approved batch and the same test failing, then pa
   assert.match(await step(3, '--green', pick('open.sh')), /cannot be read/);
   put(lk, { 'package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/p': { version: '1.0.1' } } }) });
   assert.match(await step(3, '--green', pick('package-lock.json')), /no longer looked up/, 'a package that is not looked up is not fixed');
-  put(lk, { 'open.sh': '#!/bin/sh\n"$R" rm -rf $T\n' }); assert.match(await step(3, '--green', pick('open.sh')), /open\.sh has 1 lines that are not judged, more than at the failing run: .*open\.sh:2.*--judged-by/, 'a command that cannot be judged is not a fix by itself');
+  put(lk, { 'open.sh': '#!/bin/sh\n"$R" rm -rf $T\n' }); assert.match(await step(3, '--green', pick('open.sh')), /open\.sh has 1 lines that are not judged and were not there at --red: .*open\.sh:2.*--judged-by/, 'a command that cannot be judged is not a fix by itself');
   put(lk, { 'package-lock.json': LOCK('2.0.0'), 'open.sh': '#!/bin/sh\nrm -rf "$T"\n' });
   await step(0, '--green', pick('package-lock.json'));
   await step(0, '--green', pick('open.sh'));
+  // a deleted lock file is not a clean GREEN; a reader is named only where the audit does not see the file
+  await step(2, '--green', pick('package-lock.json'), '--judged-by', 'reviewer');
+  fs.rmSync(path.join(lk, 'package-lock.json')); assert.match(await step(3, '--green', pick('package-lock.json')), /tracked but not read/);
+  git(lk, 'rm', '-q', '--cached', 'package-lock.json'); assert.match(await step(3, '--verify', '--sweep-cmd', 'true'), /package-lock\.json is no longer read\./);
+  assert.match(await step(3, '--green', pick('package-lock.json')), /package-lock\.json is no longer read\. .*--judged-by/);
+  assert.match(await step(0, '--green', pick('package-lock.json'), '--judged-by', 'reviewer'), /GREEN recorded, but not from the audit: package-lock\.json is no longer read/);
   await o.close();
   // the same advisory for the same package in a new lock file beside the manifest is not a fix
   const mv = repo({ 'package.json': JSON.stringify({ dependencies: { q: '^1.0.0' } }), 'm.sh': 'test -f done\n' });
@@ -1440,18 +1446,69 @@ test('TEST-9507 GREEN for a pattern rests on the test and on a reader, not on th
   const steps = () => fs.readFileSync(path.join(d, 'docs/ai/security-audit/ledger.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   await step(0, '--propose', `${i},${k}`, '--offline', '--verdicts', vp); await step(0, '--approve', '--by', 'owner');
   await step(0, '--red', i, '--test', 'sh t.sh', '--test-file', 't.sh'); await step(0, '--red', k, '--test', 'sh u.sh', '--test-file', 'u.sh');
-  assert.equal(steps().at(-1).not_judged, 1);
+  assert.equal(steps().at(-1).not_judged.length, 1);
   put(d, { 'i.sh': '#!/bin/sh\ncurl -fsS -o f u\nshasum -c f.sum || exit 1\nsh f\n' });
-  assert.match(await step(3, '--green', i), /i\.sh has 1 lines that are not judged.*i\.sh:2.*--judged-by/);
+  assert.match(await step(3, '--green', i), /i\.sh has 1 lines that are not judged and were not there at --red: .*i\.sh:2.*--judged-by/);
   assert.ok(!steps().some((e) => e.status === 'fixed'), 'nothing is recorded');
   const ok = await step(0, '--green', i, '--judged-by', 'reviewer'); assert.match(ok, /i\.sh:2/, 'the lines are shown'); assert.match(ok, /best effort/); assert.match(ok, /no proof of safety/);
-  assert.equal(steps().at(-1).judged_by, 'reviewer'); assert.equal(steps().at(-1).not_judged, 1);
+  assert.equal(steps().at(-1).judged_by, 'reviewer'); assert.equal(steps().at(-1).not_judged.length, 1);
   // a line that was not judged before the fix is shown, and does not stop it
   put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\n' }); const same = await step(0, '--green', k); assert.match(same, /k\.sh:3/); assert.ok(!('judged_by' in steps().at(-1)));
   assert.equal((await run(d, ['--status', '--judged-by', 'x'])).rc, 2, 'only GREEN takes it'); assert.equal((await run(d, ['--green', i, '--judged-by'])).rc, 2);
   // what was read at GREEN does not stop --verify, a line that came later does
-  put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\nbash -c "$w"\n' }); assert.match(await step(3, '--verify', '--sweep-cmd', 'true'), /k\.sh has 2 lines that are not judged/);
+  put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\nbash -c "$w"\n' }); assert.match(await step(3, '--verify', '--sweep-cmd', 'true'), /k\.sh has 1 lines that are not judged and were not there at --green: .*k\.sh:4/);
   put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\n' }); const pass = await step(0, '--verify', '--sweep-cmd', 'true'); assert.match(pass, /VERIFY PASS/); assert.match(pass, /no proof of safety/);
+});
+
+test('TEST-9507 GREEN compares the lines that are not judged with the --red of its own finding, by their text', async () => {
+  const U = (...names) => names.map((v) => `bash -c "$${v}"\n`).join(''); // one line that is not judged for each name
+  // an approved batch of both findings of a.sh; the test of each looks for a word in the file
+  const start = async (text, name = 'a.sh') => {
+    const d = repo({ [name]: text, 't.txt': 't\n' }); const seen = await audit(d); const id = (rule) => seen.json.findings.find((f) => f.rule === rule)?.id;
+    const vp = path.join(tmp('v'), 'v.json'); fs.writeFileSync(vp, JSON.stringify(Object.fromEntries(seen.json.findings.map((f) => [f.id, { status: 'confirmed', reason: 'read' }]))));
+    const step = async (rc, ...args) => { const q = await run(d, args); assert.equal(q.rc, rc, `${args.join(' ')}: ${q.all}`); return q.all; };
+    await step(0, '--propose', seen.json.findings.map((f) => f.id).join(','), '--offline', '--verdicts', vp); await step(0, '--approve', '--by', 'owner');
+    return { d, step, put: (t) => put(d, { [name]: t }), red: (i, word) => step(0, '--red', i, '--test', `grep -q ${word} ${name} README`, '--test-file', 't.txt'), verify: (rc) => step(rc, '--verify', '--sweep-cmd', 'true'),
+      rm: id('shell-rm-unquoted'), ev: id('shell-eval'), last: () => JSON.parse(fs.readFileSync(path.join(d, 'docs/ai/security-audit/ledger.jsonl'), 'utf8').trim().split('\n').at(-1)) };
+  };
+  const NEW = /not judged and were not there at --red: .*--judged-by/; const LATER = /not judged and were not there at --green: .*--judged-by/;
+  // the second finding of a file: its own --red counts, not that of the first
+  let r = await start(`rm $x\neval $y\n${U('a', 'b', 'c')}`); await r.red(r.rm, 'ONE'); r.put(`# ONE\neval $y\n${U('a')}`); await r.step(0, '--green', r.rm);
+  await r.red(r.ev, 'TWO'); r.put(`# ONE TWO\n${U('a', 'new1', 'new2')}`); assert.match(await r.step(3, '--green', r.ev), NEW);
+  // read lines pass --verify for the first finding, too
+  await r.step(0, '--green', r.ev, '--judged-by', 'reviewer'); assert.match(await r.verify(0), /VERIFY PASS/);
+  // lines that came between the GREEN of one finding and the --red of the next were read by nobody
+  r = await start(`rm $x\neval $y\n`); await r.red(r.rm, 'ONE'); r.put(`# ONE\neval $y\n`); await r.step(0, '--green', r.rm); r.put(`# ONE\neval $y\n${U('v')}`);
+  await r.red(r.ev, 'TWO'); r.put(`# ONE TWO\n${U('v')}`); await r.step(0, '--green', r.ev); assert.match(await r.verify(3), LATER);
+  await r.step(0, '--green', r.rm, '--judged-by', 'reviewer'); assert.match(await r.verify(0), /VERIFY PASS/); // and a reader closes it
+  // a reader of one finding vouches for the lines that were shown as new, not for the others of the file
+  r = await start(`rm $x\neval $y\n`); await r.red(r.rm, 'ONE'); r.put(`# ONE\neval $y\n`); await r.step(0, '--green', r.rm); r.put(`# ONE\neval $y\n${U('v')}`);
+  await r.red(r.ev, 'TWO'); r.put(`# ONE TWO\n${U('v', 'w')}`); assert.match(await r.step(0, '--green', r.ev, '--judged-by', 'reviewer'), /read by reviewer: a\.sh:3\./); assert.match(await r.verify(3), /has 1 lines that are not judged and were not there at --green: a\.sh:2\./);
+  // lines added after GREEN
+  r = await start(`rm $x\n${U('a', 'b', 'c')}`); await r.red(r.rm, 'ONE'); r.put(`# ONE\n${U('a')}`); await r.step(0, '--green', r.rm); r.put(`# ONE\n${U('a', 'b', 'c')}`); assert.match(await r.verify(3), LATER);
+  r.put(`# ONE\n\n  ${U('a')}`); await r.verify(0); // moved and indented, the same line
+  // a refused GREEN is not undone by the --red of another finding, nor by a second --red of its own
+  r = await start(`rm $x\neval $y\n`); await r.red(r.rm, 'ONE'); r.put(`# ONE\n${U('v')}eval $y\n`); await r.step(3, '--green', r.rm); await r.red(r.ev, 'TWO'); assert.match(await r.step(3, '--green', r.rm), NEW);
+  r.put(`rm $x\n${U('v')}eval $y\n`); await r.red(r.rm, 'ONE'); r.put(`# ONE\n${U('v')}eval $y\n`); assert.match(await r.step(3, '--green', r.rm), NEW);
+  // the same number of lines, but another text; the same text twice; a line continued with a backslash
+  r = await start(`rm $x\n${U('a')}`); await r.red(r.rm, 'ONE'); r.put(`# ONE\n${U('b')}`); assert.match(await r.step(3, '--green', r.rm), NEW);
+  r.put(`# ONE\n${U('a', 'a')}`); assert.match(await r.step(3, '--green', r.rm), /has 1 lines that are not judged/); r.put(`# ONE\n${U('a')}`); await r.step(0, '--green', r.rm);
+  r = await start('rm $x\nbash \\\n  -c "$a"\n'); await r.red(r.rm, 'ONE'); r.put('# ONE\nbash \\\n  -c "$b"\n'); assert.match(await r.step(3, '--green', r.rm), NEW);
+  r.put('# ONE\nbash \\\n  -c "$a"\n'); const note = await r.step(0, '--green', r.rm); assert.match(note, /compares the text of these lines only/); assert.ok(!note.includes('$a')); // the limit is said, no text is shown
+  assert.ok(r.last().not_judged.every((k) => /^[0-9a-f]{8}$/.test(k)), 'the ledger holds digests, no text');
+  // a file that could not be read to its end at --red and still cannot: never a clean GREEN
+  const OPEN = /cannot be read to its end/; const REC = /GREEN recorded, but not from the audit/;
+  r = await start("rm $x\necho 'open\n"); await r.red(r.rm, 'ONE'); r.put("# ONE\necho 'open\n"); assert.match(await r.step(3, '--green', r.rm), /cannot be read to its end.*--judged-by/);
+  let g = await r.step(0, '--green', r.rm, '--judged-by', 'reviewer'); assert.match(g, OPEN); assert.match(g, REC); assert.equal(r.last().unseen, 'open'); assert.match(await r.verify(0), OPEN);
+  // a file that is no longer scanned: renamed kind, untracked, deleted
+  for (const [why, change] of Object.entries({
+    'no shebang': (q) => q.put('# ONE\nls\n'), 'another language': (q) => q.put('#!/usr/bin/env node\n// ONE\n'), untracked: (q) => { q.put('#!/bin/sh\n# ONE\n'); git(q.d, 'rm', '-q', '--cached', 'tool'); }, deleted: (q) => { fs.rmSync(path.join(q.d, 'tool')); put(q.d, { README: 'ONE\n' }); },
+  })) {
+    const q = await start('#!/bin/sh\nrm $x\n', 'tool'); await q.red(q.rm, 'ONE'); change(q); assert.match(await q.step(3, '--green', q.rm), /tool is no longer read as a shell file.*--judged-by/, why);
+    g = await q.step(0, '--green', q.rm, '--judged-by', 'reviewer'); assert.match(g, /no longer read as a shell file/, why); assert.match(g, REC, why); assert.equal(q.last().unseen, 'gone', why); assert.match(await q.verify(0), /no longer read as a shell file/, why);
+  }
+  // scanned at GREEN and no longer at --verify
+  const q = await start('#!/bin/sh\nrm $x\n', 'tool'); await q.red(q.rm, 'ONE'); q.put('#!/bin/sh\n# ONE\n'); assert.match(await q.step(0, '--green', q.rm), /GREEN recorded for /); q.put('# ONE\n'); assert.match(await q.verify(3), /no longer read as a shell file/);
 });
 
 test('TEST-9508 the sweep result is recorded and a red batch stops the next one', async () => {
