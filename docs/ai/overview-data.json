@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T01:22:06.391Z",
+  "generatedAt": "2026-12-25T03:30:22.382Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -67,9 +67,9 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-pr-phase-timing.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-pr-phase-timing-20261225.md",
       "age": {
         "created": "2026-12-24",
         "realized": null,
@@ -113,9 +113,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-25",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
