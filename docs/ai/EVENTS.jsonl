@@ -6388,3 +6388,4 @@
 {"v":1,"ts":"2026-12-25T14:31:33Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
 {"v":1,"ts":"2026-12-25T14:45:37Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-25, option 'Orientační kontrola' (the pattern parts become a best-effort check that never reads complete; fix F1 to F4), given after the round 11 report, relayed by the coordinator: the round needed to finish"}}
 {"v":1,"ts":"2026-12-25T14:45:37Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
+{"v":1,"ts":"2026-12-25T16:25:55Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
