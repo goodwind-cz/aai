@@ -207,21 +207,47 @@ parity_fixture() {
   printf '%s\n' "$fx"
 }
 
+# baseline_drain_dir: prints a PATH directory whose grep and head read a piped input to its end before they run.
+# The baseline pipes `echo` into `grep -q` and `head` under pipefail; on a loaded machine the reader left before the
+# last write, echo died of SIGPIPE and the baseline itself took the wrong branch. Only the two shapes the baseline
+# feeds from a pipe are drained (`grep -q[E] PATTERN`, `head -N`); a call that names a file is passed through.
+baseline_drain_dir() {
+  local d="$TEST_DIR/drain" t real
+  mkdir -p "$d"
+  for t in grep head; do
+    real="$(command -v "$t")"
+    printf '%s\n' '#!/usr/bin/env bash' "real='$real' t='$t' log='$TEST_DIR/drain.log'" \
+      'case "$t:$#:${1:-}" in' \
+      '  grep:2:-q | grep:2:-qE | head:1:-[0-9]*) ;;' \
+      '  *) exec "$real" "$@" ;;' \
+      'esac' \
+      'in="$(mktemp "$log.XXXXXX")" || exit 2' \
+      'cat > "$in"; echo "$t" >> "$log"' \
+      '"$real" "$@" < "$in"; rc=$?; rm -f "$in"; exit "$rc"' > "$d/$t"
+    chmod +x "$d/$t"
+  done
+  printf '%s\n' "$d"
+}
+
 test_3454_small_input_parity() {
-  local base fx kind rc_new rc_old numstat
+  local base fx kind rc_new rc_old numstat drain
   base="$(base_script)"
   if [[ -z "$base" ]]; then
     [[ -z "${CI:-}" ]] || log_fail "TEST-3454: baseline commit $BASE_SHA is not in this clone on CI"
     echo "SKIP-CASE: TEST-3454 needs commit $BASE_SHA in this clone"
     return 0
   fi
+  drain="$(baseline_drain_dir)"
   for kind in impl impl_pass debug5 valid valid_rep rev_pass rev_not_run; do
     fx="$(parity_fixture "$kind" "$kind")"
     ( cd "$fx" && env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null bash .aai/scripts/pre-commit-checks.sh ) >"$TEST_DIR/new.out" 2>"$TEST_DIR/new.err" && rc_new=0 || rc_new=$?
-    ( cd "$fx" && env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null bash "$base" ) >"$TEST_DIR/old.out" 2>"$TEST_DIR/old.err" && rc_old=0 || rc_old=$?
+    ( cd "$fx" && env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null PATH="$drain:$PATH" bash "$base" ) >"$TEST_DIR/old.out" 2>"$TEST_DIR/old.err" && rc_old=0 || rc_old=$?
     [[ "$rc_new" == "$rc_old" ]] || log_fail "TEST-3454: $kind exit code $rc_new differs from the baseline $rc_old"
     cmp -s "$TEST_DIR/new.out" "$TEST_DIR/old.out" || { diff "$TEST_DIR/old.out" "$TEST_DIR/new.out" >&2 || true; log_fail "TEST-3454: $kind stdout differs from the baseline"; }
     cmp -s "$TEST_DIR/new.err" "$TEST_DIR/old.err" || log_fail "TEST-3454: $kind stderr differs from the baseline"
+  done
+  for kind in grep head; do
+    [[ "$(count_in "$TEST_DIR/drain.log" "$kind")" -ge 1 ]] || log_fail "TEST-3454: the baseline never used the draining $kind, so its pipes can still close early"
   done
   numstat="$(git -C "$PROJECT_ROOT" diff --numstat "$BASE_SHA" -- .aai/scripts/pre-commit-checks.sh | awk '{print $1" "$2}')"
   # 7 7 from the pipe-safe slice, then +12 -4 from pr-ceremony-friction-fixes (CHECK 2: staged-blob

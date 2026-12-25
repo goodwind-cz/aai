@@ -756,7 +756,12 @@ test_018() {
     ws_list+=("$ws")
     old_list+=("$(spawn_marked "vitest_old18_${ws}/worker")")
   done
+  # The wait is asserted, not inferred from the reaps: on a loaded machine the spawns above alone age the
+  # fixtures past MIN_AGE=1, so a lost wait stayed green there and went red only on an idle one.
+  local aged_from; aged_from="$(date +%s)"
   sleep 3   # AGE-WAIT min=3
+  [[ $(( $(date +%s) - aged_from )) -ge 3 ]] \
+    || log_fail "TEST-018 (plan row TEST-013): the youngest reap-old fixture was not aged 3s before the reaps"
   for idx in "${!cases[@]}"; do
     invalid="${cases[$idx]}"
     # STATE ISOLATION: a FRESH workspace per case so the reaper (which matches by
@@ -1534,25 +1539,43 @@ test_4170_watchdog_stop_clean() {
   # exit code even inside the last second of the ceiling (never a false timeout), and ends the watchdog's sleep
   # (it receives TERM; no watchdog sleep finishes after the wrapper returned). A recording shim logs each
   # sleep's end; it runs under sh and, when present, dash (the Linux /bin/sh, where `jobs -p` is empty in a trap).
-  local r="$d/rec" shells="sh" shx terms done_at_return done_later
+  # The shim is also the watchdog's clock, so no margin depends on the machine: the first `sleep 1` of a run is short,
+  # the second one (the last second of the 2s ceiling) lasts until it is signalled, and the command ends only once
+  # that second one has begun.
+  local r="$d/rec" shells="sh" shx tick wait_s=0
   mkdir "$r" "$r/bin"
-  printf '%s\n' '#!/usr/bin/env bash' \
-    'trap '"'"'kill "$c" 2>/dev/null; echo "term $*" >> "$AAI_TEST_4170_LOG"; exit 143'"'"' TERM' \
-    "$real_sleep"' "$@" & c=$!' 'wait "$c"' 'echo "done $*" >> "$AAI_TEST_4170_LOG"' > "$r/bin/sleep"
+  printf '%s\n' '#!/usr/bin/env bash' 'c=""; n=0; s="$1"' \
+    'trap '"'"'[ -n "$c" ] && kill "$c" 2>/dev/null; echo "term $n" >> "$AAI_TEST_4170_LOG"; exit 143'"'"' TERM' \
+    'if [ "$1" = 1 ]; then' \
+    '  n=1; mkdir "$AAI_TEST_4170_LOG.tick1" 2>/dev/null || { mkdir "$AAI_TEST_4170_LOG.tick2" 2>/dev/null && n=2; }' \
+    '  case "$n" in 2) s=120 ;; *) [ -e "$AAI_TEST_4170_LOG.pid" ] || s=0.1 ;; esac' 'fi' \
+    "$real_sleep"' "$s" & c=$!' \
+    '[ "$n" != 2 ] || { echo "$$ $c" > "$AAI_TEST_4170_LOG.pid.tmp"; mv "$AAI_TEST_4170_LOG.pid.tmp" "$AAI_TEST_4170_LOG.pid"; }' \
+    'wait "$c"' 'echo "done $n" >> "$AAI_TEST_4170_LOG"' > "$r/bin/sleep"
   chmod +x "$r/bin/sleep"
+  # The command: ends with 3 once the watchdog's last sleep has begun, with 4 when that never happens.
+  printf '%s\n' 'i=0' 'while [ ! -e "$AAI_TEST_4170_LOG.pid" ]; do' '  i=$((i + 1)); [ "$i" -le 1200 ] || exit 4' \
+    "  $real_sleep 0.05" 'done' 'exit 3' > "$r/cmd.sh"
   command -v dash >/dev/null 2>&1 && shells="sh dash"
   for shx in $shells; do
     for i in 1 2 3; do
+      rm -rf "${r:?}/log" "${r:?}/log.tick1" "${r:?}/log.tick2" "${r:?}/log.pid"
       : > "$r/log"
       rc=0
-      out="$(PATH="$r/bin:$PATH" TMPDIR="$d/tmp" AAI_TEST_4170_LOG="$r/log" AAI_TEST_TIMEOUT=2 "$shx" "$RUN_TESTS_SCRIPT" sh -c 'sleep 1.5; exit 3' 2>&1)" || rc=$?
-      done_at_return="$(grep -c '^done 1$' "$r/log" || true)"
-      [[ "$rc" -eq 3 ]] || log_fail "TEST-4170 ($shx): a command ending 0.5s before a 2s ceiling exited $rc, want its own 3: $out"
-      "$real_sleep" 1.2
-      terms="$(grep -c '^term 1$' "$r/log" || true)"
-      done_later="$(grep -c '^done 1$' "$r/log" || true)"
-      [[ "$terms" -ge 1 ]] || log_fail "TEST-4170 ($shx): the sleeping watchdog's sleep was never signalled when the wrapper stopped it: $(cat "$r/log")"
-      [[ "$done_later" -eq "$done_at_return" ]] || log_fail "TEST-4170 ($shx): a watchdog sleep finished after the wrapper returned: $(cat "$r/log")"
+      out="$(PATH="$r/bin:$PATH" TMPDIR="$d/tmp" AAI_TEST_4170_LOG="$r/log" AAI_TEST_TIMEOUT=2 "$shx" "$RUN_TESTS_SCRIPT" sh "$r/cmd.sh" 2>&1)" || rc=$?
+      # Both processes of the last sleep must go; an orphan would live 120s. Kill them before any failure is reported.
+      tick="$(cat "$r/log.pid" 2>/dev/null || true)"
+      wait_s=0
+      if [[ -n "$tick" ]]; then
+        while kill -0 ${tick% *} 2>/dev/null || kill -0 ${tick#* } 2>/dev/null; do
+          [[ "$wait_s" -lt 300 ]] || { kill -9 $tick 2>/dev/null || true; break; }
+          wait_s=$((wait_s + 1)); "$real_sleep" 0.1
+        done
+      fi
+      [[ "$rc" -eq 3 ]] || log_fail "TEST-4170 ($shx): a command ending inside the last second of a 2s ceiling exited $rc, want its own 3 (4: the watchdog never reached its last second): $out"
+      [[ "$wait_s" -lt 300 ]] || log_fail "TEST-4170 ($shx): the watchdog's last sleep still ran 30s after the wrapper returned: $(cat "$r/log")"
+      grep -qx 'term 2' "$r/log" || log_fail "TEST-4170 ($shx): the sleeping watchdog's sleep was never signalled when the wrapper stopped it: $(cat "$r/log")"
+      if grep -qx 'done 2' "$r/log"; then log_fail "TEST-4170 ($shx): the watchdog's last sleep finished instead of being stopped: $(cat "$r/log")"; fi
       [[ -z "$out" ]] || log_fail "TEST-4170 ($shx): stopping a sleeping watchdog wrote to the wrapper's output: $out"
     done
   done

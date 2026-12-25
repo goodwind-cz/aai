@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T18:06:06.197Z",
+  "generatedAt": "2026-12-25T00:07:13.943Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -99,27 +99,6 @@
       }
     },
     {
-      "ref": "load-flaky-tests",
-      "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0175-load-flaky-tests.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -164,11 +143,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 7,
-    "delivered": 484,
+    "drafts": 6,
+    "delivered": 485,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 298642782
+    "tokens_total": 299139525
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -218,6 +197,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "load-flaky-tests",
+      "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0175-load-flaky-tests.md",
+      "closed_on": "2026-12-25",
+      "agent_minutes": 294,
+      "token_total": 496743,
+      "spec": "docs/specs/SPEC-0404-spec-load-flaky-tests.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261224T223223Z-load-flaky-tests.md",
+      "age": {
+        "created": "2026-12-24",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "tests-audit-misses-empty-tests",
       "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
@@ -10417,6 +10417,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "load-flaky-tests",
+          "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0175-load-flaky-tests.md",
+          "closed_on": "2026-12-25",
+          "agent_minutes": 294,
+          "token_total": 496743,
+          "spec": "docs/specs/SPEC-0404-spec-load-flaky-tests.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261224T223223Z-load-flaky-tests.md",
+          "age": {
+            "created": "2026-12-24",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "tests-audit-misses-empty-tests",
           "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
@@ -21025,6 +21046,15 @@
       "status": "documented",
       "path": "docs/product/live-status-dashboard.md",
       "reason": null
+    },
+    {
+      "capability": "load-flaky-tests",
+      "refs": [
+        "load-flaky-tests"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "internal, tests only"
     },
     {
       "capability": "node-first-phase5-closeout",
