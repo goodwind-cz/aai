@@ -50,20 +50,20 @@ function repo(files = { 'readme.txt': 'hello\n' }) {
   commit(dir, files, 'base');
   return dir;
 }
-// cpu: the CPU time of the script itself in ms; a busy machine changes it little
-const CPU = 'data:text/javascript,process.on("exit",()=>{const c=process.cpuUsage();process.stderr.write("cpu-ms="+Math.round((c.user+c.system)/1000)+"\\n")})';
-function run(dir, args, script = SCRIPT, node = []) {
+// cpu: a limit of CPU seconds for each process; a busy machine changes that time little
+function run(dir, args, script = SCRIPT, node = [], cpu = 0) {
   return new Promise((resolve) => {
-    const p = spawn(process.execPath, [...node, script, ...args], { cwd: dir, env });
+    const own = [process.execPath, ...node, script, ...args]; const all = cpu ? ['bash', '-c', `ulimit -t ${cpu}; exec "$@"`, 'bash', ...own] : own;
+    const p = spawn(all[0], all.slice(1), { cwd: dir, env });
     let stdout = ''; let stderr = '';
     p.stdout.on('data', (c) => { stdout += c; });
     p.stderr.on('data', (c) => { stderr += c; });
     p.on('close', (rc) => resolve({ rc, stdout, stderr, all: stdout + stderr }));
   });
 }
-async function audit(dir, args = ['--offline'], script = SCRIPT, node = []) {
+async function audit(dir, args = ['--offline'], script = SCRIPT, node = [], cpu = 0) {
   const out = tmp('out');
-  const r = await run(dir, ['--out', out, ...args], script, node);
+  const r = await run(dir, ['--out', out, ...args], script, node, cpu);
   const names = fs.readdirSync(out).sort();
   const list = names.filter((n) => n.endsWith('-not-judged.md')); const pair = names.filter((n) => !list.includes(n));
   assert.ok(pair.length === 2 && list.length < 2, `want one report pair, got ${names.join(' ')} (rc ${r.rc}): ${r.stderr}`);
@@ -654,8 +654,7 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
     'long.mjs': `${'chmod(a, '.repeat(60000)}\n`, 'exec.mjs': `${'exec(`rm `, '.repeat(20000)}\n`, 'nested.sh': `${'rm $('.repeat(60000)}\n`, 'big.sh': `# ${'x'.repeat(3 * 1024 * 1024)}\nrm $x\n`,
     'a.html': '<script '.repeat(60000), 'b.html': '<!--'.repeat(60000), 'c.html': `<a ${'x="'.repeat(60000)}`, 'requirements.txt': `a${' '.repeat(100000)}!\n${'a[,'.repeat(30000)}\n`, 'compose.yml': `${'{image: a, '.repeat(30000)}\n`,
   };
-  const sl = await audit(repo(slow), undefined, undefined, ['--import', CPU]); const took = Number(sl.stderr.match(/cpu-ms=(\d+)/)?.[1] ?? NaN);
-  assert.ok(took < 15000, `crafted files took ${took} ms of CPU time`); assert.equal(sl.rc, 0, sl.all);
+  const sl = await audit(repo(slow), undefined, undefined, [], 15); assert.equal(sl.rc, 0, `crafted files took more than 15 s of CPU time in one process: ${sl.all}`);
   assert.match(part(sl, 'shell patterns').reason, /big\.sh/, 'a file that is not read to its end is named'); assert.match(part(sl, 'node patterns').reason, /long\.mjs/);
   const same = risky.find((f) => f.file === 'bad.sh' && f.lines.includes(8));
   assert.deepEqual(same.lines, [8, 15], 'identical occurrences are one finding');
@@ -853,8 +852,8 @@ test('TEST-9505 the pattern parts are best effort and a clean result is no proof
   assert.match((await words({ 'a.sh': 'ls\n', 'a.mjs': 'a();\n' })).json.verdict, /^NOTHING OPEN in what was checked/);
   assert.match((await words({ 'a.txt': 'x\n' })).json.verdict, /^NOTHING OPEN in what was checked/);
   assert.match((await words({ 'a.sh': 'rm $x\n' })).json.verdict, /^FINDINGS/);
-  const named = await words({ 'a.sh': 'a\nbash -c "$v"\n' }); assert.match(named.json.verdict, /^INCOMPLETE — not fully checked: shell patterns \(best-effort, 1 lines not judged\)\. /);
-  const open = await words({ 'a.sh': "echo 'a\n" }); assert.match(open.json.verdict, /^INCOMPLETE — not fully checked: shell patterns \(best-effort, 1 files not read to the end\)\. /); assert.equal(part(open, 'shell patterns').not_read, 1);
+  const named = await words({ 'a.sh': 'a\nbash -c "$v"\n' }); assert.match(named.json.verdict, /^INCOMPLETE — not fully checked: shell patterns \(best-effort, 1 line not judged\)\. /);
+  const open = await words({ 'a.sh': "echo 'a\n" }); assert.match(open.json.verdict, /^INCOMPLETE — not fully checked: shell patterns \(best-effort, 1 file not read to the end\)\. /); assert.equal(part(open, 'shell patterns').not_read, 1);
   await close();
 });
 
@@ -892,11 +891,11 @@ function grown(scan, list, [small, big] = [20000, 160000]) {
   const plain = (t) => { let h = 0; for (let r = 0; r < 20; r += 1) for (let k = 0; k < t.length; k += 1) h = (h * 31 + t.charCodeAt(k)) | 0; return h; };
   const slow = []; for (let k = 0; k < 20; k += 1) plain('x'.repeat(big)); // compiled before it is measured
   for (const [a, b, c = '', end = '\n'] of list) {
-    const text = (n) => { const m = Math.ceil(n / (b.length + c.length)); return `${a}${b.repeat(m)}${c.repeat(m)}${end}`; };
+    const text = typeof b === 'function' ? b : (n) => { const m = Math.ceil(n / (b.length + c.length)); return `${a}${b.repeat(m)}${c.repeat(m)}${end}`; };
     const t1 = text(small); const t2 = text(big); const r1 = cpu(() => plain(t1)); const r2 = cpu(() => plain(t2));
     let grew = true; let s1 = 0; let s2 = 0; // what grows faster than the text does so each time; a busy machine does not
     for (let k = 0; k < 3 && grew; k += 1) { s1 = cpu(() => scan(t1)); s2 = cpu(() => scan(t2)); grew = s2 / Math.max(s1, r1) > 3 * Math.max(r2 / r1, big / small); }
-    if (grew) slow.push(`${JSON.stringify([a.slice(-20), b, c])}: ${s1.toFixed(1)} -> ${s2.toFixed(1)} ms, reference ${r1.toFixed(1)} -> ${r2.toFixed(1)} ms`);
+    if (grew) slow.push(`${JSON.stringify([a.slice(-20), String(b), c])}: ${s1.toFixed(1)} -> ${s2.toFixed(1)} ms, reference ${r1.toFixed(1)} -> ${r2.toFixed(1)} ms`);
   }
   return slow;
 }
@@ -916,7 +915,7 @@ test('TEST-9503 the time to read a package file grows with its size, not faster'
   const { collectComponents, decide, isComponentFile } = await import(path.join(ROOT, '.aai/scripts/lib/security-advisories.mjs'));
   const slow = [];
   const scan = (file) => (text) => { const m = new Map([[file, text]]); const none = new Map(); const r = collectComponents(isComponentFile(file) ? m : none, isComponentFile(file) ? none : m); decide(r.components, { against: r.against }); };
-  const at = (file, before, end, list = RUNS) => { for (const g of grown(scan(file), list.flatMap(([, u]) => [[before, u, '', end], [`${before}a`, u, '', `a${end}`]]))) slow.push(`${file}: ${g}`); };
+  const at = (file, before, end, list = RUNS) => { for (const g of grown(scan(file), list.flatMap(([, u]) => [[before, u, '', end], [`${before}a`, u, '', `a${end}`]]), [8000, 64000])) slow.push(`${file}: ${g}`); };
   const esc = RUNS.map(([a, u]) => [a, JSON.stringify(u).slice(1, -1)]);
   at('package.json', '{"dependencies":{"a":"', '"}}', esc); at('package.json', '{"dependencies":{"', '":"1"}}', esc);
   at('package-lock.json', '{"packages":{"node_modules/a":{"version":"1.0.0","resolved":"', '"}}}', esc); at('package-lock.json', '{"packages":{"', '":{}}}', esc);
@@ -925,7 +924,37 @@ test('TEST-9503 the time to read a package file grows with its size, not faster'
   at('a.html', '<script src="//unpkg.com/', '!'); at('a.html', '<script ', '!');
   // many entries, and entries inside entries
   for (const [file, ...t] of [['package.json', '{"overrides":', '{"a":', '}', ''], ['package.json', '{"overrides":{"a":1', ',"a>b":"file:x"', '', '}}'], ['package.json', '{"x":', '[', ']', '}'], ['package-lock.json', '{"dependencies":', '{"a":{"requires":{"b":"1"},"dependencies":', '}}', '}'], ['Dockerfile', '', 'FROM a AS b\n'], ['Dockerfile', '', 'RUN <<A\n'], ['requirements.txt', '', 'a==1\n'], ['.github/workflows/a.yml', '', '- uses: a/b@v1\n'], ['a.html', '', '<script src="https://unpkg.com/a@1"></script>\n']]) for (const g of grown(scan(file), [t])) slow.push(`${file}: ${g}`);
+  // many keys, or a long one, above many values
+  const values = (n) => Array(Math.ceil(n / 10)).fill('"file:x"').join(); const deep = (n, k) => { const m = Math.ceil(n / 24); return `${`{"${k}":["file:x",`.repeat(m)}1${']}'.repeat(m)}`; };
+  for (const f of ['package.json', 'package-lock.json']) for (const k of ['x', 'overrides', 'pnpm']) {
+    for (const shape of [(n) => `{"${k}":{"${'a-'.repeat(n / 4)}":[${values(n / 2)}]}}`, (n) => `{"${k}":${deep(n, 'a')}}`, (n) => `{"${k}":${deep(n, 'version')}}`, (n) => `{"${k}":{"${'a '.repeat(n / 8)}":{"${'b '.repeat(n / 8)}":[${values(n / 2)}]}}}`]) for (const g of grown(scan(f), [[f, shape]], [8000, 64000])) slow.push(`${f}, ${k}: ${g}`);
+  }
   assert.deepEqual(slow, []);
+});
+
+// what stands where a file or an answer should hold a text, a list or an object
+const ODD = () => { let deep = 'x'; for (let k = 0; k < 20000; k += 1) deep = [deep]; return [null, true, 0, 5, '', [], {}, [null], [[]], { toString: 1 }, { toString: null, valueOf: 1 }, { constructor: 1, hasOwnProperty: 1 }, JSON.parse('{"__proto__":{"a":1},"length":-1}'), deep]; };
+// every copy of `v` with one value, or one key, replaced
+function* oddCopies(v) {
+  const walk = function* (x, put) { for (const o of ODD()) yield put(o); if (x && typeof x === 'object') for (const k of Object.keys(x)) { yield* walk(x[k], (o) => { const c = Array.isArray(x) ? [...x] : { ...x }; c[k] = o; return put(c); }); if (!Array.isArray(x)) for (const n of ['toString', 'constructor', '__proto__', 'hasOwnProperty', '']) { const c = Object.fromEntries(Object.entries(x).map(([a, b]) => [a === k ? n : a, b])); yield put(c); } } };
+  yield* walk(v, (o) => o);
+}
+
+test('TEST-9503 a value of an odd form in a package file or an answer ends nothing and is never not affected', async () => {
+  const m = await import(path.join(ROOT, '.aai/scripts/lib/security-advisories.mjs')); let n = 0;
+  const lock = { name: 'app', packages: { '': { name: 'app' }, 'node_modules/jquery': { version: '3.4.0', resolved: 'https://registry.npmjs.org/jquery/-/jquery-3.4.0.tgz', dependencies: { a: '1' }, link: false } }, dependencies: { a: { version: '1.0.0', from: 'x', requires: { b: '1' }, dependencies: { b: { version: '1.0.0' } } } } };
+  const manifest = { name: 'app', dependencies: { a: '^1.0.0' }, overrides: { a: { b: '1' } }, resolutions: { a: '1' }, pnpm: { overrides: { a: '1' }, x: { y: ['z'] } }, other: { a: ['b'] } };
+  // a text for JSON.stringify would lose the depth of the stack, so the parser is given the value itself
+  const parse = JSON.parse; const read = (file, v) => { JSON.parse = (t) => (t === 'odd' ? v : parse(t)); try { const r = m.collectComponents(new Map([[file, 'odd']])); m.decide(r.components, { against: r.against }); for (const c of r.components) { assert.equal(typeof c.name, 'string'); assert.equal(typeof c.version, 'string'); } } finally { JSON.parse = parse; } };
+  for (const [file, v] of [['package-lock.json', lock], ['package.json', manifest]]) for (const o of oddCopies(v)) { n += 1; read(file, o); }
+  const good = { id: 'GHSA-a', affected: [{ package: { ecosystem: 'npm', name: 'a' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '2.0.0' }] }], versions: ['1.5.0'], database_specific: { last_known_affected_version_range: '<= 1.9.0' } }], database_specific: { severity: 'HIGH' } };
+  for (const o of oddCopies(good)) { if (!o || typeof o !== 'object') continue; n += 1; const aff = m.affectedOf(o, 'npm', 'a'); String(m.rangeText(aff)); assert.ok(['high', 'unknown'].includes(m.severityOf(o))); for (const v of ['1.5.0', '^1.0.0', '']) assert.notEqual(m.inRange(aff, m.versionSet(v, 'npm')), 'no', JSON.stringify(v)); }
+  for (const x of ODD()) { m.versionSet(x, 'npm'); assert.equal(m.parseVersion(typeof x === 'string' ? '' : x), null); }
+  assert.ok(n > 1000);
+  // the same through the whole audit, on both sides
+  const server = await osv({ 'npm:jquery': [adv('GHSA-odd1', 'npm', 'jquery', [{ introduced: { toString: 1 } }]), adv('GHSA-odd2', 'npm', 'jquery', [{ introduced: '0' }], { affected: { versions: [{ toString: 1 }] } })] });
+  const r = await audit(repo({ 'a/package-lock.json': JSON.stringify({ packages: { 'node_modules/jquery': { version: '3.4.0', resolved: 'https://registry.npmjs.org/jquery/-/jquery-3.4.0.tgz' } } }), 'b/package.json': '{"dependencies":{"b":{"toString":1}}}', 'c/package.json': `{"dependencies":{"c":${'['.repeat(20000)}${']'.repeat(20000)}}}`, 'd/package-lock.json': '{"packages":{"node_modules/d":{"version":{"toString":1}}}}' }), ['--advisory-url', server.url]);
+  await server.close(); assert.equal(r.rc, 0, r.all); assert.equal(part(r, 'advisories').status, 'partial'); assert.deepEqual(r.json.findings.filter((f) => f.advisory === 'GHSA-odd1').map((f) => f.in_range), ['unknown']);
 });
 
 test('TEST-9507 the time to compare lines grows with the size of the file, not faster', async () => {
@@ -967,13 +996,25 @@ test('TEST-9501 a secret is found at every place of a long line, and no harmless
   const files = {
     'a.js': at.map((n) => row(n, ` password="${V}" `, 'a=1;')).join('\n'), 'b.js': at.map((n) => row(n, ` api_key: "${V}", `, '"n":"some words", ')).join('\n'), 'secrets.txt': at.map((n) => row(n, ` name: ${V} `, 'n: 1, ')).join('\n'),
     'url.env': at.map((n) => row(n, ` https://u:${V}@h.example `, 'n=1 ')).join('\n'), 'key.js': at.map((n) => row(n, `"${j('-----BEGIN ', 'PRIVATE KEY-----')}\\n${'Ab3dEf7h'.repeat(9)}"`, 'a=1;')).join('\n'),
+    // tokens that only the detector knows, inside a run without a break, and a name that is longer than a piece
+    'run.txt': at.map((n, i) => `${'a'.repeat(n)}${[`.${j('AS', 'IA', 'Q3EGZT7VLNRP5WYK')}.`, j('gh', 's_', 'b7Rq3YtW5zVcM8nK1oS4uXdF6vI9hJ2eG0aP')][i % 2]}${'/a.'.repeat(700)}`).join('\n'), 'secret-key.txt': at.map((n) => row(n, ` ${'a'.repeat(400)}_token_${'a'.repeat(400)}: "${V}" `, 'n: 1, ')).join('\n'),
     // words, references, addresses and names: nothing of it is a value
     'fine.js': at.map((n) => row(n, ' password="${TOKEN}" ', 'token: "some-words", secret="the-password", ')).join('\n'), 'secret-names.txt': at.map((n) => row(n, ' a: b ', 'first: word second: other-word url: https://a.example/b ')).join('\n'),
     // export at the start of a line only
     'secret.sh': at.map((n) => row(n, ' ', `echo export A=${V}; `)).join('\n'),
   };
   const r = await audit(repo(files)); const of = (f) => new Set(secrets(r).filter((x) => x.file === f).map((x) => x.line)).size;
-  assert.deepEqual(Object.fromEntries(Object.keys(files).map((f) => [f, of(f)])), { 'a.js': 60, 'b.js': 60, 'secrets.txt': 60, 'url.env': 60, 'key.js': 60, 'fine.js': 0, 'secret-names.txt': 0, 'secret.sh': 0 });
+  assert.deepEqual(Object.fromEntries(Object.keys(files).map((f) => [f, of(f)])), { 'a.js': 60, 'b.js': 60, 'secrets.txt': 60, 'url.env': 60, 'key.js': 60, 'run.txt': 60, 'secret-key.txt': 60, 'fine.js': 0, 'secret-names.txt': 0, 'secret.sh': 0 });
+});
+
+test('TEST-9501 the detector gets no long line, and every character of it', async () => {
+  // awk itself, with a copy of what it is given
+  const bin = tmp('bin'); const real = execFileSync('sh', ['-c', 'command -v awk'], { encoding: 'utf8' }).trim(); fs.writeFileSync(path.join(bin, 'awk'), `#!/bin/sh\ncat > "${bin}/in.$$"\nexec "${real}" "$@" < "${bin}/in.$$"\n`, { mode: 0o755 });
+  const words = (n) => Array.from({ length: n }, (_, i) => `w${i}x`); const files = { 'a.txt': `token ${words(3000).join(' ')}\n`, 'b.txt': `token ${words(3000).join('')}\n`, 'c.txt': `token${' '.repeat(2000)}w1x${' '.repeat(900)}w2x\n`, 'd.txt': `token ${words(300).join('')}\n` };
+  const out = tmp('out'); const r = spawnSync(process.execPath, [SCRIPT, '--offline', '--out', out], { cwd: repo(files), env: { ...env, PATH: `${bin}${path.delimiter}${env.PATH}` } }); assert.equal(r.status, 0);
+  const given = fs.readdirSync(bin).filter((f) => f.startsWith('in.')).map((f) => fs.readFileSync(path.join(bin, f), 'latin1')).join('\n'); assert.ok(given.length > 10000);
+  assert.ok(Math.max(...given.split('\n').map((l) => l.length)) <= 1025, 'the time grows with the square of a line'); assert.ok(!/[ \t]{17}/.test(given));
+  const seen = new Set(given.match(/w\d+x/g)); assert.deepEqual(words(3000).filter((w) => !seen.has(w)), []);
 });
 
 test('TEST-9501 a file beyond the size limit is named as not read to its end', async () => {
@@ -1090,7 +1131,7 @@ test('TEST-9501 no text of a file reaches an output unless it has the shape of i
   assert.throws(() => o.sayJson({ stamp: 'raw' }), TypeError); assert.throws(() => o.ask('http://127.0.0.1:1', 'npm', 'a b'), /not sent/);
   // one module writes; the others have no way out
   const src = (f) => fs.readFileSync(path.join(ROOT, '.aai/scripts', f), 'utf8');
-  for (const f of ['security-audit.mjs', 'lib/security-audit-core.mjs', 'lib/security-advisories.mjs']) assert.ok(!/console\.|process\.std(?:out|err)|writeFile|appendFile|createWriteStream|atomicWrite|\bfetch\(|'inherit'/.test(src(f)), `${f} writes on its own`);
+  for (const f of ['security-audit.mjs', 'lib/security-audit-core.mjs', 'lib/security-advisories.mjs', 'lib/security-audit-runner.mjs', 'lib/security-audit-part.mjs']) assert.ok(!/console\.|process\.std(?:out|err)|writeFile|appendFile|createWriteStream|atomicWrite|\bfetch\(|'inherit'/.test(src(f)), `${f} writes on its own`);
 });
 
 test('TEST-9506 the audit writes only its report and sends only package names', async () => {
@@ -1485,7 +1526,7 @@ test('TEST-9507 a fix needs an approved batch and the same test failing, then pa
   assert.match(await step(3, '--green', pick('open.sh')), /cannot be read/);
   put(lk, { 'package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/p': { version: '1.0.1' } } }) });
   assert.match(await step(3, '--green', pick('package-lock.json')), /no longer looked up/, 'a package that is not looked up is not fixed');
-  put(lk, { 'open.sh': '#!/bin/sh\n"$R" rm -rf $T\n' }); assert.match(await step(3, '--green', pick('open.sh')), /open\.sh has 1 lines that are not judged and were not there at --red: .*open\.sh:2.*--judged-by/, 'a command that cannot be judged is not a fix by itself');
+  put(lk, { 'open.sh': '#!/bin/sh\n"$R" rm -rf $T\n' }); assert.match(await step(3, '--green', pick('open.sh')), /open\.sh has 1 line that is not judged and was not there at --red: .*open\.sh:2.*--judged-by/, 'a command that cannot be judged is not a fix by itself');
   put(lk, { 'package-lock.json': LOCK('2.0.0'), 'open.sh': '#!/bin/sh\nrm -rf "$T"\n' });
   await step(0, '--green', pick('package-lock.json'));
   await step(0, '--green', pick('open.sh'));
@@ -1528,7 +1569,7 @@ test('TEST-9507 GREEN for a pattern rests on the test and on a reader, not on th
   await step(0, '--red', i, '--test', 'sh t.sh', '--test-file', 't.sh'); await step(0, '--red', k, '--test', 'sh u.sh', '--test-file', 'u.sh');
   assert.equal(steps().at(-1).not_judged.length, 1);
   put(d, { 'i.sh': '#!/bin/sh\ncurl -fsS -o f u\nshasum -c f.sum || exit 1\nsh f\n' });
-  assert.match(await step(3, '--green', i), /i\.sh has 1 lines that are not judged and were not there at --red: .*i\.sh:2.*--judged-by/);
+  assert.match(await step(3, '--green', i), /i\.sh has 1 line that is not judged and was not there at --red: .*i\.sh:2.*--judged-by/);
   assert.ok(!steps().some((e) => e.status === 'fixed'), 'nothing is recorded');
   const ok = await step(0, '--green', i, '--judged-by', 'reviewer'); assert.match(ok, /i\.sh:2/, 'the lines are shown'); assert.match(ok, /best effort/); assert.match(ok, /no proof of safety/);
   assert.equal(steps().at(-1).judged_by, 'reviewer'); assert.equal(steps().at(-1).not_judged.length, 1);
@@ -1536,7 +1577,7 @@ test('TEST-9507 GREEN for a pattern rests on the test and on a reader, not on th
   put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\n' }); const same = await step(0, '--green', k); assert.match(same, /k\.sh:3/); assert.ok(!('judged_by' in steps().at(-1)));
   assert.equal((await run(d, ['--status', '--judged-by', 'x'])).rc, 2, 'only GREEN takes it'); assert.equal((await run(d, ['--green', i, '--judged-by'])).rc, 2);
   // what was read at GREEN does not stop --verify, a line that came later does
-  put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\nbash -c "$w"\n' }); assert.match(await step(3, '--verify', '--sweep-cmd', 'true'), /k\.sh has 1 lines that are not judged and were not there at --green: .*k\.sh:4/);
+  put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\nbash -c "$w"\n' }); assert.match(await step(3, '--verify', '--sweep-cmd', 'true'), /k\.sh has 1 line that is not judged and was not there at --green: .*k\.sh:4/);
   put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\n' }); const pass = await step(0, '--verify', '--sweep-cmd', 'true'); assert.match(pass, /VERIFY PASS/); assert.match(pass, /no proof of safety/);
 });
 
@@ -1551,7 +1592,7 @@ test('TEST-9507 GREEN compares the lines that are not judged with the --red of i
     return { d, step, put: (t) => put(d, { [name]: t }), red: (i, word) => step(0, '--red', i, '--test', `grep -q ${word} ${name} README`, '--test-file', 't.txt'), verify: (rc) => step(rc, '--verify', '--sweep-cmd', 'true'),
       rm: id('shell-rm-unquoted'), ev: id('shell-eval'), last: () => JSON.parse(fs.readFileSync(path.join(d, 'docs/ai/security-audit/ledger.jsonl'), 'utf8').trim().split('\n').at(-1)) };
   };
-  const NEW = /not judged and were not there at --red: .*--judged-by/; const LATER = /not judged and were not there at --green: .*--judged-by/;
+  const NEW = /not judged and (?:was|were) not there at --red: .*--judged-by/; const LATER = /not judged and (?:was|were) not there at --green: .*--judged-by/;
   // the second finding of a file: its own --red counts, not that of the first
   let r = await start(`rm $x\neval $y\n${U('a', 'b', 'c')}`); await r.red(r.rm, 'ONE'); r.put(`# ONE\neval $y\n${U('a')}`); await r.step(0, '--green', r.rm);
   await r.red(r.ev, 'TWO'); r.put(`# ONE TWO\n${U('a', 'new1', 'new2')}`); assert.match(await r.step(3, '--green', r.ev), NEW);
@@ -1563,7 +1604,7 @@ test('TEST-9507 GREEN compares the lines that are not judged with the --red of i
   await r.step(0, '--green', r.rm, '--judged-by', 'reviewer'); assert.match(await r.verify(0), /VERIFY PASS/); // and a reader closes it
   // a reader of one finding vouches for the lines that were shown as new, not for the others of the file
   r = await start(`rm $x\neval $y\n`); await r.red(r.rm, 'ONE'); r.put(`# ONE\neval $y\n`); await r.step(0, '--green', r.rm); r.put(`# ONE\neval $y\n${U('v')}`);
-  await r.red(r.ev, 'TWO'); r.put(`# ONE TWO\n${U('v', 'w')}`); assert.match(await r.step(0, '--green', r.ev, '--judged-by', 'reviewer'), /read by reviewer: a\.sh:3\./); assert.match(await r.verify(3), /has 1 lines that are not judged and were not there at --green: a\.sh:2\./);
+  await r.red(r.ev, 'TWO'); r.put(`# ONE TWO\n${U('v', 'w')}`); assert.match(await r.step(0, '--green', r.ev, '--judged-by', 'reviewer'), /read by reviewer: a\.sh:3\./); assert.match(await r.verify(3), /has 1 line that is not judged and was not there at --green: a\.sh:2\./);
   // lines added after GREEN
   r = await start(`rm $x\n${U('a', 'b', 'c')}`); await r.red(r.rm, 'ONE'); r.put(`# ONE\n${U('a')}`); await r.step(0, '--green', r.rm); r.put(`# ONE\n${U('a', 'b', 'c')}`); assert.match(await r.verify(3), LATER);
   r.put(`# ONE\n\n  ${U('a')}`); await r.verify(0); // moved and indented, the same line
@@ -1572,7 +1613,7 @@ test('TEST-9507 GREEN compares the lines that are not judged with the --red of i
   r.put(`rm $x\n${U('v')}eval $y\n`); await r.red(r.rm, 'ONE'); r.put(`# ONE\n${U('v')}eval $y\n`); assert.match(await r.step(3, '--green', r.rm), NEW);
   // the same number of lines, but another text; the same text twice; a line continued with a backslash
   r = await start(`rm $x\n${U('a')}`); await r.red(r.rm, 'ONE'); r.put(`# ONE\n${U('b')}`); assert.match(await r.step(3, '--green', r.rm), NEW);
-  r.put(`# ONE\n${U('a', 'a')}`); assert.match(await r.step(3, '--green', r.rm), /has 1 lines that are not judged/); r.put(`# ONE\n${U('a')}`); await r.step(0, '--green', r.rm);
+  r.put(`# ONE\n${U('a', 'a')}`); assert.match(await r.step(3, '--green', r.rm), /has 1 line that is not judged/); r.put(`# ONE\n${U('a')}`); await r.step(0, '--green', r.rm);
   r = await start('rm $x\nbash \\\n  -c "$a"\n'); await r.red(r.rm, 'ONE'); r.put('# ONE\nbash \\\n  -c "$b"\n'); assert.match(await r.step(3, '--green', r.rm), NEW);
   r.put('# ONE\nbash \\\n  -c "$a"\n'); const note = await r.step(0, '--green', r.rm); assert.match(note, /compares the text of these lines only/); assert.ok(!note.includes('$a')); // the limit is said, no text is shown
   assert.ok(r.last().not_judged.every((k) => /^[0-9a-f]{8}$/.test(k)), 'the ledger holds digests, no text');
@@ -1602,7 +1643,7 @@ test('TEST-9507 no digest is kept of a line that the secrets part reports; a rea
   const key = (t) => createHash('sha256').update(t).digest('hex').slice(0, 8); const none = [S1, S1.trimEnd()].map(key);
   assert.deepEqual(last().not_judged, ['reader', key(plain.trimEnd())]);
   // the line was there at --red, but the audit keeps nothing to tell whether it is the same
-  put(d, { 'a.sh': `# ONE\n${S1}${plain}` }); assert.match(await step(3, '--green', id), /1 lines that the secrets part reports.*a\.sh:2\b.*--judged-by/);
+  put(d, { 'a.sh': `# ONE\n${S1}${plain}` }); assert.match(await step(3, '--green', id), /has 1 line that the secrets part reports and that is not judged: a\.sh:2;.*--judged-by/);
   assert.match(await step(0, '--green', id, '--judged-by', 'reviewer'), /read by reviewer: a\.sh:2/); assert.equal(last().judged_by, 'reviewer'); await step(0, '--verify', '--sweep-cmd', 'true');
   const all = fs.readFileSync(log, 'utf8'); for (const n of none) assert.ok(!all.includes(n)); assert.ok(!all.includes(V));
 });
@@ -1651,6 +1692,77 @@ test('TEST-9508 the sweep result is recorded and a red batch stops the next one'
   assert.ok(src.includes('powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1'));
 });
 
+// The faults are put into a copy of the scripts: the real ones have no switch for them.
+const PART = 'lib/security-audit-part.mjs'; const RUNNER = 'lib/security-audit-runner.mjs';
+// seconds: the time limit of the part `cls`; the others keep theirs, however busy the machine is
+function faulty(edits, seconds = 0, cls = 'risky-pattern') {
+  const layer = tmp('layer'); fs.cpSync(path.join(ROOT, '.aai/scripts'), layer, { recursive: true });
+  if (seconds) edits = [...edits, [RUNNER, 'the time limit of a part`), LIMIT_MS);', `the time limit of a part\`), cls === '${cls}' ? ${seconds * 1000} : LIMIT_MS);`]];
+  for (const [file, from, to] of edits) { const f = path.join(layer, file); const s = fs.readFileSync(f, 'utf8'); assert.equal(s.split(from).length, 2, `${file}: ${from}`); fs.writeFileSync(f, s.replace(from, () => to)); }
+  return path.join(layer, 'security-audit.mjs');
+}
+const FOUND = 'const found = (list) => { for (let i = 0; i < list.length; i += 200) tell({ found: list.slice(i, i + 200) }); };';
+const READING = 'const reading = (file) => tell({ at: file });';
+// after the first finding of a class, or when a file is read
+const afterOne = (cls, fault) => [PART, FOUND, `const found = (list) => { for (const f of list) { tell({ found: [f] }); if (f.class === '${cls}') { ${fault} } } };`];
+const onFile = (file, fault) => [PART, READING, `const reading = (file) => { tell({ at: file }); if (file === '${file}') { ${fault} } };`];
+const isThere = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const goneSoon = async (pids) => { for (let k = 0; k < 100 && pids.some(isThere); k += 1) await new Promise((r) => { setTimeout(r, 100); }); return !pids.some(isThere); };
+const ROWS = { secret: ['secrets in files', 'secrets in history'], vulnerability: ['advisories'], 'risky-pattern': ['shell patterns', 'node patterns'] };
+
+test('TEST-9504 a part that hangs, crashes or answers with something else leaves the report and what was found', async () => {
+  const V1 = V.github; const server = await osv({ 'npm:jquery': [adv('GHSA-one1', 'npm', 'jquery', [{ introduced: '0' }]), adv('GHSA-two2', 'npm', 'jquery', [{ introduced: '0' }])] });
+  const dir = repo({ 'a.cfg': keyed(V.keyed), 'b.cfg': keyed(V.old), 'package-lock.json': JSON.stringify({ packages: { 'node_modules/jquery': { version: '3.4.0', resolved: 'https://registry.npmjs.org/jquery/-/jquery-3.4.0.tgz' } } }), 'a.sh': 'rm -rf $a\n', 'b.sh': 'rm -rf $b\n', 'c.mjs': 'eval(x);\n' });
+  const whole = await audit(dir, ['--advisory-url', server.url]); assert.equal(whole.rc, 0, whole.all); const of = (r, cls) => r.json.findings.filter((f) => f.class === cls).length;
+  const faults = {
+    throw: [`throw new TypeError('${V1}');`, /ended early: an unexpected TypeError/], reject: [`Promise.reject(new Error('${V1}')); await0();`, /ended early/], kill: ["process.kill(process.pid, 'SIGKILL');", /ended early with SIGKILL/], quit: ['process.exit(0);', /ended early with exit 0/],
+    text: [`fs.writeSync(1, '${V1}\\n');`, /cannot be read/], half: ["fs.writeSync(1, '{\"done\":{\"rows\":['); process.exit(0);", /cannot be read/], shape: ["tell({ found: [{ ...f, status: 'fine' }] });", /cannot be read/], extra: [`tell({ found: [{ ...f, more: '${V1}' }] });`, /cannot be read/],
+    early: ["tell({ done: { rows: [], notes: [], files: [] } });", /cannot be read/], proto: ["fs.writeSync(1, '{\"toString\":1}\\n');", /cannot be read/], class: ["tell({ found: [{ ...f, class: 'other' }] });", /cannot be read/], much: ['for (;;) tell({ at: "x".repeat(1000000) });', /found more than one report can hold/], loop: ['for (;;) {}', /stopped after 10 minutes, the time limit/],
+  };
+  const check = (r, cls, why, name) => {
+    assert.equal(r.rc, 4, name); assert.match(r.json.verdict, /^INCOMPLETE/, name); assert.ok(!r.text.includes(V1) && !r.md.includes(V1) && !r.all.includes(V1), `${name}: the text of an error is shown`);
+    for (const [c, rows] of Object.entries(ROWS)) for (const row of rows) {
+      const p = part(r, row); if (c !== cls) { assert.deepEqual(p, part(whole, row), `${name}: ${row}`); continue; }
+      if (row === 'secrets in files' && !why) continue;
+      assert.equal(p.status, 'not completed', `${name}: ${row}`); assert.match(p.reason, why, name); assert.match(p.reason, /there can be more/);
+    }
+    assert.ok(r.md.includes('not completed')); for (const c of Object.keys(ROWS)) assert.equal(of(r, c), c === cls ? 1 : of(whole, c), `${name}: findings of ${c}`);
+  };
+  const jobs = Object.keys(ROWS).flatMap((cls) => Object.entries(faults).map(([name, [fault, why]]) => async () => check(await audit(dir, ['--advisory-url', server.url], faulty([afterOne(cls, fault)], name === 'loop' ? 15 : 0, cls)), cls, why, `${cls}, ${name}`)));
+  // the file that was read is named, also for a loop; a secret in its name is not shown
+  for (const [cls, file] of [['secret', 'a.cfg'], ['vulnerability', 'package-lock.json'], ['risky-pattern', 'a.sh']]) for (const [fault, s] of [['for (;;) {}', 15], ['null.x;', 0]]) jobs.push(async () => { const r = await audit(dir, ['--offline'], faulty([[PART, READING, `const reading = (file) => { tell({ at: file }); if (file === '${file}' && JOB === '${cls}') { ${fault} } };`], [PART, '  const tracked = readTracked(job.root);', '  JOB = job.part; const tracked = readTracked(job.root);'], [PART, "const ALLOWLIST =", "let JOB = ''; const ALLOWLIST ="]], s, cls)); assert.equal(r.rc, 4); const p = part(r, ROWS[cls][0]); assert.equal(p.status, 'not completed'); assert.ok(p.reason.includes(`it was reading ${file}.`), p.reason); });
+  // the history hangs after the files were read: that row stands
+  jobs.push(async () => { const r = await audit(dir, ['--offline'], faulty([[PART, '  tell({ row });\n', '  tell({ row });\n  for (;;) {}\n']], 15, 'secret')); assert.equal(part(r, 'secrets in files').status, 'complete'); assert.equal(part(r, 'secrets in history').status, 'not completed'); assert.equal(of(r, 'secret'), 2); assert.equal(r.rc, 4); });
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job(); })); await server.close();
+  const odd = `${V1}.sh`; const named = await audit(repo({ [odd]: 'rm -rf $a\n' }), ['--offline'], faulty([onFile(odd, 'null.x;')])); assert.ok(!named.all.includes(V1) && !named.text.includes(V1)); assert.match(part(named, 'shell patterns').reason, /it was reading \(withheld path: file 1 of git ls-files\)/);
+  // nothing in the real scripts leads to a fault
+  for (const f of [PART, RUNNER, 'security-audit.mjs']) assert.ok(!/process\.env|execArgv/.test(fs.readFileSync(path.join(ROOT, '.aai/scripts', f), 'utf8')), f);
+});
+
+test('TEST-9504 nothing of a part stays behind', async () => {
+  const dir = repo({ 'a.cfg': keyed(V.keyed), 'a.sh': 'rm -rf $a\n' });
+  const start = (fault, seconds) => { const note = path.join(tmp('pids'), 'p'); const script = faulty([[PART, "import path from 'node:path';", "import path from 'node:path';\nimport { spawn } from 'node:child_process';"], afterOne('risky-pattern', `const s = spawn('sleep', ['300'], { stdio: 'ignore' }); fs.writeFileSync(${JSON.stringify(note)}, process.pid + ' ' + s.pid + ' .'); ${fault}`)], seconds); return { note, script }; };
+  const pids = async (note) => { for (let k = 0; k < 600; k += 1) { const s = fs.existsSync(note) ? fs.readFileSync(note, 'utf8') : ''; if (s.endsWith('.')) return s.split(' ').slice(0, 2).map(Number); await new Promise((r) => { setTimeout(r, 100); }); } return assert.fail('the part did not start'); };
+  for (const [fault, seconds] of [['for (;;) {}', 10], ['null.x;', 0], ['process.exit(0);', 0]]) { const { note, script } = start(fault, seconds); const r = await audit(dir, ['--offline'], script); assert.equal(r.rc, 4); assert.ok(await goneSoon(await pids(note)), fault); }
+  // the audit itself is ended while a part loops
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGKILL']) {
+    const { note, script } = start('for (;;) {}', 0); const p = spawn(process.execPath, [script, '--offline', '--out', tmp('out')], { cwd: dir, env, stdio: 'ignore' }); const closed = new Promise((r) => { p.on('close', r); });
+    const both = await pids(note); assert.ok(both.every(isThere)); p.kill(signal); await closed; assert.ok(await goneSoon(both), `left after ${signal}`);
+  }
+});
+
+test('TEST-9507 a part that is not completed is never a clean step', async () => {
+  const { dir, ids, propose, ledger, T } = await batchRepo(); const good = SCRIPT; const loops = ['for (;;) {}', 5]; const patternsOnly = (fault) => onFile('fix.sh', fault);
+  const faults = [['null.x;', 0], loops, ["fs.writeSync(1, 'x\\n');", 0], ["process.kill(process.pid, 'SIGKILL');", 0]]; const scripts = faults.flatMap(([f, s]) => [faulty([patternsOnly(f)], s), faulty([[PART, '  reading(null);\n', `  reading(null); ${f}\n`]], s, 'vulnerability')]);
+  // the comparison of the lines that are not judged is a part of it, too
+  scripts.push(faulty([[PART, '    reading(file); const body', '    null.x; const body']]));
+  const all = async (args) => { const before = ledger().length; await Promise.all(scripts.map(async (s, i) => { const q = await run(dir, args, s); const quiet = i === scripts.length - 1 && q.rc === 0; assert.ok(q.rc === 3 && /could not be checked again: .*(?:ended early|cannot be read|was stopped)/.test(q.all), `${args[0]} ${i}: ${q.rc} ${q.all}${quiet ? ' (no line is compared)' : ''}`); })); assert.equal(ledger().length, before, args[0]); };
+  assert.equal((await propose(ids.fix)).rc, 0); assert.equal((await run(dir, ['--approve', '--by', 'owner'], good)).rc, 0);
+  put(dir, { 'fix.sh': '#!/bin/sh\nrm -rf $target\nbash -c "$q"\n' }); await all(['--red', ids.fix, ...T]); assert.equal((await run(dir, ['--red', ids.fix, ...T])).rc, 0);
+  put(dir, { 'fix.sh': `${FIXED}bash -c "$q"\n` }); await all(['--green', ids.fix]); await all(['--green', ids.fix, '--judged-by', 'reviewer']); assert.equal((await run(dir, ['--green', ids.fix])).rc, 0);
+  await all(['--verify', '--sweep-cmd', 'true']); assert.equal((await run(dir, ['--verify', '--sweep-cmd', 'true'])).rc, 0);
+});
+
 test('TEST-9509 the skill is wired and documented and no workflow runs it', () => {
   const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const has = (f, s) => assert.ok(read(f).includes(s), `${f} must hold: ${s}`);
@@ -1660,7 +1772,7 @@ test('TEST-9509 the skill is wired and documented and no workflow runs it', () =
   for (const f of ['.codex/skills/README.md', '.gemini/skills/README.md', 'docs/skill-catalog-data.json', 'docs/USER_GUIDE.md']) has(f, 'aai-security-audit');
   has('SKILLS.md', '| aai-security-audit |');
   execFileSync(process.execPath, ['.aai/scripts/sync-harness-skills.mjs', '--check'], { cwd: ROOT, env, stdio: 'pipe' });
-  const files = ['.aai/SKILL_SECURITY_AUDIT.prompt.md', '.aai/scripts/security-audit.mjs', '.aai/scripts/lib/security-audit-core.mjs', '.aai/scripts/lib/security-advisories.mjs', '.aai/scripts/lib/security-output.mjs'];
+  const files = ['.aai/SKILL_SECURITY_AUDIT.prompt.md', '.aai/scripts/security-audit.mjs', '.aai/scripts/lib/security-audit-core.mjs', '.aai/scripts/lib/security-advisories.mjs', '.aai/scripts/lib/security-output.mjs', '.aai/scripts/lib/security-audit-runner.mjs', '.aai/scripts/lib/security-audit-part.mjs'];
   for (const f of files) { has('.aai/system/PROFILES.yaml', `  - ${f}`); has('tests/skills/suite-map.yaml', `      - ${f}`); }
   has('.aai/system/DOCS_AI_CANON.list', '\nsecurity-audit\n');
   assert.equal(read('CHANGELOG.md').match(/^## \[[^\]]*\] — feat: \/aai-security-audit .*$/gm)?.length, 1);

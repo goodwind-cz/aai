@@ -20,7 +20,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { SECRET_PATTERNS } from './aai-redact.mjs';
-import { T, S, AuditError, at, join, isText, secretLike, numberPaths, addAll, partsOfText, BEST_EFFORT } from './security-output.mjs';
+import { T, S, AuditError, linesText, at, join, isText, secretLike, numberPaths, addAll, partsOfText, BEST_EFFORT } from './security-output.mjs';
 
 const GIT_ENV = { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' };
 const GIT_BASE = ['--literal-pathspecs', '-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', '-c', 'log.showRoot=true', '-c', 'log.showSignature=false', '-c', 'diff.suppressBlankEmpty=false'];
@@ -29,25 +29,31 @@ const sha = (s, algo = 'sha256') => createHash(algo).update(s).digest('hex');
 // An id is made from what the report shows, so it tells nothing more.
 export const findingId = (prefix, ...parts) => `${prefix}-${sha(parts.map((x) => (isText(x) || typeof x === 'number' ? String(x) : 'not shown')).join('\0')).slice(0, 8)}`;
 
+// Each part of the audit has this long, in a process of its own (security-audit-runner.mjs).
+export const PART_MINUTES = 10;
+
 // ------------------------------------------------------------------ git
 
 export function git(root, args) {
-  const r = spawnSync('git', [...GIT_BASE, ...args], { cwd: root, env: GIT_ENV, encoding: 'latin1', maxBuffer: 1 << 30 });
+  const r = spawnSync('git', [...GIT_BASE, ...args], { cwd: root, env: GIT_ENV, encoding: 'latin1', maxBuffer: 1 << 30, timeout: PART_MINUTES * 60000, killSignal: 'SIGKILL' });
   if (r.error || r.status !== 0) throw new AuditError(T`git ${S.prose(args[0])} failed (${r.error ? S.code(r.error.code) : T`exit ${r.status}`})`);
   return r.stdout;
 }
 const utf8 = (latin1) => Buffer.from(latin1, 'latin1').toString('utf8');
 
+// What git tracks; also gives each path the number that is shown when the path is withheld.
+export function listTracked(root) {
+  const rows = git(root, ['ls-files', '-s', '-z']).split('\0').filter(Boolean).map((row) => { const m = row.match(/^(\d{6}) [0-9a-f]+ \d\t([\s\S]+)$/); return { mode: m[1], file: utf8(m[2]) }; });
+  numberPaths([...new Set(rows.map((r) => r.file))]);
+  return rows;
+}
 // Tracked regular files: [{ file, bytes (latin1) }], plus what was not read.
 export function readTracked(root) {
   const files = new Map(); const skipped = []; const failed = []; const absent = [];
-  const submodules = []; const all = new Set();
-  for (const row of git(root, ['ls-files', '-s', '-z']).split('\0').filter(Boolean)) {
-    const m = row.match(/^(\d{6}) [0-9a-f]+ \d\t([\s\S]+)$/);
-    const file = utf8(m[2]);
-    all.add(file);
-    if (m[1] === '160000') { submodules.push(file); continue; }
-    if (m[1] === '120000') { absent.push(file); continue; }
+  const submodules = [];
+  for (const { mode, file } of listTracked(root)) {
+    if (mode === '160000') { submodules.push(file); continue; }
+    if (mode === '120000') { absent.push(file); continue; }
     if (files.has(file)) continue;
     const abs = path.join(root, file);
     try {
@@ -61,7 +67,6 @@ export function readTracked(root) {
       else failed.push([file, S.code(e.code || 'Error')]);
     }
   }
-  numberPaths([...all]);
   const notes = skipped.map(([f, why]) => T`${at(f)}: ${why}`);
   if (submodules.length) notes.push(T`submodules are not read: ${join(submodules.map((f) => at(f)))}`);
   return { files, notes, errors: failed.map(([f, code]) => T`${at(f)} could not be read (${code})`), absent };
@@ -111,19 +116,30 @@ function awkHits(detector, rules, texts) {
 }
 
 // The detector's time grows with the square of a line. A long line is given to it in
-// pieces that overlap, cut behind a separator where there is one, with its runs of
-// blanks and of word characters shortened: what the rules ask of them stays the same.
-const LONG_LINE = 2048; const OVERLAP = 512; const NEAR = 128;
+// pieces that overlap, cut behind a separator where there is one. Runs of blanks are
+// shortened, and so are runs of word characters, so that a name, its sign and the begin of
+// its value fit into the overlap. No match is lost by that: a word of the detector stays in
+// a shortened name, and the whole run is given to it as well, for the tokens inside.
+const LONG_LINE = 1024; const OVERLAP = 256; const NEAR = 64; const LONG_RUN = 160;
+const KEY_WORDS = [/password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key/i, /pwd|[^a-z]pass(?:phrase)?[^a-z]/i];
+function shortRun(r) {
+  const name = r.slice(Math.max(r.lastIndexOf('/'), r.lastIndexOf('+')) + 1); // the characters a name can have
+  return `${r.slice(0, LONG_RUN / 2)}${KEY_WORDS.map((re) => name.match(re)?.[0]).find(Boolean) || ''}${r.slice(-LONG_RUN / 2)}`;
+}
 const SEPARATOR = /[\s{,;([#]/;
 function piecesOf(text) {
-  if (text.length <= LONG_LINE) return [text];
-  const s = text.replace(/[ \t]{17,}/g, (r) => r.slice(0, 16)).replace(/[A-Za-z0-9_.+/-]{513,}/g, (r) => r.slice(0, 256) + r.slice(-256));
+  const less = text.replace(/[ \t]{17,}/g, (r) => r.slice(0, 16));
+  if (less.length <= LONG_LINE) return [less];
+  const runs = []; const short = less.replace(/[A-Za-z0-9_.+/-]{161,}/g, (r) => { runs.push(r); return shortRun(r); });
+  const out = []; cutInto(out, short, ''); for (const r of runs) cutInto(out, r, '.');
+  return out;
+}
+function cutInto(out, s, first) {
   const behind = (p) => { for (let k = p; k > p - NEAR; k -= 1) if (SEPARATOR.test(s[k - 1])) return k; return p; };
-  const out = [];
   for (let from = 0; ;) {
     // a mark before a later piece: it is no start of a line, and a key starts there only behind a separator
-    const mark = from === 0 ? '' : SEPARATOR.test(s[from - 1]) ? ';' : '.';
-    if (s.length - from <= LONG_LINE) { out.push(mark + s.slice(from)); return out; }
+    const mark = from === 0 ? first : SEPARATOR.test(s[from - 1]) ? ';' : '.';
+    if (s.length - from <= LONG_LINE) { out.push(mark + s.slice(from)); return; }
     const end = behind(from + LONG_LINE); out.push(mark + s.slice(from, end)); from = behind(end - OVERLAP);
   }
 }
@@ -222,16 +238,18 @@ export async function secretLines(file, body, detector) {
   return new Set(hits.flatMap((h) => real.slice(h.line - 1, h.line + (h.rows || 0))));
 }
 
-export async function scanTrackedSecrets(files, detector) {
+// onFile: told the name of the file that is read, null while the detector reads many
+export async function scanTrackedSecrets(files, detector, onFile = () => {}) {
   const s = new SecretScanner(detector);
   for (const [file, body] of files) {
+    onFile(file);
     const rules = pathRules(file);
     const lines = body.replaceAll('\0', '\n').split('\n').map((l) => (l.endsWith('\r') ? l.slice(0, -1) : l));
     lines.forEach((l, i) => s.add(rules, { file, line: i + 1, commit: null, text: l, ...(l.includes('-----BEGIN') ? keyOf(lines, i) : { block: '' }) }));
     s.endOfText(rules);
-    if (s.full) await s.flush();
+    if (s.full) { onFile(null); await s.flush(); }
   }
-  await s.flush();
+  onFile(null); await s.flush();
   return { hits: [...s.hits.values()], cut: [...s.cut] };
 }
 
@@ -287,7 +305,7 @@ async function readLog(root, args, paths, on) {
 
 // Every line a commit reachable from any ref adds. `tracked` holds sameSecret()
 // of what is already reported from the files on disk.
-export async function scanHistorySecrets(root, detector, tracked) {
+export async function scanHistorySecrets(root, detector, tracked, onFile = () => {}) {
   const count = Number(git(root, ['rev-list', '--all', '--count']).trim());
   if (!count) return { hits: [], commits: 0, cut: [] };
   const s = new SecretScanner(detector);
@@ -297,7 +315,7 @@ export async function scanHistorySecrets(root, detector, tracked) {
     end() { s.endOfText(rules); of = null; },
     line({ commit, file, line, text, added }) {
       if (!added) return;
-      if (file !== of) { of = file; rules = pathRules(file); }
+      if (file !== of) { of = file; onFile(file); rules = pathRules(file); }
       if (isKeyHeader(text)) keyFiles.add(file);
       // the same line of the same file, added again later, is one finding; the
       // lines around a private-key header are always kept together
@@ -308,8 +326,9 @@ export async function scanHistorySecrets(root, detector, tracked) {
       }
       s.add(rules, { file, line, commit, text });
     },
-    chunk: () => (s.full ? s.flush() : null),
+    chunk: () => (s.full ? (onFile(null), s.flush()) : null),
   });
+  onFile(null);
   if (commits !== count) throw new AuditError(T`git log gave ${commits} of ${count} commits`);
   await s.flush();
   const hits = [...s.hits.values()].filter((h) => !(keyFiles.has(h.file) && isKeyHeader(h.text)));
@@ -1332,13 +1351,14 @@ export function lineKeys(body, secret = new Set()) {
 }
 
 const MAX_SCRIPT = 2 * 1024 * 1024; // bytes; a larger script is named, not read
-export function scanRisky(files) {
+// onFile: told the name of each script before it is read; onFound: given the findings of each file
+export function scanRisky(files, onFile = () => {}, onFound = () => {}) {
   const findings = new Map(); const linesSeen = new Map(); const partly = { shell: [], node: [] }; const unknown = { shell: [], node: [] }; const seen = { shell: new Set(), node: new Set() };
   for (const [file, body] of files) {
     const bang = /^(?:\u00ef\u00bb\u00bf)?#!/.test(body) ? body.slice(2, 202).split('\n')[0] : '';
     const kind = /\.(sh|bash)$/.test(file) || /\b(?:ba|da|z|k)?sh\b/.test(bang) ? 'shell' : /\.(mjs|cjs|js)$/.test(file) || /\bnode\b/.test(bang) ? 'node' : null;
     if (!kind) continue;
-    seen[kind].add(file);
+    seen[kind].add(file); onFile(file); const fresh = [];
     if (body.length > MAX_SCRIPT) { partly[kind].push(file); continue; }
     const text = scriptText(body);
     const { hits, whole, unknown: lines } = kind === 'shell' ? scanShell(text) : scanNode(text);
@@ -1350,8 +1370,10 @@ export function scanRisky(files) {
       if (f) { const seen1 = linesSeen.get(id); if (!seen1.has(h.line)) { seen1.add(h.line); f.lines.push(h.line); } continue; }
       linesSeen.set(id, new Set([h.line]));
       const [severity, meaning] = RISKY[h.rule];
-      findings.set(id, { id, class: 'risky-pattern', rule: h.rule, severity, file, line: h.line, lines: [h.line], evidence: meaning, status: 'unverified', reason: T`a text rule matched; a reviewer decides whether the value can be controlled from outside` });
+      fresh.push({ id, class: 'risky-pattern', rule: h.rule, severity, file, line: h.line, lines: [h.line], evidence: meaning, status: 'unverified', reason: T`a text rule matched; a reviewer decides whether the value can be controlled from outside` });
+      findings.set(id, fresh.at(-1));
     }
+    if (fresh.length) onFound(fresh);
   }
   return { findings: [...findings.values()], partly, unknown, seen };
 }
@@ -1360,7 +1382,8 @@ export function scanRisky(files) {
 
 export const LIMITS = [
   T`Secrets: only the patterns in the table above. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. In a tracked file with NUL characters the line number given for a secret can be too high. Whether a credential is real or still works is never tested.`,
-  T`Size: a file is read to its end up to a limit and named beyond it, and its part is then never complete. The limits are about 2 million characters for a script, a page, a YAML, Docker or requirements file and 8 million for a package.json or a lock file; a line of a YAML, Docker or requirements file above 8192 characters is named too. For secrets it is 4 million characters of lines that can hold one, in one file or in one change to it; in the rest only tokens with a shape of their own, such as an AWS key id, are looked for. A secrets line above 2048 characters is read in pieces that overlap, so a value of more than some 500 characters in it can be seen in part only, and a key name in the middle of more than 512 letters and digits without a break is not seen.`,
+  T`Size: a file is read to its end up to a limit and named beyond it, and its part is then never complete. The limits are about 2 million characters for a script, a page, a YAML, Docker or requirements file and 8 million for a package.json or a lock file; a line of a YAML, Docker or requirements file above 8192 characters is named too. For secrets it is 4 million characters of lines that can hold one, in one file or in one change to it; in the rest only tokens with a shape of their own, such as an AWS key id, are looked for. A secrets line above 1024 characters is read in pieces that overlap, so a value of more than some 250 characters in it can be seen in part only.`,
+  T`Time: secrets, vulnerabilities and risky patterns are each read by a process of their own that is stopped after ${PART_MINUTES} minutes. A part that is stopped or ends early reads "not completed" in the Coverage table, with the file it was reading when that is known; what it found before that is listed, and there can be more.`,
   T`Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.`,
   T`Risky patterns: ${BEST_EFFORT} They are read by this audit's own small reader, not by a shell or by Node, and a command that is disguised on purpose is missed even more easily. Coverage never says complete for them, and the lines it names (the words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh in a form this audit knows it does not read) are only those it knows about; most of them are harmless. Whether chmod +w, without u, g, o or a, lets everyone write depends on the umask; its line is named. Not followed: what a variable holds, what happens to a downloaded file later, what another program does with the output of a whole script, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
   T`Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. A name with a public address in a lock file is sent even when another entry about it is not understood, for example an override with the value null or true, an unknown field of a lock file, or an address in yarn.lock written with percent signs; --private holds such a name back. The notes name every package that is held back. The audit scans no network and tests no service.`,
@@ -1377,7 +1400,7 @@ export function sortFindings(list) {
 // Best effort says nothing about what was missed; it is open as well while lines or files are known to be not judged.
 export function verdictOf(coverage, findings) {
   const best = coverage.some((c) => c.status === 'best-effort');
-  const known = (c) => join([...(c.not_judged ? [T`${c.not_judged} lines not judged`] : []), ...(c.not_read ? [T`${c.not_read} files not read to the end`] : [])]);
+  const known = (c) => join([...(c.not_judged ? [T`${linesText(c.not_judged)} not judged`] : []), ...(c.not_read ? [T`${c.not_read} ${c.not_read === 1 ? T`file` : T`files`} not read to the end`] : [])]);
   const open = coverage.filter((c) => (c.status === 'best-effort' ? c.not_judged || c.not_read : c.status !== 'complete'));
   const n = (s) => findings.filter((f) => f.status === s).length;
   const counts = T`${n('confirmed')} confirmed, ${n('unverified')} unverified, ${n('false-positive')} false positive`;

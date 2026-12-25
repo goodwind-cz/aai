@@ -110,7 +110,7 @@ secret never does: rotate it at its provider first.
   state.
 - Exit codes: 0 done; 2 usage error, or a report directory that cannot be
   written; 3 refused; 4 the report was written but a
-  part failed, for example an unreachable advisory source or a git error;
+  part failed, for example an unreachable advisory source or a git error, or was not completed;
   5 the sweep of a batch is red.
 - The script never edits project files. It keeps the order (approval, failing
   test, fix, passing test, sweep) and the evidence.
@@ -160,6 +160,10 @@ What it cannot see is also printed in every report:
   file later, and a name that is put together when the script runs. Workflow
   steps, PowerShell and other languages are not read. Very large commands are
   named, not read.
+- Time: secrets, vulnerabilities and patterns are each read by a process of
+  their own for at most 10 minutes. A part that hangs or crashes reads
+  `not completed`; the report is still written, with what the part found before,
+  and a remediation step is refused.
 - Size: a file above a limit is named and its part is never `complete`. The
   limits are about 2 million characters for a script or a line-based package
   file, 8 million for `package.json` and lock files, and for secrets 4 million

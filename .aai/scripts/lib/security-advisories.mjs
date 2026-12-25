@@ -4,6 +4,9 @@
 // says about them. Pure functions plus one fetch loop; the caller passes file
 // contents in. What is shown or sent passes security-output.mjs.
 //
+// Parsed JSON is not trusted: a value is used only after its type was checked (String()
+// of an object can throw), and a key of it only as an own property.
+//
 // Node stdlib only (docs/TECHNOLOGY.md).
 
 import path from 'node:path';
@@ -24,7 +27,8 @@ const PRE_KIND = { a: 1, alpha: 1, b: 2, beta: 2, c: 3, rc: 3, pre: 3, preview: 
 // A version with a known order, or null. { n: [ints], pre: [ids] | null } in general,
 // where missing parts read as 0; { n, rank, local } for Python.
 export function parseVersion(raw, { py = false, npm = false } = {}) {
-  const s = String(raw).trim();
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
   if (LONG.test(s)) return null;
   if (py) {
     const m = s.toLowerCase().match(PEP440);
@@ -76,7 +80,7 @@ function interval(nums) {
   return { lo: { n: nums, pre: null }, hi: floor(up) };
 }
 export function versionSet(ref, kind) {
-  const s = String(ref || '').trim();
+  const s = typeof ref === 'string' ? ref.trim() : '';
   if (kind === 'pip') {
     const exact = s.match(/^={2,3}\s*([^\s,*]+)$/);
     if (exact) return { point: parseVersion(exact[1], { py: true }), text: exact[1] };
@@ -128,7 +132,8 @@ function intervalsOf(r, kind) {
   for (const e of bad && !Array.isArray(r.events) ? [] : r.events) {
     const known = e && typeof e === 'object' ? ['introduced', 'last_affected', 'fixed'].filter((k) => e[k] !== undefined) : [];
     if (known.length !== 1 || Object.keys(e).length !== 1) { bad = true; continue; }
-    const raw = String(e[known[0]]); const all = known[0] === 'introduced' && raw === '0';
+    const raw = e[known[0]]; if (typeof raw !== 'string') { bad = true; continue; }
+    const all = known[0] === 'introduced' && raw === '0';
     const v = all ? null : parseVersion(raw, kind);
     if (!all && !v) bad = true;
     events.push({ type: known[0], raw, all, v });
@@ -161,7 +166,9 @@ export function affectedOf(adv, eco, name) {
   const ranges = []; const versions = [];
   let blind = false; let matched = false; let listOnly = false;
   for (const a of Array.isArray(adv.affected) ? adv.affected : []) {
-    if (!a || !a.package || a.package.ecosystem !== eco || !sameName(eco, String(a.package.name), name)) continue;
+    if (!a || !a.package || a.package.ecosystem !== eco) continue;
+    if (typeof a.package.name !== 'string') { blind = true; continue; }
+    if (!sameName(eco, a.package.name, name)) continue;
     matched = true;
     const own = []; let commits = false;
     if (a.ranges !== undefined && !Array.isArray(a.ranges)) blind = true;
@@ -170,14 +177,14 @@ export function affectedOf(adv, eco, name) {
     }
     // an open range can carry the last version known to be affected: later ones are not known
     const last = a.database_specific?.last_known_affected_version_range;
-    const known = String(last ?? '').match(/^\s*(<=?)\s*(\S+)\s*$/);
+    const known = (typeof last === 'string' ? last : '').match(/^\s*(<=?)\s*(\S+)\s*$/);
     for (const r of own) {
       if (r.hi || last === undefined || last === null) continue;
       r.known = (known && parseVersion(known[2], kind)) || 'unreadable'; r.knownIncl = known?.[1] === '<=';
       r.last = !known ? T`(the last known affected version cannot be read)` : r.knownIncl ? T`(last known affected: <= ${S.version(known[2])})` : T`(last known affected: < ${S.version(known[2])})`;
     }
     if (a.versions !== undefined && !(Array.isArray(a.versions) && a.versions.every((v) => typeof v === 'string'))) blind = true;
-    const listed = (Array.isArray(a.versions) ? a.versions : []).map(String);
+    const listed = (Array.isArray(a.versions) ? a.versions : []).filter((v) => typeof v === 'string');
     for (const v of listed) versions.push(v);
     addAll(ranges, own);
     if (!own.length && (commits || !listed.length)) blind = true;
@@ -231,7 +238,7 @@ export function inRange(aff, set) {
 }
 
 export function severityOf(adv) {
-  const s = String(adv.database_specific?.severity || '').toLowerCase();
+  const given = adv.database_specific?.severity; const s = typeof given === 'string' ? given.toLowerCase() : '';
   return s === 'moderate' ? 'medium' : ['critical', 'high', 'medium', 'low'].includes(s) ? s : 'unknown';
 }
 
@@ -328,7 +335,7 @@ const PUBLIC_ACTIONS = new Set(`actions/cache actions/checkout actions/configure
   pnpm/action-setup reviewdog/action-setup ruby/setup-ruby shivammathur/setup-php softprops/action-gh-release tj-actions/changed-files
   vampire/setup-wsl`.split(/\s+/));
 
-const foldName = (n) => normPy(String(n)).replace(/^@/, '');
+const foldName = (n) => normPy(n).replace(/^@/, '');
 const keyOf = (c) => `${c.ecosystem}\0${c.name}`;
 
 // --private: any spelling, and anything below a listed @scope or owner.
@@ -440,7 +447,8 @@ const PIP_SPEC = /^(?:===|==|~=|!=|<=|>=|<|>)\s*[A-Za-z0-9.*+!_-]+$/;
 // can say where an npm package comes from.
 // → { components: [{ecosystem, name, version, file, line, set, note?, origin?, unnamed?}], against, gaps: [{ file, text }], unread: [file] }
 // origin: what records that the name is public; against: [{ ecosystem, name, why }], what records that it is not from there.
-export function collectComponents(files, mentions = new Map()) {
+// onFile: told the name of each file before it is read
+export function collectComponents(files, mentions = new Map(), onFile = () => {}) {
   const components = []; const against = []; const gaps = []; const unread = [];
   const gap = (file, line, why) => gaps.push({ file, text: T`${at(file, line)}: ${why}` });
   // `name` is judged as the file spells it, before any folding
@@ -469,18 +477,20 @@ export function collectComponents(files, mentions = new Map()) {
   };
   // Every place where a manifest or a lock file can say how a name is installed. Only a
   // range of versions says nothing against a name; after anything else, each word of the
-  // key and of the value is held back. `around`: the keys above count too.
+  // key and of the value is held back. `around`: the keys above count too; `over` is the
+  // chain of them, and the words of each key are looked for once.
   const ORIGIN = T`it is installed from a URL, a path or an alias, or an entry with this word is not understood`;
-  const installs = (o, file, { nested = false, around = false, above = '' } = {}) => {
-    const todo = [[o, above]];
+  const holdKeys = (over, file) => { for (let k = over; k && !k.held; k = k.above) { k.held = true; everyWord(k.name, file, ORIGIN); } };
+  const installs = (o, file, { nested = false, around = false } = {}) => {
+    const todo = [[o, null]];
     for (const [x, over] of todo) {
-      if (typeof x !== 'object' || x === null) { if (typeof x === 'string' && !isRange(x)) everyWord(isAlias(x) ? over : `${over} ${x}`, file, ORIGIN); continue; }
+      if (typeof x !== 'object' || x === null) { if (typeof x === 'string' && !isRange(x)) { holdKeys(over, file); if (!isAlias(x)) everyWord(x, file, ORIGIN); } continue; }
       for (const [k, v] of Object.entries(x)) {
-        const list = Array.isArray(x); const key = list || k === '.' ? over : around ? `${over} ${k}` : k;
+        const list = Array.isArray(x); const key = list || k === '.' ? over : { name: k, above: around ? over : null, held: false };
         if (around && !over && QUIET.has(k)) continue;
         if (v && typeof v === 'object' && (nested || around || list)) todo.push([v, key]);
         else if (typeof v === 'string') todo.push([v, key]);
-        else if (!nested && !around) { everyWord(key, file, ORIGIN); if (v && typeof v === 'object') todo.push([v, key]); } // a plain list of dependencies holds texts only
+        else if (!nested && !around) { holdKeys(key, file); if (v && typeof v === 'object') todo.push([v, key]); } // a plain list of dependencies holds texts only
       }
     }
   };
@@ -497,6 +507,7 @@ export function collectComponents(files, mentions = new Map()) {
   const lockDirs = new Set([...files.keys()].filter(isLock).map((f) => P.dirname(f)));
 
   for (const [file, body] of files) {
+    onFile(file);
     const isJson = isLock(file) || P.basename(file) === 'package.json'; const long = body.length > (isJson ? MAX_JSON : MAX_TEXT);
     if (long || body.includes('\0')) { gap(file, 0, long ? T`too large, not read` : T`not plain text, not read`); unread.push(file); if (isJson) everyWord(body, file, T`a file that is not read holds this word`); continue; }
     const text = body;
@@ -527,7 +538,7 @@ export function collectComponents(files, mentions = new Map()) {
       const lockEntry = (key, e, list) => {
         if (!e || typeof e !== 'object') { contrary(key, file, T`an entry of the lock file that cannot be read`); return; }
         const name = typeof e.name === 'string' ? e.name : key;
-        const c = { ecosystem: 'npm', name, file, version: e.version === undefined ? '(no version)' : String(e.version), set: versionSet(e.version, 'npm') };
+        const c = { ecosystem: 'npm', name, file, version: e.version === undefined ? '(no version)' : typeof e.version === 'string' ? e.version : '(an address)', set: versionSet(e.version, 'npm') };
         if (!isPublicEntry(name, e)) for (const x of [e.resolved, e.version, e.from]) if (typeof x === 'string' && /[^0-9A-Za-z.+-]/.test(x)) everyWord(x, file, ORIGIN);
         if (name !== key) contrary(key, file, T`the lock file installs another package under this name`);
         if (e.link) { c.version = '(workspace link)'; c.set = null; contrary(name, file, T`a package of this repository`); } else if (isPublicEntry(name, e)) c.origin = 'its address in the lock file';
@@ -559,7 +570,7 @@ export function collectComponents(files, mentions = new Map()) {
       if (lockDirs.has(P.dirname(file))) continue;
       for (const key of FIELDS) {
         for (const [name, spec] of Object.entries(v[key] || {})) {
-          const c = { ecosystem: 'npm', name, version: String(spec), file, set: versionSet(spec, 'npm') };
+          const c = { ecosystem: 'npm', name, version: typeof spec === 'string' ? spec : '(an address)', file, set: versionSet(spec, 'npm') };
           if (typeof spec !== 'string' || /[:/]/.test(spec)) { c.version = '(an address)'; c.set = null; }
           add(c);
         }
@@ -609,6 +620,7 @@ export function collectComponents(files, mentions = new Map()) {
   }
   // a file that is not read and names another place than the two public registries
   for (const [file, text] of mentions) {
+    onFile(file);
     if (text.length > MAX_JSON) { everyWord(text, file, T`a file that is not read holds this word`); continue; }
     const rest = text.replace(/\0/g, '').replace(/\bsha\d+-[A-Za-z0-9+/=]+/g, '').replace(/https:\/\/registry\.(?:npmjs\.org|yarnpkg\.com)\//g, '');
     if (P.basename(file) === 'pnpm-workspace.yaml' || /\/\/|git@|@(?!npm:)[a-z]+:|\b(?:file|link|portal|workspace|patch|exec|git|directory|github|gitlab|bitbucket):|\.\.?\//i.test(rest)) everyWord(text, file, T`a file that is not read holds this word beside an address or a path`);
@@ -620,7 +632,7 @@ export function collectComponents(files, mentions = new Map()) {
   for (const [file, text] of files) {
     const dir = P.dirname(file);
     if (P.basename(file) !== 'package.json' || !lockDirs.has(dir) || lost.has(dir)) continue;
-    let v = {}; try { v = JSON.parse(text) || {}; } catch { /* already a gap */ }
+    onFile(file); let v = {}; try { v = JSON.parse(text) || {}; } catch { /* already a gap */ }
     for (const key of FIELDS) for (const name of Object.keys(v[key] || {})) if (!inLock.get(dir)?.has(name)) gap(file, 0, T`${S.name(name, 'npm')} is not in the lock file beside it, so its version is not known`);
   }
   return { components, against, gaps, unread };

@@ -65,6 +65,8 @@ export const withoutLine = (t) => text(shown(t).replace(/:\d+: /, ': '));
 // T`fixed words ${Text or number}`
 export const T = (parts, ...values) => text(parts.reduce((out, p, i) => out + shown(values[i - 1]) + p));
 export const join = (list, sep = ', ') => text(list.map(shown).join(sep));
+// "1 line", "2 lines"
+export const linesText = (n) => (n === 1 ? T`1 line` : T`${n} lines`);
 export const isText = (v) => v instanceof Text;
 // An error whose message may be shown.
 export class AuditError extends Error {
@@ -133,6 +135,13 @@ export const S = Object.fromEntries(Object.entries(RAW).map(([k, fn]) => [k, (v,
 S.path = (v) => { const r = RAW.path(v); return text(r ?? (places.has(v) ? `(withheld path: file ${places.get(v)} of git ls-files)` : '(withheld path)')); };
 export const at = (file, line) => (line ? T`${S.path(file)}:${line}` : S.path(file));
 
+// [{ file, line }] → one text per file with all its lines
+export function byFile(places) {
+  const files = new Map();
+  for (const { file, line } of places) { if (!files.has(file)) files.set(file, []); files.get(file).push(line); }
+  return [...files].map(([file, [first, ...more]]) => T`${at(file, first)}${more.length ? T`,${join(more, ',')}` : T``}`);
+}
+
 // ------------------------------------------------------------------ records
 
 const list = (fn) => (v) => (Array.isArray(v) ? v.map((x) => fn(x)).filter((x) => x !== null) : []);
@@ -154,7 +163,7 @@ const FINDING = {
 const TABLES = {
   finding: FINDING,
   component: { name: packaged, ecosystem: or(ECOSYSTEM), version: or(RAW.version), file, line: RAW.int, advisories: (v) => RAW.int(v), held: RAW.text },
-  coverage: { part: or(PART), status: or(oneOf('complete', 'best-effort', 'partial', 'skipped', 'failed')), reason: or(RAW.text), not_judged: RAW.int, not_judged_in_tests: RAW.int, not_read: RAW.int },
+  coverage: { part: or(PART), status: or(oneOf('complete', 'best-effort', 'partial', 'skipped', 'failed', 'not completed')), reason: or(RAW.text), not_judged: RAW.int, not_judged_in_tests: RAW.int, not_read: RAW.int },
   place: { file, line: RAW.int, test: RAW.bool },
   scan: { offline: RAW.bool, url: or(RAW.source), privateNames: list(RAW.listed), publicNames: list(RAW.listed) },
   refused: { id: or(RAW.id), reason: or(RAW.prose) },
@@ -225,6 +234,25 @@ export function ask(base, ecosystem, name, pageToken) {
   return fetch(`${base}/v1/query`, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
 }
 
+// ------------------------------------------------------------------ between the processes
+
+// A part of the audit runs in a child process (security-audit-part.mjs) and tells its
+// results on its standard output, one JSON value on a line. Only the parent reads them; it
+// shapes them like every other value before they are shown. A Text goes over as { "$text" }.
+const TEXT = '$text';
+export function tell(message) {
+  const bytes = Buffer.from(`${JSON.stringify(message, function (k, v) { return this[k] instanceof Text ? { [TEXT]: String(this[k]) } : v; })}\n`);
+  // written at once, so that a loop that follows does not hold it back
+  for (let at = 0; at < bytes.length;) {
+    try { at += fs.writeSync(1, bytes, at); } catch (e) { if (e.code !== 'EAGAIN') throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5); }
+  }
+}
+// The text of a message is looked at once more: it was made in another process.
+const plainText = (s) => !/[\0-\x08\x0b-\x1f\x7f]/.test(s) && !partsOfText(s).some(([, t]) => TOKENS.some((re) => re.test(t)));
+export function told(line) {
+  return JSON.parse(line, (k, v) => (v && typeof v === 'object' && Object.hasOwn(v, TEXT) ? text(typeof v[TEXT] === 'string' && plainText(v[TEXT]) ? v[TEXT] : WITHHELD) : v));
+}
+
 // ------------------------------------------------------------------ the report
 
 const cell = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
@@ -240,7 +268,7 @@ export const describe = (f) => text(`${must(f).advisory || f.rule} ${where(f)}`)
 
 function renderUnjudged(u) {
   const out = [`## Security Audit — ${u.stamp}: lines not judged`, '', 'A word of the rules, or a slash, stands on each of these lines in a form the audit does not read. Most are harmless; the audit cannot tell. These are only the lines it knows about.', '', String(BEST_EFFORT), ''];
-  for (const { part, places } of u.parts) addAll(out, [`### ${part}: ${places.length} lines, ${places.filter((p) => p.test).length} of them in test files`], places.map((p) => `- ${p.file}:${p.line}${p.test ? ' (test file)' : ''}`), ['']);
+  for (const { part, places } of u.parts) addAll(out, [`### ${part}: ${linesText(places.length)}, ${places.filter((p) => p.test).length} of them in test files`], places.map((p) => `- ${p.file}:${p.line}${p.test ? ' (test file)' : ''}`), ['']);
   return text(`${out.join('\n')}\n`);
 }
 

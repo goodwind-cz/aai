@@ -1636,6 +1636,8 @@ suites:
       # shapes of the redactor.
       - .aai/scripts/security-audit.mjs
       - .aai/scripts/lib/security-audit-core.mjs
+      - .aai/scripts/lib/security-audit-part.mjs
+      - .aai/scripts/lib/security-audit-runner.mjs
       - .aai/scripts/lib/security-advisories.mjs
       - .aai/scripts/lib/security-output.mjs
       - .aai/scripts/lib/aai-redact.mjs
