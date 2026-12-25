@@ -1563,11 +1563,11 @@ test_4170_watchdog_stop_clean() {
       : > "$r/log"
       rc=0
       out="$(PATH="$r/bin:$PATH" TMPDIR="$d/tmp" AAI_TEST_4170_LOG="$r/log" AAI_TEST_TIMEOUT=2 "$shx" "$RUN_TESTS_SCRIPT" sh "$r/cmd.sh" 2>&1)" || rc=$?
-      # Both processes of the last sleep must go; an orphan would live 120s. Kill them before any failure is reported.
+      # Both processes of the last sleep must go; an orphan would live 120s; a zombie (PID 1 that does not reap) has gone. Kill them before any failure is reported.
       tick="$(cat "$r/log.pid" 2>/dev/null || true)"
       wait_s=0
       if [[ -n "$tick" ]]; then
-        while kill -0 ${tick% *} 2>/dev/null || kill -0 ${tick#* } 2>/dev/null; do
+        while alive "${tick% *}" || alive "${tick#* }"; do
           [[ "$wait_s" -lt 300 ]] || { kill -9 $tick 2>/dev/null || true; break; }
           wait_s=$((wait_s + 1)); "$real_sleep" 0.1
         done
