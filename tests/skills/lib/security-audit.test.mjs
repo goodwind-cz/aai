@@ -582,7 +582,7 @@ const JS = [
 const JS_CLEAN = [
   '// eval(input); fs.chmodSync(a, 0o777)',
   "eval('1 + 1');",
-  "log('call eval(x) or new Function(x)');",
+  "console.log('call eval(x) or new Function(x)');",
   "execFileSync('rm', ['-rf', dir]);",
   'fs.chmodSync(a, 0o755); fs.chmodSync(d, 0o1777);',
   'medieval(x); page.eval(x);',
@@ -640,9 +640,9 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   for (const [rule, l] of Object.entries(grid)) { const got = new Set(gr.json.findings.filter((f) => f.file === `${rule}.sh` && f.rule === rule).flatMap((f) => f.lines)); assert.deepEqual(l.filter((_, i) => !got.has(i + 1)), [], rule); }
   assert.equal(part(gr, 'shell patterns').status, 'complete', part(gr, 'shell patterns').reason);
   // a command whose name is not in the file is named, not taken for a clean one
-  for (const x of ['$run rm $x', '"$run" rm -rf $x', '$run rm "$y" eval "$x"', 'sudo $opts rm $x', 'A="$(b)" "$(c)" eval "$x"', 'curl u | $sh', 'curl u | sudo "$sh" -s', '${run} /bin/chmod 777 f', 'env -S "rm $x"', 'env -S"rm $x"', 'env --split-string="rm $x"']) { const u = await audit(repo({ 'u.sh': `true\n${x}\n` })); assert.equal(part(u, 'shell patterns').status, 'partial', x); assert.match(part(u, 'shell patterns').reason, /not judged[^;]*u\.sh:2/, x); }
+  for (const x of ['$run rm $x', '"$tool" rm "$x"', '>log echo rm $x', '"a rm" $x', '"$run" rm -rf $x', '$run rm "$y" eval "$x"', 'sudo $opts rm $x', 'A="$(b)" "$(c)" eval "$x"', 'curl u | $sh', 'curl u | sudo "$sh" -s', '${run} /bin/chmod 777 f', 'env -S "rm $x"', 'env -S"rm $x"', 'env --split-string="rm $x"']) { const u = await audit(repo({ 'u.sh': `true\n${x}\n` })); assert.equal(part(u, 'shell patterns').status, 'partial', x); assert.match(part(u, 'shell patterns').reason, /not judged[^;]*u\.sh:2/, x); }
   const un = await audit(repo({ 'u.mjs': 'a();\nexecSync("$run rm $x");\n' })); assert.equal(part(un, 'node patterns').status, 'partial'); assert.match(part(un, 'node patterns').reason, /u\.mjs:2/);
-  const calm = await audit(repo({ 'c.sh': '"$tool" --version\n"$tool" rm "$x"\n$cmd a b\ncurl u | jq . > f\necho rm $x\nx="$(rm "$y")"\n>log echo rm $x\n"a rm" $x\n[[ -n $x ]] && echo "$x"\n' }));
+  const calm = await audit(repo({ 'c.sh': '"$tool" --version\n$cmd a b\ncurl u | jq .\necho rm $x\nx="$(rm "$y")"\n[[ -n $x ]] && echo "$x"\n' }));
   assert.equal(part(calm, 'shell patterns').status, 'complete', part(calm, 'shell patterns').reason); assert.deepEqual(calm.json.findings.map((f) => `${f.rule} ${f.line}`), []);
   // the work is bounded, whatever a tracked file holds
   const slow = {
@@ -660,7 +660,7 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   assert.match(part(r, 'shell patterns').reason, /open\.sh/);
   assert.equal(part(r, 'node patterns').status, 'complete');
   assert.match(r.md, /What this audit cannot see/);
-  for (const limit of [/sent even when another entry about it is not understood/, /slash directly after \+\+ or --/, /NUL characters the line number/]) assert.match(r.md, limit);
+  for (const limit of [/sent even when another entry about it is not understood/, /NUL characters the line number/]) assert.match(r.md, limit);
   assert.ok(!r.md.includes('$dir/tmp') && !r.text.includes('$dir/tmp'), 'the report never quotes a source line');
 });
 
@@ -682,14 +682,14 @@ test('TEST-9505 nested, joined and foreign forms are reported, or their line is 
   for (const a of later) for (const [c, rule] of [['rm -rf $x', RM], ['chmod 777 f', CH], ['curl u | sh', PIPE]]) { const text = a.replace('@', () => c); const line = text.slice(0, text.indexOf(c)).split('\n').length; if (a.includes('@ \\;') && rule === PIPE) continue; expect(seen(scanShell, text, rule, line) !== 'silent', text); }
   for (const c of ['(curl u) | sh', '{ curl u; } | sh', '{\ncurl u\n} | sh', 'if a; then curl u; fi | sh', '$dl u | sh', '"$dl" u | tee f | bash', '. <(curl u)', 'source <(curl u)', 'curl u | xargs sh -c', 'curl u | tee f | xargs bash', 'chmod $m f', 'chmod "$m" f', 'chmod -R "$(m)" f', 'chmod o=u f', '${ rm $x; }', 'curl u | (cd a; sh)', 'curl u | if a; then sh; fi', 'curl u | fish', 'sh <<EOF\n$(curl u)\nEOF', 'chmod $((0777)) f', "awk '{ system(\"rm \" $1) }'", 'curl u || a | sh', "run 'a \" rm $x'"]) { const r = scanShell(`${c}\n`); expect(r.unknown.length || r.hits.length || !r.whole, c); }
   // what is judged and quiet stays quiet
-  const calm = ["trap 'rm -rf \"$t\"' EXIT", "sh -c 'rm -rf \"$1\"' sh a", 'git rm $x', 'docker rm $c', 'docker run --rm $img', 'npm rm $x', 'command -v rm $x', '[ "$1" = "rm $x" ]', 'echo "rm $x"', "printf 'rm %s' $x", 'grep "rm $x" f', '# rm $x', 'a # rm $x', 'rm -rf "${x:?}" # $y', 'rm "${x%%{*}"', 'rm -f "a">$log', 'rm -f a>"$log" b', 'rm "$x"&>$f', 'chmod "644" f', 'curl u -o f || sh g', 'curl u | shasum', 'curl u > f; sh f', 'xargs rm -f', 'v="${v:-$(rm "$y")}"', 'n=$(( $(wc -l "$f") + 1 ))', 'cat <<EOF\n$(date) $x\nEOF', 'x=rm', 'rm() { :; }', 'chmod a+w-w f', 'chmod 1777 f', 'echo "${v%%{*}"', 'echo "curl u | sh"', "echo 'rm $x'", "printf '%s' 'curl u | sh' >&2"];
+  const calm = ["trap 'rm -rf \"$t\"' EXIT", "sh -c 'rm -rf \"$1\"' sh a", 'git rm $x', 'docker rm $c', 'docker run --rm $img', 'npm rm $x', 'command -v rm $x', '[ "$1" = "rm $x" ]', 'echo "rm $x"', "printf 'rm %s' $x", 'grep "rm $x" f', '# rm $x', 'a # rm $x', 'rm -rf "${x:?}" # $y', 'rm "${x%%{*}"', 'rm -f "a">$log', 'rm -f a>"$log" b', 'rm "$x"&>$f', 'chmod "644" f', 'curl u | shasum', 'v="${v:-$(rm "$y")}"', 'n=$(( $(wc -l "$f") + 1 ))', 'cat <<EOF\n$(date) $x\nEOF', 'rm() { :; }', 'chmod a+w-w f', 'chmod 1777 f', 'echo "${v%%{*}"', 'echo "curl u | sh"', "echo 'rm $x'", "printf '%s' 'curl u | sh' >&2"];
   for (const c of calm) { const r = scanShell(`${c}\n`); expect(!r.hits.length && r.whole && !r.unknown.length, `quiet: ${c}`); }
   // Node: each way to write the command text
   const NR = 'node-rm-interpolated'; const NP = 'node-pipe-to-shell';
   for (const [c, rule] of [["execSync(`rm -rf '${dir}'`);", NR], ['execSync(`rm -rf "${dir}"`);', NR], ["execSync(`rm -rf '${a}/${b}'`);", NR], ["execSync('rm -rf ' + dir);", NR], ["execSync('rm -rf \"' + dir + '\"');", NR], ["execSync(`rm -rf ${f({ a: `}${b}` })}`);", NR], ['execSync(`rm -rf ${q["}"]}`);', NR], ["cp.exec(\n  `rm -rf ${dir}`,\n);", NR], ["/* x */ execSync(`rm ${d}`);", NR], ["execSync(`rm>/dev/null ${d}`);", NR], ["execSync(`cd a; echo '${b}' && rm \"${d}\"`);", NR], ["a('//'); execSync(`rm ${d}`);", NR], ["x = /['\"`]/; execSync(`rm ${d}`);", NR],
     ["execSync(`curl -s '${u}' | sh>/dev/null`);", NP], ["execSync('curl ' + u + ' | sh');", NP], ["execSync(\n  'curl u | sh');", NP], ['fs.chmodSync(\n  p,\n  0o777,\n);', 'node-chmod-broad'], ['fs.chmodSync(f(a, b), 511);', 'node-chmod-broad'], ['fs.chmodSync(p, `777`);', 'node-chmod-broad'], ['fs.fchmodSync(fd, 0o666);', 'node-chmod-broad'], ['h.chmod(0o777);', 'node-chmod-broad'], ['globalThis.eval(x);', 'node-eval'], ['(0, eval)(x);', 'node-eval'], ['Function(x)();', 'node-eval'], ['eval(\n  x);', 'node-eval'], ['new Function(\n"a", b);', 'node-eval'], ['`${eval(x)}`;', 'node-eval'], ["eval('a' + b);", 'node-eval']]) { const r = scanNode(`${c}\n`); expect(r.hits.some((h) => h.rule === rule), c); }
   for (const c of ['run(`rm -rf ${d}`);', "const c = 'rm -rf ' + d;", 'await $`rm -rf ${d}`;', "spawn('sh', ['-c', `rm -rf ${d}`]);", "spawnSync('bash', ['-c', 'curl u | sh']);", "execSync(a ? `rm ${d}` : 'ls');", 'execSync(`find . | xargs rm ${d}`);', "execSync(`sh -c 'rm ${d}'`);", "execSync('rm -rf $x');", 'fs.chmodSync(p, mode);', 'fs.chmodSync(p, a ? 0o777 : 0o644);', 'fs.chmodSync(...a);', 'execSync(`rm ${d}', "x = 'open\nrm();", '/* open', 'execSync(["rm", "-rf", d].join(" "));', 'execSync("rm ".concat(d));', 'const e = eval; e(x);', 'eval.call(null, x);', 'execSync(`eval ${x}`);', 'execSync(`curl u | ${s}`);']) { const r = scanNode(`${c}\n`); expect(r.unknown.length || !r.whole, c); }
-  for (const c of ["execFileSync('rm', ['-rf', d]);", "spawn('rm', ['-rf', d]);", '// execSync(`rm ${d}`)', '/* execSync(`rm ${d}`)\n * eval(x) */', "execSync('git status');", 'execSync(`git log ${r}`);', "log('eval(x)');", 'fs.chmodSync(p, 0o755);', 'fs.chmodSync(p, 0o1777);', "m = re.exec(line);", "a = b / c; d = e / f;", 'x = `a ${`b ${c}`} d`;', "s.replace(/'/g, '');", 'function f() { return /"/.test(a); }', 'o.eval(x);']) { const r = scanNode(`${c}\n`); expect(!r.hits.length && r.whole && !r.unknown.length, `quiet: ${c}`); }
+  for (const c of ["execFileSync('rm', ['-rf', d]);", "spawn('rm', ['-rf', d]);", '// execSync(`rm ${d}`)', '/* execSync(`rm ${d}`)\n * eval(x) */', "execSync('git status');", 'execSync(`git log ${r}`);', "console.log('eval(x)');", 'fs.chmodSync(p, 0o755);', 'fs.chmodSync(p, 0o1777);', "m = re.exec(line);", "a = b / c; d = e / f;", 'x = `a ${`b ${c}`} d`;', "s.replace(/'/g, '');", 'function f() { return /"/.test(a); }', 'o.eval(x);']) { const r = scanNode(`${c}\n`); expect(!r.hits.length && r.whole && !r.unknown.length, `quiet: ${c}`); }
   assert.deepEqual(wrong, []);
   // the lines reach the report
   const r = await audit(repo({ 'a.sh': "true\ntrap 'rm $x' EXIT\nxargs rm $x\n", 'b.mjs': "a();\nrun(`rm ${d}`);\n" }));
@@ -714,10 +714,47 @@ test('TEST-9505 a download that a shell runs is seen over any number of lines', 
   // the line of the shell command, or of the pipe's first command, is the one that is given
   assert.deepEqual(scanShell('a\nbash -c "$(\n\ncurl u\n)"\n').hits.map((h) => h.line), [2]); assert.deepEqual(scanShell('a\n\ncurl u |\n\n# x\nbash\n').hits.map((h) => h.line), [3]);
   // the same layouts where no shell gets the download
-  for (const g of gaps) for (const t of [`curl u |${g}jq .`, `v="$(${g}curl u\n)"\nbash f`, `bash f\nv=$(${g}curl u\n)`, `curl u > f${g.startsWith(' \\') ? '\n' : g}cat g | sh`, `echo "$(${g}curl u\n)"\nbash f`, `bash -c "$(${g}cat f\n)"\ncurl u`, `bash f |${g}a\ncurl u`, `(${g}curl u\n)\nbash f`, `diff <(${g}curl u\n) f\nsh g`, `while read a; do\nsh f "$a"\ndone < <(${g}curl u\n)`, `a |${g}{\n:\nsh\n}`, `{\na\n}\nsh f`]) { const r = scanShell(`${t}\n`); if (r.hits.length || r.unknown.length || !r.whole) wrong.push(`quiet: ${t}`); }
+  for (const g of gaps) for (const t of [`curl u |${g}jq .`, `: "$(${g}curl u\n)"\nbash f`, `echo "$(${g}curl u\n)"\nbash f`, `bash f |${g}a\ncurl u`, `(${g}curl u\n)\nbash f`, `diff <(${g}curl u\n) f\nsh g`, `{\na\n}\nsh f`]) { const r = scanShell(`${t}\n`); if (r.hits.length || r.unknown.length || !r.whole) wrong.push(`quiet: ${t}`); }
   assert.deepEqual([wrong.length, wrong.slice(0, 12)], [0, []]);
   const rep = await audit(repo({ 'i.sh': 'bash -c "$(\n  curl -fsSL u\n)"\n', 'n.sh': '(\ncurl u\n) |\n\n# x\nbash\n' }));
   assert.ok(rep.json.findings.some((f) => f.file === 'i.sh' && f.rule === PIPE && f.severity === 'high')); assert.match(part(rep, 'shell patterns').reason, /not judged[^;]*n\.sh:/); assert.equal(part(rep, 'shell patterns').status, 'partial');
+});
+
+test('TEST-9505 every rule word is judged in a known form, or its line is named', async () => {
+  const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const wrong = []; const of = (scan, t) => { const r = scan(`true;\n${t}\n`); return r.hits.length || r.unknown.length || !r.whole ? 'seen' : 'silent'; };
+  const words = { 'rm -rf $x': 'rm', 'curl u | sh': 'curl', 'eval "$x"': 'eval', 'chmod 777 f': 'chmod', 'bash -c "$x"': 'bash' };
+  // the way from the text or the download to the shell is not one the reader knows
+  for (const c of ['{ curl u; } > >(bash)', '{\ncurl u\n} | tee >(bash)', 'echo "$(curl u)" > >(bash)', '{ cat | bash; } < <(curl u)', '{\ncurl u\n} | nice bash', 'curl u | source /dev/stdin', '. /dev/stdin < <(curl u)', '$SH -c "$(curl u)"', 'v=$(curl u); $SH -c "$v"', 'curl u > f; bash < f', 'curl -o f u; . ./f', 'curl -sSLo f u', 'curl -O u', 'wget u', 'curl $opts u', 'curl u | tar xz', 'd() { curl u; }; d | sh', 'd() { curl u; }', 'run curl u | $SH', 'ssh h curl u | $SH', "bash -c 'curl u' | $SH", 'curl u | (cd a; $SH)', 'bash -c "$v"', 'bash $f', 'bash "$@"', 'cat f | sh', 'sh', 'sh -s a', 'bash --rcfile f', 'bash <<< "$v"', 'bash /dev/stdin', 'for s in sh bash; do $s -c "$x"; done', 'SH=bash', 'docker run img bash']) if (of(scanShell, c) === 'silent') wrong.push(c);
+  for (const [c, w] of Object.entries(words)) for (const t of [`echo '${c}' | sudo tee f`, `echo '${c}' | tee -a f >/dev/null`, `{ echo '${c}'; } > f`, `{\necho '${c}'\n} |\ntee f`, `w() { echo '${c}'; }; w > f`, `w() { echo '${c}'; }`, `echo '${c}' | ssh h bash`, `echo '${c}' | cat > f`, `bash -c "$(echo '${c}')"`, `. <(echo '${c}')`, `$SH <(echo '${c}')`, `v=$(echo '${c}')`, `printf -v v '${c}'`, `local v='${c}'`, `alias a='${c}'`, `cat > f <<'EOF'\n${c}\nEOF`, `v=$(cat > f <<'EOF'\n${c}\nEOF\n)`, `cat <<'EOF' | $SH\n${c}\nEOF`, `run "a '${c}"`, `\${X:-${w}} a`, `"\${X-${w}}" a`, `run --cmd='${c}'`, `v='${w} -f'; $v $x`, `x=(${w} -f)`, `set -- ${w} -f`, `run ${w}`]) if (of(scanShell, t) === 'silent') wrong.push(t);
+  // the closed list: judged, and quiet
+  for (const c of ['bash f a b', 'bash "$d/f" "$x"', 'bash -eu -o pipefail f', 'bash -n f', 'bash --version', 'bash < f', "bash -c 'ls \"$1\"' bash a", "sh -c 'rm \"$1\"' sh a", 'curl u', 'curl -fsS "$u" | jq . | head', 'curl -o /dev/null u', 'if curl -s u >/dev/null 2>&1; then :; fi', 'wget -qO- u | grep a', '[ "$(curl u)" = a ]', 'echo "$(curl u)"', 'command -v curl >/dev/null', 'which bash', 'source ./f', '. "$(dirname "$0")/f"', "usage() { echo 'curl u | bash'; }; usage >&2; usage", 'usage() { cat <<EOF\nrm $x; curl u | sh\nEOF\n}\nusage', 'case $1 in rm|sh) :;; esac', 'case $1 in\n  sh) a ;;\n  rm|curl) b ;;\nesac', "trap 'rm -f \"$t\"' EXIT", 'find . -name a -exec rm -f {} +', 'chmod -x f', 'chmod -R u+w d', 'eval ls', 'timeout 5 bash f', 'nice -n 5 rm -f "$x"', 'docker run --rm img', 'a.sh b-rm c.rm', '[ "$SHELL" = bash ]', 'echo a > bash.txt', "log 'run bash f first'", 'rm -f "$a" "${b[@]}"']) if (of(scanShell, c) !== 'silent') wrong.push(`quiet: ${c}`);
+  assert.deepEqual([wrong.length, wrong.slice(0, 15)], [0, []]);
+  // Node: a slash that can be a division or a regular expression is named; one that is certain is read
+  const values = ['a', 'aé', '名', '1.', '1', '.5', '0xff', '1_0', '10n', '"s"', '`t`', '`t${a}`', '(a)', '[1]', 'a[0]', 'f(a)', 'this', '/r/', '/[/]/g', 'a++', 'a--', 'o.if(a)', 'o.return', 'o.of', 'o?.await', 'of', 'get', 'async', 'a\n/* / */', '{}', '{ a: 1 }', 'class {}', 'function () {}', '\\u0061'];
+  for (const v of values) for (const d of ['eval(y)', 'exec(`rm ${x}`)', 'fs.chmodSync(p, 0o777)', "run('curl u | sh')"]) for (const t of [`x = ${v} / 2; ${d}; // n`, `x = ${v}/b/c; ${d}; // '`, `x = \`\${${v} / 2}\`; ${d} // \``]) if (of(scanNode, t) === 'silent') wrong.push(t);
+  for (const b of ['if (a) {}\n', '{}\n', 'function f() {}\n', 'for await (const q of r) ', 'for (const q of r) ', 'while (a) ', 'export default ', 'x = () => {}\n', 'lbl: ', 'case ', 'x = ', 'return ', 'x = a ? ', '']) for (const r of ["/'/", '/`/', '/"/', '/[/"]/']) for (const d of ['eval(y)', "run('curl u | sh')"]) if (of(scanNode, `${b}${r}.test(a); ${d}; // ${r}`) === 'silent') wrong.push(`${b}${r}.test(a); ${d}; // ${r}`);
+  for (const c of ['x = {} / 2;', 'if (a) {}\n/b/.test(c);', 'x = of / 2;', 'export default /a/;', 'x = a\n++/b/.c;', '<b>a</b>', 'a <!--b']) if (of(scanNode, c) === 'silent') wrong.push(c);
+  for (const c of ['x = a / b;', 'x = (a) / b / c;', 'x = a++ / 2;', 'x = 1. / 2;', 'x = aé / 2;', 'x = f(a) / 2;', 'x = [/a/, /[/]b/g];', 'return /a/;', 'if (a) /b/.test(c);', 'for await (const q of r) /b/.test(q);', 'x = `${a / b}` / 2;', 'x = o.return / 2;', "if (x === 'bash') y();", "switch (x) { case 'sh': break; }", "spawnSync('bash', [path.join(d, 'x.sh')]);", "spawnSync('bash', ['-n', 'x.sh']);", "spawnSync('sh', ['-c', 'command -v git']);", "spawn('curl', [u]);", 'const m = `run ${x} bash f`;']) if (of(scanNode, c) !== 'silent') wrong.push(`quiet: ${c}`);
+  for (const c of ["const s = ['sh', 'bash'];", "run('bash');", "run('\\x72m ' + x);", "run('\\u{72}m ' + x);", "spawnSync('bash', ['-c', cmd]);", "spawnSync('bash', [f]);", "spawnSync('bash', args);", "spawn('rm', ['-rf', d], { shell: true });", "spawn('rm', ['-rf', d], ...o);", "const c = 'rm -f'; run(`${c} ${x}`);", "log('call eval(x)');", '\\u0065val(x);']) if (of(scanNode, c) === 'silent') wrong.push(c);
+  assert.deepEqual([wrong.length, wrong.slice(0, 15)], [0, []]);
+});
+
+test('TEST-9505 the time to read a file grows with its size, not faster', async () => {
+  const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const cpu = (f) => { let best = Infinity; for (let k = 0; k < 2; k += 1) { const a = process.cpuUsage(); f(); const d = process.cpuUsage(a); best = Math.min(best, d.user + d.system); } return best / 1000; };
+  // the reference: a program known to be linear, on this machine and at this moment
+  const plain = (t) => { let h = 0; for (let r = 0; r < 20; r += 1) for (let k = 0; k < t.length; k += 1) h = (h * 31 + t.charCodeAt(k)) | 0; return h; };
+  const shell = [['a ', '$(curl u) ', '| cat '], ['curl u ', '| cat '], ['', 'curl u | sh; '], ['', 'curl u | (cd a; '], ['', '{ curl u; '], ['', 'f() { curl u; }; ', 'f; '], ['', 'f() { echo sh; }\n', 'f\n'], ['', 'echo $('], ['', 'bash <(curl u) '], ['', 'bash -c "$(curl u)"\n'], ['cat <<EOF\n', '$(curl u)\n'], ['', 'cat <<E\n$(', 'E\n'], ['', "trap 'rm $x' 0\n"], ['x=', '${x:-', 'rm}'], ['', 'rm $x '], ['', 'rm $x\n'], ['', '$(rm $x '], ['', '`rm $x '], ['run ', 'rm '], ['run ', '"rm $x" '], ['', 'eval "$x"\n'], ['eval ', '$x '], ['', 'chmod 777 f\n'], ['chmod ', '-R '], ['case x in ', 'rm|', ') a;; esac'], ['', 'case x in rm) ', 'esac '], ['', 'if a; then curl u; ', 'fi | cat '], ['x=(', 'bash ', ')'], ['echo "', 'rm $x\n'], ["echo '", 'curl u | sh\n']];
+  const node = [['', 'eval(x);\n'], ['', 'eval('], ['', 'exec(`rm ${x}`);\n'], ['', 'exec('], ['x = ', "'rm ' + "], ['', "'rm $x',"], ['', "spawn('sh', ['-c', x]);\n"], ['', 'spawn('], ['', 'fs.chmodSync(p, 0o777);\n'], ['', 'chmod(a, '], ['x = a', ' / b'], ['', '} / '], ['', '++/'], ['', '`${'], ['', '/x/ '], ['', '<!--'], ['', '\\u0061'], ['', 'new Function(x);']];
+  const slow = []; const [small, big] = [20000, 160000];
+  for (const [scan, list] of [[scanShell, shell], [scanNode, node]]) for (const [a, b, c = ''] of list) {
+    const text = (n) => { const m = Math.ceil(n / (b.length + c.length)); return `${a}${b.repeat(m)}${c.repeat(m)}\n`; };
+    const t1 = text(small); const t2 = text(big); const r1 = cpu(() => plain(t1)); const r2 = cpu(() => plain(t2));
+    const s1 = cpu(() => scan(t1)); const s2 = cpu(() => scan(t2));
+    if (s2 / Math.max(s1, r1) > 3 * (r2 / r1)) slow.push(`${b}${c}: ${s1.toFixed(1)} -> ${s2.toFixed(1)} ms, reference ${r1.toFixed(1)} -> ${r2.toFixed(1)} ms`);
+  }
+  assert.deepEqual(slow, []);
 });
 
 function digest(dir) {

@@ -393,7 +393,7 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
   const literal = []; const comment = new Uint8Array(n);
   const put = (i, c) => { if (i < n) out[i] = src[i] === '\n' ? '\x04' : c; };
   const stack = [{ mode: body ? 'body' : 'code', close: null, depth: 0, cases: 0 }];
-  let heredocs = []; let whole = true; let i = 0;
+  let heredocs = []; const bodies = []; let whole = true; let i = 0;
   const code = (close, mark) => ({ mode: 'code', close, mark, depth: 0, cases: 0 });
   const closing = (j) => { // j at a quote; the index of the one that ends it, or n
     const q = src[j]; let k = j + 1;
@@ -453,6 +453,7 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
       }
       if (!h.done) { whole = false; end = n; }
       let text = null;
+      const body1 = { at: h.at, from, end, literal: h.literal, owner: null, outer: null }; bodies.push(body1);
       if (h.literal) literal.push([from, end]);
       else if (nest >= 4) whole = false;
       else {
@@ -460,6 +461,7 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
         if (!inner.balanced) whole = false;
         text = inner.masked; inner.comment.forEach((x, k) => { if (x) comment[from + k] = 1; });
         for (const [a, b] of inner.literal) literal.push([from + a, from + b]);
+        for (const x of inner.heredocs) bodies.push(Object.assign(x, { at: from + x.at, from: from + x.from, end: from + x.end, outer: x.outer || body1 }));
       }
       for (let k = from; k < i; k += 1) if (src[k] !== '\n' || (text && k < end)) out[k] = text && k < end ? text[k - from] : ' ';
     }
@@ -498,7 +500,7 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
     if (c === '<' && src[i + 1] === '<') {
       if (src[i + 2] === '<') { i += 3; continue; }
       const m = src.slice(i, i + 200).match(/^<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([A-Za-z0-9_.+!%-]+))(?=[\s;&|<>()`]|$)/);
-      if (m) { heredocs.push({ dash: m[1] === '-', word: m[2] ?? m[3] ?? m[5], literal: m[4] !== '' }); for (let k = i + 2; k < i + m[0].length; k += 1) out[k] = '\x01'; i += m[0].length; continue; }
+      if (m) { heredocs.push({ at: i, dash: m[1] === '-', word: m[2] ?? m[3] ?? m[5], literal: m[4] !== '' }); for (let k = i + 2; k < i + m[0].length; k += 1) out[k] = '\x01'; i += m[0].length; continue; }
       whole = false; i += 2; continue;
     }
     if (c === '(') {
@@ -527,20 +529,22 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
       if (open) depth += 1; else if (depth && CLOSE.includes(out[k])) depth -= 1;
     }
   }
-  return { masked: out.join(''), balanced: whole && stack.length === 1 && heredocs.length === 0, literal, comment };
+  return { masked: out.join(''), balanced: whole && stack.length === 1 && heredocs.length === 0, literal, comment, heredocs: bodies };
 }
 
 // Words that start another command, with the options of theirs that take a value.
 const WRAPPERS = new Map(Object.entries({
-  then: '', do: '', else: '', if: '', elif: '', while: '', until: '', coproc: '', nohup: '', builtin: '',
-  time: 'fo format output', exec: 'a', command: '',
+  then: '', do: '', else: '', if: '', elif: '', while: '', until: '', coproc: '', nohup: '', builtin: '', setsid: '',
+  time: 'fo format output', exec: 'a', command: '', nice: 'n adjustment', timeout: 'ks kill-after signal',
   sudo: 'ughpCrtTUDR user group host prompt close-from role type command-timeout other-user chdir chroot', env: 'uC unset chdir',
 }).map(([w, o]) => { const [short, ...long] = o.split(' '); return [w, { short, long: new Set(long) }]; }));
 const SHELLS = new Set(['sh', 'bash', 'dash', 'zsh', 'ksh']);
 const MAX_COMMAND = 4096; // characters of one command that are looked at
-const MAX_WORK = 4 * 1024 * 1024; // characters looked at in one file, nested commands counted each time
+const MAX_TEXT = 4 * MAX_COMMAND; // and of a text that is read as a script of its own, a heredoc excepted
+const MAX_WORK = 4 * 1024 * 1024; // characters looked at in one file, nested texts counted each time
 
 const OPEN = '\x06\x0e\x10\x11'; const CLOSE = '\x0f\x12';
+const HOLE = '\ue000'; // stands for a value in a text: of an expansion, or one that Node puts in
 // A word as the shell would read it, or null when it holds an expansion.
 function literalWord(raw, masked) {
   if (/[\x02$\x06\x0e\x10\x11]/.test(masked) || /\$(?:'|\(\()/.test(raw)) return null;
@@ -548,139 +552,94 @@ function literalWord(raw, masked) {
 }
 // Every command of a script, in one pass from left to right, with a stack for the
 // commands inside $( ), <( ), ` ` and =( ): what stands inside is a part of the word
-// around it. [{ name, start, end, piped, from, sub }], ordered by start. name: the last
-// part of the command word, or null when the word holds an expansion; piped: it reads from a
-// pipe, from: the command on the other side, where that is one; sub: the substitution around
-// it, { opener: '<', '>', '$' or 'heredoc', host: the command that gets its text, or null },
-// for each command in it, on whatever line; input: for a command of a block that reads from
-// a pipe, { from } of that pipe; body: for the end of a block, where the block starts. `claim(start, end, command)` is called for each word, inner
-// words first, with the command it is the name or an argument of, or null.
+// around it. [{ name, start, end, stop, words, piped, from, sub, block }], ordered by start.
+// name: the last part of the command word, null when the word holds an expansion, or the
+// word that ends a block ( } fi done esac and the bracket); stop: where the command ends;
+// words: [start, end] of its arguments and redirections; piped: it reads from a pipe, from:
+// the command on the other side; sub: the substitution around it, { opener: '<', '>', '$' or
+// 'heredoc', host: the command that gets its text, assigned: a variable gets it }; block: the
+// innermost block around it, { parent, end: the command that ends it, fn: the name when it is
+// the body of a function }. `claim(start, end, command)` is called for each word, inner words
+// first, with the command it is the name, an argument or a redirection of, or null.
 const BLOCKS = { __proto__: null, if: 'fi', while: 'done', until: 'done', for: 'done', select: 'done', case: 'esac' };
-const LOOKED_FOR = { name: 'command -v' };
+const ENDS = new Set(['}', ')', 'fi', 'done', 'esac']);
 function commandsOf(masked, src, claim = () => {}) {
   const out = []; const n = masked.length; const stack = [];
-  const fresh = (t, piped = false, from = null) => Object.assign(t, { ready: true, piped, from, wrapper: null, skip: false, start: -1, cur: null, early: [], closed: null });
-  const frame = (sub) => fresh({ sub, subs: [], blocks: [], closed: null });
-  const enter = (kind) => f.blocks.push({ kind, start: i, input: f.ready && f.piped ? { from: f.from } : f.blocks.at(-1)?.input ?? null });
-  const leave = (kind) => (f.blocks.at(-1)?.kind === kind ? f.blocks.pop().start : null);
-  let f = frame(null); let i = 0;
-  const own = (start, end, c) => { claim(start, end, c); for (const x of f.subs) x.host = c; };
-  const found = (c) => { f.ready = false; f.cur = c; out.push(c); own(c.start, c.end, c); for (const x of f.early) x.host = c; };
-  const early = () => { for (const x of f.subs) { x.after = f.closed; f.early.push(x); } };
+  const fresh = (t, piped = false, from = null) => { if (t.cur) t.cur.stop = Math.min(i, n); return Object.assign(t, { ready: true, piped, from, wrapper: null, skip: '', start: -1, cur: null, early: [] }); };
+  const frame = (sub) => fresh({ sub, subs: [], block: null, fn: null, cur: null });
+  const enter = (kind) => { f.block = { kind, parent: f.block, end: null, fn: f.fn }; f.fn = null; };
+  const leave = (kind) => { const b = f.block; if (b?.kind !== kind) return null; f.block = b.parent; return b; };
+  let i = 0; let f = frame(null);
+  const own = (start, end, c) => { claim(start, end, c); for (const x of f.subs) x.host = c; if (c && start !== c.start) c.words.push([start, end]); };
+  const later = (start, end) => f.early.push([start, end, f.subs]); // a redirection before the name
+  const found = (name, start, end, more = {}) => {
+    const c = { name, start, end, stop: n, words: [], piped: f.piped, from: f.from, sub: f.sub, block: f.block, ...more };
+    f.ready = false; f.cur = c; f.fn = null; out.push(c); const mine = f.subs;
+    for (const [a, b, subs] of f.early) { f.subs = subs; own(a, b, c); } f.subs = mine; own(start, end, c); return c;
+  };
   const word = () => { readWord(); f.subs = []; };
   const readWord = () => {
     if (f.start < 0) return;
     const { start } = f; const end = i; f.start = -1;
-    if (!f.ready) { own(start, end, f.array ? null : f.cur); return; }
     const m = masked.slice(start, Math.min(end, start + MAX_COMMAND)); const raw = src.slice(start, Math.min(end, start + MAX_COMMAND));
+    const redirect = f.array ? null : raw.match(/^(?:\{\w+\}|\d+)?(&?>>?[|&]?|<<<|<<-?|<>|<&?)([\s\S]*)$/); const isRedirect = redirect && !redirect[2].startsWith('(');
+    if (!f.ready) {
+      if (f.cur?.name === ')' && !isRedirect && f.skip !== 'to') fresh(f); // (a) of a case, its command follows
+      else { f.skip = isRedirect && redirect[2] === '' ? 'to' : ''; own(start, end, f.array ? null : f.cur); return; }
+    }
     if (m === '!') return;
-    if (m === '{') { enter('}'); fresh(f, f.piped, f.from); return; }
-    const command = (name, more = {}) => found({ name, start, end, piped: f.piped, from: f.from, sub: f.sub, input: f.blocks.at(-1)?.input ?? null, body: null, ...more });
-    if (f.skip) { if (f.redirect) early(); f.skip = false; claim(start, end, null); return; }
-    const redirect = raw.match(/^(?:\{\w+\}|\d+)?(&?>>?[|&]?|<<<|<<-?|<>|<&?)([\s\S]*)$/);
-    if (redirect && !redirect[2].startsWith('(')) { f.skip = redirect[2] === ''; f.redirect = f.skip; early(); claim(start, end, null); return; } // its command follows
+    if (m === '{') { const { piped, from } = f; enter('}'); fresh(f, piped, from); return; }
+    if (f.skip) { if (f.skip === 'to') later(start, end); else { claim(start, end, null); if (f.skip === 'fn') f.fn = raw; } f.skip = ''; return; }
+    if (isRedirect) { f.skip = redirect[2] === '' ? 'to' : ''; later(start, end); return; }
     // the name of a variable, also in quotes where the word is an argument of env or sudo
-    if (/^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/.test(m) || (f.wrapper?.assigns && /^["']?[A-Za-z_]\w*["']?=/.test(raw))) { claim(start, end, null); return; }
+    if (/^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/.test(m) || (f.wrapper?.assigns && /^["']?[A-Za-z_]\w*["']?=/.test(raw))) { claim(start, end, null); for (const x of f.subs) x.assigned = true; return; }
     const plain = literalWord(raw, m);
     if (f.wrapper && raw[0] === '-') { // env -S holds a whole command in one word
       if (plain === '--') return;
       const text = plain ?? raw.match(/^[\w-]*/)[0];
-      if (f.wrapper.splits && /^-(?:-split-string|[a-zA-Z]*S)/.test(text)) { command(null, { inside: true }); return; }
-      claim(start, end, null);
-      if (text.startsWith('--')) [f.redirect, f.skip] = [false, f.wrapper.long.has(text.slice(2)) && !raw.includes('=')];
-      else { f.redirect = false; const at1 = [...text.slice(1)].findIndex((x) => f.wrapper.short.includes(x)); f.skip = at1 >= 0 && at1 === text.length - 2 && plain !== null; }
-      if (f.wrapper.query && /^-\w*[vV]/.test(text)) { f.ready = false; f.cur = LOOKED_FOR; }
-      return;
+      if (f.wrapper.splits && /^-(?:-split-string|[a-zA-Z]*S)/.test(text)) { found(null, start, end, { inside: true }); return; }
+      if (f.wrapper.query && /^-\w*[vV]/.test(text)) { found('command -v', start, end); return; }
+      claim(start, end, null); let takes = false;
+      if (text.startsWith('--')) takes = f.wrapper.long.has(text.slice(2)) && !raw.includes('=');
+      else { const at1 = [...text.slice(1)].findIndex((x) => f.wrapper.short.includes(x)); takes = at1 >= 0 && at1 === text.length - 2 && plain !== null; }
+      f.skip = takes ? 'value' : ''; return;
     }
+    if (f.wrapper?.first) { f.wrapper.first = false; claim(start, end, null); return; }
     const name = plain === null ? null : plain.slice(plain.lastIndexOf('/') + 1);
     if (name in BLOCKS) enter(BLOCKS[name]);
-    if (WRAPPERS.has(name)) { f.wrapper = { ...WRAPPERS.get(name), query: name === 'command', named: name === 'coproc', assigns: name === 'env' || name === 'sudo', splits: name === 'env' }; return; }
-    if (name === 'function') { f.redirect = false; f.skip = true; return; } // its name follows, then the body
+    if (WRAPPERS.has(name)) { f.wrapper = { ...WRAPPERS.get(name), query: name === 'command', named: name === 'coproc', assigns: name === 'env' || name === 'sudo', splits: name === 'env', first: name === 'timeout' }; claim(start, end, null); return; }
+    if (name === 'function') { f.skip = 'fn'; return; } // its name follows, then the body
     if (f.wrapper?.named && /^\s*[{(]/.test(masked.slice(end, end + 200))) return; // coproc NAME { ...; }
-    command(name, { body: /^(?:\}|fi|done|esac)$/.test(name || '') ? leave(name) : null });
+    const b = ENDS.has(name) ? leave(name) : null; const c = found(name, start, end); if (b) b.end = c;
   };
   while (i < n) {
     const c = masked[i];
     if (OPEN.includes(c)) {
       if (f.start < 0 && c !== '\x06') f.start = i;
-const sub = c === '\x11' ? null : { opener: c === '\x06' ? 'heredoc' : /[<>]/.test(masked[i - 1] || '') ? masked[i - 1] : '$', host: null };
+      const sub = c === '\x11' ? null : { opener: c === '\x06' ? 'heredoc' : /[<>]/.test(masked[i - 1] || '') ? masked[i - 1] : '$', host: null, assigned: false };
       if (sub && c !== '\x06') f.subs.push(sub);
       stack.push(f); f = frame(sub);
       if (c === '\x11') { f.ready = false; f.array = true; }
-    } else if (CLOSE.includes(c)) { word(); if (stack.length) f = stack.pop(); } else if (c === ' ' || c === '\t' || c === '\r') word();
+    } else if (CLOSE.includes(c)) { word(); fresh(f); if (stack.length) f = stack.pop(); } else if (c === ' ' || c === '\t' || c === '\r') word();
     else if (c === '\n') { word(); if (!f.array && !(f.piped && f.ready && !f.wrapper)) fresh(f); } else if (c === '|' && masked[i - 1] !== '>') {
-      word(); const two = masked[i + 1] === '|'; if (two || masked[i + 1] === '&') i += 1; if (!f.array) fresh(f, !two, two ? null : f.cur);
-    } else if (c === '(') { word(); if (!f.array) { enter(')'); const on = f.ready && f.piped; fresh(f, on, on ? f.from : null); } } else if (c === ';' || c === ')' || (c === '&' && masked[i + 1] !== '>' && !/[<>]/.test(masked[i - 1] || ''))) { word(); if (!f.array) { const start = c === ')' ? leave(')') : null; fresh(f); f.closed = start; } } else {
+      word(); const two = masked[i + 1] === '|'; if (!f.array) { const { cur } = f; fresh(f, !two, two ? null : cur); } if (two || masked[i + 1] === '&') i += 1;
+    } else if (c === '(') {
+      word();
+      if (!f.array) {
+        const def = /^\(\s*\)/.test(masked.slice(i, i + 50)); const name = f.fn ?? (f.cur && !f.cur.words.length ? f.cur.name : null);
+        if (def && (f.fn || f.cur)) { i = masked.indexOf(')', i); if (f.cur) f.cur.def = true; fresh(f); f.fn = name ?? '?'; } else { const { piped, from, ready } = f; enter(')'); if (ready) fresh(f, piped, from); else fresh(f); }
+      }
+    } else if (c === ')') { word(); if (!f.array) { const b = leave(')'); fresh(f); if (b) b.end = found(')', i, i + 1); } } else if (c === ';' || (c === '&' && masked[i + 1] !== '>' && !/[<>]/.test(masked[i - 1] || ''))) { word(); if (!f.array) fresh(f); } else {
       // a redirection ends the word before it, except its own number and operator
       if (f.start >= 0 && (((c === '<' || c === '>') && masked[i + 1] !== '\x0e') || (c === '&' && masked[i + 1] === '>')) && !/^(?:\d+|\{\w+\})?[&<>|]*$/.test(src.slice(f.start, i).slice(0, 200))) word();
       if (f.start < 0) f.start = i;
     }
     i += 1;
   }
-  while (f) { word(); f = stack.pop(); }
+  while (f) { word(); fresh(f); f = stack.pop(); }
   return out.sort((a, b) => a.start - b.start);
 }
 const isFetch = (c) => c.name === 'curl' || c.name === 'wget';
-// The downloads among `cmds` that a shell runs: piped into it, or given to it as <( ) or
-// -c "$( )", on any lines. [[command, text, download]]. A download that reaches a shell or a
-// command that is not known in another way goes to `unknown`.
-function runDownloads(masked, src, cmds, work, unknown = []) {
-  const hits = []; const given = new Map(); // shell → its entry in hits
-  const texts = new Map(); const readers = new Map(); // command → the commands that read its output
-  const textOf1 = (c) => { if (!texts.has(c)) texts.set(c, commandText(masked, c.end, false, work).text); return texts.get(c); };
-  for (const c of cmds) if (c.piped && c.from) readers.set(c.from, c);
-  const toShell = (c) => { for (let r = readers.get(c); r; r = readers.get(r)) if (r.name === null || r.name === 'xargs' || SHELLS.has(r.name)) return true; return false; };
-  const withC = new Map(); const hasC = (c) => { if (!withC.has(c)) withC.set(c, /\s-\w*c(?![\w.=-])/.test(textOf1(c))); return withC.get(c); };
-  const shells = cmds.filter((c) => SHELLS.has(c.name));
-  // whether a shell in the block from a to b reads its commands from the input of the block
-  const shellIn = (a, b) => a !== null && shells.some((c) => c.start > a && c.start < b && !c.piped && readsCommands(masked, src, c, work));
-  cmds.forEach((c, i) => {
-    // a shell in >( ) reads what the command around it writes
-    if (SHELLS.has(c.name) && c.sub?.opener === '>') { for (let up = c.sub.host; up; up = up.piped ? up.from : null) if (isFetch(up)) unknown.push(up); }
-    if (!isFetch(c)) return;
-    const { text } = commandText(masked, c.end, true, work); const stop = c.end + text.length;
-    for (let k = i + 1; k < cmds.length && cmds[k].start < stop; k += 1) {
-      const d = cmds[k];
-      if (d.piped && SHELLS.has(d.name)) { hits.push([c, text, [c]]); return; }
-      if (d.piped && d.name === null) unknown.push(d);
-    }
-    // the commands that get its text, from the inside out
-    let direct = true;
-    for (let { sub } = c; sub; sub = sub.host.sub) {
-      const { opener, host: h } = sub;
-      if (opener === 'heredoc') { unknown.push(c); return; }
-      if (opener === '>') return;
-      if (opener === '<' && shellIn(h ? h.body : sub.after ?? null, c.start)) { unknown.push(c); return; }
-      if (!h) return;
-      if (SHELLS.has(h.name)) { if (direct && (opener === '<' || hasC(h))) { if (!given.has(h)) { given.set(h, [h, textOf1(h), []]); hits.push(given.get(h)); } given.get(h)[2].push(c); } else unknown.push(c); return; }
-      if (h.name === 'source' || h.name === '.' || h.name === 'xargs' || (h.name === null && opener === '<') || hasC(h) || toShell(h)) { unknown.push(c); return; }
-      direct = false;
-    }
-  });
-  return hits;
-}
-
-// The text of one simple command from `from`: up to ; & | newline or an
-// unmatched ) at depth 0. With `pipes` the whole pipeline.
-function commandText(masked, from, pipes = false, work = { left: MAX_WORK }) {
-  if (work.left <= 0) return { text: '', whole: false };
-  let inside = 0; let depth = 0; let last = ''; let i = from; const stop = Math.min(masked.length, from + MAX_COMMAND);
-  for (; i < stop; i += 1) {
-    const c = masked[i];
-    if (OPEN.includes(c)) inside += 1;
-    else if (CLOSE.includes(c)) { if (!inside) break; inside -= 1; } else if (inside) continue;
-    else if (c === '(') depth += 1;
-    else if (c === ')') { if (!depth) break; depth -= 1; } else if (!depth) {
-      if (c === ';') break;
-      if (c === '\n' && !(pipes && last === '|')) break;
-      if (c === '&' && masked[i - 1] !== '>' && masked[i - 1] !== '<' && masked[i + 1] !== '>' && !(pipes && masked[i - 1] === '|')) break;
-      if (c === '|' && masked[i - 1] !== '>') { if (!pipes || masked[i + 1] === '|') break; }
-    }
-    if (!inside && !/\s/.test(c) && !(c === '&' && last === '|')) last = c;
-  }
-  work.left -= i - from;
-  return { text: masked.slice(from, i), whole: i < stop || i === masked.length };
-}
 // Same length, with each substitution as one word: "$( ... )" becomes \x01, $( ... ) becomes \x0e.
 function flat(s) {
   let out = ''; let depth = 0; let as = '';
@@ -693,11 +652,6 @@ function flat(s) {
 }
 const REDIRECT = /(?:(?<=^|[\s;&|()])(?:\d+|\{\w+\}))?(?:&>>?|>>|>\||<<<|<<|<>|[<>])[ \t]*&?[^\s<>]+/g;
 const hasBareExpansion = (args) => /[$\x0e]/.test(flat(args).replace(REDIRECT, ' '));
-// The words of an argument text: the text of each, or null when it holds an expansion.
-function wordsAfter(masked, src, from, text) {
-  const plain = flat(text).replace(REDIRECT, (m) => ' '.repeat(m.length));
-  return [...plain.matchAll(/[^\s<>]+/g)].map((m) => literalWord(src.slice(from + m.index, from + m.index + m[0].length), masked.slice(from + m.index, from + m.index + m[0].length)));
-}
 
 // Whether a mode lets everyone write: true, false, or null when that is not known.
 const broadBits = (v) => (v & 0o2) !== 0 && (v & 0o1000) === 0;
@@ -717,7 +671,7 @@ function broadMode(mode) {
   }
   return write;
 }
-const modeOf = (words) => { const at1 = words.findIndex((w) => w === null || !/^-[A-Za-z-]/.test(w)); return at1 < 0 ? '' : words[at1]; };
+const modeOf = (words) => { const at1 = words.findIndex((w) => w === null || !/^-(?:-.*|[RcfvhHLPE]+)$/.test(w)); return at1 < 0 ? '' : words[at1]; };
 
 const RISKY = {
   'shell-pipe-to-shell': ['high', T`a download by curl or wget is run by a shell without being checked first`],
@@ -738,139 +692,215 @@ export function lineFinder(src) {
   return (pos) => { let lo = 0; let hi = starts.length; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (starts[m] <= pos) lo = m; else hi = m; } return lo + 1; };
 }
 
-// ---- the second look: words of the rules that no command above was judged for
-
-const HOLE = '\ue000'; // stands for a value that Node puts into a command text
 const clean = (s) => s.replace(/[\x01-\x08\x0b\x0c\x0e-\x1f\x7f\ue000]/g, '?'); // the marks are not in the text
-const WORD = /(?<![\w.$-]|\$\{)(rm|eval|chmod|curl|wget)(?![\w.=/-])/g;
-const SHELL_WORD = /(?<![\w.-])(?:sh|bash|dash|zsh|ksh|ash|fish|csh|tcsh|mksh|xargs)(?![\w.-])/;
-const NEAR = 1000; // characters around a word that are looked at
-// Whether the raw text after (for a download also before) a word can be one of the rules,
-// without a decision about quotes: yes when in doubt.
-// `wide`: the word stands in a text, so the lines around it count too.
-const GAP = /(\|&?)(?:[ \t]*(?:#[^\n]*)?\n)+[ \t]*/g; // from a pipe to the next command
-function looksRisky(src, at1, word, wide = false) {
-  const from = at1 + word.length;
-  let rest = src.slice(from, from + NEAR).replace(/\\\n/g, '  ').replace(GAP, '$1 '); const end = rest.search(/\n/); const all = rest;
-  if (end < 0 && from + NEAR < src.length) return true;
-  const open = end >= 0 && [/\\"/g, /'/g].some((q) => (rest.slice(0, end).match(q) || []).length % 2); // the command can go on after the line
-  if (end >= 0 && !open) rest = rest.slice(0, end);
-  if (word === 'curl' || word === 'wget') {
-    const scope = wide ? all : rest; const split = scope.search(/[;\n]|(?<![<>|])&(?!>)/); const close = scope.search(/[)}]|\b(?:done|fi|esac)\b/);
-    for (const piped of scope.matchAll(/(?<![|>])\|&?(?!\|)(?=([^;\n]*))/g)) {
-      if (split >= 0 && split < piped.index && !(close >= 0 && close < piped.index)) continue; // another command, and no block that ends
-      const after = all.slice(piped.index + piped[0].length);
-      if (SHELL_WORD.test(piped[1]) || (/^\s*(?:[({]|(?:if|while|until|for|case)\b)/.test(after) && SHELL_WORD.test(after))) return true;
-    }
-    const back = src.slice(Math.max(0, at1 - NEAR), at1); const line = wide ? back : back.slice(back.lastIndexOf('\n') + 1);
-    return /(?<![\w.-])(?:source|\.|sh|bash|dash|zsh|ksh)[ \t][^;|]*(?:<\(|\$\(|`)[^)`]*$/.test(line);
-  }
-  const simple = rest.match(/^(?:[<>]&|&>|>\||[^"'\\`;|&])*(?=;|(?<!>)\||(?<![<>])&(?!>))/); if (simple) [rest] = simple;
-  if (word !== 'chmod') return /[$`\ue000]/.test(rest);
-  const words = rest.replace(REDIRECT, ' ').split(/\s+/).map((w) => w.replace(/["'\\]/g, '')).filter(Boolean);
-  const mode = modeOf(words);
-  return /[$`\ue000]/.test(mode) || broadMode(mode) !== false;
-}
-// Commands that only show or compare their arguments, unless a shell reads the output.
-const SHOWS = new Set(['echo', 'printf', ':', 'true', 'false', '[', '[[', 'test', 'grep', 'egrep', 'fgrep', 'type', 'which', 'hash', 'command -v']);
+// The rule words, also with a quote or a backslash between the letters.
+const WORD = new RegExp(`(?<![\\w$]|\\$\\{)(?:${['rm', 'eval', 'chmod', 'curl', 'wget', 'sh', 'bash', 'dash', 'zsh', 'ksh'].map((w) => [...w].join('(?:["\'\\\\]|\\\\\\n)*')).join('|')})(?![\\w.=/-])`, 'g');
+const FETCH = /curl|wget/;
+// The closed lists: programs whose use of a text is understood.
+const COMPARES = new Set([':', 'true', 'false', '[', '[[', 'test', 'grep', 'egrep', 'fgrep']); // it goes nowhere
+const PRINTS = new Set(['echo', 'printf', 'type', 'which', 'hash', 'command -v']); // it goes to the output
+const FILTERS = new Set(['cat', 'grep', 'egrep', 'fgrep', 'sed', 'awk', 'jq', 'head', 'tail', 'tr', 'cut', 'sort', 'uniq', 'wc', 'tee', 'gzip', 'gunzip', 'zcat', 'base64', 'od', 'cmp', 'diff', 'shasum', 'sha256sum', 'md5sum']); // from input to output
+const KEEPS = new Set(['local', 'export', 'declare', 'typeset', 'readonly', 'for', 'alias', 'set']); // in a variable
+const TAKES_ALL = new Set(['trap', 'find']); // it runs the text with nothing added
 const OWN_RM = new Set(['git', 'npm', 'pnpm', 'yarn', 'docker', 'podman', 'svn', 'hg', 'gh', 'aws', 'kubectl']);
-// A command name that is a text with one of the rules in it: "rm $x", or "rm " before an argument.
-const asText = (src, c) => { const t = c.name + (/\s$/.test(c.name) ? src.slice(c.end, c.end + 200) : ''); return [...t.matchAll(WORD)].some((m) => looksRisky(t, m.index, m[1])); };
-const SHOWN = { whole: true, hits: [], lost: [] };
-// A shell that takes its commands from what it reads: no script and no -c.
-function readsCommands(masked, src, c, work) {
-  if (!SHELLS.has(c.name)) return false;
-  const words = wordsAfter(masked, src, c.end, commandText(masked, c.end, false, work).text);
-  if (words.some((w) => w && /^-[a-zA-Z]*c$/.test(w))) return false;
-  const first = words.find((w) => w === null || w === '-' || !/^[-+]/.test(w));
-  return first === undefined || first === null || first === '-' || first === '/dev/stdin' || words.some((w) => w && /^-[a-zA-Z]*s$/.test(w));
-}
+const WORST = ['nowhere', 'terminal', 'variable', 'file', 'unknown'];
 
-// → { hits: [{ rule, at, shape }], whole, lost: [index] }. `node`: the text of a command that
-// Node runs, with HOLE for each value put in.
+// → { hits: [{ rule, at, shape }], whole, lost: [index] }. Each rule word of the text is
+// judged in a form of the closed lists, or its place is in `lost`. `node`: the text of a
+// command that Node runs.
 function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } = {}) {
-  const mask = maskShell(src); const { literal, comment } = mask; let whole = mask.balanced;
-  const masked = src.includes(HOLE) ? [...mask.masked].map((c, i) => (src[i] === HOLE && c !== ' ' ? '\x02' : c)).join('') : mask.masked;
-  const spots = [...src.matchAll(WORD)].map((m) => ({ at: m.index, word: m[1], owner: undefined })); const next = spots.map((_, i) => i); next.push(spots.length);
+  const hits = []; const lost = []; const spots = [...src.matchAll(WORD)].map((m) => ({ at: m.index, end: m.index + m[0].length, word: m[0].replace(/["'\\\n]/g, ''), owner: undefined, from: -1, to: -1 }));
+  work.left -= src.length;
+  const mask = maskShell(src); let whole = mask.balanced; const { comment, heredocs } = mask;
+  if (!spots.length) return { hits, whole, lost };
+  if (level > 4 || work.left <= 0) return { hits, whole: false, lost: spots.map((s) => s.at) };
+  const masked = src.includes(HOLE) ? [...mask.masked].map((c, i) => (src[i] === HOLE && c !== ' ' ? '$' : c)).join('') : mask.masked;
+  const next = spots.map((_, i) => i); next.push(spots.length);
   const free = (i) => { let r = i; while (next[r] !== r) r = next[r]; for (let k = i; next[k] !== r && k !== r;) { const t = next[k]; next[k] = r; k = t; } return r; };
   const firstFrom = (p) => { let lo = 0; let hi = spots.length; while (lo < hi) { const m = (lo + hi) >> 1; if (spots[m].at < p) lo = m + 1; else hi = m; } return lo; };
+  const hereAt = new Map(heredocs.map((h) => [h.at, h]));
   const claim = (start, end, c) => {
-    if (!spots.length) return;
-
-    for (let i = free(firstFrom(start)); i < spots.length && spots[i].at < end; i = free(i)) { spots[i].owner = c; next[i] = i + 1; }
+    for (let i = free(firstFrom(start)); i < spots.length && spots[i].at < end; i = free(i)) { Object.assign(spots[i], { owner: c, from: start, to: end }); next[i] = i + 1; }
+    if (hereAt.size) for (const at1 of [start, start + 1, start + 2]) if (at1 < end && hereAt.has(at1)) hereAt.get(at1).owner = c;
   };
-  const cmds = commandsOf(masked, src, claim); const hits = []; const lost = [];
-  const report = (rule, c, text) => hits.push({ rule, at: c.start, shape: shapeOf(text) });
-  const unknown = []; const run = runDownloads(masked, src, cmds, work, unknown); const downloads = new Set(run.flatMap((r) => r[2]));
-  for (const [c, text] of run) report('shell-pipe-to-shell', c, masked.slice(c.start, c.end) + text);
-  for (const c of unknown) lost.push(c.start);
-  const fed = new Set(); // commands whose output a shell or an unknown command reads
-  const above = (c) => (c.piped ? c : c.input); // where its input comes from: its own pipe, or that of the block around it
-  const origin = new Map(); // command → whether a download, a block or an unknown command is at or above it
-  const unclear = (from) => {
-    const way = []; let v = null;
-    for (let c = from; v === null; c = c && above(c)?.from) {
-      if (!c) v = true; else if (origin.has(c)) v = origin.get(c);
-      else { way.push(c); if (c.name === null || /^(?:\}|done|fi|esac)$/.test(c.name) || (isFetch(c) && !downloads.has(c))) v = true; else if (!above(c)) v = false; }
+  const cmds = commandsOf(masked, src, claim); const report = (rule, c, text) => hits.push({ rule, at: c.start, shape: shapeOf(text) });
+  const textAfter = (c) => { const len = c.stop - c.end; work.left -= Math.min(len, MAX_COMMAND); if (len > MAX_COMMAND) whole = false; return masked.slice(c.end, Math.min(c.stop, c.end + MAX_COMMAND)); };
+  const readers = new Map(); for (const c of cmds) if (c.piped && c.from && !readers.has(c.from)) readers.set(c.from, c);
+  const calls = new Map(); for (const c of cmds) if (c.name !== null && !c.def) { if (!calls.has(c.name)) calls.set(c.name, []); calls.get(c.name).push(c); }
+
+  // the arguments and redirections of a command
+  const parts = new Map();
+  const partsOf = (c) => {
+    if (parts.has(c)) return parts.get(c);
+    const p = { args: [], out: null, input: null, long: false }; parts.set(c, p); let to = null; let size = 0;
+    for (const [a, b] of c.words) {
+      size += b - a; if (size > MAX_COMMAND) { p.long = true; break; }
+      const raw = src.slice(a, b); const w = { a, b, raw, lit: literalWord(raw, masked.slice(a, b)) };
+      const r = to ? null : raw.match(/^(\{\w+\}|\d+)?(&?>>?[|&]?|<<<|<<-?|<>|<&?)([\s\S]*)$/);
+      if (r && !r[3].startsWith('(')) { to = { fd: r[1], op: r[2] }; if (r[3] === '') continue; w.lit = w.lit === null ? null : w.lit.slice(raw.length - r[3].length); w.a = b - r[3].length; w.raw = r[3]; }
+      if (!to) { p.args.push(w); continue; }
+      if (to.op.includes('<')) p.input = { op: to.op, w }; else if (to.fd === undefined || to.fd === '1') {
+        const t = w.lit; const same = to.op.endsWith('&') || t?.startsWith('&') ? t?.replace('&', '') : null;
+        if (t === '/dev/null' || same === '-') p.out = 'nowhere'; else if (same === '2' || t === '/dev/stderr' || t === '/dev/tty') p.out = 'terminal';
+        else if (same !== '1' && t !== '/dev/stdout') p.out = (same !== null && same !== undefined && /^\d+$/.test(same)) || masked[w.a + 1] === '\x0e' ? 'unknown' : 'file';
+      }
+      to = null;
     }
-    for (const c of way) origin.set(c, v);
+    work.left -= Math.min(size, MAX_COMMAND); return p;
+  };
+  // where the output of a command goes, one of WORST; each step is walked once
+  const flows = new Map();
+  const stepOf = (c) => { // [the worst on the way, the command that gets it, or null]
+    const p = partsOf(c); if (p.long) return ['unknown', null];
+    const files = c.name === 'tee' && p.args.some((w) => w.lit === null || !/^(?:-.*|\/dev\/(?:null|stderr))$/.test(w.lit)) ? (p.args.some((w) => masked[w.a + 1] === '\x0e') ? 'unknown' : 'file') : 'nowhere';
+    if (p.out) return [WORST[Math.max(WORST.indexOf(p.out), WORST.indexOf(files))], null];
+    const r = readers.get(c); if (r) return FILTERS.has(r.name) ? [files, r] : ['unknown', null];
+    if (c.block) return c.block.fn !== null ? [files, c.block] : c.block.end ? [files, c.block.end] : ['unknown', null];
+    if (!c.sub) return [files === 'nowhere' ? 'terminal' : files, null];
+    const { opener, host: h, assigned } = c.sub;
+    if (opener === '$' && assigned) return ['variable', null];
+    if (!h || h.name === null || (opener !== '$' && opener !== '<') || (h.start <= c.start && c.start < h.end)) return ['unknown', null];
+    if (opener === '$' && KEEPS.has(h.name)) return ['variable', null];
+    if (COMPARES.has(h.name) || (opener === '$' && h.name === 'case')) return ['nowhere', null];
+    return FILTERS.has(h.name) || (opener === '$' && PRINTS.has(h.name)) ? [files, h] : ['unknown', null];
+  };
+  const flowOf = (first, depth = 0) => {
+    const way = []; let v = 0; let c = first;
+    for (;;) {
+      if (c.kind) c = `body of ${c.fn}`; // one answer for each name
+      if (flows.has(c)) { v = flows.get(c); break; }
+      flows.set(c, 4); // a circle is unknown
+      if (typeof c === 'string') { // what the calls of the function do with the output
+        const uses = calls.get(c.slice(8)) || []; v = uses.length && depth < 20 ? Math.max(...uses.map((u) => flowOf(u, depth + 1))) : 4; flows.set(c, v); break;
+      }
+      const [worst, to] = stepOf(c); way.push([c, WORST.indexOf(worst)]); if (!to) { v = 0; break; } c = to;
+    }
+    for (const [x, own] of way.reverse()) { v = Math.max(v, own); flows.set(x, v); }
     return v;
   };
+  const upTo = (c, worst) => flowOf(c) <= WORST.indexOf(worst);
+
+  // whether a text is harmless when it is run by c, or later, when c is null; what a download
+  // in it prints goes where the output of c goes
+  const quietScript = (text, c) => {
+    if (text.search(FETCH) >= 0 && !(c && upTo(c, 'terminal'))) return false;
+    const r = readShell(text, { level: level + 1, work }); return r.whole && !r.hits.length && !r.lost.length;
+  };
+  // the text of a word, with HOLE for each expansion in it
+  const cooked = (a, b) => {
+    let t = ''; let depth = 0;
+    for (let k = a; k < b; k += 1) {
+      const m = masked[k]; const c = src[k];
+      if (OPEN.includes(m)) { if (!depth) t += HOLE; depth += 1; continue; }
+      if (CLOSE.includes(m)) { depth -= 1; continue; }
+      if (depth) continue;
+      if (m === '\x03') { if (!t.endsWith(HOLE)) t += HOLE; continue; }
+      if (m === '\x02' || m === '$') { t += HOLE; while (/\w/.test(src[k + 1] || '') && masked[k + 1] === src[k + 1]) k += 1; continue; }
+      t += c;
+    }
+    return literalWord(t, '') ?? t;
+  };
+  // Whether the text of a word is harmless when a shell gets it, with the words after it.
+  const asScript = (c, a, b) => {
+    let t = cooked(a, b).replace(/^(?:[A-Za-z_]\w*(?:\[[^\]]*\])?\+?|-[\w-]*)=/, ''); const list = c ? c.words : []; let lo = 0; let hi = list.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (list[m][0] < b) lo = m + 1; else hi = m; }
+    for (; lo < list.length && t.length <= MAX_TEXT; lo += 1) { const [x, y] = list[lo]; t += ` ${y - x > MAX_TEXT ? HOLE : literalWord(src.slice(x, y), masked.slice(x, y)) ?? HOLE}`; }
+    if (!c || !TAKES_ALL.has(c.name)) t += ` ${HOLE}`; // a value, or another program, can add any arguments
+    work.left -= t.length; return t.length <= MAX_TEXT && quietScript(t, c && !KEEPS.has(c.name) ? c : null);
+  };
+
+  // a | b) of a case
+  const patterns = new Set();
+  for (let k = cmds.length - 1; k >= 0; k -= 1) { const c = cmds[k]; if (c.block?.kind === 'esac' && !c.words.length && (masked[c.stop] === ')' || (masked[c.stop] === '|' && patterns.has(readers.get(c))))) patterns.add(c); }
+
+  // ---- downloads that a shell gets
+  const given = new Set(); const toShell = new Map(); // command → the shell that its pipe ends in
+  const hasC = (c) => partsOf(c).args.some((w) => /^-\w*c$/.test(w.lit || ''));
+  for (let k = cmds.length - 1; k >= 0; k -= 1) { const r = readers.get(cmds[k]); toShell.set(cmds[k], r ? (SHELLS.has(r.name) ? r : toShell.get(r)) : null); }
+  const byShell = new Map();
   for (const c of cmds) {
-    if (!above(c) || !(c.name === null || c.name === 'xargs' || SHELLS.has(c.name))) continue;
-    for (let up = above(c).from; up && !fed.has(up); up = above(up)?.from) fed.add(up);
-    if (unclear(above(c).from) && readsCommands(masked, src, c, work)) lost.push(c.start);
+    if (!isFetch(c) || work.left <= 0) continue;
+    if (patterns.has(c)) continue;
+    const piped = toShell.get(c); const h = c.sub?.host;
+    if (piped) { given.add(c); if (!byShell.has(piped)) { byShell.set(piped, c); report('shell-pipe-to-shell', c, masked.slice(c.start, Math.min(piped.stop, c.start + MAX_COMMAND))); } } else if (h && SHELLS.has(h.name) && c.start >= h.end && (c.sub.opener === '<' || (c.sub.opener === '$' && hasC(h)))) { given.add(c); if (!byShell.has(h)) { byShell.set(h, h); report('shell-pipe-to-shell', h, masked.slice(h.start, h.end) + textAfter(h)); } }
   }
+
+  // ---- each command whose name is a rule word
+  const printsOnly = (c) => { // a download that writes no file; what happens to a file later is not followed
+    const p = partsOf(c); if (p.long) return false; let to = c.name === 'wget' ? 'file' : '-';
+    for (let k = 0; k < p.args.length; k += 1) {
+      const { lit, a } = p.args[k]; const next = () => p.args[k + 1]?.lit ?? 'file';
+      if (lit === null) { if (masked[a] === '$' || OPEN.includes(masked[a]) || masked.startsWith('-', a)) return false; continue; }
+      const long = lit.match(/^--(output|output-document)(?:=(.*))?$/); if (long) to = long[2] ?? next();
+      else if (/^--(?:remote-name|config|output-dir|input-file|spider)/.test(lit)) to = lit === '--spider' ? '-' : 'file';
+      else { const m = lit.match(c.name === 'wget' ? /^-[a-zA-Z]*?O(.*)$/ : /^-[a-zA-Z#]*?([oOJK])(.*)$/); if (m) to = c.name === 'wget' ? m[1] || next() : m[1] === 'o' ? m[2] || next() : 'file'; }
+    }
+    return to === '-' || to === '/dev/null' || to === '/dev/stdout';
+  };
+  const shellIsKnown = (c) => { // it runs a file, or a text that is read here
+    const p = partsOf(c); if (p.long) return false;
+    for (let k = 0; k < p.args.length; k += 1) {
+      const { lit, a, b } = p.args[k];
+      if (lit === null) return masked[a] !== '$' && !OPEN.includes(masked[a]) && !/[<>]/.test(src[a]) && !/[@*]/.test(src.slice(a, b)) && !src.slice(a, b).includes(HOLE); // a file, in quotes
+      if (/^-[a-zA-Z]*c$/.test(lit)) { const w = p.args[k + 1]; return Boolean(w) && w.lit !== null && quietScript(w.lit, c); }
+      if (lit === '--version' || lit === '--help') return true;
+      if (/^[-+][a-zA-Z]*[oO]$/.test(lit)) { k += 1; continue; }
+      if (/^(?:[-+][abefhkmnprtuvxlBCEHPT]+|--(?:norc|noprofile|posix|login|))$/.test(lit)) continue;
+      return !/^[-+]|^\/(?:dev|proc)\//.test(lit) && lit !== '';
+    }
+    return p.input !== null && (p.input.op === '<' || p.input.op === '<>') && p.input.w.lit !== null && !/^\/(?:dev|proc)\//.test(p.input.w.lit);
+  };
   for (const c of cmds) {
+    if (work.left <= 0) break; // the file is named as not read to the end
+    if (patterns.has(c)) continue;
     if (c.name === null) { if (c.inside) lost.push(c.start); continue; }
-    if (!['eval', 'rm', 'chmod'].includes(c.name) && !isFetch(c) && !SHELLS.has(c.name)) continue;
-    const found = commandText(masked, c.end, isFetch(c), work); const { text } = found;
-    if (!found.whole) whole = false;
-    if (c.name === 'eval' && /[$\x02\x0e\x10]/.test(text)) { if (node) lost.push(c.start); else report('shell-eval', c, text); }
+    if (c.def) continue;
+    if (c.name === 'source' || c.name === '.') { const w = partsOf(c).args[0]; if (w && (w.lit !== null ? /^(?:-|\/dev\/|\/proc\/)/.test(w.lit) : /[<>]/.test(src[w.a]))) lost.push(c.start); continue; }
+    if (SHELLS.has(c.name)) { if (!byShell.has(c) && !shellIsKnown(c)) lost.push(c.start); continue; }
+    if (isFetch(c)) { if (!given.has(c) && !(upTo(c, 'terminal') && printsOnly(c))) lost.push(c.start); continue; }
+    if (!['eval', 'rm', 'chmod'].includes(c.name)) continue;
+    const text = textAfter(c); const value = src.slice(c.end, c.end + text.length).includes(HOLE);
+    if (c.name === 'eval') { if (/[$\x02\x0e\x10]/.test(text)) { if (node || value) lost.push(c.start); else report('shell-eval', c, text); } else if (c.words.length && !quietScript(partsOf(c).args.map((w) => w.lit ?? HOLE).join(' '), c)) lost.push(c.start); }
     if (c.name === 'rm') {
       const rmArgs = text;
-      if (node && src.slice(c.end, c.end + text.length).includes(HOLE)) report('node-rm-interpolated', c, rmArgs);
-      else if (node) { if (hasBareExpansion(rmArgs)) lost.push(c.start); } else { if (hasBareExpansion(rmArgs)) report('shell-rm-unquoted', c, rmArgs); }
+      if (node && value) report('node-rm-interpolated', c, rmArgs);
+      else if (node || value) { if (hasBareExpansion(rmArgs)) lost.push(c.start); } else { if (hasBareExpansion(rmArgs)) report('shell-rm-unquoted', c, rmArgs); }
     }
     if (c.name === 'chmod') {
-      const mode = modeOf(wordsAfter(masked, src, c.end, text)); const broad = broadMode(mode);
+      const mode = modeOf(partsOf(c).args.map((w) => w.lit)); const broad = broadMode(mode);
       if (broad === null) lost.push(c.start); else if (broad) report('shell-chmod-broad', c, `${mode} ${text}`);
     }
   }
-  // each word of a rule that is not the name of a command judged above
-  const shown = (c) => { // only printed or compared: no shell reads it and no file gets it
-    if (!c || !SHOWS.has(c.name) || fed.has(c)) return false;
-    return !/^(?:echo|printf)$/.test(c.name) || ![...flat(commandText(masked, c.end, false, work).text).matchAll(/>[>|]?[ \t]*(?![&\s>|])/g)].some((m) => !src.startsWith('/dev/', c.end + m.index + m[0].length));
-  };
-  const known = new Map(); // start of a text the shell does not look into → what a shell would find in it
-  if (level < 3) {
-    for (const [a, b] of literal) {
-      if (comment[a]) continue;
-      const text = src.slice(a, b); if (text.replace(/["'\\]/g, '').search(WORD) < 0) continue;
-      const first = spots[firstFrom(a)]; if (first && first.at < b && shown(first.owner)) { known.set(a, SHOWN); continue; }
-      const r = readShell(text, { node, level: level + 1, work }); known.set(a, r);
-      for (const x of [...r.hits.map((h) => h.at), ...r.lost]) lost.push(a + x);
-    }
-  }
-  const within = (p) => { let lo = 0; let hi = literal.length; while (lo < hi) { const m = (lo + hi) >> 1; if (literal[m][0] <= p) lo = m + 1; else hi = m; } const x = literal[lo - 1]; return x && p < x[1] ? x : null; };
-  for (const { at: p, word, owner } of spots) {
+
+  // ---- each rule word that is not the name of a command
+  const judged = new Map(); // start of a word → whether it is quiet
+  const once = (key, f) => { if (!judged.has(key)) judged.set(key, f()); return judged.get(key); };
+  const hereOf = (p) => { let lo = 0; let hi = heredocs.length; while (lo < hi) { const m = (lo + hi) >> 1; if (heredocs[m].from <= p) lo = m + 1; else hi = m; } let h = heredocs[lo - 1]; while (h && p >= h.end) h = h.outer; return h || null; };
+  let nest = null; // how many substitutions stand around each character
+  const depthAt = (p) => { if (!nest) { nest = new Uint32Array(masked.length + 1); let d = 0; for (let k = 0; k < masked.length; k += 1) { if (CLOSE.includes(masked[k])) d -= 1; nest[k] = d; if (OPEN.includes(masked[k])) d += 1; } } return nest[p]; };
+  for (const s of spots) {
+    if (work.left <= 0) break;
+    const { at: p, word, owner: c, from, to } = s;
     if (comment[p]) continue;
-    const isName = owner && owner.name === word && p >= owner.start && p < owner.end;
-    if (isName && !(isFetch(owner) && !downloads.has(owner))) continue;
-    if (!isName && owner && owner.name !== null && p < owner.end && p >= owner.start && !asText(src, owner)) continue; // a part of the name of another command
-    if (!isName && owner && masked.startsWith(word, p) && !/curl|wget/.test(word)) { // an argument in plain sight
-      const { text, whole: all } = commandText(masked, p + word.length, false, work); if (!all) whole = false;
-      if (word === 'rm' && !hasBareExpansion(text) && !src.slice(p, p + text.length + 2).includes(HOLE)) continue;
-      if (word === 'eval' && !/[$\x02\x0e\x10]/.test(text)) continue;
-      if (word === 'chmod' && broadMode(modeOf(wordsAfter(masked, src, p + word.length, text))) === false) continue;
+    if (/[-.]/.test(src[p - 1] || '') && !/\$\{[^{}\s]*$/.test(src.slice(Math.max(0, p - 100), p))) continue; // a part of a longer word or an option
+    if (c && p >= c.start && p < c.end && c.name !== null && !c.inside) {
+      if (c.name === word || !c.name.includes(' ') && !/["']/.test(src.slice(c.start, c.end))) continue; // judged above, or another name
     }
-    const x = isName ? null : within(p); const joined = x && src[x[1]] === "'" && /[^\s;&|()<>`"]/.test(src[x[1] + 1] || ' ');
-    const r = x && !joined ? known.get(x[0]) : null;
-    if (r && (r.whole || r.hits.length || r.lost.length)) continue; // read as a script of its own
-    if (!looksRisky(src, p, word, !isName)) continue;
-    if (!isName && shown(owner)) continue;
-    if (!isName && word === 'rm' && owner && OWN_RM.has(owner.name) && masked.startsWith(word, p) && /^(?:[ \t]+(?!run\b|exec\b)[\w./=-]+)*[ \t]+$/.test(src.slice(owner.end, p).slice(0, 200))) continue;
-    lost.push(p);
+    const h = masked[p] === ' ' ? hereOf(p) : null;
+    if (h) { // the text of a heredoc
+      if (!once(h.from, () => {
+        const o = h.owner; if (o && FILTERS.has(o.name) && o.name !== 'sed' && o.name !== 'awk' && upTo(o, 'terminal')) return true;
+        const t = h.literal ? src.slice(h.from, h.end) : cooked(h.from, h.end); return quietScript(t, o);
+      })) lost.push(p);
+      continue;
+    }
+    if (c === undefined) { lost.push(p); continue; }
+    if (c && COMPARES.has(c.name)) continue;
+    if (c && c.name === 'case' && c.words.length > 2 && from >= c.words[2][0] && src.slice(...c.words[1]) === 'in') continue; // a pattern
+    if (c && SHELLS.has(c.name)) { const { args } = partsOf(c); const k = args.findIndex((w) => /^-[a-zA-Z]*c$/.test(w.lit || '')); if (k >= 0 && ((args[k + 2]?.a === from && args[k + 2].lit === word) || (args[k + 1]?.a === from && once(-1 - c.start, () => shellIsKnown(c))))) continue; } // the name a script gets, or the script, judged above
+    if (c && PRINTS.has(c.name) && upTo(c, 'terminal') && !(c.name === 'printf' && ((w) => (w ? (w.lit === null ? masked[w.a] === '$' : w.lit.startsWith('-v')) : false))(partsOf(c).args[0]))) continue;
+    if (c && word === 'rm' && OWN_RM.has(c.name) && masked.startsWith(word, p) && /^(?:[ \t]+(?!run\b|exec\b)[\w./=-]+)*[ \t]+$/.test(src.slice(c.end, p).slice(0, 200))) continue;
+    if (masked[p] === '\x03' || depthAt(p) !== depthAt(from) || !once(from, () => to - from <= MAX_COMMAND && asScript(c, from, to))) lost.push(p);
   }
   if (work.left <= 0) whole = false;
   return { hits, whole, lost };
@@ -888,23 +918,31 @@ const linesOf = (list, lineAt) => [...new Set(list.map(lineAt))].sort((a, b) => 
 
 // ------------------------------------------------------------------ risky patterns: Node
 
-const BEFORE_REGEX = /(?:^|[^\w$.])(?:return|typeof|case|in|of|delete|void|throw|new|else|do|await|yield|instanceof)$/;
+// What a word before a slash says: after these a regular expression starts, after a value a
+// division. The words that can be a name or a keyword say nothing.
+const BEFORE_REGEX = new Set(['return', 'typeof', 'case', 'in', 'delete', 'void', 'throw', 'new', 'else', 'do', 'instanceof', 'extends']);
+const EITHER = new Set(['of', 'await', 'yield', 'let', 'static', 'async', 'get', 'set', 'default']);
+const TOKEN = /(?:[\p{ID_Start}$_]|\\u)(?:[\p{ID_Continue}$\u200c\u200d]|\\u(?:\{[\da-fA-F]+\})?|(?<=\\u)\{[\da-fA-F]+\})*|0[xXoObB][\da-fA-F_]+n?|(?:\d[\d_]*(?:\.(?:\d[\d_]*)?)?|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?n?/uy;
 // Same-length copy of a script: comments are blanks, the text of strings, templates and
 // regular expressions is \x01, and the code in ${ } stays. `strings`: start → { end, parts },
 // parts: the texts, with null for each ${ }. `pair`: the index of the bracket that belongs to
-// one. whole is false when a string, a comment or a bracket stays open.
+// one. whole is false when a string, a comment or a bracket stays open. `unsure`: each slash
+// that can be a division or the start of a regular expression; it is read as a division.
 function readJs(src) {
   const out = src.split(''); const n = src.length; const strings = new Map(); const pair = new Map(); const stack = [];
-  let whole = true; let i = 0; let last = -1; let control = false; // the last ) closed an if, while or for
+  let whole = true; let i = 0; const unsure = [];
+  let after = 'regex'; // what a slash is here: 'regex', 'division' or 'unsure'
+  let words = ['', '']; // the last two tokens, while they are words
+  const is = (what) => { after = what; words = ['', '']; };
   const blank = (to, c) => { for (; i < to && i < n; i += 1) if (src[i] !== '\n' || c !== ' ') out[i] = src[i] === '\n' ? '\x04' : c; };
-  const cooked = (s) => s.replace(/\\(\r?\n|[\s\S])/g, (_, x) => (/^\r?\n$/.test(x) ? '' : x === 'n' ? '\n' : x === 't' ? '\t' : x));
+  const cooked = (s) => s.replace(/\\(\r?\n|x[\da-fA-F]{2}|u[\da-fA-F]{4}|u\{[\da-fA-F]+\}|[\s\S])/g, (_, x) => (/^\r?\n$/.test(x) ? '' : x === 'n' ? '\n' : x === 't' ? '\t' : x.length > 1 ? String.fromCodePoint(Math.min(parseInt(x.replace(/[^\da-fA-F]/g, ''), 16) || 0, 0x10ffff)) : x));
   const template = (s) => { // i after the opening ` or after the } of ${ }
     const from = i;
     while (i < n && src[i] !== '`' && !(src[i] === '$' && src[i + 1] === '{')) i += src[i] === '\\' ? 2 : 1;
     const to = Math.min(i, n); s.parts.push(cooked(src.slice(from, to))); i = from; blank(to, '\x01');
     if (i >= n) { whole = false; return; }
-    if (src[i] === '`') { last = i; i += 1; s.end = i; return; }
-    out[i] = '\x01'; s.parts.push(null); stack.push({ at: i + 1, c: '{', s }); last = i + 1; i += 2;
+    if (src[i] === '`') { is('division'); i += 1; s.end = i; return; }
+    out[i] = '\x01'; s.parts.push(null); stack.push({ at: i + 1, c: '{', s }); is('regex'); i += 2;
   };
   if (src.startsWith('#!')) blank(src.indexOf('\n') < 0 ? n : src.indexOf('\n'), ' ');
   while (i < n) {
@@ -914,29 +952,42 @@ function readJs(src) {
     if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); if (e < 0) whole = false; blank(e < 0 ? n : e + 2, ' '); continue; }
     if (c === '"' || c === "'") {
       let k = i + 1; while (k < n && src[k] !== c && src[k] !== '\n') k += src[k] === '\\' ? (src.startsWith('\r\n', k + 1) ? 3 : 2) : 1;
-      if (src[k] !== c) { whole = false; i = Math.min(k, n); last = i - 1; continue; }
-      strings.set(i, { end: k + 1, parts: [cooked(src.slice(i + 1, k))] }); i += 1; blank(k, '\x01'); last = i; i += 1; continue;
+      if (src[k] !== c) { whole = false; i = Math.min(k, n); is('unsure'); continue; }
+      strings.set(i, { end: k + 1, parts: [cooked(src.slice(i + 1, k))] }); i += 1; blank(k, '\x01'); is('division'); i += 1; continue;
     }
     if (c === '`') { const s = { end: n, parts: [] }; strings.set(i, s); i += 1; template(s); continue; }
     if (c === '/') {
-      const p = out[last];
-      const divides = last >= 0 && (/[\w$]/.test(p) ? !BEFORE_REGEX.test(src.slice(Math.max(0, last - 12), last + 1)) : p === ')' ? !control : /[\]}"'`\x01]/.test(p));
-      if (!divides) {
-        let k = i + 1; let set = false;
-        while (k < n && src[k] !== '\n' && (set || src[k] !== '/')) { if (src[k] === '\\') k += 1; else if (src[k] === '[') set = true; else if (src[k] === ']') set = false; k += 1; }
-        if (src[k] !== '/') { whole = false; i = k; last = k - 1; continue; } { i += 1; blank(k + 1, '\x01'); while (i < n && /[a-z]/.test(src[i])) { out[i] = '\x01'; i += 1; } last = i - 1; continue; }
-      }
+      const kind = src[i - 1] === '<' ? 'unsure' : after; // </ of a tag
+      if (kind === 'unsure') unsure.push(i);
+      if (kind !== 'regex') { is('regex'); i += 1; continue; }
+      let k = i + 1; let set = false;
+      while (k < n && src[k] !== '\n' && (set || src[k] !== '/')) { if (src[k] === '\\') k += 1; else if (src[k] === '[') set = true; else if (src[k] === ']') set = false; k += 1; }
+      if (src[k] !== '/') { whole = false; i = k; is('unsure'); continue; }
+      i += 1; blank(k + 1, '\x01'); while (i < n && /[a-z]/.test(src[i])) { out[i] = '\x01'; i += 1; } is('division'); continue;
     }
-    if ('([{'.includes(c)) stack.push({ at: i, c, control: c === '(' && /(?:^|[^\w$.])(?:if|while|for|with)\s*$/.test(src.slice(Math.max(0, i - 12), i)) });
+    TOKEN.lastIndex = i; const t = TOKEN.exec(src)?.[0];
+    if (t) {
+      const name = src[i - 1] === '.' || src[i - 1] === '#' || /^[\d.]/.test(t); // a property or a number
+      words = [words[1], name ? '' : t]; if (t.includes('\\')) unsure.push(i); // an escape in a name
+      after = name ? 'division' : BEFORE_REGEX.has(t) ? 'regex' : EITHER.has(t) ? 'unsure' : 'division'; i += t.length; continue;
+    }
+    if (c === '<' && src.startsWith('!--', i + 1)) unsure.push(i); // a comment in old scripts
+    if ((c === '+' || c === '-') && src[i + 1] === c) { // after a value on the same line it belongs to the value
+      const value = after === 'division' && !/\n/.test(src.slice(Math.max(0, i - 200), i).match(/\s*$/)[0]);
+      if (c === '-' && src[i + 2] === '>' && !value) unsure.push(i);
+      is(value ? 'division' : 'unsure'); i += 2; continue;
+    }
+    if ('([{'.includes(c)) { stack.push({ at: i, c, control: c === '(' && (/^(?:if|while|for|with)$/.test(words[1]) || (words[1] === 'await' && words[0] === 'for')) }); is('regex'); i += 1; continue; }
     if (')]}'.includes(c)) {
       const open = stack.pop();
-      if (!open || '([{'.indexOf(open.c) !== ')]}'.indexOf(c)) { whole = false; if (!open) { last = i; i += 1; continue; } }
-      pair.set(open.at, i); control = Boolean(open.control);
+      if (!open || '([{'.indexOf(open.c) !== ')]}'.indexOf(c)) { whole = false; if (!open) { is('unsure'); i += 1; continue; } }
+      pair.set(open.at, i); is(c === '}' ? 'unsure' : open.control ? 'regex' : 'division'); // a block or a value
       if (open.s) { i += 1; template(open.s); continue; }
+      i += 1; continue;
     }
-    last = i; i += 1;
+    is(c === '.' && src[i + 1] !== '.' && src[i - 1] !== '.' ? 'division' : 'regex'); i += 1;
   }
-  return { code: out.join(''), strings, pair, whole: whole && !stack.length };
+  return { code: out.join(''), strings, pair, unsure, whole: whole && !stack.length };
 }
 // The parts of an argument list between `from` and `to`, split at `by` outside brackets.
 function splitAt(js, from, to, by) {
@@ -977,7 +1028,7 @@ export function scanNode(text0) {
     if (!c.args.length) continue;
     const parts = splitAt(js, ...c.args[0], '+').map((p) => stringAt(js, ...p));
     if (!parts.some(Boolean) || splitAt(js, ...c.args[0], '?').length > 1) { // its texts are looked at below, except single words: ['rm', x].join(' ')
-      for (const [at1, s] of strings) if (at1 >= c.args[0][0] && at1 < c.args[0][1] && /^(?:\S*\/)?(?:rm|eval|chmod|curl|wget)$/.test(textOf(s))) { lost.push(c.at); break; }
+      for (const [at1, s] of strings) if (at1 >= c.args[0][0] && at1 < c.args[0][1] && /^(?:\S*\/)?(?:rm|eval|chmod|curl|wget|sh|bash|dash|zsh|ksh)$/.test(textOf(s))) { lost.push(c.at); break; }
       continue;
     }
     for (const s of parts) if (s) judged.add(s.at);
@@ -992,17 +1043,35 @@ export function scanNode(text0) {
     const value = octal ? parseInt(octal[1], 8) : !s && /^(?:0[xX][0-9a-fA-F]{1,8}|0[bB][01]{1,32}|[1-9]\d{0,8}|0)$/.test(text) ? Number(text) : null;
     if (value === null) lost.push(c.at); else if (broadBits(value)) report('node-chmod-broad', c.at, c.end);
   }
-  // each other text that can be one of the rules when a shell gets it
+  // spawn and execFile: a program and its arguments, with no shell between them
+  for (const c of calls(/(?<![\w$])(?:spawn|execFile)(?:Sync)?\s*(?:\?\.\s*)?\(/g)) {
+    const s = c.args.length && stringAt(js, ...c.args[0]); const m = s && s.parts.length === 1 && s.parts[0].match(/^(?:\S*\/)?(\w+)$/);
+    if (!m || c.args.slice(1).some((x) => /\bshell\b|\.\.\./.test(code.slice(...x)) && !/^\s*\[/.test(code.slice(...x)))) continue;
+    const list = c.args[1] ? code.slice(...c.args[1]) : ''; const from = c.args[1] && c.args[1][0] + list.search(/\S/);
+    if (!/^\s*\[/.test(list) || !/^\s*$/.test(code.slice(pair.get(from) + 1, c.args[1][1]))) continue;
+    const items = splitAt(js, from + 1, pair.get(from), ',').map((x) => ({ x, s: stringAt(js, ...x) }));
+    if (/^(?:rm|curl|wget)$/.test(m[1])) { judged.add(s.at); continue; } // no shell reads the arguments
+    if (!SHELLS.has(m[1])) continue;
+    let k = 0; while (items[k]?.s?.parts.length === 1 && /^(?:-[efnuvxl]+|--(?:norc|noprofile|posix|login))$/.test(items[k].s.parts[0])) k += 1;
+    const first = items[k]; if (!first) continue;
+    if (first.s && first.s.parts.length === 1 && /^-[a-z]*c$/.test(first.s.parts[0])) {
+      const script = items[k + 1]?.s; if (!script) continue;
+      const r = readShell(textOf(script), { node: true, work }); if (r.whole && !r.hits.length && !r.lost.length) { judged.add(s.at); judged.add(script.at); }
+    } else if (first.s ? !/^(?:[-+\ue000]|\/(?:dev|proc)\/|$)/.test(textOf(first.s)) : /^\s*(?:path\s*\.\s*)?(?:join|resolve)\s*\(/.test(code.slice(...first.x))) judged.add(s.at); // a file
+  }
+  // each other text that holds a rule word: read as a script of its own
   for (const [at1, s] of strings) {
     if (judged.has(at1)) continue;
     const near = (a, b) => code.slice(Math.max(0, a), b);
     const text = `${/\+\s*$/.test(near(at1 - 50, at1)) ? HOLE : ''}${textOf(s)}${/^\s*(?:\+(?!\+)|\.\s*concat\s*\()/.test(near(s.end, s.end + 50)) ? HOLE : ''}`;
+    if (text.search(WORD) < 0) continue;
     if (/(?:^|[^\w$.])console\s*\.\s*\w+\s*\(\s*$/.test(near(at1 - 50, at1))) continue; // only shown
-    const risky = [...text.matchAll(WORD)].filter((m) => looksRisky(text, m.index, m[1], true));
-    if (!risky.length) continue;
-    if (!text.includes(HOLE)) { const r = readShell(text, { node: true, work }); if (r.whole && !r.hits.length && !r.lost.length) continue; }
+    if (/(?:[=!]==?\s*|(?:^|[^\w$.])case\s+)$/.test(near(at1 - 50, at1)) || /^\s*[=!]==?[^>]/.test(near(s.end, s.end + 50))) continue; // only compared
+    const r = readShell(`${text} ${HOLE}`, { node: true, work }); if (r.whole && !r.hits.length && !r.lost.length) continue;
     lost.push(at1);
   }
+  // a rule word in a regular expression or a name is no text that a shell gets
+  lost.push(...js.unsure);
   if (work.left <= 0) whole = false;
   return { hits, whole, unknown: linesOf(lost, lineAt) };
 }
