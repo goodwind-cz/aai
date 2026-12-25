@@ -17,6 +17,7 @@ it does not instrument anything and it invents no numbers.
 Helper scripts (both exist; use them instead of re-deriving):
 - `node .aai/scripts/loop-digest.mjs [--json|--write]` — digest of the last
   autonomous run from LOOP_TICKS.jsonl (ticks, duration, scopes, cost, git).
+  With `--ref <slug>` it adds the PR ceremony steps of that ride; `unknown` there stays unknown.
 - `node .aai/scripts/generate-dashboard.mjs [--metrics <path>] [--output <path>]
   [--from D --to D]` — HTML dashboard rendered from METRICS.jsonl.
 

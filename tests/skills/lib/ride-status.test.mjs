@@ -963,7 +963,7 @@ test('TEST-5104 standalone PR step 5 stops on unknown before push or create', ()
   const step = text.split('5. PLATFORM GATE + PUSH + PR:', 2)[1].split('5b. ', 1)[0];
   const command = step.indexOf('`node .aai/scripts/ride-status.mjs probe --retry-unknown`');
   const guard = step.indexOf('`pr_open: unknown`');
-  const push = step.indexOf('`<pin-guard> && git push -u origin');
+  const push = step.indexOf('; <pin-guard> && git push -u origin <branch>; ');
   const create = step.indexOf('`node .aai/scripts/platform.mjs pr-create');
   assert.ok(command >= 0 && command < guard && guard < push && push < create,
     'Step 5 must retry and then guard before any push or provider create');

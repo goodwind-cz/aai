@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-6) · [Implementing](#active-implementing-3) · [Done](#done-889)
+[Drafts](#drafts-5) · [Implementing](#active-implementing-3) · [Done](#done-891)
 
 ## Lifecycle review queue (11)
 
@@ -18,7 +18,7 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 | ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 | RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
-| RFC-0016 | 4/6 resolved linked documents done; parent is draft | — | Phase B (not started). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+| RFC-0016 | 6/7 resolved linked documents done; parent is draft | — | Phase B (not started). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Overdue reviews (0)
 
@@ -114,7 +114,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (889)
+## Done (891)
 
 | ID | Type | Path |
 |---|---|---|
@@ -426,6 +426,7 @@ _None._
 | CHANGE-0310 | issues | docs/issues/CHANGE-0310-update-prunes-stale-remote-branches.md |
 | CHANGE-0311 | issues | docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md |
 | CHANGE-0312 | issues | docs/issues/CHANGE-0312-tests-audit-with-remediation.md |
+| CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -1003,18 +1004,18 @@ _None._
 | SPEC-0402 | specs | docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md |
 | SPEC-0403 | specs | docs/specs/SPEC-0403-spec-large-ledger-loses-committed-lines.md |
 | SPEC-0404 | specs | docs/specs/SPEC-0404-spec-load-flaky-tests.md |
+| SPEC-0405 | specs | docs/specs/SPEC-0405-spec-pr-phase-timing.md |
 | SPEC-0406 | specs | docs/specs/SPEC-0406-spec-merge-gate-hanging-call.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (6)
+## Drafts (5)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0313 | issues | docs/issues/CHANGE-0313-security-audit-with-remediation.md |
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
-| CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 | RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
@@ -1041,7 +1042,7 @@ _None._
 
 _None._
 
-## Broken references (740)
+## Broken references (743)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1059,6 +1060,7 @@ _None._
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/issues/ISSUE-DRAFT-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-0001-spec-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
+| tests/skills/aai-pr-timing.Tests.ps1 | docs/issues/x.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/issues/CHANGE-DRAFT-contact-form.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/product/employee-contact-form.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/specs/SPEC-DRAFT-spec-contact-form.md | NOT FOUND |
@@ -1125,6 +1127,8 @@ _None._
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/ai/reviews/REVIEW-x.md | NOT FOUND |
 | tests/skills/lib/pr-description-limit.test.mjs | docs/specs/SPEC-0367-spec-azure-pr-description-over-limit.md | NOT FOUND |
+| tests/skills/lib/pr-timing.test.mjs | docs/issues/none.md | NOT FOUND |
+| tests/skills/lib/pr-timing.test.mjs | docs/issues/x.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/alpha.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/stray.md | NOT FOUND |
 | tests/skills/lib/product-doc-decision-cases.sh | docs/product/widget-board.md | NOT FOUND |

@@ -2,11 +2,12 @@
 id: pr-phase-timing
 type: change
 number: 315
-status: draft
+status: done
 links:
   rfc: RFC-0016
   spec: null
-  pr: []
+  pr:
+    - 785
   commits: []
 ---
 

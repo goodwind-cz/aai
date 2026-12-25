@@ -16,6 +16,7 @@
 # The live repository is read, never written.
 
 set -u
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 TEST_NAME="test-aai-learned-routing"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/pipe-safe.sh"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

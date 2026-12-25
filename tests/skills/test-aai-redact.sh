@@ -7,6 +7,7 @@
 # (or over the length cap, or control chars) fails closed so the caller DROPS it.
 
 set -u
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 TEST_NAME="test-aai-redact"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"

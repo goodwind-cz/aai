@@ -11,6 +11,7 @@
 # Exit codes: 0 pass, 1 fail, 42 skip.
 
 set -euo pipefail
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 
 TEST_NAME="aai-attribution"
 TEST_DIR=""
