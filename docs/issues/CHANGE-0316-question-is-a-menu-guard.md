@@ -2,10 +2,11 @@
 id: question-is-a-menu-guard
 type: change
 number: 316
-status: draft
+status: done
 links:
   spec: null
-  pr: []
+  pr:
+    - 787
   commits: []
 ---
 

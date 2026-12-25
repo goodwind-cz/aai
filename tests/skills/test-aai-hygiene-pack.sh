@@ -1117,9 +1117,10 @@ test_090_suite_map_pin() {  # spec-ci-test-impact-selection TEST-014 / Spec-AC-0
   # intake-confirmed-scope adds test-aai-intake-confirmed-scope.sh (154 -> 155).
   # live-intake-panel adds test-aai-live-intake-queue.sh (155 -> 156).
   # pr-phase-timing adds test-aai-pr-timing.sh (156 -> 157).
-  # typed-scope-and-waiver-writes adds test-aai-typed-writes.sh (157 -> 158).
-  [[ "$row_count" -eq 158 ]] \
-    || log_fail "tests/skills/suite-map.yaml has $row_count top-level suite row(s), want 158 (including aai-stale-work-items, aai-ride-sweep, aai-shim-hard-rules, aai-intake-confirmed-scope and aai-live-intake-queue) — a suite was added or removed without updating this pin"
+  # question-is-a-menu-guard adds test-aai-menu-guard.sh (157 -> 158).
+  # typed-scope-and-waiver-writes adds test-aai-typed-writes.sh (158 -> 159).
+  [[ "$row_count" -eq 159 ]] \
+    || log_fail "tests/skills/suite-map.yaml has $row_count top-level suite row(s), want 159 (including aai-stale-work-items, aai-ride-sweep, aai-shim-hard-rules, aai-intake-confirmed-scope and aai-live-intake-queue) — a suite was added or removed without updating this pin"
 
   log_pass "Every test-aai-*.sh suite has a suite-map.yaml row (spec-ci-test-impact-selection AC-003), and the row-count pin holds at $row_count"
 }

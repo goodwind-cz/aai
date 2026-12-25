@@ -38,6 +38,22 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `validation-waiver.mjs write` writes a validation waiver. It needs the actor, the ride, the time, the reason and, for an owner waiver, the text that says where the owner decided. It refuses while the ride has a recorded pass or fail, and when `last_validation` or `metrics` in STATE is not in the exact form the AAI tools write; the message names the line to correct. A STATE file edited by hand may need that correction first. The rules for who may waive are unchanged.
 - The RFC-0016 status of phase B now says what was delivered and what is open.
 
+## [unreleased] — feat: a question written as a numbered list is sent back once to become a menu
+
+- The operator rule now says what a dismissed menu means: only that question is
+  postponed, and the next one is a menu again. Options in text are for tools
+  without a menu.
+- A new optional check for Claude Code and Codex: when an answer ends in a
+  numbered list to choose from, the agent is sent back once and asks with the
+  menu. In Claude Code you see its notice under the heading "Stop hook reported
+  a problem". It knows common Czech and English wordings, so some questions
+  pass, and now and then it costs a needless short turn.
+- Claude Code: run `bash .aai/scripts/aai-bootstrap.sh --with-claude-hooks`
+  (again, if you use the AAI hooks already). Codex: projects that already
+  registered `codex-hook.mjs` for `Stop` get the check with this update.
+- It is not active in subagents, `claude -p`, the Agent SDK or `codex exec`.
+  See `docs/product/question-is-a-menu-guard.md`.
+
 ## [unreleased] — feat: the PR ceremony records how long each of its steps takes
 
 Every `/aai-pr` run now records the start, end and outcome of its steps: preconditions, numbering, staging, close, push, PR creation and PR stamping. `node .aai/scripts/loop-digest.mjs --ref <ride slug>` shows them, one table per run, and `/aai-profile` uses the same digest. An interrupted step, human waiting, tokens and cost read `unknown`, never zero. The record is `aai/pr-steps.jsonl` inside the project's git directory: it is never committed, it stays on the machine that ran the ceremony, and all worktrees share it. `git add` and `git push` stay plain commands, so your permission rules for them still apply; the new `.aai/scripts/pr-step.mjs` only notes the time before and after them, and a project with an allowlist needs to allow it. Tests started through the AAI test runners or `node --test` add nothing to the record. If a time cannot be written, a NOTE says so and the pull request goes on. Pull requests opened before the update have no times.

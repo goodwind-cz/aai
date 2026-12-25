@@ -314,11 +314,11 @@ discipline is opt-in downstream).
    names (an owner may grant a standing merge authorization per repository;
    this contract does not create one). The owner is asked only for a NEW
    capability or a public / external side effect.
-2. **A question is a menu.** When the owner must decide, present options with
-   a recommended default (AskUserQuestion or the equivalent), never an
-   open-ended "what next?". The framework diagnoses and recovers its own problems;
-   the owner decides only product intent or meaningful risk, never a framework
-   debugging task or a bare "continue".
+2. **A question is a menu** (AskUserQuestion or equivalent), recommended first;
+   text options only without a menu tool. A dismissed or interrupted menu
+   postpones only that question. The framework diagnoses and recovers its own problems;
+   the owner decides only product intent or real risk, not "what next?",
+   "continue" or framework bugs.
 3. **Two review rounds max.** A third finding-bearing round means the ride was
    cut wrong: split it. Counted by `round-budget.mjs status`, enforced by `reset-block`.
 4. **Rides come from the roadmap, in order.** `docs/ai/roadmap.yaml` orders the

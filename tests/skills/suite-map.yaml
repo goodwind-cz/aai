@@ -599,6 +599,7 @@ suites:
   aai-operator-experience:
     globs:
       - .aai/scripts/codex-hook.mjs
+      - .aai/scripts/menu-guard.mjs
       - .aai/scripts/ride-status.mjs
       - .aai/ROLE_COMMON.md
       - .aai/SKILL_SHIP.prompt.md
@@ -889,6 +890,21 @@ suites:
       - tests/skills/lib/nested-suite-allowlist.tsv
       - tests/skills/suite-map.yaml
       - tests/skills/suite-weights.tsv
+
+  # aai-menu-guard (spec-question-is-a-menu-guard): the guard, both hooks that run
+  # it, the rule it backs, and the spec whose sample table TEST-9602 reads.
+  aai-menu-guard:
+    globs:
+      - .aai/scripts/menu-guard.mjs
+      - .aai/scripts/codex-hook.mjs
+      - .aai/scripts/lib/runtime-file.mjs
+      - .aai/templates/hooks/settings-hooks.json
+      - .aai/AGENTS.md
+      - .aai/ROLE_COMMON.md
+      - docs/specs/*-spec-question-is-a-menu-guard.md
+      - tests/skills/test-aai-menu-guard.sh
+      - tests/skills/lib/menu-guard.test.mjs
+      - tests/skills/fixtures/menu-guard-samples.mjs
 
   aai-hooks-overlay:
     companions:
