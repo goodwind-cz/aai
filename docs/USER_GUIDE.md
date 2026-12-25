@@ -1541,6 +1541,8 @@ Reports committed secrets (files and history, rule and place only), known
 vulnerabilities for the versions the repository uses, and risky shell and Node
 patterns. The advisory lookup sends package names only. A part that could not
 be checked makes the verdict `INCOMPLETE`.
+The shell and Node patterns are best effort: an ordinary command can be missed
+too, so a clean result is no proof of safety.
 
 ```bash
 node .aai/scripts/security-audit.mjs                       # report (read-only)
