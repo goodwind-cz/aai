@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { decide } from '../../../.aai/scripts/hook-gate.mjs';
 
@@ -228,7 +229,12 @@ function runGate(gate, name, project, command, env = {}, { module = false, searc
   return { code: r.status, stderr: r.stderr, stdout: r.stdout };
 }
 
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// A signal still reaches a zombie: a process that ended and whose parent has not read its exit code. In a container whose
+// PID 1 never does that it stays one, so `ps` has to tell it from a running process.
+const alive = (pid) => {
+  try { process.kill(pid, 0); } catch (e) { return e.code === 'EPERM'; }
+  return WIN || !/^\s*Z/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '');
+};
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 // Runs a hanging case. A slow machine may use the budget up before the stand-in is ready; the budget then doubles, so
 // the case always judges a stand-in that did hang. `ready` is the number of processes the shape records.
@@ -247,7 +253,7 @@ function hangingRun(project, command, env, { hang, shape, ready, module }) {
   }
   throw new Error(`${hang} ${shape}: the stand-in never became ready`);
 }
-// A killed process may stay visible until its new parent reads its exit code, so this waits, far below LIFE_MS.
+// A killed process may need a moment to end, so this waits, far below LIFE_MS.
 function assertGone(pids, label) {
   for (let i = 0; i < 200 && pids.some(alive); i += 1) pause(100);
   assert.deepEqual(pids.filter(alive), [], `${label}: processes left behind`);
@@ -258,7 +264,14 @@ const SHAPES = [
   ['gone', 2, 'answers and ends but leaves a child on its pipe'],
 ];
 
-test('TEST-8903 a check that hangs denies through the launcher and leaves no process of its group', { skip: WIN && 'needs bash and process groups' }, () => {
+test('TEST-8903 a check that hangs denies through the launcher and leaves no process of its group', { skip: WIN && 'needs bash and process groups' }, async () => {
+  // The parent becomes a program that never reads the exit code of its child, so the child stays a zombie.
+  const parent = spawn('sh', ['-c', 'sh -c "exit 0" & echo $!; exec sleep 60'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    const [line] = await once(parent.stdout, 'data');
+    assertGone([Number(String(line).trim())], 'a zombie');
+    assert.ok(alive(parent.pid), 'its parent still runs');
+  } finally { parent.kill('SIGKILL'); }
   const project = makeProject('hung');
   const { dir, bin, lane } = project;
   assert.deepEqual(runGate(gateWith(MODULE_TEXT), 'merge', project, 'gh pr merge feature-x', OPERATOR), { code: 0, stderr: '', stdout: '' }, 'operator path: allowed when gh answers');
