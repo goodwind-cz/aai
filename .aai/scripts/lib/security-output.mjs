@@ -198,7 +198,7 @@ export function sayReport(r, target) {
   const lines = [`Security audit ${r.stamp}`, r.verdict, ...r.coverage.map((c) => `  ${c.part}: ${c.status} — ${c.reason}`),
     ...open.slice(0, 40).map((f) => `  ${f.id} ${f.status} ${f.severity} ${describe(f)}${f.package ? ` ${f.package} ${f.version}` : ''}`)];
   if (open.length > 40) lines.push(`  ... and ${open.length - 40} more in the report`);
-  lines.push(...r.notes.map((n) => `  NOTE: ${n}`), `Report: ${shown(S.typed(target))}.md (+ .json)`);
+  addAll(lines, r.notes.map((n) => `  NOTE: ${n}`), [`Report: ${shown(S.typed(target))}.md (+ .json)`]);
   console.log(lines.join('\n'));
 }
 export function writeState(dir, name, record, { append = false } = {}) {
@@ -218,6 +218,9 @@ export function ask(base, ecosystem, name, pageToken) {
 // ------------------------------------------------------------------ the report
 
 const cell = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
+// push(...items) overflows the stack when a hostile input makes the list very long
+export const addAll = (list, ...parts) => { for (const items of parts) for (const x of items) list.push(x); };
+
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)];
 const where = (f) => { const l = f.lines?.length ? f.lines.join(', ') : f.line; return `${f.file}${l ? `:${l}` : ''}${f.commit ? ` in commit ${f.commit.slice(0, 12)}` : ''}`; };
 export const place = (f) => text(where(must(f)));
@@ -225,7 +228,7 @@ export const describe = (f) => text(`${must(f).advisory || f.rule} ${where(f)}`)
 
 function renderUnjudged(u) {
   const out = [`## Security Audit — ${u.stamp}: lines not judged`, '', 'A word of the rules, or a slash, stands on each of these lines in a form the audit does not read. Most are harmless; the audit cannot tell.', ''];
-  for (const { part, places } of u.parts) out.push(`### ${part}: ${places.length} lines, ${places.filter((p) => p.test).length} of them in test files`, ...places.map((p) => `- ${p.file}:${p.line}${p.test ? ' (test file)' : ''}`), '');
+  for (const { part, places } of u.parts) addAll(out, [`### ${part}: ${places.length} lines, ${places.filter((p) => p.test).length} of them in test files`], places.map((p) => `- ${p.file}:${p.line}${p.test ? ' (test file)' : ''}`), ['']);
   return text(`${out.join('\n')}\n`);
 }
 
@@ -237,14 +240,14 @@ export function renderMarkdown(r, rules) {
   const closed = r.findings.filter((f) => f.status === 'false-positive');
   const rows = (l) => l.map((f) => [f.id, f.status, f.severity, f.advisory || f.rule, where(f), f.package ? `${f.package} ${f.version}` : '', f.package ? `${f.affected_range} — in range: ${f.in_range}` : f.evidence, f.reason]);
   const head = ['Id', 'Status', 'Severity', 'Rule or advisory', 'Place', 'Package and version', 'Evidence or affected range', 'Reason'];
-  out.push(`### Findings to read (${open.length})`, ...(open.length ? table(head, rows(open)) : ['none']), '');
-  out.push(`### False positives and advisories that do not apply (${closed.length})`, ...(closed.length ? table(head, rows(closed)) : ['none']), '');
+  addAll(out, [`### Findings to read (${open.length})`], open.length ? table(head, rows(open)) : ['none'], ['']);
+  addAll(out, [`### False positives and advisories that do not apply (${closed.length})`], closed.length ? table(head, rows(closed)) : ['none'], ['']);
   if (r.components.length) {
-    out.push(`### Components in use (${r.components.length})`, ...table(['Package', 'Ecosystem', 'Version', 'File', 'Advisories'], r.components.map((c) => [c.name, c.ecosystem, c.version, `${c.file}${c.line ? `:${c.line}` : ''}`, c.advisories === null ? `not looked up${c.held ? ': see the notes' : ''}` : c.advisories === 0 ? 'OSV lists none' : c.advisories])));
+    addAll(out, [`### Components in use (${r.components.length})`], table(['Package', 'Ecosystem', 'Version', 'File', 'Advisories'], r.components.map((c) => [c.name, c.ecosystem, c.version, `${c.file}${c.line ? `:${c.line}` : ''}`, c.advisories === null ? `not looked up${c.held ? ': see the notes' : ''}` : c.advisories === 0 ? 'OSV lists none' : c.advisories])));
     if (r.components.some((c) => c.advisories === 0)) out.push('', 'OSV lists no advisory for the packages marked "OSV lists none"; it also gives that answer for a name it does not know.');
     out.push('');
   }
-  if (r.notes.length) out.push('### Notes', ...r.notes.map((n) => `- ${n.replace(/[\r\n]+/g, ' ')}`), '');
+  if (r.notes.length) addAll(out, ['### Notes'], r.notes.map((n) => `- ${n.replace(/[\r\n]+/g, ' ')}`), ['']);
   out.push('### What this audit looks for', ...table(['Rule', 'Meaning'], rules.map(([k, v]) => [k, shown(v)])), '');
   out.push('### What this audit cannot see', ...r.limits.map((l) => `- ${l}`), '');
   return text(`${out.join('\n')}\n`);

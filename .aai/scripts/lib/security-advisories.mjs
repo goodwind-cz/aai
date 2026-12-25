@@ -7,7 +7,7 @@
 // Node stdlib only (docs/TECHNOLOGY.md).
 
 import path from 'node:path';
-import { T, S, AuditError, errorText, ask, at, fits, join } from './security-output.mjs';
+import { T, S, AuditError, errorText, ask, at, fits, join, addAll } from './security-output.mjs';
 import { lineFinder } from './security-audit-core.mjs';
 
 const P = path.posix;
@@ -166,7 +166,7 @@ export function affectedOf(adv, eco, name) {
     const own = []; let commits = false;
     if (a.ranges !== undefined && !Array.isArray(a.ranges)) blind = true;
     for (const r of Array.isArray(a.ranges) ? a.ranges : []) {
-      if (!r || typeof r !== 'object') blind = true; else if (r.type === 'GIT') commits = true; else own.push(...intervalsOf(r, kind));
+      if (!r || typeof r !== 'object') blind = true; else if (r.type === 'GIT') commits = true; else addAll(own, intervalsOf(r, kind));
     }
     // an open range can carry the last version known to be affected: later ones are not known
     const last = a.database_specific?.last_known_affected_version_range;
@@ -179,7 +179,7 @@ export function affectedOf(adv, eco, name) {
     if (a.versions !== undefined && !(Array.isArray(a.versions) && a.versions.every((v) => typeof v === 'string'))) blind = true;
     const listed = (Array.isArray(a.versions) ? a.versions : []).map(String);
     for (const v of listed) versions.push(v);
-    ranges.push(...own);
+    addAll(ranges, own);
     if (!own.length && (commits || !listed.length)) blind = true;
     if (!own.length && listed.length) listOnly = true;
   }
@@ -631,7 +631,7 @@ async function queryAll(base, ecosystem, name) {
   let token;
   for (;;) {
     const v = await post(base, ecosystem, name, token);
-    out.push(...(v.vulns || []));
+    addAll(out, v.vulns || []);
     token = v.next_page_token;
     if (!token || typeof token !== 'string') return out.filter((a) => !a.withdrawn);
     if (tokens.has(token)) throw new AuditError(T`the advisory source repeats a page`);

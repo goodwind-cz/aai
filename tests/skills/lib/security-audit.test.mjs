@@ -834,6 +834,14 @@ test('TEST-9505 a rule word in plain text is reported or named, whatever stands 
   assert.ok(n > 5000, String(n)); assert.deepEqual([wrong.length, wrong.slice(0, 20)], [0, []]);
 });
 
+test('TEST-9505 very many places in one file do not end the audit', async () => {
+  const { scanRisky } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const see = (file, text) => { const r = scanRisky(new Map([[file, text]])); return r.findings.length + r.unknown.shell.length + r.unknown.node.length + r.partly.shell.length + r.partly.node.length; };
+  assert.ok(see('a.mjs', "'rm';\n".repeat(300000)) >= 300000);
+  assert.ok(see('a.mjs', `${'exec(x);\n'.repeat(100000)}${'} / '.repeat(225000)}`) >= 1);
+  assert.ok(see('a.sh', `f() { curl u; }\n${'f | sh\n'.repeat(200000)}`) >= 1);
+});
+
 test('TEST-9505 the time to read a file grows with its size, not faster', async () => {
   const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
   const cpu = (f) => { let best = Infinity; for (let k = 0; k < 2; k += 1) { const a = process.cpuUsage(); f(); const d = process.cpuUsage(a); best = Math.min(best, d.user + d.system); } return best / 1000; };

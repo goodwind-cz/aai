@@ -49,7 +49,7 @@ import {
   scanRisky, isTestFile, findingId, sortFindings, verdictOf, LIMITS, RULES,
 } from './lib/security-audit-core.mjs';
 import { OSV_URL, UNSUPPORTED, NPM_MENTIONS, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, decide, listedPrivate, listedPublic } from './lib/security-advisories.mjs';
-import { T, S, at, join, fits, errorText, publish, say, warn, sayJson, sayReport, place, describe, renderMarkdown, writeReport, listOf, writeState, withoutLine } from './lib/security-output.mjs';
+import { T, S, addAll, at, join, fits, errorText, publish, say, warn, sayJson, sayReport, place, describe, renderMarkdown, writeReport, listOf, writeState, withoutLine } from './lib/security-output.mjs';
 
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STATE_DIR = 'docs/ai/security-audit';
@@ -207,7 +207,7 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
   const readState = (reason) => (errors.length ? { status: 'failed', reason: join(errors, '; ') } : { status: 'complete', reason });
   if (classes.includes('secret')) {
     const allow = loadAllowlist(files.get(ALLOWLIST));
-    notes.push(...allow.notes);
+    addAll(notes, allow.notes);
     let detector = null; let why = null;
     try { detector = loadGateDetector(SCRIPTS_DIR); } catch (e) { why = e; }
     let tracked = new Set();
@@ -215,13 +215,13 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
       if (!detector) throw why;
       const hits = await scanTrackedSecrets(files, detector);
       tracked = new Set(hits.map(sameSecret));
-      findings.push(...secretFindings(hits, allow));
+      addAll(findings, secretFindings(hits, allow));
       coverage.push({ part: 'secrets in files', ...readState(T`${files.size} tracked files as they are on disk`) });
     } catch (e) { coverage.push({ part: 'secrets in files', status: 'failed', reason: errorText(e) }); }
     try {
       if (!detector) throw why;
       const { hits, commits } = await scanHistorySecrets(ROOT, detector, tracked);
-      findings.push(...secretFindings(hits, allow));
+      addAll(findings, secretFindings(hits, allow));
       const shallow = git(ROOT, ['rev-parse', '--is-shallow-repository']).trim() === 'true';
       const read = commits ? T`the lines added by ${commits} commits reachable from the refs of this clone` : T`no commits yet`;
       coverage.push({ part: 'secrets in history', status: shallow ? 'partial' : 'complete', reason: shallow ? T`shallow clone: only ${read}` : read });
@@ -229,12 +229,12 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
   }
   if (classes.includes('vulnerability')) {
     const v = await scanAdvisories(files, opts, { readable: !errors.length, absent });
-    findings.push(...v.findings); components = v.components; gaps.push(...v.gaps); notes.push(...v.gaps.map((g) => g.text)); unread.push(...v.unread);
+    addAll(findings, v.findings); components = v.components; addAll(gaps, v.gaps); addAll(notes, v.gaps.map((g) => g.text)); addAll(unread, v.unread);
     coverage.push({ part: 'advisories', ...v.cov });
   }
   if (classes.includes('risky-pattern')) {
     const r = scanRisky(files);
-    findings.push(...r.findings); unread.push(...r.partly.shell, ...r.partly.node, ...[...r.unknown.shell, ...r.unknown.node].map((u) => u.file));
+    addAll(findings, r.findings); addAll(unread, r.partly.shell, r.partly.node, [...r.unknown.shell, ...r.unknown.node].map((u) => u.file));
     for (const [kind, what] of [['shell', T`shell files`], ['node', T`Node files`]]) {
       const c = readState(T`${r.counts[kind]} ${what}`);
       if (r.partly[kind].length && c.status === 'complete') { c.status = 'partial'; c.reason = T`${c.reason}; not read to the end, because of open quotes or brackets, or for their size: ${join(r.partly[kind].map((f) => at(f)))}`; }

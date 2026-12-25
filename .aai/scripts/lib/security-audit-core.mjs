@@ -14,7 +14,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { SECRET_PATTERNS } from './aai-redact.mjs';
-import { T, S, AuditError, at, join, isText, secretLike, numberPaths } from './security-output.mjs';
+import { T, S, AuditError, at, join, isText, secretLike, numberPaths, addAll } from './security-output.mjs';
 
 const GIT_ENV = { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' };
 const GIT_BASE = ['--literal-pathspecs', '-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', '-c', 'log.showRoot=true', '-c', 'log.showSignature=false', '-c', 'diff.suppressBlankEmpty=false'];
@@ -263,7 +263,7 @@ export async function scanHistorySecrets(root, detector, tracked) {
   if (commits !== count) throw new AuditError(T`git log gave ${commits} of ${count} commits`);
   await s.flush();
   const hits = [...s.hits.values()].filter((h) => !(keyFiles.has(h.file) && KEY_HEADER.test(h.text)));
-  hits.push(...await scanHistoryKeys(root, detector, [...keyFiles]));
+  addAll(hits, await scanHistoryKeys(root, detector, [...keyFiles]));
   return { hits: hits.filter((h) => !tracked.has(sameSecret(h))), commits };
 }
 
@@ -876,7 +876,7 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
       if (flows.has(c)) { v = flows.get(c); break; }
       flows.set(c, 4); // a circle is unknown
       if (typeof c === 'string') { // what the calls of the function do with the output
-        const uses = calls.get(c.slice(8)) || []; v = uses.length && depth < 20 ? Math.max(...uses.map((u) => flowOf(u, depth + 1))) : 4; flows.set(c, v); break;
+        const uses = calls.get(c.slice(8)) || []; v = uses.length && depth < 20 ? uses.reduce((m, u) => Math.max(m, flowOf(u, depth + 1)), -Infinity) : 4; flows.set(c, v); break;
       }
       const [worst, to] = stepOf(c); way.push([c, WORST.indexOf(worst)]); if (!to) { v = 0; break; } c = to;
     }
@@ -1224,7 +1224,7 @@ export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
     lost.push(at1);
   }
   // a rule word in a regular expression or a name is no text that a shell gets
-  lost.push(...js.unsure);
+  addAll(lost, js.unsure);
   if (work.left <= 0) whole = false;
   return { hits, whole, unknown: linesOf(lost, lineAt) };
 }
@@ -1245,7 +1245,7 @@ export function scanRisky(files) {
     const text = utf8(body).replace(/\r\n/g, '\n');
     const { hits, whole, unknown: lines } = kind === 'shell' ? scanShell(text) : scanNode(text);
     if (!whole) partly[kind].push(file);
-    unknown[kind].push(...lines.map((line) => ({ file, line })));
+    addAll(unknown[kind], lines.map((line) => ({ file, line })));
     for (const h of hits) {
       const id = findingId('risk', S.prose(h.rule), S.path(file), S.sha(sha(h.shape)));
       const f = findings.get(id);
