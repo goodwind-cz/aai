@@ -155,7 +155,7 @@ None.
 | Spec-AC-05 | WHEN an element is missing, the text cannot be stored unchanged, the verdict is not not_run, the ride is not in focus or the caller is a subagent the waiver command SHALL exit non-zero with STATE byte-identical. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-007.log | — | — |
 | Spec-AC-06 | WHEN both writes run from Windows PowerShell 5.1 and PowerShell 7 in the existing Windows job the readers SHALL return the same paths and the same reason. | blocked | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-010.log (PowerShell 7 only) | 2027-01-14 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
 | Spec-AC-07 | The RFC-0016 row of phase B SHALL name the changes that delivered it and list the undelivered diagnostics as open. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-009.log | — | — |
-| Spec-AC-08 | The prompts that write the scope or check the waiver SHALL name the typed form, and one full sweep SHALL pass. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-011.log; full sweep test-20261225-052845 rc 0 at 92bd73e7 | — | — |
+| Spec-AC-08 | The prompts that write the scope or check the waiver SHALL name the typed form, and one full sweep SHALL pass. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-011.log; full sweep test-20261225-160031 rc 0 at dfbb580e | — | — |
 
 ## Implementation plan
 
