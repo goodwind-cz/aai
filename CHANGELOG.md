@@ -36,6 +36,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - The advisory lookup sends package names only, to the public OSV database, and only names for which an npm lock file gives exactly the public address, a short fixed list of well-known actions, images and page libraries, or names which `--public` marks; `--private` always wins, `--offline` sends nothing, and the report names every package that was not looked up. A part that could not be checked makes the verdict `INCOMPLETE`; the report never says that there are no vulnerabilities, and it lists what it cannot see.
 - Fixes run only on a batch you approve. Each one needs the same test recorded failing before it and passing after it, and `--verify` runs the full sweep; a red sweep stops every later batch. Secrets are never changed: their owner rotates them.
 
+## [unreleased] — fix(tests): tests that failed only on a busy machine judge the code again
+
+Internal, nothing changes for users. Nine tests in seven suites failed when the
+machine was slow or a day turned between two calls, and twice turned main red.
+They now compare with a reference measured at the same moment, wait for a
+condition, or read a fixed clock. Each still fails when the code it guards is
+broken (`docs/issues/ISSUE-0175-load-flaky-tests.md`).
+
 ## [unreleased] — fix: a Codex ship from AAI Live opens its pull request
 
 A Codex ship started in AAI Live could change files but not commit, push or open a pull request. It now runs in its own clone beside the repository, `<repo>-codex-<ref>`, with network access. It cannot write the main repository or other worktrees. It can read your files, use the whole internet and use your signed-in GitHub account, merging included. Live runs no git and no project scripts in the clone after the agent starts, checks the pull request with GitHub before it counts it, and never deletes a clone. Do not run git inside a clone; the product page gives a safe command for taking over its branch. Claude Code ships and all intake turns are unchanged. The sandbox was verified only on macOS.

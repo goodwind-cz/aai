@@ -6290,6 +6290,31 @@
 {"v":1,"ts":"2026-12-24T14:21:13Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-codex-ship-reaches-pr","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-24T14:22:05Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-codex-ship-reaches-pr","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-24T15:59:23Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-codex-ship-reaches-pr","payload":{"head":"66766bfd8c72551641fc8063b9ffefc32adfa84c","rc":0,"run_id":"test-20261224-143600"}}
+{"v":1,"ts":"2026-12-24T18:37:22Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-load-flaky-tests","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-24T20:37:53Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"load-flaky-tests","payload":{"role":"validation","head":"99e1dbffee8154787868c4bcc2053d3bc67f9c95","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-24T22:19:26Z","actor":"ales_holubec.net","event":"check_verdict","ref":"load-flaky-tests","payload":{"role":"validation","head":"99e1dbffee8154787868c4bcc2053d3bc67f9c95","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-24T22:19:27Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"load-flaky-tests","payload":{"role":"code_review","head":"99e1dbffee8154787868c4bcc2053d3bc67f9c95","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-24T22:19:27Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"load-flaky-tests","payload":{"status":"pass","hash":"2c72a60dec0c6ddfaeb2bfd1eb8bdc70fd0c9286eba98efc533bd297e849d64c"}}
+{"v":1,"ts":"2026-12-24T22:37:43Z","actor":"ales_holubec.net","event":"check_verdict","ref":"load-flaky-tests","payload":{"role":"code_review","head":"99e1dbffee8154787868c4bcc2053d3bc67f9c95","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-24T22:37:43Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"load-flaky-tests","payload":{"role":"validation","head":"99e1dbffee8154787868c4bcc2053d3bc67f9c95","seen":"run_at:2026-12-24T22:19:26Z"}}
+{"v":1,"ts":"2026-12-25T00:02:48Z","actor":"ales_holubec.net","event":"check_verdict","ref":"load-flaky-tests","payload":{"role":"validation","head":"99e1dbffee8154787868c4bcc2053d3bc67f9c95","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-25T00:02:48Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"load-flaky-tests","payload":{"role":"validation","head":"99e1dbffee8154787868c4bcc2053d3bc67f9c95","seen":"run_at:2026-12-25T00:02:47Z"}}
+{"v":1,"ts":"2026-12-25T00:02:48Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"load-flaky-tests","payload":{"status":"pass","hash":"8e5dff64b1d82bf575b2c0ce405dc436673bf95af79bde2df90fd0e409991819"}}
+{"v":1,"ts":"2026-12-25T00:06:47Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-load-flaky-tests/Spec-AC-01","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-25T00:06:47Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-load-flaky-tests/Spec-AC-02","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-25T00:06:47Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-load-flaky-tests/Spec-AC-03","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-25T00:06:47Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-load-flaky-tests/Spec-AC-04","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-25T00:06:47Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-load-flaky-tests/Spec-AC-05","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-25T00:06:47Z","actor":"ales_holubec.net","event":"ac_status","ref":"spec-load-flaky-tests/Spec-AC-06","payload":{"from":"planned","to":"done"}}
+{"v":1,"ts":"2026-12-25T00:06:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"load-flaky-tests","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-25T00:06:48Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"load-flaky-tests","payload":{"validation":"pass","code_review":"pass","product_doc_skip_reason":"internal, tests only"}}
+{"v":1,"ts":"2026-12-25T00:06:48Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-load-flaky-tests","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-25T00:06:48Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-load-flaky-tests","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-24T22:15:47Z","actor":"ales_holubec.net","event":"full_sweep","ref":"load-flaky-tests","payload":{"head":"1aee0d9845192dd0c6e617a8ebd07a4f8b8cc098","rc":0,"run_id":"test-20261224-211107"}}
+{"v":1,"ts":"2026-12-25T00:00:16Z","actor":"ales_holubec.net","event":"full_sweep","ref":"load-flaky-tests","payload":{"head":"659ae39dd456b5e8e77cf69883e62279a7442ca3","rc":0,"run_id":"test-20261224-225734"}}
+{"v":1,"ts":"2026-12-25T00:00:27Z","actor":"ales_holubec.net","event":"evidence_digest","ref":"load-flaky-tests","payload":{"head":"659ae39dd456b5e8e77cf69883e62279a7442ca3","clean":false,"flags":1}}
+{"v":1,"ts":"2026-12-25T00:07:44Z","actor":"ales_holubec.net","event":"lane_decision","ref":"load-flaky-tests","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-25T01:22:02Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"merge-gate-hanging-call","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-24T08:46:07Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-security-audit-with-remediation","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-24T09:12:12Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"security-audit-with-remediation","payload":{"role":"validation","head":"4c08a76e87a73ec48eb9f6cc7d4f82477c5b5f7f","seen":"run_at:null"}}
 {"v":1,"ts":"2026-12-24T10:49:39Z","actor":"ales_holubec.net","event":"full_sweep","ref":"security-audit-with-remediation","payload":{"head":"4c08a76e87a73ec48eb9f6cc7d4f82477c5b5f7f","rc":1,"run_id":"test-20261224-092144"}}
@@ -6324,3 +6349,7 @@
 {"v":1,"ts":"2026-12-24T23:34:41Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
 {"v":1,"ts":"2026-12-24T23:54:37Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-25, option 'Opravit jen první' (fix N1 only, accept N2 to N4 as written limits), given after the round 7 report, relayed by the coordinator: one more round with that scope"}}
 {"v":1,"ts":"2026-12-24T23:54:37Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
+{"v":1,"ts":"2026-12-25T01:20:43Z","actor":"ales_holubec.net","event":"full_sweep","ref":"security-audit-with-remediation","payload":{"head":"0b3ca508b097566fa7395562fa05377a68fb78b3","rc":0,"run_id":"test-20261225-002135"}}
+{"v":1,"ts":"2026-12-25T01:38:07Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
+{"v":1,"ts":"2026-12-25T05:09:49Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-25, option 'Opravit vše v kódu' (fix F1 to F4 in code, keep the completeness promise), given after the round 8 report, relayed by the coordinator: one more round with that scope"}}
+{"v":1,"ts":"2026-12-25T05:09:49Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
