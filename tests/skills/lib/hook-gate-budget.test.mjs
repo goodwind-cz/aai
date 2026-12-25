@@ -133,7 +133,8 @@ test('TEST-8902 all checks of one decision share one budget of 45 s', () => {
 
 // ---- real processes ---------------------------------------------------------------------------------------------
 // The stand-in program. STUB_HANG names the argument that makes it hang, STUB_SHAPE how; it writes its pid and the pid
-// of its child to STUB_PIDS first. Without a match it answers as an open PR 71 would.
+// of its child to STUB_PIDS first, and "ended" when it or its child lived to its own end. Without a match it answers as
+// an open PR 71 would.
 const STUB = `
 const fs = require('node:fs');
 const { spawn } = require('node:child_process');
@@ -156,7 +157,7 @@ if (shape === 'deaf') process.on('SIGTERM', () => {});
 if (shape !== 'plain') {
   // The child holds the pipe of the gate, ignores SIGTERM and says when it is ready. On Windows node ends a child
   // together with its parent unless it is detached, and a child of a real gh is not ended that way.
-  const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); process.send('up'); process.disconnect(); setTimeout(() => {}, ${LIFE_MS});"],
+  const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); process.send('up'); process.disconnect(); setTimeout(() => require('node:fs').appendFileSync(process.env.STUB_PIDS, 'ended' + require('node:os').EOL), ${LIFE_MS});"],
     { stdio: ['ignore', 'inherit', 'inherit', 'ipc'], cwd: require('node:os').tmpdir(), detached: process.platform === 'win32', windowsHide: true });
   note(child.pid);
   child.once('message', () => {
@@ -165,7 +166,7 @@ if (shape !== 'plain') {
   });
   child.unref();
 } else note(process.pid);
-setTimeout(() => { answer(); process.exit(process.exitCode); }, ${LIFE_MS});
+setTimeout(() => { note('ended'); answer(); process.exit(process.exitCode); }, ${LIFE_MS});
 `;
 
 // A project with the merge layer, one lane, PR 71 with a sweep record, and the stand-in gh in .bin.
@@ -236,8 +237,12 @@ function hangingRun(project, command, env, { hang, shape, ready, module }) {
     const pidFile = path.join(project.dir, `pids-${hang.replace(/\W+/g, '-')}-${shape}-${n}`);
     fs.writeFileSync(pidFile, '');
     const r = runGate(shortBudget(budget), 'merge', project, command, { ...env, STUB_HANG: hang, STUB_SHAPE: shape, STUB_PIDS: pidFile }, { module });
-    const pids = fs.readFileSync(pidFile, 'utf8').split('\n').filter(Boolean).map(Number);
-    if (pids.length === ready) return { ...r, pids };
+    const notes = fs.readFileSync(pidFile, 'utf8').split(/\r?\n/).filter(Boolean);
+    const pids = notes.filter((l) => l !== 'ended').map(Number);
+    if (pids.length === ready) {
+      assert.ok(!notes.includes('ended'), `${hang} ${shape}: the gate waited until the stand-in ended by itself`);
+      return { ...r, pids };
+    }
     assertOutOfTime(r, null, `${hang} ${shape}: the budget of ${budget} ms ended before the stand-in was ready`);
   }
   throw new Error(`${hang} ${shape}: the stand-in never became ready`);
