@@ -232,7 +232,7 @@ function renderUnjudged(u) {
 // `rules`: [[rule, Text]], what the audit looks for
 export function renderMarkdown(r, rules) {
   must(r);
-  const out = [`## Security Audit — ${r.stamp}`, '', '### Verdict', r.verdict, '', '### Coverage', ...table(['Part', 'Status', 'What was read, or why not'], r.coverage.map((c) => [c.part, c.status, c.reason])), ''];
+  const out = [`## Security Audit — ${r.stamp}`, '', '### Verdict', r.verdict, '', '### Coverage', ...table(['Part', 'Status', 'What was read, or why not'], r.coverage.map((c) => [c.part, c.status, c.reason])), '', 'For the two pattern parts, complete means that every command written as plain text was judged. A command disguised on purpose may be missed; see "What this audit cannot see".', ''];
   const open = r.findings.filter((f) => f.status !== 'false-positive');
   const closed = r.findings.filter((f) => f.status === 'false-positive');
   const rows = (l) => l.map((f) => [f.id, f.status, f.severity, f.advisory || f.rule, where(f), f.package ? `${f.package} ${f.version}` : '', f.package ? `${f.affected_range} — in range: ${f.in_range}` : f.evidence, f.reason]);

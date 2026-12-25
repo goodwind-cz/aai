@@ -135,9 +135,15 @@ What it cannot see is also printed in every report:
   OSV answers a name it does not know the same way as a package without
   advisories. A cdnjs library is looked up only when its npm name is known; the
   report names the others. In range does not mean exploitable.
+- Disguised commands: the audit looks for risks written in an ordinary way. A
+  command that is disguised on purpose may be missed: one whose name does not
+  stand in the file as plain text, because it is assembled (`'r' + 'm'`),
+  escaped (`r\m`), encoded (`$'\x72m'`) or split by quoting (`r"m"`). For the
+  pattern parts `complete` therefore means that every command written as plain
+  text was judged, not that no disguised one is there.
 - Patterns: every `rm`, `eval`, `chmod`, `curl`, `wget`, `sh`, `bash`, `dash`,
-  `zsh` and `ksh` in a shell file, and in the texts of a Node file, is judged or
-  named with its line. A named line makes the part `partial`. The audit judges
+  `zsh` and `ksh` that stands as plain text in a shell file, or in the texts of
+  a Node file, is judged or named with its line. A named line makes the part `partial`. The audit judges
   only forms it fully reads. It names, for example, a download that is saved
   to a file or a variable, a shell that reads its commands from a pipe, a
   command after a name that comes from a variable (`$run rm $x`), a text that

@@ -546,10 +546,12 @@ const MAX_WORK = 4 * 1024 * 1024; // characters looked at in one file, nested te
 
 const OPEN = '\x06\x0e\x10\x11'; const CLOSE = '\x0f\x12';
 const HOLE = '\ue000'; // stands for a value in a text: of an expansion, or one that Node puts in
-// A word as the shell would read it, or null when it holds an expansion.
+// A word as the shell would read it, or null when it holds an expansion or character codes.
 function literalWord(raw, masked) {
-  if (/[\x02$\x06\x0e\x10\x11]/.test(masked) || /\$(?:'|\(\()/.test(raw)) return null;
-  return raw.replace(/\\\n/g, '').replace(/'([^']*)'|"((?:[^"\\]|\\[\s\S])*)"|\\([\s\S])/g, (_, a, b, c) => a ?? (b !== undefined ? b.replace(/\\(["\\$`])/g, '$1') : c));
+  if (/[\x02$\x05\x06\x0e\x10\x11]/.test(masked) || /\$\(\(/.test(raw)) return null;
+  let codes = false; // $"..." reads as "...", and $'...' as '...' while no backslash is in it
+  const word = raw.replace(/\\\n/g, '').replace(/\$'((?:[^'\\]|\\[\s\S])*)'|'([^']*)'|\$?"((?:[^"\\]|\\[\s\S])*)"|\\([\s\S])/g, (_, ansi, a, b, c) => { if (ansi?.includes('\\')) codes = true; return ansi ?? a ?? (b !== undefined ? b.replace(/\\(["\\$`])/g, '$1') : c); });
+  return codes ? null : word;
 }
 // Every command of a script, in one pass from left to right, with a stack for the
 // commands inside $( ), <( ), ` ` and =( ): what stands inside is a part of the word
@@ -600,7 +602,7 @@ function commandsOf(masked, src, claim = () => {}, moved = []) {
     // the name of a variable, also in quotes where the word is an argument of env or sudo
     if (/^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/.test(m) || (f.wrapper?.assigns && /^["']?[A-Za-z_]\w*["']?=/.test(raw))) { claim(start, end, null); for (const x of f.subs) x.assigned = true; return; }
     const plain = literalWord(raw, m);
-    if (f.wrapper && raw[0] === '-') { // env -S holds a whole command in one word
+    if (f.wrapper && (plain ?? raw)[0] === '-') { // env -S holds a whole command in one word
       if (plain === '--') return;
       const text = plain ?? raw.match(/^[\w-]*/)[0];
       if (f.wrapper.splits && /^-(?:-split-string|[a-zA-Z]*S)/.test(text)) { found(null, start, end, { inside: true }); return; }
@@ -757,10 +759,10 @@ export function lineFinder(src) {
 
 const clean = (s) => s.replace(/[\x01-\x08\x0b\x0c\x0e-\x1f\x7f\ue000]/g, '?'); // the marks are not in the text
 // The rule words, also with a quote or a backslash between the letters.
-const WORD = new RegExp(`(?<![\\w$]|\\$\\{)(?:${['rm', 'eval', 'chmod', 'curl', 'wget', 'sh', 'bash', 'dash', 'zsh', 'ksh'].map((w) => [...w].join('(?:["\'\\\\]|\\\\\\n)*')).join('|')})(?![\\w.=/-])`, 'g');
+const WORD = new RegExp(`(?<![\\w$]|\\$\\{)(?:${['rm', 'eval', 'chmod', 'curl', 'wget', 'sh', 'bash', 'dash', 'zsh', 'ksh'].map((w) => [...w].join('(?:\\$?["\']|\\\\\\n|\\\\)*')).join('|')})(?![\\w.=/-])`, 'g');
 const FETCH = /curl|wget/;
-// source, which can read something that is no file, and a word put together from codes or a list
-const READS = /(?<![\w./-])(?:source|\.)["']?[ \t\\]|\$'[^'\n]*\\|\{[^\s{}]*,/;
+// env, which can hold a command in one word, source, which can read something that is no file, and a word put together from codes or a list
+const READS = /\benv\b|(?<![\w./-])(?:source|\.)["']?[ \t\\]|\$'[^'\n]*\\|\{[^\s{}]*,/;
 // The closed lists: programs whose use of a text is understood.
 const COMPARES = new Set([':', 'true', 'false', '[', '[[', 'test', 'grep', 'egrep', 'fgrep']); // it goes nowhere
 const PRINTS = new Set(['echo', 'printf', 'type', 'which', 'hash', 'command -v']); // it goes to the output
@@ -779,7 +781,7 @@ const WORST = ['nowhere', 'terminal', 'variable', 'file', 'unknown'];
 // judged in a form of the closed lists, or its place is in `lost`. `node`: the text of a
 // command that Node runs.
 function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } = {}) {
-  const hits = []; const lost = []; const spots = [...src.matchAll(WORD)].map((m) => ({ at: m.index, end: m.index + m[0].length, word: m[0].replace(/["'\\\n]/g, ''), owner: undefined, from: -1, to: -1 }));
+  const hits = []; const lost = []; const spots = [...src.matchAll(WORD)].map((m) => ({ at: m.index, end: m.index + m[0].length, word: m[0].replace(/["'\\\n$]/g, ''), owner: undefined, from: -1, to: -1 }));
   work.left -= src.length;
   const mask = maskShell(src); let whole = mask.balanced; const { comment, heredocs, kept } = mask;
   if (!spots.length && src.search(READS) < 0) return { hits, whole, lost };
@@ -848,6 +850,7 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
   const stepOf = (c) => { // [the worst on the way, the command that gets it, or null]
     const p = partsOf(c); if (p.long || (FILTERS.has(c.name) && !onlyFilters(c.name, p.args.map(textOfWord)))) return ['unknown', null];
     const out = p.out === 'stderr' ? errOf(c) : p.out;
+    if (c.name === 'tee' && p.args.some((w) => w.lit === '/dev/stderr') && errOf(c) !== 'terminal') return ['unknown', null];
     const files = c.name === 'tee' && p.args.some((w) => w.lit === null || !/^(?:-.*|\/dev\/(?:null|stderr))$/.test(w.lit)) ? (p.args.some((w) => masked[w.a + 1] === '\x0e') ? 'unknown' : 'file') : 'nowhere';
     if (out) return [WORST[Math.max(WORST.indexOf(out), WORST.indexOf(files))], null];
     const r = readers.get(c); if (r) return FILTERS.has(r.name) ? [files, r] : ['unknown', null];
@@ -1140,6 +1143,8 @@ export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
     if (end - open > MAX_COMMAND) { lost.push(m.index); return []; }
     return [{ at: m.index, args: splitAt(js, open + 1, end, ','), end, before: code[m.index - 1] }];
   });
+  const starts = [...strings.keys()].sort((a, b) => a - b); // of the strings; the first at or after p
+  const firstString = (p) => { let lo = 0; let hi = starts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (starts[m] < p) lo = m + 1; else hi = m; } return lo; };
   const GLOBAL = '(?:(?:globalThis|window|global|self)\\s*(?:\\?\\.|\\.)\\s*)?';
   for (const c of calls(new RegExp(`(?<![\\w$.])${GLOBAL}(?:eval|(?:new\\s+)?${GLOBAL}Function)\\s*(?:\\?\\.\\s*)?\\(`, 'g'))) {
     const one = c.args.length === 1 && stringAt(js, ...c.args[0]);
@@ -1156,7 +1161,7 @@ export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
     if (!c.args.length) continue;
     const parts = splitAt(js, ...c.args[0], '+').map((p) => stringAt(js, ...p));
     if (!parts.some(Boolean) || splitAt(js, ...c.args[0], '?').length > 1) { // its texts are looked at below, except single words: ['rm', x].join(' ')
-      for (const [at1, s] of strings) if (at1 >= c.args[0][0] && at1 < c.args[0][1] && /^(?:\S*\/)?(?:rm|eval|chmod|curl|wget|sh|bash|dash|zsh|ksh)$/.test(textOf(s))) { lost.push(c.at); break; }
+      for (let k = firstString(c.args[0][0]); k < starts.length && starts[k] < c.args[0][1]; k += 1) if (/^(?:\S*\/)?(?:rm|eval|chmod|curl|wget|sh|bash|dash|zsh|ksh)$/.test(textOf(strings.get(starts[k])))) { lost.push(c.at); break; }
       continue;
     }
     for (const s of parts) if (s) judged.add(s.at);
@@ -1257,7 +1262,8 @@ export function scanRisky(files) {
 export const LIMITS = [
   T`Secrets: only the patterns in the table above. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. In a tracked file with NUL characters the line number given for a secret can be too high. Whether a credential is real or still works is never tested.`,
   T`Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.`,
-  T`Risky patterns: only the spellings in the table above, in shell and Node files. The words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh in a form this audit does not read are not judged; Coverage names their lines, and most of them are harmless. Whether chmod +w, without u, g, o or a, lets everyone write depends on the umask; its line is named. Not followed: what a variable holds, what happens to a downloaded file later, what another program does with the output of a whole script, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
+  T`Disguised commands: the audit looks for risks written in an ordinary way. A command that is disguised on purpose may be missed: one whose name does not stand in the file as plain text, because it is assembled, escaped, encoded or split by quoting. For shell and node patterns, complete means that every one of the words below that stands in the files as plain text was judged. It does not mean that no disguised command is there.`,
+  T`Risky patterns: only the spellings in the table above, in shell and Node files. The words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh, as plain text in a form this audit does not read are not judged; Coverage names their lines, and most of them are harmless. Whether chmod +w, without u, g, o or a, lets everyone write depends on the umask; its line is named. Not followed: what a variable holds, what happens to a downloaded file later, what another program does with the output of a whole script, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
   T`Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. A name with a public address in a lock file is sent even when another entry about it is not understood, for example an override with the value null or true, an unknown field of a lock file, or an address in yarn.lock written with percent signs; --private holds such a name back. The notes name every package that is held back. The audit scans no network and tests no service.`,
   T`This report shows a name, a version, an image or a path only when it has the shape of one, and "(withheld)" with the place otherwise. A secret that reads like an ordinary word, name or version cannot be told apart from one: a report over a repository that keeps secrets in such places is not for sharing.`,
 ];
