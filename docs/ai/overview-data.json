@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T17:31:50.151Z",
+  "generatedAt": "2026-12-25T17:36:25.824Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -192,9 +192,9 @@
       "review": "docs/ai/reviews/review-question-is-a-menu-guard-20261225T171752Z.md",
       "age": {
         "created": "2026-12-24",
-        "realized": null,
+        "realized": "2026-12-25",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10475,9 +10475,9 @@
           "review": "docs/ai/reviews/review-question-is-a-menu-guard-20261225T171752Z.md",
           "age": {
             "created": "2026-12-24",
-            "realized": null,
+            "realized": "2026-12-25",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {

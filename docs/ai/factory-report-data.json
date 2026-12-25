@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T17:31:58.852Z",
+  "generatedAt": "2026-12-25T17:36:34.883Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -9771,7 +9771,7 @@
         "id": "fu-mutation-rows-share-selectors",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 98,
+        "age_days": 99,
         "what": "three selector-sharing clusters in the mutation-gate Test Plan (test_506 x4, test_481 x2, test_068 x2) reintroduce the attribution risk NB6-r6 removed; attribution is honest today (each FAIL names its own row id)",
         "status": "open"
       },
@@ -9779,7 +9779,7 @@
         "id": "fu-spec-ac05-lacks-stale-cause",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 98,
+        "age_days": 99,
         "what": "Spec-AC-05 of spec-mutation-gate-for-tests still enumerates five offending causes; STALE (target_sha256 mismatch or missing target) lives only in D8/D9 and the amendments",
         "status": "open"
       },
@@ -11843,7 +11843,7 @@
         "id": "fu-bootstrap-docker-tag-trailing-dash",
         "ref": "bootstrap-on-node",
         "severity": "P3",
-        "age_days": 34,
+        "age_days": 35,
         "what": "The docker build tag of a Dockerfile-only project ends with a dash (my-proj-x-), kept for parity with the bash reference",
         "status": "open"
       },
@@ -11851,7 +11851,7 @@
         "id": "fu-bootstrap-gitignore-crlf",
         "ref": "bootstrap-on-node",
         "severity": "P3",
-        "age_days": 34,
+        "age_days": 35,
         "what": "Bootstrap compares cache patterns without carriage-return stripping and list lines keep a carriage return, so a CRLF .gitignore re-appends cache patterns",
         "status": "open"
       },
@@ -11859,7 +11859,7 @@
         "id": "fu-bootstrap-generator-names-sh",
         "ref": "bootstrap-on-node",
         "severity": "P3",
-        "age_days": 34,
+        "age_days": 35,
         "what": "Generated skills and indices name aai-bootstrap.sh as the generator on Windows too, where the PowerShell launcher is the native entry",
         "status": "open"
       },
@@ -12227,7 +12227,7 @@
         "id": "fu-spec-omits-git-apply-hardening",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 29,
+        "age_days": 30,
         "what": "the git apply hardening (stdin closed, AAI_MUTATION_GIT_TIMEOUT_MS timeout, fatal overlay timeout, TEST-4118 arms A and B) is not in the frozen spec decisions or its TEST-4118 row",
         "status": "open"
       },
@@ -12235,7 +12235,7 @@
         "id": "fu-check-scratch-apply-unwrapped",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 29,
+        "age_days": 30,
         "what": "mutation-run --check applies the patch to its scratch copy without the runGitApply wrapper, so a failure there prints a generic error instead of a CHECK FAIL class",
         "status": "open"
       },

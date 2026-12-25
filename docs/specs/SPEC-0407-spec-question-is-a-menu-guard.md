@@ -11,7 +11,8 @@ links:
   requirement: question-is-a-menu-guard
   intake: docs/issues/CHANGE-0316-question-is-a-menu-guard.md
   rfc: null
-  pr: []
+  pr:
+    - 787
   commits: []
 ---
 
