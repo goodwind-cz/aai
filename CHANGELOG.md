@@ -38,6 +38,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `validation-waiver.mjs write` writes a validation waiver. It needs the actor, the ride, the time, the reason and, for an owner waiver, the text that says where the owner decided. It refuses while the ride has a recorded pass or fail (`state.mjs set-validation --keep-verdict`). The rules for who may waive are unchanged.
 - The RFC-0016 status of phase B now says what was delivered and what is open.
 
+## [unreleased] — feat: the PR ceremony records how long each of its steps takes
+
+Every `/aai-pr` run now records the start, end and outcome of its steps: preconditions, numbering, staging, close, push, PR creation and PR stamping. `node .aai/scripts/loop-digest.mjs --ref <ride slug>` shows them, one table per run, and `/aai-profile` uses the same digest. An interrupted step, human waiting, tokens and cost read `unknown`, never zero. The record is `aai/pr-steps.jsonl` inside the project's git directory: it is never committed, it stays on the machine that ran the ceremony, and all worktrees share it. `git add` and `git push` stay plain commands, so your permission rules for them still apply; the new `.aai/scripts/pr-step.mjs` only notes the time before and after them, and a project with an allowlist needs to allow it. Tests started through the AAI test runners or `node --test` add nothing to the record. If a time cannot be written, a NOTE says so and the pull request goes on. Pull requests opened before the update have no times.
+
 ## [unreleased] — fix: a check that hangs no longer lets a merge through the hook gate
 
 - The merge gate for Claude Code started `gh`, `git` and its own checks with

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T10:03:54.053Z",
+  "generatedAt": "2026-12-25T15:01:22.292Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -53,27 +53,6 @@
         "created": "2026-12-23",
         "realized": null,
         "open_for_days": 2,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "pr-phase-timing",
-      "title": "CHANGE DRAFT: record how long each step of the PR ceremony takes (RFC-0016, phase E)",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0315-pr-phase-timing.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-24",
-        "realized": null,
-        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -143,8 +122,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 6,
-    "delivered": 486,
+    "drafts": 5,
+    "delivered": 487,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 299413401
@@ -198,6 +177,27 @@
   ],
   "delivered": [
     {
+      "ref": "pr-phase-timing",
+      "title": "CHANGE DRAFT: record how long each step of the PR ceremony takes (RFC-0016, phase E)",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0315-pr-phase-timing.md",
+      "closed_on": "2026-12-25",
+      "agent_minutes": 205,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0405-spec-pr-phase-timing.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-pr-phase-timing-r7-20261225.md",
+      "age": {
+        "created": "2026-12-24",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "load-flaky-tests",
       "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
       "type": "issue",
@@ -234,9 +234,9 @@
       "review": "docs/ai/reviews/review-20261225T085910Z-merge-gate-hanging-call.md",
       "age": {
         "created": "2026-12-25",
-        "realized": null,
+        "realized": "2026-12-25",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10439,6 +10439,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "pr-phase-timing",
+          "title": "CHANGE DRAFT: record how long each step of the PR ceremony takes (RFC-0016, phase E)",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0315-pr-phase-timing.md",
+          "closed_on": "2026-12-25",
+          "agent_minutes": 205,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0405-spec-pr-phase-timing.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-pr-phase-timing-r7-20261225.md",
+          "age": {
+            "created": "2026-12-24",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "load-flaky-tests",
           "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
           "type": "issue",
@@ -10475,9 +10496,9 @@
           "review": "docs/ai/reviews/review-20261225T085910Z-merge-gate-hanging-call.md",
           "age": {
             "created": "2026-12-25",
-            "realized": null,
+            "realized": "2026-12-25",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
@@ -21160,6 +21181,15 @@
       ],
       "status": "documented",
       "path": "docs/product/pr-fast-lane-existing-commit.md",
+      "reason": null
+    },
+    {
+      "capability": "pr-phase-timing",
+      "refs": [
+        "pr-phase-timing"
+      ],
+      "status": "documented",
+      "path": "docs/product/telemetry.md",
       "reason": null
     },
     {

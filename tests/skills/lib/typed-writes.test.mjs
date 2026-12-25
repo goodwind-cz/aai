@@ -582,6 +582,22 @@ test('TEST-007 a verdict spelled by hand is kept too', () => {
   ok(waiver(root, operatorArgs(root)), 'not_run in both places');
 });
 
+test('TEST-006 a waiver write is not timed as the PR precondition check', () => {
+  const root = mkRepo();
+  const timed = { env: { NODE_TEST_CONTEXT: '', AAI_RESIDUE_IN_TEST: '' } }; // the recorder is off inside tests
+  write(path.join(root, 'reason.txt'), REASON);
+  write(path.join(root, 'authority.txt'), AUTHORITY);
+  commitAll(root, 'texts');
+  git(root, 'checkout', '-q', '-b', `change/${RIDE}`);
+  ok(run('node', [script(root, 'branch-guard.mjs'), '--base', 'main', '--pr-run'], root, timed), 'open the PR run');
+  const steps = () => fs.readFileSync(path.join(root, '.git/aai/pr-steps.jsonl'), 'utf8').split('\n')
+    .filter((l) => l.includes('"tool":"validation-waiver.mjs"')).length;
+  ok(waiver(root, operatorArgs(root), timed), 'write');
+  assert.equal(steps(), 0, 'the write is no step');
+  ok(waiver(root, ['--state', 'docs/ai/STATE.yaml'], timed), 'check');
+  assert.equal(steps(), 2, 'the check is one step');
+});
+
 test('TEST-007 a ride record on one line is refused, not overlooked', () => {
   const root = mkRepo();
   write(path.join(root, 'reason.txt'), REASON);

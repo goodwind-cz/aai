@@ -65,6 +65,7 @@
 # Exit codes: 0 all pass / 1 failed / 42 skipped (missing deps)
 
 set -uo pipefail
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 
 TEST_NAME="aai-friction-capture-points"
 TEST_DIR=""

@@ -10,12 +10,17 @@
 //   node .aai/scripts/loop-digest.mjs            # print markdown digest of the last run
 //   node .aai/scripts/loop-digest.mjs --write    # also save to docs/ai/reports/loop-digest-<stamp>.md
 //   node .aai/scripts/loop-digest.mjs --json      # emit structured JSON instead of markdown
+//   node .aai/scripts/loop-digest.mjs --ref <slug> # add the PR ceremony steps of that ride (also with --json)
+//
+// Without --ref the markdown shows the ceremony of the newest run on the current
+// branch, if there is one (lib/pr-timing.mjs). What was not measured reads unknown.
 //
 // Read-only except for --write. Safe to run any time, including from a scheduler.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { ceremonyOf, prStepsFile } from './lib/pr-timing.mjs';
 
 const ROOT = process.cwd();
 const TICK_LOG = path.join(ROOT, 'docs/ai/LOOP_TICKS.jsonl');
@@ -23,6 +28,11 @@ const TICK_LOG = path.join(ROOT, 'docs/ai/LOOP_TICKS.jsonl');
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write');
 const JSON_OUT = args.includes('--json');
+const REF = args.includes('--ref') ? args[args.indexOf('--ref') + 1] : null;
+if (REF === undefined || REF?.startsWith('--')) {
+  process.stderr.write('loop-digest: --ref needs the slug of a ride\n');
+  process.exit(2);
+}
 
 function git(cmdArgs) {
   try {
@@ -167,14 +177,57 @@ function toMarkdown(s) {
   return L.join('\n');
 }
 
+function readCeremony() {
+  try { return ceremonyOf(ROOT, REF); } catch (err) {
+    let recorded = REF !== null; // without --ref a directory that is no git checkout has nothing to report
+    try { recorded ||= prStepsFile(ROOT) !== ''; } catch { /* no git checkout */ }
+    if (recorded) process.stderr.write(`NOTE loop-digest: the PR timing record cannot be read (${String(err.message).split('\n')[0]})\n`);
+    return null;
+  }
+}
+
+function span(ms) {
+  if (ms === null) return 'unknown';
+  if (ms < 1000) return `${ms} ms`;
+  const s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${h ? `${h}h ` : ''}${h || m ? `${m}m ` : ''}${s % 60}s`;
+}
+
+function ceremonyMarkdown(c) {
+  const L = ['', `## PR ceremony: ${c.ref ?? 'ride unknown'}`];
+  if (c.runs.length === 0) L.push('', 'No ceremony of this ride is recorded in this clone.');
+  c.runs.forEach((r, i) => {
+    L.push('', `### Run ${i + 1} of ${c.runs.length} (${r.run})`, '');
+    L.push(`Repository ${r.repo}, branch \`${r.branch}\`, base \`${r.base}\`, head ${String(r.head).slice(0, 12)}.`, '');
+    L.push('| Step | Recorded by | Started (UTC) | Duration | Outcome |', '|---|---|---|---|---|');
+    for (const a of r.attempts) {
+      const outcome = a.outcome === 'no_end' ? 'no end recorded (interrupted or still running)' : `${a.outcome}${a.exit_code ? ` (exit ${a.exit_code})` : ''}`;
+      const again = a.again_after ? `, again after ${a.again_after === 'no_end' ? 'an attempt without an end' : a.again_after}` : '';
+      L.push(`| ${a.step} | ${a.tool} | ${a.started} | ${span(a.duration_ms)} | ${outcome}${again} |`);
+    }
+    L.push('');
+    if (r.no_record.length) L.push(`- No record in this run: ${r.no_record.join(', ')}`);
+    L.push(`- Inside recorded steps: ${span(r.recorded_ms)}`);
+    L.push(`- First to last record: ${span(r.elapsed_ms)}`);
+    L.push(`- Outside recorded steps: ${span(r.outside_ms)} (agent work, waiting for a person, CI and steps without a record; not split)`);
+    L.push('- Human waiting: unknown. Tokens: unknown. Cost: unknown.');
+  });
+  if (c.unreadable) L.push('', `NOTE: ${c.unreadable} unreadable line(s) skipped in ${c.file}`);
+  return L.join('\n');
+}
+
 const events = readEvents();
 const run = lastRun(events);
 const summary = summarize(run);
+const ceremony = JSON_OUT && REF === null ? null : readCeremony();
+if (REF !== null) summary.prCeremony = ceremony;
 
 if (JSON_OUT) {
   process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
 } else {
-  const md = toMarkdown(summary);
+  const md = toMarkdown(summary) + (ceremony ? `\n${ceremonyMarkdown(ceremony)}` : '');
   process.stdout.write(md + '\n');
   if (WRITE && summary.ticks > 0) {
     const stamp = (summary.endedUtc || new Date().toISOString()).replace(/[:]/g, '').replace(/[.].*/, '').replace(/-/g, '');

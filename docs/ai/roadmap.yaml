@@ -256,6 +256,8 @@ pairs:
     status: done
   - capability: flow-metrics-chat-stalls-live-merge
     status: done
+  - capability: pr-phase-timing
+    status: done
   - capability: typed-scope-and-waiver-writes
     status: active
 wave_2:

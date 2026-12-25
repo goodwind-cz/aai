@@ -193,7 +193,7 @@ until its replacement is explicitly decided and shipped.
 | B | Singleton reservation portability and bounded network diagnostics | partly delivered | Delivered: single numbers without `--atomic`, bounded network calls and collision handling in [SPEC-0326](../specs/SPEC-0326-spec-docnum-reservation-timeouts.md) (PR 607), and the contract for a remote without atomic groups (Azure DevOps) in [SPEC-0320](../specs/SPEC-0320-spec-azure-rejects-doc-number-reservation-push.md) (PR 598). Still open: telling an unsupported capability, a permission refusal and a connection failure apart, and naming the attempted operation for each; today all three give the same `reservation push failed` warning with Git's own text. |
 | C | Typed scope and authorized waiver writes | done | [CHANGE-0314](../issues/CHANGE-0314-typed-scope-and-waiver-writes.md) and [SPEC-DRAFT-spec-typed-scope-and-waiver-writes](../specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md) |
 | D | Explicit decision on inherited/global gate policy, then implementation | not started | — |
-| E | PR phase instrumentation and evidence-backed before/after measurement | not started | — |
+| E | PR phase instrumentation and evidence-backed before/after measurement | instrumentation done | [CHANGE-0315](../issues/CHANGE-0315-pr-phase-timing.md) and [SPEC-0405-spec-pr-phase-timing](../specs/SPEC-0405-spec-pr-phase-timing.md) record and show the step times. No before/after comparison exists yet, because no earlier ceremony has a record. |
 
 Phases are scope boundaries. Planning can split A or C further and bring
 observational E forward. Phase A is complete in the framework. The live Azure

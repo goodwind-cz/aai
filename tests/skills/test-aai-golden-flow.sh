@@ -51,6 +51,7 @@
 # Exit codes: 0 all passed; 1 a test failed; 42 skipped (missing deps).
 
 set -euo pipefail
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 
 TEST_NAME="aai-golden-flow"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/pipe-safe.sh"

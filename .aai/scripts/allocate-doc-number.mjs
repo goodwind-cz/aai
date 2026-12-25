@@ -84,6 +84,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseFrontmatter } from './lib/docs-model.mjs';
 import { readCoupledFamilies, coupledGroupFor } from './lib/guard-config.mjs';
+import { timeStep } from './lib/pr-timing.mjs';
 
 // The platform adapter is optional at load time: a layer that vendors the
 // allocator without it (a partial fixture) keeps the default transport, and
@@ -1529,6 +1530,7 @@ function main() {
   if (opts.type != null) { try { resolveType(opts.type); } catch (e) { die(2, e.message); } }
   const root = process.cwd();
   if (opts.guard) return runGuard(root, opts);
+  if (!opts.dryRun && !opts.backfill) timeStep('numbering', { tool: 'allocate-doc-number.mjs', refused: [3, 4] });
   if (opts.reserve) return runReserveCompletion(root, opts);
   if (opts.backfill) return runBackfill(root, opts);
   return runAllocate(root, opts);

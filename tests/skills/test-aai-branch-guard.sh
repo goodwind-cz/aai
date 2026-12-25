@@ -26,6 +26,7 @@
 #   42 - Tests skipped (missing dependencies)
 
 set -uo pipefail
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 
 TEST_NAME="aai-branch-guard"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/pipe-safe.sh"
@@ -1349,6 +1350,8 @@ const text = fs.readFileSync(doc, 'utf8');
 const lines = text.split('\n');
 const DEF = process.env.PIN_GUARD_DEF;
 const GUARD = '<pin-guard> && ';
+// The step timer may run in front, as a command of its own.
+const untimed = (body) => body.replace(/^node \.aai\/scripts\/pr-step\.mjs start (staging|push); /, '');
 const WRITE = /git (add|commit|push|reset|merge|rm|mv|stash|rebase|cherry-pick|checkout|switch|tag)\b|node \.aai\/scripts\/(reconcile-telemetry|allocate-doc-number)\.mjs/g;
 const FORBIDDEN = new Set(['git add -A', 'git add .', 'git commit -a', 'git add -f']);
 function spanAt(line, i) {
@@ -1372,7 +1375,7 @@ if (mode === 'audit') {
       if (!s.inSpan && s.head !== '' && !s.head.startsWith(GUARD)) continue;   // prose
       if (s.inSpan && (cmd === m[0] || FORBIDDEN.has(cmd))) continue;          // bare verb / forbidden form
       if (!s.inSpan && !/^\s/.test(line) && s.head === '') continue;          // unindented prose line
-      if (s.head === '' || !s.body.startsWith(GUARD)) { out.push(`UNGUARDED ${n + 1}: ${s.body}`); continue; }
+      if (s.head === '' || !untimed(s.body).startsWith(GUARD)) { out.push(`UNGUARDED ${n + 1}: ${s.body}`); continue; }
       seen.add(cmd.startsWith('git ') ? cmd.split(' ').slice(0, 2).join(' ') : m[0]);
       if (/^git commit --amend/.test(cmd) || /&& git commit --amend/.test(s.body)) seen.add('git commit --amend');
       if (cmd.startsWith('git push -u origin <branch>')) seen.add('push-branch');
@@ -1390,14 +1393,16 @@ if (mode === 'audit') {
   let found = null;
   for (const line of lines) {
     for (const span of line.match(/`[^`]+`/g) || []) {
-      const b = span.slice(1, -1);
-      if (b.startsWith(want) || (found === null && b.startsWith(alt))) { found = b; if (b.startsWith(want)) break; }
+      const whole = span.slice(1, -1);
+      const b = untimed(whole);
+      if (b.startsWith(want) || (found === null && b.startsWith(alt))) { found = whole; if (b.startsWith(want)) break; }
     }
-    if (found && found.startsWith(want)) break;
+    if (found && untimed(found).startsWith(want)) break;
   }
   if (!found) { console.error(`no ${kind} command in ${doc}`); process.exit(3); }
   console.log(found.replaceAll('<pin-guard>', 'node .aai/scripts/branch-guard.mjs --verify-pin --expect-branch <branch>')
     .replaceAll('node .aai/scripts/branch-guard.mjs', `node ${JSON.stringify(guard)}`)
+    .replaceAll('node .aai/scripts/pr-step.mjs', `node ${JSON.stringify(guard.replace(/branch-guard\.mjs$/, 'pr-step.mjs'))}`)
     .replaceAll('<branch>', branch).replaceAll('<path>', p).replaceAll('<message-file>', msg));
 }
 JS
@@ -1473,7 +1478,7 @@ test_462() {
   # the push reddens the ordering audit; a commit with its guard removed lands
   # on the wrong branch and reddens the storage assertion.
   local mut="$TMP_ROOT/SKILL_PR.mutated.md"
-  sed 's/`<pin-guard> \&\& git push -u origin <branch>`/`git push -u origin <branch> \&\& <pin-guard>`/' "$SKILL_PR_DOC" > "$mut"
+  sed 's/<pin-guard> \&\& git push -u origin <branch>;/git push -u origin <branch> \&\& <pin-guard>;/' "$SKILL_PR_DOC" > "$mut"
   audit="$(PIN_GUARD_DEF="$PIN_GUARD_DEF" node "$h" audit "$mut")"
   [[ "$audit" == *UNGUARDED* ]] || log_fail "TEST-002 mutation: a guard after the push must redden the order audit (got: $audit)"
   sed 's/<pin-guard> \&\& git commit -F <message-file>/git commit -F <message-file>/g' "$SKILL_PR_DOC" > "$mut"
