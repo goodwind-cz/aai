@@ -261,6 +261,25 @@ test('TEST-8104 runs of two rides stay apart, a refused opening takes no steps, 
   assert.equal(w.lines().pop().repo, w.root);
 });
 
+test('TEST-8104 a run names the ride of its branch, never the focus of another ride', () => {
+  const w = world();
+  open(w);
+  w.must('state.mjs', 'clear-focus', '--ref', REF); // SKILL_PR step 4c, before the commit and the push
+  assert.equal(w.node('branch-guard.mjs', ['--base', 'main', '--pr-run']).status, 4);
+  assert.deepEqual([w.lines().pop().outcome, w.lines().pop().ref], ['refused', REF]);
+  assert.equal(w.ceremony().runs.length, 2);
+
+  const v = world();
+  v.git('checkout', '-qb', 'chore/bump-deps');
+  assert.match(open(v).stdout, /no work item claimed/);
+  v.must('pr-step.mjs', 'git', 'add', 'app.txt');
+  assert.equal(v.ceremony().runs.length, 0, 'the focused ride gets no run of another branch');
+  assert.ok(v.lines().every((l) => l.ref === null));
+  const md = v.must('loop-digest.mjs').stdout;
+  assert.match(md, /## PR ceremony: ride unknown\n\n### Run 1 of 1/);
+  assert.match(md, /\| staging \| pr-step\.mjs \|/);
+});
+
 test('TEST-8105 the digest shows what was not measured as unknown', () => {
   const w = world();
   const none = w.must('loop-digest.mjs', '--ref', REF).stdout;
@@ -343,8 +362,15 @@ test('TEST-8107 outside a ceremony nothing is recorded; SKILL_PR names the recor
   w.must('pr-preflight.mjs', ...preflightArgs(w));
   w.must('allocate-doc-number.mjs', '--path', `docs/issues/CHANGE-DRAFT-${REF}.md`, '--base-ref', 'origin/main');
   w.must('pr-step.mjs', 'git', 'add', 'docs');
-  w.must('close-work-item.mjs', '--ref', REF, '--review', 'none');
-  assert.equal(fs.existsSync(w.file), false);
+  w.must('close-work-item.mjs', '--ref', REF, '--review', 'none', '--pr', 'TBD');
+  w.must('pr-step.mjs', 'git', 'add', 'docs');
+  w.git('commit', '-qm', 'feat: demo');
+  w.must('pr-step.mjs', 'git', 'push', '-q', '-u', 'origin', BRANCH);
+  const body = path.join(w.dir, 'body.md');
+  fs.writeFileSync(body, '## Summary\ndemo\n');
+  assert.match(w.must('platform.mjs', 'pr-create', '--title', 'demo', '--base', 'main', '--head', BRANCH, '--body-file', body, '--resume-ref', REF).stdout, /pull\/7/);
+  w.must('close-work-item.mjs', '--ref', REF, '--stamp-pr', '7');
+  assert.equal(fs.existsSync(w.file), false, 'none of the seven steps writes a record');
   for (const args of [[], ['git'], ['git', 'commit', '-m', 'x'], ['git', 'toString'], ['rm', 'add']]) {
     assert.equal(w.node('pr-step.mjs', args).status, 2, args.join(' '));
   }

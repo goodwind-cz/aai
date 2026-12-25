@@ -194,7 +194,7 @@ function span(ms) {
 }
 
 function ceremonyMarkdown(c) {
-  const L = ['', `## PR ceremony: ${c.ref}`];
+  const L = ['', `## PR ceremony: ${c.ref ?? 'ride unknown'}`];
   if (c.runs.length === 0) L.push('', 'No ceremony of this ride is recorded in this clone.');
   c.runs.forEach((r, i) => {
     L.push('', `### Run ${i + 1} of ${c.runs.length} (${r.run})`, '');

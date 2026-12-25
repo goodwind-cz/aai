@@ -3,7 +3,7 @@ id: spec-pr-phase-timing
 type: spec
 number: null
 status: implementing
-frozen_sha256: e99221b0bc1207d171150ee58e20c1b19f07dceaf0b8a84253a9e781a6bcbc43
+frozen_sha256: 20c5cd649a3530e107034f9b2ccdd2fdc95f0e6113a1ab95d03b2d695c7d1a9e
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/telemetry.md
@@ -82,7 +82,10 @@ the path of the main checkout. `head` is the commit at the start of the step.
 ### D3. Runs
 
 `branch-guard.mjs --base <base> --pr-run`, the first command of the ceremony,
-opens a run. It takes the ride from `current_focus.ref_id`. Every other script
+opens a run. It takes the ride from `current_focus.ref_id` when the branch name
+carries that slug. Otherwise it takes the ride of the newest run on the same
+branch, and when there is none the run names no ride and the digest on that
+branch shows it as `ride unknown`. Every other script
 looks up the newest run of the current branch and records only when that run
 was opened and its opening guard passed. So the same scripts used outside a
 ceremony, and every ceremony that never opened a run, record nothing and print
@@ -106,7 +109,8 @@ record is a wrapper that runs exactly that git command, passes its output and
 exit code through, and records it like the others. It accepts only `git add`
 and `git push`. `SKILL_PR` names it behind the existing pin guard.
 
-Not recorded: the session lock, the stale-work-items menu, the commit, the
+Not recorded: the session lock, the stale-work-items menu, the commit, staging
+of resolved merge conflicts, the
 gates between close and push, CI and the review sweep. Their time, the agent's
 own time and the time spent waiting for a person fall between the recorded
 steps and are shown there as one figure that is not split.
@@ -158,7 +162,7 @@ None.
 |---|---|---|---|---|---|
 | Spec-AC-01 | WHEN a ceremony runs from preconditions to PR stamping THEN each of the seven steps SHALL have a start, an end, a duration and an outcome, and the ceremony SHALL end with a clean tree, an unchanged `docs/ai` ledger apart from the close events, and nothing left to commit. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-02 | WHEN a step is refused, fails, is killed or runs again in a resumed ceremony THEN the record SHALL show the refusal, the failure, a start without an end, and the later attempt. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
-| Spec-AC-03 | Every line SHALL name ride, repository, base, head and run; two attempts of a ceremony SHALL have different runs, and a run SHALL never receive steps of another branch or steps after a refused opening. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
+| Spec-AC-03 | Every line SHALL name ride (null when the branch belongs to no known ride), repository, base, head and run; two attempts of a ceremony SHALL have different runs, and a run SHALL never receive steps of another branch or steps after a refused opening. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-04 | The scripts of D4 SHALL record themselves and `SKILL_PR` SHALL name `--pr-run` and `pr-step.mjs`; outside an open run they SHALL write and print nothing about timing. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-05 | `loop-digest.mjs --ref` SHALL show the steps of the ride; an attempt without an end, a clock that went backwards, human waiting, tokens and cost SHALL read unknown and never zero or negative. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-06 | WHEN the record cannot be written THEN the step SHALL print a NOTE on stderr and keep its stdout, exit code and effect. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
@@ -191,7 +195,9 @@ the commands the suite runs.
 
 Residual risks: the record is local to one clone. Two ceremonies on the same
 branch at the same time would share the newest run. A step script that is used
-by hand on the branch after its ceremony is counted in the last run.
+by hand on the branch after its ceremony is counted in the last run. When the
+opening of a run cannot be written but later lines can, those steps join the
+previous run of the branch; a NOTE names the lost opening.
 
 ## Verification
 

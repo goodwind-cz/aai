@@ -44,6 +44,14 @@ function repoName(cwd, file) {
   return path.dirname(path.dirname(path.dirname(file)));
 }
 
+// The focused ride counts only when the branch carries its slug, the rule of
+// the branch guard. Otherwise (the close cleared the focus, or the focus is on
+// another ride) it is the ride of the newest run on this branch, else null.
+function rideOf(file, branch, focus) {
+  if (isText(focus) && branch.includes(focus)) return focus;
+  return readPrRuns(file).runs.filter((r) => r.branch === branch && isText(r.ref)).pop()?.ref ?? null;
+}
+
 function append(file, line) {
   let lead = '';
   try {
@@ -57,6 +65,7 @@ function append(file, line) {
 }
 
 // timeStep(step, { tool, open, ref, base, refused, ok }) -> { outcome }
+// `ref` is the focused ride; only an opening passes it.
 // `refused` and `ok` are exit codes; 0 is always ok, any other code is failed.
 // The caller may set `outcome` on the returned object to override the mapping.
 export function timeStep(step, { tool, open = false, ref = null, base = null, refused = [], ok = [] }) {
@@ -77,7 +86,7 @@ export function timeStep(step, { tool, open = false, ref = null, base = null, re
       return override;
     }
     let owner;
-    if (open) owner = { run: newId(), ref, base, repo: repoName(cwd, file) };
+    if (open) owner = { run: newId(), ref: rideOf(file, branch, ref), base, repo: repoName(cwd, file) };
     else {
       owner = readPrRuns(file).runs.filter((r) => r.branch === branch).pop();
       if (!owner || owner.attempts[0].outcome !== 'ok') return override;
@@ -139,16 +148,20 @@ export function readPrRuns(file) {
 }
 
 // ceremonyOf(cwd, ref) -> the runs of one ride with their totals, or null when
-// there is no run. Without a ref: the ride of the newest run on this branch.
+// there is no run. Without a ref: the ride of the newest run on this branch, or
+// the runs of this branch that name no ride when the newest one names none.
 export function ceremonyOf(cwd, ref = null) {
   const file = prStepsFile(cwd);
   const { runs, unreadable } = readPrRuns(file);
   let wanted = ref;
-  if (wanted === null) {
+  let mine;
+  if (ref === null) {
     const branch = git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']);
-    wanted = runs.filter((r) => r.branch === branch).pop()?.ref ?? null;
+    const here = runs.filter((r) => r.branch === branch);
+    wanted = here[here.length - 1]?.ref ?? null;
+    if (wanted === null) mine = here.filter((r) => !isText(r.ref));
   }
-  const mine = wanted === null ? [] : runs.filter((r) => r.ref === wanted);
+  mine ??= runs.filter((r) => r.ref === wanted);
   if (mine.length === 0) return ref === null ? null : { ref, file, unreadable, runs: [] };
   const last = new Map();
   return {

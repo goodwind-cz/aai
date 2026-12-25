@@ -1386,8 +1386,8 @@ if (mode === 'audit') {
 } else if (mode === 'cmd') {
   const [kind, branch, p, msg, guard] = rest;
   const STEP = 'node .aai/scripts/pr-step.mjs ';
-  const want = { stage: GUARD + STEP + 'git add <path>', commit: GUARD + 'git commit -F <message-file>', push: GUARD + STEP + 'git push -u origin <branch>', amend: GUARD + 'git add <path> && git commit --amend' }[kind];
-  const alt = { stage: STEP + 'git add <path>', commit: 'git commit -F <message-file>', push: STEP + 'git push -u origin <branch>', amend: 'git add <path> && git commit --amend' }[kind];
+  const want = { stage: GUARD + STEP + 'git add <path>', commit: GUARD + 'git commit -F <message-file>', push: GUARD + STEP + 'git push -u origin <branch>', amend: GUARD + STEP + 'git add <path> && git commit --amend' }[kind];
+  const alt = { stage: STEP + 'git add <path>', commit: 'git commit -F <message-file>', push: STEP + 'git push -u origin <branch>', amend: STEP + 'git add <path> && git commit --amend' }[kind];
   let found = null;
   for (const line of lines) {
     for (const span of line.match(/`[^`]+`/g) || []) {

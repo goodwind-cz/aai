@@ -287,7 +287,7 @@ PROCESS
    concurrent session moved HEAD — STOP, do not stage/commit/push. Non-zero
    otherwise: STOP and print its message verbatim; re-stage the named paths and
    amend, re-pinning the replaced commit:
-   `<pin-guard> && git add <path> && git commit --amend --no-edit && node .aai/scripts/branch-guard.mjs --pin`. `git add` handed a path something already renamed aborts
+   `<pin-guard> && node .aai/scripts/pr-step.mjs git add <path> && git commit --amend --no-edit && node .aai/scripts/branch-guard.mjs --pin`. `git add` handed a path something already renamed aborts
    the WHOLE add, and the commit still looks plausible because other steps stage
    files of their own — `git status` cannot tell that apart from a later edit,
    only the blob can. This step is numbered 4a and placed here deliberately: an
@@ -319,7 +319,7 @@ PROCESS
          --intake <intake CHANGE doc path> \
          --state docs/ai/STATE.yaml --base-ref origin/<base> --record --ref <slug>
      `--record` appends one `lane_decision` EVENTS line; before the push, fold it in:
-     `<pin-guard> && git add docs/ai/EVENTS.jsonl && git commit --amend --no-edit && node .aai/scripts/branch-guard.mjs --pin`.
+     `<pin-guard> && node .aai/scripts/pr-step.mjs git add docs/ai/EVENTS.jsonl && git commit --amend --no-edit && node .aai/scripts/branch-guard.mjs --pin`.
      Spec-less L0/L1 rides: pass the intake doc — its frontmatter
      `ceremony_level:` is the fallback source (a present spec always wins).
      It prints `LANE fast` ONLY when ALL four predicates hold (ceremony_level
