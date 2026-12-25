@@ -6397,3 +6397,4 @@
 {"v":1,"ts":"2026-12-25T17:31:52Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"typed-scope-and-waiver-writes","payload":{"source":"state"}}
 {"v":1,"ts":"2026-12-25T17:31:52Z","actor":"ales_holubec.net","event":"round_reset","ref":"typed-scope-and-waiver-writes","payload":{"block":"last_validation","from":"fail","forced":false}}
 {"v":1,"ts":"2026-12-25T18:59:37Z","actor":"ales_holubec.net","event":"full_sweep","ref":"typed-scope-and-waiver-writes","payload":{"head":"46e03097beaeb228ba6f95b793fe591bdd184adc","rc":1,"run_id":"test-20261225-180251"}}
+{"v":1,"ts":"2026-12-25T20:21:26Z","actor":"ales_holubec.net","event":"full_sweep","ref":"typed-scope-and-waiver-writes","payload":{"head":"4125745ad138840ab7441184f61245a92c32ab87","rc":0,"run_id":"test-20261225-191651"}}
