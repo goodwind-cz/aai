@@ -1069,14 +1069,16 @@ function readJs(src) {
     if (src[i] === '`') { is('division'); i += 1; s.end = i; return; }
     out[i] = '\x01'; s.parts.push(null); stack.push({ at: i + 1, c: '{', s }); is('regex'); i += 2;
   };
-  if (src.startsWith('#!')) blank(src.indexOf('\n') < 0 ? n : src.indexOf('\n'), ' ');
+  // JavaScript ends a line, and with it a comment, at these four characters
+  const endOfLine = (from) => { const re = /[\n\r\u2028\u2029]/g; re.lastIndex = from; return re.exec(src)?.index ?? n; };
+  if (src.startsWith('#!')) blank(endOfLine(0), ' ');
   while (i < n) {
     const c = src[i];
     if (/\s/.test(c)) { i += 1; continue; }
-    if (c === '/' && src[i + 1] === '/') { const e = src.indexOf('\n', i); blank(e < 0 ? n : e, ' '); continue; }
+    if (c === '/' && src[i + 1] === '/') { blank(endOfLine(i), ' '); continue; }
     if (c === '/' && src[i + 1] === '*') { const e = src.indexOf('*/', i + 2); if (e < 0) whole = false; blank(e < 0 ? n : e + 2, ' '); continue; }
     if (c === '"' || c === "'") {
-      let k = i + 1; while (k < n && src[k] !== c && src[k] !== '\n') k += src[k] === '\\' ? (src.startsWith('\r\n', k + 1) ? 3 : 2) : 1;
+      let k = i + 1; while (k < n && src[k] !== c && src[k] !== '\n' && src[k] !== '\r') k += src[k] === '\\' ? (src.startsWith('\r\n', k + 1) ? 3 : 2) : 1;
       if (src[k] !== c) { whole = false; i = Math.min(k, n); is('unsure'); continue; }
       strings.set(i, { end: k + 1, parts: [cooked(src.slice(i + 1, k))] }); i += 1; blank(k, '\x01'); is('division'); i += 1; continue;
     }
@@ -1237,12 +1239,12 @@ const MAX_SCRIPT = 2 * 1024 * 1024; // bytes; a larger script is named, not read
 export function scanRisky(files) {
   const findings = new Map(); const partly = { shell: [], node: [] }; const unknown = { shell: [], node: [] }; const counts = { shell: 0, node: 0 };
   for (const [file, body] of files) {
-    const bang = body.startsWith('#!') ? body.slice(2, 202).split('\n')[0] : '';
+    const bang = /^(?:\u00ef\u00bb\u00bf)?#!/.test(body) ? body.slice(2, 202).split('\n')[0] : '';
     const kind = /\.(sh|bash)$/.test(file) || /\b(?:ba|da|z|k)?sh\b/.test(bang) ? 'shell' : /\.(mjs|cjs|js)$/.test(file) || /\bnode\b/.test(bang) ? 'node' : null;
     if (!kind) continue;
     counts[kind] += 1;
     if (body.length > MAX_SCRIPT) { partly[kind].push(file); continue; }
-    const text = utf8(body).replace(/\r\n/g, '\n');
+    const text = utf8(body).replace(/^\ufeff/, '').replace(/\r\n/g, '\n');
     const { hits, whole, unknown: lines } = kind === 'shell' ? scanShell(text) : scanNode(text);
     if (!whole) partly[kind].push(file);
     addAll(unknown[kind], lines.map((line) => ({ file, line })));
