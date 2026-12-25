@@ -2,7 +2,7 @@
 id: typed-scope-and-waiver-writes
 type: change
 number: 314
-status: draft
+status: done
 links:
   rfc: RFC-0016
   spec: null

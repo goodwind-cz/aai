@@ -5,15 +5,15 @@ capability: typed-review-scope-and-waiver
 status: current
 delivered_by:
   - typed-scope-and-waiver-writes
-spec: docs/specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md
-updated: 2026-12-25
+spec: docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md
+updated: 2026-12-26
 ---
 
-# Review scopes with any file name, and validation waivers written by a command
+# Review scopes for file names with spaces and commas, and validation waivers written by a command
 
 ## What it does
 
-The list of files a review covers can now hold any file name, including names with spaces, commas, semicolons or accented letters. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
+The list of files a review covers can now hold file names with spaces, commas, semicolons or accented letters. A few names are refused, for example one with a backslash or a control character. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
 
 A validation waiver, the recorded decision to open a pull request without a validation run, is written by one command instead of typing a fixed text format by hand. Who may waive and what must be named has not changed.
 

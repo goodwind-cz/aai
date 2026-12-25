@@ -1,8 +1,8 @@
 ---
 id: spec-typed-scope-and-waiver-writes
 type: spec
-number: null
-status: implementing
+number: 408
+status: done
 mutation_gate: v1
 frozen_sha256: 333ca9d3a8b13203eccb95fc984d885316becdc201a482afd5ad7dd8cee47067
 ceremony_level: 3

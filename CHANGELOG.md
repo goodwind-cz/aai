@@ -30,12 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — feat: review scopes with any file name, and a command for validation waivers
+## [unreleased] — feat: review scopes for file names with spaces and commas, and a command for validation waivers
 
 - `state.mjs set-code-review --scope-path <path>` (one flag per path) stores the review scope as a list. Names with spaces, commas, semicolons and accented letters come back unchanged in every reader (CHANGE-0314, RFC-0016 phase C).
 - `--scope` still takes plain paths and diff ranges. A text that can be read in two ways is now refused when it is written, exit 2, and the message names `--scope-path`. Existing STATE files are not rewritten, and a scope that `state.mjs` wrote is read as before. A scope edited by hand into another shape is now reported as not readable instead of being read in part. In a STATE file that only the AAI tools wrote, a scope write changes nothing else. Many hand edits that make this unsafe are refused, exit 1, but not all: on a STATE file edited by hand a scope write can still damage the file and exit 0 (see Limits in `docs/product/typed-review-scope-and-waiver.md`). A file with CRLF line endings keeps them in these two writes.
 - `check-committed-scope.mjs` and the product documentation check now read a text scope the same way; the second one used to miss comma-separated and accented paths.
-- `validation-waiver.mjs write` writes a validation waiver. It needs the actor, the ride, the time, the reason and, for an owner waiver, the text that says where the owner decided. It refuses while the ride has a recorded pass or fail, and when `last_validation` or `metrics` in STATE is not in the exact form the AAI tools write; the message names the line to correct. A STATE file edited by hand may need that correction first. The rules for who may waive are unchanged.
+- `validation-waiver.mjs write` writes a validation waiver. It needs the actor, the ride, the time, the reason and, for an owner waiver, the text that says where the owner decided. It refuses while a pass or fail is recorded last or for this ride, and when `last_validation` or `metrics` in STATE is not in the exact form the AAI tools write; the message names the line to correct. A STATE file edited by hand may need that correction first. The rules for who may waive are unchanged.
 - `state.mjs append-run` leaves out an empty `--note` instead of writing a note without text, and a bare carriage return in a free text counts as a line break instead of breaking the file.
 - The RFC-0016 status of phase B now says what was delivered and what is open.
 

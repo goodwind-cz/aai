@@ -2997,6 +2997,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Review scopes for file names with spaces and commas, and validation waivers written by a command
+
+The list of files a review covers can now hold file names with spaces, commas, semicolons or accented letters. A few names are refused, for example one with a backslash or a control character. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
+
+[Product doc](product/typed-review-scope-and-waiver.md) · [Spec](specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md)
+
 ### Questions come as a menu
 
 When an agent needs your decision, it should show a clickable menu, not a numbered list you answer by typing. If you dismiss a menu, only that one question is postponed; the next one is a menu again. An optional check in Claude Code and Codex helps with this: when an answer ends in a numbered list to choose from, the check sends it back once and the agent asks with the menu.
@@ -3014,12 +3020,6 @@ The local board groups drafts, active work, decisions, pull requests and complet
 One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
 
 [Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
-
-### Review scopes with any file name, and validation waivers written by a command
-
-The list of files a review covers can now hold any file name, including names with spaces, commas, semicolons or accented letters. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
-
-[Product doc](product/typed-review-scope-and-waiver.md) · [Spec](specs/SPEC-DRAFT-spec-typed-scope-and-waiver-writes.md)
 
 ### Tests audit: find redundant tests and archive them only with proof
 
