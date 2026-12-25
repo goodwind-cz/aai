@@ -385,12 +385,12 @@ export function secretFindings(hits, allow) {
 // An unquoted expansion keeps its $. Text inside $( ), <( ) and backticks is code
 // again, wherever it stands, between the marks \x0e (\x10 inside double quotes, \x06 in
 // the text of a heredoc) and \x0f; an array =( ) is between \x11 and \x12.
-// `literal`: [start, end] of each text the shell does not look into ('...' and the body
-// of a heredoc with a quoted word); `comment`: 1 for each character of a comment.
+// `comment`: 1 for each character of a comment. `heredocs`: { at, from, end, literal, outer }
+// of each heredoc: where its << stands, its text, whether its word is quoted, the one around it.
 // `body`: the text is that of a heredoc.
 export function maskShell(src, { body = false, nest = 0 } = {}) {
   const out = src.split(''); const n = src.length;
-  const literal = []; const comment = new Uint8Array(n);
+  const comment = new Uint8Array(n);
   const put = (i, c) => { if (i < n) out[i] = src[i] === '\n' ? '\x04' : c; };
   const stack = [{ mode: body ? 'body' : 'code', close: null, depth: 0, cases: 0 }];
   let heredocs = []; const bodies = []; let whole = true; let i = 0;
@@ -403,7 +403,6 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
   const quote = (c) => { // i at a single quote
     const end = closing(i);
     if (end === n) { whole = false; i = n; return; }
-    literal.push([i + 1, end]);
     for (; i <= end; i += 1) put(i, c);
   };
   const arithmeticEnd = (j) => { // j at "(("; index after the matching "))" or -1
@@ -454,13 +453,11 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
       if (!h.done) { whole = false; end = n; }
       let text = null;
       const body1 = { at: h.at, from, end, literal: h.literal, owner: null, outer: null }; bodies.push(body1);
-      if (h.literal) literal.push([from, end]);
-      else if (nest >= 4) whole = false;
+      if (h.literal) { /* no shell reads it here */ } else if (nest >= 4) whole = false;
       else {
         const inner = maskShell(src.slice(from, end), { body: true, nest: nest + 1 });
         if (!inner.balanced) whole = false;
         text = inner.masked; inner.comment.forEach((x, k) => { if (x) comment[from + k] = 1; });
-        for (const [a, b] of inner.literal) literal.push([from + a, from + b]);
         for (const x of inner.heredocs) bodies.push(Object.assign(x, { at: from + x.at, from: from + x.from, end: from + x.end, outer: x.outer || body1 }));
       }
       for (let k = from; k < i; k += 1) if (src[k] !== '\n' || (text && k < end)) out[k] = text && k < end ? text[k - from] : ' ';
@@ -529,7 +526,7 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
       if (open) depth += 1; else if (depth && CLOSE.includes(out[k])) depth -= 1;
     }
   }
-  return { masked: out.join(''), balanced: whole && stack.length === 1 && heredocs.length === 0, literal, comment, heredocs: bodies };
+  return { masked: out.join(''), balanced: whole && stack.length === 1 && heredocs.length === 0, comment, heredocs: bodies };
 }
 
 // Words that start another command, with the options of theirs that take a value.
@@ -1105,7 +1102,7 @@ export function scanRisky(files) {
 export const LIMITS = [
   T`Secrets: only the patterns in the table above. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. In a tracked file with NUL characters the line number given for a secret can be too high. Whether a credential is real or still works is never tested.`,
   T`Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.`,
-  T`Risky patterns: only the spellings in the table above, in shell and Node files. A pattern in quoted text, in a heredoc, in a variable or behind another program is not judged; Coverage names its line. A command that is wholly in a variable is not seen where it runs. CI workflow steps, PowerShell and other languages are not read. In a Node file a slash directly after ++ or -- is read as the start of a regular expression: with another slash on the line, a pattern between the two is neither reported nor named. Whether an input can be controlled from outside needs a reader.`,
+  T`Risky patterns: only the spellings in the table above, in shell and Node files. The words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh in a form this audit does not read are not judged; Coverage names their lines, and most of them are harmless. Not followed: what a variable holds, what happens to a downloaded file later, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
   T`Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. A name with a public address in a lock file is sent even when another entry about it is not understood, for example an override with the value null or true, an unknown field of a lock file, or an address in yarn.lock written with percent signs; --private holds such a name back. The notes name every package that is held back. The audit scans no network and tests no service.`,
   T`This report shows a name, a version, an image or a path only when it has the shape of one, and "(withheld)" with the place otherwise. A secret that reads like an ordinary word, name or version cannot be told apart from one: a report over a repository that keeps secrets in such places is not for sharing.`,
 ];

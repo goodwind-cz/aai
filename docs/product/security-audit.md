@@ -131,15 +131,18 @@ What it cannot see is also printed in every report:
   OSV answers a name it does not know the same way as a package without
   advisories. A cdnjs library is looked up only when its npm name is known; the
   report names the others. In range does not mean exploitable.
-- Patterns: a pattern in a form that is not judged is named with its line, and
-  the part is then `partial`: in quoted text or a heredoc, in a variable, as an
-  argument of another program (`xargs`, `timeout`, `ssh`) or after a command
-  whose name comes from a variable (`$run rm $x`). Workflow steps, PowerShell
-  and other languages are not read, and a command that is wholly in a variable
-  is not seen where it runs. Very large scripts and commands are named, not
-  read. In a Node file a `/` directly after `++` or `--` is read as the start of
-  a regular expression: with another `/` on the line, a pattern between the two
-  is neither reported nor named.
+- Patterns: every `rm`, `eval`, `chmod`, `curl`, `wget`, `sh`, `bash`, `dash`,
+  `zsh` and `ksh` in a shell file, and in the texts of a Node file, is judged or
+  named with its line. A named line makes the part `partial`. The audit judges
+  only forms it fully reads. It names, for example, a download that is saved
+  to a file or a variable, a shell that reads its commands from a pipe, a
+  command after a name that comes from a variable (`$run rm $x`), a text that
+  another program gets (`ssh`, `xargs`), and `bash` as a value. Most named
+  lines are harmless, so expect many of them in test scripts.
+- Not followed in patterns: what a variable holds, what happens to a downloaded
+  file later, and a name that is put together when the script runs. Workflow
+  steps, PowerShell and other languages are not read. Very large scripts and
+  commands are named, not read.
 - It scans no network, tests no service, exploits nothing, rotates no secret,
   and adds no CI step or gate.
 

@@ -237,7 +237,7 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
     for (const [kind, what] of [['shell', T`shell files`], ['node', T`Node files`]]) {
       const c = readState(T`${r.counts[kind]} ${what}`);
       if (r.partly[kind].length && c.status === 'complete') { c.status = 'partial'; c.reason = T`${c.reason}; not read to the end, because of open quotes or brackets, or for their size: ${join(r.partly[kind].map((f) => at(f)))}`; }
-      if (r.unknown[kind].length && c.status !== 'failed') { c.status = 'partial'; c.reason = T`${c.reason}; not judged, because a pattern stands there in a form this audit does not read (a command held in a variable or in quotes, or run by another program): ${join(byFile(r.unknown[kind]), ', ')}`; }
+      if (r.unknown[kind].length && c.status !== 'failed') { c.status = 'partial'; c.reason = T`${c.reason}; ${r.unknown[kind].length} lines not judged, because a word of the rules (a shell, a download, rm, eval, chmod) or a slash stands there in a form this audit does not read: ${join(byFile(r.unknown[kind]), ', ')}`; }
       coverage.push({ part: `${kind} patterns`, ...c });
     }
   }
