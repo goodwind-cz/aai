@@ -6370,3 +6370,4 @@
 {"v":1,"ts":"2026-12-25T06:31:37Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
 {"v":1,"ts":"2026-12-25T09:58:09Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-25, option 'Opravit, testy shrnout' (fix V1 and the same fault in other rules, condense not-judged lines of test files in the report), given after the round 9 report, relayed by the coordinator: one more round with that scope"}}
 {"v":1,"ts":"2026-12-25T09:58:09Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
+{"v":1,"ts":"2026-12-25T11:20:15Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
