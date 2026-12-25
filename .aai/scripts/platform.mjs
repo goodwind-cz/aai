@@ -313,7 +313,8 @@ function main() {
   if (sub === 'record') runRecord(rest);
   if (sub === 'merge') runMerge(rest);
   if (sub === 'pr-create') {
-    timeStep('pr_create', { tool: 'platform.mjs', refused: [3] });
+    const at = rest.indexOf('--repo-root');
+    timeStep('pr_create', { tool: 'platform.mjs', refused: [3], cwd: at < 0 ? undefined : rest[at + 1] });
     runPrWrite(sub, rest);
   }
   if (sub === 'pr-edit') runPrWrite(sub, rest);

@@ -280,6 +280,39 @@ test('TEST-8104 a run names the ride of its branch, never the focus of another r
   assert.match(md, /\| staging \| pr-step\.mjs \|/);
 });
 
+test('TEST-8104 a script pointed at another checkout is recorded for that checkout', () => {
+  const here = world();
+  const there = world();
+  open(here);
+  open(there);
+  const steps = (w) => ends(w).map(([step]) => step);
+  const elsewhere = path.join(here.dir, 'body.md');
+  fs.writeFileSync(elsewhere, 'demo\n');
+  for (const cwd of [here.root, here.dir]) {
+    const run = (script, ...args) => here.raw(process.execPath, [path.join(there.root, '.aai/scripts', script), ...args], cwd);
+    assert.equal(run('pr-preflight.mjs', ...preflightArgs(there)).status, 0);
+    run('platform.mjs', 'pr-create', '--title', 'demo', '--base', 'main', '--head', BRANCH, '--body-file', elsewhere, '--repo-root', there.root);
+  }
+  assert.deepEqual(steps(here), ['preconditions']);
+  assert.deepEqual(steps(there), ['preconditions', 'preconditions', 'pr_create', 'preconditions', 'pr_create']);
+});
+
+test('TEST-8105 an unreadable record is named by the digest, a missing one is not', () => {
+  const w = world();
+  const quiet = w.must('loop-digest.mjs');
+  assert.equal(quiet.stderr, '');
+  assert.equal(w.raw(process.execPath, [path.join(w.root, '.aai/scripts/loop-digest.mjs')], w.dir).stderr, '', 'no git checkout, nothing to report');
+  fs.mkdirSync(path.dirname(w.file), { recursive: true });
+  fs.writeFileSync(w.file, 'not json\n');
+  for (const broken of ['lines', 'directory']) {
+    if (broken === 'directory') { fs.rmSync(w.file); fs.mkdirSync(w.file); }
+    const r = w.node('loop-digest.mjs', []);
+    assert.equal(r.status, 0);
+    assert.match(r.stderr, /^NOTE loop-digest: the PR timing record cannot be read \([^\n]+\)\n$/, broken);
+    assert.equal(r.stdout.includes('PR ceremony'), false);
+  }
+});
+
 test('TEST-8105 the digest shows what was not measured as unknown', () => {
   const w = world();
   const none = w.must('loop-digest.mjs', '--ref', REF).stdout;

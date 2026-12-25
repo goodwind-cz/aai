@@ -64,13 +64,13 @@ function append(file, line) {
   fs.appendFileSync(file, `${lead}${JSON.stringify(line)}\n`);
 }
 
-// timeStep(step, { tool, open, ref, base, refused, ok }) -> { outcome }
+// timeStep(step, { tool, cwd, open, ref, base, refused, ok }) -> { outcome }
+// `cwd` is the checkout the step works on, for a script that can be pointed at another one.
 // `ref` is the focused ride; only an opening passes it.
 // `refused` and `ok` are exit codes; 0 is always ok, any other code is failed.
 // The caller may set `outcome` on the returned object to override the mapping.
-export function timeStep(step, { tool, open = false, ref = null, base = null, refused = [], ok = [] }) {
+export function timeStep(step, { tool, cwd = process.cwd(), open = false, ref = null, base = null, refused = [], ok = [] }) {
   const override = { outcome: null };
-  const cwd = process.cwd();
   let file;
   let line;
   let from;
@@ -153,6 +153,10 @@ export function readPrRuns(file) {
 export function ceremonyOf(cwd, ref = null) {
   const file = prStepsFile(cwd);
   const { runs, unreadable } = readPrRuns(file);
+  if (ref === null && runs.length === 0) {
+    if (unreadable) throw new Error(`${unreadable} unreadable line(s) in ${file}, no run`);
+    return null;
+  }
   let wanted = ref;
   let mine;
   if (ref === null) {

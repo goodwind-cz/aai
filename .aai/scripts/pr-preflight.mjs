@@ -269,9 +269,14 @@ async function readiness(input, opts) {
   Object.assign(result,{outcome:'read_verified',code:'READ_VERIFIED',operation:result.platform + '.readiness',remedy:'Repository read access verified at invocation time; future PR create permission remains unknown.'});
 }
 async function main() {
+  let opts, input, early = null;
+  try {
+    opts = parseArgs();
+    try { input = JSON.parse(fs.readFileSync(opts.input,'utf8')); } catch { invalid('input'); }
+  } catch (err) { early = err; }
+  timeStep('preconditions', { tool: 'pr-preflight.mjs', refused: [2, 3, 124], cwd: text(input?.repo_root) ? input.repo_root : undefined });
 try {
-  const opts = parseArgs(); let input;
-  try { input = JSON.parse(fs.readFileSync(opts.input,'utf8')); } catch { invalid('input'); }
+  if (early) throw early;
   await identity(input,opts); await readiness(input,opts);
   console.log(JSON.stringify(result));
 } catch (err) {
@@ -285,7 +290,4 @@ try {
 function realOrResolve(p) {
   try { return fs.realpathSync(p); } catch { return path.resolve(p); }
 }
-if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) {
-  timeStep('preconditions', { tool: 'pr-preflight.mjs', refused: [2, 3, 124] });
-  await main();
-}
+if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) await main();

@@ -20,7 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ceremonyOf } from './lib/pr-timing.mjs';
+import { ceremonyOf, prStepsFile } from './lib/pr-timing.mjs';
 
 const ROOT = process.cwd();
 const TICK_LOG = path.join(ROOT, 'docs/ai/LOOP_TICKS.jsonl');
@@ -179,7 +179,9 @@ function toMarkdown(s) {
 
 function readCeremony() {
   try { return ceremonyOf(ROOT, REF); } catch (err) {
-    if (REF !== null) process.stderr.write(`NOTE loop-digest: the PR timing record cannot be read (${String(err.message).split('\n')[0]})\n`);
+    let recorded = REF !== null; // without --ref a directory that is no git checkout has nothing to report
+    try { recorded ||= prStepsFile(ROOT) !== ''; } catch { /* no git checkout */ }
+    if (recorded) process.stderr.write(`NOTE loop-digest: the PR timing record cannot be read (${String(err.message).split('\n')[0]})\n`);
     return null;
   }
 }
