@@ -748,7 +748,7 @@ test('TEST-9505 an operand the rule cannot read is named, also in a command it k
   // chmod: every mode is read by value, or named
   want(scanShell, 'hit', ['0777', '000777', '0000000777', '0000666', '2', '+777', 'o+w', 'a+rwx', 'ugo+w', 'u+x,o+w', 'a=rw', 'g-w,a+w', '+t,a=rw', "'0'0777"].map((m) => `chmod ${m} f`));
   want(scanShell, 'named', ['+w', '=rw', '+rwx', '+xw', 'u+x,+w', 'zz', '8', '7779', '17777', '-777', '777,u+x', 'o+w,u+t', 'o+w,o+t', 'go+wt', 'o=u', 'o+g', "+a 'everyone allow write'", '--reference=a', '77{7,0}', '77?', "$'777'", '"$m"', 'u+x,$m', '', '-R', '-E'].map((m) => `chmod ${m} f`));
-  want(scanShell, 'named', ['chmod {777,f}', 'chmod f --reference=a', 'chmod --zz 755 f', 'chmod -Z 755 f']);
+  want(scanShell, 'named', ['chmod {777,f}', 'chmod f --reference=a', 'chmod 644 f --reference=a', 'chmod --zz 755 f', 'chmod -Z 755 f']);
   want(scanShell, 'silent', ['755', '0644', '0000755', '01777', '0001777', '+x', '-w', '-rwx', 'u+w', 'g=rw', 'go-w', 'o=rx', 'a+w,a+t', '+t', 'a+w,o-w', 'u=rwx,go=rx', '-R 755', '-- 755', '-Rv u+w', '--recursive 755'].map((m) => `chmod ${m} f`));
   want(scanNode, 'hit', ["'0000777'", '0o0000000000777', "'777'", '0000777'].map((m) => `fs.chmodSync(p, ${m});`)); want(scanNode, 'named', ["'zz'", "'888'", '0o7_77', '-1', '511n', "'+w'", '99999999999'].map((m) => `fs.chmodSync(p, ${m});`));
   want(scanNode, 'seen', ["exec('chmod 000777 f');", "exec('chmod +w f');", "exec('chmod zz f');"]);
