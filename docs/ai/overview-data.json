@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-25T00:07:13.943Z",
+  "generatedAt": "2026-12-25T00:08:34.043Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-24",
+    "head_date": "2026-12-25",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 1,
+        "open_for_days": 2,
         "days_to_realize": null
       }
     },
@@ -52,7 +52,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 1,
+        "open_for_days": 2,
         "days_to_realize": null
       }
     },
@@ -73,7 +73,7 @@
       "age": {
         "created": "2026-12-24",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -94,7 +94,7 @@
       "age": {
         "created": "2026-12-24",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -115,7 +115,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 77,
+        "open_for_days": 78,
         "days_to_realize": null
       }
     },
@@ -136,7 +136,7 @@
       "age": {
         "created": "2026-12-24",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     }
@@ -170,7 +170,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 153,
+        "open_for_days": 154,
         "days_to_realize": null
       }
     },
@@ -191,7 +191,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 64,
+        "open_for_days": 65,
         "days_to_realize": null
       }
     }
@@ -210,12 +210,12 @@
       "token_total": 496743,
       "spec": "docs/specs/SPEC-0404-spec-load-flaky-tests.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-20261224T223223Z-load-flaky-tests.md",
+      "review": "docs/ai/reviews/review-20261225T000435Z-load-flaky-tests.md",
       "age": {
         "created": "2026-12-24",
-        "realized": null,
+        "realized": "2026-12-25",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10430,12 +10430,12 @@
           "token_total": 496743,
           "spec": "docs/specs/SPEC-0404-spec-load-flaky-tests.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-20261224T223223Z-load-flaky-tests.md",
+          "review": "docs/ai/reviews/review-20261225T000435Z-load-flaky-tests.md",
           "age": {
             "created": "2026-12-24",
-            "realized": null,
+            "realized": "2026-12-25",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
