@@ -3,7 +3,7 @@ id: spec-security-audit-with-remediation
 type: spec
 number: null
 status: implementing
-frozen_sha256: b6a0eed80846d44bbf8789a915191f47bbe3b637dadf1e6138607349f25e6b6c
+frozen_sha256: 182f44508e89f94b65455b2f570403e8976ca1f591e2b28a433d8270e42c1757
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true

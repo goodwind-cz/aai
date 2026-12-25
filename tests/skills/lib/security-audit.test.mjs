@@ -50,18 +50,20 @@ function repo(files = { 'readme.txt': 'hello\n' }) {
   commit(dir, files, 'base');
   return dir;
 }
-function run(dir, args, script = SCRIPT) {
+// cpu: the CPU time of the script itself in ms; a busy machine changes it little
+const CPU = 'data:text/javascript,process.on("exit",()=>{const c=process.cpuUsage();process.stderr.write("cpu-ms="+Math.round((c.user+c.system)/1000)+"\\n")})';
+function run(dir, args, script = SCRIPT, node = []) {
   return new Promise((resolve) => {
-    const p = spawn(process.execPath, [script, ...args], { cwd: dir, env });
+    const p = spawn(process.execPath, [...node, script, ...args], { cwd: dir, env });
     let stdout = ''; let stderr = '';
     p.stdout.on('data', (c) => { stdout += c; });
     p.stderr.on('data', (c) => { stderr += c; });
     p.on('close', (rc) => resolve({ rc, stdout, stderr, all: stdout + stderr }));
   });
 }
-async function audit(dir, args = ['--offline'], script = SCRIPT) {
+async function audit(dir, args = ['--offline'], script = SCRIPT, node = []) {
   const out = tmp('out');
-  const r = await run(dir, ['--out', out, ...args], script);
+  const r = await run(dir, ['--out', out, ...args], script, node);
   const names = fs.readdirSync(out).sort();
   const list = names.filter((n) => n.endsWith('-not-judged.md')); const pair = names.filter((n) => !list.includes(n));
   assert.ok(pair.length === 2 && list.length < 2, `want one report pair, got ${names.join(' ')} (rc ${r.rc}): ${r.stderr}`);
@@ -652,8 +654,8 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
     'long.mjs': `${'chmod(a, '.repeat(60000)}\n`, 'exec.mjs': `${'exec(`rm `, '.repeat(20000)}\n`, 'nested.sh': `${'rm $('.repeat(60000)}\n`, 'big.sh': `# ${'x'.repeat(3 * 1024 * 1024)}\nrm $x\n`,
     'a.html': '<script '.repeat(60000), 'b.html': '<!--'.repeat(60000), 'c.html': `<a ${'x="'.repeat(60000)}`, 'requirements.txt': `a${' '.repeat(100000)}!\n${'a[,'.repeat(30000)}\n`, 'compose.yml': `${'{image: a, '.repeat(30000)}\n`,
   };
-  const t0 = Date.now(); const sl = await audit(repo(slow)); const took = Date.now() - t0;
-  assert.ok(took < 15000, `crafted files took ${took} ms`); assert.equal(sl.rc, 0, sl.all);
+  const sl = await audit(repo(slow), undefined, undefined, ['--import', CPU]); const took = Number(sl.stderr.match(/cpu-ms=(\d+)/)?.[1] ?? NaN);
+  assert.ok(took < 15000, `crafted files took ${took} ms of CPU time`); assert.equal(sl.rc, 0, sl.all);
   assert.match(part(sl, 'shell patterns').reason, /big\.sh/, 'a file that is not read to its end is named'); assert.match(part(sl, 'node patterns').reason, /long\.mjs/);
   const same = risky.find((f) => f.file === 'bad.sh' && f.lines.includes(8));
   assert.deepEqual(same.lines, [8, 15], 'identical occurrences are one finding');
