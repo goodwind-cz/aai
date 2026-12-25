@@ -8,9 +8,9 @@
 //
 // `start` always exits 0. `end` exits with the code it is given, also when the
 // time cannot be recorded, so the whole command ends with the code of git.
-// PowerShell needs $LASTEXITCODE there: its $? is True or False. A value that is
-// no exit code never fails a git command that succeeded: True exits 0, anything
-// else 1, and the outcome is recorded as unknown.
+// PowerShell needs $LASTEXITCODE there: its $? is True or False. True exits 0 and
+// False exits 1. An empty or missing value, or any other that is no exit code,
+// exits 1 even if git succeeded. The outcome of all these is recorded as unknown.
 // Exit 2: usage.
 const STEPS = ['staging', 'push'];
 const [verb, step, flag, value, ...more] = process.argv.slice(2);

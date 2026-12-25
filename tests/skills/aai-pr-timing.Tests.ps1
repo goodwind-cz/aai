@@ -75,7 +75,7 @@ if ($LASTEXITCODE -eq 0) { node .aai/scripts/branch-guard.mjs --pin }
         $r.Last.exit_code | Should -Be 128
     }
 
-    It 'never reports a successful git command as failed when $? is passed' {
+    It 'exits 0 for True and 1 for False when $? is passed, both recorded as unknown' {
         $r = Invoke-Line $script:Bare.Replace('<path>', 'app.txt')
         $r.Code | Should -Be 0 -Because $r.Out
         $r.Staged | Should -Be 'app.txt'

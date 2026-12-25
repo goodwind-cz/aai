@@ -65,7 +65,7 @@ function append(file, line) {
   fs.appendFileSync(file, `${lead}${JSON.stringify(line)}\n`);
 }
 
-// A test never records. The test runners export AAI_RESIDUE_IN_TEST for every
+// A run marked as a test records nothing. The test runners export AAI_RESIDUE_IN_TEST for every
 // command they start, a suite that calls these scripts exports it itself, and
 // `node --test` sets NODE_TEST_CONTEXT in the test files it runs. A test file
 // started with plain `node` sets neither. Without this a suite run in the

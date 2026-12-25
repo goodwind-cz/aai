@@ -6340,3 +6340,4 @@
 {"v":1,"ts":"2026-12-25T04:32:48Z","actor":"ales_holubec.net","event":"lane_decision","ref":"pr-phase-timing","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-25T07:32:29Z","actor":"ales_holubec.net","event":"full_sweep","ref":"pr-phase-timing","payload":{"head":"b48a7a2c775e51a9f0c57380baa23bbd59da59fe","rc":0,"run_id":"test-20261225-063505"}}
 {"v":1,"ts":"2026-12-25T11:54:11Z","actor":"ales_holubec.net","event":"full_sweep","ref":"pr-phase-timing","payload":{"head":"bb0a86cd332efc4b41b7b8eb18b5d01919e3c73b","rc":0,"run_id":"test-20261225-101648"}}
+{"v":1,"ts":"2026-12-25T12:04:26Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1007,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}

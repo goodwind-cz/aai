@@ -3,7 +3,7 @@ id: spec-pr-phase-timing
 type: spec
 number: 405
 status: done
-frozen_sha256: cecd05a2cf80cd32f3b2f3a1e2c4d565e7111ecf8f8e804e014d02c55496e2f0
+frozen_sha256: dacf1a86b98457eadbe2725d5e077cab548e91dba4d8478e8ab3e8c56d596540
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/telemetry.md
@@ -120,8 +120,8 @@ is recorded as `refused` and git does not run.
 In PowerShell `$?` is `True` or `False`, so `SKILL_PR` says to pass
 `$LASTEXITCODE` there. A value that is no exit code is recorded as `unknown` with
 no exit code, and a NOTE names it. `end` then exits 0 for `True` and 1 for
-anything else, so a git command that succeeded is never reported as failed and
-one that failed is never reported as ok. Windows PowerShell 5.1 has no `&&`: every
+`False`. An empty or missing value, or any other that is no exit code, also exits
+1, even if git succeeded, because `end` cannot know. Windows PowerShell 5.1 has no `&&`: every
 guarded command of the ceremony, with or without the timer, is a parse error
 there and runs nothing. The ceremony needs a POSIX shell or PowerShell 7.
 

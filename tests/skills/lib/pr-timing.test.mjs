@@ -539,7 +539,7 @@ test('TEST-8109 no script writes into the record of the checkout a test runs in'
   assert.deepEqual(suites.filter(([, text]) => names.test(text) && !/^\s*(export |process\.env\.)AAI_RESIDUE_IN_TEST ?= ?'?1/m.test(text)).map(([f]) => f), []);
 });
 
-test('TEST-8110 an exit value that is no exit code never fails a git command that succeeded', () => {
+test('TEST-8110 the exit value True exits 0, False, an empty and a missing one exit 1, all recorded as unknown', () => {
   const w = world();
   open(w);
   for (const [value, status] of [['True', 0], ['true', 0], ['False', 1], ['', 1], [undefined, 1], ['$?', 1]]) {
