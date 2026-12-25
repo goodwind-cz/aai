@@ -582,6 +582,25 @@ test('TEST-007 a verdict spelled by hand is kept too', () => {
   ok(waiver(root, operatorArgs(root)), 'not_run in both places');
 });
 
+test('TEST-007 a ride record on one line is refused, not overlooked', () => {
+  const root = mkRepo();
+  write(path.join(root, 'reason.txt'), REASON);
+  write(path.join(root, 'authority.txt'), AUTHORITY);
+  const fresh = readState(root);
+  const record = `{ ${RIDE}: { validation: { status: fail } } }`;
+  for (const metrics of [`metrics:\n  work_items: ${record}\n`, `metrics:\n  { work_items: ${record} }\n`, `metrics: { work_items: ${record} }\n`,
+    `metrics:\n  work_items:\n    ${record}\n`, `metrics:\n  work_items:\n    ${RIDE}:\n      { validation: { status: fail } }\n`]) {
+    const text = fresh.replace(/^metrics:\n(?:[ #].*\n)*/m, () => metrics);
+    assert.ok(text.includes('{ validation: { status: fail } }'));
+    fs.writeFileSync(statePath(root), text);
+    const w = waiver(root, operatorArgs(root));
+    assert.equal(w.rc, 1, `${metrics}: ${w.all}`);
+    assert.equal(readState(root), text);
+  }
+  fs.writeFileSync(statePath(root), fresh.replace(/^ {2}work_items:$/m, '  work_items: {}'));
+  ok(waiver(root, operatorArgs(root)), 'an empty record');
+});
+
 test('TEST-007 a waiver write changes no byte outside its own entries, or nothing at all', () => {
   const root = mkRepo();
   write(path.join(root, 'reason.txt'), REASON);

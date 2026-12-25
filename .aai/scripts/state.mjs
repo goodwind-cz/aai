@@ -1019,6 +1019,10 @@ function recordedVerdict(lines, ref) {
   }
   const block = findBlock(lines, 'metrics');
   if (!block || ref === null) return null;
+  // Records on one line cannot be read here, so they count as a verdict.
+  const flow = lines.slice(block.start, block.end)
+    .find((l, i) => (i === 0 ? /^metrics:\s+\{\s*[^\s}]/ : /^\s*\{\s*[^\s}]|^ {2}work_items:\s+\{\s*[^\s}]/).test(l));
+  if (flow !== undefined) return `the ride records are on one line: ${flow.trim()}`;
   const key = l => /^ *(["']?)([^"':]+)\1\s*:/.exec(l)?.[2];
   const under = (from, indent) => {
     let to = from + 1;

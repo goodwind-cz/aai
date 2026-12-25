@@ -6339,3 +6339,6 @@
 {"v":1,"ts":"2026-12-25T06:35:15Z","actor":"ales_holubec.net","event":"full_sweep","ref":"typed-scope-and-waiver-writes","payload":{"head":"92bd73e7a238af7bf4e61e32cefd595e2b7b41da","rc":0,"run_id":"test-20261225-052845"}}
 {"v":1,"ts":"2026-12-25T06:35:16Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"typed-scope-and-waiver-writes","payload":{"role":"validation","head":"92bd73e7a238af7bf4e61e32cefd595e2b7b41da","seen":"run_at:2026-12-25T01:49:04Z"}}
 {"v":1,"ts":"2026-12-25T06:49:16Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"typed-scope-and-waiver-writes","payload":{"source":"state","trigger":null}}
+{"v":1,"ts":"2026-12-25T09:59:29Z","actor":"ales_holubec.net","event":"round_extension","ref":"typed-scope-and-waiver-writes","payload":{"authority":"owner","reason":"owner menu choice 2026-12-25: 'Zapsat jako omezení', relayed to this agent by the coordinator; both findings of validation round 5 are accepted as known limits, this is the round needed to finish"}}
+{"v":1,"ts":"2026-12-25T09:59:29Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"typed-scope-and-waiver-writes","payload":{"source":"state"}}
+{"v":1,"ts":"2026-12-25T09:59:29Z","actor":"ales_holubec.net","event":"round_reset","ref":"typed-scope-and-waiver-writes","payload":{"block":"last_validation","from":"fail","forced":false}}
