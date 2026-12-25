@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 0e17a4a0d5eec013f8e30a2e7366de44970ec0f3fa405e4728c090a1537c9138
+frozen_sha256: a50f296aaefd3bd5d75ee76801f5e3515b31c4f82c823cbd5577a7dc8c7f9264
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/typed-review-scope-and-waiver.md
@@ -167,7 +167,9 @@ None.
 
 Seams: `state.mjs` writes what two scripts read (TEST-001, TEST-003 run the real CLIs); the waiver command writes through `state.mjs` what the gate, the flush and the factory report read (TEST-006); PowerShell passes what Node stores (TEST-010).
 
-Registry items closed by this scope: none.
+Registry items closed by this scope:
+
+- none
 
 ## Test Plan
 
