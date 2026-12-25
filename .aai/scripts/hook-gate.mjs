@@ -20,6 +20,10 @@
 // time limit, a hook that runs out of it is an allow, and a long command is the one way to make a scan run out of it.
 // The decide() input may carry a `ceiling` of its own; only the tests set it, main() never does.
 //
+// The merge gate has MERGE_BUDGET_MS for one whole decision, all the programs it starts together: Claude Code runs the
+// command when a hook reaches its time limit, so a check that hangs would be an allow. A check that does not end in
+// time denies the merge by name. The other gates have no budget.
+//
 // Usage: node hook-gate.mjs <gate>   (payload on stdin; project root from
 // CLAUDE_PROJECT_DIR, fallback `.`). Nothing is written to stdout except the
 // stop-nudge line. Node stdlib only; no relative import.
@@ -27,6 +31,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 
 const GATES = ['commit', 'merge', 'state-dump', 'stop-nudge'];
@@ -40,6 +45,10 @@ const MAX_TARGETS = 16;
 // DG-15: the longest command, in UTF-16 code units, that a gate scans. A hook that runs out of time is a non-blocking
 // error, that is an allow, so a command above this size that could concern a gate is denied before any scan.
 const COMMAND_CEILING = 262144;
+// The time of one merge decision. Claude Code gives a command hook 600 s, 60 s before v2.1.3; the full lane path takes
+// about 2 s, and about 19 s at a round trip of 2 s and 128 kbit/s (docs/specs, spec-merge-gate-hanging-call).
+const MERGE_BUDGET_MS = 45000;
+const CHECK_NAME_MAX = 200;
 
 // Whitespace classes. WS goes inside a bracket expression, HS is one
 // whitespace character that never crosses a line (grep matches line by line).
@@ -293,6 +302,36 @@ function article7(laneVerdict) {
   return lines(ARTICLE7_LINES) + (laneVerdict ? `merge-policy: ${laneVerdict}\n` : '');
 }
 
+// A check of the merge gate that did not end inside the budget. It is thrown, not returned, so no caller between the
+// check and the verdict can read it as a program that is absent or failed; only mergeGate catches it, and denies.
+class OutOfTime extends Error {}
+
+function checkName(cmd, args) {
+  const name = (cmd === 'node' ? [path.basename(args[0]), ...args.slice(1)] : [cmd, ...args]).join(' ');
+  return name.length > CHECK_NAME_MAX ? `${name.slice(0, CHECK_NAME_MAX)}...` : name;
+}
+
+// The deps of one merge decision: every run gets the time that is left, and none starts after the end.
+function withBudget(deps, budgetMs) {
+  const now = deps.now ?? (() => performance.now());
+  const end = now() + budgetMs;
+  const run = (cmd, args, opts = {}) => {
+    const left = Math.ceil(end - now());
+    const r = left > 0 ? deps.run(cmd, args, { ...opts, timeoutMs: left }) : { timedOut: true };
+    if (r.timedOut) throw new OutOfTime(checkName(cmd, args));
+    return r;
+  };
+  return { ...deps, run };
+}
+
+function outOfTimeDeny(check, budgetMs) {
+  return lines([
+    `Merge denied: the check "${check}" did not finish in time, so this merge was not checked.`,
+    `All checks of one merge command together have ${budgetMs / 1000} seconds. GitHub or the network may be slow or down.`,
+    'Try the merge again. If this repeats, run the check yourself to see where it hangs.',
+  ]);
+}
+
 const realOrNull = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
 
 // `cd DIR && cd "$(git rev-parse --git-common-dir)" && pwd -P`; a failing git
@@ -461,6 +500,16 @@ function sweepDeny(pr, root, env, deps) {
 }
 
 function mergeGate(input, deps) {
+  const budgetMs = input.budgetMs ?? MERGE_BUDGET_MS;
+  try {
+    return judgeMerge(input, withBudget(deps, budgetMs));
+  } catch (e) {
+    if (e instanceof OutOfTime) return { code: 2, stderr: outOfTimeDeny(e.message, budgetMs) };
+    throw e;
+  }
+}
+
+function judgeMerge(input, deps) {
   const read = readCommand('merge', input);
   if (read.deny) return read.deny;
   const { command: cmd, cwd } = read;
@@ -575,12 +624,21 @@ function realDeps(env) {
     exists: (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } },
     readFile: (p) => fs.readFileSync(p, 'utf8'),
     mtimeMs: (p) => fs.statSync(p).mtimeMs,
+    // With timeoutMs the program is killed at that time, by SIGKILL because a program may ignore SIGTERM, and `timedOut`
+    // is set. On POSIX it runs in its own process group, so what it started is killed too. Windows has no such group:
+    // there only the program itself is ended. Nothing left behind keeps spawnSync waiting: it closes its pipe ends.
     run: (cmd, args, opts = {}) => {
       const o = { cwd: opts.cwd, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] };
+      const ownGroup = process.platform !== 'win32';
+      if (opts.timeoutMs) Object.assign(o, { timeout: opts.timeoutMs, killSignal: 'SIGKILL', detached: ownGroup });
       const r = opts.merge
         ? spawnSync('sh', ['-c', 'exec "$@" 2>&1', 'sh', cmd, ...args], o)
         : spawnSync(cmd, args, o);
-      return { status: r.error ? null : r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
+      const timedOut = r.error?.code === 'ETIMEDOUT';
+      if (timedOut && ownGroup && r.pid > 0) {
+        try { process.kill(-r.pid, 'SIGKILL'); } catch { /* the group is already gone */ }
+      }
+      return { status: r.error ? null : r.status, stdout: r.stdout || '', stderr: r.stderr || '', timedOut };
     },
   };
 }

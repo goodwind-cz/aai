@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T05:33:03.533Z",
+  "generatedAt": "2026-12-25T10:43:23.336Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -99,27 +99,6 @@
       }
     },
     {
-      "ref": "merge-gate-hanging-call",
-      "title": "ISSUE DRAFT: a hanging `gh` lets a merge through the hook gate unchecked",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0176-merge-gate-hanging-call.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -164,11 +143,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 7,
-    "delivered": 485,
+    "drafts": 6,
+    "delivered": 486,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 299139525
+    "tokens_total": 299413401
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -234,6 +213,27 @@
       "review": "docs/ai/reviews/review-20261225T000435Z-load-flaky-tests.md",
       "age": {
         "created": "2026-12-24",
+        "realized": "2026-12-25",
+        "open_for_days": null,
+        "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "merge-gate-hanging-call",
+      "title": "ISSUE DRAFT: a hanging `gh` lets a merge through the hook gate unchecked",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0176-merge-gate-hanging-call.md",
+      "closed_on": "2026-12-25",
+      "agent_minutes": 142,
+      "token_total": 273876,
+      "spec": "docs/specs/SPEC-0406-spec-merge-gate-hanging-call.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261225T085910Z-merge-gate-hanging-call.md",
+      "age": {
+        "created": "2026-12-25",
         "realized": null,
         "open_for_days": null,
         "days_to_realize": null
@@ -10454,6 +10454,27 @@
           "review": "docs/ai/reviews/review-20261225T000435Z-load-flaky-tests.md",
           "age": {
             "created": "2026-12-24",
+            "realized": "2026-12-25",
+            "open_for_days": null,
+            "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "merge-gate-hanging-call",
+          "title": "ISSUE DRAFT: a hanging `gh` lets a merge through the hook gate unchecked",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0176-merge-gate-hanging-call.md",
+          "closed_on": "2026-12-25",
+          "agent_minutes": 142,
+          "token_total": 273876,
+          "spec": "docs/specs/SPEC-0406-spec-merge-gate-hanging-call.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261225T085910Z-merge-gate-hanging-call.md",
+          "age": {
+            "created": "2026-12-25",
             "realized": null,
             "open_for_days": null,
             "days_to_realize": null
@@ -21076,6 +21097,15 @@
       "status": "skipped",
       "path": null,
       "reason": "internal, tests only"
+    },
+    {
+      "capability": "merge-gate-hanging-call",
+      "refs": [
+        "merge-gate-hanging-call"
+      ],
+      "status": "documented",
+      "path": "docs/product/configurable-merge-policy-lanes.md",
+      "reason": null
     },
     {
       "capability": "node-first-phase5-closeout",

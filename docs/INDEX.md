@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-7) · [Implementing](#active-implementing-3) · [Done](#done-887)
+[Drafts](#drafts-6) · [Implementing](#active-implementing-3) · [Done](#done-889)
 
 ## Lifecycle review queue (11)
 
@@ -114,7 +114,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (887)
+## Done (889)
 
 | ID | Type | Path |
 |---|---|---|
@@ -581,6 +581,7 @@ _None._
 | ISSUE-0172 | issues | docs/issues/ISSUE-0172-live-codex-ship-reaches-pr.md |
 | ISSUE-0173 | issues | docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md |
 | ISSUE-0175 | issues | docs/issues/ISSUE-0175-load-flaky-tests.md |
+| ISSUE-0176 | issues | docs/issues/ISSUE-0176-merge-gate-hanging-call.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1002,11 +1003,12 @@ _None._
 | SPEC-0402 | specs | docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md |
 | SPEC-0403 | specs | docs/specs/SPEC-0403-spec-large-ledger-loses-committed-lines.md |
 | SPEC-0404 | specs | docs/specs/SPEC-0404-spec-load-flaky-tests.md |
+| SPEC-0406 | specs | docs/specs/SPEC-0406-spec-merge-gate-hanging-call.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (7)
+## Drafts (6)
 
 | ID | Type | Path |
 |---|---|---|
@@ -1014,7 +1016,6 @@ _None._
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
-| ISSUE-0176 | issues | docs/issues/ISSUE-0176-merge-gate-hanging-call.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 | RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 
@@ -1040,7 +1041,7 @@ _None._
 
 _None._
 
-## Broken references (739)
+## Broken references (740)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1079,6 +1080,7 @@ _None._
 | tests/skills/lib/aai-update.test.mjs | docs/ai/reports/sync-conflicts-m.md | NOT FOUND |
 | tests/skills/lib/docnum-timeouts-fixture.mjs | docs/rfc/RFC-0001-net.md | NOT FOUND |
 | tests/skills/lib/docnum-timeouts-fixture.mjs | docs/rfc/RFC-DRAFT-net.md | NOT FOUND |
+| tests/skills/lib/hook-gate-budget.test.mjs | docs/changed.md | NOT FOUND |
 | tests/skills/lib/hook-gate.test.mjs | docs/base.md | NOT FOUND |
 | tests/skills/lib/hook-gate.test.mjs | docs/changed.md | NOT FOUND |
 | tests/skills/lib/install-parity.test.mjs | docs/ai/reports/doctor-20261110T185419Z-hosta.md | NOT FOUND |
