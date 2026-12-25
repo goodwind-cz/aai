@@ -494,7 +494,7 @@ test('TEST-8107 outside a ceremony nothing is recorded; SKILL_PR names the recor
   }
 });
 
-test('TEST-8109 no script writes into the record of the checkout a test runs in', () => {
+test('TEST-8109 in a run marked as a test no script writes into the record of its checkout, and every suite sets the mark', () => {
   const w = world();
   open(w);
   // Every caller of the recorder, in one shell. Most of them refuse here; a refusal is a record too.

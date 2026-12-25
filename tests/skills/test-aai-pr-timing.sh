@@ -54,7 +54,7 @@ test_8104_runs_stay_apart() { node_cases TEST-8104; }
 test_8105_unknown_is_unknown() { node_cases TEST-8105; }
 test_8106_unwritable_record() { node_cases TEST-8106; }
 test_8107_outside_a_ceremony_and_wiring() { node_cases TEST-8107; }
-test_8109_tests_never_record() { node_cases TEST-8109; }
+test_8109_marked_runs_record_nothing() { node_cases TEST-8109; }
 test_8110_powershell_exit_value() { node_cases TEST-8110; }
 
 main() {
@@ -67,7 +67,7 @@ main() {
   test_8105_unknown_is_unknown
   test_8106_unwritable_record
   test_8107_outside_a_ceremony_and_wiring
-  test_8109_tests_never_record
+  test_8109_marked_runs_record_nothing
   test_8110_powershell_exit_value
   echo ""
   log_pass "All $TEST_NAME tests passed"

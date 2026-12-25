@@ -3,7 +3,7 @@ id: spec-pr-phase-timing
 type: spec
 number: 405
 status: done
-frozen_sha256: dacf1a86b98457eadbe2725d5e077cab548e91dba4d8478e8ab3e8c56d596540
+frozen_sha256: 437f6afd87f3a3ff5e2d50870f0b3fc6bd73e27a6cbdc5c29eac11e8a2da8a25
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/telemetry.md
@@ -91,7 +91,7 @@ branch shows it as `ride unknown`. Every other script
 looks up the newest run of the current branch and records only when that run
 was opened and its opening guard passed. So the same scripts used outside a
 ceremony, and every ceremony that never opened a run, record nothing and print
-nothing. A test records nothing either, see D7. A resumed ceremony starts again at the preconditions and is a new run.
+nothing. A run marked as a test records nothing either, see D7. A resumed ceremony starts again at the preconditions and is a new run.
 An agent passes no time and no run id.
 
 ### D4. Who records
