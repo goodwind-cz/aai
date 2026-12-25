@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-24T18:46:56.323Z",
+  "generatedAt": "2026-12-25T05:17:00.683Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-24",
+    "head_date": "2026-12-25",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 1,
+        "open_for_days": 2,
         "days_to_realize": null
       }
     },
@@ -52,7 +52,7 @@
       "age": {
         "created": "2026-12-23",
         "realized": null,
-        "open_for_days": 1,
+        "open_for_days": 2,
         "days_to_realize": null
       }
     },
@@ -73,7 +73,7 @@
       "age": {
         "created": "2026-12-24",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -94,18 +94,18 @@
       "age": {
         "created": "2026-12-24",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
     {
-      "ref": "load-flaky-tests",
-      "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
+      "ref": "merge-gate-hanging-call",
+      "title": "ISSUE DRAFT: a hanging `gh` lets a merge through the hook gate unchecked",
       "type": "issue",
       "status": "draft",
       "documentStatus": "draft",
       "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0175-load-flaky-tests.md",
+      "path": "docs/issues/ISSUE-0176-merge-gate-hanging-call.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -113,9 +113,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": "2026-12-24",
+        "created": null,
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -136,7 +136,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 77,
+        "open_for_days": 78,
         "days_to_realize": null
       }
     },
@@ -157,7 +157,7 @@
       "age": {
         "created": "2026-12-24",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     }
@@ -165,10 +165,10 @@
   "local_drafts": [],
   "counts": {
     "drafts": 7,
-    "delivered": 484,
+    "delivered": 485,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 298642782
+    "tokens_total": 299139525
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -191,7 +191,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 153,
+        "open_for_days": 154,
         "days_to_realize": null
       }
     },
@@ -212,12 +212,33 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 64,
+        "open_for_days": 65,
         "days_to_realize": null
       }
     }
   ],
   "delivered": [
+    {
+      "ref": "load-flaky-tests",
+      "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0175-load-flaky-tests.md",
+      "closed_on": "2026-12-25",
+      "agent_minutes": 294,
+      "token_total": 496743,
+      "spec": "docs/specs/SPEC-0404-spec-load-flaky-tests.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261225T000435Z-load-flaky-tests.md",
+      "age": {
+        "created": "2026-12-24",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "tests-audit-misses-empty-tests",
       "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
@@ -297,9 +318,9 @@
       "review": "docs/ai/reviews/review-20261224T141549Z-live-codex-ship-reaches-pr.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-24",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10418,6 +10439,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "load-flaky-tests",
+          "title": "ISSUE DRAFT: tests that fail only on a loaded machine turn main and unrelated pull requests red",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0175-load-flaky-tests.md",
+          "closed_on": "2026-12-25",
+          "agent_minutes": 294,
+          "token_total": 496743,
+          "spec": "docs/specs/SPEC-0404-spec-load-flaky-tests.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261225T000435Z-load-flaky-tests.md",
+          "age": {
+            "created": "2026-12-24",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "tests-audit-misses-empty-tests",
           "title": "ISSUE DRAFT: tests audit reports zero never-failing tests while seven assert nothing",
           "type": "issue",
@@ -10496,9 +10538,9 @@
           "review": "docs/ai/reviews/review-20261224T141549Z-live-codex-ship-reaches-pr.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-24",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
@@ -21025,6 +21067,15 @@
       "status": "documented",
       "path": "docs/product/live-status-dashboard.md",
       "reason": null
+    },
+    {
+      "capability": "load-flaky-tests",
+      "refs": [
+        "load-flaky-tests"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "internal, tests only"
     },
     {
       "capability": "node-first-phase5-closeout",

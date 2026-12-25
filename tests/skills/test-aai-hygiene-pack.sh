@@ -1401,8 +1401,14 @@ test_101_helper_survives_the_pipe_buffer() {  # TEST-002 / Spec-AC-02
   # being exit 1 on Linux. The original arm ran A first, so when A failed on
   # CI the discriminator never executed and the log could not say which had
   # happened.
+  #
+  # The small payload is ONE line, so the writer writes once and is done before
+  # grep can match. With filler after the needle the bash builtin writes in
+  # several calls, and on a loaded machine grep matched and left before the
+  # last one: the control itself died of the hazard it rules out (measured 815
+  # of 24000 runs; 0 of 24000 with one line).
   local small
-  small="$(ap_payload 40 'needle-here')"
+  small="$(ap_payload 0 'needle-here')"
   printf '%s\n' "$small" > "$d/small.txt"
   bash "$old" "$d/small.txt" && rc=0 || rc=$?
   [[ "$rc" -eq 0 ]] \
@@ -1438,7 +1444,7 @@ test_101_helper_survives_the_pipe_buffer() {  # TEST-002 / Spec-AC-02
   local out
   out="$(bash "$new" "$d/big.txt" 2>&1)" && rc=0 || rc=$?
   [[ "$rc" -eq 0 ]] \
-    || log_fail "test_101 SUBJECT: the helper must pass the same $biglen B matching payload, got $rc: $out"
+    || log_fail "test_101 SUBJECT (TEST-101): the helper must pass the same $biglen B matching payload, got $rc: $out"
   [[ "$out" == *"HELPER-OK"* ]] \
     || log_fail "test_101 SUBJECT: execution must continue past the assertion, got: $out"
 

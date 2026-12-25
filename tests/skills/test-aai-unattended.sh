@@ -204,10 +204,16 @@ test_007_readers_seam() {
   [ -f "$followups" ] || log_fail "TEST-007: missing $followups"
   cp "$PROJECT_ROOT/docs/ai/decisions.jsonl" "$TEST_DIR/decisions.jsonl" 2>/dev/null || : > "$TEST_DIR/decisions.jsonl"
   local before_out before_rc after_out after_rc
-  before_out="$(node "$followups" list --json --ledger "$TEST_DIR/decisions.jsonl" 2>"$TEST_DIR/before.err")"; before_rc=$?
+  # Both listings read one fixed clock: age_days comes from Date.now(), and an item whose time of day
+  # fell between the two calls made them differ by one day although nothing had changed.
+  printf 'const t = Date.parse("2026-09-08T00:00:00Z");\nDate.now = () => t;\n' > "$TEST_DIR/fixed-clock.cjs"
+  printf '{"v":1,"ts":"2026-09-01T00:00:00Z","type":"follow_up","id":"fu-clock-probe","ref_id":"seam-ref","severity":"P3","finding":"f","decision":"d","source":"s"}\n' >> "$TEST_DIR/decisions.jsonl"
+  before_out="$(node --require "$TEST_DIR/fixed-clock.cjs" "$followups" list --json --ledger "$TEST_DIR/decisions.jsonl" 2>"$TEST_DIR/before.err")"; before_rc=$?
+  [ "$(node -e 'const o = JSON.parse(require("fs").readFileSync(0, "utf8")); process.stdout.write(String(Object.values(o).filter(Array.isArray).flat().find((i) => i.id === "fu-clock-probe").age_days))' <<<"$before_out")" = "7" ] \
+    || log_fail "TEST-007: the listing does not read the fixed clock (fu-clock-probe must be 7 days old)"
   printf '{"v":1,"ts":"2026-09-07T00:00:00Z","actor":"unattended","type":"unattended_decision","ref_id":"seam-ref","trigger":"HITL-9","class":"quality","decision":"auto","question":"q","answer":"fail","source":"unattended-gate default"}\n' >> "$TEST_DIR/decisions.jsonl"
   printf '{"v":1,"ts":"2026-09-07T00:00:01Z","actor":"unattended","type":"unattended_decision","ref_id":"seam-ref","trigger":"HITL-1","class":"scope","decision":"park","question":"q2","answer":"","source":"unattended-gate default"}\n' >> "$TEST_DIR/decisions.jsonl"
-  after_out="$(node "$followups" list --json --ledger "$TEST_DIR/decisions.jsonl" 2>"$TEST_DIR/after.err")"; after_rc=$?
+  after_out="$(node --require "$TEST_DIR/fixed-clock.cjs" "$followups" list --json --ledger "$TEST_DIR/decisions.jsonl" 2>"$TEST_DIR/after.err")"; after_rc=$?
   [ "$before_rc" = "$after_rc" ] || log_fail "TEST-007: follow-ups.mjs exit code changed after seeding unattended_decision lines ($before_rc -> $after_rc): $(cat "$TEST_DIR/after.err")"
   [ "$before_out" = "$after_out" ] || log_fail "TEST-007: follow-ups.mjs list --json output changed after seeding unattended_decision lines"
   log_pass "follow-ups.mjs counts/exit codes are unchanged by unattended_decision lines (TEST-007)"
