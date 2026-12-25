@@ -1,14 +1,14 @@
 # Code review, round 2: pr-phase-timing
 
 Reviewer model: claude-opus-5-6. Scope: `git diff origin/main...HEAD` at 2b66fb33; delta since round 1: `79613c9d..HEAD`.
-Spec: docs/specs/SPEC-DRAFT-spec-pr-phase-timing.md as amended on 2026-12-25. Round 1: review-pr-phase-timing-20261225.md.
+Spec: docs/specs/SPEC-0405-spec-pr-phase-timing.md as amended on 2026-12-25. Round 1: review-pr-phase-timing-20261225.md.
 
 security_relevant: false
 
 ```yaml
 review:
   scope: origin/main...2b66fb33
-  spec: docs/specs/SPEC-DRAFT-spec-pr-phase-timing.md
+  spec: docs/specs/SPEC-0405-spec-pr-phase-timing.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -23,7 +23,7 @@ review:
   code_quality:
     verdict: pass
     findings:
-      - { rank: NON-BLOCKING, id: N3, file: docs/specs/SPEC-DRAFT-spec-pr-phase-timing.md, line: 165,
+      - { rank: NON-BLOCKING, id: N3, file: docs/specs/SPEC-0405-spec-pr-phase-timing.md, line: 165,
           issue: "the evidence logs cited for Spec-AC-03 predate the fix and the new TEST-8104 case",
           failure_scenario: "a reader who opens green.log for the amended AC finds a run with one TEST-8104 case, not two" }
   cannot_verify:

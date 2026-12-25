@@ -1,8 +1,8 @@
 ---
 id: spec-pr-phase-timing
 type: spec
-number: null
-status: implementing
+number: 405
+status: done
 frozen_sha256: 20c5cd649a3530e107034f9b2ccdd2fdc95f0e6113a1ab95d03b2d695c7d1a9e
 ceremony_level: 3
 user_visible: true
@@ -11,7 +11,8 @@ links:
   requirement: pr-phase-timing
   intake: docs/issues/CHANGE-0315-pr-phase-timing.md
   rfc: RFC-0016
-  pr: []
+  pr:
+    - TBD
   commits: []
 ---
 

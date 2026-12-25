@@ -70,7 +70,8 @@ one capability:
   ride's pull request, one table per run, with the time inside and outside the
   recorded steps. The time outside is one figure: agent work, waiting for a
   person and CI are not told apart. Human waiting, tokens and cost read
-  `unknown`. Without `--ref` it shows the ride of the current branch.
+  `unknown`. Without `--ref` it shows the ride of the current branch. A pull
+  request from a branch without a ride is shown there as `ride unknown`.
 - `node .aai/scripts/metrics-report.mjs` — per-item and per-role token
   rollups; any role whose runs carry more than one distinct prompt hash gets
   a "Prompt versions" section.

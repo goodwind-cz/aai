@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-25T03:30:29.527Z",
+  "generatedAt": "2026-12-25T04:32:16.298Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 332,
-    "delivered": 892,
+    "rides": 333,
+    "delivered": 894,
     "active_weeks": 26,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (892 closes vs 332 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 892,
-    "delivered_per_week_avg": 34.3,
+    "note": "\"delivered\" counts every work_item_closed event (894 closes vs 333 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 894,
+    "delivered_per_week_avg": 34.4,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -40,7 +40,7 @@
       "2026-W49": 52,
       "2026-W50": 68,
       "2026-W51": 31,
-      "2026-W52": 19
+      "2026-W52": 21
     },
     "delivered_groups": [
       {
@@ -815,7 +815,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 164,
+        "count": 166,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -980,7 +980,9 @@
           "live-codex-ship-reaches-pr",
           "spec-live-codex-ship-reaches-pr",
           "load-flaky-tests",
-          "spec-load-flaky-tests"
+          "spec-load-flaky-tests",
+          "pr-phase-timing",
+          "spec-pr-phase-timing"
         ]
       }
     ],
@@ -4553,19 +4555,27 @@
         {
           "ref": "spec-load-flaky-tests",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "pr-phase-timing",
+          "lead_time_seconds": 11202
+        },
+        {
+          "ref": "spec-pr-phase-timing",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8866,
-      "mean_seconds": 63521.7,
-      "measured": 325,
-      "unmeasurable": 567
+      "median_seconds": 8870,
+      "mean_seconds": 63361.2,
+      "measured": 326,
+      "unmeasurable": 568
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 5578,
-      "mean": 11642.7,
-      "measured": 330
+      "median": 5620,
+      "mean": 11644.7,
+      "measured": 331
     },
     "role_split": [
       {
@@ -4575,22 +4585,22 @@
       },
       {
         "role": "Implementation",
-        "duration_seconds": 273719,
+        "duration_seconds": 278794,
         "tokens": 13721409
       },
       {
         "role": "Code Review",
-        "duration_seconds": 371129,
+        "duration_seconds": 372062,
         "tokens": 38151228
       },
       {
         "role": "Remediation",
-        "duration_seconds": 681400,
+        "duration_seconds": 681648,
         "tokens": 28866669
       },
       {
         "role": "Validation",
-        "duration_seconds": 1499622,
+        "duration_seconds": 1505671,
         "tokens": 134041466
       },
       {
@@ -6264,6 +6274,11 @@
         "ref": "load-flaky-tests",
         "busy_seconds": 17656,
         "remediation_runs": 0
+      },
+      {
+        "ref": "pr-phase-timing",
+        "busy_seconds": 12305,
+        "remediation_runs": 1
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6310,7 +6325,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1056,
-      "total_runs": 2453,
+      "total_runs": 2459,
       "pct": 43,
       "by_week": [
         {
@@ -6466,8 +6481,8 @@
         {
           "week": "2026-W52",
           "runs_with_marker": 7,
-          "total_runs": 68,
-          "pct": 10
+          "total_runs": 74,
+          "pct": 9
         }
       ]
     },
@@ -6485,40 +6500,40 @@
         },
         {
           "role": "Implementation",
-          "runs_total": 129,
+          "runs_total": 130,
           "runs_marked": 35,
           "runs_sentinel": 28,
-          "runs_unmarked": 66,
+          "runs_unmarked": 67,
           "tokens_total": 13721409,
           "median_tokens_per_run": 219807,
           "share_pct": 5
         },
         {
           "role": "Code Review",
-          "runs_total": 488,
+          "runs_total": 490,
           "runs_marked": 235,
           "runs_sentinel": 35,
-          "runs_unmarked": 218,
+          "runs_unmarked": 220,
           "tokens_total": 38151228,
           "median_tokens_per_run": 134706,
           "share_pct": 13
         },
         {
           "role": "Remediation",
-          "runs_total": 454,
+          "runs_total": 455,
           "runs_marked": 157,
           "runs_sentinel": 65,
-          "runs_unmarked": 232,
+          "runs_unmarked": 233,
           "tokens_total": 28866669,
           "median_tokens_per_run": 139799,
           "share_pct": 10
         },
         {
           "role": "Validation",
-          "runs_total": 732,
+          "runs_total": 734,
           "runs_marked": 340,
           "runs_sentinel": 65,
-          "runs_unmarked": 327,
+          "runs_unmarked": 329,
           "tokens_total": 134041466,
           "median_tokens_per_run": 152790,
           "share_pct": 44
@@ -7591,13 +7606,13 @@
   "quality": {
     "first_pass_clean": {
       "clean": 134,
-      "flagged": 306,
+      "flagged": 307,
       "rate_pct": 44
     },
     "na_reliability": 26,
     "remediation_distribution": {
       "0": 139,
-      "1": 50,
+      "1": 51,
       "2": 47,
       "3": 35,
       "4": 19,
@@ -7612,7 +7627,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 275,
+      "PASS": 276,
       "null": 57
     },
     "review_events": 27,
@@ -7627,7 +7642,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 153,
+    "field_derived": 154,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9291,6 +9306,11 @@
         "ref": "load-flaky-tests",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "pr-phase-timing",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -9498,16 +9518,16 @@
     },
     {
       "week": "2026-W52",
-      "delivered": 19,
-      "median_lead_time_seconds": 20283,
-      "busy_seconds": 128418,
+      "delivered": 21,
+      "median_lead_time_seconds": 20129,
+      "busy_seconds": 140723,
       "tokens": 933603,
-      "first_pass_rate": 14
+      "first_pass_rate": 13
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 9,
+      "rides": 10,
       "rides_unknown": 0,
       "questions": 2,
       "total_seconds": 8132,
@@ -11207,7 +11227,7 @@
         "id": "fu-reap-module-ascii-byte-check",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "Add a byte-level ASCII-only check on .aai/scripts/aai-reap-tests.mjs to the Test Plan",
         "status": "open"
       },
@@ -11215,7 +11235,7 @@
         "id": "fu-reap-wsl-node-requirement",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "WSL leg of aai-reap-tests now needs Node inside the distro",
         "status": "open"
       },
@@ -11223,7 +11243,7 @@
         "id": "fu-reap-wsl-mnt-path-scope",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "/mnt/c path form vs Windows path form mismatch in reaper workspace scoping",
         "status": "open"
       },
@@ -11231,7 +11251,7 @@
         "id": "fu-reap-gitbash-path-match",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "Git Bash /c/... or C:/... workspace never matches backslash node.exe command lines",
         "status": "open"
       },
@@ -11239,7 +11259,7 @@
         "id": "fu-run-tests-matrix-pointer",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "aai-run-tests.sh:59-60 and .ps1:20-21 still say the launchers carry the platform matrix",
         "status": "open"
       },
@@ -11295,7 +11315,7 @@
         "id": "fu-admit-sourced-lib-changed",
         "ref": "reuse-split-corpus-cases",
         "severity": "P3",
-        "age_days": 50,
+        "age_days": 51,
         "what": "admission follows sources one hop only; a tests/skills/lib file a definition file sources does not re-admit the suite",
         "status": "open"
       },
@@ -12495,7 +12515,7 @@
         "id": "fu-release-split-weights-remeasure",
         "ref": "release-cut-suite-split",
         "severity": "P3",
-        "age_days": 14,
+        "age_days": 15,
         "what": "re-measure the aai-release-cut and aai-release-finish suite weights from hosted runs after the split",
         "status": "open"
       },
@@ -12703,7 +12723,7 @@
         "id": "fu-identity-nonuserinfo-url-params",
         "ref": "overview-project-identity-from-folder",
         "severity": "P3",
-        "age_days": 12,
+        "age_days": 13,
         "what": "Remote-URL ';' parameters and percent-encoded segments reach the published project name/slug (demo.git;tok=x)",
         "status": "open"
       },
@@ -13055,7 +13075,7 @@
         "id": "fu-worktree-decision-keeps-old-details",
         "ref": "worktree-decision-bound-to-ride",
         "severity": "P2",
-        "age_days": 0,
+        "age_days": 1,
         "what": "set-worktree --user-decision stamps the new ride but keeps the previous ride's inline_review_scope, path, branch and base_ref, so a bare decision presents ride A's scope as ride B's to Code Review and SKILL_PR",
         "status": "open"
       },
@@ -13063,7 +13083,7 @@
         "id": "fu-reask-inside-own-worktree",
         "ref": "worktree-decision-bound-to-ride",
         "severity": "P2",
-        "age_days": 0,
+        "age_days": 1,
         "what": "a ride already in its own worktree that is asked again has no plain re-confirm: Setup Worktree tries to add a second one, and autonomy high at L3 with an optional recommendation replaces a recorded worktree decision by inline",
         "status": "open"
       },
@@ -17062,6 +17082,36 @@
         "runs_marked": 0,
         "tokens_total": null,
         "remediation_runs": 3,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
+        "ref": "pr-phase-timing",
+        "date_utc": "2026-12-25",
+        "runs_total": 6,
+        "elapsed_wall_seconds": 11153,
+        "agent_seconds": 12305,
+        "roles": [
+          {
+            "role": "Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 2
+          },
+          {
+            "role": "Remediation",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 2
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 1,
         "remediation_tokens": null,
         "remediation_share_pct": null
       },
@@ -23299,9 +23349,9 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 154 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 155 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
-    "NOTE 71 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
+    "NOTE 72 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"
   ]
 }

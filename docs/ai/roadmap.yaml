@@ -257,7 +257,7 @@ pairs:
   - capability: flow-metrics-chat-stalls-live-merge
     status: done
   - capability: pr-phase-timing
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

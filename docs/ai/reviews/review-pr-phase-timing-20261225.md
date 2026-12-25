@@ -1,14 +1,14 @@
 # Code review: pr-phase-timing
 
 Reviewer model: claude-opus-5-6. Scope: `git diff origin/main...HEAD` at 79613c9d, checkout /Users/ales/Projects/aai-worktrees/pr-timing.
-Spec: docs/specs/SPEC-DRAFT-spec-pr-phase-timing.md (frozen, level 3). Requirement: docs/issues/CHANGE-0315-pr-phase-timing.md.
+Spec: docs/specs/SPEC-0405-spec-pr-phase-timing.md (frozen, level 3). Requirement: docs/issues/CHANGE-0315-pr-phase-timing.md.
 
 security_relevant: false
 
 ```yaml
 review:
   scope: origin/main...79613c9d
-  spec: docs/specs/SPEC-DRAFT-spec-pr-phase-timing.md
+  spec: docs/specs/SPEC-0405-spec-pr-phase-timing.md
   spec_compliance:
     verdict: fail
     ac_walk:
