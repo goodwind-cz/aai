@@ -35,9 +35,10 @@ One empty record per answer sent back, in `aai/menu-guard/` inside the project's
 ## Limits and non-goals
 
 - It recognises common wordings in Czech and English: a last list whose first option is marked as recommended, a choice question right before the list, or a request to pick next to it. Other wordings can pass.
-- It can send back an answer that asked for nothing. The agent then adds one short line. On this project's own history of 2301 answers it missed 21 of 192 questions and was wrong once; the wordings were tuned on that history, so expect more misses elsewhere.
+- It can send back an answer that asked for nothing. The agent then adds one short line. An example is a report introduced by its own question, such as "Co mám hotové?". On this project's own history of 2301 answers it missed 21 of 192 questions and was wrong once; the wordings were tuned on that history, so expect more misses elsewhere.
 - It sends back at most one answer per prompt. If it cannot remember that it did, or cannot read the answer, it lets the turn end and says so.
 - It is not active in projects without these hooks, in other tools than Claude Code and Codex, in subagents, in `claude -p`, the Agent SDK and `codex exec`, in Claude Code's `dontAsk` mode, and in Codex sessions without a menu tool that works in the current mode.
+- In Claude Code it knows sessions in the terminal, VS Code and the desktop app. In any other kind, for example one started from the web, a phone or another host, it stays silent.
 - If you removed the `AskUserQuestion` tool with a permission rule, the check does not know it and can cost one extra turn.
 - It does not judge the options.
 - Tested in a live Claude Code terminal session. In Codex it was tested with recorded event shapes, not in a live session. The Claude Code desktop and VS Code sessions were not tried.

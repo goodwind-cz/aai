@@ -175,9 +175,11 @@ test('TEST-9607 the cost does not grow with the session and stays linear in the 
     return best;
   };
   const size = 1048576;
-  const list = '\n1. a (recommended';
   for (const unit of ['(', 'which ', 'odpov ', '„', '`', ' ', '. ', '1. x\n', '> x\n', '```\n', 'recommended ', '? ', '"', '**']) {
-    const text = `1. a\n${unit.repeat(size / unit.length)}${list}`;
+    const fill = (n) => unit.replaceAll('\n', ' ').repeat(Math.ceil(n / unit.length)).slice(0, n);
+    // The unit fills the 1 MiB before the list and every part that the patterns read: lead, items and tail.
+    const text = `1. a\n${unit.includes('\n') ? '' : 'z '}${unit.repeat(size / unit.length)}\n\nz ${fill(5000)}\n1. a ${fill(4000)}\n2. b ${fill(4000)}\n\nz ${fill(700)}\nPick one.`;
+    assert.equal(asksFromTextList(text), true, `unit ${JSON.stringify(unit)}: only the last sentence asks, so every pattern has read the text`);
     const reference = cpu(() => { for (let i = 0; i < 20; i++) text.split(/\r?\n/).map((l) => /^\s*(x|y)/.exec(l)).join('\n').replace(/x{3}|y/g, ''); });
     const guard = cpu(() => asksFromTextList(text));
     assert.ok(guard <= reference * 20, `unit ${JSON.stringify(unit)}: guard ${guard} us, reference ${reference} us`);
