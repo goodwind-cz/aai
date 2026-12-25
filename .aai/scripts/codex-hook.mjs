@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { menuGuard } from './menu-guard.mjs';
 import { loadOrDegrade, atomicWrite, claimExclusive, isStale, reapAsides } from './lib/runtime-file.mjs';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = fs.realpathSync(process.cwd());
@@ -28,6 +29,20 @@ function location(session, turn) {
   const gc = reapAsides(directory, 'turn-', Date.now(), ttl);
   if (gc.error) throw Error('Stop context cleanup failed: ' + gc.error);
   return path.join(directory, 'turn-' + key + '.json');
+}
+function rideContinuation(e, file, raw) {
+  if (e.stop_hook_active !== false || e.permission_mode === 'plan') return null;
+  // The shared create-only claim also works without hard-link support.
+  const context = load(file);
+  if (!context) return null;
+  const claim = file + '.consumed';
+  const claimed = claimExclusive(claim, JSON.stringify(context));
+  if (claimed.status === 'error') throw Error('Stop claim failed: ' + claimed.code);
+  if (claimed.status !== 'claimed') return null;
+  const result = run('ride-status.mjs', ['stop', '--root', root, '--context', claim, '--json'], raw);
+  const d = result.status === 0 ? JSON.parse(result.stdout) : null;
+  if (d?.decision !== 'continue') return null;
+  return { decision: 'block', reason: 'Continue the authorized AAI ship ride ' + d.ref + ': follow ' + d.next.prompt + ' for ' + d.next.role + '. Existing decisions, review, commit and merge authority remain binding.' };
 }
 function main() {
   try {
@@ -66,17 +81,10 @@ function main() {
         if (fs.existsSync(file)) return;
         save(file, { enabled, ready: false, ref: v.ref_id, session: e.session_id, turn: e.turn_id, created_at_ms: Date.now() });
         process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'AAI Stop turn: session=' + JSON.stringify(e.session_id) + ' turn=' + JSON.stringify(e.turn_id) + '. Before any dispatch, wait, question or checkpoint run codex-hook.mjs disarm with those two arguments. Only after all dispatches return and an executable ship step remains run codex-hook.mjs ready with those same arguments.' } }) + '\n');
-      } else if (e.hook_event_name === 'Stop' && e.stop_hook_active === false && e.permission_mode !== 'plan') {
-        // The shared create-only claim also works without hard-link support.
-        const context = load(file);
-        if (!context) return;
-        const claim = file + '.consumed';
-        const claimed = claimExclusive(claim, JSON.stringify(context));
-        if (claimed.status === 'error') throw Error('Stop claim failed: ' + claimed.code);
-        if (claimed.status !== 'claimed') return;
-        const result = run('ride-status.mjs', ['stop', '--root', root, '--context', claim, '--json'], raw);
-        const d = result.status === 0 ? JSON.parse(result.stdout) : null;
-        if (d?.decision === 'continue') process.stdout.write(JSON.stringify({ decision: 'block', reason: 'Continue the authorized AAI ship ride ' + d.ref + ': follow ' + d.next.prompt + ' for ' + d.next.role + '. Existing decisions, review, commit and merge authority remain binding.' }) + '\n');
+      } else if (e.hook_event_name === 'Stop') {
+        // An authorized ride continuation goes first; the menu guard may then send this turn back once.
+        const answer = rideContinuation(e, file, raw) ?? menuGuard(e, { host: 'codex', root });
+        if (answer) process.stdout.write(JSON.stringify(answer) + '\n');
       }
     }
   } catch (error) {

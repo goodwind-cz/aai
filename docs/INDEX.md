@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-5) · [Implementing](#active-implementing-2) · [Done](#done-891)
+[Drafts](#drafts-5) · [Implementing](#active-implementing-3) · [Done](#done-891)
 
 ## Lifecycle review queue (11)
 
@@ -24,18 +24,19 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-question-is-a-menu-guard | specs | implementing | 7 planned | docs/specs/SPEC-DRAFT-spec-question-is-a-menu-guard.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (72)
+## Product (73)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -92,6 +93,7 @@ _None._
 | product-docs-enforced | product-docs-enforced | 3 | docs/product/product-docs-enforced.md |
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
 | provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
+| question-is-a-menu-guard | question-is-a-menu-guard | 1 | docs/product/question-is-a-menu-guard.md |
 | release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |

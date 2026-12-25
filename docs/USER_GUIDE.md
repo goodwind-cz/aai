@@ -3480,6 +3480,11 @@ session. Turn contexts expire after 24 hours; later hook invocations reap only
 owned expired context, claim and temporary files. No active ride creates no
 context. Remove the three entries to opt out.
 
+The same `Stop` entry also runs the menu check: an answer that ends in a numbered
+list to choose from is sent back once so that the agent asks with the menu. See
+[Questions come as a menu](product/question-is-a-menu-guard.md), also for the
+Claude Code setup.
+
 The payload and output follow [Codex command hook documentation](https://developers.openai.com/codex/hooks#stop).
 Automated tests exercise actual JSON payloads and local CLI behavior. Native
 choice rendering, project trust and live desktop Stop delivery remain manual

@@ -124,7 +124,7 @@ test_001_template_valid_json() {
 }
 
 # TEST-002 — structure: 3 PreToolUse command hooks under a Bash matcher
-# (commit, merge, state-dump) + 1 matcherless Stop hook (stop-nudge)
+# (commit, merge, state-dump) + 1 matcherless Stop entry (stop-nudge, menu-guard)
 test_002_template_structure() {
   [[ -f "$TEMPLATE" ]] || { log_fail "TEST-002 $TEMPLATE does not exist"; return; }
   local out
@@ -144,8 +144,8 @@ test_002_template_structure() {
     if (stop.length !== 1) throw new Error("expected exactly one Stop entry, got " + stop.length);
     if (stop[0].matcher !== undefined) throw new Error("Stop entry must be matcherless");
     const sh = stop[0].hooks || [];
-    if (sh.length !== 1 || sh[0].type !== "command" || !String(sh[0].command).includes("stop-nudge"))
-      throw new Error("Stop entry must carry exactly one stop-nudge command hook");
+    if (sh.length !== 2 || !String(sh[0].command).includes("stop-nudge") || !String(sh[1].command).includes("menu-guard.mjs"))
+      throw new Error("Stop entry must carry exactly the stop-nudge and the menu-guard command hooks");
     const all = [...cmds, ...sh];
     if (!all.every(c => c.type === "command")) throw new Error("every hook must be type command");
     console.log("ok");
@@ -444,10 +444,11 @@ test_011_bootstrap_behavior() {
     const cmds = [];
     for (const arr of Object.values(s.hooks || {}))
       for (const m of arr) for (const h of (m.hooks || [])) cmds.push(String(h.command));
-    if (cmds.length !== 4) throw new Error("expected 4 merged hook commands, got " + cmds.length);
-    if (!cmds.every(c => c.includes("claude-hook-gate.sh"))) throw new Error("merged command missing adapter reference");
+    if (cmds.length !== 5) throw new Error("expected 5 merged hook commands, got " + cmds.length);
+    if (cmds.filter(c => c.includes("claude-hook-gate.sh")).length !== 4 || cmds.filter(c => c.includes("menu-guard.mjs")).length !== 1)
+      throw new Error("merged commands must be the 4 adapter calls and the menu guard");
   ' "$d/.claude/settings.json" 2>/dev/null \
-    || { log_info "TEST-011: merged settings.json does not carry the 4 overlay hooks"; ok=0; }
+    || { log_info "TEST-011: merged settings.json does not carry the 5 overlay hooks"; ok=0; }
   # 3) Re-run: idempotent (byte-identical).
   local before after
   before=$(cat "$d/.claude/settings.json")
@@ -491,7 +492,7 @@ $out3
 EOF
   eval "$_nc_save3"
   [[ "$_manual_found" -eq 1 ]] || { log_info "TEST-011: refusal did not instruct a manual merge"; ok=0; }
-  [[ $ok -eq 1 ]] && log_pass "TEST-011 bootstrap opt-in: default-off, 4-hook merge, idempotent, foreign content preserved, invalid JSON refused" \
+  [[ $ok -eq 1 ]] && log_pass "TEST-011 bootstrap opt-in: default-off, 5-hook merge, idempotent, foreign content preserved, invalid JSON refused" \
                   || log_fail "TEST-011 bootstrap behavior"
 }
 
