@@ -6316,3 +6316,4 @@
 {"v":1,"ts":"2026-12-25T00:07:44Z","actor":"ales_holubec.net","event":"lane_decision","ref":"load-flaky-tests","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-25T01:22:02Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"merge-gate-hanging-call","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-25T01:26:49Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-phase-timing","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-25T02:49:41Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"pr-phase-timing","payload":{"role":"validation","head":"9f7174f92d05671d2a89d0dd805bb8af94ef7203","seen":"run_at:null"}}
