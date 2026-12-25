@@ -144,13 +144,16 @@ const FINDING = {
 const TABLES = {
   finding: FINDING,
   component: { name: packaged, ecosystem: or(ECOSYSTEM), version: or(RAW.version), file, line: RAW.int, advisories: (v) => RAW.int(v), held: RAW.text },
-  coverage: { part: or(PART), status: or(oneOf('complete', 'partial', 'skipped', 'failed')), reason: or(RAW.text) },
+  coverage: { part: or(PART), status: or(oneOf('complete', 'partial', 'skipped', 'failed')), reason: or(RAW.text), not_judged: RAW.int, not_judged_in_tests: RAW.int },
+  place: { file, line: RAW.int, test: RAW.bool },
   scan: { offline: RAW.bool, url: or(RAW.source), privateNames: list(RAW.listed), publicNames: list(RAW.listed) },
   refused: { id: or(RAW.id), reason: or(RAW.prose) },
   sweep: { cmd: or(RAW.command), rc: RAW.int },
 };
 const rec = (table) => (v) => publishOne(table, v);
 TABLES.result = { stamp: or(RAW.stamp), verdict: or(RAW.text), coverage: list(rec('coverage')), findings: list(rec('finding')), components: list(rec('component')), notes: list(RAW.text), limits: list(RAW.text) };
+TABLES.places = { part: or(PART), places: list(rec('place')) };
+TABLES.unjudged = { stamp: or(RAW.stamp), parts: list(rec('places')) };
 TABLES.batch = { batch_id: or(RAW.batch), approved: RAW.bool, approved_by: RAW.prose, approved_at: RAW.stamp, approved_items_sha256: RAW.sha, scan: rec('scan'), items: list(rec('finding')), refused: list(rec('refused')) };
 TABLES.ledger = {
   batch_id: or(RAW.batch), at: or(RAW.stamp), status: or(oneOf('approved', 'red-test', 'fixed', 'pass', 'red', 'reverted')), approved_by: RAW.prose, items: list(RAW.id), id: RAW.id,
@@ -180,10 +183,13 @@ const must = (v) => { if (!published.has(v)) throw new TypeError('only a publish
 export const say = (t) => { console.log(shown(t)); };
 export const warn = (t) => { console.error(shown(t)); };
 export const sayJson = (r) => { console.log(JSON.stringify(must(r), null, 2)); };
-export function writeReport(base, result, markdown) {
-  must(result);
+// The list of every line that was not judged is a file of its own, when there is one.
+export const listOf = (base) => `${base}-not-judged.md`;
+export function writeReport(base, result, markdown, unjudged) {
+  must(result); must(unjudged);
   fs.writeFileSync(`${base}.md`, shown(markdown), { mode: 0o600 });
   fs.writeFileSync(`${base}.json`, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
+  if (unjudged.parts.length) fs.writeFileSync(listOf(base), shown(renderUnjudged(unjudged)), { mode: 0o600 });
 }
 // the report on the terminal
 export function sayReport(r, target) {
@@ -216,6 +222,12 @@ const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '--
 const where = (f) => { const l = f.lines?.length ? f.lines.join(', ') : f.line; return `${f.file}${l ? `:${l}` : ''}${f.commit ? ` in commit ${f.commit.slice(0, 12)}` : ''}`; };
 export const place = (f) => text(where(must(f)));
 export const describe = (f) => text(`${must(f).advisory || f.rule} ${where(f)}`);
+
+function renderUnjudged(u) {
+  const out = [`## Security Audit — ${u.stamp}: lines not judged`, '', 'A word of the rules, or a slash, stands on each of these lines in a form the audit does not read. Most are harmless; the audit cannot tell.', ''];
+  for (const { part, places } of u.parts) out.push(`### ${part}: ${places.length} lines, ${places.filter((p) => p.test).length} of them in test files`, ...places.map((p) => `- ${p.file}:${p.line}${p.test ? ' (test file)' : ''}`), '');
+  return text(`${out.join('\n')}\n`);
+}
 
 // `rules`: [[rule, Text]], what the audit looks for
 export function renderMarkdown(r, rules) {

@@ -10,7 +10,7 @@ HARD RULES
   part. Name the rule and the place. Do not open the reported line itself in a
   tool: judge it by the file and the lines around it, else leave it
   unverified for the owner.
-- Audit mode writes one report pair and nothing else.
+- Audit mode writes only its report files.
 - The advisory lookup sends package names only, and only those a file records
   as public. Give the owner the names it did not look up. Pass --public only
   for names the owner says are public; never decide it yourself. --private

@@ -10,7 +10,7 @@ import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -63,9 +63,10 @@ async function audit(dir, args = ['--offline'], script = SCRIPT) {
   const out = tmp('out');
   const r = await run(dir, ['--out', out, ...args], script);
   const names = fs.readdirSync(out).sort();
-  assert.equal(names.length, 2, `want one report pair, got ${names.join(' ')} (rc ${r.rc}): ${r.stderr}`);
-  const read = (ext) => fs.readFileSync(path.join(out, names.find((n) => n.endsWith(ext))), 'utf8');
-  return { ...r, md: read('.md'), text: read('.json'), json: JSON.parse(read('.json')) };
+  const list = names.filter((n) => n.endsWith('-not-judged.md')); const pair = names.filter((n) => !list.includes(n));
+  assert.ok(pair.length === 2 && list.length < 2, `want one report pair, got ${names.join(' ')} (rc ${r.rc}): ${r.stderr}`);
+  const read = (ext) => fs.readFileSync(path.join(out, pair.find((n) => n.endsWith(ext))), 'utf8');
+  return { ...r, out, list: list.length ? fs.readFileSync(path.join(out, list[0]), 'utf8') : '', md: read('.md'), text: read('.json'), json: JSON.parse(read('.json')) };
 }
 const part = (r, name) => r.json.coverage.find((c) => c.part === name);
 const secrets = (r) => r.json.findings.filter((f) => f.class === 'secret');
@@ -740,13 +741,78 @@ test('TEST-9505 every rule word is judged in a known form, or its line is named'
   assert.deepEqual([wrong.length, wrong.slice(0, 15)], [0, []]);
 });
 
+test('TEST-9505 an operand the rule cannot read is named, also in a command it knows', async () => {
+  const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const wrong = []; const of = (scan, t) => { const r = scan(`true;\n${t}\n`); return r.hits.length ? 'hit' : r.unknown.length || !r.whole ? 'named' : 'silent'; };
+  const want = (scan, how, list) => { for (const t of list) { const got = of(scan, t); if (got !== how && !(how === 'seen' && got !== 'silent')) wrong.push(`${got}, not ${how}: ${t}`); } };
+  // chmod: every mode is read by value, or named
+  want(scanShell, 'hit', ['0777', '000777', '0000000777', '0000666', '2', '+777', 'o+w', 'a+rwx', 'ugo+w', 'u+x,o+w', 'a=rw', 'g-w,a+w', '+t,a=rw', "'0'0777"].map((m) => `chmod ${m} f`));
+  want(scanShell, 'named', ['+w', '=rw', '+rwx', '+xw', 'u+x,+w', 'zz', '8', '7779', '17777', '-777', '777,u+x', 'o+w,u+t', 'o+w,o+t', 'go+wt', 'o=u', 'o+g', "+a 'everyone allow write'", '--reference=a', '77{7,0}', '77?', "$'777'", '"$m"', 'u+x,$m', '', '-R', '-E'].map((m) => `chmod ${m} f`));
+  want(scanShell, 'named', ['chmod {777,f}', 'chmod f --reference=a', 'chmod --zz 755 f', 'chmod -Z 755 f']);
+  want(scanShell, 'silent', ['755', '0644', '0000755', '01777', '0001777', '+x', '-w', '-rwx', 'u+w', 'g=rw', 'go-w', 'o=rx', 'a+w,a+t', '+t', 'a+w,o-w', 'u=rwx,go=rx', '-R 755', '-- 755', '-Rv u+w', '--recursive 755'].map((m) => `chmod ${m} f`));
+  want(scanNode, 'hit', ["'0000777'", '0o0000000000777', "'777'", '0000777'].map((m) => `fs.chmodSync(p, ${m});`)); want(scanNode, 'named', ["'zz'", "'888'", '0o7_77', '-1', '511n', "'+w'", '99999999999'].map((m) => `fs.chmodSync(p, ${m});`));
+  want(scanNode, 'seen', ["exec('chmod 000777 f');", "exec('chmod +w f');", "exec('chmod zz f');"]);
+  // the same modes against the real chmod, for a file that has none: what it gives to everyone is never silent
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-mode-')); const f = path.join(dir, 'f'); fs.writeFileSync(f, '');
+  const who = ['', 'u', 'g', 'o', 'a', 'go', 'ug']; const what = ['+w', '=w', '+rw', '=rwx', '-w', '+t', '=t', '+x', '=u', '+wt', '-t'];
+  const one = who.flatMap((a) => what.map((b) => a + b)); const modes = [...one, '7', '07', '0002', '00001777', '000776', '3777', ...one.flatMap((a, i) => [1, 5, 11, 26].map((k) => `${a},${one[(i * 7 + k * 13) % one.length]}`))];
+  for (const mask of ['022', '000']) {
+    const script = modes.map((m) => `chmod 000 "$1"; if chmod ${m} "$1" 2>/dev/null; then ls -l "$1" | cut -c1-10; else echo bad; fi`).join('\n');
+    const out = spawnSync('bash', ['-c', `umask ${mask}\n${script}`, 'bash', f], { encoding: 'utf8' }).stdout.trim().split('\n'); assert.equal(out.length, modes.length);
+    modes.forEach((m, i) => { if (out[i] !== 'bad' && out[i][8] === 'w' && !/[tT]/.test(out[i][9]) && of(scanShell, `chmod ${m} f`) === 'silent') wrong.push(`umask ${mask}: ${m} gives ${out[i]}`); });
+  }
+  fs.rmSync(dir, { recursive: true });
+  // the other rule words
+  want(scanShell, 'seen', ['rm $((n)) f', 'rm "a"$((n))', '{rm,-f,/a}', '/bin/{rm,x} a', '/bin/rm* a', 'run {rm,-f}', 'eval x=$((n))', 'eval "a$((n))"', "eval $'ls'",
+    "bash $'/dev/stdin'", 'bash //dev/stdin', 'bash /./dev/fd/0', 'bash /a/../dev/stdin', 'bash ../../dev/stdin', 'bash dev/stdin', 'bash "/dev/$x"', 'bash "$x/dev/stdin"', 'bash "-$x" f', 'bash "+$x" f', 'bash "${x:--c}" "$v"', 'bash "${x:-/dev/stdin}"', 'bash /de?/stdin', 'bash {-c,"$v"}', 'bash -co pipefail "$v"', 'bash -so pipefail f', 'bash -o $x f', 'bash -c -e "$v"', 'bash -c -- "$v"', 'bash -Oc extglob "$v"', 'bash -oc pipefail "$v"', "bash -c '. \"$1\"' _ /dev/stdin", 'source $f', 'source ${f:-/dev/stdin}', 'cat f | bash 3< g', 'bash < //dev/fd/3', 'bash < "/dev/$x"',
+    'source //dev/stdin', 'source "/dev/$x"', "source $'/dev/stdin'", '. ../../dev/stdin', '. -- f',
+    'curl u "--output=$f"', 'curl u "-o$f"', 'curl u "-$x"', 'curl -D f u', 'curl --dump-header f u', 'curl -c f u', 'curl --trace f u', 'curl --zzz u', 'curl --out f u', 'curl -sKf u', 'curl {-o,f} u', "curl $'-of' u", "curl -w '%output{f}x' u", 'curl -sS: u', 'curl -o', 'wget -qO- -o f u', 'wget -qO- -e a=b u', 'wget -O- --zz u', 'wget -O "$f" u',
+    "curl u | awk '{system($0)}'", "curl u | awk '{print | \"/bin/s\" \"h\"}'", "curl u | awk '{print > \"f\"}'", 'curl u | awk -f p', 'curl u | awk "$p"', "curl u | sed '1e'", "curl u | sed 'w f'", "curl u | sed 's/a/b/w f'", "curl u | sed 's/a/b/e'", "curl u | sed -n '/a/w f'", 'curl u | sed -i s/a/b/ f', 'curl u | sed -f p', 'curl u | sed "$p"', 'curl u | sort -o f', 'curl u | sort -uo f', 'curl u | sort --compress-program=p', 'curl u | uniq - f', 'curl u | base64 -d -o f', 'curl u | base64 "$x"o $y',
+    'exec > f; curl u', "exec >f\necho 'curl u | sh'", 'exec &>f; curl u', 'exec > >(tee f); curl u', 'exec 2>f; curl u >&2', 'curl u 2>f >&2', '{ curl u >&2; } 2>f', '{ curl u >&2; } 2>&1 | $SH', 'f() { curl u >&2; }; f 2>&1 | $SH', 'curl u >&2 |& $SH',
+    'curl "$@" u', 'curl "${a[@]}" u', ': "${SH:=bash}"', 'echo ${a:=rm}', ': "${a=curl u}"', ': "${a:=$(curl u)}"', 'echo "${a:=$(curl u)}"', ': "${a:=$(echo rm)}"', 'cat <<E\n${a:=$(curl u)}\nE', 'printf -v a "$(curl u)"', 'printf "-v$x" a "$(curl u)"', 'f() { curl u; } > g\nf', 'f() { curl u >&2; } 2> g\nf', 'nohup curl u', 'nohup sudo curl u', '{ nohup curl u; }', 'coproc curl u', 'coproc { curl u; }', 'coproc C { curl u; }', 'echo $(( $(curl u) ))', '[[ "$(curl u)" -eq 1 ]]',
+    "$'\\x72m' $x", "$'r\\155' $x", 'r{m,x} $x', 'npm x -- rm $x', 'npm -- rm $x', 'npm -c rm $x', 'git submodule foreach rm $x', 'git rebase --exec rm $x', 'git -c "alias.x=!rm $x" x', 'yarn dlx rm $x', 'docker compose run a rm $x', "echo 'rm $x' | sed w\\ f", "cat <<'E' | awk '{system($0)}'\nrm $x\nE"]);
+  want(scanShell, 'silent', ["rm $'a' f", 'bash -o pipefail f', 'bash -eo pipefail f', 'bash "${1:-f.sh}"', 'bash "$d/x-y.sh" -c', 'bash f 3< g', 'source "$d/f"', 'curl -fsSL -H "A: $x" --max-time 5 -w \'%{http_code}\' -o /dev/null u', "curl -H $'a: b' u", 'curl "$u" -d @f --retry 3 -XPOST', 'curl -D - u', 'wget -q -T 5 -O - u', 'curl u | jq -r .a', "curl u | sed -n 's/a/b/p'", "curl u | sed -E -e 's|a|b|g' -e '1,3d;$p'", "curl u | awk '{print $1}'", "curl u | awk -F: -v a=1 'NR>=2 || $1 == a {print $2}'", 'curl u | sort -u -k 2 -t : | uniq -c', 'curl u | base64 -d', 'exec 2>f; curl u', 'exec 3>&1; curl u', 'exec 3<f; curl u', 'curl u >&2', "f() { echo 'rm $x' >&2; }; f 2>/dev/null; f", 'git -C d rm $x', 'git remote rm $x', 'docker volume rm $x', 'docker compose -f a.yml rm $x', 'aws s3 rm $x', 'npm --prefix d rm $x', 'case $1 in rm*) :;; esac', 'nohup curl u >/dev/null', 'f() { curl u; } >/dev/null\nf', ': "${a:=x}" "$(curl u)"', 'v="${v:=$(rm "$y")}"', '[ "$(curl u)" -eq 1 ]', '[[ "$(curl u)" = a ]]', 'n=$(( $(wc -l f) + 1 ))']);
+  want(scanNode, 'seen', ["eval('eval(x)');", "fs['chmodSync'](p, 0o777);", "fs.chmodSync.call(fs, p, 0o777);", "const { chmodSync: c } = fs; c(p, 0o777);", "const c = fs.chmodSync; c(p, 0o777);", "import { chmodSync as c } from 'fs';", "const F = Function; F(x);", "new (Function)(x);", "Reflect.construct(Function, [x]);", "Function.call(null, x);", "setTimeout('eval(x)', 1);", "spawn('bash', ['-c', '-e', x]);", "spawn('bash', ['-c', '--', x]);", "spawn('bash', ['-c', '. \"$1\"', '_', '/dev/stdin']);", "spawn('bash', [path.join('-c'), x]);", "spawn('b' + 'ash', ['/dev/stdin']);", "spawn('r' + 'm', [d], o);", "run('r' + 'm ' + x);", "eval('fs.chmodSync(p, 0o777)');", "new Function('return eval(x)');", "spawnSync('bash', [path.join('/dev', 'stdin')]);", "spawnSync('bash', ['//dev/stdin']);", "spawnSync('bash', [`${d}/dev/stdin`]);", "spawn('rm', [d], o);", "spawn('rm', [d], { 'shell': true });", "spawn('rm', [d], { [k]: true });", "spawn('rm', [d], { ...o });", "spawn('bash', ['f'], o);"]);
+  want(scanNode, 'silent', ["eval('1 + 1');", "import { chmodSync } from 'fs';", "const { chmodSync, rmSync } = require('fs');", "a = b instanceof Function;", "Function.prototype.call(x);", "console.log('eval(x)');", "spawnSync('bash', [path.join(d, 'x.sh')], { cwd: d });", "spawn('rm', [d], { stdio: 'inherit' });", "execFile('curl', [u], { cwd }, (e, o) => { a(o); });", "execFile('curl', [u], function (e) {});"]);
+  assert.deepEqual([wrong.length, wrong.slice(0, 25)], [0, []]);
+});
+
+test('TEST-9505 not-judged lines of test files are condensed in the report, with the whole list beside it', async () => {
+  const bad = 'bash -c "$v"\n';
+  const r = await audit(repo({
+    'a.sh': `true\n${bad}${bad}`, 'src/contest.sh': bad, 'src/latest-x.sh': bad, 'attest/a.sh': bad, 'sub/Tests/a.sh': bad, 'lib/test.sh': bad,
+    'tests/one.sh': `${bad}rm $x\n${bad}`, 'a/test/b/two.sh': bad, '__tests__/c.sh': bad, 'x/test-a.sh': bad, 'x/test_a.sh': bad, 'x/a_test.sh': bad, 'x/a-test.sh': bad, 'x/a.test.sh': bad, 'x/a.spec.sh': bad,
+    'b.mjs': 'run(`rm ${d}`);\n', 'tests/b.test.mjs': 'run(`rm ${d}`);\nrun(`rm ${d}`);\n',
+  }));
+  assert.equal(r.rc, 0, r.all);
+  const sh = part(r, 'shell patterns'); const js = part(r, 'node patterns');
+  assert.equal(sh.status, 'partial'); assert.equal(js.status, 'partial');
+  for (const p of ['a.sh:2,3', 'src/contest.sh:1', 'src/latest-x.sh:1', 'attest/a.sh:1', 'sub/Tests/a.sh:1', 'lib/test.sh:1']) assert.ok(sh.reason.includes(p), `${p} in ${sh.reason}`);
+  for (const p of ['tests/one.sh', 'two.sh', '__tests__', 'test-a.sh', 'test_a.sh', 'a_test.sh', 'a-test.sh', 'a.test.sh', 'a.spec.sh']) assert.ok(!sh.reason.includes(p), `${p} in ${sh.reason}`);
+  assert.match(sh.reason, /17 lines not judged/); assert.match(sh.reason, /10 lines in 9 test files/); assert.match(js.reason, /3 lines not judged/); assert.match(js.reason, /2 lines in 1 test files?/);
+  assert.deepEqual([sh.not_judged, sh.not_judged_in_tests, js.not_judged, js.not_judged_in_tests], [17, 10, 3, 2]);
+  // a finding in a test file is a finding
+  assert.ok(r.json.findings.some((f) => f.file === 'tests/one.sh' && f.rule === 'shell-rm-unquoted' && f.line === 2)); assert.match(r.md, /tests\/one\.sh:2/);
+  // the list: every line, once, with the same counts, readable by the owner only
+  const out = fs.readdirSync(r.out).sort(); const name = out.find((f) => /^security-audit-.*-not-judged\.md$/.test(f)); assert.equal(out.length, 3, out.join()); assert.ok(name && r.md.includes(name) && r.text.includes(name));
+  assert.equal(fs.statSync(path.join(r.out, name)).mode & 0o777, 0o600);
+  const list = fs.readFileSync(path.join(r.out, name), 'utf8'); const lines = list.split('\n').filter((l) => /^- /.test(l));
+  assert.equal(lines.length, 20); assert.equal(new Set(lines).size, 20); assert.match(list, /shell patterns: 17 lines, 10 of them in test files/); assert.match(list, /node patterns: 3 lines, 2 of them in test files/);
+  assert.ok(lines.includes('- tests/one.sh:3 (test file)') && lines.includes('- a.sh:2') && !list.includes('$v'));
+  // with nothing to list there is no list, and a path without the shape of one is withheld in it
+  const none = await audit(repo({ 'a.sh': 'ls\n' })); assert.equal(fs.readdirSync(none.out).length, 2);
+  const odd = ['ghp', `_${'Ab1'.repeat(12)}`].join(''); const w = await audit(repo({ [`tests/${odd}.sh`]: bad }));
+  const wl = fs.readFileSync(path.join(w.out, fs.readdirSync(w.out).find((f) => /not-judged/.test(f))), 'utf8'); assert.ok(!wl.includes(odd) && /withheld/.test(wl)); assert.ok(!w.all.includes(odd) && !w.md.includes(odd));
+});
+
 test('TEST-9505 the time to read a file grows with its size, not faster', async () => {
   const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
   const cpu = (f) => { let best = Infinity; for (let k = 0; k < 2; k += 1) { const a = process.cpuUsage(); f(); const d = process.cpuUsage(a); best = Math.min(best, d.user + d.system); } return best / 1000; };
   // the reference: a program known to be linear, on this machine and at this moment
   const plain = (t) => { let h = 0; for (let r = 0; r < 20; r += 1) for (let k = 0; k < t.length; k += 1) h = (h * 31 + t.charCodeAt(k)) | 0; return h; };
-  const shell = [['a ', '$(curl u) ', '| cat '], ['curl u ', '| cat '], ['', 'curl u | sh; '], ['', 'curl u | (cd a; '], ['', '{ curl u; '], ['', 'f() { curl u; }; ', 'f; '], ['', 'f() { echo sh; }\n', 'f\n'], ['', 'echo $('], ['', 'bash <(curl u) '], ['', 'bash -c "$(curl u)"\n'], ['cat <<EOF\n', '$(curl u)\n'], ['', 'cat <<E\n$(', 'E\n'], ['', "trap 'rm $x' 0\n"], ['x=', '${x:-', 'rm}'], ['', 'rm $x '], ['', 'rm $x\n'], ['', '$(rm $x '], ['', '`rm $x '], ['run ', 'rm '], ['run ', '"rm $x" '], ['', 'eval "$x"\n'], ['eval ', '$x '], ['', 'chmod 777 f\n'], ['chmod ', '-R '], ['case x in ', 'rm|', ') a;; esac'], ['', 'case x in rm) ', 'esac '], ['', 'if a; then curl u; ', 'fi | cat '], ['x=(', 'bash ', ')'], ['echo "', 'rm $x\n'], ["echo '", 'curl u | sh\n']];
-  const node = [['', 'eval(x);\n'], ['', 'eval('], ['', 'exec(`rm ${x}`);\n'], ['', 'exec('], ['x = ', "'rm ' + "], ['', "'rm $x',"], ['', "spawn('sh', ['-c', x]);\n"], ['', 'spawn('], ['', 'fs.chmodSync(p, 0o777);\n'], ['', 'chmod(a, '], ['x = a', ' / b'], ['', '} / '], ['', '++/'], ['', '`${'], ['', '/x/ '], ['', '<!--'], ['', '\\u0061'], ['', 'new Function(x);']];
+  const shell = [['a ', '$(curl u) ', '| cat '], ['curl u ', '| cat '], ['', 'curl u | sh; '], ['', 'curl u | (cd a; '], ['', '{ curl u; '], ['', 'f() { curl u; }; ', 'f; '], ['', 'f() { echo sh; }\n', 'f\n'], ['', 'echo $('], ['', 'bash <(curl u) '], ['', 'bash -c "$(curl u)"\n'], ['cat <<EOF\n', '$(curl u)\n'], ['', 'cat <<E\n$(', 'E\n'], ['', "trap 'rm $x' 0\n"], ['x=', '${x:-', 'rm}'], ['', 'rm $x '], ['', 'rm $x\n'], ['', '$(rm $x '], ['', '`rm $x '], ['run ', 'rm '], ['run ', '"rm $x" '], ['', 'eval "$x"\n'], ['eval ', '$x '], ['', 'chmod 777 f\n'], ['chmod ', '-R '], ['case x in ', 'rm|', ') a;; esac'], ['', 'case x in rm) ', 'esac '], ['', 'if a; then curl u; ', 'fi | cat '], ['x=(', 'bash ', ')'], ['echo "', 'rm $x\n'], ["echo '", 'curl u | sh\n'],
+    ['', 'f() { curl u >&2; }\n', 'f 2>&1\n'], ['', '{ curl u >&2; ', '}; '], ["curl u | sed '", 's/a/[b/;'], ['curl u | ', "sed '/a/p' | "], ['', "curl u | awk '{print $1}'\n"], ['curl ', '-H "$x" '], ['', 'curl -o - u\n'], ['git ', '-C a ', 'rm '], ['bash "', '${x:-', '}'], ['', "$'\\"], ['', '{a,'], ['', 'exec > f\n'], ['', '$(rm $x\n'], ['', '<(curl u | '], ['', '. /dev/'], ['', '${a:=', '}'], ['', '${a:=$(rm '], ['', 'f() { curl u; } > g\n'], ['chmod ', 'a+w,'], ['chmod ', '0']];
+  const node = [['', 'eval(x);\n'], ['', 'eval('], ['', 'exec(`rm ${x}`);\n'], ['', 'exec('], ['x = ', "'rm ' + "], ['', "'rm $x',"], ['', "spawn('sh', ['-c', x]);\n"], ['', 'spawn('], ['', 'fs.chmodSync(p, 0o777);\n'], ['', 'chmod(a, '], ['x = a', ' / b'], ['', '} / '], ['', '++/'], ['', '`${'], ['', '/x/ '], ['', '<!--'], ['', '\\u0061'], ['', 'new Function(x);'], ['', "eval('eval(1)');"], ["eval('", '(eval(', '1))'], ['', "spawn('rm', [d], { a: 1 });\n"], ["spawn('rm', [d], ", '{ a: '], ["spawn('sh', [path.join(", "'a', "], ['', 'chmodSync, '], ['', "'eval(', "], ['x = ', "'r' + 'm' + "]];
   const slow = []; const [small, big] = [20000, 160000]; for (let k = 0; k < 20; k += 1) plain('x'.repeat(big)); // compiled before it is measured
   for (const [scan, list] of [[scanShell, shell], [scanNode, node]]) for (const [a, b, c = ''] of list) {
     const text = (n) => { const m = Math.ceil(n / (b.length + c.length)); return `${a}${b.repeat(m)}${c.repeat(m)}\n`; };
@@ -815,13 +881,13 @@ test('TEST-9501 no text of a file reaches an output unless it has the shape of i
     const A = ['--advisory-url', s.url, '--public', 'flask,dep,opt'];
     const r = await audit(dir, [...A, '--json']);
     assert.equal(r.rc, 0, r.stderr); assert.ok(s.seen.length >= 7, 'the lookup ran');
-    hides(v, r.all + r.md + r.text, kind); hides(v, JSON.stringify(s.seen), `${kind}, request`);
+    hides(v, r.all + r.md + r.text + r.list, kind); hides(v, JSON.stringify(s.seen), `${kind}, request`);
     assert.match(r.text, /withheld/); assert.equal(part(r, 'advisories').status, 'partial');
     assert.ok(r.json.notes.some((n) => /requirements\.txt:1\b/.test(n)), 'what is withheld has its file and line');
     // offline, a failed source, a file that cannot be read, a tampered state, and every step
     const more = [await audit(dir, ['--offline'])];
     const bad = await osv(Object.fromEntries(['npm:vue', 'PyPI:flask'].map((k) => [k, (res) => { res.statusCode = 500; res.end(v); }]))); more.push(await audit(dir, ['--advisory-url', bad.url, '--public', 'flask'])); await bad.close();
-    for (const x of more) hides(v, x.all + x.md + x.text, `${kind}, second run`);
+    for (const x of more) hides(v, x.all + x.md + x.text + x.list, `${kind}, second run`);
     const vf = path.join(tmp('v'), 'v.json'); const ids = r.json.findings.filter((f) => f.class !== 'secret').map((f) => f.id);
     fs.writeFileSync(vf, JSON.stringify(Object.fromEntries(ids.map((id) => [id, { status: 'confirmed', reason: `read ${v}` }]))));
     const state = path.join(dir, 'docs/ai/security-audit'); const B = path.join(state, 'batch.json'); const L = path.join(state, 'ledger.jsonl');

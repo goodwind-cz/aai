@@ -46,10 +46,10 @@ import { exit, runMain, ExitSignal } from './lib/cli-pipe-guard.mjs';
 import { loadOrDegrade } from './lib/runtime-file.mjs';
 import {
   git, readTracked, loadGateDetector, scanTrackedSecrets, scanHistorySecrets, sameSecret, loadAllowlist, secretFindings,
-  scanRisky, findingId, sortFindings, verdictOf, LIMITS, RULES,
+  scanRisky, isTestFile, findingId, sortFindings, verdictOf, LIMITS, RULES,
 } from './lib/security-audit-core.mjs';
 import { OSV_URL, UNSUPPORTED, NPM_MENTIONS, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, decide, listedPrivate, listedPublic } from './lib/security-advisories.mjs';
-import { T, S, at, join, fits, errorText, publish, say, warn, sayJson, sayReport, place, describe, renderMarkdown, writeReport, writeState, withoutLine } from './lib/security-output.mjs';
+import { T, S, at, join, fits, errorText, publish, say, warn, sayJson, sayReport, place, describe, renderMarkdown, writeReport, listOf, writeState, withoutLine } from './lib/security-output.mjs';
 
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STATE_DIR = 'docs/ai/security-audit';
@@ -199,10 +199,11 @@ function byFile(places) {
   return [...files].map(([file, [first, ...more]]) => T`${at(file, first)}${more.length ? T`,${join(more, ',')}` : T``}`);
 }
 // classes: which parts to scan (the remediation steps skip the secrets).
-async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']) {
+// list: the file that will hold every line not judged, for the report.
+async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern'], list = null) {
   const verdicts = loadVerdicts(opts.verdicts);
   const { files, notes, errors, absent } = readTracked(ROOT);
-  const coverage = []; const unread = []; const gaps = []; let findings = []; let components = [];
+  const coverage = []; const unread = []; const unjudged = []; const gaps = []; let findings = []; let components = [];
   const readState = (reason) => (errors.length ? { status: 'failed', reason: join(errors, '; ') } : { status: 'complete', reason });
   if (classes.includes('secret')) {
     const allow = loadAllowlist(files.get(ALLOWLIST));
@@ -237,14 +238,21 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
     for (const [kind, what] of [['shell', T`shell files`], ['node', T`Node files`]]) {
       const c = readState(T`${r.counts[kind]} ${what}`);
       if (r.partly[kind].length && c.status === 'complete') { c.status = 'partial'; c.reason = T`${c.reason}; not read to the end, because of open quotes or brackets, or for their size: ${join(r.partly[kind].map((f) => at(f)))}`; }
-      if (r.unknown[kind].length && c.status !== 'failed') { c.status = 'partial'; c.reason = T`${c.reason}; ${r.unknown[kind].length} lines not judged, because a word of the rules (a shell, a download, rm, eval, chmod) or a slash stands there in a form this audit does not read: ${join(byFile(r.unknown[kind]), ', ')}`; }
-      coverage.push({ part: `${kind} patterns`, ...c });
+      const all = r.unknown[kind].map((u) => ({ ...u, test: isTestFile(u.file) })); const tests = all.filter((u) => u.test); const inFiles = new Set(tests.map((u) => u.file)).size;
+      if (all.length) {
+        // test files are counted here and listed in `list`; every other place is named here too
+        const places = byFile(all.filter((u) => !u.test)); if (inFiles) places.push(T`${tests.length} lines in ${inFiles} test files`);
+        if (c.status !== 'failed') c.status = 'partial';
+        c.reason = T`${c.reason}; ${all.length} lines not judged, because a word of the rules (a shell, a download, rm, eval, chmod) or a slash stands there in a form this audit does not read: ${join(places, ', ')}${list ? T`; every line is listed in ${S.typed(list)}` : T``}`;
+        unjudged.push({ part: `${kind} patterns`, places: all });
+      }
+      coverage.push({ part: `${kind} patterns`, ...c, not_judged: all.length, not_judged_in_tests: tests.length });
     }
   }
   for (const f of findings) if (Object.hasOwn(verdicts, f.id)) { f.status = verdicts[f.id].status; f.reason = T`reviewer: ${S.prose(verdicts[f.id].reason)}`; }
   if (classes.length === 3) for (const id of Object.keys(verdicts)) if (!findings.some((f) => f.id === id)) notes.push(T`--verdicts names ${S.id(id)}, which is not a finding of this run`);
   findings = sortFindings(findings);
-  return { findings, components, coverage, notes, gaps, unread, failed: coverage.some((c) => c.status === 'failed') };
+  return { findings, components, coverage, notes, gaps, unread, unjudged, failed: coverage.some((c) => c.status === 'failed') };
 }
 
 // ------------------------------------------------------------------ report
@@ -252,14 +260,14 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
 async function report(a) {
   const outDir = path.resolve(a.out || abs('docs/ai/reports'));
   try { fs.mkdirSync(outDir, { recursive: true }); fs.accessSync(outDir, fs.constants.W_OK); } catch (e) { usage(2, T`the report directory cannot be written (${S.code(e.code)})`); }
-  const r = await scan(a.scan);
   const stamp = stampNow();
   const base = path.join(outDir, `security-audit-${stamp}`);
+  const r = await scan(a.scan, undefined, listOf(base));
   const rel = path.relative(fs.realpathSync(ROOT), path.join(fs.realpathSync(outDir), 'x.md'));
   const inRepo = !rel.startsWith('..') && !path.isAbsolute(rel);
   if (inRepo && spawnSync('git', ['check-ignore', '-q', rel], { cwd: ROOT }).status !== 0) r.notes.push(T`the report directory is not ignored by git: do not commit this report while a finding is open`);
   const result = publish('result', { stamp, verdict: verdictOf(r.coverage, r.findings), coverage: r.coverage, findings: r.findings, components: r.components, notes: r.notes, limits: LIMITS });
-  writeReport(base, result, renderMarkdown(result, RULES));
+  writeReport(base, result, renderMarkdown(result, RULES), publish('unjudged', { stamp, parts: r.unjudged }));
   if (a.json) sayJson(result); else sayReport(result, base);
   if (r.failed) exit(4);
 }

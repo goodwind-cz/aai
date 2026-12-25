@@ -70,7 +70,11 @@ secret never does: rotate it at its provider first.
 
 ## Data model
 
-- Report: `docs/ai/reports/security-audit-<stamp>.md` and `.json`.
+- Report: `docs/ai/reports/security-audit-<stamp>.md` and `.json`. Lines of
+  shell and Node files that the audit could not judge are counted in the
+  report. Those outside test files are named there one by one; all of them are
+  in `security-audit-<stamp>-not-judged.md` beside it. A finding in a test file
+  is always listed as a finding.
 - Batch and ledger: `docs/ai/security-audit/batch.json` and `ledger.jsonl`.
   The folder ignores itself in git, so open findings are not committed by
   accident.
@@ -92,7 +96,7 @@ secret never does: rotate it at its provider first.
 
 ## Interfaces and contracts
 
-- The report run writes only its report pair and changes no file and no git
+- The report run writes only its report files and changes no file and no git
   state.
 - Exit codes: 0 done; 2 usage error, or a report directory that cannot be
   written; 3 refused; 4 the report was written but a

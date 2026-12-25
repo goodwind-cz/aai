@@ -382,15 +382,17 @@ export function secretFindings(hits, allow) {
 // Same-length copy of a script in which everything that is not code is set
 // aside: comments become blanks, quoted text becomes \x01 (a line end in it \x04),
 // an expansion inside double quotes becomes \x02 and the body of ${ } becomes \x03.
-// An unquoted expansion keeps its $. Text inside $( ), <( ) and backticks is code
+// An unquoted expansion keeps its $, of an unquoted $(( )) it is \x05. Text inside $( ), <( ) and backticks is code
 // again, wherever it stands, between the marks \x0e (\x10 inside double quotes, \x06 in
 // the text of a heredoc) and \x0f; an array =( ) is between \x11 and \x12.
 // `comment`: 1 for each character of a comment. `heredocs`: { at, from, end, literal, outer }
 // of each heredoc: where its << stands, its text, whether its word is quoted, the one around it.
+// `kept`: above 0 for each character inside ${name:=text} or $(( )), where a variable gets it or
+// it is calculated with.
 // `body`: the text is that of a heredoc.
 export function maskShell(src, { body = false, nest = 0 } = {}) {
   const out = src.split(''); const n = src.length;
-  const comment = new Uint8Array(n);
+  const comment = new Uint8Array(n); const kept = new Int32Array(n + 1);
   const put = (i, c) => { if (i < n) out[i] = src[i] === '\n' ? '\x04' : c; };
   const stack = [{ mode: body ? 'body' : 'code', close: null, depth: 0, cases: 0 }];
   let heredocs = []; const bodies = []; let whole = true; let i = 0;
@@ -416,18 +418,19 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
     if (stop < n) whole = false;
     return -1;
   };
-  const arithmetic = (at) => { const end = arithmeticEnd(at); if (end < 0) return false; for (; i < at + 2; i += 1) put(i, '\x01'); stack.push({ mode: 'arithmetic', end }); return true; };
+  const arithmetic = (at) => { const end = arithmeticEnd(at); if (end < 0) return false; for (; i < at + 2; i += 1) put(i, '\x01'); kept[at] += 1; kept[end] -= 1; stack.push({ mode: 'arithmetic', end }); return true; };
   // mark: '$' unquoted, \x02 quoted, \x01 in arithmetic
   const expansion = (mark, ansi = mark === '$') => {
     const c = src[i + 1];
-    if (c === '(' && src[i + 2] === '(' && arithmetic(i + 1)) return;
+    if (c === '(' && src[i + 2] === '(') { const at1 = i; if (arithmetic(i + 1)) { if (mark === '$') out[at1] = '\x05'; return; } }
     if (c === '(') { put(i, mark); put(i + 1, mark === '$' ? '\x0e' : '\x10'); i += 2; stack.push(code(')', '\x0f')); return; }
     if (c === '{') {
       const head = src.slice(i + 1, i + 200);
       if (/^\{[\s|]/.test(head)) whole = false; // ${ command; } of newer shells
       // in double quotes a single quote counts only in a pattern
       const quotes = mark === '$' || !/^\{[#!]?(?:\w+|[@*#?$!-])(?:\[[^\]]*\])?:?[-=?+]/.test(head);
-      put(i, mark); put(i + 1, '\x03'); i += 2; stack.push({ mode: 'param', mark, quotes }); return;
+      const sets = /^\{\w+(?:\[[^\]]*\])?:?=/.test(head); if (sets) kept[i] += 1;
+      put(i, mark); put(i + 1, '\x03'); i += 2; stack.push({ mode: 'param', mark, quotes, sets }); return;
     }
     if (ansi && c === "'") {
       let k = i + 2; while (k < n && src[k] !== "'") k += src[k] === '\\' ? 2 : 1;
@@ -457,7 +460,7 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
       else {
         const inner = maskShell(src.slice(from, end), { body: true, nest: nest + 1 });
         if (!inner.balanced) whole = false;
-        text = inner.masked; inner.comment.forEach((x, k) => { if (x) comment[from + k] = 1; });
+        text = inner.masked; inner.comment.forEach((x, k) => { if (x) comment[from + k] = 1; }); inner.kept.forEach((x, k) => { if (x) { kept[from + k] += 1; kept[from + k + 1] -= 1; } });
         for (const x of inner.heredocs) bodies.push(Object.assign(x, { at: from + x.at, from: from + x.from, end: from + x.end, outer: x.outer || body1 }));
       }
       for (let k = from; k < i; k += 1) if (src[k] !== '\n' || (text && k < end)) out[k] = text && k < end ? text[k - from] : ' ';
@@ -471,7 +474,7 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
       continue;
     }
     if (f.mode === 'param') {
-      if (c === '}') { put(i, '\x03'); i += 1; stack.pop(); } else if (c === '\\') { put(i, '\x03'); put(i + 1, '\x03'); i += 2; } else if (c === '"') { put(i, '\x03'); i += 1; stack.push({ mode: 'dq' }); } else if (c === "'" && f.quotes) quote('\x03');
+      if (c === '}') { put(i, '\x03'); i += 1; stack.pop(); if (f.sets) kept[i] -= 1; } else if (c === '\\') { put(i, '\x03'); put(i + 1, '\x03'); i += 2; } else if (c === '"') { put(i, '\x03'); i += 1; stack.push({ mode: 'dq' }); } else if (c === "'" && f.quotes) quote('\x03');
       else if (c === '$') expansion(f.mark, f.quotes); else if (c === '`') backtick(f.mark === '$' ? '\x0e' : '\x10'); else { put(i, '\x03'); i += 1; }
       continue;
     }
@@ -526,7 +529,8 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
       if (open) depth += 1; else if (depth && CLOSE.includes(out[k])) depth -= 1;
     }
   }
-  return { masked: out.join(''), balanced: whole && stack.length === 1 && heredocs.length === 0, comment, heredocs: bodies };
+  for (let k = 1; k <= n; k += 1) kept[k] += kept[k - 1];
+  return { masked: out.join(''), kept: kept.subarray(0, n), balanced: whole && stack.length === 1 && heredocs.length === 0, comment, heredocs: bodies };
 }
 
 // Words that start another command, with the options of theirs that take a value.
@@ -556,21 +560,26 @@ function literalWord(raw, masked) {
 // the command on the other side; sub: the substitution around it, { opener: '<', '>', '$' or
 // 'heredoc', host: the command that gets its text, assigned: a variable gets it }; block: the
 // innermost block around it, { parent, end: the command that ends it, fn: the name when it is
-// the body of a function }. `claim(start, end, command)` is called for each word, inner words
+// the body of a function }; away: it stands behind nohup or coproc, which keep its output. `claim(start, end, command)` is called for each word, inner words
 // first, with the command it is the name, an argument or a redirection of, or null.
+// `moved` gets the words of each `exec` that only redirects.
 const BLOCKS = { __proto__: null, if: 'fi', while: 'done', until: 'done', for: 'done', select: 'done', case: 'esac' };
 const ENDS = new Set(['}', ')', 'fi', 'done', 'esac']);
-function commandsOf(masked, src, claim = () => {}) {
+function commandsOf(masked, src, claim = () => {}, moved = []) {
   const out = []; const n = masked.length; const stack = [];
-  const fresh = (t, piped = false, from = null) => { if (t.cur) t.cur.stop = Math.min(i, n); return Object.assign(t, { ready: true, piped, from, wrapper: null, skip: '', start: -1, cur: null, early: [] }); };
+  const fresh = (t, piped = false, from = null) => {
+    if (t.cur) t.cur.stop = Math.min(i, n);
+    if (t.wrapper?.moves && t.ready) for (const [a, b] of t.early) moved.push([a, b]);
+    return Object.assign(t, { ready: true, piped, from, wrapper: null, skip: '', start: -1, cur: null, early: [], away: false });
+  };
   const frame = (sub) => fresh({ sub, subs: [], block: null, fn: null, cur: null });
-  const enter = (kind) => { f.block = { kind, parent: f.block, end: null, fn: f.fn }; f.fn = null; };
+  const enter = (kind) => { f.block = { kind, parent: f.block, end: null, fn: f.fn, away: f.away }; f.fn = null; };
   const leave = (kind) => { const b = f.block; if (b?.kind !== kind) return null; f.block = b.parent; return b; };
   let i = 0; let f = frame(null);
   const own = (start, end, c) => { claim(start, end, c); for (const x of f.subs) x.host = c; if (c && start !== c.start) c.words.push([start, end]); };
   const later = (start, end) => f.early.push([start, end, f.subs]); // a redirection before the name
   const found = (name, start, end, more = {}) => {
-    const c = { name, start, end, stop: n, words: [], piped: f.piped, from: f.from, sub: f.sub, block: f.block, ...more };
+    const c = { name, start, end, stop: n, words: [], piped: f.piped, from: f.from, sub: f.sub, block: f.block, away: f.away, ...more };
     f.ready = false; f.cur = c; f.fn = null; out.push(c); const mine = f.subs;
     for (const [a, b, subs] of f.early) { f.subs = subs; own(a, b, c); } f.subs = mine; own(start, end, c); return c;
   };
@@ -604,7 +613,8 @@ function commandsOf(masked, src, claim = () => {}) {
     if (f.wrapper?.first) { f.wrapper.first = false; claim(start, end, null); return; }
     const name = plain === null ? null : plain.slice(plain.lastIndexOf('/') + 1);
     if (name in BLOCKS) enter(BLOCKS[name]);
-    if (WRAPPERS.has(name)) { f.wrapper = { ...WRAPPERS.get(name), query: name === 'command', named: name === 'coproc', assigns: name === 'env' || name === 'sudo', splits: name === 'env', first: name === 'timeout' }; claim(start, end, null); return; }
+    if (name === 'nohup' || name === 'coproc') f.away = true;
+    if (WRAPPERS.has(name)) { f.wrapper = { ...WRAPPERS.get(name), query: name === 'command', named: name === 'coproc', assigns: name === 'env' || name === 'sudo', splits: name === 'env', first: name === 'timeout', moves: name === 'exec' }; claim(start, end, null); return; }
     if (name === 'function') { f.skip = 'fn'; return; } // its name follows, then the body
     if (f.wrapper?.named && /^\s*[{(]/.test(masked.slice(end, end + 200))) return; // coproc NAME { ...; }
     const b = ENDS.has(name) ? leave(name) : null; const c = found(name, start, end); if (b) b.end = c;
@@ -650,25 +660,81 @@ function flat(s) {
 const REDIRECT = /(?:(?<=^|[\s;&|()])(?:\d+|\{\w+\}))?(?:&>>?|>>|>\||<<<|<<|<>|[<>])[ \t]*&?[^\s<>]+/g;
 const hasBareExpansion = (args) => /[$\x0e]/.test(flat(args).replace(REDIRECT, ' '));
 
-// Whether a mode lets everyone write: true, false, or null when that is not known.
+// Whether a mode lets everyone write: true, false, or null when the audit cannot tell. An
+// octal mode is read by its value. In a symbolic one, `write` and `sticky` are followed from
+// clause to clause; + and = without u, g, o or a depend on the umask, so a w there is not known.
 const broadBits = (v) => (v & 0o2) !== 0 && (v & 0o1000) === 0;
 function broadMode(mode) {
   if (mode === null) return null;
-  const octal = mode.match(/^[=+]?([0-7]{1,5})$/);
+  const octal = mode.match(/^[=+]?0*([0-7]{1,4})$/);
   if (octal) return broadBits(parseInt(octal[1], 8));
-  if (/[+=][rwxXs]*t/.test(mode)) return false; // sticky, in any part
-  let write = false;
+  let write = false; let sticky = false;
   for (const p of mode.split(',')) {
-    const m = p.match(/^([ugoa]*)((?:[-+=](?:[rwxXst]*|[ugo]))+)$/);
-    if (!m || !/[oa]/.test(m[1])) continue;
-    for (const [, op, what] of m[2].matchAll(/([-+=])([a-zA-Z]*)/g)) {
-      if (/[ugo]/.test(what)) { if (op !== '-') write = null; } else if (op === '=') write = what.includes('w'); else if (what.includes('w')) write = op === '+';
+    const m = p.match(/^([ugoa]*)((?:[-+=](?:[rwxXst]*|[ugo]))+)$/); if (!m) return null;
+    const [, who, ops] = m; const others = who === '' || /[oa]/.test(who);
+    const sure = who === '' || /a/.test(who); // systems differ on o+t, go+t and u+t
+    for (const [, op, what] of ops.matchAll(/([-+=])([a-zA-Z]*)/g)) {
+      const t = what.includes('t');
+      if (t || op === '=') sticky = !sure ? (t || sticky ? null : false) : t && op !== '-';
+      if (!others) continue;
+      if (/[ugo]/.test(what)) { if (op !== '-' || write) write = null; } else if (what.includes('w')) {
+        if (op === '-') write = who === '' && write !== false ? null : false; else if (who !== '') write = true; else if (write !== true) write = null;
+      } else if (op === '=' && (who !== '' || write !== false)) write = who === '' ? null : false;
     }
-    if (write !== false) return write;
   }
-  return write;
+  return write === false || sticky === true ? false : write === null || sticky === null ? null : true;
 }
-const modeOf = (words) => { const at1 = words.findIndex((w) => w === null || !/^-(?:-.*|[RcfvhHLPE]+)$/.test(w)); return at1 < 0 ? '' : words[at1]; };
+const MODE_OPTION = /^(?:-[RcfvhHLP]+|--(?:recursive|verbose|changes|silent|quiet|preserve-root|no-preserve-root|dereference|no-dereference)?)$/;
+function modeOf(words) { // the mode among the arguments, null when it is not certain which one it is
+  if (words.some((w) => w && /^--(?!$)/.test(w) && !MODE_OPTION.test(w))) return null;
+  return words.find((w) => w === null || !MODE_OPTION.test(w)) ?? null;
+}
+
+// ---- arguments that name a file, and the options and programs that are known
+
+// a name that can stand for what is typed or piped, an option, or nothing
+const isSpecial = (t) => { const p = path.posix.normalize(t).replace(/^\/+/, '/'); return t === '' || /^[-+]/.test(t) || /^(?:\/|(?:\.\.\/)+)(?:dev|proc)(?:\/|$)/.test(p) || /(?:^|\/)(?:stdin|fd\/\d+)$/.test(p); };
+const GLOB = /[*?[{]/;
+const known = (short, valued, long, longValued) => ({ short: new Set(short), valued: new Set(valued), long: new Set(long.split(' ')), longValued: new Set(longValued.split(' ')) });
+// options of a download: those that change nothing about where it goes. Any other is not known.
+const DOWNLOADS = {
+  curl: known('#012346afgGiIjklLMnNpqRsSvVZ', 'AbCdeEFHmPQrtTuUwxXyYz',
+    'silent show-error fail fail-with-body fail-early location location-trusted insecure compressed head include get globoff ipv4 ipv6 http1.0 http1.1 http2 http2-prior-knowledge http3 tlsv1 tlsv1.0 tlsv1.1 tlsv1.2 tlsv1.3 ssl ssl-reqd no-buffer progress-bar no-progress-meter verbose version parallel retry-connrefused retry-all-errors post301 post302 post303 raw netrc netrc-optional junk-session-cookies no-keepalive tcp-nodelay anyauth basic digest ntlm negotiate path-as-is disable',
+    'header user-agent user data data-raw data-binary data-urlencode data-ascii json form form-string request url url-query referer cookie max-time connect-timeout retry retry-delay retry-max-time proto proto-default proto-redir proxy proxy-user noproxy cacert capath cert cert-type key key-type pass write-out range resolve connect-to max-redirs max-filesize limit-rate speed-limit speed-time interface unix-socket ciphers tls-max pinnedpubkey upload-file oauth2-bearer aws-sigv4 expect100-timeout keepalive-time continue-at'),
+  wget: known('qScdNvV46', 'tTUQwl',
+    'quiet verbose no-verbose spider no-check-certificate continue no-cache no-cookies https-only inet4-only inet6-only server-response show-progress content-on-error no-hsts no-config no-proxy version help retry-connrefused',
+    'timeout connect-timeout read-timeout dns-timeout tries wait waitretry user-agent header post-data method body-data user password referer progress max-redirect ca-certificate secure-protocol compression limit-rate retry-on-http-error prefer-family'),
+};
+const WRITES = { curl: { o: 1, D: 1, c: 1, output: 1, 'dump-header': 1, 'cookie-jar': 1 }, wget: { O: 1, 'output-document': 1 } };
+// a sed script that only prints, deletes and replaces text
+function plainSed(t) {
+  let k = 0; const skip = (re) => { const m = t.slice(k).match(re)?.[0] ?? ''; k += m.length; return m; };
+  const segment = (d) => { const from = k; while (k < t.length && t[k] !== d) { if (t[k] === '\n') return false; k += t[k] === '\\' ? 2 : 1; } if (k >= t.length) return false; const body = t.slice(from, k); k += 1; return !/(?:^|[^\\])\[[^\]]*$/.test(body); };
+  while (k < t.length) {
+    if (skip(/^[\s;{}]*/) && k >= t.length) break;
+    for (let n = 0; n < 2; n += 1) { if (t[k] === '/') { k += 1; if (!segment('/')) return false; skip(/^I?/); } else skip(/^(?:\d+|\$)?/); if (n === 0 && !skip(/^\s*,\s*/)) break; }
+    skip(/^\s*!?\s*/); const c = t[k]; k += 1;
+    if (c === 's' || c === 'y') { const d = t[k]; k += 1; if (!d || /[\s\\\w]/.test(d) || !segment(d) || !segment(d)) return false; if (c === 's') skip(/^[gpI\d]*/); } else if (!c || !'pdqDPNnhHgGx='.includes(c)) return false; else if (c === 'q') skip(/^\d*/);
+    if (!/^\s*(?:$|[;}\n])/.test(t.slice(k, k + 200))) return false;
+  }
+  return true;
+}
+// Whether a filter only reads and prints. words: its arguments as text, HOLE for a value.
+function onlyFilters(name, words) {
+  if (name === 'awk' || name === 'sed') {
+    let program = false; const quiet = (t) => t !== undefined && !t.includes(HOLE) && (name === 'sed' ? plainSed(t) : !/system|getline|close|@|[|>]/.test(t.replace(/\|\||>=/g, ' ')));
+    for (let k = 0; k < words.length; k += 1) {
+      const t = words[k];
+      if (name === 'sed' && /^(?:-[nErus]*e|--expression)$/.test(t)) { k += 1; if (!quiet(words[k])) return false; program = true; } else if (name === 'sed' && /^-[nErus]+$/.test(t)) continue;
+      else if (name === 'awk' && /^-[Fv]$/.test(t)) k += 1; else if (name === 'awk' && /^-[Fv]./.test(t)) continue;
+      else if (/^-./.test(t) || (t[0] === HOLE && !program)) return false; else if (!program) { if (!quiet(t)) return false; program = true; }
+    }
+    return program;
+  }
+  if (name === 'sort' || name === 'base64') return words.every((t) => !new RegExp(`^(?:-[^-]*[o${HOLE}]|--(?!(?:decode|unique|reverse|numeric-sort|version-sort|ignore-case|zero-terminated)$)|${HOLE})`).test(t));
+  if (name === 'uniq') return words.every((t) => t[0] !== HOLE) && words.filter((t) => !/^-./.test(t)).length < 2;
+  return true; // the others write no file and run nothing, whatever their options
+}
 
 const RISKY = {
   'shell-pipe-to-shell': ['high', T`a download by curl or wget is run by a shell without being checked first`],
@@ -693,14 +759,20 @@ const clean = (s) => s.replace(/[\x01-\x08\x0b\x0c\x0e-\x1f\x7f\ue000]/g, '?'); 
 // The rule words, also with a quote or a backslash between the letters.
 const WORD = new RegExp(`(?<![\\w$]|\\$\\{)(?:${['rm', 'eval', 'chmod', 'curl', 'wget', 'sh', 'bash', 'dash', 'zsh', 'ksh'].map((w) => [...w].join('(?:["\'\\\\]|\\\\\\n)*')).join('|')})(?![\\w.=/-])`, 'g');
 const FETCH = /curl|wget/;
-const READS = /(?:^|[\s;&|({])(?:source|\.)[ \t]+(?:-|\/(?:dev|proc)\/|<\()/; // source of something that is no file
+// source, which can read something that is no file, and a word put together from codes or a list
+const READS = /(?<![\w./-])(?:source|\.)["']?[ \t\\]|\$'[^'\n]*\\|\{[^\s{}]*,/;
 // The closed lists: programs whose use of a text is understood.
 const COMPARES = new Set([':', 'true', 'false', '[', '[[', 'test', 'grep', 'egrep', 'fgrep']); // it goes nowhere
 const PRINTS = new Set(['echo', 'printf', 'type', 'which', 'hash', 'command -v']); // it goes to the output
 const FILTERS = new Set(['cat', 'grep', 'egrep', 'fgrep', 'sed', 'awk', 'jq', 'head', 'tail', 'tr', 'cut', 'sort', 'uniq', 'wc', 'tee', 'gzip', 'gunzip', 'zcat', 'base64', 'od', 'cmp', 'diff', 'shasum', 'sha256sum', 'md5sum']); // from input to output
 const KEEPS = new Set(['local', 'export', 'declare', 'typeset', 'readonly', 'for', 'alias', 'set']); // in a variable
 const TAKES_ALL = new Set(['trap', 'find']); // it runs the text with nothing added
-const OWN_RM = new Set(['git', 'npm', 'pnpm', 'yarn', 'docker', 'podman', 'svn', 'hg', 'gh', 'aws', 'kubectl']);
+// tools with a command of their own called rm: options, each with at most one value, then the
+// kind of thing where the tool has one, then rm
+const OPTION = '(?:[ \\t]+(?!-c\\b|--(?:[ \\t]|$)|--call\\b|--exec)-[\\w./=:-]+(?:[ \\t]+(?!-|(?:run|exec|x|dlx|foreach)\\b)[\\w./=:-]+)?)*?';
+const ownRm = (kinds) => new RegExp(`^${OPTION}(?:[ \\t]+(?:${kinds})${OPTION})?[ \\t]+$`);
+const DOCKER = ownRm('container|image|volume|network|compose|buildx|builder|config|context|secret|service|stack|node|plugin|manifest'); const PLAIN_RM = ownRm('remote|cache');
+const OWN_RM = new Map([['git', PLAIN_RM], ['npm', PLAIN_RM], ['pnpm', PLAIN_RM], ['yarn', PLAIN_RM], ['svn', PLAIN_RM], ['hg', PLAIN_RM], ['docker', DOCKER], ['podman', DOCKER], ['aws', ownRm('s3')]]);
 const WORST = ['nowhere', 'terminal', 'variable', 'file', 'unknown'];
 
 // → { hits: [{ rule, at, shape }], whole, lost: [index] }. Each rule word of the text is
@@ -709,7 +781,7 @@ const WORST = ['nowhere', 'terminal', 'variable', 'file', 'unknown'];
 function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } = {}) {
   const hits = []; const lost = []; const spots = [...src.matchAll(WORD)].map((m) => ({ at: m.index, end: m.index + m[0].length, word: m[0].replace(/["'\\\n]/g, ''), owner: undefined, from: -1, to: -1 }));
   work.left -= src.length;
-  const mask = maskShell(src); let whole = mask.balanced; const { comment, heredocs } = mask;
+  const mask = maskShell(src); let whole = mask.balanced; const { comment, heredocs, kept } = mask;
   if (!spots.length && src.search(READS) < 0) return { hits, whole, lost };
   if (level > 4 || work.left <= 0) return { hits, whole: false, lost: spots.map((s) => s.at) };
   const masked = src.includes(HOLE) ? [...mask.masked].map((c, i) => (src[i] === HOLE && c !== ' ' ? '$' : c)).join('') : mask.masked;
@@ -721,7 +793,7 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
     for (let i = free(firstFrom(start)); i < spots.length && spots[i].at < end; i = free(i)) { Object.assign(spots[i], { owner: c, from: start, to: end }); next[i] = i + 1; }
     if (hereAt.size) for (const at1 of [start, start + 1, start + 2]) if (at1 < end && hereAt.has(at1)) hereAt.get(at1).owner = c;
   };
-  const cmds = commandsOf(masked, src, claim); const report = (rule, c, text) => hits.push({ rule, at: c.start, shape: shapeOf(text) });
+  const moved = []; const cmds = commandsOf(masked, src, claim, moved); const report = (rule, c, text) => hits.push({ rule, at: c.start, shape: shapeOf(text) });
   const textAfter = (c) => { const len = c.stop - c.end; work.left -= Math.min(len, MAX_COMMAND); if (len > MAX_COMMAND) whole = false; return masked.slice(c.end, Math.min(c.stop, c.end + MAX_COMMAND)); };
   const readers = new Map(); for (const c of cmds) if (c.piped && c.from && !readers.has(c.from)) readers.set(c.from, c);
   const calls = new Map(); for (const c of cmds) if (c.name !== null && !c.def) { if (!calls.has(c.name)) calls.set(c.name, []); calls.get(c.name).push(c); }
@@ -730,35 +802,67 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
   const parts = new Map();
   const partsOf = (c) => {
     if (parts.has(c)) return parts.get(c);
-    const p = { args: [], out: null, input: null, long: false }; parts.set(c, p); let to = null; let size = 0;
+    const p = { args: [], out: null, err: false, input: null, long: false }; parts.set(c, p); let to = null; let size = 0;
     for (const [a, b] of c.words) {
       size += b - a; if (size > MAX_COMMAND) { p.long = true; break; }
       const raw = src.slice(a, b); const w = { a, b, raw, lit: literalWord(raw, masked.slice(a, b)) };
       const r = to ? null : raw.match(/^(\{\w+\}|\d+)?(&?>>?[|&]?|<<<|<<-?|<>|<&?)([\s\S]*)$/);
       if (r && !r[3].startsWith('(')) { to = { fd: r[1], op: r[2] }; if (r[3] === '') continue; w.lit = w.lit === null ? null : w.lit.slice(raw.length - r[3].length); w.a = b - r[3].length; w.raw = r[3]; }
       if (!to) { p.args.push(w); continue; }
-      if (to.op.includes('<')) p.input = { op: to.op, w }; else if (to.fd === undefined || to.fd === '1') {
+      if (to.op.includes('<')) { if (to.fd === undefined || to.fd === '0') p.input = { op: to.op, w }; } else if (to.fd === '2') p.err = w.lit !== '/dev/null'; else if (to.fd === undefined || to.fd === '1') {
         const t = w.lit; const same = to.op.endsWith('&') || t?.startsWith('&') ? t?.replace('&', '') : null;
-        if (t === '/dev/null' || same === '-') p.out = 'nowhere'; else if (same === '2' || t === '/dev/stderr' || t === '/dev/tty') p.out = 'terminal';
+        if (t === '/dev/null' || same === '-') p.out = 'nowhere'; else if (same === '2' || t === '/dev/stderr') p.out = 'stderr'; else if (t === '/dev/tty') p.out = 'terminal';
         else if (same !== '1' && t !== '/dev/stdout') p.out = (same !== null && same !== undefined && /^\d+$/.test(same)) || masked[w.a + 1] === '\x0e' ? 'unknown' : 'file';
       }
       to = null;
     }
     work.left -= Math.min(size, MAX_COMMAND); return p;
   };
+  // `exec > f` gives the output of the whole script to something else
+  const outside = { 1: 'terminal', 2: 'terminal' };
+  for (const [a, b] of moved) { const m = src.slice(a, b).match(/^(\{\w+\}|\d+)?(&?>)/) || (/^[<>]/.test(src[a]) || /\d/.test(src[a]) ? null : ['']); if (!m) continue; if (!m[2] || m[2] === '&>' || m[1] === undefined || m[1] === '1') outside[1] = 'unknown'; if (!m[2] || m[2] === '&>' || m[1] === '2') outside[2] = 'unknown'; }
+  // where the error output of a command goes: the terminal, unless something around it moves it
+  const errs = new Map();
+  const errOfFunction = (fn, depth) => { // one answer for each name, as below
+    const key = `body of ${fn}`; if (errs.has(key)) return errs.get(key);
+    errs.set(key, 'unknown'); const uses = calls.get(fn) || [];
+    if (uses.length && depth < 20 && uses.every((u) => errOf(u, depth + 1) === 'terminal')) errs.set(key, 'terminal');
+    return errs.get(key);
+  };
+  const errOf = (first, depth = 0) => {
+    const way = []; let v = outside[2]; let c = first;
+    while (c) {
+      if (errs.has(c)) { v = errs.get(c); break; }
+      errs.set(c, 'unknown'); way.push(c); const p = partsOf(c);
+      if (p.err || p.long || c.away || (c.block?.fn && c.block.end && partsOf(c.block.end).err) || /^\|&/.test(masked.slice(c.stop, c.stop + 2))) { v = 'unknown'; break; }
+      if (c.block && c.block.fn !== null) { v = errOfFunction(c.block.fn, depth); break; }
+      if (c.block && !c.block.end) { v = 'unknown'; break; }
+      if (c.block) c = c.block.end; else if (c.sub) { c = c.sub.host; if (!c) v = 'unknown'; } else break;
+    }
+    for (const x of way) errs.set(x, v);
+    return v;
+  };
   // where the output of a command goes, one of WORST; each step is walked once
   const flows = new Map();
+  const setsVariable = (c) => { const w = partsOf(c).args[0]; return Boolean(w) && (isBare(w) || new RegExp(`^-(?:v|.*${HOLE})`).test(textOfWord(w))); }; // printf -v
   const stepOf = (c) => { // [the worst on the way, the command that gets it, or null]
-    const p = partsOf(c); if (p.long) return ['unknown', null];
+    const p = partsOf(c); if (p.long || (FILTERS.has(c.name) && !onlyFilters(c.name, p.args.map(textOfWord)))) return ['unknown', null];
+    const out = p.out === 'stderr' ? errOf(c) : p.out;
     const files = c.name === 'tee' && p.args.some((w) => w.lit === null || !/^(?:-.*|\/dev\/(?:null|stderr))$/.test(w.lit)) ? (p.args.some((w) => masked[w.a + 1] === '\x0e') ? 'unknown' : 'file') : 'nowhere';
-    if (p.out) return [WORST[Math.max(WORST.indexOf(p.out), WORST.indexOf(files))], null];
+    if (out) return [WORST[Math.max(WORST.indexOf(out), WORST.indexOf(files))], null];
     const r = readers.get(c); if (r) return FILTERS.has(r.name) ? [files, r] : ['unknown', null];
-    if (c.block) return c.block.fn !== null ? [files, c.block] : c.block.end ? [files, c.block.end] : ['unknown', null];
-    if (!c.sub) return [files === 'nowhere' ? 'terminal' : files, null];
+    if (c.away || kept[c.start]) return ['variable', null];
+    if (c.block) { // a redirection after the body of a function counts in each call
+      if (!c.block.end || c.block.away) return ['unknown', null]; if (c.block.fn === null) return [files, c.block.end];
+      const { out: all } = partsOf(c.block.end); return all ? [all === 'nowhere' ? all : 'unknown', null] : [files, c.block];
+    }
+    if (!c.sub) return [files === 'nowhere' ? outside[1] : files, null];
     const { opener, host: h, assigned } = c.sub;
     if (opener === '$' && assigned) return ['variable', null];
     if (!h || h.name === null || (opener !== '$' && opener !== '<') || (h.start <= c.start && c.start < h.end)) return ['unknown', null];
     if (opener === '$' && KEEPS.has(h.name)) return ['variable', null];
+    if (h.name === 'printf' && setsVariable(h)) return ['variable', null];
+    if (COMPARES.has(h.name) && partsOf(h).args.some((w) => w.lit === '-v' || (h.name === '[[' && /^-(?:eq|ne|lt|le|gt|ge)$/.test(w.lit || '')))) return h.name === 'grep' ? ['nowhere', null] : ['unknown', null]; // calculated with
     if (COMPARES.has(h.name) || (opener === '$' && h.name === 'case')) return ['nowhere', null];
     return FILTERS.has(h.name) || (opener === '$' && PRINTS.has(h.name)) ? [files, h] : ['unknown', null];
   };
@@ -798,6 +902,16 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
     }
     return literalWord(t, '') ?? t;
   };
+  const textOfWord = (w) => w.lit ?? (/\$'/.test(w.raw) ? HOLE : cooked(w.a, w.b));
+  const isList = (w) => w.lit === null && /\$\{?[@*]|\[[@*]\]/.test(w.raw); // "$@": any number of arguments
+  const isBare = (w) => masked[w.a] === '$' || masked[w.a] === '\x05' || OPEN.includes(masked[w.a]);
+  // Whether a word is the name of a file: a path in the text, or a value in quotes, which is not followed.
+  const namesFile = (w) => {
+    if (/\$'/.test(w.raw) || GLOB.test(masked.slice(w.a, w.b).replace(/\$[*?]/g, '')) || /[<>]/.test(w.raw[0])) return false;
+    if (w.lit !== null) return !isSpecial(w.lit);
+    if (w.raw.includes('${') && /[-=+]["']?[-+]|\/(?:dev|proc)\b|stdin|\/fd\//.test(w.raw)) return false; // the value for an empty one
+    return !isSpecial(cooked(w.a, w.b).replaceAll(HOLE, 'x'));
+  };
   // Whether the text of a word is harmless when a shell gets it, with the words after it.
   const asScript = (c, a, b) => {
     let t = cooked(a, b).replace(/^(?:[A-Za-z_]\w*(?:\[[^\]]*\])?\+?|-[\w-]*)=/, ''); const list = c ? c.words : []; let lo = 0; let hi = list.length;
@@ -824,43 +938,52 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
   }
 
   // ---- each command whose name is a rule word
-  const printsOnly = (c) => { // a download that writes no file; what happens to a file later is not followed
-    const p = partsOf(c); if (p.long) return false; let to = c.name === 'wget' ? 'file' : '-';
+  // A download whose options are all known and that writes no file; what happens to a file later is not followed.
+  const printsOnly = (c) => {
+    const p = partsOf(c); if (p.long) return false; const o = DOWNLOADS[c.name]; const w = WRITES[c.name]; let seen = c.name === 'curl'; // wget writes a file unless it is told not to
+    const shown = (t) => t === '-' || t === '/dev/null' || t === '/dev/stdout';
     for (let k = 0; k < p.args.length; k += 1) {
-      const { lit, a } = p.args[k]; const next = () => p.args[k + 1]?.lit ?? 'file';
-      if (lit === null) { if (masked[a] === '$' || OPEN.includes(masked[a]) || masked.startsWith('-', a)) return false; continue; }
-      const long = lit.match(/^--(output|output-document)(?:=(.*))?$/); if (long) to = long[2] ?? next();
-      else if (/^--(?:remote-name|config|output-dir|input-file|spider)/.test(lit)) to = lit === '--spider' ? '-' : 'file';
-      else { const m = lit.match(c.name === 'wget' ? /^-[a-zA-Z]*?O(.*)$/ : /^-[a-zA-Z#]*?([oOJK])(.*)$/); if (m) to = c.name === 'wget' ? m[1] || next() : m[1] === 'o' ? m[2] || next() : 'file'; }
+      const x = p.args[k]; const t = textOfWord(x); if (isBare(x) || isList(x) || masked[x.a] === '{' || /^\$'/.test(x.raw)) return false;
+      if (!/^-./.test(t)) continue;
+      let name; let value = null; // of an option that takes one, in the same word or the next
+      if (t.startsWith('--')) { const m = t.match(/^--([^=]*)(?:=([\s\S]*))?$/); name = m[1]; if (o.long.has(name) || name === '') continue; if (!o.longValued.has(name) && !Object.hasOwn(w, name)) return false; value = m[2] ?? null; } else {
+        let i = 1; while (i < t.length && o.short.has(t[i])) i += 1;
+        if (i === t.length) continue;
+        name = t[i]; if (!o.valued.has(name) && !Object.hasOwn(w, name)) return false; value = t.slice(i + 1) || null;
+      }
+      if (value === null) { k += 1; if (!p.args[k] || (isBare(p.args[k]) && Object.hasOwn(w, name))) return false; value = textOfWord(p.args[k]); }
+      if (Object.hasOwn(w, name)) { if (!shown(value)) return false; seen = true; }
+      if ((name === 'w' && c.name === 'curl') || name === 'write-out') { if (/^@|output\{/.test(value)) return false; }
     }
-    return to === '-' || to === '/dev/null' || to === '/dev/stdout';
+    return seen;
   };
   const shellIsKnown = (c) => { // it runs a file, or a text that is read here
     const p = partsOf(c); if (p.long) return false;
     for (let k = 0; k < p.args.length; k += 1) {
-      const { lit, a, b } = p.args[k];
-      if (lit === null) return masked[a] !== '$' && !OPEN.includes(masked[a]) && !/[<>]/.test(src[a]) && !/[@*]/.test(src.slice(a, b)) && !src.slice(a, b).includes(HOLE); // a file, in quotes
-      if (/^-[a-zA-Z]*c$/.test(lit)) { const w = p.args[k + 1]; return Boolean(w) && w.lit !== null && quietScript(w.lit, c); }
+      const w = p.args[k]; const { lit } = w;
+      if (lit === null) return !isBare(w) && !isList(w) && !w.raw.includes(HOLE) && namesFile(w);
+      if (/^-[abefhiklmnprtuvxBCEHPT]*c$/.test(lit)) { const x = p.args[k + 1]; return Boolean(x) && x.lit !== null && !/^[-+]/.test(x.lit) && !p.args.slice(k + 2).some((y) => /^[./]/.test(y.lit || '') && isSpecial(y.lit)) && quietScript(x.lit, c); }
       if (lit === '--version' || lit === '--help') return true;
-      if (/^[-+][a-zA-Z]*[oO]$/.test(lit)) { k += 1; continue; }
+      if (/^[-+][abefhkmnprtuvxlBCEHPT]*[oO]$/.test(lit)) { k += 1; if (!p.args[k] || isBare(p.args[k])) return false; continue; }
       if (/^(?:[-+][abefhkmnprtuvxlBCEHPT]+|--(?:norc|noprofile|posix|login|))$/.test(lit)) continue;
-      return !/^[-+]|^\/(?:dev|proc)\//.test(lit) && lit !== '';
+      return namesFile(w);
     }
-    return p.input !== null && (p.input.op === '<' || p.input.op === '<>') && p.input.w.lit !== null && !/^\/(?:dev|proc)\//.test(p.input.w.lit);
+    return p.input !== null && (p.input.op === '<' || p.input.op === '<>') && p.input.w.lit !== null && namesFile(p.input.w);
   };
   for (const c of cmds) {
     if (work.left <= 0) break; // the file is named as not read to the end
     if (patterns.has(c)) continue;
-    if (c.name === null) { if (c.inside) lost.push(c.start); continue; }
+    if (c.inside || c.end - c.start > MAX_COMMAND || /\$'[^']*\\/.test(src.slice(c.start, c.end)) || /\{[^\s]*,/.test(masked.slice(c.start, c.end))) { lost.push(c.start); continue; } // a name in codes, or in a list
+    if (c.name === null) continue;
     if (c.def) continue;
-    if (c.name === 'source' || c.name === '.') { const w = partsOf(c).args[0]; if (w && (w.lit !== null ? /^(?:-|\/dev\/|\/proc\/)/.test(w.lit) : /[<>]/.test(src[w.a]))) lost.push(c.start); continue; }
+    if (c.name === 'source' || c.name === '.') { const w = partsOf(c).args[0]; if (w && (isBare(w) || !namesFile(w))) lost.push(c.start); continue; }
     if (SHELLS.has(c.name)) { if (!byShell.has(c) && !shellIsKnown(c)) lost.push(c.start); continue; }
     if (isFetch(c)) { if (!given.has(c) && !(upTo(c, 'terminal') && printsOnly(c))) lost.push(c.start); continue; }
     if (!['eval', 'rm', 'chmod'].includes(c.name)) continue;
     const text = textAfter(c); const value = src.slice(c.end, c.end + text.length).includes(HOLE);
-    if (c.name === 'eval') { if (/[$\x02\x0e\x10]/.test(text)) { if (node || value) lost.push(c.start); else report('shell-eval', c, text); } else if (c.words.length && !quietScript(partsOf(c).args.map((w) => w.lit ?? HOLE).join(' '), c)) lost.push(c.start); }
+    if (c.name === 'eval') { if (/[$\x02\x0e\x10]/.test(text)) { if (node || value) lost.push(c.start); else report('shell-eval', c, text); } else if (c.words.length && (partsOf(c).args.some((w) => w.lit === null) || !quietScript(partsOf(c).args.map((w) => w.lit).join(' '), c))) lost.push(c.start); }
     if (c.name === 'rm') {
-      const rmArgs = text;
+      const rmArgs = text; if (/\x05/.test(flat(rmArgs))) lost.push(c.start); // a number, not split like other text
       if (node && value) report('node-rm-interpolated', c, rmArgs);
       else if (node || value) { if (hasBareExpansion(rmArgs)) lost.push(c.start); } else { if (hasBareExpansion(rmArgs)) report('shell-rm-unquoted', c, rmArgs); }
     }
@@ -880,9 +1003,10 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
     if (work.left <= 0) break;
     const { at: p, word, owner: c, from, to } = s;
     if (comment[p]) continue;
-    if (/[-.]/.test(src[p - 1] || '') && !/\$\{[^{}\s]*$/.test(src.slice(Math.max(0, p - 100), p))) continue; // a part of a longer word or an option
+    if (src[p - 1] === '.' || (src[p - 1] === '-' && !/\$\{[^{}\s]*$/.test(src.slice(Math.max(0, p - 100), p)))) continue; // a part of a longer word or an option
     if (c && p >= c.start && p < c.end && c.name !== null && !c.inside) {
-      if (c.name === word || !c.name.includes(' ') && !/["']/.test(src.slice(c.start, c.end))) continue; // judged above, or another name
+      if (c.name === word || patterns.has(c)) continue; // judged above, or a pattern
+      if (!c.name.includes(' ') && !/["']/.test(src.slice(c.start, c.end)) && !/[*?{,=!]/.test(masked.slice(c.start, c.end))) continue; // another name
     }
     const h = masked[p] === ' ' ? hereOf(p) : null;
     if (h) { // the text of a heredoc
@@ -892,12 +1016,12 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
       })) lost.push(p);
       continue;
     }
-    if (c === undefined) { lost.push(p); continue; }
+    if (c === undefined || kept[p]) { lost.push(p); continue; }
     if (c && COMPARES.has(c.name)) continue;
     if (c && c.name === 'case' && c.words.length > 2 && from >= c.words[2][0] && src.slice(...c.words[1]) === 'in') continue; // a pattern
     if (c && SHELLS.has(c.name)) { const { args } = partsOf(c); const k = args.findIndex((w) => /^-[a-zA-Z]*c$/.test(w.lit || '')); if (k >= 0 && ((args[k + 2]?.a === from && args[k + 2].lit === word) || (args[k + 1]?.a === from && once(-1 - c.start, () => shellIsKnown(c))))) continue; } // the name a script gets, or the script, judged above
-    if (c && PRINTS.has(c.name) && upTo(c, 'terminal') && !(c.name === 'printf' && ((w) => (w ? (w.lit === null ? masked[w.a] === '$' : w.lit.startsWith('-v')) : false))(partsOf(c).args[0]))) continue;
-    if (c && word === 'rm' && OWN_RM.has(c.name) && masked.startsWith(word, p) && /^(?:[ \t]+(?!run\b|exec\b)[\w./=-]+)*[ \t]+$/.test(src.slice(c.end, p).slice(0, 200))) continue;
+    if (c && PRINTS.has(c.name) && upTo(c, 'terminal') && !(c.name === 'printf' && setsVariable(c))) continue;
+    if (c && word === 'rm' && masked.startsWith(word, p) && p - c.end < 200 && OWN_RM.get(c.name)?.test(src.slice(c.end, p))) continue;
     if (masked[p] === '\x03' || depthAt(p) !== depthAt(from) || !once(from, () => to - from <= MAX_COMMAND && asScript(c, from, to))) lost.push(p);
   }
   if (work.left <= 0) whole = false;
@@ -1003,11 +1127,12 @@ function stringAt(js, a, b) {
 }
 const textOf = (s) => s.parts.map((p) => (p === null ? HOLE : clean(p))).join('');
 
-export function scanNode(text0) {
+export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
   const src = clean(text0); const js = readJs(src); const { code, strings, pair } = js; const lineAt = lineFinder(src);
-  const hits = []; const lost = []; const judged = new Set(); let { whole } = js; const work = { left: MAX_WORK };
+  const hits = []; const lost = []; const judged = new Set(); let { whole } = js;
   const report = (rule, at1, end) => hits.push({ rule, line: lineAt(at1), shape: shapeOf(code.slice(at1, Math.min(end + 1, at1 + MAX_COMMAND))) });
   // [{ at, args, end, before }] of each call; one that is not closed makes the file partial
+  const isShown = (at1) => /(?:^|[^\w$.])console\s*\.\s*\w+\s*\(\s*$/.test(code.slice(Math.max(0, at1 - 50), at1)); // by console
   const calls = (re) => [...code.matchAll(re)].flatMap((m) => {
     const open = m.index + m[0].length - 1; const end = pair.get(open);
     if (end === undefined) { whole = false; return []; }
@@ -1019,6 +1144,11 @@ export function scanNode(text0) {
   for (const c of calls(new RegExp(`(?<![\\w$.])${GLOBAL}(?:eval|(?:new\\s+)?${GLOBAL}Function)\\s*(?:\\?\\.\\s*)?\\(`, 'g'))) {
     const one = c.args.length === 1 && stringAt(js, ...c.args[0]);
     if (c.args.length && !(one && one.parts.length === 1)) report('node-eval', c.at, c.end);
+    else if (one) { // one plain text: it is read as a script of its own
+      judged.add(one.at);
+      const t = textOf(one); work.left -= t.length; const r = level < 4 && work.left > 0 ? scanNode(t, level + 1, work) : null;
+      if (!r || !r.whole || r.hits.length || r.unknown.length) lost.push(c.at);
+    }
   }
   for (const m of code.matchAll(/[(,]\s*eval\s*\)\s*\(/g)) report('node-eval', m.index, m.index + m[0].length); // (0, eval)(x)
   for (const m of code.matchAll(/(?<![\w$.])eval(?![\w$]|\s*(?:\?\.\s*)?\(|\s*:|\s*\)\s*\()/g)) lost.push(m.index); // passed on as a value
@@ -1037,14 +1167,29 @@ export function scanNode(text0) {
   for (const c of calls(/(?<![\w$])[fl]?chmod(?:Sync)?\s*(?:\?\.\s*)?\(/g)) {
     if (!c.args.length) continue;
     const arg = c.args.length === 1 && c.before === '.' ? c.args[0] : c.args[1]; const text = arg ? code.slice(...arg).trim() : '';
-    const s = arg && stringAt(js, ...arg); const octal = (s ? (s.parts.length === 1 && s.parts[0].match(/^(?:0o)?([0-7]{1,6})$/)) : text.match(/^0[oO]?([0-7]+)$/));
+    const s = arg && stringAt(js, ...arg); const octal = (s ? (s.parts.length === 1 && s.parts[0].match(/^(?:0o)?0*([0-7]{1,8})$/)) : text.match(/^0[oO]?0*([0-7]{1,8})$/));
     const value = octal ? parseInt(octal[1], 8) : !s && /^(?:0[xX][0-9a-fA-F]{1,8}|0[bB][01]{1,32}|[1-9]\d{0,8}|0)$/.test(text) ? Number(text) : null;
     if (value === null) lost.push(c.at); else if (broadBits(value)) report('node-chmod-broad', c.at, c.end);
   }
+  const isPath = (a, b) => { // path.join(...) with no part that leads to what is piped
+    if (!/^\s*(?:path\s*\.\s*)?(?:join|resolve)\s*\(/.test(code.slice(a, b))) return false;
+    for (let k = a; k < b; k += 1) { const x = strings.get(k); if (!x) continue; if (/^[-+]|(?:^|\/)(?:dev|proc|stdin|fd)(?:\/|$)/.test(textOf(x))) return false; k = x.end - 1; }
+    return true;
+  };
+  // an argument after the list: a function, or an object in the text that sets no shell
+  const noShell = (a, b) => {
+    const text = code.slice(a, b); if (/^\s*(?:async\s*)?(?:function\b|\([^()]*\)\s*=>|\w+\s*=>)/.test(text)) return true;
+    const from = a + text.search(/\S/); const end = pair.get(from); if (code[from] !== '{' || end === undefined || code.slice(end + 1, b).trim() !== '') return false;
+    return splitAt(js, from + 1, end, ',').every(([x, y]) => { const key = stringAt(js, ...(splitAt(js, x, y, ':')[0] || [x, y])); return key ? textOf(key) !== 'shell' && key.parts.length === 1 : /^\s*(?!shell\b)[A-Za-z_$][\w$]*\s*(?:[:(]|$)/.test(code.slice(x, y)); });
+  };
+  // chmod or Function that is not called here but passed on, renamed or taken by its name
+  for (const m of code.matchAll(/(?<![\w$])[fl]?chmod(?:Sync)?(?![\w$]|\s*(?:\?\.\s*)?\()/g)) if (!/[{,]\s*$/.test(code.slice(Math.max(0, m.index - 50), m.index)) || !/^\s*[,}]/.test(code.slice(m.index + m[0].length, m.index + 100))) lost.push(m.index);
+  for (const m of code.matchAll(/(?<![\w$])Function(?![\w$]|\s*(?:\?\.\s*)?\(|\s*\.\s*prototype\b)/g)) if (!/(?:\binstanceof|[=!]==?)\s*$/.test(code.slice(Math.max(0, m.index - 50), m.index))) lost.push(m.index);
+  for (const [at1, s] of strings) if (/^(?:[fl]?chmodSync|[fl]chmod|Function)$/.test(textOf(s)) || /(?<![\w$.])(?:eval|Function)\s*\(/.test(textOf(s).slice(0, MAX_TEXT))) { if (!judged.has(at1) && !isShown(at1)) lost.push(at1); }
   // spawn and execFile: a program and its arguments, with no shell between them
   for (const c of calls(/(?<![\w$])(?:spawn|execFile)(?:Sync)?\s*(?:\?\.\s*)?\(/g)) {
     const s = c.args.length && stringAt(js, ...c.args[0]); const m = s && s.parts.length === 1 && s.parts[0].match(/^(?:\S*\/)?(\w+)$/);
-    if (!m || c.args.slice(1).some((x) => /\bshell\b|\.\.\./.test(code.slice(...x)) && !/^\s*\[/.test(code.slice(...x)))) continue;
+    if (!m || !c.args.slice(2).every((x) => noShell(...x))) continue;
     const list = c.args[1] ? code.slice(...c.args[1]) : ''; const from = c.args[1] && c.args[1][0] + list.search(/\S/);
     if (!/^\s*\[/.test(list) || !/^\s*$/.test(code.slice(pair.get(from) + 1, c.args[1][1]))) continue;
     const items = splitAt(js, from + 1, pair.get(from), ',').map((x) => ({ x, s: stringAt(js, ...x) }));
@@ -1053,18 +1198,23 @@ export function scanNode(text0) {
     let k = 0; while (items[k]?.s?.parts.length === 1 && /^(?:-[efnuvxl]+|--(?:norc|noprofile|posix|login))$/.test(items[k].s.parts[0])) k += 1;
     const first = items[k]; if (!first) continue;
     if (first.s && first.s.parts.length === 1 && /^-[a-z]*c$/.test(first.s.parts[0])) {
-      const script = items[k + 1]?.s; if (!script) continue;
+      const script = items[k + 1]?.s; if (!script || /^[-+]/.test(textOf(script)) || items.slice(k + 2).some((x) => x.s && /^[./]/.test(textOf(x.s)) && isSpecial(textOf(x.s)))) continue;
       const r = readShell(textOf(script), { node: true, work }); if (r.whole && !r.hits.length && !r.lost.length) { judged.add(s.at); judged.add(script.at); }
-    } else if (first.s ? !/^(?:[-+\ue000]|\/(?:dev|proc)\/|$)/.test(textOf(first.s)) : /^\s*(?:path\s*\.\s*)?(?:join|resolve)\s*\(/.test(code.slice(...first.x))) judged.add(s.at); // a file
+    } else if (first.s ? textOf(first.s)[0] !== HOLE && !isSpecial(textOf(first.s).replaceAll(HOLE, 'x')) : isPath(...first.x)) judged.add(s.at); // a file
   }
-  // each other text that holds a rule word: read as a script of its own
+  // each other text that holds a rule word: read as a script of its own, with the texts that + joins to it
   for (const [at1, s] of strings) {
     if (judged.has(at1)) continue;
     const near = (a, b) => code.slice(Math.max(0, a), b);
-    const text = `${/\+\s*$/.test(near(at1 - 50, at1)) ? HOLE : ''}${textOf(s)}${/^\s*(?:\+(?!\+)|\.\s*concat\s*\()/.test(near(s.end, s.end + 50)) ? HOLE : ''}`;
+    let { end } = s; let own = textOf(s);
+    for (;;) {
+      const plus = near(end, end + 50).match(/^\s*\+(?!\+)\s*/); const more = plus && strings.get(end + plus[0].length); if (!more) break;
+      judged.add(end + plus[0].length); own += textOf(more); end = more.end;
+    }
+    const text = `${/\+\s*$/.test(near(at1 - 50, at1)) ? HOLE : ''}${own}${/^\s*(?:\+(?!\+)|\.\s*concat\s*\()/.test(near(end, end + 50)) ? HOLE : ''}`;
     if (text.search(WORD) < 0) continue;
-    if (/(?:^|[^\w$.])console\s*\.\s*\w+\s*\(\s*$/.test(near(at1 - 50, at1))) continue; // only shown
-    if (/(?:[=!]==?\s*|(?:^|[^\w$.])case\s+)$/.test(near(at1 - 50, at1)) || /^\s*[=!]==?[^>]/.test(near(s.end, s.end + 50))) continue; // only compared
+    if (isShown(at1)) continue;
+    if (/(?:[=!]==?\s*|(?:^|[^\w$.])case\s+)$/.test(near(at1 - 50, at1)) || /^\s*[=!]==?[^>]/.test(near(end, end + 50))) continue; // only compared
     const r = readShell(`${text} ${HOLE}`, { node: true, work }); if (r.whole && !r.hits.length && !r.lost.length) continue;
     lost.push(at1);
   }
@@ -1073,6 +1223,10 @@ export function scanNode(text0) {
   if (work.left <= 0) whole = false;
   return { hits, whole, unknown: linesOf(lost, lineAt) };
 }
+
+// A test file: a folder of its path is named test, tests or __tests__, or its own name starts
+// with test- or test_, holds .test. or .spec., or ends in -test or _test before the extension.
+export const isTestFile = (file) => /(?:^|\/)(?:tests?|__tests__)\//.test(file) || /(?:^|\/)(?:test[-_][^/]*|[^/]*\.(?:test|spec)\.[^/]*|[^/]*[-_]test\.[^/.]+)$/.test(file);
 
 const MAX_SCRIPT = 2 * 1024 * 1024; // bytes; a larger script is named, not read
 export function scanRisky(files) {
@@ -1103,7 +1257,7 @@ export function scanRisky(files) {
 export const LIMITS = [
   T`Secrets: only the patterns in the table above. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. In a tracked file with NUL characters the line number given for a secret can be too high. Whether a credential is real or still works is never tested.`,
   T`Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.`,
-  T`Risky patterns: only the spellings in the table above, in shell and Node files. The words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh in a form this audit does not read are not judged; Coverage names their lines, and most of them are harmless. Not followed: what a variable holds, what happens to a downloaded file later, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
+  T`Risky patterns: only the spellings in the table above, in shell and Node files. The words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh in a form this audit does not read are not judged; Coverage names their lines, and most of them are harmless. Whether chmod +w, without u, g, o or a, lets everyone write depends on the umask; its line is named. Not followed: what a variable holds, what happens to a downloaded file later, what another program does with the output of a whole script, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
   T`Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. A name with a public address in a lock file is sent even when another entry about it is not understood, for example an override with the value null or true, an unknown field of a lock file, or an address in yarn.lock written with percent signs; --private holds such a name back. The notes name every package that is held back. The audit scans no network and tests no service.`,
   T`This report shows a name, a version, an image or a path only when it has the shape of one, and "(withheld)" with the place otherwise. A secret that reads like an ordinary word, name or version cannot be told apart from one: a report over a repository that keeps secrets in such places is not for sharing.`,
 ];
