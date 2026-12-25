@@ -6373,3 +6373,4 @@
 {"v":1,"ts":"2026-12-25T11:20:15Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
 {"v":1,"ts":"2026-12-25T11:22:31Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-25, option 'Opravit a vymezit' (fix V1, V2 and env -S, and bound the promise: disguised spellings of a command are a written limit), given after the round 10 report, relayed by the coordinator: the round needed to finish"}}
 {"v":1,"ts":"2026-12-25T11:22:31Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
+{"v":1,"ts":"2026-12-25T14:31:33Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
