@@ -34,6 +34,20 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 Every `/aai-pr` run now records the start, end and outcome of its steps: preconditions, numbering, staging, close, push, PR creation and PR stamping. `node .aai/scripts/loop-digest.mjs --ref <ride slug>` shows them, one table per run, and `/aai-profile` uses the same digest. An interrupted step, human waiting, tokens and cost read `unknown`, never zero. The record is `aai/pr-steps.jsonl` inside the project's git directory: it is never committed, it stays on the machine that ran the ceremony, and all worktrees share it. `git add` and `git push` stay plain commands, so your permission rules for them still apply; the new `.aai/scripts/pr-step.mjs` only notes the time before and after them, and a project with an allowlist needs to allow it. Test runs add nothing to the record. If a time cannot be written, a NOTE says so and the pull request goes on. Pull requests opened before the update have no times.
 
+## [unreleased] — fix: a check that hangs no longer lets a merge through the hook gate
+
+- The merge gate for Claude Code started `gh`, `git` and its own checks with
+  no time limit. Claude Code stops a hook after 600 seconds and then runs the
+  command, so a `gh` that hung long enough let a merge pass unchecked. All
+  checks of one merge command together now have 45 seconds. When one does not
+  finish, the merge is denied with a message that names the check and says to
+  try again. A normal check takes less than 2 seconds.
+- A check that ran out of time is ended with the programs it started. On
+  Windows only the check itself is ended; programs it started may run on until
+  they end by themselves.
+- Nothing changes when `gh` is missing or answers with an error, nor for the
+  commit, STATE and stop hooks. Hook settings are not changed.
+
 ## [unreleased] — fix(tests): tests that failed only on a busy machine judge the code again
 
 Internal, nothing changes for users. Nine tests in seven suites failed when the
