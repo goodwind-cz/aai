@@ -3,9 +3,15 @@
 // files and in the history, risky patterns in shell and Node scripts, and the
 // limits. Read-only; every write goes through security-output.mjs.
 //
-// THE RULE THIS FILE KEEPS: no line of the audited repository, no part of one,
-// no length and no digest of a secret ever leaves these functions. A hit holds
-// its text only in memory; a finding holds a rule name and a place.
+// THE RULE THIS FILE KEEPS: no line of the audited repository, no part of one and
+// no length ever leaves these functions. A hit holds its text only in memory; a
+// finding holds a rule name and a place.
+// Two short digests do leave, and each could confirm a guess of the whole text it
+// was made from: the id of a pattern finding (8 digits, from the command without
+// the words that have the shape of a secret; it is in the report), and lineKeys (8
+// digits, from a line that is not judged; only in the ledger that git ignores,
+// and never for a line that the secrets part reports). So a secret that the audit
+// does not recognise as one is not protected from such a guess.
 //
 // Node stdlib only (docs/TECHNOLOGY.md).
 
@@ -14,7 +20,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { SECRET_PATTERNS } from './aai-redact.mjs';
-import { T, S, AuditError, at, join, isText, secretLike, numberPaths, addAll, BEST_EFFORT } from './security-output.mjs';
+import { T, S, AuditError, at, join, isText, secretLike, numberPaths, addAll, partsOfText, BEST_EFFORT } from './security-output.mjs';
 
 const GIT_ENV = { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' };
 const GIT_BASE = ['--literal-pathspecs', '-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', '-c', 'log.showRoot=true', '-c', 'log.showSignature=false', '-c', 'diff.suppressBlankEmpty=false'];
@@ -104,8 +110,37 @@ function awkHits(detector, rules, texts) {
   });
 }
 
+// The detector's time grows with the square of a line. A long line is given to it in
+// pieces that overlap, cut behind a separator where there is one, with its runs of
+// blanks and of word characters shortened: what the rules ask of them stays the same.
+const LONG_LINE = 2048; const OVERLAP = 512; const NEAR = 128;
+const SEPARATOR = /[\s{,;([#]/;
+function piecesOf(text) {
+  if (text.length <= LONG_LINE) return [text];
+  const s = text.replace(/[ \t]{17,}/g, (r) => r.slice(0, 16)).replace(/[A-Za-z0-9_.+/-]{513,}/g, (r) => r.slice(0, 256) + r.slice(-256));
+  const behind = (p) => { for (let k = p; k > p - NEAR; k -= 1) if (SEPARATOR.test(s[k - 1])) return k; return p; };
+  const out = [];
+  for (let from = 0; ;) {
+    // a mark before a later piece: it is no start of a line, and a key starts there only behind a separator
+    const mark = from === 0 ? '' : SEPARATOR.test(s[from - 1]) ? ';' : '.';
+    if (s.length - from <= LONG_LINE) { out.push(mark + s.slice(from)); return out; }
+    const end = behind(from + LONG_LINE); out.push(mark + s.slice(from, end)); from = behind(end - OVERLAP);
+  }
+}
+// The backstop: of one file (in the history: of one change to it) the detector gets this much.
+const MAX_DETECTOR = 4 * 1024 * 1024;
 const BATCH_BYTES = 32 * 1024 * 1024;
-const TOKENS = SECRET_PATTERNS.filter(([name]) => name !== 'secret_pem');
+const everywhere = SECRET_PATTERNS.map(([name, re]) => [name, new RegExp(re.source, `${re.flags.replace('g', '')}g`)]);
+const TOKENS = everywhere.filter(([name]) => name !== 'secret_pem');
+// The matches of one pattern in a text of any length. A later part starts at its
+// second character, so that a word is not taken to begin where the part does.
+function* matchesOf(re, text) {
+  for (const [from, t] of partsOfText(text)) {
+    re.lastIndex = from ? 1 : 0;
+    for (let m; (m = re.exec(t)) !== null;) { yield m[0]; if (!m[0]) re.lastIndex += 1; }
+  }
+}
+const holds = (re, text) => !matchesOf(re, text).next().done;
 const PLACEHOLDER = /example|dummy|placeholder|redacted|changeme|change[_-]me|replace[_-]?me|xxxx|your[_-]/i;
 
 // Feeds lines to both sources. A hit is { file, line, commit, text, names }.
@@ -116,6 +151,8 @@ class SecretScanner {
     this.groups = {};
     this.hits = new Map();
     this.pend = false;
+    this.given = 0; // of this file
+    this.cut = new Set(); // files the detector did not read to the end
   }
 
   hit(meta, name) {
@@ -127,11 +164,13 @@ class SecretScanner {
 
   // `meta` null: only the text around a line, never a hit itself
   add(rules, meta, text = meta.text) {
-    if (meta) for (const [name, re] of TOKENS) if (re.test(text)) this.hit(meta, name);
+    if (meta) for (const [name, re] of TOKENS) if (holds(re, text)) this.hit(meta, name);
     const begin = text.includes('-----BEGIN');
     if (!this.pend && !begin && !this.pre[rules].test(text)) return;
     const g = this.groups[rules] || (this.groups[rules] = { texts: [], metas: [], bytes: 0 });
-    g.texts.push(text); g.metas.push(meta); g.bytes += text.length;
+    this.given += text.length;
+    if (this.given > MAX_DETECTOR) { if (meta) this.cut.add(meta.file); this.pend = false; return; }
+    for (const piece of piecesOf(text)) { g.texts.push(piece); g.metas.push(meta); g.bytes += piece.length; }
     // the detector judges a private-key header by the next line that is not blank
     if (begin) this.pend = true; else if (text.trim() !== '') this.pend = false;
   }
@@ -139,7 +178,7 @@ class SecretScanner {
   // End of one file: a key header at its end must not meet the next file's text.
   endOfText(rules) {
     if (this.pend && this.groups[rules]) { this.groups[rules].texts.push('.'); this.groups[rules].metas.push(null); }
-    this.pend = false;
+    this.pend = false; this.given = 0;
   }
 
   get full() { return !this.pend && Object.values(this.groups).some((g) => g.bytes > BATCH_BYTES); }
@@ -155,34 +194,45 @@ class SecretScanner {
 function nameOf(hit) {
   const token = hit.names.find((n) => n !== 'gate');
   if (token) return token;
-  const known = SECRET_PATTERNS.find(([, re]) => re.test(hit.text));
+  const known = everywhere.find(([, re]) => holds(re, hit.text));
   if (known) return known[0];
   return /\bASIA[0-9A-Z]{16}\b/.test(hit.text) ? 'secret_aws' : /\bgh[usr]_[A-Za-z0-9]{36}/.test(hit.text) ? 'secret_token' : /PRIVATE KEY/.test(hit.text) ? 'secret_pem' : 'credential_value';
 }
 
 // A private key is the whole block, not its first line: the text from the header to the
-// END line. It is held in memory only, to tell one key from another.
-const KEY_HEADER = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----\s*$/;
+// END line or the next header. A digest of it is held in memory only, to tell one key from another.
+const isKeyHeader = (l) => l.includes('-----BEGIN') && /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----$/.test(l.trimEnd().slice(-4096));
 const MAX_KEY_LINES = 400;
-function keyBlock(lines, i) {
-  if (!KEY_HEADER.test(lines[i])) return '';
-  let e = i + 1; while (e < lines.length && e - i < MAX_KEY_LINES && !lines[e].includes('-----END')) e += 1;
-  return lines.slice(i + 1, e).map((l) => l.trim()).filter(Boolean).join('\n');
+function keyOf(lines, i) {
+  if (!isKeyHeader(lines[i])) return { block: '' };
+  let e = i + 1; while (e < lines.length && e - i < MAX_KEY_LINES && !/-----(?:END|BEGIN)/.test(lines[e])) e += 1;
+  const text = lines.slice(i + 1, e).map((l) => l.trim()).filter(Boolean);
+  return { block: sha(text.join('\n')), first: text[0] || '', rows: e - i };
 }
 // What makes two hits the same secret: the file, the line and, for a key, its block.
 export const sameSecret = (h) => `${h.file}\0${h.text}\0${h.block || ''}`;
+
+// The numbers of the lines of one file that the secrets part reports, for a private key
+// with its whole block; every line when the detector did not read to the end.
+export async function secretLines(file, body, detector) {
+  const { hits, cut } = await scanTrackedSecrets(new Map([[file, body]]), detector);
+  const real = []; let n = 1; // that part also ends a line at a NUL, a script does not
+  for (const c of `${body}\n`.match(/[\n\0]/g)) { real.push(n); if (c === '\n') n += 1; }
+  if (cut.length) return new Set(real);
+  return new Set(hits.flatMap((h) => real.slice(h.line - 1, h.line + (h.rows || 0))));
+}
 
 export async function scanTrackedSecrets(files, detector) {
   const s = new SecretScanner(detector);
   for (const [file, body] of files) {
     const rules = pathRules(file);
     const lines = body.replaceAll('\0', '\n').split('\n').map((l) => (l.endsWith('\r') ? l.slice(0, -1) : l));
-    lines.forEach((l, i) => s.add(rules, { file, line: i + 1, commit: null, text: l, block: l.includes('-----BEGIN') ? keyBlock(lines, i) : '' }));
+    lines.forEach((l, i) => s.add(rules, { file, line: i + 1, commit: null, text: l, ...(l.includes('-----BEGIN') ? keyOf(lines, i) : { block: '' }) }));
     s.endOfText(rules);
     if (s.full) await s.flush();
   }
   await s.flush();
-  return [...s.hits.values()];
+  return { hits: [...s.hits.values()], cut: [...s.cut] };
 }
 
 // git writes a path with a quote, a backslash or a control character C-quoted.
@@ -239,7 +289,7 @@ async function readLog(root, args, paths, on) {
 // of what is already reported from the files on disk.
 export async function scanHistorySecrets(root, detector, tracked) {
   const count = Number(git(root, ['rev-list', '--all', '--count']).trim());
-  if (!count) return { hits: [], commits: 0 };
+  if (!count) return { hits: [], commits: 0, cut: [] };
   const s = new SecretScanner(detector);
   const seenLines = new Set(); const keyFiles = new Set();
   let rules = '00'; let of = null;
@@ -248,7 +298,7 @@ export async function scanHistorySecrets(root, detector, tracked) {
     line({ commit, file, line, text, added }) {
       if (!added) return;
       if (file !== of) { of = file; rules = pathRules(file); }
-      if (KEY_HEADER.test(text)) keyFiles.add(file);
+      if (isKeyHeader(text)) keyFiles.add(file);
       // the same line of the same file, added again later, is one finding; the
       // lines around a private-key header are always kept together
       if (!s.pend && !text.includes('-----BEGIN')) {
@@ -262,9 +312,9 @@ export async function scanHistorySecrets(root, detector, tracked) {
   });
   if (commits !== count) throw new AuditError(T`git log gave ${commits} of ${count} commits`);
   await s.flush();
-  const hits = [...s.hits.values()].filter((h) => !(keyFiles.has(h.file) && KEY_HEADER.test(h.text)));
+  const hits = [...s.hits.values()].filter((h) => !(keyFiles.has(h.file) && isKeyHeader(h.text)));
   addAll(hits, await scanHistoryKeys(root, detector, [...keyFiles]));
-  return { hits: hits.filter((h) => !tracked.has(sameSecret(h))), commits };
+  return { hits: hits.filter((h) => !tracked.has(sameSecret(h))), commits, cut: [...s.cut] };
 }
 
 // A new key can replace an old one below an unchanged header line, so the files that
@@ -275,11 +325,11 @@ async function scanHistoryKeys(root, detector, files) {
   const end = () => {
     const lines = version.map((v) => v.text);
     version.forEach((v, i) => {
-      if (!KEY_HEADER.test(v.text)) return;
-      const meta = { file: v.file, line: v.line, commit: v.commit, text: v.text, block: keyBlock(lines, i) };
+      if (!isKeyHeader(v.text)) return;
+      const meta = { file: v.file, line: v.line, commit: v.commit, text: v.text, ...keyOf(lines, i) };
       const key = sha(sameSecret(meta)); if (seen.has(key)) return; seen.add(key);
       const rules = pathRules(v.file); s.add(rules, meta);
-      s.add(rules, null, meta.block.split('\n')[0] || '.');
+      s.add(rules, null, meta.first || '.');
       s.endOfText(rules);
     });
     version = [];
@@ -291,7 +341,7 @@ async function scanHistoryKeys(root, detector, files) {
     await readLog(root, ['-U1000000', '--full-history'], some, { end, line: (l) => { version.push(l); } });
   }
   await s.flush();
-  return [...s.hits.values()].filter((h) => KEY_HEADER.test(h.text));
+  return [...s.hits.values()].filter((h) => isKeyHeader(h.text));
 }
 
 // ------------------------------------------------------------------ the reviewed exceptions
@@ -316,6 +366,7 @@ function globMatches(glob, text) {
   return g === glob.length;
 }
 
+const trimBlanks = (s) => { let a = 0; let b = s.length; while (a < b && (s[a] === ' ' || s[a] === '\t')) a += 1; while (b > a && (s[b - 1] === ' ' || s[b - 1] === '\t')) b -= 1; return s.slice(a, b); };
 // docs/ai/secrets-allowlist.txt, the gate's own list: "path <glob>" and
 // "fingerprint <hex>". → { match(hit) → reason | null, notes }
 export function loadAllowlist(body) {
@@ -333,7 +384,7 @@ export function loadAllowlist(body) {
     }
   });
   const fingerprint = (hit, algo) => {
-    const b = Buffer.concat([Buffer.from(`${hit.file}\n`, 'utf8'), Buffer.from(hit.text.replace(/^[ \t]+|[ \t]+$/g, ''), 'latin1')]);
+    const b = Buffer.concat([Buffer.from(`${hit.file}\n`, 'utf8'), Buffer.from(trimBlanks(hit.text), 'latin1')]);
     return createHash(algo).update(`blob ${b.length}\0`).update(b).digest('hex');
   };
   return {
@@ -361,7 +412,7 @@ export function secretFindings(hits, allow) {
     const rule = nameOf(hit);
     const evidence = secretEvidence(rule);
     // a placeholder only when the gate's detector passes the line and every token on it is one
-    const tokens = TOKENS.flatMap(([, re]) => [...hit.text.matchAll(new RegExp(re.source, `${re.flags.replace('g', '')}g`))].map((m) => m[0]));
+    const tokens = TOKENS.flatMap(([, re]) => [...matchesOf(re, hit.text)]);
     const sample = !hit.names.includes('gate') && tokens.length > 0 && tokens.every((t) => PLACEHOLDER.test(t));
     const allowed = allow.match(hit);
     const reason = allowed || (sample ? T`the matched text holds a placeholder word` : null);
@@ -993,7 +1044,7 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
   for (const c of cmds) {
     if (work.left <= 0) break; // the file is named as not read to the end
     if (patterns.has(c)) continue;
-    if (c.inside || c.end - c.start > MAX_COMMAND || /\$'[^']*\\/.test(src.slice(c.start, c.end)) || /\{[^\s]*,/.test(masked.slice(c.start, c.end))) { lost.push(c.start); continue; } // a name in codes, or in a list
+    if (c.inside || c.end - c.start > MAX_COMMAND || /\$'[^']*\\/.test(src.slice(c.start, c.end)) || /\{[^\s{]*,/.test(masked.slice(c.start, c.end))) { lost.push(c.start); continue; } // a name in codes, or in a list
     if (c.name === null) continue;
     if (c.def) continue;
     if (c.name === 'source' || c.name === '.') { const w = partsOf(c).args[0]; if (w && (isBare(w) || !namesFile(w))) lost.push(c.start); continue; }
@@ -1264,13 +1315,17 @@ export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
 export const isTestFile = (file) => /(?:^|\/)(?:tests?|__tests__)\//.test(file) || /(?:^|\/)(?:test[-_][^/]*|[^/]*\.(?:test|spec)\.[^/]*|[^/]*[-_]test\.[^/.]+)$/.test(file);
 
 const scriptText = (body) => utf8(body).replace(/^\ufeff/, '').replace(/\r\n/g, '\n');
+const oddEnd = (l) => { let n = 0; while (l[l.length - 1 - n] === '\\') n += 1; return n % 2 === 1; };
 // → line number → a digest of the line's text without its indent; lines that a
-// backslash joins have one digest, of all of them
-export function lineKeys(body) {
+// backslash joins have one digest, of all of them. `secret`: numbers of lines that
+// the secrets part reports; of these there is only a mark, and nothing to compare.
+export const NEEDS_READER = 'reader';
+export function lineKeys(body, secret = new Set()) {
   const rows = scriptText(body).split('\n'); const keys = [];
   for (let i = 0; i < rows.length;) {
-    let end = i; while (end < rows.length - 1 && rows[end].match(/\\*$/)[0].length % 2) end += 1;
-    const key = sha(rows.slice(i, end + 1).map((l) => l.trimStart()).join('\n')).slice(0, 8);
+    let end = i; while (end < rows.length - 1 && oddEnd(rows[end])) end += 1;
+    let held = false; for (let k = i; k <= end; k += 1) held ||= secret.has(k + 1);
+    const key = held ? NEEDS_READER : sha(rows.slice(i, end + 1).map((l) => l.trimStart()).join('\n')).slice(0, 8);
     for (; i <= end; i += 1) keys.push(key);
   }
   return (line) => keys[line - 1];
@@ -1278,7 +1333,7 @@ export function lineKeys(body) {
 
 const MAX_SCRIPT = 2 * 1024 * 1024; // bytes; a larger script is named, not read
 export function scanRisky(files) {
-  const findings = new Map(); const partly = { shell: [], node: [] }; const unknown = { shell: [], node: [] }; const seen = { shell: new Set(), node: new Set() };
+  const findings = new Map(); const linesSeen = new Map(); const partly = { shell: [], node: [] }; const unknown = { shell: [], node: [] }; const seen = { shell: new Set(), node: new Set() };
   for (const [file, body] of files) {
     const bang = /^(?:\u00ef\u00bb\u00bf)?#!/.test(body) ? body.slice(2, 202).split('\n')[0] : '';
     const kind = /\.(sh|bash)$/.test(file) || /\b(?:ba|da|z|k)?sh\b/.test(bang) ? 'shell' : /\.(mjs|cjs|js)$/.test(file) || /\bnode\b/.test(bang) ? 'node' : null;
@@ -1292,7 +1347,8 @@ export function scanRisky(files) {
     for (const h of hits) {
       const id = findingId('risk', S.prose(h.rule), S.path(file), S.sha(sha(h.shape)));
       const f = findings.get(id);
-      if (f) { if (!f.lines.includes(h.line)) f.lines.push(h.line); continue; }
+      if (f) { const seen1 = linesSeen.get(id); if (!seen1.has(h.line)) { seen1.add(h.line); f.lines.push(h.line); } continue; }
+      linesSeen.set(id, new Set([h.line]));
       const [severity, meaning] = RISKY[h.rule];
       findings.set(id, { id, class: 'risky-pattern', rule: h.rule, severity, file, line: h.line, lines: [h.line], evidence: meaning, status: 'unverified', reason: T`a text rule matched; a reviewer decides whether the value can be controlled from outside` });
     }
@@ -1304,6 +1360,7 @@ export function scanRisky(files) {
 
 export const LIMITS = [
   T`Secrets: only the patterns in the table above. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. In a tracked file with NUL characters the line number given for a secret can be too high. Whether a credential is real or still works is never tested.`,
+  T`Size: a file is read to its end up to a limit and named beyond it, and its part is then never complete. The limits are about 2 million characters for a script, a page, a YAML, Docker or requirements file and 8 million for a package.json or a lock file; a line of a YAML, Docker or requirements file above 8192 characters is named too. For secrets it is 4 million characters of lines that can hold one, in one file or in one change to it; in the rest only tokens with a shape of their own, such as an AWS key id, are looked for. A secrets line above 2048 characters is read in pieces that overlap, so a value of more than some 500 characters in it can be seen in part only, and a key name in the middle of more than 512 letters and digits without a break is not seen.`,
   T`Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.`,
   T`Risky patterns: ${BEST_EFFORT} They are read by this audit's own small reader, not by a shell or by Node, and a command that is disguised on purpose is missed even more easily. Coverage never says complete for them, and the lines it names (the words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh in a form this audit knows it does not read) are only those it knows about; most of them are harmless. Whether chmod +w, without u, g, o or a, lets everyone write depends on the umask; its line is named. Not followed: what a variable holds, what happens to a downloaded file later, what another program does with the output of a whole script, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
   T`Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. A name with a public address in a lock file is sent even when another entry about it is not understood, for example an override with the value null or true, an unknown field of a lock file, or an address in yarn.lock written with percent signs; --private holds such a name back. The notes name every package that is held back. The audit scans no network and tests no service.`,

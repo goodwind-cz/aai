@@ -7,7 +7,7 @@
 // Node stdlib only (docs/TECHNOLOGY.md).
 
 import path from 'node:path';
-import { T, S, AuditError, errorText, ask, at, fits, join, addAll } from './security-output.mjs';
+import { T, S, AuditError, errorText, ask, at, fits, join, addAll, partsOfText } from './security-output.mjs';
 import { lineFinder } from './security-audit-core.mjs';
 
 const P = path.posix;
@@ -282,16 +282,25 @@ const isPublicEntry = (name, { version, resolved }) => typeof version === 'strin
 const RANGE_WORD = /^(?:\|\||-|latest|next|[<>]=?|[~^=]|(?:[<>]=?|[~^=])?v?(?:\d{1,9}|[xX*])(?:\.(?:\d{1,9}|[xX*])){0,2}(?:-[0-9A-Za-z-]{1,40}(?:\.[0-9A-Za-z-]{1,40}){0,5})?)$/;
 const isRange = (v) => typeof v === 'string' && v.length <= 200 && !/\.(?:tgz|tar)/i.test(v) && v.trim().split(/ +/).every((w) => w === '' || RANGE_WORD.test(w));
 const isAlias = (v) => { const m = typeof v === 'string' && v.match(/^npm:([^@]+)@(.+)$/); return Boolean(m) && NPM_NAME.test(m[1]) && isRange(m[2]); };
+const ENDINGS = /\.(?:tgz|tar|gz|zip|git|js|cjs|mjs|patch)$/i;
+// A word without the endings of a file name and the signs around it.
+function bareWord(x) {
+  let b = x.length; for (let m; (m = x.slice(Math.max(0, b - 6), b).match(ENDINGS)) !== null;) b -= m[0].length;
+  let a = 0; const sign = (c) => c === '.' || c === '_' || c === '-';
+  while (a < b && sign(x[a])) a += 1; while (b > a && sign(x[b - 1])) b -= 1;
+  return x.slice(a, b);
+}
 // Every package name a text can stand for. A key or an address of a manifest is not
 // parsed: which part of "x@>1>corp-a@>=2" or "file:..%2Fcorp-a-1.0.0.tgz" is the
 // package is not decided, so each word of it counts, also without a version or an ending.
 function wordsOf(text) {
   const out = new Set();
+  if (text.length > 65536) { for (const [, t] of partsOfText(text)) for (const w of wordsOf(t)) out.add(w); return out; }
   const plain = text.replace(/\0/g, '').replace(/\\u([0-9A-Fa-f]{4})/g, (_, x) => String.fromCharCode(parseInt(x, 16)));
   for (const t of [plain, plain.replace(/%([0-9A-Fa-f]{2})/g, (_, x) => String.fromCharCode(parseInt(x, 16)))]) {
     for (const [w] of t.matchAll(/(?:@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+/g)) {
       for (const x of w[0] === '@' ? [w, w.slice(w.indexOf('/') + 1)] : [w]) {
-        const bare = x.replace(/(?:\.(?:tgz|tar|gz|zip|git|js|cjs|mjs|patch))+$/i, '').replace(/^[._-]+|[._-]+$/g, '');
+        const bare = bareWord(x);
         out.add(x); out.add(bare);
         for (const m of bare.slice(0, 300).matchAll(/[-_.]+v?(?=\d)/g)) out.add(bare.slice(0, m.index));
       }
@@ -373,6 +382,8 @@ function cdnPackages(address) {
 // ------------------------------------------------------------------ YAML and Dockerfiles
 
 const MAX_LINE = 8192; // characters; a longer line is named, not read
+// The backstop, in characters: a longer file is named, not read.
+const MAX_TEXT = 2 * 1024 * 1024; const MAX_JSON = 8 * 1024 * 1024;
 
 // The lines of a YAML file without comments and without the text of block
 // scalars ("run: |"), which is no key of the file.
@@ -486,9 +497,10 @@ export function collectComponents(files, mentions = new Map()) {
   const lockDirs = new Set([...files.keys()].filter(isLock).map((f) => P.dirname(f)));
 
   for (const [file, body] of files) {
-    if (body.includes('\0')) { gap(file, 0, T`not plain text, not read`); unread.push(file); if (isLock(file) || P.basename(file) === 'package.json') everyWord(body, file, T`a file that is not read holds this word`); continue; }
+    const isJson = isLock(file) || P.basename(file) === 'package.json'; const long = body.length > (isJson ? MAX_JSON : MAX_TEXT);
+    if (long || body.includes('\0')) { gap(file, 0, long ? T`too large, not read` : T`not plain text, not read`); unread.push(file); if (isJson) everyWord(body, file, T`a file that is not read holds this word`); continue; }
     const text = body;
-    const lines = isLock(file) || P.basename(file) === 'package.json' || isHtml(file) ? [] : text.split(/\r?\n/);
+    const lines = isJson || isHtml(file) ? [] : text.split(/\r?\n/);
     lines.forEach((l, i) => { if (l.length > MAX_LINE) { gap(file, i + 1, T`a line too long to read`); lines[i] = ''; } });
     if (isWorkflow(file)) {
       yamlCode(lines).forEach((l, i) => {
@@ -597,6 +609,7 @@ export function collectComponents(files, mentions = new Map()) {
   }
   // a file that is not read and names another place than the two public registries
   for (const [file, text] of mentions) {
+    if (text.length > MAX_JSON) { everyWord(text, file, T`a file that is not read holds this word`); continue; }
     const rest = text.replace(/\0/g, '').replace(/\bsha\d+-[A-Za-z0-9+/=]+/g, '').replace(/https:\/\/registry\.(?:npmjs\.org|yarnpkg\.com)\//g, '');
     if (P.basename(file) === 'pnpm-workspace.yaml' || /\/\/|git@|@(?!npm:)[a-z]+:|\b(?:file|link|portal|workspace|patch|exec|git|directory|github|gitlab|bitbucket):|\.\.?\//i.test(rest)) everyWord(text, file, T`a file that is not read holds this word beside an address or a path`);
   }

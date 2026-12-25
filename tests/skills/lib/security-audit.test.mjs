@@ -663,7 +663,7 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   assert.match(part(r, 'shell patterns').reason, /open\.sh/); assert.equal(part(r, 'shell patterns').not_read, 1);
   assert.deepEqual([part(r, 'node patterns').status, part(r, 'node patterns').not_read], ['best-effort', 0]);
   assert.match(r.md, /What this audit cannot see/);
-  for (const limit of [/best effort: an ordinary command can be missed too/, /disguised on purpose/, /sent even when another entry about it is not understood/, /NUL characters the line number/]) assert.match(r.md, limit);
+  for (const limit of [/up to a limit and named beyond it/, /best effort: an ordinary command can be missed too/, /disguised on purpose/, /sent even when another entry about it is not understood/, /NUL characters the line number/]) assert.match(r.md, limit);
   assert.ok(!r.md.includes('$dir/tmp') && !r.text.includes('$dir/tmp'), 'the report never quotes a source line');
 });
 
@@ -885,23 +885,103 @@ test('TEST-9505 very many places in one file do not end the audit', async () => 
   assert.ok(see('a.sh', `f() { curl u; }\n${'f | sh\n'.repeat(200000)}`) >= 1);
 });
 
-test('TEST-9505 the time to read a file grows with its size, not faster', async () => {
-  const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+// What of `list` ([before, repeated, repeated after it, end]) takes `scan` more than about linear time.
+// CPU time, against a program known to be linear on this machine at this moment.
+function grown(scan, list, [small, big] = [20000, 160000]) {
   const cpu = (f) => { let best = Infinity; for (let k = 0; k < 2; k += 1) { const a = process.cpuUsage(); f(); const d = process.cpuUsage(a); best = Math.min(best, d.user + d.system); } return best / 1000; };
-  // the reference: a program known to be linear, on this machine and at this moment
   const plain = (t) => { let h = 0; for (let r = 0; r < 20; r += 1) for (let k = 0; k < t.length; k += 1) h = (h * 31 + t.charCodeAt(k)) | 0; return h; };
-  const shell = [['', '( #a\n'], ['', '@(#|'], ['', '[[ a =~ (#'], ['', '[[ $l =~ ^(#|$) ]] && rm $x\n'], ['', '[[ a ]] rm $x\n'], ['', 'a =(curl u) '], ['', 'podman --a b unshare rm '], ['a ', '$(curl u) ', '| cat '], ['curl u ', '| cat '], ['', 'curl u | sh; '], ['', 'curl u | (cd a; '], ['', '{ curl u; '], ['', 'f() { curl u; }; ', 'f; '], ['', 'f() { echo sh; }\n', 'f\n'], ['', 'echo $('], ['', 'bash <(curl u) '], ['', 'bash -c "$(curl u)"\n'], ['cat <<EOF\n', '$(curl u)\n'], ['', 'cat <<E\n$(', 'E\n'], ['', "trap 'rm $x' 0\n"], ['x=', '${x:-', 'rm}'], ['', 'rm $x '], ['', 'rm $x\n'], ['', '$(rm $x '], ['', '`rm $x '], ['run ', 'rm '], ['run ', '"rm $x" '], ['', 'eval "$x"\n'], ['eval ', '$x '], ['', 'chmod 777 f\n'], ['chmod ', '-R '], ['case x in ', 'rm|', ') a;; esac'], ['', 'case x in rm) ', 'esac '], ['', 'if a; then curl u; ', 'fi | cat '], ['x=(', 'bash ', ')'], ['echo "', 'rm $x\n'], ["echo '", 'curl u | sh\n'],
-    ['', 'f() { curl u >&2; }\n', 'f 2>&1\n'], ['', '{ curl u >&2; ', '}; '], ["curl u | sed '", 's/a/[b/;'], ['curl u | ', "sed '/a/p' | "], ['', "curl u | awk '{print $1}'\n"], ['curl ', '-H "$x" '], ['', 'curl -o - u\n'], ['git ', '-C a ', 'rm '], ['bash "', '${x:-', '}'], ['', "$'\\"], ['', '{a,'], ['', 'exec > f\n'], ['', '$(rm $x\n'], ['', '<(curl u | '], ['', '. /dev/'], ['', '${a:=', '}'], ['', '${a:=$(rm '], ['', 'f() { curl u; } > g\n'], ['chmod ', 'a+w,'], ['chmod ', '0']];
-  const node = [['', 'g=globalThis;g.eval(x);'], ['', 'a.eval('], ['', '(chmodSync,'], ['', '{ chmodSync, '], ['', 'eval(x);\n'], ['', 'eval('], ['', 'exec(`rm ${x}`);\n'], ['', 'exec('], ['x = ', "'rm ' + "], ['', "'rm $x',"], ['', "spawn('sh', ['-c', x]);\n"], ['', 'spawn('], ['', 'fs.chmodSync(p, 0o777);\n'], ['', 'chmod(a, '], ['x = a', ' / b'], ['', '} / '], ['', '++/'], ['', '`${'], ['', '/x/ '], ['', '<!--'], ['', '\\u0061'], ['', 'new Function(x);'], ['', "eval('eval(1)');"], ["eval('", '(eval(', '1))'], ['', "spawn('rm', [d], { a: 1 });\n"], ["spawn('rm', [d], ", '{ a: '], ["spawn('sh', [path.join(", "'a', "], ['', 'chmodSync, '], ['', "exec(x);\nf('a');\n"], ['', "exec(a ? 'rm' : 'ls');\n"], ['', "execSync(x + y); f('a', 'b');\n"], ['', "'eval(', "], ['x = ', "'r' + 'm' + "]];
-  const slow = []; const [small, big] = [20000, 160000]; for (let k = 0; k < 20; k += 1) plain('x'.repeat(big)); // compiled before it is measured
-  for (const [scan, list] of [[scanShell, shell], [scanNode, node]]) for (const [a, b, c = ''] of list) {
-    const text = (n) => { const m = Math.ceil(n / (b.length + c.length)); return `${a}${b.repeat(m)}${c.repeat(m)}\n`; };
+  const slow = []; for (let k = 0; k < 20; k += 1) plain('x'.repeat(big)); // compiled before it is measured
+  for (const [a, b, c = '', end = '\n'] of list) {
+    const text = (n) => { const m = Math.ceil(n / (b.length + c.length)); return `${a}${b.repeat(m)}${c.repeat(m)}${end}`; };
     const t1 = text(small); const t2 = text(big); const r1 = cpu(() => plain(t1)); const r2 = cpu(() => plain(t2));
     let grew = true; let s1 = 0; let s2 = 0; // what grows faster than the text does so each time; a busy machine does not
     for (let k = 0; k < 3 && grew; k += 1) { s1 = cpu(() => scan(t1)); s2 = cpu(() => scan(t2)); grew = s2 / Math.max(s1, r1) > 3 * Math.max(r2 / r1, big / small); }
-    if (grew) slow.push(`${b}${c}: ${s1.toFixed(1)} -> ${s2.toFixed(1)} ms, reference ${r1.toFixed(1)} -> ${r2.toFixed(1)} ms`);
+    if (grew) slow.push(`${JSON.stringify([a.slice(-20), b, c])}: ${s1.toFixed(1)} -> ${s2.toFixed(1)} ms, reference ${r1.toFixed(1)} -> ${r2.toFixed(1)} ms`);
   }
+  return slow;
+}
+
+test('TEST-9505 the time to read a file grows with its size, not faster', async () => {
+  const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const shell = [['', '( #a\n'], ['', '@(#|'], ['', '[[ a =~ (#'], ['', '[[ $l =~ ^(#|$) ]] && rm $x\n'], ['', '[[ a ]] rm $x\n'], ['', 'a =(curl u) '], ['', 'podman --a b unshare rm '], ['a ', '$(curl u) ', '| cat '], ['curl u ', '| cat '], ['', 'curl u | sh; '], ['', 'curl u | (cd a; '], ['', '{ curl u; '], ['', 'f() { curl u; }; ', 'f; '], ['', 'f() { echo sh; }\n', 'f\n'], ['', 'echo $('], ['', 'bash <(curl u) '], ['', 'bash -c "$(curl u)"\n'], ['cat <<EOF\n', '$(curl u)\n'], ['', 'cat <<E\n$(', 'E\n'], ['', "trap 'rm $x' 0\n"], ['x=', '${x:-', 'rm}'], ['', 'rm $x '], ['', 'rm $x\n'], ['', '$(rm $x '], ['', '`rm $x '], ['run ', 'rm '], ['run ', '"rm $x" '], ['', 'eval "$x"\n'], ['eval ', '$x '], ['', 'chmod 777 f\n'], ['chmod ', '-R '], ['case x in ', 'rm|', ') a;; esac'], ['', 'case x in rm) ', 'esac '], ['', 'if a; then curl u; ', 'fi | cat '], ['x=(', 'bash ', ')'], ['echo "', 'rm $x\n'], ["echo '", 'curl u | sh\n'],
+    ['', 'f() { curl u >&2; }\n', 'f 2>&1\n'], ['', '{ curl u >&2; ', '}; '], ["curl u | sed '", 's/a/[b/;'], ['curl u | ', "sed '/a/p' | "], ['', "curl u | awk '{print $1}'\n"], ['curl ', '-H "$x" '], ['', 'curl -o - u\n'], ['git ', '-C a ', 'rm '], ['bash "', '${x:-', '}'], ['', "$'\\"], ['', '{a,'], ['', 'exec > f\n'], ['', '$(rm $x\n'], ['', '<(curl u | '], ['', '. /dev/'], ['', '${a:=', '}'], ['', '${a:=$(rm '], ['', 'f() { curl u; } > g\n'], ['chmod ', 'a+w,'], ['chmod ', '0']];
+  const node = [['', 'g=globalThis;g.eval(x);'], ['', 'a.eval('], ['', '(chmodSync,'], ['', '{ chmodSync, '], ['', 'eval(x);\n'], ['', 'eval('], ['', 'exec(`rm ${x}`);\n'], ['', 'exec('], ['x = ', "'rm ' + "], ['', "'rm $x',"], ['', "spawn('sh', ['-c', x]);\n"], ['', 'spawn('], ['', 'fs.chmodSync(p, 0o777);\n'], ['', 'chmod(a, '], ['x = a', ' / b'], ['', '} / '], ['', '++/'], ['', '`${'], ['', '/x/ '], ['', '<!--'], ['', '\\u0061'], ['', 'new Function(x);'], ['', "eval('eval(1)');"], ["eval('", '(eval(', '1))'], ['', "spawn('rm', [d], { a: 1 });\n"], ["spawn('rm', [d], ", '{ a: '], ["spawn('sh', [path.join(", "'a', "], ['', 'chmodSync, '], ['', "exec(x);\nf('a');\n"], ['', "exec(a ? 'rm' : 'ls');\n"], ['', "execSync(x + y); f('a', 'b');\n"], ['', "'eval(', "], ['x = ', "'r' + 'm' + "]];
+  assert.deepEqual([...grown(scanShell, shell), ...grown(scanNode, node)], []);
+});
+
+// what a scanner of names, values or lines can repeat on
+const RUNS = [...' \t-_./\\"\'`a1x@:=,;%#$<>(){}[]|~^*+&?!', 'é', '\n', 'a ', 'a.', 'a-', 'a/', '@a', 'a@', '-1', '1.', '.js', '.tgz', '%2', '\\\\n', '" ', '- ', 'a\n', '- a\n', ' \n', '\\\n', '//', '<a', 'a=', 'a: ', '\\u0041'].map((u) => ['', u]);
+
+test('TEST-9503 the time to read a package file grows with its size, not faster', async () => {
+  const { collectComponents, decide, isComponentFile } = await import(path.join(ROOT, '.aai/scripts/lib/security-advisories.mjs'));
+  const slow = [];
+  const scan = (file) => (text) => { const m = new Map([[file, text]]); const none = new Map(); const r = collectComponents(isComponentFile(file) ? m : none, isComponentFile(file) ? none : m); decide(r.components, { against: r.against }); };
+  const at = (file, before, end, list = RUNS) => { for (const g of grown(scan(file), list.flatMap(([, u]) => [[before, u, '', end], [`${before}a`, u, '', `a${end}`]]))) slow.push(`${file}: ${g}`); };
+  const esc = RUNS.map(([a, u]) => [a, JSON.stringify(u).slice(1, -1)]);
+  at('package.json', '{"dependencies":{"a":"', '"}}', esc); at('package.json', '{"dependencies":{"', '":"1"}}', esc);
+  at('package-lock.json', '{"packages":{"node_modules/a":{"version":"1.0.0","resolved":"', '"}}}', esc); at('package-lock.json', '{"packages":{"', '":{}}}', esc);
+  at('pnpm-workspace.yaml', 'a: ', '!\n'); at('yarn.lock', '"a@file:', '!\n');
+  at('.github/workflows/a.yml', 'steps:\n  - uses: ', '!\n'); at('compose.yml', 'a:\n  image: ', '!\n'); at('Dockerfile', 'FROM ', '!\n'); at('Dockerfile', 'RUN --mount=from=', '!\n'); at('requirements.txt', 'a==', '!\n');
+  at('a.html', '<script src="//unpkg.com/', '!'); at('a.html', '<script ', '!');
+  // many entries, and entries inside entries
+  for (const [file, ...t] of [['package.json', '{"overrides":', '{"a":', '}', ''], ['package.json', '{"overrides":{"a":1', ',"a>b":"file:x"', '', '}}'], ['package.json', '{"x":', '[', ']', '}'], ['package-lock.json', '{"dependencies":', '{"a":{"requires":{"b":"1"},"dependencies":', '}}', '}'], ['Dockerfile', '', 'FROM a AS b\n'], ['Dockerfile', '', 'RUN <<A\n'], ['requirements.txt', '', 'a==1\n'], ['.github/workflows/a.yml', '', '- uses: a/b@v1\n'], ['a.html', '', '<script src="https://unpkg.com/a@1"></script>\n']]) for (const g of grown(scan(file), [t])) slow.push(`${file}: ${g}`);
   assert.deepEqual(slow, []);
+});
+
+test('TEST-9507 the time to compare lines grows with the size of the file, not faster', async () => {
+  const { lineKeys, loadAllowlist } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const list = RUNS.flatMap(([, u]) => [['', u, '', '!\n'], ['a', u], ['a', u, '', 'a\n']]);
+  assert.deepEqual(grown((t) => lineKeys(t)(1), list), []);
+  const allow = loadAllowlist('fingerprint ' + 'a'.repeat(40)); assert.deepEqual(grown((t) => allow.match({ file: 'a', text: t.replaceAll('\n', ' ') }), list), []);
+});
+
+// one line for each unit, each far longer than what the shared detector can read at once
+test('TEST-9504 a package file beyond the size limit is named, not read, and holds its names back', async () => {
+  const { collectComponents, decide } = await import(path.join(ROOT, '.aai/scripts/lib/security-advisories.mjs'));
+  const read = (files, mentions = {}) => { const r = collectComponents(new Map(Object.entries(files)), new Map(Object.entries(mentions))); decide(r.components, { against: r.against }); return r; };
+  const lock = JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/corp-a': { version: '1.0.0', resolved: 'https://registry.npmjs.org/corp-a/-/corp-a-1.0.0.tgz' } } }); const sent = (r) => r.components.filter((c) => c.held === null).map((c) => c.name);
+  assert.deepEqual(sent(read({ 'x/package-lock.json': lock })), ['corp-a']);
+  const big = `{"d":"${'x'.repeat(65530)} corp-a ${'a'.repeat(9 * 1024 * 1024)}"}`; // the name stands where two parts of the text meet
+  for (const [files, mentions] of [[{ 'package.json': big }], [{ 'package-lock.json': big }], [{}, { 'yarn.lock': big }]]) {
+    const r = read({ 'x/package-lock.json': lock, ...files }, mentions); assert.deepEqual(sent(r), []);
+    for (const f of Object.keys(files)) { assert.ok(r.unread.includes(f)); assert.ok(r.gaps.some((g) => g.file === f && /too large, not read/.test(String(g.text)))); }
+  }
+  for (const f of ['a.html', 'requirements.txt', 'Dockerfile', 'compose.yml', '.github/workflows/a.yml']) { const r = read({ [f]: `<script a${' a'.repeat(4500000)}` }); assert.deepEqual(r.unread, [f]); assert.match(String(r.gaps[0].text), /too large, not read/); }
+});
+
+test('TEST-9501 a very long line is read in time, and to its end', async () => {
+  const V = j('Zk4', 'qT9', 'wLm2', 'Xv7'); const long = 120000; const units = [' ', '\t', 'a', '_', 'a.', 'a b ', 'x="1" ', 'a: 1, ', '{"a":1},', '://', 'a://b:c ', j('AK', 'IA'), j('gh', 'p_'), 'secret ', 'password: ', `password=\\"a\\" `, 'token.', '\\', '"', "'", '=', ':', j('-----BEGIN ', 'PRIVATE KEY-----'), '-----BEGIN '];
+  const lines = units.map((u) => `password ${u.repeat(Math.ceil(long / u.length))}`);
+  const dir = repo({ 'one-line.txt': `${j('gh', 'p_a').repeat(1800000)} ${j('gh', 'p_', 'b7Rq3YtW5zVcM8nK1oS4uXdF6vI9hJ2eG0aP')}\n`, 'secrets.txt': `${lines.join('\n')}\n`, 'a.txt': `${lines.join('\n')}\nlast password="${V}"\n` });
+  // a limit of CPU time for each process; what grows with the square of a line needs minutes for one of these
+  const out = tmp('out'); const r = await new Promise((resolve) => { const p = spawn('bash', ['-c', 'ulimit -t 60; exec "$@"', 'bash', process.execPath, SCRIPT, '--offline', '--json', '--out', out], { cwd: dir, env }); let text = ''; p.stdout.on('data', (c) => { text += c; }); p.stderr.on('data', () => {}); p.on('close', (rc) => resolve({ rc, text })); });
+  assert.equal(r.rc, 0, 'the detector did not finish within its CPU time'); const json = JSON.parse(r.text);
+  assert.ok(json.findings.some((f) => f.file === 'a.txt' && f.line === units.length + 1), 'a line after them is read'); const c = part({ json }, 'secrets in files'); assert.equal(c.status, 'partial'); assert.equal(c.not_read, 1); assert.match(c.reason, /for their size: one-line\.txt;/, 'only that file is beyond the limit');
+  assert.ok(json.findings.some((f) => f.file === 'one-line.txt' && f.rule === 'secret_token'), 'a line of 9 MB is read');
+  assert.ok(!r.text.includes(V));
+});
+
+test('TEST-9501 a secret is found at every place of a long line, and no harmless long line is one', async () => {
+  const V = j('Zk4', 'qT9', 'wLm2', 'Xv7'); const at = Array.from({ length: 60 }, (_, i) => 1500 + i * 67);
+  const row = (n, mid, fill) => `${fill.repeat(Math.ceil(n / fill.length)).slice(0, n)}${mid}${fill.repeat(400)}`;
+  const files = {
+    'a.js': at.map((n) => row(n, ` password="${V}" `, 'a=1;')).join('\n'), 'b.js': at.map((n) => row(n, ` api_key: "${V}", `, '"n":"some words", ')).join('\n'), 'secrets.txt': at.map((n) => row(n, ` name: ${V} `, 'n: 1, ')).join('\n'),
+    'url.env': at.map((n) => row(n, ` https://u:${V}@h.example `, 'n=1 ')).join('\n'), 'key.js': at.map((n) => row(n, `"${j('-----BEGIN ', 'PRIVATE KEY-----')}\\n${'Ab3dEf7h'.repeat(9)}"`, 'a=1;')).join('\n'),
+    // words, references, addresses and names: nothing of it is a value
+    'fine.js': at.map((n) => row(n, ' password="${TOKEN}" ', 'token: "some-words", secret="the-password", ')).join('\n'), 'secret-names.txt': at.map((n) => row(n, ' a: b ', 'first: word second: other-word url: https://a.example/b ')).join('\n'),
+    // export at the start of a line only
+    'secret.sh': at.map((n) => row(n, ' ', `echo export A=${V}; `)).join('\n'),
+  };
+  const r = await audit(repo(files)); const of = (f) => new Set(secrets(r).filter((x) => x.file === f).map((x) => x.line)).size;
+  assert.deepEqual(Object.fromEntries(Object.keys(files).map((f) => [f, of(f)])), { 'a.js': 60, 'b.js': 60, 'secrets.txt': 60, 'url.env': 60, 'key.js': 60, 'fine.js': 0, 'secret-names.txt': 0, 'secret.sh': 0 });
+});
+
+test('TEST-9501 a file beyond the size limit is named as not read to its end', async () => {
+  const token = j('gh', 'p_', 'b7Rq3YtW5zVcM8nK1oS4uXdF6vI9hJ2eG0aP'); const V = j('Zk4', 'qT9', 'wLm2', 'Xv7');
+  const big = `${Array.from({ length: 200000 }, (_, i) => `the password ${i} is a word\n`).join('')}password="${V}"\n${token}\n`; const dir = repo({ 'big.txt': big, 'small.txt': `password="${V}"\n` });
+  const check = (r, name, n) => { const p = part(r, name); assert.equal(p.status, 'partial', p.reason); assert.match(p.reason, /not read to the end, for their size: big\.txt/); assert.equal(p.not_read, 1); assert.match(r.json.verdict, /^INCOMPLETE/); assert.deepEqual([...new Set(secrets(r).map((f) => `${f.file} ${f.rule}`))].sort(), n); };
+  check(await audit(dir), 'secrets in files', ['big.txt secret_token', 'small.txt credential_value']); // a token has a shape of its own and is found anywhere
+  git(dir, 'rm', '-q', 'big.txt', 'small.txt'); git(dir, 'commit', '-q', '-m', 'gone'); const h = await audit(dir); assert.equal(part(h, 'secrets in files').status, 'complete'); check(h, 'secrets in history', ['big.txt secret_token', 'small.txt credential_value']);
 });
 
 function digest(dir) {
@@ -1509,6 +1589,22 @@ test('TEST-9507 GREEN compares the lines that are not judged with the --red of i
   }
   // scanned at GREEN and no longer at --verify
   const q = await start('#!/bin/sh\nrm $x\n', 'tool'); await q.red(q.rm, 'ONE'); q.put('#!/bin/sh\n# ONE\n'); assert.match(await q.step(0, '--green', q.rm), /GREEN recorded for /); q.put('# ONE\n'); assert.match(await q.verify(3), /no longer read as a shell file/);
+});
+
+test('TEST-9507 no digest is kept of a line that the secrets part reports; a reader is needed for it', async () => {
+  const V = j('Zk4', 'qT9', 'wLm2', 'Xv7'); const S1 = `password="${V}" bash -c "$a"\n`; const plain = 'bash -c "$b"\n';
+  const d = repo({ 'a.sh': `rm $x\n${S1}${plain}`, 't.txt': 't\n' }); const seen = await audit(d); const id = seen.json.findings.find((f) => f.rule === 'shell-rm-unquoted').id;
+  assert.ok(secrets(seen).some((f) => f.file === 'a.sh' && f.line === 2));
+  const vp = path.join(tmp('v'), 'v.json'); fs.writeFileSync(vp, JSON.stringify({ [id]: { status: 'confirmed', reason: 'read' } }));
+  const step = async (rc, ...args) => { const q = await run(d, args); assert.equal(q.rc, rc, `${args[0]}: ${q.all}`); assert.ok(!q.all.includes(V)); return q.all; };
+  const log = path.join(d, 'docs/ai/security-audit/ledger.jsonl'); const last = () => JSON.parse(fs.readFileSync(log, 'utf8').trim().split('\n').at(-1));
+  await step(0, '--propose', id, '--offline', '--verdicts', vp); await step(0, '--approve', '--by', 'owner'); await step(0, '--red', id, '--test', 'grep -q ONE a.sh', '--test-file', 't.txt');
+  const key = (t) => createHash('sha256').update(t).digest('hex').slice(0, 8); const none = [S1, S1.trimEnd()].map(key);
+  assert.deepEqual(last().not_judged, ['reader', key(plain.trimEnd())]);
+  // the line was there at --red, but the audit keeps nothing to tell whether it is the same
+  put(d, { 'a.sh': `# ONE\n${S1}${plain}` }); assert.match(await step(3, '--green', id), /1 lines that the secrets part reports.*a\.sh:2\b.*--judged-by/);
+  assert.match(await step(0, '--green', id, '--judged-by', 'reviewer'), /read by reviewer: a\.sh:2/); assert.equal(last().judged_by, 'reviewer'); await step(0, '--verify', '--sweep-cmd', 'true');
+  const all = fs.readFileSync(log, 'utf8'); for (const n of none) assert.ok(!all.includes(n)); assert.ok(!all.includes(V));
 });
 
 test('TEST-9508 the sweep result is recorded and a red batch stops the next one', async () => {

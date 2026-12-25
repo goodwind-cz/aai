@@ -49,7 +49,7 @@ import { exit, runMain, ExitSignal } from './lib/cli-pipe-guard.mjs';
 import { loadOrDegrade } from './lib/runtime-file.mjs';
 import {
   git, readTracked, loadGateDetector, scanTrackedSecrets, scanHistorySecrets, sameSecret, loadAllowlist, secretFindings,
-  scanRisky, lineKeys, isTestFile, findingId, sortFindings, verdictOf, LIMITS, RULES,
+  scanRisky, lineKeys, secretLines, NEEDS_READER, isTestFile, findingId, sortFindings, verdictOf, LIMITS, RULES,
 } from './lib/security-audit-core.mjs';
 import { OSV_URL, UNSUPPORTED, NPM_MENTIONS, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, decide, listedPrivate, listedPublic } from './lib/security-advisories.mjs';
 import { T, S, BEST_EFFORT, addAll, at, join, fits, errorText, publish, say, warn, sayJson, sayReport, place, describe, renderMarkdown, writeReport, listOf, writeState, withoutLine } from './lib/security-output.mjs';
@@ -209,6 +209,8 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
   const { files, notes, errors, absent } = readTracked(ROOT);
   const coverage = []; const unread = []; const unjudged = []; const gaps = []; let findings = []; let components = []; let seen = {};
   const readState = (reason) => (errors.length ? { status: 'failed', reason: join(errors, '; ') } : { status: 'complete', reason });
+  // a file beyond the size limit of the detector is never read as clean
+  const cutState = (c, cut) => ({ ...c, ...(cut.length ? { status: c.status === 'failed' ? 'failed' : 'partial', reason: T`${c.reason}; not read to the end, for their size: ${join(cut.map((f) => at(f)))}; only tokens with a shape of their own were looked for in the rest` } : {}), not_read: cut.length });
   if (classes.includes('secret')) {
     const allow = loadAllowlist(files.get(ALLOWLIST));
     addAll(notes, allow.notes);
@@ -217,18 +219,18 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
     let tracked = new Set();
     try {
       if (!detector) throw why;
-      const hits = await scanTrackedSecrets(files, detector);
+      const { hits, cut } = await scanTrackedSecrets(files, detector);
       tracked = new Set(hits.map(sameSecret));
       addAll(findings, secretFindings(hits, allow));
-      coverage.push({ part: 'secrets in files', ...readState(T`${files.size} tracked files as they are on disk`) });
+      coverage.push({ part: 'secrets in files', ...cutState(readState(T`${files.size} tracked files as they are on disk`), cut) });
     } catch (e) { coverage.push({ part: 'secrets in files', status: 'failed', reason: errorText(e) }); }
     try {
       if (!detector) throw why;
-      const { hits, commits } = await scanHistorySecrets(ROOT, detector, tracked);
+      const { hits, commits, cut } = await scanHistorySecrets(ROOT, detector, tracked);
       addAll(findings, secretFindings(hits, allow));
       const shallow = git(ROOT, ['rev-parse', '--is-shallow-repository']).trim() === 'true';
       const read = commits ? T`the lines added by ${commits} commits reachable from the refs of this clone` : T`no commits yet`;
-      coverage.push({ part: 'secrets in history', status: shallow ? 'partial' : 'complete', reason: shallow ? T`shallow clone: only ${read}` : read });
+      coverage.push({ part: 'secrets in history', ...cutState({ status: shallow ? 'partial' : 'complete', reason: shallow ? T`shallow clone: only ${read}` : read }, cut) });
     } catch (e) { coverage.push({ part: 'secrets in history', status: 'failed', reason: errorText(e) }); }
   }
   if (classes.includes('vulnerability')) {
@@ -317,8 +319,9 @@ function stillReported(findings, item) {
 }
 
 // The lines of a file that the pattern check knows it did not judge, each with a digest of its text.
-function notJudged({ unjudged, files }, file) {
-  const places = unjudged.flatMap((u) => u.places).filter((p) => p.file === file); const key = places.length && lineKeys(files.get(file));
+async function notJudged({ unjudged, files }, file) {
+  const places = unjudged.flatMap((u) => u.places).filter((p) => p.file === file); if (!places.length) return [];
+  const body = files.get(file); const key = lineKeys(body, await secretLines(file, body, loadGateDetector(SCRIPTS_DIR)));
   return places.map((p) => ({ file, line: p.line, key: key(p.line) }));
 }
 const keysOf = (lines) => lines.map((l) => l.key);
@@ -425,7 +428,7 @@ async function red(a) {
   if (rc === null) refuse(T`the test was stopped by a signal or the time limit; that is not a failing test`);
   if (rc === 0) refuse(T`the test passes before the fix, so it proves nothing about it`);
   if (rc === 126 || rc === 127) refuse(T`the test command could not be run (exit ${rc})`);
-  record(b, { status: 'red-test', id: item.id, test: a.test, test_file: a.testFile, test_sha256: digest, rc, unread: unread.includes(item.file), gaps: gapsOf(gaps, item), elsewhere: elsewhere(findings, item), ...(item.class === 'risky-pattern' ? { rule_lines_after: ruleLines(findings, item) - there[0].lines.length, not_judged: keysOf(notJudged(r, item.file)) } : {}) });
+  record(b, { status: 'red-test', id: item.id, test: a.test, test_file: a.testFile, test_sha256: digest, rc, unread: unread.includes(item.file), gaps: gapsOf(gaps, item), elsewhere: elsewhere(findings, item), ...(item.class === 'risky-pattern' ? { rule_lines_after: ruleLines(findings, item) - there[0].lines.length, not_judged: keysOf(await notJudged(r, item.file)) } : {}) });
   say(T`RED recorded for ${S.id(item.id)} (exit ${rc}). Apply the fix, then run --green ${S.id(item.id)}.`);
 }
 
@@ -465,10 +468,10 @@ async function checkFixed(b, items, steps, green = null) {
     if (item.class === 'risky-pattern' && ruleLines(findings, item) > before.rule_lines_after) refuse(T`${S.path(item.file)} still has a line of the same kind (${S.prose(item.rule)}) in place of the one of ${S.id(item.id)}`);
     // no longer reported is not the same as gone: a file that is not seen, or a new line that is not judged, needs a reader
     const pattern = item.class === 'risky-pattern'; const mine = steps.filter((e) => e.id === item.id); const own = mine.filter((e) => e.status === 'fixed').at(-1);
-    unseen = unseenOf(r, item); lines = pattern ? notJudged(r, item.file) : [];
+    unseen = unseenOf(r, item); lines = pattern ? await notJudged(r, item.file) : [];
     if (green) {
       // known at every --red of this item, so that a second --red does not take in what the first one did not have
-      const reds = mine.filter((e) => e.status === 'red-test').map((e) => times(e.not_judged)); fresh = newLines(lines, (k) => Math.min(...reds.map((n) => n.get(k) || 0)));
+      const reds = mine.filter((e) => e.status === 'red-test').map((e) => times(e.not_judged)); fresh = newLines(lines, (k) => (k === NEEDS_READER ? 0 : Math.min(...reds.map((n) => n.get(k) || 0))));
       if (green.judgedBy && !pattern && !unseen) usage(2, T`--judged-by belongs to a pattern finding, or to a file that is no longer read`);
     } else {
       // known at its GREEN, or read by a named reader at the GREEN of another item of the file
@@ -477,7 +480,9 @@ async function checkFixed(b, items, steps, green = null) {
     }
     const why = [];
     if (unseen && (green || own.unseen !== unseen)) why.push(unseenText(item, unseen));
-    if (fresh.length) why.push(T`${S.path(item.file)} has ${fresh.length} lines that are not judged and were not there at ${green ? T`--red` : T`--green`}: ${join(byFile(fresh), ', ')}`);
+    const isKept = (l) => green && l.key === NEEDS_READER; const kept = fresh.filter(isKept); const other = fresh.filter((l) => !isKept(l));
+    if (kept.length) why.push(T`${S.path(item.file)} has ${kept.length} lines that the secrets part reports and that are not judged: ${join(byFile(kept), ', ')}; the audit keeps nothing of them, so it cannot tell whether they changed`);
+    if (other.length) why.push(T`${S.path(item.file)} has ${other.length} lines that are not judged and were not there at ${green ? T`--red` : T`--green`}: ${join(byFile(other), ', ')}`);
     if (why.length && !green?.judgedBy) refuse(T`${join(why, '; ')}. The audit cannot tell whether ${S.id(item.id)} is fixed; read this, then run --green ${S.id(item.id)} --judged-by <who read it>`);
     if (unseen && !green) say(T`NOTE: ${unseenText(item, unseen)}; for ${S.id(item.id)} GREEN rests on the test and on ${S.prose(own.judged_by)}`);
   }

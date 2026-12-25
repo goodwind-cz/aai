@@ -32,7 +32,16 @@ function tokenLike(run) {
   const turns = (run.match(/[a-z][A-Z]/g) || []).length;
   return turns > 3 && run.length / turns < 3.5;
 }
+// A regular expression can run out of stack on a run of some million characters,
+// so a longer text is read in parts that overlap: [from, text].
+const PIECE = 65536; const SHARED = 1024;
+export function partsOfText(text) {
+  if (text.length <= PIECE) return [[0, text]];
+  const out = []; for (let from = 0; from < text.length; from += PIECE - SHARED) out.push([from, text.slice(from, from + PIECE)]);
+  return out;
+}
 export function secretLike(text) {
+  if (text.length > PIECE) return true; // no field is that long
   return TOKENS.some((re) => re.test(text)) || (text.match(/[A-Za-z0-9]+/g) || []).some(tokenLike);
 }
 // Stricter, for names and versions: also a long run that mixes lower case, upper
@@ -116,7 +125,7 @@ const RAW = {
   text: (v) => (v instanceof Text ? String(v) : null),
   int: (v) => (Number.isInteger(v) && v >= 0 ? v : null),
   bool: (v) => v === true,
-  key: (v) => (typeof v === 'string' && /^[0-9a-f]{8}$/.test(v) ? v : null),
+  key: (v) => (typeof v === 'string' && /^(?:[0-9a-f]{8}|reader)$/.test(v) ? v : null),
 };
 export const fits = (shape, v, ...more) => RAW[shape](v, ...more) !== null;
 // S.path(x), S.name(x, ecosystem), ...: a Text of the value, or of "(withheld)"

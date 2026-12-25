@@ -71,7 +71,8 @@ secret never does: rotate it at its provider first.
    not there at `--red`, or when it can no longer read the file, `--green` says
    so and stops until someone has read it and it is repeated with
    `--judged-by "<who read it>"`. It compares only the text of these lines, not
-   the values they take from other lines.
+   the values they take from other lines. A line that is reported as a secret
+   always needs a reader.
 4. `--verify` runs each test again and the full sweep. A red sweep stops every
    later batch until it is fixed, or taken back with `--verify --reverted`.
 
@@ -84,7 +85,9 @@ secret never does: rotate it at its provider first.
   is always listed as a finding.
 - Batch and ledger: `docs/ai/security-audit/batch.json` and `ledger.jsonl`.
   The folder ignores itself in git, so open findings are not committed by
-  accident.
+  accident. The ledger keeps a short digest of each line that was not judged,
+  never its text, and none of a line reported as a secret. Someone who has the
+  ledger could use a digest to confirm a guess of the whole line.
 - What leaves the machine: the ecosystem and name of a package, to the OSV
   database (`api.osv.dev`), which also carries the GitHub, npm and PyPI
   advisories. Versions are compared on your machine. A name is sent only when
@@ -155,8 +158,12 @@ What it cannot see is also printed in every report:
   test scripts. The list holds only the lines the audit knows about.
 - Not followed in patterns: what a variable holds, what happens to a downloaded
   file later, and a name that is put together when the script runs. Workflow
-  steps, PowerShell and other languages are not read. Very large scripts and
-  commands are named, not read.
+  steps, PowerShell and other languages are not read. Very large commands are
+  named, not read.
+- Size: a file above a limit is named and its part is never `complete`. The
+  limits are about 2 million characters for a script or a line-based package
+  file, 8 million for `package.json` and lock files, and for secrets 4 million
+  characters of lines that can hold one.
 - It scans no network, tests no service, exploits nothing, rotates no secret,
   and adds no CI step or gate.
 
