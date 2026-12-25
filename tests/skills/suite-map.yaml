@@ -843,6 +843,7 @@ suites:
       - tests/skills/test-aai-hook-gate.sh
       - tests/skills/lib/hook-gate.test.mjs
       - tests/skills/lib/hook-gate-latency.mjs
+      - tests/skills/lib/hook-gate-budget.test.mjs
       - tests/skills/lib/nested-suite-lint.mjs
       - tests/skills/lib/nested-suite-allowlist.tsv
       - tests/skills/suite-map.yaml

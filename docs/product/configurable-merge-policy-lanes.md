@@ -173,6 +173,12 @@ requester id in the line against any list.
 - Claude hook gate: with a lane marker set, a `gh pr merge` is allowed only
   in the exact shape above and only when the evaluator allows that lane;
   with no lane marker the gate behaves byte-for-byte as before.
+- Time limit of the merge gate: all checks of one merge command together
+  have 45 seconds, for a lane merge and for an operator merge
+  (`AAI_OPERATOR_MERGE=1`). When a check does not finish in time, the merge
+  is denied and the message names that check. Try the merge again; if it
+  repeats, run the named check yourself. On a very slow connection, name the
+  pull request by its number: that needs fewer requests to GitHub.
 - Constitution article 7 (v2): a lane merge the evaluator allows under an
   owner-signed policy is the sole exception to operator-only merging.
 - Breaking: a project relying on a prose standing authorization in

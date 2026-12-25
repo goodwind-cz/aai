@@ -30,6 +30,20 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a check that hangs no longer lets a merge through the hook gate
+
+- The merge gate for Claude Code started `gh`, `git` and its own checks with
+  no time limit. Claude Code stops a hook after 600 seconds and then runs the
+  command, so a `gh` that hung long enough let a merge pass unchecked. All
+  checks of one merge command together now have 45 seconds. When one does not
+  finish, the merge is denied with a message that names the check and says to
+  try again. A normal check takes less than 2 seconds.
+- A check that ran out of time is ended with the programs it started. On
+  Windows only the check itself is ended; programs it started may run on until
+  they end by themselves.
+- Nothing changes when `gh` is missing or answers with an error, nor for the
+  commit, STATE and stop hooks. Hook settings are not changed.
+
 ## [unreleased] — fix(tests): tests that failed only on a busy machine judge the code again
 
 Internal, nothing changes for users. Nine tests in seven suites failed when the
