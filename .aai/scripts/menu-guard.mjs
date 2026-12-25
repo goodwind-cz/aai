@@ -204,5 +204,5 @@ function main() {
   if (answer) process.stdout.write(`${JSON.stringify(answer)}\n`);
 }
 
-const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
-if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) main();
+const realOrResolve = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) main();

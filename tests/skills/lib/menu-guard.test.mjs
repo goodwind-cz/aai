@@ -90,6 +90,13 @@ test('TEST-9603 Claude Code: one block per prompt, none without the claim', () =
   assert.equal(claude(root, { prompt_id: 'p2', stop_hook_active: undefined }), null, 'an unknown flag ends the turn');
   assert.equal(claude(root, { prompt_id: 'p2' }).decision, 'block', 'the next prompt is judged again');
   assert.equal(claude(root, { prompt_id: 'p3', last_assistant_message: REPORT }), null);
+  const store = path.join(root, '.git/aai/menu-guard');
+  const [old, recent] = fs.readdirSync(store).map((f) => path.join(store, f));
+  const daysAgo = (n) => new Date(Date.now() - n * 86400000);
+  fs.utimesSync(old, daysAgo(31), daysAgo(31));
+  fs.utimesSync(recent, daysAgo(29), daysAgo(29));
+  assert.equal(claude(root, { prompt_id: 'p4' }).decision, 'block');
+  assert.deepEqual([fs.existsSync(old), fs.existsSync(recent)], [false, true], 'a record goes after 30 days');
   assert.equal(spawnSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf8' }).stdout, '', 'nothing in the working tree');
   assert.match(claude(root, { prompt_id: undefined }).systemMessage, /not sent back/);
   assert.match(claude(folder({ git: false })).systemMessage, /not sent back/, 'no repository, no claim, no block');
