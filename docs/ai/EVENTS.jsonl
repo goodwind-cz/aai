@@ -6372,3 +6372,4 @@
 {"v":1,"ts":"2026-12-25T13:47:11Z","actor":"ales_holubec.net","event":"full_sweep","ref":"typed-scope-and-waiver-writes","payload":{"head":"936a7f76cf596745e0ed8340bec78a815e09323b","rc":1,"run_id":"test-20261225-115644"}}
 {"v":1,"ts":"2026-12-25T14:49:15Z","actor":"ales_holubec.net","event":"full_sweep","ref":"typed-scope-and-waiver-writes","payload":{"head":"3de717d9126ef20b06ffa959eb2e2acd3a4c55aa","rc":0,"run_id":"test-20261225-134724"}}
 {"v":1,"ts":"2026-12-25T17:05:46Z","actor":"ales_holubec.net","event":"full_sweep","ref":"typed-scope-and-waiver-writes","payload":{"head":"dfbb580ebbe85aa4462e179e6f792c017e5534b8","rc":0,"run_id":"test-20261225-160031"}}
+{"v":1,"ts":"2026-12-25T17:06:10Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"typed-scope-and-waiver-writes","payload":{"role":"validation","head":"9d73859c594585ccf016de1b06f8001f49bbd9b2","seen":"run_at:2026-12-25T06:49:16Z"}}
