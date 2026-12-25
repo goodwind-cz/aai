@@ -693,6 +693,7 @@ const clean = (s) => s.replace(/[\x01-\x08\x0b\x0c\x0e-\x1f\x7f\ue000]/g, '?'); 
 // The rule words, also with a quote or a backslash between the letters.
 const WORD = new RegExp(`(?<![\\w$]|\\$\\{)(?:${['rm', 'eval', 'chmod', 'curl', 'wget', 'sh', 'bash', 'dash', 'zsh', 'ksh'].map((w) => [...w].join('(?:["\'\\\\]|\\\\\\n)*')).join('|')})(?![\\w.=/-])`, 'g');
 const FETCH = /curl|wget/;
+const READS = /(?:^|[\s;&|({])(?:source|\.)[ \t]+(?:-|\/(?:dev|proc)\/|<\()/; // source of something that is no file
 // The closed lists: programs whose use of a text is understood.
 const COMPARES = new Set([':', 'true', 'false', '[', '[[', 'test', 'grep', 'egrep', 'fgrep']); // it goes nowhere
 const PRINTS = new Set(['echo', 'printf', 'type', 'which', 'hash', 'command -v']); // it goes to the output
@@ -709,7 +710,7 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
   const hits = []; const lost = []; const spots = [...src.matchAll(WORD)].map((m) => ({ at: m.index, end: m.index + m[0].length, word: m[0].replace(/["'\\\n]/g, ''), owner: undefined, from: -1, to: -1 }));
   work.left -= src.length;
   const mask = maskShell(src); let whole = mask.balanced; const { comment, heredocs } = mask;
-  if (!spots.length) return { hits, whole, lost };
+  if (!spots.length && src.search(READS) < 0) return { hits, whole, lost };
   if (level > 4 || work.left <= 0) return { hits, whole: false, lost: spots.map((s) => s.at) };
   const masked = src.includes(HOLE) ? [...mask.masked].map((c, i) => (src[i] === HOLE && c !== ' ' ? '$' : c)).join('') : mask.masked;
   const next = spots.map((_, i) => i); next.push(spots.length);

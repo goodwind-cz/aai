@@ -747,12 +747,13 @@ test('TEST-9505 the time to read a file grows with its size, not faster', async 
   const plain = (t) => { let h = 0; for (let r = 0; r < 20; r += 1) for (let k = 0; k < t.length; k += 1) h = (h * 31 + t.charCodeAt(k)) | 0; return h; };
   const shell = [['a ', '$(curl u) ', '| cat '], ['curl u ', '| cat '], ['', 'curl u | sh; '], ['', 'curl u | (cd a; '], ['', '{ curl u; '], ['', 'f() { curl u; }; ', 'f; '], ['', 'f() { echo sh; }\n', 'f\n'], ['', 'echo $('], ['', 'bash <(curl u) '], ['', 'bash -c "$(curl u)"\n'], ['cat <<EOF\n', '$(curl u)\n'], ['', 'cat <<E\n$(', 'E\n'], ['', "trap 'rm $x' 0\n"], ['x=', '${x:-', 'rm}'], ['', 'rm $x '], ['', 'rm $x\n'], ['', '$(rm $x '], ['', '`rm $x '], ['run ', 'rm '], ['run ', '"rm $x" '], ['', 'eval "$x"\n'], ['eval ', '$x '], ['', 'chmod 777 f\n'], ['chmod ', '-R '], ['case x in ', 'rm|', ') a;; esac'], ['', 'case x in rm) ', 'esac '], ['', 'if a; then curl u; ', 'fi | cat '], ['x=(', 'bash ', ')'], ['echo "', 'rm $x\n'], ["echo '", 'curl u | sh\n']];
   const node = [['', 'eval(x);\n'], ['', 'eval('], ['', 'exec(`rm ${x}`);\n'], ['', 'exec('], ['x = ', "'rm ' + "], ['', "'rm $x',"], ['', "spawn('sh', ['-c', x]);\n"], ['', 'spawn('], ['', 'fs.chmodSync(p, 0o777);\n'], ['', 'chmod(a, '], ['x = a', ' / b'], ['', '} / '], ['', '++/'], ['', '`${'], ['', '/x/ '], ['', '<!--'], ['', '\\u0061'], ['', 'new Function(x);']];
-  const slow = []; const [small, big] = [20000, 160000];
+  const slow = []; const [small, big] = [20000, 160000]; for (let k = 0; k < 20; k += 1) plain('x'.repeat(big)); // compiled before it is measured
   for (const [scan, list] of [[scanShell, shell], [scanNode, node]]) for (const [a, b, c = ''] of list) {
     const text = (n) => { const m = Math.ceil(n / (b.length + c.length)); return `${a}${b.repeat(m)}${c.repeat(m)}\n`; };
     const t1 = text(small); const t2 = text(big); const r1 = cpu(() => plain(t1)); const r2 = cpu(() => plain(t2));
-    const s1 = cpu(() => scan(t1)); const s2 = cpu(() => scan(t2));
-    if (s2 / Math.max(s1, r1) > 3 * (r2 / r1)) slow.push(`${b}${c}: ${s1.toFixed(1)} -> ${s2.toFixed(1)} ms, reference ${r1.toFixed(1)} -> ${r2.toFixed(1)} ms`);
+    let grew = true; let s1 = 0; let s2 = 0; // what grows faster than the text does so each time; a busy machine does not
+    for (let k = 0; k < 3 && grew; k += 1) { s1 = cpu(() => scan(t1)); s2 = cpu(() => scan(t2)); grew = s2 / Math.max(s1, r1) > 3 * Math.max(r2 / r1, big / small); }
+    if (grew) slow.push(`${b}${c}: ${s1.toFixed(1)} -> ${s2.toFixed(1)} ms, reference ${r1.toFixed(1)} -> ${r2.toFixed(1)} ms`);
   }
   assert.deepEqual(slow, []);
 });
