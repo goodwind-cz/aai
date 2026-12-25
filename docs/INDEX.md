@@ -1039,7 +1039,7 @@ _None._
 
 _None._
 
-## Broken references (741)
+## Broken references (742)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1057,6 +1057,7 @@ _None._
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/issues/ISSUE-DRAFT-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-0001-spec-foo.md | NOT FOUND |
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
+| tests/skills/aai-pr-timing.Tests.ps1 | docs/issues/x.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/issues/CHANGE-DRAFT-contact-form.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/product/employee-contact-form.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/specs/SPEC-DRAFT-spec-contact-form.md | NOT FOUND |

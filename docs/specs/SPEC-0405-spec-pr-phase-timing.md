@@ -3,7 +3,7 @@ id: spec-pr-phase-timing
 type: spec
 number: 405
 status: done
-frozen_sha256: 395559c0f19554deac0fbeac866377d7f6881656fd7f57f3d2e29e087aa4c08b
+frozen_sha256: cecd05a2cf80cd32f3b2f3a1e2c4d565e7111ecf8f8e804e014d02c55496e2f0
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/telemetry.md
@@ -72,7 +72,7 @@ clone does not have it.
 One JSON line when a step starts and one when it ends, appended by
 `.aai/scripts/lib/pr-timing.mjs`. Both lines carry `run`, `attempt`, `step`,
 `tool`, `ref`, `repo`, `base`, `branch`, `head` and `ts`. The end line adds
-`outcome` (`ok`, `refused`, `failed`, `interrupted`), `exit_code` and
+`outcome` (`ok`, `refused`, `failed`, `interrupted`, `unknown`), `exit_code` and
 `duration_ms`. `repo` is the owner/name of `origin` without credentials, else
 the path of the main checkout. `head` is the commit at the start of the step.
 
@@ -117,6 +117,14 @@ commands in `SKILL_PR`, so a permission rule or hook of a project that matches
 loaded, so the whole command returns the code of git. A refusal of the pin guard
 is recorded as `refused` and git does not run.
 
+In PowerShell `$?` is `True` or `False`, so `SKILL_PR` says to pass
+`$LASTEXITCODE` there. A value that is no exit code is recorded as `unknown` with
+no exit code, and a NOTE names it. `end` then exits 0 for `True` and 1 for
+anything else, so a git command that succeeded is never reported as failed and
+one that failed is never reported as ok. Windows PowerShell 5.1 has no `&&`: every
+guarded command of the ceremony, with or without the timer, is a parse error
+there and runs nothing. The ceremony needs a POSIX shell or PowerShell 7.
+
 Not recorded: the session lock, the stale-work-items menu, the commit, staging
 of resolved merge conflicts, the staging inside an amend repair, the
 gates between close and push, CI and the review sweep. Their time, the agent's
@@ -150,8 +158,8 @@ counted and named.
 ### D7. Tests
 
 A suite started in the checkout of a ride must not add steps to that ride. The
-recorder writes nothing when `AAI_RESIDUE_IN_TEST` is set or node reports a test
-file (`NODE_TEST_CONTEXT`). `test-framework.sh`, `aai-run-tests.sh` and
+recorder writes nothing when `AAI_RESIDUE_IN_TEST` is set or `node --test` runs the
+file (`NODE_TEST_CONTEXT`). A test file started with plain `node` sets neither. `test-framework.sh`, `aai-run-tests.sh` and
 `mutation-run.mjs` already export the first for everything they start, and every
 suite that names one of the scripts of D4 sets it itself, so it also holds for a
 suite started directly.
@@ -187,7 +195,7 @@ None.
 
 ## Implementation plan
 
-- New: `.aai/scripts/lib/pr-timing.mjs` (recorder and reader), `.aai/scripts/pr-step.mjs`, `tests/skills/test-aai-pr-timing.sh`, `tests/skills/lib/pr-timing.test.mjs`.
+- New: `.aai/scripts/lib/pr-timing.mjs` (recorder and reader), `.aai/scripts/pr-step.mjs`, `tests/skills/test-aai-pr-timing.sh`, `tests/skills/lib/pr-timing.test.mjs`, `tests/skills/aai-pr-timing.Tests.ps1`.
 - One call each: `branch-guard.mjs`, `validation-waiver.mjs`, `pr-preflight.mjs`, `allocate-doc-number.mjs` (L3), `platform.mjs`, `close-work-item.mjs` (hash pin, re-pinned last).
 - Report: `loop-digest.mjs`; prompts `SKILL_PR.prompt.md`, `SKILL_PROFILE.prompt.md`.
 - Companions: `PROFILES.yaml`, `suite-map.yaml`, prompt-diet ledger and its two checkpoints, `close-work-item-pin.sh`, the SKILL_PR command reader in `test-aai-branch-guard.sh`, `docs/product/telemetry.md`, `CHANGELOG.md`, `docs/ai/roadmap.yaml`, the rollout table of RFC-0016.
@@ -209,6 +217,8 @@ the commands the suite runs.
 | TEST-8106 | Spec-AC-06 | integration | tests/skills/lib/pr-timing.test.mjs | With a directory in place of the record file, a guard, a stage and a push keep stdout, exit code and effect and print a NOTE; so do they when the timing library does not load. | — | green |
 | TEST-8107 | Spec-AC-04 | integration | tests/skills/lib/pr-timing.test.mjs | Without an open run no record file appears and stderr has no pr-timing text; SKILL_PR names `--pr-run` on the first guard and the timed staging and push with literal git commands; `pr-step.mjs` accepts no command to run. | — | green |
 | TEST-8109 | Spec-AC-04 | integration | tests/skills/lib/pr-timing.test.mjs | With an open run, every recording script started by the test runner or from a node test file, and the preflight and waiver suites started directly, leave the record byte-identical; the same commands in the ceremony are recorded, a refused preflight included; every suite that names a recording script sets the marker. | — | green |
+| TEST-8110 | Spec-AC-04, Spec-AC-06 | integration | tests/skills/lib/pr-timing.test.mjs | The timed form of the prompt in pwsh 7 with `$LASTEXITCODE`: ok, a git failure and a guard refusal keep the code; with `$?`, success exits 0 and failure not 0, both recorded unknown with a NOTE; values that are no exit code. | — | green |
+| TEST-8111 | Spec-AC-04, Spec-AC-06 | integration | tests/skills/aai-pr-timing.Tests.ps1 | The timed form in the running engine, Windows PowerShell 5.1 and pwsh 7 in the existing Windows job; in 5.1 the guarded form runs nothing. | — | green |
 | TEST-8108 | Spec-AC-07 | e2e | tests/skills/test-framework.sh | One full sweep. | — | green |
 
 Residual risks: the record is local to one clone. Two ceremonies on the same

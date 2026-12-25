@@ -8,21 +8,31 @@
 //
 // `start` always exits 0. `end` exits with the code it is given, also when the
 // time cannot be recorded, so the whole command ends with the code of git.
+// PowerShell needs $LASTEXITCODE there: its $? is True or False. A value that is
+// no exit code never fails a git command that succeeded: True exits 0, anything
+// else 1, and the outcome is recorded as unknown.
 // Exit 2: usage.
 const STEPS = ['staging', 'push'];
-const [verb, step, flag, code, ...more] = process.argv.slice(2);
+const [verb, step, flag, value, ...more] = process.argv.slice(2);
 const started = verb === 'start' && flag === undefined;
-const ended = verb === 'end' && flag === '--exit' && /^\d{1,3}$/.test(code ?? '') && Number(code) < 256 && more.length === 0;
+const ended = verb === 'end' && flag === '--exit' && more.length === 0;
 
 if (!STEPS.includes(step) || !(started || ended)) {
   console.error('Usage: node pr-step.mjs start staging|push | end staging|push --exit <exit code of the git command>');
   process.exitCode = 2;
 } else {
-  process.exitCode = ended ? Number(code) : 0;
+  const code = ended && /^-?\d{1,10}$/.test(value ?? '') ? Number(value) : null;
+  if (ended && code === null) {
+    process.exitCode = /^true$/i.test(value ?? '') ? 0 : 1;
+    console.error(`NOTE pr-step: "${value ?? ''}" is no exit code, so the outcome of ${step} is unknown; in PowerShell pass $LASTEXITCODE`);
+  } else if (ended) {
+    // POSIX keeps 8 bits: a multiple of 256 would read as success.
+    process.exitCode = process.platform !== 'win32' && code !== 0 && code % 256 === 0 ? 1 : code;
+  }
   try {
     const { startStep, endStep } = await import('./lib/pr-timing.mjs');
     if (started) startStep(step, { tool: 'pr-step.mjs' });
-    else endStep(step, { tool: 'pr-step.mjs', code: Number(code) });
+    else endStep(step, { tool: 'pr-step.mjs', code });
   } catch (err) {
     console.error(`NOTE pr-timing: ${step} is not recorded (${String(err?.message ?? err).split('\n')[0]}); the step itself is not affected`);
   }

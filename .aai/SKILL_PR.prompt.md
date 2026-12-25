@@ -139,7 +139,9 @@ PROCESS
    - Per in-scope file, as one command:
      `node .aai/scripts/pr-step.mjs start staging; <pin-guard> && git add <path>; node .aai/scripts/pr-step.mjs end staging --exit $?`
      TIMED FORM: `start` and `end` only record the times, `end` returns the exit
-     code it is given; never type a time. NEVER use `git add -A` or `git add .`
+     code it is given; never type a time. In PowerShell 7 write `$LASTEXITCODE`
+     for `$?`. Windows PowerShell 5.1 has no `&&`: run every `<pin-guard> && `
+     command in bash or PowerShell 7. NEVER use `git add -A` or `git add .`
      (both are forbidden — they are exactly how unrelated in-flight files get
      bundled into a feature commit).
 

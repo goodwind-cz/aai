@@ -628,6 +628,7 @@ suites:
       - .aai/scripts/lib/pr-timing.mjs
       - .aai/scripts/lib/project-identity.mjs
       - .aai/scripts/pr-step.mjs
+      - tests/skills/aai-pr-timing.Tests.ps1
       - .aai/scripts/branch-guard.mjs
       - .aai/scripts/validation-waiver.mjs
       - .aai/scripts/pr-preflight.mjs

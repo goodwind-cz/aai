@@ -479,7 +479,7 @@ test('TEST-8107 outside a ceremony nothing is recorded; SKILL_PR names the recor
   assert.match(w.must('platform.mjs', 'pr-create', '--title', 'demo', '--base', 'main', '--head', BRANCH, '--body-file', body, '--resume-ref', REF).stdout, /pull\/7/);
   w.must('close-work-item.mjs', '--ref', REF, '--stamp-pr', '7');
   assert.equal(fs.existsSync(w.file), false, 'none of the seven steps writes a record');
-  for (const args of [[], ['git', 'push', 'origin', BRANCH], ['start'], ['start', 'commit'], ['start', 'push', 'x'], ['end', 'push'], ['end', 'push', '--exit'], ['end', 'push', '--exit', '256'], ['end', 'push', '--exit', '0', 'x']]) {
+  for (const args of [[], ['git', 'push', 'origin', BRANCH], ['start'], ['start', 'commit'], ['start', 'push', 'x'], ['end', 'push'], ['end', 'push', '--exit', '0', 'x']]) {
     assert.equal(w.node('pr-step.mjs', args).status, 2, args.join(' '));
   }
   assert.equal(w.node('branch-guard.mjs', ['--pr-run', '--pin']).status, 4);
@@ -537,4 +537,48 @@ test('TEST-8109 no script writes into the record of the checkout a test runs in'
   const names = new RegExp(`(${used.join('|').replaceAll('.', '\\.')})`);
   const suites = fs.readdirSync(path.join(ROOT, 'tests/skills')).filter((f) => /^test-.*\.sh$/.test(f)).map((f) => [f, fs.readFileSync(path.join(ROOT, 'tests/skills', f), 'utf8')]);
   assert.deepEqual(suites.filter(([, text]) => names.test(text) && !/^\s*(export |process\.env\.)AAI_RESIDUE_IN_TEST ?= ?'?1/m.test(text)).map(([f]) => f), []);
+});
+
+test('TEST-8110 an exit value that is no exit code never fails a git command that succeeded', () => {
+  const w = world();
+  open(w);
+  for (const [value, status] of [['True', 0], ['true', 0], ['False', 1], ['', 1], [undefined, 1], ['$?', 1]]) {
+    // The shell of start and end is this process.
+    w.must('pr-step.mjs', 'start', 'push');
+    const r = w.node('pr-step.mjs', ['end', 'push', '--exit', ...(value === undefined ? [] : [value])]);
+    assert.equal(r.status, status, `--exit ${value}`);
+    assert.match(r.stderr, /^NOTE pr-step: "[^"]*" is no exit code, so the outcome of push is unknown; in PowerShell pass \$LASTEXITCODE\n$/);
+    assert.deepEqual(ends(w).pop(), ['push', 'pr-step.mjs', 'unknown', null]);
+  }
+  if (process.platform !== 'win32') assert.equal(w.node('pr-step.mjs', ['end', 'push', '--exit', '256']).status, 1, 'the shell would cut 256 to 0');
+  const last = w.ceremony().runs[0].attempts.pop();
+  assert.deepEqual([last.outcome, last.exit_code], ['unknown', null]);
+  assert.match(w.must('loop-digest.mjs', '--ref', REF).stdout, /\| push \| pr-step\.mjs \| [^|]+ \| [^|]+ \| unknown/);
+  assert.match(PROMPT, /In PowerShell 7 write `\$LASTEXITCODE`\s+for `\$\?`/);
+});
+
+const NO_PWSH = spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0 ? false : 'pwsh not found';
+test('TEST-8110 the timed form keeps the code of git in pwsh 7', { skip: NO_PWSH }, () => {
+  const w = world();
+  open(w);
+  const line = (what, branch = BRANCH) => TIMED.staging(`git add ${what}`, branch);
+  const ps = (cmd) => {
+    fs.writeFileSync(path.join(w.dir, 'c.ps1'), `${cmd}\nexit $LASTEXITCODE\n`);
+    const r = w.raw('pwsh', ['-NoProfile', '-File', path.join(w.dir, 'c.ps1')]);
+    const staged = w.git('diff', '--cached', '--name-only');
+    w.git('reset', '-q');
+    return [r.status, staged, ends(w).pop().slice(2), r.stderr.includes('NOTE pr-step'), r.stderr.includes('Usage')];
+  };
+  w.write('app.txt', 'two\n');
+  const coded = (...a) => line(...a).replace('$?', '$LASTEXITCODE');
+  assert.deepEqual(ps(coded('app.txt')), [0, 'app.txt', ['ok', 0], false, false]);
+  assert.deepEqual(ps(coded('no-such-file')), [128, '', ['failed', 128], false, false]);
+  assert.deepEqual(ps(coded('app.txt', 'feat/other')), [6, '', ['refused', 6], false, false]);
+  assert.deepEqual(ps(line('app.txt')), [0, 'app.txt', ['unknown', null], true, false]);
+  assert.deepEqual(ps(line('no-such-file')), [1, '', ['unknown', null], true, false]);
+  // `pwsh -Command` gives its caller only 0 or 1, for the plain git command as well.
+  for (const what of ['app.txt', 'no-such-file']) {
+    const [plain, timed] = [`git add ${what}`, coded(what)].map((c) => w.raw('pwsh', ['-NoProfile', '-Command', c]).status);
+    assert.equal(timed, plain, what);
+  }
 });

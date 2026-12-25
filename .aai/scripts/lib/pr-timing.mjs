@@ -67,7 +67,8 @@ function append(file, line) {
 
 // A test never records. The test runners export AAI_RESIDUE_IN_TEST for every
 // command they start, a suite that calls these scripts exports it itself, and
-// node sets NODE_TEST_CONTEXT in a test file. Without this a suite run in the
+// `node --test` sets NODE_TEST_CONTEXT in the test files it runs. A test file
+// started with plain `node` sets neither. Without this a suite run in the
 // checkout of a ride would write its steps into the record of that ride.
 const inTest = () => !['', '0'].includes(process.env.AAI_RESIDUE_IN_TEST ?? '') || Boolean(process.env.NODE_TEST_CONTEXT);
 
@@ -147,8 +148,9 @@ export function startStep(step, { tool }) {
 
 // The pin guard in front of the git command refuses with these; git uses none of them.
 const GUARD_REFUSED = [4, 5, 6, 7, 8];
-const KILLED = [130, 137, 143]; // SIGINT, SIGKILL, SIGTERM as a shell reports them
+const KILLED = [130, 137, 143, -1073741510]; // SIGINT, SIGKILL, SIGTERM as a shell reports them, Ctrl-C on Windows
 
+// `code` null: the caller has no exit code, so the outcome is unknown.
 export function endStep(step, { tool, code }) {
   try {
     const at = placeOf(process.cwd(), false);
@@ -160,7 +162,7 @@ export function endStep(step, { tool, code }) {
     const mine = last?.outcome === 'no_end' && (process.platform === 'win32' || [process.ppid, process.pid].includes(last.shell));
     if (!mine) throw new Error('no start of this command');
     const ms = monotonicMs() - (last.mono_ms ?? NaN);
-    const outcome = code === 0 ? 'ok' : GUARD_REFUSED.includes(code) ? 'refused' : KILLED.includes(code) ? 'interrupted' : 'failed';
+    const outcome = code === null ? 'unknown' : code === 0 ? 'ok' : GUARD_REFUSED.includes(code) ? 'refused' : KILLED.includes(code) ? 'interrupted' : 'failed';
     finish(at.file, { ...run, ...last }, code, outcome, ms >= 0 ? ms : null);
   } catch (err) {
     note(`the end of ${step} is not recorded (${firstLine(err)})`);
