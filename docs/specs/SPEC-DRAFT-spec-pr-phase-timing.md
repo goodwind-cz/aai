@@ -166,7 +166,7 @@ None.
 | Spec-AC-04 | The scripts of D4 SHALL record themselves and `SKILL_PR` SHALL name `--pr-run` and `pr-step.mjs`; outside an open run they SHALL write and print nothing about timing. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-05 | `loop-digest.mjs --ref` SHALL show the steps of the ride; an attempt without an end, a clock that went backwards, human waiting, tokens and cost SHALL read unknown and never zero or negative. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
 | Spec-AC-06 | WHEN the record cannot be written THEN the step SHALL print a NOTE on stderr and keep its stdout, exit code and effect. | done | docs/ai/tdd/spec-pr-phase-timing/red-origin-main.log, docs/ai/tdd/spec-pr-phase-timing/green.log | — | — |
-| Spec-AC-07 | One full sweep SHALL pass. | planned | — | — | — |
+| Spec-AC-07 | One full sweep SHALL pass. | done | docs/ai/tdd/spec-pr-phase-timing/full-sweep.log | — | — |
 
 ## Implementation plan
 
@@ -191,7 +191,7 @@ the commands the suite runs.
 | TEST-8105 | Spec-AC-05 | unit | tests/skills/lib/pr-timing.test.mjs | Digest over fixture records: missing end, backward clock, bad duration, unreadable line, ride without a run; markdown and JSON say unknown or null, never 0 or a negative number; default JSON has no prCeremony. | — | green |
 | TEST-8106 | Spec-AC-06 | integration | tests/skills/lib/pr-timing.test.mjs | With a directory in place of the record file, a guard, a stage and a push keep stdout, exit code and effect and print one NOTE. | — | green |
 | TEST-8107 | Spec-AC-04 | integration | tests/skills/lib/pr-timing.test.mjs | Without an open run no record file appears and stderr has no pr-timing text; SKILL_PR names `--pr-run` on the first guard and the wrapper on staging and push; the wrapper refuses any other command. | — | green |
-| TEST-8108 | Spec-AC-07 | e2e | tests/skills/test-framework.sh | One full sweep. | — | pending |
+| TEST-8108 | Spec-AC-07 | e2e | tests/skills/test-framework.sh | One full sweep. | — | green |
 
 Residual risks: the record is local to one clone. Two ceremonies on the same
 branch at the same time would share the newest run. A step script that is used
