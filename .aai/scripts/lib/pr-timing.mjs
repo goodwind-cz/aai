@@ -65,7 +65,8 @@ function append(file, line) {
 }
 
 // timeStep(step, { tool, cwd, open, ref, base, refused, ok }) -> { outcome }
-// `cwd` is the checkout the step works on, for a script that can be pointed at another one.
+// `cwd` is the checkout the step works on, for a script that can be pointed at another one;
+// when that is no git checkout, the step counts for the caller's own.
 // `ref` is the focused ride; only an opening passes it.
 // `refused` and `ok` are exit codes; 0 is always ok, any other code is failed.
 // The caller may set `outcome` on the returned object to override the mapping.
@@ -78,7 +79,7 @@ export function timeStep(step, { tool, cwd = process.cwd(), open = false, ref = 
     let head;
     let branch;
     try {
-      file = prStepsFile(cwd);
+      try { file = prStepsFile(cwd); } catch { cwd = process.cwd(); file = prStepsFile(cwd); }
       if (!open && !fs.existsSync(file)) return override;
       [head, branch] = git(cwd, ['rev-parse', 'HEAD', '--abbrev-ref', 'HEAD']).split(/\r?\n/);
     } catch (err) {
@@ -153,10 +154,7 @@ export function readPrRuns(file) {
 export function ceremonyOf(cwd, ref = null) {
   const file = prStepsFile(cwd);
   const { runs, unreadable } = readPrRuns(file);
-  if (ref === null && runs.length === 0) {
-    if (unreadable) throw new Error(`${unreadable} unreadable line(s) in ${file}, no run`);
-    return null;
-  }
+  if (ref === null && runs.length === 0 && !unreadable) return null;
   let wanted = ref;
   let mine;
   if (ref === null) {
@@ -166,7 +164,11 @@ export function ceremonyOf(cwd, ref = null) {
     if (wanted === null) mine = here.filter((r) => !isText(r.ref));
   }
   mine ??= runs.filter((r) => r.ref === wanted);
-  if (mine.length === 0) return ref === null ? null : { ref, file, unreadable, runs: [] };
+  if (mine.length === 0) {
+    if (ref !== null) return { ref, file, unreadable, runs: [] };
+    if (unreadable) throw new Error(`${unreadable} unreadable line(s) in ${file}, no run of this branch`);
+    return null;
+  }
   const last = new Map();
   return {
     ref: wanted, file, unreadable,

@@ -295,6 +295,16 @@ test('TEST-8104 a script pointed at another checkout is recorded for that checko
   }
   assert.deepEqual(steps(here), ['preconditions']);
   assert.deepEqual(steps(there), ['preconditions', 'preconditions', 'pr_create', 'preconditions', 'pr_create']);
+
+  // A target that is no git checkout is refused, and the refusal belongs to the run of the caller.
+  for (const root of [path.join(here.dir, 'gone'), here.dir]) {
+    const input = path.join(here.dir, 'bad.json');
+    fs.writeFileSync(input, JSON.stringify({ schema_version: 1, repo_root: root, remote_name: 'origin', source_branch: BRANCH, target_branch: 'main', repository: 'example/widgets' }));
+    assert.equal(here.node('pr-preflight.mjs', ['--input', input, '--json']).status, 2);
+    assert.deepEqual(ends(here).pop(), ['preconditions', 'pr-preflight.mjs', 'refused', 2]);
+    here.node('platform.mjs', ['pr-create', '--title', 'demo', '--base', 'main', '--head', BRANCH, '--body-file', elsewhere, '--repo-root', root]);
+    assert.equal(ends(here).pop()[0], 'pr_create');
+  }
 });
 
 test('TEST-8105 an unreadable record is named by the digest, a missing one is not', () => {
@@ -311,6 +321,11 @@ test('TEST-8105 an unreadable record is named by the digest, a missing one is no
     assert.match(r.stderr, /^NOTE loop-digest: the PR timing record cannot be read \([^\n]+\)\n$/, broken);
     assert.equal(r.stdout.includes('PR ceremony'), false);
   }
+  fs.rmSync(w.file, { recursive: true });
+  open(w);
+  fs.appendFileSync(w.file, 'not json\n');
+  w.git('checkout', '-qb', 'feat/other');
+  assert.match(w.node('loop-digest.mjs', []).stderr, /1 unreadable line\(s\).*no run of this branch/, 'readable runs of another branch do not hide it');
 });
 
 test('TEST-8105 the digest shows what was not measured as unknown', () => {
