@@ -6318,3 +6318,7 @@
 {"v":1,"ts":"2026-12-25T05:17:38Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-merge-gate-hanging-call","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-25T07:01:18Z","actor":"ales_holubec.net","event":"full_sweep","ref":"merge-gate-hanging-call","payload":{"head":"3309849e5e0a3d4da1608deaddc782ea3be5771f","rc":0,"run_id":"test-20261225-055657"}}
 {"v":1,"ts":"2026-12-25T07:01:19Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"merge-gate-hanging-call","payload":{"role":"validation","head":"3309849e5e0a3d4da1608deaddc782ea3be5771f","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-25T07:32:21Z","actor":"ales_holubec.net","event":"check_verdict","ref":"merge-gate-hanging-call","payload":{"role":"validation","head":"3309849e5e0a3d4da1608deaddc782ea3be5771f","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-25T07:32:22Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"merge-gate-hanging-call","payload":{"role":"code_review","head":"72e67a994c30d8af2b889806ca39118225a03aa4","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-25T07:32:22Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"merge-gate-hanging-call","payload":{"status":"pass","hash":"1361a8eb34b59f1cce8fcd884fce6f70d0fbb86fc225c4c26bd9c47906ee3dd6"}}
+{"v":1,"ts":"2026-12-25T07:40:20Z","actor":"ales_holubec.net","event":"check_verdict","ref":"merge-gate-hanging-call","payload":{"role":"code_review","head":"72e67a994c30d8af2b889806ca39118225a03aa4","status":"pass","security_relevant":true}}
