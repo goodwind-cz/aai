@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T08:38:08.823Z",
+  "generatedAt": "2026-12-25T08:41:17.733Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -234,9 +234,9 @@
       "review": "docs/ai/reviews/review-20261225T073924Z-merge-gate-hanging-call.md",
       "age": {
         "created": "2026-12-25",
-        "realized": null,
+        "realized": "2026-12-25",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10475,9 +10475,9 @@
           "review": "docs/ai/reviews/review-20261225T073924Z-merge-gate-hanging-call.md",
           "age": {
             "created": "2026-12-25",
-            "realized": null,
+            "realized": "2026-12-25",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

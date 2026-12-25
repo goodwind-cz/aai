@@ -11,7 +11,8 @@ links:
   requirement: merge-gate-hanging-call
   intake: docs/issues/ISSUE-0176-merge-gate-hanging-call.md
   rfc: null
-  pr: []
+  pr:
+    - 786
   commits: []
 ---
 

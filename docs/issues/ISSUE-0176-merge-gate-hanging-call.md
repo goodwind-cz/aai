@@ -5,7 +5,8 @@ number: 176
 status: done
 links:
   spec: null
-  pr: []
+  pr:
+    - 786
   commits: []
 ---
 
