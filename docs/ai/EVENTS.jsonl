@@ -6377,3 +6377,4 @@
 {"v":1,"ts":"2026-12-25T17:31:52Z","actor":"ales_holubec.net","event":"round_extension","ref":"typed-scope-and-waiver-writes","payload":{"authority":"owner","reason":"owner menu choice 2026-12-25: 'Přijmout jen přesný tvar (Recommended)', relayed to this agent by the coordinator; one more round: the waiver command accepts only the form the tools write and refuses everything else before writing"}}
 {"v":1,"ts":"2026-12-25T17:31:52Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"typed-scope-and-waiver-writes","payload":{"source":"state"}}
 {"v":1,"ts":"2026-12-25T17:31:52Z","actor":"ales_holubec.net","event":"round_reset","ref":"typed-scope-and-waiver-writes","payload":{"block":"last_validation","from":"fail","forced":false}}
+{"v":1,"ts":"2026-12-25T18:59:37Z","actor":"ales_holubec.net","event":"full_sweep","ref":"typed-scope-and-waiver-writes","payload":{"head":"46e03097beaeb228ba6f95b793fe591bdd184adc","rc":1,"run_id":"test-20261225-180251"}}
