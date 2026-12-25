@@ -175,16 +175,20 @@ function gate(script, project, name, payload, opts = {}) {
 
 // A launcher run in its own process group, killed as a group at the bound: the bash and the node under it both go,
 // so a regression that makes the module slow fails the case and leaves no orphan process behind.
+// `cpu` is the user plus system time, in ms, of the launcher and every process it waited for: bash's own `time`,
+// written to a file so the launcher's stderr stays byte-exact. It is null when the run was killed.
 const BOUNDED_RUNNER = `
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const [script, name, file, ms] = process.argv.slice(1);
+const cpuFile = file + '.cpu';
+const cpuOf = () => { const m = /^([0-9]+)[.,]([0-9]{3}) ([0-9]+)[.,]([0-9]{3})$/m.exec(fs.readFileSync(cpuFile, 'utf8')); return m ? Number(m[1] + m[2]) + Number(m[3] + m[4]) : null; };
 const t0 = process.hrtime.bigint();
-const c = spawn('bash', [script, name], { stdio: [fs.openSync(file, 'r'), 'pipe', 'pipe'], detached: true });
+const c = spawn('bash', ['-c', 'TIMEFORMAT="%3U %3S"; { time bash "$1" "$2" 2>&3; } 3>&2 2>"$3"', 'timed', script, name, cpuFile], { stdio: [fs.openSync(file, 'r'), 'pipe', 'pipe'], detached: true });
 let o = ''; let e = ''; let timedOut = false;
 c.stdout.on('data', (d) => { o += d; }); c.stderr.on('data', (d) => { e += d; });
 const t = setTimeout(() => { timedOut = true; try { process.kill(-c.pid, 'SIGKILL'); } catch { /* gone */ } }, Number(ms));
-c.on('close', (rc) => { clearTimeout(t); process.stdout.write(JSON.stringify({ rc: timedOut ? null : rc, stdout: o, stderr: e, timedOut, ms: Number(process.hrtime.bigint() - t0) / 1e6 })); });
+c.on('close', (rc) => { clearTimeout(t); process.stdout.write(JSON.stringify({ rc: timedOut ? null : rc, stdout: o, stderr: e, timedOut, cpu: timedOut ? null : cpuOf(), ms: Number(process.hrtime.bigint() - t0) / 1e6 })); });
 `;
 function runBounded(script, name, file, fd, { cwd, env }, ms) {
   const r = spawnSync(process.execPath, ['-e', BOUNDED_RUNNER, script, name, file, String(ms)], { cwd, env, encoding: 'utf8', timeout: ms + 20000, maxBuffer: 1 << 26 });
@@ -711,19 +715,27 @@ describe('TEST-3505 kept decisions', () => {
 // ---------------------------------------------------------------------------
 // DG-14 and DG-15: every scan on the decision path is linear in the command size, and a command above the ceiling is
 // denied before any scan. A hook that runs out of time is a non-blocking error, which Claude Code treats as an allow,
-// so a super-linear scan is a bypass of the gate. Every wall-clock case runs in its own process group that is killed at
-// the bound, so a regression fails the case in seconds and leaves no orphan behind.
+// so a super-linear scan is a bypass of the gate.
+//
+// The budget is CPU time, not elapsed time, and its unit is measured on the same machine right before each case: the
+// CPU time of the same launcher on a one-line merge command. On an idle machine that unit is about 50 ms, so
+// BUDGET_UNITS is the former budget of 2000 ms; on a slow or busy machine the case and its unit slow down together,
+// while a super-linear scan costs hundreds of units on any machine. KILL_MS ends a run away process group and
+// is the only limit on time spent waiting: it lies far above every healthy run and below the 600 s Claude Code gives a
+// command hook that sets no timeout.
 const CEILING = 262144;
 const CEILING_TEXT = /longer than 262144 characters \(256 KiB\)/;
-const BUDGET_MS = 2000;
-const KILL_MS = 12000;
+const BUDGET_UNITS = 40;
+const KILL_MS = 120000;
 const timed = (project, name, command, opts = {}) => {
-  const r = gate(LAUNCHER, project, name, command, { ...opts, bounded: KILL_MS });
-  return r;
+  const unit = gate(LAUNCHER, project, 'merge', 'gh pr merge 5', { bounded: KILL_MS });
+  assert.equal(unit.rc, 2, 'the reference command is decided by the module');
+  assert.ok(unit.cpu > 0, `the reference run has a CPU time (${unit.cpu})`);
+  return { ...gate(LAUNCHER, project, name, command, { ...opts, bounded: KILL_MS }), unit: unit.cpu };
 };
 const within = (r, label) => {
   assert.equal(r.timedOut, false, `${label}: no decision within ${KILL_MS} ms (a hook that times out is an allow)`);
-  assert.ok(r.ms < BUDGET_MS, `${label}: took ${r.ms | 0} ms (budget ${BUDGET_MS} ms)`);
+  assert.ok(r.cpu !== null && r.cpu < BUDGET_UNITS * r.unit, `${label}: took ${r.cpu} ms of CPU time, ${(r.cpu / r.unit).toFixed(1)} times a one-line command (${r.unit} ms; budget ${BUDGET_UNITS} times)`);
 };
 // A command of exactly `len` characters: `head`, `fill` repeated, then `tail`.
 const sized = (head, fill, tail, len) => head + fill.repeat(Math.max(0, Math.floor((len - head.length - tail.length) / fill.length))) + tail;
@@ -733,21 +745,22 @@ import fs from 'node:fs';
 const inp = JSON.parse(fs.readFileSync(0, 'utf8'));
 const m = await import(process.argv[1]);
 const deps = { which: () => true, exists: () => true, readFile: () => '', mtimeMs: () => 0, run: () => ({ status: inp.runStatus, stdout: 'checks said no', stderr: '' }) };
-const t0 = process.hrtime.bigint();
+const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1e3; };
+const unit = cpu();  // this process so far: node start, the module import and the read of the input
 const d = m.decide(inp.gate, { payload: JSON.stringify({ tool_input: { command: inp.command } }), env: inp.env, root: '/nonexistent', ceiling: Infinity }, deps);
-process.stdout.write(JSON.stringify({ code: d.code, stderr: d.stderr, ms: Number(process.hrtime.bigint() - t0) / 1e6 }));
+process.stdout.write(JSON.stringify({ code: d.code, stderr: d.stderr, unit, cpu: cpu() - unit }));
 `;
 const moduleAlone = (gateName, command, { env = {}, runStatus = 0 } = {}) => {
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', MODULE_RUNNER, pathToFileURL(MODULE).href], {
     input: JSON.stringify({ gate: gateName, command, env, runStatus }), encoding: 'utf8', timeout: KILL_MS, killSignal: 'SIGKILL', maxBuffer: 1 << 26,
   });
-  if (r.error || r.status !== 0) return { timedOut: true, code: null, ms: KILL_MS, stderr: '' };
+  if (r.error || r.status !== 0) return { timedOut: true, code: null, cpu: null, unit: 0, stderr: '' };
   return { timedOut: false, ...JSON.parse(r.stdout) };
 };
 
 describe('TEST-3515 linear-time scans through the launcher', () => {
   const NL = '\n';
-  test('DG-14 a command just under the ceiling, built from one repeated shape, is decided correctly in under two seconds', () => {
+  test('DG-14 a command just under the ceiling, built from one repeated shape, is decided correctly inside the CPU budget', () => {
     const project = makeProject('linear');
     const rep = (unit, tail) => sized('', unit, tail, CEILING);
     // a newline run that is not at the end of the command, before anything else: the first scan on every gate
@@ -806,7 +819,7 @@ describe('TEST-3515 linear-time scans through the launcher', () => {
 });
 
 describe('TEST-3516 linear-time Azure number scan', () => {
-  test('many --pr tokens and many platform merges in one segment are decided in under two seconds', () => {
+  test('many --pr tokens and many platform merges in one segment are decided inside the CPU budget', () => {
     const op = { AAI_OPERATOR_MERGE: '1' };
     // 300000 numbers, then 105000 merges after the last of them: those name no PR, so the gate refuses to guess (DG-01)
     const shapes = [
@@ -815,15 +828,14 @@ describe('TEST-3516 linear-time Azure number scan', () => {
     ];
     for (const [label, command, code] of shapes) {
       const r = moduleAlone('merge', command, { env: op });
-      assert.equal(r.timedOut, false, `${label}: no decision within ${KILL_MS} ms`);
-      assert.ok(r.ms < BUDGET_MS, `${label}: took ${r.ms | 0} ms (budget ${BUDGET_MS} ms)`);
+      within(r, label);
       assert.equal(r.code, code, `${label}: the decision of the rule of DG-01`);
     }
   });
 });
 
 describe('TEST-3517 linear-time git command scan', () => {
-  test('a megabyte of git option runs is decided in under two seconds on every gate', () => {
+  test('a megabyte of git option runs is decided inside the CPU budget on every gate', () => {
     const MIB = 1 << 20;
     const rep = (tail) => 'git -a '.repeat(Math.ceil(MIB / 7)) + tail;
     for (const [label, gateName, command, opts] of [
@@ -832,8 +844,7 @@ describe('TEST-3517 linear-time git command scan', () => {
       ['commit after git options', 'commit', rep('; git commit -m x'), { runStatus: 1 }],
     ]) {
       const r = moduleAlone(gateName, command, opts);
-      assert.equal(r.timedOut, false, `${label}: no decision within ${KILL_MS} ms`);
-      assert.ok(r.ms < BUDGET_MS, `${label}: took ${r.ms | 0} ms (budget ${BUDGET_MS} ms)`);
+      within(r, label);
       assert.equal(r.code, 2, label);
     }
   });
@@ -882,7 +893,7 @@ describe('TEST-3518 command size ceiling', () => {
     within(skip, 'an 8 MiB payload with no trigger word');
     assert.equal(skip.rc, 0);
   });
-  test('the newline payloads of 1 and 2 MiB are denied by name in under two seconds on every gate', () => {
+  test('the newline payloads of 1 and 2 MiB are denied by name inside the CPU budget on every gate', () => {
     const project = makeProject('ceiling-nl');
     const MIB = 1 << 20;
     for (const size of [MIB, 2 * MIB]) {
@@ -940,23 +951,36 @@ describe('TEST-3519 distinct merge targets', () => {
 describe('TEST-3520 byte-wise pre-filter', () => {
   // The pre-filter and the lane guard match the payload with shell globs; under a UTF-8 locale the macOS bash 3.2 does
   // that in super-linear time, so a huge merge command outlasted the hook time limit (an allow). The match runs with
-  // LC_ALL=C and the caller's locale is put back before node runs. Where the locale is absent the case is the plain
-  // linear one and passes as well; on a bash that is slow in UTF-8 it is the regression guard.
-  const UTF8_MS = 8000;
+  // LC_ALL=C and the caller's locale is put back before node runs.
+  // The property is the shape of the cost, not a number of seconds: the same launcher on the same payload under
+  // LC_ALL=C is the linear reference, run before and after the cases of a payload, and a case may cost at most
+  // UTF8_FACTOR times the larger of the two in CPU time. Measured on macOS bash 3.2 at 32 MiB: about 2 times with the
+  // byte-wise match, 22 times (merge) and 32 times (no trigger word) without it. A bash that matches UTF-8 in linear
+  // time passes either way; on macOS bash 3.2 this is the regression guard.
+  const UTF8_FACTOR = 8;
   const big = (head, len) => sized(head, 'echo hello world ', '', len);
-  test('a 32 MiB merge or irrelevant command under a UTF-8 locale is decided by the launcher inside the bound', () => {
+  test('a 32 MiB merge or irrelevant command under a UTF-8 locale costs the launcher about what it costs under LC_ALL=C', () => {
     const project = makeProject('utf8-big');
     const MIB = 1 << 20;
-    const cases = [
-      ['merge, LANG', 'merge', big('gh pr merge 5 ', 32 * MIB), { LANG: 'en_US.UTF-8' }, 2],
-      ['merge, LC_ALL', 'merge', big('gh pr merge 5 ', 32 * MIB), { LC_ALL: 'en_US.UTF-8' }, 2],
-      ['no trigger word, LANG', 'merge', big('', 32 * MIB), { LANG: 'en_US.UTF-8' }, 0],
+    const groups = [
+      [big('gh pr merge 5 ', 32 * MIB), 2, [['merge, LANG', { LANG: 'en_US.UTF-8' }], ['merge, LC_ALL', { LC_ALL: 'en_US.UTF-8' }]]],
+      [big('', 32 * MIB), 0, [['no trigger word, LANG', { LANG: 'en_US.UTF-8' }]]],
     ];
-    for (const [label, gateName, command, env, rc] of cases) {
-      const r = gate(LAUNCHER, project, gateName, command, { env, bounded: UTF8_MS });
-      assert.equal(r.timedOut, false, `${label}: no decision within ${UTF8_MS} ms (a hook that times out is an allow)`);
-      assert.equal(r.rc, rc, label);
-      if (rc === 2) assert.match(r.stderr, CEILING_TEXT, label);
+    for (const [command, rc, cases] of groups) {
+      const run = (label, env) => {
+        const r = gate(LAUNCHER, project, 'merge', command, { env, bounded: KILL_MS });
+        assert.equal(r.timedOut, false, `${label}: no decision within ${KILL_MS} ms (a hook that times out is an allow)`);
+        assert.equal(r.rc, rc, label);
+        if (rc === 2) assert.match(r.stderr, CEILING_TEXT, label);
+        assert.ok(r.cpu > 0, `${label}: no CPU time was recorded`);
+        return r.cpu;
+      };
+      const before = run('reference, LC_ALL=C', { LC_ALL: 'C' });
+      const spent = cases.map(([label, env]) => [label, run(label, env)]);
+      const linear = Math.max(before, run('reference, LC_ALL=C', { LC_ALL: 'C' }));
+      for (const [label, cpu] of spent) {
+        assert.ok(cpu < UTF8_FACTOR * linear, `${label}: ${cpu} ms of CPU time is ${(cpu / linear).toFixed(1)} times the ${linear} ms of the same payload under LC_ALL=C (limit ${UTF8_FACTOR} times)`);
+      }
     }
   });
   test('the node module sees the caller locale exactly, LC_ALL set, empty or unset, and the deny text does not change', () => {

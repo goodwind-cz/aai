@@ -4288,8 +4288,15 @@ test_673_hung_backlog_step_never_blocks_close() {
   # rather than a tool-level hang.
   local hang="$TEST_DIR/hang-status.mjs"
   cat > "$hang" <<'JS'
+import fs from 'node:fs';
+const lifeFile = process.env.T673_LIFE_FILE;
 const startMs = Date.now();
-while (Date.now() - startMs < 30000) { /* spin: a production timeout is expected to kill this well before 30s */ }
+let noted = -1;
+while (Date.now() - startMs < 30000) { // spin: a production timeout is expected to kill this well before 30s
+  const ms = Date.now() - startMs;
+  if (ms >= noted + 50) { noted = ms; fs.writeFileSync(lifeFile + '.tmp', String(ms)); fs.renameSync(lifeFile + '.tmp', lifeFile); }
+}
+fs.writeFileSync(lifeFile + '.ran-out', '');
 process.stdout.write(JSON.stringify({
   observations: 0, drafts: 0, gh: 'absent', gh_ready: false,
   candidates: 0, report_observations: 0, report_stale: false, next: '',
@@ -4297,15 +4304,24 @@ process.stdout.write(JSON.stringify({
 JS
 
   local out="$TEST_DIR/t673.out" err="$TEST_DIR/t673.err" code
-  local start end elapsed
-  start=$(date +%s)
-  code=$(AAI_FEEDBACK_STATUS_SCRIPT="$hang" AAI_FRICTION_BACKLOG_TIMEOUT_MS=300 \
+  # The bound is judged by the child, not by a clock around the whole close: the
+  # close also runs git, the docs audit and four page generators, and on a slow
+  # machine those alone took longer than the former limit of 5 s (6 s measured
+  # with a working timeout). The child records how long it has lived, which leaves
+  # all of that out, and a mark when it was never killed. Lifetime, not CPU time:
+  # on a busy machine a child that lives 8 s gets about 1 s of CPU time, and an
+  # ignored bound would pass.
+  local life_file="$TEST_DIR/t673.life" life
+  rm -f "$life_file" "$life_file.ran-out"
+  code=$(T673_LIFE_FILE="$life_file" AAI_FEEDBACK_STATUS_SCRIPT="$hang" AAI_FRICTION_BACKLOG_TIMEOUT_MS=300 \
     run_close "$dir" "$out" "$err" --ref t673-slug --pr 1 --commit c3c3c03)
-  end=$(date +%s)
-  elapsed=$((end - start))
   assert_exit "TEST-673 close survives a HUNG backlog step" 0 "$code"
-  [[ "$elapsed" -le 5 ]] \
-    || log_fail "TEST-673: a close with a hung backlog step and a 300ms bound ran for ${elapsed}s -- the timeout is not bounding the call (removing it reproduces validation round 1's 'STILL RUNNING after 10s')"
+  [[ ! -e "$life_file.ran-out" ]] \
+    || log_fail "TEST-673: the hung backlog step ran to its own 30s end -- the timeout is not bounding the call (removing it reproduces validation round 1's 'STILL RUNNING after 10s')"
+  # No file: the child was killed before its first note, which is the bound working.
+  life="$(cat "$life_file" 2>/dev/null || echo 0)"
+  [[ "$life" -le 5000 ]] \
+    || log_fail "TEST-673: the hung backlog step lived ${life}ms under a 300ms bound -- the configured bound is not the one applied"
   grep -q '^status: done$' "$dir/docs/issues/CHANGE-0001-t673.md" \
     || log_fail "TEST-673: the close itself must still succeed when the backlog step hangs"
   grep -qi "NOTE" "$err" \
@@ -4315,7 +4331,7 @@ JS
   ! grep -qF "clearing the signal floor" "$err" \
     || log_fail "TEST-673: a hung backlog step must not print the successful backlog line at all"
 
-  log_pass "TEST-673: a hung backlog child is bounded by the timeout and degrades to a NOTE without blocking the close (${elapsed}s elapsed, Spec-AC-12/B4)"
+  log_pass "TEST-673: a hung backlog child is bounded by the timeout and degrades to a NOTE without blocking the close (it lived ${life}ms, Spec-AC-12/B4)"
 }
 
 test_4117_close_requires_evidence_before_merge() {

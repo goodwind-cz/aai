@@ -426,17 +426,17 @@ test_3514_lines_and_rfc() {
 
 test_3515_linear_scan() {
   run_node_tests TEST-3515
-  log_pass "TEST-3515: a command just under the ceiling, a newline run or a repeated shape, is decided correctly in under two seconds through the launcher on every gate (DG-14)"
+  log_pass "TEST-3515: a command just under the ceiling, a newline run or a repeated shape, is decided correctly inside the CPU budget through the launcher on every gate (DG-14)"
 }
 
 test_3516_azure_number_scan() {
   run_node_tests TEST-3516
-  log_pass "TEST-3516: four megabytes of --pr tokens and platform merges in one segment are decided in under two seconds (DG-14)"
+  log_pass "TEST-3516: four megabytes of --pr tokens and platform merges in one segment are decided inside the CPU budget (DG-14)"
 }
 
 test_3517_git_scan() {
   run_node_tests TEST-3517
-  log_pass "TEST-3517: a megabyte of git option runs is decided in under two seconds on the merge and commit gates (DG-14)"
+  log_pass "TEST-3517: a megabyte of git option runs is decided inside the CPU budget on the merge and commit gates (DG-14)"
 }
 
 test_3518_ceiling() {
@@ -451,7 +451,7 @@ test_3519_distinct_targets() {
 
 test_3520_bytewise_prefilter() {
   run_node_tests TEST-3520
-  log_pass "TEST-3520: a 32 MiB merge or irrelevant command under a UTF-8 locale is decided by the launcher inside the bound, and node sees the caller's locale exactly (DG-15)"
+  log_pass "TEST-3520: a 32 MiB merge or irrelevant command under a UTF-8 locale is decided by the launcher for at most 8 times the CPU time of an LC_ALL=C run, and node sees the caller's locale exactly (DG-15)"
 }
 
 test_3521_inherited_errexit() {
