@@ -15,15 +15,13 @@
 //                               entries: [{ kind: path | range, value }], problem }
 //   scopeListLines(indent, name, paths) -> the stored lines
 //   scopePathProblem(path)              -> why it cannot be a list item, or null
-//   straySpan(block, at)                -> [from, to) of the lines after the field
-//                                          that a hand edit cut off from it
 //   scopeTextProblem(text, root)        -> why the text is ambiguous, or null
 //
 // Node stdlib plus lib/state-engine.mjs only.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fieldRe, fieldSpan, findBlock, unquoteScalar, yamlQuoted } from './state-engine.mjs';
+import { entryProblem, fieldRe, fieldSpan, findBlock, unquoteScalar, yamlQuoted } from './state-engine.mjs';
 
 const SEPARATOR_RE = /[\s,]+/;
 const CONTROL_RE = /[\p{Cc}\p{Zl}\p{Zp}]/u;
@@ -47,26 +45,12 @@ function textEntries(text) {
     : { kind: 'path', value: token.replace(/^(?:\.\/+)+(?=.)/, '') }));
 }
 
-const unreadable = (why) => ({
+const unreadable = (why, first = '') => ({
   form: 'unreadable',
   entries: [],
-  problem: `code_review.scope is not readable (${why}); nothing from it is used. `
+  problem: `code_review.scope is not readable (${why}); nothing from it is used. ${first}${first && ' '}`
     + 'Write it again: node .aai/scripts/state.mjs set-code-review --scope-path <path> [--scope-path <path>]...',
 });
-
-// Any field of the block, however its key is spelled.
-const FIELD_RE = /^ {2}(?:"[^"]*"|'[^']*'|[^\s#"'-][^:]*):(?:\s|$)/;
-
-// A comment at or left of the key ends the field's span, although YAML goes on
-// reading the lines below it. Empty when only blanks and comments follow.
-export function straySpan(block, at) {
-  const from = at + fieldSpan(block, at, 2);
-  let to = from;
-  for (let i = from; i < block.length && !FIELD_RE.test(block[i]); i += 1) {
-    if (!/^\s*(?:#|$)/.test(block[i])) to = i + 1;
-  }
-  return [from, to];
-}
 
 export function readReviewScope(lines) {
   const none = { form: 'absent', entries: [], problem: null };
@@ -74,12 +58,12 @@ export function readReviewScope(lines) {
   if (!block) return none;
   const body = lines.slice(block.start + 1, block.end);
   const re = fieldRe(2, 'scope');
+  const cut = entryProblem([lines[block.start], ...body], 2, 'scope');
+  if (cut) return unreadable(`${cut.why}: ${JSON.stringify(cut.lines)}`, 'Correct these lines by hand first.');
   const at = body.findIndex((l) => re.test(l));
   if (at === -1) return none;
   const inline = body[at].slice(body[at].indexOf(':') + 1).trim();
   const nested = body.slice(at + 1, at + fieldSpan(body, at, 2));
-  const [from, to] = straySpan(body, at);
-  if (to > from) return unreadable(`a comment cuts off the line ${JSON.stringify(body[to - 1])}`);
   if (inline === '' && nested.length > 0) return listScope(nested);
   if (inline !== '[]' && /^[[{]/.test(inline)) return unreadable('an inline YAML collection');
   const isBlock = /^[>|][+-]?\d*$/.test(inline);

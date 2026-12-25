@@ -138,12 +138,12 @@ import { BLOCK_SCALAR_REST_RE, splitLines } from './lib/state-core.mjs';
 import {
   setEngineFailPrefix, engineFail, nowIso,
   loadState, writeState, bumpUpdatedAt,
-  findBlock, editBlock, fieldSpan, fieldRe, scalarLine, indentOf,
+  findBlock, editBlock, entryProblem, valueOver, fieldSpan, fieldRe, scalarLine, indentOf,
   yq, yamlQuoted, textFieldLines, listFieldLines,
   setField, nullFieldIfPresent, appendListItems, readScalar, unquoteScalar,
   lastImplementerModel,
 } from './lib/state-engine.mjs';
-import { scopeListLines, scopePathProblem, scopeTextProblem, straySpan } from './lib/review-scope.mjs';
+import { scopeListLines, scopePathProblem, scopeTextProblem } from './lib/review-scope.mjs';
 // Single JS parser of the docs-audit.yaml guard dials (CHANGE-0009 D8).
 import { readGuardConfig } from './lib/guard-config.mjs';
 import { ROUND_CAP_EXIT, appendRoundReset, resetGate } from './round-budget.mjs';
@@ -962,11 +962,12 @@ function stampPerRefValidation(bl, ref, status, atIso) {
   let e0 = -1;
   let e1 = -1;
   for (let i = wiIdx + 1; i < bl.length; i += 1) {
-    if (new RegExp(`^ {4}${ref}:\\s*$`).test(bl[i])) {
+    if (bl[i].trim() !== '' && !/^\s*#/.test(bl[i]) && indentOf(bl[i]) < 4) break;   // past work_items
+    if (bl[i].trimEnd() === `    ${ref}:`) {
       e0 = i;
       e1 = blockEnd();
       for (let j = i + 1; j < bl.length; j += 1) {
-        if (/^ {4}[\w-]+:\s*$/.test(bl[j]) || (bl[j].trim() !== '' && indentOf(bl[j]) < 4)) { e1 = Math.min(e1, j); break; }
+        if (bl[j].trim() !== '' && !/^\s*#/.test(bl[j]) && indentOf(bl[j]) <= 4) { e1 = Math.min(e1, j); break; }
       }
       break;
     }
@@ -987,6 +988,27 @@ function stampPerRefValidation(bl, ref, status, atIso) {
   bl.splice(vIdx, vEnd - vIdx, ...freshLines);
 }
 
+// Refuses, before any change, a write that could not leave every byte outside
+// the named fields of `block` as it is; keeps the line endings of the file.
+function onlyEntries(state, cmd, block, names) {
+  const b = findBlock(state.lines, block);
+  for (const name of b ? names : []) {
+    const p = entryProblem(state.lines.slice(b.start, b.end), 2, name);
+    const key = state.lines.findIndex((l, i) => i > b.start && i < b.end && fieldRe(2, name).test(l));
+    const over = p ? null : valueOver(state.lines, key === -1 ? b.end : key);
+    if (over !== null) fail(`${cmd}: ${block}.${name} cannot be replaced safely: the value that starts on this line runs over it: ${JSON.stringify(over)} — nothing written; correct it by hand first`, 1);
+    if (p) fail(`${cmd}: ${block}.${name} cannot be replaced safely: ${p.why}: ${JSON.stringify(p.lines)} — nothing written; correct these lines by hand first`, 1);
+  }
+  const { raw } = state;
+  if (/\r/.test(raw)) {
+    if (/\r(?!\n)|(?<!\r)\n/.test(raw)) fail(`${cmd}: ${state.statePath} mixes line endings — nothing written; save it with one kind first`, 1);
+    state.eol = '\r\n';
+  }
+  if (!Buffer.from(raw, 'utf8').equals(fs.readFileSync(state.statePath))) {
+    fail(`${cmd}: ${state.statePath} is not valid UTF-8 or changed meanwhile — nothing written`, 1);
+  }
+}
+
 // The verdict this STATE holds for `ref`: last_validation, else the ride's own
 // record that another ride's flush leaves behind. null when there is none. Only
 // an exact not_run is no verdict, so one spelled by hand is kept too.
@@ -1005,6 +1027,7 @@ function recordedVerdict(lines, ref) {
   };
   for (let i = block.start + 1; i < block.end; i += 1) {
     if (indentOf(lines[i]) !== 4 || key(lines[i]) !== ref) continue;
+    if (!/:\s*(?:#.*)?$/.test(lines[i])) return `the record of ${ref} is on one line: ${lines[i].trim()}`;
     for (let j = i + 1, end = under(i, 4); j < end; j += 1) {
       if (indentOf(lines[j]) !== 6 || key(lines[j]) !== 'validation') continue;
       const record = lines.slice(j, under(j, 6)).map(l => l.trim()).filter(l => l !== '' && !l.startsWith('#'));
@@ -1012,6 +1035,10 @@ function recordedVerdict(lines, ref) {
       if (record[0] !== 'validation:' || status.length !== 1 || status[0] !== 'status: not_run') {
         return `the record of ${ref} holds ${status.join(', ') || record.join(' ')}`;
       }
+      let to = j + 1;
+      while (to < end && /^ {8}(?:status|at): [^\s#][^#]*$/.test(lines[to])) to += 1;
+      const rest = lines.slice(to, under(j, 6)).filter(l => indentOf(l) > 6);
+      if (rest.length > 0) return `the record of ${ref} holds more than status and at: ${JSON.stringify(rest)}`;
     }
   }
   return null;
@@ -1032,6 +1059,7 @@ function cmdSetValidation(state, flags) {
   if (flags.keep_verdict !== undefined) {
     const held = recordedVerdict(state.lines, ref ?? null);
     if (held) fail(`set-validation: REFUSED (--keep-verdict) — ${held}; nothing written`, 1);
+    onlyEntries(state, 'set-validation', 'last_validation', ['status', 'run_at_utc', 'ref_id', 'notes']);
   }
 
   // Validator-independence check (CHANGE-0010 D2) — runs ONLY when a verdict
@@ -1132,11 +1160,9 @@ function cmdSetCodeReview(state, flags) {
   const headRef = strFlag(flags, 'head-ref', 'set-code-review');
   const notes = strFlag(flags, 'notes', 'set-code-review');
   const reports = Array.isArray(flags.report) ? flags.report.map(String) : undefined;
+  if (scope !== undefined || scopePaths !== undefined) onlyEntries(state, 'set-code-review', 'code_review', ['scope', 'scope_ref_id']);
+  else if (clears.includes('scope')) onlyEntries(state, 'set-code-review', 'code_review', ['scope']);
   editBlock(state.lines, 'code_review', bl => {
-    if (scope !== undefined || scopePaths !== undefined || clears.includes('scope')) {
-      const at = bl.findIndex(l => /^ {2}scope:(\s|$)/.test(l));
-      if (at !== -1) { const [from, to] = straySpan(bl, at); bl.splice(from, to - from); }
-    }
     applyClears(bl, 'set-code-review', clears);
     if (required !== undefined) setField(bl, 2, 'required', [scalarLine(2, 'required', required)]);
     if (status !== undefined) setField(bl, 2, 'status', [scalarLine(2, 'status', status)]);
@@ -2022,7 +2048,7 @@ function main() {
   const focusBefore = focusRefOf(state.lines);
   const msg = fn(state, flags);
   bumpUpdatedAt(state.lines);
-  writeState(statePath, state.lines, state.trailingNewline, state.raw);
+  writeState(statePath, state.lines, state.trailingNewline, state.raw, { eol: state.eol });
   endOpenStall(statePath, focusBefore, focusRefOf(state.lines), cmd);
   if (pendingFlow !== null) {
     if (pendingFlow.ref === null) {

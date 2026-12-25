@@ -253,8 +253,6 @@ test('TEST-004 a list outside the stored shape is named, never read in part', ()
     const p = productScope(root);
     assert.equal(p.files, null, name);
     assert.ok(p.notes.some((n) => /code_review\.scope is not readable/.test(n)), `${name}: ${JSON.stringify(p.notes)}`);
-    ok(state(root, 'set-code-review', '--scope-path', 'docs/new.md'), name);
-    assert.deepEqual(committedNames(root), ['docs/new.md'], `${name}: the named remedy must replace all of it`);
   }
   fs.writeFileSync(statePath(root), fresh);
   setRawScope(root, '  scope:\n    - "docs/a.md"\n  # reviewed');
@@ -264,6 +262,93 @@ test('TEST-004 a list outside the stored shape is named, never read in part', ()
   assert.deepEqual(committedNames(root), ['docs/a.md'], 'another field ends the scope however its key is spelled');
   ok(state(root, 'set-code-review', '--scope-path', 'docs/new.md'), 'rewrite');
   assert.ok(readState(root).includes(others), 'and a rewrite keeps it');
+});
+
+// --- a write changes only its own entry ---------------------------------------
+// Blocks are built from segments; the expected file is built from the same
+// segments, never from the scripts. Every run either gives exactly that file or
+// is refused with the file byte-identical.
+
+function rng(seed) { let x = seed; return (n) => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor((x / 2147483648) * n); }; }
+const FOREIGN = ['  required: true', '  -k: v', "  'a''b': w", '  "c\\"d": z', '  my.key: v', '  "pr link": null', '  two words: x', '  # a note', '# a note at the margin',
+  '', '  flow: [a,\n    b]', '  map: { a: 1 }', '  report_paths:\n    - docs/r.md', '  other: >-\n    folded text\n\n    after a blank', '  ? key\n  : value',
+  '  -5: number', '  scopes: y', '  scope-x: y', '  odd: "a: b" # c'];
+// Lines after an entry that YAML, or a person, may still count to it.
+const CUT = ['# cut\n    more', '  # cut\n    - "docs/z.md"', '\n# cut\n\n    more', '  no key here', ' ] '];
+const SWALLOW = '  open: "starts here';   // the entry below is text of this value
+const EOLS = ['\n', '\n', '\r\n', '\r\n', 'mixed', 'nofinal', 'nofinal-crlf'];
+
+function layout(text, eol) {
+  if (eol === 'mixed') return text.split('\n').map((l, i, a) => (i === a.length - 1 ? l : l + (i % 3 ? '\n' : '\r\n'))).join('');
+  if (eol === 'nofinal') return text.replace(/\n$/, '');
+  if (eol === 'nofinal-crlf') return text.replace(/\n$/, '').replace(/\n/g, '\r\n');
+  return text.replace(/\n/g, eol);
+}
+const pickSome = (r, list, max) => Array.from({ length: r(max + 1) }, () => list[r(list.length)]);
+// One key can stand only once in a block.
+const distinct = (segments) => segments.filter((s, i) => /^\s*(?:#.*)?$/.test(s) || segments.indexOf(s) === i);
+
+test('TEST-004 a scope write changes no byte outside the scope, or nothing at all', () => {
+  const root = mkRepo();
+  const r = rng(20261225);
+  const clean = ['  scope: null', '  scope:', '  scope: docs/a.md', '  scope: "docs/a.md"', "  scope: 'it''s.md'", '  scope: >-\n    docs/a.md docs/b.md', '  scope: |\n    docs/a.md\n\n    docs/b.md',
+    '  scope:\n    - "docs/a.md"\n    - "docs/b c.md"', '  scope:\n  - "docs/d.md"', '  scope: []', '  scope: ["a.md", "b.md"]', '  scope: ["a.md",\n    "b.md"]', '  scope: "docs/a.md\n    docs/b.md"'];
+  const dirty = ['  scope: ["a.md",\n  "b.md"\n  ]', '  scope: [\n    "a.md"\n]', '  scope: "docs/a.md\n  docs/b.md"', '  scope: &x docs/a.md', '  scope: !!str docs/a.md', '  "scope": docs/a.md',
+    '  scope : docs/a.md', '  scope:\n    - "docs/a.md"\n    # inside\n    - "docs/b.md"', '  scope: docs/a.md\n    # below'];
+  const writes = [
+    [['--scope-path', 'docs/new, file.md', '--scope-path', 'src/'], '  scope:\n    - "docs/new, file.md"\n    - "src/"'],
+    [['--scope', 'docs/a.md docs/new.md'], '  scope: >-\n    docs/a.md docs/new.md'],
+    [['--clear', 'scope'], '  scope: null'],
+  ];
+  const counts = { written: 0, refused: 0 };
+  for (let n = 0; n < 260; n += 1) {
+    const isClean = r(3) > 0;
+    const own = isClean ? clean[r(clean.length)] : dirty[r(dirty.length)];
+    const cut = r(5) === 0 ? CUT[r(CUT.length)] : null;
+    const all = distinct([...pickSome(r, FOREIGN, 3), own, ...pickSome(r, FOREIGN, 3)]);
+    const at = all.indexOf(own);
+    const swallowed = r(12) === 0;
+    if (cut) all.splice(at + 1, 0, cut);
+    if (swallowed) all.push('    and ends here"');
+    const last = r(2) === 0;
+    const build = (entry, stamp) => {
+      const block = `code_review:\n${swallowed ? `${SWALLOW}\n` : ''}${all.map((s, i) => (i === at ? entry : s)).join('\n')}\n`;
+      const focus = `current_focus:\n  type: intake_change\n  ref_id: ${RIDE}\n`;
+      return last ? `updated_at_utc: ${stamp}\n${focus}${block}` : `${focus}${block}updated_at_utc: ${stamp}\n`;
+    };
+    const eol = EOLS[r(EOLS.length)];
+    const before = layout(build(own, AT), eol);
+    fs.writeFileSync(statePath(root), before);
+    const [args, entry] = writes[r(writes.length)];
+    const what = `case ${n} ${JSON.stringify(args)} over ${JSON.stringify(before)}`;
+    const w = state(root, 'set-code-review', ...args);
+    const after = readState(root);
+    if (swallowed) assert.equal(w.rc, 1, `text of another value: ${what}`);
+    if (w.rc !== 0) {
+      assert.equal(after, before, `refused but written: ${what}`);
+      assert.match(w.err, /nothing written/, what);
+      assert.ok(!isClean || cut || swallowed || eol === 'mixed', `a plain entry must be writable: ${w.err}${what}`);
+      counts.refused += 1;
+      continue;
+    }
+    // The scope write also stamps the ride and the time of the write.
+    const plain = after.replace(/(\r?\n) {2}scope_ref_id: ride-one(?=\r?\n|$)/, '').replace(/^updated_at_utc: \S+/m, `updated_at_utc: ${AT}`);
+    assert.equal(plain, layout(build(entry, AT), eol), what);
+    counts.written += 1;
+  }
+  assert.ok(counts.written > 80 && counts.refused > 50, JSON.stringify(counts));
+});
+
+test('TEST-004 a refused scope write names the lines', () => {
+  const root = mkRepo();
+  setRawScope(root, '  scope:\n    - "docs/a.md"\n# reviewed\n    - "docs/b.md"');
+  for (const args of [['--scope-path', 'docs/new.md'], ['--scope', 'docs/new.md'], ['--clear', 'scope']]) {
+    const before = readState(root);
+    const w = state(root, 'set-code-review', ...args);
+    assert.equal(w.rc, 1, w.all);
+    assert.match(w.err, /scope.*- \\"docs\/b\.md\\"/);
+    assert.equal(readState(root), before);
+  }
 });
 
 test('TEST-005 an ambiguous scope is refused before the write', () => {
@@ -495,6 +580,52 @@ test('TEST-007 a verdict spelled by hand is kept too', () => {
   }
   fs.writeFileSync(statePath(root), fresh);
   ok(waiver(root, operatorArgs(root)), 'not_run in both places');
+});
+
+test('TEST-007 a waiver write changes no byte outside its own entries, or nothing at all', () => {
+  const root = mkRepo();
+  write(path.join(root, 'reason.txt'), REASON);
+  write(path.join(root, 'authority.txt'), AUTHORITY);
+  const r = rng(314);
+  const notes = [['  notes: null', true], ['  notes: >-\n    an earlier note', true], ['  notes: "one line"', true], ['  notes: >-\n    one\n\n    two', true],
+    ['  notes: "one\n  two"', false], ['  "notes": x', false], ['  notes: &n x', false], ['  notes: >-\n    one\n  # cut\n    two', false], ['  notes: [a,\n  b]', false]];
+  const records = [['      validation:\n        status: not_run\n        at: 2026-12-24T09:00:00Z', true], [null, true],
+    ['      validation:\n        status: not_run\n        by: someone', false], ['      validation:\n        status: not_run\n        # why\n        at: x', false],
+    ['      validation:\n        status: not_run\n# cut\n        at: x', false]];
+  const rideKeys = ['    ride-two:', '    "ride-two":', '    ride.two:', '    ride-two: # c'];
+  const neighbour = '      validation:\n        status: pass\n        at: 2026-12-24T08:00:00Z';
+  const counts = { written: 0, refused: 0 };
+  for (let n = 0; n < 120; n += 1) {
+    const [note, noteOk] = notes[r(2) ? r(4) : r(notes.length)];
+    const [record, recordOk] = records[r(2) ? r(2) : r(records.length)];
+    const pre = distinct(pickSome(r, FOREIGN, 2));
+    const post = distinct(pickSome(r, FOREIGN, 3)).filter((s) => !pre.includes(s) || /^\s*(?:#.*)?$/.test(s));
+    const cut = r(6) === 0 ? CUT[r(CUT.length)] : null;
+    const next = rideKeys[r(rideKeys.length)];
+    const eol = EOLS[r(EOLS.length)];
+    const build = (v) => layout([
+      'current_focus:', `  ref_id: ${RIDE}`, 'last_validation:', ...pre, '  status: not_run', `  run_at_utc: ${v.at}`, `  ref_id: ${v.ref}`, v.note, ...(cut ? [cut] : []), ...post,
+      'metrics:', '  work_items:', `    ${RIDE}:`, '      agent_runs: []', ...(v.record ? [v.record] : []), next, '      agent_runs: []', neighbour, `updated_at_utc: ${v.stamp}`, ''].join('\n'), eol);
+    const before = build({ at: 'null', ref: 'null', note, record, stamp: AT });
+    fs.writeFileSync(statePath(root), before);
+    const w = waiver(root, operatorArgs(root));
+    const after = readState(root);
+    const what = `case ${n} over ${JSON.stringify(before)}: ${w.all}`;
+    if (w.rc !== 0) {
+      assert.equal(after, before, `refused but written: ${what}`);
+      // The gate reads last_validation only down to a comment at the margin.
+      assert.ok(!(noteOk && recordOk) || cut || eol === 'mixed' || pre.some((s) => s.startsWith('#')), `a plain block must be writable: ${what}`);
+      counts.refused += 1;
+      continue;
+    }
+    const at = /^ {2}run_at_utc: (\S+)/m.exec(after)[1];
+    const own = /^ {6}validation:\r?\n {8}status: not_run\r?\n {8}at: (\S+)/m.exec(after)?.[1];
+    const stored = `[AAI-VALIDATION-WAIVER v2 by=operator ref=${RIDE} at=${AT} reason="${REASON}"] Owner authority: ${AUTHORITY}`;
+    assert.equal(after, build({ at, ref: RIDE, note: `  notes: >-\n    ${stored}`, stamp: /^updated_at_utc: (\S+)/m.exec(after)[1],
+      record: `      validation:\n        status: not_run\n        at: ${own}` }), what);
+    counts.written += 1;
+  }
+  assert.ok(counts.written > 30 && counts.refused > 20, JSON.stringify(counts));
 });
 
 test('TEST-008 the unattended gate offers no command for an ambiguous scope', () => {

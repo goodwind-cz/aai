@@ -64,7 +64,7 @@ export function injectCrash(point) {
   }
 }
 
-export function writeState(statePath, lines, trailingNewline, expectedRaw) {
+export function writeState(statePath, lines, trailingNewline, expectedRaw, { eol = '\n' } = {}) {
   const dups = duplicateKeys(lines);
   if (dups.length > 0) {
     fail(`refusing to write ${statePath}: the mutation would create duplicate top-level key(s) `
@@ -76,7 +76,7 @@ export function writeState(statePath, lines, trailingNewline, expectedRaw) {
       + `inline-valued top-level header [${conflicts.map(c => c.key).join(', ')}] (invalid YAML) `
       + '— original file preserved', 1);
   }
-  const content = joinLines(lines, trailingNewline);
+  const content = joinLines(lines, trailingNewline).replaceAll('\n', eol);
   const tmp = `${statePath}.tmp-${process.pid}`;
   if (process.env.AAI_STATE_INJECT_CRASH === 'during-write') {
     // Simulate a crash mid-write: partial tmp content, then die. The TARGET is
@@ -272,6 +272,80 @@ export function listFieldLines(indent, name, items) {
   const out = [`${sp}${name}:`];
   for (const it of items) out.push(`${sp}  - ${yq(it)}`);
   return out;
+}
+
+// Why the field `name` cannot be replaced line by line, or null. A field is its
+// key line plus the deeper lines under it (fieldSpan). Anything YAML may still
+// count to it outside those lines, or a comment a replacement would drop, is a
+// problem -> { why, lines }. Nothing is ever deleted to repair one.
+export function entryProblem(blockLines, indent, name) {
+  const blank = l => /^\s*(?:#|$)/.test(l);
+  const first = blockLines.findIndex((l, i) => i > 0 && !blank(l));
+  if (first === -1) return null;
+  if (indentOf(blockLines[first]) !== indent) return { why: `the fields are not indented by ${indent} spaces`, lines: [blockLines[first]] };
+  const anyKey = new RegExp(`^ {${indent}}(["']?)${name}\\1\\s*:(\\s|$)`);
+  const keys = blockLines.map((l, i) => (i > 0 && anyKey.test(l) ? i : -1)).filter(i => i !== -1);
+  if (keys.length === 0) return null;
+  if (keys.length > 1) return { why: `${name} stands ${keys.length} times`, lines: keys.map(i => blockLines[i]) };
+  const at = keys[0];
+  if (!fieldRe(indent, name).test(blockLines[at])) return { why: `the key ${name} is spelled another way`, lines: [blockLines[at]] };
+  const end = at + fieldSpan(blockLines, at, indent);
+  const nested = blockLines.slice(at + 1, end);
+  const inline = blockLines[at].slice(blockLines[at].indexOf(':') + 1).trim();
+  if (/^[&!]/.test(inline)) return { why: 'the value has a YAML tag or anchor', lines: [blockLines[at]] };
+  const depth = BLOCK_SCALAR_REST_RE.test(inline) ? indentOf(nested.find(l => l.trim() !== '') ?? '') : Infinity;
+  const comments = nested.filter(l => /^\s*#/.test(l) && indentOf(l) < depth);
+  if (comments.length > 0) return { why: 'a comment stands inside the value', lines: comments };
+  if (depth === Infinity && !endsInside([inline, ...nested].join('\n'))) return { why: 'the value does not end in its own lines', lines: blockLines.slice(at, end) };
+  let from = end;
+  while (from < blockLines.length && blank(blockLines[from])) from += 1;
+  const isEntry = l => indentOf(l) === indent && !/^\s*-(\s|$)/.test(l) && /^\s*\?(\s|$)|:(\s|$)/.test(l);
+  if (from === blockLines.length || isEntry(blockLines[from])) return null;
+  let to = from + 1;
+  while (to < blockLines.length && !blank(blockLines[to]) && !isEntry(blockLines[to])) to += 1;
+  return { why: 'lines after the value may still belong to it', lines: blockLines.slice(from, to) };
+}
+
+// The first line of a quoted or flow value that runs over line `at`, or null:
+// a key found there is text of that value, not a key.
+export function valueOver(lines, at) {
+  for (let i = 0; i < at; i += 1) {
+    if (/^\s*(?:#|$)/.test(lines[i])) continue;
+    const dash = /^\s*(?:[-?:]\s+)*/.exec(lines[i])[0];
+    const rest = lines[i].slice(dash.length);
+    const value = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s"'[{][^]*?)\s*:\s+([^]*)$/.exec(rest)?.[1] ?? rest;
+    const bare = value.replace(/^(?:[&!]\S*\s+)*/, '');
+    if (BLOCK_SCALAR_REST_RE.test(bare.trim())) {
+      const indent = indentOf(lines[i]);
+      while (i + 1 < at && (lines[i + 1].trim() === '' || indentOf(lines[i + 1]) > indent)) i += 1;
+      continue;
+    }
+    if (!/^["'[{]/.test(bare)) continue;
+    let end = i;
+    while (end < at && !endsInside([bare, ...lines.slice(i + 1, end + 1)].join('\n'))) end += 1;
+    if (end >= at) return lines[i];
+    i = end;
+  }
+  return null;
+}
+
+// True unless a quoted or flow value is still open at the end of `text`.
+function endsInside(text) {
+  if (!/^["'[{]/.test(text)) return true;
+  let open = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if ((c === '"' || c === "'") && (i === 0 || /[\s[{,:]/.test(text[i - 1]))) {
+      for (i += 1; i < text.length && text[i] !== c; i += 1) {
+        if (c === '"' && text[i] === '\\') i += 1;
+        else if (c === "'" && text[i + 1] === "'" && text[i] === "'") i += 1;
+      }
+      if (i >= text.length) return false;
+    } else if (c === '[' || c === '{') open += 1;
+    else if (c === ']' || c === '}') open -= 1;
+    if (open === 0) return true;
+  }
+  return open === 0;
 }
 
 // Replace (or create at end of block) the field `name` at `indent` inside a
