@@ -759,7 +759,7 @@ export function lineFinder(src) {
 
 const clean = (s) => s.replace(/[\x01-\x08\x0b\x0c\x0e-\x1f\x7f\ue000]/g, '?'); // the marks are not in the text
 // The rule words, also with a quote or a backslash between the letters.
-const WORD = new RegExp(`(?<![\\w$]|\\$\\{)(?:${['rm', 'eval', 'chmod', 'curl', 'wget', 'sh', 'bash', 'dash', 'zsh', 'ksh'].map((w) => [...w].join('(?:\\$?["\']|\\\\\\n|\\\\)*')).join('|')})(?![\\w.=/-])`, 'g');
+const WORD = new RegExp(`(?:(?<![\\w$]|\\$\\{)|(?<=\\$[\\d$]))(?:${['rm', 'eval', 'chmod', 'curl', 'wget', 'sh', 'bash', 'dash', 'zsh', 'ksh'].map((w) => [...w].join('(?:\\$?["\']|\\\\\\n|\\\\)*')).join('|')})(?![\\w.=/-])`, 'g');
 const FETCH = /curl|wget/;
 // env, which can hold a command in one word, source, which can read something that is no file, and a word put together from codes or a list
 const READS = /\benv\b|(?<![\w./-])(?:source|\.)["']?[ \t\\]|\$'[^'\n]*\\|\{[^\s{}]*,/;
@@ -900,7 +900,7 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
       if (CLOSE.includes(m)) { depth -= 1; continue; }
       if (depth) continue;
       if (m === '\x03') { if (!t.endsWith(HOLE)) t += HOLE; continue; }
-      if (m === '\x02' || m === '$') { t += HOLE; while (/\w/.test(src[k + 1] || '') && masked[k + 1] === src[k + 1]) k += 1; continue; }
+      if (m === '\x02' || m === '$') { t += HOLE; k += (src.slice(k, k + 200).match(/^\$(?:[A-Za-z_]\w*|[\d@*#?$!-])/)?.[0].length ?? 1) - 1; continue; }
       t += c;
     }
     return literalWord(t, '') ?? t;
