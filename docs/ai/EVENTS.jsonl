@@ -6353,3 +6353,4 @@
 {"v":1,"ts":"2026-12-25T01:38:07Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
 {"v":1,"ts":"2026-12-25T05:09:49Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-25, option 'Opravit vše v kódu' (fix F1 to F4 in code, keep the completeness promise), given after the round 8 report, relayed by the coordinator: one more round with that scope"}}
 {"v":1,"ts":"2026-12-25T05:09:49Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
+{"v":1,"ts":"2026-12-25T06:31:37Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
