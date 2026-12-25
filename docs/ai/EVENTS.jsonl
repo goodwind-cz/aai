@@ -6322,3 +6322,5 @@
 {"v":1,"ts":"2026-12-24T20:57:07Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
 {"v":1,"ts":"2026-12-24T23:20:33Z","actor":"ales_holubec.net","event":"full_sweep","ref":"security-audit-with-remediation","payload":{"head":"d82a113f3c30c078acb353bd70a743622d3b410f","rc":0,"run_id":"test-20261224-221758"}}
 {"v":1,"ts":"2026-12-24T23:34:41Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
+{"v":1,"ts":"2026-12-24T23:54:37Z","actor":"ales_holubec.net","event":"round_extension","ref":"security-audit-with-remediation","payload":{"authority":"owner","reason":"owner menu answer of 2026-12-25, option 'Opravit jen první' (fix N1 only, accept N2 to N4 as written limits), given after the round 7 report, relayed by the coordinator: one more round with that scope"}}
+{"v":1,"ts":"2026-12-24T23:54:37Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}

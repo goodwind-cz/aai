@@ -81,7 +81,7 @@ secret never does: rotate it at its provider first.
 
   | Source | Sent without a mark |
   |---|---|
-  | npm lock file | names without a scope whose address is exactly the public npm address of that name and version, and only while no other file says something else about the name (a git address, a folder, another registry, a package of your own). An entry the audit does not fully understand holds back every name in it |
+  | npm lock file | names without a scope whose address is exactly the public npm address of that name and version, and only while no other file says something else about the name (a git address, a folder, another registry, a package of your own). An entry the audit does not understand holds back the names in it, with the exceptions under Limits |
   | HTML page | eleven well-known libraries, such as jquery, vue and bootstrap. Any other library a page loads needs `--public` |
   | Workflow | the well-known public actions in a fixed list, such as `actions/checkout` |
   | Dockerfile, compose file | the supported images |
@@ -109,13 +109,22 @@ What it cannot see is also printed in every report:
 - Secrets: only the listed patterns. A secret with an ordinary name, one split
   over lines, one in an archive, an image or UTF-16 text, one in a commit
   message, or one in commits that no ref reaches is not found. The audit never
-  tests whether a credential works.
+  tests whether a credential works. In a tracked file with NUL characters, each
+  one counts as a line end, so the line number given can be too high.
 - Withheld text: a secret that reads like an ordinary word, name or version,
   such as two words with a hyphen, cannot be told apart from one and is shown
   when it stands where a name belongs. Read the report before you share it.
 - Public origin: the audit believes what a file says and does not ask the
   registry. A lock file that gives a public address for a private
   package would get its name sent: use `--private` for such names.
+- Entries that are not understood: a name with a public address in a lock file
+  is sent even when another entry about it is not understood, and the part can
+  then read `complete`. This is so for a value `null`, `true`, `false` or a
+  number in `overrides`, `resolutions`, `pnpm` or an unknown field; for a field
+  with a harmless name (such as `version` or `config`) below an unknown field;
+  for an unknown field at the top of a lock file or in an entry of a version 1
+  lock file; and for an address in `yarn.lock` written with percent signs
+  (`https%3A%2F%2F`). Use `--private` for names that must never leave.
 - Vulnerabilities: `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock` and other lock
   formats are named but not read. Language runtimes, operating system
   packages, other images and tools installed by a script are not looked up.
@@ -128,7 +137,9 @@ What it cannot see is also printed in every report:
   whose name comes from a variable (`$run rm $x`). Workflow steps, PowerShell
   and other languages are not read, and a command that is wholly in a variable
   is not seen where it runs. Very large scripts and commands are named, not
-  read.
+  read. In a Node file a `/` directly after `++` or `--` is read as the start of
+  a regular expression: with another `/` on the line, a pattern between the two
+  is neither reported nor named.
 - It scans no network, tests no service, exploits nothing, rotates no secret,
   and adds no CI step or gate.
 

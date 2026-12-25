@@ -548,28 +548,37 @@ function literalWord(raw, masked) {
 }
 // Every command of a script, in one pass from left to right, with a stack for the
 // commands inside $( ), <( ), ` ` and =( ): what stands inside is a part of the word
-// around it. [{ name, start, end, piped, from, opener }], ordered by start. name: the last
+// around it. [{ name, start, end, piped, from, sub }], ordered by start. name: the last
 // part of the command word, or null when the word holds an expansion; piped: it reads from a
-// pipe, from: the command on the other side, where that is one; opener: '<' or '$' for the
-// first commands of <( ) or $( ). `claim(start, end, command)` is called for each word, inner
+// pipe, from: the command on the other side, where that is one; sub: the substitution around
+// it, { opener: '<', '>', '$' or 'heredoc', host: the command that gets its text, or null },
+// for each command in it, on whatever line; input: for a command of a block that reads from
+// a pipe, { from } of that pipe; body: for the end of a block, where the block starts. `claim(start, end, command)` is called for each word, inner
 // words first, with the command it is the name or an argument of, or null.
+const BLOCKS = { __proto__: null, if: 'fi', while: 'done', until: 'done', for: 'done', select: 'done', case: 'esac' };
 const LOOKED_FOR = { name: 'command -v' };
 function commandsOf(masked, src, claim = () => {}) {
   const out = []; const n = masked.length; const stack = [];
-  const fresh = (t, piped = false, opener = '', from = null) => Object.assign(t, { ready: true, piped, opener, from, wrapper: null, skip: false, start: -1, cur: null });
-  let f = fresh({}); let i = 0;
-  const found = (c) => { f.ready = false; f.cur = c; out.push(c); claim(c.start, c.end, c); };
-  const word = () => {
+  const fresh = (t, piped = false, from = null) => Object.assign(t, { ready: true, piped, from, wrapper: null, skip: false, start: -1, cur: null, early: [], closed: null });
+  const frame = (sub) => fresh({ sub, subs: [], blocks: [], closed: null });
+  const enter = (kind) => f.blocks.push({ kind, start: i, input: f.ready && f.piped ? { from: f.from } : f.blocks.at(-1)?.input ?? null });
+  const leave = (kind) => (f.blocks.at(-1)?.kind === kind ? f.blocks.pop().start : null);
+  let f = frame(null); let i = 0;
+  const own = (start, end, c) => { claim(start, end, c); for (const x of f.subs) x.host = c; };
+  const found = (c) => { f.ready = false; f.cur = c; out.push(c); own(c.start, c.end, c); for (const x of f.early) x.host = c; };
+  const early = () => { for (const x of f.subs) { x.after = f.closed; f.early.push(x); } };
+  const word = () => { readWord(); f.subs = []; };
+  const readWord = () => {
     if (f.start < 0) return;
     const { start } = f; const end = i; f.start = -1;
-    if (!f.ready) { claim(start, end, f.array ? null : f.cur); return; }
+    if (!f.ready) { own(start, end, f.array ? null : f.cur); return; }
     const m = masked.slice(start, Math.min(end, start + MAX_COMMAND)); const raw = src.slice(start, Math.min(end, start + MAX_COMMAND));
     if (m === '!') return;
-    if (m === '{') { fresh(f, f.piped, '', f.from); return; }
-    const command = (name, more = {}) => found({ name, start, end, piped: f.piped, from: f.from, opener: f.opener, ...more });
-    if (f.skip) { f.skip = false; claim(start, end, null); return; }
+    if (m === '{') { enter('}'); fresh(f, f.piped, f.from); return; }
+    const command = (name, more = {}) => found({ name, start, end, piped: f.piped, from: f.from, sub: f.sub, input: f.blocks.at(-1)?.input ?? null, body: null, ...more });
+    if (f.skip) { if (f.redirect) early(); f.skip = false; claim(start, end, null); return; }
     const redirect = raw.match(/^(?:\{\w+\}|\d+)?(&?>>?[|&]?|<<<|<<-?|<>|<&?)([\s\S]*)$/);
-    if (redirect && !redirect[2].startsWith('(')) { f.skip = redirect[2] === ''; claim(start, end, null); return; }
+    if (redirect && !redirect[2].startsWith('(')) { f.skip = redirect[2] === ''; f.redirect = f.skip; early(); claim(start, end, null); return; } // its command follows
     // the name of a variable, also in quotes where the word is an argument of env or sudo
     if (/^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/.test(m) || (f.wrapper?.assigns && /^["']?[A-Za-z_]\w*["']?=/.test(raw))) { claim(start, end, null); return; }
     const plain = literalWord(raw, m);
@@ -578,27 +587,30 @@ function commandsOf(masked, src, claim = () => {}) {
       const text = plain ?? raw.match(/^[\w-]*/)[0];
       if (f.wrapper.splits && /^-(?:-split-string|[a-zA-Z]*S)/.test(text)) { command(null, { inside: true }); return; }
       claim(start, end, null);
-      if (text.startsWith('--')) f.skip = f.wrapper.long.has(text.slice(2)) && !raw.includes('=');
-      else { const at1 = [...text.slice(1)].findIndex((x) => f.wrapper.short.includes(x)); f.skip = at1 >= 0 && at1 === text.length - 2 && plain !== null; }
+      if (text.startsWith('--')) [f.redirect, f.skip] = [false, f.wrapper.long.has(text.slice(2)) && !raw.includes('=')];
+      else { f.redirect = false; const at1 = [...text.slice(1)].findIndex((x) => f.wrapper.short.includes(x)); f.skip = at1 >= 0 && at1 === text.length - 2 && plain !== null; }
       if (f.wrapper.query && /^-\w*[vV]/.test(text)) { f.ready = false; f.cur = LOOKED_FOR; }
       return;
     }
     const name = plain === null ? null : plain.slice(plain.lastIndexOf('/') + 1);
+    if (name in BLOCKS) enter(BLOCKS[name]);
     if (WRAPPERS.has(name)) { f.wrapper = { ...WRAPPERS.get(name), query: name === 'command', named: name === 'coproc', assigns: name === 'env' || name === 'sudo', splits: name === 'env' }; return; }
-    if (name === 'function') { f.skip = true; return; } // its name follows, then the body
+    if (name === 'function') { f.redirect = false; f.skip = true; return; } // its name follows, then the body
     if (f.wrapper?.named && /^\s*[{(]/.test(masked.slice(end, end + 200))) return; // coproc NAME { ...; }
-    command(name);
+    command(name, { body: /^(?:\}|fi|done|esac)$/.test(name || '') ? leave(name) : null });
   };
   while (i < n) {
     const c = masked[i];
     if (OPEN.includes(c)) {
       if (f.start < 0 && c !== '\x06') f.start = i;
-      stack.push(f); f = fresh({}, false, c === '\x11' ? '' : c === '\x06' ? 'heredoc' : masked[i - 1] === '<' || masked[i - 1] === '>' ? '<' : '$');
+const sub = c === '\x11' ? null : { opener: c === '\x06' ? 'heredoc' : /[<>]/.test(masked[i - 1] || '') ? masked[i - 1] : '$', host: null };
+      if (sub && c !== '\x06') f.subs.push(sub);
+      stack.push(f); f = frame(sub);
       if (c === '\x11') { f.ready = false; f.array = true; }
     } else if (CLOSE.includes(c)) { word(); if (stack.length) f = stack.pop(); } else if (c === ' ' || c === '\t' || c === '\r') word();
     else if (c === '\n') { word(); if (!f.array && !(f.piped && f.ready && !f.wrapper)) fresh(f); } else if (c === '|' && masked[i - 1] !== '>') {
-      word(); const two = masked[i + 1] === '|'; if (two || masked[i + 1] === '&') i += 1; if (!f.array) fresh(f, !two, '', two ? null : f.cur);
-    } else if (c === '(') { word(); if (!f.array) { const on = f.ready && f.piped; fresh(f, on, f.opener, on ? f.from : null); } } else if (c === ';' || c === ')' || (c === '&' && masked[i + 1] !== '>' && !/[<>]/.test(masked[i - 1] || ''))) { word(); if (!f.array) fresh(f); } else {
+      word(); const two = masked[i + 1] === '|'; if (two || masked[i + 1] === '&') i += 1; if (!f.array) fresh(f, !two, two ? null : f.cur);
+    } else if (c === '(') { word(); if (!f.array) { enter(')'); const on = f.ready && f.piped; fresh(f, on, on ? f.from : null); } } else if (c === ';' || c === ')' || (c === '&' && masked[i + 1] !== '>' && !/[<>]/.test(masked[i - 1] || ''))) { word(); if (!f.array) { const start = c === ')' ? leave(')') : null; fresh(f); f.closed = start; } } else {
       // a redirection ends the word before it, except its own number and operator
       if (f.start >= 0 && (((c === '<' || c === '>') && masked[i + 1] !== '\x0e') || (c === '&' && masked[i + 1] === '>')) && !/^(?:\d+|\{\w+\})?[&<>|]*$/.test(src.slice(f.start, i).slice(0, 200))) word();
       if (f.start < 0) f.start = i;
@@ -610,18 +622,39 @@ function commandsOf(masked, src, claim = () => {}) {
 }
 const isFetch = (c) => c.name === 'curl' || c.name === 'wget';
 // The downloads among `cmds` that a shell runs: piped into it, or given to it as <( ) or
-// -c "$( )". [[command, text, download]]. A download piped into a command whose name is not
-// known goes to `unknown`.
-function runDownloads(masked, cmds, work, unknown = []) {
-  const hits = [];
+// -c "$( )", on any lines. [[command, text, download]]. A download that reaches a shell or a
+// command that is not known in another way goes to `unknown`.
+function runDownloads(masked, src, cmds, work, unknown = []) {
+  const hits = []; const given = new Map(); // shell → its entry in hits
+  const texts = new Map(); const readers = new Map(); // command → the commands that read its output
+  const textOf1 = (c) => { if (!texts.has(c)) texts.set(c, commandText(masked, c.end, false, work).text); return texts.get(c); };
+  for (const c of cmds) if (c.piped && c.from) readers.set(c.from, c);
+  const toShell = (c) => { for (let r = readers.get(c); r; r = readers.get(r)) if (r.name === null || r.name === 'xargs' || SHELLS.has(r.name)) return true; return false; };
+  const withC = new Map(); const hasC = (c) => { if (!withC.has(c)) withC.set(c, /\s-\w*c(?![\w.=-])/.test(textOf1(c))); return withC.get(c); };
+  const shells = cmds.filter((c) => SHELLS.has(c.name));
+  // whether a shell in the block from a to b reads its commands from the input of the block
+  const shellIn = (a, b) => a !== null && shells.some((c) => c.start > a && c.start < b && !c.piped && readsCommands(masked, src, c, work));
   cmds.forEach((c, i) => {
-    if (!isFetch(c) && !SHELLS.has(c.name)) return;
-    const text = commandText(masked, c.end, isFetch(c), work).text;
-    const stop = c.end + text.length;
+    // a shell in >( ) reads what the command around it writes
+    if (SHELLS.has(c.name) && c.sub?.opener === '>') { for (let up = c.sub.host; up; up = up.piped ? up.from : null) if (isFetch(up)) unknown.push(up); }
+    if (!isFetch(c)) return;
+    const { text } = commandText(masked, c.end, true, work); const stop = c.end + text.length;
     for (let k = i + 1; k < cmds.length && cmds[k].start < stop; k += 1) {
       const d = cmds[k];
-      if (isFetch(c) ? d.piped && SHELLS.has(d.name) : isFetch(d) && (d.opener === '<' || (d.opener === '$' && /\s-\w*c\s/.test(text)))) { hits.push([c, text, isFetch(c) ? c : d]); return; }
-      if (isFetch(c) && d.piped && d.name === null) unknown.push(d);
+      if (d.piped && SHELLS.has(d.name)) { hits.push([c, text, [c]]); return; }
+      if (d.piped && d.name === null) unknown.push(d);
+    }
+    // the commands that get its text, from the inside out
+    let direct = true;
+    for (let { sub } = c; sub; sub = sub.host.sub) {
+      const { opener, host: h } = sub;
+      if (opener === 'heredoc') { unknown.push(c); return; }
+      if (opener === '>') return;
+      if (opener === '<' && shellIn(h ? h.body : sub.after ?? null, c.start)) { unknown.push(c); return; }
+      if (!h) return;
+      if (SHELLS.has(h.name)) { if (direct && (opener === '<' || hasC(h))) { if (!given.has(h)) { given.set(h, [h, textOf1(h), []]); hits.push(given.get(h)); } given.get(h)[2].push(c); } else unknown.push(c); return; }
+      if (h.name === 'source' || h.name === '.' || h.name === 'xargs' || (h.name === null && opener === '<') || hasC(h) || toShell(h)) { unknown.push(c); return; }
+      direct = false;
     }
   });
   return hits;
@@ -631,7 +664,7 @@ function runDownloads(masked, cmds, work, unknown = []) {
 // unmatched ) at depth 0. With `pipes` the whole pipeline.
 function commandText(masked, from, pipes = false, work = { left: MAX_WORK }) {
   if (work.left <= 0) return { text: '', whole: false };
-  let inside = 0; let depth = 0; let i = from; const stop = Math.min(masked.length, from + MAX_COMMAND);
+  let inside = 0; let depth = 0; let last = ''; let i = from; const stop = Math.min(masked.length, from + MAX_COMMAND);
   for (; i < stop; i += 1) {
     const c = masked[i];
     if (OPEN.includes(c)) inside += 1;
@@ -639,10 +672,11 @@ function commandText(masked, from, pipes = false, work = { left: MAX_WORK }) {
     else if (c === '(') depth += 1;
     else if (c === ')') { if (!depth) break; depth -= 1; } else if (!depth) {
       if (c === ';') break;
-      if (c === '\n') { if (!(pipes && /\|&?[ \t]*$/.test(masked.slice(Math.max(from, i - 20), i)))) break; }
+      if (c === '\n' && !(pipes && last === '|')) break;
       if (c === '&' && masked[i - 1] !== '>' && masked[i - 1] !== '<' && masked[i + 1] !== '>' && !(pipes && masked[i - 1] === '|')) break;
       if (c === '|' && masked[i - 1] !== '>') { if (!pipes || masked[i + 1] === '|') break; }
     }
+    if (!inside && !/\s/.test(c) && !(c === '&' && last === '|')) last = c;
   }
   work.left -= i - from;
   return { text: masked.slice(from, i), whole: i < stop || i === masked.length };
@@ -709,20 +743,26 @@ export function lineFinder(src) {
 const HOLE = '\ue000'; // stands for a value that Node puts into a command text
 const clean = (s) => s.replace(/[\x01-\x08\x0b\x0c\x0e-\x1f\x7f\ue000]/g, '?'); // the marks are not in the text
 const WORD = /(?<![\w.$-]|\$\{)(rm|eval|chmod|curl|wget)(?![\w.=/-])/g;
+const SHELL_WORD = /(?<![\w.-])(?:sh|bash|dash|zsh|ksh|ash|fish|csh|tcsh|mksh|xargs)(?![\w.-])/;
 const NEAR = 1000; // characters around a word that are looked at
 // Whether the raw text after (for a download also before) a word can be one of the rules,
 // without a decision about quotes: yes when in doubt.
-function looksRisky(src, at1, word) {
+// `wide`: the word stands in a text, so the lines around it count too.
+const GAP = /(\|&?)(?:[ \t]*(?:#[^\n]*)?\n)+[ \t]*/g; // from a pipe to the next command
+function looksRisky(src, at1, word, wide = false) {
   const from = at1 + word.length;
-  let rest = src.slice(from, from + NEAR).replace(/\\\n/g, '  '); const end = rest.search(/(?<!\|&?[ \t]*)\n/);
+  let rest = src.slice(from, from + NEAR).replace(/\\\n/g, '  ').replace(GAP, '$1 '); const end = rest.search(/\n/); const all = rest;
   if (end < 0 && from + NEAR < src.length) return true;
   const open = end >= 0 && [/\\"/g, /'/g].some((q) => (rest.slice(0, end).match(q) || []).length % 2); // the command can go on after the line
   if (end >= 0 && !open) rest = rest.slice(0, end);
   if (word === 'curl' || word === 'wget') {
-    const piped = rest.match(/(?<![|>])\|&?(?!\|)(?:[^;]*?|\s*(?:[({]|(?:if|while|until|for|case)\b).*?)(?<![\w.-])(?:sh|bash|dash|zsh|ksh|ash|fish|csh|tcsh|mksh|xargs)(?![\w.-])/s);
-    if (piped && (!/[;&]/.test(rest.slice(0, piped.index)) || /[)}]|\b(?:done|fi|esac)\b/.test(rest.slice(0, piped.index)))) return true;
-    const before = src.slice(Math.max(0, at1 - NEAR), at1); const line = before.slice(before.lastIndexOf('\n') + 1);
-    // the end of a block on a later line is read by the pipe rule for shells
+    const scope = wide ? all : rest; const split = scope.search(/[;\n]|(?<![<>|])&(?!>)/); const close = scope.search(/[)}]|\b(?:done|fi|esac)\b/);
+    for (const piped of scope.matchAll(/(?<![|>])\|&?(?!\|)(?=([^;\n]*))/g)) {
+      if (split >= 0 && split < piped.index && !(close >= 0 && close < piped.index)) continue; // another command, and no block that ends
+      const after = all.slice(piped.index + piped[0].length);
+      if (SHELL_WORD.test(piped[1]) || (/^\s*(?:[({]|(?:if|while|until|for|case)\b)/.test(after) && SHELL_WORD.test(after))) return true;
+    }
+    const back = src.slice(Math.max(0, at1 - NEAR), at1); const line = wide ? back : back.slice(back.lastIndexOf('\n') + 1);
     return /(?<![\w.-])(?:source|\.|sh|bash|dash|zsh|ksh)[ \t][^;|]*(?:<\(|\$\(|`)[^)`]*$/.test(line);
   }
   const simple = rest.match(/^(?:[<>]&|&>|>\||[^"'\\`;|&])*(?=;|(?<!>)\||(?<![<>])&(?!>))/); if (simple) [rest] = simple;
@@ -761,19 +801,28 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
   };
   const cmds = commandsOf(masked, src, claim); const hits = []; const lost = [];
   const report = (rule, c, text) => hits.push({ rule, at: c.start, shape: shapeOf(text) });
-  const unknown = []; const run = runDownloads(masked, cmds, work, unknown); const downloads = new Set(run.map((r) => r[2]));
+  const unknown = []; const run = runDownloads(masked, src, cmds, work, unknown); const downloads = new Set(run.flatMap((r) => r[2]));
   for (const [c, text] of run) report('shell-pipe-to-shell', c, masked.slice(c.start, c.end) + text);
   for (const c of unknown) lost.push(c.start);
   const fed = new Set(); // commands whose output a shell or an unknown command reads
+  const above = (c) => (c.piped ? c : c.input); // where its input comes from: its own pipe, or that of the block around it
+  const origin = new Map(); // command → whether a download, a block or an unknown command is at or above it
+  const unclear = (from) => {
+    const way = []; let v = null;
+    for (let c = from; v === null; c = c && above(c)?.from) {
+      if (!c) v = true; else if (origin.has(c)) v = origin.get(c);
+      else { way.push(c); if (c.name === null || /^(?:\}|done|fi|esac)$/.test(c.name) || (isFetch(c) && !downloads.has(c))) v = true; else if (!above(c)) v = false; }
+    }
+    for (const c of way) origin.set(c, v);
+    return v;
+  };
   for (const c of cmds) {
-    if (!c.piped || !(c.name === null || c.name === 'xargs' || SHELLS.has(c.name))) continue;
-    let up = c.from; let blind = !up;
-    while (up && !fed.has(up)) { fed.add(up); blind = up.name === null || /^(?:\}|done|fi|esac)$/.test(up.name); up = blind ? null : up.piped ? up.from : null; }
-    if (blind && readsCommands(masked, src, c, work)) lost.push(c.start);
+    if (!above(c) || !(c.name === null || c.name === 'xargs' || SHELLS.has(c.name))) continue;
+    for (let up = above(c).from; up && !fed.has(up); up = above(up)?.from) fed.add(up);
+    if (unclear(above(c).from) && readsCommands(masked, src, c, work)) lost.push(c.start);
   }
   for (const c of cmds) {
     if (c.name === null) { if (c.inside) lost.push(c.start); continue; }
-    if (isFetch(c) && c.opener === 'heredoc') lost.push(c.start);
     if (!['eval', 'rm', 'chmod'].includes(c.name) && !isFetch(c) && !SHELLS.has(c.name)) continue;
     const found = commandText(masked, c.end, isFetch(c), work); const { text } = found;
     if (!found.whole) whole = false;
@@ -818,7 +867,7 @@ function readShell(src, { node = false, level = 0, work = { left: MAX_WORK } } =
     const x = isName ? null : within(p); const joined = x && src[x[1]] === "'" && /[^\s;&|()<>`"]/.test(src[x[1] + 1] || ' ');
     const r = x && !joined ? known.get(x[0]) : null;
     if (r && (r.whole || r.hits.length || r.lost.length)) continue; // read as a script of its own
-    if (!looksRisky(src, p, word)) continue;
+    if (!looksRisky(src, p, word, !isName)) continue;
     if (!isName && shown(owner)) continue;
     if (!isName && word === 'rm' && owner && OWN_RM.has(owner.name) && masked.startsWith(word, p) && /^(?:[ \t]+(?!run\b|exec\b)[\w./=-]+)*[ \t]+$/.test(src.slice(owner.end, p).slice(0, 200))) continue;
     lost.push(p);
@@ -949,7 +998,7 @@ export function scanNode(text0) {
     const near = (a, b) => code.slice(Math.max(0, a), b);
     const text = `${/\+\s*$/.test(near(at1 - 50, at1)) ? HOLE : ''}${textOf(s)}${/^\s*(?:\+(?!\+)|\.\s*concat\s*\()/.test(near(s.end, s.end + 50)) ? HOLE : ''}`;
     if (/(?:^|[^\w$.])console\s*\.\s*\w+\s*\(\s*$/.test(near(at1 - 50, at1))) continue; // only shown
-    const risky = [...text.matchAll(WORD)].filter((m) => looksRisky(text, m.index, m[1]));
+    const risky = [...text.matchAll(WORD)].filter((m) => looksRisky(text, m.index, m[1], true));
     if (!risky.length) continue;
     if (!text.includes(HOLE)) { const r = readShell(text, { node: true, work }); if (r.whole && !r.hits.length && !r.lost.length) continue; }
     lost.push(at1);
@@ -985,10 +1034,10 @@ export function scanRisky(files) {
 // ------------------------------------------------------------------ report
 
 export const LIMITS = [
-  T`Secrets: only the patterns in the table above. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. Whether a credential is real or still works is never tested.`,
+  T`Secrets: only the patterns in the table above. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. In a tracked file with NUL characters the line number given for a secret can be too high. Whether a credential is real or still works is never tested.`,
   T`Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.`,
-  T`Risky patterns: only the spellings in the table above, in shell and Node files. A pattern in quoted text, in a heredoc, in a variable or behind another program is not judged; Coverage names its line. A command that is wholly in a variable is not seen where it runs. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
-  T`Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. The notes name every other package. The audit scans no network and tests no service.`,
+  T`Risky patterns: only the spellings in the table above, in shell and Node files. A pattern in quoted text, in a heredoc, in a variable or behind another program is not judged; Coverage names its line. A command that is wholly in a variable is not seen where it runs. CI workflow steps, PowerShell and other languages are not read. In a Node file a slash directly after ++ or -- is read as the start of a regular expression: with another slash on the line, a pattern between the two is neither reported nor named. Whether an input can be controlled from outside needs a reader.`,
+  T`Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. A name with a public address in a lock file is sent even when another entry about it is not understood, for example an override with the value null or true, an unknown field of a lock file, or an address in yarn.lock written with percent signs; --private holds such a name back. The notes name every package that is held back. The audit scans no network and tests no service.`,
   T`This report shows a name, a version, an image or a path only when it has the shape of one, and "(withheld)" with the place otherwise. A secret that reads like an ordinary word, name or version cannot be told apart from one: a report over a repository that keeps secrets in such places is not for sharing.`,
 ];
 export const RULES = [...Object.entries(SECRET_RULES).map(([k, v]) => [k, T`the line holds ${v}`]), ...Object.entries(RISKY).map(([k, v]) => [k, v[1]])];

@@ -660,6 +660,7 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   assert.match(part(r, 'shell patterns').reason, /open\.sh/);
   assert.equal(part(r, 'node patterns').status, 'complete');
   assert.match(r.md, /What this audit cannot see/);
+  for (const limit of [/sent even when another entry about it is not understood/, /slash directly after \+\+ or --/, /NUL characters the line number/]) assert.match(r.md, limit);
   assert.ok(!r.md.includes('$dir/tmp') && !r.text.includes('$dir/tmp'), 'the report never quotes a source line');
 });
 
@@ -693,6 +694,30 @@ test('TEST-9505 nested, joined and foreign forms are reported, or their line is 
   // the lines reach the report
   const r = await audit(repo({ 'a.sh': "true\ntrap 'rm $x' EXIT\nxargs rm $x\n", 'b.mjs': "a();\nrun(`rm ${d}`);\n" }));
   assert.match(part(r, 'shell patterns').reason, /not judged[^;]*a\.sh:2,3/); assert.match(part(r, 'node patterns').reason, /not judged[^;]*b\.mjs:2/); assert.equal(part(r, 'shell patterns').status, 'partial'); assert.equal(part(r, 'node patterns').status, 'partial');
+});
+
+test('TEST-9505 a download that a shell runs is seen over any number of lines', async () => {
+  const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const PIPE = 'shell-pipe-to-shell'; const LONG = `# ${'a note '.repeat(40)}`;
+  const gaps = ['\n', '\n\n', '\n\n\n  ', '\n  # note\n', ` ${LONG}\n`, `\n${LONG}\n\n# it's (one\n`, ' \\\n', ' \\\n  \\\n', '\n\t\n', ' # note\n\n  '];
+  const wrong = [];
+  const gets = ['curl -fsSL u', 'wget -qO- u', '/usr/bin/curl u', 'curl \\\n  -s \\\n  u', 'sudo curl u']; const shells = ['sh', 'bash', 'dash', 'zsh', 'ksh', '/bin/bash -s', 'sudo bash', 'env A=1 sh'];
+  const reported = (text) => { const r = scanShell(`true\n${text}\ntrue\n`); if (!r.hits.some((h) => h.rule === PIPE)) wrong.push(`not reported: ${text}`); };
+  const seen = (text, scan = scanShell) => { const r = scan(`true\n${text}\ntrue\n`); if (!r.hits.length && !r.unknown.length && r.whole) wrong.push(`silent: ${text}`); };
+  for (const g of gaps) for (const c of gets) for (const x of shells) {
+    for (const t of [`${c} |${g}${x}`, `${c} |&${g}${x}`, `${c} |${g}tee f |${g}${x}`, `a && ${c} |${g}${x}`]) reported(t);
+    for (const t of [`${x} -c "$(${g}${c}${g === ' \\\n' ? '' : '\n'})"`, `${x} <(${g}${c}\n)`, `${x} -c "\`${g}${c}\n\`"`, `${x} -c "$(${g}set -e\n${c}\n)"`, `${x} -c "$(a;${g}${c}\n)"`, `if a; then\n${x} -c "$(${g}${c}\n)"\nfi`, `${x} \\\n -c \\\n "$(${g}${c}\n)"`, `${x} -c "\${v:-$(${g}${c}\n)}"`, `${x} < <(${g}${c}\n)`]) if (!/-s$/.test(x)) reported(t); else seen(t);
+    for (const t of [`eval "$(${g}${c}\n)"`, `eval \`${g}${c}\n\``, `. <(${g}${c}\n)`, `source <(${g}${c}\n)`, `${x} <<<"$(${g}${c}\n)"`, `<<<"$(${g}${c}\n)" ${x}`, `${x} -c "$(echo "$(${g}${c}\n)")"`, `echo "$(${g}${c}\n)" |${g}${x}`, `(${g}${c}\n) |${g}${x}`, `{\n${c}\n} |${g}${x}`, `if a; then\n${c}\nfi |${g}${x}`, `${c} |${g}(\ncd a\n${x}\n)`, `${c} |${g}while read a; do\n${x}\ndone`, `${c} |${g}$SH`, `$SH -c "$(${g}${c}\n)"`, `$SH <(${g}${c}\n)`, `${c} |${g}xargs ${x} -c`, `${c} |${g}tee >(\n${x}\n)`, `${c} > >(\n${x})`, `{\n${c}\n} |${g}{\n:\n${x}\n}`, `(\n${c}\n) |${g}(\n:\n${x}\n)`, `${c} |${g}cat |${g}{ :; cat |${g}${x}; }`, `if a; then\n${c}\nfi |${g}if a; then\n:\n${x}\nfi`, `while a; do\n${x}\ndone < <(${g}${c}\n)`, `(\na\n${x}\n) < <(${g}${c}\n)`, `{ a\n${x}\n} < <(${g}${c}\n)`, `run "${c}>&1 |${g}${x}"`, `${x} <<EOF\na\n$(${g}${c}\n)\nEOF`, `run "${c} |${g}${x}"`, `run '${c} |${g}${x}'`, `run "${x} -c \\"\\$(${g}${c}\n)\\""`, `run "(\n${c}\n) |${g}${x}"`, `cat > f <<EOF\n${c} |${g}${x}\nEOF`, `busybox ${x} -c "$(${g}${c}\n)"`, `${c} |${g}busybox ${x}`]) seen(t);
+    seen(`execSync(\`${c.replaceAll('\\', '\\\\')} |${g.replaceAll('\\', '\\\\')}${x}\`);`, scanNode); seen(`run(\`${x} -c "$(${g.replaceAll('\\', '\\\\')}${c.replaceAll('\\', '\\\\')}\n)"\`);`, scanNode);
+  }
+  assert.deepEqual([wrong.length, wrong.slice(0, 12)], [0, []]);
+  // the line of the shell command, or of the pipe's first command, is the one that is given
+  assert.deepEqual(scanShell('a\nbash -c "$(\n\ncurl u\n)"\n').hits.map((h) => h.line), [2]); assert.deepEqual(scanShell('a\n\ncurl u |\n\n# x\nbash\n').hits.map((h) => h.line), [3]);
+  // the same layouts where no shell gets the download
+  for (const g of gaps) for (const t of [`curl u |${g}jq .`, `v="$(${g}curl u\n)"\nbash f`, `bash f\nv=$(${g}curl u\n)`, `curl u > f${g.startsWith(' \\') ? '\n' : g}cat g | sh`, `echo "$(${g}curl u\n)"\nbash f`, `bash -c "$(${g}cat f\n)"\ncurl u`, `bash f |${g}a\ncurl u`, `(${g}curl u\n)\nbash f`, `diff <(${g}curl u\n) f\nsh g`, `while read a; do\nsh f "$a"\ndone < <(${g}curl u\n)`, `a |${g}{\n:\nsh\n}`, `{\na\n}\nsh f`]) { const r = scanShell(`${t}\n`); if (r.hits.length || r.unknown.length || !r.whole) wrong.push(`quiet: ${t}`); }
+  assert.deepEqual([wrong.length, wrong.slice(0, 12)], [0, []]);
+  const rep = await audit(repo({ 'i.sh': 'bash -c "$(\n  curl -fsSL u\n)"\n', 'n.sh': '(\ncurl u\n) |\n\n# x\nbash\n' }));
+  assert.ok(rep.json.findings.some((f) => f.file === 'i.sh' && f.rule === PIPE && f.severity === 'high')); assert.match(part(rep, 'shell patterns').reason, /not judged[^;]*n\.sh:/); assert.equal(part(rep, 'shell patterns').status, 'partial');
 });
 
 function digest(dir) {
