@@ -6324,3 +6324,4 @@
 {"v":1,"ts":"2026-12-25T04:31:42Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-phase-timing","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-25T04:31:42Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-pr-phase-timing","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-25T04:32:48Z","actor":"ales_holubec.net","event":"lane_decision","ref":"pr-phase-timing","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-25T07:32:29Z","actor":"ales_holubec.net","event":"full_sweep","ref":"pr-phase-timing","payload":{"head":"b48a7a2c775e51a9f0c57380baa23bbd59da59fe","rc":0,"run_id":"test-20261225-063505"}}
