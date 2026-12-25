@@ -38,6 +38,7 @@ import {
   findResumePr, fitPrBody, githubRepoSlug, readRecordedPlatform, resolvePlatform,
 } from './lib/platform-adapter.mjs';
 
+import { timeStep } from './lib/pr-timing.mjs';
 import { prCreateAttemptPath, readPrOrigin, recordPrCreateAttempt } from './lib/pr-resume.mjs';
 
 const USAGE = 'Usage: node platform.mjs record [--repo-root <dir>] [--remote-url <url>] [--force] [--dry-run]\n'
@@ -311,7 +312,11 @@ function main() {
   if (sub === '-h' || sub === '--help') { console.log(USAGE); exit(0); }
   if (sub === 'record') runRecord(rest);
   if (sub === 'merge') runMerge(rest);
-  if (sub === 'pr-create') runPrWrite(sub, rest);
+  if (sub === 'pr-create') {
+    const at = rest.indexOf('--repo-root');
+    timeStep('pr_create', { tool: 'platform.mjs', refused: [3], cwd: at < 0 ? undefined : rest[at + 1] });
+    runPrWrite(sub, rest);
+  }
   if (sub === 'pr-edit') runPrWrite(sub, rest);
   usageError(sub === undefined ? 'a subcommand is required' : `unknown subcommand "${sub}"`);
 }

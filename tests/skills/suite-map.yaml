@@ -621,6 +621,24 @@ suites:
       - tests/skills/lib/ride-status.test.mjs
       - tests/skills/lib/prompt-diet-ledger.sh
 
+  # aai-pr-timing (spec-pr-phase-timing): the recorder, every script that records a
+  # step of the PR ceremony, the digest that shows them, and the prompt that names them.
+  aai-pr-timing:
+    globs:
+      - .aai/scripts/lib/pr-timing.mjs
+      - .aai/scripts/lib/project-identity.mjs
+      - .aai/scripts/pr-step.mjs
+      - tests/skills/aai-pr-timing.Tests.ps1
+      - .aai/scripts/branch-guard.mjs
+      - .aai/scripts/validation-waiver.mjs
+      - .aai/scripts/pr-preflight.mjs
+      - .aai/scripts/allocate-doc-number.mjs
+      - .aai/scripts/platform.mjs
+      - .aai/scripts/close-work-item.mjs
+      - .aai/scripts/loop-digest.mjs
+      - .aai/SKILL_PR.prompt.md
+      - tests/skills/lib/pr-timing.test.mjs
+
   # aai-roadmap also asserts the prose and docs that wire the skill in (SHIP, PR,
   # AGENTS, PROFILES, USER_GUIDE, README, the product doc).
   aai-roadmap:

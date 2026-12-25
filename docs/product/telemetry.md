@@ -58,9 +58,23 @@ one capability:
   run records and budget check other harnesses use, with a note saying where
   the numbers came from. When no Codex usage can be read, the budget says
   so (`token budget NOT enforced`) instead of pretending to enforce a limit.
+- **PR ceremony step times (pr-phase-timing)** — every pull request opened with
+  `/aai-pr` records when its steps start and end and how they ended:
+  preconditions, numbering, staging, close, push, PR creation and PR stamping.
+  The scripts write the times, not the agent. A step that was cut off has no
+  end and reads `unknown`. A ceremony that was started again is a separate run.
+  `git add` and `git push` run as plain commands, so permission rules for them
+  apply as before. Tests started through the AAI
+  test runners or `node --test` add no steps.
 
 ## How to use it
 
+- `node .aai/scripts/loop-digest.mjs --ref <ride slug>` — the step times of that
+  ride's pull request, one table per run, with the time inside and outside the
+  recorded steps. The time outside is one figure: agent work, waiting for a
+  person and CI are not told apart. Human waiting, tokens and cost read
+  `unknown`. Without `--ref` it shows the ride of the current branch. A pull
+  request from a branch without a ride is shown there as `ride unknown`.
 - `node .aai/scripts/metrics-report.mjs` — per-item and per-role token
   rollups; any role whose runs carry more than one distinct prompt hash gets
   a "Prompt versions" section.

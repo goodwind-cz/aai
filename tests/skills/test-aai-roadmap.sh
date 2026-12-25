@@ -9,6 +9,7 @@
 # docs/ai/roadmap.yaml is never written.
 
 set -u
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 TEST_NAME="test-aai-roadmap"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"

@@ -9,6 +9,7 @@
 #   42 - Tests skipped (missing dependencies)
 
 set -euo pipefail
+export AAI_RESIDUE_IN_TEST=1 # no PR step record from a test, see lib/pr-timing.mjs
 
 # Test metadata
 TEST_NAME="aai-intake"

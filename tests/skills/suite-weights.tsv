@@ -173,6 +173,8 @@ aai-platform-adapter	27
 aai-pr-platform	13
 # sample aai-pr-preflight measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=85,68,87,70,62
 aai-pr-preflight	70
+# sample aai-pr-timing fallback unsampled (new suite; no successful hosted observation)
+aai-pr-timing	512
 # sample aai-pr-waiver measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=73,66,84,71,45
 aai-pr-waiver	71
 # sample aai-pricing measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=3,4,2,3,3
