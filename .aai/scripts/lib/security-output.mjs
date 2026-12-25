@@ -144,7 +144,7 @@ const FINDING = {
 const TABLES = {
   finding: FINDING,
   component: { name: packaged, ecosystem: or(ECOSYSTEM), version: or(RAW.version), file, line: RAW.int, advisories: (v) => RAW.int(v), held: RAW.text },
-  coverage: { part: or(PART), status: or(oneOf('complete', 'partial', 'skipped', 'failed')), reason: or(RAW.text), not_judged: RAW.int, not_judged_in_tests: RAW.int },
+  coverage: { part: or(PART), status: or(oneOf('complete', 'best-effort', 'partial', 'skipped', 'failed')), reason: or(RAW.text), not_judged: RAW.int, not_judged_in_tests: RAW.int, not_read: RAW.int },
   place: { file, line: RAW.int, test: RAW.bool },
   scan: { offline: RAW.bool, url: or(RAW.source), privateNames: list(RAW.listed), publicNames: list(RAW.listed) },
   refused: { id: or(RAW.id), reason: or(RAW.prose) },
@@ -157,7 +157,7 @@ TABLES.unjudged = { stamp: or(RAW.stamp), parts: list(rec('places')) };
 TABLES.batch = { batch_id: or(RAW.batch), approved: RAW.bool, approved_by: RAW.prose, approved_at: RAW.stamp, approved_items_sha256: RAW.sha, scan: rec('scan'), items: list(rec('finding')), refused: list(rec('refused')) };
 TABLES.ledger = {
   batch_id: or(RAW.batch), at: or(RAW.stamp), status: or(oneOf('approved', 'red-test', 'fixed', 'pass', 'red', 'reverted')), approved_by: RAW.prose, items: list(RAW.id), id: RAW.id,
-  test: RAW.command, test_file: RAW.typed, test_sha256: RAW.sha, rc: RAW.int, unread: RAW.bool, gaps: list((v) => (v instanceof Text ? String(v) : RAW.prose(v))), elsewhere: list(file), rule_lines_after: RAW.int, sweep: rec('sweep'),
+  test: RAW.command, test_file: RAW.typed, test_sha256: RAW.sha, rc: RAW.int, unread: RAW.bool, gaps: list((v) => (v instanceof Text ? String(v) : RAW.prose(v))), elsewhere: list(file), rule_lines_after: RAW.int, not_judged: RAW.int, judged_by: RAW.prose, sweep: rec('sweep'),
 };
 
 const published = new WeakSet();
@@ -218,6 +218,8 @@ export function ask(base, ecosystem, name, pageToken) {
 // ------------------------------------------------------------------ the report
 
 const cell = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
+// the state of the pattern parts, in one sentence, wherever a result could look like a proof
+export const BEST_EFFORT = T`Shell and Node patterns are best effort: an ordinary command can be missed too, so a clean result is no proof of safety.`;
 // push(...items) overflows the stack when a hostile input makes the list very long
 export const addAll = (list, ...parts) => { for (const items of parts) for (const x of items) list.push(x); };
 
@@ -227,7 +229,7 @@ export const place = (f) => text(where(must(f)));
 export const describe = (f) => text(`${must(f).advisory || f.rule} ${where(f)}`);
 
 function renderUnjudged(u) {
-  const out = [`## Security Audit — ${u.stamp}: lines not judged`, '', 'A word of the rules, or a slash, stands on each of these lines in a form the audit does not read. Most are harmless; the audit cannot tell.', ''];
+  const out = [`## Security Audit — ${u.stamp}: lines not judged`, '', 'A word of the rules, or a slash, stands on each of these lines in a form the audit does not read. Most are harmless; the audit cannot tell. These are only the lines it knows about.', '', String(BEST_EFFORT), ''];
   for (const { part, places } of u.parts) addAll(out, [`### ${part}: ${places.length} lines, ${places.filter((p) => p.test).length} of them in test files`], places.map((p) => `- ${p.file}:${p.line}${p.test ? ' (test file)' : ''}`), ['']);
   return text(`${out.join('\n')}\n`);
 }
@@ -235,7 +237,7 @@ function renderUnjudged(u) {
 // `rules`: [[rule, Text]], what the audit looks for
 export function renderMarkdown(r, rules) {
   must(r);
-  const out = [`## Security Audit — ${r.stamp}`, '', '### Verdict', r.verdict, '', '### Coverage', ...table(['Part', 'Status', 'What was read, or why not'], r.coverage.map((c) => [c.part, c.status, c.reason])), '', 'For the two pattern parts, complete means that every command written as plain text was judged. A command disguised on purpose may be missed; see "What this audit cannot see".', ''];
+  const out = [`## Security Audit — ${r.stamp}`, '', '### Verdict', r.verdict, '', '### Coverage', ...table(['Part', 'Status', 'What was read, or why not'], r.coverage.map((c) => [c.part, c.status, c.reason])), '', String(BEST_EFFORT), ''];
   const open = r.findings.filter((f) => f.status !== 'false-positive');
   const closed = r.findings.filter((f) => f.status === 'false-positive');
   const rows = (l) => l.map((f) => [f.id, f.status, f.severity, f.advisory || f.rule, where(f), f.package ? `${f.package} ${f.version}` : '', f.package ? `${f.affected_range} — in range: ${f.in_range}` : f.evidence, f.reason]);

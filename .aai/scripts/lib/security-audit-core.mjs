@@ -14,7 +14,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { SECRET_PATTERNS } from './aai-redact.mjs';
-import { T, S, AuditError, at, join, isText, secretLike, numberPaths, addAll } from './security-output.mjs';
+import { T, S, AuditError, at, join, isText, secretLike, numberPaths, addAll, BEST_EFFORT } from './security-output.mjs';
 
 const GIT_ENV = { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' };
 const GIT_BASE = ['--literal-pathspecs', '-c', 'core.fsmonitor=false', '-c', 'core.quotePath=false', '-c', 'log.showRoot=true', '-c', 'log.showSignature=false', '-c', 'diff.suppressBlankEmpty=false'];
@@ -397,6 +397,20 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
   const stack = [{ mode: body ? 'body' : 'code', close: null, depth: 0, cases: 0 }];
   let heredocs = []; const bodies = []; let whole = true; let i = 0;
   const code = (close, mark) => ({ mode: 'code', close, mark, depth: 0, cases: 0 });
+  // Whether a word can start at i: after a blank, an operator or an opening bracket that is not
+  // quoted, escaped or a part of a word. `glued`: for each open bracket, whether it belongs to a
+  // word (a pattern such as @(a|b)); `ended`: the index after a bracket that ended a command.
+  let ended = -1;
+  const wordStarts = (f) => {
+    if (i === 0 || ended === i) return true;
+    const c = src[i - 1]; const m = out[i - 1];
+    if (c === '(') return m !== '\x01' && !(m === '(' && f.glued?.at(-1));
+    if (c === '`') return OPEN.includes(m);
+    return /[\s;&|]/.test(c) && m !== '\x01' && m !== '\x04';
+  };
+  // A # starts a comment where a word can start, but not in the regular expression or the
+  // brackets of [[ ]].
+  const startsComment = (f) => wordStarts(f) && !f.inWord && !(f.test && (f.depth > f.test.depth || /=~\s*$/.test(src.slice(Math.max(0, i - 50), i))));
   const closing = (j) => { // j at a quote; the index of the one that ends it, or n
     const q = src[j]; let k = j + 1;
     while (k < n && src[k] !== q) k += q === '"' && src[k] === '\\' ? 2 : 1;
@@ -494,7 +508,7 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
     if (c === '\n') { i += 1; if (heredocs.length) readHeredocs(); continue; }
     if (c === "'") { quote('\x01'); continue; }
     if (c === '"') { put(i, '\x01'); i += 1; stack.push({ mode: 'dq' }); continue; }
-    if (c === '#' && (i === 0 || /[\s;&|(`]/.test(src[i - 1]))) { while (i < n && src[i] !== '\n' && !(f.close === '`' && src[i] === '`')) { out[i] = ' '; comment[i] = 1; i += 1; } continue; }
+    if (c === '#' && startsComment(f)) { while (i < n && src[i] !== '\n' && !(f.close === '`' && src[i] === '`')) { out[i] = ' '; comment[i] = 1; i += 1; } continue; }
     if (c === '$') { expansion('$'); continue; }
     if (c === '`') { if (f.close === '`') { stack.pop(); put(i, '\x0f'); i += 1; } else backtick('\x0e'); continue; }
     if (c === '<' && src[i + 1] === '<') {
@@ -507,13 +521,16 @@ export function maskShell(src, { body = false, nest = 0 } = {}) {
       if (src[i + 1] === '(' && arithmetic(i)) continue;
       const before = src[i - 1]; const array = before === '=' && /(?:^|[\s;&|(){}])[A-Za-z_]\w*\+?=$/.test(src.slice(Math.max(0, i - 200), i));
       if (array || before === '<' || before === '>') { put(i, array ? '\x11' : '\x0e'); i += 1; stack.push(code(')', array ? '\x12' : '\x0f')); continue; }
-      f.depth += 1; i += 1; continue;
+      if (before === '=' && /(?:^|\s)=$/.test(src.slice(Math.max(0, i - 2), i))) { out[i - 1] = '<'; put(i, '\x0e'); i += 1; stack.push(code(')', '\x0f')); continue; } // =( ) of zsh
+      f.depth += 1; { const g = !wordStarts(f) && !/^\(\s*\)/.test(src.slice(i, i + 50)); (f.glued ??= []).push(g); if (g) f.inWord = (f.inWord || 0) + 1; } i += 1; continue;
     }
     if (c === ')') {
-      if (f.depth > 0) f.depth -= 1;
-      else if (f.close === ')' && f.cases === 0) { put(i, f.mark); stack.pop(); }
+      if (f.depth > 0) { f.depth -= 1; if (f.glued.pop()) f.inWord -= 1; else if (!f.test) ended = i + 1; }
+      else if (f.close === ')' && f.cases === 0) { put(i, f.mark); stack.pop(); } else ended = i + 1; // the end of a pattern of case
       i += 1; continue;
     }
+    if (c === '[' && !f.test && /^\[\[\s/.test(src.slice(i, i + 3)) && /(?:^|[\n;&|(){}!`]|\b(?:if|then|elif|else|while|until|do|time))[ \t]*$/.test(src.slice(Math.max(0, i - 50), i))) { f.test = { depth: f.depth }; i += 2; continue; }
+    if (c === ']' && f.test && src[i + 1] === ']' && /\s/.test(src[i - 1]) && f.depth === f.test.depth) { f.test = null; i += 2; continue; }
     if (/[ce]/.test(c) && (i === 0 || /[\s;&|(`]/.test(src[i - 1]))) {
       const w = src.slice(i, i + 5);
       if (/^case\s/.test(w)) f.cases += 1;
@@ -592,8 +609,8 @@ function commandsOf(masked, src, claim = () => {}, moved = []) {
     const m = masked.slice(start, Math.min(end, start + MAX_COMMAND)); const raw = src.slice(start, Math.min(end, start + MAX_COMMAND));
     const redirect = f.array ? null : raw.match(/^(?:\{\w+\}|\d+)?(&?>>?[|&]?|<<<|<<-?|<>|<&?)([\s\S]*)$/); const isRedirect = redirect && !redirect[2].startsWith('(');
     if (!f.ready) {
-      if (f.cur?.name === ')' && !isRedirect && f.skip !== 'to') fresh(f); // (a) of a case, its command follows
-      else { f.skip = isRedirect && redirect[2] === '' ? 'to' : ''; own(start, end, f.array ? null : f.cur); return; }
+      if ((f.cur?.name === ')' || f.cur?.closed) && !isRedirect && f.skip !== 'to') fresh(f); // after (a) of a case, and in ksh and zsh after ]], a command follows
+      else { f.skip = isRedirect && redirect[2] === '' ? 'to' : ''; own(start, end, f.array ? null : f.cur); if (raw === ']]' && f.cur?.name === '[[') f.cur.closed = true; return; }
     }
     if (m === '!') return;
     if (m === '{') { const { piped, from } = f; enter('}'); fresh(f, piped, from); return; }
@@ -619,7 +636,7 @@ function commandsOf(masked, src, claim = () => {}, moved = []) {
     if (WRAPPERS.has(name)) { f.wrapper = { ...WRAPPERS.get(name), query: name === 'command', named: name === 'coproc', assigns: name === 'env' || name === 'sudo', splits: name === 'env', first: name === 'timeout', moves: name === 'exec' }; claim(start, end, null); return; }
     if (name === 'function') { f.skip = 'fn'; return; } // its name follows, then the body
     if (f.wrapper?.named && /^\s*[{(]/.test(masked.slice(end, end + 200))) return; // coproc NAME { ...; }
-    const b = ENDS.has(name) ? leave(name) : null; const c = found(name, start, end); if (b) b.end = c;
+    const b = ENDS.has(name) ? leave(name) : null; const c = found(name, start, end); if (b) b.end = c; if (name === ']]') c.closed = true; // of a test with brackets in it
   };
   while (i < n) {
     const c = masked[i];
@@ -769,9 +786,9 @@ const PRINTS = new Set(['echo', 'printf', 'type', 'which', 'hash', 'command -v']
 const FILTERS = new Set(['cat', 'grep', 'egrep', 'fgrep', 'sed', 'awk', 'jq', 'head', 'tail', 'tr', 'cut', 'sort', 'uniq', 'wc', 'tee', 'gzip', 'gunzip', 'zcat', 'base64', 'od', 'cmp', 'diff', 'shasum', 'sha256sum', 'md5sum']); // from input to output
 const KEEPS = new Set(['local', 'export', 'declare', 'typeset', 'readonly', 'for', 'alias', 'set']); // in a variable
 const TAKES_ALL = new Set(['trap', 'find']); // it runs the text with nothing added
-// tools with a command of their own called rm: options, each with at most one value, then the
+// tools with a command of their own called rm: options, each with at most one value, after = or a blank, then the
 // kind of thing where the tool has one, then rm
-const OPTION = '(?:[ \\t]+(?!-c\\b|--(?:[ \\t]|$)|--call\\b|--exec)-[\\w./=:-]+(?:[ \\t]+(?!-|(?:run|exec|x|dlx|foreach)\\b)[\\w./=:-]+)?)*?';
+const OPTION = '(?:[ \\t]+(?!-c\\b|--(?:[ \\t]|$)|--call\\b|--exec)-[\\w./:-]+(?:=[\\w./=:-]*|[ \\t]+(?!-|(?:run|exec|x|dlx|foreach|unshare)\\b)[\\w./=:-]+)?)*?';
 const ownRm = (kinds) => new RegExp(`^${OPTION}(?:[ \\t]+(?:${kinds})${OPTION})?[ \\t]+$`);
 const DOCKER = ownRm('container|image|volume|network|compose|buildx|builder|config|context|secret|service|stack|node|plugin|manifest'); const PLAIN_RM = ownRm('remote|cache');
 const OWN_RM = new Map([['git', PLAIN_RM], ['npm', PLAIN_RM], ['pnpm', PLAIN_RM], ['yarn', PLAIN_RM], ['svn', PLAIN_RM], ['hg', PLAIN_RM], ['docker', DOCKER], ['podman', DOCKER], ['aws', ownRm('s3')]]);
@@ -1141,7 +1158,7 @@ export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
   const calls = (re) => [...code.matchAll(re)].flatMap((m) => {
     const open = m.index + m[0].length - 1; const end = pair.get(open);
     if (end === undefined) { whole = false; return []; }
-    if (/(?:^|[^\w$.])function\s*\*?\s*$/.test(code.slice(Math.max(0, m.index - 20), m.index)) || /^\s*\{/.test(code.slice(end + 1, end + 50))) return []; // its definition
+    if (/(?:^|[^\w$.])function\s*\*?\s*$/.test(code.slice(Math.max(0, m.index - 20), m.index)) || /^[^\S\n]*\{/.test(code.slice(end + 1, end + 50))) return []; // its definition; a { on the next line is a block
     if (end - open > MAX_COMMAND) { lost.push(m.index); return []; }
     return [{ at: m.index, args: splitAt(js, open + 1, end, ','), end, before: code[m.index - 1] }];
   });
@@ -1157,8 +1174,17 @@ export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
       if (!r || !r.whole || r.hits.length || r.unknown.length) lost.push(c.at);
     }
   }
-  for (const m of code.matchAll(/[(,]\s*eval\s*\)\s*\(/g)) report('node-eval', m.index, m.index + m[0].length); // (0, eval)(x)
-  for (const m of code.matchAll(/(?<![\w$.])eval(?![\w$]|\s*(?:\?\.\s*)?\(|\s*:|\s*\)\s*\()/g)) lost.push(m.index); // passed on as a value
+  for (const m of code.matchAll(new RegExp(`[(,]\\s*${GLOBAL}eval\\s*\\)\\s*\\(`, 'g'))) report('node-eval', m.index, m.index + m[0].length); // (0, eval)(x)
+  // passed on as a value, taken out by name, or called on a renamed global object; a method
+  // of another object that is called eval is no eval
+  const globals = new Set([...code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*=\s*(?:globalThis|window|global|self)(?![\w$]|\s*(?:\?\.|\.|\[|\())/g)].map((m) => m[1]));
+  const owner = (p) => code.slice(Math.max(0, p - 100), p).match(/(?:^|[^\w$.])([A-Za-z_$][\w$]*)\s*(?:\?\.|\.)\s*$/)?.[1] ?? null;
+  for (const m of code.matchAll(/(?<![\w$])eval(?![\w$])/g)) {
+    const next = code.slice(m.index + 4, m.index + 60); const dot = /\.\s*$/.test(code.slice(Math.max(0, m.index - 20), m.index)); const o = dot ? owner(m.index) : null;
+    if (/^\s*(?:\?\.\s*)?\(/.test(next)) { if (o && globals.has(o)) lost.push(m.index); continue; }
+    if (/^\s*:\s*(?:true|false|null|\d|\x01)/.test(next) || /^\s*\)\s*\(/.test(next)) continue;
+    if (!dot || globals.has(o) || /^(?:globalThis|window|global|self)$/.test(o ?? '')) lost.push(m.index);
+  }
   for (const c of calls(/(?<![\w$])exec(?:Sync)?\s*(?:\?\.\s*)?\(/g)) {
     if (!c.args.length) continue;
     const parts = splitAt(js, ...c.args[0], '+').map((p) => stringAt(js, ...p));
@@ -1189,8 +1215,10 @@ export function scanNode(text0, level = 0, work = { left: MAX_WORK }) {
     const from = a + text.search(/\S/); const end = pair.get(from); if (code[from] !== '{' || end === undefined || code.slice(end + 1, b).trim() !== '') return false;
     return splitAt(js, from + 1, end, ',').every(([x, y]) => { const key = stringAt(js, ...(splitAt(js, x, y, ':')[0] || [x, y])); return key ? textOf(key) !== 'shell' && key.parts.length === 1 : /^\s*(?!shell\b)[A-Za-z_$][\w$]*\s*(?:[:(]|$)/.test(code.slice(x, y)); });
   };
+  let around = null; // the innermost bracket around each character: a list of names stands in { }
+  const inNames = (p) => { if (!around) { around = new Uint8Array(code.length + 1); const open = []; for (let k = 0; k < code.length; k += 1) { if (')]}'.includes(code[k])) open.pop(); around[k] = open.at(-1) === '{' ? 1 : 0; if ('([{'.includes(code[k])) open.push(code[k]); } } return around[p] === 1; };
   // chmod or Function that is not called here but passed on, renamed or taken by its name
-  for (const m of code.matchAll(/(?<![\w$])[fl]?chmod(?:Sync)?(?![\w$]|\s*(?:\?\.\s*)?\()/g)) if (!/[{,]\s*$/.test(code.slice(Math.max(0, m.index - 50), m.index)) || !/^\s*[,}]/.test(code.slice(m.index + m[0].length, m.index + 100))) lost.push(m.index);
+  for (const m of code.matchAll(/(?<![\w$])[fl]?chmod(?:Sync)?(?![\w$]|\s*(?:\?\.\s*)?\()/g)) if (!inNames(m.index) || !/[{,]\s*$/.test(code.slice(Math.max(0, m.index - 50), m.index)) || !/^\s*[,}]/.test(code.slice(m.index + m[0].length, m.index + 100))) lost.push(m.index);
   for (const m of code.matchAll(/(?<![\w$])Function(?![\w$]|\s*(?:\?\.\s*)?\(|\s*\.\s*prototype\b)/g)) if (!/(?:\binstanceof|[=!]==?)\s*$/.test(code.slice(Math.max(0, m.index - 50), m.index))) lost.push(m.index);
   for (const [at1, s] of strings) if (/^(?:[fl]?chmodSync|[fl]chmod|Function)$/.test(textOf(s)) || /(?<![\w$.])(?:eval|Function)\s*\(/.test(textOf(s).slice(0, MAX_TEXT))) { if (!judged.has(at1) && !isShown(at1)) lost.push(at1); }
   // spawn and execFile: a program and its arguments, with no shell between them
@@ -1264,8 +1292,7 @@ export function scanRisky(files) {
 export const LIMITS = [
   T`Secrets: only the patterns in the table above. A secret with an ordinary name and value, one split over lines, one inside an archive, an image, a key store or UTF-16 text, one in a commit message, an issue or a submodule, and one in commits no ref reaches are not found. In a tracked file with NUL characters the line number given for a secret can be too high. Whether a credential is real or still works is never tested.`,
   T`Vulnerabilities: only components named in the supported files (see Coverage) and only what the OSV database lists. An empty answer is also what OSV gives for a name it does not know. Language runtimes, operating system packages, tools installed by a script or a CI step, other images and vendored copies are not looked up. In range does not mean exploitable here.`,
-  T`Disguised commands: the audit looks for risks written in an ordinary way. A command that is disguised on purpose may be missed: one whose name does not stand in the file as plain text, because it is assembled, escaped, encoded or split by quoting. For shell and node patterns, complete means that every one of the words below that stands in the files as plain text was judged. It does not mean that no disguised command is there.`,
-  T`Risky patterns: only the spellings in the table above, in shell and Node files. The words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh, as plain text in a form this audit does not read are not judged; Coverage names their lines, and most of them are harmless. Whether chmod +w, without u, g, o or a, lets everyone write depends on the umask; its line is named. Not followed: what a variable holds, what happens to a downloaded file later, what another program does with the output of a whole script, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
+  T`Risky patterns: ${BEST_EFFORT} They are read by this audit's own small reader, not by a shell or by Node, and a command that is disguised on purpose is missed even more easily. Coverage never says complete for them, and the lines it names (the words rm, eval, chmod, curl, wget, sh, bash, dash, zsh and ksh in a form this audit knows it does not read) are only those it knows about; most of them are harmless. Whether chmod +w, without u, g, o or a, lets everyone write depends on the umask; its line is named. Not followed: what a variable holds, what happens to a downloaded file later, what another program does with the output of a whole script, and a name that is put together at run time. CI workflow steps, PowerShell and other languages are not read. Whether an input can be controlled from outside needs a reader.`,
   T`Not covered at all: application logic, access rights, CI permissions, servers and networks. A package name is looked up only when a file records a public origin for it or --public marks it; the record is what the file says and is not checked with the registry. A name with a public address in a lock file is sent even when another entry about it is not understood, for example an override with the value null or true, an unknown field of a lock file, or an address in yarn.lock written with percent signs; --private holds such a name back. The notes name every package that is held back. The audit scans no network and tests no service.`,
   T`This report shows a name, a version, an image or a path only when it has the shape of one, and "(withheld)" with the place otherwise. A secret that reads like an ordinary word, name or version cannot be told apart from one: a report over a repository that keeps secrets in such places is not for sharing.`,
 ];
@@ -1277,10 +1304,14 @@ export function sortFindings(list) {
   return [...list].sort((a, b) => STATUS[a.status] - STATUS[b.status] || (RANK[a.severity] ?? 4) - (RANK[b.severity] ?? 4) || (a.class < b.class ? -1 : a.class > b.class ? 1 : 0) || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0) || (a.line || 0) - (b.line || 0) || (a.id < b.id ? -1 : 1));
 }
 
+// Best effort says nothing about what was missed; it is open as well while lines or files are known to be not judged.
 export function verdictOf(coverage, findings) {
-  const open = coverage.filter((c) => c.status !== 'complete');
+  const best = coverage.some((c) => c.status === 'best-effort');
+  const known = (c) => join([...(c.not_judged ? [T`${c.not_judged} lines not judged`] : []), ...(c.not_read ? [T`${c.not_read} files not read to the end`] : [])]);
+  const open = coverage.filter((c) => (c.status === 'best-effort' ? c.not_judged || c.not_read : c.status !== 'complete'));
   const n = (s) => findings.filter((f) => f.status === s).length;
   const counts = T`${n('confirmed')} confirmed, ${n('unverified')} unverified, ${n('false-positive')} false positive`;
-  if (open.length) return T`INCOMPLETE — not fully checked: ${join(open.map((c) => T`${S.prose(c.part)} (${S.prose(c.status)})`))}. Findings so far: ${counts}.`;
-  return n('confirmed') + n('unverified') ? T`FINDINGS — ${counts}.` : T`NOTHING OPEN in what was checked — ${counts}. See what this audit cannot see.`;
+  const first = open.length ? T`INCOMPLETE — not fully checked: ${join(open.map((c) => T`${S.prose(c.part)} (${S.prose(c.status)}${c.status === 'best-effort' ? T`, ${known(c)}` : T``})`))}. Findings so far: ${counts}.`
+    : n('confirmed') + n('unverified') ? T`FINDINGS — ${counts}.` : T`NOTHING OPEN in what was checked — ${counts}. See what this audit cannot see.`;
+  return best ? T`${first} ${BEST_EFFORT}` : first;
 }

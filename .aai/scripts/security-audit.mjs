@@ -20,7 +20,9 @@
 //   --propose <id>[,<id>...]   docs/ai/security-audit/batch.json from confirmed findings
 //   --approve --by <who>       only after the owner approved exactly this batch
 //   --red <id> --test "<cmd>" --test-file <path>   the test fails before the fix
-//   --green <id>               the same test passes and the finding is gone
+//   --green <id>               the same test passes and the finding is gone. For a pattern
+//                              that is no proof: a line of the file that is not judged and
+//                              was not there at --red needs --judged-by <who read it>
 //   --verify [--sweep-cmd <c>] every test again, then the full sweep; red stops later batches
 //   --verify --reverted        close a red or abandoned batch whose fixes were taken back
 //   --status                   print the ledger
@@ -28,7 +30,8 @@
 //   given to --propose.
 //
 // EXIT CODES
-//   0  report written / step done / sweep green
+//   0  report written / step done / sweep green; it says nothing about safety: the
+//      shell and Node patterns are best-effort in every report, never complete
 //   2  usage error
 //   3  refused (nothing was recorded)
 //   4  report written, but a part of the audit failed: read its Coverage table;
@@ -49,7 +52,7 @@ import {
   scanRisky, isTestFile, findingId, sortFindings, verdictOf, LIMITS, RULES,
 } from './lib/security-audit-core.mjs';
 import { OSV_URL, UNSUPPORTED, NPM_MENTIONS, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, decide, listedPrivate, listedPublic } from './lib/security-advisories.mjs';
-import { T, S, addAll, at, join, fits, errorText, publish, say, warn, sayJson, sayReport, place, describe, renderMarkdown, writeReport, listOf, writeState, withoutLine } from './lib/security-output.mjs';
+import { T, S, BEST_EFFORT, addAll, at, join, fits, errorText, publish, say, warn, sayJson, sayReport, place, describe, renderMarkdown, writeReport, listOf, writeState, withoutLine } from './lib/security-output.mjs';
 
 const SCRIPTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const STATE_DIR = 'docs/ai/security-audit';
@@ -68,13 +71,13 @@ function usage(code, msg) {
   if (msg) warn(T`security-audit: ${msg}`);
   (code === 0 ? say : warn)(T`Usage: security-audit.mjs [--out <dir>] [--json] [--offline] [--private <names>] [--public <names>] [--verdicts <file>] [--advisory-url <url>]
        security-audit.mjs --propose <id>[,<id>...] | --approve --by <who> | --red <id> --test "<command>" --test-file <path>
-                          | --green <id> | --verify [--reverted] [--sweep-cmd <command>] | --status`);
+                          | --green <id> [--judged-by <who>] | --verify [--reverted] [--sweep-cmd <command>] | --status`);
   exit(code);
 }
 
 function parseArgs(argv) {
   const a = { mode: 'report', scan: { offline: false, url: OSV_URL, privateNames: [], publicNames: [], verdicts: null } };
-  const values = { '--out': 'out', '--by': 'by', '--test': 'test', '--test-file': 'testFile', '--sweep-cmd': 'sweepCmd' };
+  const values = { '--out': 'out', '--by': 'by', '--judged-by': 'judgedBy', '--test': 'test', '--test-file': 'testFile', '--sweep-cmd': 'sweepCmd' };
   const once = new Set();
   // a value that cannot be written down again must not be dropped in silence
   if (argv.some((x) => !fits('typed', x))) usage(2, T`an argument holds a control character or has the shape of a secret`);
@@ -107,6 +110,7 @@ function parseArgs(argv) {
       if (modes[t]) a.ids = val().split(',').map((s) => s.trim()).filter(Boolean);
     } else usage(2, T`unknown argument`);
   }
+  if (a.judgedBy && (a.mode !== 'green' || !fits('prose', a.judgedBy))) usage(2, T`--judged-by takes a plain name and belongs to --green`);
   return a;
 }
 
@@ -234,19 +238,18 @@ async function scan(opts, classes = ['secret', 'vulnerability', 'risky-pattern']
   }
   if (classes.includes('risky-pattern')) {
     const r = scanRisky(files);
-    addAll(findings, r.findings); addAll(unread, r.partly.shell, r.partly.node, [...r.unknown.shell, ...r.unknown.node].map((u) => u.file));
+    addAll(findings, r.findings); addAll(unread, r.partly.shell, r.partly.node);
     for (const [kind, what] of [['shell', T`shell files`], ['node', T`Node files`]]) {
-      const c = readState(T`${r.counts[kind]} ${what}`);
-      if (r.partly[kind].length && c.status === 'complete') { c.status = 'partial'; c.reason = T`${c.reason}; not read to the end, because of open quotes or brackets, or for their size: ${join(r.partly[kind].map((f) => at(f)))}`; }
+      const c = readState(T`${r.counts[kind]} ${what}`); if (c.status === 'complete') c.status = 'best-effort'; // never complete, whatever was found
+      if (r.partly[kind].length && c.status !== 'failed') { c.reason = T`${c.reason}; not read to the end, because of open quotes or brackets, or for their size: ${join(r.partly[kind].map((f) => at(f)))}`; }
       const all = r.unknown[kind].map((u) => ({ ...u, test: isTestFile(u.file) })); const tests = all.filter((u) => u.test); const inFiles = new Set(tests.map((u) => u.file)).size;
       if (all.length) {
         // test files are counted here and listed in `list`; every other place is named here too
         const places = byFile(all.filter((u) => !u.test)); if (inFiles) places.push(T`${tests.length} lines in ${inFiles} test files`);
-        if (c.status !== 'failed') c.status = 'partial';
         c.reason = T`${c.reason}; ${all.length} lines not judged, because a word of the rules (a shell, a download, rm, eval, chmod) or a slash stands there in a form this audit does not read: ${join(places, ', ')}${list ? T`; every line is listed in ${S.typed(list)}` : T``}`;
         unjudged.push({ part: `${kind} patterns`, places: all });
       }
-      coverage.push({ part: `${kind} patterns`, ...c, not_judged: all.length, not_judged_in_tests: tests.length });
+      coverage.push({ part: `${kind} patterns`, ...c, not_judged: all.length, not_judged_in_tests: tests.length, not_read: r.partly[kind].length });
     }
   }
   for (const f of findings) if (Object.hasOwn(verdicts, f.id)) { f.status = verdicts[f.id].status; f.reason = T`reviewer: ${S.prose(verdicts[f.id].reason)}`; }
@@ -312,6 +315,9 @@ function stillReported(findings, item) {
     ? findings.filter((f) => f.class === 'vulnerability' && f.file === item.file && f.package === item.package && f.advisory === item.advisory && f.in_range !== 'no')
     : findings.filter((f) => f.id === item.id);
 }
+
+// The lines of a file that the pattern check knows it did not judge.
+const notJudged = (unjudged, file) => unjudged.flatMap((u) => u.places).filter((p) => p.file === file);
 
 // How many lines of the item's file its rule reports; a fix must lower it, so
 // that a rewritten line with the same defect is not taken for a fix.
@@ -395,14 +401,14 @@ async function red(a) {
   const item = itemOf(b, a);
   if (lastOf(steps, item.id, 'fixed')) refuse(T`${S.id(item.id)} is already fixed in ${S.batch(b.batch_id)}`);
   const digest = fileDigest(a.testFile);
-  const { findings, unread, gaps } = await rescan(b.scan);
+  const { findings, unread, unjudged, gaps } = await rescan(b.scan);
   const there = stillReported(findings, item);
   if (!there.length) refuse(T`${S.id(item.id)} is no longer reported: the test must fail before the fix, not after it`);
   const rc = runTest(a.test);
   if (rc === null) refuse(T`the test was stopped by a signal or the time limit; that is not a failing test`);
   if (rc === 0) refuse(T`the test passes before the fix, so it proves nothing about it`);
   if (rc === 126 || rc === 127) refuse(T`the test command could not be run (exit ${rc})`);
-  record(b, { status: 'red-test', id: item.id, test: a.test, test_file: a.testFile, test_sha256: digest, rc, unread: unread.includes(item.file), gaps: gapsOf(gaps, item), elsewhere: elsewhere(findings, item), ...(item.class === 'risky-pattern' ? { rule_lines_after: ruleLines(findings, item) - there[0].lines.length } : {}) });
+  record(b, { status: 'red-test', id: item.id, test: a.test, test_file: a.testFile, test_sha256: digest, rc, unread: unread.includes(item.file), gaps: gapsOf(gaps, item), elsewhere: elsewhere(findings, item), ...(item.class === 'risky-pattern' ? { rule_lines_after: ruleLines(findings, item) - there[0].lines.length, not_judged: notJudged(unjudged, item.file).length } : {}) });
   say(T`RED recorded for ${S.id(item.id)} (exit ${rc}). Apply the fix, then run --green ${S.id(item.id)}.`);
 }
 
@@ -411,19 +417,23 @@ async function green(a) {
   const item = itemOf(b, a);
   const before = lastOf(steps, item.id, 'red-test');
   if (!before) refuse(T`${S.id(item.id)} has no failing test recorded; run --red first`);
-  await checkFixed(b, [item], steps);
-  record(b, { status: 'fixed', id: item.id, test: before.test, test_file: before.test_file, rc: 0 });
-  say(T`GREEN recorded for ${S.id(item.id)}. When every item is green run --verify.`);
+  const pattern = item.class === 'risky-pattern';
+  if (a.judgedBy && !pattern) usage(2, T`--judged-by belongs to a pattern finding`);
+  const { lines, more } = await checkFixed(b, [item], steps, a.judgedBy);
+  record(b, { status: 'fixed', id: item.id, test: before.test, test_file: before.test_file, rc: 0, ...(pattern ? { not_judged: lines.length } : {}), ...(more ? { judged_by: a.judgedBy } : {}) });
+  if (lines.length) say(T`NOTE: not judged by the audit in this file${more ? T`, read by ${S.prose(a.judgedBy)}` : T``}: ${join(byFile(lines), ', ')}`);
+  say(T`GREEN recorded for ${S.id(item.id)}: its test passes and it is no longer reported. When every item is green run --verify.${pattern ? T` ${BEST_EFFORT}` : T``}`);
 }
 
-async function checkFixed(b, items, steps) {
-  const { findings, unread, gaps, components } = await rescan(b.scan);
+// → for the last item: the lines of its file that are not judged, and whether there are more than were read before
+async function checkFixed(b, items, steps, judgedBy = null) {
+  const { findings, unread, unjudged, gaps, components } = await rescan(b.scan); let lines = []; let more = false;
   for (const item of items) {
     const before = lastOf(steps, item.id, 'red-test');
     if (fileDigest(before.test_file) !== before.test_sha256) refuse(T`${S.path(before.test_file)} changed after the failing run of ${S.id(item.id)}; it must be the same test`);
     const rc = runTest(before.test);
     if (rc !== 0) refuse(T`the test of ${S.id(item.id)} does not pass (${rc === null ? T`stopped` : T`exit ${rc}`})`);
-    if (unread.includes(item.file) && !before.unread) refuse(T`${S.path(item.file)} cannot be read or judged to its end any more, so ${S.id(item.id)} cannot be checked`);
+    if (unread.includes(item.file) && !before.unread) refuse(T`${S.path(item.file)} cannot be read to its end any more, so ${S.id(item.id)} cannot be checked`);
     if (item.class === 'vulnerability') {
       if (components.some((c) => c.ecosystem === item.ecosystem && c.name === item.package && c.advisories === null)) refuse(T`${S.name(item.package, item.ecosystem)} is no longer looked up, so ${S.id(item.id)} cannot be checked`);
       const fresh = gapsOf(gaps, item).filter((g) => !(before.gaps || []).includes(String(g)));
@@ -434,7 +444,14 @@ async function checkFixed(b, items, steps) {
     const left = stillReported(findings, item);
     if (left.length) refuse(T`${S.id(item.id)} is still reported: ${join(left.map((f) => place(publish('finding', f))), '; ')}`);
     if (item.class === 'risky-pattern' && ruleLines(findings, item) > before.rule_lines_after) refuse(T`${S.path(item.file)} still has a line of the same kind (${S.prose(item.rule)}) in place of the one of ${S.id(item.id)}`);
+    if (item.class !== 'risky-pattern') continue;
+    // no longer reported is not the same as gone: a line that is not judged needs a reader
+    const same = b.items.filter((i) => i.file === item.file).map((i) => i.id);
+    const known = Math.max(...steps.filter((e) => same.includes(e.id) && Number.isInteger(e.not_judged)).map((e) => e.not_judged));
+    lines = notJudged(unjudged, item.file); more = lines.length > known;
+    if (more && !judgedBy) refuse(T`${S.path(item.file)} has ${lines.length} lines that are not judged, more than at the failing run: ${join(byFile(lines), ', ')}. The audit cannot tell whether ${S.id(item.id)} is fixed; read them, then run --green ${S.id(item.id)} --judged-by <who read them>`);
   }
+  return { lines, more };
 }
 
 async function verify(a) {
@@ -457,7 +474,7 @@ async function verify(a) {
   const rc = s.status === null ? 1 : s.status;
   const status = rc !== 0 ? 'red' : a.reverted ? 'reverted' : 'pass';
   record(b, { status, sweep: { cmd, rc } });
-  say(T`VERIFY ${status.toUpperCase()}: ${S.batch(b.batch_id)}, sweep exit ${rc}${rc ? ' — no other batch until it is fixed or taken back' : ''}`);
+  say(T`VERIFY ${rc ? T`RED` : a.reverted ? T`REVERTED` : T`PASS`}: ${S.batch(b.batch_id)}, sweep exit ${rc}${rc ? T` — no other batch until it is fixed or taken back` : T``}${!rc && b.items.some((i) => i.class === 'risky-pattern') ? T`. ${BEST_EFFORT}` : T``}`);
   if (rc) exit(5);
 }
 

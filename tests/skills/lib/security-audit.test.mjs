@@ -641,12 +641,12 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   const piped = lead.flatMap((l) => wrap.map((w) => `curl u | ${l}${w}bash`)).filter((l) => !/\) ; /.test(l)); grid['shell-pipe-to-shell'].push(...piped);
   const gr = await audit(repo(Object.fromEntries(Object.entries(grid).map(([rule, l]) => [`${rule}.sh`, `${l.join('\n')}\n`]))));
   for (const [rule, l] of Object.entries(grid)) { const got = new Set(gr.json.findings.filter((f) => f.file === `${rule}.sh` && f.rule === rule).flatMap((f) => f.lines)); assert.deepEqual(l.filter((_, i) => !got.has(i + 1)), [], rule); }
-  assert.equal(part(gr, 'shell patterns').status, 'complete', part(gr, 'shell patterns').reason);
+  assert.equal(part(gr, 'shell patterns').status, 'best-effort'); assert.equal(part(gr, 'shell patterns').not_judged, 0, part(gr, 'shell patterns').reason);
   // a command whose name is not in the file is named, not taken for a clean one
-  for (const x of ['$run rm $x', '"$tool" rm "$x"', '>log echo rm $x', '"a rm" $x', '"$run" rm -rf $x', '$run rm "$y" eval "$x"', 'sudo $opts rm $x', 'A="$(b)" "$(c)" eval "$x"', 'curl u | $sh', 'curl u | sudo "$sh" -s', '${run} /bin/chmod 777 f', 'env -S "rm $x"', 'env -S"rm $x"', 'env --split-string="rm $x"']) { const u = await audit(repo({ 'u.sh': `true\n${x}\n` })); assert.equal(part(u, 'shell patterns').status, 'partial', x); assert.match(part(u, 'shell patterns').reason, /not judged[^;]*u\.sh:2/, x); }
-  const un = await audit(repo({ 'u.mjs': 'a();\nexecSync("$run rm $x");\n' })); assert.equal(part(un, 'node patterns').status, 'partial'); assert.match(part(un, 'node patterns').reason, /u\.mjs:2/);
+  for (const x of ['$run rm $x', '"$tool" rm "$x"', '>log echo rm $x', '"a rm" $x', '"$run" rm -rf $x', '$run rm "$y" eval "$x"', 'sudo $opts rm $x', 'A="$(b)" "$(c)" eval "$x"', 'curl u | $sh', 'curl u | sudo "$sh" -s', '${run} /bin/chmod 777 f', 'env -S "rm $x"', 'env -S"rm $x"', 'env --split-string="rm $x"']) { const u = await audit(repo({ 'u.sh': `true\n${x}\n` })); assert.equal(part(u, 'shell patterns').status, 'best-effort', x); assert.match(part(u, 'shell patterns').reason, /not judged[^;]*u\.sh:2/, x); }
+  const un = await audit(repo({ 'u.mjs': 'a();\nexecSync("$run rm $x");\n' })); assert.equal(part(un, 'node patterns').status, 'best-effort'); assert.match(part(un, 'node patterns').reason, /u\.mjs:2/);
   const calm = await audit(repo({ 'c.sh': '"$tool" --version\n$cmd a b\ncurl u | jq .\necho rm $x\nx="$(rm "$y")"\n[[ -n $x ]] && echo "$x"\n' }));
-  assert.equal(part(calm, 'shell patterns').status, 'complete', part(calm, 'shell patterns').reason); assert.deepEqual(calm.json.findings.map((f) => `${f.rule} ${f.line}`), []);
+  assert.equal(part(calm, 'shell patterns').status, 'best-effort'); assert.equal(part(calm, 'shell patterns').not_judged, 0, part(calm, 'shell patterns').reason); assert.deepEqual(calm.json.findings.map((f) => `${f.rule} ${f.line}`), []);
   // the work is bounded, whatever a tracked file holds
   const slow = {
     'sudo.sh': `sudo ${'-p A=1 '.repeat(40000)}x\n`, 'env.sh': `env ${'A=b '.repeat(60000)}\n`, 'paren.sh': `${'(rm '.repeat(60000)}\n`, 'arith.sh': `${'(('.repeat(60000)}\n`, 'pipe.sh': `curl x ${'| rm $y '.repeat(30000)}\n`,
@@ -659,11 +659,11 @@ test('TEST-9505 risky patterns are reported at their lines and the controls are 
   assert.match(part(sl, 'shell patterns').reason, /big\.sh/, 'a file that is not read to its end is named'); assert.match(part(sl, 'node patterns').reason, /long\.mjs/);
   const same = risky.find((f) => f.file === 'bad.sh' && f.lines.includes(8));
   assert.deepEqual(same.lines, [8, 15], 'identical occurrences are one finding');
-  assert.equal(part(r, 'shell patterns').status, 'partial');
-  assert.match(part(r, 'shell patterns').reason, /open\.sh/);
-  assert.equal(part(r, 'node patterns').status, 'complete');
+  assert.equal(part(r, 'shell patterns').status, 'best-effort');
+  assert.match(part(r, 'shell patterns').reason, /open\.sh/); assert.equal(part(r, 'shell patterns').not_read, 1);
+  assert.deepEqual([part(r, 'node patterns').status, part(r, 'node patterns').not_read], ['best-effort', 0]);
   assert.match(r.md, /What this audit cannot see/);
-  for (const limit of [/Disguised commands: .*assembled, escaped, encoded or split by quoting/, /complete means that every command written as plain text was judged/, /sent even when another entry about it is not understood/, /NUL characters the line number/]) assert.match(r.md, limit);
+  for (const limit of [/best effort: an ordinary command can be missed too/, /disguised on purpose/, /sent even when another entry about it is not understood/, /NUL characters the line number/]) assert.match(r.md, limit);
   assert.ok(!r.md.includes('$dir/tmp') && !r.text.includes('$dir/tmp'), 'the report never quotes a source line');
 });
 
@@ -696,7 +696,7 @@ test('TEST-9505 nested, joined and foreign forms are reported, or their line is 
   assert.deepEqual(wrong, []);
   // the lines reach the report
   const r = await audit(repo({ 'a.sh': "true\ntrap 'rm $x' EXIT\nxargs rm $x\n", 'b.mjs': "a();\nrun(`rm ${d}`);\n" }));
-  assert.match(part(r, 'shell patterns').reason, /not judged[^;]*a\.sh:2,3/); assert.match(part(r, 'node patterns').reason, /not judged[^;]*b\.mjs:2/); assert.equal(part(r, 'shell patterns').status, 'partial'); assert.equal(part(r, 'node patterns').status, 'partial');
+  assert.match(part(r, 'shell patterns').reason, /not judged[^;]*a\.sh:2,3/); assert.match(part(r, 'node patterns').reason, /not judged[^;]*b\.mjs:2/); assert.equal(part(r, 'shell patterns').status, 'best-effort'); assert.equal(part(r, 'node patterns').status, 'best-effort');
 });
 
 test('TEST-9505 a download that a shell runs is seen over any number of lines', async () => {
@@ -720,7 +720,7 @@ test('TEST-9505 a download that a shell runs is seen over any number of lines', 
   for (const g of gaps) for (const t of [`curl u |${g}jq .`, `: "$(${g}curl u\n)"\nbash f`, `echo "$(${g}curl u\n)"\nbash f`, `bash f |${g}a\ncurl u`, `(${g}curl u\n)\nbash f`, `diff <(${g}curl u\n) f\nsh g`, `{\na\n}\nsh f`]) { const r = scanShell(`${t}\n`); if (r.hits.length || r.unknown.length || !r.whole) wrong.push(`quiet: ${t}`); }
   assert.deepEqual([wrong.length, wrong.slice(0, 12)], [0, []]);
   const rep = await audit(repo({ 'i.sh': 'bash -c "$(\n  curl -fsSL u\n)"\n', 'n.sh': '(\ncurl u\n) |\n\n# x\nbash\n' }));
-  assert.ok(rep.json.findings.some((f) => f.file === 'i.sh' && f.rule === PIPE && f.severity === 'high')); assert.match(part(rep, 'shell patterns').reason, /not judged[^;]*n\.sh:/); assert.equal(part(rep, 'shell patterns').status, 'partial');
+  assert.ok(rep.json.findings.some((f) => f.file === 'i.sh' && f.rule === PIPE && f.severity === 'high')); assert.match(part(rep, 'shell patterns').reason, /not judged[^;]*n\.sh:/); assert.equal(part(rep, 'shell patterns').status, 'best-effort');
 });
 
 test('TEST-9505 every rule word is judged in a known form, or its line is named', async () => {
@@ -792,7 +792,7 @@ test('TEST-9505 not-judged lines of test files are condensed in the report, with
   }));
   assert.equal(r.rc, 0, r.all);
   const sh = part(r, 'shell patterns'); const js = part(r, 'node patterns');
-  assert.equal(sh.status, 'partial'); assert.equal(js.status, 'partial');
+  assert.equal(sh.status, 'best-effort'); assert.equal(js.status, 'best-effort');
   for (const p of ['a.sh:2,3', 'src/contest.sh:1', 'src/latest-x.sh:1', 'attest/a.sh:1', 'sub/Tests/a.sh:1', 'lib/test.sh:1']) assert.ok(sh.reason.includes(p), `${p} in ${sh.reason}`);
   for (const p of ['tests/one.sh', 'two.sh', '__tests__', 'test-a.sh', 'test_a.sh', 'a_test.sh', 'a-test.sh', 'a.test.sh', 'a.spec.sh']) assert.ok(!sh.reason.includes(p), `${p} in ${sh.reason}`);
   assert.match(sh.reason, /17 lines not judged/); assert.match(sh.reason, /10 lines in 9 test files/); assert.match(js.reason, /3 lines not judged/); assert.match(js.reason, /2 lines in 1 test files?/);
@@ -840,6 +840,43 @@ test('TEST-9505 a rule word in plain text is reported or named, whatever stands 
   assert.ok(n > 5000, String(n)); assert.deepEqual([wrong.length, wrong.slice(0, 20)], [0, []]);
 });
 
+test('TEST-9505 the pattern parts are best effort and a clean result is no proof of safety', async () => {
+  const { url, close } = await osv({});
+  const WARN = /Shell and Node patterns are best effort: an ordinary command can be missed too, so a clean result is no proof of safety\./;
+  const words = async (files) => {
+    const r = await audit(repo(files), ['--advisory-url', url]); assert.equal(r.rc, 0, r.all);
+    for (const k of ['shell patterns', 'node patterns']) { assert.equal(part(r, k).status, 'best-effort', k); for (const out of [r.md, r.text]) assert.ok(!new RegExp(`${k}[^\\n]*\\bcomplete\\b`).test(out), k); }
+    for (const k of ['secrets in files', 'secrets in history']) assert.equal(part(r, k).status, 'complete', k); // their promise stays
+    assert.match(r.json.verdict, WARN); assert.match(r.md, WARN); assert.match(r.text, WARN); return r;
+  };
+  // nothing found, no script at all, a finding, a named line, a file that is not read to its end
+  assert.match((await words({ 'a.sh': 'ls\n', 'a.mjs': 'a();\n' })).json.verdict, /^NOTHING OPEN in what was checked/);
+  assert.match((await words({ 'a.txt': 'x\n' })).json.verdict, /^NOTHING OPEN in what was checked/);
+  assert.match((await words({ 'a.sh': 'rm $x\n' })).json.verdict, /^FINDINGS/);
+  const named = await words({ 'a.sh': 'a\nbash -c "$v"\n' }); assert.match(named.json.verdict, /^INCOMPLETE — not fully checked: shell patterns \(best-effort, 1 lines not judged\)\. /);
+  const open = await words({ 'a.sh': "echo 'a\n" }); assert.match(open.json.verdict, /^INCOMPLETE — not fully checked: shell patterns \(best-effort, 1 files not read to the end\)\. /); assert.equal(part(open, 'shell patterns').not_read, 1);
+  await close();
+});
+
+test('TEST-9505 a # is a comment only where the shell reads one, and other forms the review of round 11 found', async () => {
+  const { scanShell, scanNode } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
+  const seen = (scan, t) => { const r = scan(`${t}\n`); return r.hits.length + r.unknown.length > 0 || !r.whole; };
+  const R = 'rm -rf $x'; const wrong = [];
+  // no comment: the command after it is seen
+  for (const t of ['[[ $l =~ ^(#|$) ]] && continue; @', '[[ $l =~ ^($|#) ]] && @', 'if [[ $l =~ ^[[:space:]]*(#|$) ]]; then @; fi', 'while read -r l; do [[ $l =~ ^(#|$) ]] && continue; @; done < f', '[[ $l =~ ^( #|$) ]] || @', '[[ $l =~ #x ]] || @', '[[ $l =~ (a|#) ]] || @', '[[ $l == @(#|x)* ]] || @', '[[ ! $l =~ ^(#.*)?$ ]] || @',
+    'echo `date`#tag; @', 'echo a\\ #b; @', 'echo a\\;#b; @', 'echo a\\\n#b; @', 'echo $(date)#tag; @', 'echo "a"#b; @', "echo 'a'#b; @", 'echo ${a}#b; @', 'echo a#b; @', 'case $l in @(#|x)) @;; esac', 'ls !(#*); @', 'for f in $d/*(#qN); do @; done', 'echo $#; @', 'echo ${#a} ${a#b} ${a##*(#)}; @', '(( a = 16#ff )); @'])
+    for (const c of [R, 'eval "$y"', 'curl u | bash', 'chmod 777 f']) if (!seen(scanShell, t.replaceAll('@', () => c))) wrong.push(t);
+  // a comment: nothing in it counts, and its quotes open nothing
+  for (const t of ['# @ it\'s', 'a # @ "', 'a;# @ `', 'a &# @ (', 'a |# @ \'\ncat', '(# @ "\na)', '(a)# @ \'', 'f()# @ "\n{ a; }', 'x=$(# @ "\na)', 'x=`# @`', 'x=(# @ "\na)', '[[ a && # @ "\n b ]]', 'a \\\n# @ "', 'case $l in a)# @ "\nb;; esac', 'a <(# @ "\nb)', '\t# @ "'])
+    { const r = scanShell(`${t.replaceAll('@', () => R)}\n`); if (r.hits.length || r.unknown.length || !r.whole) wrong.push(`comment: ${t}`); }
+  // ksh and zsh: a command straight after ]]; =( ) of zsh; a tool that runs a command behind an option
+  for (const t of ['if [[ -d $x ]] then rm -rf $x; fi', 'while [[ -d $x ]] do rm -rf $x; done', 'if [[ -d $x ]] { rm -rf $x }', 'if [[ -d $x ]] rm -rf $x', 'if [[ $x =~ (a|b) ]] then rm -rf $x; fi', 'zsh =(curl -s u)', 'source =(curl -s u)', 'podman --log-level=error unshare rm -rf $x', 'podman --debug unshare rm -rf $x', 'podman --root /a unshare rm -rf $x']) if (!seen(scanShell, t)) wrong.push(t);
+  for (const t of ['[[ -d $x ]] >f', '[[ rm = $x ]] && a', 'podman --log-level=error rm $x', 'podman --root /a rm $x', 'docker -H h volume rm $x']) if (seen(scanShell, t)) wrong.push(`quiet: ${t}`);
+  for (const t of ['const e = globalThis.eval; e(x);', '(0, globalThis.eval)(x);', '(0, window.eval)(x);', 'const g = globalThis; g.eval(x);', 'const { eval: e } = globalThis; e(x);', 'run(f, chmodSync, 0o777);', '[a, chmodSync, b];', 'eval(x)\n{ a }', 'chmodSync(f, 0o777)\n{ a }', 'new Function(x)\n{ a }']) if (!seen(scanNode, t)) wrong.push(t);
+  for (const t of ['import { a, chmodSync, b } from "fs";', 'const { a, chmodSync, b } = fs;', 'const o = { eval: true };', 'class A { eval(x) { } }', 'const o = { chmod(p, m) { } };']) if (seen(scanNode, t)) wrong.push(`quiet: ${t}`);
+  assert.deepEqual([...new Set(wrong)], []);
+});
+
 test('TEST-9505 very many places in one file do not end the audit', async () => {
   const { scanRisky } = await import(path.join(ROOT, '.aai/scripts/lib/security-audit-core.mjs'));
   const see = (file, text) => { const r = scanRisky(new Map([[file, text]])); return r.findings.length + r.unknown.shell.length + r.unknown.node.length + r.partly.shell.length + r.partly.node.length; };
@@ -853,9 +890,9 @@ test('TEST-9505 the time to read a file grows with its size, not faster', async 
   const cpu = (f) => { let best = Infinity; for (let k = 0; k < 2; k += 1) { const a = process.cpuUsage(); f(); const d = process.cpuUsage(a); best = Math.min(best, d.user + d.system); } return best / 1000; };
   // the reference: a program known to be linear, on this machine and at this moment
   const plain = (t) => { let h = 0; for (let r = 0; r < 20; r += 1) for (let k = 0; k < t.length; k += 1) h = (h * 31 + t.charCodeAt(k)) | 0; return h; };
-  const shell = [['a ', '$(curl u) ', '| cat '], ['curl u ', '| cat '], ['', 'curl u | sh; '], ['', 'curl u | (cd a; '], ['', '{ curl u; '], ['', 'f() { curl u; }; ', 'f; '], ['', 'f() { echo sh; }\n', 'f\n'], ['', 'echo $('], ['', 'bash <(curl u) '], ['', 'bash -c "$(curl u)"\n'], ['cat <<EOF\n', '$(curl u)\n'], ['', 'cat <<E\n$(', 'E\n'], ['', "trap 'rm $x' 0\n"], ['x=', '${x:-', 'rm}'], ['', 'rm $x '], ['', 'rm $x\n'], ['', '$(rm $x '], ['', '`rm $x '], ['run ', 'rm '], ['run ', '"rm $x" '], ['', 'eval "$x"\n'], ['eval ', '$x '], ['', 'chmod 777 f\n'], ['chmod ', '-R '], ['case x in ', 'rm|', ') a;; esac'], ['', 'case x in rm) ', 'esac '], ['', 'if a; then curl u; ', 'fi | cat '], ['x=(', 'bash ', ')'], ['echo "', 'rm $x\n'], ["echo '", 'curl u | sh\n'],
+  const shell = [['', '( #a\n'], ['', '@(#|'], ['', '[[ a =~ (#'], ['', '[[ $l =~ ^(#|$) ]] && rm $x\n'], ['', '[[ a ]] rm $x\n'], ['', 'a =(curl u) '], ['', 'podman --a b unshare rm '], ['a ', '$(curl u) ', '| cat '], ['curl u ', '| cat '], ['', 'curl u | sh; '], ['', 'curl u | (cd a; '], ['', '{ curl u; '], ['', 'f() { curl u; }; ', 'f; '], ['', 'f() { echo sh; }\n', 'f\n'], ['', 'echo $('], ['', 'bash <(curl u) '], ['', 'bash -c "$(curl u)"\n'], ['cat <<EOF\n', '$(curl u)\n'], ['', 'cat <<E\n$(', 'E\n'], ['', "trap 'rm $x' 0\n"], ['x=', '${x:-', 'rm}'], ['', 'rm $x '], ['', 'rm $x\n'], ['', '$(rm $x '], ['', '`rm $x '], ['run ', 'rm '], ['run ', '"rm $x" '], ['', 'eval "$x"\n'], ['eval ', '$x '], ['', 'chmod 777 f\n'], ['chmod ', '-R '], ['case x in ', 'rm|', ') a;; esac'], ['', 'case x in rm) ', 'esac '], ['', 'if a; then curl u; ', 'fi | cat '], ['x=(', 'bash ', ')'], ['echo "', 'rm $x\n'], ["echo '", 'curl u | sh\n'],
     ['', 'f() { curl u >&2; }\n', 'f 2>&1\n'], ['', '{ curl u >&2; ', '}; '], ["curl u | sed '", 's/a/[b/;'], ['curl u | ', "sed '/a/p' | "], ['', "curl u | awk '{print $1}'\n"], ['curl ', '-H "$x" '], ['', 'curl -o - u\n'], ['git ', '-C a ', 'rm '], ['bash "', '${x:-', '}'], ['', "$'\\"], ['', '{a,'], ['', 'exec > f\n'], ['', '$(rm $x\n'], ['', '<(curl u | '], ['', '. /dev/'], ['', '${a:=', '}'], ['', '${a:=$(rm '], ['', 'f() { curl u; } > g\n'], ['chmod ', 'a+w,'], ['chmod ', '0']];
-  const node = [['', 'eval(x);\n'], ['', 'eval('], ['', 'exec(`rm ${x}`);\n'], ['', 'exec('], ['x = ', "'rm ' + "], ['', "'rm $x',"], ['', "spawn('sh', ['-c', x]);\n"], ['', 'spawn('], ['', 'fs.chmodSync(p, 0o777);\n'], ['', 'chmod(a, '], ['x = a', ' / b'], ['', '} / '], ['', '++/'], ['', '`${'], ['', '/x/ '], ['', '<!--'], ['', '\\u0061'], ['', 'new Function(x);'], ['', "eval('eval(1)');"], ["eval('", '(eval(', '1))'], ['', "spawn('rm', [d], { a: 1 });\n"], ["spawn('rm', [d], ", '{ a: '], ["spawn('sh', [path.join(", "'a', "], ['', 'chmodSync, '], ['', "exec(x);\nf('a');\n"], ['', "exec(a ? 'rm' : 'ls');\n"], ['', "execSync(x + y); f('a', 'b');\n"], ['', "'eval(', "], ['x = ', "'r' + 'm' + "]];
+  const node = [['', 'g=globalThis;g.eval(x);'], ['', 'a.eval('], ['', '(chmodSync,'], ['', '{ chmodSync, '], ['', 'eval(x);\n'], ['', 'eval('], ['', 'exec(`rm ${x}`);\n'], ['', 'exec('], ['x = ', "'rm ' + "], ['', "'rm $x',"], ['', "spawn('sh', ['-c', x]);\n"], ['', 'spawn('], ['', 'fs.chmodSync(p, 0o777);\n'], ['', 'chmod(a, '], ['x = a', ' / b'], ['', '} / '], ['', '++/'], ['', '`${'], ['', '/x/ '], ['', '<!--'], ['', '\\u0061'], ['', 'new Function(x);'], ['', "eval('eval(1)');"], ["eval('", '(eval(', '1))'], ['', "spawn('rm', [d], { a: 1 });\n"], ["spawn('rm', [d], ", '{ a: '], ["spawn('sh', [path.join(", "'a', "], ['', 'chmodSync, '], ['', "exec(x);\nf('a');\n"], ['', "exec(a ? 'rm' : 'ls');\n"], ['', "execSync(x + y); f('a', 'b');\n"], ['', "'eval(', "], ['x = ', "'r' + 'm' + "]];
   const slow = []; const [small, big] = [20000, 160000]; for (let k = 0; k < 20; k += 1) plain('x'.repeat(big)); // compiled before it is measured
   for (const [scan, list] of [[scanShell, shell], [scanNode, node]]) for (const [a, b, c = ''] of list) {
     const text = (n) => { const m = Math.ceil(n / (b.length + c.length)); return `${a}${b.repeat(m)}${c.repeat(m)}\n`; };
@@ -1368,7 +1405,7 @@ test('TEST-9507 a fix needs an approved batch and the same test failing, then pa
   assert.match(await step(3, '--green', pick('open.sh')), /cannot be read/);
   put(lk, { 'package-lock.json': JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/p': { version: '1.0.1' } } }) });
   assert.match(await step(3, '--green', pick('package-lock.json')), /no longer looked up/, 'a package that is not looked up is not fixed');
-  put(lk, { 'open.sh': '#!/bin/sh\n"$R" rm -rf $T\n' }); assert.match(await step(3, '--green', pick('open.sh')), /cannot be read or judged/, 'a command that cannot be judged is not a fix');
+  put(lk, { 'open.sh': '#!/bin/sh\n"$R" rm -rf $T\n' }); assert.match(await step(3, '--green', pick('open.sh')), /open\.sh has 1 lines that are not judged, more than at the failing run: .*open\.sh:2.*--judged-by/, 'a command that cannot be judged is not a fix by itself');
   put(lk, { 'package-lock.json': LOCK('2.0.0'), 'open.sh': '#!/bin/sh\nrm -rf "$T"\n' });
   await step(0, '--green', pick('package-lock.json'));
   await step(0, '--green', pick('open.sh'));
@@ -1392,6 +1429,29 @@ test('TEST-9507 a fix needs an approved batch and the same test failing, then pa
   put(lk, { 'docs/ai/security-audit/batch.json': '{"batch_id": "ba' });
   assert.match(await step(3, '--green', pick('open.sh')), /batch\.json cannot be read/);
   assert.deepEqual(fs.readdirSync(path.join(lk, 'docs/ai/security-audit')).sort(), ['.gitignore', 'batch.json', 'ledger.jsonl']);
+});
+
+test('TEST-9507 GREEN for a pattern rests on the test and on a reader, not on the scan', async () => {
+  // the usual fix of a download piped into a shell is a form the audit never judges
+  const d = repo({ 'i.sh': '#!/bin/sh\ncurl -fsS u | sh\n', 't.sh': "! grep -q '| sh' i.sh\n", 'k.sh': '#!/bin/sh\nrm -rf $T\nbash -c "$v"\n', 'u.sh': "! grep -q '^rm -rf .T' k.sh\n", 'n.sh': 'true\n' });
+  const seen = await audit(d); const id = (f) => seen.json.findings.find((x) => x.file === f).id; const [i, k] = [id('i.sh'), id('k.sh')];
+  const vp = path.join(tmp('v'), 'v.json'); fs.writeFileSync(vp, JSON.stringify({ [i]: { status: 'confirmed', reason: 'read' }, [k]: { status: 'confirmed', reason: 'read' } }));
+  const step = async (rc, ...args) => { const q = await run(d, args); assert.equal(q.rc, rc, `${args.join(' ')}: ${q.all}`); return q.all; };
+  const steps = () => fs.readFileSync(path.join(d, 'docs/ai/security-audit/ledger.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  await step(0, '--propose', `${i},${k}`, '--offline', '--verdicts', vp); await step(0, '--approve', '--by', 'owner');
+  await step(0, '--red', i, '--test', 'sh t.sh', '--test-file', 't.sh'); await step(0, '--red', k, '--test', 'sh u.sh', '--test-file', 'u.sh');
+  assert.equal(steps().at(-1).not_judged, 1);
+  put(d, { 'i.sh': '#!/bin/sh\ncurl -fsS -o f u\nshasum -c f.sum || exit 1\nsh f\n' });
+  assert.match(await step(3, '--green', i), /i\.sh has 1 lines that are not judged.*i\.sh:2.*--judged-by/);
+  assert.ok(!steps().some((e) => e.status === 'fixed'), 'nothing is recorded');
+  const ok = await step(0, '--green', i, '--judged-by', 'reviewer'); assert.match(ok, /i\.sh:2/, 'the lines are shown'); assert.match(ok, /best effort/); assert.match(ok, /no proof of safety/);
+  assert.equal(steps().at(-1).judged_by, 'reviewer'); assert.equal(steps().at(-1).not_judged, 1);
+  // a line that was not judged before the fix is shown, and does not stop it
+  put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\n' }); const same = await step(0, '--green', k); assert.match(same, /k\.sh:3/); assert.ok(!('judged_by' in steps().at(-1)));
+  assert.equal((await run(d, ['--status', '--judged-by', 'x'])).rc, 2, 'only GREEN takes it'); assert.equal((await run(d, ['--green', i, '--judged-by'])).rc, 2);
+  // what was read at GREEN does not stop --verify, a line that came later does
+  put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\nbash -c "$w"\n' }); assert.match(await step(3, '--verify', '--sweep-cmd', 'true'), /k\.sh has 2 lines that are not judged/);
+  put(d, { 'k.sh': '#!/bin/sh\nrm -rf "$T"\nbash -c "$v"\n' }); const pass = await step(0, '--verify', '--sweep-cmd', 'true'); assert.match(pass, /VERIFY PASS/); assert.match(pass, /no proof of safety/);
 });
 
 test('TEST-9508 the sweep result is recorded and a red batch stops the next one', async () => {

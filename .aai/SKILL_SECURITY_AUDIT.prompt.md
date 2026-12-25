@@ -20,6 +20,8 @@ HARD RULES
   an issue or another public place.
 - INCOMPLETE is a result, not a detail: say which part was not checked. Never
   say that there are no vulnerabilities.
+- Shell and Node patterns are best-effort: an ordinary command can be missed
+  too. Say so with every result; never call the scripts clean or safe.
 - The script is canonical; do not re-derive its findings.
 
 PROCESS
@@ -46,6 +48,8 @@ R2) After the owner's explicit yes to exactly this batch:
 R3) Per item: write a test that shows the defect, run
     --red <id> --test "<command>" --test-file <path>, make the smallest safe
     fix, run --green <id>. Do not touch code without a confirmed finding.
+    If --green names lines it does not judge, read them; only when they are
+    safe repeat it with --judged-by "<who read them>".
 R4) --verify runs every test again and the full sweep and records the result.
     Respect the machine's sweep limits. Red stops every later batch: fix it
     and verify again, or take the fixes back and run --verify --reverted.

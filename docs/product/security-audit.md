@@ -38,8 +38,10 @@ three kinds of finding, each with its place, its evidence and a status
   that lets everyone write.
 
 A finding is something to read, not a proof. The Coverage table says for each
-part whether it is `complete`, `partial`, `skipped` or `failed`, and the
-verdict is `INCOMPLETE` whenever one part is not complete.
+part whether it is `complete`, `partial`, `skipped` or `failed`. The two parts
+for shell and Node patterns say `best-effort` instead of `complete`, always. The
+verdict is `INCOMPLETE` whenever a secrets or package part is not complete, or
+the audit knows of script lines it did not judge.
 
 ## How to use it
 
@@ -64,7 +66,10 @@ secret never does: rotate it at its provider first.
 2. `--approve --by "<you>"` records your approval of exactly that batch.
 3. For each item: `--red <id> --test "<command>" --test-file <path>` records
    that the test fails before the fix; after the fix `--green <id>` records
-   that the same test passes and the finding is gone.
+   that the same test passes and the finding is gone. For a script pattern this
+   is no proof: when the file has new lines the audit does not judge, `--green`
+   shows them and stops until someone has read them and it is repeated with
+   `--judged-by "<who read them>"`.
 4. `--verify` runs each test again and the full sweep. A red sweep stops every
    later batch until it is fixed, or taken back with `--verify --reverted`.
 
@@ -135,20 +140,17 @@ What it cannot see is also printed in every report:
   OSV answers a name it does not know the same way as a package without
   advisories. A cdnjs library is looked up only when its npm name is known; the
   report names the others. In range does not mean exploitable.
-- Disguised commands: the audit looks for risks written in an ordinary way. A
-  command that is disguised on purpose may be missed: one whose name does not
-  stand in the file as plain text, because it is assembled (`'r' + 'm'`),
-  escaped (`r\m`), encoded (`$'\x72m'`) or split by quoting (`r"m"`). For the
-  pattern parts `complete` therefore means that every command written as plain
-  text was judged, not that no disguised one is there.
-- Patterns: every `rm`, `eval`, `chmod`, `curl`, `wget`, `sh`, `bash`, `dash`,
-  `zsh` and `ksh` that stands as plain text in a shell file, or in the texts of
-  a Node file, is judged or named with its line. A named line makes the part `partial`. The audit judges
-  only forms it fully reads. It names, for example, a download that is saved
-  to a file or a variable, a shell that reads its commands from a pipe, a
-  command after a name that comes from a variable (`$run rm $x`), a text that
-  another program gets (`ssh`, `xargs`), and `bash` as a value. Most named
-  lines are harmless, so expect many of them in test scripts.
+- Patterns in shell and Node scripts are a check for orientation (best effort).
+  An ordinary command can be missed too, one that is disguised on purpose even
+  more easily, so a clean result is no proof of safety. The Coverage table
+  always says `best-effort` for these two parts, never `complete`.
+- What the audit knows it did not judge is named with its line: a word such as
+  `rm`, `eval`, `chmod`, `curl`, `sh` or `bash` in a form it does not read. That
+  is, for example, a download that is saved to a file or a variable, a shell
+  that reads its commands from a pipe, a command after a name that comes from a
+  variable (`$run rm $x`), a text that another program gets (`ssh`, `xargs`), and
+  `bash` as a value. Most named lines are harmless, so expect many of them in
+  test scripts. The list holds only the lines the audit knows about.
 - Not followed in patterns: what a variable holds, what happens to a downloaded
   file later, and a name that is put together when the script runs. Workflow
   steps, PowerShell and other languages are not read. Very large scripts and
