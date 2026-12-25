@@ -1178,8 +1178,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 95683 -> 98755: tests-audit-with-remediation (+3072 B, new SKILL_TESTS_AUDIT.prompt.md; measured against cbddc657 with /usr/bin/wc -c; credited 1:1).
   # Then 98755 -> 99107: worktree-decision-bound-to-ride (+352 B: ROLE_COMMON +107, SKILL_WORKTREE +101, SKILL_CODE_REVIEW +56, SKILL_CHECK_STATE +54, STATE_FALLBACK +34; measured against a5f92176 with /usr/bin/wc -c; credited 1:1).
   # Then 99107 -> 99257: large-ledger-loses-committed-lines (+150 B SKILL_PR step 2b exit 3 bullet; measured against 16457c03 with /usr/bin/wc -c; credited 1:1).
-  # Then 99257 -> 102554: security-audit-with-remediation (+3297 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
-  local want_growth=102554
+  # Then 99257 -> 102543: security-audit-with-remediation (+3286 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
+  local want_growth=102543
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
