@@ -89,7 +89,6 @@ SCRIPT="$PROJECT_ROOT/.aai/scripts/aai-friction.mjs"
 PROTOCOL="$PROJECT_ROOT/.aai/system/FRICTION_PROTOCOL.md"
 AAI_PIN="$PROJECT_ROOT/.aai/system/AAI_PIN.md"
 PROFILES="$PROJECT_ROOT/.aai/system/PROFILES.yaml"
-REAL_SPOOL="$PROJECT_ROOT/docs/ai/friction/observations.jsonl"
 JQ=""
 
 cleanup() {
@@ -98,9 +97,6 @@ cleanup() {
   elif [ -n "${TEST_DIR:-}" ] && [ -d "$TEST_DIR" ]; then
     rm -rf "$TEST_DIR"
   fi
-  # Remove any real-spool artifact TEST-013 wrote into the working tree.
-  rm -f "$REAL_SPOOL"
-  rm -f "$PROJECT_ROOT"/docs/ai/friction/.tmp-* 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -123,6 +119,7 @@ check_deps() {
 
 setup_fixture() {
   TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-friction-test.XXXXXX")"
+  case "$TEST_DIR" in /*) ;; *) TEST_DIR="$PWD/$TEST_DIR" ;; esac
   OUT="$TEST_DIR/rec.out"; ERR="$TEST_DIR/rec.err"
   # Small node JSONL reader used by assertions (stdlib only). Ops:
   #   keys <file> [idx]   -> sorted comma-joined keys of a line (default last)
@@ -554,23 +551,85 @@ JSON
 
 # --- TEST-013 (Spec-AC-08): gitignored spool, tracked .gitkeep --------------
 
+# Do not inherit the caller's Git directory, work tree, index or ignore config.
+friction_git() {
+  env -i PATH="$PATH" HOME="$TEST_DIR" GIT_CONFIG_NOSYSTEM=1 git "$@"
+}
+
+# The recorder resolves the default spool relative to its own module.
+setup_friction_project() {
+  local root="$1"
+  mkdir -p "$root/.aai/scripts/lib" "$root/.aai/system" "$root/docs/ai/friction"
+  cp "$SCRIPT" "$root/.aai/scripts/"
+  cp .aai/scripts/lib/aai-redact.mjs .aai/scripts/lib/harness.mjs "$root/.aai/scripts/lib/"
+  cp "$AAI_PIN" "$root/.aai/system/"
+  cp .gitignore "$root/"
+  cp docs/ai/friction/.gitkeep "$root/docs/ai/friction/"
+  friction_git -C "$root" init -q -b main
+  friction_git -C "$root" add docs/ai/friction/.gitkeep
+}
+
 test_013_gitignore() {
   log_info "Test: generated spool file gitignored; .gitkeep tracked (TEST-013)..."
-  # Write into the REAL spool dir via the default path (no override).
+  local root="$TEST_DIR/default" spool=docs/ai/friction/observations.jsonl st code=0
+  friction_git -C "$PROJECT_ROOT" ls-files --error-unmatch docs/ai/friction/.gitkeep >/dev/null \
+    || log_fail "TEST-013: source .gitkeep must be tracked"
+  setup_friction_project "$root"
   write_wellformed "$TEST_DIR/wf013.json"
-  local code=0
-  node "$SCRIPT" record --input "$TEST_DIR/wf013.json" >/dev/null 2> "$TEST_DIR/g13.err" || code=$?
+  (
+    unset AAI_FRICTION_SPOOL_DIR AAI_FEEDBACK_CONFIG
+    [[ "$root" = /* ]] && cd "$root" || exit 1
+    node .aai/scripts/aai-friction.mjs record --input "$TEST_DIR/wf013.json"
+  ) || code=$?
   assert_exit "default-spool record" 0 "$code"
-  [ -f "$REAL_SPOOL" ] || log_fail "TEST-013: default record must create $REAL_SPOOL"
-  git -C "$PROJECT_ROOT" check-ignore -q "docs/ai/friction/observations.jsonl" \
-    || log_fail "TEST-013: docs/ai/friction/observations.jsonl must be gitignored"
-  local st
-  st="$(git -C "$PROJECT_ROOT" status --porcelain -- docs/ai/friction/observations.jsonl)"
+  [ "$(spool_count "$root/$spool")" = 1 ] && [ "$(line_get "$root/$spool" skill_id)" = SKILL_TDD ] \
+    || log_fail "TEST-013: expected one valid observation at $spool"
+  friction_git -C "$root" check-ignore -q "$spool" \
+    || log_fail "TEST-013: $spool must be gitignored"
+  st="$(friction_git -C "$root" status --porcelain -- "$spool")"
   [ -z "$st" ] || log_fail "TEST-013: generated spool file must not show in git status (got: $st)"
-  git -C "$PROJECT_ROOT" ls-files --error-unmatch docs/ai/friction/.gitkeep >/dev/null 2>&1 \
-    || log_fail "TEST-013: docs/ai/friction/.gitkeep must be tracked"
-  rm -f "$REAL_SPOOL"
+  friction_git -C "$root" ls-files --error-unmatch docs/ai/friction/.gitkeep >/dev/null \
+    || log_fail "TEST-013: fixture .gitkeep must be tracked"
   log_pass "Spool gitignored, .gitkeep tracked (TEST-013)"
+}
+
+# Exercise the real EXIT trap in a disposable caller. Select individual tests
+# so the copied suite never runs this regression recursively.
+test_021_spool_isolation() {
+  local root="$TEST_DIR/caller" tmp="$TEST_DIR/child-tmp" override="$TEST_DIR/override"
+  local spool="$root/docs/ai/friction" selector expected diagnostic code
+  setup_friction_project "$root"
+  mkdir -p "$root/tests/skills/lib" "$override"
+  cp "$PROFILES" "$root/.aai/system/"
+  cp "$SCRIPT_DIR/test-aai-friction.sh" "$root/tests/skills/"
+  cp "$SCRIPT_DIR/lib/pipe-safe.sh" "$SCRIPT_DIR/lib/companion-assert.sh" "$root/tests/skills/lib/"
+  printf '%s\n' '{"id":"existing"}' > "$TEST_DIR/existing"
+  printf '%s\n' 'unrelated' > "$TEST_DIR/unrelated"
+  cp "$TEST_DIR/existing" "$spool/observations.jsonl"
+  cp "$TEST_DIR/unrelated" "$spool/.tmp-foreign"
+  cp "$TEST_DIR/existing" "$override/observations.jsonl"
+
+  for selector in test_013_gitignore test_015_help early; do
+    expected=0
+    diagnostic="SELECTED TEST PASSED ($selector)"
+    if [ "$selector" = early ]; then
+      rm "$root/.aai/system/AAI_PIN.md"
+      selector=test_013_gitignore
+      expected=1
+      diagnostic="FAIL: AAI_PIN.md not found"
+    fi
+    mkdir "$tmp"
+    code=0
+    KEEP_TEST_DIR= TMPDIR="$tmp" AAI_FRICTION_SPOOL_DIR="$override" \
+      bash "$root/tests/skills/test-aai-friction.sh" "$selector" > "$OUT" 2>&1 || code=$?
+    assert_exit "$diagnostic" "$expected" "$code"
+    grep -Fq "$diagnostic" "$OUT" || log_fail "TEST-021: expected $diagnostic"
+    cmp "$TEST_DIR/existing" "$spool/observations.jsonl" || log_fail "TEST-021: caller spool changed"
+    cmp "$TEST_DIR/unrelated" "$spool/.tmp-foreign" || log_fail "TEST-021: unrelated file changed"
+    cmp "$TEST_DIR/existing" "$override/observations.jsonl" || log_fail "TEST-021: override changed"
+    rmdir "$tmp" || log_fail "TEST-021: child left its fixture behind"
+  done
+  log_pass "Caller files survive default, filtered and early exits (TEST-021)"
 }
 
 # --- TEST-014 (Spec-AC-09): PROFILES classification / layer-profiles green ---
@@ -1326,6 +1385,7 @@ main() {
   test_018_concurrent_no_loss
   test_019_oversize_line_rejected
   test_020_stalled_progress_class
+  test_021_spool_isolation
 
   # RFC-0013 Slice A: schema v2 + hard redactor
   test_101_v1_backward_compat

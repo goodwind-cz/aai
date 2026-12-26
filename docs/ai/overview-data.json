@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T17:36:25.824Z",
+  "generatedAt": "2026-12-26T00:45:11.467Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -102,7 +102,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 4,
-    "delivered": 488,
+    "delivered": 489,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 299656270
@@ -155,6 +155,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "review-pr-143-thread-3648985064",
+      "title": "Isolate friction tests from existing local observations",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0177-review-pr-143-thread-3648985064.md",
+      "closed_on": "2026-12-26",
+      "agent_minutes": 115,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0409-spec-review-pr-143-thread-3648985064.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "pr-phase-timing",
       "title": "CHANGE DRAFT: record how long each step of the PR ceremony takes (RFC-0016, phase E)",
@@ -10438,6 +10459,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "review-pr-143-thread-3648985064",
+          "title": "Isolate friction tests from existing local observations",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0177-review-pr-143-thread-3648985064.md",
+          "closed_on": "2026-12-26",
+          "agent_minutes": 115,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0409-spec-review-pr-143-thread-3648985064.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": null,
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "pr-phase-timing",
           "title": "CHANGE DRAFT: record how long each step of the PR ceremony takes (RFC-0016, phase E)",
