@@ -6497,3 +6497,7 @@
 {"v":1,"ts":"2026-12-26T00:42:59Z","actor":"codex_openai.com","event":"doc_lifecycle","ref":"spec-review-pr-143-thread-3648985064","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-26T00:42:59Z","actor":"codex_openai.com","event":"work_item_closed","ref":"spec-review-pr-143-thread-3648985064","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-26T00:45:59Z","actor":"codex_openai.com","event":"lane_decision","ref":"review-pr-143-thread-3648985064","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-26T17:18:25Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"strategy-report-pilot","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-26T17:18:25Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"strategy-report-pilot","payload":{"validation":"not_run","code_review":"not_run","notes":"research pilot: no Validation or Code Review role ran on this document; a separate agent reviewed the two trial reports, recorded in its Independent review section"}}
+{"v":1,"ts":"2026-12-26T17:18:43Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1015,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-26T17:18:54Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1015,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}

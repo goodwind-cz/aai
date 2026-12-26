@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T05:54:37.621Z",
+  "generatedAt": "2026-12-26T17:18:52.441Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -34,33 +34,12 @@
         "open_for_days": 79,
         "days_to_realize": null
       }
-    },
-    {
-      "ref": "strategy-report-pilot",
-      "title": "Does an extended AAI path produce a better supported strategy report?",
-      "type": "research",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/specs/RES-0006-strategy-report-pilot.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": "docs/specs/RES-0006-strategy-report-pilot.md",
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-24",
-        "realized": null,
-        "open_for_days": 2,
-        "days_to_realize": null
-      }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
-    "delivered": 491,
+    "drafts": 1,
+    "delivered": 492,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 300765822
@@ -129,9 +108,9 @@
       "review": "docs/ai/reviews/review-security-audit-with-remediation-20261226T025400Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-26",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 3
       }
     },
     {
@@ -156,6 +135,27 @@
       }
     },
     {
+      "ref": "strategy-report-pilot",
+      "title": "Does an extended AAI path produce a better supported strategy report?",
+      "type": "research",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/specs/RES-0006-strategy-report-pilot.md",
+      "closed_on": "2026-12-26",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/RES-0006-strategy-report-pilot.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-24",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "typed-scope-and-waiver-writes",
       "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
       "type": "change",
@@ -171,9 +171,9 @@
       "review": "docs/ai/reviews/review-typed-scope-and-waiver-writes-20261226T000254Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-26",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 3
       }
     },
     {
@@ -10475,9 +10475,9 @@
           "review": "docs/ai/reviews/review-security-audit-with-remediation-20261226T025400Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-26",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 3
           }
         },
         {
@@ -10502,6 +10502,27 @@
           }
         },
         {
+          "ref": "strategy-report-pilot",
+          "title": "Does an extended AAI path produce a better supported strategy report?",
+          "type": "research",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/specs/RES-0006-strategy-report-pilot.md",
+          "closed_on": "2026-12-26",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/RES-0006-strategy-report-pilot.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-24",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "typed-scope-and-waiver-writes",
           "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
           "type": "change",
@@ -10517,9 +10538,9 @@
           "review": "docs/ai/reviews/review-typed-scope-and-waiver-writes-20261226T000254Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-26",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 3
           }
         },
         {

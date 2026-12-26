@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-899)
+[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-900)
 
 ## Lifecycle review queue (11)
 
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (899)
+## Done (900)
 
 | ID | Type | Path |
 |---|---|---|
@@ -607,6 +607,7 @@ _None._
 | RES-0003 | specs | docs/specs/RES-0003-polydao-graph-loop-ideas-for-aai.md |
 | RES-0004 | specs | docs/specs/RES-0004-longhorizon-harness-adoption.md |
 | RES-0005 | specs | docs/specs/RES-0005-domain-independent-idea-to-outcome.md |
+| RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 | RESEARCH-0001 | specs | docs/specs/RESEARCH-0001-spec-kit-comparative.md |
 | SPEC-0001 | specs | docs/specs/SPEC-0001-docs-hygiene-and-drift-audit.md |
 | SPEC-0002 | specs | docs/specs/SPEC-0002-docs-canonicalization-skill.md |
@@ -1019,12 +1020,11 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
-| RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 
 ## Deferred (whole-doc) (9)
 
