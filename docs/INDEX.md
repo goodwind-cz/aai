@@ -30,7 +30,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-inherited-workspace-files | specs | implementing | 8 planned | docs/specs/SPEC-DRAFT-spec-inherited-workspace-files.md |
+| spec-inherited-workspace-files | specs | implementing | 8 done | docs/specs/SPEC-DRAFT-spec-inherited-workspace-files.md |
 
 ## Canonical layer (0)
 
@@ -1050,7 +1050,7 @@ _None._
 
 _None._
 
-## Broken references (757)
+## Broken references (753)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1180,10 +1180,6 @@ _None._
 | tests/skills/lib/ride-handoff.test.mjs | docs/issues/CHANGE-DRAFT-ride-demo.md | NOT FOUND |
 | tests/skills/lib/ride-handoff.test.mjs | docs/specs/SPEC-0900-foreign-alpha.md | NOT FOUND |
 | tests/skills/lib/ride-handoff.test.mjs | docs/specs/SPEC-DRAFT-spec-ride-demo.md | NOT FOUND |
-| tests/skills/lib/ride-start.test.mjs | docs/guides/deep/how.md | NOT FOUND |
-| tests/skills/lib/ride-start.test.mjs | docs/issues/CHANGE-DRAFT-other.md | NOT FOUND |
-| tests/skills/lib/ride-start.test.mjs | docs/issues/GONE.md | NOT FOUND |
-| tests/skills/lib/ride-start.test.mjs | docs/issues/OTHER.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/ai/reports/REVIEW-demo.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/ai/validation/VALIDATION-demo.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/issues/CHANGE-9001-demo.md | NOT FOUND |
