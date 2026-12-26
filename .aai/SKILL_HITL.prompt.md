@@ -115,7 +115,7 @@ EXACTLY the one row matched):
 | `[HITL-5]` Unspecified numeric threshold | none | none |
 | `[HITL-6]` Validation blocked by missing creds/infra | none — `last_validation.status` has no waiver enum (`pass\|fail\|not_run`); forcing `pass` would forge evidence | none |
 | `[HITL-7]` Worktree recommendation unanswered | `worktree.user_decision` | `node .aai/scripts/state.mjs set-worktree --user-decision <worktree\|inline\|waived>` |
-| `[HITL-8]` Inline review scope dirty/ambiguous | `code_review.scope` | `node .aai/scripts/state.mjs set-code-review --scope "<explicit paths or diff range>"` |
+| `[HITL-8]` Inline review scope dirty/ambiguous | `code_review.scope` | paths: `node .aai/scripts/state.mjs set-code-review --scope-path <path>`, one flag per path · diff range: `node .aai/scripts/state.mjs set-code-review --scope "<range>"` |
 | `[HITL-9]` Code Review BLOCKING findings — fix or waive | `code_review.status` | waive: `node .aai/scripts/state.mjs set-code-review --status waived` · fix: `node .aai/scripts/state.mjs set-code-review --status fail` |
 
 `[HITL-9]` L3 caveat: at `ceremony_level: 3` a recorded `waived` makes the

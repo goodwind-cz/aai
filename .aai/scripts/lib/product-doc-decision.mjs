@@ -22,7 +22,8 @@ import { execFileSync } from 'node:child_process';
 import { DOMAIN_SLUG_RE, parseFrontmatter, slugFamilyForPath } from './docs-model.mjs';
 import { scanAuditDocs, loadConfig, readEvents } from './docs-audit-core.mjs';
 import { loadProjectConfig } from './project-config.mjs';
-import { findBlock, fieldRe, fieldSpan, readScalar, unquoteScalar } from './state-engine.mjs';
+import { readScalar, unquoteScalar } from './state-engine.mjs';
+import { readReviewScope, scopePathProblem } from './review-scope.mjs';
 import { splitLines } from './state-core.mjs';
 import { indexedTranslationConfig, evaluateTranslations } from './product-translations.mjs';
 import { mainRef } from './stranded-intakes.mjs';
@@ -104,9 +105,6 @@ const linkCommits = (fm) => {
   return Array.isArray(c) ? c.map((x) => String(x).trim()).filter(Boolean) : [];
 };
 
-const PATH_TOKEN_RE = /^[A-Za-z0-9_.@+][A-Za-z0-9_.@+-]*(\/[A-Za-z0-9_.@+-]+)*$/;
-const RANGE_TOKEN_RE = /^[A-Za-z0-9_@+/][^\s]*?\.\.\.?[^\s.][^\s]*$/;
-
 // The staged in-scope list SKILL_PR builds before the delivery commit.
 function stagedFiles(root) {
   try {
@@ -118,9 +116,10 @@ function stagedFiles(root) {
 }
 
 // The STATE code_review.scope tokens for `ref`: { files, pathList }, empty
-// unless STATE's current_focus.ref_id equals it. Each token is a repo-relative
-// path (a file), an `A..B` / `A...B` range (that range's `git diff
-// --name-only`) or ignored. pathList: at least one path token and no range.
+// unless STATE's current_focus.ref_id equals it. An entry is a repo-relative
+// path, an `A..B` / `A...B` range (that range's `git diff --name-only`) or, in
+// a text scope, a word that cannot be such a path and is ignored. pathList: at
+// least one path and no range.
 function stateScopeFiles(root, ref, notes) {
   const none = { files: [], pathList: false };
   let lines;
@@ -129,31 +128,21 @@ function stateScopeFiles(root, ref, notes) {
   } catch { return none; }
   const focus = readScalar(lines, 'current_focus', 'ref_id');
   if (focus == null || unquoteScalar(focus) !== ref) return none;
-  const block = findBlock(lines, 'code_review');
-  if (!block) return none;
-  const body = lines.slice(block.start + 1, block.end);
-  const re = fieldRe(2, 'scope');
-  const at = body.findIndex((l) => re.test(l));
-  if (at === -1) return none;
-  const inline = body[at].slice(body[at].indexOf(':') + 1).trim();
-  const folded = /^[>|][+-]?\d*$/.test(inline);
-  const text = folded
-    ? body.slice(at + 1, at + fieldSpan(body, at, 2)).join(' ')
-    : (inline === 'null' ? '' : unquoteScalar(inline));
+  const scope = readReviewScope(lines);
+  if (scope.problem) notes.push(`STATE ${scope.problem}`);
   const files = [];
   let paths = 0;
   let ranges = 0;
-  for (const tok of text.split(/\s+/).filter(Boolean)) {
-    if (tok.startsWith('-')) continue;
-    if (RANGE_TOKEN_RE.test(tok)) {
+  for (const { kind, value } of scope.entries) {
+    if (kind === 'range') {
       ranges += 1;
       try {
-        files.push(...cleanList(git(root, ['diff', '--name-only', tok, '--'])));
+        files.push(...cleanList(git(root, ['diff', '--name-only', value, '--'])));
       } catch {
-        notes.push(`STATE code_review.scope range "${tok}" does not resolve and is skipped`);
+        notes.push(`STATE code_review.scope range "${value}" does not resolve and is skipped`);
       }
-    } else if (PATH_TOKEN_RE.test(tok) && !tok.split('/').includes('..') && !tok.split('/').includes('.')) {
-      files.push(tok);
+    } else if (scope.form === 'list' || scopePathProblem(value) === null && !value.startsWith('-')) {
+      files.push(value);
       paths += 1;
     }
   }

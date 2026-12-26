@@ -316,6 +316,13 @@ Source: RES-0001 P3 recommendation 15 — pro-workflow scout readiness score.</p
   
   <p class="meta">.claude/skills/aai-scout/SKILL.md · .aai/SKILL_SCOUT.prompt.md</p>
 </div>
+<div class="skill-card" data-search="aai-security-audit use when the repository may hold committed secrets, dependencies or ci actions with known vulnerabilities, or risky shell and node patterns, or for a periodic security review. reports each finding by place and evidence, never a secret value; fixes only batches the owner approves. run by reading .aai/skill_security_audit.prompt.md first. aai-security-audit">
+  <h3>aai-security-audit</h3>
+  <p class="desc"><strong>When to use:</strong> Use when the repository may hold committed secrets, dependencies or CI actions with known vulnerabilities, or risky shell and Node patterns, or for a periodic security review. Reports each finding by place and evidence, never a secret value; fixes only batches the owner approves. Run by reading .aai/SKILL_SECURITY_AUDIT.prompt.md first.</p>
+  <p class="goal"><strong>Goal:</strong> —</p>
+  <ul class="notes"><li>NOTE: no &quot;## Goal&quot; section found in .aai/SKILL_SECURITY_AUDIT.prompt.md</li></ul>
+  <p class="meta">.claude/skills/aai-security-audit/SKILL.md · .aai/SKILL_SECURITY_AUDIT.prompt.md</p>
+</div>
 <div class="skill-card" data-search="aai-session-journal create or update a named, durable project discussion session in human language. use for cross-agent continuity, session resumption, decision trail capture, and agent-neutral project journaling outside runtime state. run by reading .aai/skill_session_journal.prompt.md first. aai-session-journal">
   <h3>aai-session-journal</h3>
   <p class="desc"><strong>When to use:</strong> Create or update a named, durable project discussion session in human language. Use for cross-agent continuity, session resumption, decision trail capture, and agent-neutral project journaling outside runtime state. Run by reading .aai/SKILL_SESSION_JOURNAL.prompt.md first.</p>
@@ -443,7 +450,7 @@ the user chooses to continue in the current working tree.</p>
 </div>
 </div>
 
-<footer>44 skills (29 with extraction notes) · source: .claude/skills/*/SKILL.md + .aai/SKILL_*.prompt.md</footer>
+<footer>45 skills (30 with extraction notes) · source: .claude/skills/*/SKILL.md + .aai/SKILL_*.prompt.md</footer>
 <script>
   document.getElementById('search').addEventListener('input', function (e) {
     var term = e.target.value.trim().toLowerCase();

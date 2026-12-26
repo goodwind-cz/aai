@@ -16,6 +16,8 @@
 //   set-validation --status <s> [--ref <id>] [--model <id>] [--evidence <p>]...
 //                  [--notes <text>]
 //                  [--clear <f,f>]        (--clear alone allowed; no run_at_utc stamp)
+//                  [--keep-verdict]       (refuse, exit 1, over any recorded status but not_run,
+//                  and when --ref is not the ride in focus)
 //                  --model = the VALIDATOR's model id (CHANGE-0010 D2): when a
 //                  verdict (pass|fail) is set it is compared against the last
 //                  Implementation/TDD Implementation run's model_id for the ref
@@ -25,8 +27,14 @@
 //                  <dirname(state)>/docs-audit.yaml: NO write + exit 1. Missing
 //                  data (no --model, unresolvable ref, no implementer run)
 //                  skips safely with a stderr info line and exit 0.
-//   set-code-review [--status <s>] [--required <b>] [--scope <t>] [--base-ref <r>]
-//                   [--head-ref <r>] [--report <p>]... [--notes <t>] [--clear <f,f>] (>=1 flag)
+//   set-code-review [--status <s>] [--required <b>] [--scope-path <p>]... [--scope <t>]
+//                   [--base-ref <r>] [--head-ref <r>] [--report <p>]... [--notes <t>]
+//                   [--clear <f,f>] (>=1 flag)
+//                  --scope-path stores a list of literal repo-relative paths;
+//                  --scope stores text (plain paths or a diff range) and exits 2
+//                  when the text can be read two ways (lib/review-scope.mjs).
+//                  On a STATE edited by hand these writes can still damage the
+//                  file and exit 0; not every such edit is noticed.
 //   set-strategy --selected <s> [--source <p>] [--rationale <t>] [--ref <id>]
 //                  <s> = loop | tdd | hybrid | direct | untested | undecided.
 //                  `untested` (no-tests lane) REQUIRES a non-empty --rationale
@@ -133,11 +141,12 @@ import { BLOCK_SCALAR_REST_RE, splitLines } from './lib/state-core.mjs';
 import {
   setEngineFailPrefix, engineFail, nowIso,
   loadState, writeState, bumpUpdatedAt,
-  findBlock, editBlock, fieldSpan, fieldRe, scalarLine, indentOf,
-  yq, textFieldLines, listFieldLines,
+  findBlock, editBlock, entryProblem, valueOver, fieldSpan, fieldRe, scalarLine, indentOf,
+  yq, yamlQuoted, textFieldLines, listFieldLines,
   setField, nullFieldIfPresent, appendListItems, readScalar, unquoteScalar,
-  lastImplementerModel,
+  lastImplementerModel, readVerdicts, formRefusal, REF_RE, SLUG_RE,
 } from './lib/state-engine.mjs';
+import { scopeListLines, scopePathProblem, scopeTextProblem } from './lib/review-scope.mjs';
 // Single JS parser of the docs-audit.yaml guard dials (CHANGE-0009 D8).
 import { readGuardConfig } from './lib/guard-config.mjs';
 import { ROUND_CAP_EXIT, appendRoundReset, resetGate } from './round-budget.mjs';
@@ -194,12 +203,11 @@ const EFFORT_APPLIED_VALUES = ['param', 'not_supported', 'overridden', 'direct']
 const VERDICT_VALUES = ['pass', 'fail', 'none'];
 const VERDICT_REQUIRED_ROLES = ['Validation', 'Code Review'];
 
-const REF_RE = /^[A-Z]+-\d+$/;
+// REF_RE (display ids) and SLUG_RE live in lib/state-engine.mjs.
 // CHANGE-0012 / spec-slug-refs-across-tooling D1: SLUG shape — aligned with the
 // SPEC-0015 deriveSlug output (lowercase kebab, max 48 chars) plus an optional
 // 4-char base36 collision suffix (53 total); min 3 as a typo guard. DISJOINT
 // from REF_RE by construction (case), so no ref can match both.
-const SLUG_RE = /^(?=[a-z0-9-]{3,53}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Review W1 (CHANGE-0012): bare YAML-1.1 boolean/null keywords that SLUG_RE
 // would otherwise accept but YAML parsers silently re-type when unquoted.
 const YAML_KEYWORD_SLUGS = new Set(['null', 'true', 'false', 'yes', 'off']);
@@ -226,7 +234,7 @@ function fail(msg, code = 2) {
 // class the W5 strict-flag hardening exists to prevent.
 // `option` and `recommended` accumulate too: a repeated --recommended must be
 // REFUSED (at most one recommended option), not silently last-wins.
-const MULTI_FLAGS = new Set(['evidence', 'report', 'clear', 'option', 'recommended']);
+const MULTI_FLAGS = new Set(['evidence', 'report', 'clear', 'option', 'recommended', 'scope_path']);
 
 function parseArgs(argv) {
   const pos = [];
@@ -260,8 +268,8 @@ const GLOBAL_FLAGS = ['state', 'ticks', 'help'];
 const CMD_FLAGS = {
   'set-focus': ['type', 'ref', 'path', 'spec_path', 'clear'],
   'set-phase': ['ref', 'phase', 'status', 'path', 'spec_path'],
-  'set-validation': ['status', 'ref', 'model', 'evidence', 'notes', 'clear'],
-  'set-code-review': ['status', 'required', 'scope', 'base_ref', 'head_ref', 'report', 'notes', 'clear'],
+  'set-validation': ['status', 'ref', 'model', 'evidence', 'notes', 'clear', 'keep_verdict'],
+  'set-code-review': ['status', 'required', 'scope', 'scope_path', 'base_ref', 'head_ref', 'report', 'notes', 'clear'],
   'set-strategy': ['selected', 'source', 'rationale', 'ref'],
   'set-worktree': ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale', 'ref', 'clear'],
   'set-tdd-cycle': ['status', 'test_id', 'spec_path', 'test_path', 'red', 'green', 'refactor'],
@@ -317,11 +325,13 @@ const CMD_FLAG_META = {
     evidence: {},
     notes: {},
     clear: {},
+    keep_verdict: { bool: true },
   },
   'set-code-review': {
     status: { enum: REVIEW_STATUSES },
     required: { enum: BOOLS },
     scope: {},
+    scope_path: {},
     base_ref: {},
     head_ref: {},
     report: {},
@@ -954,11 +964,12 @@ function stampPerRefValidation(bl, ref, status, atIso) {
   let e0 = -1;
   let e1 = -1;
   for (let i = wiIdx + 1; i < bl.length; i += 1) {
-    if (new RegExp(`^ {4}${ref}:\\s*$`).test(bl[i])) {
+    if (bl[i].trim() !== '' && !/^\s*#/.test(bl[i]) && indentOf(bl[i]) < 4) break;   // past work_items
+    if (bl[i].trimEnd() === `    ${ref}:`) {
       e0 = i;
       e1 = blockEnd();
       for (let j = i + 1; j < bl.length; j += 1) {
-        if (/^ {4}[\w-]+:\s*$/.test(bl[j]) || (bl[j].trim() !== '' && indentOf(bl[j]) < 4)) { e1 = Math.min(e1, j); break; }
+        if (bl[j].trim() !== '' && !/^\s*#/.test(bl[j]) && indentOf(bl[j]) <= 4) { e1 = Math.min(e1, j); break; }
       }
       break;
     }
@@ -979,6 +990,37 @@ function stampPerRefValidation(bl, ref, status, atIso) {
   bl.splice(vIdx, vEnd - vIdx, ...freshLines);
 }
 
+// Refuses, before any change, a write that could not leave every byte outside
+// the named fields of `block` as it is; keeps the line endings of the file.
+function onlyEntries(state, cmd, block, names) {
+  const b = findBlock(state.lines, block);
+  for (const name of b ? names : []) {
+    const p = entryProblem(state.lines.slice(b.start, b.end), 2, name);
+    const key = state.lines.findIndex((l, i) => i > b.start && i < b.end && fieldRe(2, name).test(l));
+    const over = p ? null : valueOver(state.lines, key === -1 ? b.end : key);
+    if (over !== null) fail(`${cmd}: ${block}.${name} cannot be replaced safely: the value that starts on this line runs over it: ${JSON.stringify(over)} — nothing written; correct it by hand first`, 1);
+    if (p) fail(`${cmd}: ${block}.${name} cannot be replaced safely: ${p.why}: ${JSON.stringify(p.lines)} — nothing written; correct these lines by hand first`, 1);
+  }
+  const { raw } = state;
+  if (/\r/.test(raw)) {
+    if (/\r(?!\n)|(?<!\r)\n/.test(raw)) fail(`${cmd}: ${state.statePath} mixes line endings — nothing written; save it with one kind first`, 1);
+    state.eol = '\r\n';
+  }
+  if (!Buffer.from(raw, 'utf8').equals(fs.readFileSync(state.statePath))) {
+    fail(`${cmd}: ${state.statePath} is not valid UTF-8 or changed meanwhile — nothing written`, 1);
+  }
+}
+
+// The verdict this STATE holds for `ref`: last_validation, else the ride's own
+// record that another ride's flush leaves behind. null when both are not_run or
+// absent; a STATE in any other form than the tools write is refused whole.
+function recordedVerdict(lines, ref, cmd) {
+  const read = readVerdicts(lines, ref);
+  if (read.line !== undefined) fail(`${cmd}: REFUSED — ${formRefusal(read)}; nothing written`, 1);
+  if (read.last !== 'not_run') return `last_validation records ${read.last} for ${readScalar(lines, 'last_validation', 'ref_id') ?? 'no ride'}`;
+  return read.own === null || read.own === 'not_run' ? null : `the record of ${ref} holds status: ${read.own}`;
+}
+
 function cmdSetValidation(state, flags) {
   const clears = resolveClearList('set-validation', flags);
   // `--clear` alone is a valid invocation (SPEC-0014 D1); --status stays
@@ -989,6 +1031,16 @@ function cmdSetValidation(state, flags) {
   const model = strFlag(flags, 'model', 'set-validation');
   const notes = strFlag(flags, 'notes', 'set-validation');
   const evidence = Array.isArray(flags.evidence) ? flags.evidence.map(String) : undefined;
+  // Checked on the lines this call writes back, so a verdict recorded or a
+  // focus moved meanwhile meets the concurrency check of the commit, never a
+  // stale answer.
+  if (flags.keep_verdict !== undefined) {
+    const held = recordedVerdict(state.lines, ref ?? null, 'set-validation');
+    if (held) fail(`set-validation: REFUSED (--keep-verdict) — ${held}; nothing written`, 1);
+    const focus = readScalar(state.lines, 'current_focus', 'ref_id');
+    if (focus !== ref) fail(`set-validation: REFUSED (--keep-verdict) — the ride in focus is ${focus ?? 'unset'}, not ${ref ?? 'named'}; nothing written`, 1);
+    onlyEntries(state, 'set-validation', 'last_validation', []);   // line endings and encoding; the form is checked above
+  }
 
   // Validator-independence check (CHANGE-0010 D2) — runs ONLY when a verdict
   // is being set (pass|fail); placed BEFORE editBlock so an enforce refusal
@@ -1047,25 +1099,57 @@ function cmdSetValidation(state, flags) {
     : `set-validation: cleared ${clears.join(',')}`;
 }
 
+// The checkout a STATE file belongs to: docs/ai/STATE.yaml sits two folders
+// under its root; any other --state path belongs to the current directory.
+function projectRootOf(statePath) {
+  const dir = path.dirname(path.resolve(statePath));
+  return dir.split(path.sep).slice(-2).join('/') === 'docs/ai' ? path.dirname(path.dirname(dir)) : process.cwd();
+}
+
+// Validates --scope-path before any write; undefined when the flag is absent.
+function scopePathsFlag(flags, clears) {
+  const paths = flags.scope_path;
+  if (paths === undefined) return undefined;
+  if (flags.scope !== undefined) fail('set-code-review: --scope-path and --scope are two forms of one field — give one');
+  if (clears.includes('scope')) fail('set-code-review: --clear scope contradicts --scope-path in the same invocation');
+  for (const p of paths) {
+    const problem = p === true ? '--scope-path needs a path' : scopePathProblem(p);
+    if (problem) fail(`set-code-review: ${problem} — nothing written`);
+  }
+  return paths;
+}
+
 function cmdSetCodeReview(state, flags) {
   const clears = resolveClearList('set-code-review', flags);
-  const known = ['status', 'required', 'scope', 'base_ref', 'head_ref', 'report', 'notes'];
+  const known = ['status', 'required', 'scope', 'scope_path', 'base_ref', 'head_ref', 'report', 'notes'];
   if (clears.length === 0 && !known.some(k => flags[k] !== undefined)) {
-    fail('set-code-review: at least one of --status/--required/--scope/--base-ref/--head-ref/--report/--notes/--clear is required');
+    fail('set-code-review: at least one of --status/--required/--scope/--scope-path/--base-ref/--head-ref/--report/--notes/--clear is required');
   }
   const status = enumFlag(flags, 'status', REVIEW_STATUSES, 'set-code-review');
   const required = enumFlag(flags, 'required', BOOLS, 'set-code-review');
+  const scopePaths = scopePathsFlag(flags, clears);
   const scope = strFlag(flags, 'scope', 'set-code-review');
+  if (scope !== undefined) {
+    const problem = scopeTextProblem(scope, projectRootOf(state.statePath));
+    if (problem) {
+      fail(`set-code-review: --scope is ambiguous: ${problem} — nothing written. Name each path on its own: `
+        + '--scope-path <path> [--scope-path <path>]...');
+    }
+  }
   const baseRef = strFlag(flags, 'base-ref', 'set-code-review');
   const headRef = strFlag(flags, 'head-ref', 'set-code-review');
   const notes = strFlag(flags, 'notes', 'set-code-review');
   const reports = Array.isArray(flags.report) ? flags.report.map(String) : undefined;
+  if (scope !== undefined || scopePaths !== undefined) onlyEntries(state, 'set-code-review', 'code_review', ['scope', 'scope_ref_id']);
+  else if (clears.includes('scope')) onlyEntries(state, 'set-code-review', 'code_review', ['scope']);
   editBlock(state.lines, 'code_review', bl => {
     applyClears(bl, 'set-code-review', clears);
     if (required !== undefined) setField(bl, 2, 'required', [scalarLine(2, 'required', required)]);
     if (status !== undefined) setField(bl, 2, 'status', [scalarLine(2, 'status', status)]);
-    if (scope !== undefined) {
-      setField(bl, 2, 'scope', textFieldLines(2, 'scope', scope));
+    if (scope !== undefined || scopePaths !== undefined) {
+      setField(bl, 2, 'scope', scopePaths !== undefined
+        ? scopeListLines(2, 'scope', scopePaths)
+        : textFieldLines(2, 'scope', scope));
       // NON-BLOCKING-A (review-telemetry-fields-not-prose-20260913T105322Z):
       // scope_ref_id is a PROVENANCE stamp on the scope, only ever written by
       // metrics-flush.mjs's applyPartialReset — this ride's own scope write
@@ -1222,14 +1306,6 @@ function cmdSetTddCycle(state, flags) {
 const HUMAN_INPUT_OPTIONS_MAX = 10;
 const HUMAN_INPUT_LABEL_MAX = 500;
 
-// A YAML double-quoted scalar accepts every JSON string escape. JSON.stringify
-// leaves a few code points raw that YAML 1.1 readers treat as line breaks
-// (U+0085, U+2028, U+2029) or refuse as non-printable, so those are escaped too.
-function yamlQuoted(text) {
-  return JSON.stringify(text).replace(/[\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]/g,
-    ch => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
-}
-
 // Validates --option/--recommended BEFORE any write (exit 2 on refusal) and
 // returns the list to write, or null when the call carries no options.
 function humanInputOptions(flags, required, question) {
@@ -1371,11 +1447,8 @@ function cmdAppendRun(state, flags) {
   const duration = Math.max(0, Math.round((Date.parse(ended) - Date.parse(started)) / 1000));
 
   const runLines = [`        - role: ${role}`, `          model_id: ${yq(model)}`];
-  if (note !== undefined) {
-    const segs = String(note).split(/\r?\n/).map(s => s.trim()).filter(s => s !== '');
-    runLines.push('          note: >-');
-    for (const seg of segs) runLines.push(`            ${seg}`);
-  }
+  // An empty note is no note.
+  if (note !== undefined && note.trim() !== '') runLines.push(...textFieldLines(10, 'note', note));
   runLines.push(
     `          started_utc: ${started}`,
     `          ended_utc: ${ended}`,
@@ -1952,7 +2025,7 @@ function main() {
   const focusBefore = focusRefOf(state.lines);
   const msg = fn(state, flags);
   bumpUpdatedAt(state.lines);
-  writeState(statePath, state.lines, state.trailingNewline, state.raw);
+  writeState(statePath, state.lines, state.trailingNewline, state.raw, { eol: state.eol });
   endOpenStall(statePath, focusBefore, focusRefOf(state.lines), cmd);
   if (pendingFlow !== null) {
     if (pendingFlow.ref === null) {

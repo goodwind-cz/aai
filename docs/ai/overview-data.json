@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-26T00:45:11.467Z",
+  "generatedAt": "2026-12-26T05:54:37.621Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-25",
+    "head_date": "2026-12-26",
     "note": null
   },
   "index": {
@@ -14,48 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "security-audit-with-remediation",
-      "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0313-security-audit-with-remediation.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 2,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "typed-scope-and-waiver-writes",
-      "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 2,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -73,7 +31,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 78,
+        "open_for_days": 79,
         "days_to_realize": null
       }
     },
@@ -94,18 +52,18 @@
       "age": {
         "created": "2026-12-24",
         "realized": null,
-        "open_for_days": 1,
+        "open_for_days": 2,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 489,
+    "drafts": 2,
+    "delivered": 491,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 299656270
+    "tokens_total": 300765822
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -128,7 +86,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 154,
+        "open_for_days": 155,
         "days_to_realize": null
       }
     },
@@ -149,12 +107,33 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 65,
+        "open_for_days": 66,
         "days_to_realize": null
       }
     }
   ],
   "delivered": [
+    {
+      "ref": "security-audit-with-remediation",
+      "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0313-security-audit-with-remediation.md",
+      "closed_on": "2026-12-26",
+      "agent_minutes": 4582,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0410-spec-security-audit-with-remediation.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-security-audit-with-remediation-20261226T025400Z.md",
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "review-pr-143-thread-3648985064",
       "title": "Isolate friction tests from existing local observations",
@@ -170,7 +149,28 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-26",
+        "realized": "2026-12-26",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "typed-scope-and-waiver-writes",
+      "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
+      "closed_on": "2026-12-25",
+      "agent_minutes": 1206,
+      "token_total": 1109552,
+      "spec": "docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-typed-scope-and-waiver-writes-20261226T000254Z.md",
+      "age": {
+        "created": "2026-12-23",
         "realized": null,
         "open_for_days": null,
         "days_to_realize": null
@@ -10460,6 +10460,27 @@
       "label": "2026-12",
       "items": [
         {
+          "ref": "security-audit-with-remediation",
+          "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0313-security-audit-with-remediation.md",
+          "closed_on": "2026-12-26",
+          "agent_minutes": 4582,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0410-spec-security-audit-with-remediation.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-security-audit-with-remediation-20261226T025400Z.md",
+          "age": {
+            "created": "2026-12-23",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "review-pr-143-thread-3648985064",
           "title": "Isolate friction tests from existing local observations",
           "type": "issue",
@@ -10474,7 +10495,28 @@
           "validation": null,
           "review": null,
           "age": {
-            "created": null,
+            "created": "2026-12-26",
+            "realized": "2026-12-26",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "typed-scope-and-waiver-writes",
+          "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
+          "closed_on": "2026-12-25",
+          "agent_minutes": 1206,
+          "token_total": 1109552,
+          "spec": "docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-typed-scope-and-waiver-writes-20261226T000254Z.md",
+          "age": {
+            "created": "2026-12-23",
             "realized": null,
             "open_for_days": null,
             "days_to_realize": null
@@ -21434,6 +21476,15 @@
       "reason": null
     },
     {
+      "capability": "security-audit-with-remediation",
+      "refs": [
+        "security-audit-with-remediation"
+      ],
+      "status": "documented",
+      "path": "docs/product/security-audit.md",
+      "reason": null
+    },
+    {
       "capability": "shim-hard-rules",
       "refs": [
         "shim-hard-rules"
@@ -21540,6 +21591,15 @@
       ],
       "status": "documented",
       "path": "docs/product/tests-audit.md",
+      "reason": null
+    },
+    {
+      "capability": "typed-scope-and-waiver-writes",
+      "refs": [
+        "typed-scope-and-waiver-writes"
+      ],
+      "status": "documented",
+      "path": "docs/product/typed-review-scope-and-waiver.md",
       "reason": null
     },
     {

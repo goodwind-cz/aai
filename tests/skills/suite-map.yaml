@@ -301,6 +301,7 @@ suites:
 
   aai-close-work-item:
     globs:
+      - .aai/scripts/lib/review-scope.mjs
       - .aai/scripts/close-work-item.mjs
       - .aai/SKILL_PR.prompt.md
       - .aai/VALIDATION.prompt.md
@@ -674,8 +675,30 @@ suites:
       - .aai/SUBAGENT_CONTRACT.md
       - .aai/VALIDATION.prompt.md
 
+  aai-typed-writes:
+    globs:
+      - .aai/scripts/lib/review-scope.mjs
+      - .aai/scripts/state.mjs
+      - .aai/scripts/lib/state-engine.mjs
+      - .aai/scripts/check-committed-scope.mjs
+      - .aai/scripts/lib/product-doc-decision.mjs
+      - .aai/scripts/unattended-gate.mjs
+      - .aai/scripts/validation-waiver.mjs
+      - .aai/scripts/metrics-flush.mjs
+      - .aai/scripts/ride-handoff.mjs
+      - .aai/scripts/check-role-output.mjs
+      - .aai/PLANNING.prompt.md
+      - .aai/SKILL_HITL.prompt.md
+      - .aai/SKILL_PR.prompt.md
+      - .aai/STATE_FALLBACK.md
+      - .github/workflows/ps1-quality.yml
+      - docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md
+      - tests/skills/lib/typed-writes.test.mjs
+      - tests/skills/typed-writes.Tests.ps1
+
   aai-unattended:
     globs:
+      - .aai/scripts/lib/review-scope.mjs
       - .aai/scripts/unattended-gate.mjs
       - .aai/SKILL_SHIP.prompt.md
       - .aai/SKILL_LOOP.prompt.md
@@ -903,6 +926,7 @@ suites:
 
   aai-hygiene-pack:
     globs:
+      - .aai/scripts/lib/review-scope.mjs
       - tests/skills/lib/vendor-hook-installer.sh
       - .aai/templates/git-hooks/**
       - docs/knowledge/history/**
@@ -1330,6 +1354,7 @@ suites:
 
   aai-product-docs:
     globs:
+      - .aai/scripts/lib/review-scope.mjs
       - tests/fixtures/product-docs/**
       - .aai/scripts/lib/docs-model.mjs
       - .aai/scripts/lib/docs-audit-core.mjs
@@ -1631,6 +1656,23 @@ suites:
       - aai-intake
     globs:
       - .aai/scripts/secrets-preflight.mjs
+      # security-audit-with-remediation: the cases of /aai-security-audit live
+      # in this suite; it reads the detector of the pre-commit gate and the
+      # shapes of the redactor.
+      - .aai/scripts/security-audit.mjs
+      - .aai/scripts/lib/security-audit-core.mjs
+      - .aai/scripts/lib/security-audit-part.mjs
+      - .aai/scripts/lib/security-audit-runner.mjs
+      - .aai/scripts/lib/security-advisories.mjs
+      - .aai/scripts/lib/security-output.mjs
+      - .aai/scripts/lib/aai-redact.mjs
+      - .aai/scripts/pre-commit-checks.sh
+      - .aai/SKILL_SECURITY_AUDIT.prompt.md
+      - .agents/skills/aai-security-audit/**
+      - .claude/skills/aai-security-audit/**
+      - .codex/skills/aai-security-audit/**
+      - .gemini/skills/aai-security-audit/**
+      - tests/skills/lib/security-audit.test.mjs
       - .aai/INTAKE_CHANGE.prompt.md
       - .aai/INTAKE_COMMON.md
       - .aai/INTAKE_ISSUE.prompt.md
@@ -1749,6 +1791,7 @@ suites:
 
   aai-state:
     globs:
+      - .aai/scripts/lib/review-scope.mjs
       - .aai/scripts/state.mjs
       - .aai/scripts/round-budget.mjs
       - .aai/IMPLEMENTATION.prompt.md
