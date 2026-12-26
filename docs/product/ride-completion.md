@@ -85,6 +85,8 @@ requests through the map selects real suites and never escalates.
   a commit, a spec, a finished role or a step in its log gets none, and a ride
   that moves to another folder or worktree leaves its record behind. Without a
   record every uncommitted file stops the push, and one NOTE line says why.
+  The same happens when the review scope is not recorded in the AAI state at
+  that moment, for example because the metrics flush has cleared it.
 
 - The gate trusts the reference it is given. Pointed at the wrong one it
   reports a clean result, so it protects an honest ride rather than defending

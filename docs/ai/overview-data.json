@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T17:46:25.523Z",
+  "generatedAt": "2026-12-26T18:57:44.800Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -25,13 +25,13 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-inherited-workspace-files.md",
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-26",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
