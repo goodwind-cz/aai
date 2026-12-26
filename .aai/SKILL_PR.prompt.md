@@ -52,6 +52,7 @@ PRECONDITIONS (all must hold before any git write)
   record the metrics flush left in those `notes` when it moved this ride's PASS
   to `docs/ai/METRICS.jsonl` (grammars + actors + bindings: the script's
   header). Bare `not_run`, an empty reason, `fail`: blocked. Non-zero: STOP.
+  Write a decided waiver with `validation-waiver.mjs write` (flags: its header).
 - If `code_review.required == true`: `code_review.status` is `pass` or `waived`.
 - Authority to commit/push (AGENTS.md commit gating policy, RFC-0014 D2): the
   full intake-scoped task is completed, verified with executable evidence,

@@ -2997,6 +2997,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Review scopes for file names with spaces and commas, and validation waivers written by a command
+
+The list of files a review covers can now hold file names with spaces, commas, semicolons or accented letters. A few names are refused, for example one with a backslash or a control character. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
+
+[Product doc](product/typed-review-scope-and-waiver.md) · [Spec](specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md)
+
 ### Questions come as a menu
 
 When an agent needs your decision, it should show a clickable menu, not a numbered list you answer by typing. If you dismiss a menu, only that one question is postponed; the next one is a menu again. An optional check in Claude Code and Codex helps with this: when an answer ends in a numbered list to choose from, the check sends it back once and the agent asks with the menu.

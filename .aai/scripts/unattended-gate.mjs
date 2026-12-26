@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scopeTextProblem } from './lib/review-scope.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
@@ -199,8 +200,9 @@ function classifyTrigger(a) {
     answer = provided ? a.answer : 'inferred: <path not provided>';
     // POSIX-single-quote --scope so a path with `"`, `$()`, backticks or
     // newlines cannot break the shell line SKILL_LOOP executes. No --answer
-    // means no command: LOOP treats empty HITL-8 target_command as park.
-    targetCommand = provided
+    // or an answer state.mjs would refuse as ambiguous means no command: LOOP
+    // treats empty HITL-8 target_command as park.
+    targetCommand = provided && scopeTextProblem(answer, process.cwd()) === null
       ? `node .aai/scripts/state.mjs set-code-review --scope ${shellSingleQuote(answer)}`
       : '';
   } else if (trigger === 'HITL-5') {

@@ -258,6 +258,8 @@ pairs:
     status: done
   - capability: pr-phase-timing
     status: done
+  - capability: typed-scope-and-waiver-writes
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest
