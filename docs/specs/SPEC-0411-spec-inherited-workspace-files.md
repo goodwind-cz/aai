@@ -12,7 +12,8 @@ links:
   requirement: inherited-workspace-files
   intake: docs/issues/CHANGE-0317-inherited-workspace-files.md
   rfc: RFC-0016
-  pr: []
+  pr:
+    - 794
   commits: []
 ---
 

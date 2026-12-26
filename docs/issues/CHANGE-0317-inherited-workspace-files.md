@@ -8,7 +8,8 @@ capability: ride-completion
 links:
   rfc: RFC-0016
   spec: null
-  pr: []
+  pr:
+    - 794
   commits: []
 ---
 
