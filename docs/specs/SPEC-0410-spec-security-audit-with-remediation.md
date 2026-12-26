@@ -12,7 +12,8 @@ links:
   requirement: security-audit-with-remediation
   intake: docs/issues/CHANGE-0313-security-audit-with-remediation.md
   rfc: null
-  pr: []
+  pr:
+    - 790
   commits: []
 ---
 

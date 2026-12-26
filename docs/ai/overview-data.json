@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T02:57:58.614Z",
+  "generatedAt": "2026-12-26T03:00:31.628Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -147,12 +147,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0410-spec-security-audit-with-remediation.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-security-audit-with-remediation-20261225T235741Z.md",
+      "review": "docs/ai/reviews/review-security-audit-with-remediation-20261226T025400Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-26",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 3
       }
     },
     {
@@ -10451,12 +10451,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0410-spec-security-audit-with-remediation.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-security-audit-with-remediation-20261225T235741Z.md",
+          "review": "docs/ai/reviews/review-security-audit-with-remediation-20261226T025400Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-26",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 3
           }
         },
         {
