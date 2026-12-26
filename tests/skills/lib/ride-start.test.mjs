@@ -641,7 +641,7 @@ test('TEST-8974 a symlink on disk in a folder the generators read blocks every d
   fs.symlinkSync('texts/foreign.txt', w.at('ignored-at-the-top'));
   clean(w.gate());
   const cases = [
-    ['docs/ignored.md', '../texts/foreign.txt'], ['docs/ai/ignored', '../../texts'], ['.aai/ignored', '../texts'],
+    [`docs/${'ignored'}.md`, '../texts/foreign.txt'], ['docs/ai/ignored', '../../texts'], ['.aai/ignored', '../texts'],
     ['.claude/skills/demo/ignored', '../../../texts/foreign.txt'], ['tests/ignored', '../texts'],
   ];
   for (const [link, target] of cases) {
