@@ -6507,3 +6507,13 @@
 {"v":1,"ts":"2026-12-26T18:57:55Z","actor":"ales_holubec.net","event":"round_reset","ref":"inherited-workspace-files","payload":{"block":"last_validation","from":"fail","forced":true}}
 {"v":1,"ts":"2026-12-26T18:57:55Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"inherited-workspace-files","payload":{"role":"validation","head":"93b4b63cf553c725c07322830692a9bd632ed6f0","seen":"run_at:2026-12-26T18:55:07Z"}}
 {"v":1,"ts":"2026-12-26T19:15:31Z","actor":"ales_holubec.net","event":"round_reset","ref":"inherited-workspace-files","payload":{"block":"code_review","from":"fail","forced":true}}
+{"v":1,"ts":"2026-12-26T20:27:42Z","actor":"ales_holubec.net","event":"full_sweep","ref":"inherited-workspace-files","payload":{"head":"534a65b80524b70f6df0aeaff2c4490d09bd280f","rc":1,"run_id":"test-20261226-191549"}}
+{"v":1,"ts":"2026-12-26T20:27:43Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"inherited-workspace-files","payload":{"role":"validation","head":"eb70526ad0965995dc6ce66a220e6460882cd5bc","seen":"run_at:2026-12-26T18:55:07Z"}}
+{"v":1,"ts":"2026-12-26T21:10:18Z","actor":"ales_holubec.net","event":"check_verdict","ref":"inherited-workspace-files","payload":{"role":"validation","head":"6c7766d673e33724bc09554c2904b53c66f834cf","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-26T21:10:18Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"inherited-workspace-files","payload":{"status":"pass","hash":"7e4148610771f80f3f0183ac5d8a15ea6cf587086b796de69ec818780644bb3b"}}
+{"v":1,"ts":"2026-12-26T21:29:39Z","actor":"ales_holubec.net","event":"full_sweep","ref":"inherited-workspace-files","payload":{"head":"eb70526ad0965995dc6ce66a220e6460882cd5bc","rc":1,"run_id":"test-20261226-202750"}}
+{"v":1,"ts":"2026-12-26T21:32:52Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"inherited-workspace-files","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-26T21:32:52Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"inherited-workspace-files","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/ride-completion.md"}}
+{"v":1,"ts":"2026-12-26T21:32:52Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-inherited-workspace-files","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-26T21:32:52Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-inherited-workspace-files","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-26T21:33:38Z","actor":"ales_holubec.net","event":"lane_decision","ref":"inherited-workspace-files","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

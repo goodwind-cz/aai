@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: origin/main...HEAD (head 93b4b63c)
-  spec: docs/specs/SPEC-DRAFT-spec-inherited-workspace-files.md
+  spec: docs/specs/SPEC-0411-spec-inherited-workspace-files.md
   spec_compliance:
     verdict: fail
     ac_walk:

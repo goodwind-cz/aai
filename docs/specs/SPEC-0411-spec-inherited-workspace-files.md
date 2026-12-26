@@ -1,8 +1,8 @@
 ---
 id: spec-inherited-workspace-files
 type: spec
-number: null
-status: implementing
+number: 411
+status: done
 mutation_gate: v1
 frozen_sha256: e10bb549b80f0bd3c3b5404cd2b0181fad0811ae0a52023d62a67968947c535b
 ceremony_level: 2

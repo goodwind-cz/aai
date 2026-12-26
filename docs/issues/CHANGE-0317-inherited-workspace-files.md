@@ -2,7 +2,7 @@
 id: inherited-workspace-files
 type: change
 number: 317
-status: draft
+status: done
 user_visible: true
 capability: ride-completion
 links:

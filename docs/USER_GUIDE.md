@@ -3021,6 +3021,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### A ride that finishes, measurably
+
+Three things now hold on every ride, and each of them is measured rather than promised.
+
+[Product doc](product/ride-completion.md) · [Spec](specs/SPEC-0172-spec-simple-and-friendly-to-use.md)
+
 ### Review scopes for file names with spaces and commas, and validation waivers written by a command
 
 The list of files a review covers can now hold file names with spaces, commas, semicolons or accented letters. A few names are refused, for example one with a backslash or a control character. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
@@ -3350,12 +3356,6 @@ AAI validation compares the original request with the implementation specificati
 The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
 
 [Product doc](product/telemetry.md) · [Spec](specs/SPEC-0089-spec-token-economics-end-to-end.md)
-
-### A ride that finishes, measurably
-
-Three things now hold on every ride, and each of them is measured rather than promised.
-
-[Product doc](product/ride-completion.md) · [Spec](specs/SPEC-0172-spec-simple-and-friendly-to-use.md)
 
 ### Stale-checkout warning before intake
 
