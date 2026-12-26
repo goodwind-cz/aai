@@ -678,6 +678,86 @@ test('TEST-8975 a folder that cannot be searched for symlinks blocks every dirty
   }
 });
 
+const GIT_REASON = 'Git applies it when it stages or commits files';
+
+test('TEST-8976 a file that Git applies when it stages or commits blocks', () => {
+  const w = world();
+  const files = ['.gitattributes', 'app/.gitattributes', 'app/deep/.gitignore', '.gitmodules'];
+  w.git('config', 'filter.demo.clean', 'tr a-z A-Z');
+  for (const f of files) w.write(f, f.endsWith('attributes') ? '*.html filter=demo\n' : '# none\n');
+  w.write('app/gitattributes.txt', 'before\n');
+  w.write('.gitignore', `${fs.readFileSync(w.at('.gitignore'), 'utf8')}# edited\n`);
+  w.tick();
+  w.ride();
+  const g = w.gate();
+  assert.equal(g.exit, 1);
+  assert.deepEqual(paths(g.left), [...files, '.gitignore'].sort());
+  for (const reason of Object.values(g.why)) assert.equal(reason, GIT_REASON);
+  assert.deepEqual(paths(g.kept), ['app/gitattributes.txt']);
+});
+
+test('TEST-8977 a file in the hook folder of the repository blocks', () => {
+  const w = world();
+  const hooks = ['tools/hooks/lib/helper.sh', 'tools/hooks/pre-commit'];
+  for (const f of [...hooks, 'tools/hooks-notes.txt']) w.write(f, 'before\n');
+  w.tick();
+  w.ride();
+  clean(w.gate());
+  const expect = (value, left) => {
+    w.git('config', 'core.hooksPath', value);
+    const g = w.gate();
+    assert.deepEqual(paths(g.left), left, value);
+    for (const reason of Object.values(g.why)) assert.equal(reason, GIT_REASON);
+    assert.equal(g.exit, left.length ? 1 : 0);
+  };
+  expect('tools/hooks', hooks);
+  expect('./app/../tools/hooks/', hooks);
+  expect(w.at('tools/hooks'), hooks);
+  expect('.', [...hooks, 'tools/hooks-notes.txt'].sort());
+  expect('../elsewhere', []);
+  if (!POSIX) return;
+  fs.symlinkSync(w.at('tools/hooks'), `${w.root}-hooks`);
+  expect(`${w.root}-hooks`, hooks);
+});
+
+test('TEST-8978 when core.hooksPath cannot be resolved everything blocks', () => {
+  const w = world();
+  w.write('notes.txt', 'before\n');
+  w.tick();
+  w.ride();
+  clean(w.gate());
+  w.git('config', 'core.hooksPath', '');
+  blocksAll(w, ['notes.txt'], /^core\.hooksPath cannot be resolved$/);
+  // Git refuses to run at all with this one, so its status cannot be read either.
+  w.git('config', 'core.hooksPath', '~no-such-user-here/hooks');
+  const g = w.gate();
+  assert.equal(g.exit, 1);
+  assert.deepEqual(g.kept, []);
+  assert.match(g.left.join(), /^git status failed .*failed to expand user dir/);
+});
+
+test('TEST-8979 a spec or an intake in a subfolder is evidence that the ride has started', () => {
+  const late = (prepare, reason) => {
+    const w = world();
+    prepare(w);
+    w.write('mine.txt', 'before the tick\n');
+    assert.match(w.tick(), reason);
+    assert.ok(!fs.existsSync(w.record()));
+  };
+  const named = `docs/specs/team/${'SPEC-0007'}-spec-${REF}.md`;
+  late((w) => w.write(named, SPEC_TEXT), /its spec docs\/specs\/team\/SPEC-0007-spec-demo-ride\.md exists/);
+  late((w) => {
+    const moved = INTAKE.replace('issues/', 'issues/team/');
+    fs.mkdirSync(path.dirname(w.at(moved)));
+    fs.renameSync(w.at(INTAKE), w.at(moved));
+    w.git('add', '-A');
+    w.git('commit', '-q', '-m', 'move');
+    w.git('push', '-q', 'origin', 'main');
+    w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', REF, '--path', moved);
+    w.write(`docs/specs/${'SPEC-0007'}-spec-other-name.md`, '---\nid: spec-other-name\ntype: spec\nnumber: 7\nstatus: draft\nlinks:\n  requirement: CHANGE-0001\n---\n\n# Spec\n');
+  }, /its spec docs\/specs\/SPEC-0007-spec-other-name\.md exists/);
+});
+
 test('TEST-8967 every project file the page generators open is an input by the rule of the gate', async () => {
   const { isPageInput } = await import(pathToFileURL(path.join(SCRIPTS, 'lib/ride-start.mjs')).href);
   const { isSourceRefFile } = await import(pathToFileURL(path.join(SCRIPTS, 'lib/docs-model.mjs')).href);

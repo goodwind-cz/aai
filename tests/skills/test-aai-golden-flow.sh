@@ -640,7 +640,7 @@ flow_env_run() {
     node "$FLOW" --out "$out" --record "$record" "$@" </dev/null 2>&1)" || CODE=$?
 }
 
-# --- inherited-workspace-files (TEST-8951..8975) ----------------------------
+# --- inherited-workspace-files (TEST-8951..8979) ----------------------------
 # Files that were dirty before the ride started are listed, not blocking. The
 # cases are node:test cases, each selected by its TEST id prefix.
 
@@ -685,6 +685,10 @@ test_8972_odd_document_names_block() { ride_start_case TEST-8972; }
 test_8973_committed_symlink_blocks_all() { ride_start_case TEST-8973; }
 test_8974_symlink_on_disk_blocks_all() { ride_start_case TEST-8974; }
 test_8975_unsearchable_folder_blocks_all() { ride_start_case TEST-8975; }
+test_8976_git_applied_files_block() { ride_start_case TEST-8976; }
+test_8977_hook_folder_blocks() { ride_start_case TEST-8977; }
+test_8978_unresolved_hooks_path_blocks_all() { ride_start_case TEST-8978; }
+test_8979_late_by_nested_document() { ride_start_case TEST-8979; }
 
 # --- pr-docs-audit-blocks-on-base-findings (TEST-6700..6707) ----------------
 # The gate's audit class blocks only on findings in documents the ride
@@ -1584,6 +1588,10 @@ main() {
   test_8973_committed_symlink_blocks_all
   test_8974_symlink_on_disk_blocks_all
   test_8975_unsearchable_folder_blocks_all
+  test_8976_git_applied_files_block
+  test_8977_hook_folder_blocks
+  test_8978_unresolved_hooks_path_blocks_all
+  test_8979_late_by_nested_document
   test_573_pr_sweep_record_refuses_contradiction
   test_584_pr_sweep_threads_unresolved_owns_its_arm
   test_585_pr_sweep_count_rejects_float

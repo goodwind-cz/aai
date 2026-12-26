@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { claimExclusive, loadOrDegrade } from './runtime-file.mjs';
-import { extractDocPathReferences, isSourceRefFile, SHARED_GENERATED_PAGES, SOURCE_REF_EXCLUDED_SEGMENTS, SOURCE_REF_ROOTS } from './docs-model.mjs';
+import { extractDocPathReferences, isSourceRefFile, SHARED_GENERATED_PAGES, SOURCE_REF_EXCLUDED_SEGMENTS, SOURCE_REF_ROOTS, walk } from './docs-model.mjs';
 import { readInlineScope, readReviewScope, scopePathProblem, scopeTextProblem } from './review-scope.mjs';
 import { splitLines } from './state-core.mjs';
 import { readScalar, unquoteScalar } from './state-engine.mjs';
@@ -34,7 +34,7 @@ const CHUNK = 1024 * 1024;
 function git(root, args) {
   const r = spawnSync('git', ['--no-optional-locks', ...args], { cwd: root, encoding: 'buffer', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 512 * CHUNK });
   if (r.error || r.status !== 0) {
-    return { ok: false, out: null, error: (r.stderr?.toString() || r.error?.message || '').trim() || `exit ${r.status}` };
+    return { ok: false, status: r.status, out: null, error: (r.stderr?.toString() || r.error?.message || '').trim() || `exit ${r.status}` };
   }
   return { ok: true, out: r.stdout, error: null };
 }
@@ -115,21 +115,22 @@ const slugPattern = (slug) => `(?:(?:[A-Z]+-)+(?:DRAFT|\\d+)-)?(?:spec-)?${slug.
 // The spec of the ride, by its file name or by the id or requirement in its
 // frontmatter. A ride and its intake are named by a slug or a document number.
 function specOf(root, ref) {
-  const names = (dir) => readable(() => fs.readdirSync(path.join(root, 'docs', dir)), []);
-  const intakes = ['issues', 'requirements', 'rfc', 'releases'].flatMap(names).map((n) => /^((?:[A-Z]+-)+\d+)-(.+)\.md$/.exec(n) ?? []);
+  const inside = (dir) => walk(path.join(root, 'docs', dir));
+  const intakes = ['issues', 'requirements', 'rfc', 'releases'].flatMap(inside).map((f) => /^((?:[A-Z]+-)+\d+)-(.+)\.md$/.exec(path.basename(f)) ?? []);
   const alias = intakes.filter(([, number, slug]) => ref === number || ref === slug).flatMap(([, number, slug]) => [`${number}(?!\\w)`, slugPattern(slug)]);
   const own = new RegExp(`(?<![\\w-])(?:${[slugPattern(ref), ...alias].join('|')})`);
-  return names('specs').find((name) => {
-    if (own.test(name)) return true;
-    const head = readable(() => fs.readFileSync(path.join(root, 'docs', 'specs', name), 'utf8'), '').split(/^---\s*$/m, 2)[1] ?? '';
+  const spec = inside('specs').find((file) => {
+    if (own.test(path.basename(file))) return true;
+    const head = readable(() => fs.readFileSync(file, 'utf8'), '').split(/^---\s*$/m, 2)[1] ?? '';
     return head.split(/\r?\n/).some((l) => /^\s*(?:id|requirement|intake):/.test(l) && own.test(l));
-  }) ?? null;
+  });
+  return spec ? path.relative(root, spec).split(path.sep).join('/') : null;
 }
 
 // Why the ride has visibly started already, or null.
 function startedBefore(root, ref) {
   const spec = specOf(root, ref);
-  if (spec) return `its spec docs/specs/${spec} exists`;
+  if (spec) return `its spec ${spec} exists`;
   const base = stateBaseRef(root) ?? 'main';
   const { ref: baseRef } = resolveBaseRef(root, base);
   const own = baseRef && git(root, ['rev-list', '--count', `${baseRef}..HEAD`]);
@@ -276,6 +277,26 @@ function linkInside(root, dir, skip) {
   });
 }
 
+// Files Git itself applies when it stages or commits, at any depth.
+const GIT_FILES = new Set(['.gitattributes', '.gitignore', '.gitmodules']);
+
+// { folders }: core.hooksPath inside this repository, as written and as the disk
+// resolves it. { problem } when Git or the disk cannot resolve it.
+function hooksFolders(root) {
+  const problem = 'core.hooksPath cannot be resolved';
+  const r = git(root, ['config', '--type=path', '-z', '--get', 'core.hooksPath']);
+  if (!r.ok) return r.status === 1 ? { folders: [] } : { problem };
+  const written = path.resolve(root, r.out.toString().replace(/\0$/, ''));
+  if (r.out.length <= 1) return { problem };
+  let real = written;
+  try { real = fs.realpathSync.native(written); } catch (e) { if (e.code !== 'ENOENT') return { problem }; }
+  const top = fs.realpathSync.native(root);
+  return { folders: [path.relative(root, written), path.relative(top, real)].map((rel) => fold(rel.split(path.sep).join('/'))) };
+}
+
+// An empty name is the top folder itself, which holds every file.
+const gitApplies = (hooks, rel) => GIT_FILES.has(path.posix.basename(fold(rel))) || hooks.has('') || covers(hooks, rel);
+
 // docs/INDEX.md also lists the document paths that tracked source files name.
 function changesSourceRefs(root, { xy, path: rel }) {
   if (xy === '??' || !isSourceRefFile(rel)) return false;
@@ -287,13 +308,14 @@ function changesSourceRefs(root, { xy, path: rel }) {
   return refs(committed.out.toString()) !== refs(now);
 }
 
-function whyBlocks(root, entry, start, own) {
+function whyBlocks(root, entry, start, own, hooks) {
   if (!/^(?:\?\?| [MTD])$/.test(entry.xy)) return 'it is staged, renamed or in conflict';
   const now = entry.exact ? fingerprint(root, entry.path) : null;
   if (now === null) return 'it cannot be read or classified';
   if (now !== start.files.get(entry.path)) return start.files.has(entry.path) ? 'it changed since the work started' : 'it was not dirty when the work started';
   if (own.owns(entry.path)) return 'it belongs to this pull request';
   if (isPageInput(entry.path) || changesSourceRefs(root, entry)) return 'AAI or its generated documentation pages use it';
+  if (gitApplies(hooks, entry.path)) return 'Git applies it when it stages or commits files';
   return null;
 }
 
@@ -303,7 +325,9 @@ export function splitDirty({ root, ref, baseRef, entries }) {
   if (entries.length === 0) return { left: [], inherited: [], note: null };
   const start = readRideStart(root, ref);
   const own = start.problem ? {} : ownPaths(root, ref, baseRef);
-  const note = start.problem ?? own.problem ?? linkProblem(root);
-  const judged = entries.map((e) => ({ ...e, reason: note ?? whyBlocks(root, e, start, own) }));
+  const hooks = hooksFolders(root);
+  const note = start.problem ?? own.problem ?? linkProblem(root) ?? hooks.problem ?? null;
+  const applied = new Set(hooks.folders);
+  const judged = entries.map((e) => ({ ...e, reason: note ?? whyBlocks(root, e, start, own, applied) }));
   return { left: judged.filter((e) => e.reason !== null), inherited: judged.filter((e) => e.reason === null), note };
 }
