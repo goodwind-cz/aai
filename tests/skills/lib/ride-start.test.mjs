@@ -678,7 +678,7 @@ test('TEST-8975 a folder that cannot be searched for symlinks blocks every dirty
   }
 });
 
-const GIT_REASON = 'Git applies it when it stages or commits files';
+const GIT_REASON = 'Git itself uses it in this repository';
 
 test('TEST-8976 a file that Git applies when it stages or commits blocks', () => {
   const w = world();
@@ -734,6 +734,36 @@ test('TEST-8978 when core.hooksPath cannot be resolved everything blocks', () =>
   assert.equal(g.exit, 1);
   assert.deepEqual(g.kept, []);
   assert.match(g.left.join(), /^git status failed .*failed to expand user dir/);
+});
+
+test('TEST-8980 a file that a Git setting names, and a config file that Git read, blocks', () => {
+  const w = world();
+  const named = ['config/attributes', 'config/ignored'];
+  const chain = ['config/first', 'config/second', 'config/third'];
+  w.write('config/attributes', '*.html -text\n');
+  w.write('config/ignored', '*.nothing\n');
+  w.write('config/first', '[include]\n\tpath = second\n');
+  w.write('config/second', '[includeIf "onbranch:change/**"]\n\tpath = third\n');
+  w.write('config/third', '[demo]\n\tvalue = 1\n');
+  w.write('config/unused', '[demo]\n\tvalue = 2\n');
+  w.tick();
+  w.ride();
+  clean(w.gate());
+  const expect = (left) => {
+    const g = w.gate();
+    assert.deepEqual(paths(g.left), left);
+    for (const reason of Object.values(g.why)) assert.equal(reason, GIT_REASON);
+    assert.ok(paths(g.kept).includes('config/unused'));
+  };
+  w.git('config', 'core.attributesFile', w.at('config/attributes'));
+  expect(['config/attributes']);
+  w.git('config', 'core.excludesFile', 'config/ignored');
+  expect(named);
+  w.git('config', 'include.path', '../config/first');
+  expect([...named, ...chain].sort());
+  w.git('config', 'core.attributesFile', '');
+  w.git('config', 'core.excludesFile', '');
+  expect(chain);
 });
 
 test('TEST-8979 a spec or an intake in a subfolder is evidence that the ride has started', () => {
@@ -798,6 +828,7 @@ test('TEST-8968 the ceremony text, the product document and the RFC describe the
   const product = read('docs/product/ride-completion.md');
   assert.match(product, /files_inherited/);
   assert.match(product, /It compares each uncommitted file with one record made when the work started\. It does not know who changed a file\./);
+  assert.match(product, /The check does not find every way in which a listed file can influence what is committed, for example through a script, a tool or a Git setting\./);
   assert.match(product, /Projects with symbolic links get no benefit from the list\./);
   const row = read('docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md').match(/\| D \| [^|]*\| ([^|]*)\| ([^|]*)\|/);
   assert.match(row[1], /done/);

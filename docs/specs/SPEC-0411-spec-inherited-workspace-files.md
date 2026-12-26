@@ -4,7 +4,7 @@ type: spec
 number: 411
 status: done
 mutation_gate: v1
-frozen_sha256: 9ccb6d29ea9f35fcfd69c7bb61582622fd54fba3cc6e8a9bd8fb0526a6a6f49c
+frozen_sha256: 48327d71b139249889b75bce2509dfb58e0ce262518cac1a3f2e12aa52d57c36
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/ride-completion.md
@@ -83,7 +83,7 @@ read with `-z`, so names are exact; a name that is not valid UTF-8 blocks.
 ### D3. When the record is not made or not used
 
 - An existing record of the ride is never replaced, also not when the ride is resumed.
-- No record is made when the ride can be seen to have started: a role run, a phase after planning or a spec path in STATE, a tick in LOOP_TICKS, its spec under `docs/specs/` (by file name, id or requirement), or a commit on HEAD that the base does not hold. The evidence is that of the ride the record is for, also when it is not the focused one. It is not made either when HEAD cannot be compared with the base.
+- No record is made when the ride can be seen to have started: a role run, a phase after planning or a spec path in STATE, a tick in LOOP_TICKS, its spec under `docs/specs/` or a subfolder (by file name, id or requirement; the intake it names may lie in a subfolder too), or a commit on HEAD that the base does not hold. The evidence is that of the ride the record is for, also when it is not the focused one. It is not made either when HEAD cannot be compared with the base.
 - A record of another ride or another checkout does not count. The checkout is compared by its real path.
 - The folder the gate runs in must be the top folder of the repository.
 
@@ -102,6 +102,7 @@ of this holds, else it blocks with a named reason:
 | the fingerprint equals the recorded one | appeared or changed |
 | it is outside the ride's own paths | belongs to the pull request |
 | it is no input of AAI or its generated pages | would leak |
+| Git itself does not use it in this repository | can change what Git stores |
 
 The ride's own paths are `code_review.scope` and, when it is recorded for this
 ride, `worktree.inline_review_scope`, both read by `lib/review-scope.mjs` with
@@ -135,6 +136,12 @@ followed. These count:
 
 A folder of these that cannot be read also blocks every dirty path.
 
+Files that Git itself uses block: `.gitattributes`, `.gitignore` and
+`.gitmodules` at any depth, everything in the folder of `core.hooksPath`, the
+files of `core.attributesFile` and `core.excludesFile`, and every config file
+that `git config --list --show-origin` names, so also included ones. When Git
+cannot resolve one of these settings, every dirty path blocks with one NOTE.
+
 ### D5. Output
 
 New JSON fields: `files_inherited` (count), `items.files_inherited`,
@@ -148,18 +155,18 @@ that Git used to quote is now printed unquoted.
 
 It compares each dirty file now with the one record. It does not know who made a
 file dirty. A change the ride made before its record without leaving one of the
-traces in D3 reads as one that was there before. It sees only what Git status
-reports: an ignored file is not checked, also when it is a hard link to a listed
-one.
+traces in D3 reads as one that was there before. The check does not find every way in which a listed
+file can influence what is committed, for example through a script, a tool or a
+Git setting.
 
 ## Acceptance Criteria Mapping
 
 | Requirement | Spec-AC | Will do item | Verification |
 |---|---|---|---|
-| AC-001 | Spec-AC-01, Spec-AC-02 | record | TEST-8951, TEST-8961, TEST-8962, TEST-8963, TEST-8969, TEST-8970 |
+| AC-001 | Spec-AC-01, Spec-AC-02 | record | TEST-8951, TEST-8961, TEST-8962, TEST-8963, TEST-8969, TEST-8970, TEST-8979 |
 | AC-002 | Spec-AC-03 | listed only | TEST-8951 |
-| AC-003 | Spec-AC-04 | listed only | TEST-8952 to TEST-8958, TEST-8967, TEST-8971, TEST-8972 |
-| AC-004 | Spec-AC-05 | listed only | TEST-8959, TEST-8960, TEST-8973, TEST-8974, TEST-8975 |
+| AC-003 | Spec-AC-04 | listed only | TEST-8952 to TEST-8958, TEST-8967, TEST-8971, TEST-8972, TEST-8976, TEST-8977, TEST-8980 |
+| AC-004 | Spec-AC-05 | listed only | TEST-8959, TEST-8960, TEST-8973, TEST-8974, TEST-8975, TEST-8978 |
 | AC-005 | Spec-AC-06 | listed only | TEST-8964 |
 | AC-006 | Spec-AC-07 | listed only | TEST-8965, TEST-8966 |
 | AC-007 | Spec-AC-08 | documentation | TEST-8968 |
@@ -174,10 +181,10 @@ None.
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---|---|---|---|---|---|
 | Spec-AC-01 | WHEN a confirmed tick dispatches Planning for a ride that shows no sign of having started THEN the system SHALL write one record with the ride, the checkout and a fingerprint of every dirty path. | done | TEST-8951 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
-| Spec-AC-02 | WHEN the ride already has a record, or shows a commit, a spec, a role run or a tick THEN the tick SHALL not write or replace a record. | done | TEST-8961, TEST-8962, TEST-8963, TEST-8969, TEST-8970 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
+| Spec-AC-02 | WHEN the ride already has a record, or shows a commit, a spec, a role run or a tick THEN the tick SHALL not write or replace a record. | done | TEST-8961, TEST-8962, TEST-8963, TEST-8969, TEST-8970, TEST-8979 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/red-r4.log, docs/ai/tdd/spec-inherited-workspace-files/green-r4.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
 | Spec-AC-03 | WHEN a dirty path has the fingerprint of the record, is not staged, is outside the ride's own paths and is no input of the pages THEN the gate SHALL list it as inherited and exit 0. | done | TEST-8951 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
-| Spec-AC-04 | WHEN a dirty path appeared or changed, is staged, belongs to the pull request, is an input of AAI or its pages, or cannot be read or classified THEN the gate SHALL exit 1 and name it with its reason. | done | TEST-8952 to TEST-8958, TEST-8967, TEST-8971, TEST-8972 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
-| Spec-AC-05 | WHEN there is no valid record of this ride and checkout, or the ride's own paths cannot be told, or a symlink could carry a file into the pages THEN every dirty path SHALL block and one NOTE SHALL say why. | done | TEST-8959, TEST-8960, TEST-8973, TEST-8974, TEST-8975 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/red-r3.log, docs/ai/tdd/spec-inherited-workspace-files/green-r3.log | — | — |
+| Spec-AC-04 | WHEN a dirty path appeared or changed, is staged, belongs to the pull request, is an input of AAI or its pages, is used by Git itself, or cannot be read or classified THEN the gate SHALL exit 1 and name it with its reason. | done | TEST-8952 to TEST-8958, TEST-8967, TEST-8971, TEST-8972, TEST-8976, TEST-8977, TEST-8980 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/red-r3.log, docs/ai/tdd/spec-inherited-workspace-files/red-r4.log, docs/ai/tdd/spec-inherited-workspace-files/green-r4.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
+| Spec-AC-05 | WHEN there is no valid record of this ride and checkout, or the ride's own paths cannot be told, or a symlink could carry a file into the pages, or Git cannot resolve its own settings THEN every dirty path SHALL block and one NOTE SHALL say why. | done | TEST-8959, TEST-8960, TEST-8973, TEST-8974, TEST-8975, TEST-8978 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/red-r3.log, docs/ai/tdd/spec-inherited-workspace-files/red-r4.log, docs/ai/tdd/spec-inherited-workspace-files/green-r4.log | — | — |
 | Spec-AC-06 | Names with spaces, quotes, arrows, line breaks and non-ASCII letters SHALL be recorded, compared and listed exactly. | done | TEST-8964 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
 | Spec-AC-07 | The record SHALL never appear in git status or in a commit; exit codes and the existing JSON fields SHALL keep their meaning. | done | TEST-8965, TEST-8966 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
 | Spec-AC-08 | SKILL_PR, the product document, the changelog and the phase D row of RFC-0016 SHALL describe the new class, what is compared and one general caveat. | done | TEST-8968 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
@@ -226,6 +233,11 @@ mutation is applied to `.aai/scripts/lib/ride-start.mjs`.
 | TEST-8973 | Spec-AC-05 | integration | tests/skills/test-aai-golden-flow.sh | An unchanged foreign text file is listed; with a committed symlink to it from a source file or a document, through a second link, or checked out as a plain file, every dirty path blocks with one NOTE. | sed:s/if \(committed\) return/if (false) return/ ignores the index | green |
 | TEST-8974 | Spec-AC-05 | integration | tests/skills/test-aai-golden-flow.sh | An untracked or ignored symlink to a file or a folder inside docs, .aai, .claude/skills or tests, and one in place of tests or .claude, blocks every dirty path; one under node_modules or outside those folders does not. | sed:s/if \(e\.isSymbolicLink\(\)\) return/if (false) return/ ignores links on disk | green |
 | TEST-8975 | Spec-AC-05 | integration | tests/skills/test-aai-golden-flow.sh | A folder the generators read that cannot be listed blocks every dirty path with one NOTE. | sed:s/catch \{ return unsearched\(dir\); \}/catch { return null; }/ skips the folder | green |
+| TEST-8976 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | An unchanged foreign .gitattributes with a filter, one in a subfolder, a nested .gitignore, an edited one and .gitmodules block; a file with a similar name is listed. | sed:s/GIT_FILES\.has\(path\.posix\.basename\(fold\(rel\)\)\)/false/ forgets the names | green |
+| TEST-8977 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | Unchanged foreign files in the folder of core.hooksPath block, with a relative, absolute, linked or top folder value; a file beside it is listed, and a folder outside the repository blocks nothing. | sed:s/'core\.hooksPath', 'core\.attributesFile'/'core.attributesFile'/ forgets the hook folder | green |
+| TEST-8978 | Spec-AC-05 | integration | tests/skills/test-aai-golden-flow.sh | An empty core.hooksPath blocks every dirty path with one NOTE; with a home folder Git cannot expand, Git status itself fails and the gate blocks. | sed:s/ \?\? settings\.problem// drops the condition | green |
+| TEST-8979 | Spec-AC-02 | integration | tests/skills/test-aai-golden-flow.sh | A spec in a subfolder of docs/specs, or one that names an intake in a subfolder by its number, prevents the record. | sed:s/const inside = \(dir\) => walk\(path\.join\(root, 'docs', dir\)\);/const inside = (dir) => walk(path.join(root, 'docs', dir)).filter((f) => path.dirname(f) === path.join(root, 'docs', dir));/ reads the top level only | green |
+| TEST-8980 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | Unchanged foreign files that core.attributesFile and core.excludesFile name block, and so does a chain of three config files, the last one included under a condition; a config file Git does not read is listed. | sed:s/for \(const origin of origins\) /for (const origin of []) / forgets the config files | green |
 
 Residual risks: the native Windows file mode has no executable bit, so there a
 change of the bit alone is not seen; Git does not show it there either. A file

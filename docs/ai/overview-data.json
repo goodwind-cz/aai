@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T22:13:18.647Z",
+  "generatedAt": "2026-12-26T23:00:24.621Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -126,7 +126,7 @@
       "token_total": 786287,
       "spec": "docs/specs/SPEC-0411-spec-inherited-workspace-files.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-inherited-workspace-files-r2-20261226T192659Z.repro.txt",
+      "review": "docs/ai/reviews/review-inherited-workspace-files-r3-20261226T224237Z.repro.txt",
       "age": {
         "created": "2026-12-26",
         "realized": "2026-12-26",
@@ -10514,7 +10514,7 @@
           "token_total": 786287,
           "spec": "docs/specs/SPEC-0411-spec-inherited-workspace-files.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-inherited-workspace-files-r2-20261226T192659Z.repro.txt",
+          "review": "docs/ai/reviews/review-inherited-workspace-files-r3-20261226T224237Z.repro.txt",
           "age": {
             "created": "2026-12-26",
             "realized": "2026-12-26",

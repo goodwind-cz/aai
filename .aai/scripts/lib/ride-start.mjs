@@ -14,7 +14,8 @@
 // in whyBlocks() holds, and no path when a symlink could carry one into a
 // generated page (linkProblem). The record cannot say WHO made a file dirty: a change the
 // ride made before its record, without a commit, spec, run or tick to show for
-// it, reads as one that was there before.
+// it, reads as one that was there before. Nor is every way found in which a listed
+// file can influence what is committed, for example through a script or a setting.
 //
 // Node stdlib only.
 
@@ -280,22 +281,37 @@ function linkInside(root, dir, skip) {
 // Files Git itself applies when it stages or commits, at any depth.
 const GIT_FILES = new Set(['.gitattributes', '.gitignore', '.gitmodules']);
 
-// { folders }: core.hooksPath inside this repository, as written and as the disk
-// resolves it. { problem } when Git or the disk cannot resolve it.
-function hooksFolders(root) {
-  const problem = 'core.hooksPath cannot be resolved';
-  const r = git(root, ['config', '--type=path', '-z', '--get', 'core.hooksPath']);
-  if (!r.ok) return r.status === 1 ? { folders: [] } : { problem };
-  const written = path.resolve(root, r.out.toString().replace(/\0$/, ''));
-  if (r.out.length <= 1) return { problem };
-  let real = written;
-  try { real = fs.realpathSync.native(written); } catch (e) { if (e.code !== 'ENOENT') return { problem }; }
+// { paths }: what Git takes from this repository by its own settings, folded: the
+// folder of core.hooksPath, the files of core.attributesFile and core.excludesFile,
+// and every config file it read. Each as written and as the disk resolves it.
+// { problem } when Git or the disk gives no answer.
+function gitSettings(root) {
+  const used = [];
+  for (const key of ['core.hooksPath', 'core.attributesFile', 'core.excludesFile']) {
+    const r = git(root, ['config', '--type=path', '-z', '--get', key]);
+    const value = r.ok ? r.out.toString().replace(/\0$/, '') : '';
+    if (value) used.push([key, value]);
+    // Empty turns the two file settings off. For the hook folder it names nothing usable.
+    else if (r.ok ? key === 'core.hooksPath' : r.status !== 1) return { problem: `${key} cannot be resolved` };
+  }
+  const read = git(root, ['config', '--list', '--show-origin', '-z']);
+  if (!read.ok) return { problem: 'the config files that Git reads cannot be listed' };
+  // Pairs of origin and setting. Only an origin `file:` is a file.
+  const origins = new Set(read.out.toString().split('\0').filter((field, i) => i % 2 === 0 && field.startsWith('file:')));
+  for (const origin of origins) used.push(['a config file of Git', origin.slice('file:'.length)]);
   const top = fs.realpathSync.native(root);
-  return { folders: [path.relative(root, written), path.relative(top, real)].map((rel) => fold(rel.split(path.sep).join('/'))) };
+  const paths = new Set();
+  for (const [name, value] of used) {
+    const written = path.resolve(root, value);
+    let real = written;
+    try { real = fs.realpathSync.native(written); } catch (e) { if (e.code !== 'ENOENT') return { problem: `${name} cannot be resolved` }; }
+    for (const rel of [path.relative(root, written), path.relative(top, real)]) paths.add(fold(rel.split(path.sep).join('/')));
+  }
+  return { paths };
 }
 
 // An empty name is the top folder itself, which holds every file.
-const gitApplies = (hooks, rel) => GIT_FILES.has(path.posix.basename(fold(rel))) || hooks.has('') || covers(hooks, rel);
+const gitApplies = (used, rel) => GIT_FILES.has(path.posix.basename(fold(rel))) || used.has('') || covers(used, rel);
 
 // docs/INDEX.md also lists the document paths that tracked source files name.
 function changesSourceRefs(root, { xy, path: rel }) {
@@ -308,14 +324,14 @@ function changesSourceRefs(root, { xy, path: rel }) {
   return refs(committed.out.toString()) !== refs(now);
 }
 
-function whyBlocks(root, entry, start, own, hooks) {
+function whyBlocks(root, entry, start, own, applied) {
   if (!/^(?:\?\?| [MTD])$/.test(entry.xy)) return 'it is staged, renamed or in conflict';
   const now = entry.exact ? fingerprint(root, entry.path) : null;
   if (now === null) return 'it cannot be read or classified';
   if (now !== start.files.get(entry.path)) return start.files.has(entry.path) ? 'it changed since the work started' : 'it was not dirty when the work started';
   if (own.owns(entry.path)) return 'it belongs to this pull request';
   if (isPageInput(entry.path) || changesSourceRefs(root, entry)) return 'AAI or its generated documentation pages use it';
-  if (gitApplies(hooks, entry.path)) return 'Git applies it when it stages or commits files';
+  if (gitApplies(applied, entry.path)) return 'Git itself uses it in this repository';
   return null;
 }
 
@@ -325,9 +341,8 @@ export function splitDirty({ root, ref, baseRef, entries }) {
   if (entries.length === 0) return { left: [], inherited: [], note: null };
   const start = readRideStart(root, ref);
   const own = start.problem ? {} : ownPaths(root, ref, baseRef);
-  const hooks = hooksFolders(root);
-  const note = start.problem ?? own.problem ?? linkProblem(root) ?? hooks.problem ?? null;
-  const applied = new Set(hooks.folders);
-  const judged = entries.map((e) => ({ ...e, reason: note ?? whyBlocks(root, e, start, own, applied) }));
+  const settings = gitSettings(root);
+  const note = start.problem ?? own.problem ?? linkProblem(root) ?? settings.problem ?? null;
+  const judged = entries.map((e) => ({ ...e, reason: note ?? whyBlocks(root, e, start, own, settings.paths) }));
   return { left: judged.filter((e) => e.reason !== null), inherited: judged.filter((e) => e.reason === null), note };
 }

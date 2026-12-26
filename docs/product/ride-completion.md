@@ -39,6 +39,9 @@ these holds:
 - it is a document under `docs/`, anything under `docs/ai/`, `.aai/` or
   `.claude/skills/`, a generated page, or a source file that now names other
   documents than its committed version. AAI or its documentation pages use these;
+- Git itself uses it in this repository: `.gitattributes`, `.gitignore`,
+  `.gitmodules`, the hook folder, or a file that a Git setting or an included
+  Git config names;
 - it cannot be read, or it is a folder with a Git repository of its own.
 
 AAI never adds such a file to the pull request, changes it or deletes it.
@@ -80,15 +83,15 @@ requests through the map selects real suites and never escalates.
 
 - The files part works from the record alone. It compares each uncommitted file
   with one record made when the work started. It does not know who changed a
-  file. It sees only what Git status reports: a file that Git ignores is not
-  checked, also when it is a hard link to a listed one.
+  file. The check does not find every way in which a listed file can influence
+  what is committed, for example through a script, a tool or a Git setting.
 - Projects with symbolic links get no benefit from the list. One committed link
   anywhere, or any link in a folder the generated pages are made from (`docs/`,
   `.aai/`, `.claude/skills/`, `tests/`, `services/`, `apps/`, `packages/`,
   `convex/`, `supabase/`), and every uncommitted file stops the push, because a
   file could reach a page through the link. One NOTE line names the link.
 - The record is made by the first step of the AAI loop. A ride that already has
-  a commit, a spec, a finished role, a later phase or a step in its log gets none, and a ride
+  a commit, a spec (also in a subfolder), a finished role, a later phase or a step in its log gets none, and a ride
   that moves to another folder or worktree leaves its record behind. Without a
   record every uncommitted file stops the push, and one NOTE line says why.
   The same happens when the review scope is not recorded in the AAI state at
