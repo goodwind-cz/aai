@@ -1026,18 +1026,24 @@ function rideHasTick(root, ref) {
 }
 
 // The caller's evidence that the ride ran before this tick, or null.
-function rideStarted(snapshot, root, ref) {
-  if (snapshot.focus_flushable_runs > 0) return 'a role has already run for it';
+function rideStarted(statePath, root, ref) {
+  const { lines } = splitLines(fs.readFileSync(statePath, 'utf8'));
+  if (agentRunsFor(lines, ref).length > 0) return 'a role has already run for it';
+  const item = (parseWorkItems(lines) ?? []).find((i) => i.ref_id === ref);
+  if (item && item.phase !== 'planning') return `STATE has it in the phase ${item.phase}`;
+  const focusSpec = readScalar(lines, 'current_focus', 'ref_id') === ref ? readScalar(lines, 'current_focus', 'spec_path') : null;
+  const spec = item?.spec_path ?? focusSpec;
+  if (spec) return `STATE names its spec ${spec}`;
   return rideHasTick(root, ref) ? 'docs/ai/LOOP_TICKS.jsonl holds a tick of it' : null;
 }
 
 // Records the files that were dirty before the ride. Never changes the dispatch;
 // returns the line a human should see, or null.
-function noteRideStart(out, root) {
+function noteRideStart(out, statePath, root) {
   const ref = out.ref_id;
   let r;
   try {
-    r = recordRideStart({ root, ref, started: rideStarted(out.state_summary, root, ref) });
+    r = recordRideStart({ root, ref, started: rideStarted(statePath, root, ref) });
   } catch (e) {
     return `orchestration-dispatch: NOTE — ride start of ${ref}: not recorded (${e.message})`;
   }
@@ -2056,7 +2062,7 @@ function main() {
   }
   console.log(JSON.stringify(out));
   if (opts.human) humanBlock(out, routing);
-  const startNote = opts.confirm && out.verdict === 'dispatch' && out.role === 'Planning' && out.ref_id ? noteRideStart(out, root) : null;
+  const startNote = opts.confirm && out.verdict === 'dispatch' && out.role === 'Planning' && out.ref_id ? noteRideStart(out, statePath, root) : null;
   if (opts.human && startNote) console.error(startNote);
   // spec-stale-state-work-items-warning D7 — ride start: the stale block once,
   // on the ride's first tick; never changes the verdict or the exit code.

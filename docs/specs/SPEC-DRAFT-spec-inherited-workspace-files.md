@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 39b7a7dd5c6d3c33b530d428e3a7505bafbd8ad5445f35799031823b98d9583b
+frozen_sha256: e10bb549b80f0bd3c3b5404cd2b0181fad0811ae0a52023d62a67968947c535b
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/ride-completion.md
@@ -82,7 +82,7 @@ read with `-z`, so names are exact; a name that is not valid UTF-8 blocks.
 ### D3. When the record is not made or not used
 
 - An existing record of the ride is never replaced, also not when the ride is resumed.
-- No record is made when the ride can be seen to have started: a role run in STATE, a tick in LOOP_TICKS, its spec under `docs/specs/`, or a commit on HEAD that the base does not hold. It is not made either when HEAD cannot be compared with the base.
+- No record is made when the ride can be seen to have started: a role run, a phase after planning or a spec path in STATE, a tick in LOOP_TICKS, its spec under `docs/specs/` (by file name, id or requirement), or a commit on HEAD that the base does not hold. The evidence is that of the ride the record is for, also when it is not the focused one. It is not made either when HEAD cannot be compared with the base.
 - A record of another ride or another checkout does not count. The checkout is compared by its real path.
 - The folder the gate runs in must be the top folder of the repository.
 
@@ -102,8 +102,9 @@ of this holds, else it blocks with a named reason:
 | it is outside the ride's own paths | belongs to the pull request |
 | it is no input of AAI or its generated pages | would leak |
 
-The ride's own paths are `code_review.scope` read by `lib/review-scope.mjs`,
-with ranges expanded, plus every path changed between the merge base and HEAD.
+The ride's own paths are `code_review.scope` and, when it is recorded for this
+ride, `worktree.inline_review_scope`, both read by `lib/review-scope.mjs` with
+ranges expanded, plus every path changed between the merge base and HEAD.
 They are compared without regard to case and Unicode form, folders cover what is
 in them. When they cannot be told, everything blocks with one NOTE: no STATE, a
 scope that is missing, unreadable, ambiguous or bound to another ride, no
@@ -117,7 +118,7 @@ Inputs of the generated pages: `docs/**/*.md`, the pages of
 because AAI itself writes there (roadmap, events) between the intake and the
 record. A tracked source file also counts when the document paths it names
 differ from its committed version, because `docs/INDEX.md` lists broken ones.
-The constants of that rule move from the index generator to `lib/docs-model.mjs`
+So does the target of a committed symlink inside those folders. The constants of that rule move from the index generator to `lib/docs-model.mjs`
 so both use the same.
 
 ### D5. Output
@@ -139,9 +140,9 @@ traces in D3 reads as one that was there before.
 
 | Requirement | Spec-AC | Will do item | Verification |
 |---|---|---|---|
-| AC-001 | Spec-AC-01, Spec-AC-02 | record | TEST-8951, TEST-8961, TEST-8962, TEST-8963 |
+| AC-001 | Spec-AC-01, Spec-AC-02 | record | TEST-8951, TEST-8961, TEST-8962, TEST-8963, TEST-8969, TEST-8970 |
 | AC-002 | Spec-AC-03 | listed only | TEST-8951 |
-| AC-003 | Spec-AC-04 | listed only | TEST-8952 to TEST-8958 |
+| AC-003 | Spec-AC-04 | listed only | TEST-8952 to TEST-8958, TEST-8967, TEST-8971, TEST-8972 |
 | AC-004 | Spec-AC-05 | listed only | TEST-8959, TEST-8960 |
 | AC-005 | Spec-AC-06 | listed only | TEST-8964 |
 | AC-006 | Spec-AC-07 | listed only | TEST-8965, TEST-8966 |
@@ -202,6 +203,10 @@ mutation is applied to `.aai/scripts/lib/ride-start.mjs`.
 | TEST-8966 | Spec-AC-07 | integration | tests/skills/test-aai-golden-flow.sh | Exit 0, 1 and 2, every former JSON field with its type, `clean` true with only inherited files, and the four new fields. | sed:s/files_inherited: files\.inherited\.length,/files_kept: files.inherited.length,/ in .aai/scripts/nothing-left-behind.mjs renames the count | green |
 | TEST-8967 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | The five page generators run traced in a clone of this repository; every project file they open is an input by the gate's rule or a tracked source file. | sed:s/, '\.claude\/skills\/'\]/]/ forgets a folder | green |
 | TEST-8968 | Spec-AC-08 | inspection | tests/skills/test-aai-golden-flow.sh | SKILL_PR names the class and forbids staging, changing or deleting its files; the product document has the comparison and the caveat; the RFC row names the decision and the option not chosen. | sed:s/never stage, change or delete them/ignore them/ in .aai/SKILL_PR.prompt.md drops the instruction | green |
+| TEST-8969 | Spec-AC-02 | integration | tests/skills/test-aai-golden-flow.sh | A tick that moves from a finished ride to this one makes no record when this one has a role run or a later phase in STATE, and makes one when it has neither. | sed:s/agentRunsFor\(lines, ref\)\.length/agentRunsFor(lines, readScalar(lines, 'current_focus', 'ref_id')).length/ in .aai/scripts/orchestration-dispatch.mjs asks about the focused ride | green |
+| TEST-8970 | Spec-AC-02 | integration | tests/skills/test-aai-golden-flow.sh | A spec with another file name that names the ride by path, slug or number, or that STATE names, prevents the record; the spec of a ride with a similar name does not. | sed:s/ && own\.test\(l\)/ && false/ reads the file name only | green |
+| TEST-8971 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | An unchanged foreign file inside the recorded inline scope blocks; an ambiguous inline scope blocks everything. | sed:s/\.\.\.inline\.paths, // drops the inline scope | green |
+| TEST-8972 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | A document whose name has a line break blocks, and so does the target of a committed symlink inside the page folders. | sed:s/covers\(linked, entry\.path\)/false/ ignores links | green |
 
 Residual risks: the native Windows file mode has no executable bit, so there a
 change of the bit alone is not seen; Git does not show it there either. A file

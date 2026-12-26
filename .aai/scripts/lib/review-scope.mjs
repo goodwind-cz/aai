@@ -13,6 +13,7 @@
 //
 //   readReviewScope(lines) -> { form: absent | empty | text | list | unreadable,
 //                               entries: [{ kind: path | range, value }], problem }
+//   readInlineScope(lines)  -> the same for `worktree.inline_review_scope`
 //   scopeListLines(indent, name, paths) -> the stored lines
 //   scopePathProblem(path)              -> why it cannot be a list item, or null
 //   scopeTextProblem(text, root)        -> why the text is ambiguous, or null
@@ -45,26 +46,31 @@ function textEntries(text) {
     : { kind: 'path', value: token.replace(/^(?:\.\/+)+(?=.)/, '') }));
 }
 
-const unreadable = (why, first = '') => ({
-  form: 'unreadable',
-  entries: [],
-  problem: `code_review.scope is not readable (${why}); nothing from it is used. ${first}${first && ' '}`
-    + 'Write it again: node .aai/scripts/state.mjs set-code-review --scope-path <path> [--scope-path <path>]...',
-});
+const REVIEW_SCOPE = { block: 'code_review', field: 'scope', write: 'set-code-review --scope-path <path> [--scope-path <path>]...' };
+const INLINE_SCOPE = { block: 'worktree', field: 'inline_review_scope', write: 'set-worktree --inline-scope <text>' };
 
-export function readReviewScope(lines) {
+export const readReviewScope = (lines) => readScope(lines, REVIEW_SCOPE);
+export const readInlineScope = (lines) => readScope(lines, INLINE_SCOPE);
+
+function readScope(lines, source) {
+  const unreadable = (why, first = '') => ({
+    form: 'unreadable',
+    entries: [],
+    problem: `${source.block}.${source.field} is not readable (${why}); nothing from it is used. ${first}${first && ' '}`
+      + `Write it again: node .aai/scripts/state.mjs ${source.write}`,
+  });
   const none = { form: 'absent', entries: [], problem: null };
-  const block = findBlock(lines, 'code_review');
+  const block = findBlock(lines, source.block);
   if (!block) return none;
   const body = lines.slice(block.start + 1, block.end);
-  const re = fieldRe(2, 'scope');
-  const cut = entryProblem([lines[block.start], ...body], 2, 'scope');
+  const re = fieldRe(2, source.field);
+  const cut = entryProblem([lines[block.start], ...body], 2, source.field);
   if (cut) return unreadable(`${cut.why}: ${JSON.stringify(cut.lines)}`, 'Correct these lines by hand first.');
   const at = body.findIndex((l) => re.test(l));
   if (at === -1) return none;
   const inline = body[at].slice(body[at].indexOf(':') + 1).trim();
   const nested = body.slice(at + 1, at + fieldSpan(body, at, 2));
-  if (inline === '' && nested.length > 0) return listScope(nested);
+  if (inline === '' && nested.length > 0) return listScope(nested, unreadable);
   if (inline !== '[]' && /^[[{]/.test(inline)) return unreadable('an inline YAML collection');
   const isBlock = /^[>|][+-]?\d*$/.test(inline);
   if (!isBlock && nested.some((l) => l.trim() !== '')) return unreadable(`more lines follow the value ${JSON.stringify(inline)}`);
@@ -73,7 +79,7 @@ export function readReviewScope(lines) {
   return { form: entries.length > 0 ? 'text' : 'empty', entries, problem: null };
 }
 
-function listScope(nested) {
+function listScope(nested, unreadable) {
   const entries = [];
   for (const line of nested) {
     const m = LIST_ITEM_RE.exec(line);

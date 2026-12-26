@@ -514,6 +514,87 @@ test('TEST-8966 exit codes and former JSON fields keep their meaning', () => {
   assert.deepEqual([empty.exit, empty.files_left, empty.files_inherited, empty.files_inherited_note], [0, 0, 0, null]);
 });
 
+test('TEST-8969 a ride that is not the focus is recorded only when it did not start either', () => {
+  const retarget = (prepare) => {
+    const w = world();
+    w.write('docs/issues/CHANGE-0009-old-ride.md', intake('done').replace(REF, 'old-ride'));
+    w.write('docs/ai/METRICS.jsonl', `${JSON.stringify({ ref_id: 'old-ride', type: 'work_item', date_utc: '2026-01-01', agent_runs: [{ role: 'Planning' }] })}\n`);
+    w.git('add', '-A');
+    w.git('commit', '-q', '-m', 'old ride');
+    w.git('push', '-q', 'origin', 'main');
+    w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', 'old-ride', '--path', 'docs/issues/CHANGE-0009-old-ride.md');
+    w.write('mine.txt', 'x\n');
+    prepare(w);
+    const text = w.tick();
+    assert.match(text, /Decision rationale: rule 4a/);
+    return { text, made: fs.existsSync(w.record()) };
+  };
+  const fresh = retarget(() => {});
+  assert.ok(fresh.made, fresh.text);
+  const ran = retarget((w) => w.must('state.mjs', 'append-run', '--ref', REF, '--role', 'Planning', '--model', 'claude-opus-5-5', '--started', '2026-01-01T00:00:00Z', '--verdict', 'none', '--note', 'usage_capture=none'));
+  assert.ok(!ran.made);
+  assert.match(ran.text, /not recorded, because a role has already run/);
+  const phase = retarget((w) => w.must('state.mjs', 'set-phase', '--ref', REF, '--phase', 'implementation', '--status', 'in_progress'));
+  assert.ok(!phase.made);
+  assert.match(phase.text, /not recorded, because STATE has it in the phase implementation/);
+});
+
+test('TEST-8970 a spec with another file name is evidence that the ride has started', () => {
+  const shorter = (link) => (w) => w.write('docs/specs/SPEC-0007-shorter-name.md', `---\nid: spec-shorter-name\ntype: spec\nnumber: 7\nstatus: draft\nlinks:\n  requirement: ${link}\n---\n\n# Spec\n`);
+  const tickAfter = (prepare) => {
+    const w = world();
+    prepare(w);
+    const text = w.tick();
+    return { text, made: fs.existsSync(w.record()) };
+  };
+  for (const link of [INTAKE, REF, 'CHANGE-0001']) {
+    const r = tickAfter(shorter(link));
+    assert.ok(!r.made, link);
+    assert.match(r.text, /its spec docs\/specs\/SPEC-0007-shorter-name\.md exists/);
+  }
+  assert.ok(tickAfter(shorter(DOC('CHANGE-0002-another-demo-ride'))).made);
+  const named = tickAfter((w) => {
+    shorter('null')(w);
+    w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', REF, '--path', INTAKE, '--spec-path', 'docs/specs/SPEC-0007-shorter-name.md');
+  });
+  assert.ok(!named.made);
+  assert.match(named.text, /STATE names its spec docs\/specs\/SPEC-0007/);
+});
+
+test('TEST-8971 a file inside the recorded inline scope blocks', () => {
+  const w = world();
+  w.write('notes.txt', 'before\n');
+  w.write('two words.txt', 'before\n');
+  w.tick();
+  w.ride();
+  w.must('state.mjs', 'set-worktree', '--user-decision', 'inline', '--inline-scope', 'src/feature.txt notes.txt');
+  const g = w.gate();
+  assert.equal(g.exit, 1);
+  assert.deepEqual(paths(g.left), ['notes.txt']);
+  assert.equal(g.why['notes.txt'], 'it belongs to this pull request');
+  w.must('state.mjs', 'set-worktree', '--inline-scope', 'src/feature.txt two words.txt');
+  blocksAll(w, ['notes.txt', 'two words.txt'], /ambiguous/);
+});
+
+test('TEST-8972 a document name with a line break and the target of a linked document block', { skip: !POSIX }, () => {
+  const w = world();
+  w.write('texts/guide.txt', 'committed\n');
+  fs.symlinkSync('../texts/guide.txt', w.at('docs/guide.md'));
+  w.git('add', '-A');
+  w.git('commit', '-q', '-m', 'linked document');
+  w.git('push', '-q', 'origin', 'main');
+  w.write('texts/guide.txt', 'before\n');
+  w.write('texts/other.txt', 'before\n');
+  const broken = `docs/${'a'}\nb.md`;
+  w.write(broken, 'before\n');
+  w.tick();
+  w.ride();
+  const g = w.gate();
+  assert.equal(g.exit, 1);
+  assert.deepEqual(paths(g.left), [JSON.stringify(broken), 'texts/guide.txt'].sort());
+  assert.deepEqual(paths(g.kept), ['texts/other.txt']);
+});
+
 test('TEST-8967 every project file the page generators open is an input by the rule of the gate', async () => {
   const { isPageInput } = await import(pathToFileURL(path.join(SCRIPTS, 'lib/ride-start.mjs')).href);
   const { isSourceRefFile } = await import(pathToFileURL(path.join(SCRIPTS, 'lib/docs-model.mjs')).href);

@@ -23,7 +23,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { claimExclusive, loadOrDegrade } from './runtime-file.mjs';
 import { extractDocPathReferences, isSourceRefFile, SHARED_GENERATED_PAGES } from './docs-model.mjs';
-import { readReviewScope, scopePathProblem, scopeTextProblem } from './review-scope.mjs';
+import { readInlineScope, readReviewScope, scopePathProblem, scopeTextProblem } from './review-scope.mjs';
 import { splitLines } from './state-core.mjs';
 import { readScalar, unquoteScalar } from './state-engine.mjs';
 
@@ -107,11 +107,27 @@ export function stateBaseRef(root) {
   return readScalar(splitLines(text).lines, 'worktree', 'base_ref');
 }
 
+const readable = (read, otherwise) => { try { return read(); } catch { return otherwise; } };
+
+const slugPattern = (slug) => `(?:(?:[A-Z]+-)+(?:DRAFT|\\d+)-)?(?:spec-)?${slug.replace(/[^\w-]/g, '\\$&')}(?![\\w-])`;
+
+// The spec of the ride, by its file name or by the id or requirement in its
+// frontmatter. A ride and its intake are named by a slug or a document number.
+function specOf(root, ref) {
+  const names = (dir) => readable(() => fs.readdirSync(path.join(root, 'docs', dir)), []);
+  const intakes = ['issues', 'requirements', 'rfc', 'releases'].flatMap(names).map((n) => /^((?:[A-Z]+-)+\d+)-(.+)\.md$/.exec(n) ?? []);
+  const alias = intakes.filter(([, number, slug]) => ref === number || ref === slug).flatMap(([, number, slug]) => [`${number}(?!\\w)`, slugPattern(slug)]);
+  const own = new RegExp(`(?<![\\w-])(?:${[slugPattern(ref), ...alias].join('|')})`);
+  return names('specs').find((name) => {
+    if (own.test(name)) return true;
+    const head = readable(() => fs.readFileSync(path.join(root, 'docs', 'specs', name), 'utf8'), '').split(/^---\s*$/m, 2)[1] ?? '';
+    return head.split(/\r?\n/).some((l) => /^\s*(?:id|requirement|intake):/.test(l) && own.test(l));
+  }) ?? null;
+}
+
 // Why the ride has visibly started already, or null.
 function startedBefore(root, ref) {
-  let specs = [];
-  try { specs = fs.readdirSync(path.join(root, 'docs', 'specs')); } catch { /* no specs yet */ }
-  const spec = specs.find((name) => name.replace(/^SPEC-(?:DRAFT|\d+)-(?:spec-)?/, '') === `${ref}.md`);
+  const spec = specOf(root, ref);
   if (spec) return `its spec docs/specs/${spec} exists`;
   const base = stateBaseRef(root) ?? 'main';
   const { ref: baseRef } = resolveBaseRef(root, base);
@@ -161,29 +177,41 @@ function covers(folded, rel) {
   return false;
 }
 
-// { owns(path) } for the recorded review scope plus what the branch changed
-// against its base, or { problem } when either cannot be told.
+// The paths a recorded scope names, ranges expanded, or { problem }.
+function scopePaths(root, scope) {
+  if (scope.problem) return { problem: scope.problem };
+  const unclear = scope.form === 'text' ? scopeTextProblem(scope.entries.map((e) => e.value).join(' '), root) : null;
+  if (unclear) return { problem: `the recorded review scope is ambiguous: ${unclear}` };
+  const paths = [];
+  for (const { kind, value } of scope.entries) {
+    const named = kind === 'range' ? changedPaths(root, value) : [value];
+    const why = named === null ? `git cannot expand the range ${value}` : kind === 'path' ? scopePathProblem(value) : null;
+    if (why) return { problem: `the recorded review scope cannot be used: ${why}` };
+    paths.push(...named.map(fold));
+  }
+  return { paths };
+}
+
+// { owns(path) } for the recorded review scopes plus what the branch changed
+// against its base, or { problem } when one of them cannot be told.
 function ownPaths(root, ref, baseRef) {
   let lines;
   try { lines = splitLines(fs.readFileSync(path.join(root, 'docs', 'ai', 'STATE.yaml'), 'utf8')).lines; } catch { return { problem: 'docs/ai/STATE.yaml cannot be read' }; }
   const bound = readScalar(lines, 'code_review', 'scope_ref_id');
   if (bound !== null && unquoteScalar(bound) !== ref) return { problem: `the recorded review scope belongs to ${unquoteScalar(bound)}` };
-  const scope = readReviewScope(lines);
-  if (scope.entries.length === 0) return { problem: scope.problem ?? 'no review scope is recorded' };
-  const unclear = scope.form === 'text' ? scopeTextProblem(scope.entries.map((e) => e.value).join(' '), root) : null;
-  if (unclear) return { problem: `the recorded review scope is ambiguous: ${unclear}` };
   const changed = baseRef === null ? null : changedPaths(root, `${baseRef}...HEAD`);
   if (changed === null) return { problem: 'what this branch changed against its base cannot be listed' };
-  const scoped = [];
-  for (const { kind, value } of scope.entries) {
-    const named = kind === 'range' ? changedPaths(root, value) : [value];
-    const why = named === null ? `git cannot expand the range ${value}` : kind === 'path' ? scopePathProblem(value) : null;
-    if (why) return { problem: `the recorded review scope cannot be used: ${why}` };
-    scoped.push(...named.map(fold));
-  }
+  const recorded = readReviewScope(lines);
+  if (!recorded.problem && recorded.entries.length === 0) return { problem: 'no review scope is recorded' };
+  const review = scopePaths(root, recorded);
+  const decided = readScalar(lines, 'worktree', 'ref_id');
+  const inline = decided === null || unquoteScalar(decided) === ref ? scopePaths(root, readInlineScope(lines)) : { paths: [] };
+  const problem = review.problem ?? inline.problem;
+  if (problem) return { problem };
+  const scoped = review.paths;
   const inScope = new Set(scoped);
   if (!changed.some((p) => covers(inScope, p))) return { problem: 'the recorded review scope covers nothing this branch changed' };
-  const own = new Set([...scoped, ...changed.map(fold)]);
+  const own = new Set([...scoped, ...inline.paths, ...changed.map(fold)]);
   return { owns: (rel) => covers(own, rel) };
 }
 
@@ -196,7 +224,17 @@ const PAGES = new Set([...SHARED_GENERATED_PAGES].map(fold));
 
 export function isPageInput(rel) {
   const p = fold(rel);
-  return PAGE_INPUT_FOLDERS.some((folder) => p.startsWith(folder)) || /^docs\/.*\.md$/.test(p) || PAGES.has(p);
+  return PAGE_INPUT_FOLDERS.some((folder) => p.startsWith(folder)) || (p.startsWith('docs/') && p.endsWith('.md')) || PAGES.has(p);
+}
+
+// Files outside those folders that a committed symlink inside them leads to.
+function linkedInputs(root) {
+  const r = git(root, ['ls-files', '-s', '-z', '--', 'docs', ...PAGE_INPUT_FOLDERS]);
+  if (!r.ok) return null;
+  const links = nulFields(r.out).map(String).filter((e) => e.startsWith('120000 ')).map((e) => e.slice(e.indexOf('\t') + 1));
+  const top = fs.realpathSync.native(root);
+  return new Set(links.map((l) => readable(() => fs.realpathSync.native(path.join(root, l)), path.resolve(root, path.dirname(l), readable(() => fs.readlinkSync(path.join(root, l)), ''))))
+    .map((target) => fold(path.relative(top, target).split(path.sep).join('/'))));
 }
 
 // docs/INDEX.md also lists the document paths that tracked source files name.
@@ -210,13 +248,13 @@ function changesSourceRefs(root, { xy, path: rel }) {
   return refs(committed.out.toString()) !== refs(now);
 }
 
-function whyBlocks(root, entry, start, own) {
+function whyBlocks(root, entry, start, own, linked) {
   if (!/^(?:\?\?| [MTD])$/.test(entry.xy)) return 'it is staged, renamed or in conflict';
   const now = entry.exact ? fingerprint(root, entry.path) : null;
   if (now === null) return 'it cannot be read or classified';
   if (now !== start.files.get(entry.path)) return start.files.has(entry.path) ? 'it changed since the work started' : 'it was not dirty when the work started';
   if (own.owns(entry.path)) return 'it belongs to this pull request';
-  if (isPageInput(entry.path) || changesSourceRefs(root, entry)) return 'AAI or its generated documentation pages use it';
+  if (isPageInput(entry.path) || linked === null || covers(linked, entry.path) || changesSourceRefs(root, entry)) return 'AAI or its generated documentation pages use it';
   return null;
 }
 
@@ -227,6 +265,7 @@ export function splitDirty({ root, ref, baseRef, entries }) {
   const start = readRideStart(root, ref);
   const own = start.problem ? {} : ownPaths(root, ref, baseRef);
   const note = start.problem ?? own.problem ?? null;
-  const judged = entries.map((e) => ({ ...e, reason: note ?? whyBlocks(root, e, start, own) }));
+  const linked = note ? null : linkedInputs(root);
+  const judged = entries.map((e) => ({ ...e, reason: note ?? whyBlocks(root, e, start, own, linked) }));
   return { left: judged.filter((e) => e.reason !== null), inherited: judged.filter((e) => e.reason === null), note };
 }

@@ -6504,3 +6504,5 @@
 {"v":1,"ts":"2026-12-26T17:46:22Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"inherited-workspace-files","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-26T17:55:19Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-inherited-workspace-files","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-26T18:20:45Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"inherited-workspace-files","payload":{"role":"validation","head":"6c7766d673e33724bc09554c2904b53c66f834cf","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-26T18:57:55Z","actor":"ales_holubec.net","event":"round_reset","ref":"inherited-workspace-files","payload":{"block":"last_validation","from":"fail","forced":true}}
+{"v":1,"ts":"2026-12-26T18:57:55Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"inherited-workspace-files","payload":{"role":"validation","head":"93b4b63cf553c725c07322830692a9bd632ed6f0","seen":"run_at:2026-12-26T18:55:07Z"}}
