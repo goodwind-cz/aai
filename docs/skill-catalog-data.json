@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-25T23:54:38.042Z",
-  "skillsCount": 44,
-  "degradedCount": 29,
+  "generatedAt": "2026-12-26T04:29:41.208Z",
+  "skillsCount": 45,
+  "degradedCount": 30,
   "skills": [
     {
       "dir": "aai-auto-trigger",
@@ -325,6 +325,17 @@
       "promptFile": ".aai/SKILL_SCOUT.prompt.md",
       "goal": "Before implementation starts, measure how ready this agent actually is to\nbuild the scoped work item — and say so in one honest number. A low score is\nnot a stop sign; it is a shopping list of the evidence to gather first.\n\nSource: RES-0001 P3 recommendation 15 — pro-workflow scout readiness score.",
       "notes": []
+    },
+    {
+      "dir": "aai-security-audit",
+      "name": "aai-security-audit",
+      "description": "Use when the repository may hold committed secrets, dependencies or CI actions with known vulnerabilities, or risky shell and Node patterns, or for a periodic security review. Reports each finding by place and evidence, never a secret value; fixes only batches the owner approves. Run by reading .aai/SKILL_SECURITY_AUDIT.prompt.md first.",
+      "model": null,
+      "promptFile": ".aai/SKILL_SECURITY_AUDIT.prompt.md",
+      "goal": null,
+      "notes": [
+        "NOTE: no \"## Goal\" section found in .aai/SKILL_SECURITY_AUDIT.prompt.md"
+      ]
     },
     {
       "dir": "aai-session-journal",

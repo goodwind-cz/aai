@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: /aai-security-audit reports secrets, known vulnerabilities and risky scripts, and fixes only approved batches
+
+- New manual skill `/aai-security-audit` (`.aai/scripts/security-audit.mjs`) reports committed secrets in tracked files and in the git history (rule and place only, never the value), known vulnerabilities for the CI actions, npm and pip packages, proxy and server images and frontend libraries in use (advisory, affected range, and whether your version is in it), and risky shell and Node patterns. It writes only its report, and shows a name, version, image or path only when it has the shape of one; anything else reads `(withheld)` with its place.
+- The advisory lookup sends package names only, to the public OSV database, and only names for which an npm lock file gives exactly the public address, a short fixed list of well-known actions, images and page libraries, or names which `--public` marks; `--private` always wins, `--offline` sends nothing, and the report names every package that was not looked up. A part that could not be checked makes the verdict `INCOMPLETE`; the report never says that there are no vulnerabilities, and it lists what it cannot see. The shell and Node pattern parts are a check for orientation: they always read `best-effort`, never `complete`, because an ordinary command can be missed too. Secrets, packages and patterns are each read by a process of its own for at most 10 minutes; one that hangs or crashes reads `not completed`, and the report is still written.
+- Fixes run only on a batch you approve. Each one needs the same test recorded failing before it and passing after it, and `--verify` runs the full sweep; a red sweep stops every later batch. Secrets are never changed: their owner rotates them.
+
 ## [unreleased] — feat: review scopes for file names with spaces and commas, and a command for validation waivers
 
 - `state.mjs set-code-review --scope-path <path>` (one flag per path) stores the review scope as a list. Names with spaces, commas, semicolons and accented letters come back unchanged in every reader (CHANGE-0314, RFC-0016 phase C).

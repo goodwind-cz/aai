@@ -1181,7 +1181,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 99107 -> 99257: large-ledger-loses-committed-lines (+150 B SKILL_PR step 2b exit 3 bullet; measured against 16457c03 with /usr/bin/wc -c; credited 1:1).
   # Then 99993 -> 100145: question-is-a-menu-guard (+152 B ROLE_COMMON OPERATOR INTERACTION; measured against 683bd141 with /usr/bin/wc -c; credited 1:1).
   # Then 100145 -> 100397: typed-scope-and-waiver-writes (+252 B: SKILL_HITL +84, SKILL_PR +81, STATE_FALLBACK +72, PLANNING +15; measured against e5437af3 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=100397
+  # Then 100397 -> 103962: security-audit-with-remediation (+3565 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
+  local want_growth=103962
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

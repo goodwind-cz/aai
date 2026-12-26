@@ -301,6 +301,7 @@ AAI uses two different classes of documentation:
 | `/aai-docs-canon` | Docs consolidation | Layered intake/specs/RFCs → canonical per-domain layer + archive |
 | `/aai-test-canon` | Test consolidation | Fragmented tests → canonical per-domain suites + RED stubs for gaps |
 | `/aai-tests-audit` | Test hygiene | Orphan, duplicate, stale, never-failing and always-skipping tests; archives a test only with proof and your approval |
+| `/aai-security-audit` | Security review | Committed secrets, known vulnerabilities for the versions in use, risky scripts; never shows a value, fixes only batches you approve |
 | `/aai-pr` | Open a PR | Scope-only staging, staged-vs-scope audit, PR body; never merges |
 | `/aai-merge` | Merge and clean up | You name the PR: gates, one pinned merge command, then archive-first cleanup of the merged ride |
 | `/aai-release` | Cut and finish a release | Preview safely; confirm the bound release PR through checks, merge, publication verification and cleanup |
@@ -1533,6 +1534,29 @@ node .aai/scripts/tests-audit.mjs --verify             # full sweep + mutation g
 A test without proof is `suspect` and kept; a test no criterion describes is
 never touched; nothing is deleted. A red `--verify` stops every later batch.
 See `docs/product/tests-audit.md`.
+
+#### `/aai-security-audit`
+
+Reports committed secrets (files and history, rule and place only), known
+vulnerabilities for the versions the repository uses, and risky shell and Node
+patterns. The advisory lookup sends package names only. A part that could not
+be checked makes the verdict `INCOMPLETE`.
+The shell and Node patterns are best effort: an ordinary command can be missed
+too, so a clean result is no proof of safety.
+
+```bash
+node .aai/scripts/security-audit.mjs                       # report (read-only)
+node .aai/scripts/security-audit.mjs --offline             # send nothing
+node .aai/scripts/security-audit.mjs --public flask,@babel/* # allow names no file shows to be public
+node .aai/scripts/security-audit.mjs --propose <id>,<id>   # confirmed findings only
+node .aai/scripts/security-audit.mjs --approve --by "<you>"
+node .aai/scripts/security-audit.mjs --red <id> --test "<command>" --test-file <path>
+node .aai/scripts/security-audit.mjs --green <id>          # after the fix
+node .aai/scripts/security-audit.mjs --verify              # tests + full sweep
+```
+
+Secrets are never changed by the skill: rotate them at their provider. See
+`docs/product/security-audit.md`.
 
 ---
 
@@ -3020,6 +3044,12 @@ The local board groups drafts, active work, decisions, pull requests and complet
 One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
 
 [Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
+
+### Security audit: secrets, known vulnerabilities and risky scripts, fixed only with your approval
+
+`/aai-security-audit` runs `node .aai/scripts/security-audit.mjs` and reports three kinds of finding, each with its place, its evidence and a status (`confirmed`, `unverified` or `false-positive`):
+
+[Product doc](product/security-audit.md) · [Spec](specs/SPEC-0410-spec-security-audit-with-remediation.md)
 
 ### Tests audit: find redundant tests and archive them only with proof
 

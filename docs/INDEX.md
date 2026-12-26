@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-895)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-897)
 
 ## Lifecycle review queue (11)
 
@@ -35,7 +35,7 @@ _None._
 
 _None._
 
-## Product (74)
+## Product (75)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -102,6 +102,7 @@ _None._
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
 | routing-table-freshness | routing-table-freshness | 1 | docs/product/routing-table-freshness.md |
+| security-audit | security-audit | 1 | docs/product/security-audit.md |
 | shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
 | stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
@@ -114,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (895)
+## Done (897)
 
 | ID | Type | Path |
 |---|---|---|
@@ -426,6 +427,7 @@ _None._
 | CHANGE-0310 | issues | docs/issues/CHANGE-0310-update-prunes-stale-remote-branches.md |
 | CHANGE-0311 | issues | docs/issues/CHANGE-0311-flow-metrics-chat-stalls-live-merge.md |
 | CHANGE-0312 | issues | docs/issues/CHANGE-0312-tests-audit-with-remediation.md |
+| CHANGE-0313 | issues | docs/issues/CHANGE-0313-security-audit-with-remediation.md |
 | CHANGE-0314 | issues | docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md |
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
@@ -1010,15 +1012,15 @@ _None._
 | SPEC-0406 | specs | docs/specs/SPEC-0406-spec-merge-gate-hanging-call.md |
 | SPEC-0407 | specs | docs/specs/SPEC-0407-spec-question-is-a-menu-guard.md |
 | SPEC-0408 | specs | docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md |
+| SPEC-0410 | specs | docs/specs/SPEC-0410-spec-security-audit-with-remediation.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
-| CHANGE-0313 | issues | docs/issues/CHANGE-0313-security-audit-with-remediation.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 | RES-0006 | specs | docs/specs/RES-0006-strategy-report-pilot.md |
 

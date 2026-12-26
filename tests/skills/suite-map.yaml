@@ -1656,6 +1656,23 @@ suites:
       - aai-intake
     globs:
       - .aai/scripts/secrets-preflight.mjs
+      # security-audit-with-remediation: the cases of /aai-security-audit live
+      # in this suite; it reads the detector of the pre-commit gate and the
+      # shapes of the redactor.
+      - .aai/scripts/security-audit.mjs
+      - .aai/scripts/lib/security-audit-core.mjs
+      - .aai/scripts/lib/security-audit-part.mjs
+      - .aai/scripts/lib/security-audit-runner.mjs
+      - .aai/scripts/lib/security-advisories.mjs
+      - .aai/scripts/lib/security-output.mjs
+      - .aai/scripts/lib/aai-redact.mjs
+      - .aai/scripts/pre-commit-checks.sh
+      - .aai/SKILL_SECURITY_AUDIT.prompt.md
+      - .agents/skills/aai-security-audit/**
+      - .claude/skills/aai-security-audit/**
+      - .codex/skills/aai-security-audit/**
+      - .gemini/skills/aai-security-audit/**
+      - tests/skills/lib/security-audit.test.mjs
       - .aai/INTAKE_CHANGE.prompt.md
       - .aai/INTAKE_COMMON.md
       - .aai/INTAKE_ISSUE.prompt.md

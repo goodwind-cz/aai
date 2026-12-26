@@ -627,7 +627,10 @@ jobs:
     needs: select
     if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Measured: 8 to 11 minutes on other branches; with the security audit's
+    # tests 12:10 and 14:55, then a run cut off at the old limit of 15:00
+    # (PR #790).
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
