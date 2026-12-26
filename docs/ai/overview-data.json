@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T23:32:09.690Z",
+  "generatedAt": "2026-12-26T23:52:19.304Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -42,7 +42,7 @@
     "delivered": 493,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 301552109
+    "tokens_total": 302502915
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -122,8 +122,8 @@
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0317-inherited-workspace-files.md",
       "closed_on": "2026-12-26",
-      "agent_minutes": 217,
-      "token_total": 786287,
+      "agent_minutes": 391,
+      "token_total": 1737093,
       "spec": "docs/specs/SPEC-0411-spec-inherited-workspace-files.md",
       "validation": null,
       "review": "docs/ai/reviews/review-inherited-workspace-files-r4-20261226T231806Z.repro.txt",
@@ -10510,8 +10510,8 @@
           "statusOrigin": "index",
           "path": "docs/issues/CHANGE-0317-inherited-workspace-files.md",
           "closed_on": "2026-12-26",
-          "agent_minutes": 217,
-          "token_total": 786287,
+          "agent_minutes": 391,
+          "token_total": 1737093,
           "spec": "docs/specs/SPEC-0411-spec-inherited-workspace-files.md",
           "validation": null,
           "review": "docs/ai/reviews/review-inherited-workspace-files-r4-20261226T231806Z.repro.txt",
