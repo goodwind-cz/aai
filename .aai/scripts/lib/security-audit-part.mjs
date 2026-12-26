@@ -17,11 +17,11 @@ import {
   scanRisky, lineKeys, secretLines, isTestFile, findingId,
 } from './security-audit-core.mjs';
 import { UNSUPPORTED, NPM_MENTIONS, isComponentFile, collectComponents, lookup, affectedOf, rangeText, inRange, severityOf, decide, listedPrivate, listedPublic } from './security-advisories.mjs';
-import { T, S, AuditError, byFile, linesText, at, join, errorText, tell } from './security-output.mjs';
+import { T, S, AuditError, byFile, linesText, at, join, errorText, tell, clip } from './security-output.mjs';
 
 const SCRIPTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWLIST = 'docs/ai/secrets-allowlist.txt';
-const reading = (file) => tell({ at: file });
+const reading = (file) => tell({ at: file === null ? null : clip(file) });
 const found = (list) => { for (let i = 0; i < list.length; i += 200) tell({ found: list.slice(i, i + 200) }); };
 const readState = (errors, reason) => (errors.length ? { status: 'failed', reason: join(errors, '; ') } : { status: 'complete', reason });
 
@@ -63,7 +63,7 @@ async function vulnerabilities({ opts }, { files, errors, absent }) {
   const mentions = new Map([...files].filter(([f]) => NPM_MENTIONS.has(path.posix.basename(f))).map(([f, b]) => [f, Buffer.from(b, 'latin1').toString('utf8')]));
   const { components, against, gaps, unread } = collectComponents(texts, mentions, reading);
   reading(null);
-  const more = (text, file = null) => gaps.push({ file, text });
+  const more = (text, file = null, held = false) => gaps.push({ file, text, held });
   const known = (f) => isComponentFile(f) || UNSUPPORTED.has(path.posix.basename(f));
   for (const f of absent.filter(known)) more(T`${at(f)}: tracked but not read, so what it names is not looked up`, f);
   const unsupported = [...files.keys()].filter((f) => UNSUPPORTED.has(path.posix.basename(f)));
@@ -80,18 +80,19 @@ async function vulnerabilities({ opts }, { files, errors, absent }) {
   const heldNames = new Set();
   for (const c of components.filter((x) => x.held)) {
     const key = `${c.ecosystem} ${c.name}${c.unnamed ? ` ${c.file} ${c.line}` : ''}`;
-    if (!heldNames.has(key)) more(c.unnamed ? T`not looked up: ${nameOf(c)} in ${at(c.file, c.line)} (${c.held})` : T`not looked up: ${nameOf(c)} (${c.held})`);
+    if (!heldNames.has(key)) more(c.unnamed ? T`not looked up: ${nameOf(c)} in ${at(c.file, c.line)} (${c.held})` : T`not looked up: ${nameOf(c)} (${c.held})`, null, true);
     heldNames.add(key);
   }
   const held = new Set(components.filter((c) => c.held).map((c) => `${c.ecosystem} ${c.name}`));
   for (const [c, why] of res.errors) more(T`not looked up: ${nameOf(c)} (${why})`);
-  const merged = new Map();
+  const merged = new Map(); const oddOnes = new Set();
   for (const c of components) {
     const list = res.answers.get(`${c.ecosystem}\0${c.name}`);
     c.advisories = list ? list.length : null;
     for (const adv of list || []) {
       const aff = affectedOf(adv, c.ecosystem, c.name);
       const inside = inRange(aff, c.set);
+      if (aff.odd && !oddOnes.has(adv)) { oddOnes.add(adv); more(T`${S.advisory(adv.id)} for ${nameOf(c)}: a part of this advisory has a form that is not understood`); }
       // one finding per file, package, advisory and version in use
       const key = [c.file, c.ecosystem, c.name, adv.id, c.version].join('\0');
       const [id, version] = [S.advisory(adv.id), S.version(c.version)];
@@ -99,8 +100,8 @@ async function vulnerabilities({ opts }, { files, errors, absent }) {
       if (merged.has(key)) { const f = merged.get(key); for (const l of line) if (!f.lines?.includes(l)) f.lines?.push(l); continue; }
       merged.set(key, {
         id: findingId('vuln', S.path(c.file), S.prose(c.ecosystem), S.name(c.name, c.ecosystem), id, version), class: 'vulnerability', rule: 'known-advisory', severity: severityOf(adv),
-        file: c.file, ...(line.length ? { line: c.line, lines: line } : {}), package: c.name, ecosystem: c.ecosystem, version: c.version,
-        advisory: adv.id, aliases: Array.isArray(adv.aliases) ? adv.aliases : [], affected_range: rangeText(aff), in_range: inside,
+        file: c.file, ...(line.length ? { line: c.line, lines: line } : {}), package: clip(c.name), ecosystem: c.ecosystem, version: clip(c.version),
+        advisory: clip(adv.id), aliases: (Array.isArray(adv.aliases) ? adv.aliases : []).filter((x) => typeof x === 'string').map(clip), affected_range: rangeText(aff), in_range: inside,
         evidence: T`${id} in the OSV database; the version in use is ${version}${c.note ? T` (${c.note})` : T``}`,
         status: { yes: 'confirmed', no: 'false-positive', unknown: 'unverified' }[inside],
         reason: {
@@ -120,7 +121,7 @@ async function vulnerabilities({ opts }, { files, errors, absent }) {
   else if (gaps.length) cov = { status: 'partial', reason: T`${what}; ${gaps.length} gap(s), named in the notes` };
   else cov = { status: 'complete', reason: components.length ? T`${what}, looked up in OSV` : what };
   found([...merged.values()]);
-  return { rows: [{ part: 'advisories', ...cov }], notes: [], components: components.map(({ ecosystem, name, version, file, line, held, advisories }) => ({ ecosystem, name, version, file, line, held, advisories })), gaps, unread };
+  return { rows: [{ part: 'advisories', ...cov }], notes: [], components: components.map(({ ecosystem, name, version, file, line, held, advisories }) => ({ ecosystem, name: clip(name), version: clip(version), file, line, held, advisories })), gaps, unread };
 }
 
 // ------------------------------------------------------------------ risky patterns

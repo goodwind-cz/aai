@@ -137,19 +137,20 @@ async function scan(opts, { classes = CLASSES, list = null, keysFor = [] } = {})
   const verdicts = loadVerdicts(opts.verdicts);
   // the numbers that stand for withheld paths; without them such a path is only "(withheld path)"
   try { listTracked(ROOT); } catch { /* each part names the same error */ }
-  const coverage = []; const unread = []; let findings = []; const notes = new Map(); const ran = {};
+  const coverage = []; const unread = []; let findings = []; const notes = new Map(); const held = new Set(); const ran = {};
   const { offline, url, privateNames, publicNames, recheck } = opts;
   for (const cls of classes) {
     const r = await runPart(cls, { root: ROOT, opts: { offline, url, privateNames, publicNames, recheck: recheck === true }, list, keysFor });
     ran[cls] = r.done || {}; addAll(findings, r.findings); coverage.push(...r.coverage); addAll(unread, r.done?.unread || []);
     for (const n of [...r.notes, ...(r.done?.gaps || []).map((g) => g.text)]) notes.set(String(n), n);
+    for (const g of r.done?.gaps || []) if (g.held) held.add(String(g.text));
     if (r.done) ran.files = new Set(r.files);
   }
   for (const f of findings) if (Object.hasOwn(verdicts, f.id)) { f.status = verdicts[f.id].status; f.reason = T`reviewer: ${S.prose(verdicts[f.id].reason)}`; }
   if (classes === CLASSES) for (const id of Object.keys(verdicts)) if (!findings.some((f) => f.id === id)) notes.set(id, T`--verdicts names ${S.id(id)}, which is not a finding of this run`);
   findings = sortFindings(findings);
   const { components = [], gaps = [] } = ran.vulnerability || {}; const { unjudged = [], seen = {}, keys = [] } = ran['risky-pattern'] || {};
-  return { findings, components, coverage, notes: [...notes.values()], gaps, unread, unjudged, keys, files: ran.files || new Set(), seen: { shell: new Set(seen.shell), node: new Set(seen.node) }, failed: coverage.some((c) => ['failed', 'not completed'].includes(c.status)) };
+  return { findings, components, coverage, notes: [...notes.values()], held, gaps, unread, unjudged, keys, files: ran.files || new Set(), seen: { shell: new Set(seen.shell), node: new Set(seen.node) }, failed: coverage.some((c) => ['failed', 'not completed'].includes(c.status)) };
 }
 
 // ------------------------------------------------------------------ report
@@ -165,7 +166,9 @@ async function report(a) {
   if (inRepo && spawnSync('git', ['check-ignore', '-q', rel], { cwd: ROOT, timeout: 60000, killSignal: 'SIGKILL' }).status !== 0) r.notes.push(T`the report directory is not ignored by git: do not commit this report while a finding is open`);
   const result = publish('result', { stamp, verdict: verdictOf(r.coverage, r.findings), coverage: r.coverage, findings: r.findings, components: r.components, notes: r.notes, limits: LIMITS });
   writeReport(base, result, renderMarkdown(result, RULES), publish('unjudged', { stamp, parts: r.unjudged }));
-  if (a.json) sayJson(result); else sayReport(result, base);
+  // on the terminal the names that were held back are one line
+  const { held } = r; const brief = r.notes.filter((n) => !held.has(String(n))); if (held.size) brief.push(T`${held.size} package name${held.size === 1 ? T`` : T`s`} held back and not looked up; the report names each with its reason`);
+  if (a.json) sayJson(result); else sayReport(result, base, brief);
   if (r.failed) exit(4);
 }
 

@@ -53,18 +53,20 @@ const oddName = (v) => (v.match(/[A-Za-z0-9]+/g) || []).some(mixed) || (v.match(
 
 const KEY = Symbol('text');
 export class Text {
-  #s;
-  constructor(key, s) { if (key !== KEY) throw new TypeError('a Text is made by T or a shape'); this.#s = s; }
+  #s; #made;
+  constructor(key, s, made) { if (key !== KEY) throw new TypeError('a Text is made by T or a shape'); this.#s = s; this.#made = made; }
+  // what it was made from, for tell() alone: raw values, which are never shown
+  static made(t) { return t.#made; }
   toString() { return this.#s; }
   toJSON() { return this.#s; }
 }
-const text = (s) => new Text(KEY, s);
+const text = (s, made = {}) => new Text(KEY, s, made);
 const shown = (v) => (v instanceof Text ? String(v) : typeof v === 'number' && Number.isFinite(v) ? String(v) : WITHHELD);
 // a note without its line number, to compare the notes of two runs
 export const withoutLine = (t) => text(shown(t).replace(/:\d+: /, ': '));
 // T`fixed words ${Text or number}`
-export const T = (parts, ...values) => text(parts.reduce((out, p, i) => out + shown(values[i - 1]) + p));
-export const join = (list, sep = ', ') => text(list.map(shown).join(sep));
+export const T = (parts, ...values) => text(parts.reduce((out, p, i) => out + shown(values[i - 1]) + p), { words: parts, of: values });
+export const join = (list, sep = ', ') => text(list.map(shown).join(sep), { sep, of: list });
 // "1 line", "2 lines"
 export const linesText = (n) => (n === 1 ? T`1 line` : T`${n} lines`);
 export const isText = (v) => v instanceof Text;
@@ -131,8 +133,8 @@ const RAW = {
 };
 export const fits = (shape, v, ...more) => RAW[shape](v, ...more) !== null;
 // S.path(x), S.name(x, ecosystem), ...: a Text of the value, or of "(withheld)"
-export const S = Object.fromEntries(Object.entries(RAW).map(([k, fn]) => [k, (v, ...more) => { const r = fn(v, ...more); return text(r === null ? WITHHELD : String(r)); }]));
-S.path = (v) => { const r = RAW.path(v); return text(r ?? (places.has(v) ? `(withheld path: file ${places.get(v)} of git ls-files)` : '(withheld path)')); };
+export const S = Object.fromEntries(Object.entries(RAW).map(([k, fn]) => [k, (v, ...more) => { const r = fn(v, ...more); return text(r === null ? WITHHELD : String(r), v instanceof Text ? Text.made(v) : { shape: k, of: [v, ...more] }); }]));
+S.path = (v) => { const r = RAW.path(v); return text(r ?? (places.has(v) ? `(withheld path: file ${places.get(v)} of git ls-files)` : '(withheld path)'), v instanceof Text ? Text.made(v) : { shape: 'path', of: [v] }); };
 export const at = (file, line) => (line ? T`${S.path(file)}:${line}` : S.path(file));
 
 // [{ file, line }] → one text per file with all its lines
@@ -210,14 +212,14 @@ export function writeReport(base, result, markdown, unjudged) {
   fs.writeFileSync(`${base}.json`, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
   if (unjudged.parts.length) fs.writeFileSync(listOf(base), shown(renderUnjudged(unjudged)), { mode: 0o600 });
 }
-// the report on the terminal
-export function sayReport(r, target) {
+// the report on the terminal; notes: those of the report, with the names that are held back counted
+export function sayReport(r, target, notes) {
   must(r);
   const open = r.findings.filter((f) => f.status !== 'false-positive');
   const lines = [`Security audit ${r.stamp}`, r.verdict, ...r.coverage.map((c) => `  ${c.part}: ${c.status} — ${c.reason}`),
     ...open.slice(0, 40).map((f) => `  ${f.id} ${f.status} ${f.severity} ${describe(f)}${f.package ? ` ${f.package} ${f.version}` : ''}`)];
   if (open.length > 40) lines.push(`  ... and ${open.length - 40} more in the report`);
-  addAll(lines, r.notes.map((n) => `  NOTE: ${n}`), [`Report: ${shown(S.typed(target))}.md (+ .json)`]);
+  addAll(lines, notes.map((n) => `  NOTE: ${shown(n)}`), [`Report: ${shown(S.typed(target))}.md (+ .json)`]);
   console.log(lines.join('\n'));
 }
 export function writeState(dir, name, record, { append = false } = {}) {
@@ -237,20 +239,66 @@ export function ask(base, ecosystem, name, pageToken) {
 // ------------------------------------------------------------------ between the processes
 
 // A part of the audit runs in a child process (security-audit-part.mjs) and tells its
-// results on its standard output, one JSON value on a line. Only the parent reads them; it
-// shapes them like every other value before they are shown. A Text goes over as { "$text" }.
-const TEXT = '$text';
-export function tell(message) {
-  const bytes = Buffer.from(`${JSON.stringify(message, function (k, v) { return this[k] instanceof Text ? { [TEXT]: String(this[k]) } : v; })}\n`);
+// results on its standard output, one JSON value on a line. What it sends is not trusted:
+// nothing in a message can say that a text is checked. A Text is taken apart into what it
+// was made from, the parent makes it again and shapes each value itself:
+//   { w: number of a sentence, v: [Text or number or null] }   T`...`
+//   { j: number of a separator, v: [...] }                     join()
+//   { s: shape, a: [raw values] }                              S.shape()
+// The sentences go ahead, once each, and the parent takes only those that stand in the
+// source of the audit itself, so no other words can be shown.
+const SEPARATORS = [', ', '; ', ',', ' or '];
+const SENT_SHAPES = new Set(['path', 'name', 'version', 'image', 'advisory', 'code', 'commit', 'prose', 'typed']);
+export const MAX_STRING = 4096;
+// A longer text has no shape; its begin alone must not look as if it had one.
+export const clip = (v) => (v.length <= MAX_STRING ? v : `${v.slice(0, MAX_STRING)}\0`);
+const numbers = new Map(); // sentence → its number
+function takenApart(v, fresh) {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (!(v instanceof Text)) return null;
+  const { words, sep, shape, of } = Text.made(v);
+  if (words) { if (!numbers.has(words)) { numbers.set(words, numbers.size); fresh.push(words.raw); } return { w: numbers.get(words), v: of.map((x) => takenApart(x, fresh)) }; }
+  if (sep !== undefined && SEPARATORS.includes(sep)) return { j: SEPARATORS.indexOf(sep), v: of.map((x) => takenApart(x, fresh)) };
+  if (shape && SENT_SHAPES.has(shape)) return { s: shape, a: of.map((x) => (typeof x === 'string' ? clip(x) : null)) };
+  throw new TypeError('this Text cannot be sent');
+}
+function writeOut(value) {
+  const bytes = Buffer.from(`${value}\n`);
   // written at once, so that a loop that follows does not hold it back
   for (let at = 0; at < bytes.length;) {
     try { at += fs.writeSync(1, bytes, at); } catch (e) { if (e.code !== 'EAGAIN') throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5); }
   }
 }
-// The text of a message is looked at once more: it was made in another process.
-const plainText = (s) => !/[\0-\x08\x0b-\x1f\x7f]/.test(s) && !partsOfText(s).some(([, t]) => TOKENS.some((re) => re.test(t)));
-export function told(line) {
-  return JSON.parse(line, (k, v) => (v && typeof v === 'object' && Object.hasOwn(v, TEXT) ? text(typeof v[TEXT] === 'string' && plainText(v[TEXT]) ? v[TEXT] : WITHHELD) : v));
+export function tell(message) {
+  const fresh = []; const body = JSON.stringify(message, function (k, v) { return this[k] instanceof Text ? takenApart(this[k], fresh) : v; });
+  if (fresh.length) writeOut(JSON.stringify({ words: fresh }));
+  writeOut(body);
+}
+
+let source = null; // of the modules that make a Text for a part
+function isOurs(parts) {
+  source ??= ['security-audit-core.mjs', 'security-advisories.mjs', 'security-audit-part.mjs', 'security-output.mjs'].map((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r\n/g, '\n')).join('\n');
+  return parts.every((p, i) => typeof p === 'string' && !/[`\\]|\$\{/.test(p) && source.includes(`${i ? '}' : 'T`'}${p}${i === parts.length - 1 ? '`' : '${'}`));
+}
+export class MalformedAnswer extends Error {}
+const no = () => { throw new MalformedAnswer('not in the agreed form'); };
+const hasOnly = (v, a, b) => Object.keys(v).length === 2 && Object.hasOwn(v, a) && Object.hasOwn(v, b) && Array.isArray(v[b]);
+// → { learn(words), text(v) }: makes the Texts of one child. typed: what the user typed, the only values of that shape.
+export function textReader(typed = []) {
+  const known = []; const mine = new Set(typed);
+  const make = (v, depth) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : no();
+    if (v === null) return null;
+    if (typeof v !== 'object' || Array.isArray(v) || depth > 20) return no();
+    if (hasOnly(v, 'w', 'v')) { const parts = Number.isInteger(v.w) ? known[v.w] : null; return parts && v.v.length === parts.length - 1 ? T(parts, ...v.v.map((x) => make(x, depth + 1))) : no(); }
+    if (hasOnly(v, 'j', 'v')) return Number.isInteger(v.j) && v.j >= 0 && v.j < SEPARATORS.length ? join(v.v.map((x) => make(x, depth + 1)), SEPARATORS[v.j]) : no();
+    if (!hasOnly(v, 's', 'a') || !SENT_SHAPES.has(v.s) || v.a.length < 1 || v.a.length > 2 || !v.a.every((x) => x === null || (typeof x === 'string' && x.length <= MAX_STRING + 1))) return no();
+    return v.s === 'typed' && !mine.has(v.a[0]) ? no() : S[v.s](...v.a);
+  };
+  return {
+    learn(list) { if (!Array.isArray(list) || known.length + list.length > 10000) no(); for (const parts of list) { if (!Array.isArray(parts) || !parts.length || !isOurs(parts)) no(); known.push(Object.assign([...parts], { raw: [...parts] })); } },
+    text(v) { const t = v && typeof v === 'object' ? make(v, 0) : no(); return t instanceof Text ? t : no(); },
+  };
 }
 
 // ------------------------------------------------------------------ the report

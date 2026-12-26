@@ -3,7 +3,8 @@
 // answers with something else cannot take the report with it.
 //
 // THE RULE THIS FILE KEEPS: a part counts as read only when its process said so in the
-// agreed form and then ended by itself. In every other case the part is "not completed",
+// agreed form and then ended by itself. What it says is data: no answer can mark a text as
+// checked, the texts of the report are made here. In every other case the part is "not completed",
 // what it had delivered before is kept, and nothing of the whole process tree stays behind.
 //
 // Node stdlib only (docs/TECHNOLOGY.md).
@@ -12,13 +13,15 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PART_MINUTES } from './security-audit-core.mjs';
-import { T, S, at, fits, isText, addAll, told } from './security-output.mjs';
+import { T, S, at, fits, addAll, textReader, MalformedAnswer, MAX_STRING } from './security-output.mjs';
 
 const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'security-audit-part.mjs');
 const LIMIT_MS = PART_MINUTES * 60 * 1000;
 // Characters; more is not taken. The report holds the same up to four times, and a text
 // in Node ends at about 512 million, so three full answers still fit.
 const MAX_ANSWER = 64 * 1024 * 1024;
+// The names of the files it reads are not kept, so they have a limit of their own.
+const MAX_PROGRESS = 1024 * 1024 * 1024;
 const WINDOWS = process.platform === 'win32';
 
 // ------------------------------------------------------------------ processes
@@ -56,46 +59,62 @@ export function runCommand(cmd, { cwd, limit }) {
 
 // ------------------------------------------------------------------ the agreed form
 
-const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-const isInt = (v) => Number.isInteger(v) && v >= 0;
-const isStr = (v) => typeof v === 'string';
-const maybe = (is) => (v) => v === undefined || v === null || is(v);
-const listOf = (is) => (v) => Array.isArray(v) && v.every(is);
-// every field that is named has its form, and there is no other one
-const form = (fields) => (v) => isObject(v) && Object.entries(fields).every(([k, is]) => is(Object.hasOwn(v, k) ? v[k] : undefined)) && Object.keys(v).every((k) => Object.hasOwn(fields, k));
-const oneOf = (...list) => (v) => list.includes(v);
+// Each of these gives the value as the report may use it, or ends the reading. A field that
+// is not named here, a value of another type or a longer text is not in the agreed form.
+// Nothing here is shown as it is: publish() and the shapes judge each value after this.
+const bad = () => { throw new MalformedAnswer('not in the agreed form'); };
+const given = (is) => (v) => (is(v) ? v : bad());
+const str = given((v) => typeof v === 'string' && v.length <= MAX_STRING + 1);
+const int = given((v) => Number.isInteger(v) && v >= 0);
+const bool = given((v) => typeof v === 'boolean');
+const oneOf = (...list) => given((v) => list.includes(v));
+const shaped = (shape) => given((v) => fits(shape, v));
+const maybe = (read) => (v) => (v === undefined || v === null ? v : read(v));
+const list = (read) => (v) => (Array.isArray(v) ? v.map((x) => read(x)) : bad());
+const form = (fields) => (v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.keys(v).every((k) => Object.hasOwn(fields, k))) return bad();
+  const out = {}; for (const [k, read] of Object.entries(fields)) { const x = read(Object.hasOwn(v, k) ? v[k] : undefined); if (x !== undefined) out[k] = x; }
+  return out;
+};
 
-const ROW = { status: oneOf('complete', 'best-effort', 'partial', 'skipped', 'failed'), reason: isText, not_judged: maybe(isInt), not_judged_in_tests: maybe(isInt), not_read: maybe(isInt) };
-const FINDING = {
-  id: (v) => fits('id', v), rule: isStr, severity: isStr, where: maybe(isStr), file: isStr, line: maybe(isInt), lines: maybe(listOf(isInt)), commit: maybe(isStr),
-  package: maybe(isStr), ecosystem: maybe(isStr), version: maybe(isStr), advisory: maybe(isStr), aliases: maybe(Array.isArray), affected_range: maybe(isText), in_range: maybe(oneOf('yes', 'no', 'unknown')),
-  evidence: isText, status: oneOf('confirmed', 'unverified', 'false-positive'), reason: isText,
+const IDS = { secret: /^secret-/, vulnerability: /^vuln-/, 'risky-pattern': /^risk-/ };
+const NAMES = list(str);
+const ROWS = { secret: ['secrets in files', 'secrets in history'], vulnerability: ['advisories'], 'risky-pattern': ['shell patterns', 'node patterns'] };
+export const CLASSES = Object.keys(ROWS);
+const DONE = {
+  secret: () => ({}),
+  vulnerability: (text) => ({
+    components: list(form({ ecosystem: str, name: str, version: str, file: str, line: maybe(int), held: maybe(text), advisories: maybe(int) })),
+    gaps: list(form({ file: maybe(str), text, held: maybe(bool) })), unread: NAMES,
+  }),
+  'risky-pattern': () => ({
+    unread: NAMES, unjudged: list(form({ part: oneOf(...ROWS['risky-pattern']), places: list(form({ file: str, line: int, test: bool })) })),
+    seen: form({ shell: NAMES, node: NAMES }), keys: list(form({ file: str, lines: list(form({ line: int, key: shaped('key') })) })),
+  }),
 };
-const PLACE = form({ file: isStr, line: isInt, test: (v) => typeof v === 'boolean' });
-const NAMES = listOf(isStr);
-const PARTS = {
-  secret: { rows: ['secrets in files', 'secrets in history'], done: {} },
-  vulnerability: {
-    rows: ['advisories'],
-    done: { components: listOf(form({ ecosystem: isStr, name: isStr, version: isStr, file: isStr, line: maybe(isInt), held: maybe(isText), advisories: maybe(isInt) })), gaps: listOf(form({ file: maybe(isStr), text: isText })), unread: NAMES },
-  },
-  'risky-pattern': {
-    rows: ['shell patterns', 'node patterns'],
-    done: { unread: NAMES, unjudged: listOf(form({ part: isStr, places: listOf(PLACE) })), seen: form({ shell: NAMES, node: NAMES }), keys: listOf(form({ file: isStr, lines: listOf(form({ line: isInt, key: (v) => fits('key', v) })) })) },
-  },
-};
-export const CLASSES = Object.keys(PARTS);
+// → a function that reads one line of a child: [kind, value], or throws. typed: what the user typed.
+export function answerReader(cls, typed = []) {
+  const { learn, text } = textReader(typed);
+  const row = form({ part: oneOf(...ROWS[cls]), status: oneOf('complete', 'best-effort', 'partial', 'skipped', 'failed'), reason: text, not_judged: maybe(int), not_judged_in_tests: maybe(int), not_read: maybe(int) });
+  const finding = form({
+    class: oneOf(cls), id: given((v) => fits('id', v) && IDS[cls].test(v)), rule: str, severity: oneOf('critical', 'high', 'medium', 'low', 'unknown'), where: maybe(oneOf('history', 'file')), file: str, line: maybe(int), lines: maybe(list(int)), commit: maybe(str),
+    package: maybe(str), ecosystem: maybe(str), version: maybe(str), advisory: maybe(str), aliases: maybe(NAMES), affected_range: maybe(text), in_range: maybe(oneOf('yes', 'no', 'unknown')),
+    evidence: text, status: oneOf('confirmed', 'unverified', 'false-positive'), reason: text,
+  });
+  const kinds = { words: learn, at: maybe(str), found: list(finding), row, stopped: text, done: form({ rows: list(row), notes: list(text), files: NAMES, ...DONE[cls](text) }) };
+  return (line) => {
+    let m; try { m = JSON.parse(line); } catch { bad(); }
+    const keys = m && typeof m === 'object' && !Array.isArray(m) ? Object.keys(m) : [];
+    if (keys.length !== 1 || !Object.hasOwn(kinds, keys[0])) bad();
+    return [keys[0], kinds[keys[0]](m[keys[0]])];
+  };
+}
 
 // ------------------------------------------------------------------ one part
 
 // → { findings, coverage, notes, files, done }: done is null when the part was not completed.
 export function runPart(cls, job) {
-  const { rows, done: fields } = PARTS[cls];
-  const row = form({ part: oneOf(...rows), ...ROW }); const finding = form({ class: oneOf(cls), ...FINDING });
-  const kinds = {
-    at: maybe(isStr), found: listOf(finding), row, stopped: isText,
-    done: form({ rows: listOf(row), notes: listOf(isText), files: NAMES, ...fields }),
-  };
+  const rows = ROWS[cls]; const read = answerReader(cls, [job.list, ...job.opts.privateNames, ...job.opts.publicNames]);
   return new Promise((resolve) => {
     const findings = []; const covered = new Map(); let file = null; let done = null; let why = null; let spoilt = false;
     const p = spawn(process.execPath, [ENTRY], { cwd: job.root, stdio: ['pipe', 'pipe', 'ignore'], detached: !WINDOWS, windowsHide: true });
@@ -105,20 +124,20 @@ export function runPart(cls, job) {
     const timer = setTimeout(() => stop(T`it was stopped after ${PART_MINUTES} minutes, the time limit of a part`), LIMIT_MS);
     const take = (line) => {
       if (why) return;
-      let m; try { m = told(line); } catch { malformed(); return; }
-      const [kind, more] = isObject(m) ? Object.keys(m) : [];
-      if (!Object.hasOwn(kinds, kind ?? '') || more !== undefined || done || !kinds[kind](m[kind])) { malformed(); return; }
-      if (kind === 'at') file = m.at; else if (kind === 'found') addAll(findings, m.found); else if (kind === 'stopped') why = T`it ended early: ${m.stopped}`;
-      else for (const r of kind === 'row' ? [m.row] : m.done.rows) { if (covered.has(r.part)) { malformed(); return; } covered.set(r.part, r); }
-      if (kind === 'done') { if (covered.size === rows.length) done = m.done; else malformed(); }
+      let kind; let value; try { [kind, value] = done ? bad() : read(line); } catch (e) { if (!(e instanceof MalformedAnswer)) throw e; malformed(); return; }
+      if (kind === 'at') { file = value; progress += line.length; if (progress > MAX_PROGRESS) stop(T`it told of more files than a repository can hold`); return; }
+      size += line.length; if (size > MAX_ANSWER) { stop(T`it found more than one report can hold`); return; }
+      if (kind === 'found') addAll(findings, value); else if (kind === 'stopped') why = T`it ended early: ${value}`;
+      else if (kind !== 'words') for (const r of kind === 'row' ? [value] : value.rows) { if (covered.has(r.part)) { malformed(); return; } covered.set(r.part, r); }
+      if (kind === 'done') { if (covered.size === rows.length) done = value; else malformed(); }
     };
-    let tail = []; let size = 0;
+    let tail = []; let size = 0; let progress = 0; let pending = 0; // of the line that has not ended yet
     p.stdout.setEncoding('utf8');
     p.stdout.on('data', (chunk) => {
       if (why) return;
-      size += chunk.length; if (size > MAX_ANSWER) { stop(T`it found more than one report can hold`); return; }
-      const lines = chunk.split('\n'); tail.push(lines[0]);
-      for (const l of lines.slice(1)) { take(tail.join('')); tail = [l]; }
+      const lines = chunk.split('\n'); tail.push(lines[0]); pending += lines[0].length;
+      for (const l of lines.slice(1)) { take(tail.join('')); tail = [l]; pending = l.length; }
+      if (size + pending > MAX_ANSWER) stop(T`it found more than one report can hold`);
     });
     p.stdin.on('error', () => {}); // a process that is gone is named below
     p.stdin.end(JSON.stringify({ ...job, part: cls, parent: process.pid, limit: LIMIT_MS }));

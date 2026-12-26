@@ -103,6 +103,7 @@ secret never does: rotate it at its provider first.
 
   Every other package is named in the report as not looked up, with the
   reason, and the advisories part is then `partial`, never `complete`.
+  The terminal shows only how many names were held back.
 
 ## Interfaces and contracts
 

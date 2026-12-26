@@ -158,20 +158,25 @@ function intervalsOf(r, kind) {
   if (bad) { if (!own.length) own.push({ lo: null, hi: null, incl: false, text: [T`a range that is not understood`] }); for (const x of own) x.bad = true; }
   return own;
 }
-// → { ranges: [{lo, hi, incl, bad}], versions, listOnly, blind }: listOnly when an entry has
+// → { ranges: [{lo, hi, incl, bad}], versions, listOnly, blind, odd }: odd when a part of it has
+// another type than OSV gives, so it is named and never reads as not affected; listOnly when an entry has
 // only a version list, blind when a part of it cannot be compared: commit ranges alone,
 // nothing at all, or a field of another form.
 export function affectedOf(adv, eco, name) {
   const kind = { py: eco === 'PyPI', npm: eco === 'npm' };
   const ranges = []; const versions = [];
+  const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v); const texts = (v) => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
   let blind = false; let matched = false; let listOnly = false;
+  let odd = (adv.affected !== undefined && !Array.isArray(adv.affected)) || !texts(adv.aliases) || (adv.withdrawn !== undefined && typeof adv.withdrawn !== 'string');
   for (const a of Array.isArray(adv.affected) ? adv.affected : []) {
-    if (!a || !a.package || a.package.ecosystem !== eco) continue;
-    if (typeof a.package.name !== 'string') { blind = true; continue; }
+    // an entry about commits can go without a package; any other one that does not name its package could be about this one
+    const named = isObject(a) && isObject(a.package) && [a.package.ecosystem, a.package.name].every((x) => typeof x === 'string' && x !== '');
+    if (!named) { odd ||= !(isObject(a) && a.package === undefined && Array.isArray(a.ranges) && a.ranges.length > 0 && a.ranges.every((r) => isObject(r) && r.type === 'GIT')); continue; }
+    if (a.package.ecosystem !== eco) continue;
     if (!sameName(eco, a.package.name, name)) continue;
     matched = true;
     const own = []; let commits = false;
-    if (a.ranges !== undefined && !Array.isArray(a.ranges)) blind = true;
+    if (a.ranges !== undefined && !(Array.isArray(a.ranges) && a.ranges.every((r) => isObject(r) && typeof r.type === 'string' && Array.isArray(r.events) && r.events.every((e) => isObject(e) && Object.values(e).every((x) => typeof x === 'string'))))) odd = true;
     for (const r of Array.isArray(a.ranges) ? a.ranges : []) {
       if (!r || typeof r !== 'object') blind = true; else if (r.type === 'GIT') commits = true; else addAll(own, intervalsOf(r, kind));
     }
@@ -183,14 +188,14 @@ export function affectedOf(adv, eco, name) {
       r.known = (known && parseVersion(known[2], kind)) || 'unreadable'; r.knownIncl = known?.[1] === '<=';
       r.last = !known ? T`(the last known affected version cannot be read)` : r.knownIncl ? T`(last known affected: <= ${S.version(known[2])})` : T`(last known affected: < ${S.version(known[2])})`;
     }
-    if (a.versions !== undefined && !(Array.isArray(a.versions) && a.versions.every((v) => typeof v === 'string'))) blind = true;
+    if (!texts(a.versions) || (last !== undefined && last !== null && typeof last !== 'string')) odd = true;
     const listed = (Array.isArray(a.versions) ? a.versions : []).filter((v) => typeof v === 'string');
     for (const v of listed) versions.push(v);
     addAll(ranges, own);
     if (!own.length && (commits || !listed.length)) blind = true;
     if (!own.length && listed.length) listOnly = true;
   }
-  return { ranges, versions, kind, listOnly, blind: blind || !matched };
+  return { ranges, versions, kind, listOnly, blind: blind || odd || !matched, odd };
 }
 
 export function rangeText(aff) {
@@ -658,7 +663,8 @@ async function queryAll(base, ecosystem, name) {
     const v = await post(base, ecosystem, name, token);
     addAll(out, v.vulns || []);
     token = v.next_page_token;
-    if (!token || typeof token !== 'string') return out.filter((a) => !a.withdrawn);
+    if (token !== undefined && token !== null && typeof token !== 'string') throw new AuditError(T`the answer is not an OSV answer`);
+    if (!token) return out.filter((a) => !(typeof a.withdrawn === 'string' && a.withdrawn));
     if (tokens.has(token)) throw new AuditError(T`the advisory source repeats a page`);
     tokens.add(token);
   }
