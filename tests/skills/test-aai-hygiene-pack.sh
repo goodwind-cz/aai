@@ -6162,7 +6162,7 @@ for (const s of [
   "    needs: select",
   "    if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'",
   "    runs-on: ubuntu-latest",
-  "    timeout-minutes: 15",
+  "    timeout-minutes: 20",
 ]) if (!has(s)) bad.push("missing job line: " + s.trim());
 const iSmoke = blk.findIndex((l) => l.includes("name: Run self-hosting smoke test"));
 const iNode22 = blk.findIndex((l) => /^\s*node-version:\s*'22'\s*$/.test(l));
