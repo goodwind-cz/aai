@@ -6415,3 +6415,4 @@
 {"v":1,"ts":"2026-12-25T23:28:49Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-typed-scope-and-waiver-writes","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-25T23:28:50Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-typed-scope-and-waiver-writes","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-25T23:29:44Z","actor":"ales_holubec.net","event":"lane_decision","ref":"typed-scope-and-waiver-writes","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-26T00:26:26Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"typed-scope-and-waiver-writes","payload":{"pr":788,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"e629d5a9c60d436fa166e64bab5ccc9a5330e874"}}
