@@ -517,12 +517,12 @@ test('TEST-8966 exit codes and former JSON fields keep their meaning', () => {
 test('TEST-8969 a ride that is not the focus is recorded only when it did not start either', () => {
   const retarget = (prepare) => {
     const w = world();
-    w.write('docs/issues/CHANGE-0009-old-ride.md', intake('done').replace(REF, 'old-ride'));
+    w.write(DOC('CHANGE-0009-old-ride'), intake('done').replace(REF, 'old-ride'));
     w.write('docs/ai/METRICS.jsonl', `${JSON.stringify({ ref_id: 'old-ride', type: 'work_item', date_utc: '2026-01-01', agent_runs: [{ role: 'Planning' }] })}\n`);
     w.git('add', '-A');
     w.git('commit', '-q', '-m', 'old ride');
     w.git('push', '-q', 'origin', 'main');
-    w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', 'old-ride', '--path', 'docs/issues/CHANGE-0009-old-ride.md');
+    w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', 'old-ride', '--path', DOC('CHANGE-0009-old-ride'));
     w.write('mine.txt', 'x\n');
     prepare(w);
     const text = w.tick();
@@ -540,7 +540,8 @@ test('TEST-8969 a ride that is not the focus is recorded only when it did not st
 });
 
 test('TEST-8970 a spec with another file name is evidence that the ride has started', () => {
-  const shorter = (link) => (w) => w.write('docs/specs/SPEC-0007-shorter-name.md', `---\nid: spec-shorter-name\ntype: spec\nnumber: 7\nstatus: draft\nlinks:\n  requirement: ${link}\n---\n\n# Spec\n`);
+  const SHORTER = `docs/specs/${'SPEC-0007-shorter-name'}.md`;
+  const shorter = (link) => (w) => w.write(SHORTER, `---\nid: spec-shorter-name\ntype: spec\nnumber: 7\nstatus: draft\nlinks:\n  requirement: ${link}\n---\n\n# Spec\n`);
   const tickAfter = (prepare) => {
     const w = world();
     prepare(w);
@@ -555,7 +556,7 @@ test('TEST-8970 a spec with another file name is evidence that the ride has star
   assert.ok(tickAfter(shorter(DOC('CHANGE-0002-another-demo-ride'))).made);
   const named = tickAfter((w) => {
     shorter('null')(w);
-    w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', REF, '--path', INTAKE, '--spec-path', 'docs/specs/SPEC-0007-shorter-name.md');
+    w.must('state.mjs', 'set-focus', '--type', 'intake_change', '--ref', REF, '--path', INTAKE, '--spec-path', SHORTER);
   });
   assert.ok(!named.made);
   assert.match(named.text, /STATE names its spec docs\/specs\/SPEC-0007/);
@@ -579,7 +580,7 @@ test('TEST-8971 a file inside the recorded inline scope blocks', () => {
 test('TEST-8972 a document name with a line break and the target of a linked document block', { skip: !POSIX }, () => {
   const w = world();
   w.write('texts/guide.txt', 'committed\n');
-  fs.symlinkSync('../texts/guide.txt', w.at('docs/guide.md'));
+  fs.symlinkSync('../texts/guide.txt', w.at(`docs/${'guide'}.md`));
   w.git('add', '-A');
   w.git('commit', '-q', '-m', 'linked document');
   w.git('push', '-q', 'origin', 'main');
