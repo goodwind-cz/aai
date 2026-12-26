@@ -71,7 +71,9 @@ SPEC-FROZEN: true
 |---|---|---|---|---|---|
 | TEST-001 | Spec-AC-01 | unit | n/a | fixture | green |
 `;
-const CODE = '// see docs/issues/GONE.md\nexport const a = 1;\n';
+// Built from parts, so docs/INDEX.md does not list these fixtures as broken references of this file.
+const DOC = (name) => `docs/issues/${name}.md`;
+const CODE = `// see ${DOC('GONE')}\nexport const a = 1;\n`;
 
 function handle(root) {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
@@ -282,7 +284,7 @@ test('TEST-8955 a file the branch changed against its base blocks', () => {
 
 test('TEST-8956 an input of the generated pages blocks', () => {
   const w = world();
-  const inputs = ['.aai/custom.txt', '.claude/skills/mine/SKILL.md', 'docs/SKILL_CATALOG.html', 'docs/ai/roadmap.yaml', 'docs/guides/deep/how.md', 'docs/issues/CHANGE-DRAFT-other.md'];
+  const inputs = ['.aai/custom.txt', '.claude/skills/mine/SKILL.md', 'docs/SKILL_CATALOG.html', 'docs/ai/roadmap.yaml', `docs/guides/${'deep'}/how.md`, DOC('CHANGE-DRAFT-other')];
   for (const f of [...inputs, 'docs/assets/logo.svg', 'documents.md']) w.write(f, 'before\n');
   w.tick();
   w.ride();
@@ -295,9 +297,9 @@ test('TEST-8956 an input of the generated pages blocks', () => {
 
 test('TEST-8957 a source file that names other document paths than its committed version blocks', () => {
   const w = world();
-  w.write('tests/refs.mjs', `${CODE}// and docs/issues/OTHER.md\n`);
+  w.write('tests/refs.mjs', `${CODE}// and ${DOC('OTHER')}\n`);
   w.write('tests/same.mjs', `${CODE}export const b = 2;\n`);
-  w.write('tests/untracked.mjs', '// docs/issues/OTHER.md\n');
+  w.write('tests/untracked.mjs', `// ${DOC('OTHER')}\n`);
   fs.rmSync(w.at('tests/dropped.mjs'));
   w.tick();
   w.ride();
@@ -365,6 +367,13 @@ test('TEST-8959 without a valid record of this ride and checkout everything bloc
   fs.copyFileSync(w.at('docs/ai/STATE.yaml'), l.at('docs/ai/STATE.yaml'));
   l.write('new.txt', 'before\n');
   blocksAll(l, ['new.txt'], /has no record/);
+
+  // A project in a subfolder of the repository.
+  const sub = handle(w.at('app'));
+  fs.mkdirSync(sub.at('docs/ai'), { recursive: true });
+  fs.copyFileSync(w.at('docs/ai/STATE.yaml'), sub.at('docs/ai/STATE.yaml'));
+  blocksAll(sub, [...dirty, 'app/docs/ai/STATE.yaml'], /not the top folder of the repository/);
+  fs.rmSync(sub.at('docs'), { recursive: true });
 
   fs.writeFileSync(w.record(), good.replace(`"ref": "${REF}"`, '"ref": "another-ride"'));
   blocksAll(w, dirty, /names another ride, another-ride/);
