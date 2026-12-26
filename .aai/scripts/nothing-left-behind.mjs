@@ -10,7 +10,12 @@
 //   files_left            `git status --porcelain` in the repository root —
 //                         every modified, staged or untracked path is one item
 //                         (fu-index-regen-eats-untracked: an untracked file
-//                         leaking into docs/INDEX.md is exactly this class).
+//                         leaking into docs/INDEX.md is exactly this class),
+//                         except the paths lib/ride-start.mjs finds unchanged
+//                         since the ride's start record, outside the ride's own
+//                         paths and unused by the generated pages: those are
+//                         listed under the NON-BLOCKING files_inherited
+//                         (inherited-workspace-files).
 //   audit_findings        `docs-audit.mjs --check --strict --no-event
 //                         --changed-from <base>` — the NEEDS-TRIAGE count of
 //                         its verdict line, plus one item when it hard-fails
@@ -53,7 +58,8 @@
 //
 // `--json` prints one object {ref, root, files_left, docs_open, audit_findings,
 // audit_findings_outside_diff, audit_base_ref, audit_scope_note,
-// registry_self_items, clean, items:{...}} — the golden flow reads its three
+// registry_self_items, clean, items:{...}, files_inherited,
+// files_inherited_note, files_left_reasons} — the golden flow reads its three
 // gate fields from here and never recomputes them (Spec-AC-04). The exit code
 // is the same in both modes. Runs from the repository root by default
 // (`process.cwd()`), like docs-audit.mjs and close-work-item.mjs; sibling CLIs
@@ -65,6 +71,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { dirtyEntries, resolveBaseRef, splitDirty, stateBaseRef } from './lib/ride-start.mjs';
 import { parseFrontmatter, toPosix, TERMINAL_DOC_STATUS } from './lib/docs-model.mjs';
 import { scanAuditDocs } from './lib/docs-audit-core.mjs';
 // Read-only imports of the protected_paths_l3 STATE engine (D5, Spec-AC-02):
@@ -278,12 +285,10 @@ function run(cmd, args, cwd) {
 }
 
 // ---- class 1: files ----------------------------------------------------------
-function filesLeft(root) {
-  const r = run('git', ['status', '--porcelain', '--untracked-files=all'], root);
-  if (r.error || r.code !== 0) {
-    return [`git status failed in ${root}: ${(r.stderr || r.error?.message || '').trim() || 'exit ' + r.code}`];
-  }
-  return r.stdout.split('\n').filter(l => l.trim()).map(l => l.trimEnd());
+function filesLeft(root, ref, baseRef) {
+  const { error, entries } = dirtyEntries(root);
+  if (error) return { left: [{ line: `git status failed in ${root}: ${error}` }], inherited: [], note: null };
+  return splitDirty({ root, ref, baseRef, entries });
 }
 
 // ---- class 2: docs-audit -----------------------------------------------------
@@ -291,17 +296,6 @@ function filesLeft(root) {
 // D5): the SAME base /aai-pr uses — STATE worktree.base_ref, default main —
 // read-only through the engine imported above. Returns { ref, note }: a null
 // ref with a note means "do not scope" (every finding blocks).
-function stateBaseRef(root) {
-  let text;
-  try { text = fs.readFileSync(path.join(root, 'docs', 'ai', 'STATE.yaml'), 'utf8'); } catch { return null; }
-  const v = readScalar(splitLines(text).lines, 'worktree', 'base_ref');
-  return v && String(v).trim() ? String(v).trim() : null;
-}
-
-function resolvesToCommit(root, ref) {
-  return run('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root).code === 0;
-}
-
 function resolveAuditBase(root, explicit) {
   const base = explicit ?? stateBaseRef(root) ?? 'main';
   const branch = run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], root);
@@ -310,8 +304,7 @@ function resolveAuditBase(root, explicit) {
     return { ref: null, note: `HEAD is on the base branch ${current}` };
   }
   if (explicit) return { ref: explicit, note: null }; // docs-audit names an unresolvable one
-  const candidates = base.startsWith('origin/') ? [base] : [`origin/${base}`, base];
-  const ref = candidates.find((c) => resolvesToCommit(root, c));
+  const { ref, candidates } = resolveBaseRef(root, base);
   return ref ? { ref, note: null } : { ref: null, note: `base ref ${base} does not resolve (tried ${candidates.join(', ')})` };
 }
 
@@ -434,8 +427,9 @@ function registrySelfItems(root, refIdentity) {
 
 // ---- main ------------------------------------------------------------------
 export function runGate(root, slug, { baseRef = null } = {}) {
-  const files = filesLeft(root);
-  const audit = auditFindings(root, resolveAuditBase(root, baseRef));
+  const base = resolveAuditBase(root, baseRef);
+  const files = filesLeft(root, slug, base.ref);
+  const audit = auditFindings(root, base);
   const docs = listDocs(root);
   const docsOpenItems = docsOpen(docs, slug);
   const pairedOpen = roadmapPairedOpen(root, slug, docs);
@@ -447,7 +441,7 @@ export function runGate(root, slug, { baseRef = null } = {}) {
   return {
     ref: slug,
     root,
-    files_left: files.length,
+    files_left: files.left.length,
     docs_open: docsOpenAll.length,
     audit_findings: audit.count,
     audit_findings_outside_diff: audit.outside.length,
@@ -455,14 +449,18 @@ export function runGate(root, slug, { baseRef = null } = {}) {
     audit_scope_note: audit.scopeNote,
     registry_self_items: registry.items.length,
     ref_mismatch: refMismatchItems.length,
-    clean: files.length + docsOpenAll.length + audit.count + registry.items.length + refMismatchItems.length === 0,
+    clean: files.left.length + docsOpenAll.length + audit.count + registry.items.length + refMismatchItems.length === 0,
     audit_verdict: audit.verdict,
     items: {
-      files_left: files, docs_open: docsOpenAll, audit_findings: audit.items,
+      files_left: files.left.map((f) => f.line), docs_open: docsOpenAll, audit_findings: audit.items,
       audit_findings_outside_diff: audit.outside,
       registry_self_items: registry.items, ref_mismatch: refMismatchItems,
+      files_inherited: files.inherited.map((f) => f.line),
     },
     notes: [registry.note].filter(Boolean),
+    files_inherited: files.inherited.length,
+    files_inherited_note: files.note,
+    files_left_reasons: files.left.filter((f) => f.path).map((f) => ({ path: f.path, reason: f.reason })),
   };
 }
 
@@ -477,7 +475,15 @@ function main() {
     const lines = [`nothing-left-behind: ref=${result.ref} root=${result.root}`];
     for (const cls of ['files_left', 'docs_open', 'audit_findings', 'registry_self_items', 'ref_mismatch']) {
       lines.push(`## ${cls}: ${result[cls]}`);
-      for (const it of result.items[cls]) lines.push(`- ${it}`);
+      result.items[cls].forEach((it, i) => {
+        const why = cls === 'files_left' && !result.files_inherited_note ? result.files_left_reasons[i]?.reason : null;
+        lines.push(why ? `- ${it} (${why})` : `- ${it}`);
+      });
+      if (cls === 'files_left') {
+        lines.push(`## files_inherited (non-blocking): ${result.files_inherited}`);
+        for (const it of result.items.files_inherited) lines.push(`- ${it}`);
+        if (result.files_inherited_note) lines.push(`NOTE: files_left holds every uncommitted file: ${result.files_inherited_note}`);
+      }
       if (cls === 'audit_findings') {
         lines.push(`## audit_findings_outside_diff (non-blocking): ${result.audit_findings_outside_diff}`);
         for (const it of result.items.audit_findings_outside_diff) lines.push(`- ${it}`);

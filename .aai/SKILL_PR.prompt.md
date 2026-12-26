@@ -347,6 +347,8 @@ PROCESS
      `audit_findings` counts only documents this branch changed against
      its base; `audit_findings_outside_diff` items are reported, not fixed,
      in this ride. Edit such a document and the ride owns its findings.
+     `files_inherited` items were dirty before the ride and are unchanged:
+     report them, never stage, change or delete them.
    - SHARED-PAGE PUSH CHECK (Spec-AC-30): `node .aai/scripts/pr-platform.mjs
      --check-shared-page-conflicts` (github only, else SKIP, never blocks).
      Non-zero: STOP, coordinate with the named open PR(s) before pushing.

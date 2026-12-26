@@ -29,6 +29,9 @@
 // of prior green falls through to the normal 9a/9b/9c dispatch: fail-closed to
 // dispatching, always.
 //
+// With --confirm a Planning dispatch also records, once per ride and outside the
+// work tree, which files were dirty before the ride (lib/ride-start.mjs).
+//
 // Mechanical proxies vs judgment residues (D2): anything not mechanically
 // decidable is FLAGGED, never guessed —
 //   - validation_staleness_unknown: last_validation.status is `pass` but its
@@ -68,6 +71,7 @@ import { isMetricsFlushRecord, isRecoveryRecord } from './lib/metrics-flush-reco
 import { roundsUsed, roundCap, standingAExtensions, roundMenu, configuredBase, ROUND_CAP_BASE } from './round-budget.mjs';
 import { loadProjectConfig, overrideFor, projectConfigNotes, describeOverride, isPricedModel, loadCostPricing, overrideVendor, PROJECT_CONFIG_REL } from './lib/project-config.mjs';
 import { scanStaleWorkItems, formatStaleBlock } from './lib/stale-work-items.mjs';
+import { recordRideStart } from './lib/ride-start.mjs';
 import { recheckMode, planCheckStamps, tokenOfRole, RECHECK_ROLES, RECHECK_PROMPT } from './lib/recheck.mjs';
 
 // --- closed sets (mirror state.mjs / check-state semantics) --------------------
@@ -1021,6 +1025,28 @@ function rideHasTick(root, ref) {
   return false;
 }
 
+// The caller's evidence that the ride ran before this tick, or null.
+function rideStarted(snapshot, root, ref) {
+  if (snapshot.focus_flushable_runs > 0) return 'a role has already run for it';
+  return rideHasTick(root, ref) ? 'docs/ai/LOOP_TICKS.jsonl holds a tick of it' : null;
+}
+
+// Records the files that were dirty before the ride. Never changes the dispatch;
+// returns the line a human should see, or null.
+function noteRideStart(out, root) {
+  const ref = out.ref_id;
+  let r;
+  try {
+    r = recordRideStart({ root, ref, started: rideStarted(out.state_summary, root, ref) });
+  } catch (e) {
+    return `orchestration-dispatch: NOTE — ride start of ${ref}: not recorded (${e.message})`;
+  }
+  if (r.dirty === 0) return null;
+  return `orchestration-dispatch: NOTE — ride start of ${ref}: ${r.status === 'recorded'
+    ? `recorded ${r.dirty} file(s) that were already dirty; nothing-left-behind.mjs lists those that stay unchanged and do not belong to the pull request`
+    : `${r.dirty} dirty file(s) not recorded, because ${r.reason}; each of them will block the push`}`;
+}
+
 export function buildSnapshot(statePath, root) {
   const problems = [];
   if (!fs.existsSync(statePath)) {
@@ -1274,7 +1300,8 @@ function usage() {
     + '  first-observation validation_verdict stamp (role-verification-guards G2,\n'
     + '  skipped once one already exists for the ref). With the flag a tick also runs\n'
     + '  `state.mjs bind-check` (the check_binding block of STATE) for a Validation or\n'
-    + '  Code Review round. The spec is NEVER written, and STATE is written only by that child.',
+    + '  Code Review round, and a Planning dispatch records the files that were dirty\n'
+    + '  before the ride (in the git dir, once). The spec is NEVER written, and STATE is written only by that child.',
   );
 }
 
@@ -2029,6 +2056,8 @@ function main() {
   }
   console.log(JSON.stringify(out));
   if (opts.human) humanBlock(out, routing);
+  const startNote = opts.confirm && out.verdict === 'dispatch' && out.role === 'Planning' && out.ref_id ? noteRideStart(out, root) : null;
+  if (opts.human && startNote) console.error(startNote);
   // spec-stale-state-work-items-warning D7 — ride start: the stale block once,
   // on the ride's first tick; never changes the verdict or the exit code.
   if (opts.human && rideStart && rideStart.stale.stale.length > 0 && !rideHasTick(root, rideStart.focusRef)) {

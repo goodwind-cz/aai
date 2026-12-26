@@ -1182,7 +1182,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 99993 -> 100145: question-is-a-menu-guard (+152 B ROLE_COMMON OPERATOR INTERACTION; measured against 683bd141 with /usr/bin/wc -c; credited 1:1).
   # Then 100145 -> 100397: typed-scope-and-waiver-writes (+252 B: SKILL_HITL +84, SKILL_PR +81, STATE_FALLBACK +72, PLANNING +15; measured against e5437af3 with /usr/bin/wc -c; credited 1:1).
   # Then 100397 -> 103962: security-audit-with-remediation (+3565 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
-  local want_growth=103962
+  # Then 103962 -> 104091: inherited-workspace-files (+129 B SKILL_PR step 5 files_inherited sentence; measured against 7a95189f with /usr/bin/wc -c; credited 1:1).
+  local want_growth=104091
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2979,7 +2980,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # product-doc-translations adds 437 B (step 3c translation sentence, credited by its own entry).
   # large-ledger-loses-committed-lines adds 150 B (step 2b exit 3 bullet, credited by its own entry).
   # typed-scope-and-waiver-writes adds 81 B (validation gate names the waiver command, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 + 382 + 150 + 639 + 81 )) now growth _e entry='' n=0 lead
+  # inherited-workspace-files adds 129 B (step 5 files_inherited sentence, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 + 382 + 150 + 639 + 81 + 129 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -3024,7 +3026,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # pr-resume-identity separately credits 382 B of SKILL_PR recovery guidance.
   # large-ledger-loses-committed-lines separately credits 150 B of SKILL_PR step 2b exit 3 bullet.
   # typed-scope-and-waiver-writes separately credits 81 B of SKILL_PR validation gate.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 + 382 + 150 + 639 + 81 )) now growth _e entry='' n=0 ref lead
+  # inherited-workspace-files separately credits 129 B of SKILL_PR step 5 files_inherited sentence.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 + 382 + 150 + 639 + 81 + 129 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

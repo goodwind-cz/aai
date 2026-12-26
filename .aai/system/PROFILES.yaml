@@ -280,6 +280,8 @@ core:
   - .aai/scripts/lib/resolve-base.mjs
   - .aai/scripts/lib/review-scope.mjs
   - .aai/scripts/lib/repo-tripwire.sh
+  # core: nothing-left-behind.mjs and orchestration-dispatch.mjs import it.
+  - .aai/scripts/lib/ride-start.mjs
   - .aai/scripts/lib/runtime-file.mjs
   - .aai/scripts/lib/session-lock.mjs
   - .aai/scripts/lib/spec-contract-hash.mjs

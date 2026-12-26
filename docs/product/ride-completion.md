@@ -5,8 +5,9 @@ capability: ride-completion
 status: current
 delivered_by:
   - simple-and-friendly-to-use
+  - inherited-workspace-files
 spec: docs/specs/SPEC-0172-spec-simple-and-friendly-to-use.md
-updated: 2026-09-06
+updated: 2026-12-26
 ---
 
 # A ride that finishes, measurably
@@ -17,7 +18,7 @@ Three things now hold on every ride, and each of them is measured rather than
 promised.
 
 **A ride leaves nothing behind.** When work is pushed, a gate checks four
-things: no uncommitted files, no document still open for work that shipped, no
+things: no uncommitted files of the ride, no document still open for work that shipped, no
 outstanding audit finding, and no follow-up the ride filed about its own
 ceremony. If any of them is true the push stops and names what is left. The
 check runs on the real path, before the push, not only in tests.
@@ -26,6 +27,21 @@ The audit part only stops a push for findings in documents the ride changed:
 committed on its branch since it left the base branch, modified, or new and
 not yet committed. A finding in any other document is still listed, under a
 separate non-blocking heading, and the ride reports it rather than fixing it.
+
+The files part only stops a push for files the ride may have made or changed.
+When work starts, AAI records which files are already uncommitted, with a
+fingerprint of each one. Before the push, a file on that record that is still
+the same is listed under `files_inherited` and does not block, unless one of
+these holds:
+
+- it is staged;
+- it is in the recorded review scope, or the branch changed it against its base;
+- it is a document under `docs/`, anything under `docs/ai/`, `.aai/` or
+  `.claude/skills/`, a generated page, or a source file that now names other
+  documents than its committed version. AAI or its documentation pages use these;
+- it cannot be read, or it is a folder with a Git repository of its own.
+
+AAI never adds such a file to the pull request, changes it or deletes it.
 
 **The whole journey is scripted and timed.** One command drives a fresh
 throwaway project from intake through freeze, commit, merge, close and audit,
@@ -46,6 +62,9 @@ requests through the map selects real suites and never escalates.
 - A push that would have left a draft document behind now stops and says so.
 - A push no longer stops for an audit finding that was already on the base
   branch in a document the ride never touched. The finding is still printed.
+- A push no longer stops for a file that somebody else left uncommitted before
+  the work started. The file is still printed, and every file that does stop
+  the push now carries the reason.
 - Each release run records a comparable measurement of the journey, so "it
   behaves worse than it used to" becomes a difference between two numbers
   instead of an impression.
@@ -58,6 +77,14 @@ requests through the map selects real suites and never escalates.
   repository-wide audit in CI still fails on it. When the base cannot be
   found, or the check runs on the base branch itself, every finding stops the
   push again and one NOTE line says why.
+
+- The files part works from the record alone. It compares each uncommitted file
+  with one record made when the work started. It does not know who changed a
+  file.
+- The record is made by the first step of the AAI loop. A ride that already has
+  a commit, a spec, a finished role or a step in its log gets none, and a ride
+  that moves to another folder or worktree leaves its record behind. Without a
+  record every uncommitted file stops the push, and one NOTE line says why.
 
 - The gate trusts the reference it is given. Pointed at the wrong one it
   reports a clean result, so it protects an honest ride rather than defending
@@ -76,6 +103,8 @@ requests through the map selects real suites and never escalates.
   and platform, how many steps it took, how many failed, how many questions it
   had to ask, and the four counts of the nothing-left-behind check, plus the
   recent token median and its ceiling.
+- The record of the work's start is `aai/ride-start/<ride>.json` inside the Git
+  directory of that checkout. Git does not list it and it is never committed.
 - No existing file changes shape. The record file is additive, and every
   earlier line stays byte-identical when a new one is appended.
 
@@ -90,6 +119,8 @@ requests through the map selects real suites and never escalates.
   to compare against. Its machine-readable object keeps `audit_findings` as
   the blocking count and adds `audit_findings_outside_diff` with its items,
   the base it compared against, and the reason when it could not compare.
+  `files_left` stays the blocking count; `files_inherited` with its items,
+  `files_left_reasons` and `files_inherited_note` are new.
 - The docs audit takes `--changed-from <ref>`: its verdict and exit code then
   count only findings in documents changed since the merge base with that
   ref, and every other finding is listed under "Outside the changed paths".

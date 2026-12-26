@@ -640,6 +640,45 @@ flow_env_run() {
     node "$FLOW" --out "$out" --record "$record" "$@" </dev/null 2>&1)" || CODE=$?
 }
 
+# --- inherited-workspace-files (TEST-8951..8968) ----------------------------
+# Files that were dirty before the ride started are listed, not blocking. The
+# cases are node:test cases, each selected by its TEST id prefix.
+
+RIDE_START_TEST="$PROJECT_ROOT/tests/skills/lib/ride-start.test.mjs"
+
+# ride_start_case <TEST-id>: run its node:test cases. A pattern that matches
+# nothing would pass vacuously, so the TAP tally must show a passing case.
+ride_start_case() {
+  local id="$1" out="" rc=0 passed failed
+  out="$(env -u AAI_ROLE node --test --test-reporter=tap --test-name-pattern="^$id " "$RIDE_START_TEST" 2>&1)" || rc=$?
+  passed="$(printf '%s\n' "$out" | sed -n 's/^# pass \([0-9][0-9]*\)$/\1/p')"
+  failed="$(printf '%s\n' "$out" | sed -n 's/^# fail \([0-9][0-9]*\)$/\1/p')"
+  if [[ "$rc" -ne 0 || "${failed:-1}" != 0 || "${passed:-0}" -lt 1 ]]; then
+    printf '%s\n' "$out" | sed -n '1,80p' >&2
+    log_fail "$id node case failed (rc=$rc pass=${passed:-?} fail=${failed:-?})"
+  fi
+  log_pass "$id ($passed node case(s))"
+}
+
+test_8951_unchanged_foreign_files_listed() { ride_start_case TEST-8951; }
+test_8952_changed_or_new_blocks() { ride_start_case TEST-8952; }
+test_8953_staged_blocks() { ride_start_case TEST-8953; }
+test_8954_scope_blocks() { ride_start_case TEST-8954; }
+test_8955_branch_change_blocks() { ride_start_case TEST-8955; }
+test_8956_page_input_blocks() { ride_start_case TEST-8956; }
+test_8957_source_refs_block() { ride_start_case TEST-8957; }
+test_8958_unreadable_blocks() { ride_start_case TEST-8958; }
+test_8959_no_valid_record_blocks() { ride_start_case TEST-8959; }
+test_8960_unknown_own_paths_block() { ride_start_case TEST-8960; }
+test_8961_late_by_branch_or_spec() { ride_start_case TEST-8961; }
+test_8962_late_by_run_or_tick() { ride_start_case TEST-8962; }
+test_8963_resumed_ride_keeps_record() { ride_start_case TEST-8963; }
+test_8964_exact_names() { ride_start_case TEST-8964; }
+test_8965_record_is_no_project_file() { ride_start_case TEST-8965; }
+test_8966_json_and_exit_codes() { ride_start_case TEST-8966; }
+test_8967_generator_inputs() { ride_start_case TEST-8967; }
+test_8968_documentation_text() { ride_start_case TEST-8968; }
+
 # --- pr-docs-audit-blocks-on-base-findings (TEST-6700..6707) ----------------
 # The gate's audit class blocks only on findings in documents the ride
 # changed against its base; every other finding is listed under the
@@ -1513,6 +1552,24 @@ main() {
   test_6705_json_fields
   test_6706_base_ref_from_state_and_flag
   test_6707_skill_pr_outside_diff_text
+  test_8951_unchanged_foreign_files_listed
+  test_8952_changed_or_new_blocks
+  test_8953_staged_blocks
+  test_8954_scope_blocks
+  test_8955_branch_change_blocks
+  test_8956_page_input_blocks
+  test_8957_source_refs_block
+  test_8958_unreadable_blocks
+  test_8959_no_valid_record_blocks
+  test_8960_unknown_own_paths_block
+  test_8961_late_by_branch_or_spec
+  test_8962_late_by_run_or_tick
+  test_8963_resumed_ride_keeps_record
+  test_8964_exact_names
+  test_8965_record_is_no_project_file
+  test_8966_json_and_exit_codes
+  test_8967_generator_inputs
+  test_8968_documentation_text
   test_573_pr_sweep_record_refuses_contradiction
   test_584_pr_sweep_threads_unresolved_owns_its_arm
   test_585_pr_sweep_count_rejects_float

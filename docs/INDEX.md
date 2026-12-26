@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-900)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-900)
 
 ## Lifecycle review queue (11)
 
@@ -18,18 +18,19 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 | ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 | RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
-| RFC-0016 | 8/9 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+| RFC-0016 | 8/10 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Overdue reviews (0)
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-inherited-workspace-files | specs | implementing | 8 planned | docs/specs/SPEC-DRAFT-spec-inherited-workspace-files.md |
 
 ## Canonical layer (0)
 
@@ -96,7 +97,7 @@ _None._
 | release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
-| ride-completion | ride-completion | 1 | docs/product/ride-completion.md |
+| ride-completion | ride-completion | 2 | docs/product/ride-completion.md |
 | ride-status-and-resume | ride-status-and-resume | 3 | docs/product/ride-status-and-resume.md |
 | risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
@@ -1049,7 +1050,7 @@ _None._
 
 _None._
 
-## Broken references (753)
+## Broken references (757)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1179,6 +1180,10 @@ _None._
 | tests/skills/lib/ride-handoff.test.mjs | docs/issues/CHANGE-DRAFT-ride-demo.md | NOT FOUND |
 | tests/skills/lib/ride-handoff.test.mjs | docs/specs/SPEC-0900-foreign-alpha.md | NOT FOUND |
 | tests/skills/lib/ride-handoff.test.mjs | docs/specs/SPEC-DRAFT-spec-ride-demo.md | NOT FOUND |
+| tests/skills/lib/ride-start.test.mjs | docs/guides/deep/how.md | NOT FOUND |
+| tests/skills/lib/ride-start.test.mjs | docs/issues/CHANGE-DRAFT-other.md | NOT FOUND |
+| tests/skills/lib/ride-start.test.mjs | docs/issues/GONE.md | NOT FOUND |
+| tests/skills/lib/ride-start.test.mjs | docs/issues/OTHER.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/ai/reports/REVIEW-demo.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/ai/validation/VALIDATION-demo.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/issues/CHANGE-9001-demo.md | NOT FOUND |
