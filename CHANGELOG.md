@@ -34,7 +34,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - Still stopping the push: a file that appeared or changed during the work, belongs to the pull request, is staged, cannot be read, or is used by AAI or its generated pages (documents under `docs/`, everything under `docs/ai/`, `.aai/` and `.claude/skills/`) or by Git itself (such as `.gitattributes`, `.gitignore`, hooks and included config files). Each one is now printed with its reason. All other checks are unchanged.
 - The record is made by the first step of the AAI loop and stays in the Git directory of that checkout. It is never committed. Without it every uncommitted file stops the push as before, and a NOTE says why; this includes work that was already under way when you updated.
 - Projects with symbolic links get no benefit from this change: one committed link anywhere, or any link in the folders the generated pages are made from, and every uncommitted file stops the push as before.
-- The check compares files with that record and does not know who changed them, nor does it find every way in which a listed file can influence what is committed, for example through a script, a tool or a Git setting. See Limits in `docs/product/ride-completion.md`.
+- The check compares files with that record and does not know who changed them, nor does it find every way in which a listed file can influence what is committed, for example through a script, a tool or a Git setting. The new code may also depend on a listed file, so tests can pass locally and fail in a clean checkout; the check prints a hint about this. See Limits in `docs/product/ride-completion.md`.
 
 ## [unreleased]
 

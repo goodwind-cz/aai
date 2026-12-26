@@ -428,7 +428,7 @@ function registrySelfItems(root, refIdentity) {
 // ---- main ------------------------------------------------------------------
 export function runGate(root, slug, { baseRef = null } = {}) {
   const base = resolveAuditBase(root, baseRef);
-  const files = filesLeft(root, slug, base.ref);
+  const files = filesLeft(root, slug, baseRef);
   const audit = auditFindings(root, base);
   const docs = listDocs(root);
   const docsOpenItems = docsOpen(docs, slug);
@@ -482,6 +482,7 @@ function main() {
       if (cls === 'files_left') {
         lines.push(`## files_inherited (non-blocking): ${result.files_inherited}`);
         for (const it of result.items.files_inherited) lines.push(`- ${it}`);
+        if (result.files_inherited) lines.push('HINT: the work may depend on a listed file, so tests can pass here and fail in a clean checkout.');
         if (result.files_inherited_note) lines.push(`NOTE: files_left holds every uncommitted file: ${result.files_inherited_note}`);
       }
       if (cls === 'audit_findings') {

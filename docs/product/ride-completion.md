@@ -37,7 +37,7 @@ these holds:
 - it is staged;
 - it is in the recorded review scope or inline review scope, or the branch changed it against its base;
 - it is a document under `docs/`, anything under `docs/ai/`, `.aai/` or
-  `.claude/skills/`, a generated page, or a source file that now names other
+  `.claude/skills/`, a generated page, the dashboard template, or a source file that now names other
   documents than its committed version. AAI or its documentation pages use these;
 - Git itself uses it in this repository: `.gitattributes`, `.gitignore`,
   `.gitmodules`, the hook folder, or a file that a Git setting or an included
@@ -84,7 +84,9 @@ requests through the map selects real suites and never escalates.
 - The files part works from the record alone. It compares each uncommitted file
   with one record made when the work started. It does not know who changed a
   file. The check does not find every way in which a listed file can influence
-  what is committed, for example through a script, a tool or a Git setting.
+  what is committed, for example through a script, a tool or a Git setting. The
+  ride's own code may also depend on a listed file, so tests can pass locally and
+  fail in a clean checkout.
 - Projects with symbolic links get no benefit from the list. One committed link
   anywhere, or any link in a folder the generated pages are made from (`docs/`,
   `.aai/`, `.claude/skills/`, `tests/`, `services/`, `apps/`, `packages/`,
@@ -96,6 +98,8 @@ requests through the map selects real suites and never escalates.
   record every uncommitted file stops the push, and one NOTE line says why.
   The same happens when the review scope is not recorded in the AAI state at
   that moment, for example because the metrics flush has cleared it.
+  The base branch is the recorded one, else the default branch of the remote as
+  Git knows it locally, else `main`; when none exists, no record is made.
 
 - The gate trusts the reference it is given. Pointed at the wrong one it
   reports a clean result, so it protects an honest ride rather than defending

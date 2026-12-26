@@ -195,6 +195,7 @@ test('TEST-8951 foreign files that did not change are listed and do not block', 
   const text = w.node('nothing-left-behind.mjs', '--ref', REF);
   assert.equal(text.status, 0);
   assert.match(text.stdout, /^## files_left: 0\n## files_inherited \(non-blocking\): \d\n(?:- .*\n)*- \?\? someone\/new\.txt\n/m);
+  assert.equal(text.stdout.match(/^HINT: .*clean checkout\.$/gm)?.length, 1);
   assert.match(text.stdout, /\nCLEAN\n$/);
 });
 
@@ -281,7 +282,7 @@ test('TEST-8955 a file the branch changed against its base blocks', () => {
 
 test('TEST-8956 an input of the generated pages blocks', () => {
   const w = world();
-  const inputs = ['.aai/custom.txt', '.claude/skills/mine/SKILL.md', 'docs/SKILL_CATALOG.html', 'docs/ai/roadmap.yaml', `docs/guides/${'deep'}/how.md`, DOC('CHANGE-DRAFT-other')];
+  const inputs = ['.aai/custom.txt', '.claude/skills/mine/SKILL.md', 'docs/SKILL_CATALOG.html', 'docs/ai/roadmap.yaml', 'docs/dashboard-template.html', `docs/guides/${'deep'}/how.md`, DOC('CHANGE-DRAFT-other')];
   for (const f of [...inputs, 'docs/assets/logo.svg', 'documents.md']) w.write(f, 'before\n');
   w.tick();
   w.ride();
@@ -428,7 +429,7 @@ test('TEST-8961 no record is made once the branch or the spec shows that the rid
   w.ride();
   blocksAll(w, ['mine.txt'], /has no record/);
   late((x) => x.write(`docs/specs/SPEC-DRAFT-spec-${REF}.md`, 'draft\n'), /its spec docs\/specs\/SPEC-DRAFT/);
-  late((x) => x.must('state.mjs', 'set-worktree', '--base-ref', 'nosuch'), /cannot be compared with the base nosuch/);
+  late((x) => x.must('state.mjs', 'set-worktree', '--base-ref', 'nosuch'), /cannot be compared with its base: the base nosuch does not resolve/);
 });
 
 test('TEST-8962 no record is made once a role run or a tick shows that the ride has started', () => {
@@ -788,35 +789,92 @@ test('TEST-8979 a spec or an intake in a subfolder is evidence that the ride has
   }, /its spec docs\/specs\/SPEC-0007-spec-other-name\.md exists/);
 });
 
-test('TEST-8967 every project file the page generators open is an input by the rule of the gate', async () => {
+test('TEST-8967 every project file that a generator of a committed page opens is an input by the rule of the gate', async () => {
   const { isPageInput } = await import(pathToFileURL(path.join(SCRIPTS, 'lib/ride-start.mjs')).href);
   const { isSourceRefFile } = await import(pathToFileURL(path.join(SCRIPTS, 'lib/docs-model.mjs')).href);
   const dir = path.join(SCRATCH, `w${seq += 1}`);
-  fs.mkdirSync(dir);
+  fs.mkdirSync(path.join(dir, 'home'), { recursive: true });
   const clone = path.join(dir, 'clone');
   const trace = path.join(dir, 'trace.cjs');
   const log = path.join(dir, 'log.txt');
   assert.equal(spawnSync('git', ['clone', '-q', '--local', ROOT, clone]).status, 0);
+  const lines = (cmd, args) => spawnSync(cmd, args, { cwd: clone, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n').filter(Boolean);
+  const tracked = new Set(lines('git', ['-c', 'core.quotePath=false', 'ls-files']));
   fs.writeFileSync(trace, `const fs = require('fs'), path = require('path');
 const root = fs.realpathSync(process.cwd()), append = fs.appendFileSync;
-for (const name of ['readFileSync', 'openSync']) {
+let busy = false;
+const note = (kind, file) => { if (busy || typeof file !== 'string') return; busy = true; append(process.env.TRACE_LOG, kind + path.relative(root, path.resolve(file)).split(path.sep).join('/') + '\\n'); busy = false; };
+for (const [name, kind, at] of [['readFileSync', 'R', 0], ['openSync', 'R', 0], ['writeFileSync', 'W', 0], ['renameSync', 'W', 1]]) {
   const real = fs[name];
-  fs[name] = function (file, ...rest) {
-    if (typeof file === 'string') append(process.env.TRACE_LOG, path.relative(root, path.resolve(file)).split(path.sep).join('/') + '\\n');
-    return real.call(this, file, ...rest);
-  };
+  fs[name] = function (...args) { note(kind, args[at]); return real.apply(this, args); };
 }
 require('module').syncBuiltinESMExports();
 `);
-  const env = { ...process.env, NODE_OPTIONS: `--require ${JSON.stringify(trace)}`, TRACE_LOG: log };
+  const home = path.join(dir, 'home');
+  const env = { ...process.env, HOME: home, USERPROFILE: home, NODE_OPTIONS: `--require ${JSON.stringify(trace)}`, TRACE_LOG: log };
   delete env.AAI_ROLE;
-  for (const page of ['docs-index', 'overview', 'userguide-rollup', 'docs-hub', 'factory-report']) {
-    const r = spawnSync(process.execPath, [`.aai/scripts/generate-${page}.mjs`], { cwd: clone, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    assert.equal(r.status, 0, `${page}: ${r.stderr}`);
+  const pages = {};
+  const opened = new Set();
+  // Every generator the repository has, so a new one is traced without a change here.
+  for (const script of [...tracked].filter((p) => /^\.aai\/scripts\/generate-[^/]+\.mjs$/.test(p))) {
+    fs.writeFileSync(log, '');
+    const r = spawnSync(process.execPath, [script], { cwd: clone, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    assert.equal(r.status, 0, `${script}: ${r.stderr}`);
+    const seen = [...new Set(fs.readFileSync(log, 'utf8').split('\n'))].filter(Boolean).map((l) => [l[0], l.slice(1)]);
+    const written = seen.filter(([kind, p]) => kind === 'W' && tracked.has(p)).map(([, p]) => p);
+    if (written.length === 0) continue;
+    pages[script] = written;
+    for (const [kind, p] of seen) if (kind === 'R' && p && !p.startsWith('../') && !p.startsWith('.git/')) opened.add(p);
   }
-  const opened = [...new Set(fs.readFileSync(log, 'utf8').split('\n'))].filter((p) => p && !p.startsWith('../') && !p.startsWith('.git/'));
-  for (const sample of ['docs/ai/EVENTS.jsonl', '.claude/skills/aai-pr/SKILL.md', 'docs/product/ride-completion.md']) assert.ok(opened.includes(sample), sample);
-  assert.deepEqual(opened.filter((p) => !isPageInput(p) && !isSourceRefFile(p)), []);
+  const names = Object.keys(pages).map((p) => p.replace(/^.*generate-|\.mjs$/g, ''));
+  for (const name of ['dashboard', 'docs-hub', 'docs-index', 'factory-report', 'overview', 'userguide-rollup']) assert.ok(names.includes(name), `${name}: ${JSON.stringify(pages)}`);
+  for (const sample of ['docs/ai/EVENTS.jsonl', '.claude/skills/aai-pr/SKILL.md', 'docs/product/ride-completion.md', 'docs/dashboard-template.html']) assert.ok(opened.has(sample), sample);
+  assert.deepEqual([...opened, ...Object.values(pages).flat()].filter((p) => !isPageInput(p) && !isSourceRefFile(p)), []);
+});
+
+test('TEST-8981 the base is the recorded one, else the default branch of the remote, else main', () => {
+  // A project whose default branch is `name`; `head` says whether origin/HEAD is set.
+  const project = (name, head) => {
+    const w = world();
+    if (name !== 'main') {
+      w.git('branch', '-m', 'main', name);
+      w.git('push', '-q', 'origin', name);
+      w.git('--git-dir', w.git('remote', 'get-url', 'origin').trim(), 'symbolic-ref', 'HEAD', `refs/heads/${name}`);
+      w.git('push', '-q', 'origin', '--delete', 'main');
+    }
+    if (head) w.git('symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${name}`);
+    w.write('notes.txt', 'before\n');
+    return w;
+  };
+  const listed = (w) => { const g = w.gate(); clean(g); assert.deepEqual(paths(g.kept), ['notes.txt']); };
+
+  const master = project('master', true);
+  assert.match(master.tick(), /recorded 1 file/);
+  master.ride();
+  listed(master);
+  master.git('checkout', '-q', 'master');
+  blocksAll(master, ['notes.txt'], /HEAD is on the base branch master$/);
+
+  const plain = project('main', false);
+  assert.match(plain.tick(), /recorded 1 file/);
+  plain.ride();
+  listed(plain);
+
+  const none = project('master', false);
+  assert.match(none.tick(), /not recorded, because HEAD cannot be compared with its base: no base is recorded, origin\/HEAD names no branch that exists here, and there is no main/);
+  assert.ok(!fs.existsSync(none.record()));
+  none.ride();
+  blocksAll(none, ['notes.txt'], /has no record/);
+
+  // The recorded base wins over origin/HEAD, also when it does not resolve.
+  const recorded = project('master', true);
+  recorded.git('branch', 'develop');
+  recorded.must('state.mjs', 'set-worktree', '--base-ref', 'develop');
+  assert.match(recorded.tick(), /recorded 1 file/);
+  recorded.ride();
+  listed(recorded);
+  recorded.must('state.mjs', 'set-worktree', '--base-ref', 'nosuch');
+  blocksAll(recorded, ['notes.txt'], /cannot be listed: the base nosuch does not resolve$/);
 });
 
 test('TEST-8968 the ceremony text, the product document and the RFC describe the class', () => {
@@ -829,6 +887,7 @@ test('TEST-8968 the ceremony text, the product document and the RFC describe the
   assert.match(product, /files_inherited/);
   assert.match(product, /It compares each uncommitted file with one record made when the work started\. It does not know who changed a file\./);
   assert.match(product, /The check does not find every way in which a listed file can influence what is committed, for example through a script, a tool or a Git setting\./);
+  assert.match(product, /own code may also depend on a listed file, so tests can pass locally and fail in a clean checkout\./);
   assert.match(product, /Projects with symbolic links get no benefit from the list\./);
   const row = read('docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md').match(/\| D \| [^|]*\| ([^|]*)\| ([^|]*)\|/);
   assert.match(row[1], /done/);

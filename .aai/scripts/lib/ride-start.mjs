@@ -109,6 +109,20 @@ export function stateBaseRef(root) {
   return readScalar(splitLines(text).lines, 'worktree', 'base_ref');
 }
 
+// The base this feature compares with: the given or recorded one, else the default
+// branch of the remote as Git knows it here (origin/HEAD), else main. { ref, name }
+// or { problem }. Other users of a base keep their own rule.
+export function rideBase(root, explicit = null) {
+  const recorded = explicit ?? stateBaseRef(root);
+  const head = recorded ? null : git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']);
+  const names = recorded ? [recorded] : [...(head.ok ? [head.out.toString().trim().replace(/^refs\/remotes\//, '')] : []), 'main'];
+  for (const name of names) {
+    const { ref } = resolveBaseRef(root, name);
+    if (ref) return { ref, name: name.replace(/^origin\//, '') };
+  }
+  return { problem: recorded ? `the base ${recorded} does not resolve` : 'no base is recorded, origin/HEAD names no branch that exists here, and there is no main' };
+}
+
 const readable = (read, otherwise) => { try { return read(); } catch { return otherwise; } };
 
 const slugPattern = (slug) => `(?:(?:[A-Z]+-)+(?:DRAFT|\\d+)-)?(?:spec-)?${slug.replace(/[^\w-]/g, '\\$&')}(?![\\w-])`;
@@ -132,10 +146,10 @@ function specOf(root, ref) {
 function startedBefore(root, ref) {
   const spec = specOf(root, ref);
   if (spec) return `its spec ${spec} exists`;
-  const base = stateBaseRef(root) ?? 'main';
-  const { ref: baseRef } = resolveBaseRef(root, base);
-  const own = baseRef && git(root, ['rev-list', '--count', `${baseRef}..HEAD`]);
-  if (!own || !own.ok) return `HEAD cannot be compared with the base ${base}`;
+  const { ref: baseRef, problem } = rideBase(root);
+  if (problem) return `HEAD cannot be compared with its base: ${problem}`;
+  const own = git(root, ['rev-list', '--count', `${baseRef}..HEAD`]);
+  if (!own.ok) return `HEAD cannot be compared with ${baseRef}`;
   const count = Number(own.out.toString());
   return count > 0 ? `HEAD holds ${count} commit(s) that ${baseRef} does not` : null;
 }
@@ -202,8 +216,11 @@ function ownPaths(root, ref, baseRef) {
   try { lines = splitLines(fs.readFileSync(path.join(root, 'docs', 'ai', 'STATE.yaml'), 'utf8')).lines; } catch { return { problem: 'docs/ai/STATE.yaml cannot be read' }; }
   const bound = readScalar(lines, 'code_review', 'scope_ref_id');
   if (bound !== null && unquoteScalar(bound) !== ref) return { problem: `the recorded review scope belongs to ${unquoteScalar(bound)}` };
-  const changed = baseRef === null ? null : changedPaths(root, `${baseRef}...HEAD`);
-  if (changed === null) return { problem: 'what this branch changed against its base cannot be listed' };
+  const base = rideBase(root, baseRef);
+  const branch = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  const onBase = branch.ok && branch.out.toString().trim() === base.name ? `HEAD is on the base branch ${base.name}` : null;
+  const changed = base.problem || onBase ? null : changedPaths(root, `${base.ref}...HEAD`);
+  if (changed === null) return { problem: `what this branch changed against its base cannot be listed: ${base.problem ?? onBase ?? `${base.ref} has no common commit with HEAD`}` };
   const recorded = readReviewScope(lines);
   if (!recorded.problem && recorded.entries.length === 0) return { problem: 'no review scope is recorded' };
   const review = scopePaths(root, recorded);
@@ -219,11 +236,11 @@ function ownPaths(root, ref, baseRef) {
 }
 
 // Files the generators of the committed documentation pages read by path: the
-// documents, the pages themselves, the skill wrappers and the AAI layer that
+// documents, the pages themselves, the dashboard template, the skill wrappers and the AAI layer that
 // renders them. docs/ai/ as a whole, because AAI writes there (roadmap, events)
 // between the intake and the ride start record.
 const PAGE_INPUT_FOLDERS = ['docs/ai/', '.aai/', '.claude/skills/'];
-const PAGES = new Set([...SHARED_GENERATED_PAGES].map(fold));
+const PAGES = new Set([...SHARED_GENERATED_PAGES, 'docs/dashboard-template.html'].map(fold));
 
 export function isPageInput(rel) {
   const p = fold(rel);
@@ -336,7 +353,7 @@ function whyBlocks(root, entry, start, own, applied) {
 }
 
 // Splits the dirty paths of a push: `inherited` is listed, `left` blocks.
-// `note` says why nothing could be told apart; then every path blocks.
+// `baseRef` is the base the caller was given, or null. `note` says why nothing could be told apart; then every path blocks.
 export function splitDirty({ root, ref, baseRef, entries }) {
   if (entries.length === 0) return { left: [], inherited: [], note: null };
   const start = readRideStart(root, ref);
