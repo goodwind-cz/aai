@@ -1684,6 +1684,9 @@ test('TEST-9508 the sweep result is recorded and a red batch stops the next one'
   put(dir, { 'fix.sh': '#!/bin/sh\necho gone\n' });
   assert.equal((await go('--verify', '--sweep-cmd', 'true')).rc, 3, 'the test no longer passes');
   put(dir, { 'fix.sh': FIXED });
+  // a project without the default sweep: nothing is run and nothing is recorded
+  assert.ok(!fs.existsSync(path.join(dir, 'tests/skills/test-framework.sh'))); const before = ledger().length; const none = await go('--verify');
+  assert.equal(none.rc, 3, none.all); assert.match(none.all, /no default sweep .*--sweep-cmd/); assert.equal(ledger().length, before, 'no red record for a check that did not run');
   assert.equal((await go('--verify', '--sweep-cmd', 'true')).rc, 0);
   assert.equal(last().status, 'pass'); assert.equal(last().sweep.rc, 0);
   assert.match((await go('--status')).stdout, /pass/);

@@ -73,7 +73,9 @@ secret never does: rotate it at its provider first.
    `--judged-by "<who read it>"`. It compares only the text of these lines, not
    the values they take from other lines. A line that is reported as a secret
    always needs a reader.
-4. `--verify` runs each test again and the full sweep. A red sweep stops every
+4. `--verify` runs each test again and the full sweep. The default sweep is the
+   AAI test suite; a project without it names its own full test run with
+   `--sweep-cmd "<command>"`, else the step is refused. A red sweep stops every
    later batch until it is fixed, or taken back with `--verify --reverted`.
 
 ## Data model

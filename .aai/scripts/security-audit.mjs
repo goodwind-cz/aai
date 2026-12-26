@@ -391,6 +391,8 @@ async function verify(a) {
     if (open.length) refuse(T`not fixed yet: ${join(open.map((i) => S.id(i.id)))} (--red, the fix, then --green)`);
     await checkFixed(b, b.items, steps);
   }
+  // a project without the AAI test suite must name its own; a missing file is no failed sweep
+  if (!a.sweepCmd && !fs.existsSync(abs('tests/skills/test-framework.sh'))) refuse(T`this repository has no default sweep (tests/skills/test-framework.sh); name the command of its full test run with --sweep-cmd. Nothing was run or recorded`);
   const cmd = a.sweepCmd || DEFAULT_SWEEP;
   if (!fits('command', cmd)) refuse(T`the sweep command has the shape of a secret or an address with a password`);
   say(T`Sweep, its output is not shown: ${S.command(cmd)}`);
