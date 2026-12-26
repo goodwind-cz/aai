@@ -1040,11 +1040,9 @@ _None._
 
 _None._
 
-## Blocked items (per-AC, across all specs) (1)
+## Blocked items (per-AC, across all specs) (0)
 
-| Source Doc | AC | Review-By | Notes |
-|---|---|---|---|
-| SPEC-0408 | Spec-AC-06 | 2027-01-14 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
+_None._
 
 ## Broken references (753)
 
@@ -1842,4 +1840,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-25 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-26 — counts above use this date for overdue checks.

@@ -6,7 +6,8 @@ status: done
 links:
   rfc: RFC-0016
   spec: null
-  pr: []
+  pr:
+    - 788
   commits: []
 ---
 

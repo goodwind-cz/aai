@@ -16,7 +16,8 @@
 //   set-validation --status <s> [--ref <id>] [--model <id>] [--evidence <p>]...
 //                  [--notes <text>]
 //                  [--clear <f,f>]        (--clear alone allowed; no run_at_utc stamp)
-//                  [--keep-verdict]       (refuse, exit 1, over any recorded status but not_run)
+//                  [--keep-verdict]       (refuse, exit 1, over any recorded status but not_run,
+//                  and when --ref is not the ride in focus)
 //                  --model = the VALIDATOR's model id (CHANGE-0010 D2): when a
 //                  verdict (pass|fail) is set it is compared against the last
 //                  Implementation/TDD Implementation run's model_id for the ref
@@ -1030,11 +1031,14 @@ function cmdSetValidation(state, flags) {
   const model = strFlag(flags, 'model', 'set-validation');
   const notes = strFlag(flags, 'notes', 'set-validation');
   const evidence = Array.isArray(flags.evidence) ? flags.evidence.map(String) : undefined;
-  // Checked on the lines this call writes back, so a verdict recorded meanwhile
-  // meets the concurrency check of the commit, never a stale answer.
+  // Checked on the lines this call writes back, so a verdict recorded or a
+  // focus moved meanwhile meets the concurrency check of the commit, never a
+  // stale answer.
   if (flags.keep_verdict !== undefined) {
     const held = recordedVerdict(state.lines, ref ?? null, 'set-validation');
     if (held) fail(`set-validation: REFUSED (--keep-verdict) — ${held}; nothing written`, 1);
+    const focus = readScalar(state.lines, 'current_focus', 'ref_id');
+    if (focus !== ref) fail(`set-validation: REFUSED (--keep-verdict) — the ride in focus is ${focus ?? 'unset'}, not ${ref ?? 'named'}; nothing written`, 1);
     onlyEntries(state, 'set-validation', 'last_validation', []);   // line endings and encoding; the form is checked above
   }
 

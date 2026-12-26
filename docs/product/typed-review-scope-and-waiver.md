@@ -54,7 +54,7 @@ On Windows PowerShell 5.1 use files for text with accented letters: its pipeline
 - `validation-waiver.mjs write`: exit 0 written and read back, 1 refused because of the current state (a pass or fail recorded last or for this ride, another ride in focus, or a file that is not in the form the tools write), 2 a missing value or text that cannot be stored unchanged (a double quote in the reason, more than one line, more than 8000 characters), 3 a subagent may not write.
 - In a STATE file that only the AAI tools wrote, a scope write and a scope clear change only their own entries. Many hand edits that make this unsafe are noticed: the command then exits 1, names the lines and writes nothing. Not all are; see Limits.
 - A waiver is written only when `last_validation` and `metrics` stand in the exact form the AAI tools write. Otherwise the command exits 1, names the first line that does not fit and writes nothing. Bring that line into the form of `.aai/templates/STATE_TEMPLATE.yaml` and run the command again.
-- `state.mjs set-validation --keep-verdict`: refused with exit 1 while a pass or fail is recorded or the file is not in that form; the waiver command uses it.
+- `state.mjs set-validation --keep-verdict`: refused with exit 1 while a pass or fail is recorded, another ride is in focus or the file is not in that form; the waiver command uses it.
 - `unattended-gate.mjs`: an ambiguous scope answer gives no command, so the ride stops for a person.
 
 ## Limits

@@ -4,14 +4,15 @@ type: spec
 number: 408
 status: done
 mutation_gate: v1
-frozen_sha256: 333ca9d3a8b13203eccb95fc984d885316becdc201a482afd5ad7dd8cee47067
+frozen_sha256: d1a77c8bc0ac14c764520978a30a84f576c836f9bd0ac2f08fc0a09965592e0f
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/typed-review-scope-and-waiver.md
 links:
   requirement: typed-scope-and-waiver-writes
   rfc: RFC-0016
-  pr: []
+  pr:
+    - 788
   commits: []
 ---
 
@@ -103,7 +104,7 @@ The waiver record: written by hand through `set-validation --notes` and now by t
     - Three more forms are accepted because older AAI versions wrote them: `work_items: {}`, `validator_ref` with the note `"No validation run yet."`, and a run `note: >-` without text. A file without `metrics` has no ride records and is accepted.
     - Every other ride's record in `metrics` has to fit too, because a line that cannot be read there could hide the ride's own record.
   - The status in `last_validation` and in the ride's own record under `metrics.work_items` (which another ride's flush leaves behind) must then be `not_run`, or the own record absent. A recorded FAIL is never waived by this command; after a remediation the ordinary reset to `not_run` clears it. The `verdict` fields of `agent_runs` are history and do not count.
-  - The write changes `status`, `run_at_utc`, `ref_id` and `notes` of `last_validation`, the ride's own `validation` record and `updated_at_utc`, and nothing else; the limit of D1 does not apply to it, because a STATE file in another form is refused. CRLF, mixed line endings and invalid UTF-8 are treated as in D1. The check runs on the content the same call writes back, so a verdict recorded meanwhile is not replaced.
+  - The write changes `status`, `run_at_utc`, `ref_id` and `notes` of `last_validation`, the ride's own `validation` record and `updated_at_utc`, and nothing else; the limit of D1 does not apply to it, because a STATE file in another form is refused. CRLF, mixed line endings and invalid UTF-8 are treated as in D1. The checks of the form, the verdict and the focus run on the content the same call writes back, so a verdict recorded or a focus moved meanwhile refuses the write.
   - So that the tools write only that form, `append-run` leaves out an empty or blank `--note` (it wrote `note: >-` without text), and a bare carriage return in any free text of `state.mjs` counts as a line break (it put the rest of the text at the margin). One bound stays: a value that holds U+0085, U+2028 or U+2029 is still stored as given by the other `state.mjs` commands, and the waiver command refuses such a line in `last_validation` or `metrics`, because some YAML readers break it there.
   - Refused before the write: a ride that is not the focused one, a time more than 300 s ahead.
   - After the write the command reads the STATE back through the gate and fails unless the gate opens with the same values. It prints the stored record. Replaced notes are printed, never dropped silently.
@@ -165,7 +166,7 @@ None.
 | Spec-AC-03 | WHEN a scope is ambiguous or a list path is not a plain repository-relative path set-code-review SHALL exit 2 naming the cause and the remedy with STATE byte-identical, and the unattended gate SHALL offer no write command for it. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-005.log, docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-008.log | — | — |
 | Spec-AC-04 | WHEN validation-waiver.mjs write gets actor, ride, time, reason and for an operator the owner authority it SHALL store the formatWaiver record through state.mjs and the gate SHALL open with the same values. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-006.log | — | — |
 | Spec-AC-05 | WHEN an element is missing, the text cannot be stored unchanged, the verdict is not not_run, STATE is not in the exact form the AAI tools write, the ride is not in focus or the caller is a subagent the waiver command SHALL exit non-zero with STATE byte-identical. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-007.log | — | — |
-| Spec-AC-06 | WHEN both writes run from Windows PowerShell 5.1 and PowerShell 7 in the existing Windows job the readers SHALL return the same paths and the same reason. | blocked | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-010.log (PowerShell 7 only) | 2027-01-14 | Windows PowerShell 5.1 runs only in the windows-5_1 job of the pull request; set to done from that job. |
+| Spec-AC-06 | WHEN both writes run from Windows PowerShell 5.1 and PowerShell 7 in the existing Windows job the readers SHALL return the same paths and the same reason. | done | ps1-quality job windows-5_1 160349925757 on PR 788 at ef3cb32d (239 Pester tests passed under each engine); docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-010.log | — | — |
 | Spec-AC-07 | The RFC-0016 row of phase B SHALL name the changes that delivered it and list the undelivered diagnostics as open. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-009.log | — | — |
 | Spec-AC-08 | The prompts that write the scope or check the waiver SHALL name the typed form, and one full sweep SHALL pass. | done | docs/ai/tdd/spec-typed-scope-and-waiver-writes/green-TEST-011.log; full sweep test-20261225-214924 rc 0 at c72c6de9 | — | — |
 

@@ -646,6 +646,26 @@ test('TEST-007 every form the tools write is accepted', () => {
   ok(waiver(root, operatorArgs(root)), 'after a reset');
 });
 
+test('TEST-007 a focus that moves before the state write refuses the waiver', () => {
+  const root = mkRepo();
+  toolState(root);
+  // Another writer gets in between the check of the command and state.mjs.
+  const real = script(root, 'state.mjs');
+  const moved = real.replace(/state\.mjs$/, 'state-moved.mjs');
+  fs.renameSync(real, moved);
+  fs.writeFileSync(real, `import { spawnSync } from 'node:child_process';
+const run = (...a) => spawnSync(process.execPath, [${JSON.stringify(moved)}, ...a], { stdio: 'inherit' }).status;
+run('set-focus', '--type', 'intake_change', '--ref', 'ride-zero', '--path', 'z.md', '--state', ${JSON.stringify(statePath(root))});
+process.exit(run(...process.argv.slice(2)));
+`);
+  const before = readState(root).split('\nlast_validation:\n')[1];
+  const w = waiver(root, operatorArgs(root));
+  assert.equal(w.rc, 1, w.all);
+  assert.match(w.err, /the ride in focus is ride-zero, not ride-one; nothing written/);
+  const cut = (s) => s.replace(/^updated_at_utc: .*$/m, '');
+  assert.equal(cut(readState(root).split('\nlast_validation:\n')[1]), cut(before));
+});
+
 // Every value a state.mjs command takes, given empty or blank, or as text with
 // a bare carriage return: refused, or stored in a form the waiver command reads.
 test('TEST-007 an empty or blank value leaves STATE in the form the tools write', () => {

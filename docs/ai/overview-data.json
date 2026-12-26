@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T23:28:54.600Z",
+  "generatedAt": "2026-12-25T23:57:03.452Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -147,12 +147,12 @@
       "token_total": 1109552,
       "spec": "docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-typed-scope-and-waiver-writes-20261225T232453Z.md",
       "age": {
         "created": "2026-12-23",
-        "realized": null,
+        "realized": "2026-12-25",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 2
       }
     },
     {
@@ -10451,12 +10451,12 @@
           "token_total": 1109552,
           "spec": "docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md",
           "validation": null,
-          "review": null,
+          "review": "docs/ai/reviews/review-typed-scope-and-waiver-writes-20261225T232453Z.md",
           "age": {
             "created": "2026-12-23",
-            "realized": null,
+            "realized": "2026-12-25",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 2
           }
         },
         {
