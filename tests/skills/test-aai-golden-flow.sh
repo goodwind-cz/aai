@@ -640,7 +640,7 @@ flow_env_run() {
     node "$FLOW" --out "$out" --record "$record" "$@" </dev/null 2>&1)" || CODE=$?
 }
 
-# --- inherited-workspace-files (TEST-8951..8972) ----------------------------
+# --- inherited-workspace-files (TEST-8951..8975) ----------------------------
 # Files that were dirty before the ride started are listed, not blocking. The
 # cases are node:test cases, each selected by its TEST id prefix.
 
@@ -681,7 +681,10 @@ test_8968_documentation_text() { ride_start_case TEST-8968; }
 test_8969_retarget_is_checked() { ride_start_case TEST-8969; }
 test_8970_late_by_linked_spec() { ride_start_case TEST-8970; }
 test_8971_inline_scope_blocks() { ride_start_case TEST-8971; }
-test_8972_linked_document_blocks() { ride_start_case TEST-8972; }
+test_8972_odd_document_names_block() { ride_start_case TEST-8972; }
+test_8973_committed_symlink_blocks_all() { ride_start_case TEST-8973; }
+test_8974_symlink_on_disk_blocks_all() { ride_start_case TEST-8974; }
+test_8975_unsearchable_folder_blocks_all() { ride_start_case TEST-8975; }
 
 # --- pr-docs-audit-blocks-on-base-findings (TEST-6700..6707) ----------------
 # The gate's audit class blocks only on findings in documents the ride
@@ -1577,7 +1580,10 @@ main() {
   test_8969_retarget_is_checked
   test_8970_late_by_linked_spec
   test_8971_inline_scope_blocks
-  test_8972_linked_document_blocks
+  test_8972_odd_document_names_block
+  test_8973_committed_symlink_blocks_all
+  test_8974_symlink_on_disk_blocks_all
+  test_8975_unsearchable_folder_blocks_all
   test_573_pr_sweep_record_refuses_contradiction
   test_584_pr_sweep_threads_unresolved_owns_its_arm
   test_585_pr_sweep_count_rejects_float

@@ -11,7 +11,8 @@
 // the fingerprint of the file now: file (executable bit and sha256 of the
 // bytes), symlink (sha256 of its target) or absent. nothing-left-behind.mjs lists
 // a path without blocking only when the two are equal and none of the conditions
-// in whyBlocks() holds. The record cannot say WHO made a file dirty: a change the
+// in whyBlocks() holds, and no path when a symlink could carry one into a
+// generated page (linkProblem). The record cannot say WHO made a file dirty: a change the
 // ride made before its record, without a commit, spec, run or tick to show for
 // it, reads as one that was there before.
 //
@@ -22,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { claimExclusive, loadOrDegrade } from './runtime-file.mjs';
-import { extractDocPathReferences, isSourceRefFile, SHARED_GENERATED_PAGES } from './docs-model.mjs';
+import { extractDocPathReferences, isSourceRefFile, SHARED_GENERATED_PAGES, SOURCE_REF_EXCLUDED_SEGMENTS, SOURCE_REF_ROOTS } from './docs-model.mjs';
 import { readInlineScope, readReviewScope, scopePathProblem, scopeTextProblem } from './review-scope.mjs';
 import { splitLines } from './state-core.mjs';
 import { readScalar, unquoteScalar } from './state-engine.mjs';
@@ -224,17 +225,55 @@ const PAGES = new Set([...SHARED_GENERATED_PAGES].map(fold));
 
 export function isPageInput(rel) {
   const p = fold(rel);
-  return PAGE_INPUT_FOLDERS.some((folder) => p.startsWith(folder)) || (p.startsWith('docs/') && p.endsWith('.md')) || PAGES.has(p);
+  return PAGE_INPUT_FOLDERS.some((folder) => p.startsWith(folder)) || /^docs\/.*\.md(?:\/|$)/s.test(p) || PAGES.has(p);
 }
 
-// Files outside those folders that a committed symlink inside them leads to.
-function linkedInputs(root) {
-  const r = git(root, ['ls-files', '-s', '-z', '--', 'docs', ...PAGE_INPUT_FOLDERS]);
-  if (!r.ok) return null;
-  const links = nulFields(r.out).map(String).filter((e) => e.startsWith('120000 ')).map((e) => e.slice(e.indexOf('\t') + 1));
-  const top = fs.realpathSync.native(root);
-  return new Set(links.map((l) => readable(() => fs.realpathSync.native(path.join(root, l)), path.resolve(root, path.dirname(l), readable(() => fs.readlinkSync(path.join(root, l)), ''))))
-    .map((target) => fold(path.relative(top, target).split(path.sep).join('/'))));
+// Why a symlink could carry a dirty file into a generated page, or null. Links are
+// not followed. One in the index counts wherever it is, also when Git checked it
+// out as a plain file. On disk every link in a folder the generators read counts,
+// also an ignored one, as does a folder that cannot be read.
+const PAGE_FOLDERS = ['docs', '.aai', '.claude/skills'];
+const SOURCE_FOLDERS = SOURCE_REF_ROOTS.filter((dir) => !dir.startsWith('.aai/'));
+
+function linkProblem(root) {
+  const r = git(root, ['ls-files', '-s', '-z']);
+  if (!r.ok) return 'the tracked files cannot be searched for symbolic links';
+  const committed = nulFields(r.out).map(String).find((e) => e.startsWith('120000 '));
+  if (committed) return isLink(committed.slice(committed.indexOf('\t') + 1));
+  const none = new Set();
+  return onDisk(root, '.claude', null)
+    ?? firstOf(PAGE_FOLDERS, (dir) => onDisk(root, dir, none))
+    ?? firstOf(SOURCE_FOLDERS, (dir) => onDisk(root, dir, SOURCE_REF_EXCLUDED_SEGMENTS));
+}
+
+const isLink = (rel) => `${shown(rel)} is a symbolic link, and a file can reach the generated pages through one`;
+
+function firstOf(items, find) {
+  for (const item of items) {
+    const found = find(item);
+    if (found) return found;
+  }
+  return null;
+}
+
+// `skip` holds the names the generators leave out; null looks at `dir` alone.
+function onDisk(root, dir, skip) {
+  let st;
+  try { st = fs.lstatSync(path.join(root, dir)); } catch (e) { return e.code === 'ENOENT' ? null : unsearched(dir); }
+  if (st.isSymbolicLink()) return isLink(dir);
+  return st.isDirectory() && skip ? linkInside(root, dir, skip) : null;
+}
+
+const unsearched = (dir) => `the folder ${shown(dir)} cannot be searched for symbolic links`;
+
+function linkInside(root, dir, skip) {
+  let entries;
+  try { entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true }); } catch { return unsearched(dir); }
+  return firstOf(entries.filter((e) => !skip.has(e.name)), (e) => {
+    const rel = `${dir}/${e.name}`;
+    if (e.isSymbolicLink()) return isLink(rel);
+    return e.isDirectory() ? linkInside(root, rel, skip) : null;
+  });
 }
 
 // docs/INDEX.md also lists the document paths that tracked source files name.
@@ -248,13 +287,13 @@ function changesSourceRefs(root, { xy, path: rel }) {
   return refs(committed.out.toString()) !== refs(now);
 }
 
-function whyBlocks(root, entry, start, own, linked) {
+function whyBlocks(root, entry, start, own) {
   if (!/^(?:\?\?| [MTD])$/.test(entry.xy)) return 'it is staged, renamed or in conflict';
   const now = entry.exact ? fingerprint(root, entry.path) : null;
   if (now === null) return 'it cannot be read or classified';
   if (now !== start.files.get(entry.path)) return start.files.has(entry.path) ? 'it changed since the work started' : 'it was not dirty when the work started';
   if (own.owns(entry.path)) return 'it belongs to this pull request';
-  if (isPageInput(entry.path) || linked === null || covers(linked, entry.path) || changesSourceRefs(root, entry)) return 'AAI or its generated documentation pages use it';
+  if (isPageInput(entry.path) || changesSourceRefs(root, entry)) return 'AAI or its generated documentation pages use it';
   return null;
 }
 
@@ -264,8 +303,7 @@ export function splitDirty({ root, ref, baseRef, entries }) {
   if (entries.length === 0) return { left: [], inherited: [], note: null };
   const start = readRideStart(root, ref);
   const own = start.problem ? {} : ownPaths(root, ref, baseRef);
-  const note = start.problem ?? own.problem ?? null;
-  const linked = note ? null : linkedInputs(root);
-  const judged = entries.map((e) => ({ ...e, reason: note ?? whyBlocks(root, e, start, own, linked) }));
+  const note = start.problem ?? own.problem ?? linkProblem(root);
+  const judged = entries.map((e) => ({ ...e, reason: note ?? whyBlocks(root, e, start, own) }));
   return { left: judged.filter((e) => e.reason !== null), inherited: judged.filter((e) => e.reason === null), note };
 }

@@ -146,7 +146,6 @@ function world() {
   w.write('tests/same.mjs', CODE);
   w.write('tests/dropped.mjs', CODE);
   w.write('run.sh', '#!/bin/sh\n');
-  if (POSIX) fs.symlinkSync('notes.txt', w.at('link'));
   w.git('add', '-A');
   w.git('commit', '-q', '-m', 'base');
   const bare = path.join(dir, 'origin.git');
@@ -173,7 +172,6 @@ test('TEST-8951 foreign files that did not change are listed and do not block', 
   fs.rmSync(w.at('gone.txt'));
   if (POSIX) {
     fs.chmodSync(w.at('run.sh'), 0o755);
-    fs.rmSync(w.at('link'));
     fs.symlinkSync('other.txt', w.at('link'));
     foreign.push('link', 'run.sh');
   }
@@ -206,7 +204,6 @@ test('TEST-8952 a file that appeared or changed during the work blocks', () => {
   fs.rmSync(w.at('gone.txt'));
   if (POSIX) {
     fs.chmodSync(w.at('run.sh'), 0o755);
-    fs.rmSync(w.at('link'));
     fs.symlinkSync('other.txt', w.at('link'));
   }
   w.tick();
@@ -577,23 +574,108 @@ test('TEST-8971 a file inside the recorded inline scope blocks', () => {
   blocksAll(w, ['notes.txt', 'two words.txt'], /ambiguous/);
 });
 
-test('TEST-8972 a document name with a line break and the target of a linked document block', { skip: !POSIX }, () => {
+test('TEST-8972 a document name with a line break and a folder named like a document block', { skip: !POSIX }, () => {
   const w = world();
-  w.write('texts/guide.txt', 'committed\n');
-  fs.symlinkSync('../texts/guide.txt', w.at(`docs/${'guide'}.md`));
-  w.git('add', '-A');
-  w.git('commit', '-q', '-m', 'linked document');
-  w.git('push', '-q', 'origin', 'main');
-  w.write('texts/guide.txt', 'before\n');
   w.write('texts/other.txt', 'before\n');
   const broken = `docs/${'a'}\nb.md`;
+  const folder = `docs/${'folder'}.md/inside.txt`;
   w.write(broken, 'before\n');
+  w.write(folder, 'before\n');
   w.tick();
   w.ride();
   const g = w.gate();
   assert.equal(g.exit, 1);
-  assert.deepEqual(paths(g.left), [JSON.stringify(broken), 'texts/guide.txt'].sort());
+  assert.deepEqual(paths(g.left), [JSON.stringify(broken), folder].sort());
   assert.deepEqual(paths(g.kept), ['texts/other.txt']);
+});
+
+// A ride with one dirty foreign file; `base` prepares what main already holds.
+function foreignText(base = () => {}) {
+  const w = world();
+  w.write('texts/foreign.txt', 'committed\n');
+  base(w);
+  w.git('add', '-A');
+  w.git('commit', '-q', '-m', 'texts');
+  w.git('push', '-q', 'origin', 'main');
+  w.write('texts/foreign.txt', `// ${DOC('MISSING')}\n`);
+  w.tick();
+  w.ride();
+  return w;
+}
+const byLink = (rel) => new RegExp(`^${rel.replaceAll('.', '\\.')} is a symbolic link`);
+
+test('TEST-8973 with a committed symlink every dirty path blocks', () => {
+  const none = foreignText().gate();
+  clean(none);
+  assert.deepEqual(paths(none.kept), ['texts/foreign.txt']);
+
+  // Written to the index, so it runs where the system makes no links. Git then checks a link out as a plain file.
+  const plain = foreignText((w) => {
+    w.git('config', 'core.symlinks', 'false');
+    w.write('tests/linked.mjs', '../texts/foreign.txt');
+    const blob = w.git('hash-object', '-w', 'tests/linked.mjs').trim();
+    w.git('update-index', '--add', '--cacheinfo', `120000,${blob},tests/linked.mjs`);
+  });
+  assert.ok(fs.lstatSync(plain.at('tests/linked.mjs')).isFile());
+  assert.match(plain.git('ls-files', '-s', 'tests/linked.mjs'), /^120000 /);
+  blocksAll(plain, ['texts/foreign.txt'], byLink('tests/linked.mjs'));
+  if (!POSIX) return;
+
+  const source = foreignText((w) => fs.symlinkSync('../texts/foreign.txt', w.at('tests/linked.mjs')));
+  blocksAll(source, ['texts/foreign.txt'], byLink('tests/linked.mjs'));
+  const document = foreignText((w) => fs.symlinkSync('../texts/foreign.txt', w.at(`docs/${'guide'}.md`)));
+  blocksAll(document, ['texts/foreign.txt'], byLink(`docs/${'guide'}.md`));
+  const chain = foreignText((w) => {
+    fs.symlinkSync('../middle', w.at('tests/linked.mjs'));
+    fs.symlinkSync('texts/foreign.txt', w.at('middle'));
+  });
+  blocksAll(chain, ['texts/foreign.txt'], byLink('middle'));
+});
+
+test('TEST-8974 a symlink on disk in a folder the generators read blocks every dirty path', { skip: !POSIX }, () => {
+  const w = foreignText((x) => x.write('.gitignore', `${fs.readFileSync(x.at('.gitignore'), 'utf8')}ignored*\nnode_modules\n`));
+  const dirty = ['texts/foreign.txt'];
+  // Links the generators never read through do not matter.
+  fs.mkdirSync(w.at('tests/node_modules'));
+  fs.symlinkSync('../../texts', w.at('tests/node_modules/package'));
+  fs.symlinkSync('texts/foreign.txt', w.at('ignored-at-the-top'));
+  clean(w.gate());
+  const cases = [
+    ['docs/ignored.md', '../texts/foreign.txt'], ['docs/ai/ignored', '../../texts'], ['.aai/ignored', '../texts'],
+    ['.claude/skills/demo/ignored', '../../../texts/foreign.txt'], ['tests/ignored', '../texts'],
+  ];
+  for (const [link, target] of cases) {
+    fs.symlinkSync(target, w.at(link));
+    blocksAll(w, dirty, byLink(link));
+    fs.rmSync(w.at(link));
+  }
+  fs.symlinkSync('../texts', w.at('tests/new'));
+  blocksAll(w, [...dirty, 'tests/new'], byLink('tests/new'));
+  fs.rmSync(w.at('tests/new'));
+  // A folder moved away and replaced by a link: Git still tracks the files behind it.
+  for (const [folder, moved] of [['tests', 'ignored-tests'], ['.claude', 'ignored-claude']]) {
+    fs.renameSync(w.at(folder), w.at(moved));
+    fs.symlinkSync(moved, w.at(folder));
+    const g = w.gate();
+    assert.equal(g.exit, 1);
+    assert.deepEqual(g.kept, []);
+    assert.match(g.files_inherited_note, byLink(folder));
+    fs.rmSync(w.at(folder));
+    fs.renameSync(w.at(moved), w.at(folder));
+  }
+  clean(w.gate());
+});
+
+test('TEST-8975 a folder that cannot be searched for symlinks blocks every dirty path', { skip: !POSIX || process.getuid() === 0 }, () => {
+  const w = foreignText((x) => x.write('.gitignore', `${fs.readFileSync(x.at('.gitignore'), 'utf8')}ignored*\n`));
+  clean(w.gate());
+  fs.mkdirSync(w.at('tests/ignored'));
+  fs.chmodSync(w.at('tests/ignored'), 0);
+  try {
+    blocksAll(w, ['texts/foreign.txt'], /^the folder tests\/ignored cannot be searched for symbolic links$/);
+  } finally {
+    fs.chmodSync(w.at('tests/ignored'), 0o755);
+  }
 });
 
 test('TEST-8967 every project file the page generators open is an input by the rule of the gate', async () => {
@@ -636,6 +718,7 @@ test('TEST-8968 the ceremony text, the product document and the RFC describe the
   const product = read('docs/product/ride-completion.md');
   assert.match(product, /files_inherited/);
   assert.match(product, /It compares each uncommitted file with one record made when the work started\. It does not know who changed a file\./);
+  assert.match(product, /Projects with symbolic links get no benefit from the list\./);
   const row = read('docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md').match(/\| D \| [^|]*\| ([^|]*)\| ([^|]*)\|/);
   assert.match(row[1], /done/);
   assert.match(row[2], /CHANGE-0317/);

@@ -1050,7 +1050,7 @@ _None._
 
 _None._
 
-## Broken references (753)
+## Broken references (754)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1180,6 +1180,7 @@ _None._
 | tests/skills/lib/ride-handoff.test.mjs | docs/issues/CHANGE-DRAFT-ride-demo.md | NOT FOUND |
 | tests/skills/lib/ride-handoff.test.mjs | docs/specs/SPEC-0900-foreign-alpha.md | NOT FOUND |
 | tests/skills/lib/ride-handoff.test.mjs | docs/specs/SPEC-DRAFT-spec-ride-demo.md | NOT FOUND |
+| tests/skills/lib/ride-start.test.mjs | docs/ignored.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/ai/reports/REVIEW-demo.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/ai/validation/VALIDATION-demo.md | NOT FOUND |
 | tests/skills/lib/ride-status.test.mjs | docs/issues/CHANGE-9001-demo.md | NOT FOUND |

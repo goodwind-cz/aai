@@ -4,7 +4,7 @@ type: spec
 number: 411
 status: done
 mutation_gate: v1
-frozen_sha256: e10bb549b80f0bd3c3b5404cd2b0181fad0811ae0a52023d62a67968947c535b
+frozen_sha256: 9ccb6d29ea9f35fcfd69c7bb61582622fd54fba3cc6e8a9bd8fb0526a6a6f49c
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/ride-completion.md
@@ -114,13 +114,26 @@ branch changed (`clear-focus` removes the binding of the scope before the gate
 runs, and this catches a scope left over from another ride unless it happens to
 cover a path of this one).
 
-Inputs of the generated pages: `docs/**/*.md`, the pages of
+Inputs of the generated pages: `docs/**/*.md` (a file, or a folder with such a name), the pages of
 `SHARED_GENERATED_PAGES`, `.claude/skills/`, `.aai/`, and all of `docs/ai/`,
 because AAI itself writes there (roadmap, events) between the intake and the
 record. A tracked source file also counts when the document paths it names
 differ from its committed version, because `docs/INDEX.md` lists broken ones.
-So does the target of a committed symlink inside those folders. The constants of that rule move from the index generator to `lib/docs-model.mjs`
+The constants of that rule move from the index generator to `lib/docs-model.mjs`
 so both use the same.
+
+A symlink can carry the content of any file into a page. So when there is one
+that could, every dirty path blocks with one NOTE that names it. Links are not
+followed. These count:
+
+- a symlink in the index (mode 120000), wherever it is, also when Git checked it
+  out as a plain file;
+- a symlink on disk, also an ignored one, in a folder the generators read:
+  `docs/`, `.aai/`, `.claude/skills/` and the folders of the source file rule
+  (without the names that rule leaves out, such as `node_modules`), or in place
+  of one of them.
+
+A folder of these that cannot be read also blocks every dirty path.
 
 ### D5. Output
 
@@ -135,7 +148,9 @@ that Git used to quote is now printed unquoted.
 
 It compares each dirty file now with the one record. It does not know who made a
 file dirty. A change the ride made before its record without leaving one of the
-traces in D3 reads as one that was there before.
+traces in D3 reads as one that was there before. It sees only what Git status
+reports: an ignored file is not checked, also when it is a hard link to a listed
+one.
 
 ## Acceptance Criteria Mapping
 
@@ -144,7 +159,7 @@ traces in D3 reads as one that was there before.
 | AC-001 | Spec-AC-01, Spec-AC-02 | record | TEST-8951, TEST-8961, TEST-8962, TEST-8963, TEST-8969, TEST-8970 |
 | AC-002 | Spec-AC-03 | listed only | TEST-8951 |
 | AC-003 | Spec-AC-04 | listed only | TEST-8952 to TEST-8958, TEST-8967, TEST-8971, TEST-8972 |
-| AC-004 | Spec-AC-05 | listed only | TEST-8959, TEST-8960 |
+| AC-004 | Spec-AC-05 | listed only | TEST-8959, TEST-8960, TEST-8973, TEST-8974, TEST-8975 |
 | AC-005 | Spec-AC-06 | listed only | TEST-8964 |
 | AC-006 | Spec-AC-07 | listed only | TEST-8965, TEST-8966 |
 | AC-007 | Spec-AC-08 | documentation | TEST-8968 |
@@ -162,7 +177,7 @@ None.
 | Spec-AC-02 | WHEN the ride already has a record, or shows a commit, a spec, a role run or a tick THEN the tick SHALL not write or replace a record. | done | TEST-8961, TEST-8962, TEST-8963, TEST-8969, TEST-8970 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
 | Spec-AC-03 | WHEN a dirty path has the fingerprint of the record, is not staged, is outside the ride's own paths and is no input of the pages THEN the gate SHALL list it as inherited and exit 0. | done | TEST-8951 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
 | Spec-AC-04 | WHEN a dirty path appeared or changed, is staged, belongs to the pull request, is an input of AAI or its pages, or cannot be read or classified THEN the gate SHALL exit 1 and name it with its reason. | done | TEST-8952 to TEST-8958, TEST-8967, TEST-8971, TEST-8972 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
-| Spec-AC-05 | WHEN there is no valid record of this ride and checkout, or the ride's own paths cannot be told THEN every dirty path SHALL block and one NOTE SHALL say why. | done | TEST-8959, TEST-8960 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
+| Spec-AC-05 | WHEN there is no valid record of this ride and checkout, or the ride's own paths cannot be told, or a symlink could carry a file into the pages THEN every dirty path SHALL block and one NOTE SHALL say why. | done | TEST-8959, TEST-8960, TEST-8973, TEST-8974, TEST-8975 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/red-r3.log, docs/ai/tdd/spec-inherited-workspace-files/green-r3.log | — | — |
 | Spec-AC-06 | Names with spaces, quotes, arrows, line breaks and non-ASCII letters SHALL be recorded, compared and listed exactly. | done | TEST-8964 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
 | Spec-AC-07 | The record SHALL never appear in git status or in a commit; exit codes and the existing JSON fields SHALL keep their meaning. | done | TEST-8965, TEST-8966 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
 | Spec-AC-08 | SKILL_PR, the product document, the changelog and the phase D row of RFC-0016 SHALL describe the new class, what is compared and one general caveat. | done | TEST-8968 green: docs/ai/tdd/spec-inherited-workspace-files/red.log, docs/ai/tdd/spec-inherited-workspace-files/green.log | — | — |
@@ -207,7 +222,10 @@ mutation is applied to `.aai/scripts/lib/ride-start.mjs`.
 | TEST-8969 | Spec-AC-02 | integration | tests/skills/test-aai-golden-flow.sh | A tick that moves from a finished ride to this one makes no record when this one has a role run or a later phase in STATE, and makes one when it has neither. | sed:s/agentRunsFor\(lines, ref\)\.length/agentRunsFor(lines, readScalar(lines, 'current_focus', 'ref_id')).length/ in .aai/scripts/orchestration-dispatch.mjs asks about the focused ride | green |
 | TEST-8970 | Spec-AC-02 | integration | tests/skills/test-aai-golden-flow.sh | A spec with another file name that names the ride by path, slug or number, or that STATE names, prevents the record; the spec of a ride with a similar name does not. | sed:s/ && own\.test\(l\)/ && false/ reads the file name only | green |
 | TEST-8971 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | An unchanged foreign file inside the recorded inline scope blocks; an ambiguous inline scope blocks everything. | sed:s/\.\.\.inline\.paths, // drops the inline scope | green |
-| TEST-8972 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | A document whose name has a line break blocks, and so does the target of a committed symlink inside the page folders. | sed:s/covers\(linked, entry\.path\)/false/ ignores links | green |
+| TEST-8972 | Spec-AC-04 | integration | tests/skills/test-aai-golden-flow.sh | A document whose name has a line break blocks, and so does a file in a folder named like a document. | sed:s/\/s\.test\(p\)/\/.test(p)/ knows plain names only | green |
+| TEST-8973 | Spec-AC-05 | integration | tests/skills/test-aai-golden-flow.sh | An unchanged foreign text file is listed; with a committed symlink to it from a source file or a document, through a second link, or checked out as a plain file, every dirty path blocks with one NOTE. | sed:s/if \(committed\) return/if (false) return/ ignores the index | green |
+| TEST-8974 | Spec-AC-05 | integration | tests/skills/test-aai-golden-flow.sh | An untracked or ignored symlink to a file or a folder inside docs, .aai, .claude/skills or tests, and one in place of tests or .claude, blocks every dirty path; one under node_modules or outside those folders does not. | sed:s/if \(e\.isSymbolicLink\(\)\) return/if (false) return/ ignores links on disk | green |
+| TEST-8975 | Spec-AC-05 | integration | tests/skills/test-aai-golden-flow.sh | A folder the generators read that cannot be listed blocks every dirty path with one NOTE. | sed:s/catch \{ return unsearched\(dir\); \}/catch { return null; }/ skips the folder | green |
 
 Residual risks: the native Windows file mode has no executable bit, so there a
 change of the bit alone is not seen; Git does not show it there either. A file
