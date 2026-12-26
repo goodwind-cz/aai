@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-26T03:00:39.802Z",
+  "generatedAt": "2026-12-26T04:29:50.878Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 336,
-    "delivered": 900,
+    "rides": 337,
+    "delivered": 902,
     "active_weeks": 26,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (900 closes vs 336 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 900,
-    "delivered_per_week_avg": 34.6,
+    "note": "\"delivered\" counts every work_item_closed event (902 closes vs 337 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 902,
+    "delivered_per_week_avg": 34.7,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -40,7 +40,7 @@
       "2026-W49": 52,
       "2026-W50": 68,
       "2026-W51": 31,
-      "2026-W52": 27
+      "2026-W52": 29
     },
     "delivered_groups": [
       {
@@ -815,7 +815,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 172,
+        "count": 174,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -987,6 +987,8 @@
           "spec-pr-phase-timing",
           "question-is-a-menu-guard",
           "spec-question-is-a-menu-guard",
+          "typed-scope-and-waiver-writes",
+          "spec-typed-scope-and-waiver-writes",
           "security-audit-with-remediation",
           "spec-security-audit-with-remediation"
         ]
@@ -4587,6 +4589,14 @@
           "lead_time_seconds": null
         },
         {
+          "ref": "typed-scope-and-waiver-writes",
+          "lead_time_seconds": 106324
+        },
+        {
+          "ref": "spec-typed-scope-and-waiver-writes",
+          "lead_time_seconds": null
+        },
+        {
           "ref": "security-audit-with-remediation",
           "lead_time_seconds": 152394
         },
@@ -4595,22 +4605,22 @@
           "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8883,
-      "mean_seconds": 63320,
-      "measured": 329,
-      "unmeasurable": 571
+      "median_seconds": 8909,
+      "mean_seconds": 63450.3,
+      "measured": 330,
+      "unmeasurable": 572
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 5668,
-      "mean": 12424.5,
-      "measured": 334
+      "median": 5675,
+      "mean": 12603.4,
+      "measured": 335
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 710320,
+        "duration_seconds": 711392,
         "tokens": 65467714
       },
       {
@@ -4620,22 +4630,22 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 475874,
-        "tokens": 38449812
+        "duration_seconds": 477165,
+        "tokens": 38656280
       },
       {
         "role": "Remediation",
-        "duration_seconds": 706024,
+        "duration_seconds": 764570,
         "tokens": 28866669
       },
       {
         "role": "Validation",
-        "duration_seconds": 1661964,
-        "tokens": 134259627
+        "duration_seconds": 1673383,
+        "tokens": 135162711
       },
       {
         "role": "Planning",
-        "duration_seconds": 292437,
+        "duration_seconds": 292469,
         "tokens": 21627303
       },
       {
@@ -6321,6 +6331,11 @@
         "remediation_runs": 1
       },
       {
+        "ref": "typed-scope-and-waiver-writes",
+        "busy_seconds": 72360,
+        "remediation_runs": 7
+      },
+      {
         "ref": "security-audit-with-remediation",
         "busy_seconds": 274894,
         "remediation_runs": 8
@@ -6333,11 +6348,11 @@
     "usd": null,
     "usd_note": "no USD figure is derivable — tokens_in/out are null across the ledger and the usage marker is an undecomposed total with no in/out split to price",
     "tokens_per_ride": {
-      "median": 612926,
-      "mean": 1679958.5,
-      "measured": 180
+      "median": 612993,
+      "mean": 1676807.1,
+      "measured": 181
     },
-    "tokens_total": 302392534,
+    "tokens_total": 303502086,
     "by_role": [
       {
         "role": "TDD Implementation",
@@ -6349,7 +6364,7 @@
       },
       {
         "role": "Code Review",
-        "tokens": 38449812
+        "tokens": 38656280
       },
       {
         "role": "Remediation",
@@ -6357,7 +6372,7 @@
       },
       {
         "role": "Validation",
-        "tokens": 134259627
+        "tokens": 135162711
       },
       {
         "role": "Planning",
@@ -6369,8 +6384,8 @@
       }
     ],
     "capture_coverage": {
-      "runs_with_marker": 1061,
-      "total_runs": 2497,
+      "runs_with_marker": 1067,
+      "total_runs": 2516,
       "pct": 42,
       "by_week": [
         {
@@ -6525,9 +6540,9 @@
         },
         {
           "week": "2026-W52",
-          "runs_with_marker": 12,
-          "total_runs": 112,
-          "pct": 11
+          "runs_with_marker": 18,
+          "total_runs": 131,
+          "pct": 14
         }
       ]
     },
@@ -6535,10 +6550,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 356,
+          "runs_total": 357,
           "runs_marked": 180,
           "runs_sentinel": 13,
-          "runs_unmarked": 163,
+          "runs_unmarked": 164,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
           "share_pct": 22
@@ -6555,40 +6570,40 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 500,
-          "runs_marked": 237,
+          "runs_total": 502,
+          "runs_marked": 238,
           "runs_sentinel": 35,
-          "runs_unmarked": 228,
-          "tokens_total": 38449812,
-          "median_tokens_per_run": 135799,
+          "runs_unmarked": 229,
+          "tokens_total": 38656280,
+          "median_tokens_per_run": 135907,
           "share_pct": 13
         },
         {
           "role": "Remediation",
-          "runs_total": 464,
+          "runs_total": 471,
           "runs_marked": 157,
           "runs_sentinel": 65,
-          "runs_unmarked": 242,
+          "runs_unmarked": 249,
           "tokens_total": 28866669,
           "median_tokens_per_run": 139799,
           "share_pct": 10
         },
         {
           "role": "Validation",
-          "runs_total": 748,
-          "runs_marked": 343,
+          "runs_total": 756,
+          "runs_marked": 348,
           "runs_sentinel": 66,
-          "runs_unmarked": 339,
-          "tokens_total": 134259627,
-          "median_tokens_per_run": 151894,
-          "share_pct": 44
+          "runs_unmarked": 342,
+          "tokens_total": 135162711,
+          "median_tokens_per_run": 152311,
+          "share_pct": 45
         },
         {
           "role": "Planning",
-          "runs_total": 269,
+          "runs_total": 270,
           "runs_marked": 109,
           "runs_sentinel": 24,
-          "runs_unmarked": 136,
+          "runs_unmarked": 137,
           "tokens_total": 21627303,
           "median_tokens_per_run": 165323,
           "share_pct": 7
@@ -7620,8 +7635,8 @@
             },
             {
               "role": "Code Review",
-              "runs_marked": 6,
-              "median_tokens": 152305
+              "runs_marked": 7,
+              "median_tokens": 153964
             },
             {
               "role": "Remediation",
@@ -7630,8 +7645,8 @@
             },
             {
               "role": "Validation",
-              "runs_marked": 6,
-              "median_tokens": 126202
+              "runs_marked": 11,
+              "median_tokens": 145570
             },
             {
               "role": "Planning",
@@ -7651,8 +7666,8 @@
   "quality": {
     "first_pass_clean": {
       "clean": 135,
-      "flagged": 310,
-      "rate_pct": 44
+      "flagged": 311,
+      "rate_pct": 43
     },
     "na_reliability": 26,
     "remediation_distribution": {
@@ -7663,7 +7678,7 @@
       "4": 19,
       "5": 6,
       "6": 3,
-      "7": 2,
+      "7": 3,
       "8": 4,
       "9": 1,
       "15": 1,
@@ -7672,7 +7687,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 279,
+      "PASS": 280,
       "null": 57
     },
     "review_events": 27,
@@ -7687,7 +7702,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 157,
+    "field_derived": 158,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9368,6 +9383,11 @@
         "cost_basis": "mixed"
       },
       {
+        "ref": "typed-scope-and-waiver-writes",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
+      },
+      {
         "ref": "security-audit-with-remediation",
         "verdict_source": "field",
         "cost_basis": "mixed"
@@ -9578,19 +9598,19 @@
     },
     {
       "week": "2026-W52",
-      "delivered": 27,
-      "median_lead_time_seconds": 19975,
-      "busy_seconds": 436107,
-      "tokens": 1450348,
-      "first_pass_rate": 18
+      "delivered": 29,
+      "median_lead_time_seconds": 20129,
+      "busy_seconds": 508467,
+      "tokens": 2559900,
+      "first_pass_rate": 17
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 13,
+      "rides": 14,
       "rides_unknown": 0,
-      "questions": 15,
-      "total_seconds": 42324,
+      "questions": 19,
+      "total_seconds": 66760,
       "median_seconds": 0
     },
     "stalls": {
@@ -9616,7 +9636,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 455,
+    "open_count": 466,
     "oldest_age_days": 104,
     "items": [
       {
@@ -11287,7 +11307,7 @@
         "id": "fu-reap-module-ascii-byte-check",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "Add a byte-level ASCII-only check on .aai/scripts/aai-reap-tests.mjs to the Test Plan",
         "status": "open"
       },
@@ -11295,7 +11315,7 @@
         "id": "fu-reap-wsl-node-requirement",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "WSL leg of aai-reap-tests now needs Node inside the distro",
         "status": "open"
       },
@@ -11303,7 +11323,7 @@
         "id": "fu-reap-wsl-mnt-path-scope",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "/mnt/c path form vs Windows path form mismatch in reaper workspace scoping",
         "status": "open"
       },
@@ -11311,7 +11331,7 @@
         "id": "fu-reap-gitbash-path-match",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "Git Bash /c/... or C:/... workspace never matches backslash node.exe command lines",
         "status": "open"
       },
@@ -11319,7 +11339,7 @@
         "id": "fu-run-tests-matrix-pointer",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "aai-run-tests.sh:59-60 and .ps1:20-21 still say the launchers carry the platform matrix",
         "status": "open"
       },
@@ -11375,7 +11395,7 @@
         "id": "fu-admit-sourced-lib-changed",
         "ref": "reuse-split-corpus-cases",
         "severity": "P3",
-        "age_days": 51,
+        "age_days": 52,
         "what": "admission follows sources one hop only; a tests/skills/lib file a definition file sources does not re-admit the suite",
         "status": "open"
       },
@@ -12159,7 +12179,7 @@
         "id": "fu-dry-run-budget-from-weights",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 30,
+        "age_days": 31,
         "what": "the release dry-run budget and jobs are fixed numbers in the workflow, while the CHANGELOG reader count grows (35 at PR #582, 46 at PR #586); each new reader moves every PR closer to a budget cliff",
         "status": "open"
       },
@@ -12575,7 +12595,7 @@
         "id": "fu-release-split-weights-remeasure",
         "ref": "release-cut-suite-split",
         "severity": "P3",
-        "age_days": 15,
+        "age_days": 16,
         "what": "re-measure the aai-release-cut and aai-release-finish suite weights from hosted runs after the split",
         "status": "open"
       },
@@ -12775,7 +12795,7 @@
         "id": "fu-test6760-env-conditional-assert",
         "ref": "overview-project-identity-from-folder",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "TEST-6760 helper leg asserts equality only when the helper resolves via committed, or via remote with slug goodwind-cz/aai; on a fork origin or a configured project_name it asserts nothing",
         "status": "open"
       },
@@ -12783,7 +12803,7 @@
         "id": "fu-identity-nonuserinfo-url-params",
         "ref": "overview-project-identity-from-folder",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "Remote-URL ';' parameters and percent-encoded segments reach the published project name/slug (demo.git;tok=x)",
         "status": "open"
       },
@@ -13135,7 +13155,7 @@
         "id": "fu-worktree-decision-keeps-old-details",
         "ref": "worktree-decision-bound-to-ride",
         "severity": "P2",
-        "age_days": 1,
+        "age_days": 2,
         "what": "set-worktree --user-decision stamps the new ride but keeps the previous ride's inline_review_scope, path, branch and base_ref, so a bare decision presents ride A's scope as ride B's to Code Review and SKILL_PR",
         "status": "open"
       },
@@ -13143,7 +13163,7 @@
         "id": "fu-reask-inside-own-worktree",
         "ref": "worktree-decision-bound-to-ride",
         "severity": "P2",
-        "age_days": 1,
+        "age_days": 2,
         "what": "a ride already in its own worktree that is asked again has no plain re-confirm: Setup Worktree tries to add a second one, and autonomy high at L3 with an optional recommendation replaces a recorded worktree decision by inline",
         "status": "open"
       },
@@ -13220,6 +13240,14 @@
         "status": "open"
       },
       {
+        "id": "fu-scope-range-quoted-names",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 1,
+        "what": "A diff range in code_review.scope returns a file name with a double quote in Git-quoted form in the product-doc reader, unlike check-committed-scope (git diff without -z)",
+        "status": "open"
+      },
+      {
         "id": "fu-secaudit-unread-entries-send-name",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
@@ -13239,7 +13267,7 @@
         "id": "fu-pr-timing-lost-opening",
         "ref": "pr-phase-timing",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "When the opening of a PR timing run cannot be written but later lines can, those steps join the previous run of the branch",
         "status": "open"
       },
@@ -13252,11 +13280,91 @@
         "status": "open"
       },
       {
+        "id": "fu-scope-write-kept-blank-lines",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "A scope or waiver write that adds a field goes above the trailing blank lines of a last |+ or >+ value, so that value loses them",
+        "status": "open"
+      },
+      {
+        "id": "fu-scope-write-block-spelling",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "A scope write does not refuse a code_review block with a quoted or spaced key or with all fields in one {...} line",
+        "status": "open"
+      },
+      {
+        "id": "fu-state-text-noncharacters",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "U+FFFE and U+FFFF in a waiver or --scope text are stored as given and make STATE invalid for a strict YAML parser",
+        "status": "open"
+      },
+      {
+        "id": "fu-old-scripts-read-scope-list-empty",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "Scripts from before CHANGE-0314 read a scope path list as empty and exit 0 without --strict",
+        "status": "open"
+      },
+      {
+        "id": "fu-scope-write-document-mark",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "A scope field added to a code_review block that is followed by a --- or ... line goes below that mark, into the next YAML document, exit 0",
+        "status": "open"
+      },
+      {
+        "id": "fu-scope-write-hand-spelled-keys",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "On a hand-edited STATE a scope write adds a second key for '? scope', and puts scope_ref_id or a stamp into the next block when its key is spelled 'last_validation :' or quoted; exit 0",
+        "status": "open"
+      },
+      {
+        "id": "fu-state-text-control-characters",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "state.mjs commands store control characters, U+0085, U+2028 and U+2029 in values and free texts as given; a strict YAML parser rejects the file or breaks the line, and the waiver command refuses the last three",
+        "status": "open"
+      },
+      {
+        "id": "fu-product-doc-reader-token-filter",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "For a text scope the product-doc reader silently drops tokens like ../x.md, /abs.md and a\\b.md, not only tokens starting with - as SPEC D3 says; check-committed-scope keeps and names them",
+        "status": "open"
+      },
+      {
+        "id": "fu-waiver-quoted-focus-refused",
+        "ref": "typed-scope-and-waiver-writes",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "The waiver command refuses a hand-quoted current_focus.ref_id: state.mjs compares the raw text, validation-waiver.mjs unquotes it; nothing is written",
+        "status": "open"
+      },
+      {
         "id": "fu-secaudit-held-count",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
         "age_days": 0,
         "what": "security audit: the terminal line counts different notes, not held-back names, so several names without a shape in one file count as one; spec D11 says seven kinds of message, the code has six",
+        "status": "open"
+      },
+      {
+        "id": "fu-secaudit-public-action-case",
+        "ref": "security-audit-with-remediation",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "security audit: PUBLIC_ACTIONS lists vampire/setup-wsl in lower case, but the lookup compares the spelling of the workflow (Vampire/setup-wsl), so a listed action is held back; compare owner/repo without regard to case",
         "status": "open"
       }
     ]
@@ -13460,6 +13568,40 @@
         "runs_marked": 0,
         "tokens_total": null,
         "remediation_runs": 8,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
+        "ref": "typed-scope-and-waiver-writes",
+        "date_utc": "2026-12-25",
+        "runs_total": 19,
+        "elapsed_wall_seconds": 106197,
+        "agent_seconds": 72360,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 2
+          },
+          {
+            "role": "Remediation",
+            "runs": 7
+          },
+          {
+            "role": "Validation",
+            "runs": 8
+          },
+          {
+            "role": "Planning",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 6,
+        "tokens_total": 1109552,
+        "remediation_runs": 7,
         "remediation_tokens": null,
         "remediation_share_pct": null
       },

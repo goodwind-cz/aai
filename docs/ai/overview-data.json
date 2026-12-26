@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T03:00:31.628Z",
+  "generatedAt": "2026-12-26T04:29:51.622Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "typed-scope-and-waiver-writes",
-      "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-23",
-        "realized": null,
-        "open_for_days": 3,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -80,11 +59,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
-    "delivered": 489,
+    "drafts": 2,
+    "delivered": 490,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 299656270
+    "tokens_total": 300765822
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -153,6 +132,27 @@
         "realized": "2026-12-26",
         "open_for_days": null,
         "days_to_realize": 3
+      }
+    },
+    {
+      "ref": "typed-scope-and-waiver-writes",
+      "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
+      "closed_on": "2026-12-25",
+      "agent_minutes": 1206,
+      "token_total": 1109552,
+      "spec": "docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-typed-scope-and-waiver-writes-20261226T000254Z.md",
+      "age": {
+        "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -10457,6 +10457,27 @@
             "realized": "2026-12-26",
             "open_for_days": null,
             "days_to_realize": 3
+          }
+        },
+        {
+          "ref": "typed-scope-and-waiver-writes",
+          "title": "CHANGE DRAFT: reliable writes of the review scope and the validation waiver (RFC-0016, phase C)",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0314-typed-scope-and-waiver-writes.md",
+          "closed_on": "2026-12-25",
+          "agent_minutes": 1206,
+          "token_total": 1109552,
+          "spec": "docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-typed-scope-and-waiver-writes-20261226T000254Z.md",
+          "age": {
+            "created": "2026-12-23",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -21528,6 +21549,15 @@
       ],
       "status": "documented",
       "path": "docs/product/tests-audit.md",
+      "reason": null
+    },
+    {
+      "capability": "typed-scope-and-waiver-writes",
+      "refs": [
+        "typed-scope-and-waiver-writes"
+      ],
+      "status": "documented",
+      "path": "docs/product/typed-review-scope-and-waiver.md",
       "reason": null
     },
     {

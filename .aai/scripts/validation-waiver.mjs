@@ -158,14 +158,29 @@
 // `--metrics` defaults to `METRICS.jsonl` beside the `--state` path (never the
 // CWD, or every fixture would silently read the real ledger).
 //
-// Exit codes: 0 gate OPEN | 1 gate BLOCKED (incl. unreadable state) | 2 usage.
+// WRITING A RECORD (spec-typed-scope-and-waiver-writes D4):
+//   node .aai/scripts/validation-waiver.mjs write --by <operator|agent> --ref <ride> --at <YYYY-MM-DDTHH:MM:SSZ>
+//        --reason-file <path|-> [--authority-file <path|->] [--state <STATE.yaml>]
+//   Nothing has a default. `--by operator` claims the owner's decision, so it
+//   also needs the text that says where the owner decided; `--by agent` refuses
+//   one. Free text comes from a file or standard input (-) because a shell
+//   may change it in an argument. The record is formatWaiver's, written through
+//   state.mjs set-validation and read back through the gate. A recorded pass or
+//   fail is never replaced, and STATE is accepted only in the form the tools
+//   write (readVerdicts), so that none can be overlooked. Exit: 0 written, 1 refused by the state, 2 usage or
+//   text that cannot be stored unchanged, 3 state.mjs's single-writer refusal.
+//
+// Exit codes of the check: 0 gate OPEN | 1 gate BLOCKED (incl. unreadable state) | 2 usage.
 // Zero dependencies (Node stdlib only, per docs/TECHNOLOGY.md).
 
 import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { timeStep } from './lib/pr-timing.mjs';
+import { splitLines } from './lib/state-core.mjs';
+import { formRefusal, readVerdicts } from './lib/state-engine.mjs';
 
 export const WAIVER_SENTINEL = 'AAI-VALIDATION-WAIVER';
 export const WAIVER_VERSION = 2;
@@ -581,13 +596,105 @@ function bootstrapHint() {
   ];
 }
 
+const WRITE_USAGE = 'usage: validation-waiver.mjs write --by <operator|agent> --ref <ride> --at <YYYY-MM-DDTHH:MM:SSZ> '
+  + '--reason-file <path|-> [--authority-file <path|->] [--state <STATE.yaml>]';
+const WRITE_FLAGS = ['--by', '--ref', '--at', '--reason-file', '--authority-file', '--state'];
+const MAX_FUTURE_MS = 300 * 1000;
+// Keeps the state.mjs command line inside the Windows limit (32767 characters).
+const MAX_TEXT = 8000;
+
+function refuseWrite(msg, code = 2) {
+  console.error(`validation-waiver: REFUSED — ${msg}; nothing written`);
+  exit(code);
+}
+
+// One line of free text from a file or standard input, exactly as written.
+function readFreeText(flag, source) {
+  let bytes;
+  try { bytes = readFileSync(source === '-' ? 0 : source); } catch (err) {
+    return refuseWrite(`${flag} ${source} cannot be read (${err.code ?? err.message})`);
+  }
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le'
+    : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+  let text;
+  try { text = new TextDecoder(encoding, { fatal: true }).decode(bytes).trim(); } catch {
+    return refuseWrite(`${flag} is not valid UTF-8 (or UTF-16 with a byte order mark)`);
+  }
+  if (text === '') refuseWrite(`${flag} is empty`);
+  if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(text)) refuseWrite(`${flag} must be one line without control characters`);
+  if (text.length > MAX_TEXT) refuseWrite(`${flag} holds ${text.length} characters, more than ${MAX_TEXT}`);
+  if (text.includes('[AAI-VALIDATION-')) refuseWrite(`${flag} holds the start of a validation record`);
+  return text;
+}
+
+function writeMain(argv) {
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    const [flag, value] = [argv[i], argv[i + 1]];
+    if (!WRITE_FLAGS.includes(flag)) usage(`write: unknown argument ${flag}`);
+    if (value === undefined || value.startsWith('--')) usage(`write: ${flag} needs a value`);
+    if (flags[flag] !== undefined) usage(`write: ${flag} given twice`);
+    flags[flag] = value;
+  }
+  for (const flag of ['--by', '--ref', '--at', '--reason-file']) if (flags[flag] === undefined) usage(`write: ${flag} is required`);
+  const { '--by': by, '--ref': ref, '--at': at, '--reason-file': reasonFile, '--authority-file': authorityFile } = flags;
+  const statePath = flags['--state'] ?? 'docs/ai/STATE.yaml';
+  if (!BY_VALUES.includes(by)) usage(`write: --by must be one of ${BY_VALUES.join(', ')}`);
+  if (by === 'operator' && authorityFile === undefined) {
+    usage('write: --by operator records an owner decision and needs --authority-file: the text that says where the owner decided');
+  }
+  if (by === 'agent' && authorityFile !== undefined) usage('write: --authority-file belongs to --by operator');
+  if (reasonFile === '-' && authorityFile === '-') usage('write: only one text can come from standard input');
+  if (!new RegExp(`^${REF_TOKEN}$`).test(ref)) usage(`write: --ref ${ref} is not one ride id`);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || !isRealInstant(at)) usage(`write: --at ${at} is not a UTC time YYYY-MM-DDTHH:MM:SSZ`);
+  if (Date.parse(at) - Date.now() > MAX_FUTURE_MS) refuseWrite(`--at ${at} is in the future`);
+
+  const reason = readFreeText('--reason-file', reasonFile);
+  if (reason.includes('"')) refuseWrite("the reason holds a double quote, which the record cannot store; use '");
+  const authority = authorityFile === undefined ? null : readFreeText('--authority-file', authorityFile);
+  const record = formatWaiver({ by, ref, at, reason });
+  if (record === null) refuseWrite('these values do not make a readable record');
+
+  if (!existsSync(statePath)) refuseWrite(`no STATE file at ${statePath}`, 1);
+  const before = readFileSync(statePath, 'utf8');
+  const form = readVerdicts(splitLines(before).lines, ref);
+  if (form.line !== undefined) refuseWrite(formRefusal(form), 1);
+  const block = readValidationBlock(before);
+  const focus = readFocusRef(before);
+  if (focus !== ref) refuseWrite(`the ride in focus is ${focus ?? 'unset'}, not ${ref}`, 1);
+  if (block.status !== 'not_run') {
+    refuseWrite(`last_validation records ${block.status} for ${block.ref_id ?? 'no ride'}; a waiver never replaces a verdict`, 1);
+  }
+  const notes = authority === null ? record : `${record} Owner authority: ${authority}`;
+  const stateCli = join(dirname(fileURLToPath(import.meta.url)), 'state.mjs');
+  const r = spawnSync(process.execPath,
+    [stateCli, 'set-validation', '--state', statePath, '--status', 'not_run', '--ref', ref, '--notes', notes, '--keep-verdict'],
+    { encoding: 'utf8' });
+  if (r.error || r.status !== 0) {
+    process.stderr.write(r.error ? `validation-waiver: state.mjs could not run (${r.error.message})\n` : r.stderr);
+    exit(r.status || 1);
+  }
+  const after = readFileSync(statePath, 'utf8');
+  const stored = readValidationBlock(after);
+  const { open, waiver } = evaluateGate(stored, readFocusRef(after));
+  if (!open || stored.notes !== notes || waiver?.by !== by || waiver.ref !== ref || waiver.at !== at || waiver.reason !== reason) {
+    console.error(`validation-waiver: STATE was written but reads back differently: ${stored?.notes}`);
+    exit(1);
+  }
+  if (block.notes !== '') console.log(`replaced notes: ${block.notes}`);
+  console.log(`stored: ${notes}`);
+  exit(0);
+}
+
 function usage(msg) {
   console.error(`validation-waiver: ${msg}`);
-  console.error('usage: validation-waiver.mjs (--state <STATE.yaml> | --notes <text> [--status <s>] [--ref <scope>]) [--metrics <METRICS.jsonl>] [--json]');
+  console.error(WRITE_USAGE);
+  console.error('       validation-waiver.mjs (--state <STATE.yaml> | --notes <text> [--status <s>] [--ref <scope>]) [--metrics <METRICS.jsonl>] [--json]');
   exit(2);
 }
 
 function main(argv) {
+  if (argv[0] === 'write') return writeMain(argv.slice(1));
   const opts = { state: null, notes: null, status: 'not_run', ref: null, metrics: null, json: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -666,6 +773,7 @@ function realOrResolve(p) {
   try { return realpathSync(p); } catch { return resolve(p); }
 }
 if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) {
-  timeStep('preconditions', { tool: 'validation-waiver.mjs', refused: [1] });
+  // Only the check is a step of the PR ceremony, not `write`.
+  if (process.argv[2] !== 'write') timeStep('preconditions', { tool: 'validation-waiver.mjs', refused: [1] });
   runMain(() => main(process.argv.slice(2)));
 }

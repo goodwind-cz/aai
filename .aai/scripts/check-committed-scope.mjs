@@ -59,6 +59,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { checkBranchPin } from './branch-guard.mjs';
 import { trackedIgnored } from './tracked-ignored.mjs';
 import { scanStaleWorkItems } from './lib/stale-work-items.mjs';
+import { readReviewScope } from './lib/review-scope.mjs';
 
 function usage(msg) { process.stderr.write(`check-committed-scope: ${msg}\n`); process.exit(2); }
 
@@ -101,14 +102,8 @@ function verifyExpectedBranch(expectBranch) {
 
 // STATE's code_review.scope is the list SKILL_PR already derives; reading it
 // here keeps one definition of "in scope" rather than inventing a second.
+// Its two stored shapes are read by lib/review-scope.mjs.
 //
-// BLOCK SCALARS. state.mjs writes long values as `scope: >-` with the text on
-// the following indented lines. Reading the header line alone yields the string
-// ">-" — the first draft of this very script did exactly that and "checked" a
-// path called `>-`. That is the third time in one session a line-level read of
-// STATE was fooled by a folded scalar, which is the argument this whole scope
-// makes: the fix belongs in the code, not in a note telling the next author to
-// remember.
 // telemetry-fields-not-prose D8: a scalar `key:` nested directly under a
 // top-level `parentName:` block (2-space indent) — same line-scan discipline
 // as the `code_review.scope` parent-tracking below (a same-named key under a
@@ -128,15 +123,6 @@ function readNestedScalar(lines, parentName, key) {
   }
   return null;
 }
-
-// Spec-AC-01 (close-ceremony-sweep): PLANNING.prompt.md documents the scope as
-// "explicit paths or diff range", plural, and state.mjs folds a long scalar
-// across indented lines — but neither promises COMMAS between paths. A folded
-// block whose author separated paths with spaces alone (the natural way to
-// type a path list) used to collapse into ONE unresolvable token under a
-// comma-only split, silently checking nothing. Splitting on whitespace too is
-// additive: every existing comma-separated scope still splits identically.
-const REGEXP_WS_OR_COMMA = /[\s,]+/;
 
 function scopeFromState(statePath) {
   let text;
@@ -181,47 +167,24 @@ function scopeFromState(statePath) {
       };
     }
   }
-  // The key must belong to `code_review:`, not merely be the first two-space
-  // `scope:` in the file. STATE gains blocks over time and is hand-edited
-  // downstream; review reproduced a `worktree.scope` shadowing the real one, so
-  // the parent is tracked rather than assumed.
-  let parent = null; let i = -1;
-  for (let n = 0; n < lines.length; n += 1) {
-    const top = /^([A-Za-z_][\w-]*):/.exec(lines[n]);
-    if (top) { parent = top[1]; continue; }
-    if (parent === 'code_review' && /^ {2}scope:/.test(lines[n])) { i = n; break; }
-  }
-  if (i < 0) return { paths: [], degraded: ['no code_review.scope in STATE — nothing to check'] };
-  let raw = lines[i].replace(/^ {2}scope:\s*/, '').trim();
-  if (/^[>|][+-]?$/.test(raw)) {
-    const parts = [];
-    for (let j = i + 1; j < lines.length; j += 1) {
-      if (lines[j].trim() === '') { parts.push(''); continue; }
-      if (!/^ {4}/.test(lines[j])) break;
-      parts.push(lines[j].replace(/^ {4}/, ''));
-    }
-    raw = raw.startsWith('>') ? parts.join(' ').replace(/ {2,}/g, ' ').trim() : parts.join('\n').trim();
-  }
-  raw = raw.replace(/^["']|["']$/g, '');
-  const tokens = raw.split(REGEXP_WS_OR_COMMA).map((s) => s.trim()).filter(Boolean);
-  if (tokens.length === 0) return { paths: [], degraded: ['code_review.scope is empty — nothing to check'] };
+  const scope = readReviewScope(lines);
+  if (scope.form === 'absent') return { paths: [], degraded: ['no code_review.scope in STATE — nothing to check'] };
+  if (scope.form === 'empty') return { paths: [], degraded: ['code_review.scope is empty — nothing to check'] };
+  if (scope.form === 'unreadable') return { paths: [], degraded: [scope.problem] };
 
-  // A DIFF RANGE is a documented scope form, not a path. PLANNING.prompt.md
-  // says `--scope "<explicit paths or diff range>"`, so a scope of `main...HEAD`
-  // is legal — and treating it as a filename made the guard report "nothing
-  // checked" and, under --strict, block every such PR AFTER the commit was
-  // already made (bot review, PR #349). A range is expanded to the paths it
-  // names; a bare ref is left alone, because it cannot be told from a path.
+  // A DIFF RANGE is a documented scope form, not a path (bot review, PR #349):
+  // it is expanded to the paths it names. A bare ref stays a path, because it
+  // cannot be told from one.
   const paths = []; const degraded = [];
-  for (const t of tokens) {
-    if (!/^[^\s]+\.{2,3}[^\s]+$/.test(t)) { paths.push(t); continue; }
-    const r = spawnSync('git', ['diff', '--name-only', '-z', t], { encoding: 'buffer', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+  for (const { kind, value } of scope.entries) {
+    if (kind === 'path') { paths.push(value); continue; }
+    const r = spawnSync('git', ['diff', '--name-only', '-z', value, '--'], { encoding: 'buffer', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
     if (r.error || r.status !== 0) {
-      degraded.push(`code_review.scope carries the range ${t}, which git could not expand — nothing from it was checked`);
+      degraded.push(`code_review.scope carries the range ${value}, which git could not expand — nothing from it was checked`);
       continue;
     }
-    const named = r.stdout.toString().split('\0').map((x) => x.trim()).filter(Boolean);
-    if (!named.length) degraded.push(`code_review.scope range ${t} names no changed path`);
+    const named = r.stdout.toString().split('\0').filter(Boolean);
+    if (!named.length) degraded.push(`code_review.scope range ${value} names no changed path`);
     paths.push(...named);
   }
   if (paths.length === 0 && degraded.length === 0) return { paths: [], degraded: ['code_review.scope is empty — nothing to check'] };

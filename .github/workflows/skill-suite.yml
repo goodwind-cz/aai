@@ -352,7 +352,9 @@ jobs:
     # raised it to w2=1702 s (2002 s needs 34 minutes).
     # 35: the aai-menu-guard fallback weight (512 s, question-is-a-menu-guard)
     # raised it to w2=1766 s (2066 s needs 35 minutes).
-    timeout-minutes: 35
+    # 36: the aai-typed-writes fallback weight (512 s, typed-scope-and-waiver-writes)
+    # raised it to w2=1830 s (2130 s needs 36 minutes).
+    timeout-minutes: 36
     env:
       AAI_TEST_PARALLEL: '4'
     steps:
