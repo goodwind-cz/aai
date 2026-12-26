@@ -30,13 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — feat: /aai-security-audit reports secrets, known vulnerabilities and risky scripts, and fixes only approved batches
+## [v2026.12.26] — feat: /aai-security-audit reports secrets, known vulnerabilities and risky scripts, and fixes only approved batches
 
 - New manual skill `/aai-security-audit` (`.aai/scripts/security-audit.mjs`) reports committed secrets in tracked files and in the git history (rule and place only, never the value), known vulnerabilities for the CI actions, npm and pip packages, proxy and server images and frontend libraries in use (advisory, affected range, and whether your version is in it), and risky shell and Node patterns. It writes only its report, and shows a name, version, image or path only when it has the shape of one; anything else reads `(withheld)` with its place.
 - The advisory lookup sends package names only, to the public OSV database, and only names for which an npm lock file gives exactly the public address, a short fixed list of well-known actions, images and page libraries, or names which `--public` marks; `--private` always wins, `--offline` sends nothing, and the report names every package that was not looked up. A part that could not be checked makes the verdict `INCOMPLETE`; the report never says that there are no vulnerabilities, and it lists what it cannot see. The shell and Node pattern parts are a check for orientation: they always read `best-effort`, never `complete`, because an ordinary command can be missed too. Secrets, packages and patterns are each read by a process of its own for at most 10 minutes; one that hangs or crashes reads `not completed`, and the report is still written.
 - Fixes run only on a batch you approve. Each one needs the same test recorded failing before it and passing after it, and `--verify` runs the full sweep; a red sweep stops every later batch. Secrets are never changed: their owner rotates them.
 
-## [unreleased] — feat: review scopes for file names with spaces and commas, and a command for validation waivers
+## [v2026.12.26] — feat: review scopes for file names with spaces and commas, and a command for validation waivers
 
 - `state.mjs set-code-review --scope-path <path>` (one flag per path) stores the review scope as a list. Names with spaces, commas, semicolons and accented letters come back unchanged in every reader (CHANGE-0314, RFC-0016 phase C).
 - `--scope` still takes plain paths and diff ranges. A text that can be read in two ways is now refused when it is written, exit 2, and the message names `--scope-path`. Existing STATE files are not rewritten, and a scope that `state.mjs` wrote is read as before. A scope edited by hand into another shape is now reported as not readable instead of being read in part. In a STATE file that only the AAI tools wrote, a scope write changes nothing else. Many hand edits that make this unsafe are refused, exit 1, but not all: on a STATE file edited by hand a scope write can still damage the file and exit 0 (see Limits in `docs/product/typed-review-scope-and-waiver.md`). A file with CRLF line endings keeps them in these two writes.
@@ -45,7 +45,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `state.mjs append-run` leaves out an empty `--note` instead of writing a note without text, and a bare carriage return in a free text counts as a line break instead of breaking the file.
 - The RFC-0016 status of phase B now says what was delivered and what is open.
 
-## [unreleased] — feat: a question written as a numbered list is sent back once to become a menu
+## [v2026.12.26] — feat: a question written as a numbered list is sent back once to become a menu
 
 - The operator rule now says what a dismissed menu means: only that question is
   postponed, and the next one is a menu again. Options in text are for tools
@@ -61,11 +61,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - It is not active in subagents, `claude -p`, the Agent SDK or `codex exec`.
   See `docs/product/question-is-a-menu-guard.md`.
 
-## [unreleased] — feat: the PR ceremony records how long each of its steps takes
+## [v2026.12.26] — feat: the PR ceremony records how long each of its steps takes
 
 Every `/aai-pr` run now records the start, end and outcome of its steps: preconditions, numbering, staging, close, push, PR creation and PR stamping. `node .aai/scripts/loop-digest.mjs --ref <ride slug>` shows them, one table per run, and `/aai-profile` uses the same digest. An interrupted step, human waiting, tokens and cost read `unknown`, never zero. The record is `aai/pr-steps.jsonl` inside the project's git directory: it is never committed, it stays on the machine that ran the ceremony, and all worktrees share it. `git add` and `git push` stay plain commands, so your permission rules for them still apply; the new `.aai/scripts/pr-step.mjs` only notes the time before and after them, and a project with an allowlist needs to allow it. Tests started through the AAI test runners or `node --test` add nothing to the record. If a time cannot be written, a NOTE says so and the pull request goes on. Pull requests opened before the update have no times.
 
-## [unreleased] — fix: a check that hangs no longer lets a merge through the hook gate
+## [v2026.12.26] — fix: a check that hangs no longer lets a merge through the hook gate
 
 - The merge gate for Claude Code started `gh`, `git` and its own checks with
   no time limit. Claude Code stops a hook after 600 seconds and then runs the
@@ -79,7 +79,7 @@ Every `/aai-pr` run now records the start, end and outcome of its steps: precond
 - Nothing changes when `gh` is missing or answers with an error, nor for the
   commit, STATE and stop hooks. Hook settings are not changed.
 
-## [unreleased] — fix(tests): tests that failed only on a busy machine judge the code again
+## [v2026.12.26] — fix(tests): tests that failed only on a busy machine judge the code again
 
 Internal, nothing changes for users. Nine tests in seven suites failed when the
 machine was slow or a day turned between two calls, and twice turned main red.
@@ -87,7 +87,7 @@ They now compare with a reference measured at the same moment, wait for a
 condition, or read a fixed clock. Each still fails when the code it guards is
 broken (`docs/issues/ISSUE-0175-load-flaky-tests.md`).
 
-## [unreleased] — fix: a Codex ship from AAI Live opens its pull request
+## [v2026.12.26] — fix: a Codex ship from AAI Live opens its pull request
 
 A Codex ship started in AAI Live could change files but not commit, push or open a pull request. It now runs in its own clone beside the repository, `<repo>-codex-<ref>`, with network access. It cannot write the main repository or other worktrees. It can read your files, use the whole internet and use your signed-in GitHub account, merging included. Live runs no git and no project scripts in the clone after the agent starts, checks the pull request with GitHub before it counts it, and never deletes a clone. Do not run git inside a clone; the product page gives a safe command for taking over its branch. Claude Code ships and all intake turns are unchanged. The sandbox was verified only on macOS.
 
