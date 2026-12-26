@@ -248,7 +248,7 @@ export function ask(base, ecosystem, name, pageToken) {
 // The sentences go ahead, once each, and the parent takes only those that stand in the
 // source of the audit itself, so no other words can be shown.
 const SEPARATORS = [', ', '; ', ',', ' or '];
-const SENT_SHAPES = new Set(['path', 'name', 'version', 'image', 'advisory', 'code', 'commit', 'prose', 'typed']);
+const SENT_SHAPES = new Set('path name version image advisory code commit prose typed'.split(' '));
 export const MAX_STRING = 4096;
 // A longer text has no shape; its begin alone must not look as if it had one.
 export const clip = (v) => (v.length <= MAX_STRING ? v : `${v.slice(0, MAX_STRING)}\0`);
