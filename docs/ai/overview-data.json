@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T04:29:51.622Z",
+  "generatedAt": "2026-12-26T05:54:37.621Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -60,7 +60,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 2,
-    "delivered": 490,
+    "delivered": 491,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 300765822
@@ -129,9 +129,30 @@
       "review": "docs/ai/reviews/review-security-audit-with-remediation-20261226T025400Z.md",
       "age": {
         "created": "2026-12-23",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "review-pr-143-thread-3648985064",
+      "title": "Isolate friction tests from existing local observations",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0177-review-pr-143-thread-3648985064.md",
+      "closed_on": "2026-12-26",
+      "agent_minutes": 115,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0409-spec-review-pr-143-thread-3648985064.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-26",
         "realized": "2026-12-26",
         "open_for_days": null,
-        "days_to_realize": 3
+        "days_to_realize": 0
       }
     },
     {
@@ -10454,9 +10475,30 @@
           "review": "docs/ai/reviews/review-security-audit-with-remediation-20261226T025400Z.md",
           "age": {
             "created": "2026-12-23",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "review-pr-143-thread-3648985064",
+          "title": "Isolate friction tests from existing local observations",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0177-review-pr-143-thread-3648985064.md",
+          "closed_on": "2026-12-26",
+          "agent_minutes": 115,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0409-spec-review-pr-143-thread-3648985064.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-26",
             "realized": "2026-12-26",
             "open_for_days": null,
-            "days_to_realize": 3
+            "days_to_realize": 0
           }
         },
         {

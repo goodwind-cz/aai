@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-897)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-899)
 
 ## Lifecycle review queue (11)
 
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (897)
+## Done (899)
 
 | ID | Type | Path |
 |---|---|---|
@@ -587,6 +587,7 @@ _None._
 | ISSUE-0173 | issues | docs/issues/ISSUE-0173-large-ledger-loses-committed-lines.md |
 | ISSUE-0175 | issues | docs/issues/ISSUE-0175-load-flaky-tests.md |
 | ISSUE-0176 | issues | docs/issues/ISSUE-0176-merge-gate-hanging-call.md |
+| ISSUE-0177 | issues | docs/issues/ISSUE-0177-review-pr-143-thread-3648985064.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1012,6 +1013,7 @@ _None._
 | SPEC-0406 | specs | docs/specs/SPEC-0406-spec-merge-gate-hanging-call.md |
 | SPEC-0407 | specs | docs/specs/SPEC-0407-spec-question-is-a-menu-guard.md |
 | SPEC-0408 | specs | docs/specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md |
+| SPEC-0409 | specs | docs/specs/SPEC-0409-spec-review-pr-143-thread-3648985064.md |
 | SPEC-0410 | specs | docs/specs/SPEC-0410-spec-security-audit-with-remediation.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
