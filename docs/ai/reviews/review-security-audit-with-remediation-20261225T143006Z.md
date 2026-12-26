@@ -2,14 +2,14 @@
 
 Reviewer model: claude-opus-5-6. Did not write or validate this code.
 Scope: `db6b3e79ca1d3ce6bb6f8350bf3c05bafac2ef7b...dff37298124a480a92db5a2af6192ab07d431f6e` (worktree mode, detached checkout, tree clean before this report).
-Spec: docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md (as it stands, with accepted limits L1, L3 and L4; unsigned amendments tracked by fu-amend-security-audit-with-remediation, no signature recorded here).
+Spec: docs/specs/SPEC-0410-spec-security-audit-with-remediation.md (as it stands, with accepted limits L1, L3 and L4; unsigned amendments tracked by fu-amend-security-audit-with-remediation, no signature recorded here).
 
 security_relevant: true
 
 ```yaml
 review:
   scope: db6b3e79ca1d3ce6bb6f8350bf3c05bafac2ef7b...dff37298124a480a92db5a2af6192ab07d431f6e
-  spec: docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md
+  spec: docs/specs/SPEC-0410-spec-security-audit-with-remediation.md
   spec_compliance:
     verdict: fail
     ac_walk:

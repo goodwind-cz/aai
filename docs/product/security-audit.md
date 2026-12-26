@@ -5,7 +5,7 @@ capability: security-audit
 status: current
 delivered_by:
   - security-audit-with-remediation
-spec: docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md
+spec: docs/specs/SPEC-0410-spec-security-audit-with-remediation.md
 updated: 2026-12-24
 ---
 
@@ -174,7 +174,7 @@ What it cannot see is also printed in every report:
 
 ## Links
 
-- Spec: `docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md`
+- Spec: `docs/specs/SPEC-0410-spec-security-audit-with-remediation.md`
 - Intake: `docs/issues/CHANGE-0313-security-audit-with-remediation.md`
 - Prompt: `.aai/SKILL_SECURITY_AUDIT.prompt.md`
 - Related: `docs/product/pre-commit-secrets-gate.md`, `docs/product/tests-audit.md`

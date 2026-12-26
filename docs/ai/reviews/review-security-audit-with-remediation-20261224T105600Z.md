@@ -2,14 +2,14 @@
 
 Reviewer model: claude-opus-5-6. Did not write or validate this code.
 Scope: `16457c0322654e21f4798df5cf77db097c3e13f6...4c08a76e87a73ec48eb9f6cc7d4f82477c5b5f7f` (worktree mode, detached checkout; the uncommitted line in docs/ai/EVENTS.jsonl is outside the scope).
-Spec: docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md (frozen).
+Spec: docs/specs/SPEC-0410-spec-security-audit-with-remediation.md (frozen).
 
 security_relevant: true
 
 ```yaml
 review:
   scope: 16457c0322654e21f4798df5cf77db097c3e13f6...4c08a76e87a73ec48eb9f6cc7d4f82477c5b5f7f
-  spec: docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md
+  spec: docs/specs/SPEC-0410-spec-security-audit-with-remediation.md
   spec_compliance:
     verdict: fail
     ac_walk:

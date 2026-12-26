@@ -2,14 +2,14 @@
 
 Reviewer model: claude-opus-5-6. Did not write or validate this code.
 Scope: `99e1dbffee8154787868c4bcc2053d3bc67f9c95...0b3ca508b097566fa7395562fa05377a68fb78b3` (worktree mode, detached checkout; the only local change before this report is docs/ai/EVENTS.jsonl, telemetry that was there before this review).
-Spec: docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md (as it stands, with accepted limits L1 to L3; unsigned amendments tracked by fu-amend-security-audit-with-remediation).
+Spec: docs/specs/SPEC-0410-spec-security-audit-with-remediation.md (as it stands, with accepted limits L1 to L3; unsigned amendments tracked by fu-amend-security-audit-with-remediation).
 
 security_relevant: true
 
 ```yaml
 review:
   scope: 99e1dbffee8154787868c4bcc2053d3bc67f9c95...0b3ca508b097566fa7395562fa05377a68fb78b3
-  spec: docs/specs/SPEC-DRAFT-spec-security-audit-with-remediation.md
+  spec: docs/specs/SPEC-0410-spec-security-audit-with-remediation.md
   spec_compliance:
     verdict: fail
     ac_walk:

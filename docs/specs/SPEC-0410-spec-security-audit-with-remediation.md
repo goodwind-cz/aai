@@ -1,8 +1,8 @@
 ---
 id: spec-security-audit-with-remediation
 type: spec
-number: null
-status: implementing
+number: 410
+status: done
 frozen_sha256: c4e6f60d4d30e1b9a5a9360a8c0efa7dcb884e9bf07449c9d09962d06aa3879a
 mutation_gate: v1
 ceremony_level: 2
@@ -165,15 +165,15 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a tracked file or an added history line matches a D2 pattern THEN the audit SHALL report its rule, path, line, commit for history, and status, AND the value of such a line SHALL NOT appear in any output, AND text read from a file SHALL appear in the report, the state files, stdout, stderr or a request only in a field whose D10 shape it has. | planned | — | — | |
-| Spec-AC-02 | WHEN the history is read THEN every added line of every commit reachable from a ref SHALL be scanned as a stream, AND a git failure or a missing commit SHALL give status failed and exit 4, never an empty result. | planned | — | — | |
-| Spec-AC-03 | WHEN OSV lists an advisory for a component in use THEN the finding SHALL name the advisory, the affected range and whether the version is in it: yes, no or unknown. | planned | — | — | |
-| Spec-AC-04 | WHEN the advisory source is unavailable, switched off or cannot cover a component, or a name is held back, THEN the report SHALL name each package that was not looked up and why, AND its verdict SHALL be INCOMPLETE. | planned | — | — | |
-| Spec-AC-05 | WHEN a shell or Node script holds a D5 spelling THEN the audit SHALL report its rule, file and lines, AND SHALL NOT report the negative controls, AND WHEN the audit knows of a line or a file it did not judge THEN it SHALL name it, AND the two pattern parts SHALL read `best-effort` in every report, never `complete`. | planned | — | — | |
-| Spec-AC-06 | WHEN the audit runs THEN it SHALL write only its report files of D6, AND SHALL send only ecosystem and package names, AND only a name whose public origin is recorded as D4 defines or that the user marked with --public, never one marked with --private. | planned | — | — | |
-| Spec-AC-07 | WHEN a remediation step runs THEN it SHALL be refused without an approved, unchanged batch, AND a fix SHALL count only with the same test recorded failing before it and passing after it. | planned | — | — | |
-| Spec-AC-08 | WHEN a batch is verified THEN the full sweep SHALL run and its result SHALL be recorded, AND a red or unfinished batch SHALL refuse every later batch. | planned | — | — | |
-| Spec-AC-09 | The skill SHALL have the four wrappers, the index and catalog rows, the PROFILES, canon list and suite-map entries, one CHANGELOG heading and the product doc, AND no CI workflow SHALL run it. | planned | — | — | |
+| Spec-AC-01 | WHEN a tracked file or an added history line matches a D2 pattern THEN the audit SHALL report its rule, path, line, commit for history, and status, AND the value of such a line SHALL NOT appear in any output, AND text read from a file SHALL appear in the report, the state files, stdout, stderr or a request only in a field whose D10 shape it has. | done | TEST-9501 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
+| Spec-AC-02 | WHEN the history is read THEN every added line of every commit reachable from a ref SHALL be scanned as a stream, AND a git failure or a missing commit SHALL give status failed and exit 4, never an empty result. | done | TEST-9502 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
+| Spec-AC-03 | WHEN OSV lists an advisory for a component in use THEN the finding SHALL name the advisory, the affected range and whether the version is in it: yes, no or unknown. | done | TEST-9503 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
+| Spec-AC-04 | WHEN the advisory source is unavailable, switched off or cannot cover a component, or a name is held back, THEN the report SHALL name each package that was not looked up and why, AND its verdict SHALL be INCOMPLETE. | done | TEST-9504 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
+| Spec-AC-05 | WHEN a shell or Node script holds a D5 spelling THEN the audit SHALL report its rule, file and lines, AND SHALL NOT report the negative controls, AND WHEN the audit knows of a line or a file it did not judge THEN it SHALL name it, AND the two pattern parts SHALL read `best-effort` in every report, never `complete`. | done | TEST-9505 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
+| Spec-AC-06 | WHEN the audit runs THEN it SHALL write only its report files of D6, AND SHALL send only ecosystem and package names, AND only a name whose public origin is recorded as D4 defines or that the user marked with --public, never one marked with --private. | done | TEST-9506 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
+| Spec-AC-07 | WHEN a remediation step runs THEN it SHALL be refused without an approved, unchanged batch, AND a fix SHALL count only with the same test recorded failing before it and passing after it. | done | TEST-9507 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
+| Spec-AC-08 | WHEN a batch is verified THEN the full sweep SHALL run and its result SHALL be recorded, AND a red or unfinished batch SHALL refuse every later batch. | done | TEST-9508 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
+| Spec-AC-09 | The skill SHALL have the four wrappers, the index and catalog rows, the PROFILES, canon list and suite-map entries, one CHANGELOG heading and the product doc, AND no CI workflow SHALL run it. | done | TEST-9509 green on d1f7008d, mutation record red; docs/ai/reports/VALIDATION-security-audit-with-remediation.md | — | code review PASS, review-security-audit-with-remediation-20261226T025400Z.md |
 
 ## Implementation plan
 

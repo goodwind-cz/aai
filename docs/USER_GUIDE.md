@@ -3039,6 +3039,12 @@ One command now answers where the current piece of work (a "ride") stands: what 
 
 [Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
 
+### Security audit: secrets, known vulnerabilities and risky scripts, fixed only with your approval
+
+`/aai-security-audit` runs `node .aai/scripts/security-audit.mjs` and reports three kinds of finding, each with its place, its evidence and a status (`confirmed`, `unverified` or `false-positive`):
+
+[Product doc](product/security-audit.md) · [Spec](specs/SPEC-0410-spec-security-audit-with-remediation.md)
+
 ### Tests audit: find redundant tests and archive them only with proof
 
 `/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs `node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each with the test file, the test function where there is one, the TEST-ids that point at it and the evidence:

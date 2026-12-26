@@ -2,7 +2,7 @@
 id: security-audit-with-remediation
 type: change
 number: 313
-status: draft
+status: done
 links:
   spec: null
   pr: []

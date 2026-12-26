@@ -259,7 +259,7 @@ pairs:
   - capability: pr-phase-timing
     status: done
   - capability: security-audit-with-remediation
-    status: active
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

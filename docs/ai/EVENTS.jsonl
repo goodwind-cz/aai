@@ -6415,3 +6415,10 @@
 {"v":1,"ts":"2026-12-25T22:16:08Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
 {"v":1,"ts":"2026-12-25T23:59:46Z","actor":"ales_holubec.net","event":"hitl_raised","ref":"security-audit-with-remediation","payload":{"source":"state","trigger":null}}
 {"v":1,"ts":"2026-12-26T00:16:13Z","actor":"ales_holubec.net","event":"hitl_answered","ref":"security-audit-with-remediation","payload":{"source":"state"}}
+{"v":1,"ts":"2026-12-26T02:56:00Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"security-audit-with-remediation","payload":{"role":"validation","head":"d1f7008d3e1cf77fe7abcaa082f795820e3364e4","seen":"run_at:2026-12-26T02:54:42Z"}}
+{"v":1,"ts":"2026-12-26T02:56:00Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"security-audit-with-remediation","payload":{"status":"pass","hash":"0bb7edcd2e8d673e8cd78ce4c9ff0863c3cb06817c01884f65a121a635f8ed4d"}}
+{"v":1,"ts":"2026-12-26T02:57:53Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"security-audit-with-remediation","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-26T02:57:54Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"security-audit-with-remediation","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/security-audit.md"}}
+{"v":1,"ts":"2026-12-26T02:57:54Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-security-audit-with-remediation","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-26T02:57:54Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-security-audit-with-remediation","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-26T02:59:11Z","actor":"ales_holubec.net","event":"lane_decision","ref":"security-audit-with-remediation","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
