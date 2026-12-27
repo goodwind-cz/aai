@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { classify, extractHost, githubApiHost, readOriginUrl } from '../pr-platform.mjs';
+import { classify, extractHost, githubApiHost, githubRepoSlug, readOriginUrl } from '../pr-platform.mjs';
 import { LINE_PREFIX as ATTRIBUTION_PREFIX } from './attribution.mjs';
 
 export const PLATFORM_VALUES = ['github', 'azure', 'unknown', 'none'];
@@ -258,14 +258,7 @@ function readJson(res, what, failedDetail) {
   try { return okv(JSON.parse(res.stdout)); } catch { return bad('read_invalid', `${what} printed no JSON`); }
 }
 
-// owner/repo of a git remote URL or a GitHub pull-request URL, lower-cased; null
-// when it is not recognisably a hosted repository (a local path, a bare name).
-export function githubRepoSlug(url) {
-  const u = String(url ?? '').trim().replace(/\/pull\/\d+.*$/, '').replace(/\/+$/, '');
-  const m = u.match(/^(?:https?|ssh|git):\/\/(?:[^@/]+@)?[^/:]+(?::\d+)?\/([^/]+)\/([^/]+?)(?:\.git)?$/)
-    ?? u.match(/^(?:[^@/\s]+@)?[^/:\s]*\.[^/:\s]+:([^/]+)\/([^/]+?)(?:\.git)?$/);
-  return m ? `${m[1]}/${m[2]}`.toLowerCase() : null;
-}
+export { githubRepoSlug };
 
 // org/project/repo of an Azure DevOps remote or web URL, lower-cased and
 // URL-decoded; null for anything that is not one of the three Azure forms.

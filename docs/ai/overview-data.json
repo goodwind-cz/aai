@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T10:48:00.160Z",
+  "generatedAt": "2026-12-27T13:03:11.981Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "pr-false-stops",
-      "title": "ISSUE DRAFT: the way to a pull request stops where nothing is wrong",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0178-pr-false-stops.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-27",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -59,11 +38,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
-    "delivered": 494,
+    "drafts": 1,
+    "delivered": 495,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 302502915
+    "tokens_total": 302831229
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -113,6 +92,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "pr-false-stops",
+      "title": "ISSUE DRAFT: the way to a pull request stops where nothing is wrong",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0178-pr-false-stops.md",
+      "closed_on": "2026-12-27",
+      "agent_minutes": 442,
+      "token_total": 328314,
+      "spec": "docs/specs/SPEC-0413-spec-pr-false-stops.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-pr-false-stops-20261227T110355Z.md",
+      "age": {
+        "created": "2026-12-27",
+        "realized": "2026-12-27",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
     {
       "ref": "state-commands-silent-harm",
       "title": "Commands that write AAI state silently do the wrong thing",
@@ -10522,6 +10522,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "pr-false-stops",
+          "title": "ISSUE DRAFT: the way to a pull request stops where nothing is wrong",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0178-pr-false-stops.md",
+          "closed_on": "2026-12-27",
+          "agent_minutes": 442,
+          "token_total": 328314,
+          "spec": "docs/specs/SPEC-0413-spec-pr-false-stops.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-pr-false-stops-20261227T110355Z.md",
+          "age": {
+            "created": "2026-12-27",
+            "realized": "2026-12-27",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
         {
           "ref": "state-commands-silent-harm",
           "title": "Commands that write AAI state silently do the wrong thing",
@@ -21558,7 +21579,8 @@
     {
       "capability": "ride-completion",
       "refs": [
-        "inherited-workspace-files"
+        "inherited-workspace-files",
+        "pr-false-stops"
       ],
       "status": "documented",
       "path": "docs/product/ride-completion.md",

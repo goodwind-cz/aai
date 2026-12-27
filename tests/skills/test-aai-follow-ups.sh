@@ -1803,6 +1803,37 @@ Registry items closed by this scope: \`fu-inline-none-neighbor-a\` was closed he
 }
 
 # ============================ TEST-026 (Spec-AC-08) ==========================
+test_9710_none_before_a_list_claims_nothing() {
+  log_info "Test: an inline 'none' followed by a blank line and a list claims nothing; the label without it still claims its list (TEST-9710)..."
+  local led; led="$(mk_ledger t9710)"
+  local doc got
+  doc="$(mk_doc t9710-none "## Links
+- Registry items closed by this scope: none.
+
+- \`fu-t9710-neighbour-a\` stays open.
+- \`fu-t9710-neighbour-b\` stays open.
+")"
+  run_fu verify-closures --path "$doc" --ledger "$led" --json
+  [[ "$EC" == 0 ]] || log_fail "TEST-9710: must exit 0, got $EC: $ERR"
+  got="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).join(","))' "$OUT")"
+  [[ "$got" == "" ]] || log_fail "TEST-9710: 'none.' before a list must claim nothing, got [$got]"
+  # A later label and a label without 'none' keep their claims.
+  doc="$(mk_doc t9710-claims "## Links
+Registry items closed: none.
+
+- \`fu-t9710-neighbour-a\` stays open.
+
+Registry items closed by this scope:
+
+- \`fu-t9710-claimed\`
+")"
+  run_fu verify-closures --path "$doc" --ledger "$led" --json --strict
+  [[ "$EC" == 1 ]] || log_fail "TEST-9710: a claim the registry does not back must fail --strict, got $EC: $OUT"
+  got="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).join(","))' "$OUT")"
+  [[ "$got" == "fu-t9710-claimed" ]] || log_fail "TEST-9710: only the list of the second label is a claim, got [$got]"
+  log_pass "TEST-9710 'none' before a list claims nothing and hides no other claim"
+}
+
 test_026_miss_and_attribution_tiers() {
   log_info "Test: a claimed id that is not done (absent from the ledger included) is a MISS; a claimed id that IS done but whose resolved_by bears no textual relation to the claiming document is an ATTRIBUTION note that never affects the exit code (TEST-008)..."
   local led; led="$(mk_ledger t026)"
@@ -2737,6 +2768,7 @@ main() {
   test_035_correct_decision
   test_024_verify_closures_reads_both_claim_shapes
   test_025_four_parse_branches_exact_sets
+  test_9710_none_before_a_list_claims_nothing
   test_026_miss_and_attribution_tiers
   test_027_exit_code_contract
   test_028_corpus_walk_unions_both_roots

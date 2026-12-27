@@ -3021,17 +3021,17 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
-### Where a ride stands, and picking it up again
-
-One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
-
-[Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
-
 ### A ride that finishes, measurably
 
 Three things now hold on every ride, and each of them is measured rather than promised.
 
 [Product doc](product/ride-completion.md) · [Spec](specs/SPEC-0172-spec-simple-and-friendly-to-use.md)
+
+### Where a ride stands, and picking it up again
+
+One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
+
+[Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
 
 ### Review scopes for file names with spaces and commas, and validation waivers written by a command
 

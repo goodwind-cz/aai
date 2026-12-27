@@ -28,6 +28,15 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
+## [unreleased] — fix: the way to a pull request no longer stops where nothing is wrong
+
+- A second push into your own pull request is no longer reported as a conflict with itself. The own pull request is recognised by its head branch and head repository; any other open pull request that changes the same generated page still stops the push (ISSUE-0178).
+- Numbering an intake document no longer asks the owner for a signature on the spec that names it by its slug. `spec-amend.mjs restamp` undoes exactly that rename and compares the frozen hash; if anything else changed, the signature is still asked for.
+- The audit part of the check before the push (`nothing-left-behind.mjs`) uses the default branch of the remote when no base is recorded, so projects without a branch `main` are no longer stopped by findings that are not theirs. It also no longer lists stranded intakes, which are for information only, as findings to fix.
+- The same check now sees more in one case: when the base branch already contains the current commit, every audit finding stops the push. Until now it looked only at uncommitted files then and could pass. This also applies to a branch that has no commit of its own yet.
+- The validation report of a level 0 change, whose spec is a part of the change document, is accepted with that one document as both sources. At every other level two different documents are still needed.
+- `follow-ups.mjs verify-closures` no longer reads a list below "Registry items closed by this scope: none." as items that were closed.
+
 ## [unreleased] — fix: commands that write the ride record no longer do the wrong thing silently
 
 - `reconcile-telemetry.mjs` no longer deletes committed ledger lines when the ledger is given under another name than Git knows, for example `docs/ai/events.jsonl` on macOS or Windows. It recognises the file and moves only its uncommitted lines.

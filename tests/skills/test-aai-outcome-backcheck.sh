@@ -594,6 +594,59 @@ NODE
   log_pass "TEST-013: intake and spec sources are bound to the ref's own documents (CLI pair or STATE focus), and an unbound invocation fails closed"
 }
 
+# One document as intake and spec: the shape of a level 0 change, whose spec is
+# a section of the change document. <variant> <ceremony_level line or empty>
+make_one_document_fixture() {
+  local root; root="$(make_fixture "$1" repository)"
+  { printf -- '---\nid: %s\ntype: change\n%s---\n' "$1" "${2:+$2$'\n'}"; cat "$root/intake.md"; sed 1d "$root/spec.md"; } > "$root/change.md"
+  node - "$root" <<'NODE'
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const [root] = process.argv.slice(2);
+const file = root + '/report.md';
+const before = fs.readFileSync(file, 'utf8');
+const block = /```aai-outcome-v1\n([\s\S]*?)\n```/.exec(before)[1];
+const data = JSON.parse(block);
+const sha256 = crypto.createHash('sha256').update(fs.readFileSync(root + '/change.md')).digest('hex');
+for (const source of data.sources) Object.assign(source, { path: 'change.md', sha256 });
+for (const requirement of data.requirements) requirement.source.path = 'change.md';
+fs.writeFileSync(file, before.replace(block, () => JSON.stringify(data, null, 2)));
+NODE
+  mkdir -p "$root/docs/ai"
+  cp "$PROJECT_ROOT/.aai/templates/STATE_TEMPLATE.yaml" "$root/docs/ai/STATE.yaml"
+  node "$PROJECT_ROOT/.aai/scripts/state.mjs" set-focus --state "$root/docs/ai/STATE.yaml" \
+    --type intake_change --ref "$1" --path change.md --spec-path change.md >/dev/null
+  printf '%s\n' "$root"
+}
+
+test_9708_level_0_document_is_both_sources() {
+  local root
+  root="$(make_one_document_fixture test-9708 'ceremony_level: 0')"
+  assert_admissible --report report.md --ref test-9708 --since 2026-06-01T00:00:00Z --root "$root" --intake change.md --spec change.md
+  local output rc=0
+  output="$(node "$CHECKER" --report report.md --ref test-9708 --since 2026-06-01T00:00:00Z --root "$root" 2>&1)" || rc=$?
+  [[ "$rc" -eq 0 ]] || log_fail "TEST-9708: the binding of STATE must be admissible too, got $rc: $output"
+  log_pass "TEST-9708: a level 0 document that STATE names as intake and spec is admissible as both sources"
+}
+
+test_9709_one_document_elsewhere_is_refused() {
+  local root level
+  for level in 'ceremony_level: 1' 'ceremony_level: 2' ''; do
+    root="$(make_one_document_fixture test-9709 "$level")"
+    assert_refusal 'duplicate source path: change.md' --report report.md --ref test-9709 --since 2026-06-01T00:00:00Z --root "$root" --intake change.md --spec change.md
+  done
+  # A level 0 document does not stand in for the spec of a scope that has one.
+  root="$(make_one_document_fixture test-9709 'ceremony_level: 0')"
+  assert_refusal 'spec source change.md is not the spec this ref is scoped to (spec.md)' --report report.md --ref test-9709 --since 2026-06-01T00:00:00Z --root "$root" --intake change.md --spec spec.md
+  assert_refusal 'duplicate source path: change.md' --report report.md --ref test-9709 --since 2026-06-01T00:00:00Z --root "$root" --intake change.md --spec spec.md
+  # Its bytes are still checked.
+  local output
+  echo 'one more line' >> "$root/change.md"
+  output="$(run_check --report report.md --ref test-9709 --since 2026-06-01T00:00:00Z --root "$root" --intake change.md --spec change.md 2>&1)" && log_fail "TEST-9709: a changed document must be refused: $output"
+  [[ "$output" == *'sha256'* || "$output" == *'hash'* ]] || log_fail "TEST-9709: the refusal must name the hash: $output"
+  log_pass "TEST-9709: one document as both sources is refused at every other level, for another scope and after a change"
+}
+
 test_3775_state_focus_read_from_docs_ai() {
   # metrics-integrity-fixes Spec-AC-06: the checker reads the live STATE at
   # docs/ai/STATE.yaml, the only path state.mjs writes; a copy at .aai/STATE.yaml
@@ -732,6 +785,8 @@ main() {
       CURRENT_TEST_ID=TEST-010; test_010_code_only_and_compatibility
       CURRENT_TEST_ID=TEST-013; test_013_sources_bound_to_scope
       CURRENT_TEST_ID=TEST-3775; test_3775_state_focus_read_from_docs_ai
+      CURRENT_TEST_ID=TEST-9708; test_9708_level_0_document_is_both_sources
+      CURRENT_TEST_ID=TEST-9709; test_9709_one_document_elsewhere_is_refused
       ;;
     test_001_requirement_assessments) CURRENT_TEST_ID=TEST-001; test_001_requirement_assessments ;;
     test_003_saved_target_identity) CURRENT_TEST_ID=TEST-003; test_003_saved_target_identity ;;
@@ -742,6 +797,8 @@ main() {
     test_012_cli_symlink_entrypoint) CURRENT_TEST_ID=TEST-012; test_012_cli_symlink_entrypoint ;;
     test_010_code_only_and_compatibility) CURRENT_TEST_ID=TEST-010; test_010_code_only_and_compatibility ;;
     test_013_sources_bound_to_scope) CURRENT_TEST_ID=TEST-013; test_013_sources_bound_to_scope ;;
+    test_9708_level_0_document_is_both_sources) CURRENT_TEST_ID=TEST-9708; test_9708_level_0_document_is_both_sources ;;
+    test_9709_one_document_elsewhere_is_refused) CURRENT_TEST_ID=TEST-9709; test_9709_one_document_elsewhere_is_refused ;;
     test_3775_*)
       declare -F "$selected" >/dev/null || log_fail "unknown selector: $selected"
       local fn="$selected"

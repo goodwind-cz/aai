@@ -24,10 +24,11 @@
 //                         on-base-findings): every other finding is listed
 //                         under the NON-BLOCKING audit_findings_outside_diff
 //                         and never changes the exit code. The base is
-//                         --base-ref, else STATE worktree.base_ref (default
-//                         main) as origin/<base> or <base>. Unscoped, with one
-//                         NOTE, when no base resolves, there is no merge base,
-//                         or HEAD is on the base branch itself.
+//                         --base-ref, else what lib/ride-start.mjs rideBase
+//                         finds: STATE worktree.base_ref, the default branch
+//                         of the remote, main. Unscoped, with one NOTE, when no
+//                         base resolves, there is no merge base, or HEAD is on
+//                         the base branch or already contained in it.
 //   docs_open             over the corpus docs-audit itself scans
 //                         (`scanAuditDocs`, so the two never disagree about
 //                         which directories are in scope): the ride's own
@@ -71,7 +72,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
-import { dirtyEntries, resolveBaseRef, splitDirty, stateBaseRef } from './lib/ride-start.mjs';
+import { dirtyEntries, rideBase, splitDirty } from './lib/ride-start.mjs';
 import { parseFrontmatter, toPosix, TERMINAL_DOC_STATUS } from './lib/docs-model.mjs';
 import { scanAuditDocs } from './lib/docs-audit-core.mjs';
 // Read-only imports of the protected_paths_l3 STATE engine (D5, Spec-AC-02):
@@ -293,19 +294,22 @@ function filesLeft(root, ref, baseRef) {
 
 // ---- class 2: docs-audit -----------------------------------------------------
 // The base the audit is scoped against (pr-docs-audit-blocks-on-base-findings
-// D5): the SAME base /aai-pr uses — STATE worktree.base_ref, default main —
-// read-only through the engine imported above. Returns { ref, note }: a null
-// ref with a note means "do not scope" (every finding blocks).
+// D5): the one the files part uses, or --base-ref as given. Returns
+// { ref, note }: a null ref with a note means "do not scope" (every finding
+// blocks). That includes a base that already holds HEAD: the difference then has
+// uncommitted files only, and the ride's own committed findings would read as
+// outside it.
 function resolveAuditBase(root, explicit) {
-  const base = explicit ?? stateBaseRef(root) ?? 'main';
+  const base = explicit ? { ref: explicit, name: explicit.replace(/^origin\//, '') } : rideBase(root);
+  if (base.problem) return { ref: null, note: base.problem };
   const branch = run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], root);
-  const current = branch.code === 0 ? branch.stdout.trim() : null;
-  if (current && current === base.replace(/^origin\//, '')) {
-    return { ref: null, note: `HEAD is on the base branch ${current}` };
+  if (branch.code === 0 && branch.stdout.trim() === base.name) {
+    return { ref: null, note: `HEAD is on the base branch ${base.name}` };
   }
-  if (explicit) return { ref: explicit, note: null }; // docs-audit names an unresolvable one
-  const { ref, candidates } = resolveBaseRef(root, base);
-  return ref ? { ref, note: null } : { ref: null, note: `base ref ${base} does not resolve (tried ${candidates.join(', ')})` };
+  if (run('git', ['merge-base', '--is-ancestor', 'HEAD', base.ref], root).code === 0) {
+    return { ref: null, note: `${base.ref} already contains HEAD` };
+  }
+  return { ref: base.ref, note: null }; // docs-audit names an unresolvable --base-ref
 }
 
 function auditFindings(root, base) {
@@ -332,7 +336,7 @@ function auditFindings(root, base) {
     // Name the rows of every counted section (a table row or a list bullet
     // under a `### <Section>: N` heading with N > 0), skipping the report-only
     // sections that never feed the verdict.
-    const reportOnly = /^### (Rollout progress|Closeout candidates|Open decisions on done docs|Near-miss AC tables|Review-By claims|Missing close telemetry|Pending commit|Annotations|Outside the changed paths)/;
+    const reportOnly = /^### (Rollout progress|Closeout candidates|Open decisions on done docs|Near-miss AC tables|Review-By claims|Missing close telemetry|Pending commit|Annotations|Stranded intakes|Outside the changed paths)/;
     let inCounted = false;
     for (const line of text.split('\n')) {
       const h = line.match(/^### (.+?): (\d+)$/);

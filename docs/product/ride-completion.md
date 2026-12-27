@@ -6,8 +6,9 @@ status: current
 delivered_by:
   - simple-and-friendly-to-use
   - inherited-workspace-files
+  - pr-false-stops
 spec: docs/specs/SPEC-0172-spec-simple-and-friendly-to-use.md
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # A ride that finishes, measurably
@@ -68,6 +69,12 @@ requests through the map selects real suites and never escalates.
 - A push no longer stops for a file that somebody else left uncommitted before
   the work started. The file is still printed, and every file that does stop
   the push now carries the reason.
+- A second push into your own pull request is no longer reported as a conflict
+  with itself. Every other open pull request that changes the same generated
+  page still stops the push.
+- A frozen spec whose intake document only got its number no longer asks the
+  owner for a signature. The rename is undone and the frozen hash compared; any
+  other change still asks.
 - Each release run records a comparable measurement of the journey, so "it
   behaves worse than it used to" becomes a difference between two numbers
   instead of an impression.
@@ -75,11 +82,12 @@ requests through the map selects real suites and never escalates.
 ## Limits
 
 - The audit part compares against the base branch (the one the pull request
-  targets, `main` unless the ride recorded another). A finding the ride
+  targets: the recorded one, else the default branch of the remote as Git knows
+  it locally, else `main`). A finding the ride
   causes in a document it did not edit is listed as non-blocking; the
   repository-wide audit in CI still fails on it. When the base cannot be
-  found, or the check runs on the base branch itself, every finding stops the
-  push again and one NOTE line says why.
+  found, the check runs on the base branch itself, or the base already contains
+  the current commit, every finding stops the push again and one NOTE line says why.
 
 - The files part works from the record alone. It compares each uncommitted file
   with one record made when the work started. It does not know who changed a

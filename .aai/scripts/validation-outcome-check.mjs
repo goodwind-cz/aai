@@ -223,6 +223,12 @@ function tableCells(line) {
   return line.split(/(?<!\\)\|/).map((cell) => cell.trim()).slice(1, -1);
 }
 
+// A readable source whose own frontmatter declares ceremony level 0.
+function isLevelZero(sourceFile) {
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(sourceFile?.bytes.toString('utf8') ?? '');
+  return /^ceremony_level:[ \t]*0[ \t]*\r?$/m.test(frontmatter?.[1] ?? '');
+}
+
 function definedSpecAcIds(bytes) {
   const lines = maskNonAuthoritativeMarkdown(bytes.toString('utf8')).split('\n');
   const headingIndex = lines.findIndex((line) => /^##\s+Acceptance Criteria Status\b/i.test(line)
@@ -463,7 +469,7 @@ export function checkOutcomeReport({ reportPath, ref, since, root = process.cwd(
       if (!['intake', 'spec'].includes(source.kind)) refuse(`sources[${index}].kind must be intake or spec`);
       if (sourceKinds.has(source.kind)) refuse(`duplicate source kind: ${source.kind}`);
       sourceKinds.add(source.kind);
-      if (sourcePaths.has(source.path)) refuse(`duplicate source path: ${source.path}`);
+      const repeated = sourcePaths.has(source.path);
       sourcePaths.add(source.path);
       if (source.kind === 'intake' || source.kind === 'spec') {
         const expected = binding[source.kind];
@@ -474,6 +480,10 @@ export function checkOutcomeReport({ reportPath, ref, since, root = process.cwd(
         }
       }
       const sourceFile = readHashedFile(root, source, `source ${source.kind ?? index}`, refuse);
+      // The spec of a level 0 change is a section of its change document, so the
+      // scope names one document twice. Anywhere else two sources are two files.
+      const oneDocument = binding.intake === binding.spec && isLevelZero(sourceFile);
+      if (repeated && !oneDocument) refuse(`duplicate source path: ${source.path}`);
       if (source.kind === 'spec' && sourceFile) frozenSpecAcIds = definedSpecAcIds(sourceFile.bytes);
     }
   }

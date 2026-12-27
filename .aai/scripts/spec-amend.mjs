@@ -1465,8 +1465,12 @@ function computeSpecRestamp(absSpec) {
 //       rewritten inside the hashed projection too. Reversing only the SPEC's
 //       own self-reference would therefore fail to clear a perfectly genuine
 //       allocator drift.
-// Both sources are the spec's own declarations, so the candidate set cannot be
-// widened by the edit under suspicion.
+//   (c) every numbered document whose slug its `links` give as a bare value
+//       (`requirement: <slug>`). The slug has no number, so the numbered name is
+//       taken from the document's own file under docs/, never from the text: a
+//       number in the spec that no such document has is not a rename.
+// All three sources are the spec's own declarations, so the candidate set
+// cannot be widened by the edit under suspicion.
 //
 // Each candidate is independent (the allocator may have numbered one draft or
 // several), so every non-empty subset is tried. The set is tiny by
@@ -1474,10 +1478,21 @@ function computeSpecRestamp(absSpec) {
 const RESTAMP_CAUSE_CANDIDATE_CAP = 8;
 const NUMBERED_BASENAME_RE = /\b([A-Z]+(?:-[A-Z]+)*)-\d{3,5}-([a-z0-9]+(?:-[a-z0-9]+)*)\b/g;
 
-// allocatorRewriteCandidates(norm, frontmatter, specId) -> [{ numbered, draft }]
+// linkedDocuments(absSpec, norm) -> [[prefix, number, slug]] of source (c).
+function linkedDocuments(absSpec, norm) {
+  const docs = absSpec.split(path.sep).lastIndexOf('docs');
+  const links = parseFrontmatter(norm)?.links;
+  if (docs === -1 || links === null || typeof links !== 'object') return [];
+  const slugs = new Set(Object.values(links).flat().filter((v) => typeof v === 'string'));
+  return walk(absSpec.split(path.sep).slice(0, docs + 1).join(path.sep))
+    .map((file) => /^([A-Z]+(?:-[A-Z]+)*)-(\d+)-(.+)\.md$/.exec(path.basename(file))?.slice(1))
+    .filter((m) => m && slugs.has(m[2]));
+}
+
+// allocatorRewriteCandidates(norm, frontmatter, specId, linked) -> [{ numbered, draft }]
 // in a deterministic order, deduplicated, and filtered to the ones that
 // actually occur in `norm` and would actually change it.
-function allocatorRewriteCandidates(norm, frontmatter, specId) {
+function allocatorRewriteCandidates(norm, frontmatter, specId, linked) {
   const seen = new Map();
   const add = (prefix, number, slug) => {
     const numbered = `${prefix}-${number}-${slug}`;
@@ -1496,17 +1511,19 @@ function allocatorRewriteCandidates(norm, frontmatter, specId) {
   for (const m of String(frontmatter ?? '').matchAll(NUMBERED_BASENAME_RE)) {
     add(m[1], m[0].slice(m[1].length + 1).split('-')[0], m[2]);
   }
+  // (c) the documents its links name by slug.
+  for (const [prefix, number, slug] of linked) add(prefix, number, slug);
   return [...seen.values()];
 }
 
-// verifyAllocatorCause(computed, specId) -> { verified, candidates, reversed, reason }.
+// verifyAllocatorCause(computed, specId, linked) -> { verified, candidates, reversed, reason }.
 // `verified` true ONLY when some subset of the candidate reversals reproduces
 // the stored anchor byte-for-byte through contractHash. Everything else —
 // no candidates, too many candidates, no matching subset — is `false` with a
 // reason the caller prints: an unverified cause is never silently folded into
 // a verified one.
-function verifyAllocatorCause(computed, specId) {
-  const candidates = allocatorRewriteCandidates(computed.norm, computed.frontmatter, specId);
+function verifyAllocatorCause(computed, specId, linked) {
+  const candidates = allocatorRewriteCandidates(computed.norm, computed.frontmatter, specId, linked);
   if (candidates.length === 0) {
     return { verified: false, candidates, reversed: [], reason: 'this spec names no numbered document whose DRAFT form the allocator could have rewritten, so there is no allocator rewrite to reverse' };
   }
@@ -1820,7 +1837,7 @@ function cmdRestamp(opts) {
   // allocator's own rewrite reproduces the stored anchor — see
   // verifyAllocatorCause. A `restamp` can no longer name the allocator as its
   // cause without the bytes proving it.
-  const cause = verifyAllocatorCause(computed, specId);
+  const cause = verifyAllocatorCause(computed, specId, linkedDocuments(absSpec, computed.norm));
   // Hoisted to module scope (D3) so the structural selector in foldAmendments
   // compares against the SAME literal this writer emits.
   const what = cause.verified ? RESTAMP_WHAT : RESTAMP_UNVERIFIED_WHAT;

@@ -2,11 +2,12 @@
 id: pr-false-stops
 type: issue
 number: 178
-status: draft
+status: done
 user_visible: true
 capability: ride-completion
 links:
-  pr: []
+  pr:
+    - 800
   commits: []
 ---
 
