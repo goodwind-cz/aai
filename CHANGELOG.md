@@ -35,7 +35,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `state.mjs set-worktree --user-decision` no longer presents the branch, path and review scope of the previous ride as those of the new one. It removes what the call does not name and prints what it removed. The base stays, because planning writes it before the decision; the note names it.
 - `state.mjs clear-focus` closes a work item that had no `phase` or `status`, and says so when there is no work item to close.
 - `state.mjs append-run` prints a warning when a run starts before the previous run of the same ride ended. The run is still recorded, because roles may run side by side.
-- Every `state.mjs` write keeps Windows line endings (CRLF) when the whole file uses them.
+- Every `state.mjs` write keeps Windows line endings (CRLF) when the whole file uses them. The live page, the outcome check and the test residue record read the ride in focus from such a file; before, they found none.
 - New refusals, nothing written (exit 2, the last one exit 3):
   - `state.mjs set-focus --type technology_extraction` while a ride is in focus. Go on without the step; the ride keeps its focus.
   - `state.mjs set-strategy --ref` with an empty or malformed ride. Give a display id such as `ISSUE-0179` or a slug.

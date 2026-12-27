@@ -4,7 +4,7 @@ type: spec
 number: 412
 status: done
 mutation_gate: v1
-frozen_sha256: 639dd41909e5531258db9b47c53cf77d573514173b72c3f27fa38b7996b5b891
+frozen_sha256: fc8fd1f61a5fb28cc1c0e96b2612baaad537c893e51fc51db169319ef46f41bc
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/ride-status-and-resume.md
@@ -57,7 +57,7 @@ Confirmed by: orchestrator under the owner's standing grant 2026-12-13, 2026-12-
 - D5 Overlapping run. `append-run` still records a start before the end of the ride's previous run and prints one WARNING on stderr with both times. It is not refused: 333 of 2541 runs in this repository's ledger overlap an earlier run of the same ride, among them validation and review that ran side by side and runs recorded in one go afterwards. The command cannot tell those from a guessed start.
 - D6 Ride shape. `set-strategy --ref` is checked like every other `--ref` (display id or slug, no bare YAML keyword), exit 2. The check moves into the shared resolver that `set-worktree` uses too. An empty focus value counts as no focus.
 - D7 `clear-focus` writes `phase: closed` and `status: done` into the focused work item also when it lacks them, inside the item, with the same helper as `set-phase`. When there is no work item it says so. It no longer creates an empty `active_work_items` or `code_review` block.
-- D8 Line endings. Every `state.mjs` write keeps CRLF when the whole file uses it. A file with mixed endings is written with LF as today; the commands of SPEC-0408 keep refusing it.
+- D8 Line endings. Every `state.mjs` write keeps CRLF when the whole file uses it. A file with mixed endings is written with LF as today; the commands of SPEC-0408 keep refusing it. Before, the first write turned CRLF into LF, and three readers relied on that: the focus in the live page (`lib/live-waiting.mjs`), in the outcome check (`validation-outcome-check.mjs`) and in the test residue record (`lib/test-residue.sh`). They now read CRLF like LF.
 
 Callers checked for the new refusals (D4, D6):
 
@@ -108,7 +108,7 @@ None.
 | Spec-AC-08 | A refused call SHALL leave STATE byte-identical, and a successful one SHALL keep CRLF line endings and change only its own fields; one full sweep SHALL pass. | done | docs/ai/tdd/spec-state-commands-silent-harm/red-TEST-008.log, docs/ai/tdd/spec-state-commands-silent-harm/green-TEST-008.log | — | — |
 
 ## Implementation plan
-- `.aai/scripts/reconcile-telemetry.mjs` (D1), `.aai/scripts/state.mjs` (D2 to D8).
+- `.aai/scripts/reconcile-telemetry.mjs` (D1), `.aai/scripts/state.mjs` (D2 to D8), the three readers of D8.
 - `.aai/TECH_EXTRACT.prompt.md`, `.aai/STATE_FALLBACK.md`, the prompt-diet ledger entry and its pin.
 - `docs/product/ride-status-and-resume.md`, `CHANGELOG.md`.
 

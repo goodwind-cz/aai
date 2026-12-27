@@ -4155,6 +4155,24 @@ test_094_line_endings_survive() {  # TEST-008 / Spec-AC-08
     const s = require("fs").readFileSync(process.argv[1], "utf8");
     process.exit(/^check_binding:/m.test(s) && !/[^\r]\n/.test(s) ? 0 : 1);
   ' "$repo/docs/ai/STATE.yaml" || log_fail "TEST-008: bind-check did not write its block with CRLF line endings"
+
+  # What a write keeps as CRLF is read like LF by the readers that split the file themselves.
+  local ref out
+  ref=$(PROJECT_ROOT="$PROJECT_ROOT" node --input-type=module -e '
+    import fs from "node:fs"; import { pathToFileURL } from "node:url";
+    const { focusRef } = await import(pathToFileURL(`${process.env.PROJECT_ROOT}/.aai/scripts/lib/live-waiting.mjs`).href);
+    console.log(focusRef(fs.readFileSync(process.argv[1], "utf8")));
+  ' "$repo/docs/ai/STATE.yaml")
+  [[ "$ref" == CHANGE-0001 ]] || log_fail "TEST-008: the live page reads the focus of a CRLF file as '$ref'"
+  # shellcheck disable=SC1091
+  ref=$(unset AAI_RIDE_REF; . "$PROJECT_ROOT/.aai/scripts/lib/test-residue.sh"; aai_residue_ride_ref "$repo") || true
+  [[ "$ref" == CHANGE-0001 ]] || log_fail "TEST-008: the residue record reads the focus of a CRLF file as '$ref'"
+  for f in lf crlf; do
+    printf 'current_focus:\n  ref_id: CHANGE-0001\n  primary_path: docs/a.md\n  spec_path: docs/b.md\n' > "$repo/docs/ai/STATE.yaml"
+    with_eol "$f" "$repo/docs/ai/STATE.yaml"; printf '```aai-outcome-v1\n{"version":1,"ref":"CHANGE-0001","validation_started_utc":"2026-01-01T00:00:00Z"}\n```\n' > "$repo/report.md"
+    out=$(node "$PROJECT_ROOT/.aai/scripts/validation-outcome-check.mjs" --report "$repo/report.md" --ref CHANGE-0001 --since 2026-01-01T00:00:00Z --root "$repo" 2>&1) || true
+    [[ "$out" == *'sources must contain intake and frozen spec'* ]] || log_fail "TEST-008: the outcome check does not read the focus of a file with $f line endings: $out"
+  done
   log_pass "each command keeps CRLF and otherwise writes the same bytes (TEST-008)"
 }
 
