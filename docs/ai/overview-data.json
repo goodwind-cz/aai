@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T14:55:40.757Z",
+  "generatedAt": "2026-12-27T14:59:38.182Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -22,6 +22,27 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0180-state-file-crlf.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-27",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "secrets-gate-merge-policy-gaps",
+      "title": "ISSUE DRAFT: the secrets gate and the merge policy judge what they are meant to judge",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -80,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
+    "drafts": 4,
     "delivered": 495,
     "in_progress": 2,
     "releases": 1,
