@@ -535,7 +535,8 @@ own_pr_json() {  # <number> <head branch> <head owner> <head repository>
 own_pr_check() {  # <checkout> <json list>; sets OWN_OUT and OWN_RC
   build_gh_stub_pr_list "$TMP_ROOT/gh-own" "$2"
   OWN_RC=0
-  OWN_OUT="$(cd "$1" && node "$PROBE" --check-shared-page-conflicts --gh-bin "$TMP_ROOT/gh-own" --files-from changed.txt 2>&1)" || OWN_RC=$?
+  (cd "$1" && node "$PROBE" --check-shared-page-conflicts --gh-bin "$TMP_ROOT/gh-own" --files-from changed.txt) >"$TMP_ROOT/own-out.log" 2>&1 || OWN_RC=$?
+  OWN_OUT="$(cat "$TMP_ROOT/own-out.log")"
 }
 
 test_9701_own_pr_is_no_conflict() {

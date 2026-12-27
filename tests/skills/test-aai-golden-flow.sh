@@ -1012,7 +1012,8 @@ test_9707_stranded_section_is_information() {
   mkdir -p "$repo/.git/aai/intake-pending"
   printf '{"id":"left-elsewhere","path":"docs/issues/ISSUE-DRAFT-left-elsewhere.md","reason":"local"}\n' > "$repo/.git/aai/intake-pending/left-elsewhere.json"
   local audit
-  audit="$( cd "$repo" && node "$DOCS_AUDIT" --check --strict --no-event 2>&1 )" || true
+  (cd "$repo" && node "$DOCS_AUDIT" --check --strict --no-event) >"$TEST_DIR/stranded-audit.log" 2>&1 || true
+  audit="$(cat "$TEST_DIR/stranded-audit.log")"
   case "$audit" in *"### Stranded intakes"*"left-elsewhere"*) ;; *) log_fail "TEST-9707 precondition: docs-audit must list the stranded intake: $audit" ;; esac
   # On the base branch the audit is not scoped, so the report has that section.
   git -C "$repo" checkout -q main
