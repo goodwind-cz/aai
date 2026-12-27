@@ -1319,6 +1319,17 @@ export function extractReferences(notes) {
 
 const DOC_PATH_REF_RE = /(?:^|[\s`'"(=])(docs\/(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]+\.md)(?![A-Za-z0-9._-])/g;
 
+// The source files whose document paths docs/INDEX.md checks.
+export const SOURCE_REF_ROOTS = ['.aai/scripts', 'tests', 'services', 'apps', 'packages', 'convex', 'supabase'];
+const SOURCE_REF_EXTENSIONS = new Set(['.mjs', '.js', '.cjs', '.ts', '.tsx', '.jsx', '.sh', '.ps1', '.py']);
+export const SOURCE_REF_EXCLUDED_SEGMENTS = new Set(['node_modules', '_archive', 'archive', 'dist', 'coverage', '.git']);
+
+export function isSourceRefFile(rel) {
+  return SOURCE_REF_ROOTS.some((dir) => rel.startsWith(`${dir}/`))
+    && SOURCE_REF_EXTENSIONS.has(path.posix.extname(rel))
+    && !rel.split('/').some((seg) => SOURCE_REF_EXCLUDED_SEGMENTS.has(seg));
+}
+
 export function extractDocPathReferences(text) {
   const normalized = normalizeNewlines(text);
   DOC_PATH_REF_RE.lastIndex = 0;

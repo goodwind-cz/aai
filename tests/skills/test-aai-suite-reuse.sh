@@ -597,7 +597,7 @@ test_3273_admission_pass() {
   expect "TEST-3273" "$OUT" "ADMIT-PROBE ok read d1.txt RUN"
   expect "TEST-3273" "$OUT" "ADMIT-PROBE ok unread "
   [[ "$OUT" =~ ADMIT-PROBE\ ok\ unread\ [^[:space:]]+\ REUSE ]] || log_fail "TEST-3273: the unread probe did not give REUSE"
-  [[ "$OUT" =~ ADMIT-PASS\ ok\ [0-9.]+s\ reads=[0-9]+\ poisoned=[2-9][0-9]* ]] || { printf '%s\n' "$OUT" >&2; log_fail "TEST-3273: no ADMIT-PASS line with reads and poisoned counts"; }
+  [[ "$OUT" =~ ADMIT-PASS\ ok\ [0-9.]+s\ reads=[0-9]+\ poisoned=([2-9]|[1-9][0-9]+) ]] || { printf '%s\n' "$OUT" >&2; log_fail "TEST-3273: no ADMIT-PASS line with reads and poisoned counts"; }
   local mrc=0 mout
   mout="$(env -u AAI_ROLE node "$r/.aai/scripts/suite-reuse.mjs" lint --root "$r" --minimal-tree 2>&1)" || mrc=$?
   [[ "$mrc" -eq 2 ]] || log_fail "TEST-3273: lint --minimal-tree must refuse with exit 2, got $mrc"

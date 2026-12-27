@@ -1,0 +1,82 @@
+Reproductions for review r4 (inherited workspace files). All run against the real scripts in scratch
+repositories built the way tests/skills/lib/ride-start.test.mjs builds them (local bare origin, base commit,
+focus on the ride, real first tick `orchestration-dispatch.mjs --human --confirm`, then a committed ride and
+`nothing-left-behind.mjs --ref <ride> --json`). Suites with env -u AAI_ROLE.
+
+Baseline: `env -u AAI_ROLE node --test tests/skills/lib/ride-start.test.mjs` -> 30 pass, 0 fail (77 s).
+
+R1 (F1) base branch is not main
+  Scratch repo whose branch and origin are named master (no main anywhere), one untracked file, STATE without
+  worktree.base_ref (the state at the first tick). First tick prints:
+    NOTE - ride start of <ride>: 1 dirty file(s) not recorded, because HEAD cannot be compared with the base main;
+    each of them will block the push
+  No record file; a later tick cannot make one (a tick is then in docs/ai/LOOP_TICKS.jsonl).
+
+R2 (F2) time of the gate
+  Base commit with N tracked files services/api/m<i>.py that name a document path; the first tick records;
+  every file then gets one appended line (still the same document paths).
+    N = 200  gate 2224 ms, 200 listed
+    N = 1500 (+500 untracked) gate 15069 ms, 2000 listed
+  Other measurements: 30000 untracked files: tick 1980 ms, gate 2184 ms; one 1 GiB untracked file: tick 692 ms,
+  gate 718 ms; 60000 ignored files under packages/x/target: gate 409 ms.
+
+R3 (F3) widened trace
+  Clone of the branch; NODE_OPTIONS --require a script that wraps fs.readFileSync, openSync, existsSync, statSync,
+  lstatSync, readdirSync, accessSync, realpathSync, readlinkSync and child_process spawn functions; run the five
+  generators (docs-index, overview, userguide-rollup, docs-hub, factory-report), all exit 0.
+  Project paths touched, outside docs/, .aai/, .claude/skills/ and the source roots: none. Git children:
+  rev-parse, remote, remote get-url, cat-file --batch, log -1 / log HEAD, show <sha>:<doc>; none reads the work tree.
+
+R3b (question 1) differential test
+  Clone, run the five generators twice (normalised for timestamps: identical). Add about 40 files that
+  isPageInput() lets through, for example README.md, CHANGELOG.md (edited), AGENTS.md (edited), CLAUDE.md (edited),
+  .claude/settings.json, .claude/commands/x.md, .github/workflows/x.yml, .github/CODEOWNERS, docs/assets/x.png,
+  docs/specs/foo.txt, docs/issues/foo.json, docs/x.json, docs/INDEX.html, tests/x.txt, tests/fixtures/x.json,
+  tests/skills/lib/prompt-diet-ledger.sh (appended comment), hooks/hooks.json (edited), services/x.json, src/a.js,
+  package.json, notes.txt. Run the generators again: the hashes of every generated page and of the ignored
+  docs/INDEX.audit.md are identical to the run without the files.
+
+R4 (F4) dashboard template
+  Clone; append '<!-- foreign edit -->' to docs/dashboard-template.html (tracked, ' M').
+  Gate rule: isPageInput('docs/dashboard-template.html') is false -> the file is listed, not blocked.
+  env -u AAI_ROLE node .aai/scripts/generate-dashboard.mjs
+  grep -c "foreign edit" docs/ai/dashboard.html  -> 1   (content of the listed file is now in a tracked page)
+
+R5 (D6 new cases)
+  N3 code that depends on a listed file:
+     base has no lib-helper.mjs; untracked lib-helper.mjs (`export const v = 41;`) exists before the first tick;
+     the ride commits src/feature.mjs that imports '../lib-helper.mjs', sets the review scope to its own paths.
+     gate: exit 0, files_inherited = [lib-helper.mjs], files_left 0.
+     node src/feature.mjs in the ride tree -> prints 42; in a clean clone of the branch -> ERR_MODULE_NOT_FOUND.
+  N1 git filter script:
+     committed .gitattributes '*.dat filter=fx'; local config filter.fx.clean='sh ./fx-clean.sh'; untracked
+     fx-clean.sh ('sed s/secret/XXXX/') exists before the first tick; the ride commits payload.dat 'secret value'.
+     gate: exit 0, fx-clean.sh listed. git show HEAD:payload.dat -> 'XXXX value'.
+  N2 hook script outside the hook folder:
+     core.hooksPath=.husky/_ (husky 9 layout), committed .husky/_/h and .husky/pre-commit; .husky/pre-commit
+     edited before the first tick. gate: exit 0, .husky/pre-commit listed.
+     With core.hooksPath=.husky (husky 8 layout) the same file: exit 1, blocked.
+  N5 tool configs (.pre-commit-config.yaml, lefthook.yml, .lintstagedrc, package.json, jest.config.js, tsconfig.json,
+     Makefile) dirty before the first tick: all listed.
+  N6 commit.template=msg.txt and core.fsmonitor='sh ./fsmon.sh' with both files dirty: both listed.
+
+R6 (question 3, ordinary projects)
+  non-git folder: gate exit 1 with the old 'git status failed' item; tick exit 4 as before.
+  unborn repository: gate exit 1, NOTE 'no record'.
+  gate started in a subfolder: NOTE 'the project folder is not the top folder of the repository', exit 1.
+  committed symbolic link: every dirty path blocks, NOTE names the link.
+  untracked symbolic link in services/api/.venv/bin (ignored): blocks every dirty path, NOTE names it.
+  symbolic link under apps/web/node_modules (ignored): not counted, file listed.
+  core.hooksPath set to the empty string: every dirty path blocks with 'core.hooksPath cannot be resolved'.
+  core.excludesFile='~/...' with HOME unset: git status itself fails ('failed to expand user dir'), as before.
+  clean tick (no dirty file): no NOTE, an empty record is written.
+  tick after the ride has a commit/spec: NOTE with the reason, no record.
+
+R7 (question 2, routes tried)
+  folder scope 'app' (no slash) -> app/one.txt blocked. text scope 'src/feature.txt app/' -> blocked.
+  scope 'STRASSE.txt' vs dirty 'straße.txt' on a case-insensitive volume (both names resolve to one file) -> listed (F6).
+  scope with dotted capital I vs its lower-case form -> blocked.
+  edit by the ride before its first tick -> listed (D6, designed).
+  ref reused after the branch was deleted, same dirty content -> first record kept, listed (F5).
+  staged, intent-to-add, renamed, changed content, restored with other content, new file, nested repo, unreadable
+  file: blocked (covered by TEST-8952 to TEST-8958 as well).

@@ -262,6 +262,8 @@ pairs:
     status: done
   - capability: security-audit-with-remediation
     status: done
+  - capability: inherited-workspace-files
+    status: done
 wave_2:
   - standardized-backlog-drain
   - cloud-morning-digest

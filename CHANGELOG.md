@@ -28,6 +28,14 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
+## [unreleased] — feat: files that were uncommitted before the work started no longer stop the pull request
+
+- When AAI starts work, it records which files are already uncommitted and a fingerprint of each. The check before the push (`nothing-left-behind.mjs`) lists such a file under `files_inherited` instead of stopping, if it did not change and does not belong to the pull request (CHANGE-0317 / SPEC-0411, RFC-0016 phase D).
+- Still stopping the push: a file that appeared or changed during the work, belongs to the pull request, is staged, cannot be read, or is used by AAI or its generated pages (documents under `docs/`, everything under `docs/ai/`, `.aai/` and `.claude/skills/`) or by Git itself (such as `.gitattributes`, `.gitignore`, hooks and included config files). Each one is now printed with its reason. All other checks are unchanged.
+- The record is made by the first step of the AAI loop and stays in the Git directory of that checkout. It is never committed. Without it every uncommitted file stops the push as before, and a NOTE says why; this includes work that was already under way when you updated. The base branch is the one recorded for the work, else the remote's default branch as Git knows it locally (`origin/HEAD`), else `main`.
+- Projects with symbolic links get no benefit from this change: one committed link anywhere, or any link in the folders the generated pages are made from, and every uncommitted file stops the push as before.
+- The check compares files with that record and does not know who changed them, nor does it find every way in which a listed file can influence what is committed, for example through a script, a tool or a Git setting. The new code may also depend on a listed file, so tests can pass locally and fail in a clean checkout; the check prints a hint about this. See Limits in `docs/product/ride-completion.md`.
+
 ## [unreleased]
 
 ## [v2026.12.26] — feat: /aai-security-audit reports secrets, known vulnerabilities and risky scripts, and fixes only approved batches

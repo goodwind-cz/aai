@@ -814,6 +814,14 @@ suites:
     globs:
       - .aai/scripts/golden-flow.mjs
       - .aai/scripts/nothing-left-behind.mjs
+      - .aai/scripts/lib/ride-start.mjs
+      - .aai/scripts/lib/review-scope.mjs
+      - .aai/scripts/lib/docs-model.mjs
+      - .aai/scripts/orchestration-dispatch.mjs
+      - .aai/scripts/generate-*.mjs
+      - tests/skills/lib/ride-start.test.mjs
+      - docs/product/ride-completion.md
+      - docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md
       - docs/ai/tests/golden-flow.jsonl
       - tests/fixtures/target-project/**
       - .aai/scripts/aai-sync.sh

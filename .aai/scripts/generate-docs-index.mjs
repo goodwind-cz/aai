@@ -30,6 +30,7 @@ import {
   DOC_STATUS_ENUM, walkTracked, DOC_FAMILIES, slugFamilyForPath,
   parseFrontmatter, parseAcTable, parseReviewBy, extractReferences, extractDocPathReferences, toPosix,
   isGitWorkTree, normalizeAcStatus, detectNearMissAcTable, TERMINAL_DOC_STATUS,
+  SOURCE_REF_ROOTS, SOURCE_REF_EXCLUDED_SEGMENTS, isSourceRefFile,
 } from './lib/docs-model.mjs';
 import {
   runAudit, suggestedStep, loadConfig, firstCommitDate, lifecycleReviewsFor,
@@ -73,9 +74,6 @@ const MARKER = INDEX_MARKER;
 const VIOLATIONS_MARKER = '# Docs Index Violations — auto-generated, DO NOT EDIT';
 const AUDIT_MARKER = '# Docs Index Audit — auto-generated, DO NOT EDIT';
 
-const SOURCE_REF_ROOTS = ['.aai/scripts', 'tests', 'services', 'apps', 'packages', 'convex', 'supabase'];
-const SOURCE_REF_EXTENSIONS = new Set(['.mjs', '.js', '.cjs', '.ts', '.tsx', '.jsx', '.sh', '.ps1', '.py']);
-const SOURCE_REF_EXCLUDED_SEGMENTS = new Set(['node_modules', '_archive', 'archive', 'dist', 'coverage', '.git']);
 // This command owns these paths. INDEX.md and INDEX.audit.md are stubbed
 // before the walk; INDEX.violations.md is removed when the tree is clean.
 // A literal mention in the generator or a hook is not a missing document.
@@ -161,8 +159,7 @@ function collectSourceBrokenRefs(root) {
 
     for (const rel of rels) {
       const posix = toPosix(rel).replace(/^\.\//, '');
-      if (posix.split('/').some((seg) => SOURCE_REF_EXCLUDED_SEGMENTS.has(seg))) continue;
-      if (!SOURCE_REF_EXTENSIONS.has(path.posix.extname(posix))) continue;
+      if (!isSourceRefFile(posix)) continue;
       const absSource = path.join(root, posix);
       let text;
       try {

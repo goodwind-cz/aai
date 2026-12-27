@@ -1,0 +1,61 @@
+Repro notes, review r5 (inherited workspace files). Scratch repositories built like tests/skills/lib/ride-start.test.mjs
+(local bare origin, first tick = orchestration-dispatch.mjs --human --confirm, gate = nothing-left-behind.mjs --json).
+Fixture: foreign file notes.txt dirty and unchanged before the tick; the ride then commits src/feature.txt plus intake and spec.
+Expected for a healthy case: record made, gate exit 0, notes.txt listed as inherited.
+
+BASE ROUTES (tick result / gate result)
+S0  main + origin/main, origin/HEAD absent ........ recorded / listed, exit 0
+S2  branch cut from develop (ahead of main), origin/HEAD=main, no STATE base
+                                                    not recorded (HEAD holds 1 commit origin/main does not) / blocks, NOTE no record
+S2b same, STATE base develop ....................... recorded / listed
+S3  main moved on after the fork, pushed ........... recorded / listed (ride paths via merge base)
+S4  detached HEAD at the gate ...................... listed
+S4b detached HEAD at the tick ...................... recorded / listed
+E   STATE base develop, develop already holds the ride's commits, tick after the ride
+                                                    not recorded (spec exists) / blocks
+S6  origin/HEAD names a branch that holds the ride's commits
+                                                    not recorded / blocks
+S7  no remote at all, local main ................... recorded / listed
+S8  only remote renamed to upstream, no origin ..... recorded (falls to main) / listed
+S9  origin/HEAD -> refs/remotes/upstream/main, HEAD on local main containing the ride
+                                                    recorded / listed (base resolves to upstream/main, still behind HEAD)
+S10 dangling origin/HEAD ........................... recorded (falls to main) / listed
+S11 stale origin/HEAD naming an old branch ......... not recorded (HEAD holds 1 commit origin/legacy does not) / blocks
+    origin/HEAD a cycle, or a plain ref ............ falls to main / listed
+    origin/HEAD naming a pruned remote branch, local main exists ... recorded / listed
+    default master, no origin/HEAD, no main ........ not recorded, NOTE names all three missing pieces / blocks
+    default master, origin/HEAD set ................ recorded / listed; HEAD on master -> blocks "HEAD is on the base branch master"
+    STATE base_ref "" | 'null' | "origin/HEAD" | '--upstream' | '../x' | 'a b' | 'main..HEAD' | 'HEAD' (quoted by hand)
+                                                    not recorded, "the base ... does not resolve" / blocks; no crash
+No route recorded late, listed a ride file, or crashed.
+
+PAGE ROUTES
+Trace (existsSync, statSync, lstatSync, readdirSync, accessSync, opendirSync, realpathSync, readlinkSync, readFileSync, openSync, and child_process
+calls) of every .aai/scripts/generate-*.mjs in a local clone of the branch; paths left after removing isPageInput and isSourceRefFile:
+  docs-hub: readdirSync .claude/skills
+  docs-index, overview, factory-report, userguide-rollup: directory probes under docs/ and the source roots (apps, convex, packages, services, supabase, tests)
+  child processes: git log, git status --porcelain -- docs, git ls-files, git cat-file, git show, git remote
+Dirty untracked files docs/assets/zz-new.png, docs/zz-new.json, docs/zz-new.html, docs/product/zz-new.txt, docs/templates/zz.txt,
+docs/specs/zz-note.txt, docs/ai/reviews/zz.txt, CHANGELOG.local, README.local.md, package.json, .editorconfig; all six generators run;
+timestamps stripped: all 7 regenerated pages byte-identical to the run without those files. Held.
+Gate with dirty docs/dashboard-template.html: blocked ("AAI or its generated documentation pages use it"); docs/Dashboard-Template.html also; the
+look-alikes docs/dashboard-template.htm and tools/dashboard-template.html stay listed.
+
+F1 (Git setting) reproduction
+  git init in a scratch folder; set HOME to that folder, unset XDG_CONFIG_HOME; before the first tick create untracked
+  .config/git/ignore (content "secret-*.txt") and .config/git/attributes (content "*.txt -diff"), tick, commit a ride, run the gate.
+  Result: both files listed under files_inherited, files_left 0, exit 0. (.lfsconfig, .pre-commit-config.yaml, .editorconfig, .mailmap,
+  .git-blame-ignore-revs listed too, as D6 states.)
+
+F2 reproduction
+  Project with default branch master (remote HEAD master, origin/HEAD=origin/master, no main anywhere); tick, commit ride, text gate:
+    ## files_inherited (non-blocking): 1 ... CLEAN
+    NOTE: audit_findings not scoped to the diff: base ref main does not resolve (tried origin/main, main); every finding blocks
+
+PERFORMANCE
+  600 modified tracked tests/*.mjs + 400 untracked + one 300 MB file: tick 0.5 s, gate 5.6 s, 1001 listed, exit 0.
+
+SUITE
+  env -u AAI_ROLE node --test tests/skills/lib/ride-start.test.mjs : 31 pass, 0 fail (TEST-8967 12 s, TEST-8981 6 s).
+
+NO CLEANUP NEEDED IN THE CLONE: only the two review files were written there.

@@ -1,0 +1,57 @@
+// Reproduces round 3 findings R3-1 (cases a, b) and R3-2 of the review of inherited-workspace-files.
+// Run in the repository root: node --input-type=module - < <this file>
+// Exit 1 while one of the cases is present, 0 once none is. Works in temporary repositories only.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
+const S = path.join(process.cwd(), '.aai/scripts');
+const T = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aai-r3-')));
+const env = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' }; delete env.AAI_ROLE;
+const R = 'demo-ride', IP = 'docs/issues/CHANGE-0005-demo-ride.md';
+const intake = `---\nid: ${R}\ntype: change\nnumber: 5\nstatus: draft\nlinks:\n  pr: []\n---\n\n# Change\n`;
+function world(name, extra = () => {}) {
+  const root = path.join(T, name); fs.mkdirSync(root);
+  const run = (cmd, ...a) => spawnSync(cmd, a, { cwd: root, env, encoding: 'utf8' });
+  const ok = (...a) => { const r = run(...a); if (r.status !== 0) throw new Error(a.join(' ') + r.stdout + r.stderr); return r; };
+  const write = (rel, text) => { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+  const node = (script, ...a) => run(process.execPath, path.join(S, script), ...a);
+  const state = (...a) => ok(process.execPath, path.join(S, 'state.mjs'), ...a);
+  ok('git', 'init', '-q'); ok('git', 'symbolic-ref', 'HEAD', 'refs/heads/main'); ok('git', 'config', 'user.email', 'a@example.com'); ok('git', 'config', 'user.name', 'a');
+  write('.gitignore', 'docs/ai/STATE.yaml*\ndocs/ai/LOOP_TICKS.jsonl\n'); write('.aai/workflow/WORKFLOW.md', 'x\n'); write('docs/TECHNOLOGY.md', '# T\n');
+  write('docs/ai/EVENTS.jsonl', ''); write(IP, intake); write('docs/INDEX.md', '# Docs Index - auto-generated\n');
+  const w = { root, run, ok, write, node, state, at: (rel) => path.join(root, rel) }; extra(w);
+  ok('git', 'add', '-A'); ok('git', 'commit', '-qm', 'base'); node('check-state.mjs', '--repair');
+  const bare = path.join(T, `${name}.git`); spawnSync('git', ['init', '-q', '--bare', bare], { env }); spawnSync('git', ['symbolic-ref', 'HEAD', 'refs/heads/main'], { cwd: bare, env });
+  ok('git', 'remote', 'add', 'origin', bare); ok('git', 'push', '-q', 'origin', 'main');
+  state('set-focus', '--type', 'intake_change', '--ref', R, '--path', IP);
+  w.tick = () => { const j = JSON.parse(node('orchestration-dispatch.mjs', '--human', '--confirm').stdout); return { role: j.role, recorded: fs.existsSync(path.join(root, `.git/aai/ride-start/${R}.json`)) }; };
+  w.deliver = () => { ok('git', 'checkout', '-qb', 'change/x'); write('src/f.txt', 'x\n'); ok('git', 'add', 'src'); ok('git', 'commit', '-qm', 'x'); state('set-code-review', '--required', 'true', '--status', 'pass', '--scope-path', 'src/f.txt'); };
+  w.gate = () => JSON.parse(node('nothing-left-behind.mjs', '--ref', R, '--json').stdout);
+  return w;
+}
+let bad = 0; const report = (name, wrong, r) => { if (wrong) bad += 1; console.log(`${wrong ? 'PRESENT' : 'gone'} ${name}\n  ${JSON.stringify(r)}`); };
+try {
+  // R3-1a: the spec of the ride lies in a subfolder of docs/specs, which the dispatcher does not read.
+  let w = world('a'); w.write('docs/specs/team/SPEC-0007-spec-demo-ride.md', `---\nid: spec-${R}\ntype: spec\nnumber: 7\nstatus: draft\nlinks:\n  requirement: ${R}\n---\n\n# Spec\n`);
+  w.write('mine.txt', 'written by the ride before the tick\n');
+  let r = w.tick(); w.deliver(); let g = w.gate();
+  report('R3-1a: spec in docs/specs/team/ is no evidence of a started ride; the ride\'s own file is listed as inherited', r.recorded && g.items.files_inherited.includes('?? mine.txt'), { ...r, inherited: g.items.files_inherited });
+  // R3-1b: the intake lies in a subfolder, so the spec that names the intake by its number is not matched either.
+  w = world('b', (x) => { fs.rmSync(x.at(IP)); x.write('docs/issues/team/CHANGE-0005-demo-ride.md', intake); });
+  w.state('set-focus', '--type', 'intake_change', '--ref', R, '--path', 'docs/issues/team/CHANGE-0005-demo-ride.md');
+  w.write('docs/specs/SPEC-0007-spec-other-name.md', `---\nid: spec-other-name\ntype: spec\nnumber: 7\nstatus: draft\nlinks:\n  requirement: CHANGE-0005\n---\n\n# Spec\n`);
+  w.write('mine.txt', 'written by the ride before the tick\n');
+  r = w.tick(); w.deliver(); g = w.gate();
+  report('R3-1b: intake in docs/issues/team/ is not found for the alias of its number', r.recorded && g.items.files_inherited.includes('?? mine.txt'), { ...r, inherited: g.items.files_inherited });
+  // R3-2: a listed .gitattributes changes the bytes that git add stores for a generated page.
+  w = world('c'); w.ok('git', 'config', 'filter.demo.clean', 'sed s/auto-generated/AUTO-GENERATED/'); w.ok('git', 'config', 'filter.demo.smudge', 'cat');
+  w.write('.gitattributes', 'docs/INDEX.md filter=demo\n'); w.tick(); w.deliver(); g = w.gate();
+  w.write('docs/INDEX.md', '# Docs Index - auto-generated\n\nnew row\n'); w.ok('git', 'add', 'docs/INDEX.md');
+  const stored = w.ok('git', 'show', ':docs/INDEX.md').stdout.split('\n')[0];
+  report('R3-2: .gitattributes listed as inherited; the staged page differs from the generated one', g.items.files_inherited.includes('?? .gitattributes') && stored !== '# Docs Index - auto-generated', { inherited: g.items.files_inherited, blocking: g.items.files_left, stored });
+  // R3-2b: the same through a hook directory of the tree (core.hooksPath) that was untracked at the start.
+  w = world('d'); w.write('.githooks/pre-commit', '#!/bin/sh\necho "<!-- hook edit -->" >> docs/INDEX.md && git add docs/INDEX.md\n'); fs.chmodSync(w.at('.githooks/pre-commit'), 0o755);
+  w.ok('git', 'config', 'core.hooksPath', '.githooks'); w.tick(); w.deliver(); g = w.gate();
+  w.ok('git', 'show', 'HEAD:docs/INDEX.md');
+  const hooked = w.ok('git', 'show', 'HEAD:docs/INDEX.md').stdout.includes('hook edit');
+  report('R3-2b: an untracked hook directory is listed as inherited; the commit of the ride stores a page the hook edited', g.items.files_inherited.some((l) => l.includes('.githooks/pre-commit')) && hooked, { inherited: g.items.files_inherited, blocking: g.items.files_left, pageEditedByHook: hooked });
+} finally { fs.rmSync(T, { recursive: true, force: true }); }
+process.exitCode = bad ? 1 : 0;
