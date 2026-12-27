@@ -2,7 +2,7 @@
 id: state-file-crlf
 type: issue
 number: 180
-status: draft
+status: done
 user_visible: true
 capability: ride-status-and-resume
 links:

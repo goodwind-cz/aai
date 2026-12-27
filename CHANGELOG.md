@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased] — fix: a state file with Windows line endings is read and kept
 
-- With CRLF line endings in `docs/ai/STATE.yaml`, the live page did not find the ride or the parked question, the project overview showed no focus, phase or verdicts, the validation report check did not find the documents in focus, the test container labels named no ride, and the close reported a recorded token usage as missing. All of them now read the file as with LF (ISSUE-0180).
+- With CRLF line endings in `docs/ai/STATE.yaml`, the live page did not find the ride or the parked question, the project overview showed no focus, phase or verdicts, the validation report check did not find the documents in focus, the test container labels named no ride, and the close reported a recorded token usage as missing. All of them now read the file as with LF (ISSUE-0180 / SPEC-0414).
 - A `state.mjs` write keeps CRLF. Before, a normal write turned the file into LF. A file that mixes both is still stored with LF, or refused by the writes that change only single entries. Existing files are not converted.
 
 ## [unreleased] — fix: the way to a pull request no longer stops where nothing is wrong

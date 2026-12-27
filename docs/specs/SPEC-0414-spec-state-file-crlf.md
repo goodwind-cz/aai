@@ -1,8 +1,8 @@
 ---
 id: spec-state-file-crlf
 type: spec
-number: null
-status: implementing
+number: 414
+status: done
 frozen_sha256: 7743602076b937fda02aa81f0798ede32d9a6e8ace52bce61952ea4faf069888
 mutation_gate: v1
 ceremony_level: 3
