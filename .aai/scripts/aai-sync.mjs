@@ -825,7 +825,7 @@ function listedRows(ctx, srcFile) {
   if (!isFile(srcFile)) return null;
   const gone = new Set([...planUnavailable(ctx, '.claude/skills')].filter(([, state]) => state !== 'foreign').map(([name]) => name));
   const lines = fs.readFileSync(srcFile, 'latin1').split(/(?<=\n)/);
-  const kept = lines.filter((line) => !gone.has((/^(?:- `\/|\| )(aai-[a-z0-9-]+)(?:`| \|)/.exec(line) ?? [])[1]));
+  const kept = lines.filter((line) => !gone.has((line.match(/^(?:- `\/|\| )(aai-[a-z0-9-]+)(?:`| \|)/) ?? [])[1]));
   return kept.length === lines.length ? null : Buffer.from(kept.join(''), 'latin1');
 }
 

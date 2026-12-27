@@ -6557,3 +6557,4 @@
 {"v":1,"ts":"2026-12-27T14:42:09Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"secrets-gate-merge-policy-gaps","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-27T14:42:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"first-impression-after-install","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-27T15:04:58Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-first-impression-after-install","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-27T15:30:14Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"first-impression-after-install","payload":{"role":"validation","head":"2e39cafff19ab8f060f733e2a24363c3949ac067","seen":"run_at:null"}}
