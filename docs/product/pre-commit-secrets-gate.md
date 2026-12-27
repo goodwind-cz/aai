@@ -35,9 +35,7 @@ A finding is one line of a staged blob.
   then a quote, then a credential-shaped value.
 - Four more key names (every file): a key that ends in `token`, `secret`,
   `pwd` or `access_key` (any case), written the same way. It blocks only when
-  the value is credential-shaped and holds a digit or a symbol other than `-`,
-  `.` and an apostrophe. A plain word such as `authorization` passes there in
-  an ordinary file.
+  the value is credential-shaped and holds a digit or a symbol.
 - Credential-shaped value: at least 8 bytes, no space or tab, and none of: a
   reference (starts with `$`, contains `${`, starts with `{{`, wrapped in `%`,
   or starts with `process.env.`, `import.meta.env.`, `os.environ`,
@@ -51,8 +49,7 @@ A finding is one line of a staged blob.
   byte, no other `A-Z` (`Password`, `Heslo`, `Passwort`, `Přihlášení`,
   `Forgot-password`). `correcthorsebattery`, `CorrectHorse`, `SUPERSECRET` and
   `abcdefghijklmnopqrstuvwxyz` under such a key block. Under any other key a
-  plain word of any length still passes. In an ordinary file only the seven
-  keywords above judge a plain word this way.
+  plain word of any length still passes.
 - Tokens (every file, whatever the key): an AWS access key id, a GitHub token
   (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` or `github_pat_`) and a private key
   block. A private key block is a `-----BEGIN ... PRIVATE KEY-----` marker

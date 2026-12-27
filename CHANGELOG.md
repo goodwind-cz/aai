@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased] — fix: the secrets gate and the merge policy judge what they are meant to judge
 
-- Changed: in every file the pre-commit secrets gate now also judges quoted values under keys that end in `token`, `secret`, `pwd` or `access_key`. It blocks when the value looks like a credential and holds a digit or a symbol; plain words under these keys still commit there. A harmless constant that is now flagged can be exempted with a reviewed `fingerprint` line in `docs/ai/secrets-allowlist.txt` (ISSUE-0181).
+- Changed: in every file the pre-commit secrets gate now also judges quoted values under keys that end in `token`, `secret`, `pwd` or `access_key`. It blocks when the value looks like a credential and holds a digit or a symbol. A harmless constant that is now flagged can be exempted with a reviewed `fingerprint` line in `docs/ai/secrets-allowlist.txt` (ISSUE-0181).
 - Changed: an allowlist `path` glob that is almost a catch-all (a `*` and nowhere three literal characters in a row) is refused and blocks the commit, as a complete catch-all does. If your allowlist has one, name the folder or file it is meant for.
 - In files whose name says credentials the gate now also reads `.hcl`, `.config`, `.cnf`, `.jsonc`, `.json5`, `.csv`, `.tsv` and templated config files, the values of XML elements, and `key:value` lines of `.properties` files.
 - More private key layouts are found: with armor header lines, and with a continuation or a closing quote behind the first body line.
