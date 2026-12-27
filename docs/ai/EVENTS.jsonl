@@ -6555,3 +6555,5 @@
 {"v":1,"ts":"2026-12-27T11:58:40Z","actor":"ales_holubec.net","event":"lane_decision","ref":"pr-false-stops","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-27T14:41:24Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"state-file-crlf","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-27T14:50:44Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-state-file-crlf","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-27T15:30:08Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"state-file-crlf","payload":{"role":"code_review","head":"ce576318bf7384b810cbe90695881a38c66abd59","seen":"reports:0"}}
+{"v":1,"ts":"2026-12-27T15:30:08Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"state-file-crlf","payload":{"status":"pass","hash":"5da049357f37928b27af5471e1f5e3a110fcf02c5cea9dfcac32fb43a445865a"}}
