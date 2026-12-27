@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T08:32:53.866Z",
+  "generatedAt": "2026-12-27T08:40:39.674Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -15,6 +15,27 @@
   },
   "drafts": [
     {
+      "ref": "pr-false-stops",
+      "title": "ISSUE DRAFT: the way to a pull request stops where nothing is wrong",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0178-pr-false-stops.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "state-commands-silent-harm",
       "title": "Commands that write AAI state silently do the wrong thing",
       "type": "issue",
@@ -29,9 +50,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-27",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -59,7 +80,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
+    "drafts": 3,
     "delivered": 493,
     "in_progress": 2,
     "releases": 1,
