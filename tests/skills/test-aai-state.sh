@@ -4028,6 +4028,11 @@ test_089_decision_drops_other_rides_details() {  # TEST-003 / Spec-AC-03
   st "$s.tilde" "$lg" set-worktree --user-decision inline || log_fail "TEST-003: decision over ~: $(cat "$lg")"
   grep -qxF '  branch: fix/unknown' "$s.tilde" || log_fail "TEST-003: ~ was taken for another ride"
 
+  base "$s"
+  sed -E '/^current_focus:/,/^[a-z]/s/^  ref_id: .*/  ref_id: ~/' "$s" > "$s.tilde"
+  st "$s.tilde" "$lg" set-worktree --user-decision undecided || log_fail "TEST-003: undecided with ~ in focus: $(cat "$lg")"
+  grep -qxF '  branch: fix/ride-a' "$s.tilde" || log_fail "TEST-003: a ~ focus was taken for another ride"
+
   # Withdrawing the decision while another ride's stands drops that ride's details too.
   base "$s"
   st "$s" "$lg" set-worktree --user-decision undecided || log_fail "TEST-003: undecided: $(cat "$lg")"
@@ -4140,6 +4145,16 @@ test_094_line_endings_survive() {  # TEST-008 / Spec-AC-08
       process.exit(read(process.argv[1]) === read(process.argv[2]) ? 0 : 1);
     ' "$TEST_DIR/t94-want.yaml" "$crlf" || log_fail "TEST-008: '$call' did not keep every CRLF line ending"
   done
+  # bind-check writes through its own path and needs a repository around the file.
+  local repo="$TEST_DIR/t94-repo"
+  mkdir -p "$repo/docs/ai"; git -C "$repo" init -q
+  git -C "$repo" -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m base
+  write_state_fixture "$repo/docs/ai/STATE.yaml"; with_eol crlf "$repo/docs/ai/STATE.yaml"
+  st "$repo/docs/ai/STATE.yaml" "$lg" bind-check --on dispatch --role validation --ref CHANGE-0001 || log_fail "TEST-008: bind-check: $(cat "$lg")"
+  node -e '
+    const s = require("fs").readFileSync(process.argv[1], "utf8");
+    process.exit(/^check_binding:/m.test(s) && !/[^\r]\n/.test(s) ? 0 : 1);
+  ' "$repo/docs/ai/STATE.yaml" || log_fail "TEST-008: bind-check did not write its block with CRLF line endings"
   log_pass "each command keeps CRLF and otherwise writes the same bytes (TEST-008)"
 }
 

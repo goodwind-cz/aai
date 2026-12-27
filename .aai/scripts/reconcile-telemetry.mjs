@@ -327,7 +327,7 @@ function writeAndVerify(destPath, existingContent, toAppend) {
 function cleanupSource(sib, relPath, ref, matcher, carriedLines, destPresenceSet) {
   const part = uncommittedPart(sib, relPath, ref, matcher);
   if (part === null) return { removed: 0 };
-  const { rel, bytes, prefixLength } = part;
+  const { bytes, prefixLength } = part;
   const carried = new Set(carriedLines);
   const text = bytes.subarray(prefixLength).toString('latin1'); // one character per byte: kept lines stay exact
   const pieces = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
@@ -339,7 +339,7 @@ function cleanupSource(sib, relPath, ref, matcher, carriedLines, destPresenceSet
   // The line break that ended an unterminated committed last line goes with the lines it introduced.
   const keptText = kept.join('');
   const keptBytes = Buffer.from(/^\r?\n$/.test(keptText) && prefixLength > 0 && bytes[prefixLength - 1] !== LF ? '' : keptText, 'latin1');
-  const fd = fs.openSync(path.join(sib, rel), 'r+');
+  const fd = fs.openSync(path.join(sib, relPath), 'r+');
   try {
     let done = 0;
     while (done < keptBytes.length) done += fs.writeSync(fd, keptBytes, done, keptBytes.length - done, prefixLength + done);

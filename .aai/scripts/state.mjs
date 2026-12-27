@@ -435,8 +435,8 @@ const CMD_FLAG_META = {
 };
 
 // Flags that carry no value: the word after one is never consumed.
-const BOOL_FLAGS = new Set(['help', ...Object.values(CMD_FLAG_META)
-  .flatMap(flags => Object.keys(flags).filter(name => flags[name].bool))]);
+const BOOL_FLAGS = new Set(Object.values(CMD_FLAG_META)
+  .flatMap(flags => Object.keys(flags).filter(name => flags[name].bool)));
 
 // One flag rendered from CMD_FLAG_META — `required` overrides the flag's own
 // meta.required (needed below, where the SAME flag is required in one
@@ -1251,7 +1251,7 @@ function cmdSetWorktree(state, flags) {
   // the decision, and STATE does not say whose it is.
   const recorded = worktreeDecision(state.lines).ref_id;
   const ride = rideRef ?? focusRefOf(state.lines);
-  const foreign = dec !== undefined && ![null, '~'].includes(recorded) && ride !== null && recorded !== ride;
+  const foreign = dec !== undefined && ![null, '~'].includes(recorded) && ![null, '~'].includes(ride) && recorded !== ride;
   editBlock(state.lines, 'worktree', bl => {
     applyClears(bl, 'set-worktree', clears);
     if (foreign) dropDecisionDetails(state, bl, recorded, flags);
