@@ -12,6 +12,7 @@ delivered_by:
   - aai-update-gitignore-drift-reconcile
   - sync-prune-retired-skill-wrappers
   - update-prunes-stale-remote-branches
+  - first-impression-after-install
 spec: docs/specs/SPEC-0124-spec-update-doctor-field-report.md
 updated: 2026-12-27
 ---

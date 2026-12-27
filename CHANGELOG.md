@@ -28,7 +28,7 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
-## [unreleased] — fix: a fresh install no longer offers skills and commands that do not work
+## [unreleased] — fix: a fresh install no longer offers skills and commands that do not work (ISSUE-0182 / SPEC-0415)
 
 - The core profile no longer installs skills that lead to a missing file. `aai-sync --profile core` left out the prompts of 22 skills but still installed their wrappers for Claude Code, Codex, Gemini and `.agents`. A re-sync also removes such wrappers from an older core install and names each one. The lists in `SKILLS.md` and the two `skills/README.md` files leave out the same skills. A skill the project wrote itself is kept, and `--profile extended` brings all skills back.
 - `CODEX.md` and `GEMINI.md` show a start command that exists, for example `codex "Read .aai/SKILL_INTAKE.prompt.md and follow it"`. The `--prompt-file` flag they named is in neither vendor's command reference.

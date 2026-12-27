@@ -1,8 +1,8 @@
 ---
 id: spec-first-impression-after-install
 type: spec
-number: null
-status: implementing
+number: 415
+status: done
 mutation_gate: v1
 frozen_sha256: b59aa8161bb7ae9cce11d44c7fede63e09e01e88824726f6f026eb90a900f97b
 ceremony_level: 2

@@ -2,7 +2,7 @@
 id: first-impression-after-install
 type: issue
 number: 182
-status: draft
+status: done
 user_visible: true
 capability: aai-update
 links:
