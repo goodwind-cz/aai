@@ -7,7 +7,7 @@ user_visible: true
 capability: pre-commit-secrets-gate
 links:
   pr:
-    - TBD
+    - 808
   commits: []
 ---
 

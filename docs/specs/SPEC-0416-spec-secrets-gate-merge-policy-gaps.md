@@ -12,7 +12,7 @@ links:
   requirement: secrets-gate-merge-policy-gaps
   rfc: null
   pr:
-    - TBD
+    - 808
   commits: []
 ---
 
