@@ -1119,9 +1119,8 @@ test_090_suite_map_pin() {  # spec-ci-test-impact-selection TEST-014 / Spec-AC-0
   # pr-phase-timing adds test-aai-pr-timing.sh (156 -> 157).
   # question-is-a-menu-guard adds test-aai-menu-guard.sh (157 -> 158).
   # typed-scope-and-waiver-writes adds test-aai-typed-writes.sh (158 -> 159).
-  # state-file-crlf adds test-aai-state-line-endings.sh (159 -> 160).
-  [[ "$row_count" -eq 160 ]] \
-    || log_fail "tests/skills/suite-map.yaml has $row_count top-level suite row(s), want 160 (including aai-stale-work-items, aai-ride-sweep, aai-shim-hard-rules, aai-intake-confirmed-scope and aai-live-intake-queue) — a suite was added or removed without updating this pin"
+  [[ "$row_count" -eq 159 ]] \
+    || log_fail "tests/skills/suite-map.yaml has $row_count top-level suite row(s), want 159 (including aai-stale-work-items, aai-ride-sweep, aai-shim-hard-rules, aai-intake-confirmed-scope and aai-live-intake-queue) — a suite was added or removed without updating this pin"
 
   log_pass "Every test-aai-*.sh suite has a suite-map.yaml row (spec-ci-test-impact-selection AC-003), and the row-count pin holds at $row_count"
 }
@@ -6299,7 +6298,7 @@ test_143_state_readers_are_listed() {  # spec-state-file-crlf TEST-002 / Spec-AC
   log_info "test_143: every script that names docs/ai/STATE.yaml has an LF-versus-CRLF probe or a reason (TEST-002)..."
   local out
   # Here as well, because this suite runs for every change: a new reader maps to no suite that would ask.
-  out="$(bash "$PROJECT_ROOT/tests/skills/test-aai-state-line-endings.sh" test_002_every_reader_is_listed 2>&1)" \
+  out="$(bash "$PROJECT_ROOT/tests/skills/test-aai-state.sh" test_096_every_reader_is_listed 2>&1)" \
     || log_fail "test_143 (plan row TEST-002): $(payload_preview "$out")"
   log_pass "test_143: no reader of STATE is unlisted (TEST-002)"
 }

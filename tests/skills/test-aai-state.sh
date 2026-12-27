@@ -4193,6 +4193,26 @@ test_094_line_endings_survive() {  # spec-state-file-crlf TEST-003, TEST-004 / S
   log_pass "each command keeps LF or CRLF and stores the same content; mixed line endings become LF or are refused (TEST-003, TEST-004)"
 }
 
+# line_endings_test <TEST id>: the cases of the node file with this id must pass; none at all fails.
+line_endings_test() {
+  local id="$1" out rc=0
+  out="$(node --test --test-name-pattern "^$id:" "$PROJECT_ROOT/tests/skills/lib/state-line-endings.test.mjs" 2>&1)" || rc=$?
+  [[ "$rc" == 0 ]] || log_fail "$id: node --test exited $rc: $out"
+  [[ "$out" =~ pass\ [1-9] ]] || log_fail "$id: no test ran: $out"
+}
+
+test_095_readers_agree_on_line_endings() {  # spec-state-file-crlf TEST-001 / Spec-AC-01
+  log_info "Test: every reader of STATE gives one answer for LF, CRLF and mixed line endings (TEST-001)..."
+  line_endings_test TEST-001
+  log_pass "every reader of STATE gives one answer for LF, CRLF and mixed line endings (TEST-001)"
+}
+
+test_096_every_reader_is_listed() {  # spec-state-file-crlf TEST-002 / Spec-AC-01
+  log_info "Test: every script that names STATE has a line endings probe or a reason (TEST-002)..."
+  line_endings_test TEST-002
+  log_pass "every script that names STATE has a line endings probe or a reason (TEST-002)"
+}
+
 main() {
   echo "Testing $TEST_NAME (transactional STATE CLI — SPEC-0012 TEST-001..025 + SPEC-0014 additions)"
   check_deps
@@ -4297,6 +4317,8 @@ main() {
   test_092_strategy_ref_shape
   test_093_clear_focus_reports_what_it_wrote
   test_094_line_endings_survive
+  test_095_readers_agree_on_line_endings
+  test_096_every_reader_is_listed
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

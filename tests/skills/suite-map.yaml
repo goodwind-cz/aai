@@ -1814,10 +1814,7 @@ suites:
       # every state-writing role inherits (Spec-AC-16, test-framework-sweep):
       # a change there must select the suite that pins its STATE writes.
       - .aai/ROLE_COMMON.md
-
-  # Every script with a probe in the test: a changed reader must still read CRLF.
-  aai-state-line-endings:
-    globs:
+      # Every script with a probe in the line endings test: a changed reader must still read CRLF.
       - .aai/scripts/aai-doctor.mjs
       - .aai/scripts/aai-live-serve.mjs
       - .aai/scripts/branch-guard.mjs
@@ -1850,8 +1847,6 @@ suites:
       - .aai/scripts/ride-handoff.mjs
       - .aai/scripts/ride-stall.mjs
       - .aai/scripts/ride-status.mjs
-      - .aai/scripts/round-budget.mjs
-      - .aai/scripts/state.mjs
       - .aai/scripts/triage.mjs
       - .aai/scripts/validation-outcome-check.mjs
       - .aai/scripts/validation-waiver.mjs

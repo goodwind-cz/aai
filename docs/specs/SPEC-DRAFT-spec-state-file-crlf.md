@@ -3,7 +3,7 @@ id: spec-state-file-crlf
 type: spec
 number: null
 status: implementing
-frozen_sha256: d147ea729d391d6176cc0938364bab28ce6baf6afd8ba85d8d93ee1da68464a5
+frozen_sha256: 7743602076b937fda02aa81f0798ede32d9a6e8ace52bce61952ea4faf069888
 mutation_gate: v1
 ceremony_level: 3
 user_visible: true
@@ -94,7 +94,7 @@ Scripts that name the file and do not read what is in it are listed in the test 
 
 ## Acceptance Criteria Mapping
 - Maps to: Will do 1
-  - Spec-AC-01: `bash tests/skills/test-aai-state-line-endings.sh`, exit 0.
+  - Spec-AC-01: `bash tests/skills/test-aai-state.sh`, exit 0.
 - Maps to: Will do 2
   - Spec-AC-02, Spec-AC-03: `bash tests/skills/test-aai-state.sh`, exit 0.
 - Maps to: Will do 3
@@ -116,7 +116,7 @@ None.
 ## Implementation plan
 - `.aai/scripts/lib/live-waiting.mjs`, `validation-outcome-check.mjs`, `lib/test-residue.sh`, `generate-overview.mjs`, `close-work-item.mjs` (D1, hash pin last).
 - `.aai/scripts/lib/state-core.mjs`, `lib/state-engine.mjs`, `state.mjs` (D4).
-- `tests/skills/lib/state-line-endings.test.mjs`, `test-aai-state-line-endings.sh`, `test-aai-state.sh`, `test-aai-hygiene-pack.sh`, `suite-map.yaml` (D2, D3), `live-project-update.test.mjs`, `test-aai-live-serve.sh` (D6).
+- `tests/skills/lib/state-line-endings.test.mjs`, `test-aai-state.sh`, `test-aai-hygiene-pack.sh`, `suite-map.yaml` (D2, D3), `live-project-update.test.mjs`, `test-aai-live-serve.sh` (D6).
 - `docs/product/ride-status-and-resume.md`, `CHANGELOG.md`.
 
 Seams: `state.mjs` writes what all readers read. TEST-001 reads one file with every reader, and TEST-003 proves that a write changes neither the content nor the line endings, so a written CRLF file is such a file.
@@ -131,8 +131,8 @@ Registry items closed by this scope:
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---|---|---|---|---|---|---|
-| TEST-001 | Spec-AC-01 | integration | tests/skills/test-aai-state-line-endings.sh | `test_001_readers_agree`: each reader on LF, CRLF and mixed line endings | lib/live-waiting.mjs `sed:s/stateText\.replace\(\/\\r\\n\?\/g, '\\n'\)/stateText/` | green |
-| TEST-002 | Spec-AC-01 | unit | tests/skills/test-aai-state-line-endings.sh | `test_002_every_reader_is_listed`: no script names STATE without a probe or a reason | loop-digest.mjs `sed:s/^import fs/const statePath = 0; import fs/m` | green |
+| TEST-001 | Spec-AC-01 | integration | tests/skills/test-aai-state.sh | `test_095_readers_agree_on_line_endings`: each reader on LF, CRLF and mixed line endings | lib/live-waiting.mjs `sed:s/stateText\.replace\(\/\\r\\n\?\/g, '\\n'\)/stateText/` | green |
+| TEST-002 | Spec-AC-01 | unit | tests/skills/test-aai-state.sh | `test_096_every_reader_is_listed`: no script names STATE without a probe or a reason | loop-digest.mjs `sed:s/^import fs/const statePath = 0; import fs/m` | green |
 | TEST-003 | Spec-AC-02 | integration | tests/skills/test-aai-state.sh | `test_094_line_endings_survive`: every writing subcommand in a row on an LF and a CRLF copy gives the same content, each with its own line ending | lib/state-core.mjs `sed:s/ && !/ && /` | green |
 | TEST-004 | Spec-AC-03 | integration | tests/skills/test-aai-state.sh | `test_094_line_endings_survive`: the same calls on a file with mixed line endings store LF; the scope write refuses and leaves every byte | lib/state-core.mjs `sed:s/ && !/ ?? !/` | green |
 | TEST-005 | Spec-AC-04 | integration | tests/skills/test-aai-live-serve.sh | `test_8510_receipt_read_waits`: a receipt is read while another process holds the write lock for 400 ms | tests/skills/live-project-update.test.mjs `sed:s/busy_timeout = 1500/busy_timeout = 0/` | green |
