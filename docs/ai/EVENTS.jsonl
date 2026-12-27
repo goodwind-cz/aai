@@ -6553,4 +6553,5 @@
 {"v":1,"ts":"2026-12-27T11:56:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-false-stops","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-27T11:56:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-pr-false-stops","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-27T11:58:40Z","actor":"ales_holubec.net","event":"lane_decision","ref":"pr-false-stops","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-27T14:41:24Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"state-file-crlf","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-27T14:42:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"first-impression-after-install","payload":{"from":"none","to":"draft"}}

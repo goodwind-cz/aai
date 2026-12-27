@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T14:42:59.149Z",
+  "generatedAt": "2026-12-27T14:55:40.757Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -15,6 +15,27 @@
   },
   "drafts": [
     {
+      "ref": "state-file-crlf",
+      "title": "A STATE file with CRLF line endings is not read like one with LF",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0180-state-file-crlf.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "first-impression-after-install",
       "title": "ISSUE DRAFT: what a new user meets first after an install is partly wrong",
       "type": "issue",
@@ -29,9 +50,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-27",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -59,7 +80,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
+    "drafts": 3,
     "delivered": 495,
     "in_progress": 2,
     "releases": 1,
