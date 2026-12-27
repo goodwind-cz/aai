@@ -126,13 +126,13 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---|---|---|---|---|---|
-| Spec-AC-01 | WHEN a target is synced with the core profile THEN the four skill trees SHALL hold exactly the prompt-running template wrappers whose prompt is installed, and a second run SHALL change nothing and report no conflict. | planned | — | — | — |
-| Spec-AC-02 | WHEN a core sync runs over a target that holds template wrappers without a core prompt THEN it SHALL remove them, print and report each, SHALL leave every other entry under such a name byte-identical and name it, and a later extended sync SHALL install every wrapper again. | planned | — | — | — |
-| Spec-AC-03 | `CODEX.md`, `GEMINI.md` and their shared fragment SHALL name no `--prompt-file` flag and SHALL show the positional prompt. | planned | — | — | — |
-| Spec-AC-04 | WHEN a wrapper runs a prompt that is not named `SKILL_*` THEN its catalog card SHALL carry that prompt file and no script-first note; a prompt that is only mentioned SHALL not count. | planned | — | — | — |
-| Spec-AC-05 | Every copy of the `aai-ship` description SHALL name the one scope question before the ride. | planned | — | — | — |
-| Spec-AC-06 | `README.md` and `.aai/SKILL_META.prompt.md` SHALL name Grok Build (formerly Cursor) and SHALL not name Cursor alone as the product. | planned | — | — | — |
-| Spec-AC-07 | WHEN a project holds only a Dockerfile THEN the tag of its build command SHALL not end with a dash; the frozen reference SHALL differ in nothing else for that project. | planned | — | — | — |
+| Spec-AC-01 | WHEN a target is synced with the core profile THEN the four skill trees SHALL hold exactly the prompt-running template wrappers whose prompt is installed, and a second run SHALL change nothing and report no conflict. | done | docs/ai/tdd/spec-first-impression-after-install/TEST-9741.green.txt | — | — |
+| Spec-AC-02 | WHEN a core sync runs over a target that holds template wrappers without a core prompt THEN it SHALL remove them, print and report each, SHALL leave every other entry under such a name byte-identical and name it, and a later extended sync SHALL install every wrapper again. | done | docs/ai/tdd/spec-first-impression-after-install/TEST-9742.green.txt | — | — |
+| Spec-AC-03 | `CODEX.md`, `GEMINI.md` and their shared fragment SHALL name no `--prompt-file` flag and SHALL show the positional prompt. | done | docs/ai/tdd/spec-first-impression-after-install/TEST-9744.green.txt | — | — |
+| Spec-AC-04 | WHEN a wrapper runs a prompt that is not named `SKILL_*` THEN its catalog card SHALL carry that prompt file and no script-first note; a prompt that is only mentioned SHALL not count. | done | docs/ai/tdd/spec-first-impression-after-install/TEST-9743.green.txt | — | — |
+| Spec-AC-05 | Every copy of the `aai-ship` description SHALL name the one scope question before the ride. | done | docs/ai/tdd/spec-first-impression-after-install/TEST-9745.green.txt | — | — |
+| Spec-AC-06 | `README.md` and `.aai/SKILL_META.prompt.md` SHALL name Grok Build (formerly Cursor) and SHALL not name Cursor alone as the product. | done | docs/ai/tdd/spec-first-impression-after-install/TEST-9746.green.txt | — | — |
+| Spec-AC-07 | WHEN a project holds only a Dockerfile THEN the tag of its build command SHALL not end with a dash; the frozen reference SHALL differ in nothing else for that project. | done | docs/ai/tdd/spec-first-impression-after-install/TEST-9747.green.txt | — | — |
 
 ## Implementation plan
 
