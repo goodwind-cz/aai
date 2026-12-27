@@ -29,7 +29,8 @@
 // HARVEST: for each sibling, per file, the committed bytes at that sibling's
 //   HEAD (as a checkout holds them) must be an exact prefix of the file on
 //   disk; the lines after that prefix are the uncommitted candidates. A file
-//   absent at HEAD is uncommitted as a whole. A file that holds no line of the
+//   absent at HEAD is uncommitted as a whole; a file Git tracks under another
+//   name (letter case, a link) is not absent. A file that holds no line of the
 //   ref is skipped before git is asked.
 //
 // REFUSAL (spec-large-ledger-loses-committed-lines D2): a ledger or committed
@@ -73,6 +74,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { gitOut } from './lib/check-binding.mjs';
 import { committedBytes } from './lib/git-blob.mjs';
 
 const PREFIX = 'reconcile-telemetry';
@@ -210,17 +212,37 @@ function lineMatches(line, ref, matcher) {
   return matcher(obj, ref);
 }
 
-// The uncommitted part of one sibling's ledger: { bytes, prefixLength }, null
-// when the ledger is not on disk or holds no line of the ref. Throws when it
-// cannot be read, or when the committed bytes are not its exact prefix.
+// The path under which Git tracks the file that <relPath> names on disk, or
+// <relPath> itself when it is not a tracked file. One file can be named in
+// another letter case or through a link; git compares names, not files.
+const IN_INDEX = ['ls-files', '-z'];
+const IN_HEAD = ['ls-tree', '-r', '-z', '--name-only', '--full-tree', 'HEAD'];
+function trackedPath(tree, relPath, lists) {
+  const stat = (p) => { try { return fs.statSync(path.join(tree, p), { bigint: true }); } catch { return null; } };
+  const a = stat(relPath);
+  if (a === null) return relPath;
+  const names = lists.flatMap((args) => gitOut(tree, args).split('\0'));
+  if (names.includes(relPath)) return relPath;
+  return names.find((name) => {
+    const b = name === '' ? null : stat(name);
+    return b !== null && a.ino === b.ino && a.dev === b.dev;
+  }) ?? relPath;
+}
+
+// The uncommitted part of one sibling's ledger: { rel, bytes, prefixLength }
+// with the path Git tracks it under, null when the ledger is not on disk or
+// holds no line of the ref. Throws when it cannot be read, or when the
+// committed bytes are not its exact prefix.
 function uncommittedPart(sib, relPath, ref, matcher) {
   const bytes = readFileOrNull(path.join(sib, relPath));
   if (bytes === null || !splitLines(bytes).some((l) => lineMatches(l, ref, matcher))) return null;
-  const head = committedBytes(sib, 'HEAD', relPath, { filters: true }) ?? Buffer.alloc(0);
+  const named = committedBytes(sib, 'HEAD', relPath, { filters: true });
+  const rel = named === null ? trackedPath(sib, relPath, [IN_HEAD, IN_INDEX]) : relPath;
+  const head = named ?? committedBytes(sib, 'HEAD', rel, { filters: true }) ?? Buffer.alloc(0);
   if (!committedPrefixHolds(bytes, head)) {
     throw new Error('its committed content is no longer an exact prefix of the file on disk');
   }
-  return { bytes, prefixLength: head.length };
+  return { rel, bytes, prefixLength: head.length };
 }
 
 // Harvest one (sibling, relPath) pair: the uncommitted lines of the ref, in
@@ -229,11 +251,11 @@ function harvestFile(sib, relPath, ref, matcher) {
   try {
     const part = uncommittedPart(sib, relPath, ref, matcher);
     if (part === null) return { sib, carriedLines: [] };
-    const { bytes, prefixLength } = part;
+    const { rel, bytes, prefixLength } = part;
     const tail = bytes.subarray(prefixLength);
     const carriedLines = splitLines(tail).filter((l) => lineMatches(l, ref, matcher));
     if (carriedLines.length === 0) return { sib, carriedLines };
-    if (hasStagedChange(sib, relPath)) {
+    if (hasStagedChange(sib, rel)) {
       throw new Error('it has staged or unmerged changes (a merge or commit in progress)');
     }
     return { sib, carriedLines };
@@ -245,7 +267,8 @@ function harvestFile(sib, relPath, ref, matcher) {
 // --- destination union / write / verify -----------------------------------------
 
 function computeUnion(rootAbs, relPath, allCarried) {
-  const destPath = path.join(rootAbs, relPath);
+  const rel = trackedPath(rootAbs, relPath, [IN_INDEX]);
+  const destPath = path.join(rootAbs, rel);
   const existingContent = readFileOrNull(destPath);
   const existingLines = splitLines(existingContent);
   const existingSet = new Set(existingLines.map((l) => l.trim()));
@@ -258,7 +281,7 @@ function computeUnion(rootAbs, relPath, allCarried) {
     seenThisRun.add(t);
     toAppend.push(line);
   }
-  return { destPath, existingContent, toAppend };
+  return { rel, destPath, existingContent, toAppend };
 }
 
 // Appends toAppend after the existing bytes, then re-reads and verifies those
@@ -302,7 +325,7 @@ function writeAndVerify(destPath, existingContent, toAppend) {
 function cleanupSource(sib, relPath, ref, matcher, carriedLines, destPresenceSet) {
   const part = uncommittedPart(sib, relPath, ref, matcher);
   if (part === null) return { removed: 0 };
-  const { bytes, prefixLength } = part;
+  const { rel, bytes, prefixLength } = part;
   const carried = new Set(carriedLines);
   const text = bytes.subarray(prefixLength).toString('latin1'); // one character per byte: kept lines stay exact
   const pieces = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
@@ -314,7 +337,7 @@ function cleanupSource(sib, relPath, ref, matcher, carriedLines, destPresenceSet
   // The line break that ended an unterminated committed last line goes with the lines it introduced.
   const keptText = kept.join('');
   const keptBytes = Buffer.from(/^\r?\n$/.test(keptText) && prefixLength > 0 && bytes[prefixLength - 1] !== LF ? '' : keptText, 'latin1');
-  const fd = fs.openSync(path.join(sib, relPath), 'r+');
+  const fd = fs.openSync(path.join(sib, rel), 'r+');
   try {
     let done = 0;
     while (done < keptBytes.length) done += fs.writeSync(fd, keptBytes, done, keptBytes.length - done, prefixLength + done);
@@ -325,11 +348,11 @@ function cleanupSource(sib, relPath, ref, matcher, carriedLines, destPresenceSet
 
 // Writes one destination file: write+verify -> git add. Returns the failure
 // reason, or null.
-function carryFile(rootAbs, relPath, union) {
+function carryFile(rootAbs, union) {
   if (union.toAppend.length === 0) return null;
   const written = writeAndVerify(union.destPath, union.existingContent, union.toAppend);
   if (!written.ok) return written.reason;
-  try { git(rootAbs, ['add', relPath]); } catch (e) { return `git add failed: ${e.message}`; }
+  try { git(rootAbs, ['add', union.rel]); } catch (e) { return `git add failed: ${e.message}`; }
   return null;
 }
 
@@ -406,7 +429,7 @@ function main() {
     catch (e) { fail(`${l.file} — destination read failed: ${e.message} — nothing written, sources untouched, ceremony STOPPED`, 1); }
   }
   for (const l of ledgers) {
-    const reason = carryFile(rootAbs, l.file, l.union);
+    const reason = carryFile(rootAbs, l.union);
     if (reason) fail(`${l.file} — ${reason} — sources untouched, ceremony STOPPED`, 1);
   }
 

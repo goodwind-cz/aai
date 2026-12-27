@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-902)
+[Drafts](#drafts-3) · [Implementing](#active-implementing-3) · [Done](#done-902)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-state-commands-silent-harm | specs | implementing | 8 planned | docs/specs/SPEC-DRAFT-spec-state-commands-silent-harm.md |
 
 ## Canonical layer (0)
 
@@ -97,7 +98,7 @@ _None._
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
 | ride-completion | ride-completion | 2 | docs/product/ride-completion.md |
-| ride-status-and-resume | ride-status-and-resume | 3 | docs/product/ride-status-and-resume.md |
+| ride-status-and-resume | ride-status-and-resume | 4 | docs/product/ride-status-and-resume.md |
 | risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
@@ -1052,7 +1053,7 @@ _None._
 
 _None._
 
-## Broken references (753)
+## Broken references (756)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1741,6 +1742,7 @@ _None._
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0200-lean.md | NOT FOUND |
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0201-done.md | NOT FOUND |
 | tests/skills/test-aai-stale-work-items.sh | docs/x.md | NOT FOUND |
+| tests/skills/test-aai-state.sh | docs/a.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/a.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/b.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/fresh.md | NOT FOUND |
@@ -1750,6 +1752,7 @@ _None._
 | tests/skills/test-aai-state.sh | docs/ai/reviews/rb.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/stale.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/x.md | NOT FOUND |
+| tests/skills/test-aai-state.sh | docs/b.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/issues/CHANGE-0002.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/issues/CHANGE-0003.md | NOT FOUND |
@@ -1773,6 +1776,7 @@ _None._
 | tests/skills/test-aai-state.sh | docs/specs/SPEC-0099.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/specs/SPEC-DRAFT-slug-refs-across-tooling.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/x.md | NOT FOUND |
+| tests/skills/test-aai-state.sh | docs/y.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/ai/reports/PROTECTED.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/ai/reports/r.md | NOT FOUND |

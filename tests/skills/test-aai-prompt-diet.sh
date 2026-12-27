@@ -1183,7 +1183,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 100145 -> 100397: typed-scope-and-waiver-writes (+252 B: SKILL_HITL +84, SKILL_PR +81, STATE_FALLBACK +72, PLANNING +15; measured against e5437af3 with /usr/bin/wc -c; credited 1:1).
   # Then 100397 -> 103962: security-audit-with-remediation (+3565 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
   # Then 103962 -> 104091: inherited-workspace-files (+129 B SKILL_PR step 5 files_inherited sentence; measured against 7a95189f with /usr/bin/wc -c; credited 1:1).
-  local want_growth=104091
+  # Then 104091 -> 104298: state-commands-silent-harm (+207 B: TECH_EXTRACT +118, STATE_FALLBACK +89; measured against 4ad446f1 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=104298
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2933,6 +2934,7 @@ test_2824_diet_entry_for_binding() {
   growth=$(( growth + 141 ))  # worktree-decision-bound-to-ride credits ROLE_COMMON +107 and STATE_FALLBACK +34 outside this glob
   growth=$(( growth + 152 ))  # question-is-a-menu-guard credits ROLE_COMMON +152 outside this glob
   growth=$(( growth + 72 ))   # typed-scope-and-waiver-writes credits STATE_FALLBACK +72 outside this glob
+  growth=$(( growth + 89 ))   # state-commands-silent-harm credits STATE_FALLBACK +89 outside this glob
   lead="${entry%% *}"
   if [[ "$growth" -gt 0 ]]; then
     if [[ "$n" -ne 1 ]]; then
@@ -3073,6 +3075,7 @@ test_4134_onboarding_ledger_entry() {
   growth=$(( growth + 141 ))  # worktree-decision-bound-to-ride credits ROLE_COMMON +107 and STATE_FALLBACK +34 outside this glob
   growth=$(( growth + 152 ))  # question-is-a-menu-guard credits ROLE_COMMON +152 outside this glob
   growth=$(( growth + 72 ))   # typed-scope-and-waiver-writes credits STATE_FALLBACK +72 outside this glob
+  growth=$(( growth + 89 ))   # state-commands-silent-harm credits STATE_FALLBACK +89 outside this glob
   if [[ "$n" -ne 1 ]]; then
     log_fail "TEST-4134: $n ledger entries have the ref field onboarding-tech-contract-and-lint-gaps (want exactly 1)"
     return

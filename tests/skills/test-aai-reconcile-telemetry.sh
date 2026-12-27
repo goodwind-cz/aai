@@ -761,6 +761,76 @@ test_7959_wiring() {
   log_pass "Profile, suite map and SKILL_PR exit 3 (TEST-7959)"
 }
 
+# --- spec-state-commands-silent-harm: TEST-001 -------------------------------------
+
+# committed_plus <dir> <file> <line>...: the ledger is its committed bytes plus the lines.
+committed_plus() {
+  local dir="$1" file="$2"; shift 2
+  { git -C "$dir" cat-file blob "HEAD:$file"; [[ $# -eq 0 ]] || printf '%s\n' "$@"; } | cmp -s - "$dir/$file"
+}
+
+test_7961_ledger_named_another_way() {
+  log_info "TEST-001: a ledger named another way than it is committed keeps its committed lines"
+  local main wt f out="$TEST_DIR/t7961.out" err="$TEST_DIR/t7961.err" code kind e m kinds="link"
+  local done_line='{"v":1,"ref":"ride-x","ref_id":"ride-x","committed":1}' new_line='{"v":1,"ref":"ride-x","ref_id":"ride-x","stranded":1}'
+  : > "$TEST_DIR/Case-Probe"
+  if [[ -e "$TEST_DIR/case-probe" ]]; then kinds="name folder link"; else log_info "TEST-001: letter case matters here; the letter-case spellings are tested as separate files"; fi
+
+  # pair <kind>: committed lines of the ride in both ledgers, one stranded line each.
+  pair() {
+    main=$(new_main_repo "t7961-$1-main")
+    for f in EVENTS METRICS; do printf '%s\n' "$done_line" >> "$main/docs/ai/$f.jsonl"; done
+    git -C "$main" commit -qam "ledgers with committed lines"
+    wt=$(add_worktree "$main" "t7961-$1-wt" "ride-$1")
+    for f in EVENTS METRICS; do strand_line "$main" "docs/ai/$f.jsonl" "$new_line"; done
+  }
+  for kind in $kinds; do
+    pair "$kind"
+    case "$kind" in
+      link) e=events-link; m=metrics-link
+        for f in "$main" "$wt"; do ln -s docs/ai/EVENTS.jsonl "$f/$e"; ln -s docs/ai/METRICS.jsonl "$f/$m"; done ;;
+      name) e=docs/ai/events.jsonl; m=docs/ai/Metrics.jsonl ;;
+      folder) e=docs/AI/EVENTS.jsonl; m=Docs/ai/METRICS.jsonl ;;
+    esac
+    code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x --events "$e" --metrics "$m")
+    assert_exit "TEST-001: $kind: $(cat "$err")" 0 "$code"
+    for f in EVENTS METRICS; do
+      committed_plus "$main" "docs/ai/$f.jsonl" || log_fail "TEST-001: $kind: the source $f.jsonl is not its committed bytes: $(cat "$main/docs/ai/$f.jsonl")"
+      committed_plus "$wt" "docs/ai/$f.jsonl" "$new_line" || log_fail "TEST-001: $kind: the destination $f.jsonl is not its committed bytes plus the stranded line"
+    done
+    [[ "$(staged_names "$wt")" == $'docs/ai/EVENTS.jsonl\ndocs/ai/METRICS.jsonl' ]] || log_fail "TEST-001: $kind: the committed paths must be staged, got: $(staged_names "$wt")"
+  done
+
+  # A staged change under the committed name refuses the ledger under the other name too.
+  pair staged
+  for f in "$main" "$wt"; do ln -s docs/ai/EVENTS.jsonl "$f/events-link"; done
+  git -C "$main" add docs/ai/EVENTS.jsonl
+  strand_line "$main" docs/ai/EVENTS.jsonl '{"v":1,"ref":"ride-x","stranded":2}'
+  cp "$main/docs/ai/EVENTS.jsonl" "$TEST_DIR/t7961.before"
+  code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x --events events-link --metrics none.jsonl)
+  assert_exit "TEST-001: staged change" 3 "$code"
+  cmp -s "$TEST_DIR/t7961.before" "$main/docs/ai/EVENTS.jsonl" || log_fail "TEST-001: a refused ledger was changed"
+
+  # A ledger Git does not track is uncommitted as a whole and moves whole.
+  pair untracked
+  printf '%s\n%s\n' "$done_line" "$new_line" > "$main/docs/ai/own.jsonl"
+  code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x --events docs/ai/own.jsonl --metrics none.jsonl)
+  assert_exit "TEST-001: untracked" 0 "$code"
+  [[ "$(cat "$wt/docs/ai/own.jsonl")" == "$done_line"$'\n'"$new_line" && ! -s "$main/docs/ai/own.jsonl" ]] || log_fail "TEST-001: an untracked ledger must move whole"
+
+  # Where letter case matters, a name in another case is another file.
+  if [[ "$kinds" == link ]]; then
+    pair cased
+    printf '%s\n' "$new_line" > "$main/docs/ai/events.jsonl"
+    cp "$main/docs/ai/EVENTS.jsonl" "$TEST_DIR/t7961.before"
+    code=$(run_reconcile "$wt" "$out" "$err" --ref ride-x --events docs/ai/events.jsonl --metrics none.jsonl)
+    assert_exit "TEST-001: cased" 0 "$code"
+    [[ "$(cat "$wt/docs/ai/events.jsonl")" == "$new_line" && "$(staged_names "$wt")" == docs/ai/events.jsonl ]] || log_fail "TEST-001: the second file must move under its own name"
+    cmp -s "$TEST_DIR/t7961.before" "$main/docs/ai/EVENTS.jsonl" || log_fail "TEST-001: the other file was touched"
+  fi
+  log_pass "committed lines stay whatever name the ledger is given by ($kinds) (TEST-001)"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   check_deps
@@ -786,6 +856,7 @@ main() {
   test_7953_prefix_proof_before_rewrite
   test_7954_merge_in_progress_is_refused
   test_7959_wiring
+  test_7961_ledger_named_another_way
 
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

@@ -11,7 +11,8 @@
 //
 // Subcommands (D1):
 //   set-focus --type <t> [--ref <ID> --path <p>] [--clear spec_path]
-//                                       (--type none nulls ref/path/spec_path)
+//                                       (--type none nulls ref/path/spec_path;
+//                                       technology_extraction exits 2 over a ride)
 //   set-phase --ref <ID> --phase <p> [--status <s>] [--path <p>] [--spec-path <p>]
 //   set-validation --status <s> [--ref <id>] [--model <id>] [--evidence <p>]...
 //                  [--notes <text>]
@@ -48,6 +49,8 @@
 //                  worktree.ref_id, bound like set-strategy (--ref, else
 //                  current_focus.ref_id; mismatch or neither: exit 2, no write).
 //                  undecided nulls the ride. --ref needs one of the three.
+//                  A decision that replaces another ride's nulls that ride's
+//                  branch, path and inline_review_scope unless named here.
 //
 // `--clear <field,field,...>` (SPEC-0014 F1): explicitly null stale fields via
 // closed per-subcommand whitelists (see CLEAR_FIELDS) — scalars/free-text to
@@ -121,8 +124,9 @@
 // loud exit-1 refusal ("concurrent modification detected — retry").
 //
 // Normalization rules (documented per D2): multi-line/free-text values are
-// written as `>-` block scalars at the existing 2-space-step indentation; CRLF
-// input is normalized to LF on read; a field named by the command is created at
+// written as `>-` block scalars at the existing 2-space-step indentation; a
+// file that uses CRLF throughout keeps it, mixed line endings become LF;
+// a field named by the command is created at
 // the end of its block when missing; fields the command does not name are left
 // untouched; a user-supplied plain-scalar value that YAML could misparse
 // (`: `, leading `#`/`[`/`{`/quote, trailing colon, ` #`, leading/trailing
@@ -144,7 +148,7 @@ import {
   findBlock, editBlock, entryProblem, valueOver, fieldSpan, fieldRe, scalarLine, indentOf,
   yq, yamlQuoted, textFieldLines, listFieldLines,
   setField, nullFieldIfPresent, appendListItems, readScalar, unquoteScalar,
-  lastImplementerModel, readVerdicts, formRefusal, REF_RE, SLUG_RE,
+  lastImplementerModel, metricsEntrySpan, readVerdicts, formRefusal, worktreeDecision, REF_RE, SLUG_RE,
 } from './lib/state-engine.mjs';
 import { scopeListLines, scopePathProblem, scopeTextProblem } from './lib/review-scope.mjs';
 // Single JS parser of the docs-audit.yaml guard dials (CHANGE-0009 D8).
@@ -244,7 +248,7 @@ function parseArgs(argv) {
     if (tok.startsWith('--')) {
       const key = tok.slice(2).replace(/-/g, '_');
       let val = true;
-      if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) val = argv[++i];
+      if (!BOOL_FLAGS.has(key) && i + 1 < argv.length && !argv[i + 1].startsWith('--')) val = argv[++i];
       if (MULTI_FLAGS.has(key)) {
         if (!Array.isArray(flags[key])) flags[key] = [];
         flags[key].push(val);
@@ -429,6 +433,10 @@ const CMD_FLAG_META = {
     ref: { required: true },
   },
 };
+
+// Flags that carry no value: the word after one is never consumed.
+const BOOL_FLAGS = new Set(['help', ...Object.values(CMD_FLAG_META)
+  .flatMap(flags => Object.keys(flags).filter(name => flags[name].bool))]);
 
 // One flag rendered from CMD_FLAG_META — `required` overrides the flag's own
 // meta.required (needed below, where the SAME flag is required in one
@@ -773,6 +781,12 @@ function cmdSetFocus(state, flags) {
     ref = refFlag(flags, 'ref', 'set-focus', { required: true });
     p = strFlag(flags, 'path', 'set-focus', { required: true });
   }
+  // Technology extraction runs beside a ride and never replaces it.
+  const focused = focusRefOf(state.lines);
+  if (type === 'technology_extraction' && focused && !['technology_extraction', 'none'].includes(readScalar(state.lines, 'current_focus', 'type'))) {
+    fail(`set-focus: ${focused} is in focus and technology extraction does not take the focus from a ride — nothing written. `
+      + `Leave the focus as it is and go on; only when ${focused} is no longer worked on, run set-focus --type none first`);
+  }
   editBlock(state.lines, 'current_focus', bl => {
     applyClears(bl, 'set-focus', clears);
     if (type !== undefined) {
@@ -799,6 +813,40 @@ function cmdSetFocus(state, flags) {
     : `set-focus: cleared ${clears.join(',')}`;
 }
 
+// The lines [start, end) of the work item of `ref` inside the active_work_items block, or null.
+function workItem(bl, ref) {
+  for (let i = 1; i < bl.length; i += 1) {
+    if (!/^ {2}- /.test(bl[i])) continue;
+    let end = bl.length;
+    for (let j = i + 1; j < bl.length; j += 1) {
+      if (/^ {2}- /.test(bl[j]) || (bl[j].trim() !== '' && indentOf(bl[j]) < 4)) { end = j; break; }
+    }
+    if (bl.slice(i, end).some(l => new RegExp(`^( {2}- | {4})ref_id: ${ref}$`).test(l))) return { start: i, end };
+    i = end - 1;
+  }
+  return null;
+}
+
+// Replaces a field of a work item, or creates it. A field parked after a blank
+// line is replaced in place; a new one goes inside the contiguous lines of the
+// item (SPEC-0014 D3), spec_path directly after primary_path.
+function setItemField(bl, item, name, value) {
+  for (let i = item.start; i < item.end; i += 1) {
+    if (new RegExp(`^( {4}| {2}- )${name}:(\\s|$)`).test(bl[i])) {
+      bl[i] = `${bl[i].slice(0, 4)}${name}: ${value}`;
+      return;
+    }
+  }
+  let at = item.start + 1;
+  while (at < item.end && bl[at].trim() !== '') at += 1;
+  if (name === 'spec_path') {
+    const primary = bl.slice(item.start, at).findIndex(l => /^( {4}| {2}- )primary_path:(\s|$)/.test(l));
+    if (primary !== -1) at = item.start + primary + 1;
+  }
+  bl.splice(at, 0, `    ${name}: ${value}`);
+  item.end += 1;
+}
+
 function cmdSetPhase(state, flags) {
   const ref = refFlag(flags, 'ref', 'set-phase', { required: true });
   const phase = enumFlag(flags, 'phase', PHASES, 'set-phase', { required: true });
@@ -810,56 +858,8 @@ function cmdSetPhase(state, flags) {
   editBlock(state.lines, 'active_work_items', bl => {
     // Inline empty list -> block form.
     if (/^active_work_items:\s*\[\]\s*$/.test(bl[0])) bl[0] = 'active_work_items:';
-    // Locate the item whose ref_id matches.
-    let i0 = -1;
-    let i1 = -1;
-    for (let i = 1; i < bl.length; i += 1) {
-      if (/^ {2}- /.test(bl[i])) {
-        // item start; find its extent
-        let end = bl.length;
-        for (let j = i + 1; j < bl.length; j += 1) {
-          if (/^ {2}- /.test(bl[j]) || (bl[j].trim() !== '' && indentOf(bl[j]) < 4)) { end = j; break; }
-        }
-        const item = bl.slice(i, end);
-        if (item.some(l => new RegExp(`^( {2}- | {4})ref_id: ${ref}$`).test(l))) { i0 = i; i1 = end; break; }
-        i = end - 1;
-      }
-    }
-    // SPEC-0014 D3: the INSERTION point for a missing item field must stay
-    // INSIDE the contiguous item lines — the run from `  - ref_id:` up to the
-    // first blank line (the legacy extent i1 scans ACROSS blanks, which spliced
-    // spec_path after the item's trailing blank — valid YAML, wrong placement).
-    // i1 stays the SEARCH range so an existing field parked after a blank by
-    // the pre-fix writer still updates in place instead of gaining a duplicate.
-    let cEnd = i1;
-    if (i0 !== -1) {
-      for (let j = i0 + 1; j < i1; j += 1) {
-        if (bl[j].trim() === '') { cEnd = j; break; }
-      }
-    }
-    const setItemField = (name, value) => {
-      for (let i = i0; i < i1; i += 1) {
-        if (new RegExp(`^ {4}${name}:(\\s|$)`).test(bl[i]) || new RegExp(`^ {2}- ${name}:(\\s|$)`).test(bl[i])) {
-          const prefix = bl[i].startsWith('  - ') ? '  - ' : '    ';
-          bl[i] = `${prefix}${name}: ${value}`;
-          return;
-        }
-      }
-      // Missing: create inside the contiguous item lines — spec_path directly
-      // after primary_path when that field exists; otherwise (and for every
-      // other created field) at the end of the contiguous lines, never after
-      // the blank (D3).
-      let at = cEnd;
-      if (name === 'spec_path') {
-        for (let i = i0; i < cEnd; i += 1) {
-          if (/^( {4}| {2}- )primary_path:(\s|$)/.test(bl[i])) { at = i + 1; break; }
-        }
-      }
-      bl.splice(at, 0, `    ${name}: ${value}`);
-      cEnd += 1;
-      i1 += 1;
-    };
-    if (i0 === -1) {
+    const found = workItem(bl, ref);
+    if (found === null) {
       // Upsert: append a new item at the end of the block.
       let at = bl.length;
       while (at > 1 && (bl[at - 1].trim() === '' || bl[at - 1].startsWith('#'))) at -= 1;
@@ -868,10 +868,10 @@ function cmdSetPhase(state, flags) {
       if (sp !== undefined) item.push(`    spec_path: ${yq(sp)}`);
       bl.splice(at, 0, ...item);
     } else {
-      setItemField('phase', phase);
-      if (status !== undefined) setItemField('status', status);
-      if (p !== undefined) setItemField('primary_path', yq(p));
-      if (sp !== undefined) setItemField('spec_path', yq(sp));
+      setItemField(bl, found, 'phase', phase);
+      if (status !== undefined) setItemField(bl, found, 'status', status);
+      if (p !== undefined) setItemField(bl, found, 'primary_path', yq(p));
+      if (sp !== undefined) setItemField(bl, found, 'spec_path', yq(sp));
     }
     return bl;
   }, [], { allowInline: /^\[\]$/ });
@@ -913,33 +913,26 @@ function cmdClearFocus(state, flags) {
     setField(bl, 2, 'spec_path', [scalarLine(2, 'spec_path', 'null')]);
     return bl;
   });
-  editBlock(state.lines, 'active_work_items', bl => {
-    if (/^active_work_items:\s*\[\]\s*$/.test(bl[0])) return bl;   // nothing to close
-    for (let i = 1; i < bl.length; i += 1) {
-      if (/^ {2}- /.test(bl[i])) {
-        let end = bl.length;
-        for (let j = i + 1; j < bl.length; j += 1) {
-          if (/^ {2}- /.test(bl[j]) || (bl[j].trim() !== '' && indentOf(bl[j]) < 4)) { end = j; break; }
-        }
-        const item = bl.slice(i, end);
-        if (item.some(l => new RegExp(`^( {2}- | {4})ref_id: ${ref}$`).test(l))) {
-          for (let k = i; k < end; k += 1) {
-            const prefix = bl[k].startsWith('  - ') ? '  - ' : '    ';
-            if (new RegExp(`^( {4}|  - )status:(\\s|$)`).test(bl[k])) bl[k] = `${prefix}status: done`;
-            else if (new RegExp(`^( {4}|  - )phase:(\\s|$)`).test(bl[k])) bl[k] = `${prefix}phase: closed`;
-          }
-          break;
-        }
-        i = end - 1;
-      }
-    }
-    return bl;
-  }, [], { allowInline: /^\[\]$/ });
-    // validation round 6 NB-5 (PR #382): the retired scope's provenance stamp
+  // Only what the file has is edited: a block that is not there is not created.
+  let closed = false;
+  if (findBlock(state.lines, 'active_work_items')) {
+    editBlock(state.lines, 'active_work_items', bl => {
+      const item = workItem(bl, ref);
+      if (item === null) return bl;
+      setItemField(bl, item, 'phase', 'closed');
+      setItemField(bl, item, 'status', 'done');
+      closed = true;
+      return bl;
+    }, [], { allowInline: /^\[\]$/ });
+  }
+  // validation round 6 NB-5 (PR #382): the retired scope's provenance stamp
   // must not outlive the focus it names, or check-committed-scope
   // --from-state degrades on the next ride (S4 shape, fails closed).
-  editBlock(state.lines, 'code_review', bl => { nullFieldIfPresent(bl, 2, 'scope_ref_id'); return bl; });
-return `clear-focus: ${ref} cleared (current_focus nulled; work item phase=closed status=done)`;
+  if (findBlock(state.lines, 'code_review')) {
+    editBlock(state.lines, 'code_review', bl => nullFieldIfPresent(bl, 2, 'scope_ref_id'));
+  }
+  return `clear-focus: ${ref} cleared (current_focus nulled; `
+    + `${closed ? 'work item phase=closed status=done' : `no work item ${ref} in active_work_items, so none was closed`})`;
 }
 
 // telemetry-fields-not-prose D7: stamp `validation: {status, at}` onto an
@@ -990,8 +983,17 @@ function stampPerRefValidation(bl, ref, status, atIso) {
   bl.splice(vIdx, vEnd - vIdx, ...freshLines);
 }
 
+const MIXED_EOL_RE = /\r(?!\n)|(?<!\r)\n/;
+
+// Loads STATE for a write; a file that uses CRLF throughout keeps it.
+function loadForWrite(statePath) {
+  const state = loadState(statePath);
+  if (state.raw.includes('\r\n') && !MIXED_EOL_RE.test(state.raw)) state.eol = '\r\n';
+  return state;
+}
+
 // Refuses, before any change, a write that could not leave every byte outside
-// the named fields of `block` as it is; keeps the line endings of the file.
+// the named fields of `block` as it is.
 function onlyEntries(state, cmd, block, names) {
   const b = findBlock(state.lines, block);
   for (const name of b ? names : []) {
@@ -1003,8 +1005,7 @@ function onlyEntries(state, cmd, block, names) {
   }
   const { raw } = state;
   if (/\r/.test(raw)) {
-    if (/\r(?!\n)|(?<!\r)\n/.test(raw)) fail(`${cmd}: ${state.statePath} mixes line endings — nothing written; save it with one kind first`, 1);
-    state.eol = '\r\n';
+    if (MIXED_EOL_RE.test(raw)) fail(`${cmd}: ${state.statePath} mixes line endings — nothing written; save it with one kind first`, 1);
   }
   if (!Buffer.from(raw, 'utf8').equals(fs.readFileSync(state.statePath))) {
     fail(`${cmd}: ${state.statePath} is not valid UTF-8 or changed meanwhile — nothing written`, 1);
@@ -1169,11 +1170,10 @@ function cmdSetCodeReview(state, flags) {
 }
 
 // The ride a recorded decision belongs to: --ref when given, else the focused
-// ride. A --ref that disagrees with the focus, or no ride at all, is refused.
+// ride. A malformed --ref, one that disagrees with the focus, or no ride at all, is refused.
 function resolveRideRef(state, flags, cmd) {
-  const explicitRef = strFlag(flags, 'ref', cmd);
-  const focusRaw = readScalar(state.lines, 'current_focus', 'ref_id');
-  const focusRef = focusRaw == null ? null : unquoteScalar(focusRaw);
+  const explicitRef = refFlag(flags, 'ref', cmd);
+  const focusRef = focusRefOf(state.lines) || null;
   if (explicitRef !== undefined && focusRef != null && explicitRef !== focusRef) {
     fail(`${cmd}: --ref ${explicitRef} disagrees with current_focus.ref_id ${focusRef}`);
   }
@@ -1204,6 +1204,30 @@ function cmdSetStrategy(state, flags) {
   return `set-strategy: selected=${selected}`;
 }
 
+// Nulls the branch, path and review scope of `ride` that this call does not
+// name, and names them in one NOTE after the write.
+function dropDecisionDetails(state, bl, ride, flags) {
+  const valueOf = name => {
+    const at = bl.findIndex((l, i) => i > 0 && fieldRe(2, name).test(l));
+    if (at === -1) return null;
+    const [first, ...more] = bl.slice(at, at + fieldSpan(bl, at, 2)).map(l => l.trim()).filter(l => l !== '');
+    const inline = first.slice(name.length + 1).trim();
+    const text = (BLOCK_SCALAR_REST_RE.test(inline) ? more : [inline, ...more]).join(' ');
+    return ['', 'null'].includes(text) ? null : text;
+  };
+  const dropped = [];
+  for (const [name, flag] of [['branch', 'branch'], ['path', 'path'], ['inline_review_scope', 'inline_scope']]) {
+    const value = flags[flag] === undefined ? valueOf(name) : null;
+    if (value === null) continue;
+    dropped.push(`${name} ${value}`);
+    nullFieldIfPresent(bl, 2, name);
+  }
+  if (dropped.length === 0) return;
+  const base = flags.base_ref === undefined ? valueOf('base_ref') : null;
+  state.postWriteWarnings = [`state: NOTE set-worktree: removed what the decision of ${ride} recorded: ${dropped.join('; ')}`
+    + `${base === null ? '' : `. Kept base_ref ${base}; pass --base-ref if this ride has another base`}`];
+}
+
 function cmdSetWorktree(state, flags) {
   const clears = resolveClearList('set-worktree', flags);
   const known = ['recommendation', 'user_decision', 'base_ref', 'branch', 'path', 'inline_scope', 'rationale', 'ref'];
@@ -1222,8 +1246,15 @@ function cmdSetWorktree(state, flags) {
     fail('set-worktree: --ref names the ride of a decision and needs --user-decision worktree | inline | waived');
   }
   const rideRef = decided ? resolveRideRef(state, flags, 'set-worktree') : null;
+  // The recorded decision of another ride goes, and with it the details only a
+  // decision writes. base_ref stays: Planning writes it for the new ride before
+  // the decision, and STATE does not say whose it is.
+  const recorded = worktreeDecision(state.lines).ref_id;
+  const ride = rideRef ?? focusRefOf(state.lines);
+  const foreign = dec !== undefined && recorded !== null && ride !== null && recorded !== ride;
   editBlock(state.lines, 'worktree', bl => {
     applyClears(bl, 'set-worktree', clears);
+    if (foreign) dropDecisionDetails(state, bl, recorded, flags);
     if (rec !== undefined) setField(bl, 2, 'recommendation', [scalarLine(2, 'recommendation', rec)]);
     if (dec !== undefined) {
       setField(bl, 2, 'user_decision', [scalarLine(2, 'user_decision', dec)]);
@@ -1387,6 +1418,21 @@ function cmdSetHumanInput(state, flags) {
   return options ? `set-human-input: required=${required} options=${options.length}` : `set-human-input: required=${required}`;
 }
 
+// The recorded run of `ref` that ended last: { role, ended_utc, ended }, or null.
+function lastEndedRun(lines, ref) {
+  const span = metricsEntrySpan(lines, ref);
+  let last = null;
+  let role = null;
+  for (const l of span ? lines.slice(span.start, span.end) : []) {
+    const m = /^ {8}(?:- | {2})(role|ended_utc): (.+)$/.exec(l);
+    if (!m) continue;
+    const value = unquoteScalar(m[2].trim());
+    if (m[1] === 'role') role = value;
+    else if (Date.parse(value) > (last?.ended ?? -Infinity)) last = { role, ended_utc: value, ended: Date.parse(value) };
+  }
+  return last;
+}
+
 function cmdAppendRun(state, flags) {
   const ref = refFlag(flags, 'ref', 'append-run', { required: true });
   const role = enumFlag(flags, 'role', ROLES, 'append-run', { required: true });
@@ -1439,6 +1485,7 @@ function cmdAppendRun(state, flags) {
   // run that happened is worth more than refusing it, D5) and prints exactly
   // ONE stderr line naming the ref, the role, and the two ways to supply the
   // number, AFTER the successful write (main() drains state.postWriteWarnings).
+  const last = lastEndedRun(state.lines, ref);
   const usageBasis = tokensTotal !== undefined
     ? 'field'
     : (extractUsageTotal(note) !== null ? 'note' : 'absent');
@@ -1546,6 +1593,13 @@ function cmdAppendRun(state, flags) {
     state.postWriteWarnings.push(
       `state: append-run: WARNING tokens_in/tokens_out null for ${ref} role=${role} — cost_usd cannot `
       + 'be computed at flush; pass --tokens-in/--tokens-out when the platform exposes usage',
+    );
+  }
+  // Not refused: roles run side by side, and runs are recorded late.
+  if (last !== null && Date.parse(started) < last.ended) {
+    state.postWriteWarnings.push(
+      `state: append-run: WARNING --started ${started} is before the ${last.role} run of ${ref} ended (${last.ended_utc}) — right only `
+      + `when the two ran side by side. The record stays as written (duration_seconds ${duration}); for the next run pass the time noted when the role started`,
     );
   }
   // spec-dispatch-state-sweep D5: exactly ONE stderr line on the `absent`
@@ -1879,7 +1933,7 @@ function cmdBindCheck(statePath, flags) {
     fail('bind-check: single-writer rule refusal (AAI_ROLE is set): bind-check is run by the orchestrator tick only '
       + '(.aai/SUBAGENT_CONTRACT.md; Constitution Art. 6). Nothing was read or written.', 3);
   }
-  const state = loadState(statePath);
+  const state = loadForWrite(statePath);
   const focus = readScalar(state.lines, 'current_focus', 'ref_id');
   if (focus === null || unquoteScalar(focus) !== ref) {
     fail(`bind-check: --ref "${ref}" is not current_focus.ref_id (${focus === null ? 'null' : focus}) — nothing written`);
@@ -1891,7 +1945,7 @@ function cmdBindCheck(statePath, flags) {
     console.log(`state: bind-check --on ${on} --role ${role}: nothing to write (${statePath} untouched)`);
     return;
   }
-  writeState(statePath, plan.lines, state.trailingNewline, state.raw);
+  writeState(statePath, plan.lines, state.trailingNewline, state.raw, { eol: state.eol });
   console.log(`state: bind-check ${plan.note} -> ${statePath}`);
 }
 
@@ -2002,11 +2056,11 @@ function main() {
   }
 
   if (cmd === 'reset-block') {
-    const state = loadState(statePath);
+    const state = loadForWrite(statePath);
     const focusBefore = focusRefOf(state.lines);
     const msg = cmdResetBlock(state, pos, flags, statePath);
     bumpUpdatedAt(state.lines);
-    writeState(statePath, state.lines, state.trailingNewline, state.raw);
+    writeState(statePath, state.lines, state.trailingNewline, state.raw, { eol: state.eol });
     endOpenStall(statePath, focusBefore, focusRefOf(state.lines), cmd);
     if (pendingRound !== null) {
       try {
@@ -2021,7 +2075,7 @@ function main() {
 
   const fn = MUTATORS[cmd];
   if (!fn) fail(`unknown subcommand "${cmd}"`);
-  const state = loadState(statePath);
+  const state = loadForWrite(statePath);
   const focusBefore = focusRefOf(state.lines);
   const msg = fn(state, flags);
   bumpUpdatedAt(state.lines);
