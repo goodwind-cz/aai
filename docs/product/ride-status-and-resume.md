@@ -7,8 +7,9 @@ delivered_by:
   - ride-status-and-resume
   - pr-resume-identity
   - worktree-decision-bound-to-ride
+  - state-commands-silent-harm
 spec: docs/specs/SPEC-0264-spec-ride-status-and-resume.md
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # Where a ride stands, and picking it up again
@@ -109,5 +110,11 @@ decision ledger and writes nothing in either mode.
   that question applies (a recommended or required worktree, or a protected
   level 3 ride); the dispatcher's reasons name the cause. `--json` also carries the recorded ride
   as `decisions.worktree.ref_id`.
+- A decision that replaces another ride's removes that ride's branch, path and
+  review scope from the state file unless the same command names new ones, and
+  prints what it removed. The base branch stays, because planning writes it for
+  the new ride before the decision; the note names it so that a leftover is seen.
+- Technology extraction does not take the focus from a ride:
+  `set-focus --type technology_extraction` is refused while a ride is in focus.
 - `/aai-ship`, the pull request step and the loop prompts changed as listed
   above.

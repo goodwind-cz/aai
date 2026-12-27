@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-27T09:43:08.219Z",
+  "generatedAt": "2026-12-27T10:48:10.020Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 339,
-    "delivered": 907,
+    "rides": 340,
+    "delivered": 909,
     "active_weeks": 26,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (907 closes vs 339 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 907,
-    "delivered_per_week_avg": 34.9,
+    "note": "\"delivered\" counts every work_item_closed event (909 closes vs 340 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 909,
+    "delivered_per_week_avg": 35,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -40,7 +40,7 @@
       "2026-W49": 52,
       "2026-W50": 68,
       "2026-W51": 31,
-      "2026-W52": 34
+      "2026-W52": 36
     },
     "delivered_groups": [
       {
@@ -815,7 +815,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 179,
+        "count": 181,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -995,7 +995,9 @@
           "spec-review-pr-143-thread-3648985064",
           "strategy-report-pilot",
           "inherited-workspace-files",
-          "spec-inherited-workspace-files"
+          "spec-inherited-workspace-files",
+          "state-commands-silent-harm",
+          "spec-state-commands-silent-harm"
         ]
       }
     ],
@@ -4628,24 +4630,32 @@
         {
           "ref": "spec-inherited-workspace-files",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "state-commands-silent-harm",
+          "lead_time_seconds": 8038
+        },
+        {
+          "ref": "spec-state-commands-silent-harm",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8909,
-      "mean_seconds": 63129.2,
-      "measured": 332,
-      "unmeasurable": 575
+      "median_seconds": 8883,
+      "mean_seconds": 62963.8,
+      "measured": 333,
+      "unmeasurable": 576
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 5952,
-      "mean": 12618.6,
-      "measured": 337
+      "median": 5958,
+      "mean": 12598.9,
+      "measured": 338
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 714279,
+        "duration_seconds": 714992,
         "tokens": 65467714
       },
       {
@@ -4655,22 +4665,22 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 487110,
+        "duration_seconds": 488508,
         "tokens": 39679930
       },
       {
         "role": "Remediation",
-        "duration_seconds": 766323,
+        "duration_seconds": 766437,
         "tokens": 28866669
       },
       {
         "role": "Validation",
-        "duration_seconds": 1688665,
+        "duration_seconds": 1690640,
         "tokens": 135876154
       },
       {
         "role": "Planning",
-        "duration_seconds": 292746,
+        "duration_seconds": 294509,
         "tokens": 21627303
       },
       {
@@ -6374,6 +6384,11 @@
         "ref": "inherited-workspace-files",
         "busy_seconds": 23437,
         "remediation_runs": 3
+      },
+      {
+        "ref": "state-commands-silent-harm",
+        "busy_seconds": 5963,
+        "remediation_runs": 1
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6420,7 +6435,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1078,
-      "total_runs": 2541,
+      "total_runs": 2549,
       "pct": 42,
       "by_week": [
         {
@@ -6576,8 +6591,8 @@
         {
           "week": "2026-W52",
           "runs_with_marker": 29,
-          "total_runs": 156,
-          "pct": 19
+          "total_runs": 164,
+          "pct": 18
         }
       ]
     },
@@ -6585,10 +6600,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 361,
+          "runs_total": 362,
           "runs_marked": 180,
           "runs_sentinel": 17,
-          "runs_unmarked": 164,
+          "runs_unmarked": 165,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
           "share_pct": 21
@@ -6605,40 +6620,40 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 508,
+          "runs_total": 510,
           "runs_marked": 243,
           "runs_sentinel": 35,
-          "runs_unmarked": 230,
+          "runs_unmarked": 232,
           "tokens_total": 39679930,
           "median_tokens_per_run": 136625,
           "share_pct": 13
         },
         {
           "role": "Remediation",
-          "runs_total": 475,
+          "runs_total": 476,
           "runs_marked": 157,
           "runs_sentinel": 68,
-          "runs_unmarked": 250,
+          "runs_unmarked": 251,
           "tokens_total": 28866669,
           "median_tokens_per_run": 139799,
           "share_pct": 9
         },
         {
           "role": "Validation",
-          "runs_total": 764,
+          "runs_total": 767,
           "runs_marked": 354,
           "runs_sentinel": 66,
-          "runs_unmarked": 344,
+          "runs_unmarked": 347,
           "tokens_total": 135876154,
           "median_tokens_per_run": 151581,
           "share_pct": 45
         },
         {
           "role": "Planning",
-          "runs_total": 272,
+          "runs_total": 273,
           "runs_marked": 109,
           "runs_sentinel": 25,
-          "runs_unmarked": 138,
+          "runs_unmarked": 139,
           "tokens_total": 21627303,
           "median_tokens_per_run": 165323,
           "share_pct": 7
@@ -7701,13 +7716,13 @@
   "quality": {
     "first_pass_clean": {
       "clean": 135,
-      "flagged": 313,
+      "flagged": 314,
       "rate_pct": 43
     },
     "na_reliability": 26,
     "remediation_distribution": {
       "0": 140,
-      "1": 53,
+      "1": 54,
       "2": 47,
       "3": 36,
       "4": 19,
@@ -7722,7 +7737,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 282,
+      "PASS": 283,
       "null": 57
     },
     "review_events": 27,
@@ -7737,7 +7752,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 160,
+    "field_derived": 161,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9436,6 +9451,11 @@
         "ref": "inherited-workspace-files",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "state-commands-silent-harm",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -9643,16 +9663,16 @@
     },
     {
       "week": "2026-W52",
-      "delivered": 34,
-      "median_lead_time_seconds": 17208,
-      "busy_seconds": 538793,
+      "delivered": 36,
+      "median_lead_time_seconds": 14441,
+      "busy_seconds": 544756,
       "tokens": 4296993,
-      "first_pass_rate": 14
+      "first_pass_rate": 13
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 16,
+      "rides": 17,
       "rides_unknown": 0,
       "questions": 19,
       "total_seconds": 66760,
@@ -9681,7 +9701,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 349,
+    "open_count": 347,
     "oldest_age_days": 105,
     "items": [
       {
@@ -9730,14 +9750,6 @@
         "severity": "P3",
         "age_days": 104,
         "what": ".github/workflows/skill-suite.yml:161 -- raising the wrapper's default AAI_TEST_TIMEOUT from 300s to 3000s puts the inner watchdog ABOVE both CI job ceilings (skills-selected timeout-minutes: 15 = 900s at :123, skills-full timeout-minutes: 30 = 1800s at :161). 24 suites invoke aai-run-tests.sh inside their own fixtures.",
-        "status": "open"
-      },
-      {
-        "id": "fu-clearfocus-announces-unwritten-phase",
-        "ref": "dispatch-state-sweep",
-        "severity": "P3",
-        "age_days": 104,
-        "what": "clear-focus REPLACES an existing phase:/status: line on the focused work item but never INSERTS a missing one, and prints 'work item phase=closed status=done' unconditionally even when the item carries no phase key at all (or there is no focused item).",
         "status": "open"
       },
       {
@@ -10045,14 +10057,6 @@
         "status": "open"
       },
       {
-        "id": "fu-set-strategy-ref-shape",
-        "ref": "strategy-unscoped-from-current-focus",
-        "severity": "P2",
-        "age_days": 89,
-        "what": "set-strategy --ref is not shape-validated; empty --ref with unset focus writes ref_id empty and Planning retarget then treats the intake stamp as stale",
-        "status": "open"
-      },
-      {
         "id": "fu-ride-select-absent-intake-mismatch",
         "ref": "downstream-rides-ask-no-governance-questions",
         "severity": "P3",
@@ -10064,7 +10068,7 @@
         "id": "fu-roadmap-docstatus-two-parsers",
         "ref": "roadmap-serves-downstream-projects",
         "severity": "P3",
-        "age_days": 86,
+        "age_days": 87,
         "what": "roadmap-edit.mjs docStatus (parseFrontmatter) and ride-select.mjs findDoc/statusOf (own line scan) resolve a doc's status differently; a quoted status: \"done\" makes advance flip the pair while next still names it unfinished. Route both through one resolver in lib/roadmap-model.mjs with a seam test.",
         "status": "open"
       },
@@ -10176,7 +10180,7 @@
         "id": "fu-review-log-attribution",
         "ref": "pr-generic-url-validity",
         "severity": "P3",
-        "age_days": 79,
+        "age_days": 80,
         "what": "Generated overview attributes a PR434 compatibility test log as the layer-profiles code review",
         "status": "open"
       },
@@ -10509,14 +10513,6 @@
         "status": "open"
       },
       {
-        "id": "fu-append-run-started-guard",
-        "ref": "ci-node-24-baseline",
-        "severity": "P3",
-        "age_days": 64,
-        "what": "state.mjs append-run accepts a --started before the ref's previous run ended (placeholder 09:00:00Z recorded a 10738 s TDD run)",
-        "status": "open"
-      },
-      {
         "id": "fu-triage-crashed-audit-reads-clean",
         "ref": "node-first-second-slice",
         "severity": "P3",
@@ -10536,7 +10532,7 @@
         "id": "fu-expert-fetch-import-pin-comment",
         "ref": "node-first-third-slice",
         "severity": "P3",
-        "age_days": 63,
+        "age_days": 64,
         "what": "TEST-2612 import pin misses a dynamic import split by a comment, import /* c */ ('x')",
         "status": "open"
       },
@@ -10544,7 +10540,7 @@
         "id": "fu-expert-fetch-unreadable-cache-trace",
         "ref": "node-first-third-slice",
         "severity": "P3",
-        "age_days": 63,
+        "age_days": 64,
         "what": "expert-fetch --body on a cache file that exists but is unreadable (mode 000) prints a Node EACCES stack trace instead of a clean error",
         "status": "open"
       },
@@ -10960,7 +10956,7 @@
         "id": "fu-factory-report-waiver-history",
         "ref": "spec-factory-report-waiver-history",
         "severity": "P2",
-        "age_days": 49,
+        "age_days": 50,
         "what": "Factory report caption claims a waived ride ran NO validation, including rides with an immutable executed FAIL and an explicit aggregate exception; close writer also defaults close telemetry to pass.",
         "status": "open"
       },
@@ -10968,7 +10964,7 @@
         "id": "fu-overview-unflushed-time",
         "ref": "spec-overview-unflushed-time",
         "severity": "P2",
-        "age_days": 49,
+        "age_days": 50,
         "what": "Generated overview reports agent_minutes=0 for a closed ride with measured role runs when metrics-flush refuses scoped validation exception; actual observations remain in local STATE.",
         "status": "open"
       },
@@ -11082,14 +11078,6 @@
         "severity": "P3",
         "age_days": 44,
         "what": "round-budget.mjs path edges: URL pathname fallback (Windows /C:/, %20), ceremonyOf first spec_path and CRLF frontmatter, quotePath non-ASCII, dispatch slash-alias refMatches vs strict resetGate",
-        "status": "open"
-      },
-      {
-        "id": "fu-reset-block-force-eats-block",
-        "ref": "round-cap-hardening",
-        "severity": "P3",
-        "age_days": 44,
-        "what": "state.mjs reset-block last_validation --force code_review resets only last_validation: parseArgs lets --force consume the next word, so forced=false is recorded and the call exits 0 as a half reset",
         "status": "open"
       },
       {
@@ -11320,7 +11308,7 @@
         "id": "fu-update-local-own-signal-test",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "No test covers the own-signal check after a local-checkout git command in aai-update.mjs resolveSource",
         "status": "open"
       },
@@ -11650,14 +11638,6 @@
         "severity": "P3",
         "age_days": 31,
         "what": "document that a DROPPED or NOT CLOSED label governs the text after it up to the next label; a row with the id before the label is not covered and a mid-table label changes every later row",
-        "status": "open"
-      },
-      {
-        "id": "fu-tech-extract-focus-clobber",
-        "ref": "onboarding-tech-contract-and-lint-gaps",
-        "severity": "P2",
-        "age_days": 31,
-        "what": "TECH_EXTRACT step 8 set-focus replaces an active ride focus unchecked; under AAI_ROLE=subagent check-state --repair is unguarded and the skip-and-say-so fallback differs from the subagent return contract",
         "status": "open"
       },
       {
@@ -12040,7 +12020,7 @@
         "id": "fu-ride-sweep-no-cli-clean-noop",
         "ref": "ride-cleanup-labelled-resources",
         "severity": "P3",
-        "age_days": 14,
+        "age_days": 15,
         "what": "when no container CLI is resolved, /aai-merge journals the ride-sweep step as a clean noop; the NOTE goes to stderr and is dropped. Child JSON should carry docker_considered:false and the step detail ', docker not considered' (stay noop). Also fix the listIds comment (says [] on no answer; returns null)",
         "status": "open"
       },
@@ -12301,14 +12281,6 @@
         "status": "open"
       },
       {
-        "id": "fu-worktree-decision-keeps-old-details",
-        "ref": "worktree-decision-bound-to-ride",
-        "severity": "P2",
-        "age_days": 3,
-        "what": "set-worktree --user-decision stamps the new ride but keeps the previous ride's inline_review_scope, path, branch and base_ref, so a bare decision presents ride A's scope as ride B's to Code Review and SKILL_PR",
-        "status": "open"
-      },
-      {
         "id": "fu-reask-inside-own-worktree",
         "ref": "worktree-decision-bound-to-ride",
         "severity": "P2",
@@ -12357,14 +12329,6 @@
         "status": "open"
       },
       {
-        "id": "fu-reconcile-path-case-reads-absent",
-        "ref": "large-ledger-loses-committed-lines",
-        "severity": "P3",
-        "age_days": 2,
-        "what": "reconcile-telemetry.mjs takes a ledger path whose letter case differs from the committed path for a file absent at HEAD",
-        "status": "open"
-      },
-      {
         "id": "fu-flush-events-check-windows-path",
         "ref": "large-ledger-loses-committed-lines",
         "severity": "P3",
@@ -12408,7 +12372,7 @@
         "id": "fu-state-text-noncharacters",
         "ref": "typed-scope-and-waiver-writes",
         "severity": "P3",
-        "age_days": 1,
+        "age_days": 2,
         "what": "U+FFFE and U+FFFF in a waiver or --scope text are stored as given and make STATE invalid for a strict YAML parser",
         "status": "open"
       },
@@ -12474,6 +12438,46 @@
         "severity": "P3",
         "age_days": 0,
         "what": "The audit part of nothing-left-behind.mjs still takes main as the base when none is recorded, so in a project with another default branch every audit finding blocks",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-spec-state-commands-silent-harm",
+        "ref": "state-commands-silent-harm",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-state-commands-silent-harm: Residual risk of D1: on a file system that reports no file numbers, a ledger name that Git does not track is refused with exit 3 and its own reason, also for a ledger Git tracks under no name",
+        "status": "open"
+      },
+      {
+        "id": "fu-check-state-repair-under-subagent",
+        "ref": "state-commands-silent-harm",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "check-state.mjs --repair writes STATE.yaml when AAI_ROLE=subagent, while every state.mjs mutator refuses there",
+        "status": "open"
+      },
+      {
+        "id": "fu-undecided-keeps-ride-details",
+        "ref": "state-commands-silent-harm",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "set-worktree --user-decision undecided clears the ride of the record but keeps its branch, path and inline_review_scope; the next ride's decision then records them as its own",
+        "status": "open"
+      },
+      {
+        "id": "fu-joint-reset-block-return-refused",
+        "ref": "state-commands-silent-harm",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "check-role-output.mjs refuses a returned reset-block last_validation code_review command, the joint form the prompts document",
+        "status": "open"
+      },
+      {
+        "id": "fu-untracked-ledger-refusal-advice",
+        "ref": "state-commands-silent-harm",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "reconcile-telemetry.mjs without file numbers says pass the name Git uses, which cannot help when Git tracks the ledger under no name; it should also say to commit the ledger",
         "status": "open"
       }
     ]
@@ -17435,6 +17439,40 @@
         "runs_marked": 0,
         "tokens_total": null,
         "remediation_runs": 2,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
+        "ref": "state-commands-silent-harm",
+        "date_utc": "2026-12-27",
+        "runs_total": 8,
+        "elapsed_wall_seconds": 7955,
+        "agent_seconds": 5963,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 2
+          },
+          {
+            "role": "Remediation",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 3
+          },
+          {
+            "role": "Planning",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 1,
         "remediation_tokens": null,
         "remediation_share_pct": null
       },
@@ -22846,7 +22884,7 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 157 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 158 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
     "NOTE 74 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"
