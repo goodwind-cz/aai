@@ -3027,6 +3027,12 @@ Three things now hold on every ride, and each of them is measured rather than pr
 
 [Product doc](product/ride-completion.md) · [Spec](specs/SPEC-0172-spec-simple-and-friendly-to-use.md)
 
+### Where a ride stands, and picking it up again
+
+One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
+
+[Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
+
 ### Review scopes for file names with spaces and commas, and validation waivers written by a command
 
 The list of files a review covers can now hold file names with spaces, commas, semicolons or accented letters. A few names are refused, for example one with a backslash or a control character. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
@@ -3044,12 +3050,6 @@ When an agent needs your decision, it should show a clickable menu, not a number
 The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
 
 [Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
-
-### Where a ride stands, and picking it up again
-
-One command now answers where the current piece of work (a "ride") stands: what is happening, what evidence exists, what blocks it and who acts next. Before, that answer was spread over the state file, the event log, the loop's tick lines and the agent's own prose. The same command has a second mode that checks whether the ride's outside effects (the push, the pull request, the close, the metrics record) already happened, so an interrupted ride does not repeat them. A plain `/aai-ship` with no argument now continues the ride in progress instead of starting a different one.
-
-[Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
 
 ### Security audit: secrets, known vulnerabilities and risky scripts, fixed only with your approval
 

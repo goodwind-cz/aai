@@ -37,6 +37,19 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - The validation report of a level 0 change, whose spec is a part of the change document, is accepted with that one document as both sources. At every other level two different documents are still needed.
 - `follow-ups.mjs verify-closures` no longer reads a list below "Registry items closed by this scope: none." as items that were closed.
 
+## [unreleased] — fix: commands that write the ride record no longer do the wrong thing silently
+
+- `reconcile-telemetry.mjs` no longer deletes committed ledger lines when the ledger is given under another name than Git knows, for example `docs/ai/events.jsonl` on macOS or Windows. It recognises the file and moves only its uncommitted lines.
+- `state.mjs reset-block last_validation --force code_review` resets both blocks. Before, `--force` took the next word as its value and the failed review stayed in the record.
+- `state.mjs set-worktree --user-decision` no longer presents the branch, path and review scope of the previous ride as those of the new one. It removes what the call does not name and prints what it removed. The base stays, because planning writes it before the decision; the note names it.
+- `state.mjs clear-focus` closes a work item that had no `phase` or `status`, and says so when there is no work item to close.
+- `state.mjs append-run` prints a warning when a run starts before the previous run of the same ride ended. The run is still recorded, because roles may run side by side.
+- New refusals, nothing written (exit 2, the last one exit 3):
+  - `state.mjs set-focus --type technology_extraction` while a ride is in focus. Go on without the step; the ride keeps its focus.
+  - `state.mjs set-strategy --ref` with an empty or malformed ride. Give a display id such as `ISSUE-0179` or a slug.
+  - `state.mjs reset-block <block> --force <word>` when the word is not a block name. Before, the word was ignored.
+  - `reconcile-telemetry.mjs` with a ledger name that Git does not track, on a file system that reports no file numbers. Pass the name Git uses.
+
 ## [unreleased] — feat: files that were uncommitted before the work started no longer stop the pull request
 
 - When AAI starts work, it records which files are already uncommitted and a fingerprint of each. The check before the push (`nothing-left-behind.mjs`) lists such a file under `files_inherited` instead of stopping, if it did not change and does not belong to the pull request (CHANGE-0317 / SPEC-0411, RFC-0016 phase D).

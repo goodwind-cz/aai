@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-904)
+[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-906)
 
 ## Lifecycle review queue (11)
 
@@ -97,7 +97,7 @@ _None._
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
 | ride-completion | ride-completion | 3 | docs/product/ride-completion.md |
-| ride-status-and-resume | ride-status-and-resume | 3 | docs/product/ride-status-and-resume.md |
+| ride-status-and-resume | ride-status-and-resume | 4 | docs/product/ride-status-and-resume.md |
 | risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (904)
+## Done (906)
 
 | ID | Type | Path |
 |---|---|---|
@@ -590,6 +590,7 @@ _None._
 | ISSUE-0176 | issues | docs/issues/ISSUE-0176-merge-gate-hanging-call.md |
 | ISSUE-0177 | issues | docs/issues/ISSUE-0177-review-pr-143-thread-3648985064.md |
 | ISSUE-0178 | issues | docs/issues/ISSUE-0178-pr-false-stops.md |
+| ISSUE-0179 | issues | docs/issues/ISSUE-0179-state-commands-silent-harm.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1019,16 +1020,16 @@ _None._
 | SPEC-0409 | specs | docs/specs/SPEC-0409-spec-review-pr-143-thread-3648985064.md |
 | SPEC-0410 | specs | docs/specs/SPEC-0410-spec-security-audit-with-remediation.md |
 | SPEC-0411 | specs | docs/specs/SPEC-0411-spec-inherited-workspace-files.md |
+| SPEC-0412 | specs | docs/specs/SPEC-0412-spec-state-commands-silent-harm.md |
 | SPEC-0413 | specs | docs/specs/SPEC-0413-spec-pr-false-stops.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
-| ISSUE-0179 | issues | docs/issues/ISSUE-0179-state-commands-silent-harm.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -1053,7 +1054,7 @@ _None._
 
 _None._
 
-## Broken references (756)
+## Broken references (759)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1745,6 +1746,7 @@ _None._
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0200-lean.md | NOT FOUND |
 | tests/skills/test-aai-spec-tools.sh | docs/specs/SPEC-0201-done.md | NOT FOUND |
 | tests/skills/test-aai-stale-work-items.sh | docs/x.md | NOT FOUND |
+| tests/skills/test-aai-state.sh | docs/a.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/a.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/b.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/fresh.md | NOT FOUND |
@@ -1754,6 +1756,7 @@ _None._
 | tests/skills/test-aai-state.sh | docs/ai/reviews/rb.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/stale.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/ai/reviews/x.md | NOT FOUND |
+| tests/skills/test-aai-state.sh | docs/b.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/issues/CHANGE-0002.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/issues/CHANGE-0003.md | NOT FOUND |
@@ -1777,6 +1780,7 @@ _None._
 | tests/skills/test-aai-state.sh | docs/specs/SPEC-0099.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/specs/SPEC-DRAFT-slug-refs-across-tooling.md | NOT FOUND |
 | tests/skills/test-aai-state.sh | docs/x.md | NOT FOUND |
+| tests/skills/test-aai-state.sh | docs/y.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/ai/reports/PROTECTED.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/ai/reports/VALIDATION-x.md | NOT FOUND |
 | tests/skills/test-aai-suite-select.sh | docs/ai/reports/r.md | NOT FOUND |

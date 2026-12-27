@@ -3912,6 +3912,241 @@ test_6508_l3_widening_is_owner_signed() {  # TEST-6508 / Spec-AC-04
   log_pass "TEST-6508: the L3 widening is limited to the approved files and carries the owner's decision"
 }
 
+# --- state-commands-silent-harm -------------------------------------------------
+
+# same_but_time <expected> <actual>: identical bytes once every UTC time is masked.
+same_but_time() {
+  node -e '
+    const read = (f) => require("fs").readFileSync(f, "latin1").replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, "T");
+    process.exit(read(process.argv[1]) === read(process.argv[2]) ? 0 : 1);
+  ' "$1" "$2"
+}
+
+# with_eol <lf|crlf> <file>: rewrite the file with one kind of line ending.
+with_eol() {
+  node -e '
+    const fs = require("fs");
+    const [eol, file] = process.argv.slice(1);
+    const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+    fs.writeFileSync(file, eol === "crlf" ? text.replace(/\n/g, "\r\n") : text);
+  ' "$1" "$2"
+}
+
+# refused <label> <exit> <text> <state-file> <args...>: the call exits <exit>,
+# says <text> and leaves the file byte for byte, with LF and with CRLF.
+refused() {
+  local label="$1" want="$2" text="$3" s="$4" lg="$TEST_DIR/refused.log" eol ec; shift 4
+  for eol in lf crlf; do
+    with_eol "$eol" "$s"
+    cp "$s" "$TEST_DIR/refused.before"
+    ec=0; st "$s" "$lg" "$@" || ec=$?
+    [[ "$ec" == "$want" ]] || log_fail "$label ($eol): must exit $want (got $ec): $(cat "$lg")"
+    grep -qF -- "$text" "$lg" || log_fail "$label ($eol): must say '$text': $(cat "$lg")"
+    cmp -s "$s" "$TEST_DIR/refused.before" || log_fail "$label ($eol): a refused call changed STATE"
+  done
+  with_eol lf "$s"
+}
+
+test_088_force_takes_no_value() {  # spec-state-commands-silent-harm TEST-002 / Spec-AC-02
+  log_info "Test: --force never takes the next block name as its value (TEST-002)..."
+  local s="$TEST_DIR/t88-state.yaml" lg="$TEST_DIR/t88.log" order
+  # The registered case: both blocks failed, and the second one stayed failed.
+  write_state_fixture "$s" fail fail
+  st "$s" "$lg" reset-block last_validation --force code_review || log_fail "TEST-002: two failed blocks must exit 0: $(cat "$lg")"
+  if grep -qxF '  status: fail' "$s"; then log_fail "TEST-002: a failed review stayed in the record after exit 0: $(cat "$lg")"; fi
+  for order in "reset-block last_validation --force code_review" "reset-block --force last_validation code_review" \
+               "reset-block last_validation code_review --force" "--force reset-block last_validation code_review"; do
+    write_state_fixture "$s" pass fail
+    rm -f "$TEST_DIR/EVENTS.jsonl"
+    # shellcheck disable=SC2086
+    st "$s" "$lg" $order || log_fail "TEST-002: '$order' must exit 0: $(cat "$lg")"
+    grep -qF 'reset-block: last_validation pass -> not_run' "$lg" || log_fail "TEST-002: '$order' left the validation: $(cat "$lg")"
+    grep -qF 'reset-block: code_review fail -> not_run' "$lg" || log_fail "TEST-002: '$order' left the failed review: $(cat "$lg")"
+    [[ "$(sed -n '/^code_review:/,/^[a-z]/p' "$s" | grep -c '^  status: not_run$')" == 1 ]] || log_fail "TEST-002: '$order' did not write code_review.status"
+    [[ "$(grep -c '"forced":true' "$TEST_DIR/EVENTS.jsonl")" == 2 ]] || log_fail "TEST-002: '$order' must record both resets as forced: $(cat "$TEST_DIR/EVENTS.jsonl")"
+  done
+  write_state_fixture "$s" pass fail
+  refused "TEST-002: no --force" 2 'last_validation.status is "pass"' "$s" reset-block last_validation code_review
+  refused "TEST-002: a word that is no block" 2 'unknown block "yes"' "$s" reset-block last_validation --force yes
+  log_pass "--force applies to every named block wherever it stands; without it a pass is still refused (TEST-002)"
+}
+
+test_089_decision_drops_other_rides_details() {  # TEST-003 / Spec-AC-03
+  log_info "Test: a decision does not take over another ride's scope, path or branch (TEST-003)..."
+  local s="$TEST_DIR/t89-state.yaml" lg="$TEST_DIR/t89.log" want="$TEST_DIR/t89-want.yaml" eol
+  # base <file>: ride-a decided with all details; ride-b is in focus and planned.
+  base() {
+    write_state_fixture "$1"
+    st "$1" "$lg" set-focus --type intake_issue --ref ride-a --path docs/a.md || log_fail "TEST-003: focus a: $(cat "$lg")"
+    st "$1" "$lg" set-worktree --recommendation required --user-decision inline --base-ref release --branch fix/ride-a --path /tmp/ride-a \
+      --inline-scope $'src/a.mjs\n\ntests/a.sh' --rationale "why a" || log_fail "TEST-003: decision a: $(cat "$lg")"
+    st "$1" "$lg" set-focus --type intake_issue --ref ride-b --path docs/b.md || log_fail "TEST-003: focus b: $(cat "$lg")"
+    st "$1" "$lg" set-worktree --recommendation required --base-ref develop --rationale "why b" || log_fail "TEST-003: planning b: $(cat "$lg")"
+    grep -qxF '  branch: fix/ride-a' "$1" || log_fail "TEST-003: a call without a decision must leave the other fields: $(wt_block "$1")"
+  }
+  for eol in lf crlf; do
+    base "$s"
+    node -e '
+      const fs = require("fs");
+      const [from, to] = process.argv.slice(1);
+      fs.writeFileSync(to, fs.readFileSync(from, "utf8")
+        .replace("  user_decision: inline\n", "  user_decision: worktree\n")
+        .replace("  branch: fix/ride-a\n", "  branch: null\n").replace("  path: /tmp/ride-a\n", "  path: null\n")
+        .replace("  inline_review_scope: >-\n    src/a.mjs\n    tests/a.sh\n", "  inline_review_scope: null\n")
+        .replace(/(worktree:\n(?:  .*\n)*?  ref_id: )ride-a\n/, "$1ride-b\n"));
+    ' "$s" "$want"
+    with_eol "$eol" "$s"
+    st "$s" "$lg" set-worktree --user-decision worktree || log_fail "TEST-003 ($eol): the bare decision must exit 0: $(cat "$lg")"
+    same_but_time "$want" "$s" || log_fail "TEST-003 ($eol): only the decision, its ride and the three details of ride-a may change: $(diff "$want" "$s")"
+    for word in ride-a fix/ride-a /tmp/ride-a 'src/a.mjs tests/a.sh' 'base_ref develop'; do
+      grep -qF -- "$word" "$lg" || log_fail "TEST-003 ($eol): the note must name $word: $(cat "$lg")"
+    done
+  done
+  ck "$s" "$lg" || log_fail "TEST-003: check-state: $(cat "$lg")"
+
+  # Values named in the same call win; the rest of ride-a still goes.
+  base "$s"
+  st "$s" "$lg" set-worktree --user-decision inline --inline-scope src/b.mjs || log_fail "TEST-003: named scope: $(cat "$lg")"
+  wt_block "$s" > "$TEST_DIR/t89-block.txt"
+  grep -qxF '    src/b.mjs' "$TEST_DIR/t89-block.txt" || log_fail "TEST-003: the named scope is not stored: $(cat "$TEST_DIR/t89-block.txt")"
+  grep -qxF '  branch: null' "$TEST_DIR/t89-block.txt" || log_fail "TEST-003: ride-a's branch stayed: $(cat "$TEST_DIR/t89-block.txt")"
+
+  # The same ride decides again, or the record names no ride: nothing is dropped.
+  st "$s" "$lg" set-worktree --branch fix/ride-b || log_fail "TEST-003: branch b: $(cat "$lg")"
+  st "$s" "$lg" set-worktree --user-decision worktree || log_fail "TEST-003: second decision: $(cat "$lg")"
+  grep -qxF '  branch: fix/ride-b' "$s" || log_fail "TEST-003: a ride deciding again lost its own branch"
+  grep -qxF '    src/b.mjs' "$s" || log_fail "TEST-003: a ride deciding again lost its own scope"
+  if grep -qF NOTE "$lg"; then log_fail "TEST-003: nothing was dropped, so there is nothing to note: $(cat "$lg")"; fi
+  write_state_fixture "$s"
+  st "$s" "$lg" set-worktree --branch fix/unknown || log_fail "TEST-003: branch without a ride: $(cat "$lg")"
+  st "$s" "$lg" set-worktree --user-decision inline || log_fail "TEST-003: decision over no ride: $(cat "$lg")"
+  grep -qxF '  branch: fix/unknown' "$s" || log_fail "TEST-003: a value whose ride is not recorded must stay"
+
+  # A hand-written YAML null (~) is no ride either.
+  sed -E '/^worktree:/,/^[a-z]/s/^  ref_id: .*/  ref_id: ~/' "$s" > "$s.tilde"
+  grep -qxF '  ref_id: ~' "$s.tilde" || log_fail "TEST-003: the fixture has no ~ ride"
+  st "$s.tilde" "$lg" set-worktree --user-decision inline || log_fail "TEST-003: decision over ~: $(cat "$lg")"
+  grep -qxF '  branch: fix/unknown' "$s.tilde" || log_fail "TEST-003: ~ was taken for another ride"
+
+  base "$s"
+  sed -E '/^current_focus:/,/^[a-z]/s/^  ref_id: .*/  ref_id: ~/' "$s" > "$s.tilde"
+  st "$s.tilde" "$lg" set-worktree --user-decision undecided || log_fail "TEST-003: undecided with ~ in focus: $(cat "$lg")"
+  grep -qxF '  branch: fix/ride-a' "$s.tilde" || log_fail "TEST-003: a ~ focus was taken for another ride"
+
+  # Withdrawing the decision while another ride's stands drops that ride's details too.
+  base "$s"
+  st "$s" "$lg" set-worktree --user-decision undecided || log_fail "TEST-003: undecided: $(cat "$lg")"
+  grep -qxF '  branch: null' "$s" || log_fail "TEST-003: undecided left ride-a's branch without its ride"
+  log_pass "a decision keeps its own ride's details and drops another ride's scope, path and branch, naming them (TEST-003)"
+}
+
+test_090_extraction_leaves_ride_focus() {  # TEST-004 / Spec-AC-04
+  log_info "Test: technology extraction does not take the focus from a ride (TEST-004)..."
+  local s="$TEST_DIR/t90-state.yaml" lg="$TEST_DIR/t90.log" prompt="$PROJECT_ROOT/.aai/TECH_EXTRACT.prompt.md"
+  local extract=(set-focus --type technology_extraction --ref technology-extraction --path docs/TECHNOLOGY.md)
+  write_state_fixture "$s"
+  refused "TEST-004: a ride is in focus" 2 'CHANGE-0001 is in focus' "$s" "${extract[@]}"
+  st "$s" "$lg" set-focus --type none || log_fail "TEST-004: clear focus: $(cat "$lg")"
+  sed -E '/^current_focus:/,/^[a-z]/{s/^  type: .*/  type: intake_change/;s/^  ref_id: .*/  ref_id: ~/;}' "$s" > "$s.tilde"
+  grep -qxF '  ref_id: ~' "$s.tilde" || log_fail "TEST-004: the fixture has no ~ focus"
+  st "$s.tilde" "$lg" "${extract[@]}" || log_fail "TEST-004: a hand-written ~ is no ride: $(cat "$lg")"
+  st "$s" "$lg" "${extract[@]}" || log_fail "TEST-004: with no ride in focus it must be recorded: $(cat "$lg")"
+  grep -qxF '  ref_id: technology-extraction' "$s" || log_fail "TEST-004: the focus is not recorded"
+  st "$s" "$lg" "${extract[@]}" || log_fail "TEST-004: a second extraction must pass: $(cat "$lg")"
+  st "$s" "$lg" set-focus --type intake_change --ref CHANGE-0002 --path docs/x.md || log_fail "TEST-004: a ride may follow the extraction: $(cat "$lg")"
+  st "$s" "$lg" set-focus --type intake_change --ref CHANGE-0003 --path docs/y.md || log_fail "TEST-004: a ride may still replace a ride: $(cat "$lg")"
+  grep -qF "node .aai/scripts/state.mjs ${extract[*]}" "$prompt" || log_fail "TEST-004: TECH_EXTRACT step 8 must run the tested call"
+  grep -qF 'refused while a ride is in focus' "$prompt" || log_fail "TEST-004: TECH_EXTRACT step 8 must say what the refusal means"
+  log_pass "the extraction focus is refused over a ride and recorded otherwise (TEST-004)"
+}
+
+test_091_run_overlap_is_named() {  # TEST-005 / Spec-AC-05
+  log_info "Test: append-run names a start before the ride's previous run ended (TEST-005)..."
+  local s="$TEST_DIR/t91-state.yaml" lg="$TEST_DIR/t91.log" ended
+  write_state_fixture "$s"
+  local run=(append-run --ref ride-x --model claude-test --tokens-in 1 --tokens-out 1 --tokens-total 2)
+  st "$s" "$lg" "${run[@]}" --role Planning --started 2026-01-01T00:00:00Z || log_fail "TEST-005: first run: $(cat "$lg")"
+  if grep -qF WARNING "$lg"; then log_fail "TEST-005: the first run of a ride overlaps nothing: $(cat "$lg")"; fi
+  ended="$(sed -n '/^    ride-x:/,$s/^          ended_utc: //p' "$s")"
+  st "$s" "$lg" "${run[@]}" --role "TDD Implementation" --started 2026-01-01T09:00:00Z || log_fail "TEST-005: an overlap is still recorded: $(cat "$lg")"
+  grep -qF "2026-01-01T09:00:00Z is before the Planning run of ride-x ended ($ended)" "$lg" || log_fail "TEST-005: the overlap must be named: $(cat "$lg")"
+  [[ "$(sed -n '/^    ride-x:/,$p' "$s" | grep -c '^        - role:')" == 2 ]] || log_fail "TEST-005: both runs must be stored"
+  # A start at the very second the previous run ended is no overlap; another ride's runs do not count.
+  ended="$(sed -n '/^    ride-x:/,$s/^          ended_utc: //p' "$s" | tail -1)"
+  st "$s" "$lg" "${run[@]}" --role Remediation --started "$ended" || log_fail "TEST-005: following run: $(cat "$lg")"
+  if grep -qF WARNING "$lg"; then log_fail "TEST-005: a run right after the previous one is no overlap: $(cat "$lg")"; fi
+  st "$s" "$lg" append-run --ref ride-y --role Planning --model m --started 2026-01-01T00:00:00Z --tokens-in 1 --tokens-out 1 --tokens-total 2 || log_fail "TEST-005: other ride: $(cat "$lg")"
+  if grep -qF WARNING "$lg"; then log_fail "TEST-005: another ride's runs are no overlap: $(cat "$lg")"; fi
+  log_pass "an overlapping start is stored and named, a following one is not (TEST-005)"
+}
+
+test_092_strategy_ref_shape() {  # TEST-006 / Spec-AC-06
+  log_info "Test: set-strategy refuses an empty or malformed ride (TEST-006)..."
+  local s="$TEST_DIR/t92-state.yaml" lg="$TEST_DIR/t92.log" bad
+  write_state_fixture "$s"
+  st "$s" "$lg" set-focus --type none || log_fail "TEST-006: clear focus: $(cat "$lg")"
+  for bad in "" " " "Bad_Ref" "a b"; do
+    refused "TEST-006: --ref '$bad'" 2 'matches neither the display shape' "$s" set-strategy --selected tdd --ref "$bad"
+  done
+  refused "TEST-006: --ref null" 2 'bare YAML keyword' "$s" set-strategy --selected tdd --ref null
+  for bad in ISSUE-0086 ride-a; do
+    st "$s" "$lg" set-strategy --selected tdd --ref "$bad" || log_fail "TEST-006: --ref $bad must be stored: $(cat "$lg")"
+    [[ "$(sed -n '/^implementation_strategy:/,/^[a-z]/p' "$s" | grep -cxF "  ref_id: $bad")" == 1 ]] || log_fail "TEST-006: $bad is not recorded"
+  done
+  log_pass "set-strategy records a well-formed ride only (TEST-006)"
+}
+
+test_093_clear_focus_reports_what_it_wrote() {  # TEST-007 / Spec-AC-07
+  log_info "Test: clear-focus closes a work item without phase or status and claims nothing else (TEST-007)..."
+  local s="$TEST_DIR/t93-state.yaml" lg="$TEST_DIR/t93.log" want="$TEST_DIR/t93-want.yaml"
+  # doc <items>: a STATE whose focus is ride-x, with the given active_work_items block.
+  doc() {
+    printf 'project_status: active\ncurrent_focus:\n  type: intake_change\n  ref_id: ride-x\n  primary_path: docs/x.md\n  spec_path: null\n%s' "$1"
+    printf 'last_validation:\n  status: not_run\nupdated_at_utc: 2026-01-01T00:00:00Z\n'
+  }
+  closed() { doc "$1" | sed -e 's/^  type: intake_change$/  type: none/' -e 's/^  ref_id: ride-x$/  ref_id: null/' -e 's/^  primary_path: docs\/x.md$/  primary_path: null/'; }
+  local other=$'  - ref_id: ride-y\n    status: in_progress\n    phase: planning\n'
+  local bare=$'active_work_items:\n  - ref_id: ride-x\n    title: x\n\n'"$other"
+  local full=$'active_work_items:\n  - ref_id: ride-x\n    title: x\n    phase: closed\n    status: done\n\n'"$other"
+
+  doc "$bare" > "$s"; closed "$full" > "$want"
+  st "$s" "$lg" clear-focus --ref ride-x || log_fail "TEST-007: bare item: $(cat "$lg")"
+  same_but_time "$want" "$s" || log_fail "TEST-007: the missing fields must be written inside the item: $(diff "$want" "$s")"
+  grep -qF 'work item phase=closed status=done' "$lg" || log_fail "TEST-007: the written fields must be reported: $(cat "$lg")"
+  ck "$s" "$lg" || log_fail "TEST-007: check-state: $(cat "$lg")"
+
+  local items
+  for items in "" $'active_work_items: []\n' $'active_work_items:\n'"$other"; do
+    doc "$items" > "$s"; closed "$items" > "$want"
+    st "$s" "$lg" clear-focus --ref ride-x || log_fail "TEST-007: no item: $(cat "$lg")"
+    same_but_time "$want" "$s" || log_fail "TEST-007: without a work item only the focus may change: $(diff "$want" "$s")"
+    if grep -qF 'phase=closed' "$lg"; then log_fail "TEST-007: it reports a phase it did not write: $(cat "$lg")"; fi
+    grep -qF 'no work item ride-x' "$lg" || log_fail "TEST-007: it must say that there is no work item: $(cat "$lg")"
+  done
+  log_pass "clear-focus writes missing fields and reports only what it wrote (TEST-007)"
+}
+
+test_094_line_endings_survive() {  # TEST-008 / Spec-AC-08
+  log_info "Test: a write to a CRLF file stores the same content as one to an LF file (TEST-008)..."
+  local lf="$TEST_DIR/t94-lf.yaml" crlf="$TEST_DIR/t94-crlf.yaml" lg="$TEST_DIR/t94.log" f call
+  write_state_fixture "$lf" fail fail
+  for call in "reset-block last_validation --force code_review" "set-strategy --selected tdd --ref CHANGE-0001 --rationale why" \
+              "set-worktree --user-decision inline --inline-scope src/a.mjs" "set-phase --ref CHANGE-0001 --phase validation" \
+              "append-run --ref CHANGE-0001 --role Planning --model m --started 2026-01-01T00:00:00Z" \
+              "set-human-input --required true --question why" "clear-focus --ref CHANGE-0001"; do
+    cp "$lf" "$crlf"; with_eol crlf "$crlf"
+    for f in "$lf" "$crlf"; do
+      # shellcheck disable=SC2086
+      st "$f" "$lg" $call || log_fail "TEST-008: $call: $(cat "$lg")"
+    done
+    node -e '
+      const read = (f) => require("fs").readFileSync(f, "latin1").replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g, "T").replace(/duration_seconds: \d+/g, "D");
+      process.exit(read(process.argv[1]) === read(process.argv[2]) ? 0 : 1);
+    ' "$lf" "$crlf" || log_fail "TEST-008: '$call' stored other content in the CRLF file, or not with LF as documented"
+  done
+  log_pass "each command stores the same content in a CRLF file as in an LF file (TEST-008)"
+}
+
 main() {
   echo "Testing $TEST_NAME (transactional STATE CLI — SPEC-0012 TEST-001..025 + SPEC-0014 additions)"
   check_deps
@@ -4009,6 +4244,13 @@ main() {
   test_6507_option_refusals_before_write
   test_6508_l3_widening_is_owner_signed
   test_8500_hitl_events
+  test_088_force_takes_no_value
+  test_089_decision_drops_other_rides_details
+  test_090_extraction_leaves_ride_focus
+  test_091_run_overlap_is_named
+  test_092_strategy_ref_shape
+  test_093_clear_focus_reports_what_it_wrote
+  test_094_line_endings_survive
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
