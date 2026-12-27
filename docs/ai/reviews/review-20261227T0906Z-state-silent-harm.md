@@ -5,7 +5,7 @@ Reviewer: claude-sonnet-5-5. Start 2026-12-27T10:06:00+0100, end 2026-12-27T10:2
 ```yaml
 review:
   scope: origin/main...HEAD (fe50fa47)
-  spec: docs/specs/SPEC-DRAFT-spec-state-commands-silent-harm.md
+  spec: docs/specs/SPEC-0412-spec-state-commands-silent-harm.md
   spec_compliance:
     verdict: pass
     ac_walk:

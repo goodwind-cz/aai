@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-3) · [Done](#done-902)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-904)
 
 ## Lifecycle review queue (11)
 
@@ -24,13 +24,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-state-commands-silent-harm | specs | implementing | 8 done | docs/specs/SPEC-DRAFT-spec-state-commands-silent-harm.md |
 
 ## Canonical layer (0)
 
@@ -116,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (902)
+## Done (904)
 
 | ID | Type | Path |
 |---|---|---|
@@ -590,6 +589,7 @@ _None._
 | ISSUE-0175 | issues | docs/issues/ISSUE-0175-load-flaky-tests.md |
 | ISSUE-0176 | issues | docs/issues/ISSUE-0176-merge-gate-hanging-call.md |
 | ISSUE-0177 | issues | docs/issues/ISSUE-0177-review-pr-143-thread-3648985064.md |
+| ISSUE-0179 | issues | docs/issues/ISSUE-0179-state-commands-silent-harm.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1019,16 +1019,16 @@ _None._
 | SPEC-0409 | specs | docs/specs/SPEC-0409-spec-review-pr-143-thread-3648985064.md |
 | SPEC-0410 | specs | docs/specs/SPEC-0410-spec-security-audit-with-remediation.md |
 | SPEC-0411 | specs | docs/specs/SPEC-0411-spec-inherited-workspace-files.md |
+| SPEC-0412 | specs | docs/specs/SPEC-0412-spec-state-commands-silent-harm.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
 | ISSUE-0178 | issues | docs/issues/ISSUE-0178-pr-false-stops.md |
-| ISSUE-0179 | issues | docs/issues/ISSUE-0179-state-commands-silent-harm.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

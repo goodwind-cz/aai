@@ -2,7 +2,7 @@
 id: state-commands-silent-harm
 type: issue
 number: 179
-status: draft
+status: done
 user_visible: true
 capability: ride-status-and-resume
 links:

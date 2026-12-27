@@ -5,7 +5,7 @@ Reviewer: claude-sonnet-5-5. Start 2026-12-27T10:23:48+0100, end 2026-12-27T10:2
 ```yaml
 review:
   scope: origin/main...1c6f89e0 (first review of fe50fa47 plus delta 1c6f89e0)
-  spec: docs/specs/SPEC-DRAFT-spec-state-commands-silent-harm.md
+  spec: docs/specs/SPEC-0412-spec-state-commands-silent-harm.md
   spec_compliance: { verdict: pass, note: "AC-01..08 and confirmed-scope as in the first review; delta adds only test coverage and reads ~ in focus as no ride (consistent with D3)" }
   code_quality:
     verdict: pass

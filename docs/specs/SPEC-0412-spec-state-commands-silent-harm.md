@@ -1,8 +1,8 @@
 ---
 id: spec-state-commands-silent-harm
 type: spec
-number: null
-status: implementing
+number: 412
+status: done
 mutation_gate: v1
 frozen_sha256: 639dd41909e5531258db9b47c53cf77d573514173b72c3f27fa38b7996b5b891
 ceremony_level: 3

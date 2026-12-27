@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T10:21:46.331Z",
+  "generatedAt": "2026-12-27T10:34:02.677Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -36,27 +36,6 @@
       }
     },
     {
-      "ref": "state-commands-silent-harm",
-      "title": "Commands that write AAI state silently do the wrong thing",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0179-state-commands-silent-harm.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": "docs/specs/SPEC-DRAFT-spec-state-commands-silent-harm.md",
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-27",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -80,8 +59,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
-    "delivered": 493,
+    "drafts": 2,
+    "delivered": 494,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 302502915
@@ -134,6 +113,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "state-commands-silent-harm",
+      "title": "Commands that write AAI state silently do the wrong thing",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0179-state-commands-silent-harm.md",
+      "closed_on": "2026-12-27",
+      "agent_minutes": 99,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0412-spec-state-commands-silent-harm.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-27",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "security-audit-with-remediation",
       "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
@@ -10522,6 +10522,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "state-commands-silent-harm",
+          "title": "Commands that write AAI state silently do the wrong thing",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0179-state-commands-silent-harm.md",
+          "closed_on": "2026-12-27",
+          "agent_minutes": 99,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0412-spec-state-commands-silent-harm.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-27",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "security-audit-with-remediation",
           "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
@@ -21547,7 +21568,8 @@
       "capability": "ride-status-and-resume",
       "refs": [
         "pr-resume-identity",
-        "ride-status-and-resume"
+        "ride-status-and-resume",
+        "state-commands-silent-harm"
       ],
       "status": "documented",
       "path": "docs/product/ride-status-and-resume.md",
