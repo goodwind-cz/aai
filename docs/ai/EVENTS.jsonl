@@ -6558,3 +6558,5 @@
 {"v":1,"ts":"2026-12-27T14:42:56Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"first-impression-after-install","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-27T15:04:58Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-first-impression-after-install","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-27T15:30:14Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"first-impression-after-install","payload":{"role":"validation","head":"2e39cafff19ab8f060f733e2a24363c3949ac067","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-27T16:07:57Z","actor":"ales_holubec.net","event":"round_reset","ref":"first-impression-after-install","payload":{"block":"last_validation","from":"fail","forced":true}}
+{"v":1,"ts":"2026-12-27T16:08:01Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"first-impression-after-install","payload":{"role":"validation","head":"245bec287138b6da46a8fe700421837317044215","seen":"run_at:2026-12-27T15:54:14Z"}}

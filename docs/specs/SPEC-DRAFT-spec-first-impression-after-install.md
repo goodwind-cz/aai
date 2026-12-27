@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 32b62e4791f1903726d3e76cef81afd0b6b3549197f2712653c4b3c6ab0acb1e
+frozen_sha256: b59aa8161bb7ae9cce11d44c7fede63e09e01e88824726f6f026eb90a900f97b
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/aai-update.md
@@ -189,7 +189,10 @@ core install listed skills that are not there, and the install's own
 - TEST-9741 compares the rows with the installed skills. TEST-4136 of
   `tests/skills/test-aai-harness-shims.sh` expects 23 wrappers, not 45, in the core
   install and runs its `--check`.
-- `tests/skills/test-aai-legacy-migrations.sh` (TEST-3391) copies every prompt into its
-  scratch tree, because the catalog now reads prompts not named `SKILL_*`.
+- `tests/skills/test-aai-legacy-migrations.sh` (TEST-3391) and
+  `tests/skills/test-aai-deslop.sh` (TEST-014) copy every prompt into their scratch
+  trees, because the catalog now reads prompts not named `SKILL_*`.
+- `tests/skills/lib/sync-upgrade.test.mjs` (TEST-4018) expects the removed wrappers of an
+  old core install among the reported deletions.
 - SPEC-0310 and SPEC-0253 are amended too, unsigned: the second frozen reference
   differences of the sync, and the pinned bytes of the two shims.
