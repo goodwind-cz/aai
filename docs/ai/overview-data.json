@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T14:41:27.138Z",
+  "generatedAt": "2026-12-27T15:15:06.823Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -25,13 +25,13 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-state-file-crlf.md",
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-27",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
