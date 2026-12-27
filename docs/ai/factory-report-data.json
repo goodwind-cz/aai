@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-27T20:15:24.162Z",
+  "generatedAt": "2026-12-27T21:25:00.355Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 343,
-    "delivered": 915,
+    "rides": 344,
+    "delivered": 917,
     "active_weeks": 26,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (915 closes vs 343 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 915,
-    "delivered_per_week_avg": 35.2,
+    "note": "\"delivered\" counts every work_item_closed event (917 closes vs 344 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 917,
+    "delivered_per_week_avg": 35.3,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -40,7 +40,7 @@
       "2026-W49": 52,
       "2026-W50": 68,
       "2026-W51": 31,
-      "2026-W52": 42
+      "2026-W52": 44
     },
     "delivered_groups": [
       {
@@ -815,7 +815,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 187,
+        "count": 189,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -1003,7 +1003,9 @@
           "first-impression-after-install",
           "spec-first-impression-after-install",
           "state-file-crlf",
-          "spec-state-file-crlf"
+          "spec-state-file-crlf",
+          "secrets-gate-merge-policy-gaps",
+          "spec-secrets-gate-merge-policy-gaps"
         ]
       }
     ],
@@ -4668,24 +4670,32 @@
         {
           "ref": "spec-state-file-crlf",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "secrets-gate-merge-policy-gaps",
+          "lead_time_seconds": 17345
+        },
+        {
+          "ref": "spec-secrets-gate-merge-policy-gaps",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8909,
-      "mean_seconds": 62493.1,
-      "measured": 336,
-      "unmeasurable": 579
+      "median_seconds": 8935,
+      "mean_seconds": 62359.1,
+      "measured": 337,
+      "unmeasurable": 580
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 5963,
-      "mean": 12603.8,
-      "measured": 341
+      "median": 6015,
+      "mean": 12613.6,
+      "measured": 342
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 728561,
+        "duration_seconds": 737735,
         "tokens": 65467714
       },
       {
@@ -4695,22 +4705,22 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 498040,
+        "duration_seconds": 499156,
         "tokens": 39908676
       },
       {
         "role": "Remediation",
-        "duration_seconds": 768692,
+        "duration_seconds": 770361,
         "tokens": 28866669
       },
       {
         "role": "Validation",
-        "duration_seconds": 1704401,
+        "duration_seconds": 1706437,
         "tokens": 136176207
       },
       {
         "role": "Planning",
-        "duration_seconds": 294859,
+        "duration_seconds": 296833,
         "tokens": 21627303
       },
       {
@@ -6434,6 +6444,11 @@
         "ref": "state-file-crlf",
         "busy_seconds": 4482,
         "remediation_runs": 1
+      },
+      {
+        "ref": "secrets-gate-merge-policy-gaps",
+        "busy_seconds": 15969,
+        "remediation_runs": 1
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6480,7 +6495,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1083,
-      "total_runs": 2565,
+      "total_runs": 2571,
       "pct": 42,
       "by_week": [
         {
@@ -6636,8 +6651,8 @@
         {
           "week": "2026-W52",
           "runs_with_marker": 34,
-          "total_runs": 180,
-          "pct": 19
+          "total_runs": 186,
+          "pct": 18
         }
       ]
     },
@@ -6645,10 +6660,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 365,
+          "runs_total": 366,
           "runs_marked": 180,
           "runs_sentinel": 19,
-          "runs_unmarked": 166,
+          "runs_unmarked": 167,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
           "share_pct": 21
@@ -6665,40 +6680,40 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 514,
+          "runs_total": 515,
           "runs_marked": 245,
           "runs_sentinel": 36,
-          "runs_unmarked": 233,
+          "runs_unmarked": 234,
           "tokens_total": 39908676,
           "median_tokens_per_run": 136625,
           "share_pct": 13
         },
         {
           "role": "Remediation",
-          "runs_total": 478,
+          "runs_total": 479,
           "runs_marked": 157,
           "runs_sentinel": 69,
-          "runs_unmarked": 252,
+          "runs_unmarked": 253,
           "tokens_total": 28866669,
           "median_tokens_per_run": 139799,
           "share_pct": 9
         },
         {
           "role": "Validation",
-          "runs_total": 773,
+          "runs_total": 775,
           "runs_marked": 357,
           "runs_sentinel": 67,
-          "runs_unmarked": 349,
+          "runs_unmarked": 351,
           "tokens_total": 136176207,
           "median_tokens_per_run": 151302,
           "share_pct": 45
         },
         {
           "role": "Planning",
-          "runs_total": 274,
+          "runs_total": 275,
           "runs_marked": 109,
           "runs_sentinel": 26,
-          "runs_unmarked": 139,
+          "runs_unmarked": 140,
           "tokens_total": 21627303,
           "median_tokens_per_run": 165323,
           "share_pct": 7
@@ -7761,13 +7776,13 @@
   "quality": {
     "first_pass_clean": {
       "clean": 135,
-      "flagged": 317,
-      "rate_pct": 43
+      "flagged": 318,
+      "rate_pct": 42
     },
     "na_reliability": 26,
     "remediation_distribution": {
       "0": 141,
-      "1": 56,
+      "1": 57,
       "2": 47,
       "3": 36,
       "4": 19,
@@ -7782,7 +7797,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 286,
+      "PASS": 287,
       "null": 57
     },
     "review_events": 27,
@@ -7797,7 +7812,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 164,
+    "field_derived": 165,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9516,6 +9531,11 @@
         "ref": "state-file-crlf",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "secrets-gate-merge-policy-gaps",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -9723,16 +9743,16 @@
     },
     {
       "week": "2026-W52",
-      "delivered": 42,
-      "median_lead_time_seconds": 12799,
-      "busy_seconds": 584223,
+      "delivered": 44,
+      "median_lead_time_seconds": 13197,
+      "busy_seconds": 600192,
       "tokens": 4825792,
       "first_pass_rate": 11
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 20,
+      "rides": 21,
       "rides_unknown": 0,
       "questions": 19,
       "total_seconds": 66760,
@@ -9761,7 +9781,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 345,
+    "open_count": 346,
     "oldest_age_days": 106,
     "items": [
       {
@@ -9912,7 +9932,7 @@
         "id": "fu-clone-untracked-copy-not-nul-split",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "buildIsolatedClone copies untracked files from git ls-files --others split on newlines while lib/tree-hash.mjs now lists with -z: an untracked file with a git-quoted name makes every run exit 3 (fail-closed, path named) until the file is gone",
         "status": "open"
       },
@@ -9920,7 +9940,7 @@
         "id": "fu-tree-hash-nul-split-untested",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "lib/tree-hash.mjs listTreeFiles -z has no test of its own: reverting it leaves the mutation-gate suite green and no record targets lib/tree-hash.mjs",
         "status": "open"
       },
@@ -10189,27 +10209,11 @@
         "status": "open"
       },
       {
-        "id": "fu-merge-policy-ride-pr-binding",
-        "ref": "configurable-merge-policy-lanes",
-        "severity": "P2",
-        "age_days": 84,
-        "what": "merge-policy.mjs reads ride inputs from STATE current_focus without binding them to the PR being judged",
-        "status": "open"
-      },
-      {
         "id": "fu-merge-policy-decision-ref-frac-ts",
         "ref": "configurable-merge-policy-lanes",
         "severity": "P3",
         "age_days": 83,
         "what": "DECISION_REF_RE accepts whole-second timestamps only; a hitl_decision stamped with fractional seconds cannot be bound by a lane",
-        "status": "open"
-      },
-      {
-        "id": "fu-merge-policy-glob-unicode-question",
-        "ref": "configurable-merge-policy-lanes",
-        "severity": "P2",
-        "age_days": 83,
-        "what": "globToRegExp compiles without the u flag, so ? matches one UTF-16 unit, not one character",
         "status": "open"
       },
       {
@@ -10240,7 +10244,7 @@
         "id": "fu-rescue-dir-and-member-double-copy",
         "ref": "post-validation-pushes-reuse-test-results",
         "severity": "P3",
-        "age_days": 79,
+        "age_days": 80,
         "what": "evidence rescue plans both a cited directory and a cited file inside it; the second copy fails errorOnExist and prints a spurious rescue-failed line",
         "status": "open"
       },
@@ -10248,7 +10252,7 @@
         "id": "fu-suite-select-pin-product-docs",
         "ref": "post-validation-pushes-reuse-test-results",
         "severity": "P3",
-        "age_days": 79,
+        "age_days": 80,
         "what": "TEST-1737 asserts tracked-ignored.mjs selects aai-close-work-item but not aai-product-docs; dropping that suite-map row stays green",
         "status": "open"
       },
@@ -10488,7 +10492,7 @@
         "id": "fu-release-normalized-refusal-recovery",
         "ref": "release-changelog-eol",
         "severity": "P3",
-        "age_days": 70,
+        "age_days": 71,
         "what": "After a changelog-normalized refusal the printed Resume command can never succeed (resume refuses identity 'Unbound prepared release branch'); the journal (stage payload, head null), the registered aai-release-wt worktree and the local release branch stay behind and the recovery (fix attributes / git add --renormalize on the base, then remove branch, worktree and journal) is undocumented",
         "status": "open"
       },
@@ -10528,7 +10532,7 @@
         "id": "fu-origin-append-run-after-handoff",
         "ref": "ride-state-handoff-to-worktree",
         "severity": "P3",
-        "age_days": 65,
+        "age_days": 66,
         "what": "a run appended to the origin STATE after ride-handoff out is not carried to the worktree",
         "status": "open"
       },
@@ -10536,7 +10540,7 @@
         "id": "fu-prompt-diet-live-size-time-bomb",
         "ref": "ride-state-handoff-to-worktree",
         "severity": "P3",
-        "age_days": 65,
+        "age_days": 66,
         "what": "prompt-diet per-scope checks compare against the live size of SKILL_WORKTREE/SKILL_SHIP",
         "status": "open"
       },
@@ -10952,7 +10956,7 @@
         "id": "fu-cfshare-url-regex-osc8",
         "ref": "cloudflare-share-on-node",
         "severity": "P3",
-        "age_days": 50,
+        "age_days": 51,
         "what": "URL_RE [^\\s]+ is greedy over non-space bytes; an OSC-8 hyperlink makes extractUrl return a broken URL that is printed and recorded (cloudflare-share.mjs:13)",
         "status": "open"
       },
@@ -10960,7 +10964,7 @@
         "id": "fu-cfshare-ps1-help-args",
         "ref": "cloudflare-share-on-node",
         "severity": "P3",
-        "age_days": 50,
+        "age_days": 51,
         "what": "ps1 launcher rejects -h/--help and extra args as PowerShell binding errors, so DR-01 help and DR-19 usage line are sh-only (cloudflare-share.ps1:3)",
         "status": "open"
       },
@@ -11024,7 +11028,7 @@
         "id": "fu-release-skill-local-cut-exits",
         "ref": "release-publish-on-node",
         "severity": "P3",
-        "age_days": 48,
+        "age_days": 49,
         "what": "SKILL_RELEASE.prompt.md:86 describes exit 20 only as finish refused; a failing local-cut git step also exits 20 (no Resume line) and exits 130/143 are undocumented",
         "status": "open"
       },
@@ -11096,7 +11100,7 @@
         "id": "fu-digest-clean-with-absent-gates",
         "ref": "model-effort-routing",
         "severity": "P3",
-        "age_days": 44,
+        "age_days": 45,
         "what": "NB2: evidence-digest prints GATE rc=absent and still clean=true in a partial install; clean should be false or report gates_absent=n",
         "status": "open"
       },
@@ -11104,7 +11108,7 @@
         "id": "fu-state-spec-path-first-match",
         "ref": "model-effort-routing",
         "severity": "P3",
-        "age_days": 44,
+        "age_days": 45,
         "what": "NB6: stateSpecPath takes the first indented spec_path anywhere in STATE, not current_focus.spec_path",
         "status": "open"
       },
@@ -11192,7 +11196,7 @@
         "id": "fu-fold-latest-date-unpinned",
         "ref": "flush-drops-reopened-runs",
         "severity": "P3",
-        "age_days": 42,
+        "age_days": 43,
         "what": "no fixture pins that foldRideSegments takes the latest date when a ref's lines are out of time order",
         "status": "open"
       },
@@ -11200,7 +11204,7 @@
         "id": "fu-fold-keeps-one-segment-waiver",
         "ref": "flush-drops-reopened-runs",
         "severity": "P3",
-        "age_days": 42,
+        "age_days": 43,
         "what": "foldRideSegments keeps only the latest segment's validation_waiver, so a ride with an operator waiver on one segment and an agent waiver on another reports operator 0",
         "status": "open"
       },
@@ -11352,7 +11356,7 @@
         "id": "fu-parity-odd-row-tracker-successor",
         "ref": "install-path-parity-harness",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "allowlist row win-sh-odd-root-dirs (path <odd-root-name>, UP-01, sh:ps1 and sh:node, win32) covers the odd root entries the frozen bash updater reference leaves on Windows; its tracker was fu-parity-win-odd-root-dirs, dropped 2026-11-23 as superseded by the P3 fu-parity-win-odd-root-cause; this item now tracks the row until that cause is named or the frozen reference is retired",
         "status": "open"
       },
@@ -11360,7 +11364,7 @@
         "id": "fu-precommit-pwsh-crash-reads-as-parse",
         "ref": "node-first-leftovers",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "pre-commit-checks.sh reports a pwsh that crashes at startup (Abort trap, corrupted PowerShell startup cache) as a PowerShell parse error in every staged .ps1 and blocks the commit",
         "status": "open"
       },
@@ -11573,42 +11577,10 @@
         "status": "open"
       },
       {
-        "id": "fu-sg-allowlist-near-catch-all",
-        "ref": "secrets-gate-false-positives",
-        "severity": "P3",
-        "age_days": 32,
-        "what": "allowlist catch-all probe paths miss one-letter near-catch-all globs (*v*, *n*, *c*)",
-        "status": "open"
-      },
-      {
-        "id": "fu-sg-r6-linear-scan",
-        "ref": "secrets-gate-false-positives",
-        "severity": "P3",
-        "age_days": 32,
-        "what": "R6 re-copies the rest of the line per pair: quadratic on one-line name-hit data files",
-        "status": "open"
-      },
-      {
-        "id": "fu-sg-r6-config-ext-and-xml",
-        "ref": "secrets-gate-false-positives",
-        "severity": "P3",
-        "age_days": 32,
-        "what": "name-hit .hcl/.config/.yml.j2/.csv/key:value .properties and XML element values take the code branch",
-        "status": "open"
-      },
-      {
-        "id": "fu-sg-pk-armored-header-lines",
-        "ref": "secrets-gate-false-positives",
-        "severity": "P3",
-        "age_days": 32,
-        "what": "private-key lookahead needs a pure base64 next line: PGP Version: header or body ending in \\ or \", passes",
-        "status": "open"
-      },
-      {
         "id": "fu-id-mention-map-swallows-read-errors",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 31,
+        "age_days": 32,
         "what": "buildIdMentionDateMap in lib/docs-audit-core.mjs swallows every read error with a bare catch { continue }",
         "status": "open"
       },
@@ -11616,16 +11588,8 @@
         "id": "fu-docs-audit-producer-order-unchecked",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 31,
+        "age_days": 32,
         "what": "da_prereqs_of in test-aai-docs-audit.sh declares producers by hand; a producer missing or placed after its consumer in DA_MAIN_STEPS fails silently into the old single-arm failure",
-        "status": "open"
-      },
-      {
-        "id": "fu-sg-r1-keyword-coverage",
-        "ref": "secrets-gate-false-positives",
-        "severity": "P3",
-        "age_days": 31,
-        "what": "R1 (ordinary files) keeps the old keyword set; token/pwd/secret/access_key keys there are not judged, and Spec-AC-26 wording reads broader",
         "status": "open"
       },
       {
@@ -12032,7 +11996,7 @@
         "id": "fu-userguide-freshness-gate",
         "ref": "intake-pr-body-no-notes",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "No CI check or suite compares the committed docs/USER_GUIDE.md with generate-userguide-rollup.mjs output on the real repo (test-aai-userguide-rollup is fixture-only; test-aai-docs-audit has a real-repo freshness arm only for docs/INDEX.md), so main drifted after #709 unnoticed.",
         "status": "open"
       },
@@ -12040,7 +12004,7 @@
         "id": "fu-live-recover-pr-state",
         "ref": "intake-followups",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "intake-doc-submit --recover prints only INTAKE PR <url>, not whether the recovered PR is open or merged, so aai-live can only show the pending reason as of the stop (PR #713 Codex P2)",
         "status": "open"
       },
@@ -12368,7 +12332,7 @@
         "id": "fu-ride-start-evidence-other-name",
         "ref": "inherited-workspace-files",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "The ride start record misses evidence kept under another name of the ride: an intake file name without the ride id linked only by its path, or a role run stored under the document number",
         "status": "open"
       },
@@ -12469,6 +12433,22 @@
         "status": "open"
       },
       {
+        "id": "fu-amend-secrets-gate-false-posit-647086",
+        "ref": "secrets-gate-merge-policy-gaps",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-secrets-gate-false-positives: The new spec replaces the bound of Spec-AC-08 (ordinary files are also judged under keys ending in token, secret, pwd or access_key), narrows the reading of Spec-AC-26 for those keys in ordinary files, widens the file list of Spec-AC-24 and adds a second reason to refuse an allowlist glob beside Spec-AC-11, 22 and 25; the text of SPEC-0316 is unchanged",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-configurable-merge-polic-4c426e",
+        "ref": "secrets-gate-merge-policy-gaps",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-configurable-merge-policy-lanes: The new spec adds a check to P8: ride inputs count only when the ride documents name the pull request at its head commit, and validation and review only for that ride; a question mark in a glob matches one character instead of one UTF-16 unit; the text of SPEC-0207 is unchanged",
+        "status": "open"
+      },
+      {
         "id": "fu-core-script-wrappers-no-script",
         "ref": "first-impression-after-install",
         "severity": "P2",
@@ -12509,6 +12489,22 @@
         "status": "open"
       },
       {
+        "id": "fu-sg-pwd-absolute-path-findings",
+        "ref": "secrets-gate-merge-policy-gaps",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "an absolute path as a quoted value of the shell variable PWD is a finding in ordinary files",
+        "status": "open"
+      },
+      {
+        "id": "fu-merge-policy-ride-ref-forms",
+        "ref": "secrets-gate-merge-policy-gaps",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "merge-policy ignores a validation or review status when its reference joins several rides, when the intake id is quoted, or when a ride has a spec but no intake",
+        "status": "open"
+      },
+      {
         "id": "fu-core-skills-md-detail-sections",
         "ref": "first-impression-after-install",
         "severity": "P3",
@@ -12522,6 +12518,38 @@
         "severity": "P3",
         "age_days": 0,
         "what": "A dangling .codex/skills or .gemini/skills link ends the sync with ENOENT; a .claude/skills or .agents/skills link has its template wrappers changed in the directory behind it",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-secrets-gate-merge-policy-gaps",
+        "ref": "secrets-gate-merge-policy-gaps",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-secrets-gate-merge-policy-gaps: D4: 1024 instead of 256 bytes of context, runs of blanks in a long line count as one, URL users and the way from a key marker to its body are read to their end; explanatory sentences in D1 and D4 shortened",
+        "status": "open"
+      },
+      {
+        "id": "fu-sg-key-name-forms",
+        "ref": "secrets-gate-merge-policy-gaps",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "check which written forms of key names the secrets gate covers in ordinary files",
+        "status": "open"
+      },
+      {
+        "id": "fu-sg-allowlist-gate-audit-parity",
+        "ref": "secrets-gate-merge-policy-gaps",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "align the secrets gate and the security audit on rare allowlist globs",
+        "status": "open"
+      },
+      {
+        "id": "fu-sg-long-line-speed",
+        "ref": "secrets-gate-merge-policy-gaps",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "make the secrets gate faster on unusual long lines under the macOS awk",
         "status": "open"
       }
     ]
@@ -15859,6 +15887,40 @@
         "runs_marked": 6,
         "tokens_total": 1023601,
         "remediation_runs": 2,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
+        "ref": "secrets-gate-merge-policy-gaps",
+        "date_utc": "2026-12-27",
+        "runs_total": 6,
+        "elapsed_wall_seconds": 13193,
+        "agent_seconds": 15969,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 1
+          },
+          {
+            "role": "Remediation",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 2
+          },
+          {
+            "role": "Planning",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 1,
         "remediation_tokens": null,
         "remediation_share_pct": null
       },
@@ -23018,9 +23080,9 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 159 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 160 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
-    "NOTE 76 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
+    "NOTE 77 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"
   ]
 }

@@ -414,7 +414,7 @@ export function redEvidenceDemands(norm) {
 // clarification" — and the SPACED upstream spelling our own RESEARCH-0001
 // quotes twice — are not markers at all. RESOLUTION IS DELETION: there is no
 // "resolved" annotation form, so every resolution is a visible diff hunk.
-const CLARIFICATION_TOKEN = '[NEEDS-CLARIFICATION';
+const CLARIFICATION_MARK = '[NEEDS-CLARIFICATION';
 // D3 — the cap and the trim order (RESEARCH-0001 F12, adopted verbatim).
 const CLARIFICATION_CAP = 3;
 const CLARIFICATION_PRIORITY = 'scope > security/privacy > UX > technical detail';
@@ -669,14 +669,14 @@ export function lintContent(content, opts = {}) {
   if (IN_FLIGHT_STATUSES.includes(fmStatus)) {
     const masked = maskCode(norm);
     const marks = [];
-    for (let at = masked.indexOf(CLARIFICATION_TOKEN); at !== -1;
-      at = masked.indexOf(CLARIFICATION_TOKEN, at + CLARIFICATION_TOKEN.length)) {
+    for (let at = masked.indexOf(CLARIFICATION_MARK); at !== -1;
+      at = masked.indexOf(CLARIFICATION_MARK, at + CLARIFICATION_MARK.length)) {
       marks.push(at);
     }
     for (const at of marks) {
       // The question text, as far as the author got: everything up to the
       // closing bracket or the end of the line, whichever comes first.
-      const tail = masked.slice(at + CLARIFICATION_TOKEN.length).split('\n')[0];
+      const tail = masked.slice(at + CLARIFICATION_MARK.length).split('\n')[0];
       const q = tail.replace(/^:\s*/, '').split(']')[0].trim();
       const excerpt = q.length > 90 ? `${q.slice(0, 87)}...` : (q || '(no question text)');
       add(

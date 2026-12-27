@@ -93,8 +93,12 @@ function pathRules(file) {
   if (/^docs\/ai\/(reports|tdd|validation|reviews)\//.test(file) && !dotenv) return '00';
   if (!/\.env|credentials|secret/.test(file)) return '00';
   if (/^\.env\.(example|sample|template|dist|defaults)$/.test(base)) return '10';
-  const data = dotenv || /\.(yaml|yml|json|toml|ini|cfg|conf|properties|tfvars|txt|xml|plist)$/.test(base) || !/.\../.test(base);
-  return data ? '12' : '11';
+  const plain = base.replace(/(.)\.(j2|tpl|tmpl)$/, '$1');
+  if (/^\.env(\..*)?$/.test(plain) || /\.(env|yaml|yml|json|jsonc|json5|toml|ini|cfg|cnf|conf|hcl|tfvars|txt)$/.test(plain)) return '12';
+  if (plain.endsWith('.properties')) return '13';
+  if (/\.[ct]sv$/.test(plain)) return '14';
+  if (/\.(xml|plist|config)$/.test(plain)) return '15';
+  return /.\../.test(plain) ? '11' : '12';
 }
 
 function awkHits(detector, rules, texts) {
@@ -115,7 +119,7 @@ function awkHits(detector, rules, texts) {
   });
 }
 
-// The detector's time grows with the square of a line. A long line is given to it in
+// A long line is given to the detector in
 // pieces that overlap, cut behind a separator where there is one. Runs of blanks are
 // shortened, and so are runs of word characters, so that a name, its sign and the begin of
 // its value fit into the overlap. No match is lost by that: a word of the detector stays in
@@ -163,7 +167,7 @@ const PLACEHOLDER = /example|dummy|placeholder|redacted|changeme|change[_-]me|re
 class SecretScanner {
   constructor(detector) {
     this.detector = detector;
-    this.pre = Object.fromEntries(['00', '10', '11', '12'].map((r) => [r, new RegExp(`${detector.pre}${r[0] === '1' ? '|://' : ''}${r[1] !== '0' ? '|:|=' : ''}`, 'i')]));
+    this.pre = Object.fromEntries(['00', '10', '11', '12', '13', '14', '15'].map((r) => [r, r[1] > '3' ? /./ : new RegExp(`${detector.pre}${r[0] === '1' ? '|://' : ''}${r[1] !== '0' ? '|:|=' : ''}`, 'i')]));
     this.groups = {};
     this.hits = new Map();
     this.pend = false;
@@ -188,7 +192,7 @@ class SecretScanner {
     if (this.given > MAX_DETECTOR) { if (meta) this.cut.add(meta.file); this.pend = false; return; }
     for (const piece of piecesOf(text)) { g.texts.push(piece); g.metas.push(meta); g.bytes += piece.length; }
     // the detector judges a private-key header by the next line that is not blank
-    if (begin) this.pend = true; else if (text.trim() !== '') this.pend = false;
+    if (begin) this.pend = true; else if (text.trim() !== '' && !ARMOR.test(text)) this.pend = false;
   }
 
   // End of one file: a key header at its end must not meet the next file's text.
@@ -219,11 +223,12 @@ function nameOf(hit) {
 // END line or the next header. A digest of it is held in memory only, to tell one key from another.
 const isKeyHeader = (l) => l.includes('-----BEGIN') && /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----$/.test(l.trimEnd().slice(-4096));
 const MAX_KEY_LINES = 400;
+const ARMOR = /^[ \t"',+]*(?:Version|Comment|MessageID|Hash|Charset): /; // a line of a PGP block before its body
 function keyOf(lines, i) {
   if (!isKeyHeader(lines[i])) return { block: '' };
   let e = i + 1; while (e < lines.length && e - i < MAX_KEY_LINES && !/-----(?:END|BEGIN)/.test(lines[e])) e += 1;
   const text = lines.slice(i + 1, e).map((l) => l.trim()).filter(Boolean);
-  return { block: sha(text.join('\n')), first: text[0] || '', rows: e - i };
+  return { block: sha(text.join('\n')), first: text.find((l) => !ARMOR.test(l)) || '', rows: e - i };
 }
 // What makes two hits the same secret: the file, the line and, for a key, its block.
 export const sameSecret = (h) => `${h.file}\0${h.text}\0${h.block || ''}`;
@@ -365,10 +370,19 @@ async function scanHistoryKeys(root, detector, files) {
 
 // ------------------------------------------------------------------ the reviewed exceptions
 
+const GLOB_PART = /\[(!|\^)?((?:\]|[^\]])[^\]]*)\]|[\s\S]/gu;
+// The gate's rule for a glob that is almost a catch-all: it has a star and no 3 literal characters in a row.
+function nearCatchAll(glob) {
+  let run = 0; let max = 0;
+  for (const [t, , set] of glob.matchAll(GLOB_PART)) {
+    if (t === '*' || t === '?' || set !== undefined) run = 0; else if (t !== '\\') { run += 1; max = Math.max(max, run); }
+  }
+  return glob.includes('*') && max < 3;
+}
 // A shell glob (* ? [set]) as a list of one-character tests; null is a star.
 function parseGlob(glob) {
   const out = [];
-  for (const [t, neg, set] of glob.matchAll(/\[(!|\^)?((?:\]|[^\]])[^\]]*)\]|[\s\S]/gu)) {
+  for (const [t, neg, set] of glob.matchAll(GLOB_PART)) {
     if (t === '*') { if (out.at(-1) !== null) out.push(null); } else if (t === '?') out.push(() => true);
     else if (set === undefined) out.push((c) => c === t);
     else { let re; try { re = new RegExp(`^[${neg ? '^' : ''}${set.replace(/[\\\]^[]/g, '\\$&')}]$`, 'u'); } catch { return null; } out.push((c) => re.test(c)); }
@@ -399,6 +413,7 @@ export function loadAllowlist(body) {
       const glob = p[1].length <= 1024 ? parseGlob(utf8(p[1])) : null;
       if (!glob) notes.push(T`secrets allowlist line ${i + 1}: not a readable glob, ignored`);
       else if (['zz-aai-allowlist-probe', 'zz/aai/allowlist/probe.zz'].some((x) => globMatches(glob, x))) notes.push(T`secrets allowlist line ${i + 1}: catch-all entry ignored`);
+      else if (nearCatchAll(utf8(p[1]))) notes.push(T`secrets allowlist line ${i + 1}: near catch-all entry ignored`);
       else globs.push(glob);
     }
   });

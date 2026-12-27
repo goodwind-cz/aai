@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-910)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-912)
 
 ## Lifecycle review queue (11)
 
@@ -53,7 +53,7 @@ _None._
 | bootstrap | bootstrap | 1 | docs/product/bootstrap.md |
 | ci-test-impact-selection | ci-test-impact-selection | 4 | docs/product/ci-test-impact-selection.md |
 | codex-ship-operator-experience | codex-ship-operator-experience | 1 | docs/product/codex-ship-operator-experience.md |
-| configurable-merge-policy-lanes | configurable-merge-policy-lanes | 2 | docs/product/configurable-merge-policy-lanes.md |
+| configurable-merge-policy-lanes | configurable-merge-policy-lanes | 3 | docs/product/configurable-merge-policy-lanes.md |
 | consumer-config | consumer-config | 1 | docs/product/consumer-config.md |
 | dev-progress-hub | dev-progress-hub | 1 | docs/product/dev-progress-hub.md |
 | directed-merge-and-post-merge-cleanup | directed-merge-and-post-merge-cleanup | 6 | docs/product/directed-merge-and-post-merge-cleanup.md |
@@ -86,7 +86,7 @@ _None._
 | platform-portable-pr | platform-portable-pr | 3 | docs/product/platform-portable-pr.md |
 | pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
 | pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
-| pre-commit-secrets-gate | pre-commit-secrets-gate | 1 | docs/product/pre-commit-secrets-gate.md |
+| pre-commit-secrets-gate | pre-commit-secrets-gate | 2 | docs/product/pre-commit-secrets-gate.md |
 | precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
 | product-docs-capability-model | product-docs-capability-model | 1 | docs/product/product-docs-capability-model.md |
 | product-docs-enforced | product-docs-enforced | 3 | docs/product/product-docs-enforced.md |
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (910)
+## Done (912)
 
 | ID | Type | Path |
 |---|---|---|
@@ -592,6 +592,7 @@ _None._
 | ISSUE-0178 | issues | docs/issues/ISSUE-0178-pr-false-stops.md |
 | ISSUE-0179 | issues | docs/issues/ISSUE-0179-state-commands-silent-harm.md |
 | ISSUE-0180 | issues | docs/issues/ISSUE-0180-state-file-crlf.md |
+| ISSUE-0181 | issues | docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md |
 | ISSUE-0182 | issues | docs/issues/ISSUE-0182-first-impression-after-install.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
@@ -1026,15 +1027,15 @@ _None._
 | SPEC-0413 | specs | docs/specs/SPEC-0413-spec-pr-false-stops.md |
 | SPEC-0414 | specs | docs/specs/SPEC-0414-spec-state-file-crlf.md |
 | SPEC-0415 | specs | docs/specs/SPEC-0415-spec-first-impression-after-install.md |
+| SPEC-0416 | specs | docs/specs/SPEC-0416-spec-secrets-gate-merge-policy-gaps.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
-| ISSUE-0181 | issues | docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md |
 | ISSUE-0183 | issues | docs/issues/ISSUE-0183-test-temp-leftovers.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
@@ -1060,7 +1061,7 @@ _None._
 
 _None._
 
-## Broken references (764)
+## Broken references (768)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1620,8 +1621,12 @@ _None._
 | tests/skills/test-aai-merge-cleanup.sh | docs/specs/SPEC-0001-spec-foo.md | NOT FOUND |
 | tests/skills/test-aai-merge-cleanup.sh | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
 | tests/skills/test-aai-merge-policy.sh | docs/base.md | NOT FOUND |
-| tests/skills/test-aai-merge-policy.sh | docs/intake-1533.md | NOT FOUND |
-| tests/skills/test-aai-merge-policy.sh | docs/spec-1533.md | NOT FOUND |
+| tests/skills/test-aai-merge-policy.sh | docs/gone.md | NOT FOUND |
+| tests/skills/test-aai-merge-policy.sh | docs/ride-a.md | NOT FOUND |
+| tests/skills/test-aai-merge-policy.sh | docs/ride/intake-1533.md | NOT FOUND |
+| tests/skills/test-aai-merge-policy.sh | docs/ride/ride-b.md | NOT FOUND |
+| tests/skills/test-aai-merge-policy.sh | docs/ride/spec-1533.md | NOT FOUND |
+| tests/skills/test-aai-merge-policy.sh | docs/untracked.md | NOT FOUND |
 | tests/skills/test-aai-metrics.sh | docs/ai/reports/validation-fixture.md | NOT FOUND |
 | tests/skills/test-aai-metrics.sh | docs/ai/reviews/review-fixture.md | NOT FOUND |
 | tests/skills/test-aai-metrics.sh | docs/issues/CHANGE-0001-a.md | NOT FOUND |

@@ -191,9 +191,9 @@ const VERSION_RE = /\[AAI-VALIDATION-WAIVER v(\d+)\b/g;
 // `ref` deliberately excludes `/`: one waiver names ONE scope, and a slash is
 // how STATE joins several refs into one `ref_id` — allowing it here would make
 // the scope comparison below ambiguous.
-const REF_TOKEN = '[A-Za-z0-9][A-Za-z0-9._-]*';
+const REF_WORD = '[A-Za-z0-9][A-Za-z0-9._-]*';
 const RECORD_RE = new RegExp(
-  `\\[AAI-VALIDATION-WAIVER v${WAIVER_VERSION} by=(operator|agent) ref=(${REF_TOKEN}) `
+  `\\[AAI-VALIDATION-WAIVER v${WAIVER_VERSION} by=(operator|agent) ref=(${REF_WORD}) `
   + 'at=(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z) reason="([^"]*)"\\]',
   'g',
 );
@@ -218,10 +218,10 @@ export const ARCHIVE_SENTINEL = 'AAI-VALIDATION-ARCHIVED';
 export const ARCHIVE_VERSION = 1;
 const ARCHIVE_SENTINEL_RE = /\[AAI-VALIDATION-ARCHIVED\b/g;
 const ARCHIVE_VERSION_RE = /\[AAI-VALIDATION-ARCHIVED v(\d+)\b/g;
-// Same `REF_TOKEN` as the waiver, and for the same reason: one record names
+// Same `REF_WORD` as the waiver, and for the same reason: one record names
 // ONE scope, and `/` is how STATE joins several refs into one `ref_id`.
 const ARCHIVE_RECORD_RE = new RegExp(
-  `\\[AAI-VALIDATION-ARCHIVED v${ARCHIVE_VERSION} ref=(${REF_TOKEN}) `
+  `\\[AAI-VALIDATION-ARCHIVED v${ARCHIVE_VERSION} ref=(${REF_WORD}) `
   + 'at=(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)\\]',
   'g',
 );
@@ -645,7 +645,7 @@ function writeMain(argv) {
   }
   if (by === 'agent' && authorityFile !== undefined) usage('write: --authority-file belongs to --by operator');
   if (reasonFile === '-' && authorityFile === '-') usage('write: only one text can come from standard input');
-  if (!new RegExp(`^${REF_TOKEN}$`).test(ref)) usage(`write: --ref ${ref} is not one ride id`);
+  if (!new RegExp(`^${REF_WORD}$`).test(ref)) usage(`write: --ref ${ref} is not one ride id`);
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(at) || !isRealInstant(at)) usage(`write: --at ${at} is not a UTC time YYYY-MM-DDTHH:MM:SSZ`);
   if (Date.parse(at) - Date.now() > MAX_FUTURE_MS) refuseWrite(`--at ${at} is in the future`);
 

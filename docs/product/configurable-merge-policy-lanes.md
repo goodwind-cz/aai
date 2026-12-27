@@ -6,8 +6,9 @@ status: current
 delivered_by:
   - configurable-merge-policy-lanes
   - delegated-requester-approval
+  - secrets-gate-merge-policy-gaps
 spec: docs/specs/SPEC-0207-spec-configurable-merge-policy-lanes.md
-updated: 2026-11-16
+updated: 2026-12-27
 ---
 
 # Owner-defined merge lanes
@@ -166,6 +167,18 @@ requester id in the line against any list.
   `lane=<id> reason=relay_reference_missing login=<login>` or
   `lane=<id> reason=relay_reference_malformed login=<login>`; the allowed
   line is unchanged.
+- Ride inputs (ceremony, intake type, validation and review status) count only
+  for the ride of the pull request being judged. Its spec and intake, given by
+  `--spec` and `--intake` or taken from the focus in STATE, must name the pull
+  request in `links.pr` at the head commit, and the checkout must hold the same
+  text. The close ceremony writes that number, so run the check after it. A
+  validation or review recorded for another ride does not count. When the ride
+  cannot be bound, it counts as ceremony 3 without intake type, validation and
+  review, and a denial ends in one more line, `ride=not_bound reason=<code>`:
+  `ride_document_unreadable`, `ride_document_not_in_pr`,
+  `ride_does_not_name_pr` or `ride_document_differs_from_pr`. A lane for pull
+  requests without a ride therefore needs `max_ceremony: 3`, as before when no
+  work was in focus.
 - `merge-policy.mjs --validate`: `VALID lanes=<n>` (exit 0) or
   `INVALID lane=<id> code=<code>` lines (exit 1); exit 4 with no file.
 - `merge-policy.mjs --canonical` and `--classify`: print the canonical
@@ -189,11 +202,7 @@ requester id in the line against any list.
 
 - Path globs classify paths, not content: a content file that adds a new
   external script is still content. A content tripwire is a follow-up.
-- Ride inputs (ceremony, intake, validation and review status) come from the
-  checkout's STATE focus and are not yet bound to the PR being judged
-  (follow-up `fu-merge-policy-ride-pr-binding`).
-- `?` in a glob matches one UTF-16 unit, not one character
-  (follow-up `fu-merge-policy-glob-unicode-question`); decision timestamps
+- Decision timestamps
   must be whole seconds (follow-up `fu-merge-policy-decision-ref-frac-ts`).
 - A delegated approver's review body is read as GitHub returns it on each
   `--check`; editing a review body changes the verdict, and an edit does
@@ -208,4 +217,6 @@ requester id in the line against any list.
 - Spec: docs/specs/SPEC-0207-spec-configurable-merge-policy-lanes.md
 - Relayed approval (goodwind-cz/aai#474):
   docs/specs/SPEC-0299-spec-delegated-requester-approval.md
+- Ride of the pull request: docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md,
+  docs/specs/SPEC-0416-spec-secrets-gate-merge-policy-gaps.md
 - Validation evidence: docs/ai/reports/VALIDATION-20261005T0412Z-configurable-merge-policy-lanes.md

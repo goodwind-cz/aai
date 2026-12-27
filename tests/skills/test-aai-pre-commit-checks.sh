@@ -267,9 +267,10 @@ test_3454_small_input_parity() {
   # reviewed allowlist read from the index, fingerprints; the awk programs and their grep prefilter),
   # then +45 -0 from its VALIDATION r1 remediation (NUL-free awk copy of a blob, R5 real-dotenv rule, bracket-only catch-all globs),
   # then +101 -0 from its VALIDATION r3 remediation (inline private key markers, R6 any-key judging in name-hit files, bracket expression parser),
-  # then +10 -0 from its VALIDATION r4 remediation (a letters-only value under a keyword key blocks unless it is a short capitalised label)
-  [[ "$numstat" == "777 42" ]] || log_fail "TEST-3454 (TEST-3877 pin): git diff --numstat $BASE_SHA on the script reads '$numstat', expected '777 42'"
-  log_pass "TEST-3454: seven small fixtures give the baseline's stdout, stderr and exit code, and the script differs from it in exactly 767 added and 42 removed lines"
+  # then +10 -0 from its VALIDATION r4 remediation (a letters-only value under a keyword key blocks unless it is a short capitalised label),
+  # then +82 -0 from secrets-gate-merge-policy-gaps (file kinds, tables and XML, key layouts, four keys, near catch-all globs, line pieces)
+  [[ "$numstat" == "859 42" ]] || log_fail "TEST-3454 (TEST-3877 pin): git diff --numstat $BASE_SHA on the script reads '$numstat', expected '859 42'"
+  log_pass "TEST-3454: seven small fixtures give the baseline's stdout, stderr and exit code, and the script differs from it in exactly 859 added and 42 removed lines"
 }
 
 # shipping_sites <file or - for stdin>: PGQ_PATTERN matches on non-comment lines.
@@ -554,8 +555,9 @@ test_3461_line_budget_and_follow_up() {
   # secrets-gate-false-positives (CHECK 2 rewritten: the value-shape awk program, the allowlist read and parse, fingerprints, +375/+357),
   # then 947/788 after its VALIDATION r1 remediation (NUL-free awk copy, R5 real-dotenv rule, bracket-only catch-all globs, +45/+41),
   # then 1048/887 after its VALIDATION r3 remediation (inline private key markers, R6 any-key judging in name-hit files, bracket expression parser, +101/+99),
-  # then 1058/897 after its VALIDATION r4 remediation (keyword-key judging of letters-only values, +10/+10).
-  [[ "$sh_t" == 1058 && "$sh_c" == 897 ]] || log_fail "TEST-3461 (TEST-3877 pin): pre-commit-checks.sh is $sh_t lines and $sh_c code lines, expected 1058 and 897"
+  # then 1058/897 after its VALIDATION r4 remediation (keyword-key judging of letters-only values, +10/+10),
+  # then 1140/976 after secrets-gate-merge-policy-gaps (+82/+79).
+  [[ "$sh_t" == 1140 && "$sh_c" == 976 ]] || log_fail "TEST-3461 (TEST-3877 pin): pre-commit-checks.sh is $sh_t lines and $sh_c code lines, expected 1140 and 976"
   node "$PROJECT_ROOT/.aai/scripts/follow-ups.mjs" list --status open --json > "$TEST_DIR/fu.json" || log_fail "TEST-3461: follow-ups list failed"
   out="$(node -e '
     const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
@@ -1719,6 +1721,7 @@ $(printf '%s: "%s"' password changeme123)
 $(printf '%s: "%s"' token_url https://auth.acme.io/oauth/token)
 $(printf '%s: "%s"' api_key "$v")
 $(printf "%s: '%s'" access_token "$v")
+$(printf "%s: '%s'" csrf_token "$v")
 $(printf '%s=%s' DB_PASSWORD "$v")
 $(printf '%s=postgres://app:%s@db:5432/app' DATABASE_URL "$v")
 $(printf '{"%s": "%s"}' password "$v")
@@ -1733,7 +1736,8 @@ EOF_CORPUS
   stage_file "$fx" corpus/mention.txt "$(printf '%s%s' '-----BEGIN ' 'PRIVATE KEY-----')"
 }
 
-# sg_oracle <file>: 0 when the old content regex or an R4 token pattern matches the file.
+# sg_oracle <file>: 0 when the old content regex, an R4 token pattern or one of the four keys that
+# secrets-gate-merge-policy-gaps added (owner decision 2026-12-27) matches the file.
 sg_oracle() {
   local old='(api[_-]?key|api[_-]?secret|password|passwd|secret[_-]?key|access[_-]?token|private[_-]?key)[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"']{8,}'
   local aws gh pat key
@@ -1742,6 +1746,7 @@ sg_oracle() {
   pat='github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}'
   key='^-----BEGIN .*PRIVATE KEY'
   "$GREP" -qEi "$old" "$1" && return 0
+  "$GREP" -qEi '(token|secret|pwd|access[_-]?key)[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"']{8,}' "$1" && return 0
   "$GREP" -qE "$aws|$gh|$pat|$key" "$1" && return 0
   return 1
 }
@@ -1761,7 +1766,7 @@ $(sg_found "$OUT")
 EOF_REPORTED
   [[ "$n" -ge 7 ]] || { cat "$OUT" >&2; log_fail "TEST-4093: only $n corpus files were reported, the corpus is not exercising the rules"; }
   [[ -z "$bad" ]] || log_fail "TEST-4093: reported outside the old-regex-or-token oracle:$bad"
-  log_pass "TEST-4093: in ordinary paths the $n reported corpus files are all matched by the old regex or an R4 token pattern"
+  log_pass "TEST-4093: in ordinary paths the $n reported corpus files are all matched by the old regex, an R4 token pattern or one of the four added keys"
 }
 
 # sg_allow_commit <fixture> <allowlist text...>: writes the allowlist, commits it (tracked) and leaves the index clean.
@@ -2094,7 +2099,7 @@ test_4101_portability_and_anchors() {
     'function is_reference(v) {' 'function is_placeholder(v) {' 'function is_url(v) {' 'AKIA' 'gh[pousr]_' 'github_pat_' 'PRIVATE KEY' \
     'pcc_namehit=0' 'pcc_namehit=1' 'pcc_keyfile=0' 'pcc_keyfile=1' 'pcc_catch_all=1' '--verify ":$PCC_ALLOWLIST"' ', fingerprint ' \
     '"$pcc_nfind" -gt 0' 'No secrets detected in staged files'; do
-    n="$("$GREP" -oF -- "$a" "$SH_CHECKS" | wc -l | tr -d ' ')"
+    n="$({ "$GREP" -oF -- "$a" "$SH_CHECKS" || true; } | wc -l | tr -d ' ')"
     [[ "$n" == 1 ]] || log_fail "TEST-4101: the anchor '$a' occurs $n times in pre-commit-checks.sh, expected exactly 1"
   done
   [[ "$("$GREP" -oF -- 'secrets-allowlist.txt' "$SH_CHECKS" | wc -l | tr -d ' ')" == 1 ]] || log_fail "TEST-4101: the literal secrets-allowlist.txt must occur once"
@@ -2103,6 +2108,16 @@ test_4101_portability_and_anchors() {
   sg_corpus "$fx"
   stage_file "$fx" .env "$(printf '%s=%s' DB_PASSWORD "$(sg_value)")"
   stage_file "$fx" keys/secret.pem "harmless"
+  stage_file "$fx" n/secrets.hcl "stripe = \"$(sg_value)\""
+  stage_file "$fx" n/secret.properties "stripe:$(sg_value)"
+  stage_file "$fx" n/credentials.csv "Přihlášení;stripe;$(sg_value)"
+  stage_file "$fx" n/secrets.xml "<a><title>Přihlášení</title><stripe>$(sg_value)</stripe></a>"
+  stage_file "$fx" n/armored.txt "$(sg_key 'PGP ' ' BLOCK')
+Version: 1
+
+$(sg_gen 64)"
+  sg_one_line 16500 4080 "\"stripe\": \"$(sg_value)\"" > "$fx/n/secret-long.json"
+  git -C "$fx" add -f n/secret-long.json
   nodedir="$TEST_DIR/w4101node"
   mkdir -p "$nodedir"
   printf '#!/bin/sh\necho "node: unavailable" >&2\nexit 99\n' > "$nodedir/node"
@@ -2368,6 +2383,238 @@ test_4113_pass_keys_name_a_secret() {
   log_pass "TEST-4113: DB_PASS and GPG_PASSPHRASE name a secret (a plain word blocks), BYPASS_CACHE and COMPASS_URL do not (the same plain word passes)"
 }
 
+# --- secrets-gate-merge-policy-gaps (TEST-9805..9810) ----------------------------------------------------------------
+
+# sg_audit_same <TEST id> <fixture>: /aai-security-audit reads the detector and the file table of this script; for the
+# staged files of the fixture it must report the same files as the last run did.
+sg_audit_same() {
+  local got want
+  want="$(sg_found "$OUT" | sort)"
+  got="$(node --input-type=module -e '
+    import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { pathToFileURL } from "node:url";
+    const [root, scripts] = process.argv.slice(1);
+    const core = await import(pathToFileURL(path.join(scripts, "lib/security-audit-core.mjs")));
+    const names = execFileSync("git", ["diff", "--cached", "--name-only", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+    const files = new Map(names.map((f) => [f, fs.readFileSync(path.join(root, f), "latin1")]));
+    const { hits } = await core.scanTrackedSecrets(files, core.loadGateDetector(scripts));
+    console.log([...new Set(hits.filter((h) => h.names.includes("gate")).map((h) => h.file))].join("\n"));
+  ' "$2" "$PROJECT_ROOT/.aai/scripts" | sort)" || log_fail "$1: the audit detector run failed"
+  [[ "$got" == "$want" ]] || log_fail "$1: the audit reports other files than the gate; audit: $got; gate: $want"
+}
+
+# sg_key <words> <kind>: a private key header line, assembled (kind: empty or " BLOCK").
+sg_key() { printf '%s%s%s%s' '-----BEGIN ' "$1" 'PRIVATE KEY' "$2-----"; }
+
+test_9805_more_config_types() {
+  local fx="$TEST_DIR/t9805" v
+  v="$(sg_value)"
+  make_fx "$fx"
+  stage_file "$fx" infra/secrets.hcl "stripe = \"$v\""
+  stage_file "$fx" app/secret.config "stripe=$v"
+  stage_file "$fx" db/credentials.cnf "stripe = $v"
+  stage_file "$fx" app/secrets.jsonc "{\"stripe\": \"$v\"}"
+  stage_file "$fx" app/secrets.json5 "{stripe: '$v'}"
+  stage_file "$fx" ops/secrets.yml.j2 "stripe: $v"
+  stage_file "$fx" ops/secrets.toml.tmpl "stripe = '$v'"
+  stage_file "$fx" ops/credentials.tpl "stripe: $v"
+  stage_file "$fx" app/secret.properties "# keys
+  stripe:$v"
+  stage_file "$fx" export/credentials.csv "name,value
+stripe,$v"
+  stage_file "$fx" export/credentials.tsv "$(printf 'stripe\t"%s"' "$v")"
+  sg_blocks TEST-9805 "$fx" "$SECRET_HIT" infra/secrets.hcl app/secret.config db/credentials.cnf app/secrets.jsonc app/secrets.json5 \
+    ops/secrets.yml.j2 ops/secrets.toml.tmpl ops/credentials.tpl app/secret.properties export/credentials.csv export/credentials.tsv
+  sg_audit_same TEST-9805 "$fx"
+  fx="$TEST_DIR/t9805-ok"
+  make_fx "$fx"
+  stage_file "$fx" infra/secrets.hcl 'stripe = "${var.stripe}"
+region = "eu"'
+  stage_file "$fx" app/secret.properties 'home:https://acme.io/start
+http://acme.io/start-page-1
+title:Forgot
+mode:production'
+  stage_file "$fx" export/credentials.csv 'user_name,access_key_id,created_at
+Jane Doe,production,2026-11-25T10:00:00Z
+Jan,1234567890,2026-11-25'
+  stage_file "$fx" tools/secrets.sh.tpl "stripe=$v"
+  stage_file "$fx" infra/main.hcl "stripe = \"$v\""
+  stage_file "$fx" data/table.csv "stripe,$v"
+  sg_pass TEST-9805 "$fx"
+  sg_audit_same TEST-9805 "$fx"
+  log_pass "TEST-9805: name-hit hcl, config, cnf, jsonc, json5, csv, tsv, properties and templated config files are judged as data; references, words, dates, headers, code templates and ordinary paths pass; the audit agrees"
+}
+
+test_9806_xml_element_values() {
+  local fx="$TEST_DIR/t9806" v
+  v="$(sg_value)"
+  make_fx "$fx"
+  stage_file "$fx" app/secrets.xml "<config><name>billing</name><stripe>$v</stripe></config>"
+  stage_file "$fx" app/credentials.config "  <add><value type=\"text\"> $v </value></add>"
+  stage_file "$fx" ios/secret.plist "<key>stripe</key><string>$v</string>"
+  stage_file "$fx" app/secret-word.xml "<password>$(printf '%s%s' correcthorse battery)</password>"
+  stage_file "$fx" app/secret-key.xml "<key>$v</key>"
+  sg_blocks TEST-9806 "$fx" "$SECRET_HIT" app/secrets.xml app/credentials.config ios/secret.plist app/secret-word.xml app/secret-key.xml
+  sg_audit_same TEST-9806 "$fx"
+  fx="$TEST_DIR/t9806-ok"
+  make_fx "$fx"
+  stage_file "$fx" app/secrets.xml '<?xml version="1.0"?>
+<config><!-- a note --><title>Forgot your password?</title><mode>production</mode><stripe>${STRIPE}</stripe><stripe></stripe>
+<url>https://acme.io/start-1</url><password>Passwort</password><empty/></config>'
+  stage_file "$fx" ios/secret.plist '<dict><key>API_ACCESS_NAME</key><string>billing</string></dict>'
+  stage_file "$fx" app/layout.xml "<stripe>$v</stripe>"
+  sg_pass TEST-9806 "$fx"
+  sg_audit_same TEST-9806 "$fx"
+  log_pass "TEST-9806: in name-hit xml, plist and config files the text of an element is judged, with the element's name as its key; labels, references, URLs, plist key names and ordinary xml files pass; the audit agrees"
+}
+
+test_9807_more_private_key_layouts() {
+  local fx="$TEST_DIR/t9807" b h g
+  b="$(sg_gen 64)"
+  h="$(sg_key 'RSA ' '')"
+  g="$(sg_key 'PGP ' ' BLOCK')"
+  make_fx "$fx"
+  stage_file "$fx" k/armored.txt "$(printf '%s\nVersion: GnuPG v2\nComment: a key\n\n%s' "$g" "$b")"
+  stage_file "$fx" k/armored.json "$(printf '{"pgp": "%s\\nVersion: GnuPG v2\\n\\n%s\\n"}' "$g" "$b")"
+  stage_file "$fx" k/armored.js "$(printf 'x = "%s\\n" +\n  "Version: GnuPG v2\\n" +\n  "\\n" +\n  "%s\\n";' "$g" "$b" | sed '/^  "\\n" +$/d')"
+  stage_file "$fx" k/backslash.sh "$(printf '%s\n%s\\\n' "$h" "$b")"
+  stage_file "$fx" k/escaped.txt "$(printf '%s\n%s\\n\\\n' "$h" "$b")"
+  stage_file "$fx" k/quoted.txt "$(printf '%s\n%s",\n' "$h" "$b")"
+  # each end of the first body line
+  local ends=("'" '",' "';" '" +' '")' '"]' '"}') paths=() i=0 e
+  for e in "${ends[@]}"; do
+    i=$((i + 1))
+    stage_file "$fx" "k/end$i.txt" "$(printf '%s\n%s%s' "$h" "$b" "$e")"
+    paths+=("k/end$i.txt")
+  done
+  sg_blocks TEST-9807 "$fx" "$SECRET_HIT" k/armored.txt k/armored.json k/armored.js k/backslash.sh k/escaped.txt k/quoted.txt "${paths[@]}"
+  sg_audit_same TEST-9807 "$fx"
+  # more than one window of escaped line ends before the body
+  fx="$TEST_DIR/t9807-far"
+  make_fx "$fx"
+  stage_file "$fx" k/far.txt "k = '$h$(awk 'BEGIN { for (i = 0; i < 6000; i++) printf "%s", "\\n" }')$b'"
+  sg_blocks TEST-9807 "$fx" "$SECRET_HIT" k/far.txt
+  fx="$TEST_DIR/t9807-ok"
+  make_fx "$fx"
+  stage_file "$fx" k/header-only.txt "$(printf '%s\nVersion: GnuPG v2\n\nthe body is left out here' "$g")"
+  stage_file "$fx" k/words.txt "$(printf '%s\n%s is the first line of the body' "$h" "$b")"
+  stage_file "$fx" k/short.txt "$(printf '%s\nVersion: 1\n%s\\' "$h" "$(sg_gen 20)")"
+  sg_pass TEST-9807 "$fx"
+  sg_audit_same TEST-9807 "$fx"
+  log_pass "TEST-9807: a private key block with armor header lines, or with a continuation, an escape or a closing quote behind the body line, is a finding; a header without a body, prose and a short body pass; the audit agrees"
+}
+
+test_9808_near_catch_all_globs_refused() {
+  local fx="$TEST_DIR/t9808" v bad got
+  v="$(sg_value)"
+  make_fx "$fx"
+  mkdir -p "$fx/docs/ai"
+  stage_file "$fx" .env "A_KEY=$v"
+  local refused=('*v*' '*n*' '*c*' '*en*' '.e*' '*/v*' 'a/*' '*s*r*c*' '*.c' '*\e\n*' '*[e]nv*x' 'v*[!z]') accepted=('*.md' 'src/*' '*.json' 'ab/*' '*/a/*' 'a/?.b' 'x' 'docs/[!z]*')
+  for bad in "${refused[@]}"; do
+    printf 'path %s\n' "$bad" > "$fx/$SG_ALLOW"
+    git -C "$fx" add -f "$SG_ALLOW"
+    sg_blocks "TEST-9808 [$bad]" "$fx" "$SECRET_HIT" .env
+    [[ "$(count_in "$OUT" "Secrets allowlist line 1: near catch-all path glob '$bad' rejected")" == 1 ]] || { cat "$OUT" >&2; log_fail "TEST-9808: '$bad' was not refused as a near catch-all"; }
+  done
+  git -C "$fx" rm -q --cached .env
+  printf 'path %s\n' "${accepted[@]}" > "$fx/$SG_ALLOW"
+  stage_file "$fx" app/clean.txt clean
+  git -C "$fx" add -f "$SG_ALLOW"
+  sg_pass TEST-9808 "$fx"
+  [[ "$(count_in "$OUT" "Secrets allowlist line")" == 0 ]] || { cat "$OUT" >&2; log_fail "TEST-9808: a narrow glob was refused"; }
+  # the audit refuses exactly the same entries
+  printf 'path %s\n' "${refused[@]}" "${accepted[@]}" > "$TEST_DIR/t9808.al"
+  got="$(node --input-type=module -e '
+    import fs from "node:fs"; import { pathToFileURL } from "node:url";
+    const core = await import(pathToFileURL(process.argv[1]));
+    const { notes } = core.loadAllowlist(fs.readFileSync(process.argv[2], "latin1"));
+    console.log(notes.map((n) => String(n).match(/line (\d+): near catch-all/)?.[1]).join(" "));
+  ' "$PROJECT_ROOT/.aai/scripts/lib/security-audit-core.mjs" "$TEST_DIR/t9808.al")" || log_fail "TEST-9808: loadAllowlist failed"
+  [[ "$got" == "$(seq -s ' ' 1 "${#refused[@]}" | sed 's/ $//')" ]] || log_fail "TEST-9808: the audit refuses the lines '$got', expected 1 to ${#refused[@]}"
+  log_pass "TEST-9808: a path glob with a star and fewer than 3 literal characters in a row is refused and exempts nothing, in the gate and in the audit; narrower globs are accepted"
+}
+
+# sg_one_line <bytes> <offset> <text> [pair]: a one-line JSON-like object of that size, filled with the pair, with
+# the text at about that offset.
+sg_one_line() {
+  awk -v n="$1" -v at="$2" -v t="$3" -v p="${4:-\"note\": \"a word\", }" 'BEGIN { printf "{"; len = 1; while (len < n) { if (t != "" && len >= at) { printf "%s, ", t; len += length(t); t = "" } printf "%s", p; len += length(p) } print "\"end\": \"\"}" }'
+}
+test_9809_long_lines_in_linear_time() {
+  local fx="$TEST_DIR/t9809" v at t0 small big i=0
+  v="$(sg_value)"
+  make_fx "$fx"
+  mkdir -p "$fx/d"
+  # around the places where a line of 8 KiB and more is halved, and at both ends
+  local paths=()
+  for at in 1 3700 4050 4080 4096 4110 8150 8192 12280 16000; do
+    i=$((i + 1))
+    sg_one_line 16500 "$at" "\"stripe\": \"$v\"" > "$fx/d/secret-$i.json"
+    paths+=("d/secret-$i.json")
+  done
+  git -C "$fx" add -f d
+  # thousands of blanks before or behind the sign, and a value longer than one window
+  local gap letters
+  gap="$(printf '%5000s' '')"
+  letters="$(sg_gen 5000 | tr 0-9 a-j)"
+  stage_file "$fx" d/secret-gap1.json "{\"stripe\":$gap\"$v\"}"
+  stage_file "$fx" d/secret-gap2.yml "stripe$gap: $v"
+  stage_file "$fx" d/gap3.js "x = { password:$gap'$v' }"
+  stage_file "$fx" .env "export FOO_PW=$gap$v"
+  stage_file "$fx" d/secret-gap4.csv "stripe,$gap$v"
+  stage_file "$fx" d/secret-gap5.xml "<stripe>$gap$v</stripe>"
+  stage_file "$fx" d/secret-gap6.json "{\"stripe\": \"$letters$v\"}"
+  stage_file "$fx" d/secret-url.txt "x https://u:$letters$v@db/app"
+  sg_blocks TEST-9809 "$fx" "$SECRET_HIT" "${paths[@]}" d/secret-url.txt d/secret-gap1.json d/secret-gap2.yml d/gap3.js .env d/secret-gap4.csv d/secret-gap5.xml d/secret-gap6.json
+  fx="$TEST_DIR/t9809-ok"
+  make_fx "$fx"
+  mkdir -p "$fx/d"
+  for at in 1 3700 4050 4080 4096 4110 8150 8192 12280 16000; do
+    sg_one_line 16500 "$at" "\"password\": \"Forgot your password for the first time?\", \"stripe\": \"$(sg_gen 9)-example-value\", \"u\": \"https://acme.io/start-1\"" > "$fx/d/secret-$at.json"
+  done
+  git -C "$fx" add -f d
+  sg_pass TEST-9809 "$fx"
+  fx="$TEST_DIR/t9809-time"
+  make_fx "$fx"
+  sg_one_line 125000 0 "" '"a":"",' > "$fx/credentials.json"
+  git -C "$fx" add -f credentials.json
+  t0=$SECONDS; sg_pass TEST-9809 "$fx"; small=$((SECONDS - t0))
+  sg_one_line 1000000 0 "" '"a":"",' > "$fx/credentials.json"
+  git -C "$fx" add -f credentials.json
+  t0=$SECONDS; sg_pass TEST-9809 "$fx"; big=$((SECONDS - t0))
+  # eight times the size: linear is about eight times the time, quadratic 64 times
+  [[ "$big" -le $((small * 16 + 20)) ]] || log_fail "TEST-9809: 1 MB took ${big}s, 125 KB ${small}s"
+  log_pass "TEST-9809: a value is found, and a label passes, wherever it stands in a long line, and 1 MB on one line took ${big}s (125 KB: ${small}s)"
+}
+
+test_9810_four_more_keys_in_ordinary_files() {
+  local fx="$TEST_DIR/t9810" v k i=0
+  v="$(sg_value)"
+  make_fx "$fx"
+  local paths=()
+  for k in token secret pwd access_key accessKey ACCESS-KEY clientSecret api.token db_pwd; do
+    i=$((i + 1))
+    sg_stage_kv "$fx" "src/f$i.js" "$k" "$v"
+    paths+=("src/f$i.js")
+  done
+  stage_file "$fx" src/assign.py "token = '$(printf '%s_%s' abcdefgh ijklmnop)'"
+  sg_stage_kv "$fx" src/old.yml password "$(printf '%s%s' correcthorse battery)"
+  sg_blocks TEST-9810 "$fx" "$SECRET_HIT" "${paths[@]}" src/assign.py src/old.yml
+  sg_audit_same TEST-9810 "$fx"
+  fx="$TEST_DIR/t9810-ok"
+  make_fx "$fx"
+  i=0
+  for v in correcthorsebattery CorrectHorse SUPERSECRET Forgot-password "rock.n.roll" authorization 'Passwort!' 'foo--barbaz' '${TOKEN_1}' '<token-1234>' 'token_1_here' 'https://acme.io/1' 'a word 1' 'abc123'; do
+    for k in token secret pwd access_key; do
+      i=$((i + 1))
+      sg_stage_kv "$fx" "src/f$i.js" "$k" "$v"
+    done
+  done
+  stage_file "$fx" src/other.js "tokens: \"$(sg_value)\""
+  sg_pass TEST-9810 "$fx"
+  sg_audit_same TEST-9810 "$fx"
+  log_pass "TEST-9810: in ordinary files a quoted value under a key that ends in token, secret, pwd or access_key blocks when it is credential-shaped and holds a digit or a symbol; plain words, references, placeholders and short values pass, and the keys judged before keep their rule"
+}
+
 test_4047_seterr_lint() {
   local lint="$SCRIPT_DIR/lib/seterr-lint.mjs" out files fx
   [[ -f "$lint" ]] || log_fail "TEST-4047: $lint does not exist"
@@ -2532,6 +2779,12 @@ main() {
   test_4111_keyword_key_plain_words_block
   test_4112_short_labels_pass
   test_4113_pass_keys_name_a_secret
+  test_9805_more_config_types
+  test_9806_xml_element_values
+  test_9807_more_private_key_layouts
+  test_9808_near_catch_all_globs_refused
+  test_9809_long_lines_in_linear_time
+  test_9810_four_more_keys_in_ordinary_files
   test_4055_guard_config_bom
   test_4056_shell_mirrors_bom
   echo ""

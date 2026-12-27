@@ -3027,6 +3027,18 @@ read its gate warning) to see which section is missing.
 
 [Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
 
+### Owner-defined merge lanes
+
+By default an AAI agent never merges a pull request; merging is the operator's job. A repository owner can now write down, in one project-owned file, which kinds of pull requests the agent may merge on its own, for example "a change that only touches content or design files, with green CI, a recorded bot sweep and the requester's GitHub approval". Each such rule is a lane, and each lane must point at a decision the owner signed. Anything outside every lane, and anything touching architecture (containers, dependencies, migrations, CI, credentials) as the owner defines it, still goes to the operator. With no policy file, nothing changes. A requester without a GitHub account can approve in chat: a gateway holding its own bot credential submits the approval, the lane lists that bot in `delegated_approvers`, and the approval counts only when its review body carries one `AAI-RELAY chat=<platform>:<message-id> requester=<platform>:<user-id>` line. The bot credential must stay out of reach of agent tools: an agent that can read it can write that review itself. On a single host this is a guardrail, not a security boundary; branch protection remains the real one.
+
+[Product doc](product/configurable-merge-policy-lanes.md) · [Spec](specs/SPEC-0207-spec-configurable-merge-policy-lanes.md)
+
+### Pre-commit secrets gate
+
+Before a commit, the AAI pre-commit checks read every staged file, as the commit records it, and block the commit when a line looks like a credential. The gate judges the value, not the file name and not the word next to it. A translated label such as `Forgot your password?`, a variable reference such as `${DB_PASSWORD}`, a placeholder such as `<your-api-key>` and a plain URL are not credentials and commit. A real-looking value behind a key such as `api_key`, `password`, `secret_key`, `access_token` or `private_key` blocks. A project exempts a reviewed false positive in one committed allowlist file instead of passing `git commit --no-verify`, which would switch off every other check as well.
+
+[Product doc](product/pre-commit-secrets-gate.md) · [Spec](specs/SPEC-0316-spec-secrets-gate-false-positives.md)
+
 ### A ride that finishes, measurably
 
 Three things now hold on every ride, and each of them is measured rather than promised.
@@ -3225,12 +3237,6 @@ The first run on a freshly synced project now points you to the one step that is
 
 [Product doc](product/project-onboarding.md) · [Spec](specs/SPEC-0317-spec-onboarding-tech-contract-and-lint-gaps.md)
 
-### Pre-commit secrets gate
-
-Before a commit, the AAI pre-commit checks read every staged file, as the commit records it, and block the commit when a line looks like a credential. The gate judges the value, not the file name and not the word next to it. A translated label such as `Forgot your password?`, a variable reference such as `${DB_PASSWORD}`, a placeholder such as `<your-api-key>` and a plain URL are not credentials and commit. A real-looking value behind a key such as `api_key`, `password`, `secret_key`, `access_token` or `private_key` blocks. A project exempts a reviewed false positive in one committed allowlist file instead of passing `git commit --no-verify`, which would switch off every other check as well.
-
-[Product doc](product/pre-commit-secrets-gate.md) · [Spec](specs/SPEC-0316-spec-secrets-gate-false-positives.md)
-
 ### Every shipped script is a thin launcher or kept native on purpose
 
 The AAI layer's shell and PowerShell scripts used to carry two copies of the same logic. After this change every script under `.aai/scripts` is either a thin launcher of one Node module (20 code lines or fewer, no policy of its own) or sits on a short, public list of scripts that stay native, each with a stated reason. A check that runs on every pull request fails when a new script is neither. Three smaller things ship with it: `aai-release.ps1` becomes a thin launcher and its module reads the PowerShell flag forms, the failure message of `/aai-share` no longer prints a run of 8 or more consecutive characters of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_API_KEY`, nor an ESC byte (characters an unterminated escape consumes can still leave shorter fragments), and the install-path parity harness now also runs the shipped sync and update launchers and checks, on the native Windows job, that the update leaves no oddly named directory behind and that the sync records Windows paths in the Windows spelling.
@@ -3266,12 +3272,6 @@ Bootstrap looks at a project (languages, package manager, task runners, test and
 Before a governed doc (an issue, change, debt, requirement, RFC, release or spec) is flipped to `status: done`, the close gate checks that its acceptance criteria are reconciled: every row terminal, every done row evidenced, every Review-By valid. A spec is checked against its own `## Acceptance Criteria Status` table. An intake doc (an issue, change or other non-spec doc) that has no AC table of its own is checked through its linked spec instead, because that is where its acceptance table lives: every linked spec must pass, and the output names the spec that decided. An intake doc with neither its own table nor a linked spec fails and says what is missing.
 
 [Product doc](product/docs-close-gate.md) · [Spec](specs/SPEC-0297-spec-issue-gate-via-spec.md)
-
-### Owner-defined merge lanes
-
-By default an AAI agent never merges a pull request; merging is the operator's job. A repository owner can now write down, in one project-owned file, which kinds of pull requests the agent may merge on its own, for example "a change that only touches content or design files, with green CI, a recorded bot sweep and the requester's GitHub approval". Each such rule is a lane, and each lane must point at a decision the owner signed. Anything outside every lane, and anything touching architecture (containers, dependencies, migrations, CI, credentials) as the owner defines it, still goes to the operator. With no policy file, nothing changes. A requester without a GitHub account can approve in chat: a gateway holding its own bot credential submits the approval, the lane lists that bot in `delegated_approvers`, and the approval counts only when its review body carries one `AAI-RELAY chat=<platform>:<message-id> requester=<platform>:<user-id>` line. The bot credential must stay out of reach of agent tools: an agent that can read it can write that review itself. On a single host this is a guardrail, not a security boundary; branch protection remains the real one.
-
-[Product doc](product/configurable-merge-policy-lanes.md) · [Spec](specs/SPEC-0207-spec-configurable-merge-policy-lanes.md)
 
 ### A project-owned config that keeps a routing exception across updates
 
