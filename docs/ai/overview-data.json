@@ -1,16 +1,18 @@
 {
-  "generatedAt": "2026-12-27T23:20:19.778Z",
+  "generatedAt": "2026-12-28T00:55:52.689Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-27",
+    "head_date": "2026-12-28",
     "note": null
   },
   "index": {
-    "health": "valid",
+    "health": "stale",
     "origin": "index",
-    "differences": [],
+    "differences": [
+      "docs/issues/ISSUE-0183-test-temp-leftovers.md"
+    ],
     "tracking": "available"
   },
   "drafts": [
@@ -18,20 +20,20 @@
       "ref": "test-temp-leftovers",
       "title": "Test suites leave their temp directories behind",
       "type": "issue",
-      "status": "draft",
+      "status": "done",
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0183-test-temp-leftovers.md",
       "closed_on": null,
-      "agent_minutes": null,
+      "agent_minutes": 288,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-0417-spec-test-temp-leftovers.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-test-temp-leftovers-20261227T221754Z.md",
       "age": {
         "created": "2026-12-27",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -52,7 +54,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 80,
+        "open_for_days": 81,
         "days_to_realize": null
       }
     }
@@ -86,7 +88,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 156,
+        "open_for_days": 157,
         "days_to_realize": null
       }
     },
@@ -107,7 +109,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 67,
+        "open_for_days": 68,
         "days_to_realize": null
       }
     }
@@ -192,9 +194,9 @@
       "review": "docs/ai/reviews/review-secrets-gate-merge-policy-gaps-20261227T163838Z.md",
       "age": {
         "created": "2026-12-27",
-        "realized": "2026-12-27",
+        "realized": "2026-12-28",
         "open_for_days": null,
-        "days_to_realize": 0
+        "days_to_realize": 1
       }
     },
     {
@@ -10685,9 +10687,9 @@
           "review": "docs/ai/reviews/review-secrets-gate-merge-policy-gaps-20261227T163838Z.md",
           "age": {
             "created": "2026-12-27",
-            "realized": "2026-12-27",
+            "realized": "2026-12-28",
             "open_for_days": null,
-            "days_to_realize": 0
+            "days_to_realize": 1
           }
         },
         {
@@ -21868,7 +21870,8 @@
       "capability": "test-residue-safe-cleanup",
       "refs": [
         "test-residue-files-and-processes",
-        "test-residue-safe-cleanup"
+        "test-residue-safe-cleanup",
+        "test-temp-leftovers"
       ],
       "status": "documented",
       "path": "docs/product/test-residue-safe-cleanup.md",

@@ -23,7 +23,8 @@ cleanup() {
     rm -rf "$TEST_DIR"
   fi
 }
-trap cleanup EXIT
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
+trap 'cleanup || true; suite_tmp_remove' EXIT
 
 log_pass() { echo "PASS: $*"; }
 log_fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -64,7 +65,7 @@ check_deps() {
 
 setup_fixture() {
   log_info "Setting up isolated fixture..."
-  TEST_DIR="$(mktemp -d /tmp/aai-test-bootstrap-XXXXXX)"
+  TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-test-bootstrap-XXXXXX")"
   cd "$TEST_DIR"
 
   cat > package.json <<'JSON'

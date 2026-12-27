@@ -3,6 +3,10 @@
 # The delimited Node matrix is also executed by the native Pester suite.
 set -uo pipefail
 ROOT="${AAI_PREFLIGHT_ROOT:-$PWD}"
+# By hand and not with the shared helper: the Pester run reads this file too, and its path list would have to name the helper.
+SUITE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/aai-t.XXXXXX")" || exit 1
+export TMPDIR="$SUITE_TMP"
+trap 'rm -rf "${SUITE_TMP:?}"' EXIT
 run_case() {
   node - "$ROOT" "$1" <<'AAI_PREFLIGHT_MATRIX'
 const fs = require('fs'), path = require('path'), os = require('os');

@@ -50,15 +50,8 @@ ENGINE="$PROJECT_ROOT/.aai/scripts/deslop-unrequested.mjs"
 DESLOP_PROMPT="$PROJECT_ROOT/.aai/SKILL_DESLOP.prompt.md"
 
 FAILED=0
-WORKDIRS=()
-
-cleanup() {
-  local d
-  for d in "${WORKDIRS[@]:-}"; do
-    [[ -n "$d" && -d "$d" ]] && rm -rf "$d"
-  done
-}
-trap cleanup EXIT
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
+trap suite_tmp_remove EXIT
 
 log_pass() { echo "PASS $*"; }
 log_fail() { echo "FAIL $*" >&2; FAILED=1; }
@@ -94,7 +87,6 @@ new_fixture() {
     log_fail "new_fixture: unsafe temp dir '$d'"
     return 1
   fi
-  WORKDIRS+=("$d")
   echo "$d"
 }
 
@@ -1221,7 +1213,6 @@ test_017_git_failure_surfaced_not_silent() {
     log_fail "TEST-017: unsafe temp dir '$d'"
     return
   fi
-  WORKDIRS+=("$d")
   # deliberately NOT a git repository: no init_repo call.
 
   local out code body

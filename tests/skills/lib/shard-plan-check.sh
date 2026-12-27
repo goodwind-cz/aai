@@ -45,10 +45,12 @@ TMP_PREFIX="${TMPDIR:-/tmp}/aai-shard-plan-check"
 # a `local` temp-file variable that has by then gone out of scope under
 # `set -u`.
 ALL_TMP_FILES=()
+SELECTED_TMP=""
 cleanup() {
   if [[ ${#ALL_TMP_FILES[@]} -gt 0 ]]; then
     rm -f "${ALL_TMP_FILES[@]}"
   fi
+  [[ -z "$SELECTED_TMP" ]] || rm -rf "$SELECTED_TMP"
 }
 trap cleanup EXIT
 
@@ -145,6 +147,7 @@ check_selected_mode() {
     echo "selected-plan-check: unreadable plan, skills directory or expected list" >&2; exit 1;
   }
   tmp="$(mktemp -d "${TMP_PREFIX}-selected.XXXXXX")"
+  SELECTED_TMP="$tmp"
   # Reuse the file cleanup list; remove the directory explicitly on success.
   ALL_TMP_FILES+=("$tmp/expected" "$tmp/expected-unique" "$tmp/planned" "$tmp/raw")
   awk '

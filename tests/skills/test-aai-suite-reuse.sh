@@ -32,14 +32,8 @@ PROJECT_ROOT="${SCRIPT_DIR%/tests/skills}"
 NODE_TEST="$PROJECT_ROOT/tests/skills/lib/suite-reuse.test.mjs"
 FRAMEWORK_FILE="${SUITE_REUSE_FRAMEWORK:-$PROJECT_ROOT/tests/skills/test-framework.sh}"
 RELEASE_DRY_RUN="${SUITE_REUSE_RELEASE_DRY_RUN:-$PROJECT_ROOT/.aai/scripts/release-dry-run.mjs}"
-WORK_BASES=()
-cleanup_bases() {
-  local b
-  if [[ ${#WORK_BASES[@]} -gt 0 ]]; then
-    for b in "${WORK_BASES[@]}"; do rm -rf "$b"; done
-  fi
-}
-trap cleanup_bases EXIT
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
+trap suite_tmp_remove EXIT
 
 log_pass() { echo "PASS: $*"; }
 log_fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -74,7 +68,6 @@ node_cases() {
 new_base() {
   local b
   b="$(mktemp -d "${TMPDIR:-/tmp}/aai-suite-reuse-fx.XXXXXX")"
-  WORK_BASES+=("$b")
   mkdir -p "$b/repo" "$b/m"
   printf '%s\n' "$b"
 }

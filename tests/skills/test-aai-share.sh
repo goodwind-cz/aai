@@ -53,7 +53,7 @@ setup_test_env() {
   log_info "Setting up test environment..."
 
   # Create temporary directory
-  TEST_DIR=$(mktemp -d /tmp/aai-test-share-XXXXXX)
+  TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/aai-test-share-XXXXXX")
   cd "$TEST_DIR"
 
   # Initialize git repository

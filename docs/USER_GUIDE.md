@@ -3033,6 +3033,12 @@ By default an AAI agent never merges a pull request; merging is the operator's j
 
 [Product doc](product/configurable-merge-policy-lanes.md) · [Spec](specs/SPEC-0207-spec-configurable-merge-policy-lanes.md)
 
+### Local project control dashboard
+
+The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
+
+[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+
 ### Pre-commit secrets gate
 
 Before a commit, the AAI pre-commit checks read every staged file, as the commit records it, and block the commit when a line looks like a credential. The gate judges the value, not the file name and not the word next to it. A translated label such as `Forgot your password?`, a variable reference such as `${DB_PASSWORD}`, a placeholder such as `<your-api-key>` and a plain URL are not credentials and commit. A real-looking value behind a key such as `api_key`, `password`, `secret_key`, `access_token` or `private_key` blocks. A project exempts a reviewed false positive in one committed allowlist file instead of passing `git commit --no-verify`, which would switch off every other check as well.
@@ -3051,6 +3057,12 @@ One command now answers where the current piece of work (a "ride") stands: what 
 
 [Product doc](product/ride-status-and-resume.md) · [Spec](specs/SPEC-0264-spec-ride-status-and-resume.md)
 
+### Tests cannot touch a container daemon unless they opt in, and clean up only what they provably created
+
+Tests run through the AAI test wrapper can no longer reach a Docker, podman (remote) or nerdctl daemon by default: the wrapper points every command at daemon addresses that do not exist. A project whose tests genuinely need a daemon sets `AAI_TEST_DOCKER=1`. Its tests then label the containers, volumes and networks they create with the run id the wrapper hands them, and when the command ends (normally, on a failure, a timeout or Ctrl-C) the wrapper removes exactly those objects. Every object is re-checked one by one before it is removed, so nothing the run did not create, and nothing that existed before the run, is ever deleted. This replaces an earlier, never-merged draft whose own mutation test wiped a real daemon.
+
+[Product doc](product/test-residue-safe-cleanup.md) · [Spec](specs/SPEC-0303-spec-test-residue-safe-cleanup.md)
+
 ### Review scopes for file names with spaces and commas, and validation waivers written by a command
 
 The list of files a review covers can now hold file names with spaces, commas, semicolons or accented letters. A few names are refused, for example one with a backslash or a control character. Each path is written on its own and every tool reads back exactly that path. A scope that could be read in two ways is refused when it is written, instead of failing later while the pull request is being opened.
@@ -3062,12 +3074,6 @@ The list of files a review covers can now hold file names with spaces, commas, s
 When an agent needs your decision, it should show a clickable menu, not a numbered list you answer by typing. If you dismiss a menu, only that one question is postponed; the next one is a menu again. An optional check in Claude Code and Codex helps with this: when an answer ends in a numbered list to choose from, the check sends it back once and the agent asks with the menu.
 
 [Product doc](product/question-is-a-menu-guard.md) · [Spec](specs/SPEC-0407-spec-question-is-a-menu-guard.md)
-
-### Local project control dashboard
-
-The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
-
-[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
 ### Security audit: secrets, known vulnerabilities and risky scripts, fixed only with your approval
 
@@ -3152,12 +3158,6 @@ A friction issue filed upstream carries one certified line describing the proble
 A ride now leaves nothing behind on the machine. The test wrapper tags every run with the ride's ref, tests label the Docker containers, volumes, networks and images they create with `aai.ride=<ref>`, and temporary test folders carry the ref in their marker. When the ride ends (`/aai-merge` after a merge, or `/aai-worktree cleanup` for an abandoned ride) a sweep removes exactly those labelled resources and nothing else. An empty or malformed ref refuses before any Docker call, so a sweep can never mean "everything". A running container is never removed.
 
 [Product doc](product/ride-cleanup-labelled-resources.md) · [Spec](specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md)
-
-### Tests cannot touch a container daemon unless they opt in, and clean up only what they provably created
-
-Tests run through the AAI test wrapper can no longer reach a Docker, podman (remote) or nerdctl daemon by default: the wrapper points every command at daemon addresses that do not exist. A project whose tests genuinely need a daemon sets `AAI_TEST_DOCKER=1`. Its tests then label the containers, volumes and networks they create with the run id the wrapper hands them, and when the command ends (normally, on a failure, a timeout or Ctrl-C) the wrapper removes exactly those objects. Every object is re-checked one by one before it is removed, so nothing the run did not create, and nothing that existed before the run, is ever deleted. This replaces an earlier, never-merged draft whose own mutation test wiped a real daemon.
-
-[Product doc](product/test-residue-safe-cleanup.md) · [Spec](specs/SPEC-0303-spec-test-residue-safe-cleanup.md)
 
 ### An autonomy setting under which routine stops take the recommended option and log it
 

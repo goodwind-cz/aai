@@ -34,12 +34,11 @@ log_fail() { echo "FAIL: $*" >&2; exit 1; }
 log_info() { echo "INFO: $*"; }
 log_skip() { echo "SKIP: $*"; exit 42; }
 
-MG_FIXTURE_DIRS=""
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
 cleanup() {
-  local d
-  for d in $MG_FIXTURE_DIRS; do
-    [[ -n "$d" && -d "$d" ]] && rm -rf "$d"
-  done
+  # The gate reads its evidence from the real tree (mg_gate_evidence_dir).
+  rm -rf -- "${PROJECT_ROOT:?}"/docs/ai/tdd/mg-test-fixture-*-"$$"-*
+  suite_tmp_remove
 }
 trap cleanup EXIT
 
@@ -62,12 +61,11 @@ check_deps() {
 
 # --- fixture helpers --------------------------------------------------------
 
-# mg_new_fixture -> prints the path to a fresh empty tmpdir; registered for
-# cleanup on exit.
+# mg_new_fixture -> prints the path to a fresh empty tmpdir, removed with
+# the suite's own temp directory.
 mg_new_fixture() {
   local d
   d="$(mktemp -d "${TMPDIR:-/tmp}/aai-mg-fixture.XXXXXX")"
-  MG_FIXTURE_DIRS="$MG_FIXTURE_DIRS $d"
   printf '%s\n' "$d"
 }
 
@@ -102,7 +100,7 @@ log_fail() { echo "FAIL: $*" >&2; exit 1; }
 
 test_9001_greet_and_marker() {
   local outfile rc out
-  outfile="$(mktemp)"
+  outfile="$(mktemp "$TMPDIR/aai-mg-out.XXXXXX")"
   node "$FROOT/lib/greeting.mjs" >"$outfile" 2>&1
   rc=$?
   if [[ "$rc" -ne 0 ]]; then
@@ -157,7 +155,7 @@ mg_record_path() {
 # every gate fixture below runs with cwd=$PROJECT_ROOT (the real repo, so
 # `git merge-base --is-ancestor` has real history to judge) and writes its
 # throwaway evidence under $PROJECT_ROOT/docs/ai/tdd/<fixture-id>/ — gitignored
-# runtime space (measurement 4), registered in MG_FIXTURE_DIRS for cleanup.
+# runtime space (measurement 4), removed by cleanup through the id's pid part.
 
 # mg_gate_id <label> -> a unique fixture spec id (never collides with a real
 # spec, never reused across two arms of the same test).
@@ -168,10 +166,9 @@ mg_gate_id() {
 }
 
 # mg_gate_evidence_dir <spec_id> -> the real repo's throwaway evidence dir for
-# that fixture id; registers it for cleanup.
+# that fixture id.
 mg_gate_evidence_dir() {
   local d="$PROJECT_ROOT/docs/ai/tdd/$1"
-  MG_FIXTURE_DIRS="$MG_FIXTURE_DIRS $d"
   printf '%s\n' "$d"
 }
 
@@ -328,7 +325,6 @@ test_472_runner_refusals() {
   # exactly that concurrency) — a private os.tmpdir() makes the leftover-
   # clone count observe only what THIS test's own runs produced.
   local priv_tmp; priv_tmp="$(mktemp -d "${TMPDIR:-/tmp}/aai-mg-472-priv.XXXXXX")"
-  MG_FIXTURE_DIRS="$MG_FIXTURE_DIRS $priv_tmp"
 
   local tmp_before tmp_after
   tmp_before="$(find "$priv_tmp" -maxdepth 1 -name 'aai-mutation-*' 2>/dev/null | wc -l | tr -d ' ')"
@@ -1036,7 +1032,6 @@ test_nb1_dangling_symlink_no_leak() {
   ( cd "$fx" && ln -s /nonexistent/nowhere dangling-link.md )
 
   local priv_tmp; priv_tmp="$(mktemp -d "${TMPDIR:-/tmp}/aai-mg-nb1-priv.XXXXXX")"
-  MG_FIXTURE_DIRS="$MG_FIXTURE_DIRS $priv_tmp"
 
   local out rc
   out="$(cd "$fx" && TMPDIR="$priv_tmp" node "$MUTATION_RUN" --spec docs/specs/fixture-spec.md --test-id TEST-9001 \
@@ -2959,7 +2954,6 @@ test_003_eol_only_mismatch_token() {
   # wiring, so deleting ${eolSuffix} from mutation-run.mjs reddens here.
   local scratch
   scratch="$(mktemp -d "${TMPDIR:-/tmp}/aai-mg-eol-runner.XXXXXX")"
-  MG_FIXTURE_DIRS="$MG_FIXTURE_DIRS $scratch"
   cp -a "$PROJECT_ROOT/.aai/scripts/." "$scratch/"
   OVERLAY_CALL='overlayTrackedWorkingTreeBytes(cloneDir, ROOT);' \
   RUNNER_COPY="$scratch/mutation-run.mjs" node --input-type=module -e "
@@ -3157,7 +3151,6 @@ test_007_lfs_clone_protection() {
   local shim_dir probe real_git
   shim_dir="$(mktemp -d "${TMPDIR:-/tmp}/aai-mg-git-shim.XXXXXX")"
   probe="$(mktemp "${TMPDIR:-/tmp}/aai-mg-clone-probe.XXXXXX")"
-  MG_FIXTURE_DIRS="$MG_FIXTURE_DIRS $shim_dir"
   real_git="$(PATH="/usr/bin:/bin" command -v git)"
   cat > "$shim_dir/git" <<EOS
 #!/bin/sh
@@ -3205,7 +3198,7 @@ test_9001_greet_and_marker() {
   local ps1; ps1="$(cat "$FROOT/.aai/scripts/aai-run-tests.ps1")"
   [[ "$ps1" == "AAI-PS1-SENTINEL" ]] || log_fail "TEST-9001 ps1 sentinel wrong: got '$ps1'"
   local outfile rc out
-  outfile="$(mktemp)"
+  outfile="$(mktemp "$TMPDIR/aai-mg-out.XXXXXX")"
   node "$FROOT/lib/greeting.mjs" >"$outfile" 2>&1
   rc=$?
   if [[ "$rc" -ne 0 ]]; then

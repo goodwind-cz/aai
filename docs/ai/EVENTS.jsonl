@@ -6590,3 +6590,9 @@
 {"v":1,"ts":"2026-12-27T17:49:05Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-secrets-gate-merge-policy-gaps","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-27T17:49:05Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-secrets-gate-merge-policy-gaps","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-27T17:49:38Z","actor":"ales_holubec.net","event":"lane_decision","ref":"secrets-gate-merge-policy-gaps","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-27T20:19:01Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-test-temp-leftovers","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-27T22:20:17Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"test-temp-leftovers","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-27T22:20:17Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"test-temp-leftovers","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/test-residue-safe-cleanup.md"}}
+{"v":1,"ts":"2026-12-27T22:20:17Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-test-temp-leftovers","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-27T22:20:17Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-test-temp-leftovers","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-27T22:20:56Z","actor":"ales_holubec.net","event":"lane_decision","ref":"test-temp-leftovers","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

@@ -43,7 +43,8 @@ cleanup() {
   if [[ -n "${KEEP_TEST_DIR:-}" ]]; then echo "INFO: keeping fixture at $TEST_DIR"; return 0; fi
   if [[ -n "${TEST_DIR:-}" && -d "$TEST_DIR" ]]; then rm -rf "$TEST_DIR"; fi
 }
-trap cleanup EXIT
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
+trap 'cleanup || true; suite_tmp_remove' EXIT
 
 log_pass() { echo "PASS: $*"; }
 log_fail() { echo "FAIL: $*" >&2; exit 1; }

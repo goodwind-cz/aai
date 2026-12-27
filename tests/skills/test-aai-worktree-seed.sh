@@ -4,6 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/aai-worktree-seed.XXXXXX")"
+trap 'rm -rf "$SCRATCH"' EXIT # until cleanup is defined: a wrong argument ends the suite before that
 SOURCE="$SCRATCH/installed source"
 SEED="$ROOT/.aai/scripts/worktree-seed.mjs"
 SELECTED=""

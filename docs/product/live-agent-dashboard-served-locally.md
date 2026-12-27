@@ -12,8 +12,9 @@ delivered_by:
   - live-submit-intake
   - live-intake-panel
   - live-codex-ship-reaches-pr
+  - test-temp-leftovers
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 
 # Local project control dashboard
@@ -313,6 +314,11 @@ per-command rule; see [What a Codex ship can reach](#what-a-codex-ship-can-reach
 The progress record has no panel view yet. GitHub is the supported platform for the
 exact-head merge action. The roadmap covers issue import, usage and cost
 views, deployment, and authenticated remote access.
+
+The board keeps an index cache for each checkout in the system temp directory.
+When it starts, it removes the caches of checkouts that were deleted. A cache
+stays when its checkout is not known, which is the case for every cache written
+before 2026-12-27 until the board of that checkout starts again.
 
 ## Links
 

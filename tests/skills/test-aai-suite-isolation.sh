@@ -2968,6 +2968,181 @@ EOF
   log_pass "existing state is seeded and preserved"
 }
 
+# ---------------------------------------------------------------------------
+# TEST-9761..9764, 9767 (spec-test-temp-leftovers) — every suite has a temp
+# directory of its own, and what a run leaves behind is gone after the next one.
+# The framework under test runs in sandbox mode of lib/test-residue.sh: its
+# TMPDIR is a scratch directory of this suite, never the machine's.
+# ---------------------------------------------------------------------------
+temp_fixture() { # temp_fixture — a framework repo with the residue library; sets TF_REPO, TF_SB
+  TF_REPO="$(new_fixture)" || return 1
+  TF_SB="$TF_REPO.sb"
+  mkdir -p "$TF_SB/tmp" "$TF_SB/out" || return 1
+  register_workdir "$TF_SB"
+  TF_SB="$(cd "$TF_SB" && pwd -P)" || return 1
+  build_framework_repo "$TF_REPO"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/test-residue.sh" "$TF_REPO/.aai/scripts/lib/test-residue.sh"
+}
+# temp_run [VAR=value...] — run the fixture's framework in its sandbox. Only for
+# $( ) or a background job: it replaces the shell, so $! is the framework.
+temp_run() {
+  exec env -u AAI_TEST_OWNER AAI_RESIDUE_IN_TEST=1 AAI_RESIDUE_SANDBOX="$TF_SB/tmp" TMPDIR="$TF_SB/tmp" OUT="$TF_SB/out" \
+    AAI_SUITE_REUSE=0 "$@" bash "$TF_REPO/tests/skills/test-framework.sh"
+}
+temp_left() { find "$TF_SB/tmp" -mindepth 1 -maxdepth 1 -name 'aai-*' 2>/dev/null; }
+temp_wait_for() { # temp_wait_for <file> — at most 60 s
+  local i
+  for ((i = 0; i < 300; i++)); do [[ -s "$1" ]] && return 0; sleep 0.2; done
+  return 1
+}
+
+test_9761_every_suite_gets_its_own_tmpdir() {
+  local iso out rc ok s seen ok_all=1
+  local body='printf "%s\n" "$TMPDIR" > "$OUT/$(basename "$0").tmpdir"
+[[ "$(cd "$TMPDIR" && pwd -P)" == "$TMPDIR" ]] || echo "not physical" >> "$OUT/bad"
+git -C "$TMPDIR" rev-parse --git-dir >/dev/null 2>&1 && echo "inside a git repository" >> "$OUT/bad"
+d="$(mktemp -d "$TMPDIR/aai-left.XXXXXX")"; mkdir "$d/closed"; echo x > "$d/closed/f"; chmod 000 "$d/closed"'
+  for iso in 1 0; do
+    ok=1; rc=0
+    temp_fixture || { log_fail "TEST-9761 no fixture"; return; }
+    write_fixture_suite "$TF_REPO" t-pass "$body
+exit 0"
+    write_fixture_suite "$TF_REPO" t-fail "$body
+exit 3"
+    commit_fixture_repo "$TF_REPO" || { log_fail "TEST-9761 fixture repo init failed"; return; }
+    out="$(temp_run AAI_TEST_ISOLATION="$iso" AAI_TEST_PARALLEL=2 2>&1 | strip_ansi)" || rc=$?
+    [[ "$rc" -eq 1 ]] || { log_info "TEST-9761 (isolation $iso): exit $rc, want 1 for the failing suite: $out"; ok=0; }
+    [[ ! -e "$TF_SB/out/bad" ]] || { log_info "TEST-9761 (isolation $iso): $(cat "$TF_SB/out/bad")"; ok=0; }
+    for s in pass fail; do
+      seen="$(cat "$TF_SB/out/test-aai-t-$s.sh.tmpdir" 2>/dev/null || true)"
+      [[ "$seen" =~ ^"$TF_SB"/tmp/aai-tr-[0-9a-f]{8}/aai-s\.[A-Za-z0-9]{6}$ ]] || { log_info "TEST-9761 (isolation $iso): suite $s saw TMPDIR [$seen]"; ok=0; }
+    done
+    cmp -s "$TF_SB/out/test-aai-t-pass.sh.tmpdir" "$TF_SB/out/test-aai-t-fail.sh.tmpdir" && { log_info "TEST-9761: both suites shared one directory"; ok=0; }
+    [[ -z "$(ls -A "$TF_SB/tmp")" ]] || { log_info "TEST-9761 (isolation $iso): left behind: $(ls -A "$TF_SB/tmp")"; ok=0; }
+    [[ "$out" != *"Temp entries:"* ]] || { log_info "TEST-9761: a warning without a stray entry: $out"; ok=0; }
+    [[ $ok -eq 1 ]] || ok_all=0
+  done
+  # KEEP_TEST_DIR keeps fixtures: no directory of the runner's own, the suites use the caller's TMPDIR
+  out="$(temp_run KEEP_TEST_DIR=1 2>&1)" || true
+  seen="$(cat "$TF_SB/out/test-aai-t-pass.sh.tmpdir" 2>/dev/null || true)"
+  [[ "$seen" == "$TF_SB/tmp" && -n "$(find "$TF_SB/tmp" -maxdepth 1 -name 'aai-left.*')" ]] || { log_info "TEST-9761 (KEEP_TEST_DIR): TMPDIR [$seen], left: $(ls -A "$TF_SB/tmp")"; ok_all=0; }
+  chmod -R u+rwx "$TF_SB/tmp" 2>/dev/null || true
+  [[ $ok_all -eq 1 ]] && log_pass "TEST-9761 a passing and a failing suite each get their own physical TMPDIR outside any repository, and nothing is left, not even a directory a suite closed to itself" \
+    || log_fail "TEST-9761 every suite gets its own temp directory and leaves nothing"
+}
+
+test_9762_a_terminated_run_ends_its_suites_and_leaves_nothing() {
+  local pid rc=0 ok=1 s spid i
+  temp_fixture || { log_fail "TEST-9762 no fixture"; return; }
+  for s in a b; do
+    write_fixture_suite "$TF_REPO" "t-$s" "sleep 300 & echo \$! > \"\$OUT/$s.pid\"
+wait"
+  done
+  commit_fixture_repo "$TF_REPO" || { log_fail "TEST-9762 fixture repo init failed"; return; }
+  temp_run AAI_TEST_PARALLEL=2 > "$TF_SB/out/log" 2>&1 &
+  pid=$!
+  temp_wait_for "$TF_SB/out/a.pid" && temp_wait_for "$TF_SB/out/b.pid" || { log_info "TEST-9762: the suites did not start: $(cat "$TF_SB/out/log")"; ok=0; }
+  [[ "$(temp_left | wc -l | tr -d ' ')" == 1 ]] || { log_info "TEST-9762: want one root for the run while it works, have: $(temp_left)"; ok=0; }
+  kill -TERM "$pid" 2>/dev/null
+  wait "$pid" || rc=$?
+  [[ "$rc" -eq 143 ]] || { log_info "TEST-9762: exit $rc, want 143"; ok=0; }
+  for s in a b; do
+    spid="$(cat "$TF_SB/out/$s.pid" 2>/dev/null || true)"
+    for ((i = 0; i < 25; i++)); do kill -0 "$spid" 2>/dev/null || break; sleep 0.2; done
+    kill -0 "$spid" 2>/dev/null && { log_info "TEST-9762: the child of suite $s still runs"; kill -KILL "$spid" 2>/dev/null; ok=0; }
+  done
+  [[ -z "$(temp_left)" ]] || { log_info "TEST-9762: left behind: $(temp_left)"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9762 a run ended by SIGTERM ends its suites first and leaves no aai-* entry" \
+    || log_fail "TEST-9762 a terminated run cleans up"
+}
+
+test_9763_the_next_run_removes_what_a_killed_run_left() {
+  local pid rc ok=1 out spid root
+  if ! command -v lsof >/dev/null 2>&1 || ! command -v perl >/dev/null 2>&1; then
+    [[ -z "${CI:-}" ]] || { log_fail "TEST-9763 lsof and perl are required on CI"; return; }
+    log_uncovered "TEST-9763 needs lsof and perl"; return
+  fi
+  temp_fixture || { log_fail "TEST-9763 no fixture"; return; }
+  write_fixture_suite "$TF_REPO" t-long '[[ -z "${QUICK:-}" ]] || exit 0
+mktemp -d "$TMPDIR/aai-left.XXXXXX" >/dev/null
+echo $$ > "$OUT/suite.pid"
+exec sleep 300'
+  commit_fixture_repo "$TF_REPO" || { log_fail "TEST-9763 fixture repo init failed"; return; }
+  temp_run > "$TF_SB/out/log" 2>&1 &
+  pid=$!
+  temp_wait_for "$TF_SB/out/suite.pid" || { log_info "TEST-9763: the suite did not start: $(cat "$TF_SB/out/log")"; ok=0; }
+  spid="$(cat "$TF_SB/out/suite.pid")"
+  root="$(temp_left)"
+  [[ "$root" =~ /aai-tr-[0-9a-f]{8}$ ]] || { log_info "TEST-9763: want one root, have: $root"; ok=0; }
+  # The run still works: another run beside it must not touch its root.
+  rc=0; out="$(temp_run QUICK=1 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 && -d "$root" ]] || { log_info "TEST-9763: a run beside a live one (exit $rc) removed $root: $out"; ok=0; }
+  # The framework is dead, its suite still works in the root: kept.
+  kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+  rc=0; out="$(temp_run QUICK=1 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 && -d "$root" ]] || { log_info "TEST-9763: the root of a suite that still works was removed (exit $rc): $out"; ok=0; }
+  kill -KILL "$spid" 2>/dev/null
+  while kill -0 "$spid" 2>/dev/null; do sleep 0.1; done
+  rc=0; out="$(temp_run QUICK=1 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 && "$out" == *"removed 1 temp root of ended runs"* ]] || { log_info "TEST-9763: exit $rc or no line about the removed root: $out"; ok=0; }
+  [[ -z "$(ls -A "$TF_SB/tmp")" ]] || { log_info "TEST-9763: left after the next run: $(ls -A "$TF_SB/tmp")"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9763 a root stays while its run or one of its suites works, and the next run removes it once both are gone" \
+    || log_fail "TEST-9763 the next run removes what a killed run left"
+}
+
+test_9764_a_stray_entry_gives_one_warning() {
+  local out rc=0 ok=1
+  temp_fixture || { log_fail "TEST-9764 no fixture"; return; }
+  write_fixture_suite "$TF_REPO" t-stray 'mkdir "$AAI_RESIDUE_SANDBOX/aai-stray-1" "$AAI_RESIDUE_SANDBOX/aai-stray-2" "$AAI_RESIDUE_SANDBOX/other"
+exit 0'
+  commit_fixture_repo "$TF_REPO" || { log_fail "TEST-9764 fixture repo init failed"; return; }
+  mkdir "$TF_SB/tmp/aai-before"
+  out="$(temp_run 2>&1 | strip_ansi)" || rc=$?
+  [[ "$rc" -eq 0 ]] || { log_info "TEST-9764: exit $rc, a warning must not fail the run: $out"; ok=0; }
+  [[ "$(grep -c 'Temp entries:' <<<"$out")" == 1 && "$out" == *"Temp entries: 2 new aai-*"*"aai-stray-1"*"aai-stray-2"* ]] || { log_info "TEST-9764: want one warning that names both entries: $out"; ok=0; }
+  grep 'Temp entries:' <<<"$out" | grep -E 'aai-before|tmp/other' >/dev/null && { log_info "TEST-9764: the warning names an old or a foreign entry: $out"; ok=0; }
+  [[ -d "$TF_SB/tmp/aai-stray-1" && -d "$TF_SB/tmp/aai-before" ]] || { log_info "TEST-9764: a stray entry was removed"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9764 new aai-* entries outside the suites' directories give exactly one warning, stay where they are and do not fail the run" \
+    || log_fail "TEST-9764 a stray entry gives one warning"
+}
+
+# temp_helper_findings <file...> — helpers that keep a new directory only in a
+# variable of the subshell they are called in (harmless in a suite that sources
+# lib/suite-tmp.sh), and temp paths past TMPDIR. The parity suite's base is in
+# /tmp on purpose (SPEC-0284).
+temp_helper_findings() {
+  local f
+  for f in "$@"; do
+    awk '
+      FNR == NR { all = all $0 "\n"; if ($0 ~ /^\. .*\/suite-tmp\.sh/) own = 1; next }
+      /^[A-Za-z_][A-Za-z_0-9]*\(\)/ { fn = $0; sub(/\(\).*/, "", fn); loc = " "; mk = 0 }
+      /^[ \t]*#/ { next }
+      fn != "" && /^[ \t]*local / { l = $0; gsub(/="[^"]*"/, "", l); gsub(/=[^ ;]*/, "", l); sub(/;.*/, "", l); loc = loc l " " }
+      /mktemp/ { mk = 1 }
+      { called = !own && fn != "" && (index(all, "$(" fn " ") || index(all, "$(" fn ")")); bad = "" }
+      called && mk && /[A-Za-z_]\+=\(/ { bad = "appends to an array" }
+      called && mk && match($0, /[A-Za-z_][A-Za-z_0-9]*="\$[A-Za-z_][A-Za-z_0-9]* /) {
+        split(substr($0, RSTART), p, "="); if (index(p[2], "\"$" p[1] " ") == 1) bad = "appends to a string" }
+      called && match($0, /[A-Za-z_][A-Za-z_0-9]*="?\$\(mktemp/) && substr($0, RSTART - 1, 1) != sprintf("%c", 39) {
+        v = substr($0, RSTART); sub(/=.*/, "", v); if (index(loc, " " v " ") == 0 && $0 !~ "local " v) bad = "sets " v }
+      bad != "" { print FILENAME ":" FNR ": " fn " " bad " but is called as $(" fn ")" }
+      /\$\(mktemp( -d)?\)/ && !/ta_shape/ { print FILENAME ":" FNR ": mktemp without a template ignores TMPDIR on macOS" }
+      /mktemp( -d)? "?\/tmp\// && !/setup\(\) \{ WORK=/ && !/TMPDIR|aai-parity-base/ { print FILENAME ":" FNR ": mktemp in /tmp itself" }
+      /^}/ { fn = "" }
+    ' "$f" "$f"
+  done
+}
+
+test_9767_no_helper_registers_in_a_subshell() {
+  local out ok=1
+  out="$(temp_helper_findings tests/skills/test-*.sh)"
+  [[ -z "$out" ]] || { log_info "TEST-9767: $out"; ok=0; }
+  out="$(temp_helper_findings tests/skills/fixtures/suite-temp-helper-forms.sh | sed -E 's/^.*:([0-9]+): .*/\1/' | tr '\n' ' ')"
+  [[ "$out" == "5 9 12 23 24 " ]] || { log_info "TEST-9767: the scan found lines [$out] in the control, want [5 9 12 23 24 ]"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9767 no suite registers a new directory in a subshell or makes one past TMPDIR; the scan finds each form in a control" \
+    || log_fail "TEST-9767 temp helpers lose no directory"
+}
+
 main() {
   echo "=== Test: $TEST_NAME (spec-suites-run-in-a-disposable-worktree) ==="
   check_deps
@@ -3024,6 +3199,11 @@ main() {
     test_5480_detached_run_records_outside_the_tracked_tree
     test_5481_attached_run_appends_the_tracked_ledger
     test_6697_run_ledger_binds_tested_tree
+    test_9761_every_suite_gets_its_own_tmpdir
+    test_9762_a_terminated_run_ends_its_suites_and_leaves_nothing
+    test_9763_the_next_run_removes_what_a_killed_run_left
+    test_9764_a_stray_entry_gives_one_warning
+    test_9767_no_helper_registers_in_a_subshell
   fi
   echo ""
   # Both halves, because either one alone is a lie on some path: FAILED is

@@ -22,8 +22,7 @@ TEST_DIR=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 INTAKE_FIXTURE_DIR=""
-# One scratch tree for TEST-016..TEST-018 fixtures and mutated script copies.
-INTAKE_SCRATCH_DIR=""
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
 
 # The eight intake types, in the order .aai/INTAKE_COMMON.md lists them.
 INTAKE_TYPES="prd change issue hotfix techdebt research rfc release"
@@ -36,9 +35,7 @@ cleanup() {
   if [[ -n "${INTAKE_FIXTURE_DIR:-}" ]] && [[ -d "$INTAKE_FIXTURE_DIR" ]]; then
     rm -rf "$INTAKE_FIXTURE_DIR"
   fi
-  if [[ -n "${INTAKE_SCRATCH_DIR:-}" ]] && [[ -d "$INTAKE_SCRATCH_DIR" ]]; then
-    rm -rf "$INTAKE_SCRATCH_DIR"
-  fi
+  suite_tmp_remove
 }
 trap cleanup EXIT
 
@@ -97,7 +94,7 @@ setup_test_env() {
   log_info "Setting up test environment..."
 
   # Create temporary directory
-  TEST_DIR=$(mktemp -d /tmp/aai-test-intake-XXXXXX)
+  TEST_DIR=$(mktemp -d "$TMPDIR"/aai-test-intake-XXXXXX)
   cd "$TEST_DIR"
 
   # Initialize git repository
@@ -549,10 +546,7 @@ intake_guard() {
 # every mutated script copy below lives under it, so an interrupted run leaves
 # nothing behind and nothing is ever written inside the repository.
 intake_scratch() {
-  if [[ -z "${INTAKE_SCRATCH_DIR:-}" ]]; then
-    INTAKE_SCRATCH_DIR=$(mktemp -d "${TMPDIR:-/tmp}/aai-intake-scratch-XXXXXX")
-  fi
-  mktemp -d "$INTAKE_SCRATCH_DIR/fx-XXXXXX"
+  mktemp -d "$TMPDIR/fx-XXXXXX"
 }
 
 # A fixture root carrying the single-source table and nothing else: the guard
@@ -825,7 +819,7 @@ EOF
 test_014_numbered_intake_artifact_fails_the_guard() {
   log_info "TEST-014: numbered-at-intake fails the guard, the DRAFT twin passes..."
   local ok=1 fix lines it ty dir pfx res rc out
-  fix=$(mktemp -d /tmp/aai-test-intake-guard-XXXXXX)
+  fix=$(mktemp -d "$TMPDIR"/aai-test-intake-guard-XXXXXX)
   INTAKE_FIXTURE_DIR="$fix"
   mkdir -p "$fix/.aai"
   cp "$PROJECT_ROOT/.aai/INTAKE_COMMON.md" "$fix/.aai/INTAKE_COMMON.md"
@@ -1276,7 +1270,7 @@ syntax error {{{
 # Spec-AC-01..06 exercise a NEW script (.aai/scripts/intake-staleness-check.mjs)
 # whose dominant failure mode is SILENCE — three of the six ACs (02/05/06) pass
 # by printing nothing, so every fixture below is a REAL git repository built
-# under INTAKE_SCRATCH_DIR (mktemp -d, removed on EXIT), never the shipping
+# under the suite's own TMPDIR (removed on EXIT), never the shipping
 # tree, and the silence arms (TEST-021/024/025) each carry a mandatory bite
 # proof (mutate a COPY of the script so it would unconditionally emit, and
 # confirm the arm goes RED under that mutation).

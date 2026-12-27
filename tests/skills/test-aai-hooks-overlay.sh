@@ -47,15 +47,8 @@ BOOTSTRAP_MODULE=".aai/scripts/aai-bootstrap.mjs"
 SKILL_PR=".aai/SKILL_PR.prompt.md"
 
 FAILED=0
-FIXTURES=()
-
-cleanup() {
-  local d
-  for d in "${FIXTURES[@]:-}"; do
-    [[ -n "$d" && -d "$d" ]] && rm -rf "$d"
-  done
-}
-trap cleanup EXIT
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
+trap suite_tmp_remove EXIT
 
 log_pass() { echo "PASS $*"; }
 log_fail() { echo "FAIL $*" >&2; FAILED=1; }
@@ -63,10 +56,7 @@ log_skip() { echo "SKIP $*"; exit 42; }
 log_info() { echo "  $*"; }
 
 new_fixture() {
-  local d
-  d="$(mktemp -d /tmp/aai-test-hooks-XXXXXX)"
-  FIXTURES+=("$d")
-  printf '%s\n' "$d"
+  mktemp -d "$TMPDIR/aai-test-hooks-XXXXXX"
 }
 
 check_deps() {

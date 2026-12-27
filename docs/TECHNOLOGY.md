@@ -223,6 +223,17 @@
   the marker and the process check stay). `AAI_RESIDUE_DRY_RUN=1` reports
   only; the exit code never changes.
 
+  Roots of killed runs (ISSUE test-temp-leftovers): the marker also gets
+  `owner=<pid> <process start> <pid space>`. Before a wrapper or
+  `tests/skills/test-framework.sh` makes its own root it removes roots whose
+  recorded owner process is gone, that belong to this user and that no process
+  has open; in any doubt a root stays. The framework keeps its checkouts and one
+  `TMPDIR` per suite in its root, and prints one warning when a run leaves new
+  `aai-*` entries in the shared temp directories. A suite that can be started
+  directly gets its own directory from `tests/skills/lib/suite-tmp.sh`. On macOS
+  `mktemp -d` without a template ignores `TMPDIR`: always give a template
+  (`mktemp -d "${TMPDIR:-/tmp}/aai-x.XXXXXX"`).
+
   Ride label and ride sweep (CHANGE ride-cleanup-labelled-resources): the
   wrapper that owns a run exports `AAI_RIDE_REF` (the inherited valid value,
   else `current_focus.ref_id` of the project's `docs/ai/STATE.yaml`). Tests

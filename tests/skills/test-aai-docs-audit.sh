@@ -96,10 +96,9 @@ cleanup() {
     echo "INFO: keeping fixture at $TEST_DIR"
     return 0
   fi
-  if [[ -n "${TEST_DIR:-}" && -d "$TEST_DIR" ]]; then
-    rm -rf "$TEST_DIR"
-  fi
+  suite_tmp_remove
 }
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
 trap cleanup EXIT
 
 log_pass() { echo "PASS: $*"; }

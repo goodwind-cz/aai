@@ -1437,7 +1437,7 @@ test_17_swept_ref_is_never_archived() {
 test_18_ledger_corroborates_the_record_not_the_scope() {
   log_info "TEST-18: a sibling ref's ledger PASS must not corroborate this ride's archive record (joined scope)..."
   local d sp inst day
-  d="$(mktemp -d)" || log_fail "TEST-18: fixture build failed"
+  d="$(mktemp -d "${TMPDIR:-/tmp}/aai-pr-waiver.XXXXXX")" || log_fail "TEST-18: fixture build failed"
   mkdir -p "$d/docs/ai"
   inst="2026-09-02T10:00:00Z"
   day="${inst%%T*}"
