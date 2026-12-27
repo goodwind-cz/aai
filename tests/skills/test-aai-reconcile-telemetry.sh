@@ -818,6 +818,17 @@ test_7961_ledger_named_another_way() {
   assert_exit "TEST-001: untracked" 0 "$code"
   [[ "$(cat "$wt/docs/ai/own.jsonl")" == "$done_line"$'\n'"$new_line" && ! -s "$main/docs/ai/own.jsonl" ]] || log_fail "TEST-001: an untracked ledger must move whole"
 
+  # Without file numbers nobody can tell whether Git tracks the file under another name: refused, nothing written.
+  pair nonumber
+  printf '%s\n' "$new_line" > "$main/docs/ai/own.jsonl"; cp "$main/docs/ai/own.jsonl" "$TEST_DIR/t7961.before"
+  printf '%s\n' "import fs from 'node:fs'; const s = fs.statSync; fs.statSync = (...a) => { const r = s(...a); if (typeof r.ino === 'bigint') r.ino = 0n; return r; };" > "$TEST_DIR/t7961-nonumber.mjs"
+  code=$(NODE_OPTIONS="--import file://$TEST_DIR/t7961-nonumber.mjs" run_reconcile "$wt" "$out" "$err" --ref ride-x --events docs/ai/own.jsonl --metrics none.jsonl)
+  assert_exit "TEST-001: no file number" 3 "$code"
+  grep -qF 'pass the name Git uses' "$err" || log_fail "TEST-001: no file number: the refusal must say what to do: $(cat "$err")"
+  cmp -s "$TEST_DIR/t7961.before" "$main/docs/ai/own.jsonl" && [[ ! -e "$wt/docs/ai/own.jsonl" ]] || log_fail "TEST-001: no file number: a refused ledger was changed"
+  code=$(NODE_OPTIONS="--import file://$TEST_DIR/t7961-nonumber.mjs" run_reconcile "$wt" "$out" "$err" --ref ride-x)
+  assert_exit "TEST-001: no file number, the names Git uses: $(cat "$err")" 0 "$code"
+
   # Where letter case matters, a name in another case is another file.
   if [[ "$kinds" == link ]]; then
     pair cased

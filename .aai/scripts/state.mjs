@@ -783,7 +783,7 @@ function cmdSetFocus(state, flags) {
   }
   // Technology extraction runs beside a ride and never replaces it.
   const focused = focusRefOf(state.lines);
-  if (type === 'technology_extraction' && focused && !['technology_extraction', 'none'].includes(readScalar(state.lines, 'current_focus', 'type'))) {
+  if (type === 'technology_extraction' && focused && focused !== '~' && !['technology_extraction', 'none'].includes(readScalar(state.lines, 'current_focus', 'type'))) {
     fail(`set-focus: ${focused} is in focus and technology extraction does not take the focus from a ride — nothing written. `
       + `Leave the focus as it is and go on; only when ${focused} is no longer worked on, run set-focus --type none first`);
   }
@@ -1251,7 +1251,7 @@ function cmdSetWorktree(state, flags) {
   // the decision, and STATE does not say whose it is.
   const recorded = worktreeDecision(state.lines).ref_id;
   const ride = rideRef ?? focusRefOf(state.lines);
-  const foreign = dec !== undefined && recorded !== null && ride !== null && recorded !== ride;
+  const foreign = dec !== undefined && ![null, '~'].includes(recorded) && ride !== null && recorded !== ride;
   editBlock(state.lines, 'worktree', bl => {
     applyClears(bl, 'set-worktree', clears);
     if (foreign) dropDecisionDetails(state, bl, recorded, flags);

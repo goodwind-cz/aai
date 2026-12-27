@@ -36,10 +36,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `state.mjs clear-focus` closes a work item that had no `phase` or `status`, and says so when there is no work item to close.
 - `state.mjs append-run` prints a warning when a run starts before the previous run of the same ride ended. The run is still recorded, because roles may run side by side.
 - Every `state.mjs` write keeps Windows line endings (CRLF) when the whole file uses them.
-- New refusals, exit 2, nothing written:
+- New refusals, nothing written (exit 2, the last one exit 3):
   - `state.mjs set-focus --type technology_extraction` while a ride is in focus. Go on without the step; the ride keeps its focus.
   - `state.mjs set-strategy --ref` with an empty or malformed ride. Give a display id such as `ISSUE-0179` or a slug.
   - `state.mjs reset-block <block> --force <word>` when the word is not a block name. Before, the word was ignored.
+  - `reconcile-telemetry.mjs` with a ledger name that Git does not track, on a file system that reports no file numbers. Pass the name Git uses.
 
 ## [unreleased] — feat: files that were uncommitted before the work started no longer stop the pull request
 

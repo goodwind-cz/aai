@@ -4022,6 +4022,12 @@ test_089_decision_drops_other_rides_details() {  # TEST-003 / Spec-AC-03
   st "$s" "$lg" set-worktree --user-decision inline || log_fail "TEST-003: decision over no ride: $(cat "$lg")"
   grep -qxF '  branch: fix/unknown' "$s" || log_fail "TEST-003: a value whose ride is not recorded must stay"
 
+  # A hand-written YAML null (~) is no ride either.
+  sed -E '/^worktree:/,/^[a-z]/s/^  ref_id: .*/  ref_id: ~/' "$s" > "$s.tilde"
+  grep -qxF '  ref_id: ~' "$s.tilde" || log_fail "TEST-003: the fixture has no ~ ride"
+  st "$s.tilde" "$lg" set-worktree --user-decision inline || log_fail "TEST-003: decision over ~: $(cat "$lg")"
+  grep -qxF '  branch: fix/unknown' "$s.tilde" || log_fail "TEST-003: ~ was taken for another ride"
+
   # Withdrawing the decision while another ride's stands drops that ride's details too.
   base "$s"
   st "$s" "$lg" set-worktree --user-decision undecided || log_fail "TEST-003: undecided: $(cat "$lg")"
@@ -4036,6 +4042,9 @@ test_090_extraction_leaves_ride_focus() {  # TEST-004 / Spec-AC-04
   write_state_fixture "$s"
   refused "TEST-004: a ride is in focus" 2 'CHANGE-0001 is in focus' "$s" "${extract[@]}"
   st "$s" "$lg" set-focus --type none || log_fail "TEST-004: clear focus: $(cat "$lg")"
+  sed -E '/^current_focus:/,/^[a-z]/{s/^  type: .*/  type: intake_change/;s/^  ref_id: .*/  ref_id: ~/;}' "$s" > "$s.tilde"
+  grep -qxF '  ref_id: ~' "$s.tilde" || log_fail "TEST-004: the fixture has no ~ focus"
+  st "$s.tilde" "$lg" "${extract[@]}" || log_fail "TEST-004: a hand-written ~ is no ride: $(cat "$lg")"
   st "$s" "$lg" "${extract[@]}" || log_fail "TEST-004: with no ride in focus it must be recorded: $(cat "$lg")"
   grep -qxF '  ref_id: technology-extraction' "$s" || log_fail "TEST-004: the focus is not recorded"
   st "$s" "$lg" "${extract[@]}" || log_fail "TEST-004: a second extraction must pass: $(cat "$lg")"

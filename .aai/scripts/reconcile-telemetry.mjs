@@ -214,7 +214,8 @@ function lineMatches(line, ref, matcher) {
 
 // The path under which Git tracks the file that <relPath> names on disk, or
 // <relPath> itself when it is not a tracked file. One file can be named in
-// another letter case or through a link; git compares names, not files.
+// another letter case or through a link; git compares names, not files. Throws
+// where the file system reports no file number (0) and the name is not tracked.
 const IN_INDEX = ['ls-files', '-z'];
 const IN_HEAD = ['ls-tree', '-r', '-z', '--name-only', '--full-tree', 'HEAD'];
 function trackedPath(tree, relPath, lists) {
@@ -223,6 +224,7 @@ function trackedPath(tree, relPath, lists) {
   if (a === null) return relPath;
   const names = lists.flatMap((args) => gitOut(tree, args).split('\0'));
   if (names.includes(relPath)) return relPath;
+  if (a.ino === 0n) throw new Error('Git does not track this name, and the file system reports no file number that would show whether it tracks the file under another one; pass the name Git uses');
   return names.find((name) => {
     const b = name === '' ? null : stat(name);
     return b !== null && a.ino === b.ino && a.dev === b.dev;

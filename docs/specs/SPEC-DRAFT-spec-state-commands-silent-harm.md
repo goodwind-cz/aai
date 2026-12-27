@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 74d22276ef2b78d6627ca52f4c90bf34bfe15a64f4649d3f4ef7fa0a5131addc
+frozen_sha256: 639dd41909e5531258db9b47c53cf77d573514173b72c3f27fa38b7996b5b891
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/ride-status-and-resume.md
@@ -142,7 +142,7 @@ Residual risks:
 - Details stay when the record names no ride (written before SPEC-0399, or after `undecided`).
 - A wrong start is named, not prevented, and cannot be corrected afterwards: `amend-run` fills only tokens.
 - `check-state.mjs --repair` is not guarded against a dispatched subagent. Test suites run it on a fresh checkout, so a guard would refuse calls that work today; the prompt now tells a subagent not to run it.
-- File identity relies on device and file number. On a file system that reports none, a ledger given under another name is refused by the prefix check instead of being recognised.
+- File identity relies on device and file number. On a file system that reports none, a ledger under a name Git does not track is refused (exit 3) with that reason, also when Git tracks it under no name: which of the two it is cannot be known.
 
 ## Verification
 - `bash tests/skills/test-aai-reconcile-telemetry.sh`, `bash tests/skills/test-aai-state.sh`, the suites named above, one full sweep. RED and GREEN logs under `docs/ai/tdd/spec-state-commands-silent-harm/`.
