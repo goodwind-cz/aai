@@ -11,7 +11,8 @@ product_doc: docs/product/ride-status-and-resume.md
 links:
   requirement: state-file-crlf
   rfc: null
-  pr: []
+  pr:
+    - 807
   commits: []
 ---
 
