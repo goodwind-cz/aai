@@ -11,7 +11,8 @@ product_doc: docs/product/aai-update.md
 links:
   requirement: first-impression-after-install
   rfc: null
-  pr: []
+  pr:
+    - 805
   commits: []
 ---
 
