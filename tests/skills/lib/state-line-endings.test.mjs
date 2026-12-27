@@ -219,8 +219,8 @@ const PROBES = {
   'lib/state-engine.mjs': [['lines', lib('lib/state-engine.mjs', 'm.loadState(state).lines'), [REF]]],
   'lib/test-residue.sh': [['ride in focus', () => run('bash', ['-c', '. "$1"; aai_residue_ride_ref .', 'probe', script('lib/test-residue.sh')]), [REF]]],
   'merge-policy.mjs': [
-    ['documents in focus', inner('merge-policy.mjs', ['resolveCurrentFocusPaths'], 'resolveCurrentFocusPaths(state)'), [INTAKE, SPEC]],
-    ['verdicts', inner('merge-policy.mjs', ['readStateStatus'], `['last_validation', 'code_review'].map(b => readStateStatus(state, b))`), ['["pass","pass"]']],
+    ['documents in focus', inner('merge-policy.mjs', ['unquote', 'resolveCurrentFocusPaths'], 'resolveCurrentFocusPaths(state)'), [INTAKE, SPEC, `"ref":"${REF}"`]],
+    ['verdicts', inner('merge-policy.mjs', ['unquote', 'readStateStatus'], `[['last_validation', 'ref_id'], ['code_review', 'scope_ref_id']].map(([b, k]) => readStateStatus(state, b, k, null, '${REF}'))`), ['["pass","pass"]']],
   ],
   'metrics-flush.mjs': [['runs to flush', cli('metrics-flush.mjs', '--dry-run', '--now', '2026-01-03T00:00:00Z'), [REF]]],
   'nothing-left-behind.mjs': [['ride in focus', cli('nothing-left-behind.mjs', '--ref', 'other-ride'), [`current_focus.ref_id (${REF})`]]],
