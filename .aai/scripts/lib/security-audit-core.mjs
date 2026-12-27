@@ -131,6 +131,7 @@ function shortRun(r) {
   return `${r.slice(0, LONG_RUN / 2)}${KEY_WORDS.map((re) => name.match(re)?.[0]).find(Boolean) || ''}${r.slice(-LONG_RUN / 2)}`;
 }
 const SEPARATOR = /[\s{,;([#]/;
+const TAG = /<([A-Za-z_][^\s<>/]*)\s[^<>]*>/g;
 function piecesOf(text) {
   const less = text.replace(/[ \t]{17,}/g, (r) => r.slice(0, 16));
   if (less.length <= LONG_LINE) return [less];
@@ -190,7 +191,11 @@ class SecretScanner {
     const g = this.groups[rules] || (this.groups[rules] = { texts: [], metas: [], bytes: 0 });
     this.given += text.length;
     if (this.given > MAX_DETECTOR) { if (meta) this.cut.add(meta.file); this.pend = false; return; }
-    for (const piece of piecesOf(text)) { g.texts.push(piece); g.metas.push(meta); g.bytes += piece.length; }
+    const pieces = piecesOf(text);
+    // an XML tag and its value must fit into one piece: once more without the attributes
+    const bare = rules[1] === '5' && pieces.length > 1 ? text.replace(TAG, '<$1>') : text;
+    if (bare !== text) pieces.push(...piecesOf(bare));
+    for (const piece of pieces) { g.texts.push(piece); g.metas.push(meta); g.bytes += piece.length; }
     // the detector judges a private-key header by the next line that is not blank
     if (begin) this.pend = true; else if (text.trim() !== '' && !ARMOR.test(text)) this.pend = false;
   }

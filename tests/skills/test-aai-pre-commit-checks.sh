@@ -2453,7 +2453,8 @@ test_9806_xml_element_values() {
   stage_file "$fx" ios/secret.plist "<key>stripe</key><string>$v</string>"
   stage_file "$fx" app/secret-word.xml "<password>$(printf '%s%s' correcthorse battery)</password>"
   stage_file "$fx" app/secret-key.xml "<key>$v</key>"
-  sg_blocks TEST-9806 "$fx" "$SECRET_HIT" app/secrets.xml app/credentials.config ios/secret.plist app/secret-word.xml app/secret-key.xml
+  stage_file "$fx" app/secret-long.xml "<stripe note=\"$(printf 'some words %.0s' $(seq 1 100))\">$v</stripe>"
+  sg_blocks TEST-9806 "$fx" "$SECRET_HIT" app/secrets.xml app/credentials.config ios/secret.plist app/secret-word.xml app/secret-key.xml app/secret-long.xml
   sg_audit_same TEST-9806 "$fx"
   fx="$TEST_DIR/t9806-ok"
   make_fx "$fx"

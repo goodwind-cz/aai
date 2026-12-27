@@ -5724,7 +5724,7 @@ FORMS
 commit_all_docs() { git -C "$1" add docs/ride && git -C "$1" commit -q -m "links form"; }
 
 test_9803_sweep_check_gets_only_the_own_ride() {
-  local t="TEST-9803" tree
+  local t="TEST-9803" tree none
   mp_ride_fx
   # The evaluator beside a lane-gate.mjs that only records its arguments.
   tree="$TEST_DIR/tool/.aai"
@@ -5740,7 +5740,12 @@ test_9803_sweep_check_gets_only_the_own_ride() {
   mp_ride_state ride-a docs/ride-a.md
   run_check "$R_REPO" "$R_BIN" 21
   if grep -qF 'ride-a' "$args"; then log_fail "$t [other_ride]: the other ride reached the sweep check: $(cat "$args")"; fi
-  grep -qF -- '--spec docs/ai/no-ride-of-this-pull-request' "$args" || log_fail "$t [other_ride]: the sweep check could fall back to the focus: $(cat "$args")"
+  none="$(sed -n 's/.*--spec \([^ ]*\).*/\1/p' "$args")"
+  [[ -n "$none" && ! -e "$R_REPO/$none" ]] || log_fail "$t [other_ride]: the sweep check could fall back to the focus: $(cat "$args")"
+  # no pull request can bring a file to that path
+  printf '%s\n' '---' 'ceremony_level: 0' '---' > "$R_REPO/$none"
+  git -C "$R_REPO" add -f -- "$none" > /dev/null 2>&1 || true
+  [[ -z "$(git -C "$R_REPO" ls-files -- "$none")" ]] || log_fail "$t [no_ride_path]: a commit can hold the path that stands for no ride: $none"
   MP="$real"
   unset LANE_ARGS
   log_pass "$t: the sweep check gets the documents of the own ride, and a document that does not exist when the ride is another one"

@@ -74,8 +74,9 @@ export const GUARD_PATHS = [
 
 export const MARKER_RE = /^AAI_[A-Z0-9_]+_MERGE$/;
 export const DEFAULT_MAX_CEREMONY = 2;
-// Stands for "no ride of this pull request": a path that never exists.
-const NO_RIDE = 'docs/ai/no-ride-of-this-pull-request';
+// Stands for "no ride of this pull request". git tracks nothing below .git, so no
+// pull request can bring a file to this path.
+const NO_RIDE = '.git/aai-no-ride-of-this-pull-request';
 
 export const EXIT_ALLOWED = 0;
 const EXIT_USAGE = 2;

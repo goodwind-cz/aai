@@ -65,3 +65,13 @@ security_relevant: true
 ## Next steps
 
 PR may open. Owner to see the three unsigned post-freeze amendments (fu-amend-*).
+
+## Review of the fixes after the pull request was opened
+
+Two findings of the review bot on pull request 808, both real, both fixed with a test that failed first:
+
+- `merge-policy.mjs`: the path that stands for "no ride of this pull request" lies below `.git` now, where git tracks nothing (TEST-9803).
+- `security-audit-core.mjs`: a tag and its value reach the detector in one piece, also in a long line; no piece got longer (TEST-9806, TEST-9501).
+
+Independent review of this delta (claude-sonnet-5-5): pass, twice, no BLOCKING finding. The second round judged the final form of the audit fix; the first form was slower and was replaced. Each new assertion was seen red without its fix.
+Not verified: other awks than the one of macOS for the audit fix, and a run in a git worktree.
