@@ -983,7 +983,7 @@ function stampPerRefValidation(bl, ref, status, atIso) {
 }
 
 // Refuses, before any change, a write that could not leave every byte outside
-// the named fields of `block` as it is; keeps the line endings of the file.
+// the named fields of `block` as it is.
 function onlyEntries(state, cmd, block, names) {
   const b = findBlock(state.lines, block);
   for (const name of b ? names : []) {
@@ -994,10 +994,7 @@ function onlyEntries(state, cmd, block, names) {
     if (p) fail(`${cmd}: ${block}.${name} cannot be replaced safely: ${p.why}: ${JSON.stringify(p.lines)} — nothing written; correct these lines by hand first`, 1);
   }
   const { raw } = state;
-  if (/\r/.test(raw)) {
-    if (/\r(?!\n)|(?<!\r)\n/.test(raw)) fail(`${cmd}: ${state.statePath} mixes line endings — nothing written; save it with one kind first`, 1);
-    state.eol = '\r\n';
-  }
+  if (/\r/.test(raw) && state.eol !== '\r\n') fail(`${cmd}: ${state.statePath} mixes line endings — nothing written; save it with one kind first`, 1);
   if (!Buffer.from(raw, 'utf8').equals(fs.readFileSync(state.statePath))) {
     fail(`${cmd}: ${state.statePath} is not valid UTF-8 or changed meanwhile — nothing written`, 1);
   }
@@ -1937,7 +1934,7 @@ function cmdBindCheck(statePath, flags) {
     console.log(`state: bind-check --on ${on} --role ${role}: nothing to write (${statePath} untouched)`);
     return;
   }
-  writeState(statePath, plan.lines, state.trailingNewline, state.raw);
+  writeState(statePath, plan.lines, state.trailingNewline, state.raw, { eol: state.eol });
   console.log(`state: bind-check ${plan.note} -> ${statePath}`);
 }
 
@@ -2052,7 +2049,7 @@ function main() {
     const focusBefore = focusRefOf(state.lines);
     const msg = cmdResetBlock(state, pos, flags, statePath);
     bumpUpdatedAt(state.lines);
-    writeState(statePath, state.lines, state.trailingNewline, state.raw);
+    writeState(statePath, state.lines, state.trailingNewline, state.raw, { eol: state.eol });
     endOpenStall(statePath, focusBefore, focusRefOf(state.lines), cmd);
     if (pendingRound !== null) {
       try {

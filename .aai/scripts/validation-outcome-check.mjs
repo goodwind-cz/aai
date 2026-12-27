@@ -394,7 +394,7 @@ function uniqueIds(entries, label, refuse) {
 function readStateFocus(root, ref) {
   let text;
   try {
-    text = fs.readFileSync(path.join(path.resolve(root), 'docs', 'ai', 'STATE.yaml'), 'utf8');
+    text = fs.readFileSync(path.join(path.resolve(root), 'docs', 'ai', 'STATE.yaml'), 'utf8').replace(/\r\n?/g, '\n');
   } catch {
     return null;
   }

@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-906)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-906)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-state-file-crlf | specs | implementing | 4 done | docs/specs/SPEC-DRAFT-spec-state-file-crlf.md |
 
 ## Canonical layer (0)
 
@@ -97,7 +98,7 @@ _None._
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
 | ride-completion | ride-completion | 3 | docs/product/ride-completion.md |
-| ride-status-and-resume | ride-status-and-resume | 4 | docs/product/ride-status-and-resume.md |
+| ride-status-and-resume | ride-status-and-resume | 5 | docs/product/ride-status-and-resume.md |
 | risk-based-test-plan | risk-based-test-plan | 1 | docs/product/risk-based-test-plan.md |
 | roadmap | roadmap | 1 | docs/product/roadmap.md |
 | role-output-contracts | role-output-contracts | 1 | docs/product/role-output-contracts.md |
@@ -1055,7 +1056,7 @@ _None._
 
 _None._
 
-## Broken references (759)
+## Broken references (764)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1191,6 +1192,11 @@ _None._
 | tests/skills/lib/ride-status.test.mjs | docs/specs/SPEC-9001-demo.md | NOT FOUND |
 | tests/skills/lib/shim-hard-rules.test.mjs | docs/ai/project-overrides/copilot-instructions.project.md | NOT FOUND |
 | tests/skills/lib/shim-hard-rules.test.mjs | docs/ai/project-overrides/hard-rules.md | NOT FOUND |
+| tests/skills/lib/state-line-endings.test.mjs | docs/ai/reports/validation-a.md | NOT FOUND |
+| tests/skills/lib/state-line-endings.test.mjs | docs/ai/reviews/review-a.md | NOT FOUND |
+| tests/skills/lib/state-line-endings.test.mjs | docs/issues/ISSUE-DRAFT-old-ride.md | NOT FOUND |
+| tests/skills/lib/state-line-endings.test.mjs | docs/issues/ISSUE-DRAFT-ride-crlf.md | NOT FOUND |
+| tests/skills/lib/state-line-endings.test.mjs | docs/specs/SPEC-DRAFT-spec-ride-crlf.md | NOT FOUND |
 | tests/skills/lib/suite-reuse.test.mjs | docs/new-untracked.md | NOT FOUND |
 | tests/skills/lib/suite-reuse.test.mjs | docs/x.md | NOT FOUND |
 | tests/skills/lib/suite-reuse.test.mjs | docs/y.md | NOT FOUND |

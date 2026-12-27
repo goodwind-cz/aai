@@ -726,6 +726,7 @@ suites:
       - .aai/scripts/lib/csv-broker.mjs
       - tests/skills/live-project-control.test.mjs
       - tests/skills/live-project-platform.test.mjs
+      - tests/skills/live-project-update.test.mjs
 
   aai-live-intake-queue:
     globs:
@@ -1813,6 +1814,48 @@ suites:
       # every state-writing role inherits (Spec-AC-16, test-framework-sweep):
       # a change there must select the suite that pins its STATE writes.
       - .aai/ROLE_COMMON.md
+
+  # Every script with a probe in the test: a changed reader must still read CRLF.
+  aai-state-line-endings:
+    globs:
+      - .aai/scripts/aai-doctor.mjs
+      - .aai/scripts/aai-live-serve.mjs
+      - .aai/scripts/branch-guard.mjs
+      - .aai/scripts/check-committed-scope.mjs
+      - .aai/scripts/check-state.mjs
+      - .aai/scripts/claude-hook-gate.sh
+      - .aai/scripts/close-work-item.mjs
+      - .aai/scripts/deslop-unrequested.mjs
+      - .aai/scripts/evidence-digest.mjs
+      - .aai/scripts/generate-overview.mjs
+      - .aai/scripts/hook-gate.mjs
+      - .aai/scripts/lane-gate.mjs
+      - .aai/scripts/lib/check-binding.mjs
+      - .aai/scripts/lib/live-project-inventory.mjs
+      - .aai/scripts/lib/live-project-runs.mjs
+      - .aai/scripts/lib/live-ship-clone.mjs
+      - .aai/scripts/lib/live-waiting.mjs
+      - .aai/scripts/lib/product-doc-decision.mjs
+      - .aai/scripts/lib/recheck.mjs
+      - .aai/scripts/lib/ride-start.mjs
+      - .aai/scripts/lib/stale-work-items.mjs
+      - .aai/scripts/lib/state-core.mjs
+      - .aai/scripts/lib/state-engine.mjs
+      - .aai/scripts/lib/test-residue.sh
+      - .aai/scripts/merge-policy.mjs
+      - .aai/scripts/metrics-flush.mjs
+      - .aai/scripts/nothing-left-behind.mjs
+      - .aai/scripts/orchestration-dispatch.mjs
+      - .aai/scripts/pre-commit-checks.sh
+      - .aai/scripts/ride-handoff.mjs
+      - .aai/scripts/ride-stall.mjs
+      - .aai/scripts/ride-status.mjs
+      - .aai/scripts/round-budget.mjs
+      - .aai/scripts/state.mjs
+      - .aai/scripts/triage.mjs
+      - .aai/scripts/validation-outcome-check.mjs
+      - .aai/scripts/validation-waiver.mjs
+      - tests/skills/lib/state-line-endings.test.mjs
 
   aai-tdd-evidence:
     companions:

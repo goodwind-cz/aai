@@ -8,6 +8,7 @@ delivered_by:
   - pr-resume-identity
   - worktree-decision-bound-to-ride
   - state-commands-silent-harm
+  - state-file-crlf
 spec: docs/specs/SPEC-0264-spec-ride-status-and-resume.md
 updated: 2026-12-27
 ---
@@ -114,6 +115,11 @@ decision ledger and writes nothing in either mode.
   review scope from the state file unless the same command names new ones, and
   prints what it removed. The base branch stays, because planning writes it for
   the new ride before the decision; the note names it so that a leftover is seen.
+- The state file may have LF or CRLF line endings, for example after an editor on
+  Windows saved it. Every command reads both the same way, and a `state.mjs`
+  write keeps the one the file has. A file that mixes them is stored with LF; a
+  write of a review scope and `set-validation --keep-verdict` refuse it instead.
+  The metrics flush, the ride handoff and `check-state.mjs --repair` store LF.
 - Technology extraction does not take the focus from a ride:
   `set-focus --type technology_extraction` is refused while a ride is in focus.
 - `/aai-ship`, the pull request step and the loop prompts changed as listed

@@ -1005,7 +1005,7 @@ function scanAgentRuns(ref) {
   let inMetrics = false;
   let inWorkItems = false;
   let inRef = false;
-  for (const raw of text.split('\n')) {
+  for (const raw of splitLines(text).lines) {
     if (!raw.trim()) continue;
     const indent = raw.length - raw.trimStart().length;
     const line = raw.trim();

@@ -43,6 +43,12 @@ export function splitLines(content) {
   return { lines, trailingNewline };
 }
 
+// The line ending a write keeps: CRLF when every line of the file ends with
+// CRLF, else LF. A file with mixed line endings is therefore stored with LF.
+export function lineEnding(content) {
+  return content.includes('\r\n') && !/\r(?!\n)|(?<!\r)\n/.test(content) ? '\r\n' : '\n';
+}
+
 export function joinLines(lines, trailingNewline) {
   return lines.join('\n') + (trailingNewline ? '\n' : '');
 }
