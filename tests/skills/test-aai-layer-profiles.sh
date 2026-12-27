@@ -620,6 +620,16 @@ test_9742_core_resync_cleans_older_install() {
     report="$(cat "$t"/docs/ai/reports/sync-conflicts-*)"
     assert_payload_contains "$report" "- Path: $tree/aai-share" "TEST-9742: the removal of $tree/aai-share is reported"
   done
+  # a linked index: the link is replaced, the directory of the project behind it is not touched
+  mkdir -p "$t/project-data/aai-share"
+  echo "our data" > "$t/project-data/important.txt"
+  cp "$FIX_SRC/.codex/skills/aai-share/SKILL.md" "$t/project-data/aai-share/SKILL.md"
+  cp -R "$t/project-data" "$TMP_ROOT/t-9742-data"
+  rm -rf "${t:?}/.codex/skills"
+  ln -s ../project-data "$t/.codex/skills"
+  run_sync_or_fail "core sync over a linked index failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile core
+  diff -r "$TMP_ROOT/t-9742-data" "$t/project-data" || log_fail "TEST-9742: the sync changed the directory behind a linked index"
+  [[ ! -L "$t/.codex/skills" && -f "$t/.codex/skills/aai-ship/SKILL.md" ]] || log_fail "TEST-9742: the linked index was not replaced by a real one"
   run_sync_or_fail "return to extended failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile extended
   [[ "$(wrappers_of "$t" | grep -vc aai-project-share)" -eq "$(wrappers_of "$FIX_SRC" | wc -l)" ]] || log_fail "TEST-9742: the extended profile did not bring every wrapper back"
   log_pass "TEST-9742 the re-sync removes only template wrappers, names them, and extended brings them back"

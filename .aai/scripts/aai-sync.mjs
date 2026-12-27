@@ -938,6 +938,12 @@ function stepIndex(ctx, rel, label, text) {
   const listIsOurs = rows !== null && isFile(dstList) && !listDiffers(srcList, dstList, rows);
   const skip = (file) => unavailable.has(file.split('/')[0]) || (listIsOurs && file === 'README.md');
   if (isDir(srcDir) && isDir(dstDir) && dirDiffers(srcDir, dstDir, skip)) conflictOf(ctx, `${rel}/`, text);
+  if (unavailable.size > 0 && lstatOrNull(dstDir)?.isSymbolicLink()) {
+    // a linked index is replaced as copyReplace does it: the link goes, the directory it points to is not touched
+    mustGuard(roots, dstDir);
+    fs.unlinkSync(dstDir);
+    for (const name of unavailable.keys()) unavailable.set(name, 'absent');
+  }
   if (isDir(srcDir) && unavailable.size === 0) copyReplace(srcDir, dstDir, roots);
   else if (isDir(srcDir)) {
     makeDir(roots, dstDir);

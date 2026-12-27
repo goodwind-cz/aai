@@ -4,7 +4,7 @@ type: spec
 number: 415
 status: done
 mutation_gate: v1
-frozen_sha256: b59aa8161bb7ae9cce11d44c7fede63e09e01e88824726f6f026eb90a900f97b
+frozen_sha256: 8847dec9c6ba5d69f81c47c8d42bc6d52dfa27277979d258d783b138cfe7c373
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/aai-update.md
@@ -197,3 +197,9 @@ core install listed skills that are not there, and the install's own
   old core install among the reported deletions.
 - SPEC-0310 and SPEC-0253 are amended too, unsigned: the second frozen reference
   differences of the sync, and the pinned bytes of the two shims.
+
+## Amendment 2 (2026-12-27)
+
+Additive, from the review of PR 805. When `.codex/skills` or `.gemini/skills` is a
+link, a core sync replaces the link and leaves the directory behind it alone, as the
+sync did before this change. TEST-9742 covers it with a directory of the project.
