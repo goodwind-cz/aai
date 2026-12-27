@@ -3201,9 +3201,25 @@ function assertCheckoutCitationParity(ref, mod) {
   assert.deepEqual(corpusStreams({ ...mod, tgt: comparableTarget }, BASH_KEYS), corpusStreams(ref, BASH_KEYS));
 }
 
+// KR2 also differs by design (first-impression-after-install): the frozen twin installs every wrapper, the module none whose
+// .aai/SKILL_*.prompt.md the core profile leaves out. The missing set must be exactly that one; everything else is compared.
+function assertCheckoutCoreParity(ref, mod) {
+  const entryOf = (rel) => (/^\.(claude|codex|gemini|agents)\/skills\/aai-[^/]+/.exec(rel) ?? [null])[0];
+  const dangling = new Set();
+  for (const [rel, row] of Object.entries(ref.tgt)) {
+    const prompt = /\/SKILL\.md$/.test(rel) && entryOf(rel) !== null ? /Read the file `(\.aai\/[^`]+)`/.exec(row) : null;
+    if (prompt !== null && ref.tgt[prompt[1]] === undefined) dangling.add(entryOf(rel));
+  }
+  assert.ok(dangling.size >= 80, `the frozen twin leaves dangling wrappers in four trees, found ${dangling.size}`);
+  const lost = new Set(Object.keys(ref.tgt).filter((rel) => mod.tgt[rel] === undefined && entryOf(rel) !== null).map(entryOf));
+  assert.deepEqual([...lost].sort(), [...dangling].sort(), 'exactly the dangling wrappers are not installed');
+  assert.deepEqual(Object.keys(mod.tgt).filter((rel) => dangling.has(entryOf(rel))), [], 'nothing of such a wrapper is left');
+  assertCheckoutCitationParity({ ...ref, tgt: Object.fromEntries(Object.entries(ref.tgt).filter(([rel]) => !dangling.has(entryOf(rel)))) }, mod);
+}
+
 const BASH_ASSERTED = {
   KR1: assertCheckoutCitationParity,
-  KR2: assertCheckoutCitationParity,
+  KR2: assertCheckoutCoreParity,
   K17(ref, mod) {
     const gone = ['ai', 'scripts', 'docs/workflow', 'PLAYBOOK.md', 'docs/ai/LOCKS.md', 'docs/knowledge/PATTERNS_UNIVERSAL.md'];
     assert.ok(stepOf(ref).stdout.includes('  MIGRATE removed legacy: ai/\n') && stepOf(ref).stdout.includes('  Legacy paths migrated to .aai/ structure.\n'), 'the bash twin migrates');

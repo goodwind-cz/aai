@@ -174,8 +174,8 @@ Hermes discovers the existing `.agents/skills` catalog in an **extended** AAI
 installation once you trust its Git project. Verified on macOS with Hermes
 revision `bf0203a794a07aac3ff764972ab9087baa4e4f4e`; its package version
 `0.0.0` does not identify compatibility. Other revisions and Windows-native
-Hermes are unverified. Core installations are outside this baseline because
-some wrappers reference prompts omitted by core (`fu-sync-core-profile-dangling-wrappers`).
+Hermes are unverified. Core installations are outside this baseline; they hold
+only the skills whose prompt the core profile installs.
 
 From your AAI source checkout, install or update the project:
 

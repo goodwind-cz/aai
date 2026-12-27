@@ -4,7 +4,7 @@ type: spec
 number: 306
 status: done
 mutation_gate: v1
-frozen_sha256: 987e52fa6c64d7501201eb2b69e0053104902b57c7d98fef83c8237584eb129b
+frozen_sha256: a40671dd5dd3b175e88ebbf1bc1c76cedd09437e32b7901bb5a8c8670946b898
 ceremony_level: 2
 links:
   requirement: bootstrap-on-node
@@ -1071,3 +1071,14 @@ approved the intake that asks for this change (GitHub #589) through the triage i
 `/aai-issues` on 2026-11-25
 (docs/issues/ISSUE-0127-onboarding-tech-contract-and-lint-gaps.md, Notes), and
 that approval is the sign-off cited in the amendment record. The owner may reverse it.
+
+## Amendment (first-impression-after-install)
+
+Additive, post-freeze (2026-12-27), not signed. The text above stays as it was; the
+trailing dash of the docker tag is no longer kept for parity.
+
+| Id | Reference | Module | Why | Test |
+|---|---|---|---|---|
+| DR-14 | a Dockerfile-only project gets `docker build -t my-proj-x- .` | `docker build -t my-proj-x .`; a name with no usable character gives `app` | the dash stands for the newline `basename` prints and belongs to nothing | TEST-9747 |
+
+K15 is the one corpus case this row covers, by the same reviewed drift as DR-12.

@@ -510,7 +510,7 @@ test_core_exact_set() {
   assert_list_empty "$extra" "core sync copied files beyond the core set"
   [[ -f "$t_core/.aai/PLANNING.prompt.md" ]] || log_fail "workflow engine file absent from core install"
   [[ ! -f "$t_core/.aai/SKILL_DASHBOARD.prompt.md" ]] || log_fail "extended-only prompt leaked into core install"
-  # Non-.aai surfaces are profile-independent (D3): shims/hooks/wrappers still land.
+  # Non-.aai surfaces are profile-independent (D3): shims and hooks still land; wrappers follow their prompt (TEST-9741).
   [[ -f "$t_core/CLAUDE.md" && -d "$t_core/hooks" ]] || log_fail "profile-independent surfaces missing in core install"
   log_pass "TEST-003 core = exact manifest set (two-way)"
 }
@@ -545,6 +545,79 @@ test_core_prune_and_idempotence() {
   fi
   [[ "$pin1" == "$pin2" ]] || log_fail "core sync not idempotent (pin changed beyond volatile lines)"
   log_pass "TEST-004 prune + preserve + real idempotence probe"
+}
+
+# --- first-impression-after-install: wrappers without a prompt in a core install -------------
+SKILL_TREES=(.claude/skills .codex/skills .gemini/skills .agents/skills)
+
+# wrappers_of <root>: every wrapper that names a prompt, as "<tree>/<skill> <prompt>".
+wrappers_of() {
+  (cd "$1" && for tree in "${SKILL_TREES[@]}"; do
+    for f in "$tree"/aai-*/SKILL.md; do
+      [[ -f "$f" ]] || continue
+      p="$(sed -n 's/^Read the file `\(\.aai\/[^`]*\)`.*/\1/p' "$f")"
+      [[ -z "$p" ]] || printf '%s %s\n' "$(dirname "$f")" "$p"
+    done
+  done)
+}
+
+fixture_with_agents() {
+  if [[ ! -d "$FIX_SRC/.agents" ]]; then copy_fixture_item .agents "$PROJECT_ROOT/.agents" "$FIX_SRC/.agents"; fi
+}
+
+test_9741_core_install_has_no_dangling_wrapper() {
+  log_info "TEST-9741: a core install holds exactly the wrappers whose prompt it installs, also after a second run..."
+  fixture_with_agents
+  local t="$TMP_ROOT/t-9741" want got
+  new_target "$t"
+  run_sync_or_fail "core sync failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile core
+  want="$(wrappers_of "$FIX_SRC" | while read -r w p; do if [[ -f "$t/$p" ]]; then echo "$w $p"; fi; done)"
+  got="$(wrappers_of "$t")"
+  [[ "$(wrappers_of "$FIX_SRC" | wc -l)" -gt "$(wc -l <<< "$want")" ]] || log_fail "TEST-9741: the source has no wrapper outside core, the test proves nothing"
+  [[ "$got" == "$want" ]] || log_fail "TEST-9741: the installed wrappers differ from the ones with a prompt:"$'\n'"$(diff <(echo "$want") <(echo "$got") || true)"
+  # the advisory of the first run is not this test's: it names the index directories the sync itself created empty
+  rm -rf "${t:?}/docs/ai/reports"
+  run_sync_or_fail "second core sync failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile core
+  [[ "$(wrappers_of "$t")" == "$want" ]] || log_fail "TEST-9741: the second run changed the wrappers"
+  [[ -z "$(find "$t/docs/ai/reports" -name 'sync-conflicts-*' 2>/dev/null)" ]] || log_fail "TEST-9741: the second run reports a conflict for wrappers it left out itself"
+  log_pass "TEST-9741 a core install has no wrapper without its prompt"
+}
+
+test_9742_core_resync_cleans_older_install() {
+  log_info "TEST-9742: a core re-sync removes the template wrappers of an older install and keeps the project's own..."
+  fixture_with_agents
+  local t="$TMP_ROOT/t-9742" tree out rc=0 left report
+  new_target "$t"
+  run_sync_or_fail "extended sync failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t"
+  for tree in "${SKILL_TREES[@]}"; do
+    # an older template: another description, CRLF line ends
+    sed -e 's/^description: .*/description: An older text./' -e "s/\$/$(printf '\r')/" "$t/$tree/aai-share/SKILL.md" > "$t/old.tmp"
+    mv "$t/old.tmp" "$t/$tree/aai-share/SKILL.md"
+    # the project's own skill under a shipped name, a template wrapper with a file of the project next to it, an own prompt
+    printf -- '---\nname: aai-dashboard\ndescription: Our dashboard.\n---\n\nOpen our dashboard.\n' > "$t/$tree/aai-dashboard/SKILL.md"
+    echo "our notes" > "$t/$tree/aai-scout/NOTES.md"
+    sed 's/SKILL_LIVE/SKILL_OURS/g' "$t/$tree/aai-live/SKILL.md" > "$t/old.tmp"
+    mv "$t/old.tmp" "$t/$tree/aai-live/SKILL.md"
+  done
+  mkdir -p "$t/.claude/skills/aai-project-share"
+  cp "$t/.claude/skills/aai-share/SKILL.md" "$t/.claude/skills/aai-project-share/SKILL.md"
+  cp -R "$t" "$TMP_ROOT/t-9742-before"
+  out="$(bash "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile core 2>&1)" || rc=$?
+  [[ "$rc" -eq 0 ]] || log_fail "TEST-9742: core re-sync failed: $out"
+  left="$(wrappers_of "$t" | while read -r w p; do if [[ ! -f "$t/$p" ]]; then echo "${w##*/}"; fi; done | LC_ALL=C sort -u | tr '\n' ' ')"
+  [[ "$left" == "aai-live aai-project-share aai-scout " ]] || log_fail "TEST-9742: want only the project's own wrappers left without a prompt, got [$left]"
+  for tree in "${SKILL_TREES[@]}"; do
+    for w in aai-dashboard aai-scout aai-live; do
+      diff -r "$TMP_ROOT/t-9742-before/$tree/$w" "$t/$tree/$w" >/dev/null || log_fail "TEST-9742: $tree/$w of the project was changed"
+      assert_payload_contains "$out" "PRESERVE project skill (the core profile has no prompt for the template one): $tree/$w" "TEST-9742: the kept $tree/$w is named"
+    done
+    assert_payload_contains "$out" "PROFILE prune (its prompt is not in core): $tree/aai-share" "TEST-9742: the removal of $tree/aai-share is printed"
+    report="$(cat "$t"/docs/ai/reports/sync-conflicts-*)"
+    assert_payload_contains "$report" "- Path: $tree/aai-share" "TEST-9742: the removal of $tree/aai-share is reported"
+  done
+  run_sync_or_fail "return to extended failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile extended
+  [[ "$(wrappers_of "$t" | grep -vc aai-project-share)" -eq "$(wrappers_of "$FIX_SRC" | wc -l)" ]] || log_fail "TEST-9742: the extended profile did not bring every wrapper back"
+  log_pass "TEST-9742 the re-sync removes only template wrappers, names them, and extended brings them back"
 }
 
 # --- TEST-005 — invalid profile fails fast, target untouched (Spec-AC-02) -----
@@ -972,6 +1045,8 @@ main() {
   test_default_byte_identity
   test_core_exact_set
   test_core_prune_and_idempotence
+  test_9741_core_install_has_no_dangling_wrapper
+  test_9742_core_resync_cleans_older_install
   test_invalid_profile
   test_pin_stamp_and_sticky
   test_doctor_display

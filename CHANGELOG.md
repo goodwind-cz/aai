@@ -28,6 +28,15 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
+## [unreleased] — fix: a fresh install no longer offers skills and commands that do not work
+
+- The core profile no longer installs skills that lead to a missing file. `aai-sync --profile core` left out the prompts of 22 skills but still installed their wrappers for Claude Code, Codex, Gemini and `.agents`. A re-sync also removes such wrappers from an older core install and names each one. A skill the project wrote itself is kept, and `--profile extended` brings all skills back.
+- `CODEX.md` and `GEMINI.md` show a start command that exists, for example `codex "Read .aai/SKILL_INTAKE.prompt.md and follow it"`. The `--prompt-file` flag they named is in neither vendor's command reference.
+- The skill catalog shows the prompt file of `aai-tech` instead of calling it a script-only skill.
+- The `aai-ship` description says that one scope question comes before the ride.
+- `README.md` and the skill protocol name the product Grok Build (formerly Cursor).
+- The Docker build command that bootstrap writes for a project with only a Dockerfile no longer ends its tag with a dash. A directory name without any usable character gives the tag `app`.
+
 ## [unreleased] — fix: the way to a pull request no longer stops where nothing is wrong
 
 - A second push into your own pull request is no longer reported as a conflict with itself. The own pull request is recognised by its head branch and head repository; any other open pull request that changes the same generated page still stops the push (ISSUE-0178).

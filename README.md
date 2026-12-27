@@ -51,7 +51,7 @@ The update refreshes the vendored AAI layer from the canonical repository, repor
 
 ## Why use AAI?
 
-- **Freedom to change tools.** AAI's repository-local skills are available in Claude Code, Codex, Cursor, and Google's Antigravity (IDE/CLI). Choose the provider and model your agent offers; the workflow and project knowledge stay with your code. Gemini CLI remains supported for eligible enterprise, Cloud, and paid-API users, but Antigravity CLI is the current path for Google's free and AI Pro/Ultra plans. Model routing varies by harness—Cursor uses your selected model, and Antigravity has shared skill discovery but no dedicated AAI model route yet. See the [harness notes](docs/USER_GUIDE.md#agent-harnesses-and-models).
+- **Freedom to change tools.** AAI's repository-local skills are available in Claude Code, Codex, Grok Build (formerly Cursor), and Google's Antigravity (IDE/CLI). Choose the provider and model your agent offers; the workflow and project knowledge stay with your code. Gemini CLI remains supported for eligible enterprise, Cloud, and paid-API users, but Antigravity CLI is the current path for Google's free and AI Pro/Ultra plans. Model routing varies by harness—Grok Build uses your selected model, and Antigravity has shared skill discovery but no dedicated AAI model route yet. See the [harness notes](docs/USER_GUIDE.md#agent-harnesses-and-models).
 - **Evidence before “done.”** Acceptance criteria are tied to tests and evidence. Validation runs in a fresh context and uses a different model when the harness makes one available; a separate review checks the change against the spec. Failed checks send the work back for remediation.
 - **Know what is draft and what shipped.** The [docs index](docs/INDEX.md) groups tracked requests and specs by status; `/aai-docs-audit` checks for stale or unsupported completion claims. Acceptance criteria, decisions, and audit events show what changed and why.
 - **A repository that remembers.** Specs, tests, decisions, product docs, reusable patterns, lessons learned, and shared audit events live beside your code. AAI can surface relevant past learning before new work; its end-to-end ship flow creates or updates product docs for user-visible capabilities.
@@ -197,8 +197,9 @@ standing authorization for a defined scope.
                             reverse analysis), scripts/, workflow/WORKFLOW.md,
                             templates/, system/ docs, knowledge/ (universal patterns)
 .claude/ .codex/ .gemini/   Per-agent skill wrappers (sync-managed)
-.agents/skills/             Shared project skills for Cursor and Antigravity
-.cursor/rules/              Cursor project rule pointing to AAI guidance
+.agents/skills/             Shared project skills for Grok Build (formerly Cursor)
+                            and Antigravity
+.cursor/rules/              Grok Build (formerly Cursor) project rule pointing to AAI guidance
 hooks/                      Session-start hooks (POSIX, PowerShell, Windows registration)
 tests/                      Skill tests (tests/skills/), self-hosting smoke tests,
                             disposable sync fixture (tests/fixtures/target-project/)

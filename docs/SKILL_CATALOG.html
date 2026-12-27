@@ -161,7 +161,7 @@ and relay its output. Publishable via `/aai-share`.</p>
   <h3>aai-factory-report</h3>
   <p class="desc"><strong>When to use:</strong> Use when the user wants a continuous factory-efficiency overview — what the AAI factory delivers, how fast, at what token cost, and at what quality, trended over time — rendered as a self-contained HTML page from the METRICS and EVENTS ledgers. Run via node .aai/scripts/generate-factory-report.mjs.</p>
   <p class="goal"><strong>Goal:</strong> —</p>
-  <ul class="notes"><li>NOTE: no .aai/SKILL_*.prompt.md reference found in .claude/skills/aai-factory-report/SKILL.md (script-first skill — see description)</li></ul>
+  <ul class="notes"><li>NOTE: no .aai/*.prompt.md reference found in .claude/skills/aai-factory-report/SKILL.md (script-first skill — see description)</li></ul>
   <p class="meta">.claude/skills/aai-factory-report/SKILL.md</p>
 </div>
 <div class="skill-card" data-search="aai-feedback-triage use when you want to report aai-layer problems/friction upstream to the canonical repo — step 1: offline triage that reads the local friction spool, scores and clusters observations, and writes a local report (no network, no github writes). run by reading .aai/skill_feedback_triage.prompt.md first. aai-feedback-triage">
@@ -248,7 +248,7 @@ decision-ledger pattern.</p>
   <h3>aai-overview</h3>
   <p class="desc"><strong>When to use:</strong> Use when the user wants a plain-language project overview — what the factory has delivered, what is in progress, and what waits on a human decision — rendered as a self-contained HTML page with links to specs and evidence. Run via node .aai/scripts/generate-overview.mjs.</p>
   <p class="goal"><strong>Goal:</strong> —</p>
-  <ul class="notes"><li>NOTE: no .aai/SKILL_*.prompt.md reference found in .claude/skills/aai-overview/SKILL.md (script-first skill — see description)</li></ul>
+  <ul class="notes"><li>NOTE: no .aai/*.prompt.md reference found in .claude/skills/aai-overview/SKILL.md (script-first skill — see description)</li></ul>
   <p class="meta">.claude/skills/aai-overview/SKILL.md</p>
 </div>
 <div class="skill-card" data-search="aai-pr use when a validated, review-passed scope is ready to become a pull request. derives the scope file-list from state/spec, stages only in-scope paths, audits staged-vs-scope, commits with project conventions, pushes, opens the pr via gh pr create, and runs the deterministic close ceremony (close-work-item.mjs — status flip, links, close events, self-verifying audit). never merges — merging is an operator action. run by reading .aai/skill_pr.prompt.md first. aai-pr">
@@ -337,9 +337,9 @@ Source: RES-0001 P3 recommendation 15 — pro-workflow scout readiness score.</p
   
   <p class="meta">.claude/skills/aai-share/SKILL.md · .aai/SKILL_SHARE.prompt.md</p>
 </div>
-<div class="skill-card" data-search="aai-ship use when the user states a need and wants the factory to take it end-to-end autonomously — intake, planning, implementation, validation, review, product docs — opening the pull request on pass with no question, pausing only at one checkpoint at the merge. never merges. run by reading .aai/skill_ship.prompt.md first. aai-ship">
+<div class="skill-card" data-search="aai-ship use when the user states a need and wants the factory to take it end-to-end autonomously — intake, planning, implementation, validation, review, product docs — asking one scope question before the ride, then opening the pull request on pass with no question and pausing only at one checkpoint at the merge. never merges. run by reading .aai/skill_ship.prompt.md first. aai-ship">
   <h3>aai-ship</h3>
-  <p class="desc"><strong>When to use:</strong> Use when the user states a need and wants the factory to take it end-to-end autonomously — intake, planning, implementation, validation, review, product docs — opening the pull request on PASS with no question, pausing only at one checkpoint at the merge. Never merges. Run by reading .aai/SKILL_SHIP.prompt.md first.</p>
+  <p class="desc"><strong>When to use:</strong> Use when the user states a need and wants the factory to take it end-to-end autonomously — intake, planning, implementation, validation, review, product docs — asking one scope question before the ride, then opening the pull request on PASS with no question and pausing only at one checkpoint at the merge. Never merges. Run by reading .aai/SKILL_SHIP.prompt.md first.</p>
   <p class="goal"><strong>Goal:</strong> —</p>
   <ul class="notes"><li>NOTE: no &quot;## Goal&quot; section found in .aai/SKILL_SHIP.prompt.md</li></ul>
   <p class="meta">.claude/skills/aai-ship/SKILL.md · .aai/SKILL_SHIP.prompt.md</p>
@@ -361,8 +361,8 @@ Test Plan is available or a human decision is required.</p>
   <h3>aai-tech</h3>
   <p class="desc"><strong>When to use:</strong> Use when docs/TECHNOLOGY.md is still the template seed (bootstrap or /aai-doctor says so) or the technology contract needs regenerating from the repository - extracts the stack, commands and constraints into docs/TECHNOLOGY.md. Trigger phrases - &quot;technology contract&quot;, &quot;fill TECHNOLOGY.md&quot;, &quot;tech extract&quot;. Run by reading .aai/TECH_EXTRACT.prompt.md first.</p>
   <p class="goal"><strong>Goal:</strong> —</p>
-  <ul class="notes"><li>NOTE: no .aai/SKILL_*.prompt.md reference found in .claude/skills/aai-tech/SKILL.md (script-first skill — see description)</li></ul>
-  <p class="meta">.claude/skills/aai-tech/SKILL.md</p>
+  <ul class="notes"><li>NOTE: no &quot;## Goal&quot; section found in .aai/TECH_EXTRACT.prompt.md</li></ul>
+  <p class="meta">.claude/skills/aai-tech/SKILL.md · .aai/TECH_EXTRACT.prompt.md</p>
 </div>
 <div class="skill-card" data-search="aai-test-canon use when tests are fragmented per-change/issue with no single &quot;current state&quot; suite per feature — to consolidate them into a canonical per-domain layer in tests/canonical/ (anchored on the canonical docs domain map) while preserving and back-linking originals in tests/_archive/. two phases — phase 1 builds a traceability matrix + coverage-gap report and proposes a per-domain test map gated by human approval; phase 2 consolidates the tests, archives originals, scaffolds failing/pending red stubs for uncovered acceptance criteria (handing off to aai-tdd), and reports drift on re-run. run by reading .aai/skill_test_canon.prompt.md first. aai-test-canon">
   <h3>aai-test-canon</h3>
@@ -450,7 +450,7 @@ the user chooses to continue in the current working tree.</p>
 </div>
 </div>
 
-<footer>45 skills (30 with extraction notes) · source: .claude/skills/*/SKILL.md + .aai/SKILL_*.prompt.md</footer>
+<footer>45 skills (30 with extraction notes) · source: .claude/skills/*/SKILL.md + .aai/*.prompt.md</footer>
 <script>
   document.getElementById('search').addEventListener('input', function (e) {
     var term = e.target.value.trim().toLowerCase();

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T13:03:12.077Z",
+  "generatedAt": "2026-12-27T14:44:50.547Z",
   "skillsCount": 45,
   "degradedCount": 30,
   "skills": [
@@ -133,7 +133,7 @@
       "promptFile": null,
       "goal": null,
       "notes": [
-        "NOTE: no .aai/SKILL_*.prompt.md reference found in .claude/skills/aai-factory-report/SKILL.md (script-first skill — see description)"
+        "NOTE: no .aai/*.prompt.md reference found in .claude/skills/aai-factory-report/SKILL.md (script-first skill — see description)"
       ]
     },
     {
@@ -252,7 +252,7 @@
       "promptFile": null,
       "goal": null,
       "notes": [
-        "NOTE: no .aai/SKILL_*.prompt.md reference found in .claude/skills/aai-overview/SKILL.md (script-first skill — see description)"
+        "NOTE: no .aai/*.prompt.md reference found in .claude/skills/aai-overview/SKILL.md (script-first skill — see description)"
       ]
     },
     {
@@ -360,7 +360,7 @@
     {
       "dir": "aai-ship",
       "name": "aai-ship",
-      "description": "Use when the user states a need and wants the factory to take it end-to-end autonomously — intake, planning, implementation, validation, review, product docs — opening the pull request on PASS with no question, pausing only at one checkpoint at the merge. Never merges. Run by reading .aai/SKILL_SHIP.prompt.md first.",
+      "description": "Use when the user states a need and wants the factory to take it end-to-end autonomously — intake, planning, implementation, validation, review, product docs — asking one scope question before the ride, then opening the pull request on PASS with no question and pausing only at one checkpoint at the merge. Never merges. Run by reading .aai/SKILL_SHIP.prompt.md first.",
       "model": null,
       "promptFile": ".aai/SKILL_SHIP.prompt.md",
       "goal": null,
@@ -382,10 +382,10 @@
       "name": "aai-tech",
       "description": "Use when docs/TECHNOLOGY.md is still the template seed (bootstrap or /aai-doctor says so) or the technology contract needs regenerating from the repository - extracts the stack, commands and constraints into docs/TECHNOLOGY.md. Trigger phrases - \"technology contract\", \"fill TECHNOLOGY.md\", \"tech extract\". Run by reading .aai/TECH_EXTRACT.prompt.md first.",
       "model": null,
-      "promptFile": null,
+      "promptFile": ".aai/TECH_EXTRACT.prompt.md",
       "goal": null,
       "notes": [
-        "NOTE: no .aai/SKILL_*.prompt.md reference found in .claude/skills/aai-tech/SKILL.md (script-first skill — see description)"
+        "NOTE: no \"## Goal\" section found in .aai/TECH_EXTRACT.prompt.md"
       ]
     },
     {
