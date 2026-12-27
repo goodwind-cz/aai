@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T08:40:39.674Z",
+  "generatedAt": "2026-12-27T10:21:46.331Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -29,9 +29,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-27",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -46,7 +46,7 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-state-commands-silent-harm.md",
       "validation": null,
       "review": null,
       "age": {
