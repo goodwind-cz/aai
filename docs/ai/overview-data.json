@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-26T23:52:19.304Z",
+  "generatedAt": "2026-12-27T07:40:33.610Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-26",
+    "head_date": "2026-12-27",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 79,
+        "open_for_days": 80,
         "days_to_realize": null
       }
     }
@@ -65,7 +65,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 155,
+        "open_for_days": 156,
         "days_to_realize": null
       }
     },
@@ -86,7 +86,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 66,
+        "open_for_days": 67,
         "days_to_realize": null
       }
     }
@@ -126,12 +126,12 @@
       "token_total": 1737093,
       "spec": "docs/specs/SPEC-0411-spec-inherited-workspace-files.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-inherited-workspace-files-r4-20261226T231806Z.repro.txt",
+      "review": "docs/ai/reviews/review-inherited-workspace-files-r5-20261226T234337Z.repro.txt",
       "age": {
         "created": "2026-12-26",
-        "realized": "2026-12-26",
+        "realized": "2026-12-27",
         "open_for_days": null,
-        "days_to_realize": 0
+        "days_to_realize": 1
       }
     },
     {
@@ -10514,12 +10514,12 @@
           "token_total": 1737093,
           "spec": "docs/specs/SPEC-0411-spec-inherited-workspace-files.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-inherited-workspace-files-r4-20261226T231806Z.repro.txt",
+          "review": "docs/ai/reviews/review-inherited-workspace-files-r5-20261226T234337Z.repro.txt",
           "age": {
             "created": "2026-12-26",
-            "realized": "2026-12-26",
+            "realized": "2026-12-27",
             "open_for_days": null,
-            "days_to_realize": 0
+            "days_to_realize": 1
           }
         },
         {
