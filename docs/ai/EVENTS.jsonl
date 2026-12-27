@@ -6523,3 +6523,8 @@
 {"v":1,"ts":"2026-12-27T08:32:51Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"state-commands-silent-harm","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-27T08:30:47Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1018,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-27T08:37:58Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-false-stops","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-27T11:56:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"pr-false-stops","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-27T11:56:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"pr-false-stops","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/ride-completion.md"}}
+{"v":1,"ts":"2026-12-27T11:56:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-false-stops","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-27T11:56:41Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-pr-false-stops","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-27T11:58:40Z","actor":"ales_holubec.net","event":"lane_decision","ref":"pr-false-stops","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

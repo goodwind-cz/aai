@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T09:43:09.054Z",
+  "generatedAt": "2026-12-27T11:56:45.735Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -15,27 +15,6 @@
   },
   "drafts": [
     {
-      "ref": "pr-false-stops",
-      "title": "ISSUE DRAFT: the way to a pull request stops where nothing is wrong",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0178-pr-false-stops.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "state-commands-silent-harm",
       "title": "Commands that write AAI state silently do the wrong thing",
       "type": "issue",
@@ -50,9 +29,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-27",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -80,11 +59,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
-    "delivered": 493,
+    "drafts": 2,
+    "delivered": 494,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 302502915
+    "tokens_total": 302831229
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -134,6 +113,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "pr-false-stops",
+      "title": "ISSUE DRAFT: the way to a pull request stops where nothing is wrong",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0178-pr-false-stops.md",
+      "closed_on": "2026-12-27",
+      "agent_minutes": 442,
+      "token_total": 328314,
+      "spec": "docs/specs/SPEC-0413-spec-pr-false-stops.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-27",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "security-audit-with-remediation",
       "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
@@ -10522,6 +10522,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "pr-false-stops",
+          "title": "ISSUE DRAFT: the way to a pull request stops where nothing is wrong",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0178-pr-false-stops.md",
+          "closed_on": "2026-12-27",
+          "agent_minutes": 442,
+          "token_total": 328314,
+          "spec": "docs/specs/SPEC-0413-spec-pr-false-stops.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-27",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "security-audit-with-remediation",
           "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
@@ -21537,7 +21558,8 @@
     {
       "capability": "ride-completion",
       "refs": [
-        "inherited-workspace-files"
+        "inherited-workspace-files",
+        "pr-false-stops"
       ],
       "status": "documented",
       "path": "docs/product/ride-completion.md",

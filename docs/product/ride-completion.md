@@ -6,8 +6,9 @@ status: current
 delivered_by:
   - simple-and-friendly-to-use
   - inherited-workspace-files
+  - pr-false-stops
 spec: docs/specs/SPEC-0172-spec-simple-and-friendly-to-use.md
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # A ride that finishes, measurably
