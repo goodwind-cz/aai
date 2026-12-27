@@ -1075,6 +1075,13 @@ test_6608_clone_pull_request_check() { clone_row TEST-6608 TEST-008 'a pull requ
 test_6609_clone_card() { clone_row TEST-6609 TEST-010 'the card names the clone and what to avoid there'; }
 test_6610_clone_product_doc() { clone_row TEST-6610 TEST-011 'the product doc states the reach and a safe hand-over command'; }
 
+test_8510_receipt_read_waits() {  # spec-state-file-crlf TEST-005 / Spec-AC-04
+  node --test --test-reporter=tap --test-name-pattern '^state-file-crlf TEST-005:' "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" > "$TEST_DIR/t8510.out" 2>&1 \
+    || log_fail "TEST-005: receipt read under a lock: $(tail -40 "$TEST_DIR/t8510.out")"
+  grep -q '^# pass 1$' "$TEST_DIR/t8510.out" || log_fail "TEST-005: the node test did not run: $(tail -20 "$TEST_DIR/t8510.out")"
+  log_pass "TEST-005: the update test reads a receipt while another process holds the write lock"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$ENGINE" ] || log_fail "engine missing: $ENGINE"
@@ -1118,6 +1125,7 @@ main() {
   test_6608_clone_pull_request_check
   test_6609_clone_card
   test_6610_clone_product_doc
+  test_8510_receipt_read_waits
   node --test --test-skip-pattern '^TEST-66(0[1-9]|10):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="

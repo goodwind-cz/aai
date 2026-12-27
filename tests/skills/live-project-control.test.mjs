@@ -432,7 +432,7 @@ test('TEST-6470: a linked checkout keeps a ship run unless its worktree decision
 
   focus(refs.unbound);
   decide();
-  const text = await readFile(file, 'utf8');
+  const text = (await readFile(file, 'utf8')).replaceAll('\r\n', '\n'); // Windows checks the template out with CRLF, and a write keeps it
   const legacy = text.replace(/^(worktree:\n(?: {2}.*\n)*?) {2}ref_id: .*\n/m, '$1');
   assert.notEqual(legacy, text);
   await put(f.other, 'docs/ai/STATE.yaml', legacy);
@@ -1933,7 +1933,7 @@ test('TEST-6604: the prepared clone is ready for the ride', { timeout: 120_000 }
   const clone = cloneOf(f.checkout, 'clone-ready');
   check(clone);
   const base = command('git', ['branch', '--show-current'], f.checkout).trim();
-  const lines = (await readFile(join(clone, 'docs/ai/STATE.yaml'), 'utf8')).split('\n');
+  const lines = (await readFile(join(clone, 'docs/ai/STATE.yaml'), 'utf8')).split(/\r?\n/);
   assert.deepEqual(worktreeDecision(lines), { recorded: 'worktree', ref_id: 'clone-ready', binding: 'focus', effective: 'worktree' });
   assert.ok(lines.includes('  branch: feature/clone-ready'));
   assert.ok(lines.includes(`  base_ref: ${base}`));

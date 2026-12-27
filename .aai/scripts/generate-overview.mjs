@@ -132,7 +132,7 @@ function readJsonl(rel) {
 function readState() {
   const abs = path.join(ROOT, 'docs/ai/STATE.yaml');
   if (!fs.existsSync(abs)) return null;
-  const raw = fs.readFileSync(abs, 'utf8');
+  const raw = fs.readFileSync(abs, 'utf8').replace(/\r\n?/g, '\n');
   const scalar = (block, key) => {
     const m = raw.match(new RegExp(`^${block}:\\n(?:^ {2}.*\\n)*?^ {2}${key}:\\s*(.*)$`, 'm'));
     if (!m) return null;

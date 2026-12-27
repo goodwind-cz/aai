@@ -19,7 +19,7 @@
 // guards this refactor).
 
 import fs from 'node:fs';
-import { BLOCK_SCALAR_REST_RE, TOP_KEY_RE, duplicateKeys, inlineChildConflicts, joinLines, splitLines } from './state-core.mjs';
+import { BLOCK_SCALAR_REST_RE, TOP_KEY_RE, duplicateKeys, inlineChildConflicts, joinLines, lineEnding, splitLines } from './state-core.mjs';
 import { nowIso } from './iso-time.mjs';
 
 // --- failure channel ----------------------------------------------------------
@@ -54,7 +54,7 @@ export function loadState(statePath) {
       + `[${dups.map(d => `${d.key} x${d.count}`).join(', ')}] — repair first with: `
       + `node .aai/scripts/check-state.mjs --repair ${statePath}`, 1);
   }
-  return { lines, trailingNewline, raw, statePath };
+  return { lines, trailingNewline, eol: lineEnding(raw), raw, statePath };
 }
 
 export function injectCrash(point) {

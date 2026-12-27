@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T19:31:03.875Z",
+  "generatedAt": "2026-12-27T20:15:12.420Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "state-file-crlf",
-      "title": "A STATE file with CRLF line endings is not read like one with LF",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0180-state-file-crlf.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-27",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "secrets-gate-merge-policy-gaps",
       "title": "ISSUE DRAFT: the secrets gate and the merge policy judge what they are meant to judge",
@@ -71,9 +50,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-27",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -101,11 +80,11 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 496,
+    "drafts": 3,
+    "delivered": 497,
     "in_progress": 2,
     "releases": 1,
-    "tokens_total": 302831229
+    "tokens_total": 303031714
   },
   "waiting_on_you": null,
   "current_focus": null,
@@ -188,6 +167,27 @@
       "agent_minutes": 99,
       "token_total": null,
       "spec": "docs/specs/SPEC-0412-spec-state-commands-silent-harm.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-27",
+        "realized": "2026-12-27",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "state-file-crlf",
+      "title": "A STATE file with CRLF line endings is not read like one with LF",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0180-state-file-crlf.md",
+      "closed_on": "2026-12-27",
+      "agent_minutes": 75,
+      "token_total": 200485,
+      "spec": "docs/specs/SPEC-0414-spec-state-file-crlf.md",
       "validation": null,
       "review": null,
       "age": {
@@ -10639,6 +10639,27 @@
           "agent_minutes": 99,
           "token_total": null,
           "spec": "docs/specs/SPEC-0412-spec-state-commands-silent-harm.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-27",
+            "realized": "2026-12-27",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "state-file-crlf",
+          "title": "A STATE file with CRLF line endings is not read like one with LF",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0180-state-file-crlf.md",
+          "closed_on": "2026-12-27",
+          "agent_minutes": 75,
+          "token_total": 200485,
+          "spec": "docs/specs/SPEC-0414-spec-state-file-crlf.md",
           "validation": null,
           "review": null,
           "age": {
@@ -21697,7 +21718,8 @@
       "refs": [
         "pr-resume-identity",
         "ride-status-and-resume",
-        "state-commands-silent-harm"
+        "state-commands-silent-harm",
+        "state-file-crlf"
       ],
       "status": "documented",
       "path": "docs/product/ride-status-and-resume.md",

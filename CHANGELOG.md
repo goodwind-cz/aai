@@ -28,6 +28,11 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
+## [unreleased] — fix: a state file with Windows line endings is read and kept
+
+- With CRLF line endings in `docs/ai/STATE.yaml`, the live page did not find the ride or the parked question, the project overview showed no focus, phase or verdicts, the validation report check did not find the documents in focus, the test container labels named no ride, and the close reported a recorded token usage as missing. All of them now read the file as with LF (ISSUE-0180 / SPEC-0414).
+- A `state.mjs` write keeps CRLF. Before, a normal write turned the file into LF. A file that mixes both is still stored with LF, or refused by the writes that change only single entries. Existing files are not converted.
+
 ## [unreleased] — fix: a fresh install no longer offers skills and commands that do not work (ISSUE-0182 / SPEC-0415)
 
 - The core profile no longer installs skills that lead to a missing file. `aai-sync --profile core` left out the prompts of 22 skills but still installed their wrappers for Claude Code, Codex, Gemini and `.agents`. A re-sync also removes such wrappers from an older core install and names each one. The lists in `SKILLS.md` and the two `skills/README.md` files leave out the same skills. A skill the project wrote itself is kept, and `--profile extended` brings all skills back.

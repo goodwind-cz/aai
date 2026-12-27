@@ -3922,13 +3922,33 @@ same_but_time() {
   ' "$1" "$2"
 }
 
-# with_eol <lf|crlf> <file>: rewrite the file with one kind of line ending.
+# with_eol <lf|crlf|mixed> <file>: rewrite the file with one kind of line ending, or alternating.
 with_eol() {
   node -e '
     const fs = require("fs");
     const [eol, file] = process.argv.slice(1);
     const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
-    fs.writeFileSync(file, eol === "crlf" ? text.replace(/\n/g, "\r\n") : text);
+    let line = 0;
+    const end = { lf: () => "\n", crlf: () => "\r\n", mixed: () => ((line += 1) % 2 ? "\n" : "\r\n") }[eol];
+    fs.writeFileSync(file, text.replace(/\n/g, end));
+  ' "$1" "$2"
+}
+
+# eol_of <file>: lf, crlf, or how many lines end with each and how many CR stand alone.
+eol_of() {
+  node -e '
+    const text = require("fs").readFileSync(process.argv[1], "latin1");
+    const count = (re) => (text.match(re) || []).length;
+    const [crlf, lf, cr] = [count(/\r\n/g), count(/(?<!\r)\n/g), count(/\r(?!\n)/g)];
+    console.log(cr ? `${crlf} crlf, ${lf} lf, ${cr} cr` : !crlf ? "lf" : !lf ? "crlf" : `${crlf} crlf, ${lf} lf`);
+  ' "$1"
+}
+
+# same_run <file> <file>: identical bytes once every UTC time and duration is masked.
+same_run() {
+  node -e '
+    const read = (f) => require("fs").readFileSync(f, "latin1").replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, "T").replace(/duration_seconds: \d+/g, "D");
+    process.exit(read(process.argv[1]) === read(process.argv[2]) ? 0 : 1);
   ' "$1" "$2"
 }
 
@@ -3996,6 +4016,7 @@ test_089_decision_drops_other_rides_details() {  # TEST-003 / Spec-AC-03
         .replace(/(worktree:\n(?:  .*\n)*?  ref_id: )ride-a\n/, "$1ride-b\n"));
     ' "$s" "$want"
     with_eol "$eol" "$s"
+    with_eol "$eol" "$want"
     st "$s" "$lg" set-worktree --user-decision worktree || log_fail "TEST-003 ($eol): the bare decision must exit 0: $(cat "$lg")"
     same_but_time "$want" "$s" || log_fail "TEST-003 ($eol): only the decision, its ride and the three details of ride-a may change: $(diff "$want" "$s")"
     for word in ride-a fix/ride-a /tmp/ride-a 'src/a.mjs tests/a.sh' 'base_ref develop'; do
@@ -4126,25 +4147,70 @@ test_093_clear_focus_reports_what_it_wrote() {  # TEST-007 / Spec-AC-07
   log_pass "clear-focus writes missing fields and reports only what it wrote (TEST-007)"
 }
 
-test_094_line_endings_survive() {  # TEST-008 / Spec-AC-08
-  log_info "Test: a write to a CRLF file stores the same content as one to an LF file (TEST-008)..."
-  local lf="$TEST_DIR/t94-lf.yaml" crlf="$TEST_DIR/t94-crlf.yaml" lg="$TEST_DIR/t94.log" f call
+test_094_line_endings_survive() {  # spec-state-file-crlf TEST-003, TEST-004 / Spec-AC-02, Spec-AC-03
+  log_info "Test: a write keeps the line endings of the file and stores the same content (TEST-003, TEST-004)..."
+  local repo="$TEST_DIR/t94-repo" lg="$TEST_DIR/t94.log" f call
+  local lf="$repo/lf.yaml" crlf="$repo/crlf.yaml" mixed="$repo/mixed.yaml"
+  # bind-check asks git for the checkout of the STATE file.
+  mkdir -p "$repo"
+  git init -q -b main "$repo"
+  git -C "$repo" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m base
   write_state_fixture "$lf" fail fail
-  for call in "reset-block last_validation --force code_review" "set-strategy --selected tdd --ref CHANGE-0001 --rationale why" \
-              "set-worktree --user-decision inline --inline-scope src/a.mjs" "set-phase --ref CHANGE-0001 --phase validation" \
+  # Every subcommand that writes STATE, each on the file the ones before it wrote.
+  for call in "set-focus --type intake_change --ref CHANGE-0001 --path docs/a.md" "reset-block last_validation --force code_review" \
+              "set-strategy --selected tdd --ref CHANGE-0001 --rationale why" "set-worktree --user-decision inline --inline-scope src/a.mjs" \
+              "set-phase --ref CHANGE-0001 --phase validation" "set-tdd-cycle --status RED" \
               "append-run --ref CHANGE-0001 --role Planning --model m --started 2026-01-01T00:00:00Z" \
-              "set-human-input --required true --question why" "clear-focus --ref CHANGE-0001"; do
-    cp "$lf" "$crlf"; with_eol crlf "$crlf"
-    for f in "$lf" "$crlf"; do
-      # shellcheck disable=SC2086
-      st "$f" "$lg" $call || log_fail "TEST-008: $call: $(cat "$lg")"
-    done
-    node -e '
-      const read = (f) => require("fs").readFileSync(f, "latin1").replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/g, "T").replace(/duration_seconds: \d+/g, "D");
-      process.exit(read(process.argv[1]) === read(process.argv[2]) ? 0 : 1);
-    ' "$lf" "$crlf" || log_fail "TEST-008: '$call' stored other content in the CRLF file, or not with LF as documented"
+              "amend-run --ref CHANGE-0001 --role Planning --started 2026-01-01T00:00:00Z --tokens-total 5" \
+              "set-validation --status not_run --ref CHANGE-0001 --notes why" "set-code-review --required true --scope-path src/a.mjs" \
+              "set-human-input --required true --question why --option left --option right" \
+              "bind-check --on dispatch --role validation --ref CHANGE-0001" "clear-focus --ref CHANGE-0001"; do
+    for f in "$crlf" "$mixed"; do cp "$lf" "$f"; done
+    with_eol crlf "$crlf"
+    with_eol mixed "$mixed"
+    # shellcheck disable=SC2086
+    st "$lf" "$lg" $call || log_fail "TEST-003: $call (LF): $(cat "$lg")"
+    # shellcheck disable=SC2086
+    st "$crlf" "$lg" $call || log_fail "TEST-003: $call (CRLF): $(cat "$lg")"
+    [[ "$(eol_of "$lf")" == lf ]] || log_fail "TEST-003: '$call' did not keep LF"
+    [[ "$(eol_of "$crlf")" == crlf ]] || log_fail "TEST-003: '$call' did not keep CRLF on every line: $(eol_of "$crlf")"
+    with_eol lf "$crlf"
+    same_run "$lf" "$crlf" || log_fail "TEST-003: '$call' stored other content in the CRLF file: $(diff "$lf" "$crlf")"
+    case "$call" in
+      set-code-review*)  # a scope write changes only its own entries, so a file with mixed line endings is refused
+        cp "$mixed" "$mixed.before"
+        # shellcheck disable=SC2086
+        if st "$mixed" "$lg" $call; then log_fail "TEST-004: '$call' must refuse a file with mixed line endings"; fi
+        grep -qF 'mixes line endings' "$lg" || log_fail "TEST-004: '$call' must say why: $(cat "$lg")"
+        cmp -s "$mixed" "$mixed.before" || log_fail "TEST-004: a refused '$call' changed the file" ;;
+      *)
+        # shellcheck disable=SC2086
+        st "$mixed" "$lg" $call || log_fail "TEST-004: $call (mixed): $(cat "$lg")"
+        [[ "$(eol_of "$mixed")" == lf ]] || log_fail "TEST-004: '$call' must store a file with mixed line endings with LF: $(eol_of "$mixed")"
+        same_run "$lf" "$mixed" || log_fail "TEST-004: '$call' stored other content in the mixed file: $(diff "$lf" "$mixed")" ;;
+    esac
   done
-  log_pass "each command stores the same content in a CRLF file as in an LF file (TEST-008)"
+  log_pass "each command keeps LF or CRLF and stores the same content; mixed line endings become LF or are refused (TEST-003, TEST-004)"
+}
+
+# line_endings_test <TEST id>: the cases of the node file with this id must pass; none at all fails.
+line_endings_test() {
+  local id="$1" out rc=0
+  out="$(node --test --test-name-pattern "^$id:" "$PROJECT_ROOT/tests/skills/lib/state-line-endings.test.mjs" 2>&1)" || rc=$?
+  [[ "$rc" == 0 ]] || log_fail "$id: node --test exited $rc: $out"
+  [[ "$out" =~ pass\ [1-9] ]] || log_fail "$id: no test ran: $out"
+}
+
+test_095_readers_agree_on_line_endings() {  # spec-state-file-crlf TEST-001 / Spec-AC-01
+  log_info "Test: every reader of STATE gives one answer for LF, CRLF and mixed line endings (TEST-001)..."
+  line_endings_test TEST-001
+  log_pass "every reader of STATE gives one answer for LF, CRLF and mixed line endings (TEST-001)"
+}
+
+test_096_every_reader_is_listed() {  # spec-state-file-crlf TEST-002 / Spec-AC-01
+  log_info "Test: every script that names STATE has a line endings probe or a reason (TEST-002)..."
+  line_endings_test TEST-002
+  log_pass "every script that names STATE has a line endings probe or a reason (TEST-002)"
 }
 
 main() {
@@ -4251,6 +4317,8 @@ main() {
   test_092_strategy_ref_shape
   test_093_clear_focus_reports_what_it_wrote
   test_094_line_endings_survive
+  test_095_readers_agree_on_line_endings
+  test_096_every_reader_is_listed
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

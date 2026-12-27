@@ -189,6 +189,15 @@ async function done(panel, id, receipt, timeout = 10_000) {
   return waitFor(async () => (await panel.get(historyRoute(id))).runs.find(row => row.id === receipt), row => row && row.state !== 'running', 'terminal update receipt', timeout);
 }
 function receiptDb(f) { return join(f.checkout, 'docs/ai/live/project-skills/decisions.sqlite'); }
+// The panel writes to this database when a runner exits, also after the row says
+// that the run has ended, so a read waits for a short lock as the panel's own does.
+function readReceipt(file, id) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    db.exec('PRAGMA busy_timeout = 1500');
+    return db.prepare('SELECT * FROM skill_runs WHERE id = ?').get(id);
+  } finally { db.close(); }
+}
 async function start(panel, id, token, extra = {}) {
   const response = await panel.post('/project/skills/start', { worktree: id, skill: 'aai-update', token, ...extra });
   return { status: response.status, ...(await response.json()) };
@@ -327,9 +336,21 @@ test('TEST-005/006: old audit receipt survives migration, panel exit preserves u
   assert.equal(failure.code, 7);
   assert.ok(failure.output.length <= 24*1024);
   assert.equal(failure.reason, 'update-failed');
-  const reopened = new DatabaseSync(dbPath);
-  assert.equal(reopened.prepare('SELECT state FROM skill_runs WHERE id=?').get(failed.id).state, 'failed');
-  reopened.close();
+  assert.equal(readReceipt(dbPath, failed.id).state, 'failed');
+});
+
+test('state-file-crlf TEST-005: reading a receipt waits while another process holds the write lock', { timeout: 15_000 }, async t => {
+  const { root } = await temporary(t, 'receipt-lock');
+  const file = join(root, 'decisions.sqlite');
+  const holder = spawn(process.execPath, ['--input-type=module', '-e', `import { DatabaseSync } from 'node:sqlite';
+    const db = new DatabaseSync(process.argv[1]);
+    db.exec("CREATE TABLE skill_runs (id TEXT, state TEXT); INSERT INTO skill_runs VALUES ('run', 'running'); BEGIN EXCLUSIVE; UPDATE skill_runs SET state = 'failed'");
+    process.stdout.write('locked');
+    setTimeout(() => { db.exec('COMMIT'); db.close(); }, 400);`, file], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const closed = new Promise(resolve => holder.once('close', resolve));
+  await new Promise((resolve, reject) => { holder.stdout.once('data', resolve); holder.once('close', () => reject(new Error('the writer ended before it held the lock'))); });
+  assert.equal(readReceipt(file, 'run').state, 'failed', 'the read sees what the writer stored');
+  assert.equal(await closed, 0);
 });
 
 test('TEST-004/006: audit lease blocks update and a surviving updater keeps its receipt after runner loss', { timeout: 35_000 }, async t => {
@@ -350,9 +371,7 @@ test('TEST-004/006: audit lease blocks update and a surviving updater keeps its 
     run = await start(panel, id, check.token);
     assert.equal(run.status, 202);
     await waitFor(() => readFile(join(f.checkout, 'sync-calls'), 'utf8').catch(() => ''), value => value === 'sync\n', 'started updater');
-    const db = new DatabaseSync(receiptDb(f));
-    const owner = db.prepare('SELECT owner, child_pid FROM skill_runs WHERE id=?').get(run.id);
-    db.close();
+    const owner = readReceipt(receiptDb(f), run.id);
     assert.ok(owner.child_pid > 0);
     const exited = pid => {
       try { process.kill(pid, 0); return false; }

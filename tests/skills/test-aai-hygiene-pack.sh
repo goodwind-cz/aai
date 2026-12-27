@@ -6294,6 +6294,14 @@ test_142_rfc0017_node_row() {  # ci-node-24-baseline TEST-2308 / Spec-AC-07
   log_pass "test_142: RFC-0017 has the done Node 24 CI baseline row linking ci-node-24-baseline.md (TEST-2308)"
 }
 
+test_143_state_readers_are_listed() {  # spec-state-file-crlf TEST-002 / Spec-AC-01
+  log_info "test_143: every script that names docs/ai/STATE.yaml has an LF-versus-CRLF probe or a reason (TEST-002)..."
+  local out
+  # Here as well, because this suite runs for every change: a new reader maps to no suite that would ask.
+  out="$(bash "$PROJECT_ROOT/tests/skills/test-aai-state.sh" test_096_every_reader_is_listed 2>&1)" \
+    || log_fail "test_143 (plan row TEST-002): $(payload_preview "$out")"
+  log_pass "test_143: no reader of STATE is unlisted (TEST-002)"
+}
 
 # TEST-4025 (SPEC node-first-phase5-closeout, Spec-AC-02): the shared classifier's strict check over the live
 # tree, its count against the plan's section 1 grep count, and the seeded negative cases on a scratch copy.
@@ -6525,6 +6533,7 @@ main() {
   test_140_technology_node_floor
   test_141_node_floor_single_value
   test_142_rfc0017_node_row
+  test_143_state_readers_are_listed
   test_618_ref_guard_grep_conformance
   test_800_installed_hook_reaches_guard
   test_801_guard_block_propagates_block
