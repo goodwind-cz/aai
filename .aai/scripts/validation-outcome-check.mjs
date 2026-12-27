@@ -27,7 +27,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { parseFrontmatter } from './lib/docs-model.mjs';
 
 const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|\+00:00)$/;
 const SHA256_RE = /^[a-f0-9]{64}$/;
@@ -226,7 +225,8 @@ function tableCells(line) {
 
 // A readable source whose own frontmatter declares ceremony level 0.
 function isLevelZero(sourceFile) {
-  return sourceFile !== null && String(parseFrontmatter(sourceFile.bytes.toString('utf8'))?.ceremony_level) === '0';
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(sourceFile?.bytes.toString('utf8') ?? '');
+  return /^ceremony_level:[ \t]*0[ \t]*\r?$/m.test(frontmatter?.[1] ?? '');
 }
 
 function definedSpecAcIds(bytes) {
