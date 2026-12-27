@@ -1598,8 +1598,9 @@ function cmdAppendRun(state, flags) {
   // Not refused: roles run side by side, and runs are recorded late.
   if (last !== null && Date.parse(started) < last.ended) {
     state.postWriteWarnings.push(
-      `state: append-run: WARNING --started ${started} is before the ${last.role} run of ${ref} ended (${last.ended_utc}) — right only `
-      + `when the two ran side by side. The record stays as written (duration_seconds ${duration}); for the next run pass the time noted when the role started`,
+      `state: append-run: WARNING --started ${started} is before the ${last.role} run of ${ref} ended (${last.ended_utc}) — right when `
+      + `the two ran side by side or that run was recorded late, otherwise the start is wrong. The record stays as written (duration_seconds ${duration}); `
+      + 'pass the time noted when the role started',
     );
   }
   // spec-dispatch-state-sweep D5: exactly ONE stderr line on the `absent`
