@@ -142,7 +142,8 @@ const script = name => at(`.aai/scripts/${name}`);
 const put = (rel, text) => { fs.mkdirSync(path.dirname(at(rel)), { recursive: true }); fs.writeFileSync(at(rel), text); };
 
 function run(cmd, args, input) {
-  const env = { ...process.env, LC_ALL: 'C' };
+  // Node 22 warns about SQLite with the process id in the text, which differs between two equal answers.
+  const env = { ...process.env, LC_ALL: 'C', NODE_NO_WARNINGS: '1' };
   for (const key of Object.keys(env)) if (/^(AAI_|GIT_)/.test(key)) delete env[key];
   const r = spawnSync(cmd, args, { cwd: root, env, input: input ?? '', encoding: 'utf8', timeout: 60_000 });
   assert.equal(r.error, undefined, `${cmd} ${args[0]}: ${r.error?.message}`);
