@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T19:24:53.910Z",
+  "generatedAt": "2026-12-27T20:07:00.514Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10144,7 +10144,7 @@
         "id": "fu-nearmiss-vocab-column-name-only",
         "ref": "a-check-cannot-tell-silence-from-a-verdict",
         "severity": "P3",
-        "age_days": 86,
+        "age_days": 87,
         "what": "the Spec-AC-10 status-vocabulary widening gates on column-NAME reuse (AC plus Status plus Review-By or Evidence), not on the table actually being a spec-AC table",
         "status": "open"
       },
@@ -10992,7 +10992,7 @@
         "id": "fu-delete-retired-pre-commit-checks-ps1",
         "ref": "pre-commit-checks-ps1-retire",
         "severity": "P3",
-        "age_days": 49,
+        "age_days": 50,
         "what": "Delete the retired .aai/scripts/pre-commit-checks.ps1 deprecation launcher in the next release, and remove its entries from PROFILES.yaml (core), WORKFLOW.md (L3 protected-surface line), docs-audit.yaml and docs-audit.template.yaml (protected_paths_l3), and the RFC-0017 pre-commit-checks inventory row",
         "status": "open"
       },
@@ -11576,7 +11576,7 @@
         "id": "fu-sg-allowlist-near-catch-all",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 31,
+        "age_days": 32,
         "what": "allowlist catch-all probe paths miss one-letter near-catch-all globs (*v*, *n*, *c*)",
         "status": "open"
       },
@@ -11584,7 +11584,7 @@
         "id": "fu-sg-r6-linear-scan",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 31,
+        "age_days": 32,
         "what": "R6 re-copies the rest of the line per pair: quadratic on one-line name-hit data files",
         "status": "open"
       },
@@ -11592,7 +11592,7 @@
         "id": "fu-sg-r6-config-ext-and-xml",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 31,
+        "age_days": 32,
         "what": "name-hit .hcl/.config/.yml.j2/.csv/key:value .properties and XML element values take the code branch",
         "status": "open"
       },
@@ -11600,7 +11600,7 @@
         "id": "fu-sg-pk-armored-header-lines",
         "ref": "secrets-gate-false-positives",
         "severity": "P3",
-        "age_days": 31,
+        "age_days": 32,
         "what": "private-key lookahead needs a pure base64 next line: PGP Version: header or body ending in \\ or \", passes",
         "status": "open"
       },
@@ -11720,7 +11720,7 @@
         "id": "fu-intake-panel-status-retry",
         "ref": "live-workflow-progress",
         "severity": "P3",
-        "age_days": 23,
+        "age_days": 24,
         "what": "Recover intake-panel status polling after a transient failure between answer acceptance and the write acknowledgement",
         "status": "open"
       },
@@ -11768,7 +11768,7 @@
         "id": "fu-live-run-progress-log-ui",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P2",
-        "age_days": 17,
+        "age_days": 18,
         "what": "Render the persisted AAI Live run progress rows (GET /project/progress) in the task detail with a bounded live tail, auto-refresh and post-run readability",
         "status": "open"
       },
@@ -11776,7 +11776,7 @@
         "id": "fu-live-allowlist-env-prefix",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "AAI_GIT_WRITE=1 git ... is denied under the Claude ship allowlist rule Bash(git *) (planning probe 2); decide whether a worktree ship ride needs it and add the narrowest rule if so",
         "status": "open"
       },
@@ -11784,7 +11784,7 @@
         "id": "fu-live-allowlist-windows-tests",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "The Windows test shape powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1 is not in the AAI Live Claude ship allowlist",
         "status": "open"
       },
@@ -11952,7 +11952,7 @@
         "id": "fu-tested-tree-downstream-writer",
         "ref": "pr-fast-lane-existing-commit",
         "severity": "P2",
-        "age_days": 15,
+        "age_days": 16,
         "what": "Downstream projects can never qualify for --existing-commit: no vendored writer of docs/ai/tests/test-runs.jsonl and no suite-map.yaml (select-suites answers FULL_RUN)",
         "status": "open"
       },
@@ -11960,7 +11960,7 @@
         "id": "fu-tested-tree-full-run-marker",
         "ref": "pr-fast-lane-existing-commit",
         "severity": "P3",
-        "age_days": 15,
+        "age_days": 16,
         "what": "A partial --skill run on a clean tree satisfies tested_tree; record a full/skill_filter marker in the run record and require it",
         "status": "open"
       },
@@ -12152,7 +12152,7 @@
         "id": "fu-docsidx-empty-status-silent",
         "ref": "docs-index-missing-status-warning",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "a doc with an empty or null status: line still defaults to draft in generate-docs-index.mjs with no warning",
         "status": "open"
       },
