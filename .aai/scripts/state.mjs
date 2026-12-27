@@ -124,9 +124,8 @@
 // loud exit-1 refusal ("concurrent modification detected — retry").
 //
 // Normalization rules (documented per D2): multi-line/free-text values are
-// written as `>-` block scalars at the existing 2-space-step indentation; a
-// file that uses CRLF throughout keeps it, mixed line endings become LF;
-// a field named by the command is created at
+// written as `>-` block scalars at the existing 2-space-step indentation; CRLF
+// input is normalized to LF on read; a field named by the command is created at
 // the end of its block when missing; fields the command does not name are left
 // untouched; a user-supplied plain-scalar value that YAML could misparse
 // (`: `, leading `#`/`[`/`{`/quote, trailing colon, ` #`, leading/trailing
@@ -983,17 +982,8 @@ function stampPerRefValidation(bl, ref, status, atIso) {
   bl.splice(vIdx, vEnd - vIdx, ...freshLines);
 }
 
-const MIXED_EOL_RE = /\r(?!\n)|(?<!\r)\n/;
-
-// Loads STATE for a write; a file that uses CRLF throughout keeps it.
-function loadForWrite(statePath) {
-  const state = loadState(statePath);
-  if (state.raw.includes('\r\n') && !MIXED_EOL_RE.test(state.raw)) state.eol = '\r\n';
-  return state;
-}
-
 // Refuses, before any change, a write that could not leave every byte outside
-// the named fields of `block` as it is.
+// the named fields of `block` as it is; keeps the line endings of the file.
 function onlyEntries(state, cmd, block, names) {
   const b = findBlock(state.lines, block);
   for (const name of b ? names : []) {
@@ -1005,7 +995,8 @@ function onlyEntries(state, cmd, block, names) {
   }
   const { raw } = state;
   if (/\r/.test(raw)) {
-    if (MIXED_EOL_RE.test(raw)) fail(`${cmd}: ${state.statePath} mixes line endings — nothing written; save it with one kind first`, 1);
+    if (/\r(?!\n)|(?<!\r)\n/.test(raw)) fail(`${cmd}: ${state.statePath} mixes line endings — nothing written; save it with one kind first`, 1);
+    state.eol = '\r\n';
   }
   if (!Buffer.from(raw, 'utf8').equals(fs.readFileSync(state.statePath))) {
     fail(`${cmd}: ${state.statePath} is not valid UTF-8 or changed meanwhile — nothing written`, 1);
@@ -1934,7 +1925,7 @@ function cmdBindCheck(statePath, flags) {
     fail('bind-check: single-writer rule refusal (AAI_ROLE is set): bind-check is run by the orchestrator tick only '
       + '(.aai/SUBAGENT_CONTRACT.md; Constitution Art. 6). Nothing was read or written.', 3);
   }
-  const state = loadForWrite(statePath);
+  const state = loadState(statePath);
   const focus = readScalar(state.lines, 'current_focus', 'ref_id');
   if (focus === null || unquoteScalar(focus) !== ref) {
     fail(`bind-check: --ref "${ref}" is not current_focus.ref_id (${focus === null ? 'null' : focus}) — nothing written`);
@@ -1946,7 +1937,7 @@ function cmdBindCheck(statePath, flags) {
     console.log(`state: bind-check --on ${on} --role ${role}: nothing to write (${statePath} untouched)`);
     return;
   }
-  writeState(statePath, plan.lines, state.trailingNewline, state.raw, { eol: state.eol });
+  writeState(statePath, plan.lines, state.trailingNewline, state.raw);
   console.log(`state: bind-check ${plan.note} -> ${statePath}`);
 }
 
@@ -2057,11 +2048,11 @@ function main() {
   }
 
   if (cmd === 'reset-block') {
-    const state = loadForWrite(statePath);
+    const state = loadState(statePath);
     const focusBefore = focusRefOf(state.lines);
     const msg = cmdResetBlock(state, pos, flags, statePath);
     bumpUpdatedAt(state.lines);
-    writeState(statePath, state.lines, state.trailingNewline, state.raw, { eol: state.eol });
+    writeState(statePath, state.lines, state.trailingNewline, state.raw);
     endOpenStall(statePath, focusBefore, focusRefOf(state.lines), cmd);
     if (pendingRound !== null) {
       try {
@@ -2076,7 +2067,7 @@ function main() {
 
   const fn = MUTATORS[cmd];
   if (!fn) fail(`unknown subcommand "${cmd}"`);
-  const state = loadForWrite(statePath);
+  const state = loadState(statePath);
   const focusBefore = focusRefOf(state.lines);
   const msg = fn(state, flags);
   bumpUpdatedAt(state.lines);

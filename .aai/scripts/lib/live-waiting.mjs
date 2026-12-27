@@ -28,7 +28,7 @@ const LEGACY_MARKER = 'AAI_OPTIONS ';
 export function focusRef(stateText) {
   // A run in its own clone writes this text, so here and in parseWaiting a value is cut at its colon and
   // trimmed: a regex with two quantifiers over the same characters takes quadratic time or worse.
-  const lines = stateText.split(/\r?\n/);
+  const lines = stateText.split('\n');
   const start = lines.indexOf('current_focus:');
   if (start < 0) return null;
   for (let i = start + 1; /^[ \t]/.test(lines[i] ?? ''); i += 1) {

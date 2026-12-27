@@ -364,7 +364,6 @@ aai_residue_ride_ref() {
     aai_residue_say "NOTE - the inherited AAI_RIDE_REF is not a valid ride ref; it was ignored."
   fi
   rr_val=$(awk '
-    { sub(/\r$/, "") }
     /^current_focus:/ { b = 1; next }
     b && /^[^ \t#]/ { exit }
     b && /^[ \t]+ref_id:/ {
