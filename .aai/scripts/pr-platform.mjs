@@ -186,7 +186,7 @@ function ownHead(opts) {
 
 function isOwnPr(pr, own) {
   if (!own || pr.headRefName !== own.branch) return false;
-  return `${pr.headRepositoryOwner?.login}/${pr.headRepository?.name}`.toLowerCase() === own.repo;
+  return `${pr.headRepositoryOwner?.login ?? ''}/${pr.headRepository?.name ?? ''}`.toLowerCase() === own.repo;
 }
 
 // owner/repo of a git remote URL or a GitHub pull-request URL, lower-cased; null

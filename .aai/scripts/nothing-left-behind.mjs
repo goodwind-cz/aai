@@ -296,8 +296,9 @@ function filesLeft(root, ref, baseRef) {
 // The base the audit is scoped against (pr-docs-audit-blocks-on-base-findings
 // D5): the one the files part uses, or --base-ref as given. Returns
 // { ref, note }: a null ref with a note means "do not scope" (every finding
-// blocks). That includes a base that already holds HEAD: the difference is then
-// empty, and the ride's own committed findings would read as outside it.
+// blocks). That includes a base that already holds HEAD: the difference then has
+// uncommitted files only, and the ride's own committed findings would read as
+// outside it.
 function resolveAuditBase(root, explicit) {
   const base = explicit ? { ref: explicit, name: explicit.replace(/^origin\//, '') } : rideBase(root);
   if (base.problem) return { ref: null, note: base.problem };
