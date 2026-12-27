@@ -819,6 +819,19 @@ function removeUnavailable(ctx, tree, plan) {
   }
 }
 
+// listedRows(ctx, srcFile): a shipped skill list (SKILLS.md, a skills/README.md) without the rows of the wrappers the core
+// profile does not install, so the list names what the target has. null when no row goes (always for the extended profile).
+function listedRows(ctx, srcFile) {
+  if (!isFile(srcFile)) return null;
+  const gone = new Set([...planUnavailable(ctx, '.claude/skills')].filter(([, state]) => state !== 'foreign').map(([name]) => name));
+  const lines = fs.readFileSync(srcFile, 'latin1').split(/(?<=\n)/);
+  const kept = lines.filter((line) => !gone.has((/^(?:- `\/|\| )(aai-[a-z0-9-]+)(?:`| \|)/.exec(line) ?? [])[1]));
+  return kept.length === lines.length ? null : Buffer.from(kept.join(''), 'latin1');
+}
+
+// listDiffers(srcFile, dstFile, rows): the target list is neither the shipped file nor its core rows.
+const listDiffers = (srcFile, dstFile, rows) => fileDiffers(srcFile, dstFile) && !(rows !== null && fs.readFileSync(dstFile).equals(rows));
+
 function stepSkillTree(ctx, tree) {
   const { roots, out, src } = ctx;
   const srcTree = path.join(src, tree);
@@ -894,13 +907,15 @@ function stepRootShims(ctx) {
     const dstFile = path.join(roots.target, name);
     const carriesRules = HARD_RULES_SHIMS.includes(name);
     const had = carriesRules && hasHardRulesRegion(dstFile);
-    const differs = carriesRules ? shimDiffersOutsideRegion(srcFile, dstFile) : fileDiffers(srcFile, dstFile);
-    if (isFile(srcFile) && isFile(dstFile) && differs) {
+    const rows = name === 'SKILLS.md' ? listedRows(ctx, srcFile) : null;
+    const differs = () => (carriesRules ? shimDiffersOutsideRegion(srcFile, dstFile) : listDiffers(srcFile, dstFile, rows));
+    if (isFile(srcFile) && isFile(dstFile) && differs()) {
       conflictOf(ctx, name, `Target file contains local changes. Use AI agent to merge project-specific instructions into docs/ai/project-overrides/${name} and keep synced shim concise.`);
     }
     if (isFile(srcFile)) {
       copyReplace(srcFile, dstFile, roots);
       if (carriesRules) applyHardRules(ctx, name, had);
+      if (rows !== null) writeManaged(roots, dstFile, rows);
     }
   }
   const readme = path.join(src, 'README.md');
@@ -918,7 +933,10 @@ function stepIndex(ctx, rel, label, text) {
   const srcDir = path.join(src, rel);
   const dstDir = path.join(roots.target, rel);
   const unavailable = planUnavailable(ctx, rel);
-  const skip = (file) => unavailable.has(file.split('/')[0]);
+  const [srcList, dstList] = [srcDir, dstDir].map((dir) => path.join(dir, 'README.md'));
+  const rows = listedRows(ctx, srcList);
+  const listIsOurs = rows !== null && isFile(dstList) && !listDiffers(srcList, dstList, rows);
+  const skip = (file) => unavailable.has(file.split('/')[0]) || (listIsOurs && file === 'README.md');
   if (isDir(srcDir) && isDir(dstDir) && dirDiffers(srcDir, dstDir, skip)) conflictOf(ctx, `${rel}/`, text);
   if (isDir(srcDir) && unavailable.size === 0) copyReplace(srcDir, dstDir, roots);
   else if (isDir(srcDir)) {
@@ -932,6 +950,7 @@ function stepIndex(ctx, rel, label, text) {
     for (const name of fs.readdirSync(srcDir)) if (!unavailable.has(name)) copyReplace(path.join(srcDir, name), path.join(dstDir, name), roots);
     removeUnavailable(ctx, rel, unavailable);
   }
+  if (rows !== null) writeManaged(roots, dstList, rows);
   if (isDir(`${dstDir}.local`)) out(`  PRESERVE local ${label} dynamic index: ${dstDir}.local\n`);
 }
 

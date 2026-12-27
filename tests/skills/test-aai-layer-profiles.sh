@@ -568,13 +568,18 @@ fixture_with_agents() {
 test_9741_core_install_has_no_dangling_wrapper() {
   log_info "TEST-9741: a core install holds exactly the wrappers whose prompt it installs, also after a second run..."
   fixture_with_agents
-  local t="$TMP_ROOT/t-9741" want got
+  local t="$TMP_ROOT/t-9741" want got list want_names w
   new_target "$t"
   run_sync_or_fail "core sync failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile core
   want="$(wrappers_of "$FIX_SRC" | while read -r w p; do if [[ -f "$t/$p" ]]; then echo "$w $p"; fi; done)"
   got="$(wrappers_of "$t")"
   [[ "$(wrappers_of "$FIX_SRC" | wc -l)" -gt "$(wc -l <<< "$want")" ]] || log_fail "TEST-9741: the source has no wrapper outside core, the test proves nothing"
   [[ "$got" == "$want" ]] || log_fail "TEST-9741: the installed wrappers differ from the ones with a prompt:"$'\n'"$(diff <(echo "$want") <(echo "$got") || true)"
+  want_names="$(for w in "$t"/.claude/skills/aai-*; do echo "${w##*/}"; done | LC_ALL=C sort)"
+  for list in SKILLS.md .codex/skills/README.md .gemini/skills/README.md; do
+    got="$(sed -n -E 's/^(\| |- `\/)(aai-[a-z0-9-]+)( \||`).*/\2/p' "$t/$list" | LC_ALL=C sort)"
+    [[ "$got" == "$want_names" ]] || log_fail "TEST-9741: $list lists other skills than the installed ones:"$'\n'"$(diff <(echo "$want_names") <(echo "$got") || true)"
+  done
   # the advisory of the first run is not this test's: it names the index directories the sync itself created empty
   rm -rf "${t:?}/docs/ai/reports"
   run_sync_or_fail "second core sync failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile core

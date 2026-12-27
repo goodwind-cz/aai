@@ -3214,7 +3214,16 @@ function assertCheckoutCoreParity(ref, mod) {
   const lost = new Set(Object.keys(ref.tgt).filter((rel) => mod.tgt[rel] === undefined && entryOf(rel) !== null).map(entryOf));
   assert.deepEqual([...lost].sort(), [...dangling].sort(), 'exactly the dangling wrappers are not installed');
   assert.deepEqual(Object.keys(mod.tgt).filter((rel) => dangling.has(entryOf(rel))), [], 'nothing of such a wrapper is left');
-  assertCheckoutCitationParity({ ...ref, tgt: Object.fromEntries(Object.entries(ref.tgt).filter(([rel]) => !dangling.has(entryOf(rel)))) }, mod);
+  // the three skill lists lose the rows of those wrappers and nothing else
+  const names = [...dangling].filter((e) => e.startsWith('.claude/')).map((e) => e.slice('.claude/skills/'.length));
+  const lists = ['SKILLS.md', '.codex/skills/README.md', '.gemini/skills/README.md'];
+  const shorter = (rel, row) => names.reduce((text, name) => {
+    const next = text.split('\n').filter((l) => !l.startsWith(`| ${name} |`) && !l.startsWith(`- \`/${name}\``)).join('\n');
+    assert.notEqual(next, text, `the frozen twin lists ${name} in ${rel}`);
+    return next;
+  }, row);
+  const tgt = Object.entries(ref.tgt).filter(([rel]) => !dangling.has(entryOf(rel))).map(([rel, row]) => [rel, lists.includes(rel) ? shorter(rel, row) : row]);
+  assertCheckoutCitationParity({ ...ref, tgt: Object.fromEntries(tgt) }, mod);
 }
 
 const BASH_ASSERTED = {

@@ -161,6 +161,8 @@ the other deletions in the advisory.
 - A wrapper of exactly the template shape in which the project changed only the
   frontmatter, such as the description, cannot be told from an older template
   and is removed. Until now the sync overwrote it.
+- The lists of skills in `SKILLS.md`, `.codex/skills/README.md` and
+  `.gemini/skills/README.md` leave out the same skills.
 - `--profile extended` installs every wrapper again.
 - `aai-overview` and `aai-factory-report` run a script, not a prompt. They are
   still installed with the core profile, although their scripts are not.

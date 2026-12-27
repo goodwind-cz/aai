@@ -1330,14 +1330,17 @@ consumer_sync() {
 
 test_4136_consumer_view_after_sync() {
   log_info "TEST-4136: default and core consumers carry the pointer descriptions in all four trees..."
-  local mode dst out
+  local mode dst out want
   for mode in consumer core; do
     dst="$TMP_ROOT/t4136-$mode"
+    want=45
+    # A core install has no wrapper whose prompt it leaves out (first-impression-after-install).
+    [[ "$mode" != core ]] || want=23
     if [[ "$mode" == core ]]; then consumer_sync "$dst" --profile core; else consumer_sync "$dst"; fi
     out="$(H wrapper-audit "$dst" "$mode")" || log_fail "TEST-4136: $mode consumer: $out"
-    [[ "$out" == 'count=45' ]] || log_fail "TEST-4136: $mode consumer: want count=45, got: $out"
+    [[ "$out" == "count=$want" ]] || log_fail "TEST-4136: $mode consumer: want count=$want, got: $out"
     gen "$dst" --check
-    [[ "$GEN_RC" -eq 0 && "$GEN_OUT" == *'OK: 45 wrapper description(s) name their canonical source'* ]] \
+    [[ "$GEN_RC" -eq 0 && "$GEN_OUT" == *"OK: $want wrapper description(s) name their canonical source"* ]] \
       || log_fail "TEST-4136: $mode consumer's own --check must exit 0 with the pointer OK line, got $GEN_RC: $GEN_OUT"
   done
   log_pass "TEST-4136 both consumers read the pointer in every tree and pass their own --check"

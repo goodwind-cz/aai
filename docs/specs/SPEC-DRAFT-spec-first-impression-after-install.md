@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 1f0214c063636d413ceafc0b9b837c7187fd1bd64cdabf92eb404bb6c0ab9cf3
+frozen_sha256: 32b62e4791f1903726d3e76cef81afd0b6b3549197f2712653c4b3c6ab0acb1e
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/aai-update.md
@@ -176,3 +176,20 @@ On Windows the shared module is exercised by the hosted PowerShell job, not here
 Per test: command, exit code, the red and green output and the mutation record
 under `docs/ai/tdd/spec-first-impression-after-install/`; one independent validation
 report and one code review over the inline review scope.
+
+## Amendment 1 (2026-12-27, not signed)
+
+Additive. Without the wrappers, `SKILLS.md` and the two `skills/README.md` files of a
+core install listed skills that are not there, and the install's own
+`sync-harness-skills.mjs --check` failed, which SPEC-0318 Spec-AC-07 rules out.
+
+- Spec-AC-01 also covers these three files: a core sync leaves out the rows of the
+  skills it does not install and changes nothing else in them. A target file equal to
+  the shipped file or to its shorter form is no local change.
+- TEST-9741 compares the rows with the installed skills. TEST-4136 of
+  `tests/skills/test-aai-harness-shims.sh` expects 23 wrappers, not 45, in the core
+  install and runs its `--check`.
+- `tests/skills/test-aai-legacy-migrations.sh` (TEST-3391) copies every prompt into its
+  scratch tree, because the catalog now reads prompts not named `SKILL_*`.
+- SPEC-0310 and SPEC-0253 are amended too, unsigned: the second frozen reference
+  differences of the sync, and the pinned bytes of the two shims.
