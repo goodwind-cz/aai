@@ -395,7 +395,7 @@ test_3391_skill_notice() {
   ' "$PROJECT_ROOT/docs/skill-catalog-data.json" || log_fail "TEST-3391: the catalog card for aai-canonicalize lacks RETIRED"
   local hub="$TEST_DIR/hub"
   rm -rf "$hub"; mkdir -p "$hub/docs" "$hub/.aai"
-  cp -R "$PROJECT_ROOT/.claude" "$hub/.claude"; cp "$PROJECT_ROOT"/.aai/SKILL_*.prompt.md "$hub/.aai/"
+  cp -R "$PROJECT_ROOT/.claude" "$hub/.claude"; cp "$PROJECT_ROOT"/.aai/*.prompt.md "$hub/.aai/"
   ( cd "$hub" && node "$PROJECT_ROOT/.aai/scripts/generate-docs-hub.mjs" >/dev/null ) || log_fail "TEST-3391: generate-docs-hub failed in the scratch tree"
   cmp -s "$hub/docs/SKILL_CATALOG.html" "$PROJECT_ROOT/docs/SKILL_CATALOG.html" || log_fail "TEST-3391: docs/SKILL_CATALOG.html is stale against generate-docs-hub"
   [[ "$(grep -v '"generatedAt"' "$hub/docs/skill-catalog-data.json")" == "$(grep -v '"generatedAt"' "$PROJECT_ROOT/docs/skill-catalog-data.json")" ]] || log_fail "TEST-3391: docs/skill-catalog-data.json is stale against generate-docs-hub"

@@ -190,6 +190,11 @@ test_3944_commands() {
   log_pass "TEST-3944: each command chain step on its own fixture, task runner precedence, script and exec forms per manager, dockerTag"
 }
 
+test_9747_docker_tag() {
+  run_node_tests TEST-9747
+  log_pass "TEST-9747: the tag of a Dockerfile-only project has no dash at the end; the frozen reference differs only there"
+}
+
 test_3945_auth_and_plan() {
   run_node_tests TEST-3945
   log_pass "TEST-3945: the auth search and credential order, the session line, the skill plan and its extra blocks, equal to the reference on shared fixtures"
@@ -876,6 +881,7 @@ main() {
   test_4125_bootstrap_tech_pointer
   test_4127_eslintrc_pin
   test_4128_local_eslint_preferred
+  test_9747_docker_tag
   test_4130_k05_reviewed_drift
   test_4129_lint_skill_runs_as_written
   test_4133_launchers_thin_and_docs

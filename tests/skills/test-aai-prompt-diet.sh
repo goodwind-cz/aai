@@ -1184,7 +1184,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 100397 -> 103962: security-audit-with-remediation (+3565 B, new SKILL_SECURITY_AUDIT.prompt.md; measured against a3fd3f8a with /usr/bin/wc -c; credited 1:1).
   # Then 103962 -> 104091: inherited-workspace-files (+129 B SKILL_PR step 5 files_inherited sentence; measured against 7a95189f with /usr/bin/wc -c; credited 1:1).
   # Then 104091 -> 104298: state-commands-silent-harm (+207 B: TECH_EXTRACT +118, STATE_FALLBACK +89; measured against 4ad446f1 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=104298
+  # Then 104298 -> 104320: first-impression-after-install (+22 B SKILL_META names Grok Build (formerly Cursor); measured against 8069f8e7 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=104320
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

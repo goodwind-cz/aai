@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T14:59:38.182Z",
+  "generatedAt": "2026-12-27T17:40:02.754Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -50,27 +50,6 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "first-impression-after-install",
-      "title": "ISSUE DRAFT: what a new user meets first after an install is partly wrong",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0182-first-impression-after-install.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
         "created": "2026-12-27",
         "realized": null,
         "open_for_days": 0,
@@ -101,8 +80,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 495,
+    "drafts": 3,
+    "delivered": 496,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 302831229
@@ -188,6 +167,27 @@
       "agent_minutes": 99,
       "token_total": null,
       "spec": "docs/specs/SPEC-0412-spec-state-commands-silent-harm.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-27",
+        "realized": "2026-12-27",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "first-impression-after-install",
+      "title": "ISSUE DRAFT: what a new user meets first after an install is partly wrong",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0182-first-impression-after-install.md",
+      "closed_on": "2026-12-27",
+      "agent_minutes": 141,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0415-spec-first-impression-after-install.md",
       "validation": null,
       "review": null,
       "age": {
@@ -10628,6 +10628,27 @@
           }
         },
         {
+          "ref": "first-impression-after-install",
+          "title": "ISSUE DRAFT: what a new user meets first after an install is partly wrong",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0182-first-impression-after-install.md",
+          "closed_on": "2026-12-27",
+          "agent_minutes": 141,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0415-spec-first-impression-after-install.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-27",
+            "realized": "2026-12-27",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
           "ref": "security-audit-with-remediation",
           "title": "CHANGE DRAFT: security audit with approved remediation (/aai-security-audit)",
           "type": "change",
@@ -21054,6 +21075,7 @@
       "capability": "aai-update",
       "refs": [
         "aai-update-gitignore-drift-reconcile",
+        "first-impression-after-install",
         "sync-prune-retired-skill-wrappers",
         "update-doctor-field-report",
         "update-prunes-stale-remote-branches"

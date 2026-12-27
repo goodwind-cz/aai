@@ -174,8 +174,8 @@ Hermes discovers the existing `.agents/skills` catalog in an **extended** AAI
 installation once you trust its Git project. Verified on macOS with Hermes
 revision `bf0203a794a07aac3ff764972ab9087baa4e4f4e`; its package version
 `0.0.0` does not identify compatibility. Other revisions and Windows-native
-Hermes are unverified. Core installations are outside this baseline because
-some wrappers reference prompts omitted by core (`fu-sync-core-profile-dangling-wrappers`).
+Hermes are unverified. Core installations are outside this baseline; they hold
+only the skills whose prompt the core profile installs.
 
 From your AAI source checkout, install or update the project:
 
@@ -3021,6 +3021,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
+
+`/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
+
+[Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
+
 ### A ride that finishes, measurably
 
 Three things now hold on every ride, and each of them is measured rather than promised.
@@ -3074,12 +3080,6 @@ The docs index generator rebuilds `docs/INDEX.md` from the frontmatter of the pr
 The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.md) had two gaps. A ride run outside AAI Live, for example a ride a coordinator started as a sub-agent, recorded no stall when it stopped without a pull request or a question. A pull request merged in the AAI Live panel got no CI record. Both are now recorded. A coordinator that sees a ride finish without a pull request, a question or a refusal records the stall from the ride's own state, and the ride's next state write records its end. A merge confirmed in the AAI Live panel by the merge call itself starts the CI recorder in the background: the merge never waits for it, and a recorder failure is one warning line. One stall is never recorded twice, whichever tool sees it first.
 
 [Product doc](product/flow-metrics-chat-stalls-live-merge.md) · [Spec](specs/SPEC-0393-spec-flow-metrics-chat-stalls-live-merge.md)
-
-### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
-
-`/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
-
-[Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
 
 ### Flow metrics: owner waits, stalled rides, CI time and reruns
 

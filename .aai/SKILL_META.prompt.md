@@ -15,7 +15,7 @@ This is a commitment device — state it before starting, not after.
 
 ## Skill invocation
 - Claude Code: `/aai-<skill>` (e.g. `/aai-loop`, `/aai-intake`)
-- Cursor / Gemini / Codex: read and follow `.aai/SKILL_<NAME>.prompt.md`
+- Grok Build (formerly Cursor) / Gemini / Codex: read and follow `.aai/SKILL_<NAME>.prompt.md`
 
 ## Red flags — stop and correct these rationalizations
 | Rationalization | Reality |

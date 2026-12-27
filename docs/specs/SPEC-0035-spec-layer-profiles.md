@@ -306,3 +306,11 @@ output), diff range when available.
 Notes:
 This document defines HOW, not WHAT/WHY.
 This document does not define workflow.
+
+## Amendment (first-impression-after-install)
+
+Additive, post-freeze (2026-12-27), not signed. D3 says that skill wrappers are always
+synced. The core profile now installs no template wrapper whose
+`.aai/SKILL_<X>.prompt.md` is outside the `core:` list, and a core re-sync removes
+such a wrapper from the target. Entries a project wrote itself stay. The other
+surfaces of D3 are unchanged.

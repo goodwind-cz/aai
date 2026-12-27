@@ -249,6 +249,30 @@ test_003_no_prompt_reference_degrades() {
   log_pass "Script-first skill (no prompt reference) degrades with its own distinct NOTE (docs-hub-generator TEST-003)"
 }
 
+# --- first-impression-after-install TEST-9743: a prompt that is not named SKILL_* ---
+
+test_9743_other_prompt_names() {
+  log_info "Test: a wrapper that runs a prompt not named SKILL_* has its prompt file, a script-first skill has none (TEST-9743)..."
+  local d dj got
+  d="$(mk_repo t9743)"
+  write_skill "$d" "aai-tech" "Use when extracting." "" "TECH"
+  sed 's/SKILL_TECH/TECH_EXTRACT/g' "$d/.claude/skills/aai-tech/SKILL.md" > "$d/tech.tmp"
+  mv "$d/tech.tmp" "$d/.claude/skills/aai-tech/SKILL.md"
+  printf '# Tech\n\n## Goal\nExtract the stack.\n' > "$d/.aai/TECH_EXTRACT.prompt.md"
+  write_skill "$d" "aai-mention" "Use when running a script." "" ""
+  printf '\nSee also .aai/TECH_EXTRACT.prompt.md for the contract.\n' >> "$d/.claude/skills/aai-mention/SKILL.md"
+  run_generator "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-9743: generator must exit 0: $(cat "$OUT")"
+  dj="$d/docs/skill-catalog-data.json"
+  got="$(node_get "$dj" 'JSON.stringify(["promptFile","goal","notes"].map(k=>m.skills.find(x=>x.dir==="aai-tech")[k]))')"
+  [[ "$got" == '[".aai/TECH_EXTRACT.prompt.md","Extract the stack.",[]]' ]] || log_fail "TEST-9743: aai-tech card is $got"
+  got="$(node_get "$dj" 'm.skills.find(x=>x.dir==="aai-mention").promptFile')"
+  [[ "$got" == "null" ]] || log_fail "TEST-9743: a prompt that is only mentioned became the prompt file: $got"
+  got="$(node_get "$PROJECT_ROOT/docs/skill-catalog-data.json" 'm.skills.find(x=>x.dir==="aai-tech").promptFile')"
+  [[ "$got" == ".aai/TECH_EXTRACT.prompt.md" ]] || log_fail "TEST-9743: the committed catalog gives aai-tech the prompt $got"
+  log_pass "A prompt not named SKILL_* is recognised, a mere mention is not (TEST-9743)"
+}
+
 # --- TEST-004 (Spec-AC-02): byte-idempotence ----------------------------------
 
 test_004_byte_idempotence() {
@@ -404,6 +428,7 @@ main() {
   test_006_json_shape
   test_007_absent_skills_dir_empty_catalog
   test_008_unknown_flag_exits_2_writes_nothing
+  test_9743_other_prompt_names
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

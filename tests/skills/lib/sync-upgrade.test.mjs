@@ -172,6 +172,19 @@ function expectedPrune(before, newSrc, core) {
     && !(rel.startsWith('.aai/scripts/') && !existsSync(path.join(newSrc, rel)))).sort();
 }
 
+// expectedDeleted(target, before): expectedPrune plus the template wrappers of the four skill trees whose prompt the new core list
+// lacks (SPEC-0310 DR-36), read from the target before the update.
+function expectedDeleted(target, before) {
+  const core = coreList(state.newSrc);
+  const wrappers = ['.claude', '.codex', '.gemini', '.agents'].flatMap((d) => readdirSync(path.join(target, d, 'skills')).map((name) => `${d}/skills/${name}`)).filter((rel) => {
+    if (!existsSync(path.join(target, rel, 'SKILL.md'))) return false;
+    const prompt = /Read the file `(\.aai\/SKILL_[A-Z_]+\.prompt\.md)`/.exec(readFileSync(path.join(target, rel, 'SKILL.md'), 'utf8'));
+    return prompt !== null && !core.includes(prompt[1]);
+  });
+  assert.ok(wrappers.length >= 40, `the old install holds wrappers without a core prompt in four trees, found ${wrappers.length}`);
+  return [...expectedPrune(before, state.newSrc, core), ...wrappers].sort();
+}
+
 function deletedItems(target, sinceNames) {
   const dir = path.join(target, 'docs/ai/reports');
   const names = readdirSync(dir).filter((n) => /^sync-conflicts-.*\.md$/.test(n) && !sinceNames.has(n)).sort();
@@ -348,14 +361,14 @@ describe('TEST-4018 the upgrade proof U0 to U4 in scratch trees', () => {
       if (profile === 'core') plantStrays(t);
       const before = listAai(t);
       const names = reportNames(t);
+      const want = profile === 'core' ? expectedDeleted(t, before) : [];
       const r = updateFromNew(t);
       ok(r, `U1 ${profile} update`);
       assertEndState(t, profile, { before, label: `U1 ${profile}` });
       if (profile === 'core') {
         assertStrays(t, 'U1 core');
-        const want = expectedPrune(before, state.newSrc, coreList(state.newSrc));
         assert.ok(want.includes('.aai/system/stray-old-file.md'), 'U1: the planted stray is in the expected prune set');
-        assert.deepEqual(deletedItems(t, names), want, 'U1: the advisory Deleted items are exactly the old core files the new list lacks');
+        assert.deepEqual(deletedItems(t, names), want, 'U1: the advisory Deleted items are exactly the old core files the new list lacks and the wrappers without a prompt');
         // the old library is a target-only script of a core target: preserved, never listed as deleted
         assert.ok(r.all.includes(`PRESERVE target-only script: ${OLD_LIB}`), 'U1: the old library is preserved as a target-only script');
       }
@@ -404,11 +417,12 @@ describe('TEST-4018 the upgrade proof U0 to U4 in scratch trees', () => {
     assert.equal(sha(path.join(t, '.aai/scripts/aai-update.sh')), sha(UPDATE_REFERENCE));
     const before = listAai(t);
     const names = reportNames(t);
+    const want = expectedDeleted(t, before);
     const r = updateFromNew(t);
     ok(r, 'U3 update by the frozen bash updater');
     assertEndState(t, 'core', { before, label: 'U3' });
     assertStrays(t, 'U3');
-    assert.deepEqual(deletedItems(t, names), expectedPrune(before, state.newSrc, coreList(state.newSrc)), 'U3: the Deleted items equal the expected prune set');
+    assert.deepEqual(deletedItems(t, names), want, 'U3: the Deleted items equal the expected prune set');
     assertLaunchers(t, 'u3');
   });
 
@@ -418,11 +432,12 @@ describe('TEST-4018 the upgrade proof U0 to U4 in scratch trees', () => {
     plantStrays(target);
     const before = listAai(target);
     const names = reportNames(target);
+    const want = expectedDeleted(target, before);
     const r = run(process.execPath, [path.join(target, '.aai/scripts/aai-update.mjs'), '--repo', state.newSrc, '--force'], { cwd: target, env: { AAI_UPDATE_SYNC_RUNNER: PWSH } });
     ok(r, 'U4 update with the pwsh runner');
     assertEndState(target, 'core', { before, label: 'U4' });
     assertStrays(target, 'U4');
-    assert.deepEqual(deletedItems(target, names), expectedPrune(before, state.newSrc, coreList(state.newSrc)), 'U4: the Deleted items equal the expected prune set');
+    assert.deepEqual(deletedItems(target, names), want, 'U4: the Deleted items equal the expected prune set');
     assertLaunchers(target, 'u4');
   });
 

@@ -3,7 +3,7 @@ id: spec-sync-on-node
 type: spec
 number: 310
 status: done
-frozen_sha256: 36ce5e2c82d604da1ca7b340f8dfa85cd62a263bb3bc84743572110d911d3735
+frozen_sha256: 9969dd0be174235457fac24a2fdee0560a2733bb21b8d8d7492b43ec962b7602
 mutation_gate: v1
 ceremony_level: 3
 links:
@@ -1727,3 +1727,17 @@ binding premise), `fu-parity-stamp-rows-paired` and the other
 `fu-pipefail-early-readers-other-suites` (other suites' pipelines; the sync's
 own instances disappear with the twin), `fu-bootstrap-gitignore-crlf` (the
 bootstrap keeps its own seed; suggested follow-up in D-FU).
+
+## Amendment (first-impression-after-install)
+
+Additive, post-freeze (2026-12-27), not signed. One more divergence from both frozen
+references, for the core profile only:
+
+| Id | Reference | Module | Why | Test |
+|---|---|---|---|---|
+| DR-36 | every skill wrapper is copied | a template wrapper whose prompt is not in the core list is not copied, and is removed from an older target; an entry of the project under that name stays | the wrapper leads to a missing file | TEST-9741, TEST-9742, KR2 of TEST-4013 |
+| DR-37 | the skill lists are copied whole | `SKILLS.md` and the two `skills/README.md` files lose the rows of the skills DR-36 leaves out | a list must name what is installed | TEST-9741, KR2 of TEST-4013 |
+
+TEST-4018 expects the removed wrappers among the Deleted items. KR2 becomes an asserted
+divergence: exactly the wrappers without a prompt and their
+list rows are missing. The install-parity allowlist holds eight reviewed rows for it.

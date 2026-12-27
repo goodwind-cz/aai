@@ -12,8 +12,9 @@ delivered_by:
   - aai-update-gitignore-drift-reconcile
   - sync-prune-retired-skill-wrappers
   - update-prunes-stale-remote-branches
+  - first-impression-after-install
 spec: docs/specs/SPEC-0124-spec-update-doctor-field-report.md
-updated: 2026-12-19
+updated: 2026-12-27
 ---
 
 # `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
@@ -142,8 +143,30 @@ Each removal prints `CLEAN removed retired skill wrapper: <path>` and is
 listed with the other sync deletions in the advisory. Anything else —
 project skills, hand-edited wrappers, multi-file skill directories, entries
 whose prompt is still shipped, hidden or non-ASCII names — is kept exactly as
-before. A target synced with `--profile core` that receives wrappers for
-extended prompts is out of scope (tracked as a follow-up).
+before.
+
+## The core profile installs only skills that work
+
+`--profile core` leaves out the prompts of the extended set. It now also leaves
+out the skill wrappers that would only point at such a prompt, in all four skill
+directories (`.claude`, `.codex`, `.gemini`, `.agents`). A core re-sync over an
+older install removes the wrappers left from before, prints
+`PROFILE prune (its prompt is not in core): <path>` for each and lists them with
+the other deletions in the advisory.
+
+- Only a template wrapper is removed: the shape described above, naming the same
+  prompt as the shipped one. Its description may be an older one.
+- Anything else under a shipped name is the project's: another text, another
+  prompt, or a file next to `SKILL.md` that differs from the shipped one. It is
+  not changed, and one `PRESERVE project skill` line names it.
+- A wrapper of exactly the template shape in which the project changed only the
+  frontmatter, such as the description, cannot be told from an older template
+  and is removed. Until now the sync overwrote it.
+- The lists of skills in `SKILLS.md`, `.codex/skills/README.md` and
+  `.gemini/skills/README.md` leave out the same skills.
+- `--profile extended` installs every wrapper again.
+- `aai-overview` and `aai-factory-report` run a script, not a prompt. They are
+  still installed with the core profile, although their scripts are not.
 
 ## Remote branch cleanup
 
