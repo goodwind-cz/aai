@@ -11,7 +11,8 @@ product_doc: docs/product/ride-status-and-resume.md
 links:
   requirement: state-commands-silent-harm
   rfc: null
-  pr: []
+  pr:
+    - 799
   commits: []
 ---
 
