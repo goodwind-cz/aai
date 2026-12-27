@@ -935,6 +935,94 @@ YAML
   log_pass "TEST-6706 base ref read from STATE worktree.base_ref; --base-ref overrides it"
 }
 
+# --- pr-false-stops (TEST-9705..9707): the base of the audit part ----------
+
+test_9705_default_branch_is_the_base() {
+  log_info "TEST-9705: with another default branch and no recorded base the audit is scoped to that branch..."
+  local repo slug="gate-ride"
+  repo="$(new_gate_repo t9705 "$slug" done done)"
+  git -C "$repo" branch -q -m main trunk
+  add_false_open_doc "$repo" docs/issues/CHANGE-DRAFT-other-ride.md
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "add other-ride (closed but still draft)"
+  git -C "$repo" push -q origin trunk
+  git -C "$TEST_DIR/t9705-origin.git" symbolic-ref HEAD refs/heads/trunk
+  git -C "$repo" push -q origin --delete main
+  git -C "$repo" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
+  git -C "$repo" checkout -q -b fix/ride
+  echo "delivered" > "$repo/feature.txt"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: unrelated change"
+  run_gate "$repo" "$slug" --json
+  printf '%s\n' "$OUT" > "$TEST_DIR/t9705a.json"
+  [[ "$CODE" -eq 0 && "$(json_field "$TEST_DIR/t9705a.json" '[r.audit_base_ref, r.audit_findings, r.audit_findings_outside_diff].join(",")')" == "origin/trunk,0,1" ]] \
+    || log_fail "TEST-9705: a finding of the default branch must not block, got exit $CODE: $OUT"
+  # The ride's own finding still does.
+  echo "- ride touched this doc." >> "$repo/docs/issues/CHANGE-DRAFT-other-ride.md"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: edit other-ride doc"
+  run_gate "$repo" "$slug" --json
+  printf '%s\n' "$OUT" > "$TEST_DIR/t9705b.json"
+  [[ "$CODE" -eq 1 && "$(json_field "$TEST_DIR/t9705b.json" '[r.audit_findings >= 1, r.audit_findings_outside_diff].join(",")')" == "true,0" ]] \
+    || log_fail "TEST-9705: the ride's own finding must block, got exit $CODE: $OUT"
+  # HEAD on that default branch is HEAD on the base.
+  git -C "$repo" checkout -q trunk
+  run_gate "$repo" "$slug"
+  [[ "$CODE" -eq 1 && "$OUT" == *"$SCOPE_NOTE_PREFIX HEAD is on the base branch trunk"* ]] || log_fail "TEST-9705: on the default branch every finding must block, got exit $CODE: $OUT"
+  # No recorded base, no origin/HEAD and no main: nothing to compare with.
+  git -C "$repo" checkout -q fix/ride
+  git -C "$repo" symbolic-ref --delete refs/remotes/origin/HEAD
+  run_gate "$repo" "$slug"
+  [[ "$CODE" -eq 1 && "$(note_count "$OUT")" == "1" && "$OUT" == *"no base is recorded"* ]] || log_fail "TEST-9705: without any base every finding must block with one NOTE, got exit $CODE: $OUT"
+  log_pass "TEST-9705 the audit part compares with the default branch of the remote when no base is recorded"
+}
+
+test_9706_head_contained_in_base() {
+  log_info "TEST-9706: when the base already contains HEAD, the ride's own committed finding blocks..."
+  local repo slug="gate-ride" n
+  repo="$(new_gate_repo t9706 "$slug" done done)"
+  git -C "$repo" checkout -q -b fix/ride
+  add_false_open_doc "$repo" docs/issues/CHANGE-DRAFT-other-ride.md
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "ride: a closed but still draft doc"
+  git -C "$repo" push -q origin fix/ride:main
+  local arm
+  for arm in branch detached behind; do
+    [[ "$arm" != detached ]] || git -C "$repo" checkout -q --detach
+    if [[ "$arm" == behind ]]; then
+      git -C "$repo" commit -q --allow-empty -m "later work on main"
+      git -C "$repo" push -q origin HEAD:main
+      git -C "$repo" checkout -q fix/ride
+    fi
+    run_gate "$repo" "$slug"
+    n="$(note_count "$OUT")"
+    [[ "$CODE" -eq 1 && "$n" == "1" && "$OUT" == *"$SCOPE_NOTE_PREFIX"*"already contains HEAD"* ]] || log_fail "TEST-9706 $arm: expected exit 1 and one NOTE, got $CODE, $n: $OUT"
+    case "$OUT" in *"## audit_findings: "[1-9]*"CHANGE-DRAFT-other-ride.md"*"audit_findings_outside_diff (non-blocking): 0"*) ;; *) log_fail "TEST-9706 $arm: the finding must block: $OUT" ;; esac
+  done
+  run_gate "$repo" "$slug" --base-ref origin/main
+  [[ "$CODE" -eq 1 && "$OUT" == *"already contains HEAD"* ]] || log_fail "TEST-9706 --base-ref: expected exit 1, got $CODE: $OUT"
+  # One commit of its own and the difference counts again.
+  git -C "$repo" commit -q --allow-empty -m "ride: more work"
+  run_gate "$repo" "$slug" --json
+  printf '%s\n' "$OUT" > "$TEST_DIR/t9706.json"
+  [[ "$CODE" -eq 0 && "$(json_field "$TEST_DIR/t9706.json" '[r.audit_findings, r.audit_findings_outside_diff].join(",")')" == "0,1" ]] || log_fail "TEST-9706: with a commit of its own the audit is scoped again, got exit $CODE: $OUT"
+  log_pass "TEST-9706 an empty difference is never taken for a clean one"
+}
+
+test_9707_stranded_section_is_information() {
+  log_info "TEST-9707: a stranded intake is not listed as a finding to fix..."
+  local repo slug="gate-ride"
+  repo="$(new_base_finding_ride t9707 "$slug")"
+  mkdir -p "$repo/.git/aai/intake-pending"
+  printf '{"id":"left-elsewhere","path":"docs/issues/ISSUE-DRAFT-left-elsewhere.md","reason":"local"}\n' > "$repo/.git/aai/intake-pending/left-elsewhere.json"
+  local audit
+  audit="$( cd "$repo" && node "$DOCS_AUDIT" --check --strict --no-event 2>&1 )" || true
+  case "$audit" in *"### Stranded intakes"*"left-elsewhere"*) ;; *) log_fail "TEST-9707 precondition: docs-audit must list the stranded intake: $audit" ;; esac
+  # On the base branch the audit is not scoped, so the report has that section.
+  git -C "$repo" checkout -q main
+  run_gate "$repo" "$slug" --json
+  printf '%s\n' "$OUT" > "$TEST_DIR/t9707.json"
+  [[ "$CODE" -eq 1 && "$(json_field "$TEST_DIR/t9707.json" 'r.items.audit_findings.some(i => i.includes("left-elsewhere"))')" == "false" ]] || log_fail "TEST-9707: the stranded intake must not be a finding, got exit $CODE: $OUT"
+  [[ "$(json_field "$TEST_DIR/t9707.json" 'r.items.audit_findings.some(i => i.includes("CHANGE-DRAFT-other-ride.md"))')" == "true" ]] || log_fail "TEST-9707: the real finding must stay listed: $OUT"
+  log_pass "TEST-9707 stranded intakes stay out of the findings, real findings stay in"
+}
+
 test_6707_skill_pr_outside_diff_text() {
   log_info "TEST-6707: SKILL_PR's NOTHING-LEFT-BEHIND GATE paragraph explains the outside-diff class..."
   local para
@@ -1564,6 +1652,9 @@ main() {
   test_6704_unscoped_fallback_note
   test_6705_json_fields
   test_6706_base_ref_from_state_and_flag
+  test_9705_default_branch_is_the_base
+  test_9706_head_contained_in_base
+  test_9707_stranded_section_is_information
   test_6707_skill_pr_outside_diff_text
   test_8951_unchanged_foreign_files_listed
   test_8952_changed_or_new_blocks

@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-902)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-902)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-pr-false-stops | specs | implementing | 8 planned | docs/specs/SPEC-DRAFT-spec-pr-false-stops.md |
 
 ## Canonical layer (0)
 
@@ -1051,7 +1052,7 @@ _None._
 
 _None._
 
-## Broken references (753)
+## Broken references (756)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1551,6 +1552,7 @@ _None._
 | tests/skills/test-aai-git-ref-guard.sh | docs/rfc/RFC-DRAFT-t306.md | NOT FOUND |
 | tests/skills/test-aai-golden-flow.sh | docs/issues/CHANGE-DRAFT-elsewhere.md | NOT FOUND |
 | tests/skills/test-aai-golden-flow.sh | docs/issues/CHANGE-DRAFT-other-ride.md | NOT FOUND |
+| tests/skills/test-aai-golden-flow.sh | docs/issues/ISSUE-DRAFT-left-elsewhere.md | NOT FOUND |
 | tests/skills/test-aai-golden-flow.sh | docs/issues/sub/CHANGE-DRAFT-other-ride.md | NOT FOUND |
 | tests/skills/test-aai-harness-shims.sh | docs/ai/reports/x.md | NOT FOUND |
 | tests/skills/test-aai-hitl-propagation.sh | docs/issues/CHANGE-0001-fixture.md | NOT FOUND |
@@ -1694,6 +1696,7 @@ _None._
 | tests/skills/test-aai-secrets-preflight.sh | docs/issues/CHANGE-DRAFT-secrets-preflight-e2e-fixture.md | NOT FOUND |
 | tests/skills/test-aai-share.sh | docs/ai/reports/TEST_REPORT.md | NOT FOUND |
 | tests/skills/test-aai-shim-hard-rules.sh | docs/ai/project-overrides/hard-rules.md | NOT FOUND |
+| tests/skills/test-aai-spec-amend.sh | docs/issues/ISSUE-DRAFT-t9703-b.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-0320-spec-t1375-proven.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-0999-merged-ride.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-1000-unmerged-ride.md | NOT FOUND |
@@ -1706,6 +1709,7 @@ _None._
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-DRAFT-spec-t1369-fixture.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-DRAFT-spec-t1375-unproven.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-DRAFT-spec-t551-fixture.md | NOT FOUND |
+| tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-DRAFT-spec-t9703-b.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-DRAFT-t1364.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-DRAFT-t1364m.md | NOT FOUND |
 | tests/skills/test-aai-spec-amend.sh | docs/specs/SPEC-DRAFT-t1366.md | NOT FOUND |

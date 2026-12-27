@@ -133,7 +133,7 @@ function parseArgs(argv) {
 // the platform must never block the push by itself.
 function listOpenPrFiles(ghBin) {
   try {
-    const out = execFileSync(ghBin, ['pr', 'list', '--state', 'open', '--json', 'number,files'], {
+    const out = execFileSync(ghBin, ['pr', 'list', '--state', 'open', '--json', 'number,files,headRefName,headRepository,headRepositoryOwner'], {
       encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
     });
     const parsed = JSON.parse(out);
@@ -166,6 +166,36 @@ function sharedPageConflicts(prs, changedFiles) {
     if (overlap.length) hits.push({ number: pr.number, files: overlap });
   }
   return hits;
+}
+
+// ownHead(opts) -> { repo, branch } | null: where this branch is pushed to.
+// isOwnPr(pr, own): an open pull request from exactly there takes this push in,
+// so it cannot conflict with it. Told by the head branch and the head repository
+// only. Anything unknown (detached HEAD, another host's URL form, a deleted head
+// repository) is not the own one and stays reported.
+function ownHead(opts) {
+  const read = (args) => {
+    try {
+      return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch { return ''; }
+  };
+  const repo = githubRepoSlug(opts.remoteUrl || read(['remote', 'get-url', '--push', 'origin']));
+  const branch = read(['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  return repo && branch ? { repo, branch } : null;
+}
+
+function isOwnPr(pr, own) {
+  if (!own || pr.headRefName !== own.branch) return false;
+  return `${pr.headRepositoryOwner?.login}/${pr.headRepository?.name}`.toLowerCase() === own.repo;
+}
+
+// owner/repo of a git remote URL or a GitHub pull-request URL, lower-cased; null
+// when it is not recognisably a hosted repository (a local path, a bare name).
+export function githubRepoSlug(url) {
+  const u = String(url ?? '').trim().replace(/\/pull\/\d+.*$/, '').replace(/\/+$/, '');
+  const m = u.match(/^(?:https?|ssh|git):\/\/(?:[^@/]+@)?[^/:]+(?::\d+)?\/([^/]+)\/([^/]+?)(?:\.git)?$/)
+    ?? u.match(/^(?:[^@/\s]+@)?[^/:\s]*\.[^/:\s]+:([^/]+)\/([^/]+?)(?:\.git)?$/);
+  return m ? `${m[1]}/${m[2]}`.toLowerCase() : null;
 }
 
 // resolveUpstreamDefaultRef() -> "origin/<branch>" | null. cwd-based, the
@@ -235,7 +265,11 @@ function runSharedPageCheck(opts) {
   if (changed === null) {
     console.error('pr-platform: NOTE could not determine this branch\'s own changed files — reporting every open PR that touches a shared generated page (conservative fallback)');
   }
-  const hits = sharedPageConflicts(prs, changed);
+  const own = ownHead(opts);
+  for (const pr of prs.filter((p) => isOwnPr(p, own))) {
+    console.log(`SHARED-PAGE-PUSH NOTE PR #${pr.number} is this branch's own pull request (${own.repo} ${own.branch}) and is not compared`);
+  }
+  const hits = sharedPageConflicts(prs.filter((p) => !isOwnPr(p, own)), changed);
   if (hits.length === 0) {
     console.log('SHARED-PAGE-PUSH CLEAR');
     exit(0);

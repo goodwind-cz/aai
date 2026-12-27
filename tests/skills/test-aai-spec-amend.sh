@@ -4546,6 +4546,88 @@ test_1374_restamp_cause_is_measured_not_asserted() {
   log_pass "TEST-1374 restamp measures its own cause: a genuine allocator rename (self-reference and intake alike) keeps the measurement lane and owes nothing, while a contract-shaped edit and an allocator rename mixed with one both take the contract lane with an open owner obligation"
 }
 
+# --- TEST-9703, TEST-9704 (pr-false-stops): an intake named by its slug ------
+# The frontmatter of a spec may name its intake by the bare slug while the body
+# cites the document file. The renumbering is then proven through the numbered
+# document itself: its exact file name is reversed and the frozen hash compared.
+mk_slug_linked_spec() {  # <dir> <intake type> <slug> <links yaml> <body line>... -> the frozen spec
+  local dir="$1" root="$TEST_DIR/$1" type="$2" slug="$3" links="$4"; shift 4
+  mkdir -p "$root/docs/specs" "$root/docs/issues"
+  printf -- '---\nid: %s\ntype: issue\nnumber: null\nstatus: draft\n---\n\n# intake\n' "$slug" > "$root/docs/issues/$type-DRAFT-$slug.md"
+  mk_linked_freezable_spec "$dir/docs/specs/SPEC-DRAFT-spec-$slug.md" "spec-$slug" "$slug" > /dev/null
+  node - "$root/docs/specs/SPEC-DRAFT-spec-$slug.md" "$links" "$@" <<'NODE' || log_fail "slug fixture: cannot write"
+const fs = require('node:fs');
+const [file, links, ...body] = process.argv.slice(2);
+const text = fs.readFileSync(file, 'utf8')
+  .replace(/^links:\n  intake: .*$/m, () => links)
+  .replace(/^- Intake: .*\n- This spec: .*$/m, () => body.join('\n'));
+fs.writeFileSync(file, text);
+NODE
+  freeze_spec "$root/docs/specs/SPEC-DRAFT-spec-$slug.md" || log_fail "slug fixture: spec-freeze.mjs refused it"
+  echo "$root/docs/specs/SPEC-DRAFT-spec-$slug.md"
+}
+
+# The allocator's rename: the file, then the verbatim basename in the spec.
+number_intake() {  # <spec> <old basename> <new basename>
+  local dir; dir="$(dirname "$(dirname "$1")")/issues"
+  mv "$dir/$2.md" "$dir/$3.md"
+  sed -i.bak "s/$2/$3/g" "$1"
+}
+
+restamp_lane() {  # <spec> <ledger name>; sets LANE to class/bucket
+  local led; led="$(mk_ledger "$2")"
+  run_sa restamp --spec "$1" --ref slug-ride --ledger "$led"
+  [[ "$EC" == 0 ]] || log_fail "$2: restamp must exit 0, got $EC (stdout: $OUT) (stderr: $ERR)"
+  RESTAMP_OUT="$OUT"
+  run_sa list --ledger "$led" --json
+  LANE="$(json_field "$OUT" '(j.items[0]||{}).amendment_class + "/" + (j.items[0]||{}).bucket')"
+}
+
+test_9703_slug_named_intake_is_proven() {
+  log_info "Test: a renumbered intake that the frontmatter names by slug is a proven mechanical cause and owes no signature (TEST-9703)..."
+  local spec
+  # Without a reference of the spec to itself.
+  spec="$(mk_slug_linked_spec t9703a CHANGE t9703-a $'links:\n  requirement: t9703-a' '- Requirement: CHANGE-DRAFT-t9703-a')"
+  number_intake "$spec" CHANGE-DRAFT-t9703-a CHANGE-0901-t9703-a
+  restamp_lane "$spec" t9703a
+  [[ "$LANE" == "measurement/measurement" && "$RESTAMP_OUT" == *"PROVEN"*"CHANGE-0901-t9703-a"* ]] || log_fail "TEST-9703 slug only: lane $LANE; $RESTAMP_OUT"
+  # With one, both renumbered in the same run, the intake cited by its path.
+  spec="$(mk_slug_linked_spec t9703b ISSUE t9703-b $'links:\n  requirement: "t9703-b"' '- Requirement: docs/issues/ISSUE-DRAFT-t9703-b.md' '- This spec: docs/specs/SPEC-DRAFT-spec-t9703-b.md')"
+  number_intake "$spec" ISSUE-DRAFT-t9703-b ISSUE-0902-t9703-b
+  sed -i.bak 's/SPEC-DRAFT-spec-t9703-b/SPEC-0903-spec-t9703-b/g' "$spec"
+  restamp_lane "$spec" t9703b
+  [[ "$LANE" == "measurement/measurement" && "$RESTAMP_OUT" == *"PROVEN"* ]] || log_fail "TEST-9703 path and self-reference: lane $LANE; $RESTAMP_OUT"
+  # Named in a list.
+  spec="$(mk_slug_linked_spec t9703c CHANGE t9703-c $'links:\n  intake:\n    - t9703-c' '- Requirement: CHANGE-DRAFT-t9703-c')"
+  number_intake "$spec" CHANGE-DRAFT-t9703-c CHANGE-0904-t9703-c
+  restamp_lane "$spec" t9703c
+  [[ "$LANE" == "measurement/measurement" ]] || log_fail "TEST-9703 list: lane $LANE; $RESTAMP_OUT"
+  log_pass "TEST-9703 an intake named by slug, by path or in a list is reversed through its numbered document"
+}
+
+test_9704_slug_named_intake_hides_nothing() {
+  log_info "Test: a change beside the renumbering, a number no document has and an unlinked document still owe a signature (TEST-9704)..."
+  local spec
+  # A changed requirement hidden beside the real rename.
+  spec="$(mk_slug_linked_spec t9704a CHANGE t9704-a $'links:\n  requirement: t9704-a' '- Requirement: CHANGE-DRAFT-t9704-a')"
+  number_intake "$spec" CHANGE-DRAFT-t9704-a CHANGE-0905-t9704-a
+  sed -i.bak 's/original description text/a weaker promise/' "$spec"
+  restamp_lane "$spec" t9704a
+  [[ "$LANE" == "contract/unsigned-tracked" && "$RESTAMP_OUT" == *"does not reproduce the stored anchor"* ]] || log_fail "TEST-9704 hidden change: lane $LANE; $RESTAMP_OUT"
+  # The text names a number that is not the one of the document.
+  spec="$(mk_slug_linked_spec t9704b CHANGE t9704-b $'links:\n  requirement: t9704-b' '- Requirement: CHANGE-DRAFT-t9704-b')"
+  mv "$(dirname "$(dirname "$spec")")/issues/CHANGE-DRAFT-t9704-b.md" "$(dirname "$(dirname "$spec")")/issues/CHANGE-0906-t9704-b.md"
+  sed -i.bak 's/CHANGE-DRAFT-t9704-b/CHANGE-0999-t9704-b/g' "$spec"
+  restamp_lane "$spec" t9704b
+  [[ "$LANE" == "contract/unsigned-tracked" ]] || log_fail "TEST-9704 wrong number: lane $LANE; $RESTAMP_OUT"
+  # The renamed document is not one the frontmatter names.
+  spec="$(mk_slug_linked_spec t9704c CHANGE t9704-c $'links:\n  requirement: something-else' '- Requirement: CHANGE-DRAFT-t9704-c')"
+  number_intake "$spec" CHANGE-DRAFT-t9704-c CHANGE-0907-t9704-c
+  restamp_lane "$spec" t9704c
+  [[ "$LANE" == "contract/unsigned-tracked" ]] || log_fail "TEST-9704 unlinked document: lane $LANE; $RESTAMP_OUT"
+  log_pass "TEST-9704 a hidden change, a number no document has and an unlinked document stay in the contract lane"
+}
+
 # --- TEST-1375 (Spec-AC-19) — the migrated cohort is the PROVEN one ----------
 #
 # The 2026-10-02T08:10 migration moved 25 records into `measurement` on the
@@ -5947,6 +6029,8 @@ main() {
   test_1371_canon_names_the_two_class_partition
   test_1373_class_flag_cannot_disagree_with_the_fold
   test_1374_restamp_cause_is_measured_not_asserted
+  test_9703_slug_named_intake_is_proven
+  test_9704_slug_named_intake_hides_nothing
   test_1375_migrated_cohort_is_the_proven_one
   test_1376_printed_commands_use_flags_the_cli_accepts
   test_1377_canon_states_the_measured_cause_rule

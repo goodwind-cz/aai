@@ -1021,7 +1021,8 @@ function extractInlineClaims(text) {
     // the claim content — read through to the end of the contiguous
     // bulleted block (the next blank-then-non-bullet gap), not just its
     // first line.
-    if (blank !== -1 && !preBlankHasId) {
+    // After `none` the list below is a neighbour, and the sentinel check decides.
+    if (blank !== -1 && !preBlankHasId && !opensWithNoneSentinel(after)) {
       const tail = after.slice(blank);
       const listRel = tail.search(/\n-[ \t]/);
       if (listRel !== -1) {

@@ -111,7 +111,7 @@ export function stateBaseRef(root) {
 
 // The base this feature compares with: the given or recorded one, else the default
 // branch of the remote as Git knows it here (origin/HEAD), else main. { ref, name }
-// or { problem }. Other users of a base keep their own rule.
+// or { problem }. Both parts of nothing-left-behind.mjs use it.
 export function rideBase(root, explicit = null) {
   const recorded = explicit ?? stateBaseRef(root);
   const head = recorded ? null : git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']);

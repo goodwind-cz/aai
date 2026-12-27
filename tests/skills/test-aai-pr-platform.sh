@@ -419,7 +419,7 @@ build_gh_stub_pr_list() {  # $1=bin path  $2=json body for `pr list --state open
   local bin="$1" body="$2"
   cat > "$bin" <<STUBEOF
 #!/usr/bin/env bash
-if [[ "\$1" == "pr" && "\$2" == "list" && "\$3" == "--state" && "\$4" == "open" && "\$5" == "--json" && "\$6" == "number,files" && \$# -eq 6 ]]; then
+if [[ "\$1" == "pr" && "\$2" == "list" && "\$3" == "--state" && "\$4" == "open" && "\$5" == "--json" && "\$6" == "number,files,headRefName,headRepository,headRepositoryOwner" && \$# -eq 6 ]]; then
   cat <<'JSON'
 $body
 JSON
@@ -513,6 +513,63 @@ test_593_shared_page_push_scoped_to_own_diff() {
   else
     log_pass "TEST-593: an unreadable --files-from degrades to the conservative fallback (reports the overlap) instead of silently narrowing"
   fi
+}
+
+# --- TEST-9701, TEST-9702 (pr-false-stops): the pull request of the pushed ---
+# branch is not a conflict with itself; every other open one still is. The own
+# pull request is told by head branch and head repository only.
+own_pr_repo() {  # <name> -> checkout on branch fix/own whose origin is github.com/Own/Repo
+  local dir="$TMP_ROOT/$1"
+  git init -q "$dir"
+  git -C "$dir" symbolic-ref HEAD refs/heads/fix/own
+  git -C "$dir" -c user.email=t@example.com -c user.name=t commit -q --allow-empty -m init
+  git -C "$dir" remote add origin git@github.com:Own/Repo.git
+  printf 'docs/INDEX.md\n' > "$dir/changed.txt"
+  echo "$dir"
+}
+
+own_pr_json() {  # <number> <head branch> <head owner> <head repository>
+  printf '{"number":%s,"files":[{"path":"docs/INDEX.md"}],"headRefName":"%s","headRepository":{"name":"%s"},"headRepositoryOwner":{"login":"%s"}}' "$1" "$2" "$4" "$3"
+}
+
+own_pr_check() {  # <checkout> <json list>; sets OWN_OUT and OWN_RC
+  build_gh_stub_pr_list "$TMP_ROOT/gh-own" "$2"
+  OWN_RC=0
+  OWN_OUT="$(cd "$1" && node "$PROBE" --check-shared-page-conflicts --gh-bin "$TMP_ROOT/gh-own" --files-from changed.txt 2>&1)" || OWN_RC=$?
+}
+
+test_9701_own_pr_is_no_conflict() {
+  log_info "TEST-9701: a second push into the branch's own open pull request is no conflict..."
+  local dir ok=1
+  dir="$(own_pr_repo t9701)"
+  own_pr_check "$dir" "[$(own_pr_json 428 fix/own own repo)]"
+  [[ "$OWN_RC" -eq 0 && "$OWN_OUT" == *"SHARED-PAGE-PUSH CLEAR"* ]] || { log_info "own pull request: rc=$OWN_RC $OWN_OUT"; ok=0; }
+  [[ "$OWN_OUT" == *"#428"*"own pull request"* ]] || { log_info "the skipped pull request must be named: $OWN_OUT"; ok=0; }
+  # The push goes to the push URL when origin has one of its own.
+  git -C "$dir" remote set-url --push origin https://github.com/Fork/Repo.git
+  own_pr_check "$dir" "[$(own_pr_json 429 fix/own Fork Repo)]"
+  [[ "$OWN_RC" -eq 0 ]] || { log_info "own pull request from the push URL: rc=$OWN_RC $OWN_OUT"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9701 the own pull request is named and not counted" || log_fail "TEST-9701 the own pull request is reported as a conflict"
+}
+
+test_9702_other_prs_still_conflict() {
+  log_info "TEST-9702: every open pull request that is not the branch's own still stops the push..."
+  local dir ok=1 arm
+  dir="$(own_pr_repo t9702)"
+  own_pr_check "$dir" "[$(own_pr_json 1 fix/own own repo),$(own_pr_json 2 fix/other own repo)]"
+  [[ "$OWN_RC" -eq 1 && "$OWN_OUT" == *"CONFLICT PR #2 "* && "$OWN_OUT" != *"CONFLICT PR #1 "* ]] || { log_info "other branch: rc=$OWN_RC $OWN_OUT"; ok=0; }
+  own_pr_check "$dir" "[$(own_pr_json 3 fix/own stranger repo)]"
+  [[ "$OWN_RC" -eq 1 && "$OWN_OUT" == *"CONFLICT PR #3 "* ]] || { log_info "same branch name in a fork: rc=$OWN_RC $OWN_OUT"; ok=0; }
+  own_pr_check "$dir" "[$(own_pr_json 4 fix/own own other-repo)]"
+  [[ "$OWN_RC" -eq 1 && "$OWN_OUT" == *"CONFLICT PR #4 "* ]] || { log_info "same owner, other repository: rc=$OWN_RC $OWN_OUT"; ok=0; }
+  own_pr_check "$dir" '[{"number":5,"files":[{"path":"docs/INDEX.md"}],"headRefName":"fix/own","headRepository":null,"headRepositoryOwner":null}]'
+  [[ "$OWN_RC" -eq 1 && "$OWN_OUT" == *"CONFLICT PR #5 "* ]] || { log_info "deleted head repository: rc=$OWN_RC $OWN_OUT"; ok=0; }
+  own_pr_check "$dir" "[$(own_pr_json 6 Fix/Own own repo)]"
+  [[ "$OWN_RC" -eq 1 ]] || { log_info "branch names are case sensitive: rc=$OWN_RC $OWN_OUT"; ok=0; }
+  git -C "$dir" checkout -q --detach
+  own_pr_check "$dir" "[$(own_pr_json 7 fix/own own repo)]"
+  [[ "$OWN_RC" -eq 1 ]] || { log_info "detached HEAD has no own pull request: rc=$OWN_RC $OWN_OUT"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9702 every other pull request still conflicts" || log_fail "TEST-9702 a real conflict was not reported"
 }
 
 # --- TEST-580 (Spec-AC-30): SHARED_GENERATED_PAGES names a real path for -----
@@ -820,6 +877,8 @@ ALL_TESTS=(
   test_022_skill_pr_no_bots_hardening
   test_569_shared_page_push_names_open_prs
   test_593_shared_page_push_scoped_to_own_diff
+  test_9701_own_pr_is_no_conflict
+  test_9702_other_prs_still_conflict
   test_580_shared_page_set_covers_every_generated_page
   test_581_regen_clone_carries_untracked_dependencies
   test_590_suite_map_names_the_regen_tail_generators
