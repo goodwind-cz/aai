@@ -3,7 +3,7 @@ id: spec-sync-on-node
 type: spec
 number: 310
 status: done
-frozen_sha256: 7d663abcdc365061a192e1d1f2bd0f7454819b3db7e8bc0128b433d3ffcc5390
+frozen_sha256: 9969dd0be174235457fac24a2fdee0560a2733bb21b8d8d7492b43ec962b7602
 mutation_gate: v1
 ceremony_level: 3
 links:
@@ -1738,5 +1738,6 @@ references, for the core profile only:
 | DR-36 | every skill wrapper is copied | a template wrapper whose prompt is not in the core list is not copied, and is removed from an older target; an entry of the project under that name stays | the wrapper leads to a missing file | TEST-9741, TEST-9742, KR2 of TEST-4013 |
 | DR-37 | the skill lists are copied whole | `SKILLS.md` and the two `skills/README.md` files lose the rows of the skills DR-36 leaves out | a list must name what is installed | TEST-9741, KR2 of TEST-4013 |
 
-KR2 becomes an asserted divergence: exactly the wrappers without a prompt and their
+TEST-4018 expects the removed wrappers among the Deleted items. KR2 becomes an asserted
+divergence: exactly the wrappers without a prompt and their
 list rows are missing. The install-parity allowlist holds eight reviewed rows for it.
