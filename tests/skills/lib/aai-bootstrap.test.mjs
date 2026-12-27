@@ -1969,6 +1969,11 @@ describe('TEST-4128 the project own eslint is preferred', () => {
 describe('TEST-9747 the tag of a Dockerfile-only project', { skip: CORPUS_SKIP }, () => {
   const k15 = K_CASES.filter((k) => k.id === 'K15');
 
+  test('TEST-9747 a name that ends in a dash or a replaced character gives no dash at the end', async () => {
+    const { dockerTag } = await modP();
+    assert.deepEqual(['/x/ends-', '/x/ends (2)', '/x/\u00dc'].map(dockerTag), ['ends', 'ends-2', 'app']);
+  });
+
   test('TEST-9747 K15 agrees with the frozen reference but for the dash at the end of the tag', () => {
     assert.equal(k15.length, 1);
     assert.equal(k15[0].reviewedDrift.id, 'DR-14');
