@@ -6,8 +6,8 @@
 // searchable, self-contained catalog of every skill under .claude/skills/,
 // assembled deterministically from committed artifacts:
 //   - .claude/skills/*/SKILL.md   frontmatter (name, description, model)
-//   - .aai/SKILL_*.prompt.md      the "## Goal" section, when the SKILL.md
-//                                 body references one
+//   - .aai/*.prompt.md            the "## Goal" section of the prompt the
+//                                 SKILL.md body runs, when it names one
 //
 // Replaces the old .aai/SKILL_DOCS_HUB.prompt.md flow (a ~70-file LLM
 // fan-out re-run by hand on every skill addition, which drifted to 27/35
@@ -18,8 +18,9 @@
 //   - name/description/model: regex line read of the SKILL.md frontmatter
 //     block (same house style as generate-overview.mjs's readFrontmatter).
 //   - promptFile: the first `.aai/SKILL_*.prompt.md` path literally referenced
-//     in the SKILL.md body (every wrapper names its own prompt file this
-//     way); a script-first skill with no such reference (e.g. aai-overview)
+//     in the SKILL.md (every wrapper names its own prompt file this way), else
+//     the canonical prompt of its "Read the file" line (aai-tech runs
+//     .aai/TECH_EXTRACT.prompt.md); a script-first skill with no such reference (e.g. aai-overview)
 //     legitimately has none.
 //   - goal: the body of prompt file's "## Goal" heading, up to the next
 //     "## " heading.
@@ -79,7 +80,8 @@ function parseFrontmatter(body) {
 }
 
 function findPromptRef(skillBody) {
-  const m = skillBody.match(/\.aai\/(SKILL_[A-Z0-9_]+\.prompt\.md)/);
+  const m = skillBody.match(/\.aai\/(SKILL_[A-Z0-9_]+\.prompt\.md)/)
+    ?? skillBody.match(/Read the file `\.aai\/([A-Za-z0-9_.-]+\.prompt\.md)`/);
   return m ? m[1] : null;
 }
 
@@ -130,7 +132,7 @@ function buildSkill(dir) {
   let goal = null;
   if (!promptRef) {
     if (skillBody !== null) {
-      notes.push(`NOTE: no .aai/SKILL_*.prompt.md reference found in ${skillMdPath} (script-first skill — see description)`);
+      notes.push(`NOTE: no .aai/*.prompt.md reference found in ${skillMdPath} (script-first skill — see description)`);
     }
   } else {
     promptFile = `.aai/${promptRef}`;
@@ -223,7 +225,7 @@ function renderHtml(model) {
 ${cards}
 </div>
 ${empty}
-<footer>${model.skillsCount} skills${model.degradedCount ? ` (${model.degradedCount} with extraction notes)` : ''} · source: .claude/skills/*/SKILL.md + .aai/SKILL_*.prompt.md</footer>
+<footer>${model.skillsCount} skills${model.degradedCount ? ` (${model.degradedCount} with extraction notes)` : ''} · source: .claude/skills/*/SKILL.md + .aai/*.prompt.md</footer>
 <script>
   document.getElementById('search').addEventListener('input', function (e) {
     var term = e.target.value.trim().toLowerCase();

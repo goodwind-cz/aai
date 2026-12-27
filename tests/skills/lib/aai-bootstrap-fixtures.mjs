@@ -88,7 +88,11 @@ export const K_CASES_AB = [
   }),
   c('K13', { 'Cargo.toml': '[package]\nname = "k13"\n', Justfile: 'test-unit:\n  cargo test\nrelease:\n  cargo build --release\n' }),
   c('K14', { 'pom.xml': '<project/>\n', Dockerfile: 'FROM scratch\n', 'docker-compose.yml': 'services: {}\n', 'wrangler.toml': 'name = "k14"\n' }, { name: 'My Proj--X' }),
-  c('K15', { Dockerfile: 'FROM scratch\n', 'compose.yml': 'services: {}\n' }, { name: 'My Proj--X' }),
+  c('K15', { Dockerfile: 'FROM scratch\n', 'compose.yml': 'services: {}\n' }, {
+    name: 'My Proj--X',
+    // DR-14 (first-impression-after-install): the reference turns the newline basename prints into a dash at the end of the tag.
+    reviewedDrift: { id: 'DR-14', pairs: [['docker build -t my-proj-x- .', 'docker build -t my-proj-x .']] },
+  }),
   c('K16', { gradlew: '#!/bin/sh\n', 'build.gradle.kts': '', 'tests/': '' }),
   c('K17', { 'build.gradle': '', 'test/': '' }),
   c('K18', {

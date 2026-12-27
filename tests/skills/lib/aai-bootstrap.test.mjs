@@ -749,7 +749,7 @@ const COMMAND_CASES = [
   ['build maven', { 'pom.xml': '' }, 'build', 'mvn package'],
   ['build gradlew', { gradlew: '' }, 'build', './gradlew build'],
   ['build gradle', { 'build.gradle': '' }, 'build', 'gradle build'],
-  ['build Dockerfile', { Dockerfile: '' }, 'build', 'docker build -t proj- .'],
+  ['build Dockerfile', { Dockerfile: '' }, 'build', 'docker build -t proj .'],
   ['build Dockerfile is the last step', { Dockerfile: '', 'go.mod': '' }, 'build', 'go build ./...'],
   ['build nothing', {}, 'build', null],
   // lint
@@ -800,14 +800,16 @@ describe('TEST-3944 commands', () => {
     assert.deepEqual(Object.keys(chooseCommands(fx({}))).sort(), ['build', 'deploy', 'e2e', 'lint', 'monty', 'unit']);
   });
 
-  test('TEST-3944 dockerTag lowers, replaces and folds, keeping the trailing dash for parity', async () => {
+  test('TEST-3944 dockerTag lowers, replaces and folds, and leaves no dash at the end', async () => {
     const { dockerTag } = await modP();
-    assert.equal(dockerTag('/x/My Proj--X'), 'my-proj-x-');
-    assert.equal(dockerTag('/x/plain'), 'plain-');
-    assert.equal(dockerTag('/x/a_b.c-d'), 'a_b.c-d-');
-    assert.equal(dockerTag('/x/Caf\u00e9 \u00dc'), 'caf-');
-    assert.equal(dockerTag('/x/trailing/'), 'trailing-');
-    assert.equal(dockerTag('/x/A--B---C'), 'a-b-c-');
+    assert.equal(dockerTag('/x/My Proj--X'), 'my-proj-x');
+    assert.equal(dockerTag('/x/plain'), 'plain');
+    assert.equal(dockerTag('/x/a_b.c-d'), 'a_b.c-d');
+    assert.equal(dockerTag('/x/Caf\u00e9 \u00dc'), 'caf');
+    assert.equal(dockerTag('/x/trailing/'), 'trailing');
+    assert.equal(dockerTag('/x/A--B---C'), 'a-b-c');
+    assert.equal(dockerTag('/x/ends-'), 'ends');
+    assert.equal(dockerTag('/x/\u00dc'), 'app', 'a name without one usable character still gives a tag');
   });
 
   test('TEST-3944 wrapTestCommand emits the two-line Windows and POSIX form', async () => {
@@ -1013,7 +1015,9 @@ describe('TEST-3945 auth and plan', () => {
         const text = readFileSync(path.join(root, '.claude', 'skills', s.name, 'SKILL.md'), 'utf8');
         const m = text.match(/^---\nname: (.*)\ndescription: (.*)\n---\n[\s\S]*?\n```(?:bash)?\n([\s\S]*?)\n```\n\n([\s\S]*?)\n## Notes\n- Generated from/);
         assert.ok(m, `${label}: ${s.name} parses`);
-        refSkills.push({ name: m[1], description: m[2], command: m[3], extra: m[4] });
+        // DR-14, the reviewed drift of corpus case K15: the reference leaves a dash at the end of the tag
+        const command = label === 'docker only' ? m[3].replace('my-proj-x- .', 'my-proj-x .') : m[3];
+        refSkills.push({ name: m[1], description: m[2], command, extra: m[4] });
       }
       assert.deepEqual(plan.skills, refSkills, `${label}: skills`);
       const refDirs = readdirSync(path.join(root, '.claude', 'skills')).filter((n) => n.startsWith('aai-') && statSync(path.join(root, '.claude', 'skills', n)).isDirectory()).sort();
@@ -1957,6 +1961,26 @@ describe('TEST-4128 the project own eslint is preferred', () => {
     assert.equal((await lintPlan(fx({ '.eslintrc.json': '{}', ...P({ scripts: { lint: 'x' } }) }))).cmd, 'npm run lint');
     assert.equal((await lintPlan(fx({ '.eslintrc.json': '{}', Makefile: 'lint:\n\tx\n' }))).cmd, 'make lint');
     assert.equal((await lintPlan(fx({ 'eslint.config.js': '', ...P({ devDependencies: { eslint: '9' }, scripts: { check: 'x' } }) }))).cmd, 'npm run check');
+  });
+});
+
+// --- TEST-9747 -----------------------------------------------------------------------------------
+
+describe('TEST-9747 the tag of a Dockerfile-only project', { skip: CORPUS_SKIP }, () => {
+  const k15 = K_CASES.filter((k) => k.id === 'K15');
+
+  test('TEST-9747 a name that ends in a dash or a replaced character gives no dash at the end', async () => {
+    const { dockerTag } = await modP();
+    assert.deepEqual(['/x/ends-', '/x/ends (2)', '/x/\u00dc'].map(dockerTag), ['ends', 'ends-2', 'app']);
+  });
+
+  test('TEST-9747 K15 agrees with the frozen reference but for the dash at the end of the tag', () => {
+    assert.equal(k15.length, 1);
+    assert.equal(k15[0].reviewedDrift.id, 'DR-14');
+    assert.deepEqual(runCorpus(k15, { masked: false }).problems, []);
+    const { problems } = runCorpus(k15, { masked: false, drift: () => [] });
+    assert.ok(problems.length >= 1, 'without the reviewed row the two disagree');
+    for (const text of problems) assert.match(text, /my-proj-x/);
   });
 });
 

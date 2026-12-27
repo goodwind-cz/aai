@@ -513,11 +513,12 @@ function regularFiles(root) {
   return found.sort();
 }
 
-// dirDiffers(src, dst): different when either is not a directory, the relative file lists differ or one file differs.
-function dirDiffers(src, dst) {
+// dirDiffers(src, dst, skip): different when either is not a directory, the relative file lists differ or one file differs. A
+// file that skip names (by its relative path) is left out on both sides.
+function dirDiffers(src, dst, skip = () => false) {
   if (!isDir(src) || !isDir(dst)) return true;
-  const a = regularFiles(src);
-  const b = regularFiles(dst);
+  const a = regularFiles(src).filter((f) => !skip(f));
+  const b = regularFiles(dst).filter((f) => !skip(f));
   if (a.length !== b.length || a.some((f, i) => f !== b[i])) return true;
   return a.some((f) => {
     try {
@@ -666,28 +667,35 @@ function stepExtended(ctx) {
 // character per byte) is exactly the frontmatter, the optional SUBAGENT-STOP block and the two delegation lines naming a
 // prompt that srcRoot/.aai does not ship.
 export function isRetiredSkillWrapper(entry, name, srcRoot) {
-  if (!/^aai-[a-z0-9-]+$/.test(name) || name.startsWith('aai-project-')) return false;
+  const prompt = templateWrapperPrompt(entry, name);
+  return prompt !== '' && !fs.existsSync(path.join(srcRoot, '.aai', `SKILL_${prompt}.prompt.md`));
+}
+
+// templateWrapperPrompt(entry, name, srcEntry): the prompt name of an entry that has the template wrapper shape above, else ''.
+// With srcEntry the entry may also hold files next to SKILL.md that are byte-equal to the same files of srcEntry.
+function templateWrapperPrompt(entry, name, srcEntry = '') {
+  if (!/^aai-[a-z0-9-]+$/.test(name) || name.startsWith('aai-project-')) return '';
   const st = lstatOrNull(entry);
-  if (st === null || !st.isDirectory()) return false;
+  if (st === null || !st.isDirectory()) return '';
   let names = [];
   try {
     names = fs.readdirSync(entry);
   } catch {
-    return false;
+    return '';
   }
-  if (names.length !== 1 || names[0] !== 'SKILL.md') return false;
+  const companion = (n) => srcEntry !== '' && !fileDiffers(path.join(srcEntry, n), path.join(entry, n)) && lstatOrNull(path.join(entry, n)).isFile();
+  if (!names.includes('SKILL.md') || names.some((n) => n !== 'SKILL.md' && !companion(n))) return '';
   const file = path.join(entry, 'SKILL.md');
   const fst = lstatOrNull(file);
-  if (fst === null || !fst.isFile() || fst.size < 1 || fst.size > 65536) return false;
+  if (fst === null || !fst.isFile() || fst.size < 1 || fst.size > 65536) return '';
   let bytes = null;
   try {
     bytes = fs.readFileSync(file);
   } catch {
-    return false;
+    return '';
   }
-  if (bytes.includes(0)) return false;
-  const prompt = wrapperPrompt(bytes.toString('latin1').replace(/\r/g, ''), name);
-  return prompt !== '' && !fs.existsSync(path.join(srcRoot, '.aai', `SKILL_${prompt}.prompt.md`));
+  if (bytes.includes(0)) return '';
+  return wrapperPrompt(bytes.toString('latin1').replace(/\r/g, ''), name);
 }
 
 // The em dash of the expected line is read as its three UTF-8 bytes, one latin1 character each.
@@ -777,13 +785,62 @@ function removeRetiredWrappers(ctx, tree) {
   }
 }
 
+// planUnavailable(ctx, tree): the source wrappers of the tree whose prompt the core profile does not install, each with what
+// the target holds under that name: absent, template (the same template wrapper, any version) or foreign (anything else: a link,
+// more files, another text). Empty for the extended profile. A foreign entry is the project's and is never touched.
+function planUnavailable(ctx, tree) {
+  const { roots, src } = ctx;
+  const plan = new Map();
+  if (ctx.coreSet.size === 0) return plan;
+  for (const name of globNames(path.join(src, tree))) {
+    const srcEntry = path.join(src, tree, name);
+    const prompt = templateWrapperPrompt(srcEntry, name, srcEntry);
+    if (prompt === '' || isCoreListed(ctx.coreSet, `.aai/SKILL_${prompt}.prompt.md`)) continue;
+    const dstEntry = path.join(roots.target, tree, name);
+    if (!exists(dstEntry)) plan.set(name, 'absent');
+    else plan.set(name, templateWrapperPrompt(dstEntry, name, srcEntry) === prompt ? 'template' : 'foreign');
+  }
+  return plan;
+}
+
+// removeUnavailable(ctx, tree, plan): the template wrappers of the plan go, recorded as deletions; a foreign entry gets one line.
+function removeUnavailable(ctx, tree, plan) {
+  const { roots, out } = ctx;
+  if (plan.size === 0) return;
+  mustReverify(roots);
+  for (const [name, state] of plan) {
+    if (state === 'foreign') out(`  PRESERVE project skill (the core profile has no prompt for the template one): ${tree}/${name}\n`);
+    if (state !== 'template') continue;
+    const dstEntry = path.join(roots.target, tree, name);
+    mustGuard(roots, dstEntry);
+    fs.rmSync(dstEntry, { recursive: true, force: true });
+    ctx.deletions.push(`${tree}/${name}`);
+    out(`  PROFILE prune (its prompt is not in core): ${tree}/${name}\n`);
+  }
+}
+
+// listedRows(ctx, srcFile): a shipped skill list (SKILLS.md, a skills/README.md) without the rows of the wrappers the core
+// profile does not install, so the list names what the target has. null when no row goes (always for the extended profile).
+function listedRows(ctx, srcFile) {
+  if (!isFile(srcFile)) return null;
+  const gone = new Set([...planUnavailable(ctx, '.claude/skills')].filter(([, state]) => state !== 'foreign').map(([name]) => name));
+  const lines = fs.readFileSync(srcFile, 'latin1').split(/(?<=\n)/);
+  const kept = lines.filter((line) => !gone.has((line.match(/^(?:- `\/|\| )(aai-[a-z0-9-]+)(?:`| \|)/) ?? [])[1]));
+  return kept.length === lines.length ? null : Buffer.from(kept.join(''), 'latin1');
+}
+
+// listDiffers(srcFile, dstFile, rows): the target list is neither the shipped file nor its core rows.
+const listDiffers = (srcFile, dstFile, rows) => fileDiffers(srcFile, dstFile) && !(rows !== null && fs.readFileSync(dstFile).equals(rows));
+
 function stepSkillTree(ctx, tree) {
   const { roots, out, src } = ctx;
   const srcTree = path.join(src, tree);
   if (!isDir(srcTree)) return;
   const dstTree = path.join(roots.target, tree);
   makeDir(roots, dstTree);
+  const unavailable = planUnavailable(ctx, tree);
   for (const name of globNames(srcTree)) {
+    if (unavailable.has(name)) continue;
     const srcEntry = path.join(srcTree, name);
     const dstEntry = path.join(dstTree, name);
     if (fs.existsSync(dstEntry)) {
@@ -797,6 +854,7 @@ function stepSkillTree(ctx, tree) {
     }
     copyReplace(srcEntry, dstEntry, roots);
   }
+  removeUnavailable(ctx, tree, unavailable);
   removeRetiredWrappers(ctx, tree);
   out(`  PRESERVE target-only skills under: ${dstTree}\n`);
 }
@@ -849,13 +907,15 @@ function stepRootShims(ctx) {
     const dstFile = path.join(roots.target, name);
     const carriesRules = HARD_RULES_SHIMS.includes(name);
     const had = carriesRules && hasHardRulesRegion(dstFile);
-    const differs = carriesRules ? shimDiffersOutsideRegion(srcFile, dstFile) : fileDiffers(srcFile, dstFile);
-    if (isFile(srcFile) && isFile(dstFile) && differs) {
+    const rows = name === 'SKILLS.md' ? listedRows(ctx, srcFile) : null;
+    const differs = () => (carriesRules ? shimDiffersOutsideRegion(srcFile, dstFile) : listDiffers(srcFile, dstFile, rows));
+    if (isFile(srcFile) && isFile(dstFile) && differs()) {
       conflictOf(ctx, name, `Target file contains local changes. Use AI agent to merge project-specific instructions into docs/ai/project-overrides/${name} and keep synced shim concise.`);
     }
     if (isFile(srcFile)) {
       copyReplace(srcFile, dstFile, roots);
       if (carriesRules) applyHardRules(ctx, name, had);
+      if (rows !== null) writeManaged(roots, dstFile, rows);
     }
   }
   const readme = path.join(src, 'README.md');
@@ -866,13 +926,37 @@ function stepRootShims(ctx) {
   if (isFile(readme)) copyReplace(readme, readmeAai, roots);
 }
 
-// stepIndex(ctx, rel, label, text): a skill index (.codex/skills, .gemini/skills) is copy-replaced wholesale.
+// stepIndex(ctx, rel, label, text): a skill index (.codex/skills, .gemini/skills) is copy-replaced wholesale, except the
+// wrappers the core profile has no prompt for: they are not copied, and a project's own entry of that name stays.
 function stepIndex(ctx, rel, label, text) {
   const { roots, out, src } = ctx;
   const srcDir = path.join(src, rel);
   const dstDir = path.join(roots.target, rel);
-  if (isDir(srcDir) && isDir(dstDir) && dirDiffers(srcDir, dstDir)) conflictOf(ctx, `${rel}/`, text);
-  if (isDir(srcDir)) copyReplace(srcDir, dstDir, roots);
+  const unavailable = planUnavailable(ctx, rel);
+  const [srcList, dstList] = [srcDir, dstDir].map((dir) => path.join(dir, 'README.md'));
+  const rows = listedRows(ctx, srcList);
+  const listIsOurs = rows !== null && isFile(dstList) && !listDiffers(srcList, dstList, rows);
+  const skip = (file) => unavailable.has(file.split('/')[0]) || (listIsOurs && file === 'README.md');
+  if (isDir(srcDir) && isDir(dstDir) && dirDiffers(srcDir, dstDir, skip)) conflictOf(ctx, `${rel}/`, text);
+  if (unavailable.size > 0 && lstatOrNull(dstDir)?.isSymbolicLink()) {
+    // a linked index is replaced as copyReplace does it: the link goes, the directory it points to is not touched
+    mustGuard(roots, dstDir);
+    fs.unlinkSync(dstDir);
+    for (const name of unavailable.keys()) unavailable.set(name, 'absent');
+  }
+  if (isDir(srcDir) && unavailable.size === 0) copyReplace(srcDir, dstDir, roots);
+  else if (isDir(srcDir)) {
+    makeDir(roots, dstDir);
+    mustReverify(roots);
+    for (const name of fs.readdirSync(dstDir)) {
+      if (unavailable.has(name)) continue;
+      mustGuard(roots, path.join(dstDir, name));
+      fs.rmSync(path.join(dstDir, name), { recursive: true, force: true });
+    }
+    for (const name of fs.readdirSync(srcDir)) if (!unavailable.has(name)) copyReplace(path.join(srcDir, name), path.join(dstDir, name), roots);
+    removeUnavailable(ctx, rel, unavailable);
+  }
+  if (rows !== null) writeManaged(roots, dstList, rows);
   if (isDir(`${dstDir}.local`)) out(`  PRESERVE local ${label} dynamic index: ${dstDir}.local\n`);
 }
 

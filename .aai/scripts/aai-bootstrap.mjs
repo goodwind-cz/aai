@@ -251,11 +251,11 @@ const packageScript = (pc, names) => {
   return hit === undefined ? null : scriptCommand(pc.pm, hit);
 };
 
-// dockerTag(root): the root's basename lowered (ASCII), a newline appended as the shell pipeline does,
-// every character outside a-z0-9_.- replaced by a dash and runs of dashes folded to one.
+// dockerTag(root): the root's basename lowered (ASCII), every run of characters outside a-z0-9_.- replaced by a dash, runs of
+// dashes folded to one and dashes at the end dropped (the frozen bash reference kept one there); 'app' when nothing is left.
 export function dockerTag(root) {
   const base = path.basename(root) || '/';
-  return `${base.replace(/[A-Z]/g, (c) => c.toLowerCase())}\n`.replace(/[^a-z0-9_.-]+/g, '-').replace(/-+/g, '-');
+  return base.replace(/[A-Z]/g, (c) => c.toLowerCase()).replace(/[^a-z0-9_.-]+/g, '-').replace(/-+/g, '-').replace(/-$/, '') || 'app';
 }
 
 // detect(root): the detected lists (first-seen order, no duplicates) and the Vitest flag.

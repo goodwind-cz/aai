@@ -64,8 +64,8 @@ This file is intentionally minimal to avoid duplicated guidance.
 <!-- fragment: wrapper-tree -->
 - {{name}} wrapper tree: `.{{cli}}/skills/` mirrors the skill set; each skill maps
   `/aai-<name>` to a `.aai/SKILL_<NAME>.prompt.md` prompt file.
-- Invocation pattern: `{{cli}} --prompt-file .aai/SKILL_<NAME>.prompt.md`
-  (e.g. `{{cli}} --prompt-file .aai/SKILL_INTAKE.prompt.md`).
+- Invocation pattern: `{{cli}} "Read .aai/SKILL_<NAME>.prompt.md and follow it"`
+  (e.g. `{{cli}} "Read .aai/SKILL_INTAKE.prompt.md and follow it"`).
 - Project-local generated skills live in `.claude/skills/` and must use `aai-` prefix.
 - Dynamic {{name}} index is written to `.{{cli}}/skills.local/README.md` by `/aai-bootstrap`.
 

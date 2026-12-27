@@ -228,8 +228,9 @@ count_lines_starting() {  # <text> <prefix>
 
 D2_CLAUDE=88b51794d66f6d318280dc3e143a5e7af4771001ae068f91f6939733a0cf378d
 D2_AGENTS=97cb53da3daf45356f4a82409c2260b2c895e20de7a62ed72e227ca244d7d1bd
-D2_CODEX=f2267f46ff8981fece24da469f096586fa9dfa94e83d06c23a0b2589ea645828
-D2_GEMINI=4369b639ddbb3aee36ba5c8b5aef0a358bf21e1aa8c84cd3e83088672b2efc2c
+# D2_CODEX and D2_GEMINI moved 2026-12-27 (first-impression-after-install): the wrapper-tree fragment names no --prompt-file flag.
+D2_CODEX=6f485522c1143ccfc94a13dda048b592ce7de4550dd90067326fcc2cab653e43
+D2_GEMINI=e5baa407fd32f2690f43320871ef56d6e8facbebd1658bc6350db8e51ae5a657
 # D2_CURSOR moved 2026-12-10 (cursor-is-grok-build): the cursor-rule fragment says Grok Build (formerly Cursor).
 D2_CURSOR=21882730846ad55ab87cfb99b9eebd974da8e31c7877e461fb9ba4b2de2d55a4
 
@@ -805,7 +806,8 @@ followup_problems() {
     const aClosed = a && a.status === "done" && a.resolved_by === "provider-adapter-surfaces-closing-slice";
     if (!aOpen && !aClosed) p.push("fu-skills-md-quickref-missing-rows must be open and carry 37 of 42, or done with resolved_by provider-adapter-surfaces-closing-slice");
     const b = items.find((i) => i.id === "fu-shim-prompt-file-flag-unverified");
-    if (!b || b.status !== "open" || !/prompt-file/.test(text(b))) p.push("fu-shim-prompt-file-flag-unverified must be open and name prompt-file");
+    const bState = b && (b.status === "open" || (b.status === "done" && b.resolved_by === "first-impression-after-install"));
+    if (!bState || !/prompt-file/.test(text(b))) p.push("fu-shim-prompt-file-flag-unverified must be open, or done by first-impression-after-install, and name prompt-file");
     process.stdout.write(p.join("; "));
   ' "$TMP_ROOT/fu-all.json"
 }
@@ -844,8 +846,12 @@ test_3141_followup_predicate_arms() {
   [[ -z "$ok_open" ]] || log_fail "TEST-3141: open ledger must pass, got: $ok_open"
   [[ -z "$ok_done" ]] || log_fail "TEST-3141: ledger resolved by this ride must pass, got: $ok_done"
   [[ -n "$bad_done" ]] || log_fail "TEST-3141: ledger resolved by another ride must fail"
-  # negative control: the second follow-up closed still fails
-  got="$(followup_problems "$d/open.jsonl")"; [[ -z "$got" ]] || log_fail "TEST-3141: control drifted"
+  # the second follow-up: closed by first-impression-after-install passes, closed by any other ride fails
+  shim() { printf '{"v":1,"ts":"2026-12-27T10:00:00Z","actor":"orchestrator","type":"follow_up_status","id":"fu-shim-prompt-file-flag-unverified","status":"done","resolved_by":"%s","source":"x"}' "$1"; }
+  printf '%s\n%s\n' "$base" "$(shim first-impression-after-install)" > "$d/shim-ours.jsonl"
+  printf '%s\n%s\n' "$base" "$(shim other-slice)" > "$d/shim-other.jsonl"
+  got="$(followup_problems "$d/shim-ours.jsonl")"; [[ -z "$got" ]] || log_fail "TEST-3141: the shim follow-up resolved by its ride must pass, got: $got"
+  got="$(followup_problems "$d/shim-other.jsonl")"; [[ -n "$got" ]] || log_fail "TEST-3141: the shim follow-up resolved by another ride must fail"
   got="$(node -e '
     const fs = require("fs"); const ls = fs.readFileSync(process.argv[1], "utf8").split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l));
     const r = ls.filter((l) => l.type === "spec_amendment" && l.spec_id === "spec-provider-adapter-registry-slice" && String(l.ts) >= "2026-10-30T00:00:00Z" && /TEST-3014/.test(String(l.what || "")));
@@ -1324,14 +1330,17 @@ consumer_sync() {
 
 test_4136_consumer_view_after_sync() {
   log_info "TEST-4136: default and core consumers carry the pointer descriptions in all four trees..."
-  local mode dst out
+  local mode dst out want
   for mode in consumer core; do
     dst="$TMP_ROOT/t4136-$mode"
+    want=45
+    # A core install has no wrapper whose prompt it leaves out (first-impression-after-install).
+    [[ "$mode" != core ]] || want=23
     if [[ "$mode" == core ]]; then consumer_sync "$dst" --profile core; else consumer_sync "$dst"; fi
     out="$(H wrapper-audit "$dst" "$mode")" || log_fail "TEST-4136: $mode consumer: $out"
-    [[ "$out" == 'count=45' ]] || log_fail "TEST-4136: $mode consumer: want count=45, got: $out"
+    [[ "$out" == "count=$want" ]] || log_fail "TEST-4136: $mode consumer: want count=$want, got: $out"
     gen "$dst" --check
-    [[ "$GEN_RC" -eq 0 && "$GEN_OUT" == *'OK: 45 wrapper description(s) name their canonical source'* ]] \
+    [[ "$GEN_RC" -eq 0 && "$GEN_OUT" == *"OK: $want wrapper description(s) name their canonical source"* ]] \
       || log_fail "TEST-4136: $mode consumer's own --check must exit 0 with the pointer OK line, got $GEN_RC: $GEN_OUT"
   done
   log_pass "TEST-4136 both consumers read the pointer in every tree and pass their own --check"
@@ -1350,6 +1359,49 @@ test_4140_changelog_heading() {
   grep -qE '^## (\[unreleased\]|\[v?[0-9]{4}\.[0-9]{2}\.[0-9]{2}\]) — Skill wrappers name their canonical source; /aai-ship never ends a turn silently$' "$PROJECT_ROOT/CHANGELOG.md" \
     || log_fail "TEST-4140: CHANGELOG.md lacks the heading for the skill description pointer entry"
   log_pass "TEST-4140 the CHANGELOG names the entry"
+}
+
+# --- first-impression-after-install: TEST-9744 to TEST-9746 --------------------------------
+test_9744_start_command_without_flag() {
+  log_info "TEST-9744: CODEX.md and GEMINI.md start a skill with a plain prompt, no --prompt-file flag..."
+  local f cli body
+  for f in CODEX.md GEMINI.md .aai/system/HARNESS_SHIMS.md; do
+    body="$(cat "$PROJECT_ROOT/$f")"
+    [[ "$body" != *'--prompt-file'* ]] || log_fail "TEST-9744: $f names the --prompt-file flag no vendor documents"
+  done
+  for cli in codex gemini; do
+    f=CODEX.md; [[ "$cli" == codex ]] || f=GEMINI.md
+    body="$(cat "$PROJECT_ROOT/$f")"
+    [[ "$body" == *"\`$cli \"Read .aai/SKILL_INTAKE.prompt.md and follow it\"\`"* ]] || log_fail "TEST-9744: $f lacks the $cli start command"
+  done
+  log_pass "TEST-9744 the shims start a skill with the positional prompt both vendors document"
+}
+
+test_9745_ship_description_names_scope_question() {
+  log_info "TEST-9745: every aai-ship description names the scope question before the ride..."
+  local f line n=0
+  for f in .claude/skills/aai-ship/SKILL.md .codex/skills/aai-ship/SKILL.md .gemini/skills/aai-ship/SKILL.md .agents/skills/aai-ship/SKILL.md \
+           .codex/skills/README.md .gemini/skills/README.md docs/skill-catalog-data.json; do
+    while IFS= read -r line; do
+      [[ "$line" == *'pausing only at one checkpoint at the merge'* ]] || continue
+      n=$((n + 1))
+      [[ "$line" == *'asking one scope question before the ride'* ]] || log_fail "TEST-9745: $f does not name the scope question"
+    done < "$PROJECT_ROOT/$f"
+  done
+  [[ "$n" -eq 7 ]] || log_fail "TEST-9745: want 7 copies of the description, found $n"
+  log_pass "TEST-9745 all 7 copies of the aai-ship description name the scope question"
+}
+
+test_9746_grok_build_is_named() {
+  log_info "TEST-9746: README.md and SKILL_META name Grok Build (formerly Cursor)..."
+  local f body
+  for f in README.md .aai/SKILL_META.prompt.md; do
+    body="$(cat "$PROJECT_ROOT/$f")"
+    [[ "$body" == *'Grok Build (formerly Cursor)'* ]] || log_fail "TEST-9746: $f does not name Grok Build (formerly Cursor)"
+    body="${body//(formerly Cursor)/}"
+    [[ "$body" != *Cursor* ]] || log_fail "TEST-9746: $f still names Cursor on its own"
+  done
+  log_pass "TEST-9746 both files use the current product name"
 }
 
 ALL_TESTS=(
@@ -1387,6 +1439,9 @@ ALL_TESTS=(
   test_4136_consumer_view_after_sync
   test_4139_docs_hub_catalog_carries_descriptions
   test_4140_changelog_heading
+  test_9744_start_command_without_flag
+  test_9745_ship_description_names_scope_question
+  test_9746_grok_build_is_named
 )
 
 main() {

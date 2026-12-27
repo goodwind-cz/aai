@@ -15,8 +15,8 @@ This file is intentionally minimal to avoid duplicated guidance.
   `docs/USER_GUIDE.md`.
 - Codex wrapper tree: `.codex/skills/` mirrors the skill set; each skill maps
   `/aai-<name>` to a `.aai/SKILL_<NAME>.prompt.md` prompt file.
-- Invocation pattern: `codex --prompt-file .aai/SKILL_<NAME>.prompt.md`
-  (e.g. `codex --prompt-file .aai/SKILL_INTAKE.prompt.md`).
+- Invocation pattern: `codex "Read .aai/SKILL_<NAME>.prompt.md and follow it"`
+  (e.g. `codex "Read .aai/SKILL_INTAKE.prompt.md and follow it"`).
 - Project-local generated skills live in `.claude/skills/` and must use `aai-` prefix.
 - Dynamic Codex index is written to `.codex/skills.local/README.md` by `/aai-bootstrap`.
 
