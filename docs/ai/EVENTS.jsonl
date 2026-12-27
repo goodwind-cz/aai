@@ -6569,3 +6569,4 @@
 {"v":1,"ts":"2026-12-27T17:34:47Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-first-impression-after-install","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-27T17:34:47Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-first-impression-after-install","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-27T17:35:29Z","actor":"ales_holubec.net","event":"lane_decision","ref":"first-impression-after-install","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-27T18:07:02Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"first-impression-after-install","payload":{"pr":805,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"09e39d7e7e5dc99be5be82890232802bfe0ee0c6"}}
