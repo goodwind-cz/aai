@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-908)
+[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-908)
 
 ## Lifecycle review queue (11)
 
@@ -1028,12 +1028,13 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | ISSUE-0180 | issues | docs/issues/ISSUE-0180-state-file-crlf.md |
 | ISSUE-0181 | issues | docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md |
+| ISSUE-0183 | issues | docs/issues/ISSUE-0183-test-temp-leftovers.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
