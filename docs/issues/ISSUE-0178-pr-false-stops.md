@@ -6,7 +6,8 @@ status: done
 user_visible: true
 capability: ride-completion
 links:
-  pr: []
+  pr:
+    - 800
   commits: []
 ---
 

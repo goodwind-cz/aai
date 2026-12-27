@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T12:48:59.137Z",
+  "generatedAt": "2026-12-27T13:03:20.128Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10544,7 +10544,7 @@
         "id": "fu-recheck-duplicate-level-keys",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 63,
+        "age_days": 64,
         "what": "ceremonyLevelAt in lib/recheck.mjs takes the first ceremony_level key of a spec frontmatter and ignores a duplicate key that says another level (validation r1 N4)",
         "status": "open"
       },
@@ -10552,7 +10552,7 @@
         "id": "fu-recheck-glob-matcher-limits",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 63,
+        "age_days": 64,
         "what": "the protectedMatch glob matcher in lib/recheck.mjs handles only star and double star, with no character classes, braces or negation, while protected_paths_l3 entries are free text (validation r1 N6)",
         "status": "open"
       },
@@ -10792,7 +10792,7 @@
         "id": "fu-resume-reused-branch-old-slug",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "probe resume gives pr_step5 for a re-created branch named after an old closed slug (feat/x, fix/x, x)",
         "status": "open"
       },
@@ -10992,7 +10992,7 @@
         "id": "fu-followups-correct-source-only",
         "ref": "release-on-node",
         "severity": "P3",
-        "age_days": 48,
+        "age_days": 49,
         "what": "follow-ups.mjs close --correct refuses a correction that changes only --source (follow-ups.mjs:714-717), forcing a fake --resolved-by to fix a wrong closure sha",
         "status": "open"
       },
@@ -11000,7 +11000,7 @@
         "id": "fu-spec-lint-inline-closure-label",
         "ref": "release-on-node",
         "severity": "P3",
-        "age_days": 48,
+        "age_days": 49,
         "what": "spec-lint does not flag a 'Registry items closed by this scope:' label that shares a block with non-closed fu- ids; verify-closures then reads them as closure claims",
         "status": "open"
       },
@@ -12136,7 +12136,7 @@
         "id": "fu-ref-guard-loaded-file-hash",
         "ref": "intake-push-to-main",
         "severity": "P3",
-        "age_days": 9,
+        "age_days": 10,
         "what": "REF-GUARD intake exception: compare the files node actually loads (guard, its lib imports, INTAKE_COMMON.md) against the old-commit blobs, and add tests for the four symlink checks",
         "status": "open"
       },

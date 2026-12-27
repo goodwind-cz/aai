@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T12:48:59.910Z",
+  "generatedAt": "2026-12-27T13:03:11.981Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -129,9 +129,9 @@
       "review": null,
       "age": {
         "created": "2026-12-27",
-        "realized": null,
+        "realized": "2026-12-27",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10559,9 +10559,9 @@
           "review": null,
           "age": {
             "created": "2026-12-27",
-            "realized": null,
+            "realized": "2026-12-27",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
