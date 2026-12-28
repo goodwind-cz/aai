@@ -1,8 +1,8 @@
 ---
 id: spec-untrue-reports
 type: spec
-number: null
-status: implementing
+number: 419
+status: done
 frozen_sha256: cf24511d9a0cb1b2a3dc9e147f3d44a04595e6522d56ae3e5d4b7a8b0fbd4db2
 mutation_gate: v1
 ceremony_level: 3
@@ -118,18 +118,18 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---|---|---|---|---|---|
-| Spec-AC-01 | WHEN the docs audit exits non-zero without a verdict line THEN triage SHALL say so, SHALL print NEEDS-ATTENTION and SHALL exit 1 with `--check`; `NEEDS-TRIAGE` outside the verdict line SHALL change nothing. | planned | — | — | — |
-| Spec-AC-02 | WHEN `git status` fails THEN triage SHALL print the working tree as unknown and SHALL not print clean. | planned | — | — | — |
-| Spec-AC-03 | WHEN no duration above 0 is recorded for a ride THEN `agent_minutes` SHALL be null and its delivered card SHALL read "agent time not measured". | planned | — | — | — |
-| Spec-AC-04 | WHEN only a log names the ride under `docs/ai/reviews/` THEN the overview SHALL link no code review; a review report SHALL be linked. | planned | — | — | — |
-| Spec-AC-05 | The factory report SHALL not state that a waived ride ran no validation. | planned | — | — | — |
-| Spec-AC-06 | WHEN a work item is closed THEN every close event SHALL carry the validation value that D4 gives for the STATE file. | planned | — | — | — |
-| Spec-AC-07 | WHEN a gate script is absent THEN the digest SHALL print `gates_absent` above 0 and `clean=false`. | planned | — | — | — |
-| Spec-AC-08 | WHEN the ledger holds typed records THEN the metrics report SHALL print no row for them and SHALL name their number and types. | planned | — | — | — |
-| Spec-AC-09 | WHEN another pull request used the same branch name THEN its workflow runs SHALL not count in `ci_reruns` and `rerun_jobs`. | planned | — | — | — |
-| Spec-AC-10 | WHEN rotated mutation records exist THEN `mutation_records` SHALL count only the current ones. | planned | — | — | — |
-| Spec-AC-11 | WHEN `append-run` or `amend-run` writes during an open stall THEN the stall SHALL stay open, and the next other write SHALL end it. | planned | — | — | — |
-| Spec-AC-12 | WHEN a test file ends inside a heredoc body THEN the tests audit SHALL print one NOTE with the file and the line of the opening word. | planned | — | — | — |
+| Spec-AC-01 | WHEN the docs audit exits non-zero without a verdict line THEN triage SHALL say so, SHALL print NEEDS-ATTENTION and SHALL exit 1 with `--check`; `NEEDS-TRIAGE` outside the verdict line SHALL change nothing. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9841.log, docs/ai/tdd/spec-untrue-reports/green-TEST-9842.log | — | — |
+| Spec-AC-02 | WHEN `git status` fails THEN triage SHALL print the working tree as unknown and SHALL not print clean. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9843.log | — | — |
+| Spec-AC-03 | WHEN no duration above 0 is recorded for a ride THEN `agent_minutes` SHALL be null and its delivered card SHALL read "agent time not measured". | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9844.log | — | — |
+| Spec-AC-04 | WHEN only a log names the ride under `docs/ai/reviews/` THEN the overview SHALL link no code review; a review report SHALL be linked. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9845.log | — | — |
+| Spec-AC-05 | The factory report SHALL not state that a waived ride ran no validation. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9846.log | — | — |
+| Spec-AC-06 | WHEN a work item is closed THEN every close event SHALL carry the validation value that D4 gives for the STATE file. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9847.log | — | — |
+| Spec-AC-07 | WHEN a gate script is absent THEN the digest SHALL print `gates_absent` above 0 and `clean=false`. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9848.log | — | — |
+| Spec-AC-08 | WHEN the ledger holds typed records THEN the metrics report SHALL print no row for them and SHALL name their number and types. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9849.log | — | — |
+| Spec-AC-09 | WHEN another pull request used the same branch name THEN its workflow runs SHALL not count in `ci_reruns` and `rerun_jobs`. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9850.log | — | — |
+| Spec-AC-10 | WHEN rotated mutation records exist THEN `mutation_records` SHALL count only the current ones. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9851.log | — | — |
+| Spec-AC-11 | WHEN `append-run` or `amend-run` writes during an open stall THEN the stall SHALL stay open, and the next other write SHALL end it. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9852.log | — | — |
+| Spec-AC-12 | WHEN a test file ends inside a heredoc body THEN the tests audit SHALL print one NOTE with the file and the line of the opening word. | done | docs/ai/tdd/spec-untrue-reports/green-TEST-9853.log | — | — |
 
 ## Implementation plan
 

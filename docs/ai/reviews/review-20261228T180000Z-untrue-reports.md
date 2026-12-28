@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: git diff origin/main...HEAD (c9f77bcb, 54645618)
-  spec: docs/specs/SPEC-DRAFT-spec-untrue-reports.md
+  spec: docs/specs/SPEC-0419-spec-untrue-reports.md
   spec_compliance:
     verdict: pass
     ac_walk:

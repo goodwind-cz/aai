@@ -2,7 +2,7 @@
 id: untrue-reports
 type: issue
 number: 184
-status: draft
+status: done
 user_visible: true
 capability: telemetry
 links:

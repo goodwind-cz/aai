@@ -10,8 +10,9 @@ delivered_by:
   - telemetry-fields-not-prose
   - done-work-item-stays-in-current-focus
   - codex-usage-missing-from-run-budgets
+  - untrue-reports
 spec: docs/specs/SPEC-0089-spec-token-economics-end-to-end.md
-updated: 2026-09-13
+updated: 2026-12-28
 ---
 
 # Usage & cost telemetry
