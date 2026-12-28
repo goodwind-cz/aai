@@ -3,7 +3,7 @@ id: spec-delete-retired-launchers
 type: spec
 number: null
 status: implementing
-frozen_sha256: a17f77659a7188fd79375aaf78be5d1e4b94b1723e1f78c01491a616ceb51e6a
+frozen_sha256: 0557e815157a7916e61a94ab3a877d1a98dcb5d3100d516cd5afd3747dae668c
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/node-first-phase5-closeout.md
@@ -77,7 +77,10 @@ The sync already decides this, and nothing in it changes.
 - SPEC-0273: TEST-3389, 3390, 3391, 3393, 3394 and 3398 are removed; 3388, 3392, 3395, 3397, 3399 and 3400 keep the part on `migrate-state-to-local`. The removal of a retired wrapper by the sync stays covered in `aai-sync-seed` and by TEST-9871.
 - SPEC-0274: TEST-3403 to 3407 and 3409 to 3415 are removed; 3408 moves.
 - SPEC-0279: TEST-3448, 3449 and 3450 are removed; 3456 to 3461 keep the part on the bash checks.
-- SPEC-0249: TEST-2624 no longer requires a row for `autonomous-loop` and `pre-commit-checks`, which are not pairs any more.
+- SPEC-0249: TEST-2624 no longer requires a row for `autonomous-loop` and `pre-commit-checks`, which are not pairs any more. The four rows of the deleted pairs leave the inventory in RFC-0017, which must match the tree.
+- SPEC-0283: TEST-3511 expects the protected lists and the guards line without the PowerShell checks.
+- SPEC-0310: TEST-4018 expects no deletion item for a wrapper of a deleted skill in the `.codex` and `.gemini` trees, which the sync replaces as a whole.
+- SPEC-0313: the plan fixture of TEST-4039 loses the deleted suite.
 
 ## Constitution deviations
 

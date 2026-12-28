@@ -310,15 +310,13 @@ yaml_l3_block() {
 
 test_3511_protected_lists() {
   local f out wf="$PROJECT_ROOT/.aai/workflow/WORKFLOW.md" hitl="$SCRIPT_DIR/test-aai-hitl-propagation.sh" bullet want
-  # The retired file's name is spelled in two parts: TEST-3457 forbids the whole name in a suite.
-  ps1='pre-commit-checks.p''s1'
-  want=".aai/scripts/$ps1"$'\n.aai/scripts/claude-hook-gate.sh\n.aai/scripts/hook-gate.mjs'
+  want=$'.aai/scripts/pre-commit-checks.sh\n.aai/scripts/claude-hook-gate.sh\n.aai/scripts/hook-gate.mjs'
   for f in "$PROJECT_ROOT/docs/ai/docs-audit.yaml" "$PROJECT_ROOT/.aai/templates/docs-audit.template.yaml"; do
-    out="$(yaml_l3_block "$f" | awk -v p="$ps1" 'index($0, p) {n=3} n>0 {print; n--}')"
-    [[ "$out" == "$want" ]] || log_fail "TEST-3511: ${f##*/}: the entries after the retired pre-commit checks are not the two gate files: $out"
+    out="$(yaml_l3_block "$f" | awk 'index($0, "pre-commit-checks.sh") {n=3} n>0 {print; n--}')"
+    [[ "$out" == "$want" ]] || log_fail "TEST-3511: ${f##*/}: the entries after the pre-commit checks are not the two gate files: $out"
   done
   bullet="$(awk '/^- guards:/ {f=1; print; next} f && /^- / {exit} f {print}' "$wf" | tr '\n' ' ')"
-  [[ "$bullet" == "- guards: .aai/scripts/pre-commit-checks.sh, .aai/scripts/$ps1 " ]] || log_fail "TEST-3511: the WORKFLOW.md guards bullet is not its original line: $bullet"
+  [[ "$bullet" == "- guards: .aai/scripts/pre-commit-checks.sh " ]] || log_fail "TEST-3511: the WORKFLOW.md guards bullet does not name exactly the bash checks: $bullet"
   bullet="$(awk '/^- hook gate:/ {f=1; print; next} f && /^- / {exit} f {print}' "$wf" | tr '\n' ' ')"
   [[ "$bullet" =~ claude-hook-gate\.sh.*hook-gate\.mjs ]] || log_fail "TEST-3511: the WORKFLOW.md hook gate bullet does not name both gate files: $bullet"
   run_selector TEST-3511 test-aai-sync-seed.sh test_audit_template_single_source
