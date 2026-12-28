@@ -11,7 +11,8 @@ product_doc: docs/product/telemetry.md
 links:
   requirement: untrue-reports
   rfc: null
-  pr: []
+  pr:
+    - 814
   commits: []
 ---
 
