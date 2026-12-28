@@ -44,6 +44,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # cleanup refuses any CLI but the test stub; the wrapper's opt-in and run id
 # are dropped so no suite inherits them from the caller.
 SUITE_TEMP_CALLER_IN_TEST="${AAI_RESIDUE_IN_TEST:-}"
+SUITE_TEMP_CALLER_TMPDIR="${TMPDIR:-}"
 aai_isolate_container_daemon() {
   export DOCKER_HOST='unix:///nonexistent/aai-test-no-docker.sock'
   export CONTAINER_HOST='unix:///nonexistent/aai-test-no-docker.sock'
@@ -729,6 +730,14 @@ suite_temp_lib() (
   "$@"
 )
 
+# suite_temp_caller_env <command...> — run a command with the caller's TMPDIR.
+# The reuse identity holds TMPDIR; with this run's own root in it no later run
+# would ever match.
+suite_temp_caller_env() (
+  if [[ -n "$SUITE_TEMP_CALLER_TMPDIR" ]]; then export TMPDIR="$SUITE_TEMP_CALLER_TMPDIR"; else unset TMPDIR; fi
+  "$@"
+)
+
 # suite_temp_names — the aai-* entries of this user in the shared temp
 # directories a suite can reach past its TMPDIR (macOS mktemp without a
 # template uses the system one). A framework inside a test looks only at the
@@ -1175,7 +1184,7 @@ reuse_check_run() {
   if [[ "$ISOLATION_ENABLED" != "true" ]]; then iso=off; fi
   for f in "$@"; do args+=(--suite "$(skill_of "$f")"); done
   t0=$(date +%s)
-  if REUSE_OUT="$(node "$REUSE_HELPER" check --root "$PROJECT_ROOT" --run-dir "$RUN_DIR" \
+  if REUSE_OUT="$(suite_temp_caller_env node "$REUSE_HELPER" check --root "$PROJECT_ROOT" --run-dir "$RUN_DIR" \
       --mode "$REUSE_MODE" --isolation "$iso" --seed-paths "$ISOLATION_SEED_PATHS" "${args[@]}" 2>/dev/null)"; then
     REUSE_HELPER_OK=true
   else
@@ -1253,7 +1262,7 @@ reuse_settle() {
   case "$res" in
     PASS)
       [[ "$REUSE_HELPER_OK" == "true" ]] || return 0
-      node "$REUSE_HELPER" record --root "$PROJECT_ROOT" --run-dir "$RUN_DIR" --suite "$skill" \
+      suite_temp_caller_env node "$REUSE_HELPER" record --root "$PROJECT_ROOT" --run-dir "$RUN_DIR" --suite "$skill" \
         --isolation "$iso" --seeding "$seed" --seed-paths "$ISOLATION_SEED_PATHS" >> "$RUN_DIR/reuse.log" 2>&1 || true
       ;;
     FAIL|SKIP)

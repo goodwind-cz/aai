@@ -240,7 +240,13 @@ test_3165_reused_not_executed() {
   expect "TEST-3165 run 2" "$OUT" "REUSED (run $id, "
   expect "TEST-3165 run 2" "$OUT" ", log tests/skills/results/$id/aai-fx.log)"
   [[ "$(marker_count "$base" aai-fx)" -eq 1 ]] || log_fail "TEST-3165: run 2 executed the suite (marker $(marker_count "$base" aai-fx))"
-  log_pass "TEST-3165 (second run REUSED naming run $id, suite executed once)"
+  # Started directly, the framework gives each run a temp root with a random name; that name must not be in the identity.
+  mkdir "$base/tmp"
+  fw_go "$base" TMPDIR="$base/tmp" AAI_RESIDUE_IN_TEST=0 -- --skill aai-fx
+  [[ "$RC" -eq 0 && "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3165: another caller TMPDIR did not execute the suite again (exit $RC)"; }
+  fw_go "$base" TMPDIR="$base/tmp" AAI_RESIDUE_IN_TEST=0 -- --skill aai-fx
+  [[ "$RC" -eq 0 && "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3165: a direct run did not reuse the run before it (exit $RC)"; }
+  log_pass "TEST-3165 (second run REUSED naming run $id, suite executed once; also when the run has a temp root of its own)"
 }
 
 # test_3173: not declared, live and an invalid manifest each execute the suite.
