@@ -308,7 +308,6 @@ AAI uses two different classes of documentation:
 | `/aai-profile` | Optimize | Performance analysis |
 | `/aai-worktree` | Isolate the work | Create and manage a git worktree for a scope |
 | `/aai-bootstrap` | New project | Detect the stack and generate project-specific skills |
-| `/aai-canonicalize` | Retired | Deprecation notice only; deleted in the next release |
 | `/aai-flush` | Loop exited early | Move finished work-item data from STATE into METRICS |
 | `/aai-routine` | Standing routine | Instantiate a vendored routine (e.g. the morning scryer) for one harness |
 | `/aai-feedback-triage` | AAI got in the way | Offline: cluster the local friction spool into a report |
@@ -2127,9 +2126,6 @@ Skipped: 0 (0%)
 # Cleans up state
 ```
 
-#### `/aai-canonicalize` (retired)
-**What:** Retired (RFC-0017 phase 5). Invoking it explains the retirement and runs nothing; the next release deletes the skill and its two migration scripts, and there is no replacement.
-
 #### `/aai-docs-hub`
 **What:** Generates interactive skill catalog.
 
@@ -2420,9 +2416,7 @@ Two supporting surfaces:
 # the loop never merges; merging is your action after your own review.
 ```
 
-### Shell loop runners (retired)
-
-The shell loop runners `.aai/scripts/autonomous-loop.sh` and `.aai/scripts/autonomous-loop.ps1` are retired (RFC-0017 phase 5): for one release each prints one retirement line naming `/aai-loop`, changes nothing and exits 1, and the next release deletes them. Run `/aai-loop` in an agent session instead; for an unattended ride with a declared run budget use `/aai-ship` with `unattended=true` and an existing intake. The `--propose-only` push block has no replacement: `/aai-loop` never merges.
+For an unattended ride with a declared run budget use `/aai-ship` with `unattended=true` and an existing intake.
 
 Validate skill readiness and evidence with `.aai/scripts/validate-skills.sh` / `.aai/scripts/validate-skills.ps1`.
 
@@ -2507,7 +2501,6 @@ You want a reminder when maintenance is piling up, but never a refusal:
 
 **Monthly use:**
 - `/aai-profile` - Optimization
-- `/aai-canonicalize` - Retired (deleted in the next release)
 
 **Setup (one-time):**
 - `/aai-bootstrap` - Project init

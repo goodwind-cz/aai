@@ -6,9 +6,8 @@
 # spec-precommit-sentinel-trap, TEST-3918..3922 to spec-precommit-residual-defects, TEST-4080..4112 to
 # secrets-gate-false-positives)
 #
-# Two things: the PowerShell pre-commit checks are a deprecation launcher (one retired line
-# naming pre-commit-checks.sh, exit 1), and the bash checks no longer pipe into an
-# early-closing reader (a large STATE.yaml or a large debug list used to flip a decision).
+# The bash checks no longer pipe into an early-closing reader (a large STATE.yaml or a large
+# debug list used to flip a decision). The PowerShell checks are deleted (spec-delete-retired-launchers).
 # Every case works in fresh mktemp git fixtures; nothing touches the checkout's own hooks or STATE.
 #
 # bash 3.2 compatible (no ${var^^}, no declare -A, no mapfile).
@@ -27,8 +26,6 @@ TEST_DIR=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SH_CHECKS="$PROJECT_ROOT/.aai/scripts/pre-commit-checks.sh"
-PS1_LAUNCHER="$PROJECT_ROOT/.aai/scripts/pre-commit-checks.ps1"
-PESTER_FILE="$PROJECT_ROOT/tests/skills/pre-commit-checks-retired.Tests.ps1"
 BASE_SHA="3e6b52d5"
 GREP=/usr/bin/grep
 [[ -x "$GREP" ]] || GREP=grep
@@ -58,14 +55,6 @@ check_deps() {
 
 setup_fixture() {
   TEST_DIR="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/aai-pre-commit-checks-suite.XXXXXX")" && pwd -P)"
-}
-
-# need_tool <TEST id> <tool>: 0 when present; fail on CI when absent; named SKIP-CASE otherwise.
-need_tool() {
-  command -v "$2" >/dev/null 2>&1 && return 0
-  [[ -z "${CI:-}" ]] || log_fail "$1: $2 is required on CI but is not on PATH"
-  echo "SKIP-CASE: $1 needs $2, which is not installed here"
-  return 1
 }
 
 # make_fx <dir> [script]: a committed git repository with a local identity that carries the given
@@ -301,94 +290,8 @@ test_3455_ratchet_counts_the_file() {
   log_pass "TEST-3455: the ratchet counts pre-commit-checks.sh (0 sites now, 7 in the baseline) and hygiene-pack test_128 gates it at zero"
 }
 
-D_LAUNCH='pre-commit-checks.ps1: retired - the PowerShell pre-commit checks are retired (RFC-0017 phase 5) and will be deleted in the next release; replacement: bash .aai/scripts/pre-commit-checks.sh (the installed hooks already run it); nothing was checked'
-
-test_3448_ps1_retired_run() {
-  need_tool TEST-3448 pwsh || return 0
-  local fx="$TEST_DIR/ps1 fx" so="$TEST_DIR/p.out" se="$TEST_DIR/p.err" before_status before_index rc variant
-  make_fx "$fx"
-  printf "%s = '%s'\n" api_key abcdefgh1234 > "$fx/config.txt"   # assembled so this file does not trip CHECK 2 itself
-  git -C "$fx" add config.txt
-  before_status="$(git -C "$fx" status --porcelain)"
-  before_index="$(git -C "$fx" diff --cached --name-only)"
-  for variant in none strict strict_extra; do
-    rc=0
-    case "$variant" in
-      none) ( cd "$fx" && pwsh -NoProfile -File "$PS1_LAUNCHER" ) >"$so" 2>"$se" || rc=$? ;;
-      strict) ( cd "$fx" && pwsh -NoProfile -File "$PS1_LAUNCHER" -Strict ) >"$so" 2>"$se" || rc=$? ;;
-      strict_extra) ( cd "$fx" && pwsh -NoProfile -File "$PS1_LAUNCHER" -Strict extra ) >"$so" 2>"$se" || rc=$? ;;
-    esac
-    [[ "$rc" == 1 ]] || log_fail "TEST-3448: the launcher ($variant) exited $rc, expected 1"
-    [[ ! -s "$so" ]] || log_fail "TEST-3448: the launcher ($variant) wrote to stdout: $(cat "$so")"
-    [[ "$(cat "$se")" == "$D_LAUNCH" ]] || log_fail "TEST-3448: the launcher ($variant) stderr was: $(cat "$se")"
-    [[ "$(git -C "$fx" status --porcelain)" == "$before_status" ]] || log_fail "TEST-3448: the launcher ($variant) changed git status"
-    [[ "$(git -C "$fx" diff --cached --name-only)" == "$before_index" ]] || log_fail "TEST-3448: the launcher ($variant) changed the staged index"
-  done
-  log_pass "TEST-3448: the launcher prints the D-LAUNCH line, exits 1 and leaves status and index untouched for no argument, -Strict and -Strict extra"
-}
-
-test_3449_pester() {
-  [[ -f "$PESTER_FILE" ]] || log_fail "TEST-3449: tests/skills/pre-commit-checks-retired.Tests.ps1 does not exist"
-  need_tool TEST-3449 pwsh || return 0
-  local has out rc=0
-  has="$(pwsh -NoProfile -Command 'if (Get-Module Pester -ListAvailable | Where-Object { $_.Version.Major -ge 5 }) { "yes" } else { "no" }' 2>/dev/null || echo no)"
-  if [[ "$has" != yes ]]; then
-    echo "SKIP-CASE: TEST-3449 needs Pester 5 (the ps1-quality gate job is the authoritative runner)"
-    return 0
-  fi
-  out="$(env -u AAI_ROLE PESTER_FILE="$PESTER_FILE" pwsh -NoProfile -Command '
-    $cfg = New-PesterConfiguration
-    $cfg.Run.Path = $env:PESTER_FILE
-    $cfg.Run.PassThru = $true
-    $cfg.Output.Verbosity = "Normal"
-    $r = Invoke-Pester -Configuration $cfg
-    Write-Host "PESTER-RESULT: Total=$($r.TotalCount) Passed=$($r.PassedCount) Failed=$($r.FailedCount) Skipped=$($r.SkippedCount)"
-    if ($r.FailedCount -gt 0 -or $r.SkippedCount -gt 0 -or $r.TotalCount -lt 3) { exit 1 }
-    exit 0
-  ' 2>&1)" || rc=$?
-  [[ "$rc" == 0 ]] || { printf '%s\n' "$out" >&2; log_fail "TEST-3449: pre-commit-checks-retired.Tests.ps1 failed, skipped a case or ran fewer than 3 cases (rc=$rc)"; }
-  log_pass "TEST-3449: pre-commit-checks-retired.Tests.ps1 passes with no skip under pwsh ($(printf '%s\n' "$out" | sed -n 's/^PESTER-RESULT: //p'))"
-}
-
-# launcher_problems <file> <D-LAUNCH line>: prints the problems of the launcher (empty when clean).
-launcher_problems() {
-  node -e '
-    const fs = require("fs");
-    const [file, want] = process.argv.slice(1);
-    const buf = fs.readFileSync(file);
-    const s = buf.toString("latin1");
-    const bad = [];
-    if (buf.some((b) => b > 0x7e || (b < 0x20 && b !== 10 && b !== 13 && b !== 9))) bad.push("non-ASCII byte");
-    const lines = s.split("\n").length - (s.endsWith("\n") ? 1 : 0);
-    if (lines > 5) bad.push("more than 5 lines (" + lines + ")");
-    const marks = s.split(/\r?\n/).filter((l) => l.startsWith("# RETIRED (RFC-0017 phase 5, pre-commit-checks-ps1-retire)"));
-    if (marks.length !== 1) bad.push("RETIRED comment lines: " + marks.length);
-    if (!s.includes(want)) bad.push("D-LAUNCH line text missing");
-    const last = s.split(/\r?\n/).filter((l) => l.trim() !== "").pop();
-    if (last !== "exit 1") bad.push("last line is not exit 1");
-    if (/param\s*\(/i.test(s)) bad.push("holds a param block");
-    const w = s.match(/\b(node|pwsh|git|param|Write-Host|Write-Error|Invoke-\w+|Start-Process|STATE|cp|rm|mv|mkdir)\b/);
-    if (w) bad.push("names " + w[0]);
-    process.stdout.write(bad.join("; "));
-  ' "$1" "$2"
-}
-
-test_3450_launcher_thin() {
-  local out mode ctl="$TEST_DIR/ctl-retired.ps1"
-  [[ -f "$PS1_LAUNCHER" ]] || log_fail "TEST-3450: pre-commit-checks.ps1 does not exist"
-  out="$(launcher_problems "$PS1_LAUNCHER" "$D_LAUNCH")"
-  [[ -z "$out" ]] || log_fail "TEST-3450: pre-commit-checks.ps1: $out"
-  mode="$(git -C "$PROJECT_ROOT" ls-files -s -- .aai/scripts/pre-commit-checks.ps1 | cut -d' ' -f1)"
-  [[ "$mode" == 100644 ]] || log_fail "TEST-3450: pre-commit-checks.ps1 git mode is '$mode', not 100644"
-  sed 's/^exit 1$/Write-Host done; exit 1/' "$PS1_LAUNCHER" > "$ctl"
-  out="$(launcher_problems "$ctl" "$D_LAUNCH")"
-  [[ "$out" == *"Write-Host"* ]] || log_fail "TEST-3450: positive control: a launcher holding Write-Host was not reported (got: $out)"
-  log_pass "TEST-3450: the launcher is at most 5 lines, ASCII, mode 100644, carries one RETIRED comment and the D-LAUNCH line, ends in exit 1 and names no tool"
-}
-
 # ps1_refs <root> <newline list of tracked files>: lines (path:line) naming pre-commit-checks.ps1 or a
-# sh-and-ps1 spelling of the name (braces, slash or "or") outside the allowlist: the launcher, PROFILES.yaml,
-# the WORKFLOW.md protected-surface line and a protected_paths_l3 entry of the two docs-audit files.
+# sh-and-ps1 spelling of the name (braces, slash or "or").
 # The list goes in on stdin: the tracked-file list outgrew Linux's 128 KiB cap on one argv string.
 ps1_refs() {
   printf '%s' "$2" | node -e '
@@ -396,18 +299,12 @@ ps1_refs() {
     const [root] = process.argv.slice(1);
     const list = fs.readFileSync(0, "utf8");
     const name = /pre-commit-checks\.(ps1|\{sh,ps1\}|sh`?(\/| or )`?\.ps1)/;
-    const pathOk = new Set([".aai/scripts/pre-commit-checks.ps1", ".aai/system/PROFILES.yaml"]);
-    const shapes = {
-      ".aai/workflow/WORKFLOW.md": /^- guards: \.aai\/scripts\/pre-commit-checks\.sh, \.aai\/scripts\/pre-commit-checks\.ps1$/,
-      "docs/ai/docs-audit.yaml": /^  - \.aai\/scripts\/pre-commit-checks\.ps1$/,
-      ".aai/templates/docs-audit.template.yaml": /^  - \.aai\/scripts\/pre-commit-checks\.ps1$/,
-    };
     const keepDocs = new Set(["docs/TECHNOLOGY.md", "docs/ai/docs-audit.yaml"]);
     const out = [];
     for (const f of list.split("\n").filter(Boolean)) {
-      if ((f.startsWith("docs/") && !keepDocs.has(f)) || f.startsWith("tests/") || f === "CHANGELOG.md" || pathOk.has(f)) continue;
+      if ((f.startsWith("docs/") && !keepDocs.has(f)) || f.startsWith("tests/") || f === "CHANGELOG.md") continue;
       let t; try { t = fs.readFileSync(root + "/" + f, "utf8"); } catch { continue; }
-      t.split("\n").forEach((l, i) => { if (name.test(l) && !(shapes[f] && shapes[f].test(l))) out.push(f + ":" + (i + 1)); });
+      t.split("\n").forEach((l, i) => { if (name.test(l)) out.push(f + ":" + (i + 1)); });
     }
     process.stdout.write(out.join(" "));
   ' "$1"
@@ -423,14 +320,14 @@ test_3456_no_live_ps1_reference() {
   out="$(ps1_refs "$ctl" "docs/TECHNOLOGY.md")"
   [[ "$out" == *docs/TECHNOLOGY.md* ]] || log_fail "TEST-3456: positive control: the old TECHNOLOGY.md line was not reported (got: $out)"
   "$GREP" -qxF 'Before committing, run quality gate checks (`.aai/scripts/pre-commit-checks.sh`):' "$agents" || log_fail "TEST-3456: AGENTS.md lacks the D-REF line"
-  log_pass "TEST-3456: no live file names the PowerShell pre-commit checks outside the launcher, PROFILES and the protected-path lines, and AGENTS.md holds the D-REF line"
+  log_pass "TEST-3456: no live file names the PowerShell pre-commit checks, and AGENTS.md holds the D-REF line"
 }
 
 test_3457_suites_stop_running_the_ps1() {
   local f hits="" sel
   for f in $(git -C "$PROJECT_ROOT" ls-files tests/skills); do
     case "$f" in
-      tests/skills/test-aai-pre-commit-checks.sh|tests/skills/pre-commit-checks-retired.Tests.ps1) continue ;;
+      tests/skills/test-aai-pre-commit-checks.sh|tests/skills/test-aai-legacy-migrations.sh) continue ;;
     esac
     if "$GREP" -qF 'pre-commit-checks.ps1' "$PROJECT_ROOT/$f" 2>/dev/null; then hits="$hits $f"; fi
   done
@@ -457,18 +354,17 @@ row_globs() {
 
 test_3458_wiring() {
   local f out n row_n wf="$PROJECT_ROOT/.github/workflows/ps1-quality.yml" tsv="$SCRIPT_DIR/suite-weights.tsv" nsl="$SCRIPT_DIR/lib/nested-suite-lint.mjs" g sel
-  for f in tests/skills/test-aai-pre-commit-checks.sh tests/skills/pre-commit-checks-retired.Tests.ps1 tests/skills/lib/pipe-grep-q-ratchet.sh; do
+  for f in tests/skills/test-aai-pre-commit-checks.sh tests/skills/lib/pipe-grep-q-ratchet.sh; do
     out="$(selected_for "$f")"
     [[ "$out" == *'SELECTED aai-pre-commit-checks '* ]] || log_fail "TEST-3458: $f does not select aai-pre-commit-checks: $out"
   done
-  for f in .aai/scripts/pre-commit-checks.sh .aai/scripts/pre-commit-checks.ps1; do
+  for f in .aai/scripts/pre-commit-checks.sh; do
     out="$(selected_for "$f")"
     [[ "$out" == *'FULL_RUN reason=protected-l3'* ]] || log_fail "TEST-3458: $f is not FULL_RUN protected-l3: $out"
   done
   for g in aai-doc-numbering aai-tracked-ignored; do
     if "$GREP" -qF 'pre-commit-checks.ps1' <<< "$(row_globs "$g")"; then log_fail "TEST-3458: the $g row still globs pre-commit-checks.ps1"; fi
   done
-  "$GREP" -qxF '      - tests/skills/pre-commit-checks-retired.Tests.ps1' <<< "$(row_globs aai-pre-commit-checks)" || log_fail "TEST-3458: the aai-pre-commit-checks row lacks the Pester glob"
   n="$(awk -F'\t' '$1=="aai-pre-commit-checks"{c++; w=$2} END{print c+0 ":" w}' "$tsv")"
   [[ "$n" =~ ^1:[1-9][0-9]*$ ]] || log_fail "TEST-3458: suite-weights holds aai-pre-commit-checks as '$n' (rows:weight), expected one positive-integer row"
   "$GREP" -qE '^# sample aai-pre-commit-checks (measured|fallback unsampled)' "$tsv" || log_fail "TEST-3458: suite-weights lacks the aai-pre-commit-checks sample line"
@@ -491,58 +387,41 @@ test_3458_wiring() {
 }
 
 test_3459_downstream_install() {
-  local tgt="$TEST_DIR/core target/proj" n out rc=0 lib="$SCRIPT_DIR/lib/pipe-grep-q-ratchet.sh"
+  local tgt="$TEST_DIR/core target/proj" n lib="$SCRIPT_DIR/lib/pipe-grep-q-ratchet.sh"
   mkdir -p "$tgt"
   git -C "$tgt" init -q
   bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$tgt" --profile core >"$TEST_DIR/sync.out" 2>&1 || { tail -10 "$TEST_DIR/sync.out" >&2; log_fail "TEST-3459: aai-sync.sh --profile core failed"; }
-  cmp -s "$tgt/.aai/scripts/pre-commit-checks.ps1" "$PS1_LAUNCHER" || log_fail "TEST-3459: the installed launcher differs from the source"
+  [[ ! -e "$tgt/.aai/scripts/pre-commit-checks.ps1" ]] || log_fail "TEST-3459: the install holds the deleted PowerShell checks"
   cmp -s "$tgt/.aai/scripts/pre-commit-checks.sh" "$SH_CHECKS" || log_fail "TEST-3459: the installed pre-commit-checks.sh differs from the source"
-  if need_tool TEST-3459 pwsh; then
-    ( cd "$tgt" && pwsh -NoProfile -File .aai/scripts/pre-commit-checks.ps1 ) >"$TEST_DIR/d.out" 2>"$TEST_DIR/d.err" || rc=$?
-    [[ "$rc" == 1 ]] || log_fail "TEST-3459: the installed launcher exited $rc, expected 1"
-    [[ ! -s "$TEST_DIR/d.out" ]] || log_fail "TEST-3459: the installed launcher wrote to stdout"
-    [[ "$(cat "$TEST_DIR/d.err")" == "$D_LAUNCH" ]] || log_fail "TEST-3459: the installed launcher stderr was: $(cat "$TEST_DIR/d.err")"
-  fi
   # shellcheck source=lib/pipe-grep-q-ratchet.sh
   . "$lib"
   n="$(shipping_sites < "$tgt/.aai/scripts/pre-commit-checks.sh")"
   [[ "$n" == 0 ]] || log_fail "TEST-3459: PGQ_PATTERN matches $n non-comment line(s) of the installed pre-commit-checks.sh"
-  out="$(awk '/^core:/{c=1; next} /^[a-z]/{c=0} c && $0=="  - .aai/scripts/pre-commit-checks.ps1"{k++} END{print k+0}' "$PROJECT_ROOT/.aai/system/PROFILES.yaml")"
-  [[ "$out" == 1 ]] || log_fail "TEST-3459: PROFILES core lists the launcher $out times, expected 1"
-  log_pass "TEST-3459: aai-sync --profile core into a spaced path installs the launcher and the pipe-safe checks byte-identical, and the installed launcher refuses by name"
+  log_pass "TEST-3459: aai-sync --profile core into a spaced path installs the pipe-safe checks byte-identical and no PowerShell copy"
 }
 
 RFC17="${PCC_RFC:-$PROJECT_ROOT/docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md}"
-D_RFC_REASON='L3 protected surface; the .ps1 was retired by the [pre-commit-checks slice](../issues/CHANGE-0250-pre-commit-checks-ps1-retire.md), a deprecation launcher for one release naming pre-commit-checks.sh, deleted in the next; the .sh checks 1 to 7 run without Node'
 D_RFC_SENTENCE='The ninth slice [retired the PowerShell pre-commit checks](../issues/CHANGE-0250-pre-commit-checks-ps1-retire.md): the uncalled .ps1 became a deprecation launcher for one release that names pre-commit-checks.sh, and the bash checks no longer pipe into an early-closing reader.'
 
 test_3460_rfc() {
   local row phase n
   env -u AAI_ROLE -u AAI_GIT_WRITE bash "$SCRIPT_DIR/test-aai-expert-fetch.sh" test_2624_inventory_matches_tree >"$TEST_DIR/e.out" 2>&1 || { tail -8 "$TEST_DIR/e.out" >&2; log_fail "TEST-3460: test_2624_inventory_matches_tree failed"; }
   row="$("$GREP" -F '| `pre-commit-checks` |' "$RFC17" || true)"
-  [[ -n "$row" && "$(wc -l <<< "$row" | tr -d ' ')" == 1 ]] || log_fail "TEST-3460: expected exactly one pre-commit-checks inventory row"
-  [[ "$row" == *'| 323/281 |'* ]] || log_fail "TEST-3460: the inventory row lost 323/281"
-  [[ "$row" == *'| platform adapter kept on purpose |'* ]] || log_fail "TEST-3460: the inventory row lost its destination"
-  [[ "$row" == *"$D_RFC_REASON"* ]] || log_fail "TEST-3460: the inventory row lacks the D-RFC reason"
-  [[ "$row" == *'pre-commit-checks-ps1-retire.md)'* ]] || log_fail "TEST-3460: the inventory row link does not end pre-commit-checks-ps1-retire.md"
+  [[ -z "$row" ]] || log_fail "TEST-3460: the inventory of script pairs still has a pre-commit-checks row"
   phase="$("$GREP" -E '^\| 5 \|' "$RFC17" || true)"
   [[ -n "$phase" ]] || log_fail "TEST-3460: the phase 5 row is missing"
   n="$(awk -v needle="$D_RFC_SENTENCE" '{ s=$0; while ((i = index(s, needle)) > 0) { c++; s = substr(s, i + length(needle)) } } END { print c+0 }' <<< "$phase")"
   [[ "$n" == 1 ]] || log_fail "TEST-3460: the phase 5 row holds the D-RFC sentence $n times, expected 1"
   p5="$(node "$PROJECT_ROOT/tests/skills/lib/phase5-row-status.mjs" "$RFC17" 2>&1)" || log_fail "TEST-3460: $p5"
-  log_pass "TEST-3460: the RFC inventory keeps 323/281 and its destination with the D-RFC reason, and phase 5 holds the ninth-slice sentence once"
+  log_pass "TEST-3460: the RFC inventory has no pre-commit-checks pair, and phase 5 holds the ninth-slice sentence once"
 }
 
 # code_lines <file> [text]: non-blank, non-comment lines (the plan's method); prints a count.
 code_lines() { "$GREP" -cvE '^[[:space:]]*(#|$)' "$1" || true; }
 
-test_3461_line_budget_and_follow_up() {
-  local ps_t ps_c sh_t sh_c out
-  ps_t="$(wc -l < "$PS1_LAUNCHER" | tr -d ' ')"; ps_c="$(code_lines "$PS1_LAUNCHER")"
+test_3461_line_budget() {
+  local sh_t sh_c
   sh_t="$(wc -l < "$SH_CHECKS" | tr -d ' ')"; sh_c="$(code_lines "$SH_CHECKS")"
-  echo "LINES before: pre-commit-checks.sh 323/239, pre-commit-checks.ps1 281/221 (total/code)"
-  echo "LINES after:  pre-commit-checks.sh $sh_t/$sh_c, pre-commit-checks.ps1 $ps_t/$ps_c (total/code)"
-  [[ "$ps_t" -le 5 && "$ps_c" -le 2 ]] || log_fail "TEST-3461: the launcher is $ps_t lines and $ps_c code lines, budget 5 and 2"
   # 323/239 after the pipe-safe slice, then 331/247 after pr-ceremony-friction-fixes (CHECK 2, +8/+8),
   # then 333/245 after hook-gate-staged-content (staged list into an array, +2/-2), then 414/319 after
   # precommit-blob-read-cost (the batched index read and its fail-closed parser, +81/+74), then 431/334
@@ -558,22 +437,7 @@ test_3461_line_budget_and_follow_up() {
   # then 1058/897 after its VALIDATION r4 remediation (keyword-key judging of letters-only values, +10/+10),
   # then 1140/976 after secrets-gate-merge-policy-gaps (+82/+79).
   [[ "$sh_t" == 1140 && "$sh_c" == 976 ]] || log_fail "TEST-3461 (TEST-3877 pin): pre-commit-checks.sh is $sh_t lines and $sh_c code lines, expected 1140 and 976"
-  node "$PROJECT_ROOT/.aai/scripts/follow-ups.mjs" list --status open --json > "$TEST_DIR/fu.json" || log_fail "TEST-3461: follow-ups list failed"
-  out="$(node -e '
-    const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    const hit = j.items.filter((i) => i.id === "fu-delete-retired-pre-commit-checks-ps1");
-    const bad = [];
-    if (hit.length !== 1) bad.push("open items with the id: " + hit.length);
-    else {
-      const i = hit[0];
-      if (i.ref_id !== "pre-commit-checks-ps1-retire") bad.push("ref_id " + i.ref_id);
-      if (i.severity !== "P3") bad.push("severity " + i.severity);
-      for (const t of ["pre-commit-checks.ps1", "PROFILES.yaml", "WORKFLOW.md", "docs-audit.yaml"]) if (!String(i.finding).includes(t)) bad.push("finding lacks " + t);
-    }
-    process.stdout.write(bad.join("; "));
-  ' "$TEST_DIR/fu.json")"
-  [[ -z "$out" ]] || log_fail "TEST-3461: the delete follow-up: $out"
-  log_pass "TEST-3461: the launcher is $ps_t/$ps_c lines, pre-commit-checks.sh is $sh_t/$sh_c, and the delete follow-up is filed (P3)"
+  log_pass "TEST-3461: pre-commit-checks.sh is $sh_t/$sh_c lines (total/code)"
 }
 
 # --- pr-ceremony-friction-fixes (GitHub #565): CHECK 2 in the AAI evidence folders -------------
@@ -1188,7 +1052,7 @@ test_3886_check3_copy_removed_still_blocks() {
 
 test_3887_preservation_and_moved_pins() {
   local sel
-  for sel in test_3454_small_input_parity test_3461_line_budget_and_follow_up test_3873_response_count_mismatch_fails_closed \
+  for sel in test_3454_small_input_parity test_3461_line_budget test_3873_response_count_mismatch_fails_closed \
     test_3875_scratch_failures_and_cleanup test_3880_descriptor_exhaustion_fails_closed test_3882_scan_open_failure_fails_closed; do
     env -u AAI_ROLE -u AAI_GIT_WRITE bash "$SCRIPT_DIR/test-aai-pre-commit-checks.sh" "$sel" >"$TEST_DIR/self3887.out" 2>&1 || { tail -10 "$TEST_DIR/self3887.out" >&2; log_fail "TEST-3887: $sel failed"; }
   done
@@ -1319,7 +1183,7 @@ test_3920_no_builtin_redirection_text() {
 
 test_3921_preservation_and_moved_pins() {
   local sel
-  for sel in test_3451_large_state_check1_check5 test_3454_small_input_parity test_3461_line_budget_and_follow_up \
+  for sel in test_3451_large_state_check1_check5 test_3454_small_input_parity test_3461_line_budget \
     test_3873_response_count_mismatch_fails_closed test_3880_descriptor_exhaustion_fails_closed \
     test_3881_list_count_crosscheck_fails_closed test_3885_trap_closes_descriptors_before_cleanup; do
     env -u AAI_ROLE -u AAI_GIT_WRITE bash "$SCRIPT_DIR/test-aai-pre-commit-checks.sh" "$sel" >"$TEST_DIR/self3921.out" 2>&1 || { tail -10 "$TEST_DIR/self3921.out" >&2; log_fail "TEST-3921: $sel failed"; }
@@ -1428,7 +1292,7 @@ test_3876_semantics_match_the_baseline_script() {
 
 test_3877_preservation_and_moved_pins() {
   local f sel
-  for sel in test_3454_small_input_parity test_3455_ratchet_counts_the_file test_3461_line_budget_and_follow_up \
+  for sel in test_3454_small_input_parity test_3455_ratchet_counts_the_file test_3461_line_budget \
     test_3864_deleted_worktree_copy_still_scanned test_3866_non_ascii_names_checked; do
     env -u AAI_ROLE -u AAI_GIT_WRITE bash "$SCRIPT_DIR/test-aai-pre-commit-checks.sh" "$sel" >"$TEST_DIR/self.out" 2>&1 || { tail -10 "$TEST_DIR/self.out" >&2; log_fail "TEST-3877: $sel failed"; }
   done
@@ -2144,7 +2008,7 @@ $(sg_gen 64)"
 
 test_4102_preservation() {
   local sel s
-  for sel in test_3454_small_input_parity test_3455_ratchet_counts_the_file test_3461_line_budget_and_follow_up test_3833_sensitive_names_still_blocked \
+  for sel in test_3454_small_input_parity test_3455_ratchet_counts_the_file test_3461_line_budget test_3833_sensitive_names_still_blocked \
     test_3865_suffix_dotenv_blocked_in_evidence test_3866_non_ascii_names_checked test_3871_one_batched_read_whatever_the_count \
     test_3876_semantics_match_the_baseline_script test_3919_full_descriptor_table_reports test_3920_no_builtin_redirection_text test_4047_seterr_lint; do
     env -u AAI_ROLE -u AAI_GIT_WRITE bash "$SCRIPT_DIR/test-aai-pre-commit-checks.sh" "$sel" >"$TEST_DIR/self4102.out" 2>&1 || { tail -10 "$TEST_DIR/self4102.out" >&2; log_fail "TEST-4102: $sel failed"; }
@@ -2702,9 +2566,6 @@ main() {
   echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3448..3461, TEST-3831..3868, TEST-3871..3887, TEST-3918..3922, TEST-4080..4112)"
   check_deps
   setup_fixture
-  test_3448_ps1_retired_run
-  test_3449_pester
-  test_3450_launcher_thin
   test_3451_large_state_check1_check5
   test_3452_large_code_review_block
   test_3453_large_debug_list
@@ -2715,7 +2576,7 @@ main() {
   test_3458_wiring
   test_3459_downstream_install
   test_3460_rfc
-  test_3461_line_budget_and_follow_up
+  test_3461_line_budget
   test_3831_evidence_names_pass
   test_3832_content_scan_reads_staged_blob
   test_3833_sensitive_names_still_blocked

@@ -827,7 +827,7 @@ test_3648_wiring_pins() {
   [[ "$out" == *'headroom 0/2048'* ]] || log_fail "TEST-3648: TEST-010 headroom is not 0/2048"
   rc=0; env -u AAI_ROLE bash "$PROJECT_ROOT/tests/skills/test-aai-prompt-diet.sh" test_012_growth_sum_matches_ledger > /dev/null 2>&1 || rc=$?
   [[ "$rc" == 0 ]] || log_fail "TEST-3648: prompt-diet TEST-012 exited $rc"
-  for f in "test-aai-pr-preflight.sh test_008" "test-aai-legacy-migrations.sh test_3398_diet" "test-aai-retired-loop-runner.sh test_3410_diet"; do
+  for f in "test-aai-pr-preflight.sh test_008"; do
     rc=0; env -u AAI_ROLE bash "$PROJECT_ROOT/tests/skills/${f%% *}" "${f##* }" > /dev/null 2>&1 || rc=$?
     [[ "$rc" == 0 ]] || log_fail "TEST-3648: ${f%% *} ${f##* } exited $rc"
   done

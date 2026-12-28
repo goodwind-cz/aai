@@ -1185,7 +1185,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 103962 -> 104091: inherited-workspace-files (+129 B SKILL_PR step 5 files_inherited sentence; measured against 7a95189f with /usr/bin/wc -c; credited 1:1).
   # Then 104091 -> 104298: state-commands-silent-harm (+207 B: TECH_EXTRACT +118, STATE_FALLBACK +89; measured against 4ad446f1 with /usr/bin/wc -c; credited 1:1).
   # Then 104298 -> 104320: first-impression-after-install (+22 B SKILL_META names Grok Build (formerly Cursor); measured against 8069f8e7 with /usr/bin/wc -c; credited 1:1).
-  local want_growth=104320
+  # Then 104320 -> 103874: delete-retired-launchers (-446 B SKILL_CANONICALIZE.prompt.md deleted; measured against bf894a3c with /usr/bin/wc -c; RECLAIMED 1:1).
+  local want_growth=103874
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0

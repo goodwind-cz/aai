@@ -207,8 +207,6 @@ aai-release-first	65
 aai-release-notes	12
 # sample aai-repo-tripwire measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=111,62,64,68,61
 aai-repo-tripwire	64
-# sample aai-retired-loop-runner measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=14,19,16,14,15
-aai-retired-loop-runner	15
 # sample aai-ride-handoff measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=23,20,25,20,15
 aai-ride-handoff	20
 # sample aai-ride-select measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=34,36,29,31,37

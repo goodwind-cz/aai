@@ -23,8 +23,7 @@
 #   flows instantiate, and canon.
 #   extended = reporting & publishing (dashboard, profile, metrics-report,
 #   docs-hub, share, validate-report), integrations (expert),
-#   one-off maintenance/migration (canonicalize, docs-canon, test-canon,
-#   migrate-yaml-to-jsonl), session conveniences (session-journal, wrap-up),
+#   one-off maintenance (docs-canon, test-canon), session conveniences (session-journal, wrap-up),
 #   brownfield analysis, deprecated (auto-trigger), self-hosting QA.
 # - Non-.aai surfaces (root shims, hooks/, agent skill wrappers, docs/knowledge
 #   seeds) are profile-independent and always synced (spec D3), except: the core
@@ -120,8 +119,6 @@ core:
   - .aai/scripts/aai-win-selftest.ps1
   - .aai/scripts/allocate-doc-number.mjs
   - .aai/scripts/append-event.mjs
-  - .aai/scripts/autonomous-loop.ps1
-  - .aai/scripts/autonomous-loop.sh
   - .aai/scripts/branch-guard.mjs
   # core: canon.mjs build is wired into ORCHESTRATION.prompt.md's dispatch
   # step (a core prompt) and CANON.yaml is its one declaration — same
@@ -309,7 +306,6 @@ core:
   - .aai/scripts/pr-platform.mjs
   - .aai/scripts/pr-preflight.mjs
   - .aai/scripts/pr-step.mjs
-  - .aai/scripts/pre-commit-checks.ps1
   - .aai/scripts/pre-commit-checks.sh
   - .aai/scripts/reconcile-telemetry.mjs
   - .aai/scripts/secrets-preflight.mjs
@@ -382,7 +378,6 @@ extended:
   - .aai/REVERSE_ANALYSIS_DASH_FASTAPI_CELERY.prompt.md
   - .aai/REVERSE_ANALYSIS_GENERIC.prompt.md
   - .aai/SKILL_AUTO_TRIGGER.prompt.md
-  - .aai/SKILL_CANONICALIZE.prompt.md
   - .aai/SKILL_DASHBOARD.prompt.md
   - .aai/SKILL_DESLOP.prompt.md
   - .aai/SKILL_DOCS_CANON.prompt.md
@@ -407,8 +402,6 @@ extended:
   - .aai/routines/ROUTING_REFRESH.routine.md
   - .aai/routines/SCRYER.routine.md
   - .aai/scripts/PSScriptAnalyzerSettings.psd1
-  - .aai/scripts/aai-canonicalize.ps1
-  - .aai/scripts/aai-canonicalize.sh
   - .aai/scripts/aai-feedback-status.mjs
   - .aai/scripts/aai-feedback-triage.mjs
   - .aai/scripts/aai-feedback-upsert.mjs
@@ -455,8 +448,6 @@ extended:
   - .aai/scripts/live-spool.ps1
   - .aai/scripts/live-spool.sh
   - .aai/scripts/metrics-report.mjs
-  - .aai/scripts/migrate-yaml-to-jsonl.ps1
-  - .aai/scripts/migrate-yaml-to-jsonl.sh
   - .aai/scripts/prune-stale-briefs.mjs
   - .aai/scripts/routine-emit.mjs
   - .aai/scripts/security-audit.mjs

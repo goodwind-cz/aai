@@ -389,11 +389,10 @@ JSONL
 
 # ============================ TEST-016 (Spec-AC-08, SEAM 5) ====================
 test_016_never_coupled_to_ride() {
-  log_info "Test: SEAM 5 — close-work-item.mjs, autonomous-loop.sh, session-start.sh, workflows never reference generate-live-status..."
+  log_info "Test: SEAM 5 — close-work-item.mjs, session-start.sh, workflows never reference generate-live-status..."
   local hits=0
   local f
   for f in "$PROJECT_ROOT/.aai/scripts/close-work-item.mjs" \
-           "$PROJECT_ROOT/.aai/scripts/autonomous-loop.sh" \
            "$PROJECT_ROOT/hooks/session-start.sh"; do
     [[ -f "$f" ]] || continue
     if grep -q "generate-live-status" "$f"; then

@@ -6599,3 +6599,4 @@
 {"v":1,"ts":"2026-12-28T15:55:22Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"untrue-reports","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-28T15:56:59Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-reliability","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-28T18:38:28Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"delete-retired-launchers","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-28T18:43:02Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-delete-retired-launchers","payload":{"from":"draft","to":"implementing"}}

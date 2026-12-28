@@ -146,10 +146,6 @@ launcher_case() {
     aai-release)             echo "0 usage:_aai-release -h" ;;
     aai-update)              echo "0 AAI_layer_updater -h" ;;
     live-spool)              echo "0 - hooks" ;;
-    aai-canonicalize)        echo "1 retired NONE" ;;
-    autonomous-loop)         echo "1 retired NONE" ;;
-    migrate-yaml-to-jsonl)   echo "1 retired NONE" ;;
-    pre-commit-checks)       echo "1 retired NONE" ;;
     *) return 1 ;;
   esac
 }

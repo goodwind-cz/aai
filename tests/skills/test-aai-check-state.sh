@@ -576,18 +576,6 @@ test_create_fail_loud_missing_placeholder() {  # TEST-007 / review pin: template
   log_pass "unstampable template refused (exit 1, placeholder named, nothing created) (TEST-007)"
 }
 
-test_single_state_creator() {  # CHANGE follow-ups-scripts AC-001 / retire-shell-loop-runner D-PIN: no second creator
-  log_info "Test: the retired autonomous-loop launchers create no STATE (single-creator pin)..."
-  local f name
-  for name in autonomous-loop.sh autonomous-loop.ps1; do
-    f="$PROJECT_ROOT/.aai/scripts/$name"
-    [[ -f "$f" ]] || log_fail "missing $f"
-    grep -qE 'STATE_TEMPLATE|STATE\.yaml|check-state' "$f" \
-      && log_fail "$name must not name STATE_TEMPLATE, STATE.yaml or check-state (retired launchers create no STATE)"
-  done
-  log_pass "single STATE creator: the retired autonomous-loop launchers create no STATE"
-}
-
 main() {
   echo "Testing $TEST_NAME skill (STATE duplicate-key validator)"
   check_deps
@@ -606,7 +594,6 @@ main() {
   test_repair_existing_file_untouched_by_creation_path
   test_create_fail_loud_missing_template
   test_create_fail_loud_missing_placeholder
-  test_single_state_creator
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

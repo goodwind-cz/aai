@@ -700,6 +700,7 @@ suites:
     globs:
       - .aai/scripts/lib/review-scope.mjs
       - .aai/scripts/unattended-gate.mjs
+      - .aai/system/AUTONOMOUS_LOOP.md
       - .aai/SKILL_SHIP.prompt.md
       - .aai/SKILL_LOOP.prompt.md
       - .aai/SKILL_PR.prompt.md
@@ -1609,24 +1610,9 @@ suites:
   aai-legacy-migrations:
     globs:
       - .aai/scripts/migrate-state-to-local.*
-      - .aai/scripts/aai-canonicalize.*
-      - .aai/scripts/migrate-yaml-to-jsonl.*
-      - .aai/SKILL_CANONICALIZE.prompt.md
-      - .claude/skills/aai-canonicalize/**
-      - .agents/skills/aai-canonicalize/**
-      - .codex/skills/aai-canonicalize/**
-      - .gemini/skills/aai-canonicalize/**
       - tests/skills/test-aai-legacy-migrations.sh
       - tests/skills/lib/migrate-state-to-local.test.mjs
       - tests/skills/legacy-migrations.Tests.ps1
-      - tests/skills/lib/prompt-diet-ledger.sh
-      - tests/skills/test-aai-prompt-diet.sh
-
-  aai-retired-loop-runner:
-    globs:
-      - .aai/scripts/autonomous-loop.*
-      - tests/skills/test-aai-retired-loop-runner.sh
-      - tests/skills/retired-loop-runner.Tests.ps1
       - tests/skills/lib/prompt-diet-ledger.sh
       - tests/skills/test-aai-prompt-diet.sh
 
@@ -1749,7 +1735,6 @@ suites:
     globs:
       - .aai/scripts/pre-commit-checks.*
       - tests/skills/test-aai-pre-commit-checks.sh
-      - tests/skills/pre-commit-checks-retired.Tests.ps1
       - tests/skills/lib/pipe-grep-q-ratchet.sh
       - tests/skills/lib/vendor-hook-installer.sh
       - .aai/scripts/install-pre-commit-hook.mjs

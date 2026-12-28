@@ -10,10 +10,6 @@ Describe 'legacy migration launchers' {
     $script:Launcher = Join-Path $Scripts 'migrate-state-to-local.ps1'
     $script:Engine = (Get-Process -Id $PID).Path
     $script:Refused = 'migrate-state-to-local: refused - node not found in PATH or migrate-state-to-local.mjs missing; nothing was changed. Install Node.js 22 or later (https://nodejs.org/) and re-run.'
-    $script:Retired = @{
-      'aai-canonicalize' = 'aai-canonicalize: retired - the aai-canonicalize script and the /aai-canonicalize skill are retired (RFC-0017 phase 5) and will be deleted in the next release; replacement: none; nothing was changed'
-      'migrate-yaml-to-jsonl' = 'migrate-yaml-to-jsonl: retired - the migrate-yaml-to-jsonl script is retired (RFC-0017 phase 5) and will be deleted in the next release; replacement: none; nothing was changed'
-    }
 
     function Invoke-Git {
       param([string]$Dir, [string[]]$GitArgs)
@@ -120,28 +116,6 @@ Describe 'legacy migration launchers' {
     $r.ExitCode | Should -Be 1
     $r.Stdout | Should -Be ''
     $r.Stderr.Trim() | Should -Be $script:Refused
-    Get-Snapshot $d | Should -Be $before
-    Invoke-Git $d @('status', '--porcelain') | Should -Be ''
-  }
-
-  It 'aai-canonicalize.ps1 prints its retirement line, exits 1 and changes nothing' {
-    $d = New-Legacy 'fx-canon'
-    $before = Get-Snapshot $d
-    $r = Invoke-Launcher (Join-Path $script:Scripts 'aai-canonicalize.ps1') $d '-TargetRoot . -DryRun'
-    $r.ExitCode | Should -Be 1
-    $r.Stdout | Should -Be ''
-    $r.Stderr.Trim() | Should -Be $script:Retired['aai-canonicalize']
-    Get-Snapshot $d | Should -Be $before
-    Invoke-Git $d @('status', '--porcelain') | Should -Be ''
-  }
-
-  It 'migrate-yaml-to-jsonl.ps1 prints its retirement line, exits 1 and changes nothing' {
-    $d = New-Legacy 'fx-yaml'
-    $before = Get-Snapshot $d
-    $r = Invoke-Launcher (Join-Path $script:Scripts 'migrate-yaml-to-jsonl.ps1') $d '-TargetRoot . -DryRun'
-    $r.ExitCode | Should -Be 1
-    $r.Stdout | Should -Be ''
-    $r.Stderr.Trim() | Should -Be $script:Retired['migrate-yaml-to-jsonl']
     Get-Snapshot $d | Should -Be $before
     Invoke-Git $d @('status', '--porcelain') | Should -Be ''
   }
