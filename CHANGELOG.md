@@ -32,7 +32,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 - Deleted: `.aai/scripts/autonomous-loop.sh` and `.ps1`, `aai-canonicalize.sh` and `.ps1`, `migrate-yaml-to-jsonl.sh` and `.ps1`, `pre-commit-checks.ps1`, and the `/aai-canonicalize` skill. Since v2026.11.11 they only printed a notice that they would go. Running one in a new install now ends in "file not found" (delete-retired-launchers).
 - Use `/aai-loop` instead of `autonomous-loop` and `bash .aai/scripts/pre-commit-checks.sh` instead of `pre-commit-checks.ps1`. The other two have no replacement.
-- `/aai-update` removes the skill and its prompt from your project. It leaves the old scripts in `.aai/scripts/` and names each in a `PRESERVE target-only script` line, because it cannot tell them from your own. You can delete them.
+- `/aai-update` removes the skill and its prompt from your project. It leaves the old scripts in `.aai/scripts/` and names each in a `PRESERVE target-only script` line, because it cannot tell them from your own. You can delete them. If you update from a release older than v2026.11.11, these copies are the full old scripts and still run; delete them, because nothing maintains them.
 - If the `protected_paths_l3` list in your `docs/ai/docs-audit.yaml` names `pre-commit-checks.ps1`, you can remove that line. It has no effect any more.
 
 ## [unreleased] — fix: test runs no longer fill the temp directory (ISSUE-0183 / SPEC-0417)

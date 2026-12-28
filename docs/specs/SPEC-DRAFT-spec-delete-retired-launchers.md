@@ -3,7 +3,7 @@ id: spec-delete-retired-launchers
 type: spec
 number: null
 status: implementing
-frozen_sha256: 7a8fb65226ac8336151190aba88139259efa9557af6e4f28a35571e3a3f6f980
+frozen_sha256: a17f77659a7188fd79375aaf78be5d1e4b94b1723e1f78c01491a616ceb51e6a
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/node-first-phase5-closeout.md
@@ -64,7 +64,7 @@ A caller is a line of a shipped file that starts one of the seven scripts, reads
 The sync already decides this, and nothing in it changes.
 - The core profile does not install the prompt or the two migration pairs. A core target of the last release can still hold the wrapper.
 - The prompt and the wrappers disappear from a target with its next update.
-- A script that the source no longer has stays in the target: the sync prints `PRESERVE target-only script` for it, because it cannot tell it from a script of the project. Such a leftover keeps printing its retirement notice until the user deletes it.
+- A script that the source no longer has stays in the target: the sync prints `PRESERVE target-only script` for it, because it cannot tell it from a script of the project. Such a leftover prints its retirement notice until the user deletes it. A project that updates straight from a release older than v2026.11.11 keeps the full old script, which still runs.
 
 ### D3 Tests
 - `aai-retired-loop-runner` and its Pester file go. Its one living case, TEST-3408 (section 8 of `AUTONOMOUS_LOOP.md`), moves to `aai-unattended` with its id.
@@ -87,20 +87,20 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---|---|---|---|---|---|
-| Spec-AC-01 | The seven scripts, the prompt and the four wrapper directories are not in the tree, and no living tracked file names one of them. | planned | — | — | Living: every tracked file except tests, the changelog and historical documents. |
-| Spec-AC-02 | WHEN a target installed from the last release is updated from this tree, in the core and in the extended profile, the update SHALL exit 0 and leave no `aai-canonicalize` wrapper and no wrapper whose prompt is missing. | planned | — | — | — |
-| Spec-AC-03 | WHEN the update ends, a retired script already in the target SHALL be left in place with a PRESERVE line, and a fresh install SHALL hold none of them. | planned | — | — | — |
-| Spec-AC-04 | The parts of the changed suites that cover living behaviour still pass, and the skill, suite, prompt-byte and pair counts match the tree. | planned | — | — | — |
+| Spec-AC-01 | The seven scripts, the prompt and the four wrapper directories are not in the tree, and no living tracked file names one of them. | done | docs/ai/tdd/delete-retired-launchers/red.log, docs/ai/tdd/delete-retired-launchers/green.log | — | Living: every tracked file except tests, the changelog and historical documents. |
+| Spec-AC-02 | WHEN a target installed from the last release is updated from this tree, in the core and in the extended profile, the update SHALL exit 0 and leave no `aai-canonicalize` wrapper and no wrapper whose prompt is missing. | done | docs/ai/tdd/delete-retired-launchers/red.log, docs/ai/tdd/delete-retired-launchers/green.log | — | — |
+| Spec-AC-03 | WHEN the update ends, a retired script already in the target SHALL be left in place with a PRESERVE line, and a fresh install SHALL hold none of them. | done | docs/ai/tdd/delete-retired-launchers/red.log, docs/ai/tdd/delete-retired-launchers/green.log | — | — |
+| Spec-AC-04 | The parts of the changed suites that cover living behaviour still pass, and the skill, suite, prompt-byte and pair counts match the tree. | done | docs/ai/tdd/delete-retired-launchers/red.log, docs/ai/tdd/delete-retired-launchers/green.log | — | — |
 
 ## Test Plan
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---|---|---|---|---|---|---|
-| TEST-3392 | Spec-AC-01 | integration | tests/skills/test-aai-legacy-migrations.sh | No deleted path is tracked and no living file names one. Positive control: a fixture file that names one is reported. RED on the base commit. | put a deleted name back into `.aai/AGENTS.md` | pending |
-| TEST-9871 | Spec-AC-02, Spec-AC-03 | integration | tests/skills/test-aai-legacy-migrations.sh | Installs the last release (`a71abf9f`, v2026.12.26) into a scratch target and syncs this tree over it, in both profiles, and checks exit code, wrappers, prompt and scripts; then a fresh install of each profile. RED on the base commit. | keep the wrapper directory in the source copy | pending |
-| TEST-3408 | Spec-AC-04 | integration | tests/skills/test-aai-unattended.sh | The moved case passes unchanged. | drop `/aai-ship` from section 8 | pending |
-| TEST-3458 | Spec-AC-04 | integration | tests/skills/test-aai-pre-commit-checks.sh | The bash checks stay wired and protected after the PowerShell file is gone. | remove the bash file from the protected list | pending |
-| TEST-3133 | Spec-AC-04 | integration | tests/skills/test-aai-harness-shims.sh | The live catalogue lists the remaining wrappers once. | drop one row of `SKILLS.md` | pending |
+| TEST-3392 | Spec-AC-01 | integration | tests/skills/test-aai-legacy-migrations.sh | No deleted path is tracked and no living file names one. Positive control: a fixture file that names one is reported. RED on the base commit. | put a deleted name back into `.aai/AGENTS.md` | green |
+| TEST-9871 | Spec-AC-02, Spec-AC-03 | integration | tests/skills/test-aai-legacy-migrations.sh | Installs the last release (`a71abf9f`, v2026.12.26) into a scratch target and syncs this tree over it, in both profiles, and checks exit code, wrappers, prompt and scripts; then a fresh install of each profile. RED on the base commit. | keep the wrapper directory in the source copy | green |
+| TEST-3408 | Spec-AC-04 | integration | tests/skills/test-aai-unattended.sh | The moved case passes unchanged. | drop `/aai-ship` from section 8 | green |
+| TEST-3458 | Spec-AC-04 | integration | tests/skills/test-aai-pre-commit-checks.sh | The bash checks stay wired and protected after the PowerShell file is gone. | remove the bash file from the protected list | green |
+| TEST-3133 | Spec-AC-04 | integration | tests/skills/test-aai-harness-shims.sh | The live catalogue lists the remaining wrappers once. | drop one row of `SKILLS.md` | green |
 
 ## Verification
 
