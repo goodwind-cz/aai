@@ -6598,3 +6598,4 @@
 {"v":1,"ts":"2026-12-27T22:20:56Z","actor":"ales_holubec.net","event":"lane_decision","ref":"test-temp-leftovers","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-28T15:55:22Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"untrue-reports","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-28T15:56:59Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-reliability","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-28T18:38:28Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"delete-retired-launchers","payload":{"from":"none","to":"draft"}}
