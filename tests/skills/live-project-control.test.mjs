@@ -2,6 +2,7 @@ import test from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { appendFile, cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
@@ -2165,7 +2166,13 @@ test('TEST-6610: the product doc states the reach and its hand-over command exec
 
 const agentProcess = () => import('../../.aai/scripts/lib/live-agent-process.mjs');
 const windows = process.platform === 'win32';
-const alive = pid => !gone(pid);
+// A killed process whose parent never collects it (PID 1 of a small container) still answers a signal
+// check, but it has ended.
+const defunct = pid => {
+  try { return /\) Z /.test(readFileSync(`/proc/${pid}/stat`, 'utf8')); }
+  catch { return false; }
+};
+const alive = pid => !gone(pid) && !defunct(pid);
 
 // A process of this test in a group of its own, never of the server under test.
 function bystander(t) {
