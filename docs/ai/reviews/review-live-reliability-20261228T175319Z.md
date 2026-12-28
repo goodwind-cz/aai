@@ -52,3 +52,13 @@ Reviewer re-ran test_9820-9824 and 9826-9830 of test-aai-live-serve.sh: all rc=0
 All three NON-BLOCKING findings: accepted residual: P3 edge or ergonomics, no observed bite, no false record left (N1 matches validation N1).
 
 security_relevant: true
+
+## Addendum: changes after the PR was opened (b518f036..83baf1f3)
+
+Reviewer: claude-sonnet-5-5. Scope: `terminate` and `stoppingIn` in `.aai/scripts/lib/live-agent-process.mjs`, and `tests/skills/live-project-control.test.mjs`.
+
+- First pass, at 12349164: spec_compliance PASS, code_quality PASS, no blocking finding. Non-blocking: a run could still read as paused for up to one poll interval before its checkout was free; the new exit listener could settle a later stop of the same process wrongly; the new assertion depended slightly on timing.
+- Second pass, at 83baf1f3, after the rework: spec_compliance PASS, code_quality PASS, no blocking finding, the three points resolved. Non-blocking: `stoppingIn` is no longer a pure read; its only caller is `claim`.
+- Cannot verify: Windows behaviour; a real grandchild that holds the group at the moment a run reads as paused.
+
+An independent delta validation (claude-sonnet-5-5) also returned PASS at 12349164 and at 83baf1f3.
