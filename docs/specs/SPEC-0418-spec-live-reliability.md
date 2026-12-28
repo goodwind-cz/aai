@@ -11,7 +11,8 @@ product_doc: docs/product/live-agent-dashboard-served-locally.md
 links:
   requirement: live-reliability
   rfc: null
-  pr: []
+  pr:
+    - 812
   commits: []
 ---
 

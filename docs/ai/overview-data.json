@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T17:54:51.143Z",
+  "generatedAt": "2026-12-28T17:56:23.371Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -129,9 +129,9 @@
       "review": "docs/ai/reviews/review-live-reliability-20261228T175319Z.md",
       "age": {
         "created": "2026-12-28",
-        "realized": null,
+        "realized": "2026-12-28",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10664,9 +10664,9 @@
           "review": "docs/ai/reviews/review-live-reliability-20261228T175319Z.md",
           "age": {
             "created": "2026-12-28",
-            "realized": null,
+            "realized": "2026-12-28",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
