@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T15:57:02.439Z",
+  "generatedAt": "2026-12-28T16:12:20.723Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -15,6 +15,27 @@
   },
   "drafts": [
     {
+      "ref": "untrue-reports",
+      "title": "Reports state things that are not true",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0184-untrue-reports.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "live-reliability",
       "title": "AAI Live leaves agents behind, gets stuck, stalls the page and loses pointers",
       "type": "issue",
@@ -29,9 +50,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-28",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -59,7 +80,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
+    "drafts": 3,
     "delivered": 499,
     "in_progress": 2,
     "releases": 1,
