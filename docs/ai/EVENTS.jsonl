@@ -6608,3 +6608,4 @@
 {"v":1,"ts":"2026-12-28T17:54:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-reliability","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-28T17:54:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-reliability","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-28T17:55:22Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-reliability","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-28T19:07:45Z","actor":"ales_holubec.net","event":"pr_sweep","ref":"live-reliability","payload":{"pr":812,"lane":"heavy","reviewer_bots":"expected","threads_seen":1,"threads_unresolved":0,"outcome":"swept","head_sha":"87c43f9e021f62b5e0cd985486432beb4378c181"}}
