@@ -2250,19 +2250,20 @@ test('live-reliability TEST-004: a reused pid is not taken for the owning server
   await delay(1_100); // `ps` tells start times apart by the second.
   const other = bystander(t);
   const [mine, own] = [processIdentity(process.pid), processIdentity(other.pid)];
-  assert.ok(mine && own && mine !== own, `${mine} / ${own}`);
+  const earlier = mine?.replace(` ${process.pid} `, ` ${other.pid} `);
+  assert.ok(mine && own && earlier !== own, `${earlier} / ${own}`);
   assert.equal(processIdentity(other.pid), own, 'the identity is stable');
-  const own2 = started => {
+  const claimedBy = started => {
     const db = openRuns(join(f.checkout, 'docs/ai/live/project-runs/decisions.sqlite'));
     try { db.prepare("UPDATE runs SET state = 'running', owner = ?, owner_started = ?, port = 1, result = NULL WHERE ref = ?").run(other.pid, started, ref); } finally { db.close(); }
   };
   const cancel = async () => (await post('/project/cancel', { worktree: primary, ref, reason: 'cancel' })).status;
-  for (const [started, label] of [[own, 'the same process'], [null, 'no recorded identity'], ['unknown-shape', 'an identity of another kind']]) {
-    own2(started);
+  for (const [started, label] of [[own, 'the same process'], [null, 'no recorded identity'], [mine, 'an identity an older server left there for another pid'], ['unknown-shape', 'an identity of another kind']]) {
+    claimedBy(started);
     assert.equal(taskIn(await get(), ref, primary).run.state, 'running', label);
     assert.equal(await cancel(), 409, label);
   }
-  own2(mine);
+  claimedBy(earlier);
   assert.equal(taskIn(await get(), ref, primary).run.state, 'interrupted', 'another process under the same pid');
   assert.equal(await cancel(), 202);
   assert.ok(alive(other.pid), 'the process that has the pid now is left alone');

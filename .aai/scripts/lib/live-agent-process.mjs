@@ -138,29 +138,30 @@ export function processAlive(pid) {
   catch (error) { return error.code === 'EPERM'; }
 }
 
-// What tells a process from a later one with the same pid, or null when it cannot be told.
+// What tells a process from a later one with the same pid, or null when it cannot be told. It names
+// the pid: an older server claims a run without touching the identity its previous owner left there.
 export function processIdentity(pid) {
   try {
     if (process.platform === 'linux') {
       const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
       const ticks = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
       const boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
-      return /^\d+$/.test(ticks) && boot ? `linux ${readlinkSync('/proc/self/ns/pid')} ${boot} ${ticks}` : null;
+      return /^\d+$/.test(ticks) && boot ? `linux ${pid} ${readlinkSync('/proc/self/ns/pid')} ${boot} ${ticks}` : null;
     }
     if (process.platform === 'win32') return null;
     // By absolute path: the server may run with a PATH that lacks /bin.
     const run = spawnSync('/bin/ps', ['-o', 'lstart=', '-p', String(pid)],
       { encoding: 'utf8', timeout: 2_000, env: { ...process.env, LC_ALL: 'C', TZ: 'UTC0' } });
     const started = run.status === 0 ? run.stdout.trim().replace(/\s+/g, ' ') : '';
-    return started ? `ps ${started}` : null;
+    return started ? `ps ${pid} ${started}` : null;
   } catch { return null; }
 }
 
-// Another pid namespace, another kind of record or an unreadable process proves nothing.
+// Another pid, pid namespace or kind of record, or an unreadable process, proves nothing.
 function differs(recorded, current) {
   if (!current || recorded === current) return false;
   const [a, b] = [recorded.split(' '), current.split(' ')];
-  return a[0] === b[0] && a.length === b.length && (a[0] === 'ps' || a[1] === b[1]);
+  return a[0] === b[0] && a[1] === b[1] && a.length === b.length && (a[0] === 'ps' || a[2] === b[2]);
 }
 
 const verdicts = new Map();

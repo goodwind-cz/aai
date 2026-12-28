@@ -529,7 +529,7 @@ async function relocateShip(root, runId, draft, agent, children, controller, onP
   try {
     moved = await prepareShipWorktree(root, draft, controller.signal, target => {
       try {
-        const kept = withRuns(root, false, db => db.prepare('SELECT kept_clone FROM runs WHERE ref = ?').get(draft.ref))?.kept_clone ?? null;
+        const kept = withRuns(root, true, db => db.prepare('SELECT kept_clone FROM runs WHERE ref = ?').get(draft.ref))?.kept_clone ?? null;
         change(target, "INSERT INTO runs (ref, agent, state, kept_clone) VALUES (?, ?, 'assigned', ?)", draft.ref, agent, kept);
         own(root, runId, "UPDATE runs SET state = 'moved', owner = NULL, worktree = ?, session = NULL, error = NULL, completed_at = ? WHERE ref = ?",
           target, new Date().toISOString(), draft.ref);
