@@ -74,7 +74,8 @@ export function terminate(child, root, { graceMs = KILL_GRACE_MS, capMs = STOP_C
   const begun = Date.now();
   let killed = false;
   const ended = new Promise(done => {
-    const poll = setInterval(() => {
+    const look = () => {
+      if (!ending.has(child)) return;
       const waited = Date.now() - begun;
       const left = remains(child);
       if (left && waited >= capMs) {
@@ -86,8 +87,10 @@ export function terminate(child, root, { graceMs = KILL_GRACE_MS, capMs = STOP_C
       clearInterval(poll);
       ending.delete(child);
       done();
-    }, POLL_MS);
+    };
+    const poll = setInterval(look, POLL_MS);
     poll.unref();
+    child.once('exit', look); // The run reads as paused from here on, so its checkout must be free.
   });
   ending.set(child, { key: root ? checkoutKey(root) : null, ended });
   signalAgent(child, 'SIGTERM');

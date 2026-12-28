@@ -2243,6 +2243,16 @@ test('live-reliability TEST-003: the wait for a process group that never disappe
   assert.equal(stoppingIn(root), false);
   assert.equal(lines.length, 1);
   assert.match(lines[0], new RegExp(`WARNING.*${child.pid}`));
+  // An agent that does end frees its checkout with its exit: the run reads as paused from then on,
+  // and a resume must not be refused for a poll interval more.
+  const obedient = bystander(t);
+  const exited = new Promise(done => obedient.once('exit', done));
+  void terminate(obedient, root, { warn: line => lines.push(line) });
+  assert.equal(stoppingIn(root), true);
+  await exited;
+  await new Promise(setImmediate);
+  assert.equal(stoppingIn(root), false, 'the checkout is free as soon as the agent has ended');
+  assert.equal(lines.length, 1);
 });
 
 test('live-reliability TEST-004: a reused pid is not taken for the owning server, and any doubt keeps the refusal', { timeout: 60_000, skip: windows && 'the start identity is not read on Windows' }, async t => {
