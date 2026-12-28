@@ -60,7 +60,10 @@ export const checkoutKey = root => { try { return realpathSync(root); } catch { 
 
 export function stoppingIn(root) {
   const key = checkoutKey(root);
-  return [...ending.values()].some(item => item.key === key);
+  const held = () => [...ending.values()].filter(item => item.key === key);
+  // Looks now instead of trusting the last poll: a run may read as paused before the next one.
+  for (const item of held()) item.look();
+  return held().length > 0;
 }
 
 // SIGTERM first; an agent (or anything it left behind) that ignores it is killed once the grace
@@ -73,9 +76,9 @@ export function terminate(child, root, { graceMs = KILL_GRACE_MS, capMs = STOP_C
   if (known) return known.ended;
   const begun = Date.now();
   let killed = false;
+  let look;
   const ended = new Promise(done => {
-    const look = () => {
-      if (!ending.has(child)) return;
+    look = () => {
       const waited = Date.now() - begun;
       const left = remains(child);
       if (left && waited >= capMs) {
@@ -90,9 +93,8 @@ export function terminate(child, root, { graceMs = KILL_GRACE_MS, capMs = STOP_C
     };
     const poll = setInterval(look, POLL_MS);
     poll.unref();
-    child.once('exit', look); // The run reads as paused from here on, so its checkout must be free.
   });
-  ending.set(child, { key: root ? checkoutKey(root) : null, ended });
+  ending.set(child, { key: root ? checkoutKey(root) : null, ended, look });
   signalAgent(child, 'SIGTERM');
   return ended;
 }
