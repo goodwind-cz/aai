@@ -1621,6 +1621,8 @@ wrangler login
 # prints http://127.0.0.1:7331/ — open it; Ctrl-C stops it
 ```
 
+Stopping the server, also by closing its terminal, ends the agents you started from the page.
+
 **Shows:**
 - Waits on you: the pending `human_input` question and how long STATE has carried it
 - Waits on you, intakes (links only, no buttons): **Intake pull requests waiting to merge** (open

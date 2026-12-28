@@ -37,6 +37,7 @@
   let busy = false;
   let accepted = false;
   let applied = false;
+  let missed = 0;
   function render(value) {
     if (applied || (accepted && !value.choice)) return;
     const ready = value.ready !== false;
@@ -76,11 +77,17 @@
     try {
       const response = await fetch(`${location.pathname}/status`);
       if (!response.ok) throw new Error('Panel není dostupný.');
-      render(await response.json());
+      const value = await response.json();
+      missed = 0;
+      render(value);
     } catch (error) {
       buttons.forEach(button => { button.disabled = true; });
-      if (accepted) clearInterval(timer);
-      else result.textContent = `${error.message} Zkouším připojení znovu…`;
+      if (accepted) {
+        if (++missed >= 40) {
+          clearInterval(timer);
+          document.querySelector('#progress').textContent = 'Průběh: panel už není dostupný · výsledek najdeš v původním chatu.';
+        }
+      } else result.textContent = `${error.message} Zkouším připojení znovu…`;
     }
   }
   buttons.forEach(button => button.addEventListener('click', async () => {

@@ -464,10 +464,11 @@
 
   // A Codex ship's own clone: everything in it was written by the run.
   function cloneNote(run, card) {
-    if (run?.clone) {
-      card.append(node('p', `${t('Own clone', 'Vlastní kopie')}: ${run.clone}`, 'control-secondary'),
+    for (const [path, label] of [[run?.clone, t('Own clone', 'Vlastní kopie')], [run?.kept_clone, t('Clone kept from an earlier run', 'Kopie ponechaná z dřívějšího běhu')]]) {
+      if (!path) continue;
+      card.append(node('p', `${label}: ${path}`, 'control-secondary'),
         node('p', t('Do not run git, a git-aware shell prompt or an editor there: the run could have changed its settings and hooks. Fetch its branch into your own checkout instead.', 'Nespouštěj tam git, shell s git promptem ani editor: běh mohl změnit nastavení a hooky kopie. Větev si raději stáhni do vlastního checkoutu.'), 'control-secondary'));
-      if (!['starting', 'running', 'waiting'].includes(run.state)) {
+      if (path === run.kept_clone || !['starting', 'running', 'waiting'].includes(run.state)) {
         card.append(node('p', t('AAI Live does not delete the clone. Delete it yourself once nothing in it is needed.', 'AAI Live kopii nemaže. Smaž ji, až z ní nebudeš nic potřebovat.'), 'control-secondary'));
       }
     }

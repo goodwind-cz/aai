@@ -28,6 +28,32 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
+## [unreleased] — fix: stopping AAI Live ends the agents it started
+
+- Closing the terminal of `aai-live` ends the agents started from its page. Until now they kept running with nobody watching them.
+- Every way of stopping the server (Ctrl-C, `/aai-live stop`, a closed terminal) now kills an agent that ignores the first request after 4 seconds. Without a running agent the stop is as fast as before.
+- Agents started elsewhere, audits and the AAI update keep running.
+- On Windows Ctrl-C ends the agents with `taskkill`, as before. `/aai-live stop` ends the server by force there and does not reach them; cancel running tasks on the page first.
+
+## [unreleased] — fix: AAI Live no longer refuses starts for a wrong reason
+
+- An agent that could not be started does not block its checkout until a server restart.
+- A stopped agent that never disappears blocks its checkout for at most 30 seconds. The server then prints one warning.
+- A run of a server that is gone is no longer refused because another program got the same pid. This works on macOS and Linux and for runs started from this version on. In any doubt the refusal stays.
+
+## [unreleased] — fix: the AAI Live page stays responsive during long work
+
+- The worktree of a Claude Code ship is prepared in the background. The page stays usable and the run can be cancelled meanwhile.
+- When that preparation fails, Live removes the path and the branch it created, so the next start is not refused. It keeps them once the task's state was handed over to the worktree.
+- Stranded intakes are looked up in the background. After a start the page can say for a moment that it is still checking.
+- Stopping an agent on Windows no longer freezes the page.
+
+## [unreleased] — fix: AAI Live keeps the clone path, the late merge and the finished answer
+
+- When a task from a Codex ship is started again with another agent, the card keeps naming the clone of the earlier run as long as it exists.
+- A merge that GitHub confirms only later is recorded in the CI metrics once, when the page next reads the pull request.
+- The intake decision page recovers from a failed read after your answer and shows that the rule was saved. After about 30 seconds without contact it points to the original chat.
+
 ## [unreleased] — fix: test runs no longer fill the temp directory (ISSUE-0183 / SPEC-0417)
 
 - The AAI suite runner gives every suite a temp directory of its own and removes it when the suite ends, whatever the result. Suites that left directories behind when started directly now remove them too.

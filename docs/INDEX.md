@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-914)
+[Drafts](#drafts-3) · [Implementing](#active-implementing-3) · [Done](#done-914)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-live-reliability | specs | implementing | 11 planned | docs/specs/SPEC-DRAFT-spec-live-reliability.md |
 
 ## Canonical layer (0)
 
@@ -77,7 +78,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 9 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 10 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
@@ -1064,7 +1065,7 @@ _None._
 
 _None._
 
-## Broken references (768)
+## Broken references (769)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1084,6 +1085,7 @@ _None._
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
 | tests/skills/aai-pr-timing.Tests.ps1 | docs/issues/x.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/issues/CHANGE-DRAFT-contact-form.md | NOT FOUND |
+| tests/skills/csv-intake-decision.test.mjs | docs/issues/CHANGE-DRAFT-x.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/product/employee-contact-form.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/specs/SPEC-DRAFT-spec-contact-form.md | NOT FOUND |
 | tests/skills/lib/aai-bootstrap.test.mjs | docs/other.md | NOT FOUND |

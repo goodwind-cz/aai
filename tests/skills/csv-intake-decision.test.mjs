@@ -678,6 +678,46 @@ test('workflow TEST-003: actual status routes render lookup, waiting, accepted, 
   }
 });
 
+test('live-reliability TEST-010: the panel shows the finished write after a failed read, and gives up in the end', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const html = await readFile(join(root, '.aai/scripts/lib/csv-panel.html'), 'utf8');
+  const status = { kind: 'csv', intake: 'docs/issues/CHANGE-DRAFT-x.md', ref: 'x', session: 's', question: 'q', prompt: 'Which?', phase: 'waiting', active: true, citations: [], via: 'panel', effects: 0, choice: 'partial',
+    choices: [{ id: 'atomic', label: 'All', detail: '' }, { id: 'partial', label: 'Some', detail: '' }] };
+  // Each reply is one status read: a value, or null for a failed request.
+  const open = async replies => {
+    const elements = new Map();
+    const element = key => {
+      if (!elements.has(key)) elements.set(key, { textContent: '', hidden: false, dataset: {}, addEventListener() {}, querySelector: child => element(`${key} ${child}`) });
+      return elements.get(key);
+    };
+    let tick; let reads = 0;
+    const settle = () => new Promise(resolve => setImmediate(resolve));
+    runInNewContext(html.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1], { document: { querySelector: element, querySelectorAll: () => [element('b0'), element('b1')] },
+      location: { pathname: '/p' }, setInterval: handler => { tick = handler; return 1; }, clearInterval: () => { tick = null; },
+      fetch: async () => { const value = replies(reads++); if (!value) throw new Error('offline'); return { ok: true, json: async () => value }; } });
+    await settle();
+    return { text: id => element(id).textContent, running: () => Boolean(tick), reads: () => reads, tick: async () => { await tick?.(); await settle(); } };
+  };
+  const page = await open(index => index === 0 ? status : index < 3 ? null : { ...status, effects: 1 });
+  assert.match(page.text('#progress'), /zápis specifikace čeká/);
+  for (let i = 0; i < 3; i++) await page.tick();
+  assert.match(page.text('#progress'), /zápis specifikace dokončen/);
+  assert.equal(page.running(), false, 'a confirmed write ends the reads');
+
+  const lost = await open(index => index === 0 ? status : null);
+  for (let i = 0; i < 39; i++) await lost.tick();
+  assert.equal(lost.running(), true);
+  assert.match(lost.text('#progress'), /zápis specifikace čeká/);
+  for (let i = 0; i < 5; i++) await lost.tick();
+  assert.equal(lost.running(), false, 'the page of an ended task does not read forever');
+  assert.equal(lost.reads(), 41);
+  assert.match(lost.text('#progress'), /původním chatu/);
+
+  const flaky = await open(index => index % 30 === 0 ? status : null);
+  for (let i = 0; i < 100; i++) await flaky.tick();
+  assert.equal(flaky.running(), true, 'only failures in a row count');
+});
+
 test('project dashboard starts one assigned intake, accepts one answer and displays the resumed result', {
   timeout: 45000, skip: process.platform === 'win32' && 'fixture uses a POSIX executable Codex stand-in'
 }, async t => {

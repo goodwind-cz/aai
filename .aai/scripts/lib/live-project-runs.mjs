@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -8,6 +9,7 @@ import { localLiveDatabase } from './csv-broker.mjs';
 import { intakeBinding } from './csv-spec.mjs';
 import { parseFrontmatter } from './docs-model.mjs';
 import { intakePath, intakeTypes } from './intake-doc.mjs';
+import { GROUPS, checkoutKey, endAll, ownerAlive, processIdentity, runStep, stoppingIn, terminate, watchGroup } from './live-agent-process.mjs';
 import { detectLiveAgents } from './live-agent-discovery.mjs';
 import { lookupIntake, projectDraftInput, rideInProgress } from './live-project-inventory.mjs';
 import { readProjectPr } from './live-project-platform.mjs';
@@ -22,7 +24,6 @@ export const CLAUDE_ALLOWED_TOOLS = Object.freeze([
   'Bash(node .aai/scripts/*)', 'Bash(bash .aai/scripts/*)', 'Bash(git *)', 'Bash(gh *)',
 ]);
 export const CLAUDE_DISALLOWED_TOOLS = 'Bash(gh pr merge *)';
-const KILL_GRACE_MS = 4_000;
 const MAX_DENIALS = 20;
 const MAX_DENIAL_COMMAND = 200;
 const MAX_PROGRESS_TEXT = 500;
@@ -104,6 +105,8 @@ function withRuns(root, write, use) {
       if (!columns.has('port')) db.exec('ALTER TABLE runs ADD COLUMN port INTEGER');
       if (!columns.has('clone')) db.exec('ALTER TABLE runs ADD COLUMN clone TEXT');
       if (!columns.has('parked')) db.exec('ALTER TABLE runs ADD COLUMN parked TEXT');
+      if (!columns.has('owner_started')) db.exec('ALTER TABLE runs ADD COLUMN owner_started TEXT');
+      if (!columns.has('kept_clone')) db.exec('ALTER TABLE runs ADD COLUMN kept_clone TEXT');
       db.exec(`CREATE TABLE IF NOT EXISTS progress (
         id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL, ts TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL
       )`);
@@ -173,18 +176,15 @@ let servingPort = null;
 export function setServingPort(port) { servingPort = Number.isInteger(port) ? port : null; }
 
 export const FOREIGN_OWNER_ERROR_PREFIX = 'Běh vlastní jiný server Live';
+const PREPARING_ERROR = 'Tato pracovní kopie se teprve připravuje.';
 export const STOPPING_ERROR = 'Předchozí agent se v tomto checkoutu ještě ukončuje.';
-
-function processAlive(pid) {
-  if (!pid) return false;
-  try { process.kill(pid, 0); return true; }
-  catch (error) { return error.code === 'EPERM'; }
-}
 
 function runState(row) {
   const current = { ...row, pr: row.pr ? JSON.parse(row.pr) : null, decision: row.decision ? JSON.parse(row.decision) : null,
-    denials: row.denials ? JSON.parse(row.denials) : null, parked: row.parked ? JSON.parse(row.parked) : null };
-  if (row.owner && !processAlive(row.owner)) {
+    denials: row.denials ? JSON.parse(row.denials) : null, parked: row.parked ? JSON.parse(row.parked) : null,
+    // Where an earlier Codex ship of this task left its clone; a pointer for the card, never the clone of this run.
+    kept_clone: row.kept_clone && row.kept_clone !== row.clone && cloneExists(row.kept_clone) ? row.kept_clone : null };
+  if (row.owner && !ownerAlive(row.owner, row.owner_started)) {
     return { ...current, state: 'interrupted', error: 'Běh skončil před potvrzením výsledku.' };
   }
   return current;
@@ -216,6 +216,7 @@ export function projectRunSpec(root, ref) {
 }
 
 export function assignDraft(root, ref, agent) {
+  if (preparing.has(checkoutKey(root))) throw conflict(PREPARING_ERROR);
   const draft = lookupIntake(root, ref);
   launcher(agent, 'intake');
   // A cancelled or handed-over run returns to a clean assigned row so the task can start again.
@@ -225,71 +226,19 @@ export function assignDraft(root, ref, agent) {
     WHERE state IN ('assigned', 'cancelled', 'handed-over')`, draft.ref, agent) > 0;
 }
 
-// On POSIX the agent leads its own process group, so a signal reaches whatever it spawned too.
-// Windows has neither groups nor a catchable SIGTERM: any signal force-ends the agent's whole
-// process tree (taskkill /T /F, by absolute path because PATH may lack System32).
-const GROUPS = process.platform !== 'win32';
-
-export function signalAgent(child, signal) {
-  if (GROUPS && child.pid) {
-    try { process.kill(-child.pid, signal); return; }
-    catch { /* Not a group leader (or already gone): fall back to the direct child. */ }
-  }
-  if (!GROUPS && child.pid && child.exitCode === null && child.signalCode === null) {
-    const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
-    if (spawnSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).status === 0) return;
-  }
-  child.kill(signal);
-}
-
-function groupAlive(child) {
-  if (!GROUPS || !child.pid) return false;
-  try { process.kill(-child.pid, 0); return true; }
-  catch (error) { return error.code === 'EPERM'; }
-}
-
-// Agents told to stop, per checkout, until they (and on POSIX their process group) have exited.
-// Keyed on exit rather than on the signal, so it holds where a signal is forceful (Windows) too.
-const stopping = new Map();
-const checkoutKey = root => { try { return realpathSync(root); } catch { return resolve(root); } };
-
-function stoppingIn(root) {
-  return (stopping.get(checkoutKey(root))?.size ?? 0) > 0;
-}
-
-function markStopping(root, child) {
-  const key = checkoutKey(root);
-  const set = stopping.get(key) ?? new Set();
-  stopping.set(key, set);
-  set.add(child);
-  const release = () => { set.delete(child); if (!set.size && stopping.get(key) === set) stopping.delete(key); };
-  const settle = () => {
-    if (!groupAlive(child)) return release();
-    const poll = setInterval(() => { if (!groupAlive(child)) { clearInterval(poll); release(); } }, 100);
-    poll.unref();
-  };
-  if (child.exitCode !== null || child.signalCode !== null) settle();
-  else child.once('exit', settle);
-}
-
-// SIGTERM first; an agent (or anything it left behind) that ignores it is killed once the grace period passes.
-function terminate(child, root) {
-  if (root) markStopping(root, child);
-  signalAgent(child, 'SIGTERM');
-  const force = setTimeout(() => {
-    if (GROUPS ? groupAlive(child) : child.exitCode === null && child.signalCode === null) signalAgent(child, 'SIGKILL');
-  }, KILL_GRACE_MS);
-  force.unref();
-  child.once('close', () => { if (!groupAlive(child)) clearTimeout(force); });
-}
+// Set once: a stopping server starts no further agent.
+let shuttingDown = false;
+const jobs = new Set();
 
 async function consume(children, root, command, args, input, onEvent, timeout, controller) {
+  if (shuttingDown) throw new Error('Server Live se ukončuje.');
   const env = { ...process.env };
   delete env.CLAUDECODE;
   delete env.CLAUDE_CODE_ENTRYPOINT;
   delete env.CODEX_THREAD_ID;
   const child = spawn(command, args, { cwd: root, env, windowsHide: true, detached: GROUPS, stdio: ['pipe', 'pipe', 'ignore'] });
   children.add(child);
+  const unwatch = watchGroup(child);
   const interrupt = () => terminate(child, root);
   controller?.signal.addEventListener('abort', interrupt, { once: true });
   if (controller?.signal.aborted) interrupt();
@@ -310,7 +259,9 @@ async function consume(children, root, command, args, input, onEvent, timeout, c
     clearTimeout(cancel);
     controller?.signal.removeEventListener('abort', interrupt);
     lines.close();
-    if (child.exitCode === null && child.signalCode === null) terminate(child, root);
+    // Whatever is still told to stop keeps its own watch until it is gone.
+    if (child.exitCode === null && child.signalCode === null) void terminate(child, root);
+    unwatch();
     children.delete(child);
   }
 }
@@ -502,8 +453,22 @@ function runsInPlace(root, ref) {
     Boolean(field('worktree', 'path')) && sameDirectory(field('worktree', 'path'), root);
 }
 
-// Mirrors SKILL_WORKTREE Setup Worktree. A half-created worktree is never removed here.
-function prepareShipWorktree(root, draft) {
+// Checkout and ref of each ship whose worktree is being prepared or cleaned up, and that worktree's path.
+const preparing = new Set();
+
+// Removes what a failed preparation created: its path, its worktree record and its branch, the latter
+// only while it still points at the commit the preparation started from.
+async function removeShipWorktree(root, path, branch, head) {
+  const attempt = args => runStep('git', args, { cwd: root, env: toolEnv(), step: `git ${args[0]}`, timeoutMs: 60_000 }).catch(() => '');
+  await rm(path, { recursive: true, force: true, maxRetries: 3 });
+  await attempt(['worktree', 'remove', '-f', '-f', path]);
+  await attempt(['update-ref', '-d', `refs/heads/${branch}`, head]);
+}
+
+// Mirrors SKILL_WORKTREE Setup Worktree. `adopt` records the run in the new worktree. A failure or an
+// abort leaves nothing in the way of a retry, up to the STATE hand-off: from there on the worktree
+// can hold the only STATE of the ride and stays, named in the error.
+async function prepareShipWorktree(root, draft, signal, adopt) {
   const primary = dirname(gitCommonDir(root));
   const path = join(dirname(primary), `${basename(primary)}-feature-${draft.ref}`);
   const branch = `feature/${draft.ref}`;
@@ -516,48 +481,71 @@ function prepareShipWorktree(root, draft) {
   const head = git(root, ['rev-parse', 'HEAD']);
   const current = spawnSync('git', ['symbolic-ref', '--short', '-q', 'HEAD'], { cwd: root, env: toolEnv(), encoding: 'utf8' });
   const base = current.status === 0 && current.stdout.trim() ? current.stdout.trim() : head;
-  const originState = unquoteScalar(readScalar(stateLines(root) ?? [], 'current_focus', 'ref_id') ?? '') === draft.ref;
+  try { mkdirSync(path); }
+  catch (error) { throw fail(error.code === 'EEXIST' ? WORKTREE_PATH_EXISTS : error.message); }
+  // The board lists the worktree from here on; nothing may start in it while it can still be removed.
+  const made = realpathSync(path);
+  preparing.add(made);
+  let handedOver = false;
   try {
-    git(root, ['worktree', 'add', path, '-b', branch, head], 'git worktree add');
+    const step = (cwd, executable, args, name) => runStep(executable, args, { cwd, env: toolEnv(), signal, step: name });
+    const node = (cwd, script, args, name) => step(cwd, process.execPath, [script, ...args], name);
+    await step(root, 'git', ['worktree', 'add', path, '-b', branch, head], 'git worktree add');
     const target = realpathSync(path);
-    const node = (cwd, script, args, step) => tool(cwd, process.execPath, [script, ...args], step);
-    node(root, join(root, '.aai/scripts/worktree-seed.mjs'), ['--source', realpathSync(root), '--target', target], 'worktree-seed');
+    await node(root, join(root, '.aai/scripts/worktree-seed.mjs'), ['--source', realpathSync(root), '--target', target], 'worktree-seed');
     mkdirSync(dirname(join(target, draft.path)), { recursive: true });
     copyFileSync(join(root, draft.path), join(target, draft.path));
     mkdirSync(join(target, 'docs/ai'), { recursive: true });
     if (existsSync(join(target, 'docs/ai/STATE.yaml'))) renameSync(join(target, 'docs/ai/STATE.yaml'), join(target, 'docs/ai/STATE.yaml.pre-worktree'));
     const script = name => join(target, '.aai/scripts', name);
-    node(target, script('check-state.mjs'), ['--repair'], 'check-state --repair');
-    if (originState) {
-      node(root, join(root, '.aai/scripts/ride-handoff.mjs'),
+    await node(target, script('check-state.mjs'), ['--repair'], 'check-state --repair');
+    if (unquoteScalar(readScalar(stateLines(root) ?? [], 'current_focus', 'ref_id') ?? '') === draft.ref) {
+      signal.throwIfAborted();
+      handedOver = true;
+      await node(root, join(root, '.aai/scripts/ride-handoff.mjs'),
         ['out', '--ref', draft.ref, '--worktree', target, '--state', join(root, 'docs/ai/STATE.yaml'), '--base-ref', base], 'ride-handoff out');
     } else {
-      node(target, script('state.mjs'), ['set-focus', '--type', FOCUS_TYPE[draft.type] ?? 'maintenance', '--ref', draft.ref, '--path', draft.path], 'state set-focus');
+      await node(target, script('state.mjs'), ['set-focus', '--type', FOCUS_TYPE[draft.type] ?? 'maintenance', '--ref', draft.ref, '--path', draft.path], 'state set-focus');
     }
-    node(target, script('state.mjs'), ['set-worktree', '--user-decision', 'worktree', '--base-ref', base, '--branch', branch, '--path', target], 'state set-worktree');
-    node(target, script('check-state.mjs'), [], 'check-state');
-    return target;
+    await node(target, script('state.mjs'), ['set-worktree', '--user-decision', 'worktree', '--base-ref', base, '--branch', branch, '--path', target], 'state set-worktree');
+    await node(target, script('check-state.mjs'), [], 'check-state');
+    signal.throwIfAborted();
+    return adopt(target);
   } catch (error) {
-    throw error.message.startsWith(WORKTREE_ERROR_PREFIX) ? error : fail(error.message);
-  }
+    let detail = error.message;
+    if (!handedOver) {
+      try { await removeShipWorktree(root, path, branch, head); }
+      catch (left) { detail += ` (${left.message})`; }
+    }
+    throw fail(detail.slice(0, 350));
+  } finally { preparing.delete(made); }
 }
 
-function relocateShip(root, draft, agent, children, onPark) {
-  let target;
-  let runId;
+// Prepares the worktree while the run of `root` stays claimed, then moves the run there.
+async function relocateShip(root, runId, draft, agent, children, controller, onPark) {
+  const key = runKey(root, draft.ref);
+  preparing.add(key);
+  let moved;
   try {
-    target = prepareShipWorktree(root, draft);
-    change(target, "INSERT INTO runs (ref, agent, state) VALUES (?, ?, 'assigned')", draft.ref, agent);
-    change(root, "UPDATE runs SET state = 'moved', owner = NULL, worktree = ?, session = NULL, error = NULL, completed_at = ? WHERE ref = ?",
-      target, new Date().toISOString(), draft.ref);
-    runId = claim(target, draft.ref, 'ship', run => run.state === 'assigned', agent);
-    if (!runId) throw new Error('Nový běh se nepodařilo převzít.');
-  } catch (error) {
-    change(root, "UPDATE runs SET state = 'error', owner = NULL, error = ? WHERE ref = ?",
-      (error.message.startsWith(WORKTREE_ERROR_PREFIX) ? error.message : `${WORKTREE_ERROR_PREFIX}: ${error.message}`).slice(0, 500), draft.ref);
-    return;
-  }
-  launchRun(target, runId, lookupIntake(target, draft.ref), agent, 'ship', children, null, false, onPark);
+    moved = await prepareShipWorktree(root, draft, controller.signal, target => {
+      try {
+        const kept = withRuns(root, false, db => db.prepare('SELECT kept_clone FROM runs WHERE ref = ?').get(draft.ref))?.kept_clone ?? null;
+        change(target, "INSERT INTO runs (ref, agent, state, kept_clone) VALUES (?, ?, 'assigned', ?)", draft.ref, agent, kept);
+        own(root, runId, "UPDATE runs SET state = 'moved', owner = NULL, worktree = ?, session = NULL, error = NULL, completed_at = ? WHERE ref = ?",
+          target, new Date().toISOString(), draft.ref);
+        const copied = lookupIntake(target, draft.ref);
+        const next = claim(target, draft.ref, 'ship', run => run.state === 'assigned', agent);
+        if (!next) throw new Error('Nový běh se nepodařilo převzít.');
+        return { target, runId: next, draft: copied };
+      } catch (error) {
+        // Take the run back, so that the job of `root` still owns the row it reports the error in.
+        change(root, "UPDATE runs SET state = 'starting', owner = ?, worktree = NULL, completed_at = NULL WHERE ref = ? AND run_id = ?", process.pid, draft.ref, runId);
+        throw error;
+      }
+    });
+  } finally { preparing.delete(key); }
+  launchRun(moved.target, moved.runId, moved.draft, agent, 'ship', children, null, false, onPark);
+  return 'moved';
 }
 
 // LEGACY (fu-live-aai-options-legacy-removal): an agent briefed before the
@@ -663,21 +651,25 @@ async function executeWorkflow(root, runId, draft, agent, mode, children, contro
   return state;
 }
 
+let identity;
+const ownIdentity = () => (identity ??= processIdentity(process.pid));
+
 function claim(root, ref, mode, allowed, agent, { answerId = null, clone = null } = {}) {
-  // A cancelled agent may still be inside its termination grace: no replacement shares its checkout until it has exited.
-  if (stoppingIn(clone?.path ?? root)) throw conflict(STOPPING_ERROR);
+  // A cancelled agent may still be inside its termination grace, or its worktree still being removed:
+  // no replacement shares its checkout until that is over.
+  if (shuttingDown || stoppingIn(clone?.path ?? root) || preparing.has(runKey(root, ref))) throw conflict(STOPPING_ERROR);
   return withRuns(root, true, db => {
     db.exec('BEGIN IMMEDIATE');
     try {
       const current = db.prepare('SELECT * FROM runs WHERE ref = ?').get(ref);
       if (!current || current.agent !== agent || (answerId && current.resumed_answer === answerId) || !allowed(runState(current))) return null;
       // A run in its own clone neither occupies this checkout nor waits for it.
-      const others = clone ? [] : db.prepare('SELECT owner FROM runs WHERE ref <> ? AND owner IS NOT NULL AND clone IS NULL').all(ref);
-      if (others.some(row => processAlive(row.owner))) throw new Error('V tomto checkoutu už běží jiná úloha.');
+      const others = clone ? [] : db.prepare('SELECT owner, owner_started FROM runs WHERE ref <> ? AND owner IS NOT NULL AND clone IS NULL').all(ref);
+      if (others.some(row => ownerAlive(row.owner, row.owner_started))) throw new Error('V tomto checkoutu už běží jiná úloha.');
       const runId = randomUUID();
       const parked = clone && !clone.fresh && current.parked ? JSON.stringify({ ...JSON.parse(current.parked), answer: clone.answer ?? null }) : null;
-      db.prepare("UPDATE runs SET state = 'starting', owner = ?, run_id = ?, mode = ?, error = NULL, decision = NULL, completed_at = NULL, resumed_answer = COALESCE(?, resumed_answer), port = ?, clone = ?, session = CASE WHEN ? THEN NULL ELSE session END, parked = ? WHERE ref = ?")
-        .run(process.pid, runId, mode, answerId, servingPort, clone?.path ?? null, clone?.fresh ? 1 : 0, parked, ref);
+      db.prepare("UPDATE runs SET state = 'starting', owner = ?, owner_started = ?, run_id = ?, mode = ?, error = NULL, decision = NULL, completed_at = NULL, resumed_answer = COALESCE(?, resumed_answer), port = ?, kept_clone = CASE WHEN ? THEN kept_clone ELSE COALESCE(clone, kept_clone) END, clone = ?, session = CASE WHEN ? THEN NULL ELSE session END, parked = ? WHERE ref = ?")
+        .run(process.pid, ownIdentity(), runId, mode, answerId, servingPort, clone ? 1 : 0, clone?.path ?? null, clone?.fresh ? 1 : 0, parked, ref);
       return runId;
     } finally { db.exec('COMMIT'); }
   });
@@ -698,18 +690,21 @@ function cloneFor(root, current, answer) {
   return { path: current.clone, fresh: false, question: current.parked?.question, answer: answer ?? current.parked?.answer };
 }
 
-function launchRun(root, runId, draft, agent, mode, children, resume, afterDecision, onPark, clone = null) {
+function launchRun(root, runId, draft, agent, mode, children, resume, afterDecision, onPark, clone = null, relocate = false) {
   const key = runKey(root, draft.ref);
   const controller = new AbortController();
   liveRuns.set(key, controller);
-  const job = clone ? executeCloneShip(root, runId, draft, agent, children, controller, resume, clone)
+  const job = relocate ? relocateShip(root, runId, draft, agent, children, controller, onPark)
+    : clone ? executeCloneShip(root, runId, draft, agent, children, controller, resume, clone)
     : mode === 'intake' && !resume ? executeDraft(root, runId, draft, agent, children, controller)
     : executeWorkflow(root, runId, draft, agent, mode, children, controller, resume, afterDecision);
   let parked = false;
-  job.then(state => { parked = state === 'waiting'; }).catch(error => {
+  const settled = job.then(state => { parked = state === 'waiting'; }).catch(error => {
+    // A run the stopping server ended is an error the operator can retry, not a pause anybody asked for.
+    const paused = controller.signal.aborted && !shuttingDown;
     try {
       change(root, 'UPDATE runs SET state = ?, owner = NULL, run_id = NULL, error = ? WHERE ref = ? AND owner = ? AND run_id = ?',
-        controller.signal.aborted ? 'paused' : 'error', controller.signal.aborted ? null : String(error.message).slice(0, 500),
+        paused ? 'paused' : 'error', paused ? null : String(error.message).slice(0, 500),
         draft.ref, process.pid, runId);
     } catch (writeError) { process.stderr.write(`aai-live: ${writeError.message}\n`); }
   }).finally(() => {
@@ -719,6 +714,17 @@ function launchRun(root, runId, draft, agent, mode, children, resume, afterDecis
       catch (error) { process.stderr.write(`aai-live: ${error.message}\n`); }
     }
   });
+  jobs.add(settled);
+  void settled.finally(() => jobs.delete(settled));
+}
+
+// Ends every run and helper of this server and settles once they are gone.
+export async function shutDownRuns(children) {
+  shuttingDown = true;
+  for (const controller of liveRuns.values()) controller.abort();
+  await endAll(children);
+  await Promise.allSettled([...jobs]);
+  await endAll(children);
 }
 
 export function startDraft(root, ref, children, mode = 'intake', onPark) {
@@ -732,7 +738,7 @@ export function startDraft(root, ref, children, mode = 'intake', onPark) {
   const runId = claim(root, ref, mode, allowed, current.agent, { clone });
   if (!runId) return false;
   if (clone) launchRun(root, runId, draft, current.agent, mode, children, null, false, null, clone);
-  else if (mode === 'ship' && !runsInPlace(root, ref)) relocateShip(root, draft, current.agent, children, onPark);
+  else if (mode === 'ship' && !runsInPlace(root, ref)) launchRun(root, runId, draft, current.agent, mode, children, null, false, onPark, null, true);
   else launchRun(root, runId, draft, current.agent, mode, children, current.session, false, onPark);
   return true;
 }
@@ -752,10 +758,10 @@ export function cancelDraft(root, ref, reason) {
   const ended = withRuns(root, true, db => {
     db.exec('BEGIN IMMEDIATE');
     try {
-      const current = db.prepare('SELECT state, owner, port FROM runs WHERE ref = ?').get(ref);
+      const current = db.prepare('SELECT state, owner, owner_started, port FROM runs WHERE ref = ?').get(ref);
       if (!current || !CANCELLABLE_RUN.includes(current.state)) return false;
       // Only the server holding the agent can stop it: refuse rather than mark a still-running agent cancelled.
-      if (current.owner && current.owner !== process.pid && processAlive(current.owner)) {
+      if (current.owner && current.owner !== process.pid && ownerAlive(current.owner, current.owner_started)) {
         throw Object.assign(new Error(`${FOREIGN_OWNER_ERROR_PREFIX}: port ${current.port ?? '?'}, pid ${current.owner}.`), { status: 409 });
       }
       db.prepare('UPDATE runs SET state = ?, owner = NULL, decision = NULL, error = NULL, result = ?, completed_at = ? WHERE ref = ?')
@@ -776,7 +782,7 @@ export function resumeDraft(root, ref, children, { answerId, answer, onPark } = 
   if (!current || (!current.session && (afterDecision || current.state !== 'error'))) return false;
   const draft = lookupIntake(root, ref);
   launcher(current.agent, current.mode);
-  const allowed = run => !processAlive(run.owner) &&
+  const allowed = run => !ownerAlive(run.owner, run.owner_started) &&
     (afterDecision ? ['waiting', 'interrupted'].includes(run.state) : ['paused', 'interrupted', 'blocked', 'error'].includes(run.state));
   if (!allowed(current)) return false;
   const clone = shipsInClone(current.mode, current.agent) ? cloneFor(root, current, answer) : null;
@@ -790,6 +796,6 @@ export function resumeDraft(root, ref, children, { answerId, answer, onPark } = 
   // Same rule as startDraft: a ship stays only in a checkout already dedicated to its ref, whatever its session.
   const stays = current.mode !== 'ship' || runsInPlace(root, ref);
   if (stays) launchRun(root, runId, draft, current.agent, current.mode, children, current.session, afterDecision, onPark);
-  else relocateShip(root, draft, current.agent, children, onPark);
+  else launchRun(root, runId, draft, current.agent, current.mode, children, null, false, onPark, null, true);
   return true;
 }
