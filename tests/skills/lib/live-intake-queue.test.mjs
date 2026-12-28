@@ -120,7 +120,7 @@ async function waitFor(get, ok, what, ms = 15000) {
   }
   assert.fail(`timed out waiting for ${what}: ${JSON.stringify(value)?.slice(0, 600)}`);
 }
-const settled = q => waitFor(() => q.read(), s => s.pull_requests.status !== 'pending', 'the pull-request read to settle');
+const settled = q => waitFor(() => q.read(), s => s.pull_requests.status !== 'pending' && !s.notes.includes('Checking stranded intakes…'), 'the reads to settle');
 
 // --- the reader ------------------------------------------------------------------------------
 
@@ -149,7 +149,7 @@ test('TEST-7720 PASS a marker whose draft is not in this checkout is listed with
   const f = fixture(t);
   put(f.repo, '.git/aai/intake-pending/elsewhere.json', JSON.stringify({ v: 1, id: 'elsewhere', path: 'docs/issues/CHANGE-DRAFT-elsewhere.md', reason: 'local only (--local)', at: '2026-12-13T00:00:00Z' }));
   const q = createIntakeQueue({ root: f.repo, intervalSeconds: 30, readPrs: false });
-  const row = q.read().stranded.find(item => item.id === 'elsewhere');
+  const row = (await settled(q)).stranded.find(item => item.id === 'elsewhere');
   assert.ok(row, 'the marker row is missing');
   assert.equal(row.link, null);
   assert.equal(row.path, 'docs/issues/CHANGE-DRAFT-elsewhere.md');
@@ -357,6 +357,37 @@ test('TEST-7725 PASS every item is a link, the section has no control, and /inta
   assert.equal(scopeLink, '/intake-doc/' + listedKey, 'the key derivation this test relies on changed');
   assert.equal((await rawGet(port, scopeLink, { host: 'evil.example' })).status, 403);
   assert.equal((await rawGet(port, scopeLink, {}, 'POST')).status, 405);
+});
+
+// spec-live-reliability TEST-006
+test('live-reliability TEST-006 PASS a slow scan of the remote branches never holds a poll', { skip: process.platform === 'win32' ? 'the slow git is a shell script' : false }, async t => {
+  const f = fixture(t);
+  const bin = path.join(f.root, 'bin-git');
+  ghStub(bin, {});
+  const real = run(f.root, 'which', ['git']).stdout.trim();
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase " $* " in *" diff "*) echo diff >> "$(dirname "$0")/diffs.log"; sleep 2;; esac\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  const { origin } = await serve(t, f, bin, ['--no-live-status']);
+  const poll = async () => {
+    const started = Date.now();
+    const d = await data(origin);
+    assert.ok(Date.now() - started < 1500, `a poll waited ${Date.now() - started} ms for the scan`);
+    return d;
+  };
+  const first = await poll();
+  assert.ok(first.intakes.notes.includes('Checking stranded intakes…'), JSON.stringify(first.intakes.notes));
+  assert.deepEqual(first.intakes.scope_pending.map(item => item.id), ['needs-scope'], 'the local drafts do not wait for the scan');
+  const d = await waitFor(poll, x => x.intakes.stranded.length > 0, 'the scan result');
+  assert.deepEqual(d.intakes.stranded.map(item => item.id).sort(), ['marker-one', 'stranded-one', 'waiting-one']);
+  assert.ok(!d.intakes.notes.includes('Checking stranded intakes…'));
+  assert.equal(fs.readFileSync(path.join(bin, 'diffs.log'), 'utf8').trim().split('\n').length, 2, 'one scan, one diff per branch');
+});
+
+test('live-reliability TEST-006 PASS a scan that cannot run is named, not shown as an empty queue', async t => {
+  const { createIntakeQueue } = await reader();
+  const f = fixture(t);
+  const q = createIntakeQueue({ root: f.repo, readPrs: false, scan: async () => { throw new Error('worker ended'); } });
+  const s = await waitFor(() => q.read(), x => !x.notes.includes('Checking stranded intakes…'), 'the failed scan');
+  assert.ok(s.notes.includes('Stranded intakes not scanned: worker ended'), JSON.stringify(s.notes));
 });
 
 // --- docs and governance ----------------------------------------------------------------------

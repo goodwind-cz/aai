@@ -154,19 +154,23 @@ function exactHead(value) {
   return typeof value === 'string' && SHA.test(value) ? value.toLowerCase() : null;
 }
 
-function queuedFor(target, pr) {
+// Forgets a pending merge once its outcome is known. Whoever forgets the merge this panel asked for
+// also starts its CI record, so a merge confirmed late is recorded once.
+function queuedFor(root, target, pr, run) {
   const key = mergeKey(target);
   const pending = awaitingMerge.get(key);
   if (!pending) return false;
   if (pr.state !== 'OPEN' || pending !== exactHead(pr.headRefOid)) {
+    const landed = pr.state === 'MERGED' && pending === exactHead(pr.headRefOid);
     awaitingMerge.delete(key);
+    if (landed) recordMergedPrCi(root, target, pr, run);
     return false;
   }
   return true;
 }
 
 async function projection(root, target, pr, run) {
-  const pending = queuedFor(target, pr);
+  const pending = queuedFor(root, target, pr, run);
   return {
     number: pr.number,
     head: exactHead(pr.headRefOid),
@@ -197,7 +201,7 @@ export async function mergeProjectPr(root, request, { run = execute } = {}) {
   try {
     let pr = await readPr(root, target, run);
     if (exactHead(pr.headRefOid) !== wanted) throw new Error('Commit PR se změnil. Znovu načti stav a potvrď nový commit.');
-    if (queuedFor(target, pr)) throw new Error('GitHub původní merge ještě nepotvrdil. Znovu načti stav PR.');
+    if (queuedFor(root, target, pr, run)) throw new Error('GitHub původní merge ještě nepotvrdil. Znovu načti stav PR.');
     if (pr.state === 'MERGED' && SHA.test(pr.mergeCommit?.oid ?? '')) return projection(root, target, pr, run);
     if (pr.state !== 'OPEN' || pr.isDraft) throw new Error('Merge lze potvrdit pouze u otevřeného PR, který je připravený k recenzi.');
 
@@ -246,7 +250,7 @@ export async function mergeProjectPr(root, request, { run = execute } = {}) {
       throw new Error('GitHub po odeslání hlásí jiný commit PR. Merge původního commitu nelze potvrdit.');
     }
     if (pr.state === 'MERGED' && SHA.test(pr.mergeCommit?.oid ?? '')) {
-      recordMergedPrCi(root, target, pr, run);
+      if (awaitingMerge.delete(key)) recordMergedPrCi(root, target, pr, run);
       const result = await projection(root, target, pr, run);
       const cleanupBlockers = (approval.cleanup_blockers ?? []).filter(item => typeof item?.reason === 'string');
       return cleanupBlockers.length ? { ...result, cleanupBlockers } : result;

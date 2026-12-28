@@ -3,7 +3,7 @@ id: spec-untrue-reports
 type: spec
 number: null
 status: implementing
-frozen_sha256: 020c8134196429f4d4c5b0ebe8212322f4edc492736b2c8968788f244db7633a
+frozen_sha256: cf24511d9a0cb1b2a3dc9e147f3d44a04595e6522d56ae3e5d4b7a8b0fbd4db2
 mutation_gate: v1
 ceremony_level: 3
 user_visible: true
@@ -29,6 +29,7 @@ SPEC-FROZEN: true
   - `spec-node-first-second-slice` D-10, D-11 and D-12: the three triage readings kept from the shell version (D1).
   - `spec-model-effort-routing` D-DIGEST, "clean only when all five counts are 0": a sixth count (D5).
   - The close ceremony spec (SPEC-0053), "validation is always pass" (D4).
+  - `spec-node-first-third-slice` (SPEC-0249), TEST-2623, "the second-slice text unchanged": all of it but the triage line count, which TEST-2519 pins to the live files. It follows from D1.
 - Registry items closed by this scope: `fu-triage-crashed-audit-reads-clean`, `fu-triage-marker-outside-verdict-line`, `fu-overview-unflushed-time`, `fu-review-log-attribution`, `fu-factory-report-waiver-history`, `fu-digest-clean-with-absent-gates`, `fu-metrics-report-skips-typed-records`, `fu-ci-metrics-runs-by-pr-not-branch`, `fu-status-mutation-count-archived`, `fu-stall-end-on-bookkeeping-write`, `fu-tests-audit-unread-rest-of-file`.
 
 ## Confirmed Scope

@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-914)
+[Drafts](#drafts-3) · [Implementing](#active-implementing-3) · [Done](#done-916)
 
 ## Lifecycle review queue (11)
 
@@ -78,7 +78,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 9 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 10 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
@@ -116,7 +116,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (914)
+## Done (916)
 
 | ID | Type | Path |
 |---|---|---|
@@ -596,6 +596,7 @@ _None._
 | ISSUE-0181 | issues | docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md |
 | ISSUE-0182 | issues | docs/issues/ISSUE-0182-first-impression-after-install.md |
 | ISSUE-0183 | issues | docs/issues/ISSUE-0183-test-temp-leftovers.md |
+| ISSUE-0185 | issues | docs/issues/ISSUE-0185-live-reliability.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1031,14 +1032,16 @@ _None._
 | SPEC-0415 | specs | docs/specs/SPEC-0415-spec-first-impression-after-install.md |
 | SPEC-0416 | specs | docs/specs/SPEC-0416-spec-secrets-gate-merge-policy-gaps.md |
 | SPEC-0417 | specs | docs/specs/SPEC-0417-spec-test-temp-leftovers.md |
+| SPEC-0418 | specs | docs/specs/SPEC-0418-spec-live-reliability.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (3)
 
 | ID | Type | Path |
 |---|---|---|
+| DEBT-0017 | issues | docs/issues/DEBT-0017-delete-retired-launchers.md |
 | ISSUE-0184 | issues | docs/issues/ISSUE-0184-untrue-reports.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
@@ -1064,7 +1067,7 @@ _None._
 
 _None._
 
-## Broken references (771)
+## Broken references (772)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1084,6 +1087,7 @@ _None._
 | tests/skills/aai-merge-cleanup.Tests.ps1 | docs/specs/SPEC-DRAFT-spec-foo.md | NOT FOUND |
 | tests/skills/aai-pr-timing.Tests.ps1 | docs/issues/x.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/issues/CHANGE-DRAFT-contact-form.md | NOT FOUND |
+| tests/skills/csv-intake-decision.test.mjs | docs/issues/CHANGE-DRAFT-x.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/product/employee-contact-form.md | NOT FOUND |
 | tests/skills/csv-intake-decision.test.mjs | docs/specs/SPEC-DRAFT-spec-contact-form.md | NOT FOUND |
 | tests/skills/lib/aai-bootstrap.test.mjs | docs/other.md | NOT FOUND |

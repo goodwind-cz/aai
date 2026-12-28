@@ -35,9 +35,11 @@ test_7724() { run_node_tests TEST-7724; }
 test_7725() { run_node_tests TEST-7725; }
 test_7726() { run_node_tests TEST-7726; }
 test_7743() { run_node_tests TEST-7743; }
+test_9825() { run_node_tests 'live-reliability TEST-006'; }  # spec-live-reliability
 
 main() {
   test_7720; test_7721; test_7722; test_7723; test_7724; test_7725; test_7726; test_7743
+  test_9825
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
