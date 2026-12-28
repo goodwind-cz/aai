@@ -716,7 +716,9 @@ test_3996_scratch_install() {
   local work target runp shells shell f h rc fakebin before after src cp_log old
   work="$(new_own_scratch install)"
   target="$work/target"
-  : > "$work/gitconfig"
+  # The commit of the scratch source would start a detached git maintenance run. It writes .git/objects/info/packs
+  # while safe_rm_own removes the scratch, and rm then fails with "Directory not empty".
+  printf '[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n' > "$work/gitconfig"
   mkdir -p "$target"
   GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$work/gitconfig" git -C "$target" init -q
   env -u AAI_ROLE -u AAI_GIT_WRITE GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$work/gitconfig" bash "$PROJECT_ROOT/.aai/scripts/aai-sync.sh" "$target" --profile core > "$work/sync.log" 2>&1 \

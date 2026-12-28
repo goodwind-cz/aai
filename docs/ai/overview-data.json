@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T00:55:52.689Z",
+  "generatedAt": "2026-12-28T01:10:36.548Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -8,35 +8,12 @@
     "note": null
   },
   "index": {
-    "health": "stale",
+    "health": "valid",
     "origin": "index",
-    "differences": [
-      "docs/issues/ISSUE-0183-test-temp-leftovers.md"
-    ],
+    "differences": [],
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "test-temp-leftovers",
-      "title": "Test suites leave their temp directories behind",
-      "type": "issue",
-      "status": "done",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0183-test-temp-leftovers.md",
-      "closed_on": null,
-      "agent_minutes": 288,
-      "token_total": null,
-      "spec": "docs/specs/SPEC-0417-spec-test-temp-leftovers.md",
-      "validation": null,
-      "review": "docs/ai/reviews/review-test-temp-leftovers-20261227T221754Z.md",
-      "age": {
-        "created": "2026-12-27",
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -61,8 +38,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
-    "delivered": 498,
+    "drafts": 1,
+    "delivered": 499,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -218,6 +195,27 @@
         "realized": "2026-12-27",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "test-temp-leftovers",
+      "title": "Test suites leave their temp directories behind",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0183-test-temp-leftovers.md",
+      "closed_on": "2026-12-27",
+      "agent_minutes": 288,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0417-spec-test-temp-leftovers.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-test-temp-leftovers-20261227T221754Z.md",
+      "age": {
+        "created": "2026-12-27",
+        "realized": "2026-12-28",
+        "open_for_days": null,
+        "days_to_realize": 1
       }
     },
     {
@@ -10711,6 +10709,27 @@
             "realized": "2026-12-27",
             "open_for_days": null,
             "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "test-temp-leftovers",
+          "title": "Test suites leave their temp directories behind",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0183-test-temp-leftovers.md",
+          "closed_on": "2026-12-27",
+          "agent_minutes": 288,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0417-spec-test-temp-leftovers.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-test-temp-leftovers-20261227T221754Z.md",
+          "age": {
+            "created": "2026-12-27",
+            "realized": "2026-12-28",
+            "open_for_days": null,
+            "days_to_realize": 1
           }
         },
         {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T00:56:02.091Z",
+  "generatedAt": "2026-12-28T01:10:48.581Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -9801,7 +9801,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 344,
+    "open_count": 343,
     "oldest_age_days": 106,
     "items": [
       {
@@ -12538,14 +12538,6 @@
         "severity": "P3",
         "age_days": 0,
         "what": "make the secrets gate faster on unusual long lines under the macOS awk",
-        "status": "open"
-      },
-      {
-        "id": "fu-test-3996-rm-races-git",
-        "ref": "test-temp-leftovers",
-        "severity": "P3",
-        "age_days": 0,
-        "what": "test-aai-hook-installer-node.sh TEST-3996 can fail under load: its rm -rf of the scratch source met 'Directory not empty' in .git",
         "status": "open"
       },
       {
