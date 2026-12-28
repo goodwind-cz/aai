@@ -243,7 +243,7 @@ fi
 SECRETS_FOUND=0
 PCC_VALUE_MINLEN=8
 PCC_ALLOWLIST="docs/ai/secrets-allowlist.txt"
-PCC_PRE='password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|A[KS]IA|g[h][pousr]_|github[_]pat_|-----BEGIN'
+PCC_PRE='password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|A[KS]IA|g[h][pousr]_|github[_]pat_|-----BEGIN'
 PCC_AWK='
 function has_space(v) {
   return (index(v, " ") > 0 || index(v, "\t") > 0)
@@ -253,6 +253,7 @@ function is_letter(c) {
 }
 function is_wordlike(v) {
   wl_n = length(v)
+  if (wl_n > VMAX - 3) return 0
   if (wl_n > 0 && index(".!?:", substr(v, wl_n, 1)) > 0) wl_n--
   wl_st = 0
   for (wl_i = 1; wl_i <= wl_n; wl_i++) {
@@ -277,7 +278,7 @@ function is_placeholder(v) {
   for (pl_i = 2; pl_i <= length(pl_v); pl_i++) {
     if (substr(pl_v, pl_i, 1) != substr(pl_v, 1, 1)) { pl_same = 0; break }
   }
-  if (pl_same == 1) return 1
+  if (pl_same == 1 && length(pl_v) < VMAX - 2) return 1
   if (index(pl_v, "changeme") > 0 || index(pl_v, "change_me") > 0 || index(pl_v, "change-me") > 0) return 1
   if (index(pl_v, "replaceme") > 0 || index(pl_v, "replace_me") > 0 || index(pl_v, "replace-me") > 0) return 1
   if (index(pl_v, "placeholder") > 0 || index(pl_v, "example") > 0 || index(pl_v, "dummy") > 0) return 1
@@ -323,52 +324,73 @@ function emit(n, text,   fn) {
     print fn "\n" >> fpl
   }
 }
-function r1(s,   lc, off, e, q, v, p) {
-  lc = tolower(s)
-  off = 0
-  while (match(substr(lc, off + 1), R1RE)) {
-    e = off + RSTART + RLENGTH
-    q = substr(s, e - 1, 1)
-    v = substr(s, e)
-    p = index(v, q)
-    if (p > 0) v = substr(v, 1, p - 1)
-    if (substr(v, 1, 8) !~ /["\047]/ && cred(v, 1)) return 1
-    off = e - 1
+function strong(v,   i, c) {
+  for (i = 1; i <= length(v); i++) {
+    c = substr(v, i, 1)
+    if (!is_letter(c) && index(".-\047", c) == 0) return 1
   }
   return 0
 }
-function r2(s,   lc, off, e, c, v, p) {
-  lc = tolower(s)
-  off = 0
-  while (match(substr(lc, off + 1), R2RE)) {
-    e = off + RSTART + RLENGTH
-    v = substr(s, e)
+function val(s, e,   w, v, c, p) {
+  for (w = 160; ; w = VMAX) {
+    v = substr(s, e, w)
     sub(/^[ \t]+/, "", v)
     c = substr(v, 1, 1)
     if (c == "\"" || c == "\047") {
       v = substr(v, 2)
       p = index(v, c)
-      if (p > 0) v = substr(v, 1, p - 1)
-    } else {
-      p = match(v, /[ \t]/)
-      if (p > 0) v = substr(v, 1, p - 1)
-    }
-    if (cred(v, 1)) return 1
+    } else p = match(v, /[ \t]/)
+    if (p > 0) return substr(v, 1, p - 1)
+    if (w == VMAX) return v
+  }
+}
+function r1(s, lo, hi, re, old,   t, off, e, q, v, p) {
+  t = tolower(substr(s, 1, hi))
+  off = 0
+  while (match(t, re)) {
+    e = off + RSTART + RLENGTH
+    t = substr(t, RSTART + RLENGTH)
     off = e - 1
+    if (off <= lo) continue
+    q = substr(s, off, 1)
+    v = substr(s, e, VMAX)
+    p = index(v, q)
+    if (p > 0) v = substr(v, 1, p - 1)
+    if (substr(v, 1, 8) !~ /["\047]/ && cred(v, old) && (old == 1 || strong(v))) return 1
   }
   return 0
 }
-function r3(s,   off, p, a, k, at, u, c) {
+function r2(s, lo, hi,   t, off, e) {
+  t = tolower(substr(s, 1, hi))
   off = 0
-  while ((p = index(substr(s, off + 1), "://")) > 0) {
+  while (match(t, R2RE)) {
+    e = off + RSTART + RLENGTH
+    t = substr(t, RSTART + RLENGTH)
+    off = e - 1
+    if (off > lo && cred(val(s, e), 1)) return 1
+  }
+  return 0
+}
+function r3(s, lo, hi, end,   t, off, p, a, k, at, u, c, e) {
+  t = substr(s, 1, hi + 2)
+  off = 0
+  while ((p = index(t, "://")) > 0) {
+    t = substr(t, p + 3)
     p = off + p
     off = p + 2
-    if (substr(s, 1, p - 1) !~ /[A-Za-z][A-Za-z0-9+.-]*$/) continue
+    if (p <= lo) continue
+    k = (p > CTX ? p - CTX : 1)
+    if (substr(s, k, p - k) !~ /[A-Za-z][A-Za-z0-9+.-]*$/) continue
     a = substr(s, p + 3)
-    k = match(a, "[/?# \t\"\047]")
+    e = end
+    while ((k = match(a, "[/?# \t\"\047]")) == 0 && e < LEN) {
+      u = length(a) + VMAX
+      a = a substr(LINE, e + 1, u)
+      e += u
+    }
     if (k > 0) a = substr(a, 1, k - 1)
     at = 0
-    for (k = 1; k <= length(a); k++) if (substr(a, k, 1) == "@") at = k
+    while ((k = index(substr(a, at + 1), "@")) > 0) at += k
     if (at == 0) continue
     u = substr(a, 1, at - 1)
     c = index(u, ":")
@@ -376,53 +398,45 @@ function r3(s,   off, p, a, k, at, u, c) {
   }
   return 0
 }
-function r5(s,   v, c, p, kk) {
+function r5(s,   n) {
   if (!match(s, /^[ \t]*(export[ \t]+)?[A-Za-z_][A-Za-z0-9_.-]*[ \t]*=/)) return 0
-  kk = kwkey(substr(s, 1, RLENGTH))
-  v = substr(s, RLENGTH + 1)
-  sub(/^[ \t]+/, "", v)
-  c = substr(v, 1, 1)
-  if (c == "\"" || c == "\047") {
-    v = substr(v, 2)
-    p = index(v, c)
-    if (p > 0) v = substr(v, 1, p - 1)
-  } else {
-    p = match(v, /[ \t]/)
-    if (p > 0) v = substr(v, 1, p - 1)
-  }
-  return cred(v, kk)
+  n = RLENGTH
+  return cred(val(s, n + 1), kwkey(substr(s, 1, n)))
 }
 function r7(s) {
   if (!match(s, /^[ \t]*export[ \t]/)) return 0
   return r5(s)
 }
-function aws(s,   p, b, t) {
-  p = 1
-  while (p <= length(s)) {
+function aws(s, lo, hi,   p, b, t) {
+  p = lo + 1
+  while (p <= hi) {
     if (!match(substr(s, p), /(AKIA|ASIA)[A-Z0-9]+/)) return 0
     b = p + RSTART - 1
+    if (b > hi) return 0
     t = substr(s, b, RLENGTH)
     if (length(t) == 20 && (b == 1 || substr(s, b - 1, 1) !~ /[A-Z0-9]/) && !is_placeholder(t)) return 1
     p = b + 1
   }
   return 0
 }
-function ghc(s,   p, b, t) {
-  p = 1
-  while (p <= length(s)) {
+function ghc(s, lo, hi,   p, b, t) {
+  p = lo + 1
+  while (p <= hi) {
     if (!match(substr(s, p), /gh[pousr]_[A-Za-z0-9]+/)) return 0
     b = p + RSTART - 1
+    if (b > hi) return 0
     t = substr(s, b, RLENGTH)
     if (length(t) >= 40 && !is_placeholder(t)) return 1
     p = b + 4
   }
   return 0
 }
-function ghf(s,   p, b, t, u, i) {
-  p = 1
-  while (p <= length(s)) {
+function ghf(s, lo, hi,   p, b, t, u, i) {
+  p = lo + 1
+  while (p <= hi) {
     if (!match(substr(s, p), /github_pat_[A-Za-z0-9]+_[A-Za-z0-9]+/)) return 0
     b = p + RSTART - 1
+    if (b > hi) return 0
     t = substr(s, b, RLENGTH)
     u = substr(t, 12)
     i = index(u, "_")
@@ -442,10 +456,14 @@ function pkh(s,   t, k) {
   if (substr(t, 12, k - 12) !~ "^([A-Za-z0-9]+ )*$") return 0
   return (substr(t, k + 11) == "-----" || substr(t, k + 11) == " BLOCK-----")
 }
-function pkscan(s,   off, a, t, k, r, c, again) {
-  off = 0
+function armor(t) {
+  return (t ~ /^(Version|Comment|MessageID|Hash|Charset): /)
+}
+function pkscan(s, lo, hi, end,   off, a, t, k, r, c, again) {
+  off = lo
   while ((a = index(substr(s, off + 1), "-----BEGIN ")) > 0) {
     a = off + a
+    if (a > hi) return 0
     off = a + 10
     t = substr(s, a + 11)
     k = pkpos(t)
@@ -453,16 +471,24 @@ function pkscan(s,   off, a, t, k, r, c, again) {
     if (substr(t, 1, k - 1) !~ "^([A-Za-z0-9]+ )*$") continue
     r = substr(t, k + 11)
     if (substr(r, 1, 5) == "-----") r = substr(r, 6)
-    else if (substr(r, 1, 12) == " BLOCK-----") r = substr(r, 13)
+    else if (substr(r, 1, 11) == " BLOCK-----") r = substr(r, 12)
     else continue
     again = 1
     while (again == 1) {
       again = 0
+      if (length(r) < 64 && end < LEN) {
+        r = r substr(LINE, end + 1, VMAX)
+        end += VMAX
+        again = 1
+      }
       sub(/^[ \t"\047,+;)]+/, "", r)
       if (substr(r, 1, 1) == "\\") {
         sub(/^\\+/, "", r)
         c = substr(r, 1, 1)
         if (c == "n" || c == "r") r = substr(r, 2)
+        again = 1
+      } else if (armor(r) && match(r, /\\/)) {
+        r = substr(r, RSTART)
         again = 1
       }
     }
@@ -472,12 +498,15 @@ function pkscan(s,   off, a, t, k, r, c, again) {
   }
   return 0
 }
-function r6(s,   off, b, e, sep, pv, nx, v, c, p, kk) {
+function r6(s, lo, hi,   t, off, b, e, sep, pv, nx) {
+  t = substr(s, 1, hi)
   off = 0
-  while (match(substr(s, off + 1), /[A-Za-z_][A-Za-z0-9_.-]*["\047]?[ \t]*[:=]/)) {
+  while (match(t, /[A-Za-z_][A-Za-z0-9_.-]*["\047]?[ \t]*[:=]/)) {
     b = off + RSTART
     e = off + RSTART + RLENGTH
+    t = substr(t, RSTART + RLENGTH)
     off = e - 1
+    if (off <= lo) continue
     sep = substr(s, e - 1, 1)
     pv = ""
     if (b > 1) pv = substr(s, b - 1, 1)
@@ -485,23 +514,51 @@ function r6(s,   off, b, e, sep, pv, nx, v, c, p, kk) {
     if (pv != "" && index(" \t{,;([#", pv) == 0) continue
     nx = substr(s, e, 1)
     if (sep == ":") {
-      if (nx != "" && nx != " " && nx != "\t" && nx != "\"" && nx != "\047") continue
+      if (nx != "" && nx != " " && nx != "\t" && nx != "\"" && nx != "\047" && !(ak == 3 && lo == 0 && substr(s, e, 2) != "//" && substr(s, 1, b - 1) ~ /^[ \t]*$/)) continue
     } else if (nx == "=") continue
-    kk = kwkey(substr(s, b, e - b))
-    v = substr(s, e)
-    sub(/^[ \t]+/, "", v)
-    c = substr(v, 1, 1)
-    if (c == "\"" || c == "\047") {
-      v = substr(v, 2)
-      p = index(v, c)
-      if (p > 0) v = substr(v, 1, p - 1)
-    } else {
-      p = match(v, /[ \t]/)
-      if (p > 0) v = substr(v, 1, p - 1)
-    }
-    if (cred(v, kk)) return 1
+    if (cred(val(s, e), kwkey(substr(s, b, e - b)))) return 1
   }
   return 0
+}
+function csv(s,   el, n, i, v) {
+  gsub(/[;\t]/, ",", s)
+  gsub(/  +/, " ", s)
+  n = split(s, el, ",")
+  for (i = 1; i <= n; i++) {
+    v = trim(substr(el[i], 1, VMAX))
+    if (v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
+    if (v ~ /[0-9]/ && v ~ /[A-Za-z]/ && v !~ /^[0-9][0-9TZ:.+-]*$/ && cred(v, 0)) return 1
+  }
+  return 0
+}
+function xml(s,   el, n, i, p, v) {
+  n = split(s, el, "<")
+  for (i = 2; i < n; i++) {
+    if (substr(el[i + 1], 1, 1) != "/" || el[i] !~ /^[A-Za-z_]/) continue
+    p = index(el[i], ">")
+    if (p == 0) continue
+    v = trim(substr(el[i], p + 1, VMAX))
+    if (el[i] ~ /^key[ \t>]/ && v !~ /[0-9]/) continue
+    if (cred(v, kwkey(substr(el[i], 1, p)))) return 1
+  }
+  return 0
+}
+function rules(s, lo, hi, end,   pk) {
+  pk = pkscan(s, lo, hi, end)
+  if (pk == 1) return 1
+  if (pk == 2) pkend = 1
+  if (aws(s, lo, hi) || ghc(s, lo, hi) || ghf(s, lo, hi)) return 1
+  if (r1(s, lo, hi, R1RE, 1) || r1(s, lo, hi, R1NEW, 0)) return 1
+  if (nh == 1 && (r2(s, lo, hi) || r3(s, lo, hi, end))) return 1
+  if (ak >= 2) return r6(s, lo, hi)
+  return (ak == 1 && lo == 0 && r7(s))
+}
+function scan(s, lo, hi, end,   m, n) {
+  if (hi - lo <= PIECE) return rules(s, lo, hi, end)
+  m = int((lo + hi) / 2)
+  n = length(s) - m - VMAX
+  if (scan(substr(s, 1, m + VMAX), lo, m, (n > 0 ? end - n : end))) return 1
+  return scan(substr(s, m - CTX + 1), CTX, hi - m + CTX, end)
 }
 BEGIN {
   ORS = ""
@@ -509,6 +566,10 @@ BEGIN {
   fpb = ENVIRON["PCC_FPBASE"]
   fpl = ENVIRON["PCC_FPLIST"]
   fpon = ENVIRON["PCC_FPON"]
+  PIECE = 4096
+  VMAX = 4096
+  CTX = 1024
+  R1NEW = "(token|secret|pwd|access[_-]?key)[ \t]*[:=][ \t]*[\"\047]"
   R1RE = "(api[_-]?key|api[_-]?secret|password|passwd|secret[_-]?key|access[_-]?token|private[_-]?key)[ \t]*[:=][ \t]*[\"\047]"
   R2RE = "(password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[A-Za-z0-9_.-]*[\"\047]?[ \t]*[:=]"
 }
@@ -516,20 +577,20 @@ BEGIN {
   sub(/\r$/, "")
   if (pend == 1) {
     pb = trim($0)
-    if (pb != "") {
+    if (pl == 1) sub(/^[ \t"\047,+]+/, "", pb)
+    if (pb != "" && !armor(pb)) {
       pend = 0
-      if (pl == 1) sub(/^[ \t"\047,+]+/, "", pb)
       if (index(pb, "Proc-Type:") == 1) emit(pn, pt)
-      else if (pl == 1 && match(pb, /^[A-Za-z0-9+\/=]+/) && RLENGTH >= 40) emit(pn, pt)
-      else if (pl == 0 && length(pb) >= 40 && pb ~ "^[A-Za-z0-9+/=]+$") emit(pn, pt)
+      else if (match(pb, /^[A-Za-z0-9+\/=]+/) && RLENGTH >= 40 && (pl == 1 || substr(pb, RLENGTH + 1) ~ /^(\\+[nr]?|[]"\047,;+)} \t])*$/)) emit(pn, pt)
     }
   }
-  if (pkh($0)) { pend = 1; pl = 0; pn = NR; pt = $0; next }
-  pk = pkscan($0)
-  if (pk == 1) { emit(NR, $0); next }
-  if (pk == 2) { pend = 1; pl = 1; pn = NR; pt = $0 }
-  if (aws($0) || ghc($0) || ghf($0)) { emit(NR, $0); next }
-  if (r1($0) || (nh == 1 && (r2($0) || r3($0))) || (ak == 2 && r6($0)) || (ak == 1 && r7($0))) emit(NR, $0)
+  if (length($0) <= VMAX && pkh($0)) { pend = 1; pl = 0; pn = NR; pt = $0; next }
+  pkend = 0
+  LINE = $0
+  if (length(LINE) > PIECE) gsub(/[ \t][ \t]+/, " ", LINE)
+  LEN = length(LINE)
+  if (scan(LINE, 0, LEN, LEN) || (ak == 4 && csv($0)) || (ak == 5 && xml(LINE))) emit(NR, $0)
+  if (pkend == 1) { pend = 1; pl = 1; pn = NR; pt = $0 }
 }
 END { print "done" }
 '
@@ -601,8 +662,11 @@ if [ "${#STAGED[@]}" -gt 0 ]; then
             pcc_g="${pcc_g#* }"
             pcc_catch_all=0
             # A glob with no literal character once its wildcards, bracket expressions and slashes are removed
-            # (a negated class like [!z]* included) is judged as the bare wildcard.
+            # (a negated class like [!z]* included) is judged as the bare wildcard. A glob with a * whose longest
+            # run of literal characters (a slash counts, a backslash does not) is under 3 is almost a catch-all.
             pcc_lit=""
+            pcc_run=0
+            pcc_max=0
             pcc_s="$pcc_g"
             while [ -n "$pcc_s" ]; do
               pcc_c="${pcc_s%"${pcc_s#?}"}"
@@ -625,8 +689,13 @@ if [ "${#STAGED[@]}" -gt 0 ]; then
                   esac
                   pcc_t="${pcc_t#?}"
                 done
-                if [ "$pcc_closed" -eq 1 ]; then pcc_s="$pcc_t"; continue; fi
+                if [ "$pcc_closed" -eq 1 ]; then pcc_s="$pcc_t"; pcc_run=0; continue; fi
               fi
+              case "$pcc_c" in
+                '*'|'?') pcc_run=0 ;;
+                \\) ;;
+                *) pcc_run=$((pcc_run + 1)); [ "$pcc_run" -le "$pcc_max" ] || pcc_max="$pcc_run" ;;
+              esac
               pcc_lit="$pcc_lit$pcc_c"
             done
             pcc_gm="$pcc_g"
@@ -637,6 +706,9 @@ if [ "${#STAGED[@]}" -gt 0 ]; then
             done
             if [ "$pcc_catch_all" -eq 1 ]; then
               error "Secrets allowlist line $pcc_n: catch-all path glob '$pcc_g' rejected — commit blocked"
+              SECRETS_FOUND=1
+            elif [ "$pcc_max" -lt 3 ] && [ "$pcc_g" != "${pcc_g#*\*}" ]; then
+              error "Secrets allowlist line $pcc_n: near catch-all path glob '${pcc_g//\\/\\\\}' rejected (fewer than 3 literal characters in a row) — commit blocked"
               SECRETS_FOUND=1
             else
               PCC_APATHS="$PCC_APATHS$pcc_g$PCC_NL"
@@ -678,12 +750,21 @@ if [ "${#STAGED[@]}" -gt 0 ]; then
       pcc_namehit=1
       # R6: a name hit that is not a dotenv template judges a credential-shaped value under any key; in a data or
       # config file (dotenv, yaml, json, toml, ini, txt, no extension) every pair, in any other file only export KEY=value.
+      # pcc_anydata: 1 pairs, 2 also key:value (properties), 3 also table cells, 4 also XML element values. A
+      # template suffix is dropped first. pathRules in lib/security-audit-core.mjs repeats this table.
       case "${file##*/}" in
         .env.example|.env.sample|.env.template|.env.dist|.env.defaults) ;;
         *) pcc_anykey=1 ;;
       esac
-      case "${file##*/}" in
-        .env|.env.*|*.env|*.yaml|*.yml|*.json|*.toml|*.ini|*.cfg|*.conf|*.properties|*.tfvars|*.txt|*.xml|*.plist) pcc_anydata=1 ;;
+      pcc_base="${file##*/}"
+      case "$pcc_base" in
+        ?*.j2|?*.tpl|?*.tmpl) pcc_base="${pcc_base%.*}" ;;
+      esac
+      case "$pcc_base" in
+        .env|.env.*|*.env|*.yaml|*.yml|*.json|*.jsonc|*.json5|*.toml|*.ini|*.cfg|*.cnf|*.conf|*.hcl|*.tfvars|*.txt) pcc_anydata=1 ;;
+        *.properties) pcc_anydata=2 ;;
+        *.csv|*.tsv) pcc_anydata=3 ;;
+        *.xml|*.plist|*.config) pcc_anydata=4 ;;
         ?*.*) ;;
         *) pcc_anydata=1 ;;
       esac
@@ -722,6 +803,7 @@ if [ "${#STAGED[@]}" -gt 0 ]; then
     pcc_pre="$PCC_PRE"
     [ "$pcc_namehit" -eq 0 ] || pcc_pre="$PCC_PRE|://"
     [ "$pcc_anykey" -eq 0 ] || pcc_pre="$pcc_pre|:|="
+    [ "$pcc_anydata" -lt 3 ] || pcc_pre="."
     hits=$(LC_ALL=C grep -cEi "$pcc_pre" < "$blob" || true)
     case "$hits" in ''|*[!0-9]*) staged_read_fail "copy failed for $file" ;; esac
     [ "$hits" -gt 0 ] || continue

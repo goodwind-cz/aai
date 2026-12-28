@@ -192,6 +192,21 @@ write_sweep_record() {
     "$pr" >> "$repo/docs/ai/EVENTS.jsonl"
 }
 
+# bind_ride <repo> <json> <pr> <doc>... - commits each ride document as
+# docs/ride/<name> on top of the head, naming the pull request in links.pr the
+# way the close ceremony stamps it, and moves headRefOid of <json> to that commit.
+bind_ride() {
+  local repo="$1" json="$2" pr="$3" doc name
+  shift 3
+  mkdir -p "$repo/docs/ride"
+  for doc in "$@"; do
+    name="${doc##*/}"
+    awk -v pr="$pr" '{ print } NR == 1 { print "links:"; print "  pr:"; print "    - " pr }' "$doc" > "$repo/docs/ride/$name"
+  done
+  git -C "$repo" add docs/ride && git -C "$repo" commit -q -m "close ceremony"
+  sed "s/\"headRefOid\":\"[0-9a-f]*\"/\"headRefOid\":\"$(head_sha "$repo")\"/" "$json" > "$json.new" && mv "$json.new" "$json"
+}
+
 # --- TEST-1501 (Spec-AC-01) --------------------------------------------------
 test_1501_no_policy() {
   log_info "TEST-1501: base carries no merge-policy.yaml -> --check prints no_policy, exits 4; --validate on an absent path exits 4"
@@ -1062,7 +1077,8 @@ JSON
 
     case "$case_name" in
       explicit_no_cap)
-        run_check "$repo" "$ghbin" 10 --spec "$spec3"
+        bind_ride "$repo" "$json" 10 "$spec3"
+        run_check "$repo" "$ghbin" 10 --spec "$repo/docs/ride/spec-ceremony3.md"
         assert_payload_has_line "$OUT" "lane=lane-ceremony reason=ceremony_exceeds" \
           "TEST-1514 [$case_name]: expected ceremony_exceeds, got: $OUT"
         assert_payload_has_line "$OUT" "MERGE-POLICY denied pr=10 reason=no_lane_matched" \
@@ -1070,7 +1086,8 @@ JSON
         [[ "$RC" -eq 3 ]] || log_fail "TEST-1514 [$case_name]: expected exit 3, got $RC: $OUT"
         ;;
       explicit_capped)
-        run_check "$repo" "$ghbin" 10 --spec "$spec3"
+        bind_ride "$repo" "$json" 10 "$spec3"
+        run_check "$repo" "$ghbin" 10 --spec "$repo/docs/ride/spec-ceremony3.md"
         assert_payload_has_line "$OUT" "MERGE-POLICY allowed pr=10 lane=lane-ceremony marker=AAI_CEREMONY1514_MERGE decision_ref=test1514-ride@2026-10-03T18:00:00Z merge_reaches=nothing" \
           "TEST-1514 [$case_name]: expected allowed with max_ceremony 3, got: $OUT"
         [[ "$RC" -eq 0 ]] || log_fail "TEST-1514 [$case_name]: expected exit 0, got $RC: $OUT"
@@ -1164,9 +1181,11 @@ JSONL
 JSON
   build_gh_stub "$ghbin" "$json" "$log"
 
+  bind_ride "$repo" "$json" 11 "$specs_dir"/*.md
+
   local name spec lgout mpout lg_value mp_value expect_value
   for name in level0 level2 level3 absent; do
-    spec="$specs_dir/$name.md"
+    spec="$repo/docs/ride/$name.md"
 
     lgout="$(node "$PROJECT_ROOT/.aai/scripts/lane-gate.mjs" --spec "$spec" --repo-root "$PROJECT_ROOT" 2>&1)"
     lg_value=""
@@ -1605,12 +1624,14 @@ type: $type
 MD
 }
 
-# write_state <path> <validation_status> <review_status> — a minimal
-# STATE.yaml fixture carrying only the two top-level blocks readStateStatus
-# reads.
+# write_state <path> <validation_status> <review_status> [ref] — a minimal
+# STATE.yaml fixture: the two top-level blocks readStateStatus reads, and the
+# focused ride they belong to.
 write_state() {
-  local path="$1" validation="$2" review="$3"
+  local path="$1" validation="$2" review="$3" ref="${4:-null}"
   cat > "$path" <<YAML
+current_focus:
+  ref_id: $ref
 last_validation:
   status: $validation
 code_review:
@@ -1685,7 +1706,7 @@ YAML
     local validation_status="pass" review_status="pass"
     [[ "$case_name" == "validation_not_pass" ]] && validation_status="fail"
     [[ "$case_name" == "review_not_pass" ]] && review_status="fail"
-    write_state "$TEST_DIR/STATE.yaml" "$validation_status" "$review_status"
+    write_state "$TEST_DIR/STATE.yaml" "$validation_status" "$review_status" "ride-1521"
 
     local ghbin="$TEST_DIR/gh-bin" json="$TEST_DIR/pr.json" log="$TEST_DIR/gh.log"
     cat > "$json" <<JSON
@@ -1693,7 +1714,8 @@ YAML
 JSON
     build_gh_stub "$ghbin" "$json" "$log"
 
-    run_check "$repo" "$ghbin" 30 --intake "$TEST_DIR/intake.md" --state "$TEST_DIR/STATE.yaml"
+    bind_ride "$repo" "$json" 30 "$TEST_DIR/intake.md"
+    run_check "$repo" "$ghbin" 30 --intake "$repo/docs/ride/intake.md" --state "$TEST_DIR/STATE.yaml"
 
     case "$case_name" in
       allowed)
@@ -2155,7 +2177,7 @@ YAML
     write_intake "$TEST_DIR/intake.md" "ride-1526" "change"
     local vstatus="pass"
     [[ "$case_name" == "validation_fail" ]] && vstatus="fail"
-    write_state "$TEST_DIR/STATE.yaml" "$vstatus" "pass"
+    write_state "$TEST_DIR/STATE.yaml" "$vstatus" "pass" "ride-1526"
 
     local ghbin="$TEST_DIR/gh-bin" json="$TEST_DIR/pr.json" log="$TEST_DIR/gh.log"
     cat > "$json" <<JSON
@@ -2163,6 +2185,7 @@ YAML
 JSON
     build_gh_stub "$ghbin" "$json" "$log"
 
+    bind_ride "$repo" "$json" 70 "$TEST_DIR/intake.md"
     # bash-3.2 trap: an empty `local arr=()` expanded as "${arr[@]}" under
     # `set -u` is "unbound variable" on this platform's /bin/bash (fixed only
     # in bash 4.4+) -- branch on the one optional flag directly instead of
@@ -2177,9 +2200,10 @@ ceremony_level: 3
 
 # Spec
 MD
-      run_check "$repo" "$ghbin" 70 --intake "$TEST_DIR/intake.md" --state "$TEST_DIR/STATE.yaml" --spec "$TEST_DIR/spec3.md"
+      bind_ride "$repo" "$json" 70 "$TEST_DIR/spec3.md"
+      run_check "$repo" "$ghbin" 70 --intake "$repo/docs/ride/intake.md" --state "$TEST_DIR/STATE.yaml" --spec "$repo/docs/ride/spec3.md"
     else
-      run_check "$repo" "$ghbin" 70 --intake "$TEST_DIR/intake.md" --state "$TEST_DIR/STATE.yaml"
+      run_check "$repo" "$ghbin" 70 --intake "$repo/docs/ride/intake.md" --state "$TEST_DIR/STATE.yaml"
     fi
 
     case "$case_name" in
@@ -2386,8 +2410,8 @@ MD
 current_focus:
   type: intake_change
   ref_id: ride-1533
-  primary_path: docs/intake-1533.md
-  spec_path: docs/spec-1533.md
+  primary_path: docs/ride/intake-1533.md
+  spec_path: docs/ride/spec-1533.md
 last_validation:
   status: pass
 code_review:
@@ -2400,6 +2424,7 @@ YAML
 JSON
   build_gh_stub "$ghbin" "$json" "$log"
 
+  bind_ride "$repo" "$json" 70 "$repo/docs/intake-1533.md" "$repo/docs/spec-1533.md"
   # The documented no-flags invocation (SKILL_PR step 6 / the hook lane path
   # with no AAI_SWEEP_* in its environment), with --debug-inputs to also
   # prove the resolved inputs themselves (ceremony/intake_type/ref), not only
@@ -2699,10 +2724,11 @@ JSONL
 JSON
   build_gh_stub "$ghbin" "$json" "$log"
 
+  bind_ride "$repo" "$json" 80 "$TEST_DIR/spec-quoted.md" "$TEST_DIR/intake-fallback.md"
   # Quoted ceremony_level fails closed to 3 (no max_ceremony on the lane ->
   # ceremony_exceeds), never the absent-field default of 2 (which would be
   # <= DEFAULT_MAX_CEREMONY=2 and wrongly allow).
-  run_check "$repo" "$ghbin" 80 --spec "$TEST_DIR/spec-quoted.md" --debug-inputs
+  run_check "$repo" "$ghbin" 80 --spec "$repo/docs/ride/spec-quoted.md" --debug-inputs
   assert_payload_has_line "$OUT" "ceremony=3 intake_type=- ref=-" \
     "TEST-1540 [quoted]: expected ceremony=3 for a quoted ceremony_level, got: $OUT"
   assert_payload_has_line "$OUT" "lane=lane-ceremony reason=ceremony_exceeds" \
@@ -2712,8 +2738,8 @@ JSON
   # An explicit --spec that does not exist never falls back to --intake
   # (lane-gate.mjs's own readCeremonyLevel rule) -- even though the intake
   # here declares ceremony_level 0, the ride still counts as ceremony 3.
-  run_check "$repo" "$ghbin" 80 --spec "$TEST_DIR/spec-missing-1540.md" --intake "$TEST_DIR/intake-fallback.md" --debug-inputs
-  assert_payload_has_line "$OUT" "ceremony=3 intake_type=change ref=ride-1540" \
+  run_check "$repo" "$ghbin" 80 --spec "$TEST_DIR/spec-missing-1540.md" --intake "$repo/docs/ride/intake-fallback.md" --debug-inputs
+  assert_payload_has_line "$OUT" "ceremony=3 intake_type=- ref=-" \
     "TEST-1540 [missing-spec-no-fallback]: expected ceremony=3 (no intake fallback), got: $OUT"
   assert_payload_has_line "$OUT" "lane=lane-ceremony reason=ceremony_exceeds" \
     "TEST-1540 [missing-spec-no-fallback]: expected ceremony_exceeds, got: $OUT"
@@ -3777,7 +3803,8 @@ MD
 JSON
     build_gh_stub "$ghbin" "$json" "$log"
 
-    run_check "$repo" "$ghbin" 40 --intake "$TEST_DIR/intake.md"
+    bind_ride "$repo" "$json" 40 "$TEST_DIR/intake.md"
+    run_check "$repo" "$ghbin" 40 --intake "$repo/docs/ride/intake.md"
 
     case "$case_name" in
       allowed_control)
@@ -4304,7 +4331,7 @@ YAML
     if [[ "$case_name" == "live_catchall_multi_file" ]]; then
       body="plan carries a Residual risk"
       write_intake "$TEST_DIR/intake.md" "ride-1569" "change"
-      write_state "$TEST_DIR/STATE.yaml" "pass" "pass"
+      write_state "$TEST_DIR/STATE.yaml" "pass" "pass" "ride-1569"
     fi
 
     local ghbin="$TEST_DIR/gh-bin-$case_name" json="$TEST_DIR/pr-$case_name.json" log="$TEST_DIR/gh-$case_name.log"
@@ -4314,7 +4341,8 @@ JSON
     build_gh_stub "$ghbin" "$json" "$log"
 
     if [[ "$case_name" == "live_catchall_multi_file" ]]; then
-      run_check "$repo" "$ghbin" "$pr" --intake "$TEST_DIR/intake.md" --state "$TEST_DIR/STATE.yaml"
+      bind_ride "$repo" "$json" "$pr" "$TEST_DIR/intake.md"
+      run_check "$repo" "$ghbin" "$pr" --intake "$repo/docs/ride/intake.md" --state "$TEST_DIR/STATE.yaml"
     else
       run_check "$repo" "$ghbin" "$pr"
     fi
@@ -5585,6 +5613,159 @@ test_7805_unreadable_record_blob_or_tree_denies() {
   [[ $ok -eq 1 ]] && log_pass "TEST-7805: an unreadable record-side blob or tree denies; an absent path is still an empty ledger and a partial clone reads through its remote"
 }
 
+# mp_ride_fx <name> - a pull request 21 of ride-b whose documents name it, a
+# checkout on that head, and STATE focused on ride-b with validation and review
+# passed. Sets R_REPO, R_BIN, R_JSON.
+mp_ride_fx() {
+  mk
+  R_REPO="$TEST_DIR/repo" R_BIN="$TEST_DIR/gh-bin" R_JSON="$TEST_DIR/pr.json"
+  new_repo "$R_REPO"
+  mkdir -p "$R_REPO/docs/ai"
+  printf '%s\n' 'version: 1' 'kinds:' '  - id: docs' '    globs: ["docs/**"]' 'lanes:' '  - id: lane-ride' \
+    '    decision_ref: ride-lane@2026-12-27T10:00:00Z' '    decision_match: "MERGE LANE ride"' '    signed_by: owner-login' \
+    '    kinds: [docs]' '    merge_reaches: nothing' '    marker: AAI_RIDE_LANE_MERGE' '    requires:' \
+    '      intake_types: [change]' '      validation_pass: true' '      review_pass: true' > "$R_REPO/docs/ai/merge-policy.yaml"
+  printf '%s\n' '{"type":"hitl_decision","ref_id":"ride-lane","ts":"2026-12-27T10:00:00Z","owner_signoff":true,"actor":"owner-login","decision":"MERGE LANE ride approved"}' > "$R_REPO/docs/ai/decisions.jsonl"
+  # ride-a is another, closed ride of the same repository: it names pull request 20.
+  write_intake "$R_REPO/docs/ride-a.md" ride-a change
+  awk 'NR == 1 { print; print "links:"; print "  pr:"; print "    - 20"; next } { print }' "$R_REPO/docs/ride-a.md" > "$TEST_DIR/a.md" && mv "$TEST_DIR/a.md" "$R_REPO/docs/ride-a.md"
+  commit_all "$R_REPO" base
+  local base; base="$(head_sha "$R_REPO")"
+  printf '{"number":21,"state":"OPEN","isDraft":false,"baseRefName":"main","baseRefOid":"%s","headRefOid":"0","reviews":[],"mergeStateStatus":"CLEAN","autoMergeRequest":null,"statusCheckRollup":[{"state":"SUCCESS"}],"body":""}\n' "$base" > "$R_JSON"
+  build_gh_stub "$R_BIN" "$R_JSON" "$TEST_DIR/gh.log"
+  write_intake "$TEST_DIR/ride-b.md" ride-b change
+  bind_ride "$R_REPO" "$R_JSON" 21 "$TEST_DIR/ride-b.md"
+  write_sweep_record "$R_REPO" 21
+  mp_ride_state ride-b docs/ride/ride-b.md
+}
+# mp_ride_state <focus ref> <intake path> [validation ref] [review ref]
+mp_ride_state() {
+  printf '%s\n' 'current_focus:' "  ref_id: $1" "  primary_path: $2" '  spec_path: null' 'code_review:' '  status: pass' \
+    "  scope_ref_id: ${4:-null}" 'last_validation:' '  status: pass' "  ref_id: ${3:-null}" > "$R_REPO/docs/ai/STATE.yaml"
+}
+# mp_ride_expect <test> <case> <line> <rc>
+mp_ride_expect() {
+  assert_payload_has_line "$OUT" "$3" "$1 [$2]: expected '$3', got: $OUT"
+  [[ "$RC" -eq "$4" ]] || log_fail "$1 [$2]: expected exit $4, got $RC: $OUT"
+}
+
+test_9801_ride_inputs_belong_to_the_pr() {
+  local t="TEST-9801" allowed='MERGE-POLICY allowed pr=21 lane=lane-ride marker=AAI_RIDE_LANE_MERGE decision_ref=ride-lane@2026-12-27T10:00:00Z merge_reaches=nothing'
+  mp_ride_fx
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" own_ride "$allowed" 0
+  mp_ride_state ride-b docs/ride/ride-b.md ride-b ride-b
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" own_ride_named_blocks "$allowed" 0
+
+  mp_ride_state ride-a docs/ride-a.md
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" other_ride_in_focus 'ride=not_bound reason=ride_does_not_name_pr' 3
+  assert_payload_has_line "$OUT" 'lane=lane-ride reason=intake_type' "$t [other_ride_in_focus]: the other ride's intake type was used: $OUT"
+  run_check "$R_REPO" "$R_BIN" 21 --intake docs/ride-a.md
+  mp_ride_expect "$t" other_ride_by_flag 'ride=not_bound reason=ride_does_not_name_pr' 3
+
+  # the documents are of this pull request, STATE is of the other ride
+  run_check "$R_REPO" "$R_BIN" 21 --intake docs/ride/ride-b.md
+  mp_ride_expect "$t" state_of_other_ride 'lane=lane-ride reason=validation_not_pass' 3
+  mp_ride_state ride-b docs/ride/ride-b.md ride-a ride-b
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" validation_of_other_ride 'lane=lane-ride reason=validation_not_pass' 3
+  mp_ride_state ride-b docs/ride/ride-b.md ride-b ride-a
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" review_of_other_ride 'lane=lane-ride reason=review_not_pass' 3
+  log_pass "$t: a pull request is judged by its own ride; another ride in focus, given by flag, or behind the validation or review denies"
+}
+
+test_9802_ride_that_cannot_be_told_denies() {
+  local t="TEST-9802" doc
+  mp_ride_fx
+  doc="$R_REPO/docs/ride/ride-b.md"
+  echo "a later local edit" >> "$doc"
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" checkout_differs 'ride=not_bound reason=ride_document_differs_from_pr' 3
+  git -C "$R_REPO" checkout -q -- docs/ride/ride-b.md
+  awk '{ printf "%s\r\n", $0 }' "$doc" > "$TEST_DIR/crlf" && cp "$TEST_DIR/crlf" "$doc"
+  run_check "$R_REPO" "$R_BIN" 21
+  [[ "$RC" -eq 0 ]] || log_fail "$t [crlf_checkout]: line ends alone must not deny, got $RC: $OUT"
+  git -C "$R_REPO" checkout -q -- docs/ride/ride-b.md
+
+  cp "$doc" "$R_REPO/docs/untracked.md"
+  mp_ride_state ride-b docs/untracked.md
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" not_in_pr 'ride=not_bound reason=ride_document_not_in_pr' 3
+  mp_ride_state ride-b docs/gone.md
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" missing 'ride=not_bound reason=ride_document_unreadable' 3
+  mp_ride_state ride-b null
+  run_check "$R_REPO" "$R_BIN" 21
+  mp_ride_expect "$t" no_document 'lane=lane-ride reason=intake_type' 3
+
+  local form want
+  while IFS='|' read -r form want; do
+    awk -v form="$form" '/^links:/ { print; n = split(form, l, "~"); for (i = 1; i <= n; i++) print l[i]; skip = 1; next } skip && /^ / { next } { skip = 0; print }' "$doc" > "$TEST_DIR/form.md"
+    cp "$TEST_DIR/form.md" "$doc"
+    commit_all_docs "$R_REPO"
+    sed "s/\"headRefOid\":\"[0-9a-f]*\"/\"headRefOid\":\"$(head_sha "$R_REPO")\"/" "$R_JSON" > "$R_JSON.new" && mv "$R_JSON.new" "$R_JSON"
+    mp_ride_state ride-b docs/ride/ride-b.md
+    run_check "$R_REPO" "$R_BIN" 21
+    [[ "$RC" -eq "$want" ]] || log_fail "$t [links form '$form']: expected exit $want, got $RC: $OUT"
+  done <<'FORMS'
+  pr: [21]|0
+  requirement: x~  pr: [20, "21"]|0
+  pr:~    - 20~    - 21~  commits: []|0
+  pr: []|3
+  pr:~    - 210~    - 2|3
+  pr:~    - TBD|3
+  commits:~    - 21|3
+FORMS
+  log_pass "$t: a ride whose document is missing, not in the pull request, changed in the checkout or not naming the pull request denies"
+}
+commit_all_docs() { git -C "$1" add docs/ride && git -C "$1" commit -q -m "links form"; }
+
+test_9803_sweep_check_gets_only_the_own_ride() {
+  local t="TEST-9803" tree none
+  mp_ride_fx
+  # The evaluator beside a lane-gate.mjs that only records its arguments.
+  tree="$TEST_DIR/tool/.aai"
+  mkdir -p "$tree"
+  cp -R "$PROJECT_ROOT/.aai/scripts" "$tree/scripts"
+  printf '%s\n' "import fs from 'node:fs';" "fs.writeFileSync(process.env.LANE_ARGS, process.argv.slice(2).join(' ') + '\\n');" \
+    "console.log('SWEEP-CHECK allowed pr=21 lane=heavy outcome=swept');" > "$tree/scripts/lane-gate.mjs"
+  local real="$MP" args="$TEST_DIR/lane-args"
+  MP="$tree/scripts/merge-policy.mjs"
+  export LANE_ARGS="$args"
+  run_check "$R_REPO" "$R_BIN" 21
+  grep -qF -- '--intake docs/ride/ride-b.md' "$args" || log_fail "$t [own_ride]: the ride's intake was not handed on: $(cat "$args")"
+  mp_ride_state ride-a docs/ride-a.md
+  run_check "$R_REPO" "$R_BIN" 21
+  if grep -qF 'ride-a' "$args"; then log_fail "$t [other_ride]: the other ride reached the sweep check: $(cat "$args")"; fi
+  none="$(sed -n 's/.*--spec \([^ ]*\).*/\1/p' "$args")"
+  [[ -n "$none" && ! -e "$R_REPO/$none" ]] || log_fail "$t [other_ride]: the sweep check could fall back to the focus: $(cat "$args")"
+  # no pull request can bring a file to that path
+  printf '%s\n' '---' 'ceremony_level: 0' '---' > "$R_REPO/$none"
+  git -C "$R_REPO" add -f -- "$none" > /dev/null 2>&1 || true
+  [[ -z "$(git -C "$R_REPO" ls-files -- "$none")" ]] || log_fail "$t [no_ride_path]: a commit can hold the path that stands for no ride: $none"
+  MP="$real"
+  unset LANE_ARGS
+  log_pass "$t: the sweep check gets the documents of the own ride, and a document that does not exist when the ride is another one"
+}
+
+test_9804_question_mark_is_one_character() {
+  local t="TEST-9804" emoji out
+  emoji="$(printf '\360\237\230\200')"
+  mk
+  printf '%s\n' 'version: 1' 'architecture:' '  - id: migrations' '    globs: ["migrations/v?/*.sql"]' 'kinds:' '  - id: all' '    globs: ["**"]' > "$TEST_DIR/policy.yaml"
+  printf '%s\n' "migrations/v$emoji/a.sql" 'migrations/v1/a.sql' "migrations/v$emoji$emoji/a.sql" 'migrations/v12/a.sql' 'migrations/v/a.sql' > "$TEST_DIR/files"
+  out="$(node "$MP" --classify --path "$TEST_DIR/policy.yaml" --files-from "$TEST_DIR/files" --repo-root "$PROJECT_ROOT" 2>&1)" || log_fail "$t: --classify failed: $out"
+  [[ "$out" == "migrations/v$emoji/a.sql architecture
+migrations/v1/a.sql architecture
+migrations/v$emoji$emoji/a.sql all
+migrations/v12/a.sql all
+migrations/v/a.sql all" ]] || log_fail "$t: unexpected classes: $out"
+  log_pass "$t: ? matches one character, also one outside the basic plane, and never two"
+}
+
 test_6582_wiring_and_changelog() {
   log_info "TEST-6582: the merge-policy suite row names lib/pr-sweep.mjs, each gate git read sets maxBuffer, one changelog heading"
   local ok=1 n
@@ -5691,6 +5872,10 @@ main() {
   test_3857_delegated_docs_strings
   test_6580_stale_head_reads_ledger_over_1mib
   test_6581_read_at_base_reads_ledger_over_1mib
+  test_9801_ride_inputs_belong_to_the_pr
+  test_9802_ride_that_cannot_be_told_denies
+  test_9803_sweep_check_gets_only_the_own_ride
+  test_9804_question_mark_is_one_character
   test_6582_wiring_and_changelog
   test_7805_unreadable_record_blob_or_tree_denies
   # 1523 last: it asserts over its OWN gh-argv log, built from calls this

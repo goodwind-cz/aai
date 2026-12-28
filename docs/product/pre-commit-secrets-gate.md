@@ -5,8 +5,9 @@ capability: pre-commit-secrets-gate
 status: current
 delivered_by:
   - secrets-gate-false-positives
+  - secrets-gate-merge-policy-gaps
 spec: docs/specs/SPEC-0316-spec-secrets-gate-false-positives.md
-updated: 2026-11-25
+updated: 2026-12-27
 ---
 
 # Pre-commit secrets gate
@@ -32,6 +33,9 @@ A finding is one line of a staged blob.
   `password`, `passwd`, `secret_key`, `access_token`, `private_key`
   (case-insensitive, an optional `-` or `_` inside the name), then `:` or `=`,
   then a quote, then a credential-shaped value.
+- Four more key names (every file): a key that ends in `token`, `secret`,
+  `pwd` or `access_key` (any case), written the same way. It blocks only when
+  the value is credential-shaped and holds a digit or a symbol.
 - Credential-shaped value: at least 8 bytes, no space or tab, and none of: a
   reference (starts with `$`, contains `${`, starts with `{{`, wrapped in `%`,
   or starts with `process.env.`, `import.meta.env.`, `os.environ`,
@@ -52,7 +56,10 @@ A finding is one line of a staged blob.
   anywhere in a line, followed by a base64 body of 40 or more characters on
   the same line (also after a `\n` escape, inside a quoted string, as in a
   JS, Terraform, Python, YAML, JSON or `.env` value) or on the next non-empty
-  line, or by a `Proc-Type` line. A marker in prose, with a short body or a
+  line, or by a `Proc-Type` line. Armor header lines (`Version:`, `Comment:`,
+  `MessageID:`, `Hash:`, `Charset:`) between marker and body are skipped, and
+  the body line may end in a backslash, an escaped line end, a quote, a comma, a
+  semicolon, a plus sign or a closing bracket. A marker in prose, with a short body or a
   placeholder body passes. A token ending in `EXAMPLE` or made of x
   characters passes.
 - Name hits: a staged path containing `.env`, `credentials` or `secret` (an
@@ -63,8 +70,10 @@ A finding is one line of a staged blob.
   (`.key`, `.pem`, `.p12`, `.pfx`, `.jks`, `.keystore`) or a blob holding a NUL
   byte still blocks by name, printing `Sensitive file staged: <path>`.
 - Any key in name-hit files: in a name hit that is not a dotenv template and
-  is a data or config file (a dotenv file, `.yaml`, `.yml`, `.json`, `.toml`,
-  `.ini`, `.cfg`, `.conf`, `.properties`, `.tfvars`, `.txt`, `.xml`, `.plist`
+  is a data or config file (a dotenv file, `.yaml`, `.yml`, `.json`, `.jsonc`,
+  `.json5`, `.toml`, `.ini`, `.cfg`, `.cnf`, `.conf`, `.config`, `.hcl`,
+  `.properties`, `.tfvars`, `.txt`, `.csv`, `.tsv`, `.xml`, `.plist`, one of
+  these with a template suffix `.j2`, `.tpl` or `.tmpl`,
   or a name with no extension such as `.envrc` or `credentials`), a
   `key = value` or `key: value` pair is judged whatever the key is called (a plain word blocks only under a key that names a secret, as above). In any other name hit (code, shell, documentation) only
   a line starting `export KEY=value` is judged that way, so a document with
@@ -74,6 +83,10 @@ A finding is one line of a staged blob.
   `"stripe": "..."`, TOML and a commented `# STRIPE_KEY=...` block when
   the value is credential-shaped. A label with a space, a reference, a
   placeholder, a plain word under a key that names no secret, a URL, an empty value and prose pass.
+- Tables and XML in name-hit files: in `.csv` and `.tsv` each cell that holds a
+  letter and a digit and is no date is judged; in `.xml`, `.plist` and
+  `.config` the text between a start tag and its end tag on one line is judged,
+  with the tag as its key. In `.properties` also `key:value` without a blank.
 - Real dotenv files (basename `.env`, `.env.<anything>` or `<name>.env`, but
   not the template forms `.env.example`, `.env.sample`, `.env.template`,
   `.env.dist` and `.env.defaults`): every `KEY=value` line (an `export`
@@ -101,7 +114,9 @@ A catch-all `path` glob (one that matches every path, such as `*`, `**`,
 `**/*`, `*.*`, `?*` or `[a-z]*`, or one with no literal character outside
 wildcards, slashes and bracket expressions, such as the negated class
 `[!z]*` or `[!]z]*`; a `]` right after `[` or `[!`, and a `[:digit:]` class,
-belong to the same bracket expression) and any line that is not a valid entry block
+belong to the same bracket expression), a glob that is almost a catch-all
+(it holds a `*` and nowhere 3 literal characters in a row, such as `*v*`; a
+slash counts as a character) and any line that is not a valid entry block
 the commit with `Secrets allowlist line <n>: ...`, so a mistake is loud. The
 file is read from the index: an untracked file or an unstaged edit has no
 effect, and a commit that stages the file uses the staged version. Allowed
@@ -138,6 +153,7 @@ docs audit does not report it. Nothing else is stored.
   finding(s) allowed by docs/ai/secrets-allowlist.txt` and `Secrets allowlist
   line <n>: ...`. A clean run prints `No secrets detected in staged files`
   exactly as before.
+- A large file on one line is read in time linear in its size.
 - The rules run in bash and one POSIX awk program (no Node, no new
   dependency), under `LC_ALL=C`, with one `git hash-object` process only when
   a finding needs a fingerprint.
@@ -163,6 +179,9 @@ docs audit does not report it. Nothing else is stored.
 - A private key whose base64 body begins after more than 40 characters of
   other text on the marker line, or is split into lines shorter than 40
   characters right after the marker line, is not found.
+- A harmless constant under one of the four added key names blocks when it
+  holds a digit or a symbol, for example an absolute path under `PWD`. The
+  remedy is a `fingerprint` allowlist entry.
 - An unquoted value followed by more words is judged by its first word only.
 - A credential under a non-keyword key in a code or documentation file named
   `*secret*` or `*credentials*`, other than an `export` line, passes.
@@ -186,4 +205,6 @@ docs audit does not report it. Nothing else is stored.
 
 - Request: docs/issues/ISSUE-0126-secrets-gate-false-positives.md
 - Spec: docs/specs/SPEC-0316-spec-secrets-gate-false-positives.md
+- Request and spec of the wider rules: docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md,
+  docs/specs/SPEC-0416-spec-secrets-gate-merge-policy-gaps.md
 - Validation evidence: docs/ai/reports/ (written by the validation role)

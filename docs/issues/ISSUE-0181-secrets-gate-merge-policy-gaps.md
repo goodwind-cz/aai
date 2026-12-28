@@ -2,11 +2,12 @@
 id: secrets-gate-merge-policy-gaps
 type: issue
 number: 181
-status: draft
+status: done
 user_visible: true
 capability: pre-commit-secrets-gate
 links:
-  pr: []
+  pr:
+    - 808
   commits: []
 ---
 

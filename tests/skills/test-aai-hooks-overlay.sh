@@ -1288,6 +1288,9 @@ JSONL
 ---
 id: ride-1541
 type: change
+links:
+  pr:
+    - 90
 ---
 
 # intake
@@ -1297,6 +1300,9 @@ MD
 id: spec-test1541
 type: spec
 ceremony_level: 2
+links:
+  pr:
+    - 90
 ---
 
 # Spec
@@ -1432,8 +1438,8 @@ t1551_fixture() {
   copy_merge_layer "$repo" || return 1
   printf '%s' "$policy" > "$repo/docs/ai/merge-policy.yaml"
   printf '%s\n' '{"type":"hitl_decision","ref_id":"t1551-ride","ts":"2026-10-04T00:00:00Z","owner_signoff":true,"actor":"owner-login","decision":"MERGE LANE t1551 approved"}' > "$repo/docs/ai/decisions.jsonl"
-  printf -- '---\nid: ride-1551\ntype: %s\n---\n\n# intake\n' "$itype" > "$repo/docs/intake-1551.md"
-  printf -- '---\nid: spec-test1551\ntype: spec\nceremony_level: 2\n---\n\n# Spec\n' > "$repo/docs/spec-1551.md"
+  printf -- '---\nid: ride-1551\ntype: %s\nlinks:\n  pr:\n    - 92\n---\n\n# intake\n' "$itype" > "$repo/docs/intake-1551.md"
+  printf -- '---\nid: spec-test1551\ntype: spec\nceremony_level: 2\nlinks:\n  pr:\n    - 92\n---\n\n# Spec\n' > "$repo/docs/spec-1551.md"
   echo "base" > "$repo/docs/base.md"
   (cd "$repo" && git add -A && git commit -q -m base) >/dev/null 2>&1 || return 1
   base="$(git -C "$repo" rev-parse HEAD)"

@@ -35,7 +35,7 @@ import { execFileSync } from 'node:child_process';
 import {
   readFileSync, existsSync, realpathSync, mkdtempSync, writeFileSync, rmSync,
 } from 'node:fs';
-import { dirname, resolve, join } from 'node:path';
+import { dirname, resolve, join, relative, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
@@ -74,6 +74,9 @@ export const GUARD_PATHS = [
 
 export const MARKER_RE = /^AAI_[A-Z0-9_]+_MERGE$/;
 export const DEFAULT_MAX_CEREMONY = 2;
+// Stands for "no ride of this pull request". git tracks nothing below .git, so no
+// pull request can bring a file to this path.
+const NO_RIDE = '.git/aai-no-ride-of-this-pull-request';
 
 export const EXIT_ALLOWED = 0;
 const EXIT_USAGE = 2;
@@ -926,7 +929,8 @@ export function globToRegExp(glob) {
   // is classified the same way regardless of which byte happens to sit
   // under which glob token (TEST-1572; mutation: dropping this flag must
   // redden it).
-  return new RegExp(`^${re}$`, 's');
+  // The `u` flag makes `?` match one character, also one with two UTF-16 units.
+  return new RegExp(`^${re}$`, 'su');
 }
 
 // classifyFiles(files, policy) — guard paths first, then architecture, then
@@ -1092,9 +1096,9 @@ export function ciGreen(rollup) {
 // no-flags invocation needs for intake_type/ref (readIntakeMeta, below).
 // Values are the raw frontmatter strings, resolved against `root` by the
 // caller; `null` for a missing/unreadable STATE, a missing current_focus
-// block, or a field whose value is the literal `null`.
+// block, or a field whose value is the literal `null`. `ref` is the focused ride.
 function resolveCurrentFocusPaths(statePath) {
-  const out = { specPath: null, primaryPath: null };
+  const out = { specPath: null, primaryPath: null, ref: null };
   if (!statePath || !existsSync(statePath)) return out;
   let text;
   try {
@@ -1116,8 +1120,47 @@ function resolveCurrentFocusPaths(statePath) {
     if (sm && sm[1] !== 'null') out.specPath = sm[1];
     const pm = line.match(/^primary_path\s*:\s*(\S+)/);
     if (pm && pm[1] !== 'null') out.primaryPath = pm[1];
+    const rm = line.match(/^ref_id\s*:\s*(\S+)/);
+    if (rm && rm[1] !== 'null') out.ref = unquote(rm[1]);
   }
   return out;
+}
+
+const unquote = (v) => v.replace(/^(["'])(.*)\1$/, '$2');
+
+// linkedPrs(text) -> string[] — the pull request numbers under `links.pr` of a
+// document's frontmatter, in the two forms the close ceremony reads and writes:
+// `  pr:` with `    - <n>` lines below it, or `  pr: [<n>, <n>]`.
+function linkedPrs(text) {
+  const fm = text.match(/^---\n([\s\S]*?)\n---/);
+  const pr = fm && fm[1].match(/^links:[ \t]*\n(?:[ \t]+.*\n)*? {2}pr:[ \t]*(\[[^\]\n]*\])?((?:\n {4}- .*)*)/m);
+  if (!pr) return [];
+  const items = pr[1] ? pr[1].slice(1, -1).split(',') : pr[2].split('\n').map((l) => l.replace(/^ {4}- /, ''));
+  return items.map((v) => unquote(v.trim())).filter((v) => /^[0-9]+$/.test(v));
+}
+
+// rideOfPr(root, pr, head, paths) -> null | reason — does the ride whose documents
+// (spec, intake) are given belong to this pull request? Yes only when every given
+// document, as the pull request's head commit holds it, names the pull request in
+// `links.pr` (the close ceremony stamps it) and the checkout holds the same text,
+// so the readers below judge what the pull request carries. Anything else is a
+// reason, and the caller then takes the strictest value of every ride input.
+export function rideOfPr(root, pr, head, paths) {
+  const given = paths.filter(Boolean);
+  if (given.length === 0) return 'no_ride_document';
+  for (const p of given) {
+    const rel = relative(realOrResolve(root), realOrResolve(resolve(root, p))).split(sep).join('/');
+    let own; let inHead;
+    try {
+      own = readFileSync(resolve(root, p), 'utf8');
+      inHead = readAtBase(root, head, rel);
+    } catch { return 'ride_document_unreadable'; }
+    if (inHead == null) return 'ride_document_not_in_pr';
+    const lf = (s) => s.replace(/\r\n?/g, '\n');
+    if (!linkedPrs(lf(inHead)).includes(String(pr))) return 'ride_does_not_name_pr';
+    if (lf(own) !== lf(inHead)) return 'ride_document_differs_from_pr';
+  }
+  return null;
 }
 
 // readRideCeremony(root, specPath, intakePath) -> integer — P8, Spec-AC-11.
@@ -1280,8 +1323,10 @@ function readRoadmapCapabilitiesAtBase(root, oid) {
 // --state/the repo-root default instead. A top-level (column 0) block named
 // `blockName` carries a 2-space `status:` scalar — the same indentation-
 // scoped shape lane-gate.mjs's own readStrategy reads. Null for a missing
-// file, a missing block, or a block with no `status:` line.
-function readStateStatus(statePath, blockName) {
+// file, a missing block, or a block with no `status:` line. The status counts only
+// for the ride it was recorded for: `refKey` of the block, or without one the
+// focused ride, must be `rideRef`.
+function readStateStatus(statePath, blockName, refKey, focusRef, rideRef) {
   if (!statePath || !existsSync(statePath)) return null;
   let text;
   try {
@@ -1290,6 +1335,8 @@ function readStateStatus(statePath, blockName) {
     return null;
   }
   let inBlock = false;
+  let status = null;
+  let owner = focusRef;
   const blockRe = new RegExp(`^${blockName}\\s*:`);
   for (const raw of text.split('\n')) {
     if (!raw.trim()) continue;
@@ -1301,9 +1348,11 @@ function readStateStatus(statePath, blockName) {
     }
     if (!inBlock) continue;
     const m = line.match(/^status\s*:\s*(\S+)/);
-    if (indent === 2 && m) return m[1];
+    if (indent === 2 && m) status = m[1];
+    const o = indent === 2 && line.startsWith(`${refKey}:`) ? unquote(line.slice(refKey.length + 1).trim()) : 'null';
+    if (o !== 'null') owner = o;
   }
-  return null;
+  return rideRef && owner === rideRef ? status : null;
 }
 
 // delegatedList(lane) — the lane's delegated_approvers: [] when the key is
@@ -1705,23 +1754,33 @@ function runCheck(opts) {
   const statePath = opts.state ? resolve(root, opts.state) : resolve(root, 'docs/ai/STATE.yaml');
   let rideSpec = opts.spec;
   let rideIntake = opts.intake;
+  const focus = resolveCurrentFocusPaths(statePath);
   if (!rideSpec && !rideIntake) {
-    const defaults = resolveCurrentFocusPaths(statePath);
-    if (defaults.specPath) rideSpec = defaults.specPath;
-    if (defaults.primaryPath) rideIntake = defaults.primaryPath;
+    if (focus.specPath) rideSpec = focus.specPath;
+    if (focus.primaryPath) rideIntake = focus.primaryPath;
   }
+  // The ride must belong to this pull request. When it does not, or that cannot be
+  // told, every ride input takes its strictest value: a document path that does not
+  // exist reads as ceremony 3, no intake type and no ride, here and in lane-gate.mjs.
+  const unbound = rideOfPr(root, pr, head, [rideSpec, rideIntake]);
+  if (unbound) {
+    rideSpec = NO_RIDE;
+    rideIntake = null;
+  }
+  const intakeMeta = readIntakeMeta(root, rideIntake);
+  // STATE (strategy, validation, review) counts only for the ride it is focused on.
+  const stateOfRide = intakeMeta.ref !== null && focus.ref === intakeMeta.ref;
 
-  const sweepDeny = runSweepCheck(root, pr, { spec: rideSpec, intake: rideIntake, state: opts.state });
+  const sweepDeny = runSweepCheck(root, pr, { spec: rideSpec, intake: rideIntake, state: stateOfRide ? opts.state : NO_RIDE });
   if (sweepDeny) {
     console.log(`MERGE-POLICY denied pr=${pr} reason=${sweepDeny}`);
     exit(EXIT_DENIED);
   }
 
   const ceremony = readRideCeremony(root, rideSpec, rideIntake);
-  const intakeMeta = readIntakeMeta(root, rideIntake);
   const roadmapCapabilities = readRoadmapCapabilitiesAtBase(root, base);
-  const validationStatus = readStateStatus(statePath, 'last_validation');
-  const reviewStatus = readStateStatus(statePath, 'code_review');
+  const validationStatus = readStateStatus(statePath, 'last_validation', 'ref_id', focus.ref, intakeMeta.ref);
+  const reviewStatus = readStateStatus(statePath, 'code_review', 'scope_ref_id', focus.ref, intakeMeta.ref);
 
   if (opts.debugInputs) {
     console.log(`ceremony=${ceremony} intake_type=${intakeMeta.type ?? '-'} ref=${intakeMeta.ref ?? '-'}`);
@@ -1749,6 +1808,7 @@ function runCheck(opts) {
   if (!allowedLane) {
     console.log(`MERGE-POLICY denied pr=${pr} reason=no_lane_matched`);
     for (const l of laneLines) console.log(l);
+    if (unbound && unbound !== 'no_ride_document') console.log(`ride=not_bound reason=${unbound}`);
     exit(EXIT_DENIED);
   }
 

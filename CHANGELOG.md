@@ -28,6 +28,16 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
+## [unreleased] — fix: the secrets gate and the merge policy judge what they are meant to judge
+
+- Changed: in every file the pre-commit secrets gate now also judges quoted values under keys that end in `token`, `secret`, `pwd` or `access_key`. It blocks when the value looks like a credential and holds a digit or a symbol. A harmless constant that is now flagged can be exempted with a reviewed `fingerprint` line in `docs/ai/secrets-allowlist.txt` (ISSUE-0181).
+- Changed: an allowlist `path` glob that is almost a catch-all (a `*` and nowhere three literal characters in a row) is refused and blocks the commit, as a complete catch-all does. If your allowlist has one, name the folder or file it is meant for.
+- In files whose name says credentials the gate now also reads `.hcl`, `.config`, `.cnf`, `.jsonc`, `.json5`, `.csv`, `.tsv` and templated config files, the values of XML elements, and `key:value` lines of `.properties` files.
+- More private key layouts are found: with armor header lines, and with a continuation or a closing quote behind the first body line.
+- A large file on one line is scanned in time linear in its size: 0.5 MB took 33 seconds, now under one.
+- Changed: `merge-policy.mjs --check` judges a pull request only by its own ride. When the spec and intake do not name the pull request, or the validation or review belongs to other work, lanes with ride conditions deny, and a line `ride=not_bound reason=<code>` says why. Who may merge is unchanged.
+- `?` in a merge policy glob matches one character, also an emoji.
+
 ## [unreleased] — fix: a state file with Windows line endings is read and kept
 
 - With CRLF line endings in `docs/ai/STATE.yaml`, the live page did not find the ride or the parked question, the project overview showed no focus, phase or verdicts, the validation report check did not find the documents in focus, the test container labels named no ride, and the close reported a recorded token usage as missing. All of them now read the file as with LF (ISSUE-0180 / SPEC-0414).
