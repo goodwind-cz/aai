@@ -38,8 +38,6 @@ The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.
 - The stall starts when the coordinator runs `ride-stall.mjs`, which can be later than the moment the ride stopped, so the stall time is a lower bound; it ends at the ride's next STATE write other than `append-run` and `amend-run`.
 - A pull request merged by hand outside `/aai-merge` and AAI Live still needs `ci-metrics.mjs record` run for it.
 - A merge that GitHub confirms only on a later read (a queued merge) starts no recorder; run `ci-metrics.mjs record` for it (follow-up `fu-live-queued-merge-no-pr-ci`).
-- Every STATE write ends an open stall, run bookkeeping included: a coordinator that runs `state.mjs append-run` in the ride's own STATE right after `ride-stall.mjs record` ends the stall within seconds (follow-up `fu-stall-end-on-bookkeeping-write`).
-- CI runs are still matched by branch name, and `metrics-report.mjs` still lists typed records as n/a rows; both are separate follow-ups.
 
 ## Links
 

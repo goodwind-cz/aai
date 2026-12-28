@@ -581,7 +581,8 @@ test_2623_rfc_phase3_done() {
       if (row[2] !== "done") bad.push("status cell is " + row[2]);
       const d = row[3] || "";
       if (!d.includes("[First Node-first slice](../issues/CHANGE-0222-node-first-sync-hook-slice.md) moved the live-status spool hook (live-spool pair 133 to 116 lines): one Node module and two launchers, tested with `node:test` plus Pester on the native Windows job")) bad.push("first-slice text changed");
-      if (!d.includes("the [second slice](../issues/CHANGE-0223-node-first-second-slice.md) moved the L1 triage snapshot (triage pair 140 to 129 lines), a behavior with an exit-code gate and two child processes")) bad.push("second-slice text changed");
+      // The line count is live: TEST-2519 pins it to the files (spec-untrue-reports).
+      if (!d.replace(/(triage pair 140 to )\d+( lines)/, "$1N$2").includes("the [second slice](../issues/CHANGE-0223-node-first-second-slice.md) moved the L1 triage snapshot (triage pair 140 to N lines), a behavior with an exit-code gate and two child processes")) bad.push("second-slice text changed");
       if (!/\]\([^)]*node-first-third-slice\.md\)[^|]*expert-fetch/.test(d)) bad.push("no third-slice link followed by expert-fetch");
     }
     const fm = lines.slice(0, 30).join("\n");
