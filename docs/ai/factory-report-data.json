@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T01:35:45.126Z",
+  "generatedAt": "2026-12-28T01:38:21.426Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -9801,7 +9801,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 343,
+    "open_count": 345,
     "oldest_age_days": 106,
     "items": [
       {
@@ -12192,7 +12192,7 @@
         "id": "fu-tests-audit-gate-replay",
         "ref": "tests-audit-with-remediation",
         "severity": "P3",
-        "age_days": 4,
+        "age_days": 5,
         "what": "tests-audit --verify runs mutation-gate.mjs, which reads stored records and cannot turn red because a batch archived a test; replay the covering records (mutation-run --replay) against the remaining suites instead",
         "status": "open"
       },
@@ -12200,7 +12200,7 @@
         "id": "fu-tests-audit-non-shell-units",
         "ref": "tests-audit-with-remediation",
         "severity": "P2",
-        "age_days": 4,
+        "age_days": 5,
         "what": "the B1 every-function-traced guard of tests-audit decide() covers shell test_* functions only; .test.mjs, .Tests.ps1, self-hosting files and top-level shell suites are still judged as one unit",
         "status": "open"
       },
@@ -12546,6 +12546,22 @@
         "severity": "P2",
         "age_days": 0,
         "what": "owner sign-off owed on the post-freeze amendment(s) to spec-test-temp-leftovers: With KEEP_TEST_DIR set the framework gives suites no temp directory of their own; the live page also keeps a cache when the parent directory of its checkout is empty",
+        "status": "open"
+      },
+      {
+        "id": "fu-wrapper-run-never-reuses",
+        "ref": "test-temp-leftovers",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "suite runs started through aai-run-tests.sh never reuse an earlier pass: the reuse identity holds run-specific variables the wrapper exports",
+        "status": "open"
+      },
+      {
+        "id": "fu-reuse-admit-outside-framework",
+        "ref": "test-temp-leftovers",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "lint --admit started outside the framework fails with reason=env, so test-aai-suite-reuse.sh fails when started directly (TEST-3270)",
         "status": "open"
       }
     ]

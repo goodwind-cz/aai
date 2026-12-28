@@ -241,6 +241,7 @@ test_3165_reused_not_executed() {
   expect "TEST-3165 run 2" "$OUT" ", log tests/skills/results/$id/aai-fx.log)"
   [[ "$(marker_count "$base" aai-fx)" -eq 1 ]] || log_fail "TEST-3165: run 2 executed the suite (marker $(marker_count "$base" aai-fx))"
   # Started directly, the framework gives each run a temp root with a random name; that name must not be in the identity.
+  # AAI_RESIDUE_IN_TEST=0 makes this nested run a direct one: a framework inside a test makes no root.
   mkdir "$base/tmp"
   fw_go "$base" TMPDIR="$base/tmp" AAI_RESIDUE_IN_TEST=0 -- --skill aai-fx
   [[ "$RC" -eq 0 && "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3165: another caller TMPDIR did not execute the suite again (exit $RC)"; }
