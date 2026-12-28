@@ -1,8 +1,8 @@
 ---
 id: spec-live-reliability
 type: spec
-number: null
-status: implementing
+number: 418
+status: done
 mutation_gate: v1
 frozen_sha256: 21ddb05d88136f845742ac093e1935279a8384d4999a8daa6315163e0e7eca8a
 ceremony_level: 2
