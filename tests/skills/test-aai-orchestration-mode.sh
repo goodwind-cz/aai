@@ -81,7 +81,7 @@ test_cli_contract() {
   ok "$out" '"mode" in o && "k" in o && "groups" in o && "reasons" in o' "valid output must carry keys mode,k,groups,reasons"
   ok "$out" 'Array.isArray(o.groups) && typeof o.reasons==="object"' "groups must be an array; reasons an object"
   # --input <file> path also works
-  local tmp; tmp="$(mktemp)"
+  local tmp; tmp="$(mktemp "${TMPDIR:-/tmp}/aai-orch-mode.XXXXXX")"
   printf '%s' '{"scopes":[{"id":"A","role_kind":"read","review_scope_paths":["a/"]}]}' > "$tmp"
   out="$(node "$SELECTOR" --input "$tmp")"; rc=$?
   rm -f "$tmp"

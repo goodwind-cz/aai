@@ -5922,7 +5922,7 @@ test_2937_wcr_reread_corrections_on_live_ledger() {
   local led scratch out_with out_without strict_ec
   led="$PROJECT_ROOT/docs/ai/decisions.jsonl"
   [[ -f "$led" ]] || log_fail "TEST-2937: the live ledger $led is missing"
-  scratch="$(mktemp -d)"
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/aai-amend-wcr.XXXXXX")"
   node -e '
     const fs=require("fs");
     const [led,without]=process.argv.slice(1);

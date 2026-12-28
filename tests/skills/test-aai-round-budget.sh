@@ -39,7 +39,8 @@ check_deps() {
 }
 
 cleanup() { [[ -n "$TMP_ROOT" && -d "$TMP_ROOT" ]] && rm -rf "$TMP_ROOT"; return 0; }
-trap cleanup EXIT
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
+trap 'cleanup || true; suite_tmp_remove' EXIT
 
 new_tmp() { TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/aai-round-budget.XXXXXX")"; }
 

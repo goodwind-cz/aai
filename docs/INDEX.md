@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-912)
+[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-914)
 
 ## Lifecycle review queue (11)
 
@@ -77,7 +77,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 8 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 9 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
 | open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
@@ -107,7 +107,7 @@ _None._
 | stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
 | telemetry | telemetry | 6 | docs/product/telemetry.md |
-| test-residue-safe-cleanup | test-residue-safe-cleanup | 3 | docs/product/test-residue-safe-cleanup.md |
+| test-residue-safe-cleanup | test-residue-safe-cleanup | 4 | docs/product/test-residue-safe-cleanup.md |
 | tests-audit | tests-audit | 1 | docs/product/tests-audit.md |
 | typed-review-scope-and-waiver | typed-review-scope-and-waiver | 1 | docs/product/typed-review-scope-and-waiver.md |
 | universal-routines | universal-routines | 2 | docs/product/universal-routines.md |
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (912)
+## Done (914)
 
 | ID | Type | Path |
 |---|---|---|
@@ -594,6 +594,7 @@ _None._
 | ISSUE-0180 | issues | docs/issues/ISSUE-0180-state-file-crlf.md |
 | ISSUE-0181 | issues | docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md |
 | ISSUE-0182 | issues | docs/issues/ISSUE-0182-first-impression-after-install.md |
+| ISSUE-0183 | issues | docs/issues/ISSUE-0183-test-temp-leftovers.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1028,15 +1029,15 @@ _None._
 | SPEC-0414 | specs | docs/specs/SPEC-0414-spec-state-file-crlf.md |
 | SPEC-0415 | specs | docs/specs/SPEC-0415-spec-first-impression-after-install.md |
 | SPEC-0416 | specs | docs/specs/SPEC-0416-spec-secrets-gate-merge-policy-gaps.md |
+| SPEC-0417 | specs | docs/specs/SPEC-0417-spec-test-temp-leftovers.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
-| ISSUE-0183 | issues | docs/issues/ISSUE-0183-test-temp-leftovers.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -1872,4 +1873,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-27 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-28 — counts above use this date for overdue checks.

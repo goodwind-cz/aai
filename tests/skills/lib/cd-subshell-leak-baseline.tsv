@@ -24,7 +24,7 @@
 1	.aai/scripts/cloudflare-share.sh
 1	.aai/scripts/expert-fetch.sh
 1	.aai/scripts/install-pre-commit-hook.sh
-5	.aai/scripts/lib/test-residue.sh
+7	.aai/scripts/lib/test-residue.sh
 1	.aai/scripts/live-spool.sh
 1	.aai/scripts/migrate-state-to-local.sh
 1	.aai/scripts/pre-commit-checks.sh
@@ -33,6 +33,7 @@
 2	tests/skills/lib/degenerate-pass-ratchet.sh
 2	tests/skills/lib/no-nul-guard.sh
 2	tests/skills/lib/pipe-grep-q-ratchet.sh
+1	tests/skills/lib/suite-tmp.sh
 1	tests/skills/lib/vendor-hook-installer.sh
 3	tests/skills/test-aai-advisory-skills.sh
 2	tests/skills/test-aai-antigravity-project-skills.sh
@@ -132,7 +133,7 @@
 10	tests/skills/test-aai-spec-tools.sh
 2	tests/skills/test-aai-stale-work-items.sh
 3	tests/skills/test-aai-state.sh
-26	tests/skills/test-aai-suite-isolation.sh
+27	tests/skills/test-aai-suite-isolation.sh
 3	tests/skills/test-aai-suite-select.sh
 8	tests/skills/test-aai-sweep-parallel.sh
 4	tests/skills/test-aai-sync-seed.sh
@@ -153,5 +154,5 @@
 3	tests/skills/test-aai-win-fallback.sh
 1	tests/skills/test-aai-worktree-seed.sh
 2	tests/skills/test-aai-worktree.sh
-7	tests/skills/test-framework.sh
+9	tests/skills/test-framework.sh
 3	tests/skills/test-ps1-quality.sh

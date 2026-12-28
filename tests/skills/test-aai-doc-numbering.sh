@@ -1925,7 +1925,7 @@ MD
 # through realpath. Unresolved, a run through a symlink exits 0 printing nothing.
 test_3796_symlinked_invocation() {
   log_info "TEST-3796: the allocator behaves the same through a symlinked checkout..."
-  local symdir; symdir="$(mktemp -d "${TMPDIR:-/tmp}/aai-alloc-symlink.XXXXXX")"
+  local symdir; symdir="$(mktemp -d "$TEST_DIR/aai-alloc-symlink.XXXXXX")"
   ln -s "$PROJECT_ROOT" "$symdir/repo"
   local direct="$PROJECT_ROOT/.aai/scripts/allocate-doc-number.mjs"
   local viasym="$symdir/repo/.aai/scripts/allocate-doc-number.mjs"

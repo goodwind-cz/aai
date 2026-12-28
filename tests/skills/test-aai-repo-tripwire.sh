@@ -421,7 +421,7 @@ test_006_fixed_suites_leave_the_real_tree_untouched() {
   # shellcheck source=lib/../../.aai/scripts/lib/repo-tripwire.sh
   source "$TRIPWIRE_LIB"
   for suite in test-aai-doc-numbering test-aai-deslop; do
-    before="$(mktemp)"; after="$(mktemp)"
+    before="$(mktemp "${TMPDIR:-/tmp}/aai-tripwire-b.XXXXXX")"; after="$(mktemp "${TMPDIR:-/tmp}/aai-tripwire-a.XXXXXX")"
     aai_tripwire_snapshot "$PROJECT_ROOT" "$before"
     rc=0
     (cd "$PROJECT_ROOT" && bash "tests/skills/$suite.sh") >/dev/null 2>&1 || rc=$?

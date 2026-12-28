@@ -28,6 +28,14 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
+## [unreleased] — fix: test runs no longer fill the temp directory (ISSUE-0183 / SPEC-0417)
+
+- The AAI suite runner gives every suite a temp directory of its own and removes it when the suite ends, whatever the result. Suites that left directories behind when started directly now remove them too.
+- The next run removes the temp directory of a run that was killed. It does so only when the directory names its owner process, that process is gone, the directory belongs to you and nothing has it open. In any doubt it stays.
+- When a run leaves new `aai-*` entries in the shared temp directories, the runner prints one warning. The result of the run does not change.
+- `aai-live` removes at start the index caches of checkouts that no longer exist. Restart a running board to get this.
+- What is already in your temp directory from earlier runs stays. It names no owner, so AAI does not remove it.
+
 ## [unreleased] — fix: the secrets gate and the merge policy judge what they are meant to judge
 
 - Changed: in every file the pre-commit secrets gate now also judges quoted values under keys that end in `token`, `secret`, `pwd` or `access_key`. It blocks when the value looks like a credential and holds a digit or a symbol. A harmless constant that is now flagged can be exempted with a reviewed `fingerprint` line in `docs/ai/secrets-allowlist.txt` (ISSUE-0181).

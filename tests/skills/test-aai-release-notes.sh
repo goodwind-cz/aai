@@ -54,11 +54,13 @@ if [ "$#" -gt 0 ]; then
   "$1"
   exit $?
 fi
-SCRATCH_ROOT="${AAI_NOTES_SCRATCH_ROOT:-/tmp/aai-release-one-command-scratch/notes}"
+. "$ROOT/tests/skills/lib/suite-tmp.sh"
+trap suite_tmp_remove EXIT
+SCRATCH_ROOT="${AAI_NOTES_SCRATCH_ROOT:-$TMPDIR/notes}"
 case "$SCRATCH_ROOT" in /*) ;; *) echo 'scratch must be absolute' >&2; exit 1;; esac
 mkdir -p "$SCRATCH_ROOT"
 FIXTURE="$(mktemp -d "$SCRATCH_ROOT/repo.XXXXXX")"
-trap 'rm -rf "$FIXTURE"' EXIT
+trap 'rm -rf "$FIXTURE"; suite_tmp_remove' EXIT
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 git init -q -b main "$FIXTURE"
 git -C "$FIXTURE" config user.name notes-fixture

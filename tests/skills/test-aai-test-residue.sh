@@ -1452,6 +1452,109 @@ test_6786_docs_and_library_shape() {
   [[ $ok -eq 1 ]] && log_pass "TEST-6786 the library force-removes only in the container-running branch; TECHNOLOGY, the product doc and CHANGELOG state the rule"
 }
 
+# --- TEST-9765, TEST-9766 (spec-test-temp-leftovers) ---------------------------
+# stale_root <sandbox> <hex8> <owner line or "-"> [pid] — a root as a killed run leaves it.
+stale_root() {
+  local d="$1/aai-tr-$2" pid="${4:-$DEAD_PID}"
+  mkdir -p "$d" && echo keep > "$d/keep.txt"
+  { printf 'aai-%s-%s-%s %s\n' "$STALE_AT" "$pid" "$2" "$STALE_AT"; [[ "$3" == - ]] || printf '%s\n' "$3"; } > "$d/.aai-test-run"
+}
+
+test_9765_only_proven_roots_of_ended_runs_go() {
+  local ok=1 sb where start holder other d
+  need_lsof TEST-9765 || return 0
+  sb="$(sandbox_new 9765)"
+  STALE_AT=$(( $(date +%s) - 5 ))
+  sh -c 'exit 0' & DEAD_PID=$!
+  wait "$DEAD_PID"
+  sleep 300 & other=$!
+  lib_tree "$sb" "$LIB" aai_residue_where; where="$T_OUT"
+  lib_tree "$sb" "$LIB" aai_residue_pid_start $$; start="$T_OUT"
+  [[ -n "$where" && "$start" =~ ^[0-9]+$ ]] || { log_fail "TEST-9765 no pid space [$where] or start time [$start]"; return; }
+  stale_root "$sb" aaaaaaa1 "owner=$DEAD_PID $STALE_AT $where"
+  stale_root "$sb" aaaaaaa2 "ride=foo
+owner=$DEAD_PID $STALE_AT $where"
+  # the pid lives again, but as a process that started long after the owner
+  stale_root "$sb" aaaaaaa3 "owner=$other $((STALE_AT - 3600)) $where" "$other"
+  # a removal that was killed after its rename
+  stale_root "$sb" aaaaaaa4 "owner=$DEAD_PID $STALE_AT $where"
+  mv "$sb/aai-tr-aaaaaaa4" "$sb/aai-tr-aaaaaaa4.removing.$DEAD_PID"
+  mkdir "$sb/aai-tr-aaaaaaa1/closed"; echo x > "$sb/aai-tr-aaaaaaa1/closed/f"; chmod 000 "$sb/aai-tr-aaaaaaa1/closed"
+  # kept, each for one doubt
+  stale_root "$sb" bbbbbbb1 "owner=$$ $start $where" "$$"
+  stale_root "$sb" bbbbbbb2 -
+  stale_root "$sb" bbbbbbb3 "owner=$DEAD_PID $STALE_AT Linux:other-host:pid:[1]"
+  stale_root "$sb" bbbbbbb4 "owner=$DEAD_PID x $where"
+  stale_root "$sb" bbbbbbb5 "owner=$DEAD_PID $STALE_AT $where
+owner=$DEAD_PID $STALE_AT $where"
+  stale_root "$sb" bbbbbbb6 "owner=$((DEAD_PID + 1)) $STALE_AT $where"
+  stale_root "$sb" bbbbbbb7 "owner=$DEAD_PID $STALE_AT $where"
+  (cd "$sb/aai-tr-bbbbbbb7" && exec sleep 300) & holder=$!
+  stale_root "$sb" bbbbbbb8 "owner=$DEAD_PID $STALE_AT $where"
+  mv "$sb/aai-tr-bbbbbbb8" "$sb/elsewhere"; ln -s "$sb/elsewhere" "$sb/aai-tr-bbbbbbb8"
+  stale_root "$sb" bbbbbbb9 "owner=$DEAD_PID $STALE_AT $where"
+  mv "$sb/aai-tr-bbbbbbb9" "$sb/aai-tr-bbbbbbb9x"
+  stale_root "$sb" bbbbbb10 "owner=$DEAD_PID $STALE_AT $where"
+  mv "$sb/aai-tr-bbbbbb10" "$sb/aai-tr-bbbbbb10.removing.$other"
+  mkdir "$sb/aai-tr-bbbbbb11"; echo keep > "$sb/aai-tr-bbbbbb11/keep.txt"
+  sleep 0.3
+  # the directory belongs to another user, by an id that answers a foreign uid
+  mkdir "$sb/bin"; printf '#!/bin/sh\necho 1\n' > "$sb/bin/id"; chmod +x "$sb/bin/id"
+  PATH="$sb/bin:$PATH" lib_tree "$sb" "$LIB" aai_residue_stale_sweep "$sb"
+  [[ -d "$sb/aai-tr-aaaaaaa1" ]] || { log_fail "TEST-9765 a root of another user was removed: $T_OUT"; ok=0; }
+  # the list of open files is not available, or not complete: nothing goes
+  for d in "$sb/none" /usr/bin/false; do
+    TREE_LSOF="$d" lib_tree "$sb" "$LIB" aai_residue_stale_sweep "$sb"
+    [[ -d "$sb/aai-tr-aaaaaaa1" && -d "$sb/aai-tr-aaaaaaa2" && "$T_OUT" == *"could not be listed"* ]] || { log_fail "TEST-9765 without a list of open files a root was removed or nothing was said ($d): $T_OUT"; ok=0; }
+  done
+  printf '#!/bin/sh\necho p1\necho n/somewhere\n' > "$sb/bin/part"; chmod +x "$sb/bin/part"
+  TREE_LSOF="$sb/bin/part" lib_tree "$sb" "$LIB" aai_residue_stale_sweep "$sb"
+  [[ -d "$sb/aai-tr-aaaaaaa1" ]] || { log_fail "TEST-9765 an incomplete list of open files was trusted: $T_OUT"; ok=0; }
+  # inside a test without a sandbox: nothing at all
+  AAI_RESIDUE_IN_TEST=1 sh -c 'unset AAI_RESIDUE_SANDBOX; . "$1"; aai_residue_stale_sweep "$2"' x "$LIB" "$sb"
+  [[ -d "$sb/aai-tr-aaaaaaa1" ]] || { log_fail "TEST-9765 a sweep inside a test without a sandbox removed a root"; ok=0; }
+  lib_tree "$sb" "$LIB" aai_residue_stale_sweep "$sb"
+  [[ "$T_RC" -eq 0 && "$T_OUT" == *"removed 4 temp roots of ended runs"* ]] || { log_fail "TEST-9765 want 4 removed roots (rc $T_RC): $T_OUT"; ok=0; }
+  ls -d "$sb"/aai-tr-aaaaaaa* >/dev/null 2>&1 && { log_fail "TEST-9765 a proven root is left: $(ls "$sb")"; ok=0; }
+  for d in aai-tr-bbbbbbb{1,2,3,4,5,6,7,8} aai-tr-bbbbbbb9x "aai-tr-bbbbbb10.removing.$other" aai-tr-bbbbbb11; do
+    [[ -f "$sb/$d/keep.txt" ]] || { log_fail "TEST-9765 $d was removed although its run is not proven to have ended: $T_OUT"; ok=0; }
+  done
+  kill "$holder" "$other" 2>/dev/null; wait "$holder" "$other" 2>/dev/null
+  lib_tree "$sb" "$LIB" aai_residue_stale_sweep "$sb"
+  [[ ! -e "$sb/aai-tr-bbbbbbb7" && ! -e "$sb/aai-tr-bbbbbb10.removing.$other" ]] || { log_fail "TEST-9765 a root stayed after its last user ended: $T_OUT"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9765 roots of ended runs go, also with a closed directory, a reused pid or a half-done removal; a live owner, a missing, broken, doubled, foreign or unmatched record, a link, a wrong name, another user, a process inside or an unusable list of open files keeps them"
+}
+
+test_9766_the_wrapper_sweeps_and_keeps_its_checkout_in_the_root() {
+  local ok=1 sb repo pid cpid root i
+  need_lsof TEST-9766 || return 0
+  sb="$(sandbox_new 9766)"; repo="$TR_TMP/9766-repo"
+  mkdir -p "$repo/tests/skills" "$repo/.aai/scripts/lib"
+  cp "$WRAP" "$repo/.aai/scripts/"; cp "$PROJECT_ROOT"/.aai/scripts/lib/*.sh "$repo/.aai/scripts/lib/"
+  printf '#!/usr/bin/env bash\npwd -P > "$AAI_RESIDUE_SANDBOX/where"\necho $$ > "$AAI_RESIDUE_SANDBOX/suite"\nexec sleep 300\n' > "$repo/tests/skills/test-long.sh"
+  (cd "$repo" && git init -q -b main && git add -A && git -c user.email=t@example.com -c user.name=t commit -qm x) || { log_fail "TEST-9766 no fixture repository"; return; }
+  (cd "$repo" && exec env -u AAI_TEST_OWNER -u AAI_TEST_OWNER_START AAI_RESIDUE_IN_TEST=1 AAI_RESIDUE_SANDBOX="$sb" TMPDIR="$sb" \
+    bash .aai/scripts/aai-run-tests.sh bash tests/skills/test-long.sh > "$sb/log" 2>&1) & pid=$!
+  for ((i = 0; i < 150; i++)); do [[ -s "$sb/suite" ]] && break; sleep 0.2; done
+  cpid="$(cat "$sb/suite" 2>/dev/null)"
+  root="$(ls -d "$sb"/aai-* 2>/dev/null)"
+  [[ "$root" =~ /aai-tr-[0-9a-f]{8}$ && "$(cat "$sb/where")" == "$root"/aai-iso-wrap.*/wt ]] || { log_fail "TEST-9766 want only the root, with the checkout in it: [$root] [$(cat "$sb/where" 2>/dev/null)] $(cat "$sb/log")"; ok=0; }
+  kill -KILL "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+  tree_wrap "$sb" sh -c 'exit 0'
+  [[ "$W_RC" -eq 0 && -d "$root" ]] || { log_fail "TEST-9766 the root went while its suite still ran (rc $W_RC): $W_OUT"; ok=0; }
+  [[ -n "$cpid" ]] && kill -KILL "$cpid" 2>/dev/null
+  for ((i = 0; i < 50; i++)); do kill -0 "$cpid" 2>/dev/null || break; sleep 0.1; done
+  # The dead wrapper's watchdog works in the checkout too; it ends within a second of its command.
+  for ((i = 0; i < 10; i++)); do
+    sleep 1
+    tree_wrap "$sb" sh -c 'exit 0'
+    [[ -d "$root" ]] || break
+  done
+  [[ "$W_RC" -eq 0 && "$W_OUT" == *"removed 1 temp root of ended runs"* ]] && ! ls -d "$sb"/aai-* >/dev/null 2>&1 \
+    || { log_fail "TEST-9766 the killed run's root is left (rc $W_RC): $(ls "$sb") $W_OUT"; ok=0; }
+  [[ $ok -eq 1 ]] && log_pass "TEST-9766 the wrapper keeps the disposable checkout in its root, and the next wrapper removes the root of a killed one once its suite is gone"
+}
+
 main() {
   echo "=== Test: $TEST_NAME (spec-test-residue-safe-cleanup) ==="
   check_deps
@@ -1494,6 +1597,8 @@ main() {
   test_6782_running_create_time_label_is_removed
   test_6783_wrapper_keeps_a_hand_started_running_container
   test_6786_docs_and_library_shape
+  test_9765_only_proven_roots_of_ended_runs_go
+  test_9766_the_wrapper_sweeps_and_keeps_its_checkout_in_the_root
   if [[ -s "$AAI_NO_CLI_LOG" ]]; then
     log_fail "$TEST_NAME a bare container CLI was invoked during the run: $(cat "$AAI_NO_CLI_LOG")"
   fi

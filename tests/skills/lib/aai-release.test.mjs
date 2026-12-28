@@ -15,6 +15,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // The modules may not exist yet (RED on the baseline): every case must fail on its own assertion.
 const M = await import('../../../.aai/scripts/aai-release.mjs').catch(() => ({}));
 const A = await import('../../../.aai/scripts/lib/platform-adapter.mjs').catch(() => ({}));
+// Here, not at its first use: after an await between two tests node runs the after() hooks of the file before the later
+// tests, and what those make is never removed.
+const R = await import('./release-reference.mjs');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../..');
@@ -776,7 +779,6 @@ test('TEST-4026 under --launcher sh or none each PowerShell form is Unknown argu
 // Both launchers sit next to the same module copy (two copies of .aai/scripts: the old one holds the hash-verified frozen
 // launcher). Each case runs in a fresh scratch repository, by -File and in session; the remote finish is never run, and a
 // stub gh and az on PATH record any host call (none is expected).
-const R = await import('./release-reference.mjs');
 const PWSH = (() => { const r = spawnSync('sh', ['-c', 'command -v pwsh'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; })();
 const OWN = [];
 after(() => { for (const d of OWN) R.removeOwnScratch(d); });

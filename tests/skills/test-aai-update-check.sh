@@ -49,7 +49,8 @@ cleanup() {
     rm -rf "$TMP_ROOT"
   fi
 }
-trap cleanup EXIT
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
+trap 'cleanup || true; suite_tmp_remove' EXIT
 
 log_pass() { echo "PASS: $*"; }
 log_fail() { echo "FAIL: $*" >&2; exit 1; }

@@ -14,6 +14,8 @@
 # Exit codes: 0 pass | 1 fail
 set -euo pipefail
 SUITE_DIR="$(dirname "${BASH_SOURCE[0]}")"
+. "$SUITE_DIR/lib/suite-tmp.sh"
+trap suite_tmp_remove EXIT
 DOC_PR_TEST="$SUITE_DIR/lib/intake-doc-pr.test.mjs"
 STRANDED_TEST="$SUITE_DIR/lib/intake-stranded.test.mjs"
 

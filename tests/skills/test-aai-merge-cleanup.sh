@@ -22,6 +22,8 @@ case "$0" in /*) HERE="${0%/*}" ;; */*) HERE="$PWD/${0%/*}" ;; *) HERE="$PWD" ;;
 ROOT="$HERE/../.."
 ENGINE="$ROOT/.aai/scripts/merge-cleanup.mjs"
 DOCS_AUDIT="$ROOT/.aai/scripts/docs-audit.mjs"
+. "$(dirname "${BASH_SOURCE[0]}")/lib/suite-tmp.sh"
+trap suite_tmp_remove EXIT # until cleanup is defined: a wrong argument ends the suite before that
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/aai-merge-cleanup.XXXXXX")"
 [[ -n "$SCRATCH" && "$SCRATCH" = /* && -d "$SCRATCH" ]] || { echo 'FAIL: SETUP scratch root not absolute' >&2; exit 1; }
 
@@ -66,7 +68,7 @@ cleanup() {
   for p in "${HELPER_PIDS[@]:-}"; do if [[ -n "$p" ]]; then stop_helper "$p"; fi; done
   [[ -n "${KEEP_TEST_DIR:-}" ]] || rm -rf "$SCRATCH"
 }
-trap cleanup EXIT
+trap 'cleanup || true; suite_tmp_remove' EXIT
 
 fail() { echo "FAIL: $1 $2" >&2; exit 1; }
 run() { "$@" || fail SETUP "command failed: $*"; }

@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-12-27T23:20:18.789Z",
+  "generatedAt": "2026-12-28T02:13:11.119Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 344,
-    "delivered": 917,
+    "rides": 345,
+    "delivered": 919,
     "active_weeks": 26,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (917 closes vs 344 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 917,
+    "note": "\"delivered\" counts every work_item_closed event (919 closes vs 345 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 919,
     "delivered_per_week_avg": 35.3,
     "delivered_by_week": {
       "2026-W27": 7,
@@ -40,7 +40,7 @@
       "2026-W49": 52,
       "2026-W50": 68,
       "2026-W51": 31,
-      "2026-W52": 44
+      "2026-W52": 46
     },
     "delivered_groups": [
       {
@@ -815,7 +815,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 189,
+        "count": 191,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -1005,7 +1005,9 @@
           "state-file-crlf",
           "spec-state-file-crlf",
           "secrets-gate-merge-policy-gaps",
-          "spec-secrets-gate-merge-policy-gaps"
+          "spec-secrets-gate-merge-policy-gaps",
+          "test-temp-leftovers",
+          "spec-test-temp-leftovers"
         ]
       }
     ],
@@ -4678,24 +4680,32 @@
         {
           "ref": "spec-secrets-gate-merge-policy-gaps",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "test-temp-leftovers",
+          "lead_time_seconds": 9201
+        },
+        {
+          "ref": "spec-test-temp-leftovers",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8935,
-      "mean_seconds": 62359.1,
-      "measured": 337,
-      "unmeasurable": 580
+      "median_seconds": 8970,
+      "mean_seconds": 62201.8,
+      "measured": 338,
+      "unmeasurable": 581
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 6015,
-      "mean": 12613.6,
-      "measured": 342
+      "median": 6066,
+      "mean": 12627.2,
+      "measured": 343
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 737735,
+        "duration_seconds": 746928,
         "tokens": 65467714
       },
       {
@@ -4705,7 +4715,7 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 499156,
+        "duration_seconds": 501282,
         "tokens": 39908676
       },
       {
@@ -4715,7 +4725,7 @@
       },
       {
         "role": "Validation",
-        "duration_seconds": 1706437,
+        "duration_seconds": 1712386,
         "tokens": 136176207
       },
       {
@@ -6449,6 +6459,11 @@
         "ref": "secrets-gate-merge-policy-gaps",
         "busy_seconds": 15969,
         "remediation_runs": 1
+      },
+      {
+        "ref": "test-temp-leftovers",
+        "busy_seconds": 17268,
+        "remediation_runs": 0
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6495,7 +6510,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1083,
-      "total_runs": 2571,
+      "total_runs": 2574,
       "pct": 42,
       "by_week": [
         {
@@ -6651,7 +6666,7 @@
         {
           "week": "2026-W52",
           "runs_with_marker": 34,
-          "total_runs": 186,
+          "total_runs": 189,
           "pct": 18
         }
       ]
@@ -6660,10 +6675,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 366,
+          "runs_total": 367,
           "runs_marked": 180,
           "runs_sentinel": 19,
-          "runs_unmarked": 167,
+          "runs_unmarked": 168,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
           "share_pct": 21
@@ -6680,10 +6695,10 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 515,
+          "runs_total": 516,
           "runs_marked": 245,
           "runs_sentinel": 36,
-          "runs_unmarked": 234,
+          "runs_unmarked": 235,
           "tokens_total": 39908676,
           "median_tokens_per_run": 136625,
           "share_pct": 13
@@ -6700,10 +6715,10 @@
         },
         {
           "role": "Validation",
-          "runs_total": 775,
+          "runs_total": 776,
           "runs_marked": 357,
           "runs_sentinel": 67,
-          "runs_unmarked": 351,
+          "runs_unmarked": 352,
           "tokens_total": 136176207,
           "median_tokens_per_run": 151302,
           "share_pct": 45
@@ -7775,13 +7790,13 @@
   },
   "quality": {
     "first_pass_clean": {
-      "clean": 135,
-      "flagged": 318,
-      "rate_pct": 42
+      "clean": 136,
+      "flagged": 319,
+      "rate_pct": 43
     },
     "na_reliability": 26,
     "remediation_distribution": {
-      "0": 141,
+      "0": 142,
       "1": 57,
       "2": 47,
       "3": 36,
@@ -7797,7 +7812,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 287,
+      "PASS": 288,
       "null": 57
     },
     "review_events": 27,
@@ -7812,7 +7827,7 @@
     "note": "a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 165,
+    "field_derived": 166,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9536,6 +9551,11 @@
         "ref": "secrets-gate-merge-policy-gaps",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "test-temp-leftovers",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -9743,16 +9763,16 @@
     },
     {
       "week": "2026-W52",
-      "delivered": 44,
-      "median_lead_time_seconds": 13197,
-      "busy_seconds": 600192,
+      "delivered": 46,
+      "median_lead_time_seconds": 12799,
+      "busy_seconds": 617460,
       "tokens": 4825792,
-      "first_pass_rate": 11
+      "first_pass_rate": 15
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 21,
+      "rides": 22,
       "rides_unknown": 0,
       "questions": 19,
       "total_seconds": 66760,
@@ -9781,7 +9801,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 346,
+    "open_count": 345,
     "oldest_age_days": 106,
     "items": [
       {
@@ -9860,7 +9880,7 @@
         "id": "fu-tripwire-attributes-concurrent-writes",
         "ref": "test-framework-sweep",
         "severity": "P3",
-        "age_days": 104,
+        "age_days": 105,
         "what": "repo-tripwire attributes a shipping-tree write to the suite it is currently running, even when the writer is a DIFFERENT concurrent process (validation round 5: \"AAI-TRIPWIRE FAIL: test-aai-doc-numbering changed the shipping repository\" was actually the orchestrator's own concurrent full sweep, not doc-numbering).",
         "status": "open"
       },
@@ -10140,7 +10160,7 @@
         "id": "fu-ride-select-absent-intake-mismatch",
         "ref": "downstream-rides-ask-no-governance-questions",
         "severity": "P3",
-        "age_days": 87,
+        "age_days": 88,
         "what": "pin the gate's --intake id-mismatch usage check under an ABSENT roadmap: add one arm to test_1206_usage_checks_before_absent (no roadmap + mismatched --intake must exit 2), shown RED by moving the check below the absent-roadmap branch",
         "status": "open"
       },
@@ -10212,7 +10232,7 @@
         "id": "fu-merge-policy-decision-ref-frac-ts",
         "ref": "configurable-merge-policy-lanes",
         "severity": "P3",
-        "age_days": 83,
+        "age_days": 84,
         "what": "DECISION_REF_RE accepts whole-second timestamps only; a hitl_decision stamped with fractional seconds cannot be bound by a lane",
         "status": "open"
       },
@@ -10324,7 +10344,7 @@
         "id": "fu-merge-cleanup-large-ignored-archive",
         "ref": "merge-cleanup-submodule-worktree",
         "severity": "P3",
-        "age_days": 77,
+        "age_days": 78,
         "what": "merge-cleanup archiveFile reads each ignored submodule file whole: a file over 2 GiB crashes apply with exit 1 on every re-run; a submodule path with a newline breaks the one-line REFUSE/cleanup blocked output",
         "status": "open"
       },
@@ -10332,7 +10352,7 @@
         "id": "fu-merge-submodule-fetched-tag-unpushed",
         "ref": "merge-cleanup-submodule-worktree",
         "severity": "P3",
-        "age_days": 77,
+        "age_days": 78,
         "what": "the submodule unpushed proof (--branches --tags --not --remotes) counts a tag fetched from the remote that points at a commit on no remote branch as unpushed, so cleanup refuses a safe worktree",
         "status": "open"
       },
@@ -10508,7 +10528,7 @@
         "id": "fu-release-ruleset-paging-test",
         "ref": "release-one-shot-finish",
         "severity": "P3",
-        "age_days": 70,
+        "age_days": 71,
         "what": "TEST-086 fixture has 36 rules, so at the engine's per_page=100 it is a single page and the multi-page flatten never runs (a first-page-only mutant like data=data[0] stays green); make the filler >=105 rules. Also document that the rulesets read needs gh >= 2.48 (--slurp) in the product doc / SKILL_RELEASE, and fix the spec's Mutation targets sentence to include TEST-086",
         "status": "open"
       },
@@ -10548,7 +10568,7 @@
         "id": "fu-triage-crashed-audit-reads-clean",
         "ref": "node-first-second-slice",
         "severity": "P3",
-        "age_days": 64,
+        "age_days": 65,
         "what": "triage reads a docs-audit that exited non-zero without a verdict line as CLEAN (D-11), so --check exits 0 over a crashed audit",
         "status": "open"
       },
@@ -10556,7 +10576,7 @@
         "id": "fu-triage-marker-outside-verdict-line",
         "ref": "node-first-second-slice",
         "severity": "P3",
-        "age_days": 64,
+        "age_days": 65,
         "what": "triage counts NEEDS-TRIAGE anywhere in the docs-audit output as an issue (D-10), also outside the verdict line; a non-git folder also reads Working tree: clean (D-12)",
         "status": "open"
       },
@@ -10636,7 +10656,7 @@
         "id": "fu-recheck-tests-regen-shipping-overview",
         "ref": "recheck-verdict-binding",
         "severity": "P3",
-        "age_days": 63,
+        "age_days": 64,
         "what": "running node --test tests/skills/lib/recheck.test.mjs or test-aai-recheck.sh directly rewrites the tracked docs/ai/overview-data.json and overview.html of the tree it runs in (metrics-flush fixtures trigger its overview refresh from the shipping tree)",
         "status": "open"
       },
@@ -10644,7 +10664,7 @@
         "id": "fu-sticky-inline-header-blocks-bind",
         "ref": "recheck-verdict-binding",
         "severity": "P3",
-        "age_days": 63,
+        "age_days": 64,
         "what": "a hand-edited inline check_sticky: [] header makes every bind-check in that STATE file refuse (the dispatch tick swallows it), so that STATE runs full for every ref until fixed by hand",
         "status": "open"
       },
@@ -10652,7 +10672,7 @@
         "id": "fu-dispatch-bind-check-failure-silent",
         "ref": "recheck-verdict-binding",
         "severity": "P3",
-        "age_days": 63,
+        "age_days": 64,
         "what": "orchestration-dispatch.mjs:1594 swallows a non-zero bind-check (AAI_ROLE set, inline check_sticky header, concurrent STATE change); the tick goes on with a missing or stale binding and every later re-check runs full with no NOTE",
         "status": "open"
       },
@@ -10692,7 +10712,7 @@
         "id": "fu-release-unjournaled-recut-merged-old",
         "ref": "release-same-version-recovery",
         "severity": "P3",
-        "age_days": 61,
+        "age_days": 62,
         "what": "a crash after a re-cut push but before its journal write, while GitHub merges the old head, publishes correctly but leaves cleanup refusing cleanup-head-moved; the release branch needs a manual delete",
         "status": "open"
       },
@@ -10748,7 +10768,7 @@
         "id": "fu-merge-time-ignores-doc-rename",
         "ref": "provider-adapter-surfaces-closing-slice",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "spec-amend.mjs:475 reads the ride merge time from the doc's current path without following renames; a done doc moved after merge takes the move commit time",
         "status": "open"
       },
@@ -10756,7 +10776,7 @@
         "id": "fu-catalog-lowercase-row-orphan",
         "ref": "provider-adapter-surfaces-closing-slice",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "lib/skills-catalog.mjs:19,62 treats any lowercase first cell in the Quick Reference section as a skill row; a non-skill row reads as orphan and --write deletes it",
         "status": "open"
       },
@@ -10764,7 +10784,7 @@
         "id": "fu-test-3137-pre-arm-overlay",
         "ref": "provider-adapter-surfaces-closing-slice",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "TEST-3137 pre=signed arm passes via the fixture's owner overlay, not the fold; only TEST-3138 (c) proves the fold signs a pre-merge record",
         "status": "open"
       },
@@ -10772,7 +10792,7 @@
         "id": "fu-catalog-silent-exclusion",
         "ref": "provider-adapter-surfaces-closing-slice",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "lib/skills-catalog.mjs:38,65 silently excludes a universal wrapper whose command misses the strict regex or whose prompt file was renamed (before: exit 2); downstream a bootstrap wrapper citing a node command gets a row",
         "status": "open"
       },
@@ -10780,7 +10800,7 @@
         "id": "fu-catalog-cwd-escape-check",
         "ref": "provider-adapter-surfaces-closing-slice",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "lib/skills-catalog.mjs:28 loadCatalog checks escapesRoot against process.cwd() instead of --root; harmless (absolute and .. checks decide) but misleading",
         "status": "open"
       },
@@ -10908,7 +10928,7 @@
         "id": "fu-tdd-red-accepts-rc127",
         "ref": "reuse-split-corpus-cases",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "tdd-evidence-check accepts an rc-127 No such file log labelled product_red",
         "status": "open"
       },
@@ -11116,7 +11136,7 @@
         "id": "fu-test-flush-regens-overview",
         "ref": "model-effort-routing",
         "severity": "P3",
-        "age_days": 44,
+        "age_days": 45,
         "what": "test-aai-model-effort.sh:327 flush_d runs metrics-flush from the repo root and regenerates docs/ai/overview.* when the suite is run directly (the sweep isolates it)",
         "status": "open"
       },
@@ -11124,7 +11144,7 @@
         "id": "fu-effort-gain-remeasure",
         "ref": "model-effort-routing",
         "severity": "P2",
-        "age_days": 44,
+        "age_days": 45,
         "what": "after release, remeasure token/cost per role with metrics-report --by-effort --split over post-release rides against the 87.4M tokens / 391.67 USD baseline (Validation 47%)",
         "status": "open"
       },
@@ -11148,7 +11168,7 @@
         "id": "fu-pc-tests-synthetic-override-ids",
         "ref": "consumer-config-routing-override",
         "severity": "P3",
-        "age_days": 43,
+        "age_days": 44,
         "what": "test-aai-project-config uses real model ids as override inputs; TEST-3683 fails if Validation@lightweight is pinned to claude-haiku-5-5 and TEST-3682's mutation goes vacuous if shipped claude Code Review becomes claude-sonnet-5-5",
         "status": "open"
       },
@@ -11156,7 +11176,7 @@
         "id": "fu-project-config-dangling-symlink",
         "ref": "consumer-config-routing-override",
         "severity": "P3",
-        "age_days": 43,
+        "age_days": 44,
         "what": "a dangling symlink at docs/ai/project-config.yaml reads as ENOENT and is treated as absent with no NOTE",
         "status": "open"
       },
@@ -11220,16 +11240,8 @@
         "id": "fu-merge-cleanup-mkdtemp-unguarded",
         "ref": "metrics-integrity-fixes",
         "severity": "P3",
-        "age_days": 41,
+        "age_days": 42,
         "what": "merge-cleanup apply with an unwritable temp dir still throws in remove-worktree (archiveSubmoduleTags mkdtemp runs even without submodules)",
-        "status": "open"
-      },
-      {
-        "id": "fu-test-3796-tmpdir-leak-on-failure",
-        "ref": "allocator-research-hotfix-types",
-        "severity": "P3",
-        "age_days": 41,
-        "what": "TEST-3796 (test-aai-doc-numbering.sh) creates its symlink dir under TMPDIR outside TEST_DIR, so a failing run leaves it behind",
         "status": "open"
       },
       {
@@ -11244,7 +11256,7 @@
         "id": "fu-pcc-check9-cannot-run-passes",
         "ref": "precommit-residual-defects",
         "severity": "P3",
-        "age_days": 37,
+        "age_days": 38,
         "what": "CHECK 9 reports a tracked-ignored.mjs that cannot run (exit above 1, e.g. spawnSync git EMFILE at a low descriptor limit) as a warning, so a commit adding a gitignored path passes in non-strict mode",
         "status": "open"
       },
@@ -11252,7 +11264,7 @@
         "id": "fu-hook-gate-show-failure-skips",
         "ref": "precommit-residual-defects",
         "severity": "P3",
-        "age_days": 37,
+        "age_days": 38,
         "what": "pre-commit-index.sh skips a staged governed doc whose blob git show cannot read (continue) in both the close-gate and the body-lint loop instead of counting it as a failure under enforce",
         "status": "open"
       },
@@ -11436,7 +11448,7 @@
         "id": "fu-dry-run-pwsh-probe-needs-pester",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "release-dry-run.mjs asks pwsh for the PowerShell and Pester versions in one command, so a pwsh without Pester exits 1 and the report records PowerShell as null (exit 1) where it used to record the version",
         "status": "open"
       },
@@ -11444,7 +11456,7 @@
         "id": "fu-seterr-lint-line-shapes",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "seterr-lint reads line by line and misses backslash-continued calls, calls inside one-line function bodies, one-line function {} definitions, and errexit set by set -o pipefail -o errexit",
         "status": "open"
       },
@@ -11452,7 +11464,7 @@
         "id": "fu-preflight-nosystem-pin-host-indep",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "TEST-4042 reddens without GIT_CONFIG_NOSYSTEM only on a host whose system git config names a credential helper; on a Linux runner without one, dropping the setting stays green",
         "status": "open"
       },
@@ -11460,7 +11472,7 @@
         "id": "fu-large-json-in-shell-vars",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "suites capture whole follow-ups or spec-amend --json output (0.8-1.2 MB) in bash variables (test-aai-sync-docs.sh:185, test-aai-retired-loop-runner.sh:365, test-aai-deslop.sh:2331); a 1.2 MB capture crashed bash with free(): invalid next size on a hosted runner",
         "status": "open"
       },
@@ -11502,14 +11514,6 @@
         "severity": "P3",
         "age_days": 32,
         "what": "A full-repo clone aai-mutation-* was found left in TMPDIR; cause unverified (maybe a killed run).",
-        "status": "open"
-      },
-      {
-        "id": "fu-mutation-mg-fixture-dirs-leak",
-        "ref": "mutation-tooling-p2-fixes",
-        "severity": "P3",
-        "age_days": 32,
-        "what": "mg_new_fixture leaves aai-mg-fixture.* temp dirs when the suite runs outside the runner.",
         "status": "open"
       },
       {
@@ -11668,7 +11672,7 @@
         "id": "fu-claim-span-granularity",
         "ref": "ci-flake-root-causes",
         "severity": "P3",
-        "age_days": 30,
+        "age_days": 31,
         "what": "close-reconcile claimSpans misses a Paired label whose value is a nested sub-list item, counts the rest of the item after the label as claimed, and does not skip fenced code",
         "status": "open"
       },
@@ -11676,7 +11680,7 @@
         "id": "fu-sweep-queue-child-sigkilled",
         "ref": "ci-flake-root-causes",
         "severity": "P2",
-        "age_days": 30,
+        "age_days": 31,
         "what": "full sweep test-20261127-005335: the aai-release-cut queue child (suite_child, pid 40416) was SIGKILLed by an unknown sender while the suite itself went on to pass every case; counted as framework failure exit 2",
         "status": "open"
       },
@@ -11692,7 +11696,7 @@
         "id": "fu-generic-mode-commit-no-notes",
         "ref": "aai-authored-commits-no-notes",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "SKILL_PR generic mode (no PR) content commit carries no no-notes line from the PR body; prompt-guided commits are outside the script inventory",
         "status": "open"
       },
@@ -11700,7 +11704,7 @@
         "id": "fu-commit-inventory-shell-string-blind",
         "ref": "aai-authored-commits-no-notes",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "TEST-6431 detector sees only argv-array commit calls; execSync('git commit ...') strings in JS would slip past",
         "status": "open"
       },
@@ -11708,7 +11712,7 @@
         "id": "fu-migrate-state-commit-hint-no-notes",
         "ref": "aai-authored-commits-no-notes",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "migrate-state-to-local.mjs:154 prints a suggested git commit without a no-notes line",
         "status": "open"
       },
@@ -11716,7 +11720,7 @@
         "id": "fu-update-next-suggest-no-notes",
         "ref": "aai-authored-commits-no-notes",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "aai-update Next block could suggest a commit message with a no-notes line; needs a registered SPEC-0307 rewrite",
         "status": "open"
       },
@@ -11780,7 +11784,7 @@
         "id": "fu-live-group-kill-surviving-grandchild",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "no test covers a grandchild that ignores SIGTERM after the agent itself exits (SIGKILL escalation on the group)",
         "status": "open"
       },
@@ -11788,7 +11792,7 @@
         "id": "fu-live-serve-sighup-orphans-agents",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "Live ignores SIGHUP and its stop() sends one SIGTERM without SIGKILL; detached agent groups outlive a closed terminal or Ctrl-C",
         "status": "open"
       },
@@ -11796,7 +11800,7 @@
         "id": "fu-live-owner-liveness-pid-reuse",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "cancel treats any live process with the owner pid as the owning Live server",
         "status": "open"
       },
@@ -12124,7 +12128,7 @@
         "id": "fu-orphan-scratch-worktree-report",
         "ref": "merged-worktrees-linger-after-close",
         "severity": "P3",
-        "age_days": 8,
+        "age_days": 9,
         "what": "Report orphaned scratch clones/worktrees under the session scratchpad and give aai-doctor an overview of lingering worktrees (report only, never remove)",
         "status": "open"
       },
@@ -12188,7 +12192,7 @@
         "id": "fu-tests-audit-gate-replay",
         "ref": "tests-audit-with-remediation",
         "severity": "P3",
-        "age_days": 4,
+        "age_days": 5,
         "what": "tests-audit --verify runs mutation-gate.mjs, which reads stored records and cannot turn red because a batch archived a test; replay the covering records (mutation-run --replay) against the remaining suites instead",
         "status": "open"
       },
@@ -12196,7 +12200,7 @@
         "id": "fu-tests-audit-non-shell-units",
         "ref": "tests-audit-with-remediation",
         "severity": "P2",
-        "age_days": 4,
+        "age_days": 5,
         "what": "the B1 every-function-traced guard of tests-audit decide() covers shell test_* functions only; .test.mjs, .Tests.ps1, self-hosting files and top-level shell suites are still judged as one unit",
         "status": "open"
       },
@@ -12268,7 +12272,7 @@
         "id": "fu-secaudit-unread-entries-send-name",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 2,
+        "age_days": 3,
         "what": "security audit limit L1: a name with a public address in a lock file is sent even when another entry about it is not understood (null, booleans, numbers, unknown lock fields, percent-encoded yarn.lock address)",
         "status": "open"
       },
@@ -12276,7 +12280,7 @@
         "id": "fu-secaudit-nul-line-numbers",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 2,
+        "age_days": 3,
         "what": "security audit limit L3: NUL characters in a tracked file shift the line number given for a secret",
         "status": "open"
       },
@@ -12340,7 +12344,7 @@
         "id": "fu-ride-start-hook-tool-files",
         "ref": "inherited-workspace-files",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "Hook tools keep their scripts beside the hook folder (.husky/pre-commit in husky 9, lefthook.yml, .pre-commit-config.yaml) or in a filter program; the check before the push lists such a file when it was dirty at the start",
         "status": "open"
       },
@@ -12348,7 +12352,7 @@
         "id": "fu-ride-start-many-source-files",
         "ref": "inherited-workspace-files",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "The check before the push starts one git process per changed tracked source file: 200 files add about 2 s, 1500 about 15 s",
         "status": "open"
       },
@@ -12433,22 +12437,6 @@
         "status": "open"
       },
       {
-        "id": "fu-amend-secrets-gate-false-posit-647086",
-        "ref": "secrets-gate-merge-policy-gaps",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-secrets-gate-false-positives: The new spec replaces the bound of Spec-AC-08 (ordinary files are also judged under keys ending in token, secret, pwd or access_key), narrows the reading of Spec-AC-26 for those keys in ordinary files, widens the file list of Spec-AC-24 and adds a second reason to refuse an allowlist glob beside Spec-AC-11, 22 and 25; the text of SPEC-0316 is unchanged",
-        "status": "open"
-      },
-      {
-        "id": "fu-amend-configurable-merge-polic-4c426e",
-        "ref": "secrets-gate-merge-policy-gaps",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-configurable-merge-policy-lanes: The new spec adds a check to P8: ride inputs count only when the ride documents name the pull request at its head commit, and validation and review only for that ride; a question mark in a glob matches one character instead of one UTF-16 unit; the text of SPEC-0207 is unchanged",
-        "status": "open"
-      },
-      {
         "id": "fu-core-script-wrappers-no-script",
         "ref": "first-impression-after-install",
         "severity": "P2",
@@ -12521,11 +12509,11 @@
         "status": "open"
       },
       {
-        "id": "fu-amend-secrets-gate-merge-policy-gaps",
-        "ref": "secrets-gate-merge-policy-gaps",
-        "severity": "P2",
+        "id": "fu-tail-temp-dir-left-on-refusal",
+        "ref": "test-temp-leftovers",
+        "severity": "P3",
         "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-secrets-gate-merge-policy-gaps: D4: 1024 instead of 256 bytes of context, runs of blanks in a long line count as one, URL users and the way from a key marker to its body are read to their end; explanatory sentences in D1 and D4 shortened",
+        "what": "merge-cleanup.mjs leaves a merge-cleanup-tail-* directory in the temp directory when it stops while moving ledger lines",
         "status": "open"
       },
       {
@@ -12550,6 +12538,30 @@
         "severity": "P3",
         "age_days": 0,
         "what": "make the secrets gate faster on unusual long lines under the macOS awk",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-spec-test-temp-leftovers",
+        "ref": "test-temp-leftovers",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-test-temp-leftovers: With KEEP_TEST_DIR set the framework gives suites no temp directory of their own; the live page also keeps a cache when the parent directory of its checkout is empty",
+        "status": "open"
+      },
+      {
+        "id": "fu-wrapper-run-never-reuses",
+        "ref": "test-temp-leftovers",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "suite runs started through aai-run-tests.sh never reuse an earlier pass: the reuse identity holds run-specific variables the wrapper exports",
+        "status": "open"
+      },
+      {
+        "id": "fu-reuse-admit-outside-framework",
+        "ref": "test-temp-leftovers",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "lint --admit started outside the framework fails with reason=env, so test-aai-suite-reuse.sh fails when started directly (TEST-3270)",
         "status": "open"
       }
     ]
@@ -17117,6 +17129,32 @@
         "remediation_runs": 1,
         "remediation_tokens": 135044,
         "remediation_share_pct": 16
+      },
+      {
+        "ref": "test-temp-leftovers",
+        "date_utc": "2026-12-27",
+        "runs_total": 3,
+        "elapsed_wall_seconds": 9193,
+        "agent_seconds": 17268,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 0,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
       },
       {
         "ref": "single-writer-canon-contradiction",
@@ -23080,9 +23118,9 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 160 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 161 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
-    "NOTE 77 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
+    "NOTE 78 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"
   ]
 }

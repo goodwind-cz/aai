@@ -43,6 +43,8 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # AAI_RESIDUE_IN_TEST marks the run as a test, so a nested aai-run-tests.sh
 # cleanup refuses any CLI but the test stub; the wrapper's opt-in and run id
 # are dropped so no suite inherits them from the caller.
+SUITE_TEMP_CALLER_IN_TEST="${AAI_RESIDUE_IN_TEST:-}"
+SUITE_TEMP_CALLER_TMPDIR="${TMPDIR:-}"
 aai_isolate_container_daemon() {
   export DOCKER_HOST='unix:///nonexistent/aai-test-no-docker.sock'
   export CONTAINER_HOST='unix:///nonexistent/aai-test-no-docker.sock'
@@ -702,14 +704,148 @@ iso_cleanup_all() {
   fi
 }
 
+# --- SUITE TEMP DIRECTORIES (test-temp-leftovers) ----------------------------
+# Every suite gets a directory of its own as TMPDIR, removed when the suite
+# ends. All of them, and the disposable checkouts, live in one root of this run
+# with an owner record (.aai/scripts/lib/test-residue.sh), so the next run can
+# remove what a killed one left. Started by aai-run-tests.sh, the run already
+# has such a root in TMPDIR. A framework inside a test makes no root and sweeps
+# nothing; its suites still get their own directories. KEEP_TEST_DIR switches
+# all of it off, so that the kept fixtures stay in the caller's TMPDIR.
+SUITE_TEMP_LIB="$PROJECT_ROOT/.aai/scripts/lib/test-residue.sh"
+SUITE_TEMP_BASE=""
+SUITE_TEMP_ROOT=""
+SUITE_TEMP_ID=""
+SUITE_TEMP_START=""
+SUITE_TEMP_PIN=""
+SUITE_TEMP_MARK_PIN=""
+
+# suite_temp_lib <function> [args...] — one library call, in this framework's
+# own test context and with the shell options the library is written for.
+suite_temp_lib() (
+  set +eu +o pipefail
+  # shellcheck source=../../.aai/scripts/lib/test-residue.sh
+  . "$SUITE_TEMP_LIB"
+  AAI_RESIDUE_IN_TEST="$SUITE_TEMP_CALLER_IN_TEST"
+  "$@"
+)
+
+# suite_temp_caller_env <command...> — run a command with the caller's TMPDIR.
+# The reuse identity holds TMPDIR; with this run's own root in it no later run
+# would ever match.
+suite_temp_caller_env() (
+  if [[ -n "$SUITE_TEMP_CALLER_TMPDIR" ]]; then export TMPDIR="$SUITE_TEMP_CALLER_TMPDIR"; else unset TMPDIR; fi
+  "$@"
+)
+
+# suite_temp_names — the aai-* entries of this user in the shared temp
+# directories a suite can reach past its TMPDIR (macOS mktemp without a
+# template uses the system one). A framework inside a test looks only at the
+# TMPDIR it was given.
+suite_temp_names() {
+  local d
+  {
+    printf '%s\n' "$SUITE_TEMP_BASE"
+    if [[ "${SUITE_TEMP_CALLER_IN_TEST:-0}" == 0 || -f "$SUITE_TEMP_BASE/.aai-test-run" ]]; then
+      [[ ! -f "$SUITE_TEMP_BASE/.aai-test-run" ]] || dirname "$SUITE_TEMP_BASE"
+      (cd /tmp 2>/dev/null && pwd -P) || true
+      (d="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)" && [[ -n "$d" ]] && cd "$d" 2>/dev/null && pwd -P) || true
+    fi
+  } | sort -u | while IFS= read -r d; do
+    find "$d" -mindepth 1 -maxdepth 1 -user "$(id -u)" -name 'aai-*' ! -name 'aai-tr-*' -print 2>/dev/null || true
+  done | sort
+}
+
+suite_temp_init() {
+  SUITE_TEMP_BASE="$(cd "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P)" || SUITE_TEMP_BASE=""
+  [[ -n "$SUITE_TEMP_BASE" ]] || return 0
+  suite_temp_names > "$RUN_DIR/temp-names-before"
+  [[ ! -f "$SUITE_TEMP_BASE/.aai-test-run" && -z "${KEEP_TEST_DIR:-}" ]] || return 0
+  if [[ ! -f "$SUITE_TEMP_LIB" ]]; then
+    log_warn "Temp root: $SUITE_TEMP_LIB not found; what a killed run leaves in $SUITE_TEMP_BASE will not be removed later"
+    return 0
+  fi
+  [[ "$(suite_temp_lib aai_residue_tree_mode)" != off ]] || return 0
+  suite_temp_lib aai_residue_stale_sweep "$SUITE_TEMP_BASE" || true
+  SUITE_TEMP_ID="$(suite_temp_lib aai_residue_runid_new)" || SUITE_TEMP_ID=""
+  SUITE_TEMP_START="$(date +%s)"
+  local root
+  root="$(suite_temp_lib aai_residue_tmp_create "$SUITE_TEMP_ID" "$SUITE_TEMP_START" "$SUITE_TEMP_BASE")" || root=""
+  if [[ -z "$root" ]]; then
+    log_warn "Temp root: none could be made in $SUITE_TEMP_BASE; what a killed run leaves there will not be removed later"
+    return 0
+  fi
+  SUITE_TEMP_ROOT="$root"
+  SUITE_TEMP_PIN="$(suite_temp_lib aai_residue_dir_identity "$root")" || true
+  SUITE_TEMP_MARK_PIN="$(suite_temp_lib aai_residue_file_identity "$root/.aai-test-run")" || true
+  # Held open here and in every suite: a root somebody still uses is seen.
+  exec 8<"$root/.aai-test-run"
+  export TMPDIR="$root"
+}
+
+suite_temp_finish() {
+  local root="$SUITE_TEMP_ROOT"
+  [[ -n "$root" ]] || return 0
+  SUITE_TEMP_ROOT=""
+  exec 8<&-
+  export TMPDIR="$SUITE_TEMP_BASE"
+  suite_temp_lib aai_residue_tmp_cleanup "$SUITE_TEMP_ID" "$SUITE_TEMP_START" "$SUITE_TEMP_BASE" "$root" \
+    "$SUITE_TEMP_PIN" "$SUITE_TEMP_MARK_PIN" quiet || true
+}
+
+# suite_temp_remove <dir> — remove one suite's directory. A directory the suite
+# closed to itself is opened first; another filesystem is never entered.
+suite_temp_remove() {
+  [[ "$1" == /*/aai-s.* && -d "$1" && ! -L "$1" ]] || return 0
+  find "$1" -xdev -delete 2>/dev/null && return 0
+  find "$1" -xdev -type d ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null || true
+  find "$1" -xdev -delete 2>/dev/null || true
+}
+
+# suite_temp_warn — once per run, a warning and never a failure: other
+# processes write to the same directories.
+suite_temp_warn() {
+  [[ -f "$RUN_DIR/temp-names-before" ]] || return 0
+  local new n
+  new="$(suite_temp_names | comm -13 "$RUN_DIR/temp-names-before" -)" || true
+  [[ -n "$new" ]] || return 0
+  n="$(printf '%s\n' "$new" | wc -l | tr -d ' ')"
+  log_warn "Temp entries: $n new aai-* outside the suites' own temp directories, made by a suite or by another process and not removed: $(printf '%s\n' "$new" | awk 'NR <= 5 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } END { if (NR > 5) printf ", ..." }')"
+}
+
+# suite_children_stop — a killed run ends its running suites before it removes
+# their directories. Only this shell's own background jobs and what they started.
+suite_children_stop() {
+  local jobs_now tree i
+  jobs_now="$(jobs -p | tr '\n' ' ')"
+  [[ -n "${jobs_now// /}" ]] || return 0
+  tree="$(ps -axo pid=,ppid= 2>/dev/null | awk -v seed="$jobs_now" '
+    { up[$1] = $2 }
+    END {
+      n = split(seed, s, " "); for (i = 1; i <= n; i++) if (s[i] in up) own[s[i]] = 1
+      do { more = 0; for (p in up) if (!(p in own) && (up[p] in own)) { own[p] = 1; more = 1 } } while (more)
+      for (p in own) print p
+    }')" || true
+  [[ -n "$tree" ]] || tree="$jobs_now"
+  # shellcheck disable=SC2086
+  kill -TERM $tree 2>/dev/null || true
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    # shellcheck disable=SC2086
+    kill -0 $tree 2>/dev/null || return 0
+    sleep 0.1
+  done
+  # shellcheck disable=SC2086
+  kill -KILL $tree 2>/dev/null || true
+}
+
 # A pass and a failure both fall through to the removal at the end of run_test;
 # a watchdog kill, a hangup and a Ctrl-C do not, so they are trapped. Bash does
 # not run an EXIT trap in a subshell or a command substitution, so this cannot
 # fire mid-suite.
-trap 'iso_cleanup_all' EXIT
-trap 'iso_cleanup_all; exit 130' INT
-trap 'iso_cleanup_all; exit 143' TERM
-trap 'iso_cleanup_all; exit 129' HUP
+trap 'iso_cleanup_all; suite_temp_finish' EXIT
+trap 'suite_children_stop; iso_cleanup_all; exit 130' INT
+trap 'suite_children_stop; iso_cleanup_all; exit 143' TERM
+trap 'suite_children_stop; iso_cleanup_all; exit 129' HUP
 
 # Configuration
 RESULTS_DIR="$SCRIPT_DIR/results"
@@ -1048,7 +1184,7 @@ reuse_check_run() {
   if [[ "$ISOLATION_ENABLED" != "true" ]]; then iso=off; fi
   for f in "$@"; do args+=(--suite "$(skill_of "$f")"); done
   t0=$(date +%s)
-  if REUSE_OUT="$(node "$REUSE_HELPER" check --root "$PROJECT_ROOT" --run-dir "$RUN_DIR" \
+  if REUSE_OUT="$(suite_temp_caller_env node "$REUSE_HELPER" check --root "$PROJECT_ROOT" --run-dir "$RUN_DIR" \
       --mode "$REUSE_MODE" --isolation "$iso" --seed-paths "$ISOLATION_SEED_PATHS" "${args[@]}" 2>/dev/null)"; then
     REUSE_HELPER_OK=true
   else
@@ -1126,7 +1262,7 @@ reuse_settle() {
   case "$res" in
     PASS)
       [[ "$REUSE_HELPER_OK" == "true" ]] || return 0
-      node "$REUSE_HELPER" record --root "$PROJECT_ROOT" --run-dir "$RUN_DIR" --suite "$skill" \
+      suite_temp_caller_env node "$REUSE_HELPER" record --root "$PROJECT_ROOT" --run-dir "$RUN_DIR" --suite "$skill" \
         --isolation "$iso" --seeding "$seed" --seed-paths "$ISOLATION_SEED_PATHS" >> "$RUN_DIR/reuse.log" 2>&1 || true
       ;;
     FAIL|SKIP)
@@ -1326,14 +1462,23 @@ suite_execute() {
     echo "AAI-XDG: REFUSED - no private XDG_CACHE_HOME could be made for this suite (no disposable checkout, mktemp -d under ${TMPDIR:-/tmp} failed, and none could be made in the run directory); the suite was not run." > "$log_file"
     return 1
   fi
+  # The suite's own TMPDIR, by its physical path: a tool that resolves /var to
+  # /private/var must see the name the suite sees. When none can be made the
+  # suite keeps the caller's.
+  local sx_tmp="" sx_tmpdir
+  if [[ -z "${KEEP_TEST_DIR:-}" ]]; then
+    sx_tmp="$(mktemp -d "${TMPDIR:-/tmp}/aai-s.XXXXXX" 2>/dev/null)" && sx_tmp="$(cd "$sx_tmp" && pwd -P)" || sx_tmp=""
+  fi
+  sx_tmpdir="${sx_tmp:-${TMPDIR:-/tmp}}"
   if [[ "$VERBOSE" == "true" && "$use_tee" == "true" ]]; then
-    ( [[ -z "$iso_base" ]] || cd "$iso_root"; XDG_CACHE_HOME="$sx_cache" AAI_SUITE_REUSE=0 bash "$iso_target" ) 2>&1 | tee "$log_file" || rc=$?
+    ( [[ -z "$iso_base" ]] || cd "$iso_root"; TMPDIR="$sx_tmpdir" XDG_CACHE_HOME="$sx_cache" AAI_SUITE_REUSE=0 bash "$iso_target" ) 2>&1 | tee "$log_file" || rc=$?
   else
-    ( [[ -z "$iso_base" ]] || cd "$iso_root"; XDG_CACHE_HOME="$sx_cache" AAI_SUITE_REUSE=0 bash "$iso_target" ) &> "$log_file" || rc=$?
+    ( [[ -z "$iso_base" ]] || cd "$iso_root"; TMPDIR="$sx_tmpdir" XDG_CACHE_HOME="$sx_cache" AAI_SUITE_REUSE=0 bash "$iso_target" ) &> "$log_file" || rc=$?
   fi
   if [[ "$sx_cache_tmp" -eq 1 && "$sx_cache" == /*/aai-xdg-cache.* ]]; then
     rm -rf "$sx_cache" 2>/dev/null || true
   fi
+  suite_temp_remove "$sx_tmp"
   return "$rc"
 }
 
@@ -2271,6 +2416,7 @@ main() {
   # Setup. The tested tree is read FIRST, before anything this run writes.
   RUN_TREE_JSON="$(run_tree_json)"
   setup_results_dir
+  suite_temp_init
   check_dependencies
   tripwire_ratchet_init
   iso_probe
@@ -2353,6 +2499,7 @@ main() {
   # Generate summary
   log ""
   generate_summary
+  suite_temp_warn
 
   # Determine exit code. An unattributed wave detection has no failing SUITE to
   # count, so it is checked here beside FAILED_TESTS — otherwise a real,

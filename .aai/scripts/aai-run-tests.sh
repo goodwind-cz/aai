@@ -92,6 +92,9 @@
 #                      made outside the root, and removes the root once its
 #                      name and marker prove it is this run's
 #                      (lib/test-residue.sh). Never changes the exit code.
+#                      The roots of killed runs are removed when the next run
+#                      starts, once their owner record (pid, start time) names
+#                      an ended process and nothing uses them.
 #                      A root with another filesystem mounted inside it is
 #                      kept. AAI_TEST_TMPDIR=keep leaves the command's TMPDIR
 #                      unchanged (the root and the process check stay).
@@ -482,6 +485,116 @@ aai_iso_hidden_suite_shape() {
 # the three it is instead of assuming every dirty run is a suite.
 AAI_INVOCATION_KIND='ad-hoc'
 
+# --- CONTAINER DAEMON ISOLATION AND TEST RESIDUE (test-residue-safe-cleanup) --
+# Without the opt-in the command cannot reach a container daemon and nothing
+# is cleaned. With it, the wrapper that owns the run (no inherited run id)
+# removes afterwards only what lib/test-residue.sh proves this run created.
+# AAI_RES_CALLER_IN_TEST is this wrapper's OWN test context, read before the
+# marker below is exported to the command: a wrapper nested inside another
+# one (or inside the framework or the mutation runner) is in a test, and its
+# cleanup then refuses any CLI but the test stub.
+AAI_RES_CALLER_IN_TEST="${AAI_RESIDUE_IN_TEST:-}"
+AAI_RES_OWN=0
+AAI_RES_RC=0
+if [ "${AAI_TEST_DOCKER:-0}" != "1" ]; then
+  DOCKER_HOST='unix:///nonexistent/aai-test-no-docker.sock'
+  CONTAINER_HOST='unix:///nonexistent/aai-test-no-docker.sock'
+  CONTAINERD_ADDRESS='/nonexistent/aai-test-no-containerd.sock'
+  DOCKER_CONTEXT='default'
+  export DOCKER_HOST CONTAINER_HOST CONTAINERD_ADDRESS DOCKER_CONTEXT
+elif [ -z "${AAI_TEST_RUN_ID:-}" ]; then
+  if [ -n "$AAI_SELF_DIR" ] && [ -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; then
+    # shellcheck source=lib/test-residue.sh
+    . "$AAI_SELF_DIR/lib/test-residue.sh"
+    AAI_TEST_RUN_START=$(date +%s)
+    AAI_TEST_RUN_ID=$(aai_residue_runid_new)
+    export AAI_TEST_RUN_ID AAI_TEST_RUN_START
+    AAI_RES_OWN=1
+  else
+    echo "AAI-RESIDUE: NOTE - library not found next to this wrapper; container residue will not be cleaned." >&2
+  fi
+fi
+AAI_RESIDUE_IN_TEST=1
+export AAI_RESIDUE_IN_TEST
+
+# --- RIDE REF (ride-cleanup-labelled-resources) ------------------------------
+# The wrapper that owns the run derives the ride ref once: the inherited
+# AAI_RIDE_REF when valid, else STATE current_focus.ref_id of this checkout.
+AAI_RIDE_DERIVED=''
+if { [ -z "${AAI_TEST_OWNER:-}" ] || [ "$AAI_RES_OWN" -eq 1 ]; } && [ "$DEGRADED_MSYS" -eq 0 ] && [ -n "$AAI_SELF_DIR" ] && [ -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; then
+  # shellcheck source=lib/test-residue.sh
+  command -v aai_residue_ride_ref >/dev/null 2>&1 || . "$AAI_SELF_DIR/lib/test-residue.sh"
+  AAI_RIDE_DERIVED=$(aai_residue_ride_ref "$AAI_SELF_DIR/../..") || AAI_RIDE_DERIVED=''
+  if [ -n "$AAI_RIDE_DERIVED" ]; then
+    AAI_RIDE_REF="$AAI_RIDE_DERIVED"
+    export AAI_RIDE_REF
+  else
+    unset AAI_RIDE_REF
+  fi
+fi
+
+# --- RUN TEMP ROOT AND LEFTOVER PROCESSES (test-residue-files-and-processes) --
+# The wrapper that does not inherit AAI_TEST_OWNER owns the run's temp root and
+# processes; the mode comes from its OWN test context (real, sandbox or off).
+AAI_TREE_OWN=0
+AAI_TREE_ROOT=''
+AAI_TREE_BASE=''
+if [ -z "${AAI_TEST_OWNER:-}" ] && [ "$DEGRADED_MSYS" -eq 0 ] && { [ -z "$AAI_SELF_DIR" ] || [ ! -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; }; then
+  # An owning run outside a test without the library cannot clean its temp
+  # files or leftover processes: say so (inside a test this is off anyway).
+  case "${AAI_RES_CALLER_IN_TEST:-0}" in
+    '' | 0) echo "AAI-RESIDUE: NOTE - lib/test-residue.sh not found next to this wrapper; temp files and leftover processes of this run will not be cleaned." >&2 ;;
+  esac
+fi
+if [ -z "${AAI_TEST_OWNER:-}" ] && [ "$DEGRADED_MSYS" -eq 0 ] && [ -n "$AAI_SELF_DIR" ] && [ -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; then
+  # shellcheck source=lib/test-residue.sh
+  command -v aai_residue_tree_mode >/dev/null 2>&1 || . "$AAI_SELF_DIR/lib/test-residue.sh"
+  AAI_TREE_MODE=$(AAI_RESIDUE_IN_TEST="$AAI_RES_CALLER_IN_TEST" aai_residue_tree_mode)
+  if [ "$AAI_TREE_MODE" != off ]; then
+    AAI_TEST_OWNER_START=$(date +%s)
+    AAI_TEST_OWNER=$(aai_residue_runid_new)
+    export AAI_TEST_OWNER AAI_TEST_OWNER_START
+    AAI_TREE_BASE=$(cd "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P) || AAI_TREE_BASE=''
+    if [ -n "$AAI_TREE_BASE" ]; then
+      AAI_RESIDUE_IN_TEST="$AAI_RES_CALLER_IN_TEST"
+      aai_residue_stale_sweep "$AAI_TREE_BASE"
+      AAI_RESIDUE_IN_TEST=1
+      AAI_TREE_ROOT=$(aai_residue_tmp_create "$AAI_TEST_OWNER" "$AAI_TEST_OWNER_START" "$AAI_TREE_BASE" "$AAI_RIDE_DERIVED") || AAI_TREE_ROOT=''
+    fi
+    # Pin the created root (and its marker) now, before the command can touch
+    # them: the cleanup removes only a root that is still this very directory.
+    if [ -n "$AAI_TREE_ROOT" ]; then
+      AAI_TREE_PIN=$(aai_residue_dir_identity "$AAI_TREE_ROOT") || AAI_TREE_PIN=''
+      AAI_TREE_MARK_PIN=$(aai_residue_file_identity "$AAI_TREE_ROOT/.aai-test-run") || AAI_TREE_MARK_PIN=''
+      if [ -z "$AAI_TREE_PIN" ] || [ -z "$AAI_TREE_MARK_PIN" ]; then
+        # Roll back exactly what was just made: the marker, then the root
+        # with rmdir, which removes it only if it is empty (never rm -rf).
+        rm -f -- "$AAI_TREE_ROOT/.aai-test-run" 2>/dev/null
+        rmdir -- "$AAI_TREE_ROOT" 2>/dev/null
+        echo "AAI-RESIDUE: NOTE - the identity (device and inode) of the new temp root could not be read, so it was rolled back; temp files and leftover processes of this run will not be cleaned." >&2
+        AAI_TREE_ROOT=''
+        AAI_TREE_PIN_FAILED=1
+      fi
+    fi
+    if [ -n "$AAI_TREE_ROOT" ]; then
+      AAI_TREE_OWN=1
+    elif [ "${AAI_TREE_PIN_FAILED:-0}" -eq 1 ]; then
+      :
+    else
+      echo "AAI-RESIDUE: NOTE - no temp root could be made under ${TMPDIR:-/tmp}; temp files and leftover processes of this run will not be cleaned." >&2
+    fi
+  fi
+fi
+
+# Record (ride, run id, start, root) in the local ride ledger for ride-sweep.mjs.
+if [ -n "$AAI_RIDE_DERIVED" ] && { [ "$AAI_RES_OWN" -eq 1 ] || [ "$AAI_TREE_OWN" -eq 1 ]; }; then
+  AAI_RIDE_RUN=''
+  AAI_RIDE_RUN_START=''
+  [ "$AAI_RES_OWN" -ne 1 ] || AAI_RIDE_RUN="$AAI_TEST_RUN_ID"
+  [ "$AAI_RES_OWN" -ne 1 ] || AAI_RIDE_RUN_START="$AAI_TEST_RUN_START"
+  aai_residue_ride_record "$AAI_RIDE_DERIVED" "$AAI_RIDE_RUN" "$AAI_RIDE_RUN_START" "${AAI_TEST_OWNER:-}" "$AAI_TREE_ROOT" "$AAI_RES_CALLER_IN_TEST" "$AAI_SELF_DIR/../.."
+fi
+
 # THE SUITE-RUN TEST COMES FIRST, and the two environment preconditions are
 # reported branches inside it rather than silent members of one conjunction.
 # The SET of invocations that get isolated is unchanged - all three predicates
@@ -501,7 +614,9 @@ if aai_iso_is_suite_run "$@"; then
   AAI_ISO_STATUS='degraded'
   AAI_ISO_WHY="$AAI_REPO_ROOT is not a git checkout with a commit to branch from"
  else
-  AAI_ISO_BASE=$(mktemp -d "${TMPDIR:-/tmp}/aai-iso-wrap.XXXXXX" 2>/dev/null) || AAI_ISO_BASE=''
+  # Inside the run's temp root when there is one: a killed run then leaves its
+  # checkout where the next run finds it.
+  AAI_ISO_BASE=$(mktemp -d "${AAI_TREE_ROOT:-${TMPDIR:-/tmp}}/aai-iso-wrap.XXXXXX" 2>/dev/null) || AAI_ISO_BASE=''
   # Symlinks resolved, and it is load-bearing: on macOS $TMPDIR lives under
   # /var, a symlink to /private/var, and every .mjs CLI here guards main() with
   # path.resolve(process.argv[1]) === fileURLToPath(import.meta.url). From an
@@ -828,113 +943,6 @@ aai_reap_group() {
 # checkout out from under a command that is still alive. No EXIT trap: dash
 # runs one inside a subshell, and this script forks the watchdog as a
 # subshell.
-# --- CONTAINER DAEMON ISOLATION AND TEST RESIDUE (test-residue-safe-cleanup) --
-# Without the opt-in the command cannot reach a container daemon and nothing
-# is cleaned. With it, the wrapper that owns the run (no inherited run id)
-# removes afterwards only what lib/test-residue.sh proves this run created.
-# AAI_RES_CALLER_IN_TEST is this wrapper's OWN test context, read before the
-# marker below is exported to the command: a wrapper nested inside another
-# one (or inside the framework or the mutation runner) is in a test, and its
-# cleanup then refuses any CLI but the test stub.
-AAI_RES_CALLER_IN_TEST="${AAI_RESIDUE_IN_TEST:-}"
-AAI_RES_OWN=0
-AAI_RES_RC=0
-if [ "${AAI_TEST_DOCKER:-0}" != "1" ]; then
-  DOCKER_HOST='unix:///nonexistent/aai-test-no-docker.sock'
-  CONTAINER_HOST='unix:///nonexistent/aai-test-no-docker.sock'
-  CONTAINERD_ADDRESS='/nonexistent/aai-test-no-containerd.sock'
-  DOCKER_CONTEXT='default'
-  export DOCKER_HOST CONTAINER_HOST CONTAINERD_ADDRESS DOCKER_CONTEXT
-elif [ -z "${AAI_TEST_RUN_ID:-}" ]; then
-  if [ -n "$AAI_SELF_DIR" ] && [ -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; then
-    # shellcheck source=lib/test-residue.sh
-    . "$AAI_SELF_DIR/lib/test-residue.sh"
-    AAI_TEST_RUN_START=$(date +%s)
-    AAI_TEST_RUN_ID=$(aai_residue_runid_new)
-    export AAI_TEST_RUN_ID AAI_TEST_RUN_START
-    AAI_RES_OWN=1
-  else
-    echo "AAI-RESIDUE: NOTE - library not found next to this wrapper; container residue will not be cleaned." >&2
-  fi
-fi
-AAI_RESIDUE_IN_TEST=1
-export AAI_RESIDUE_IN_TEST
-
-# --- RIDE REF (ride-cleanup-labelled-resources) ------------------------------
-# The wrapper that owns the run derives the ride ref once: the inherited
-# AAI_RIDE_REF when valid, else STATE current_focus.ref_id of this checkout.
-AAI_RIDE_DERIVED=''
-if { [ -z "${AAI_TEST_OWNER:-}" ] || [ "$AAI_RES_OWN" -eq 1 ]; } && [ "$DEGRADED_MSYS" -eq 0 ] && [ -n "$AAI_SELF_DIR" ] && [ -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; then
-  # shellcheck source=lib/test-residue.sh
-  command -v aai_residue_ride_ref >/dev/null 2>&1 || . "$AAI_SELF_DIR/lib/test-residue.sh"
-  AAI_RIDE_DERIVED=$(aai_residue_ride_ref "$AAI_SELF_DIR/../..") || AAI_RIDE_DERIVED=''
-  if [ -n "$AAI_RIDE_DERIVED" ]; then
-    AAI_RIDE_REF="$AAI_RIDE_DERIVED"
-    export AAI_RIDE_REF
-  else
-    unset AAI_RIDE_REF
-  fi
-fi
-
-# --- RUN TEMP ROOT AND LEFTOVER PROCESSES (test-residue-files-and-processes) --
-# The wrapper that does not inherit AAI_TEST_OWNER owns the run's temp root and
-# processes; the mode comes from its OWN test context (real, sandbox or off).
-AAI_TREE_OWN=0
-AAI_TREE_ROOT=''
-AAI_TREE_BASE=''
-if [ -z "${AAI_TEST_OWNER:-}" ] && [ "$DEGRADED_MSYS" -eq 0 ] && { [ -z "$AAI_SELF_DIR" ] || [ ! -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; }; then
-  # An owning run outside a test without the library cannot clean its temp
-  # files or leftover processes: say so (inside a test this is off anyway).
-  case "${AAI_RES_CALLER_IN_TEST:-0}" in
-    '' | 0) echo "AAI-RESIDUE: NOTE - lib/test-residue.sh not found next to this wrapper; temp files and leftover processes of this run will not be cleaned." >&2 ;;
-  esac
-fi
-if [ -z "${AAI_TEST_OWNER:-}" ] && [ "$DEGRADED_MSYS" -eq 0 ] && [ -n "$AAI_SELF_DIR" ] && [ -f "$AAI_SELF_DIR/lib/test-residue.sh" ]; then
-  # shellcheck source=lib/test-residue.sh
-  command -v aai_residue_tree_mode >/dev/null 2>&1 || . "$AAI_SELF_DIR/lib/test-residue.sh"
-  AAI_TREE_MODE=$(AAI_RESIDUE_IN_TEST="$AAI_RES_CALLER_IN_TEST" aai_residue_tree_mode)
-  if [ "$AAI_TREE_MODE" != off ]; then
-    AAI_TEST_OWNER_START=$(date +%s)
-    AAI_TEST_OWNER=$(aai_residue_runid_new)
-    export AAI_TEST_OWNER AAI_TEST_OWNER_START
-    AAI_TREE_BASE=$(cd "${TMPDIR:-/tmp}" 2>/dev/null && pwd -P) || AAI_TREE_BASE=''
-    if [ -n "$AAI_TREE_BASE" ]; then
-      AAI_TREE_ROOT=$(aai_residue_tmp_create "$AAI_TEST_OWNER" "$AAI_TEST_OWNER_START" "$AAI_TREE_BASE" "$AAI_RIDE_DERIVED") || AAI_TREE_ROOT=''
-    fi
-    # Pin the created root (and its marker) now, before the command can touch
-    # them: the cleanup removes only a root that is still this very directory.
-    if [ -n "$AAI_TREE_ROOT" ]; then
-      AAI_TREE_PIN=$(aai_residue_dir_identity "$AAI_TREE_ROOT") || AAI_TREE_PIN=''
-      AAI_TREE_MARK_PIN=$(aai_residue_file_identity "$AAI_TREE_ROOT/.aai-test-run") || AAI_TREE_MARK_PIN=''
-      if [ -z "$AAI_TREE_PIN" ] || [ -z "$AAI_TREE_MARK_PIN" ]; then
-        # Roll back exactly what was just made: the marker, then the root
-        # with rmdir, which removes it only if it is empty (never rm -rf).
-        rm -f -- "$AAI_TREE_ROOT/.aai-test-run" 2>/dev/null
-        rmdir -- "$AAI_TREE_ROOT" 2>/dev/null
-        echo "AAI-RESIDUE: NOTE - the identity (device and inode) of the new temp root could not be read, so it was rolled back; temp files and leftover processes of this run will not be cleaned." >&2
-        AAI_TREE_ROOT=''
-        AAI_TREE_PIN_FAILED=1
-      fi
-    fi
-    if [ -n "$AAI_TREE_ROOT" ]; then
-      AAI_TREE_OWN=1
-    elif [ "${AAI_TREE_PIN_FAILED:-0}" -eq 1 ]; then
-      :
-    else
-      echo "AAI-RESIDUE: NOTE - no temp root could be made under ${TMPDIR:-/tmp}; temp files and leftover processes of this run will not be cleaned." >&2
-    fi
-  fi
-fi
-
-# Record (ride, run id, start, root) in the local ride ledger for ride-sweep.mjs.
-if [ -n "$AAI_RIDE_DERIVED" ] && { [ "$AAI_RES_OWN" -eq 1 ] || [ "$AAI_TREE_OWN" -eq 1 ]; }; then
-  AAI_RIDE_RUN=''
-  AAI_RIDE_RUN_START=''
-  [ "$AAI_RES_OWN" -ne 1 ] || AAI_RIDE_RUN="$AAI_TEST_RUN_ID"
-  [ "$AAI_RES_OWN" -ne 1 ] || AAI_RIDE_RUN_START="$AAI_TEST_RUN_START"
-  aai_residue_ride_record "$AAI_RIDE_DERIVED" "$AAI_RIDE_RUN" "$AAI_RIDE_RUN_START" "${AAI_TEST_OWNER:-}" "$AAI_TREE_ROOT" "$AAI_RES_CALLER_IN_TEST" "$AAI_SELF_DIR/../.."
-fi
-
 # aai_tree_finish — once: terminate this run's leftover processes, report temp
 # entries outside its root and remove the root, judged in this wrapper's own
 # test context.

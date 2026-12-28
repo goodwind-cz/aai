@@ -32,14 +32,8 @@ PROJECT_ROOT="${SCRIPT_DIR%/tests/skills}"
 NODE_TEST="$PROJECT_ROOT/tests/skills/lib/suite-reuse.test.mjs"
 FRAMEWORK_FILE="${SUITE_REUSE_FRAMEWORK:-$PROJECT_ROOT/tests/skills/test-framework.sh}"
 RELEASE_DRY_RUN="${SUITE_REUSE_RELEASE_DRY_RUN:-$PROJECT_ROOT/.aai/scripts/release-dry-run.mjs}"
-WORK_BASES=()
-cleanup_bases() {
-  local b
-  if [[ ${#WORK_BASES[@]} -gt 0 ]]; then
-    for b in "${WORK_BASES[@]}"; do rm -rf "$b"; done
-  fi
-}
-trap cleanup_bases EXIT
+. "$SCRIPT_DIR/lib/suite-tmp.sh"
+trap suite_tmp_remove EXIT
 
 log_pass() { echo "PASS: $*"; }
 log_fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -74,7 +68,6 @@ node_cases() {
 new_base() {
   local b
   b="$(mktemp -d "${TMPDIR:-/tmp}/aai-suite-reuse-fx.XXXXXX")"
-  WORK_BASES+=("$b")
   mkdir -p "$b/repo" "$b/m"
   printf '%s\n' "$b"
 }
@@ -247,7 +240,14 @@ test_3165_reused_not_executed() {
   expect "TEST-3165 run 2" "$OUT" "REUSED (run $id, "
   expect "TEST-3165 run 2" "$OUT" ", log tests/skills/results/$id/aai-fx.log)"
   [[ "$(marker_count "$base" aai-fx)" -eq 1 ]] || log_fail "TEST-3165: run 2 executed the suite (marker $(marker_count "$base" aai-fx))"
-  log_pass "TEST-3165 (second run REUSED naming run $id, suite executed once)"
+  # Started directly, the framework gives each run a temp root with a random name; that name must not be in the identity.
+  # AAI_RESIDUE_IN_TEST=0 makes this nested run a direct one: a framework inside a test makes no root.
+  mkdir "$base/tmp"
+  fw_go "$base" TMPDIR="$base/tmp" AAI_RESIDUE_IN_TEST=0 -- --skill aai-fx
+  [[ "$RC" -eq 0 && "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3165: another caller TMPDIR did not execute the suite again (exit $RC)"; }
+  fw_go "$base" TMPDIR="$base/tmp" AAI_RESIDUE_IN_TEST=0 -- --skill aai-fx
+  [[ "$RC" -eq 0 && "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3165: a direct run did not reuse the run before it (exit $RC)"; }
+  log_pass "TEST-3165 (second run REUSED naming run $id, suite executed once; also when the run has a temp root of its own)"
 }
 
 # test_3173: not declared, live and an invalid manifest each execute the suite.

@@ -480,10 +480,39 @@ aai_residue_is_home() {
   [ -n "$ih_phys" ] && [ "$1" = "$ih_phys" ]
 }
 
+# aai_residue_where — print what a pid is valid in: a container that shares the
+# temp directory has its own pids. Linux: host name and pid namespace. Elsewhere
+# the system name only (a Mac changes its host name with the network).
+aai_residue_where() {
+  wh_sys=$(uname -s 2>/dev/null) && [ -n "$wh_sys" ] || return 1
+  if [ "$wh_sys" = Linux ]; then
+    wh_ns=$(readlink /proc/self/ns/pid 2>/dev/null) && [ -n "$wh_ns" ] || return 1
+    wh_sys="Linux:$(uname -n 2>/dev/null):$wh_ns"
+  fi
+  printf '%s\n' "$wh_sys" | tr ' ' '_'
+}
+
+# aai_residue_pid_start <pid> — start time of a process in epoch seconds (to
+# about a second), or fail.
+aai_residue_pid_start() {
+  ps_raw=$(ps -o etime= -p "$1" 2>/dev/null | tr -d ' ')
+  ps_el=$(aai_residue_etime_s "$ps_raw") || return 1
+  printf '%s\n' "$(( $(date +%s) - ps_el ))"
+}
+
+# aai_residue_owner_record <pid> — "owner=<pid> <process start> <where>", or
+# fail: a root without this line is never removed by a later run.
+aai_residue_owner_record() {
+  or_start=$(aai_residue_pid_start "$1") || return 1
+  or_where=$(aai_residue_where) || return 1
+  printf 'owner=%s %s %s\n' "$1" "$or_start" "$or_where"
+}
+
 # aai_residue_tmp_create <owner id> <start> <base> [<ride ref>] — make
 # <base>/aai-tr-<tail> (mode 700, never an existing path) with its marker
-# (line 1 "<owner id> <start>", line 2 "ride=<ref>" when a ref is given); print
-# the root.
+# (line 1 "<owner id> <start>", line 2 "ride=<ref>" when a ref is given, then
+# the owner record of aai_residue_owner_record when it can be read); print the
+# root.
 aai_residue_tmp_create() {
   aai_residue_runid_valid "${1:-}" || return 2
   case "${2:-}" in '' | *[!0-9]*) return 2 ;; esac
@@ -496,7 +525,8 @@ aai_residue_tmp_create() {
   [ -z "${4:-}" ] || aai_residue_ride_valid "$4" || return 2
   tc_new="$3/aai-tr-$(aai_residue_suffix "$1")"
   (umask 077 && mkdir -- "$tc_new") 2>/dev/null || return 1
-  if ! { printf '%s %s\n' "$1" "$2" && { [ -z "${4:-}" ] || printf 'ride=%s\n' "$4"; }; } > "$tc_new/.aai-test-run"; then
+  tc_own=$(aai_residue_owner_record "$$") || tc_own=''
+  if ! { printf '%s %s\n' "$1" "$2" && { [ -z "${4:-}" ] || printf 'ride=%s\n' "$4"; } && { [ -z "$tc_own" ] || printf '%s\n' "$tc_own"; }; } > "$tc_new/.aai-test-run"; then
     # roll back only what this call just made: the marker file and the empty root
     rm -f -- "$tc_new/.aai-test-run" 2>/dev/null
     rmdir -- "$tc_new" 2>/dev/null
@@ -589,16 +619,22 @@ aai_residue_tmp_mount_free() {
   mf_one=$(find "$mf_root" -xdev 2>/dev/null) || { echo "its find -xdev walk did not complete"; return 1; }
   [ -n "$mf_all" ] || { echo "its find walk listed nothing"; return 1; }
   [ "$mf_all" = "$mf_one" ] || { echo "another filesystem is mounted inside it"; return 1; }
+  aai_residue_tmp_table_free "$mf_root"
+}
+
+# aai_residue_tmp_table_free <root> — probe 2 alone.
+aai_residue_tmp_table_free() {
   mf_tab=$(mount 2>/dev/null) || { echo "the mount table could not be read"; return 1; }
   [ -n "$mf_tab" ] || { echo "the mount table could not be read (empty)"; return 1; }
   case "$mf_tab" in
-    *" on $mf_root "* | *" on $mf_root/"*) echo "the mount table lists a mount at or inside it"; return 1 ;;
+    *" on $1 "* | *" on $1/"*) echo "the mount table lists a mount at or inside it"; return 1 ;;
   esac
   return 0
 }
 
-# aai_residue_tmp_cleanup <id> <start> <base> <root> — report what lies
-# outside the root, then remove the root when aai_residue_tmp_verify proves it.
+# aai_residue_tmp_cleanup <id> <start> <base> <root> [<root pin> <marker pin>
+# [quiet]] — report what lies outside the root (not with "quiet"), then remove
+# the root when aai_residue_tmp_verify proves it.
 aai_residue_tmp_cleanup() {
   if ! aai_residue_runid_valid "${1:-}"; then
     aai_residue_say "REFUSED - owner id '${1:-}' is empty or malformed; no temp root removed."
@@ -632,7 +668,11 @@ aai_residue_tmp_cleanup() {
     aai_residue_say "kept temp root $tc_root - $tc_why"
     return 0
   fi
-  aai_residue_tmp_outside "$tc_base" "$tc_root"
+  [ "${7:-}" = quiet ] || aai_residue_tmp_outside "$tc_base" "$tc_root"
+  # A test that was killed can leave a directory it had closed to itself: open
+  # it, or neither the walk below nor the removal gets through. Not with a mount
+  # in the root: its files are not this run's.
+  find "$tc_root" >/dev/null 2>&1 || ! aai_residue_tmp_table_free "$tc_root" >/dev/null || find "$tc_root" -xdev -type d ! -perm -700 -exec chmod u+rwx {} \; 2>/dev/null
   if ! tc_why=$(aai_residue_tmp_mount_free "$tc_root"); then
     aai_residue_say "kept temp root $tc_root - $tc_why; unmount it if a mount is there and remove the root by hand"
     return 0
@@ -672,7 +712,9 @@ aai_residue_tmp_cleanup() {
     # the probes: find -xdev pins the device of "." and never descends into
     # another one (a mount point is visited, not entered, and cannot be
     # removed while mounted); find never follows a symlink.
-    find . -xdev -mindepth 1 -delete 2>/dev/null || { echo "its pinned removal did not complete (find -delete failed; a mount point or an unremovable entry is left)"; exit 1; }
+    # The marker goes last: a removal that is killed half way leaves a root the
+    # next run can still prove (aai_residue_stale_sweep).
+    { find . -xdev -mindepth 1 ! -path ./.aai-test-run -delete && rm -f -- .aai-test-run; } 2>/dev/null || { echo "its pinned removal did not complete (find -delete failed; a mount point or an unremovable entry is left)"; exit 1; }
     echo ok
   )
   if [ "$tc_out" != ok ]; then
@@ -687,6 +729,98 @@ aai_residue_tmp_cleanup() {
     return 0
   fi
   rmdir -- "$tc_q" 2>/dev/null || aai_residue_say "FAILED to delete temp root $tc_q (not empty after the pinned removal)"
+  return 0
+}
+
+# --- ROOTS OF KILLED RUNS (test-temp-leftovers) ------------------------------
+# A killed run cannot remove its root, so the next run does. Other runs work in
+# the same directory at the same time, so a root goes only when all of this is
+# proven: the exact name, a real directory of this user, a complete owner
+# record made in this pid space, an owner process that ended, and no process
+# with an open file or a working directory in it. Every doubt keeps the root.
+AAI_RESIDUE_STALE_MAX=25
+
+# aai_residue_owner_ended <marker> — 0 when the marker's owner process ended.
+aai_residue_owner_ended() {
+  oe_id=$(sed -n '1s/ .*//p' "$1" 2>/dev/null)
+  aai_residue_runid_valid "$oe_id" || return 1
+  oe_line=$(sed -n 's/^owner=//p' "$1" 2>/dev/null)
+  printf '%s\n' "$oe_line" | awk 'NR > 1 || !/^[1-9][0-9]* [1-9][0-9]* [^ ]+$/ { exit 1 }' || return 1
+  oe_pid=${oe_line%% *}
+  oe_rest=${oe_line#* }
+  oe_start=${oe_rest%% *}
+  [ "${oe_rest#* }" = "$(aai_residue_where)" ] || return 1
+  oe_mid=${oe_id#aai-*-}
+  [ "${oe_mid%%-*}" = "$oe_pid" ] || return 1
+  # Prove that ps answers here before its silence is read as "ended".
+  [ "$(ps -o pid= -p "$$" 2>/dev/null | tr -d ' ')" = "$$" ] || return 1
+  oe_seen=$(ps -o pid= -p "$oe_pid" 2>/dev/null | tr -d ' ')
+  [ -n "$oe_seen" ] || return 0
+  # The pid lives. It is another process only when it started clearly later.
+  oe_now=$(aai_residue_pid_start "$oe_pid") || return 1
+  [ "$oe_now" -gt "$((oe_start + 120))" ]
+}
+
+# aai_residue_open_names <base> — every path the processes of this user have
+# open or work in. The listing itself works in <base>, so a complete listing
+# names <base>; one that does not is a failure. 20 seconds at most.
+aai_residue_open_names() {
+  on_lsof="${AAI_RESIDUE_LSOF:-lsof}"
+  command -v "$on_lsof" >/dev/null 2>&1 || return 1
+  if command -v perl >/dev/null 2>&1; then
+    on_out=$(cd "$1" 2>/dev/null && perl -e 'alarm 20; exec @ARGV or exit 127' "$on_lsof" -n -P -w -u "$(id -u)" -F n 2>/dev/null)
+  elif command -v timeout >/dev/null 2>&1; then
+    on_out=$(cd "$1" 2>/dev/null && timeout 20 "$on_lsof" -n -P -w -u "$(id -u)" -F n 2>/dev/null)
+  else
+    return 1
+  fi || return 1
+  printf '%s\n' "$on_out" | awk -v d="n$1" '$0 == d { f = 1 } END { exit !f }' || return 1
+  printf '%s\n' "$on_out"
+}
+
+# aai_residue_stale_sweep <base> — remove the roots of ended runs in <base>.
+aai_residue_stale_sweep() {
+  [ "$(aai_residue_tree_mode)" != off ] || return 0
+  case "${1:-}" in /?*) : ;; *) return 0 ;; esac
+  ss_open=''
+  ss_n=0
+  ss_gone=0
+  for ss_dir in "$1"/aai-tr-*; do
+    ss_name=${ss_dir##*/}
+    printf '%s\n' "$ss_name" | grep -Eqx 'aai-tr-[0-9a-f]{8}(\.removing\.[1-9][0-9]*)?' || continue
+    [ -d "$ss_dir" ] && [ ! -L "$ss_dir" ] || continue
+    ss_mark="$ss_dir/.aai-test-run"
+    aai_residue_marker_ok "$ss_mark" || continue
+    aai_residue_owner_ended "$ss_mark" || continue
+    ss_root="$1/${ss_name%%.*}"
+    if [ "$ss_dir" != "$ss_root" ]; then
+      # A removal that was cut short: only when the remover is gone too.
+      [ -z "$(ps -o pid= -p "${ss_name##*.}" 2>/dev/null | tr -d ' ')" ] || continue
+      [ ! -e "$ss_root" ] && [ ! -L "$ss_root" ] || continue
+    fi
+    [ "$ss_n" -lt "$AAI_RESIDUE_STALE_MAX" ] || break
+    ss_n=$((ss_n + 1))
+    if [ -z "$ss_open" ]; then
+      if ! ss_open=$(aai_residue_open_names "$1"); then
+        aai_residue_say "NOTE - which files are in use could not be listed (lsof); temp roots of ended runs in $1 were kept."
+        return 0
+      fi
+    fi
+    if printf '%s\n' "$ss_open" | awk -v d="n$ss_dir" '$0 == d || index($0, d "/") == 1 { f = 1 } END { exit !f }'; then
+      continue
+    fi
+    [ "$ss_dir" = "$ss_root" ] || mv -- "$ss_dir" "$ss_root" 2>/dev/null || continue
+    ss_line=$(sed -n '1p' "$ss_root/.aai-test-run" 2>/dev/null)
+    # A removal says nothing. A message about a root that is no longer there
+    # only means that another run swept it at the same time.
+    ss_msg=$(aai_residue_tmp_cleanup "${ss_line%% *}" "${ss_line#* }" "$1" "$ss_root" "" "" quiet 2>&1)
+    if [ -z "$ss_msg" ]; then
+      ss_gone=$((ss_gone + 1))
+    elif [ -e "$ss_root" ] || [ -e "$ss_root.removing.$$" ]; then
+      printf '%s\n' "$ss_msg" >&2
+    fi
+  done
+  [ "$ss_gone" -eq 0 ] || aai_residue_say "removed $ss_gone temp root$( [ "$ss_gone" -eq 1 ] || echo s) of ended runs in $1"
   return 0
 }
 

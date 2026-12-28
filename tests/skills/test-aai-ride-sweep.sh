@@ -847,7 +847,8 @@ test_4708_wrapper_derives_and_records() {
     process.exit(same ? 0 : 1);' "$rec" "$R" "$run" "$start" "$tmp" 2>/dev/null || { ok=0; echo "  ledger line does not match the run: $rec" >&2; }
   [[ "$(sed -n '2p' "$SB/marker.copy")" == "ride=$R" ]] || { ok=0; echo "  marker line 2: $(sed -n '2p' "$SB/marker.copy")" >&2; }
   [[ "$(sed -n '1p' "$SB/marker.copy")" =~ ^aai-[0-9]{10}-[0-9]+-[0-9a-f]{8}\ [0-9]+$ ]] || { ok=0; echo "  marker line 1 changed" >&2; }
-  [[ "$(wc -l < "$SB/marker.copy" | tr -d ' ')" == 2 ]] || ok=0
+  [[ "$(sed -n '3p' "$SB/marker.copy")" =~ ^owner=[1-9][0-9]*\ [1-9][0-9]*\ [^\ ]+$ ]] || { ok=0; echo "  marker line 3: $(sed -n '3p' "$SB/marker.copy")" >&2; }
+  [[ "$(wc -l < "$SB/marker.copy" | tr -d ' ')" == 3 ]] || { ok=0; echo "  marker lines: $(cat "$SB/marker.copy")" >&2; }
 
   # an inherited valid value wins
   new_stub; make_fx "$R"
@@ -866,7 +867,7 @@ test_4708_wrapper_derives_and_records() {
   new_stub; make_fx null
   wrap - sh -c "$SEEN_CMD"
   [[ "$(seen ref)" == "UNSET" && "$(ledger_lines)" == 0 ]] || { ok=0; echo "  null focus: ref=$(seen ref) ledger=$(ledger_lines)" >&2; }
-  [[ "$(wc -l < "$SB/marker.copy" | tr -d ' ')" == 1 ]] || { ok=0; echo "  marker has a ride line without a ride" >&2; }
+  ! grep -q "^ride=" "$SB/marker.copy" || { ok=0; echo "  marker has a ride line without a ride" >&2; }
   new_stub; make_fx NOSTATE
   wrap - sh -c "$SEEN_CMD"
   [[ "$(seen ref)" == "UNSET" && "$(ledger_lines)" == 0 ]] || { ok=0; echo "  no STATE: ref=$(seen ref)" >&2; }

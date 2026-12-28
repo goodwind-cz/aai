@@ -2,11 +2,12 @@
 id: test-temp-leftovers
 type: issue
 number: 183
-status: draft
+status: done
 user_visible: true
 capability: test-residue-safe-cleanup
 links:
-  pr: []
+  pr:
+    - 809
   commits: []
 ---
 

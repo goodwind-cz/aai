@@ -79,7 +79,7 @@ setup_test_env() {
   log_info "Setting up test environment..."
 
   # Create temporary directory for main repo
-  TEST_DIR=$(mktemp -d /tmp/aai-test-worktree-XXXXXX)
+  TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/aai-test-worktree-XXXXXX")
   cd "$TEST_DIR"
 
   # Initialize git repository
@@ -361,7 +361,7 @@ test_3757_cleanup_block_writes_missing_runs() {
   local root prompt base main wt block
   root="${SCRIPT_DIR%/tests/skills}"
   prompt="$root/.aai/SKILL_WORKTREE.prompt.md"
-  base="$(mktemp -d)"
+  base="$(mktemp -d "${TMPDIR:-/tmp}/aai-wt-cleanup.XXXXXX")"
   main="$base/main"; wt="$base/wt"
   mkdir -p "$main/docs/ai" "$wt/docs/ai"
   printf '%s\n' '{"date_utc":"2026-10-10","ref_id":"bar","title":"bar","agent_runs":[{"role":"Planning","model_id":"m","started_utc":"2026-10-10T10:00:00Z","ended_utc":"2026-10-10T10:05:00Z"}],"verdict":"PASS"}' > "$main/docs/ai/METRICS.jsonl"

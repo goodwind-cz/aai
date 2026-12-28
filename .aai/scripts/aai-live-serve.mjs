@@ -44,6 +44,7 @@ import { readCheckStateLines } from './lib/check-binding.mjs';
 import { sanitizeBody as sanitizeAnswer } from './hitl-channel.mjs';
 import { projectRoutes } from './lib/live-project-routes.mjs';
 import { signalAgent } from './lib/live-project-runs.mjs';
+import { atomicWrite } from './lib/runtime-file.mjs';
 import { readWaiting } from './lib/live-waiting.mjs';
 import { createIntakeQueue } from './lib/live-intake-queue.mjs';
 
@@ -206,7 +207,35 @@ const liveCache = { at: 0, data: null, degraded: [] };
 // so the cache is redirected to os.tmpdir(); it still persists across refreshes.
 // One cache per repository: a fixed name would let two checkouts (or two
 // concurrent servers of different repos) clobber each other's index.
-const LIVE_CACHE_FILE = path.join(os.tmpdir(), `aai-live-status-index-${crypto.createHash('sha1').update(ROOT).digest('hex').slice(0, 12)}.json`);
+const liveCacheKey = (root) => crypto.createHash('sha1').update(root).digest('hex').slice(0, 12);
+const LIVE_CACHE_FILE = path.join(os.tmpdir(), `aai-live-status-index-${liveCacheKey(ROOT)}.json`);
+// The cache name holds only a hash of the checkout path, so the path itself is
+// written beside it (<same name>.root). At start the server removes the caches
+// whose recorded checkout is gone. Kept in any doubt: no record, a record that
+// does not match the name, a link, another user's file, or a missing or empty
+// parent directory (a volume that is not mounted looks the same as a deleted path).
+const LIVE_CACHE_NAME = /^aai-live-status-index-([0-9a-f]{12})\.json$/;
+const ownFile = (file) => { const st = fs.lstatSync(file); return st.isFile() && (!process.getuid || st.uid === process.getuid()); };
+const isGone = (p) => { try { fs.lstatSync(p); return false; } catch (e) { return e.code === 'ENOENT'; } };
+function sweepLiveCaches() {
+  try { atomicWrite(LIVE_CACHE_FILE + '.root', ROOT); } catch { /* no record: this cache is then kept */ }
+  let names = [];
+  try { names = fs.readdirSync(os.tmpdir()); } catch { return; }
+  for (const name of names) {
+    const key = LIVE_CACHE_NAME.exec(name)?.[1];
+    if (!key) continue;
+    const cache = path.join(os.tmpdir(), name);
+    const record = cache + '.root';
+    try {
+      if (!ownFile(cache) || !ownFile(record)) continue;
+      const root = fs.readFileSync(record, 'utf8');
+      if (!path.isAbsolute(root) || liveCacheKey(root) !== key) continue;
+      if (!isGone(root) || fs.readdirSync(path.dirname(root)).length === 0) continue;
+      fs.unlinkSync(cache);
+      fs.unlinkSync(record);
+    } catch { /* unreadable or already removed: kept */ }
+  }
+}
 const LIVE_SPAWN_TIMEOUT_MS = 20000;
 // spend.today / spend.seven_day are arrays of per-project rows in live-status
 // data; rendering them raw printed "[object Object]" (validation F4). Summarise
@@ -662,6 +691,7 @@ function main() {
     ['/project-panel.js', 'live-project-panel.js'],
     ['/panel-preferences.js', 'live-panel-preferences.js'],
   ].map(([route, file]) => [route, fs.readFileSync(new URL('./lib/' + file, import.meta.url))]));
+  if (a.liveStatus) sweepLiveCaches();
   const children = new Set();
   const queue = createIntakeQueue({ root: ROOT, intervalSeconds: a.liveInterval, readPrs: a.liveStatus });
   const handleProject = projectRoutes({ root: fs.realpathSync(ROOT), port: a.port, capability, children,

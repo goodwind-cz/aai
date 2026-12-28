@@ -26,6 +26,10 @@ set -euo pipefail
 TEST_NAME="ps1-quality"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/pipe-safe.sh"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# By hand and not with the shared helper: the Windows job reads this file too, and its path list would have to name the helper.
+SUITE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/aai-t.XXXXXX")" || exit 1
+export TMPDIR="$SUITE_TMP"
+trap 'rm -rf "${SUITE_TMP:?}"' EXIT
 # shellcheck source=lib/assert-payload.sh
 . "$SCRIPT_DIR/lib/assert-payload.sh"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"

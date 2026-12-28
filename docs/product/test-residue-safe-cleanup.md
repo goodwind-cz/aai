@@ -7,8 +7,9 @@ delivered_by:
   - test-residue-safe-cleanup
   - test-residue-files-and-processes
   - ride-cleanup-running-container-guard
+  - test-temp-leftovers
 spec: docs/specs/SPEC-0303-spec-test-residue-safe-cleanup.md
-updated: 2026-12-12
+updated: 2026-12-27
 ---
 
 # Tests cannot touch a container daemon unless they opt in, and clean up only what they provably created
@@ -105,6 +106,20 @@ their own objects; the run id has the form `aai-<epoch>-<pid>-<8 hex>`.
   mounted inside it (a test killed before it unmounted a disk image) is kept,
   with the reason. `AAI_TEST_TMPDIR=keep` keeps the caller's `TMPDIR` for the
   command (for a cache keyed on it); the cleanup still runs.
+- Runs that were killed: the next run removes the temp root of an earlier run,
+  but only when the root carries the record of its owner, that owner process is
+  gone, the root belongs to the same user and no process has anything in it
+  open. In any doubt the root stays. Roots made before 2026-12-27 have no such
+  record and stay, and so does everything where `lsof` is missing. The run says
+  how many roots it removed. Do not share one temp directory between two Macs: a
+  Mac cannot see that the owner still runs on the other one.
+- The AAI suite runner gives every suite a `TMPDIR` of its own and removes it
+  when the suite ends, whatever the result. When a run leaves new `aai-*` entries
+  elsewhere in the shared temp directories, the runner prints one warning with
+  their number and paths. It does not remove them, and the result of the run does
+  not change. With `KEEP_TEST_DIR` set the runner makes no such directories, so the
+  kept fixtures stay where they were before. Through `aai-run-tests.sh` they stay
+  only with `AAI_TEST_TMPDIR=keep`, also as before.
 - Leftover processes: a process a test leaves running (outside the wrapper's
   process group) is terminated only while it holds the run's marker on
   descriptor 9, re-checked by pid right before each signal. A process that
@@ -120,4 +135,5 @@ their own objects; the run id has the form `aai-<epoch>-<pid>-<8 hex>`.
 - Spec: docs/specs/SPEC-0303-spec-test-residue-safe-cleanup.md
 - Temp root and leftover processes: test-residue-files-and-processes (change)
   and spec-test-residue-files-and-processes (spec)
+- Leftovers of killed runs: docs/issues/ISSUE-0183-test-temp-leftovers.md
 - Validation evidence: docs/ai/reports/VALIDATION-test-residue-safe-cleanup-20261119T205353Z.md

@@ -25,11 +25,12 @@ log_skip() { echo "SKIP: $*"; exit 42; }
 command -v node >/dev/null 2>&1 || log_skip "node not found"
 command -v curl >/dev/null 2>&1 || log_skip "curl not found"
 
+. "$(dirname "${BASH_SOURCE[0]}")/lib/suite-tmp.sh"
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aai-live-serve.XXXXXX")"
 SERVER_PID=""
 PORT=""
 
-cleanup() { stop_server; rm -rf "$TEST_DIR"; }
+cleanup() { stop_server; rm -rf "$TEST_DIR"; suite_tmp_remove; }
 trap cleanup EXIT
 
 # With the live-status scan on, the server also reads intake pull requests with `gh pr list`
@@ -1082,6 +1083,42 @@ test_8510_receipt_read_waits() {  # spec-state-file-crlf TEST-005 / Spec-AC-04
   log_pass "TEST-005: the update test reads a receipt while another process holds the write lock"
 }
 
+# --- TEST-9768 (spec-test-temp-leftovers): the index cache of a deleted checkout ---
+test_9768_index_caches_of_deleted_checkouts_go() {
+  log_info "Test: at start the server removes index caches only of checkouts that are gone (TEST-9768)..."
+  local t="$TEST_DIR/caches" root own
+  mkdir -p "$t/live" "$t/hb" "$t/empty-volume" "$TEST_DIR/hb"; write_state false null
+  cache_for() { # <recorded root> [name's root] -> prints the cache path
+    local f; f="$t/aai-live-status-index-$(node -e 'process.stdout.write(require("crypto").createHash("sha1").update(process.argv[1]).digest("hex").slice(0,12))' "${2:-$1}").json"
+    echo '{}' > "$f"; printf '%s' "$1" > "$f.root"; printf '%s\n' "$f"
+  }
+  local gone live unmounted emptyvol mismatch bare linked
+  gone="$(cache_for "$t/gone")"
+  live="$(cache_for "$t/live")"
+  unmounted="$(cache_for "$t/no-volume/repo")"
+  emptyvol="$(cache_for "$t/empty-volume/repo")"
+  mismatch="$(cache_for "$t/gone2" "$t/another")"
+  bare="$t/aai-live-status-index-0123456789ab.json"; echo '{}' > "$bare"
+  linked="$(cache_for "$t/gone3")"; mv "$linked.root" "$t/rec"; ln -s "$t/rec" "$linked.root"
+  # A later --live-status-script answers instead of the real scan of this machine.
+  printf 'process.exit(1);\n' > "$TEST_DIR/no-scan.mjs"
+  PORT="$(pick_port)" || log_fail "no free port"
+  rm -f "$TEST_DIR/server.out"
+  PATH="$NO_GH:$PATH" TMPDIR="$t" TEMP="$t" TMP="$t" node "$ENGINE" --port "$PORT" --heartbeat-dir "$TEST_DIR/hb" --state "$TEST_DIR/STATE.yaml" \
+    --live-status-script "$TEST_DIR/no-scan.mjs" > "$TEST_DIR/server.out" 2> "$TEST_DIR/server.err" &
+  SERVER_PID=$!
+  local i=0; while [ "$i" -lt 50 ] && ! [ -s "$TEST_DIR/server.out" ]; do sleep 0.2; i=$((i+1)); done
+  [ -s "$TEST_DIR/server.out" ] || log_fail "TEST-9768: the server did not start: $(cat "$TEST_DIR/server.err")"
+  [ ! -e "$gone" ] && [ ! -e "$gone.root" ] || log_fail "TEST-9768: the cache of a deleted checkout is still there"
+  for root in "$live" "$unmounted" "$emptyvol" "$mismatch" "$bare" "$linked"; do
+    [ -f "$root" ] || log_fail "TEST-9768: a cache whose checkout is not known to be gone was removed: $root (live=$live unmounted=$unmounted emptyvol=$emptyvol mismatch=$mismatch bare=$bare linked=$linked)"
+  done
+  own="$(grep -lx "$PROJECT_ROOT" "$t"/aai-live-status-index-*.json.root || true)"
+  [ -n "$own" ] || log_fail "TEST-9768: the server did not record its own checkout beside its cache name"
+  stop_server
+  log_pass "TEST-9768 the cache and record of a deleted checkout go; an existing one, a missing or empty parent directory, a record that does not match, no record and a linked record keep the cache"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$ENGINE" ] || log_fail "engine missing: $ENGINE"
@@ -1126,6 +1163,7 @@ main() {
   test_6609_clone_card
   test_6610_clone_product_doc
   test_8510_receipt_read_waits
+  test_9768_index_caches_of_deleted_checkouts_go
   node --test --test-skip-pattern '^TEST-66(0[1-9]|10):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
