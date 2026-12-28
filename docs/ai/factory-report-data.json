@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T01:10:48.581Z",
+  "generatedAt": "2026-12-28T01:32:35.027Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10792,7 +10792,7 @@
         "id": "fu-catalog-silent-exclusion",
         "ref": "provider-adapter-surfaces-closing-slice",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "lib/skills-catalog.mjs:38,65 silently excludes a universal wrapper whose command misses the strict regex or whose prompt file was renamed (before: exit 2); downstream a bootstrap wrapper citing a node command gets a row",
         "status": "open"
       },
@@ -10800,7 +10800,7 @@
         "id": "fu-catalog-cwd-escape-check",
         "ref": "provider-adapter-surfaces-closing-slice",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "lib/skills-catalog.mjs:28 loadCatalog checks escapesRoot against process.cwd() instead of --root; harmless (absolute and .. checks decide) but misleading",
         "status": "open"
       },
@@ -11680,7 +11680,7 @@
         "id": "fu-sweep-queue-child-sigkilled",
         "ref": "ci-flake-root-causes",
         "severity": "P2",
-        "age_days": 30,
+        "age_days": 31,
         "what": "full sweep test-20261127-005335: the aai-release-cut queue child (suite_child, pid 40416) was SIGKILLed by an unknown sender while the suite itself went on to pass every case; counted as framework failure exit 2",
         "status": "open"
       },
@@ -11696,7 +11696,7 @@
         "id": "fu-generic-mode-commit-no-notes",
         "ref": "aai-authored-commits-no-notes",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "SKILL_PR generic mode (no PR) content commit carries no no-notes line from the PR body; prompt-guided commits are outside the script inventory",
         "status": "open"
       },
@@ -11704,7 +11704,7 @@
         "id": "fu-commit-inventory-shell-string-blind",
         "ref": "aai-authored-commits-no-notes",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "TEST-6431 detector sees only argv-array commit calls; execSync('git commit ...') strings in JS would slip past",
         "status": "open"
       },
@@ -11712,7 +11712,7 @@
         "id": "fu-migrate-state-commit-hint-no-notes",
         "ref": "aai-authored-commits-no-notes",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "migrate-state-to-local.mjs:154 prints a suggested git commit without a no-notes line",
         "status": "open"
       },
@@ -11720,7 +11720,7 @@
         "id": "fu-update-next-suggest-no-notes",
         "ref": "aai-authored-commits-no-notes",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "aai-update Next block could suggest a commit message with a no-notes line; needs a registered SPEC-0307 rewrite",
         "status": "open"
       },

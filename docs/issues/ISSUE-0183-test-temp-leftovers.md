@@ -6,7 +6,8 @@ status: done
 user_visible: true
 capability: test-residue-safe-cleanup
 links:
-  pr: []
+  pr:
+    - 809
   commits: []
 ---
 
