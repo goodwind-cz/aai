@@ -6598,6 +6598,7 @@
 {"v":1,"ts":"2026-12-27T22:20:56Z","actor":"ales_holubec.net","event":"lane_decision","ref":"test-temp-leftovers","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-28T15:55:22Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"untrue-reports","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-28T15:56:59Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-reliability","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-28T18:38:28Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"delete-retired-launchers","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-28T16:00:34Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-reliability","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-28T17:03:03Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1032,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-28T17:50:39Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-reliability","payload":{"role":"code_review","head":"b518f036bc9fda2c8e1bf3249caaf10b72bd8b1b","seen":"reports:0"}}

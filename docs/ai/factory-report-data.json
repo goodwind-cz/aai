@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T17:56:33.983Z",
+  "generatedAt": "2026-12-28T19:07:20.232Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -9877,13 +9877,13 @@
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
     "open_count": 338,
-    "oldest_age_days": 106,
+    "oldest_age_days": 107,
     "items": [
       {
         "id": "fu-azure-live-proof-on-adoption",
         "ref": "platform-portable-pr",
         "severity": "P3",
-        "age_days": 106,
+        "age_days": 107,
         "what": "the live Azure round-trip proof withdrawn from SPEC-0103/Spec-AC-06 and SPEC-0104/Spec-AC-03 still wants doing on the first real Azure adoption: run the az command shapes and the az-boards degrade path against a genuine Azure remote and log the round trip under docs/ai/reports/",
         "status": "open"
       },
@@ -9987,7 +9987,7 @@
         "id": "fu-deferred-row-empty-mutation-cell",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 104,
+        "age_days": 105,
         "what": "a deferred/dropped/rejected Test Plan row with an empty Mutation cell is EXEMPT for the gate but still a mutation-cell-missing spec-freeze precondition (spec-freeze.mjs:93 vs mutation-gate.mjs:68)",
         "status": "open"
       },
@@ -9995,7 +9995,7 @@
         "id": "fu-test439-single-line-guard-grep",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 104,
+        "age_days": 105,
         "what": "doctor TEST-439 Part A greps a single line for the argv[1] main guard and Part B covers three scripts only — a line-split realpath-free guard passes, and mutation-run.mjs's guard is not in Part B",
         "status": "open"
       },
@@ -10003,7 +10003,7 @@
         "id": "fu-testplan-fallback-wrong-cell",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 104,
+        "age_days": 105,
         "what": "positional fallback for an unrecognized Test Plan header can yield a silently WRONG cell (Type's value as the AC cell) and the test-plan-header-unmapped lint is in-flight-only, so a frozen spec carries it silently (unreachable on the live corpus: 0 of 1939 rows)",
         "status": "open"
       },
@@ -10019,7 +10019,7 @@
         "id": "fu-numbering-rewrites-dated-reports",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 101,
+        "age_days": 102,
         "what": "allocate-doc-number.mjs rewrites DRAFT paths inside historical review reports (docs/ai/reviews/*), so a quoted command names a numbered spec the reviewer never ran it against",
         "status": "open"
       },
@@ -10051,7 +10051,7 @@
         "id": "fu-changelog-shape-third-statement",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "Widen TEST-570's statement count to the corpus and reconcile `aai-release.sh:383`, which prints a divergent `'## [unreleased] — <title>'` hint.",
         "status": "open"
       },
@@ -10059,7 +10059,7 @@
         "id": "fu-cwi-slug-distinctness",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "`new Set(slugs)` (or an explicit usage error) across `--ref` / `--spec` / `--paired` in `close-work-item.mjs:1795`.",
         "status": "open"
       },
@@ -10067,7 +10067,7 @@
         "id": "fu-leanaccepted-doc-level-scope",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 100,
+        "age_days": 101,
         "what": "Make `docs-model.mjs:1182-1187`'s `leanAccepted` a per-table fact, as `neitherParses` is documented to be.",
         "status": "open"
       },
@@ -10323,7 +10323,7 @@
         "id": "fu-worktree-seed-privileged-skip",
         "ref": "worktree-lacks-vendored-aai-layer-downstream",
         "severity": "P3",
-        "age_days": 82,
+        "age_days": 83,
         "what": "Privileged runners can bypass chmod 000, causing the intended TEST-004 EACCES skip to fail its later unconditional postcondition.",
         "status": "open"
       },
@@ -10363,7 +10363,7 @@
         "id": "fu-sync-seed-cache-no-ci-gain",
         "ref": "slowest-suite-hot-spots",
         "severity": "P2",
-        "age_days": 79,
+        "age_days": 80,
         "what": "aai-sync-seed CI weight stayed at 169 (was 168) after 19 first syncs moved to a cached golden; locally it dropped 245->201 s",
         "status": "open"
       },
@@ -10539,7 +10539,7 @@
         "id": "fu-merge-gh-line-powershell",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P3",
-        "age_days": 72,
+        "age_days": 73,
         "what": "GitHub merge line AAI_OPERATOR_MERGE=1 gh pr merge uses a POSIX env prefix that PowerShell cannot run; the hook gate recognizes only the env form",
         "status": "open"
       },
@@ -10579,7 +10579,7 @@
         "id": "fu-release-grace-upper-bound",
         "ref": "release-checks-registration-grace",
         "severity": "P3",
-        "age_days": 71,
+        "age_days": 72,
         "what": "AAI_RELEASE_CHECKS_GRACE_SECONDS has no upper bound; a value like 1e19 (or a 300-digit plain decimal below the overflow) is accepted and waits effectively forever",
         "status": "open"
       },
@@ -10619,7 +10619,7 @@
         "id": "fu-learned-standing-annotation-anchor",
         "ref": "slim-standing-role-context",
         "severity": "P3",
-        "age_days": 66,
+        "age_days": 67,
         "what": "learned-standing lint treats 'guard shipped:'/'routed to canon' anywhere in an entry as shipped; anchor on the opening '(' annotation form",
         "status": "open"
       },
@@ -10699,7 +10699,7 @@
         "id": "fu-follow-ups-verify-closures-argv",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 64,
+        "age_days": 65,
         "what": "test-aai-follow-ups.sh:1815/1828 passes verify-closures --json (54 KB, growing with the ledger) as one argv element",
         "status": "open"
       },
@@ -10923,7 +10923,7 @@
         "id": "fu-aai-live-output-normalize",
         "ref": "node-first-small-pairs",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "aai-live.mjs:22 passes an absolute --output unnormalized; explorer.exe on Windows may get C:/ forward slashes",
         "status": "open"
       },
@@ -11083,7 +11083,7 @@
         "id": "fu-hook-cp-guard-midline",
         "ref": "git-hook-bodies-single-source",
         "severity": "P3",
-        "age_days": 50,
+        "age_days": 51,
         "what": "test-aai-git-hook-templates.sh:499 bare_cp_sites only catches line-leading cp; misses && cp, ( cp ) and cp -R .aai/scripts",
         "status": "open"
       },
@@ -11411,7 +11411,7 @@
         "id": "fu-hook-upgrade-resets-mode",
         "ref": "pre-commit-installer-on-node",
         "severity": "P3",
-        "age_days": 36,
+        "age_days": 37,
         "what": "an upgraded or rewritten hook takes mode 0777 minus umask, not its old mode",
         "status": "open"
       },
@@ -11651,7 +11651,7 @@
         "id": "fu-mutation-remedy-suffix-unconditional",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "close-work-item appends the exit-8 mutation-gate remedy sentence to every pre-merge mutation refusal, including rows refused for reasons other than a missing record",
         "status": "open"
       },
@@ -12259,7 +12259,7 @@
         "id": "fu-residue-lsof-control-dash",
         "ref": "load-flaky-tests",
         "severity": "P2",
-        "age_days": 3,
+        "age_days": 4,
         "what": "Run by dash, aai_residue_proc_list loses its positive control: dash replaces the listing subshell with lsof, lsof does not list itself, so the listing reads as failed and leftover processes of the run are not checked (every dash run on macOS)",
         "status": "open"
       },
@@ -12483,7 +12483,7 @@
         "id": "fu-core-skills-md-detail-sections",
         "ref": "first-impression-after-install",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "SKILLS.md of a core install still has detail sections for skills it does not install; only the table rows are left out",
         "status": "open"
       },
@@ -12491,7 +12491,7 @@
         "id": "fu-sync-linked-skill-tree-edges",
         "ref": "first-impression-after-install",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "A dangling .codex/skills or .gemini/skills link ends the sync with ENOENT; a .claude/skills or .agents/skills link has its template wrappers changed in the directory behind it",
         "status": "open"
       },

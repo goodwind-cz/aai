@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T17:56:23.371Z",
+  "generatedAt": "2026-12-28T19:07:00.615Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,6 +14,27 @@
     "tracking": "available"
   },
   "drafts": [
+    {
+      "ref": "delete-retired-launchers",
+      "title": "Delete the launchers retired in v2026.11.11",
+      "type": "techdebt",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/DEBT-0017-delete-retired-launchers.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "untrue-reports",
       "title": "Reports state things that are not true",
@@ -59,7 +80,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
+    "drafts": 3,
     "delivered": 500,
     "in_progress": 2,
     "releases": 1,

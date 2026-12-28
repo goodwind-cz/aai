@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-916)
+[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-916)
 
 ## Lifecycle review queue (11)
 
@@ -1036,10 +1036,11 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (3)
 
 | ID | Type | Path |
 |---|---|---|
+| DEBT-0017 | issues | docs/issues/DEBT-0017-delete-retired-launchers.md |
 | ISSUE-0184 | issues | docs/issues/ISSUE-0184-untrue-reports.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
