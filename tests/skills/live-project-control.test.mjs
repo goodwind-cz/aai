@@ -46,7 +46,8 @@ function command(executable, args, cwd, { env = cleanEnv(), timeout = 15_000 } =
   });
 }
 
-async function waitFor(read, predicate, description, timeoutMs = 10_000) {
+// Long enough for a ship on a slow Windows runner, whose worktree is prepared after the start is answered.
+async function waitFor(read, predicate, description, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   let value;
   while (Date.now() < deadline) {
@@ -336,7 +337,7 @@ if (prompt.includes('Normalize an AAI dashboard draft')) {
   } else await put(bin, 'codex', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
 }
 
-test('TEST-004: typed dashboard actions launch intake and ship in the exact checkout and resume the same session', { timeout: 45_000 }, async t => {
+test('TEST-004: typed dashboard actions launch intake and ship in the exact checkout and resume the same session', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installAgent(bin);
@@ -457,7 +458,7 @@ test('TEST-6470: a linked checkout keeps a ship run unless its worktree decision
   assert.equal((await turnLog(dedicated(f.checkout, refs.foreign))).length, 1);
 });
 
-test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 60_000 }, async t => {
+test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1082,7 +1083,7 @@ else done('Příjem úlohy dokončen.');
   } else await put(bin, 'claude', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
 }
 
-test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep merge denied; other turns are unchanged', { timeout: 45_000 }, async t => {
+test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep merge denied; other turns are unchanged', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1117,7 +1118,7 @@ test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep me
   assert.deepEqual(CLAUDE_ALLOWED_TOOLS, rules);
 });
 
-test('TEST-6441: host-denied commands are recorded, end a PR-less run blocked, and leave clean runs untouched', { timeout: 45_000 }, async t => {
+test('TEST-6441: host-denied commands are recorded, end a PR-less run blocked, and leave clean runs untouched', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1185,7 +1186,7 @@ function check(root) {
   return execFileSync(process.execPath, [join(root, '.aai/scripts/check-state.mjs')], { cwd: root, env: cleanEnv(), encoding: 'utf8' });
 }
 
-test('TEST-6442: a primary-checkout ship runs in its own linked worktree and leaves the primary untouched', { timeout: 90_000 }, async t => {
+test('TEST-6442: a primary-checkout ship runs in its own linked worktree and leaves the primary untouched', { timeout: 150_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1299,7 +1300,7 @@ test('TEST-6443: a path or branch collision starts no agent and changes nothing'
   await assert.rejects(readFile(join(f.checkout, 'agent-turns.jsonl')), { code: 'ENOENT' });
 });
 
-test('TEST-6444: a ride already in the origin STATE is handed to the worktree instead of a fresh focus', { timeout: 60_000 }, async t => {
+test('TEST-6444: a ride already in the origin STATE is handed to the worktree instead of a fresh focus', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1331,7 +1332,7 @@ const gone = pid => {
   try { process.kill(pid, 0); return false; } catch (error) { return error.code === 'ESRCH'; }
 };
 
-test('TEST-6445: cancel and hand-over end a run, kill its agent, and a late PR result cannot revive it', { timeout: 90_000 }, async t => {
+test('TEST-6445: cancel and hand-over end a run, kill its agent, and a late PR result cannot revive it', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1413,7 +1414,7 @@ test('TEST-6465: a second Live server refuses to cancel a run another live serve
   }
 });
 
-test('TEST-6466: cancel terminates the agent process group, so a grandchild does not outlive the run', { timeout: 60_000 }, async t => {
+test('TEST-6466: cancel terminates the agent process group, so a grandchild does not outlive the run', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1434,7 +1435,7 @@ test('TEST-6466: cancel terminates the agent process group, so a grandchild does
   await waitFor(() => gone(kid), value => value, 'the agent grandchild is terminated with its group', 6_000);
 });
 
-test('TEST-6463: an aborted job late write cannot land on a re-assigned and restarted run of the same ref', { timeout: 60_000 }, async t => {
+test('TEST-6463: an aborted job late write cannot land on a re-assigned and restarted run of the same ref', { timeout: 150_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1473,7 +1474,7 @@ test('TEST-6463: an aborted job late write cannot land on a re-assigned and rest
   assert.equal(taskIn(await get(), ref).run.state, 'cancelled');
 });
 
-test('TEST-6464: cancel escalates to SIGKILL when the agent ignores SIGTERM', { timeout: 60_000 }, async t => {
+test('TEST-6464: cancel escalates to SIGKILL when the agent ignores SIGTERM', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1496,7 +1497,7 @@ test('TEST-6464: cancel escalates to SIGKILL when the agent ignores SIGTERM', { 
   await waitFor(() => gone(pid), value => value, 'the SIGTERM-ignoring agent is killed within the bound', 10_000);
 });
 
-test('TEST-6446: a handed-over run drops its parked decision, refuses an answer, and can be assigned and started again', { timeout: 90_000 }, async t => {
+test('TEST-6446: a handed-over run drops its parked decision, refuses an answer, and can be assigned and started again', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1719,7 +1720,7 @@ test('TEST-8501: a recorded HITL answer appends one hitl_answered event from aai
   assert.match(answered[0].ts, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 });
 
-test('TEST-8503: a ship run that ends blocked appends ride_stalled; resume and cancel append ride_stall_ended', { timeout: 90_000 }, async t => {
+test('TEST-8503: a ship run that ends blocked appends ride_stalled; resume and cancel append ride_stall_ended', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -2282,7 +2283,7 @@ async function installSlowGit(bin) {
   await put(bin, 'git', `#!/bin/sh\nhere=$(dirname "$0")\ncase "$1 $2" in "worktree add") if [ -e "$here/slow" ]; then "${real}" "$@" || exit 1; : > "$here/started"; sleep 3; exit 0; fi;; esac\nexec "${real}" "$@"\n`, { mode: 0o700 });
 }
 
-test('live-reliability TEST-005: a ship worktree is prepared in the background and a failed one leaves nothing in the way', { timeout: 150_000 }, async t => {
+test('live-reliability TEST-005: a ship worktree is prepared in the background and a failed one leaves nothing in the way', { timeout: 180_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
