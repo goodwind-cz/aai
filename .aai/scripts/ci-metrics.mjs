@@ -13,7 +13,9 @@
 // - ci_wall_seconds: the earliest created_at of the workflow runs on the PR's
 //   final head commit to the latest completedAt of its required checks (all
 //   checks when the repository requires none).
-// - ci_reruns: the sum of run_attempt - 1 over the workflow runs of the head branch.
+// - ci_reruns: the sum of run_attempt - 1 over the workflow runs of the PR: head
+//   branch and head repository match, and the run was created while the PR was
+//   open or for one of its commits (spec-untrue-reports D7).
 // - rerun_jobs: per attempt k >= 2, the jobs that are not skipped and whose
 //   started_at differs from the same-named job of attempt k-1 (a job that was
 //   not rerun is listed again with its earlier started_at).
@@ -75,6 +77,19 @@ const seconds = (from, to) => {
   return Number.isFinite(s) && s >= 0 ? s : UNKNOWN;
 };
 
+// Whether a workflow run of the head branch name is this PR's. The time covers
+// commits a force push replaced, the commits cover a push run that started
+// before the PR was opened. A deleted fork leaves no repository on both sides.
+function belongsToPr(run, pr) {
+  const name = pr.headRepository?.name;
+  const owner = pr.headRepositoryOwner?.login;
+  const repo = name && owner ? `${owner}/${name}`.toLowerCase() : null;
+  if ((run.head_repository?.full_name?.toLowerCase() ?? null) !== repo) return false;
+  const at = Date.parse(run.created_at ?? '');
+  return (at >= Date.parse(pr.createdAt) && at <= Date.parse(pr.mergedAt))
+    || run.head_sha === pr.headRefOid || (pr.commits ?? []).some((c) => c.oid === run.head_sha);
+}
+
 // The wall time of the final head: first workflow run created -> last check completed.
 function wallSeconds(headRuns, checks) {
   if (headRuns.length === 0 || checks.length === 0) return UNKNOWN;
@@ -112,7 +127,7 @@ function observe(opts) {
   const rec = { merged_utc: UNKNOWN, ci_wall_seconds: UNKNOWN, ci_reruns: UNKNOWN, rerun_jobs: UNKNOWN, settle_basis: null, note: null };
   let pr;
   try {
-    pr = gh(['pr', 'view', String(opts.pr), ...(opts.repo ? ['--repo', opts.repo] : []), '--json', 'number,url,state,mergedAt,headRefName,headRefOid']);
+    pr = gh(['pr', 'view', String(opts.pr), ...(opts.repo ? ['--repo', opts.repo] : []), '--json', 'number,url,state,createdAt,mergedAt,headRefName,headRefOid,headRepository,headRepositoryOwner,commits']);
   } catch (err) {
     if (!(err instanceof ReadFailure)) throw err;
     return { rec: { ...rec, note: err.message } };
@@ -123,7 +138,7 @@ function observe(opts) {
     const repo = opts.repo ?? /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+$/.exec(pr.url ?? '')?.[1];
     if (!repo) throw new ReadFailure('cannot name the PR repository from its URL');
     const runs = pages(gh(['api', '--paginate', '--slurp', `repos/${repo}/actions/runs?branch=${encodeURIComponent(pr.headRefName)}&per_page=100`]), 'workflow_runs')
-      .filter((r) => r && r.head_branch === pr.headRefName);
+      .filter((r) => r && r.head_branch === pr.headRefName).filter((r) => belongsToPr(r, pr));
     rec.ci_reruns = runs.reduce((sum, r) => sum + Math.max(0, (Number.isSafeInteger(r.run_attempt) ? r.run_attempt : 1) - 1), 0);
     const checkArgs = ['pr', 'checks', String(pr.number), '--repo', repo, '--json', 'name,bucket,completedAt'];
     let checks = gh([...checkArgs.slice(0, 5), '--required', ...checkArgs.slice(5)], [0, 1, 8]);

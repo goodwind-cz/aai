@@ -799,8 +799,10 @@ node .aai/scripts/close-work-item.mjs \
   transaction (both resolve up front; either failure aborts before any write;
   a self-verify failure rolls **both** back).
 - `--review <pass|waived|none>` — the `code_review` token for `work_item_closed`
-  (default `none`; validation is always `pass` — this ceremony only runs after a
-  PASS).
+  (default `none`). The validation token is not a flag: it is read from
+  `last_validation` in `docs/ai/STATE.yaml` and is `pass`, `waived`, `fail`,
+  `not_run`, or `unknown` when STATE proves nothing for this item. It never stops
+  a close.
 - `--dry-run` — print the planned mutation and event set as JSON, write nothing.
 
 **Exit contract:** `0` closed (or nothing to do); `1` self-verify failed after a

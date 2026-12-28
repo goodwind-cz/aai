@@ -14,6 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { recordFileName, rotatedFileName } from '../../../.aai/scripts/lib/mutation-record.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
@@ -150,6 +151,19 @@ function labelLines(out) {
   LABELS.forEach((l, i) => assert.ok(ls[i].startsWith(l), `line ${i + 1} must start with "${l}": ${ls[i]}`));
   return ls;
 }
+
+// --- TEST-9851 (spec-untrue-reports Spec-AC-10) ------------------------------------
+
+test('TEST-9851 rotated mutation records are not counted', () => {
+  const w = world(focusOpts());
+  const dir = path.join(w.root, 'docs/ai/tdd/spec-demo');
+  for (const name of [recordFileName('TEST-001'), recordFileName('TEST-002')]) assert.ok(fs.existsSync(path.join(dir, name)), name);
+  write(path.join(dir, rotatedFileName('TEST-001', '2026-12-01T00:00:00Z')), 'verdict: RED\n');
+  write(path.join(dir, rotatedFileName('TEST-001', '2026-12-01T00:00:00Z', 1)), 'verdict: RED\n');
+  const r = status(w, '--json');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).evidence.tdd.mutation_records, 2);
+});
 
 // --- TEST-3144 .. TEST-3148 ---------------------------------------------------------
 

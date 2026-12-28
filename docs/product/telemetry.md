@@ -77,9 +77,14 @@ one capability:
   request from a branch without a ride is shown there as `ride unknown`.
 - `node .aai/scripts/metrics-report.mjs` — per-item and per-role token
   rollups; any role whose runs carry more than one distinct prompt hash gets
-  a "Prompt versions" section.
+  a "Prompt versions" section. Typed ledger records (`pr_ci`,
+  `worktree_create`) are no work items: they have no row, and one line names
+  their number and types.
 - `/aai-overview` (or any successful `close-work-item`) — refreshed
-  `docs/ai/overview.html` with per-item tokens + release groups.
+  `docs/ai/overview.html` with per-item tokens + release groups. A delivered
+  item without a measured time reads "agent time not measured", never 0
+  minutes (`agent_minutes: null` in `overview-data.json`). Only a file named
+  `review*.md` under `docs/ai/reviews/` is linked as the code review.
 - `/aai-flush` — for an undecomposed harness total (field or note), INFO
   states what happened to the cost: a priced model gets an estimate blended
   from the total (`cost_basis total-blended`), an unpriced model stays
@@ -274,6 +279,14 @@ one capability:
 - `metrics-report.mjs` / overview — TOKENS ONLY for undecomposed totals,
   never a fabricated USD figure; overview regeneration at close is
   best-effort (a generator failure never changes the close exit code).
+- `close-work-item.mjs`: the `validation` value of a new `work_item_closed` event
+  is what `last_validation` in `docs/ai/STATE.yaml` proves for the ride: `pass`
+  (also one the flush archived), `waived`, `fail`, `not_run`, or `unknown`
+  without a readable STATE or when it names another ride. It never stops the
+  close. Events from before this change always say `pass`.
+- `evidence-digest.mjs run`: a gate script that is not installed prints
+  `GATE <name> rc=absent`, counts in `gates_absent` of the `DIGEST` line and
+  makes `clean=false`. It does not count as red.
 - `orchestration-dispatch.mjs` — `prompt_hash` (full 64-char hex) on the
   dispatch-verdict stdout JSON; absent on `no_action` / `needs_llm` verdicts.
 - `.aai/scripts/codex-usage.mjs` (`observe | attribute | budget | probe`)

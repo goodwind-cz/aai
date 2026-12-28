@@ -207,13 +207,17 @@ function readTicks(limit) {
   return rows.slice(-limit).reverse();
 }
 
+// A code review report by its name; docs/ai/reviews also holds logs, scripts
+// and usage files (spec-untrue-reports D3).
+const REVIEW_REPORT = /^review.*\.md$/i;
+
 // Evidence links: newest validation report / review file naming the ref.
-function evidenceFor(ref, dir) {
+function evidenceFor(ref, dir, name = /./) {
   const abs = path.join(ROOT, dir);
   let files = [];
   try {
     files = fs.readdirSync(abs, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.includes(ref))
+      .filter((entry) => entry.isFile() && entry.name.includes(ref) && name.test(entry.name))
       .map((entry) => `${dir}/${entry.name}`)
       .filter((rel) => (!TRACKED || TRACKED.has(rel)))
       .sort();
@@ -369,11 +373,12 @@ function buildModel() {
       statusOrigin: placement.placements.get(d.path)?.origin ?? null,
       path: d.path,
       closed_on: (placement.placements.get(d.path)?.group === 'done' || d.dir === 'docs/releases' && d.status === 'done') && closeKey ? closedAt.get(closeKey) : null,
-      agent_minutes: effort.has(ref) ? Math.round(effort.get(ref) / 60) : null,
+      // null = not measured, never 0 (spec-untrue-reports D2)
+      agent_minutes: effort.get(ref) > 0 ? Math.round(effort.get(ref) / 60) : null,
       token_total: tokens.has(ref) ? tokens.get(ref) : null,
       spec: specsByRef.get(ref) ?? specByFilename(ref),
       validation: evidenceFor(ref, 'docs/ai/reports'),
-      review: evidenceFor(ref, 'docs/ai/reviews'),
+      review: evidenceFor(ref, 'docs/ai/reviews', REVIEW_REPORT),
       age: docAge(history, d.path, { status: done ? 'done' : d.status, prs: d.prs ?? [] }),
     };
   };
@@ -463,10 +468,11 @@ function ageText(it) {
 }
 
 function itemCard(it) {
+  const noTime = it.documentStatus === 'done' && !it.path.startsWith('docs/releases/') ? 'agent time not measured' : null;
   const meta = [
     ageText(it),
     it.closed_on ? `delivered ${esc(it.closed_on)}` : null,
-    it.agent_minutes != null ? `${it.agent_minutes} min agent time` : null,
+    it.agent_minutes != null ? `${it.agent_minutes} min agent time` : noTime,
     it.token_total != null ? `${it.token_total} tokens` : null,
     esc(it.type),
   ].filter(Boolean).join(' · ');

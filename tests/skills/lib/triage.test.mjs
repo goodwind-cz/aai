@@ -43,10 +43,10 @@ test('TEST-2501 buildReport returns the lines in order, LF joined, one final LF,
   assert.equal(r.exitCode, 0);
 });
 
-test('TEST-2501 absent inputs give the not-present, clean, none and skipped lines', () => {
+test('TEST-2501 absent inputs give the not-present, unknown, none and skipped lines', () => {
   const r = buildReport({ now: FIXED, check: true, stateText: null, porcelain: null, ticksText: null, auditOutput: null });
   assert.match(r.text, /\n- State: not present yet \(docs\/ai\/STATE\.yaml\) - orchestrator will init, or run \/aai-check-state\n/);
-  assert.match(r.text, /\n- Working tree: clean\n- Last tick: none recorded\n\n- Docs audit: skipped \(node or docs-audit\.mjs unavailable\)\n\n### Triage verdict: CLEAN\n$/);
+  assert.match(r.text, /\n- Working tree: unknown \(git status failed; not a Git repository\?\)\n- Last tick: none recorded\n\n- Docs audit: skipped \(node or docs-audit\.mjs unavailable\)\n\n### Triage verdict: CLEAN\n$/);
   assert.equal(r.exitCode, 0);
 });
 

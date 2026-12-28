@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-914)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-914)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-untrue-reports | specs | implementing | 12 planned | docs/specs/SPEC-DRAFT-spec-untrue-reports.md |
 
 ## Canonical layer (0)
 
@@ -1063,7 +1064,7 @@ _None._
 
 _None._
 
-## Broken references (768)
+## Broken references (771)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1271,6 +1272,7 @@ _None._
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/exists-1731.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/link-1731.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/missing-1731.md | NOT FOUND |
+| tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0001-ride-x.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0001-t051.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0003-t052b.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0005-t053.md | NOT FOUND |
@@ -1660,6 +1662,8 @@ _None._
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0027-fx.md | NOT FOUND |
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0039-fx.md | NOT FOUND |
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0167-x.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/ai/reviews/REVIEW-20261001-upper-case.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/ai/reviews/review-20261001T000000Z-with-report.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/ai/reviews/review-CHG-T598.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0001-age-one.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0002-age-a.md | NOT FOUND |

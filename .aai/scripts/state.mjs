@@ -1943,12 +1943,16 @@ function cmdBindCheck(statePath, flags) {
 // spec-flow-metrics-chat-stalls-live-merge D3: after a STATE write, end an open
 // stall of the ride whose focus was written. `closed` for the ref that was
 // focused before a clear-focus or a focus switch, `resumed` for the focus after.
+// Booking a past run is no resume (spec-untrue-reports D9).
+const RUN_BOOKKEEPING = new Set(['append-run', 'amend-run']);
+
 function focusRefOf(lines) {
   const v = readScalar(lines, 'current_focus', 'ref_id');
   return v === null || v === undefined ? null : unquoteScalar(v);
 }
 
 function endOpenStall(statePath, before, after, cmd) {
+  if (RUN_BOOKKEEPING.has(cmd)) return;
   try {
     const eventsPath = path.join(path.dirname(statePath), 'EVENTS.jsonl');
     let text;

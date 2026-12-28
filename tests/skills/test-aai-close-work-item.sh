@@ -4403,6 +4403,69 @@ test_4117_close_requires_evidence_before_merge() {
   log_pass "TEST-4117 a pre-merge close requires the evidence tree; a post-merge close does not"
 }
 
+# --- TEST-9847 (spec-untrue-reports Spec-AC-06): the close event carries the
+# validation result the STATE file proves. STATE is written by the real tools.
+
+# t9847_state <dir> <args...> — one real state.mjs write on the fixture's STATE.
+t9847_state() {
+  local dir="$1"; shift
+  (cd "$PROJECT_ROOT" && env -u AAI_ROLE node .aai/scripts/state.mjs --state "$dir/docs/ai/STATE.yaml" "$@") > "$TEST_DIR/t9847.log" 2>&1 \
+    || log_fail "TEST-9847: state.mjs $* failed: $(cat "$TEST_DIR/t9847.log")"
+}
+
+# t9847_case <name> <expected value> [<status> <ref> [<notes>]]... — each triple
+# is one set-validation (or what a flush leaves, status "archived"); no triple
+# means no STATE file.
+t9847_case() {
+  local name="$1" want="$2" dir code got at; shift 2
+  dir=$(new_fixture_repo "t9847-$name")
+  write_change_doc "$dir/docs/issues/CHANGE-0001-ride-x.md" ride-x implementing
+  write_spec_doc "$dir/docs/specs/SPEC-0001-spec-ride-x.md" spec-ride-x implementing
+  commit_fixture_docs "$dir"
+  if [[ $# -gt 0 ]]; then
+    cp "$PROJECT_ROOT/.aai/templates/STATE_TEMPLATE.yaml" "$dir/docs/ai/STATE.yaml"
+    (cd "$PROJECT_ROOT" && node .aai/scripts/check-state.mjs --repair --state "$dir/docs/ai/STATE.yaml") > "$TEST_DIR/t9847.log" 2>&1 \
+      || log_fail "TEST-9847: check-state --repair failed: $(cat "$TEST_DIR/t9847.log")"
+    t9847_state "$dir" set-focus --type intake_change --ref ride-x --path docs/issues/CHANGE-0001-ride-x.md
+  fi
+  while [[ $# -gt 0 ]]; do
+    if [[ "$1" == archived ]]; then
+      # What a metrics flush leaves: not_run, no ref, the archive record of the
+      # ride at the instant of the block, and the PASS line in the ledger.
+      t9847_state "$dir" set-validation --status not_run --ref "$2" --notes n
+      at="$(sed -n '/^last_validation:/,/^[a-z]/s/^  run_at_utc: *//p' "$dir/docs/ai/STATE.yaml" | tr -d '"')"
+      t9847_state "$dir" set-validation --clear ref_id --notes "[AAI-VALIDATION-ARCHIVED v1 ref=$2 at=$at]"
+      t9847_state "$dir" clear-focus --ref ride-x
+      printf '{"date_utc":"%s","ref_id":"%s","agent_runs":[],"verdict":"PASS"}\n' "${at%%T*}" "$2" > "$dir/docs/ai/METRICS.jsonl"
+    else
+      t9847_state "$dir" set-validation --status "$1" --ref "$2" --notes "$3"
+    fi
+    shift 3
+  done
+  code=$(run_close "$dir" "$TEST_DIR/t9847.out" "$TEST_DIR/t9847.err" --ref ride-x --spec spec-ride-x --pr 1 --commit aaaaaaa1 --review pass)
+  assert_exit "t9847 $name close" 0 "$code"
+  got="$(node -e '
+    const L = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).map(JSON.parse);
+    process.stdout.write(L.filter((e) => e.event === "work_item_closed").map((e) => e.ref + "=" + e.payload.validation + "/" + e.payload.code_review).join(" "));' "$dir/docs/ai/EVENTS.jsonl")"
+  [[ "$got" == "ride-x=$want/pass spec-ride-x=$want/pass" ]] || log_fail "TEST-9847: $name must record $want for both documents, got: $got"
+}
+
+test_9847_close_records_the_proven_validation() {
+  log_info "Test: the close event carries the recorded validation result (TEST-9847)..."
+  local waiver='[AAI-VALIDATION-WAIVER v2 by=operator ref=ride-x at=2026-11-07T10:00:00Z reason="the exception is recorded"]'
+  t9847_case passed pass pass ride-x n
+  t9847_case failed fail fail ride-x n
+  t9847_case waived waived fail ride-x n not_run ride-x "$waiver"
+  t9847_case not-run not_run not_run ride-x n
+  t9847_case other-ride unknown pass another-ride n
+  t9847_case other-waiver not_run not_run ride-x "${waiver/ref=ride-x/ref=another-ride}"
+  t9847_case joined-waiver not_run not_run another-ride/ride-x "${waiver/ref=ride-x/ref=another-ride}"
+  t9847_case flushed pass archived ride-x -
+  t9847_case other-flushed unknown archived another-ride -
+  t9847_case no-state unknown
+  log_pass "TEST-9847: pass, fail, waived, not_run and unknown are recorded as the STATE file proves them, for the item and its spec"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   check_deps
@@ -4493,6 +4556,7 @@ main() {
   test_533_pin_has_exactly_one_new_entry
   test_671_close_surfaces_the_backlog
   test_673_hung_backlog_step_never_blocks_close
+  test_9847_close_records_the_proven_validation
 
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }
