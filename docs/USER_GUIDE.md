@@ -1621,6 +1621,8 @@ wrangler login
 # prints http://127.0.0.1:7331/ — open it; Ctrl-C stops it
 ```
 
+Stopping the server, also by closing its terminal, ends the agents you started from the page.
+
 **Shows:**
 - Waits on you: the pending `human_input` question and how long STATE has carried it
 - Waits on you, intakes (links only, no buttons): **Intake pull requests waiting to merge** (open
@@ -3021,6 +3023,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Local project control dashboard
+
+The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
+
+[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+
 ### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
 
 `/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
@@ -3032,12 +3040,6 @@ read its gate warning) to see which section is missing.
 By default an AAI agent never merges a pull request; merging is the operator's job. A repository owner can now write down, in one project-owned file, which kinds of pull requests the agent may merge on its own, for example "a change that only touches content or design files, with green CI, a recorded bot sweep and the requester's GitHub approval". Each such rule is a lane, and each lane must point at a decision the owner signed. Anything outside every lane, and anything touching architecture (containers, dependencies, migrations, CI, credentials) as the owner defines it, still goes to the operator. With no policy file, nothing changes. A requester without a GitHub account can approve in chat: a gateway holding its own bot credential submits the approval, the lane lists that bot in `delegated_approvers`, and the approval counts only when its review body carries one `AAI-RELAY chat=<platform>:<message-id> requester=<platform>:<user-id>` line. The bot credential must stay out of reach of agent tools: an agent that can read it can write that review itself. On a single host this is a guardrail, not a security boundary; branch protection remains the real one.
 
 [Product doc](product/configurable-merge-policy-lanes.md) · [Spec](specs/SPEC-0207-spec-configurable-merge-policy-lanes.md)
-
-### Local project control dashboard
-
-The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
-
-[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
 ### Pre-commit secrets gate
 

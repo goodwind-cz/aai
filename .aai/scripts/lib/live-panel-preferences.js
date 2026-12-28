@@ -77,6 +77,8 @@
     ['Příprava pracovní kopie selhala: cesta už existuje a zůstává beze změny', 'Could not prepare the worktree: the path already exists and is left unchanged'],
     ['Příprava pracovní kopie selhala: větev už existuje a zůstává beze změny', 'Could not prepare the worktree: the branch already exists and is left unchanged'],
     ['Příprava pracovní kopie selhala', 'Could not prepare the worktree'],
+    ['Tato pracovní kopie se teprve připravuje.', 'This worktree is still being prepared.'],
+    ['Server Live se ukončuje.', 'The Live server is stopping.'],
     ['Příprava vlastní kopie selhala: cesta už existuje a zůstává beze změny', 'Could not prepare the own clone: the path already exists and is left unchanged'],
     ['Příprava vlastní kopie selhala', 'Could not prepare the own clone'],
     ['Vlastní kopie tohoto běhu už neexistuje', 'The own clone of this run no longer exists'],

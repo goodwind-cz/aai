@@ -711,6 +711,7 @@ suites:
       - .aai/scripts/aai-live-serve.mjs
       - .aai/scripts/lib/live-intake-queue.mjs
       - .aai/scripts/lib/live-agent-discovery.mjs
+      - .aai/scripts/lib/live-agent-process.mjs
       - .aai/scripts/lib/live-control.css
       - .aai/scripts/lib/live-panel-preferences.js
       - .aai/scripts/lib/live-project-inventory.mjs

@@ -28,7 +28,9 @@
 //     [--heartbeat-dir <dir>] [--state <STATE.yaml>] [--answers <path>]
 //     [--results-dir <dir>] [--no-live-status]
 //     [--live-status-interval <seconds, default 30>]
-// Exit: 0 on SIGINT/SIGTERM · 1 port busy · 2 usage / non-loopback host.
+// SIGINT, SIGTERM and SIGHUP (a closed terminal) end every agent this server started, with SIGKILL
+// for one that ignores SIGTERM, and then the server.
+// Exit: 0 on SIGINT/SIGTERM/SIGHUP · 1 port busy · 2 usage / non-loopback host.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -43,7 +45,7 @@ import { parseWorkItems } from './orchestration-dispatch.mjs';
 import { readCheckStateLines } from './lib/check-binding.mjs';
 import { sanitizeBody as sanitizeAnswer } from './hitl-channel.mjs';
 import { projectRoutes } from './lib/live-project-routes.mjs';
-import { signalAgent } from './lib/live-project-runs.mjs';
+import { shutDownRuns } from './lib/live-project-runs.mjs';
 import { atomicWrite } from './lib/runtime-file.mjs';
 import { readWaiting } from './lib/live-waiting.mjs';
 import { createIntakeQueue } from './lib/live-intake-queue.mjs';
@@ -730,12 +732,19 @@ function main() {
     if (e && e.code === 'EADDRINUSE') { process.stderr.write(`aai-live-serve: port ${a.port} is busy — pick another with --port\n`); process.exit(1); }
     process.stderr.write(`aai-live-serve: ${e && e.message}\n`); process.exit(1);
   });
-  const stop = () => {
-    for (const child of children) signalAgent(child, 'SIGTERM');
-    srv.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 1500).unref();
+  let stopping = false;
+  const stop = async () => {
+    if (stopping) return;
+    stopping = true;
+    const limit = ms => new Promise(done => setTimeout(done, ms));
+    const closed = Promise.race([new Promise(done => srv.close(done)), limit(1500)]);
+    await Promise.race([shutDownRuns(children), limit(8000)]);
+    await closed;
+    process.exit(0);
   };
-  process.on('SIGINT', stop); process.on('SIGTERM', stop);
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { void stop(); });
+  // A closed terminal or log pipe fails every later write; that must not end the server before its agents.
+  for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {});
   srv.listen(a.port, a.host, () => { const shown = a.host === '::1' ? '[::1]' : a.host; process.stdout.write(`http://${shown}:${a.port}/\n`); });
 }
 

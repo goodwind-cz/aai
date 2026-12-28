@@ -2,6 +2,7 @@ import test from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { appendFile, cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
@@ -16,6 +17,12 @@ import { runInNewContext } from 'node:vm';
 const source = fileURLToPath(new URL('../../', import.meta.url));
 const scriptDir = join(source, '.aai/scripts');
 const stateTemplate = join(source, '.aai/templates/STATE_TEMPLATE.yaml');
+// The server or a runner may hold the database for a moment.
+function openRuns(file) {
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA busy_timeout = 1500');
+  return db;
+}
 const issue = ref => `docs/issues/CHANGE-DRAFT-${ref}.md`;
 const spec = ref => `docs/specs/SPEC-DRAFT-spec-${ref}.md`;
 
@@ -39,7 +46,8 @@ function command(executable, args, cwd, { env = cleanEnv(), timeout = 15_000 } =
   });
 }
 
-async function waitFor(read, predicate, description, timeoutMs = 10_000) {
+// Long enough for a ship on a slow Windows runner, whose worktree is prepared after the start is answered.
+async function waitFor(read, predicate, description, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   let value;
   while (Date.now() < deadline) {
@@ -56,7 +64,8 @@ async function temporary(t, label) {
   t.after(async () => {
     for (const { child, closed } of processes) {
       child.kill('SIGTERM');
-      const force = setTimeout(() => child.kill('SIGKILL'), 2_000);
+      // The server first ends its agents, which takes up to its 4 s grace.
+      const force = setTimeout(() => child.kill('SIGKILL'), 10_000);
       try { await closed; } finally { clearTimeout(force); }
     }
     await rm(root, { recursive: true, force: true, maxRetries: 5 });
@@ -110,6 +119,8 @@ function stateItem(checkout, ref, phase, status, specPath) {
 const dedicated = (checkout, ref) => join(dirname(checkout), `${basename(checkout)}-feature-${ref}`);
 const treeId = (view, ref) => view.worktrees.find(item => item.label === `feature/${ref}`)?.id;
 const taskIn = (view, ref, tree = treeId(view, ref)) => view.tasks.find(task => task.ref === ref && task.worktree === tree);
+// The worktree of a ship is prepared in the background: its card has a run once that is done.
+const prepared = (get, ref) => waitFor(get, data => taskIn(data, ref)?.run, `${ref} runs in its worktree`, 30_000);
 const turnLog = async cwd => (await readFile(join(cwd, 'agent-turns.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
 
 async function server(fixture, bin, { restrictPath = false } = {}) {
@@ -326,7 +337,7 @@ if (prompt.includes('Normalize an AAI dashboard draft')) {
   } else await put(bin, 'codex', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
 }
 
-test('TEST-004: typed dashboard actions launch intake and ship in the exact checkout and resume the same session', { timeout: 45_000 }, async t => {
+test('TEST-004: typed dashboard actions launch intake and ship in the exact checkout and resume the same session', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installAgent(bin);
@@ -447,7 +458,7 @@ test('TEST-6470: a linked checkout keeps a ship run unless its worktree decision
   assert.equal((await turnLog(dedicated(f.checkout, refs.foreign))).length, 1);
 });
 
-test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 60_000 }, async t => {
+test('A saved early answer resumes once after parking and a failed run can resume', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -461,7 +472,7 @@ test('A saved early answer resumes once after parking and a failed run can resum
   // Ship runs live in their own dedicated worktree, so every later action addresses that card.
   const run = async (ref, tree) => taskIn(await get(), ref, tree)?.run;
   assert.equal((await post('/project/start', { worktree: primary, ref: 'park-early', mode: 'ship' })).status, 202);
-  const parkTree = treeId(await get(), 'park-early');
+  const parkTree = treeId(await prepared(get, 'park-early'), 'park-early');
   const parkRoot = dedicated(f.checkout, 'park-early');
   const original = await waitFor(() => run('park-early', parkTree), item => item?.state === 'starting' && item.session, 'early run session');
   stateItem(parkRoot, 'park-early', 'planning', 'blocked');
@@ -479,7 +490,7 @@ test('A saved early answer resumes once after parking and a failed run can resum
   assert.equal((await get()).decisions.find(item => item.token === 'HITL-9'), undefined);
 
   assert.equal((await post('/project/start', { worktree: primary, ref: 'ship-transient', mode: 'ship' })).status, 202);
-  const transientTree = treeId(await get(), 'ship-transient');
+  const transientTree = treeId(await prepared(get, 'ship-transient'), 'ship-transient');
   const failed = await waitFor(() => run('ship-transient', transientTree), item => item?.state === 'error', 'failed ship receipt');
   assert.ok(failed.session);
   assert.equal((await post('/project/resume', { worktree: transientTree, ref: 'ship-transient' })).status, 202);
@@ -655,11 +666,9 @@ test('TEST-002 / TEST-003: Skill audit opens a persistent checkout-bound receipt
   assert.ok(Number.isFinite(Date.parse(interrupted.finished)));
   assert.equal(recovered.runs.find(run => run.id === first.id).state, 'done');
   assert.equal(recovered.runs.find(run => run.id === failure.id).state, 'failed');
-  const receipts = new DatabaseSync(join(f.other, 'docs/ai/live/project-skills/decisions.sqlite'));
+  const receipts = openRuns(join(f.other, 'docs/ai/live/project-skills/decisions.sqlite'));
   const orphanStarted = new Date(Date.now() - 126_000).toISOString();
   try {
-    // The supervisor can still be persisting the previous runner's exit.
-    receipts.exec('PRAGMA busy_timeout = 1500');
     receipts.prepare("INSERT INTO skill_runs (id, skill, owner, state, started, runner_owned) VALUES (?, ?, ?, 'running', ?, 1)")
       .run('fixture-orphan', 'aai-docs-audit', process.pid, orphanStarted);
   } finally { receipts.close(); }
@@ -670,9 +679,8 @@ test('TEST-002 / TEST-003: Skill audit opens a persistent checkout-bound receipt
   assert.ok(Date.parse(orphan.finished) > Date.parse(orphan.started));
   assert.deepEqual((await b.get(route(linked))).runs.find(run => run.id === orphan.id), orphan);
 
-  const history = new DatabaseSync(join(f.other, 'docs/ai/live/project-skills/decisions.sqlite'));
+  const history = openRuns(join(f.other, 'docs/ai/live/project-skills/decisions.sqlite'));
   try {
-    history.exec('PRAGMA busy_timeout = 1500');
     const insert = history.prepare("INSERT INTO skill_runs (id, skill, owner, state, started, finished) VALUES (?, ?, ?, 'done', ?, ?)");
     const recent = new Date(Date.now() + 1_000).toISOString();
     for (let index = 0; index < 50; index++) insert.run(`fixture-newer-${index}`, 'aai-docs-audit', process.pid, recent, recent);
@@ -1043,6 +1051,13 @@ else if (prompt.includes('deny-ship')) {
   fs.writeFileSync('stub.pid', String(process.pid));
   setInterval(() => {}, 1000);
   setTimeout(() => process.exit(0), 40000);
+} else if (prompt.includes('stubborn-family')) {
+  // Neither the agent nor its child ends on SIGTERM.
+  const kid = require('node:child_process').spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); process.stdout.write('up'); setInterval(() => {}, 1000); setTimeout(() => process.exit(0), 60000)"], { stdio: ['ignore', 'pipe', 'ignore'] });
+  process.on('SIGTERM', () => {});
+  kid.stdout.once('data', () => fs.writeFileSync('family.pids', process.pid + ' ' + kid.pid));
+  setInterval(() => {}, 1000);
+  setTimeout(() => process.exit(0), 60000);
 } else if (prompt.includes('stubborn-term')) {
   fs.writeFileSync('stubborn.pid', String(process.pid));
   process.on('SIGTERM', () => {});
@@ -1068,7 +1083,7 @@ else done('Příjem úlohy dokončen.');
   } else await put(bin, 'claude', '#!/usr/bin/env node\n' + standIn, { mode: 0o700 });
 }
 
-test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep merge denied; other turns are unchanged', { timeout: 45_000 }, async t => {
+test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep merge denied; other turns are unchanged', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1103,7 +1118,7 @@ test('TEST-6440: Claude ship and edit turns get the narrow allowlist and keep me
   assert.deepEqual(CLAUDE_ALLOWED_TOOLS, rules);
 });
 
-test('TEST-6441: host-denied commands are recorded, end a PR-less run blocked, and leave clean runs untouched', { timeout: 45_000 }, async t => {
+test('TEST-6441: host-denied commands are recorded, end a PR-less run blocked, and leave clean runs untouched', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1171,7 +1186,7 @@ function check(root) {
   return execFileSync(process.execPath, [join(root, '.aai/scripts/check-state.mjs')], { cwd: root, env: cleanEnv(), encoding: 'utf8' });
 }
 
-test('TEST-6442: a primary-checkout ship runs in its own linked worktree and leaves the primary untouched', { timeout: 90_000 }, async t => {
+test('TEST-6442: a primary-checkout ship runs in its own linked worktree and leaves the primary untouched', { timeout: 150_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1212,7 +1227,7 @@ test('TEST-6442: a primary-checkout ship runs in its own linked worktree and lea
   assert.deepEqual(porcelain(f.checkout), before);
   // Pause and resume on the worktree card keep the same session.
   assert.equal((await post('/project/start', { worktree: primary, ref: 'ship-primary-hold', mode: 'ship' })).status, 202);
-  const holdTree = treeId(await get(), 'ship-primary-hold');
+  const holdTree = treeId(await prepared(get, 'ship-primary-hold'), 'ship-primary-hold');
   const running = await waitFor(get, data => taskIn(data, 'ship-primary-hold')?.run?.session, 'held run has a session');
   const session = taskIn(running, 'ship-primary-hold').run.session;
   assert.equal((await post('/project/pause', { worktree: holdTree, ref: 'ship-primary-hold' })).status, 202);
@@ -1231,7 +1246,7 @@ test('TEST-6450: resuming a sessioned ship in a non-dedicated linked checkout re
   const { get, post } = await server(f, bin, { restrictPath: true });
   const linked = (await get()).tasks.find(task => task.ref === 'legacy-ship').worktree;
   assert.equal((await post('/project/assign', { worktree: linked, ref: 'legacy-ship', agent: 'claude' })).status, 202);
-  const runs = new DatabaseSync(join(f.other, 'docs/ai/live/project-runs/decisions.sqlite'));
+  const runs = openRuns(join(f.other, 'docs/ai/live/project-runs/decisions.sqlite'));
   try {
     runs.prepare("UPDATE runs SET state = 'paused', mode = 'ship', session = 'legacy-session' WHERE ref = 'legacy-ship'").run();
   } finally { runs.close(); }
@@ -1285,7 +1300,7 @@ test('TEST-6443: a path or branch collision starts no agent and changes nothing'
   await assert.rejects(readFile(join(f.checkout, 'agent-turns.jsonl')), { code: 'ENOENT' });
 });
 
-test('TEST-6444: a ride already in the origin STATE is handed to the worktree instead of a fresh focus', { timeout: 60_000 }, async t => {
+test('TEST-6444: a ride already in the origin STATE is handed to the worktree instead of a fresh focus', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1317,7 +1332,7 @@ const gone = pid => {
   try { process.kill(pid, 0); return false; } catch (error) { return error.code === 'ESRCH'; }
 };
 
-test('TEST-6445: cancel and hand-over end a run, kill its agent, and a late PR result cannot revive it', { timeout: 90_000 }, async t => {
+test('TEST-6445: cancel and hand-over end a run, kill its agent, and a late PR result cannot revive it', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1392,14 +1407,14 @@ test('TEST-6465: a second Live server refuses to cancel a run another live serve
   await new Promise(resolve => corpse.on('close', resolve));
   const runs = join(wt, 'docs/ai/live/project-runs/decisions.sqlite');
   for (const [owner, label] of [[corpse.pid, 'dead owner'], [null, 'no owner']]) {
-    const db = new DatabaseSync(runs);
+    const db = openRuns(runs);
     try { db.prepare("UPDATE runs SET state = 'running', owner = ?, port = 1, result = NULL WHERE ref = ?").run(owner, ref); } finally { db.close(); }
     assert.equal((await b.post('/project/cancel', { worktree: tree, ref, reason: 'cancel' })).status, 202, label);
     assert.equal(taskIn(await b.get(), ref).run.state, 'cancelled', label);
   }
 });
 
-test('TEST-6466: cancel terminates the agent process group, so a grandchild does not outlive the run', { timeout: 60_000 }, async t => {
+test('TEST-6466: cancel terminates the agent process group, so a grandchild does not outlive the run', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1420,7 +1435,7 @@ test('TEST-6466: cancel terminates the agent process group, so a grandchild does
   await waitFor(() => gone(kid), value => value, 'the agent grandchild is terminated with its group', 6_000);
 });
 
-test('TEST-6463: an aborted job late write cannot land on a re-assigned and restarted run of the same ref', { timeout: 60_000 }, async t => {
+test('TEST-6463: an aborted job late write cannot land on a re-assigned and restarted run of the same ref', { timeout: 150_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1459,7 +1474,7 @@ test('TEST-6463: an aborted job late write cannot land on a re-assigned and rest
   assert.equal(taskIn(await get(), ref).run.state, 'cancelled');
 });
 
-test('TEST-6464: cancel escalates to SIGKILL when the agent ignores SIGTERM', { timeout: 60_000 }, async t => {
+test('TEST-6464: cancel escalates to SIGKILL when the agent ignores SIGTERM', { timeout: 90_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1482,7 +1497,7 @@ test('TEST-6464: cancel escalates to SIGKILL when the agent ignores SIGTERM', { 
   await waitFor(() => gone(pid), value => value, 'the SIGTERM-ignoring agent is killed within the bound', 10_000);
 });
 
-test('TEST-6446: a handed-over run drops its parked decision, refuses an answer, and can be assigned and started again', { timeout: 90_000 }, async t => {
+test('TEST-6446: a handed-over run drops its parked decision, refuses an answer, and can be assigned and started again', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -1705,7 +1720,7 @@ test('TEST-8501: a recorded HITL answer appends one hitl_answered event from aai
   assert.match(answered[0].ts, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 });
 
-test('TEST-8503: a ship run that ends blocked appends ride_stalled; resume and cancel append ride_stall_ended', { timeout: 90_000 }, async t => {
+test('TEST-8503: a ship run that ends blocked appends ride_stalled; resume and cancel append ride_stall_ended', { timeout: 120_000 }, async t => {
   const f = await fixture(t);
   const bin = join(f.root, 'agent bin');
   await installClaude(bin);
@@ -2146,4 +2161,279 @@ test('TEST-6610: the product doc states the reach and its hand-over command exec
   assert.equal(command('git', ['rev-parse', 'refs/heads/review/clone-attack-fetch'], f.checkout), command('git', ['rev-parse', 'HEAD'], f.checkout));
   assert.deepEqual((await readdir(f.root)).filter(name => name.startsWith('PWNED')), []);
   assert.equal(await readFile(join(f.root, 'victim.txt'), 'utf8'), 'victim\n');
+});
+
+// --- spec-live-reliability --------------------------------------------------------------------
+
+const agentProcess = () => import('../../.aai/scripts/lib/live-agent-process.mjs');
+const windows = process.platform === 'win32';
+// A killed process whose parent never collects it (PID 1 of a small container) still answers a signal
+// check, but it has ended.
+const defunct = pid => {
+  try { return /\) Z /.test(readFileSync(`/proc/${pid}/stat`, 'utf8')); }
+  catch { return false; }
+};
+const alive = pid => !gone(pid) && !defunct(pid);
+
+// A process of this test in a group of its own, never of the server under test.
+function bystander(t) {
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', detached: !windows, windowsHide: true });
+  t.after(() => { child.kill('SIGKILL'); });
+  return child;
+}
+
+test('live-reliability TEST-001: a hangup, Ctrl-C or stop ends the agents of the server and nothing else', { timeout: 150_000, skip: windows && 'Windows has no signals or process groups' }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const other = bystander(t);
+  for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
+    const ref = `stubborn-family-${signal.toLowerCase()}`;
+    await intake(f.checkout, ref);
+    const { get, post, child, closed } = await server(f, bin, { restrictPath: true });
+    const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+    assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+    assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+    const pids = (await waitFor(() => readFile(join(dedicated(f.checkout, ref), 'family.pids'), 'utf8').catch(() => ''), value => value, 'the agent and its child run', 30_000)).split(' ').map(Number);
+    t.after(() => { for (const pid of pids) try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } });
+    assert.ok(pids.every(alive));
+    if (signal === 'SIGHUP') {
+      // The terminal is gone: a line the server cannot write must not end it before its agents.
+      child.stderr.destroy();
+      const answers = join(f.checkout, 'docs/ai/hitl-answers.jsonl');
+      await mkdir(answers);
+      state(f.checkout, 'set-focus', '--type', 'intake_change', '--ref', ref, '--path', issue(ref));
+      state(f.checkout, 'set-human-input', '--required', 'true', '--reason', '[HITL-1] scope', '--question', 'Which?');
+      for (let i = 0; i < 3; i++) await get();
+      state(f.checkout, 'set-human-input', '--required', 'false');
+      await rm(answers, { recursive: true });
+    }
+    const started = Date.now();
+    child.kill(signal);
+    assert.equal(await closed, 0, signal);
+    assert.ok(Date.now() - started < 10_000, `${signal}: the stop took ${Date.now() - started} ms`);
+    assert.deepEqual(pids.filter(alive), [], `${signal}: processes of the agent survived the server`);
+    assert.ok(alive(other.pid), `${signal}: a process of somebody else was ended`);
+  }
+});
+
+test('live-reliability TEST-002: an agent that could not be started holds no stopping claim', async t => {
+  const { terminate, stoppingIn } = await agentProcess();
+  const { root } = await temporary(t, 'spawn-fail');
+  const child = spawn(join(root, 'no such agent'), [], { cwd: root, stdio: 'ignore' });
+  const failed = new Promise(resolve => child.once('error', resolve));
+  const ended = terminate(child, root);
+  assert.equal(stoppingIn(root), false, 'a process that never existed blocks the checkout');
+  assert.equal((await failed).code, 'ENOENT');
+  await ended;
+  assert.equal(stoppingIn(root), false);
+});
+
+test('live-reliability TEST-003: the wait for a process group that never disappears ends with one warning', { timeout: 20_000 }, async t => {
+  const { terminate, stoppingIn } = await agentProcess();
+  const { root } = await temporary(t, 'stop-cap');
+  const child = bystander(t);
+  const lines = [];
+  const options = { graceMs: 200, capMs: 1_000, remains: () => true, warn: line => lines.push(line) };
+  const ended = terminate(child, root, options);
+  assert.equal(terminate(child, root, options), ended, 'a second stop joins the first');
+  await delay(500);
+  assert.equal(stoppingIn(root), true, 'the checkout is still held before the limit');
+  assert.equal(await Promise.race([ended.then(() => 'released'), delay(5_000, 'held')]), 'released');
+  assert.equal(stoppingIn(root), false);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], new RegExp(`WARNING.*${child.pid}`));
+  // Once nothing is left the next question already finds the checkout free: the run reads as paused
+  // by then, and a resume must not be refused until the next poll.
+  let left = true;
+  void terminate(bystander(t), root, { remains: () => left, warn: line => lines.push(line) });
+  assert.equal(stoppingIn(root), true);
+  left = false;
+  assert.equal(stoppingIn(root), false, 'the checkout is free as soon as nothing is left');
+  assert.equal(lines.length, 1);
+});
+
+test('live-reliability TEST-004: a reused pid is not taken for the owning server, and any doubt keeps the refusal', { timeout: 60_000, skip: windows && 'the start identity is not read on Windows' }, async t => {
+  const { processIdentity } = await agentProcess();
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const ref = 'pid-reuse';
+  await intake(f.checkout, ref);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  await delay(1_100); // `ps` tells start times apart by the second.
+  const other = bystander(t);
+  const [mine, own] = [processIdentity(process.pid), processIdentity(other.pid)];
+  const earlier = mine?.replace(` ${process.pid} `, ` ${other.pid} `);
+  assert.ok(mine && own && earlier !== own, `${earlier} / ${own}`);
+  assert.equal(processIdentity(other.pid), own, 'the identity is stable');
+  const claimedBy = started => {
+    const db = openRuns(join(f.checkout, 'docs/ai/live/project-runs/decisions.sqlite'));
+    try { db.prepare("UPDATE runs SET state = 'running', owner = ?, owner_started = ?, port = 1, result = NULL WHERE ref = ?").run(other.pid, started, ref); } finally { db.close(); }
+  };
+  const cancel = async () => (await post('/project/cancel', { worktree: primary, ref, reason: 'cancel' })).status;
+  for (const [started, label] of [[own, 'the same process'], [null, 'no recorded identity'], [mine, 'an identity an older server left there for another pid'], ['unknown-shape', 'an identity of another kind']]) {
+    claimedBy(started);
+    assert.equal(taskIn(await get(), ref, primary).run.state, 'running', label);
+    assert.equal(await cancel(), 409, label);
+  }
+  claimedBy(earlier);
+  assert.equal(taskIn(await get(), ref, primary).run.state, 'interrupted', 'another process under the same pid');
+  assert.equal(await cancel(), 202);
+  assert.ok(alive(other.pid), 'the process that has the pid now is left alone');
+});
+
+// A git first on PATH whose `worktree add` takes 3 s longer while <bin>/slow exists.
+async function installSlowGit(bin) {
+  const real = command('which', ['git'], bin).trim();
+  await put(bin, 'git', `#!/bin/sh\nhere=$(dirname "$0")\ncase "$1 $2" in "worktree add") if [ -e "$here/slow" ]; then "${real}" "$@" || exit 1; : > "$here/started"; sleep 3; exit 0; fi;; esac\nexec "${real}" "$@"\n`, { mode: 0o700 });
+}
+
+test('live-reliability TEST-005: a ship worktree is prepared in the background and a failed one leaves nothing in the way', { timeout: 180_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  if (!windows) await installSlowGit(bin);
+  const refs = ['quiet-ship-slow', 'quiet-ship-seed', 'quiet-ship-stop', 'quiet-ship-mid'];
+  await Promise.all(refs.map(ref => intake(f.checkout, ref)));
+  const { origin, get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === refs[0]).worktree;
+  const act = (action, ref, extra = {}) => post('/project/' + action, { worktree: primary, ref, ...extra });
+  const row = async ref => taskIn(await get(), ref, primary)?.run;
+  const branch = ref => command('git', ['branch', '--list', `feature/${ref}`], f.checkout).trim();
+  const listed = ref => command('git', ['worktree', 'list', '--porcelain'], f.checkout).includes(`-feature-${ref}`);
+  const cleared = async ref => {
+    assert.ok(await missing(dedicated(f.checkout, ref)), `${ref}: the path is left`);
+    assert.equal(branch(ref), '', `${ref}: the branch is left`);
+    assert.equal(listed(ref), false, `${ref}: the worktree record is left`);
+  };
+  for (const ref of refs) assert.equal((await act('assign', ref, { agent: 'claude' })).status, 202);
+
+  if (!windows) {
+    const slow = async ref => {
+      await put(bin, 'slow', '');
+      const began = Date.now();
+      assert.equal((await act('start', ref, { mode: 'ship' })).status, 202);
+      assert.ok(Date.now() - began < 1_500, `the start waited ${Date.now() - began} ms for git`);
+      await waitFor(() => missing(join(bin, 'started')), value => !value, 'git worktree add runs');
+      await rm(join(bin, 'started'));
+      const asked = Date.now();
+      assert.equal((await fetch(origin + '/data.json')).status, 200);
+      assert.ok(Date.now() - asked < 1_500, `the page waited ${Date.now() - asked} ms`);
+      assert.equal((await row(ref)).state, 'starting');
+      // Nothing may start in a directory that can still be removed.
+      const refused = await post('/project/assign', { worktree: treeId(await get(), ref), ref, agent: 'claude' });
+      assert.deepEqual([refused.status, (await refused.json()).error], [409, 'Tato pracovní kopie se teprve připravuje.']);
+      await rm(join(bin, 'slow'));
+    };
+    await slow('quiet-ship-slow');
+    await waitFor(get, data => taskIn(data, 'quiet-ship-slow')?.run?.state === 'blocked', 'the ship ran in its worktree', 30_000);
+    assert.equal((await row('quiet-ship-slow')).state, 'moved');
+    // A cancel in the middle ends the preparation and takes its path along.
+    await slow('quiet-ship-stop');
+    assert.equal((await act('cancel', 'quiet-ship-stop', { reason: 'cancel' })).status, 202);
+    await waitFor(() => missing(dedicated(f.checkout, 'quiet-ship-stop')), value => value, 'the cancelled preparation is removed');
+    await waitFor(() => branch('quiet-ship-stop'), value => value === '', 'its branch is removed');
+    await cleared('quiet-ship-stop');
+    assert.equal((await row('quiet-ship-stop')).state, 'cancelled');
+  }
+
+  const pin = join(f.checkout, '.aai/system/AAI_PIN.md');
+  const text = await readFile(pin);
+  await rm(pin);
+  assert.equal((await act('start', 'quiet-ship-seed', { mode: 'ship' })).status, 202);
+  const failed = await waitFor(() => row('quiet-ship-seed'), run => run?.state === 'error', 'a failed preparation', 30_000);
+  assert.match(failed.error, /^Příprava pracovní kopie selhala.*SOURCE_MISSING/);
+  await cleared('quiet-ship-seed');
+  await writeFile(pin, text);
+  assert.equal((await act('resume', 'quiet-ship-seed')).status, 202, 'the retry is accepted');
+  await waitFor(get, data => taskIn(data, 'quiet-ship-seed')?.run?.state === 'blocked', 'the retried ship runs', 30_000);
+
+  // From the STATE hand-off on the worktree may hold the only STATE of the ride: it stays.
+  stateItem(f.checkout, 'quiet-ship-mid', 'planning', 'in_progress');
+  await put(f.checkout, '.aai/scripts/ride-handoff.mjs', "process.stderr.write('REFUSE fixture\\n'); process.exit(1);\n");
+  assert.equal((await act('start', 'quiet-ship-mid', { mode: 'ship' })).status, 202);
+  const kept = await waitFor(() => row('quiet-ship-mid'), run => run?.state === 'error', 'a failed hand-off', 30_000);
+  assert.match(kept.error, /ride-handoff out/);
+  assert.ok(kept.error.includes(dedicated(f.checkout, 'quiet-ship-mid')), kept.error);
+  assert.equal(await missing(dedicated(f.checkout, 'quiet-ship-mid')), false, 'the worktree of a handed-over ride was removed');
+  assert.notEqual(branch('quiet-ship-mid'), '');
+});
+
+test('live-reliability TEST-007: a Windows stop does not wait for taskkill and ends the agent when taskkill fails', async () => {
+  const { signalAgent } = await agentProcess();
+  const { EventEmitter } = await import('node:events');
+  const agent = () => ({ pid: 4242, exitCode: null, signalCode: null, signals: [], kill(signal) { this.signals.push(signal); } });
+  const stop = (child, ending) => {
+    const calls = [];
+    const killer = new EventEmitter();
+    signalAgent(child, 'SIGTERM', { groups: false, start: (file, args) => { calls.push([file, args]); return killer; } });
+    ending?.(killer);
+    return calls;
+  };
+  const waits = agent();
+  const [[file, args]] = stop(waits);
+  assert.match(file, /taskkill\.exe$/);
+  assert.deepEqual(args, ['/PID', '4242', '/T', '/F']);
+  assert.deepEqual(waits.signals, [], 'taskkill is still running');
+  for (const [ending, signals] of [
+    [killer => killer.emit('exit', 0), []],
+    [killer => killer.emit('exit', 128), ['SIGTERM']],
+    [killer => killer.emit('error', new Error('ENOENT')), ['SIGTERM']],
+  ]) {
+    const child = agent();
+    stop(child, ending);
+    assert.deepEqual(child.signals, signals);
+  }
+  const ended = { ...agent(), exitCode: 1 };
+  assert.deepEqual(stop(ended), [], 'the pid of an ended agent is never used');
+});
+
+test('live-reliability TEST-008: the card keeps the path of a kept clone through a later run of another kind', { timeout: 120_000 }, async t => {
+  const ref = 'quiet-ship';
+  const f = await cloneFixture(t, [ref], { before: (_fx, bin) => installClaude(bin) });
+  const clone = cloneOf(f.checkout, ref);
+  assert.equal((await f.ship(ref)).status, 202);
+  assert.equal((await f.until(ref, 'blocked')).clone, clone);
+  assert.equal((await f.act('cancel', ref, { reason: 'cancel' })).status, 202);
+  assert.equal((await f.act('assign', ref, { agent: 'claude' })).status, 202);
+  assert.equal((await f.ship(ref)).status, 202);
+  const view = await waitFor(f.get, data => taskIn(data, ref)?.run?.state === 'blocked', 'the Claude ship ends in its worktree', 30_000);
+  for (const run of [taskIn(view, ref).run, taskIn(view, ref, f.primary).run]) {
+    assert.deepEqual([run.clone, run.kept_clone], [null, clone], run.state);
+  }
+  // The kept clone is a pointer only: nothing treats the later run as a clone run.
+  const panel = await readFile(join(source, '.aai/scripts/lib/live-project-panel.js'), 'utf8');
+  const at = panel.indexOf('function cloneNote(');
+  const text = run => {
+    const rows = [];
+    runInNewContext('(' + panel.slice(at, panel.indexOf('  function renderTask(')).trim() + ')', {
+      node: (_tag, value) => ({ value }), t: en => en })(run, { append: (...items) => rows.push(...items.map(item => item.value)) });
+    return rows.join('\n');
+  };
+  const note = text(taskIn(view, ref).run);
+  assert.ok(note.includes(`Clone kept from an earlier run: ${clone}`), note);
+  assert.match(note, /Do not run git/);
+  assert.match(note, /does not delete/);
+  await rename(clone, `${clone}-away`);
+  assert.equal(taskIn(await f.get(), ref).run.kept_clone, null, 'a clone that is gone is not named');
+});
+
+test('live-reliability TEST-011: the control tests wait for a run database another process holds', { timeout: 15_000 }, async t => {
+  const { root } = await temporary(t, 'runs-lock');
+  const file = join(root, 'decisions.sqlite');
+  const holder = spawn(process.execPath, ['--input-type=module', '-e', `import { DatabaseSync } from 'node:sqlite';
+    const db = new DatabaseSync(process.argv[1]);
+    db.exec("CREATE TABLE runs (ref TEXT); BEGIN EXCLUSIVE; INSERT INTO runs VALUES ('held')");
+    process.stdout.write('locked');
+    setTimeout(() => { db.exec('COMMIT'); db.close(); }, 400);`, file], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+  const closed = new Promise(resolve => holder.once('close', resolve));
+  await new Promise((resolve, reject) => { holder.stdout.once('data', resolve); holder.once('close', () => reject(new Error('the writer ended before it held the lock'))); });
+  const db = openRuns(file);
+  try { assert.equal(db.prepare('SELECT ref FROM runs').get().ref, 'held'); } finally { db.close(); }
+  assert.equal(await closed, 0);
+  const text = await readFile(fileURLToPath(import.meta.url), 'utf8');
+  assert.equal(text.match(/^(?! {4}const db = new DatabaseSync\(process).*new DatabaseSync\(/gm).length, 1, 'a run database is opened without the helper');
 });

@@ -2,11 +2,12 @@
 id: live-reliability
 type: issue
 number: 185
-status: draft
+status: done
 user_visible: true
 capability: live-agent-dashboard-served-locally
 links:
-  pr: []
+  pr:
+    - 812
   commits: []
 ---
 
