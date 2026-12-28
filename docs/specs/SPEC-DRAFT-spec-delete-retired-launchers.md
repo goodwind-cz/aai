@@ -3,7 +3,7 @@ id: spec-delete-retired-launchers
 type: spec
 number: null
 status: implementing
-frozen_sha256: 0557e815157a7916e61a94ab3a877d1a98dcb5d3100d516cd5afd3747dae668c
+frozen_sha256: 52479b91d442d23a547e29393f0298575e813d161922b95ee934774692e2890c
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/node-first-phase5-closeout.md
@@ -80,6 +80,7 @@ The sync already decides this, and nothing in it changes.
 - SPEC-0249: TEST-2624 no longer requires a row for `autonomous-loop` and `pre-commit-checks`, which are not pairs any more. The four rows of the deleted pairs leave the inventory in RFC-0017, which must match the tree.
 - SPEC-0283: TEST-3511 expects the protected lists and the guards line without the PowerShell checks.
 - SPEC-0310: TEST-4018 expects no deletion item for a wrapper of a deleted skill in the `.codex` and `.gemini` trees, which the sync replaces as a whole.
+- SPEC-0286, SPEC-0287 and SPEC-0288: TEST-3614, TEST-3631 and TEST-3648 no longer run TEST-3398 and TEST-3410, which are removed. The prompt-size checks they repeat stay in the same tests.
 - SPEC-0313: the plan fixture of TEST-4039 loses the deleted suite.
 
 ## Constitution deviations
