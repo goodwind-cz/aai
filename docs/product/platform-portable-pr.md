@@ -115,7 +115,8 @@ skipped on any git host.
 - A result counts only for the latest push. A build must have built the
   current head, and a status must be posted for the current iteration. A
   status posted without an iteration gives exit 3 from the second push on.
-  GitHub Advanced Security posts its statuses that way.
+  This can include the GitHub Advanced Security checks: Microsoft's guide says
+  not to require an iteration for them.
 - A required build that is started by hand gives exit 3 until somebody runs it
   for the latest push. A draft pull request starts no build, so it gives exit
   3 as well.

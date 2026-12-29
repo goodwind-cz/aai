@@ -15,6 +15,9 @@ const STATE_BUCKET = { succeeded: 'pass', failed: 'fail', error: 'fail', pending
 
 const sha = (s) => /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(s || '');
 const fail = (message) => { throw Error(`azure-checks: ${message}`); };
+// A value outside the documented set is never passed on: it could spell a bucket.
+const unknownState = (name, value) => fail(`${name}: unknown state "${value}"`);
+const stateBucket = ({ name, state }) => (Object.hasOwn(STATE_BUCKET, state) ? STATE_BUCKET[state] : unknownState(name, state));
 const newest = (list) => list.reduce((a, b) => (a && a.id > b.id ? a : b), null);
 
 function parse(result, what) {
@@ -79,7 +82,7 @@ export function azureChecksReader({ release, pr, branch, required = false }) {
   const byItself = (name, status) => {
     if (status === 'notApplicable') return { name, bucket: 'skipping' };
     if (status === 'broken') return { name, bucket: 'unverified', reason: 'Azure reports an error in the policy itself' };
-    return EVALUATION_STATUSES.includes(status) ? null : { name, bucket: status };
+    return EVALUATION_STATUSES.includes(status) ? null : unknownState(name, status);
   };
 
   const buildCheck = ({ status, configuration: { settings, isBlocking } }, head, isDraft) => {
@@ -100,19 +103,19 @@ export function azureChecksReader({ release, pr, branch, required = false }) {
     return { name, bucket: 'pending' };
   };
 
-  // The newest status of each context, with what is known about its push: current, old or unknown.
+  // The newest status of each context. One of another push is left out before the newest is chosen: the CI of
+  // an earlier push may report last. `proven` is false when nothing says which push a status is about.
   const latestStatuses = (iterations, head) => {
     const heads = new Map(iterations.map((i) => [i.id, i.sourceRefCommit.commitId]));
     const onePush = [...heads.values()].every((h) => h === head);
     const latest = new Map();
     for (const s of list(release.readPrResource(number, 'statuses'), 'the statuses',
       (v) => Number.isSafeInteger(v.id) && typeof v.state === 'string' && typeof v.context?.name === 'string')) {
+      if (s.iterationId && heads.get(s.iterationId) !== head) continue;
       const name = s.context.genre ? `${s.context.genre}/${s.context.name}` : s.context.name;
       const key = name.toLowerCase();
       if (latest.get(key)?.id > s.id) continue;
-      let push = onePush ? 'current' : 'unknown';
-      if (s.iterationId) push = heads.get(s.iterationId) === head ? 'current' : 'old';
-      latest.set(key, { id: s.id, name, push, bucket: STATE_BUCKET[s.state] ?? s.state });
+      latest.set(key, { id: s.id, name, state: s.state, proven: Boolean(s.iterationId) || onePush });
     }
     return latest;
   };
@@ -125,12 +128,13 @@ export function azureChecksReader({ release, pr, branch, required = false }) {
     if (posted) posted.covered = true; // reported here, not once more as a status of its own
     const settled = byItself(name, status);
     if (settled) return settled;
-    if (!posted || posted.push === 'old' || posted.bucket === 'pending') return { name, bucket: 'pending' };
-    if (posted.push === 'unknown') return unknownPush(name);
+    const bucket = posted ? stateBucket(posted) : 'pending';
+    if (bucket === 'pending') return { name, bucket };
+    if (!posted.proven) return unknownPush(name);
     // The policy decides whether a success counts (it may accept one identity only).
-    if (posted.bucket === 'pass' && status !== 'approved') return { name, bucket: 'pending' };
-    if (posted.bucket === 'fail' && status === 'approved') return { name, bucket: 'pending' };
-    return { name, bucket: posted.bucket };
+    if (bucket === 'pass' && status !== 'approved') return { name, bucket: 'pending' };
+    if (bucket === 'fail' && status === 'approved') return { name, bucket: 'pending' };
+    return { name, bucket };
   };
 
   return () => {
@@ -155,8 +159,9 @@ export function azureChecksReader({ release, pr, branch, required = false }) {
     }
     if (!required) {
       for (const s of latest.values()) {
-        if (s.covered || s.push === 'old') continue; // nothing says an old one will be posted again
-        checks.push(s.push === 'unknown' && s.bucket !== 'pending' ? unknownPush(s.name) : { name: s.name, bucket: s.bucket });
+        if (s.covered) continue;
+        const bucket = stateBucket(s);
+        checks.push(s.proven || bucket === 'pending' ? { name: s.name, bucket } : unknownPush(s.name));
       }
     }
     if (branchHead(pull.headRefName) !== head) fail('PR head changed during observation');

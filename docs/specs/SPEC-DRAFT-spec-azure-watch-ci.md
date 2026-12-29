@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 0e855f21dcd0fa7b869919597c840f36704dffd3cdb73413998a6c917fc9faca
+frozen_sha256: b478db46579d02b365d9d0d5d04e2f005ae408d5ef516190ce1d32b27fccd874
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/platform-portable-pr.md
@@ -169,7 +169,7 @@ Residual risks, none testable here:
 
 - No real Azure DevOps project was used. The shapes come from Microsoft's reference; the Status type id, `settings.statusName` and `settings.statusGenre` do not appear there. A wrong assumption ends in exit 3 or, for a status policy that is recognized by neither mark, in reading its status as one without a policy.
 - `--required` would miss such an unrecognized status policy.
-- GitHub Advanced Security posts its statuses without an iteration, so with a second push the watch ends in exit 3 there.
+- GitHub Advanced Security may post its statuses without an iteration: `azure/devops/repos/git/available-pr-status-checks` says that requiring an iteration id keeps them from posting correctly. With a second push the watch then ends in exit 3.
 
 ## Verification
 

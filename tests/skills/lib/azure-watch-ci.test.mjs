@@ -198,6 +198,11 @@ test('TEST-9883 a verdict of an older push never reads as the current head', SHE
   expect(watch(scan([prStatus(2, 'scan', 'succeeded')])), 3, /could not tell.*ci\/scan.*older push/, 'status without an iteration');
   expect(watch(scan([prStatus(2, 'scan', 'succeeded')], { iterations: [iteration(1, HEAD)] })), 0, /settled/, 'the only push there is');
   expect(watch(world({ ...green(), statuses: [prStatus(2, 'scan', 'failed', 1)] })), 0, /all 1 check/, 'old status without a policy');
+  // the CI of the first push reports after the CI of the second: it must not hide the current result
+  for (const late of [1, 99]) {
+    expect(watch(world({ ...green(), statuses: [prStatus(5, 'scan', 'failed', 2), prStatus(6, 'scan', 'succeeded', late)] })), 5, /FAILED — ci\/scan/, `late success of iteration ${late}`);
+    expect(watch(scan([prStatus(5, 'scan', 'succeeded', 2), prStatus(6, 'scan', 'failed', late)])), 0, /settled/, `late failure of iteration ${late}`);
+  }
   // the branch moved and Azure has not registered it, or it moves while the checks are read
   expect(watch(world({ ...green(), iterations: [iteration(1, OLD)] })), 3, /still pending.*latest push/, 'push not registered');
   expect(watch(world({ ...green(), moved: true })), 3, /head changed during observation/, 'moved while reading');
@@ -228,8 +233,11 @@ test('TEST-9885 anything that cannot be read is exit 3, never a pass', SHEBANG, 
   }
   const only = (p, over = {}) => watch(world({ ...green(), policies: [...green().policies, p], ...over }));
   expect(only(buildPolicy('lint', 6, 'broken')), 3, /could not tell.*lint/, 'broken policy');
-  expect(only(buildPolicy('lint', 6, 'mystery')), 3, /lint:mystery/, 'unknown policy status');
-  expect(watch(world({ ...green(), statuses: [prStatus(1, 'scan', 'mystery', 2)] })), 3, /ci\/scan:mystery/, 'unknown status state');
+  // an undocumented value is refused, also one that spells a result of watch-ci or a key of every object
+  for (const value of ['mystery', 'pass', 'fail', 'skipping', 'unverified', 'constructor']) {
+    expect(only(buildPolicy('lint', 6, value)), 3, new RegExp(`degraded — .*lint: unknown state "${value}"`), `policy status ${value}`);
+    expect(watch(world({ ...green(), statuses: [prStatus(1, 'scan', value, 2)] })), 3, new RegExp(`degraded — .*ci/scan: unknown state "${value}"`), `status state ${value}`);
+  }
   expect(only({ evaluationId: 'x', status: 'approved' }), 3, /malformed policy/, 'policy without a configuration');
   expect(only(policy('build', 'approved', {})), 3, /malformed policy/, 'build policy without a pipeline');
   expect(only(buildPolicy('lint', 6, 'approved'), { builds: [...green().builds, build(12, 6, 'completed', 'succeeded', '')] }), 3, /malformed build/, 'build without a commit');
