@@ -11,7 +11,8 @@ product_doc: docs/product/live-agent-dashboard-served-locally.md
 links:
   requirement: live-windows-stop-ends-agents
   rfc: null
-  pr: []
+  pr:
+    - 821
   commits: []
 ---
 
