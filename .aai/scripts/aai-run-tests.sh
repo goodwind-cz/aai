@@ -882,15 +882,17 @@ if [ "$AAI_ISO_STATUS" != 'not-applicable' ]; then
   esac
 fi
 
-# aai_msys_winpid - print the Windows PID for an MSYS (Cygwin) pid. MSYS pids
-# are not Windows pids and `taskkill` only understands the latter; MSYS exposes
-# the mapping at /proc/<pid>/winpid. A missing, unreadable or non-numeric entry
-# degrades to the MSYS pid itself (never an empty pid, never an abort).
+# aai_msys_winpid - print the Windows PID for an MSYS (Cygwin) pid, or print
+# nothing and return 1 when there is none. MSYS pids are not Windows pids;
+# MSYS exposes the mapping at /proc/<pid>/winpid, and only while the process
+# exists. Never print the MSYS pid instead: the same number can belong to any
+# other Windows process, which `taskkill //T //F` then ends with its children
+# (win-test-run-kills-foreign-process).
 aai_msys_winpid() {
   aai_wp_file="${AAI_PROC_ROOT:-/proc}/$1/winpid"
   aai_wp="$(cat "$aai_wp_file" 2>/dev/null)"
   case "$aai_wp" in
-    ''|*[!0-9]*) aai_wp="$1" ;;
+    ''|0|*[!0-9]*) return 1 ;;
   esac
   printf '%s\n' "$aai_wp"
 }
@@ -898,10 +900,14 @@ aai_msys_winpid() {
 # aai_msys_tree_kill - ONE forced tree kill on the translated Windows pid,
 # BEFORE any leader-only kill: a leader killed first orphans its children out
 # of the parent chain `taskkill //T` walks. The MSYS leader-only kill is only
-# the fallback after the forced tree kill has failed.
+# the fallback: no Windows pid (the command has already ended, the normal case
+# after `wait`), or the forced tree kill failed. It takes an MSYS pid, so it
+# cannot reach a process outside MSYS.
 aai_msys_tree_kill() {
-  aai_tk_wp="$(aai_msys_winpid "$1")"
-  taskkill //PID "$aai_tk_wp" //T //F >/dev/null 2>&1 || kill -KILL "$1" 2>/dev/null
+  if aai_tk_wp="$(aai_msys_winpid "$1")"; then
+    taskkill //PID "$aai_tk_wp" //T //F >/dev/null 2>&1 && return 0
+  fi
+  kill -KILL "$1" 2>/dev/null
 }
 
 # aai_reap_group - TERM then, after a short grace, KILL the wrapped command's

@@ -2,11 +2,12 @@
 id: win-test-run-kills-foreign-process
 type: issue
 number: 186
-status: draft
+status: done
 user_visible: true
 capability: windows-test-wrapper
 links:
-  pr: []
+  pr:
+    - 823
   commits: []
 ---
 

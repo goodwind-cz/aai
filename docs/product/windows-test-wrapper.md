@@ -11,8 +11,9 @@ delivered_by:
   - CHANGE-0136
   - ps1-ci-platform-coverage
   - canonical-test-invocation
+  - win-test-run-kills-foreign-process
 spec: docs/specs/SPEC-0120-spec-ps1-wrapper-path-dup.md
-updated: 2026-08-13
+updated: 2026-12-29
 ---
 
 # Windows test wrapper stops lying about timeouts it never caused
@@ -48,6 +49,12 @@ one fixed repo-root literal is what makes approval allowlists work: an
 operator approves the stable command prefix once, instead of re-approving
 every ad-hoc variation. The environment cleanup and the failure signal
 both happen automatically on every invocation.
+
+## A run ends only its own processes
+
+On Windows with Git Bash, a test run ends only the processes it started. Versions v2026.07.20 to v2026.12.29 could end another program when the run went through Git Bash: after every run the wrapper asked Windows to end the process tree behind a number that belonged to Git Bash, not to Windows. Usually no program had that number. When one did, it was force-ended without a warning, together with the processes it had started, or the run itself returned a wrong exit code or never finished. `/aai-doctor` and `/aai-update` were affected too, because they start a short test run. Without administrator rights only your own programs were at risk. With them it could be a Windows system process, and in the worst case the machine was unusable until a restart.
+
+Nothing needs to be set. Run `/aai-update` once to get the fix.
 
 ## Data model
 
@@ -119,8 +126,8 @@ runs in the Actions list so the two are never confused.
   Linux/macOS continuous integration; this fix is proven with an
   equivalent reproduction plus a real end-to-end run on Windows in CI, but
   a residual gap in full real-world coverage is documented in the spec.
-- This does not add new process-cleanup guarantees beyond what the wrapper
-  already provided for a run that starts successfully — it only closes the
+- The duplicate-variable fix does not add new process-cleanup guarantees
+  beyond what the wrapper already provided for a run that starts successfully — it only closes the
   gap for a run that fails to start in the first place.
 
 ## Links

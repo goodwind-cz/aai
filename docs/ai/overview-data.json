@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T19:37:33.832Z",
+  "generatedAt": "2026-12-29T21:48:12.037Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -36,27 +36,6 @@
       }
     },
     {
-      "ref": "win-test-run-kills-foreign-process",
-      "title": "A test run on Windows sometimes hangs for good",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0186-win-test-run-kills-foreign-process.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
-    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -80,8 +59,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
-    "delivered": 504,
+    "drafts": 2,
+    "delivered": 505,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -195,6 +174,27 @@
         "realized": "2026-12-29",
         "open_for_days": null,
         "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "win-test-run-kills-foreign-process",
+      "title": "A test run on Windows sometimes hangs for good",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0186-win-test-run-kills-foreign-process.md",
+      "closed_on": "2026-12-29",
+      "agent_minutes": 102,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0423-spec-win-test-run-kills-foreign-process.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261229T210000Z-win-test-run-kills-foreign-process.md",
+      "age": {
+        "created": "2026-12-29",
+        "realized": "2026-12-29",
+        "open_for_days": null,
+        "days_to_realize": 0
       }
     },
     {
@@ -10814,6 +10814,27 @@
             "realized": "2026-12-29",
             "open_for_days": null,
             "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "win-test-run-kills-foreign-process",
+          "title": "A test run on Windows sometimes hangs for good",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0186-win-test-run-kills-foreign-process.md",
+          "closed_on": "2026-12-29",
+          "agent_minutes": 102,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0423-spec-win-test-run-kills-foreign-process.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261229T210000Z-win-test-run-kills-foreign-process.md",
+          "age": {
+            "created": "2026-12-29",
+            "realized": "2026-12-29",
+            "open_for_days": null,
+            "days_to_realize": 0
           }
         },
         {
@@ -22247,7 +22268,8 @@
       "capability": "windows-test-wrapper",
       "refs": [
         "canonical-test-invocation",
-        "ps1-wrapper-path-dup"
+        "ps1-wrapper-path-dup",
+        "win-test-run-kills-foreign-process"
       ],
       "status": "documented",
       "path": "docs/product/windows-test-wrapper.md",
