@@ -11,8 +11,9 @@ delivered_by:
   - CHANGE-0136
   - ps1-ci-platform-coverage
   - canonical-test-invocation
+  - win-test-run-kills-foreign-process
 spec: docs/specs/SPEC-0120-spec-ps1-wrapper-path-dup.md
-updated: 2026-08-13
+updated: 2026-12-29
 ---
 
 # Windows test wrapper stops lying about timeouts it never caused

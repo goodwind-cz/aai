@@ -6649,3 +6649,8 @@
 {"v":1,"ts":"2026-12-29T18:35:47Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-windows-stop-ends-agents","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-29T19:55:53Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-win-test-run-kills-foreign-process","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-29T20:18:56Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1041,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-29T21:18:43Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"win-test-run-kills-foreign-process","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-29T21:18:43Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"win-test-run-kills-foreign-process","payload":{"validation":"not_run","code_review":"pass","product_doc_path":"docs/product/windows-test-wrapper.md"}}
+{"v":1,"ts":"2026-12-29T21:18:43Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-win-test-run-kills-foreign-process","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-29T21:18:43Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-win-test-run-kills-foreign-process","payload":{"validation":"not_run","code_review":"pass"}}
+{"v":1,"ts":"2026-12-29T21:19:25Z","actor":"ales_holubec.net","event":"lane_decision","ref":"win-test-run-kills-foreign-process","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

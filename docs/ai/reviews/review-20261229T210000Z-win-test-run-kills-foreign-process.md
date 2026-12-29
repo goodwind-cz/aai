@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "git diff origin/main...HEAD (head 2ec8dca1)"
-  spec: docs/specs/SPEC-DRAFT-spec-win-test-run-kills-foreign-process.md
+  spec: docs/specs/SPEC-0423-spec-win-test-run-kills-foreign-process.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -17,7 +17,7 @@ review:
     verdict: pass
     findings:
       - { rank: NON-BLOCKING, file: .aai/scripts/aai-run-tests.sh, line: 910, issue: "after a timeout kill the later always-reap call reaches aai_msys_tree_kill again with no winpid and falls to kill -KILL on an already-reaped MSYS pid", failure_scenario: "if MSYS reused that pid for an unrelated MSYS process within the grace window, it is killed; confined to MSYS, never a Windows system process, and the same exposure existed before" }
-      - { rank: NON-BLOCKING, file: docs/specs/SPEC-DRAFT-spec-win-test-run-kills-foreign-process.md, line: 98, issue: "AC table Status is planned, Evidence is a dash and Test Plan Status is pending although tests exist and pass", failure_scenario: "close ceremony or docs audit reads the spec as undelivered until the rows are set terminal" }
+      - { rank: NON-BLOCKING, file: docs/specs/SPEC-0423-spec-win-test-run-kills-foreign-process.md, line: 98, issue: "AC table Status is planned, Evidence is a dash and Test Plan Status is pending although tests exist and pass", failure_scenario: "close ceremony or docs audit reads the spec as undelivered until the rows are set terminal" }
     # no BLOCKING findings
   cannot_verify:
     - { claim: "the logging taskkill stub (sh script found through the Windows Path) is resolved by Git Bash and reaches the real taskkill.exe via exec of a backslash SYSTEMROOT path", closes_with: "a green ps1-quality run on windows-latest showing taskkill calls: success=0 timeout=1 in both smoke steps" }

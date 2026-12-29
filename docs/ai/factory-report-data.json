@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-29T18:42:43.498Z",
+  "generatedAt": "2026-12-29T21:18:56.297Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 348,
-    "delivered": 929,
+    "rides": 349,
+    "delivered": 931,
     "active_weeks": 27,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (929 closes vs 348 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 929,
-    "delivered_per_week_avg": 34.4,
+    "note": "\"delivered\" counts every work_item_closed event (931 closes vs 349 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 931,
+    "delivered_per_week_avg": 34.5,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -41,7 +41,7 @@
       "2026-W50": 68,
       "2026-W51": 31,
       "2026-W52": 46,
-      "2026-W53": 10
+      "2026-W53": 12
     },
     "delivered_groups": [
       {
@@ -816,7 +816,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 201,
+        "count": 203,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -1018,7 +1018,9 @@
           "azure-watch-ci",
           "spec-azure-watch-ci",
           "live-windows-stop-ends-agents",
-          "spec-live-windows-stop-ends-agents"
+          "spec-live-windows-stop-ends-agents",
+          "win-test-run-kills-foreign-process",
+          "spec-win-test-run-kills-foreign-process"
         ]
       }
     ],
@@ -4739,24 +4741,32 @@
         {
           "ref": "spec-live-windows-stop-ends-agents",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "win-test-run-kills-foreign-process",
+          "lead_time_seconds": 7723
+        },
+        {
+          "ref": "spec-win-test-run-kills-foreign-process",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8935,
-      "mean_seconds": 61748.1,
-      "measured": 341,
-      "unmeasurable": 588
+      "median_seconds": 8909,
+      "mean_seconds": 61590.1,
+      "measured": 342,
+      "unmeasurable": 589
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 6109,
-      "mean": 12734.6,
-      "measured": 346
+      "median": 6114,
+      "mean": 12715.6,
+      "measured": 347
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 760293,
+        "duration_seconds": 765100,
         "tokens": 65467714
       },
       {
@@ -4766,7 +4776,7 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 515380,
+        "duration_seconds": 515531,
         "tokens": 39908676
       },
       {
@@ -4776,7 +4786,7 @@
       },
       {
         "role": "Validation",
-        "duration_seconds": 1742374,
+        "duration_seconds": 1743541,
         "tokens": 136176207
       },
       {
@@ -6530,6 +6540,11 @@
         "ref": "live-windows-stop-ends-agents",
         "busy_seconds": 25694,
         "remediation_runs": 0
+      },
+      {
+        "ref": "win-test-run-kills-foreign-process",
+        "busy_seconds": 6125,
+        "remediation_runs": 0
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6576,7 +6591,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1083,
-      "total_runs": 2589,
+      "total_runs": 2592,
       "pct": 42,
       "by_week": [
         {
@@ -6738,7 +6753,7 @@
         {
           "week": "2026-W53",
           "runs_with_marker": 0,
-          "total_runs": 15,
+          "total_runs": 18,
           "pct": 0
         }
       ]
@@ -6747,10 +6762,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 370,
+          "runs_total": 371,
           "runs_marked": 180,
           "runs_sentinel": 19,
-          "runs_unmarked": 171,
+          "runs_unmarked": 172,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
           "share_pct": 21
@@ -6767,10 +6782,10 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 520,
+          "runs_total": 521,
           "runs_marked": 245,
           "runs_sentinel": 36,
-          "runs_unmarked": 239,
+          "runs_unmarked": 240,
           "tokens_total": 39908676,
           "median_tokens_per_run": 136625,
           "share_pct": 13
@@ -6787,10 +6802,10 @@
         },
         {
           "role": "Validation",
-          "runs_total": 781,
+          "runs_total": 782,
           "runs_marked": 357,
           "runs_sentinel": 67,
-          "runs_unmarked": 357,
+          "runs_unmarked": 358,
           "tokens_total": 136176207,
           "median_tokens_per_run": 151302,
           "share_pct": 45
@@ -7902,13 +7917,13 @@
   },
   "quality": {
     "first_pass_clean": {
-      "clean": 137,
-      "flagged": 322,
+      "clean": 138,
+      "flagged": 323,
       "rate_pct": 43
     },
     "na_reliability": 26,
     "remediation_distribution": {
-      "0": 144,
+      "0": 145,
       "1": 58,
       "2": 47,
       "3": 36,
@@ -7924,7 +7939,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 291,
+      "PASS": 292,
       "null": 57
     },
     "review_events": 27,
@@ -7939,7 +7954,7 @@
     "note": "a waived ride went on without a current validation pass, on the decision of a named actor who took the risk; a validation may still have run for it, and may have failed; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 169,
+    "field_derived": 170,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9683,6 +9698,11 @@
         "ref": "live-windows-stop-ends-agents",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "win-test-run-kills-foreign-process",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -9898,16 +9918,16 @@
     },
     {
       "week": "2026-W53",
-      "delivered": 10,
-      "median_lead_time_seconds": 8468,
-      "busy_seconds": 75041,
+      "delivered": 12,
+      "median_lead_time_seconds": 8096,
+      "busy_seconds": 81166,
       "tokens": null,
-      "first_pass_rate": 33
+      "first_pass_rate": 50
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 25,
+      "rides": 26,
       "rides_unknown": 0,
       "questions": 19,
       "total_seconds": 66760,
@@ -9936,7 +9956,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 325,
+    "open_count": 328,
     "oldest_age_days": 108,
     "items": [
       {
@@ -10087,7 +10107,7 @@
         "id": "fu-clone-untracked-copy-not-nul-split",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 102,
+        "age_days": 103,
         "what": "buildIsolatedClone copies untracked files from git ls-files --others split on newlines while lib/tree-hash.mjs now lists with -z: an untracked file with a git-quoted name makes every run exit 3 (fail-closed, path named) until the file is gone",
         "status": "open"
       },
@@ -10095,7 +10115,7 @@
         "id": "fu-tree-hash-nul-split-untested",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 102,
+        "age_days": 103,
         "what": "lib/tree-hash.mjs listTreeFiles -z has no test of its own: reverting it leaves the mutation-gate suite green and no record targets lib/tree-hash.mjs",
         "status": "open"
       },
@@ -10319,7 +10339,7 @@
         "id": "fu-nearmiss-vocab-column-name-only",
         "ref": "a-check-cannot-tell-silence-from-a-verdict",
         "severity": "P3",
-        "age_days": 88,
+        "age_days": 89,
         "what": "the Spec-AC-10 status-vocabulary widening gates on column-NAME reuse (AC plus Status plus Review-By or Evidence), not on the table actually being a spec-AC table",
         "status": "open"
       },
@@ -10383,7 +10403,7 @@
         "id": "fu-worktree-seed-privileged-skip",
         "ref": "worktree-lacks-vendored-aai-layer-downstream",
         "severity": "P3",
-        "age_days": 83,
+        "age_days": 84,
         "what": "Privileged runners can bypass chmod 000, causing the intended TEST-004 EACCES skip to fail its later unconditional postcondition.",
         "status": "open"
       },
@@ -10401,14 +10421,6 @@
         "severity": "P3",
         "age_days": 81,
         "what": "TEST-1737 asserts tracked-ignored.mjs selects aai-close-work-item but not aai-product-docs; dropping that suite-map row stays green",
-        "status": "open"
-      },
-      {
-        "id": "fu-msys-reap-fallback-foreign-pid",
-        "ref": "ci-windows-leg-waits-and-ps1-path-filter",
-        "severity": "P3",
-        "age_days": 81,
-        "what": "aai-run-tests.sh always-reap path force-kills taskkill //PID <msys-pid> //T //F when winpid is gone, which can hit an unrelated Windows process",
         "status": "open"
       },
       {
@@ -10433,14 +10445,6 @@
         "severity": "P3",
         "age_days": 80,
         "what": "merge-cleanup mergeLedgerTails names the current PR's archive dir in ledger_merge_failed when resuming another PR's journal",
-        "status": "open"
-      },
-      {
-        "id": "fu-win-real-wrapper-smoke-hang",
-        "ref": "directed-merge-and-post-merge-cleanup",
-        "severity": "P3",
-        "age_days": 80,
-        "what": "Windows 'Real-wrapper smoke: aai-run-tests.ps1 under Windows PowerShell 5.1' hung 30+ min (normally ~13 s); cancelled, attempt 2 green",
         "status": "open"
       },
       {
@@ -10511,7 +10515,7 @@
         "id": "fu-4b-item-absent-with-runs-wedge",
         "ref": "done-work-item-stays-in-current-focus",
         "severity": "P2",
-        "age_days": 78,
+        "age_days": 79,
         "what": "a closed focus with no active_work_items entry but recorded agent_runs still dispatches Metrics Flush and no remedy acts",
         "status": "open"
       },
@@ -10519,7 +10523,7 @@
         "id": "fu-retire-hint-release-item-absent",
         "ref": "done-work-item-stays-in-current-focus",
         "severity": "P3",
-        "age_days": 78,
+        "age_days": 79,
         "what": "--retire hint suggests --release for an item-absent ref, which --release refuses",
         "status": "open"
       },
@@ -10527,7 +10531,7 @@
         "id": "fu-sweep-ignores-reopen",
         "ref": "done-work-item-stays-in-current-focus",
         "severity": "P3",
-        "age_days": 78,
+        "age_days": 79,
         "what": "metrics-flush --sweep treats a close superseded by a later reopen as closed",
         "status": "open"
       },
@@ -10583,7 +10587,7 @@
         "id": "fu-merge-gh-line-powershell",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P3",
-        "age_days": 73,
+        "age_days": 74,
         "what": "GitHub merge line AAI_OPERATOR_MERGE=1 gh pr merge uses a POSIX env prefix that PowerShell cannot run; the hook gate recognizes only the env form",
         "status": "open"
       },
@@ -10623,7 +10627,7 @@
         "id": "fu-release-grace-upper-bound",
         "ref": "release-checks-registration-grace",
         "severity": "P3",
-        "age_days": 72,
+        "age_days": 73,
         "what": "AAI_RELEASE_CHECKS_GRACE_SECONDS has no upper bound; a value like 1e19 (or a 300-digit plain decimal below the overflow) is accepted and waits effectively forever",
         "status": "open"
       },
@@ -10671,7 +10675,7 @@
         "id": "fu-origin-append-run-after-handoff",
         "ref": "ride-state-handoff-to-worktree",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "a run appended to the origin STATE after ride-handoff out is not carried to the worktree",
         "status": "open"
       },
@@ -10679,7 +10683,7 @@
         "id": "fu-prompt-diet-live-size-time-bomb",
         "ref": "ride-state-handoff-to-worktree",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "prompt-diet per-scope checks compare against the live size of SKILL_WORKTREE/SKILL_SHIP",
         "status": "open"
       },
@@ -11039,7 +11043,7 @@
         "id": "fu-migrate-state-verify-ls-files",
         "ref": "retire-legacy-migrations",
         "severity": "P3",
-        "age_days": 53,
+        "age_days": 54,
         "what": "migrate-state-to-local: unchecked verify ls-files (false success record, NB-r5-1); untested plan ls-files guard (NB-r5-2); restore hint fails on truncated index (NB-r5-3)",
         "status": "open"
       },
@@ -11047,7 +11051,7 @@
         "id": "fu-cfshare-url-regex-osc8",
         "ref": "cloudflare-share-on-node",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "URL_RE [^\\s]+ is greedy over non-space bytes; an OSC-8 hyperlink makes extractUrl return a broken URL that is printed and recorded (cloudflare-share.mjs:13)",
         "status": "open"
       },
@@ -11055,7 +11059,7 @@
         "id": "fu-cfshare-ps1-help-args",
         "ref": "cloudflare-share-on-node",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "ps1 launcher rejects -h/--help and extra args as PowerShell binding errors, so DR-01 help and DR-19 usage line are sh-only (cloudflare-share.ps1:3)",
         "status": "open"
       },
@@ -11247,7 +11251,7 @@
         "id": "fu-dispatch-flushed-probe-ref-keyed",
         "ref": "flush-drops-reopened-runs",
         "severity": "P3",
-        "age_days": 44,
+        "age_days": 45,
         "what": "orchestration-dispatch rules 14/4a still decide already-flushed per ref, so a reopened ride's new runs are not routed to a flush automatically",
         "status": "open"
       },
@@ -11255,7 +11259,7 @@
         "id": "fu-fold-latest-date-unpinned",
         "ref": "flush-drops-reopened-runs",
         "severity": "P3",
-        "age_days": 44,
+        "age_days": 45,
         "what": "no fixture pins that foldRideSegments takes the latest date when a ref's lines are out of time order",
         "status": "open"
       },
@@ -11375,7 +11379,7 @@
         "id": "fu-hook-upgrade-resets-mode",
         "ref": "pre-commit-installer-on-node",
         "severity": "P3",
-        "age_days": 37,
+        "age_days": 38,
         "what": "an upgraded or rewritten hook takes mode 0777 minus umask, not its old mode",
         "status": "open"
       },
@@ -11407,7 +11411,7 @@
         "id": "fu-parity-odd-row-tracker-successor",
         "ref": "install-path-parity-harness",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "allowlist row win-sh-odd-root-dirs (path <odd-root-name>, UP-01, sh:ps1 and sh:node, win32) covers the odd root entries the frozen bash updater reference leaves on Windows; its tracker was fu-parity-win-odd-root-dirs, dropped 2026-11-23 as superseded by the P3 fu-parity-win-odd-root-cause; this item now tracks the row until that cause is named or the frozen reference is retired",
         "status": "open"
       },
@@ -11415,7 +11419,7 @@
         "id": "fu-precommit-pwsh-crash-reads-as-parse",
         "ref": "node-first-leftovers",
         "severity": "P3",
-        "age_days": 34,
+        "age_days": 35,
         "what": "pre-commit-checks.sh reports a pwsh that crashes at startup (Abort trap, corrupted PowerShell startup cache) as a PowerShell parse error in every staged .ps1 and blocks the commit",
         "status": "open"
       },
@@ -11623,7 +11627,7 @@
         "id": "fu-id-mention-map-swallows-read-errors",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "buildIdMentionDateMap in lib/docs-audit-core.mjs swallows every read error with a bare catch { continue }",
         "status": "open"
       },
@@ -11631,7 +11635,7 @@
         "id": "fu-docs-audit-producer-order-unchecked",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "da_prereqs_of in test-aai-docs-audit.sh declares producers by hand; a producer missing or placed after its consumer in DA_MAIN_STEPS fails silently into the old single-arm failure",
         "status": "open"
       },
@@ -11767,7 +11771,7 @@
         "id": "fu-live-run-progress-log-ui",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P2",
-        "age_days": 19,
+        "age_days": 20,
         "what": "Render the persisted AAI Live run progress rows (GET /project/progress) in the task detail with a bounded live tail, auto-refresh and post-run readability",
         "status": "open"
       },
@@ -11775,7 +11779,7 @@
         "id": "fu-live-allowlist-env-prefix",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "AAI_GIT_WRITE=1 git ... is denied under the Claude ship allowlist rule Bash(git *) (planning probe 2); decide whether a worktree ship ride needs it and add the narrowest rule if so",
         "status": "open"
       },
@@ -11783,7 +11787,7 @@
         "id": "fu-live-allowlist-windows-tests",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 19,
+        "age_days": 20,
         "what": "The Windows test shape powershell -NoProfile -File .aai/scripts/aai-run-tests.ps1 is not in the AAI Live Claude ship allowlist",
         "status": "open"
       },
@@ -11903,7 +11907,7 @@
         "id": "fu-tested-tree-downstream-writer",
         "ref": "pr-fast-lane-existing-commit",
         "severity": "P2",
-        "age_days": 17,
+        "age_days": 18,
         "what": "Downstream projects can never qualify for --existing-commit: no vendored writer of docs/ai/tests/test-runs.jsonl and no suite-map.yaml (select-suites answers FULL_RUN)",
         "status": "open"
       },
@@ -11911,7 +11915,7 @@
         "id": "fu-tested-tree-full-run-marker",
         "ref": "pr-fast-lane-existing-commit",
         "severity": "P3",
-        "age_days": 17,
+        "age_days": 18,
         "what": "A partial --skill run on a clean tree satisfies tested_tree; record a full/skill_filter marker in the run record and require it",
         "status": "open"
       },
@@ -11975,7 +11979,7 @@
         "id": "fu-userguide-freshness-gate",
         "ref": "intake-pr-body-no-notes",
         "severity": "P3",
-        "age_days": 15,
+        "age_days": 16,
         "what": "No CI check or suite compares the committed docs/USER_GUIDE.md with generate-userguide-rollup.mjs output on the real repo (test-aai-userguide-rollup is fixture-only; test-aai-docs-audit has a real-repo freshness arm only for docs/INDEX.md), so main drifted after #709 unnoticed.",
         "status": "open"
       },
@@ -11983,7 +11987,7 @@
         "id": "fu-live-recover-pr-state",
         "ref": "intake-followups",
         "severity": "P3",
-        "age_days": 15,
+        "age_days": 16,
         "what": "intake-doc-submit --recover prints only INTAKE PR <url>, not whether the recovered PR is open or merged, so aai-live can only show the pending reason as of the stop (PR #713 Codex P2)",
         "status": "open"
       },
@@ -12047,7 +12051,7 @@
         "id": "fu-pdd-squash-reused-branch",
         "ref": "product-doc-check-scope-edges",
         "severity": "P3",
-        "age_days": 12,
+        "age_days": 13,
         "what": "a branch reused after its first ride was squash-merged still counts that ride's product doc commit under a path-list STATE scope (fork point predates the squash)",
         "status": "open"
       },
@@ -12095,7 +12099,7 @@
         "id": "fu-docsidx-empty-status-silent",
         "ref": "docs-index-missing-status-warning",
         "severity": "P3",
-        "age_days": 10,
+        "age_days": 11,
         "what": "a doc with an empty or null status: line still defaults to draft in generate-docs-index.mjs with no warning",
         "status": "open"
       },
@@ -12191,7 +12195,7 @@
         "id": "fu-residue-lsof-control-dash",
         "ref": "load-flaky-tests",
         "severity": "P2",
-        "age_days": 4,
+        "age_days": 5,
         "what": "Run by dash, aai_residue_proc_list loses its positive control: dash replaces the listing subshell with lsof, lsof does not list itself, so the listing reads as failed and leftover processes of the run are not checked (every dash run on macOS)",
         "status": "open"
       },
@@ -12263,7 +12267,7 @@
         "id": "fu-ride-start-evidence-other-name",
         "ref": "inherited-workspace-files",
         "severity": "P3",
-        "age_days": 2,
+        "age_days": 3,
         "what": "The ride start record misses evidence kept under another name of the ride: an intake file name without the ride id linked only by its path, or a role run stored under the document number",
         "status": "open"
       },
@@ -12431,7 +12435,7 @@
         "id": "fu-tail-temp-dir-left-on-refusal",
         "ref": "test-temp-leftovers",
         "severity": "P3",
-        "age_days": 1,
+        "age_days": 2,
         "what": "merge-cleanup.mjs leaves a merge-cleanup-tail-* directory in the temp directory when it stops while moving ledger lines",
         "status": "open"
       },
@@ -12495,7 +12499,7 @@
         "id": "fu-sync-report-omits-removed-wrappers",
         "ref": "delete-retired-launchers",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "An update that removes a deleted skill from .codex/skills and .gemini/skills does not list it: the sync report names only the .claude and .agents copies",
         "status": "open"
       },
@@ -12503,7 +12507,7 @@
         "id": "fu-upgrade-test-skips-codex-gemini",
         "ref": "delete-retired-launchers",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "TEST-4018 expects no deletion item for any .codex or .gemini wrapper the new source lacks, and does not check that the wrapper is gone",
         "status": "open"
       },
@@ -12537,6 +12541,46 @@
         "severity": "P3",
         "age_days": 0,
         "what": "TEST-8105 in tests/skills/lib/pr-timing.test.mjs refuses any '-<digits>s' in the digest, which also prints the path of its random temp directory; a name such as aai-pr-timing-7sXXXX fails it",
+        "status": "open"
+      },
+      {
+        "id": "fu-live-stop-joined-request-timeout",
+        "ref": "live-windows-stop-ends-agents",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "AAI Live stop request: a caller that joined another caller's request reports 'took the stop request but did not exit' when the first caller timed out and withdrew it; no test has two real callers and one real server",
+        "status": "open"
+      },
+      {
+        "id": "fu-watch-ci-partial-check-list-green",
+        "ref": "live-windows-stop-ends-agents",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "watch-ci.mjs exits 0 when only some workflows of the head have registered: right after a push plus a PR body edit it saw 2 checks, both passed, and reported all passed while skill-suite was being replaced after a cancel (12 checks a minute later)",
+        "status": "open"
+      },
+      {
+        "id": "fu-amend-ci-windows-leg-waits-and-e03229",
+        "ref": "win-test-run-kills-foreign-process",
+        "severity": "P2",
+        "age_days": 0,
+        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-ci-windows-leg-waits-and-ps1-path-filter: Spec-AC-01, D1 and TEST-003: when no winpid entry is readable the wrapper no longer passes the MSYS pid to taskkill; it makes no taskkill call and ends the command through its MSYS pid",
+        "status": "open"
+      },
+      {
+        "id": "fu-selftest-spawnfail-arm-wsl-timeout",
+        "ref": "win-test-run-kills-foreign-process",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "CAT-14 spawnfail arm of aai-win-selftest.ps1 sometimes gives no exit code on the WSL1 CI leg (3 FAIL lines, status FAIL, exit empty), so the job fails and a rerun passes",
+        "status": "open"
+      },
+      {
+        "id": "fu-session-lock-git-bash-ppid",
+        "ref": "win-test-run-kills-foreign-process",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "On Windows with Git Bash the PR ceremony passes the shell's PPID, a Git Bash process number, to session-lock.mjs --pid, and Windows node checks it as a Windows process number: a lock can look free or held by mistake (by code reading, not reproduced)",
         "status": "open"
       }
     ]
@@ -19086,6 +19130,32 @@
         "remediation_share_pct": null
       },
       {
+        "ref": "win-test-run-kills-foreign-process",
+        "date_utc": "2026-12-29",
+        "runs_total": 3,
+        "elapsed_wall_seconds": 5011,
+        "agent_seconds": 6125,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 1
+          },
+          {
+            "role": "Validation",
+            "runs": 1
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 0,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
         "ref": "docs-audit-node-test-pilot",
         "date_utc": "2026-10-21",
         "runs_total": 4,
@@ -23183,9 +23253,9 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 164 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 165 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
-    "NOTE 81 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
+    "NOTE 82 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"
   ]
 }

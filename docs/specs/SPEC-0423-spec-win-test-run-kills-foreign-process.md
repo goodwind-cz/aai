@@ -1,8 +1,8 @@
 ---
 id: spec-win-test-run-kills-foreign-process
 type: spec
-number: null
-status: implementing
+number: 423
+status: done
 mutation_gate: v1
 frozen_sha256: 3c02be6e0d4afc879c694870a86cfa378b28aa22aba1d9f842493aa91643eb0b
 ceremony_level: 2
@@ -98,11 +98,11 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN the wrapped command has ended under Git Bash, the wrapper SHALL make no `taskkill` call and SHALL return the command's own exit code; WHEN the time limit is reached it SHALL make exactly one, on the Windows pid of the live command. | planned | — | — | D1 |
-| Spec-AC-02 | WHEN the time limit is reached and no Windows pid can be read, the wrapper SHALL make no `taskkill` call, SHALL end the command through its MSYS pid and SHALL exit 124. | planned | — | — | D2 |
-| Spec-AC-03 | On `windows-latest`, under Windows PowerShell 5.1 and pwsh 7, the smoke steps SHALL fail unless the real wrapper makes no `taskkill` call for a command that ended and exactly one for the timeout. | planned | — | — | D4 |
-| Spec-AC-04 | The two smoke steps and the doctored-child step SHALL have a step limit of at most 10 minutes, and the doctored child SHALL be waited for within a bound that names it and lists the processes. | planned | — | — | D5 |
-| Spec-AC-05 | The product doc and the changelog SHALL say that earlier versions could end other programs and that a run now ends only its own processes. | planned | — | — | — |
+| Spec-AC-01 | WHEN the wrapped command has ended under Git Bash, the wrapper SHALL make no `taskkill` call and SHALL return the command's own exit code; WHEN the time limit is reached it SHALL make exactly one, on the Windows pid of the live command. | done | docs/ai/tdd/spec-win-test-run-kills-foreign-process/green-test_029.txt; ps1-quality run 52601173706 (success=0, timeout=1) | — | D1 |
+| Spec-AC-02 | WHEN the time limit is reached and no Windows pid can be read, the wrapper SHALL make no `taskkill` call, SHALL end the command through its MSYS pid and SHALL exit 124. | done | docs/ai/tdd/spec-win-test-run-kills-foreign-process/green-test_031.txt | — | D2 |
+| Spec-AC-03 | On `windows-latest`, under Windows PowerShell 5.1 and pwsh 7, the smoke steps SHALL fail unless the real wrapper makes no `taskkill` call for a command that ended and exactly one for the timeout. | done | docs/ai/tdd/spec-win-test-run-kills-foreign-process/green-test_043.txt; ps1-quality runs 52601112108 (old wrapper, red) and 52601173706 (green) | — | D4 |
+| Spec-AC-04 | The two smoke steps and the doctored-child step SHALL have a step limit of at most 10 minutes, and the doctored child SHALL be waited for within a bound that names it and lists the processes. | done | docs/ai/tdd/spec-win-test-run-kills-foreign-process/green-test_044.txt; the limits were not triggered by a real hang | — | D5 |
+| Spec-AC-05 | The product doc and the changelog SHALL say that earlier versions could end other programs and that a run now ends only its own processes. | done | docs/ai/tdd/spec-win-test-run-kills-foreign-process/green-test_045.txt | — | — |
 
 Spec-AC-01 and 02 map to Will do item 1, Spec-AC-03 to items 1 and 3, Spec-AC-04 to items 2 and 3. Spec-AC-05 documents item 1.
 
@@ -121,11 +121,11 @@ Command: `bash tests/skills/test-aai-win-fallback.sh <number>`.
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---------|---------|------|----------------------|-------------|----------|--------|
-| TEST-9951 | Spec-AC-01 | integration | tests/skills/test-aai-win-fallback.sh | test_029: a timeout makes one call on the mapped pid and none after it; a command that exits 3 gets no call and 3 passes through | sed:s/return 1 ;;(?=\n  esac\n  printf)/aai_wp="$$1" ;;/ in .aai/scripts/aai-run-tests.sh restores the MSYS pid as fallback | pending |
-| TEST-9952 | Spec-AC-02 | integration | tests/skills/test-aai-win-fallback.sh | test_031: no winpid entry at all: no call, the hung leader is ended, exit 124 | sed:s/return 1 ;;(?=\n  esac\n  printf)/aai_wp="$$1" ;;/ in .aai/scripts/aai-run-tests.sh restores the MSYS pid as fallback | pending |
-| TEST-9953 | Spec-AC-03 | static | tests/skills/test-aai-win-fallback.sh | test_043: the logging taskkill and both count checks are wired in both smoke steps; the behaviour itself is proven by the workflow run | sed:s/successCalls -ne 0/successCalls -lt 0/ in .github/workflows/ps1-quality.yml disarms the check | pending |
-| TEST-9954 | Spec-AC-04 | static | tests/skills/test-aai-win-fallback.sh | test_044: the three step limits, the bounded wait and its message | sed:s/WaitForExit\(\$childCeilingSeconds \* 1000\)/WaitForExit()/ in .github/workflows/ps1-quality.yml removes the bound | pending |
-| TEST-9955 | Spec-AC-05 | static | tests/skills/test-aai-win-fallback.sh | test_045: the product doc section and one changelog heading | sed:s/ends only the processes it started/ends processes/ in docs/product/windows-test-wrapper.md removes the statement | pending |
+| TEST-9951 | Spec-AC-01 | integration | tests/skills/test-aai-win-fallback.sh | test_029: a timeout makes one call on the mapped pid and none after it; a command that exits 3 gets no call and 3 passes through | sed:s/return 1 ;;(?=\n  esac\n  printf)/aai_wp="$$1" ;;/ in .aai/scripts/aai-run-tests.sh restores the MSYS pid as fallback | green |
+| TEST-9952 | Spec-AC-02 | integration | tests/skills/test-aai-win-fallback.sh | test_031: no winpid entry at all: no call, the hung leader is ended, exit 124 | sed:s/return 1 ;;(?=\n  esac\n  printf)/aai_wp="$$1" ;;/ in .aai/scripts/aai-run-tests.sh restores the MSYS pid as fallback | green |
+| TEST-9953 | Spec-AC-03 | static | tests/skills/test-aai-win-fallback.sh | test_043: the logging taskkill and both count checks are wired in both smoke steps; the behaviour itself is proven by the workflow run | sed:s/successCalls -ne 0/successCalls -lt 0/ in .github/workflows/ps1-quality.yml disarms the check | green |
+| TEST-9954 | Spec-AC-04 | static | tests/skills/test-aai-win-fallback.sh | test_044: the three step limits, the bounded wait and its message | sed:s/WaitForExit\(\$childCeilingSeconds \* 1000\)/WaitForExit()/ in .github/workflows/ps1-quality.yml removes the bound | green |
+| TEST-9955 | Spec-AC-05 | static | tests/skills/test-aai-win-fallback.sh | test_045: the product doc section and one changelog heading | sed:s/ends only the processes it started/ends processes/ in docs/product/windows-test-wrapper.md removes the statement | green |
 
 Residual risks:
 
