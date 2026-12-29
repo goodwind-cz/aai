@@ -171,6 +171,10 @@ test('TEST-9881 build and status checks settle with the exit codes of GitHub', S
   expect(watch(world({ ...green(), statuses: [prStatus(2, 'scan', 'notApplicable', 2)] })), 0, /1 pass, 1 skipped/, 'status that does not apply');
   // a success the policy does not accept (another identity posted it) is not a pass
   expect(watch(world({ policies: [statusPolicy('scan', 'queued')], statuses: [prStatus(2, 'scan', 'succeeded', 2)] })), 3, /still pending.*ci\/scan/, 'unaccepted status');
+  // a posted "not applicable" does not settle a policy: only the policy itself can say that it does not apply
+  for (const status of ['queued', 'rejected', 'approved']) {
+    expect(watch(world({ ...green(), policies: [...green().policies, statusPolicy('scan', status)], statuses: [prStatus(2, 'scan', 'notApplicable', 2)] })), 3, /still pending.*ci\/scan/, `not applicable, policy ${status}`);
+  }
 });
 
 test('TEST-9882 --required watches blocking policies only', SHEBANG, () => {
@@ -221,6 +225,12 @@ test('TEST-9884 reviewer, comment and work item policies are not CI', SHEBANG, (
   expect(watch(manual(true), { wait: '600' }), 3, /could not tell.*release build.*started by hand/, 'blocking manual build');
   expect(watch(manual(false), { wait: '600' }), 0, /1 pass, 1 skipped/, 'optional manual build');
   expect(watch(world({ policies: [buildPolicy('unit tests', 5, 'queued')], pr: { isDraft: true } }), { wait: '600' }), 3, /could not tell.*unit tests.*draft/, 'draft');
+  // a build of the previous push that still runs says nothing about this one; a build of this push is waited for
+  const running = (blocking, commit) => ({ ...manual(blocking), builds: [...green().builds, build(12, 9, 'inProgress', undefined, commit)] });
+  expect(watch(running(true, OLD_MERGE), { wait: '600' }), 3, /could not tell.*release build.*started by hand/, 'manual build of the previous push');
+  expect(watch(running(false, OLD_MERGE), { wait: '600' }), 0, /1 pass, 1 skipped/, 'optional manual build of the previous push');
+  expect(watch(world({ policies: [buildPolicy('unit tests', 5, 'running')], builds: [build(11, 5, 'inProgress', undefined, OLD_MERGE)], pr: { isDraft: true } }), { wait: '600' }), 3, /could not tell.*unit tests.*draft/, 'draft, build of the previous push');
+  for (const commit of [MERGE, '']) expect(watch(running(true, commit)), 3, /still pending.*release build/, `running manual build of "${commit}"`);
 });
 
 test('TEST-9885 anything that cannot be read is exit 3, never a pass', SHEBANG, () => {

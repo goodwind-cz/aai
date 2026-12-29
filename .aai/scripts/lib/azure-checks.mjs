@@ -93,12 +93,13 @@ export function azureChecksReader({ release, pr, branch, required = false }) {
     const name = settings.displayName || build?.definition?.name || `pipeline ${definition}`;
     const settled = byItself(name, status);
     if (settled) return settled;
-    if (build && build.status !== 'completed') return { name, bucket: 'pending' };
+    // Azure starts no build here, so waiting would last until the deadline.
+    const byHand = settings.manualQueueOnly === true ? 'its build is started by hand' : isDraft && 'a draft pull request starts no build';
+    // A build that still runs is waited for. When no other follows, only if it may be of this push.
+    if (build && build.status !== 'completed' && !(byHand && sha(build.sourceVersion))) return { name, bucket: 'pending' };
     const current = Boolean(build) && builtFrom(build, head);
     if (current && status === 'approved' && ['succeeded', 'partiallySucceeded'].includes(build.result)) return { name, bucket: 'pass' };
     if (current && status === 'rejected' && ['failed', 'canceled', 'partiallySucceeded'].includes(build.result)) return { name, bucket: 'fail' };
-    // Azure starts no build here, so waiting would last until the deadline.
-    const byHand = settings.manualQueueOnly === true ? 'its build is started by hand' : isDraft && 'a draft pull request starts no build';
     if (!current && byHand) return isBlocking ? { name, bucket: 'unverified', reason: `${byHand} and none ran for this push` } : { name, bucket: 'skipping' };
     return { name, bucket: 'pending' };
   };
@@ -131,10 +132,10 @@ export function azureChecksReader({ release, pr, branch, required = false }) {
     const bucket = posted ? stateBucket(posted) : 'pending';
     if (bucket === 'pending') return { name, bucket };
     if (!posted.proven) return unknownPush(name);
-    // The policy decides whether a success counts (it may accept one identity only).
-    if (bucket === 'pass' && status !== 'approved') return { name, bucket: 'pending' };
-    if (bucket === 'fail' && status === 'approved') return { name, bucket: 'pending' };
-    return { name, bucket };
+    // The policy decides whether a success counts (it may accept one identity only). While the two disagree,
+    // Azure has not caught up. Only the policy itself can say that it does not apply (byItself).
+    const agree = bucket === (status === 'approved' ? 'pass' : 'fail');
+    return { name, bucket: agree ? bucket : 'pending' };
   };
 
   return () => {
