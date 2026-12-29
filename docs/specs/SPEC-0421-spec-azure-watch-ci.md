@@ -1,10 +1,10 @@
 ---
 id: spec-azure-watch-ci
 type: spec
-number: null
-status: implementing
+number: 421
+status: done
 mutation_gate: v1
-frozen_sha256: b478db46579d02b365d9d0d5d04e2f005ae408d5ef516190ce1d32b27fccd874
+frozen_sha256: 8b1fb404d3fb44931a5b261633dc34cc1b880ee5a0917a3254a36594c75e8575
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/platform-portable-pr.md
@@ -24,7 +24,8 @@ SPEC-FROZEN: true
 - Requirement: the intake with the id `azure-watch-ci` in `docs/issues/`.
 - Technology contract: `docs/TECHNOLOGY.md`.
 - Changes one clause of `spec-dispatch-state-sweep` Spec-AC-09 ("the platform not github" gives exit 3): it no longer holds for an Azure DevOps origin. It stays in force for every other host.
-- Registry items closed by this scope: `fu-platform-adapter-watch-ci`. `fu-azure-live-proof-on-adoption` stays open: nothing here calls a live Azure organization. `fu-platform-adapter-merge-policy` and `fu-platform-adapter-skill-pr-release` are other surfaces and stay open.
+- Registry items closed by this scope: `fu-platform-adapter-watch-ci`.
+- Not closed: `fu-azure-live-proof-on-adoption` stays open: nothing here calls a live Azure organization. `fu-platform-adapter-merge-policy` and `fu-platform-adapter-skill-pr-release` are other surfaces and stay open.
 
 Microsoft's reference, read 2026-12-29 (learn.microsoft.com):
 

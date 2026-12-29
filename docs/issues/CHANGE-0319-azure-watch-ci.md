@@ -2,7 +2,7 @@
 id: azure-watch-ci
 type: change
 number: 319
-status: draft
+status: done
 user_visible: true
 capability: platform-portable-pr
 links:
