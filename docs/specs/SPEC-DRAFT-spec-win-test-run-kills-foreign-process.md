@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 42fc4cc42a9c63f5177e50b3c5f7781d6926721e26e91c0cf391a5a12fdc9fec
+frozen_sha256: 3c02be6e0d4afc879c694870a86cfa378b28aa22aba1d9f842493aa91643eb0b
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/windows-test-wrapper.md
@@ -39,11 +39,12 @@ Evidence, all on `windows-latest`, 2026-12-29:
 | Run | Measured | Result |
 |---|---|---|
 | 52593702803 job `aim` | the pid handed to `taskkill` by the old wrapper, 40 runs that exit 3 | 40 of 40 calls carried an MSYS pid. The doctor (2 calls) and the install-path parity driver (6 calls) reach the same line. |
-| 52595205180 `old` | 4 jobs of 100 runs, real `taskkill`, each call logged | 400 stray calls. 3 hit a live process: `svchost.exe`, `backgroundTaskHost.exe`, and the run's own `bash.exe`, whose run returned 1 instead of 3. |
+| 52595205180 `old` | 4 jobs of 100 runs, real `taskkill`, each call logged | 400 stray calls. 3 hit a live process: `svchost.exe`, `backgroundTaskHost.exe`, and a `bash.exe`. In that third case the run returned 1 instead of 3 and the result line of the call is missing, so it was most likely the run's own. |
 | 52595205180 `new` | the same with the fixed wrapper | 0 calls in 400 runs, no wrong exit code. |
-| 52593702803 `loop` | 3 jobs of 60 runs each, no logging | `old`: one of three jobs hung, its 9-minute step limit never fired, the job limit cancelled it after 17 minutes and its log is gone (404). `new`: none of three. |
+| 52593702803 `loop` | 3 jobs of 60 runs each, no logging | `old`: one of three jobs hung, its 9-minute step limit never fired, it ended 17 minutes after its start with "exceeded the maximum execution time of 12m0s", and its log is gone (404). `new`: none of three. |
+| 52606048760 | one process of the reachable range ended on purpose with the same `taskkill` call, step limit 2 minutes, job limit 4 | `lsass`: every step finished and the job did not. `services` and the `svchost` of DcomLaunch: the step never ended, its limit did not fire, no log. The `svchost` of Dnscache, and nothing ended: the job finished normally. |
 
-This matches the first attempts of the lost jobs: a console handle that became invalid and `lsa_open_policy(NULL) failed` (52284896213), exit 1 instead of 124 (52202988724), a step limit that did not fire (52112699018, 51789463690) and missing logs. The parity job is the same class: `/aai-update` runs the doctor, whose CAT-14 self-test runs the wrapper.
+The hang counts alone (1 of 3 against 0 of 3) would be weak evidence. The last row shows that the loss of such a process is enough. Both pictures match the first attempts of the lost jobs: every step finished and the job did not (52284896213), a step that never ended (the others), a console handle that became invalid and `lsa_open_policy(NULL) failed` (52284896213), exit 1 instead of 124 (52202988724), a step limit that did not fire (52112699018, 51789463690) and missing logs. The parity job is the same class: `/aai-update` runs the doctor, whose CAT-14 self-test runs the wrapper.
 
 Not proven: which process was ended in each lost job. Those logs do not exist.
 
