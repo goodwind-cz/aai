@@ -30,7 +30,7 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: stopping AAI Live on Windows ends its agents too (live-windows-stop-ends-agents)
+## [unreleased] — fix: stopping AAI Live on Windows ends its agents too (CHANGE-0318 / SPEC-0422)
 
 - Changed: on Windows `/aai-live stop` and `restart` first ask the server to stop. It ends the agents it started and then itself, as it does on macOS and Linux. Before, the server was ended by force and its agents kept running.
 - If the server does not answer within 30 seconds, or does not exit within 15 seconds after that, it is still ended by force, and the stop says that agents may still run. This also happens with a server that was started before you updated: cancel its running tasks on the page before you stop it.

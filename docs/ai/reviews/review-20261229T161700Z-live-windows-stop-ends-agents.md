@@ -2,7 +2,7 @@ security_relevant: true
 
 # Code review: live-windows-stop-ends-agents (diff HEAD ca24ef64, uncommitted)
 
-Scope: `git diff HEAD` of the ride worktree Spec: docs/specs/SPEC-DRAFT-spec-live-windows-stop-ends-agents.md. No coaching in the dispatch. Worktree untouched; experiments in a scratch copy, removed. Owner's servers on 7331/7332 not touched.
+Scope: `git diff HEAD` of the ride worktree Spec: docs/specs/SPEC-0422-spec-live-windows-stop-ends-agents.md. No coaching in the dispatch. Worktree untouched; experiments in a scratch copy, removed. Owner's servers on 7331/7332 not touched.
 
 ## Verdicts
 - spec_compliance: pass

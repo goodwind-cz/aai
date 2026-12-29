@@ -1,7 +1,7 @@
 ---
 id: spec-live-windows-stop-ends-agents
 type: spec
-number: null
+number: 422
 status: implementing
 mutation_gate: v1
 frozen_sha256: 85e9e38e4acdd7e78bd1dc7881e827da424105941be589ab3163bbb8fab60f46
