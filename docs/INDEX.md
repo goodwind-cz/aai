@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-922)
+[Drafts](#drafts-4) · [Implementing](#active-implementing-3) · [Done](#done-922)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-win-test-run-kills-foreign-process | specs | implementing | 5 planned | docs/specs/SPEC-DRAFT-spec-win-test-run-kills-foreign-process.md |
 
 ## Canonical layer (0)
 

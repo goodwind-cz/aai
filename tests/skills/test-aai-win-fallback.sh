@@ -916,8 +916,10 @@ test_033() {
 # that hangs (leader sh + a `sleep 300` child). Sets globals: MK_RC,
 # MK_ELAPSED, MK_LOG (stub call log), MK_LEADER (the leader's MSYS pid),
 # MK_GC (the sleep child's pid), MK_DIR (scratch). Arg 1: "winpid" (the
-# fixture writes its own proc winpid entry, MSYS pid + 100000) or "nowinpid"
-# (AAI_PROC_ROOT stays empty). The stub models Windows: it refuses a
+# fixture writes its own proc winpid entry, MSYS pid + 100000), "nowinpid"
+# (AAI_PROC_ROOT stays empty) or "ended" (the fixture does not hang: it exits 3
+# at once and its proc entry goes with it, as MSYS removes the entry of an
+# ended process). The stub models Windows: it refuses a
 # non-forced call, only knows Windows pids the fixture registered, and for
 # //T walks children by parent pid, so a leader killed first orphans its child.
 msys_reap_run() {
@@ -946,16 +948,21 @@ kill_tree() {
   kill -KILL "$1" 2>/dev/null
 }
 kill_tree "$real"
+rm -rf "${AAI_PROC_ROOT:?}/${real:?}"
 exit 0
 EOS
   chmod +x "$MK_DIR/bin/taskkill"
   cat > "$MK_DIR/fixture.sh" <<'EOS'
 #!/bin/sh
 echo "$$" > "$MK_DIR/leader.pid"
-if [ "$MK_MODE" = winpid ]; then
+if [ "$MK_MODE" != nowinpid ]; then
   mkdir -p "$AAI_PROC_ROOT/$$"
   echo "$(( $$ + 100000 ))" > "$AAI_PROC_ROOT/$$/winpid"
   echo "$$" > "$MK_DIR/win-$(( $$ + 100000 ))"
+fi
+if [ "$MK_MODE" = ended ]; then
+  rm -rf "${AAI_PROC_ROOT:?}/$$"
+  exit 3
 fi
 sleep 300 &
 echo "$!" > "$MK_DIR/gc.pid"
@@ -992,10 +999,22 @@ test_029() {
   fi
   if [[ "$calls" == *"//PID $MK_LEADER "* ]]; then
     msys_reap_cleanup
-    log_fail "TEST-001 (test_029): a taskkill call carried the raw MSYS pid $MK_LEADER (wrong PID namespace)"
+    log_fail "TEST-001, TEST-9951 (test_029): a taskkill call carried the raw MSYS pid $MK_LEADER (wrong PID namespace)"
   fi
   msys_reap_cleanup
   log_pass "TEST-001 (test_029) taskkill targets the winpid-mapped Windows pid"
+  # TEST-9951: the call of the watchdog on the live command is the only one,
+  # and a command that ended by itself gets none.
+  [[ "$calls" == "//PID $(( MK_LEADER + 100000 )) //T //F" ]] \
+    || log_fail "TEST-9951 (test_029): a timeout must make exactly one taskkill call, got: '$calls'"
+  msys_reap_run ended
+  calls="$(cat "$MK_LOG")"
+  msys_reap_cleanup
+  [[ -n "$MK_LEADER" ]] || log_fail "TEST-9951 (test_029): fixture never ran (positive control: no leader pid recorded)"
+  [[ "$MK_RC" -eq 3 ]] || log_fail "TEST-9951 (test_029): wrapper exit $MK_RC (want the command's own 3)"
+  [[ -z "$calls" ]] \
+    || log_fail "TEST-9951 (test_029): the command (MSYS pid $MK_LEADER) had ended, yet the wrapper called taskkill: '$calls'"
+  log_pass "TEST-9951 (test_029) no taskkill call after the command has ended (exit 3 and timeout)"
 }
 
 test_030() {
@@ -1032,24 +1051,80 @@ test_030() {
 }
 
 test_031() {
-  log_info "TEST-003 (test_031): with no proc winpid entry the tree kill falls back to the MSYS pid itself (never empty) and the wrapper still exits 124..."
+  log_info "TEST-9952 (test_031): with no proc winpid entry the timeout makes no taskkill call, ends the leader by its MSYS pid, and the wrapper still exits 124..."
   msys_reap_run nowinpid
-  local first
-  first="$(sed -n '1p' "$MK_LOG")"
+  local calls leader_alive=0
+  calls="$(cat "$MK_LOG")"
   if [[ -z "$MK_LEADER" ]]; then
     msys_reap_cleanup
-    log_fail "TEST-003 (test_031): fixture never started (positive control: no leader pid recorded)"
+    log_fail "TEST-9952 (test_031): fixture never started (positive control: no leader pid recorded)"
   fi
-  if [[ "$first" != *"//PID $MK_LEADER //T //F"* ]]; then
-    msys_reap_cleanup
-    log_fail "TEST-003 (test_031): first taskkill call must be a forced tree kill on the MSYS pid $MK_LEADER, got: '${first:-no call}'"
-  fi
-  if [[ "$MK_RC" -ne 124 ]]; then
-    msys_reap_cleanup
-    log_fail "TEST-003 (test_031): wrapper exit $MK_RC (want 124)"
-  fi
+  kill -0 "$MK_LEADER" 2>/dev/null && leader_alive=1
   msys_reap_cleanup
-  log_pass "TEST-003 (test_031) missing winpid degrades to the MSYS pid; exit 124"
+  [[ -z "$calls" ]] \
+    || log_fail "TEST-9952 (test_031): without a Windows pid there must be no taskkill call (MSYS pid $MK_LEADER is another process on Windows), got: '$calls'"
+  [[ "$leader_alive" -eq 0 ]] || log_fail "TEST-9952 (test_031): the hung leader (pid $MK_LEADER) survived the fallback kill"
+  [[ "$MK_RC" -eq 124 ]] || log_fail "TEST-9952 (test_031): wrapper exit $MK_RC (want 124)"
+  log_pass "TEST-9952 (test_031) no winpid: no taskkill call, leader ended, exit 124"
+}
+
+test_043() {
+  log_info "TEST-9953 (test_043): both real-wrapper smoke steps count taskkill calls on real Windows: none for an ended command, one for the timeout..."
+  [[ -f "$CI_WORKFLOW" ]] || log_fail "missing $CI_WORKFLOW"
+  local engine body prep
+  prep="$(get_step_block "Prepare real-wrapper smoke fixtures")"
+  assert_payload_contains "$prep" 'aai-smoke-bin/taskkill' \
+    || log_fail "TEST-9953 (test_043): the fixture step must write the logging taskkill"
+  assert_payload_contains "$prep" 'AAI_SMOKE_TASKKILL_LOG' \
+    || log_fail "TEST-9953 (test_043): the logging taskkill must write to AAI_SMOKE_TASKKILL_LOG"
+  for engine in 5.1 pwsh7; do
+    body="$(smoke_step_body "$engine")"
+    [[ -n "$body" ]] || log_fail "TEST-9953 (test_043): smoke step body for $engine not found"
+    grep -qF 'if ($successCalls -ne 0) { Write-Host "FAIL success:' <<<"$body" \
+      || log_fail "TEST-9953 (test_043): $engine success arm must fail on any taskkill call"
+    grep -qF 'if ($timeoutCalls -ne 1) { Write-Host "FAIL timeout:' <<<"$body" \
+      || log_fail "TEST-9953 (test_043): $engine timeout arm must fail unless there is exactly one taskkill call (positive control of the log)"
+  done
+  log_pass "TEST-9953 (test_043) taskkill call counts are asserted in both smoke steps"
+}
+
+test_044() {
+  log_info "TEST-9954 (test_044): the smoke and doctored-child steps have their own time limit, and the doctored child is waited for within a bound that names it..."
+  [[ -f "$CI_WORKFLOW" ]] || log_fail "missing $CI_WORKFLOW"
+  local name body limit ceiling
+  for name in \
+    "Real-wrapper smoke: aai-run-tests.ps1 under Windows PowerShell 5.1" \
+    "Real-wrapper smoke: aai-run-tests.ps1 under pwsh 7" \
+    "5.1-only fallback proof in a doctored child"; do
+    body="$(get_step_block "$name")"
+    [[ -n "$body" ]] || log_fail "TEST-9954 (test_044): step not found: $name"
+    limit="$(sed -n 's/^        timeout-minutes: \([0-9][0-9]*\).*$/\1/p' <<<"$body")"
+    [[ -n "$limit" && "$limit" -le 10 ]] \
+      || log_fail "TEST-9954 (test_044): step '$name' needs timeout-minutes of at most 10 (got '${limit:-none}')"
+  done
+  if grep -qF '$p.WaitForExit()' <<<"$body"; then
+    log_fail "TEST-9954 (test_044): the doctored child is waited for without a limit"
+  fi
+  grep -qF '$exited = $p.WaitForExit($childCeilingSeconds * 1000)' <<<"$body" \
+    || log_fail "TEST-9954 (test_044): the doctored child needs a bounded wait"
+  ceiling="$(sed -n 's/^[[:space:]]*\$childCeilingSeconds = \([0-9][0-9]*\)[[:space:]]*$/\1/p' <<<"$body")"
+  [[ -n "$ceiling" && "$(( ceiling + 60 ))" -le "$(( limit * 60 ))" ]] \
+    || log_fail "TEST-9954 (test_044): the child's ceiling must leave a minute to report before the step limit (ceiling '${ceiling:-none}' s, limit $limit min)"
+  grep -qF 'FAIL: the doctored child is still running after' <<<"$body" \
+    || log_fail "TEST-9954 (test_044): the bound must name what hung"
+  log_pass "TEST-9954 (test_044) step limits and the bounded, named wait are in place"
+}
+
+test_045() {
+  log_info "TEST-9955 (test_045): the product doc and the changelog say that a run ends only its own processes..."
+  local doc="$PROJECT_ROOT/docs/product/windows-test-wrapper.md" n
+  grep -qxF '## A run ends only its own processes' "$doc" \
+    || log_fail "TEST-9955 (test_045): product doc section missing"
+  grep -qF 'ends only the processes it started. Versions up to v2026.12.29 could end another program' "$doc" \
+    || log_fail "TEST-9955 (test_045): the product doc must state the behaviour now and before"
+  n="$(grep -c 'fix: a test run on Windows no longer ends processes of other programs' "$PROJECT_ROOT/CHANGELOG.md" || true)"
+  [[ "$n" -eq 1 ]] || log_fail "TEST-9955 (test_045): expected one changelog heading, got $n"
+  log_pass "TEST-9955 (test_045) product doc and changelog are in place"
 }
 
 # --- TEST-006..009 (Spec-AC-03/04): ps1-quality `paths:` filter derived from
@@ -1491,7 +1566,7 @@ test_042() {
   log_pass "TEST-042 TEST-028 execution arm gated by the invoked bash major; translation asserts precede the gate"
 }
 
-ALL_TESTS="007 009 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042"
+ALL_TESTS="007 009 013 014 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 045"
 
 # The cases whose subject is the whole checkout (they run the real test wrapper,
 # which reads the git index). They run in tests/skills/test-aai-win-fallback-corpus.sh;

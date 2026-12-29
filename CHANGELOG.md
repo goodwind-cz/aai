@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a test run on Windows no longer ends processes of other programs (ISSUE-0186)
+
+- Fixed: on Windows with Git Bash and no WSL, `aai-run-tests.ps1` and `aai-run-tests.sh` could end an unrelated process after a run. The wrapper passed a Git Bash process number to `taskkill`, and Windows sometimes had another process with that number. The effects were a run that never finished, a wrong exit code, or a program that closed.
+- `/aai-doctor` and `/aai-update` were affected as well, because they start a short test run. Update to get the fix.
+- Exit codes, the time limit and the WSL path do not change. macOS and Linux were never affected.
+- CI: the Windows wrapper checks count the `taskkill` calls on a real Windows machine, and three steps stop after 5 minutes when they hang.
+
 ## [unreleased] — feat: watch-ci waits for the checks of an Azure DevOps pull request (CHANGE-0319)
 
 - Changed: `/aai-pr` on Azure DevOps waits for CI after the pull request is open, up to one hour, as it does on GitHub. Before, `watch-ci` exited 3 there at once and the ceremony did not run it.

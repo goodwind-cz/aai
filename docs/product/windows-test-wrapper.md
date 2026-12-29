@@ -49,6 +49,12 @@ operator approves the stable command prefix once, instead of re-approving
 every ad-hoc variation. The environment cleanup and the failure signal
 both happen automatically on every invocation.
 
+## A run ends only its own processes
+
+On a machine with Git Bash and no WSL, a test run ends only the processes it started. Versions up to v2026.12.29 could end another program: after every run the wrapper asked Windows to end the process tree behind a number that belonged to Git Bash, not to Windows. Usually no program had that number. When one did, it was closed without a warning, or the run itself returned a wrong exit code or never finished. `/aai-doctor` and `/aai-update` were affected too, because they start a short test run. Without administrator rights only your own programs were at risk.
+
+Nothing needs to be set. Run `/aai-update` once to get the fix.
+
 ## Data model
 
 None. No new files or persistent records — the fix operates purely on the
@@ -119,8 +125,8 @@ runs in the Actions list so the two are never confused.
   Linux/macOS continuous integration; this fix is proven with an
   equivalent reproduction plus a real end-to-end run on Windows in CI, but
   a residual gap in full real-world coverage is documented in the spec.
-- This does not add new process-cleanup guarantees beyond what the wrapper
-  already provided for a run that starts successfully — it only closes the
+- The duplicate-variable fix does not add new process-cleanup guarantees
+  beyond what the wrapper already provided for a run that starts successfully — it only closes the
   gap for a run that fails to start in the first place.
 
 ## Links
