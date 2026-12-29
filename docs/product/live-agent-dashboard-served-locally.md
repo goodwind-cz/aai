@@ -13,8 +13,9 @@ delivered_by:
   - live-intake-panel
   - live-codex-ship-reaches-pr
   - test-temp-leftovers
+  - live-reliability
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Local project control dashboard
@@ -70,6 +71,15 @@ its local link. A second start reuses the panel for the same checkout.
 Use `--port <port>` to target a panel started on a different port. From a
 terminal, you can still start a foreground panel from the project root.
 
+Stopping the panel also ends the agents it started. This holds for
+`/aai-live stop` and `restart`, for Ctrl-C and for closing the terminal the
+panel runs in. An agent that ignores the request is killed after 4 seconds, so
+the stop can take a few seconds. The card then shows the run as failed or
+interrupted; resume it, or cancel and assign it again. Agents you started
+elsewhere, audits and the AAI update are not touched. On Windows only Ctrl-C
+does this reliably: `/aai-live stop` ends the server process by force there, so
+cancel running tasks on the page first.
+
 ```sh
 node .aai/scripts/aai-live-serve.mjs
 ```
@@ -103,6 +113,14 @@ primary checkout's files and HEAD stay as they were. The original run row
 ends as **moved** and the worktree's own card carries the live run. A ship
 that is already in its own dedicated worktree runs in place. An existing path
 or branch with that name is refused and left untouched.
+
+The card shows the run as starting while the worktree is prepared, and the
+page stays usable. When the preparation fails or you cancel it, Live removes
+the path and the branch it created, so you can start again. One case keeps
+them: once the task's state was handed over from the checkout to the worktree,
+the worktree stays and the card names it, because it can hold the only copy of
+that state. The same applies when Live itself is killed in the middle: look
+into the worktree before you remove it.
 
 On Claude Code a ship or edit turn runs with an explicit allowlist:
 `node .aai/scripts/*`, `bash .aai/scripts/*`, `git` and `gh`, with
@@ -165,6 +183,8 @@ worked in, because it may hold work that was not pushed. After the pull request
 is merged, or once you need nothing from it, delete the directory yourself.
 Each clone holds a full copy of the files and of the fetched history. Git LFS
 content, submodules and local-only git settings are not copied.
+When you start the task again with another agent, its card keeps naming the
+clone of the earlier run as long as the directory exists.
 
 ### Ending a run
 
@@ -173,11 +193,16 @@ running or parked ship with a reason. The agent's process group receives
 SIGTERM and, after a short grace, SIGKILL; on Windows, which has neither, the
 agent's whole process tree is force-ended at once (`taskkill /T /F`). Until the
 ended agent has exited, a new start or resume in that checkout is refused
-(409, **Předchozí agent se v tomto checkoutu ještě ukončuje.**). A late result from that agent never
+(409, **Předchozí agent se v tomto checkoutu ještě ukončuje.**). After 30
+seconds the checkout is released even if something of the agent is left, with
+a warning in the panel's own output. A late result from that agent never
 overwrites a later run of the same task. A parked question of an ended run
 disappears and can no longer resume it. **Přiřadit** starts the task again.
 A run owned by another live Live server is refused with that server's port
-and pid. Cancel it from that server.
+and pid. Cancel it from that server. When that server is gone and another
+program now has its pid, macOS and Linux tell the two apart by their start time
+and the run counts as interrupted. On Windows, and for runs recorded before
+this check existed, the refusal stays.
 
 Each autonomous run keeps a bounded progress record: the newest 200 tool
 calls, messages, denials and the final result, without tool output. It stays
@@ -269,7 +294,8 @@ Branches, markers and drafts are still listed. An intake draft the panel will
 not read (over 1 MiB, a link, outside the checkout, or unreadable) is named in a note,
 `Intake document not scanned for scope confirmation: <path> (<reason>)`, so a
 skipped document never looks like an empty queue. Remote branches are as of the
-last `git fetch`; the panel never fetches.
+last `git fetch`; the panel never fetches. They are compared in the background,
+so the section can say `Checking stranded intakes…` for a moment after a start.
 
 ## Pull requests
 
@@ -277,6 +303,8 @@ For a linked GitHub pull request, load its live status from the task. The
 owner-directed merge confirms the exact reviewed head. The existing AAI merge
 preflight decides whether it can proceed. After a successful merge, the page
 shows the merge commit and CI for that commit separately from the PR checks.
+When GitHub confirms the merge only later, the next read of the pull request
+sees it and records its CI. A restart of the panel in between loses that record.
 
 ## Data model
 
@@ -285,7 +313,8 @@ records retain the checkout, work item and harness session. AAI's state has
 one workflow focus per checkout, so the dashboard admits one browser-run at a
 time per checkout. A linked checkout can run its own task, and Codex ships in
 their own clones do not count. A run row also
-records the clone and the question parked in it, and the denied commands, the dedicated worktree a ship moved to, the
+records the start time of the owning server, the clone, a clone kept from an
+earlier run and the question parked in it, and the denied commands, the dedicated worktree a ship moved to, the
 serving port and a per-claim run id. Progress rows sit beside the run rows in
 the same gitignored ledger. A parked decision's options live in STATE as
 `human_input.options`, one item per option with `label` and `recommended`; the

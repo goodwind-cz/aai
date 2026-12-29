@@ -2174,6 +2174,25 @@ JSONL
   log_pass "TEST-8506: top rerun jobs over the chosen window; older records left out; hitl and stall totals shown"
 }
 
+# TEST-9846 (spec-untrue-reports Spec-AC-05): the caption claims nothing about a
+# validation that may have run and failed before the waiver.
+test_9846_waiver_text_makes_no_claim_about_runs() {
+  log_info "Test: the waiver text does not say that no validation ran (TEST-9846)..."
+  local d f; d="$(mk_repo t9846)"
+  cat > "$d/docs/ai/METRICS.jsonl" <<'JSONL'
+{"date_utc":"2026-11-07","ref_id":"FAILED-THEN-WAIVED","agent_runs":[{"role":"Validation","duration_seconds":60,"verdict":"fail"}],"validation_waiver":{"by":"operator","ref_id":"FAILED-THEN-WAIVED","at":"2026-11-07T10:00:00Z","reason":"the exception is recorded"},"reliability":{"validation_fails":1,"review_fails":0,"remediation_runs":0,"first_pass_clean":false},"verdict":"PASS"}
+JSONL
+  run_report "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-9846: the report must exit 0: $(cat "$OUT")"
+  [[ "$(node_get "$d/docs/ai/factory-report-data.json" 'm.validation_waivers.total')" == 1 ]] || log_fail "TEST-9846: the waived ride must be listed"
+  for f in factory-report-data.json factory-report.html; do
+    grep -qF 'a waived ride went on without a current validation pass' "$d/docs/ai/$f" || log_fail "TEST-9846: $f must say what a waiver means"
+    grep -qF 'a validation may still have run for it, and may have failed' "$d/docs/ai/$f" || log_fail "TEST-9846: $f must say that a validation may have run"
+    if grep -qiE 'ran no validation|stayed not_run' "$d/docs/ai/$f"; then log_fail "TEST-9846: $f still says that no validation ran"; fi
+  done
+  log_pass "TEST-9846: the waiver text claims no more than the record shows"
+}
+
 main() {
   echo "Testing $TEST_NAME (SPEC spec-factory-performance-report TEST-001..014, +017..019; telemetry-completeness TEST-020..021; role-token-trend TEST-022..027; followup-registry TEST-028..029; scope-cost TEST-031..037,039)"
   echo "  + followups-cli-hardening TEST-040; operator-waiver-unblocks-pr TEST-041"
@@ -2223,6 +2242,7 @@ main() {
   test_3744_fold_keeps_the_delivered_segment_over_a_recovery_line
   test_3745_reports_count_the_delivered_ride_as_pass
   test_8506_top_rerun_jobs_window
+  test_9846_waiver_text_makes_no_claim_about_runs
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

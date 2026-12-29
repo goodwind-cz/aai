@@ -811,7 +811,7 @@ function buildModel(args) {
       agent: waiverRides.filter((w) => w.self_waived).length,
       rejected_records: waiverRejected,
       rides: waiverRides,
-      note: 'a waived ride ran NO validation — the status stayed not_run and a named actor took the risk; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total',
+      note: 'a waived ride went on without a current validation pass, on the decision of a named actor who took the risk; a validation may still have run for it, and may have failed; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total',
     },
     // telemetry-fields-not-prose Spec-AC-12: ADDITIVE, top-level, its own
     // section (same excision discipline as validation_waivers/scope_cost

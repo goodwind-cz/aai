@@ -49,6 +49,7 @@ node_cases() {
 }
 
 test_3144_status_text_six_lines() { node_cases TEST-3144; }
+test_9851_rotated_records_not_counted() { ( node_cases TEST-9851 ) || log_fail "TEST-9851: rotated mutation records are counted"; }
 test_3145_status_json_keys() { node_cases TEST-3145; }
 test_3146_no_focus() { node_cases TEST-3146; }
 test_3147_no_write() { node_cases TEST-3147; }
@@ -163,6 +164,7 @@ main() {
   test_5103_unknown_resume
   test_5104_ship_retry
   test_7956_large_ledger_closed_ride
+  test_9851_rotated_records_not_counted
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

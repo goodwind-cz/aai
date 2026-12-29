@@ -35,6 +35,57 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `/aai-update` removes the skill and its prompt from your project. It leaves the old scripts in `.aai/scripts/` and names each in a `PRESERVE target-only script` line, because it cannot tell them from your own. You can delete them. If you update from a release older than v2026.11.11, these copies are the full old scripts and still run; delete them, because nothing maintains them.
 - If the `protected_paths_l3` list in your `docs/ai/docs-audit.yaml` names `pre-commit-checks.ps1`, you can remove that line. It has no effect any more.
 
+## [unreleased] — fix: triage no longer calls a crashed docs audit clean (ISSUE-0184 / SPEC-0419)
+
+- Changed: when the docs audit exits with an error and prints no verdict, `triage` says so and reads NEEDS-ATTENTION, and `triage --check` exits 1. Before, it read CLEAN and exited 0. A scheduled `triage --check` can therefore start to fail where the audit has been crashing unnoticed.
+- The word `NEEDS-TRIAGE` counts only in the verdict line of the audit, no longer anywhere in its output.
+- In a folder where `git status` fails, for example one without Git, the working tree reads `unknown` instead of `clean`.
+
+## [unreleased] — fix: the overview, the factory report and the close record state only what was recorded (ISSUE-0184 / SPEC-0419)
+
+- The overview shows "agent time not measured" for a delivered item without a measured time. Before, it showed 0 minutes or nothing. In `overview-data.json` the value is `null`.
+- The overview links only a review report (`review*.md`) as the code review, no longer a log or a script that lies beside it.
+- The factory report no longer says that a waived ride ran no validation. One may have run and failed.
+- Changed: a new `work_item_closed` event carries the validation result that `docs/ai/STATE.yaml` proves: `pass`, `waived`, `fail`, `not_run` or `unknown`. Before, every close recorded `pass`. Events already written stay as they are, and the value never stops a close.
+
+## [unreleased] — fix: metrics count only what they name (ISSUE-0184 / SPEC-0419)
+
+- The metrics report has no empty `n/a` rows for typed records such as `pr_ci` any more. One line names how many it left out.
+- The CI record of a pull request counts only the workflow runs of that pull request. Runs of another one that used the same branch name, also from another repository, no longer count. Records already written stay as they are.
+- `ride-status` counts only the current mutation records, not the archived ones.
+- `state.mjs append-run` and `amend-run` no longer end an open stall. The next real step of the ride does.
+
+## [unreleased] — fix: the evidence digest and the tests audit name what they could not check (ISSUE-0184 / SPEC-0419)
+
+- The evidence digest is not clean when a gate script is absent. Its `DIGEST` line has a new field, `gates_absent`.
+- `/aai-tests-audit` prints a NOTE with the file and line when a word that looks like a heredoc hides the rest of a test file.
+
+## [unreleased] — fix: stopping AAI Live ends the agents it started (ISSUE-0185 / SPEC-0418)
+
+- Closing the terminal of `aai-live` ends the agents started from its page. Until now they kept running with nobody watching them.
+- Every way of stopping the server (Ctrl-C, `/aai-live stop`, a closed terminal) now kills an agent that ignores the first request after 4 seconds. Without a running agent the stop is as fast as before.
+- Agents started elsewhere, audits and the AAI update keep running.
+- On Windows Ctrl-C ends the agents with `taskkill`, as before. `/aai-live stop` ends the server by force there and does not reach them; cancel running tasks on the page first.
+
+## [unreleased] — fix: AAI Live no longer refuses starts for a wrong reason (ISSUE-0185 / SPEC-0418)
+
+- An agent that could not be started does not block its checkout until a server restart.
+- A stopped agent that never disappears blocks its checkout for at most 30 seconds. The server then prints one warning.
+- A run of a server that is gone is no longer refused because another program got the same pid. This works on macOS and Linux and for runs started from this version on. In any doubt the refusal stays.
+
+## [unreleased] — fix: the AAI Live page stays responsive during long work (ISSUE-0185 / SPEC-0418)
+
+- The worktree of a Claude Code ship is prepared in the background. The page stays usable and the run can be cancelled meanwhile.
+- When that preparation fails, Live removes the path and the branch it created, so the next start is not refused. It keeps them once the task's state was handed over to the worktree.
+- Stranded intakes are looked up in the background. After a start the page can say for a moment that it is still checking.
+- Stopping an agent on Windows no longer freezes the page.
+
+## [unreleased] — fix: AAI Live keeps the clone path, the late merge and the finished answer (ISSUE-0185 / SPEC-0418)
+
+- When a task from a Codex ship is started again with another agent, the card keeps naming the clone of the earlier run as long as it exists.
+- A merge that GitHub confirms only later is recorded in the CI metrics once, when the page next reads the pull request.
+- The intake decision page recovers from a failed read after your answer and shows that the rule was saved. After about 30 seconds without contact it points to the original chat.
+
 ## [unreleased] — fix: test runs no longer fill the temp directory (ISSUE-0183 / SPEC-0417)
 
 - The AAI suite runner gives every suite a temp directory of its own and removes it when the suite ends, whatever the result. Suites that left directories behind when started directly now remove them too.

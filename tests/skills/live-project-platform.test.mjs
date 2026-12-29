@@ -75,7 +75,9 @@ function provider(t, options = {}) {
     }
     assert.fail(`unexpected command ${executable} ${args.join(' ')}`);
   };
-  return { root, run, calls };
+  // The host's side of a queued merge.
+  const host = { merge: () => { state = 'MERGED'; }, push: value => { currentHead = value; } };
+  return { root, run, calls, host };
 }
 
 test('PR status is bound to the project origin and rejects foreign links before contacting GitHub', async t => {
@@ -165,6 +167,41 @@ test('queued merge reports the open state and refuses a second write for the sam
   assert.equal(result.postMergeCi, null);
   await assert.rejects(mergeProjectPr(root, { number, url, head }, { run }), /ještě nepotvrdil/);
   assert.equal(calls.filter(call => call.executable === 'gh' && call.args[1] === 'merge').length, 1);
+});
+
+test('live-reliability TEST-009: a merge GitHub confirms on a later read starts the CI recorder once', async t => {
+  // Another case of this file may have left this PR's merge pending; a read with another head forgets it.
+  const other = provider(t);
+  other.host.push(otherHead);
+  await readProjectPr(other.root, { number, url }, { run: other.run });
+  const queued = async options => {
+    const fake = provider(t, { pending: true, ...options });
+    assert.equal((await mergeProjectPr(fake.root, { number, url, head }, { run: fake.run })).mergePending, true);
+    assert.equal((await readProjectPr(fake.root, { number, url }, { run: fake.run })).mergePending, true);
+    assert.equal(ciCalls(fake.calls).length, 0, 'nothing is merged yet');
+    return fake;
+  };
+  const read = await queued();
+  read.host.merge();
+  const [first, second] = await Promise.all([1, 2].map(() => readProjectPr(read.root, { number, url }, { run: read.run })));
+  assert.deepEqual([first.state, second.state], ['MERGED', 'MERGED']);
+  await readProjectPr(read.root, { number, url }, { run: read.run });
+  await mergeProjectPr(read.root, { number, url, head }, { run: read.run });
+  assert.equal(ciCalls(read.calls).length, 1);
+  assert.deepEqual(ciCalls(read.calls)[0].args.slice(1), ['record', '--pr', '42', '--ref', 'x', '--repo', 'acme/project']);
+
+  // A second click instead of a read meets the same merge.
+  const click = await queued();
+  click.host.merge();
+  await mergeProjectPr(click.root, { number, url, head }, { run: click.run });
+  assert.equal(ciCalls(click.calls).length, 1);
+
+  // Another head was merged: not the merge this panel asked for.
+  const foreign = await queued();
+  foreign.host.push(otherHead);
+  foreign.host.merge();
+  await readProjectPr(foreign.root, { number, url }, { run: foreign.run });
+  assert.equal(ciCalls(foreign.calls).length, 0);
 });
 
 test('Azure fails closed before dispatching a GitHub action', async t => {

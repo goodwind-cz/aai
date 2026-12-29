@@ -5124,14 +5124,14 @@ ci_write_merged_fixture() {
   local f="$1"
   mkdir -p "$f"
   cat > "$f/pr.json" <<JSON
-{"number":42,"url":"https://github.com/acme/project/pull/42","state":"MERGED","mergedAt":"2026-06-01T11:00:00Z","headRefName":"change/x","headRefOid":"$CI_H2"}
+{"number":42,"url":"https://github.com/acme/project/pull/42","state":"MERGED","mergedAt":"2026-06-01T11:00:00Z","createdAt":"2026-06-01T09:00:00Z","headRefName":"change/x","headRefOid":"$CI_H2","headRepository":{"name":"project"},"headRepositoryOwner":{"login":"acme"},"commits":[{"oid":"$CI_H1"},{"oid":"$CI_H2"}]}
 JSON
   cat > "$f/runs.json" <<JSON
 [{"total_count":4,"workflow_runs":[
-{"id":101,"name":"skill-suite","head_branch":"change/x","head_sha":"$CI_H1","run_attempt":1,"created_at":"2026-06-01T09:00:00Z","status":"completed","conclusion":"failure"},
-{"id":201,"name":"skill-suite","head_branch":"change/x","head_sha":"$CI_H2","run_attempt":3,"created_at":"2026-06-01T10:00:00Z","status":"completed","conclusion":"success"},
-{"id":202,"name":"docs","head_branch":"change/x","head_sha":"$CI_H2","run_attempt":1,"created_at":"2026-06-01T10:00:05Z","status":"completed","conclusion":"success"},
-{"id":999,"name":"other","head_branch":"other-branch","head_sha":"$CI_H2","run_attempt":4,"created_at":"2026-06-01T08:00:00Z","status":"completed","conclusion":"success"}]}]
+{"id":101,"name":"skill-suite","head_branch":"change/x","head_repository":{"full_name":"acme/project"},"head_sha":"$CI_H1","run_attempt":1,"created_at":"2026-06-01T09:00:00Z","status":"completed","conclusion":"failure"},
+{"id":201,"name":"skill-suite","head_branch":"change/x","head_repository":{"full_name":"acme/project"},"head_sha":"$CI_H2","run_attempt":3,"created_at":"2026-06-01T10:00:00Z","status":"completed","conclusion":"success"},
+{"id":202,"name":"docs","head_branch":"change/x","head_repository":{"full_name":"acme/project"},"head_sha":"$CI_H2","run_attempt":1,"created_at":"2026-06-01T10:00:05Z","status":"completed","conclusion":"success"},
+{"id":999,"name":"other","head_branch":"other-branch","head_repository":{"full_name":"acme/project"},"head_sha":"$CI_H2","run_attempt":4,"created_at":"2026-06-01T08:00:00Z","status":"completed","conclusion":"success"}]}]
 JSON
   printf '[{"total_count":4,"jobs":[%s,%s,%s,%s]}]\n' "$(ci_job 'shard 2' 2026-06-01T10:01:00Z failure)" "$(ci_job 'shard 3' 2026-06-01T10:01:00Z failure)" \
     "$(ci_job select 2026-06-01T10:00:30Z)" "$(ci_job notes 2026-06-01T10:00:40Z skipped)" > "$f/jobs-201-1.json"
@@ -5584,6 +5584,74 @@ test_8515_unknown_stall_and_unreadable_state() {  # TEST-8515 / Spec-AC-05
   log_pass "TEST-8515: unended stall unknown, unreadable state exit 1 with one NOTE, no gh gives four unknowns and one relayed NOTE"
 }
 
+# --- spec-untrue-reports TEST-9849/9850/9852 ----------------------------------
+
+test_9849_typed_records_are_no_work_items() {  # TEST-9849 / Spec-AC-08
+  log_info "Test: typed ledger records get no row in the metrics report (TEST-9849)..."
+  local d="$TEST_DIR/t9849"
+  mkdir -p "$d"
+  write_pricing "$d/PRICING.yaml"
+  printf '%s\n' '{"date_utc":"2026-11-01","ref_id":"CHANGE-0001","title":"One ride","agent_runs":[{"role":"Planning","model_id":"m","duration_seconds":60}],"strategy":"tdd","verdict":"PASS"}' > "$d/plain.jsonl"
+  { printf '%s\n' '{"timestamp":"2026-11-01T00:00:00Z","type":"worktree_create","task":"x"}'
+    cat "$d/plain.jsonl"
+    printf '%s\n' '{"timestamp":"2026-11-02T00:00:00Z","type":"pr_ci","task":"x","pr":1}' '{"timestamp":"2026-11-03T00:00:00Z","type":"pr_ci","task":"y","pr":2}'
+  } > "$d/typed.jsonl"
+  local f
+  for f in plain typed; do
+    (cd "$PROJECT_ROOT" && node .aai/scripts/metrics-report.mjs --metrics "$d/$f.jsonl" --pricing "$d/PRICING.yaml") > "$d/$f.out" 2>&1 \
+      || log_fail "TEST-9849: the report of $f.jsonl failed: $(cat "$d/$f.out")"
+  done
+  if grep -q '^| n/a | n/a |' "$d/typed.out"; then log_fail "TEST-9849: a typed record still has a row: $(cat "$d/typed.out")"; fi
+  local note='Note: 3 typed record(s) are no work items and have no row: pr_ci 2, worktree_create 1.'
+  [[ "$(grep -cxF "$note" "$d/typed.out" || true)" == 1 ]] || log_fail "TEST-9849: the left-out records must be named once: $(cat "$d/typed.out")"
+  grep -vxF "$note" "$d/typed.out" > "$d/typed-rest.out"
+  cmp -s "$d/plain.out" "$d/typed-rest.out" || log_fail "TEST-9849: apart from the note both reports must be equal: $(diff "$d/plain.out" "$d/typed-rest.out" || true)"
+  log_pass "TEST-9849: three typed records give no row and one line that names them"
+}
+
+test_9850_reruns_of_this_pr_only() {  # TEST-9850 / Spec-AC-09
+  log_info "Test: only the workflow runs of the pull request count (TEST-9850)..."
+  ci_write_stub_gh "$TEST_DIR/ci-bin"
+  local f="$TEST_DIR/t9850" got n
+  ci_write_merged_fixture "$f"
+  # 301: an earlier pull request with the same branch name. 302: the same branch
+  # name in the upstream repository. 303: a commit that a force push replaced.
+  # 304: a push run that started before the pull request was opened.
+  "$CI_NODE" -e '
+    const fs = require("fs");
+    const [file, h1] = process.argv.slice(1);
+    const pages = JSON.parse(fs.readFileSync(file, "utf8"));
+    const run = (id, sha, created_at, repo) => ({ id, name: "suite", head_branch: "change/x", head_sha: sha, run_attempt: 2, created_at, head_repository: { full_name: repo } });
+    pages[0].workflow_runs.push(run(301, "e".repeat(40), "2026-05-01T09:00:00Z", "acme/project"), run(302, "f".repeat(40), "2026-06-01T09:30:00Z", "upstream/project"),
+      run(303, "d".repeat(40), "2026-06-01T09:20:00Z", "Acme/project"), run(304, h1, "2026-06-01T08:59:00Z", "acme/project"));
+    fs.writeFileSync(file, JSON.stringify(pages));' "$f/runs.json" "$CI_H1"
+  for n in 301 302 303 304; do
+    printf '[{"total_count":1,"jobs":[%s]}]\n' "$(ci_job "job $n" 2026-06-01T10:01:00Z)" > "$f/jobs-$n-1.json"
+    printf '[{"total_count":1,"jobs":[%s]}]\n' "$(ci_job "job $n" 2026-06-01T10:21:00Z)" > "$f/jobs-$n-2.json"
+  done
+  printf '# ledger\n' > "$f/METRICS.jsonl"
+  ci_run_cli "$f" "$f/METRICS.jsonl" --pr 42
+  [[ "$EC" == 0 ]] || log_fail "TEST-9850: record must exit 0 (got $EC): $(cat "$ERR")"
+  got="$(ci_last_record "$f/METRICS.jsonl")"
+  [[ "$got" == *'"ci_wall_seconds":2400,"ci_reruns":4,"rerun_jobs":[{"name":"shard 2","reruns":2},{"name":"job 303","reruns":1},{"name":"job 304","reruns":1},{"name":"shard 3","reruns":1}]'* ]] \
+    || log_fail "TEST-9850: only runs 201, 303 and 304 have reruns of this pull request: $got"
+  log_pass "TEST-9850: runs of another pull request and of another repository do not count; a replaced commit and an early push run do"
+}
+
+test_9852_booking_a_run_keeps_the_stall_open() {  # TEST-9852 / Spec-AC-11 (seam: ride-stall.mjs opens, state.mjs ends)
+  log_info "Test: append-run and amend-run do not end an open stall (TEST-9852)..."
+  local d; d="$(mk_stall_fixture t9852)"
+  stall_record "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-9852: record must exit 0 (got $EC): $(cat "$ERR")"
+  stall_state "$d" append-run --ref CHANGE-0001 --role Planning --model claude-opus-4-8 --started 2026-07-15T09:00:00Z
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stall_ended CHANGE-0001)" == 0 ]] || log_fail "TEST-9852: append-run must not end the stall: $(cat "$d/docs/ai/EVENTS.jsonl")"
+  stall_state "$d" amend-run --ref CHANGE-0001 --role Planning --started 2026-07-15T09:00:00Z --tokens-total 10
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stall_ended CHANGE-0001)" == 0 ]] || log_fail "TEST-9852: amend-run must not end the stall: $(cat "$d/docs/ai/EVENTS.jsonl")"
+  stall_state "$d" set-phase --ref CHANGE-0001 --phase planning --status in_progress
+  [[ "$(event_count "$d/docs/ai/EVENTS.jsonl" ride_stall_ended CHANGE-0001)" == 1 ]] || log_fail "TEST-9852: the next set-phase must end the stall once: $(cat "$d/docs/ai/EVENTS.jsonl")"
+  log_pass "TEST-9852: booking a run keeps the stall open, the next step ends it"
+}
+
 main() {
   echo "Testing $TEST_NAME (CHANGE-0009 TEST-006..014 + truth-scoring TEST-017/018 + SPEC-0054 TEST-001..005 + --sweep TEST-101..109 + --retire TEST-001..008 + token-capture-canary spec TEST-001..003 + token-economics-end-to-end TEST-001..004,011)"
   check_deps
@@ -5711,6 +5779,9 @@ main() {
   test_8513_confirmed_merge_recorder_unit
   test_8514_live_merge_recorder_seam
   test_8515_unknown_stall_and_unreadable_state
+  test_9849_typed_records_are_no_work_items
+  test_9850_reruns_of_this_pr_only
+  test_9852_booking_a_run_keeps_the_stall_open
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

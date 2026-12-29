@@ -12,11 +12,16 @@
 // every few seconds costs one read per interval and a page nobody polls costs none. `read()`
 // never waits for gh. Without gh, or when it fails or times out, no pull-request item is shown
 // and the snapshot carries a note naming the reason.
+//
+// scanStranded runs `git diff` per remote intake branch, so it runs in a worker thread, one at a time,
+// and `read()` serves the last finished scan (spec-live-reliability D7). A new pull-request list is
+// shown together with the scan that used it.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile, spawnSync } from 'node:child_process';
-import { scanStranded as scanStrandedRows, intakeShape } from './stranded-intakes.mjs';
+import { Worker, parentPort, workerData } from 'node:worker_threads';
+import { scanStranded, intakeShape } from './stranded-intakes.mjs';
 import { intakeTypes } from './intake-doc.mjs';
 
 const INTAKE_BRANCH = 'codex/intake/';
@@ -113,14 +118,32 @@ export async function readIntakePrs(root, { gh = 'gh', ghTimeoutMs = GH_TIMEOUT_
   return { list, truncated };
 }
 
+// This module is its own worker.
+if (workerData?.strandedScan) parentPort.postMessage(scanStranded(workerData.strandedScan));
+
+function scanInWorker(options) {
+  return new Promise((done, reject) => {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { strandedScan: options } });
+    worker.unref();
+    worker.once('message', done);
+    worker.once('error', reject);
+    worker.once('exit', code => reject(new Error(`the scan ended with ${code}`)));
+  });
+}
+
 const docKey = (ref, rel) => crypto.createHash('sha256').update(`${ref || ''}\0${rel}`).digest('hex').slice(0, 16);
 
-export function createIntakeQueue({ root, intervalSeconds = 30, readPrs = true, gh = 'gh', ghTimeoutMs = GH_TIMEOUT_MS } = {}) {
+export function createIntakeQueue({ root, intervalSeconds = 30, readPrs = true, gh = 'gh', ghTimeoutMs = GH_TIMEOUT_MS,
+  scan = async prs => await scanInWorker({ root, prs }) } = {}) {
   const intervalMs = intervalSeconds * 1000;
   let prs = readPrs ? { status: 'pending', reason: null, checked_at: null } : { status: 'off', reason: 'the live-status scan is off (--no-live-status)', checked_at: null };
   let prList = null;
   let prStartedAt = 0;
   let inflight = false;
+  // What the page shows: the last finished scan and the pull-request list it was given.
+  let shown = { prs, prList, stranded: null, error: null };
+  let scanning = false;
+  let scanDueAt = 0;
   let snapshot = null;
   let builtAt = 0;
   let docs = new Map();
@@ -137,10 +160,27 @@ export function createIntakeQueue({ root, intervalSeconds = 30, readPrs = true, 
     }).catch(error => {
       prList = null;
       prs = { status: 'unavailable', reason: `gh pr list failed (${error?.message || 'error'})`, checked_at: new Date().toISOString() };
-    }).finally(() => { inflight = false; builtAt = 0; });
+    }).finally(() => { inflight = false; scanDueAt = 0; refreshScan(); });
+  }
+
+  function refreshScan() {
+    if (scanning || Date.now() < scanDueAt) return;
+    scanning = true;
+    scanDueAt = Date.now() + intervalMs;
+    const used = { prs, prList };
+    scan(prList ? { list: prList.list, truncated: prList.truncated } : null)
+      .then(stranded => { shown = { ...used, stranded, error: null }; },
+        error => { shown = { ...used, stranded: null, error: error?.message || 'error' }; })
+      .finally(() => {
+        scanning = false;
+        builtAt = 0;
+        // A list that arrived in the meantime needs its own scan.
+        if (prList !== used.prList || prs !== used.prs) { scanDueAt = 0; refreshScan(); }
+      });
   }
 
   function build() {
+    const { prs, prList, stranded: found, error: scanError } = shown;
     const next = new Map();
     const link = (ref, rel) => {
       const key = docKey(ref, rel);
@@ -155,14 +195,11 @@ export function createIntakeQueue({ root, intervalSeconds = 30, readPrs = true, 
         ids: [...new Set((Array.isArray(pr.files) ? pr.files : []).map(file => intakeShape(file?.path)?.id).filter(Boolean))],
       }));
     const waitingIds = new Set(waiting.flatMap(pr => pr.ids));
-    const prInput = prList ? { list: prList.list, truncated: prList.truncated } : null;
     // scanStranded's own notes (no main ref, a branch without a merge base) reach the page too.
-    const scanStranded = options => {
-      const scan = scanStrandedRows(options);
-      notes.push(...scan.notes);
-      return scan;
-    };
-    const stranded = scanStranded({ root, prs: prInput }).items.filter(item => !waitingIds.has(item.id));
+    if (scanError) notes.push('Stranded intakes not scanned: ' + scanError);
+    else if (!found) notes.push('Checking stranded intakes…');
+    else notes.push(...found.notes);
+    const stranded = (found?.items ?? []).filter(item => !waitingIds.has(item.id));
     const strandedRows = stranded.map(item => {
       let target = null;
       if (item.source === 'pr') target = webLink(item.url);
@@ -186,6 +223,7 @@ export function createIntakeQueue({ root, intervalSeconds = 30, readPrs = true, 
   return {
     read() {
       refreshPrs();
+      refreshScan();
       if (!snapshot || Date.now() - builtAt >= intervalMs) build();
       return snapshot;
     },

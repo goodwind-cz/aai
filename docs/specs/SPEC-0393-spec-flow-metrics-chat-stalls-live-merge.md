@@ -4,7 +4,7 @@ type: spec
 number: 393
 status: done
 mutation_gate: v1
-frozen_sha256: 45b1cb02c051dee43c720baec0973f511617de807cf28ab7a5bf3df9c50f6535
+frozen_sha256: acd1dfd41e4ce65d3ef6495bac6b9da3f0f93f2746301854be3d1d1261c8217a
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/flow-metrics-chat-stalls-live-merge.md
@@ -102,6 +102,8 @@ D3 (stall end, Will do 1). `state.mjs`, after every successful STATE write by a 
 
 D4 (CI after an AAI Live merge, Will do 2). `mergeProjectPr` in `lib/live-project-platform.mjs`, once the platform confirms the PR `MERGED` with a merge commit (the submitted merge and the preflight that reports the merge already done), starts `node <root>/.aai/scripts/ci-metrics.mjs record --pr <n> --ref <ref> --repo <owner/name>` through its injected `run` from the project root, and returns its result without awaiting it. `ref` is the PR head branch after its type prefix (the SKILL_MERGE rule). A recorder that exits non-zero, rejects, or cannot be started prints one line `aai-live: WARNING ci-metrics record for PR #<n> did not complete (<reason>)` on stderr; it never changes the merge result, its error, or its timing. The idempotent re-read of an already merged PR (no merge this call) starts nothing. The recorder's own degrade (gh unavailable, an unreadable field) stays `ci-metrics.mjs`'s: the record is still written with `unknown` values. A recorder that exits 0 with a `ci-metrics: NOTE` line on stderr has that NOTE relayed as one line `aai-live: NOTE ci-metrics record for PR #<n> degraded (<note>)` (Amendment 2026-12-20, PR #753 review). The following exact line is a contract (indentation free):
 - `recordMergedPrCi(root, target, pr, run);`
+
+Amendment (2026-12-28, live-reliability; contract class, signoff none). D4: a re-read of an already merged PR starts the recorder in one case, when it is the first read to see a merge that AAI Live submitted and GitHub had queued, with the confirmed head. Every other re-read still starts nothing, and a merge is recorded once.
 
 Amendment (2026-12-20, implementation; contract class, signoff none, ACs unchanged). The TEST-8513 File path cell names `tests/skills/test-aai-metrics.sh` instead of `tests/skills/live-project-platform.test.mjs`: `mutation-run.mjs` drives only a bash suite with a `test_*` selector, and the mutation gate requires the record's suite to equal the row's File path. The case itself stays in `live-project-platform.test.mjs`; the bash wrapper runs it by name and requires it to pass.
 

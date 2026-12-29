@@ -1119,6 +1119,24 @@ test_9768_index_caches_of_deleted_checkouts_go() {
   log_pass "TEST-9768 the cache and record of a deleted checkout go; an existing one, a missing or empty parent directory, a record that does not match, no record and a linked record keep the cache"
 }
 
+# spec-live-reliability: the rows live in the node suites; each wrapper makes one selectable by name.
+reliability_row() { # <TEST id> <node file> <what>
+  node --test --test-reporter=tap --test-name-pattern "^live-reliability $1:" "$PROJECT_ROOT/tests/skills/$2" > "$TEST_DIR/reliability-$1.out" 2>&1 \
+    || log_fail "$1: $3: $(tail -60 "$TEST_DIR/reliability-$1.out")"
+  grep -qE '^# (pass|skipped) 1$' "$TEST_DIR/reliability-$1.out" || log_fail "$1: the node test did not run: $(tail -20 "$TEST_DIR/reliability-$1.out")"
+  log_pass "$1 $3"
+}
+test_9820_shutdown_ends_agents() { reliability_row TEST-001 live-project-control.test.mjs 'a hangup, Ctrl-C or stop ends the agents of the server and nothing else'; }
+test_9821_failed_spawn_holds_nothing() { reliability_row TEST-002 live-project-control.test.mjs 'an agent that could not be started holds no stopping claim'; }
+test_9822_stopping_claim_is_bounded() { reliability_row TEST-003 live-project-control.test.mjs 'the wait for a stopped agent is bounded'; }
+test_9823_reused_owner_pid() { reliability_row TEST-004 live-project-control.test.mjs 'a reused pid is not taken for the owning server'; }
+test_9824_worktree_prepared_in_background() { reliability_row TEST-005 live-project-control.test.mjs 'a ship worktree is prepared in the background and a failed one leaves nothing in the way'; }
+test_9826_taskkill_does_not_wait() { reliability_row TEST-007 live-project-control.test.mjs 'a Windows stop does not wait for taskkill'; }
+test_9827_kept_clone_stays_on_the_card() { reliability_row TEST-008 live-project-control.test.mjs 'the card keeps the path of a kept clone'; }
+test_9828_late_merge_is_recorded_once() { reliability_row TEST-009 live-project-platform.test.mjs 'a merge confirmed on a later read gets one CI record'; }
+test_9829_decision_page_recovers() { reliability_row TEST-010 csv-intake-decision.test.mjs 'the intake decision page recovers from a failed read'; }
+test_9830_control_tests_wait_for_the_database() { reliability_row TEST-011 live-project-control.test.mjs 'the control tests wait for a busy run database'; }
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$ENGINE" ] || log_fail "engine missing: $ENGINE"
@@ -1164,7 +1182,17 @@ main() {
   test_6610_clone_product_doc
   test_8510_receipt_read_waits
   test_9768_index_caches_of_deleted_checkouts_go
-  node --test --test-skip-pattern '^TEST-66(0[1-9]|10):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
+  test_9820_shutdown_ends_agents
+  test_9821_failed_spawn_holds_nothing
+  test_9822_stopping_claim_is_bounded
+  test_9823_reused_owner_pid
+  test_9824_worktree_prepared_in_background
+  test_9826_taskkill_does_not_wait
+  test_9827_kept_clone_stays_on_the_card
+  test_9828_late_merge_is_recorded_once
+  test_9829_decision_page_recovers
+  test_9830_control_tests_wait_for_the_database
+  node --test --test-skip-pattern '^(TEST-66(0[1-9]|10)|live-reliability TEST-0[0-9]+):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

@@ -159,11 +159,11 @@ test_2507_module_cli_gate() {
   cli_run "$FX" "foo audit, --check" --check
   [[ "$CLI_OUT" == *"- Docs audit: (no output)"* ]] || log_fail "TEST-2507: the no-output line is missing, got: $CLI_OUT"
   [[ "$CLI_RC" == 0 ]] || log_fail "TEST-2507: an unmatched audit must exit 0 under --check, got $CLI_RC"
-  # D-12: a root that is not a git repository reads clean and git's stderr stays discarded.
+  # A root that is not a git repository reads unknown (spec-untrue-reports D1) and git's stderr stays discarded.
   FX="$TEST_DIR/t2507d"; rm -rf "$FX"; mkdir -p "$FX/.aai/scripts"
   cp "$TRIAGE_MJS" "$FX/.aai/scripts/" || log_fail "TEST-2507: cannot copy the module"
   GIT_CEILING_DIRECTORIES="$TEST_DIR" cli_run "$FX" "not a git repository, --check" --check
-  [[ "$CLI_OUT" == *"- Working tree: clean"* ]] || log_fail "TEST-2507: a non-git root must read clean, got: $CLI_OUT"
+  [[ "$CLI_OUT" == *"- Working tree: unknown (git status failed; not a Git repository?)"* ]] || log_fail "TEST-2507: a non-git root must read unknown, got: $CLI_OUT"
   [[ "$CLI_RC" == 0 ]] || log_fail "TEST-2507: a non-git root must exit 0, got $CLI_RC"
   log_pass "TEST-2507: the module CLI counts porcelain lines, gates on NEEDS-TRIAGE only, keeps stderr empty"
 }
@@ -470,6 +470,56 @@ test_2520_495_amendments_signed() {
   log_pass "TEST-2520: every #495 amendment record is signed and its follow-up is done"
 }
 
+# ======================= TEST-9841..9843 (spec-untrue-reports) =================
+# mk_exit_audit <name> <exit code> <audit stdout>: a fixture whose audit prints
+# the text and then exits with the code.
+mk_exit_audit() {
+  mk_fixture "$1"
+  node -e 'require("fs").writeFileSync(process.argv[1], "process.stdout.write(" + JSON.stringify(process.argv[3]) + ");\nprocess.exitCode = " + process.argv[2] + ";\n")' \
+    "$FX/.aai/scripts/docs-audit.mjs" "$2" "$3" || log_fail "fixture $1: cannot write the stub audit"
+}
+
+test_9841_crashed_audit_is_not_clean() {
+  mk_exit_audit t9841a 1 ""
+  cli_run "$FX" "crashed audit, --check" --check
+  [[ "$CLI_OUT" == *"- Docs audit: failed without a verdict (exit 1)"* ]] || log_fail "TEST-9841: the failed audit must be named, got: $CLI_OUT"
+  [[ "$CLI_OUT" == *"### Triage verdict: NEEDS-ATTENTION (1 area(s))"* ]] || log_fail "TEST-9841: a crashed audit must not read clean, got: $CLI_OUT"
+  [[ "$CLI_RC" == 1 ]] || log_fail "TEST-9841: --check must exit 1 after a crashed audit, got $CLI_RC"
+  cli_run "$FX" "crashed audit, no flag"
+  [[ "$CLI_RC" == 0 ]] || log_fail "TEST-9841: without --check the exit code must be 0, got $CLI_RC"
+  mk_exit_audit t9841b 3 $'- Mode: quick\n- Scanned: 3\n'
+  cli_run "$FX" "audit that died half way, --check" --check
+  [[ "$CLI_OUT" == *$'- Mode: quick\n- Scanned: 3\n- Docs audit: failed without a verdict (exit 3)\n'* ]] || log_fail "TEST-9841: the lines before the crash and the failure must both show, got: $CLI_OUT"
+  [[ "$CLI_RC" == 1 ]] || log_fail "TEST-9841: --check must exit 1 after an audit that died half way, got $CLI_RC"
+  mk_exit_audit t9841c 1 "$AUDIT_OK"
+  cli_run "$FX" "non-zero exit with a verdict, --check" --check
+  [[ "$CLI_OUT" == *"### Triage verdict: CLEAN"* && "$CLI_RC" == 0 ]] || log_fail "TEST-9841: an audit with a clean verdict stays clean whatever its exit code, got rc $CLI_RC: $CLI_OUT"
+  log_pass "TEST-9841: an audit that exits non-zero without a verdict needs attention and fails --check"
+}
+
+test_9842_marker_counts_in_the_verdict_line_only() {
+  mk_fixture t9842a $'- Mode: quick (NEEDS-TRIAGE rows: 0)\nNEEDS-TRIAGE is explained in the guide\n### Verdict: CLEAN\n'
+  cli_run "$FX" "marker outside the verdict, --check" --check
+  [[ "$CLI_OUT" == *"### Triage verdict: CLEAN"* && "$CLI_RC" == 0 ]] || log_fail "TEST-9842: the marker outside the verdict line must change nothing, got rc $CLI_RC: $CLI_OUT"
+  mk_fixture t9842b $'- Mode: quick\n### Verdict: NEEDS-TRIAGE (2 items)\n'
+  cli_run "$FX" "marker in the verdict, --check" --check
+  [[ "$CLI_OUT" == *"### Triage verdict: NEEDS-ATTENTION (1 area(s))"* && "$CLI_RC" == 1 ]] || log_fail "TEST-9842: the marker in the verdict line must fail --check, got rc $CLI_RC: $CLI_OUT"
+  log_pass "TEST-9842: NEEDS-TRIAGE counts only in the verdict line"
+}
+
+test_9843_folder_without_git_is_not_clean() {
+  FX="$TEST_DIR/t9843"; rm -rf "${FX:?}"; mkdir -p "$FX/.aai/scripts"
+  cp "$TRIAGE_MJS" "$FX/.aai/scripts/" || log_fail "TEST-9843: cannot copy the module"
+  GIT_CEILING_DIRECTORIES="$TEST_DIR" cli_run "$FX" "not a git repository, --check" --check
+  [[ "$CLI_OUT" == *"- Working tree: unknown (git status failed; not a Git repository?)"* ]] || log_fail "TEST-9843: a folder without Git must read unknown, got: $CLI_OUT"
+  [[ "$CLI_OUT" != *"Working tree: clean"* ]] || log_fail "TEST-9843: a folder without Git must not read clean, got: $CLI_OUT"
+  [[ "$CLI_RC" == 0 ]] || log_fail "TEST-9843: the exit code must not depend on Git, got $CLI_RC"
+  mk_fixture t9843b
+  cli_run "$FX" "a committed repository"
+  [[ "$CLI_OUT" == *"- Working tree: clean"* ]] || log_fail "TEST-9843: a committed repository still reads clean, got: $CLI_OUT"
+  log_pass "TEST-9843: a folder without Git reads unknown"
+}
+
 main() {
   echo "Testing $TEST_NAME (SPEC spec-node-first-second-slice TEST-2501..2520)"
   check_deps
@@ -493,6 +543,9 @@ main() {
   test_2518_rfc_phase3_row
   test_2519_line_budget_recorded
   test_2520_495_amendments_signed
+  test_9841_crashed_audit_is_not_clean
+  test_9842_marker_counts_in_the_verdict_line_only
+  test_9843_folder_without_git_is_not_clean
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

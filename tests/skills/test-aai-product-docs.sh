@@ -136,6 +136,8 @@ new_fixture_repo() {
   # run dies at module-resolution time (ERR_MODULE_NOT_FOUND), never reaching
   # the behaviour under test.
   cp "$PROJECT_ROOT/.aai/scripts/branch-guard.mjs" "$dir/.aai/scripts/"
+  # close-work-item.mjs reads the recorded validation result with its readers.
+  cp "$PROJECT_ROOT/.aai/scripts/validation-waiver.mjs" "$dir/.aai/scripts/"
   # lib/evidence-paths.mjs (imported by close-work-item.mjs) takes the evidence
   # rescue's ignore predicate from the sibling tracked-ignored.mjs.
   cp "$PROJECT_ROOT/.aai/scripts/tracked-ignored.mjs" "$dir/.aai/scripts/"
