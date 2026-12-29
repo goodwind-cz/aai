@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-28T22:49:52.854Z",
-  "skillsCount": 45,
-  "degradedCount": 30,
+  "generatedAt": "2026-12-29T07:24:11.981Z",
+  "skillsCount": 44,
+  "degradedCount": 29,
   "skills": [
     {
       "dir": "aai-auto-trigger",
@@ -22,17 +22,6 @@
       "promptFile": ".aai/SKILL_BOOTSTRAP.prompt.md",
       "goal": "Detect project architecture and generate project-specific `aai-*` skills that are:\n- directly visible to Claude (`.claude/skills/`)\n- preserved by `aai-sync` (target-only skill folders are not removed)\n- discoverable for Codex and Gemini via local index files\n- concrete, idempotent, and safe for already configured projects",
       "notes": []
-    },
-    {
-      "dir": "aai-canonicalize",
-      "name": "aai-canonicalize",
-      "description": "RETIRED - the aai-canonicalize skill and both migration scripts are retired (RFC-0017 phase 5), are deleted in the next release and have no replacement; invoking it explains the retirement and runs nothing. Run by reading .aai/SKILL_CANONICALIZE.prompt.md first.",
-      "model": null,
-      "promptFile": ".aai/SKILL_CANONICALIZE.prompt.md",
-      "goal": null,
-      "notes": [
-        "NOTE: no \"## Goal\" section found in .aai/SKILL_CANONICALIZE.prompt.md"
-      ]
     },
     {
       "dir": "aai-check-state",

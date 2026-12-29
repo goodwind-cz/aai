@@ -173,11 +173,13 @@ function expectedPrune(before, newSrc, core) {
 }
 
 // expectedDeleted(target, before): expectedPrune plus the template wrappers of the four skill trees whose prompt the new core list
-// lacks (SPEC-0310 DR-36), read from the target before the update.
+// lacks (SPEC-0310 DR-36), read from the target before the update. The .codex and .gemini trees are replaced wholesale, so a
+// wrapper the new source no longer ships (a deleted skill) goes from them without an item of its own.
 function expectedDeleted(target, before) {
   const core = coreList(state.newSrc);
   const wrappers = ['.claude', '.codex', '.gemini', '.agents'].flatMap((d) => readdirSync(path.join(target, d, 'skills')).map((name) => `${d}/skills/${name}`)).filter((rel) => {
     if (!existsSync(path.join(target, rel, 'SKILL.md'))) return false;
+    if (/^\.(codex|gemini)\//.test(rel) && !existsSync(path.join(state.newSrc, rel))) return false;
     const prompt = /Read the file `(\.aai\/SKILL_[A-Z_]+\.prompt\.md)`/.exec(readFileSync(path.join(target, rel, 'SKILL.md'), 'utf8'));
     return prompt !== null && !core.includes(prompt[1]);
   });

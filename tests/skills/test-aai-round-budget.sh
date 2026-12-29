@@ -656,12 +656,12 @@ test_3614_prompt_diet_pins() {
   local l="$SCRIPT_DIR/lib/prompt-diet-ledger.sh" t rc
   [[ "$(grep -c ' factory-round-cap ' "$l")" == 1 ]] || log_fail "TEST-3614: the ledger must hold exactly one factory-round-cap entry"
   new_tmp
-  for t in prompt-diet:test_010_audit_and_reduction prompt-diet:test_012_growth_sum_matches_ledger pr-preflight:test_008 legacy-migrations:test_3398_diet retired-loop-runner:test_3410_diet; do
+  for t in prompt-diet:test_010_audit_and_reduction prompt-diet:test_012_growth_sum_matches_ledger pr-preflight:test_008; do
     rc=0
     env -u AAI_ROLE -u AAI_GIT_WRITE bash "$SCRIPT_DIR/test-aai-${t%%:*}.sh" "${t#*:}" > "$TMP_ROOT/${t%%:*}.log" 2>&1 || rc=$?
     [[ "$rc" == 0 ]] || log_fail "TEST-3614: ${t#*:} of ${t%%:*} is red: $(tail -5 "$TMP_ROOT/${t%%:*}.log")"
   done
-  log_pass "TEST-3614: the ledger entry and the four companion pins agree with the corpus"
+  log_pass "TEST-3614: the ledger entry and the two companion pins agree with the corpus"
 }
 
 test_3615_changelog() {
@@ -992,13 +992,13 @@ test_3631_diet_companions() {
   local l="$SCRIPT_DIR/lib/prompt-diet-ledger.sh" t rc
   [[ "$(grep -c ' round-cap-hardening ' "$l")" == 1 ]] || log_fail "TEST-3631: the ledger must hold exactly one round-cap-hardening entry"
   new_tmp
-  for t in prompt-diet:test_010_audit_and_reduction prompt-diet:test_012_growth_sum_matches_ledger pr-preflight:test_008 legacy-migrations:test_3398_diet retired-loop-runner:test_3410_diet; do
+  for t in prompt-diet:test_010_audit_and_reduction prompt-diet:test_012_growth_sum_matches_ledger pr-preflight:test_008; do
     rc=0
     env -u AAI_ROLE -u AAI_GIT_WRITE bash "$SCRIPT_DIR/test-aai-${t%%:*}.sh" "${t#*:}" > "$TMP_ROOT/${t#*:}.log" 2>&1 || rc=$?
     [[ "$rc" == 0 ]] || log_fail "TEST-3631: ${t#*:} of ${t%%:*} is red: $(tail -5 "$TMP_ROOT/${t#*:}.log")"
   done
   grep -q 'headroom 0/2048' "$TMP_ROOT/test_010_audit_and_reduction.log" || log_fail "TEST-3631: TEST-010 headroom is not 0/2048"
-  log_pass "TEST-3631: the round-cap-hardening ledger entry and the four companion pins agree with the corpus"
+  log_pass "TEST-3631: the round-cap-hardening ledger entry and the two companion pins agree with the corpus"
 }
 
 test_3632_changelog() {

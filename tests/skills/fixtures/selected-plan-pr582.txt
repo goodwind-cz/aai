@@ -28,7 +28,6 @@ aai-prompt-diet
 aai-recheck
 aai-release
 aai-release-cut
-aai-retired-loop-runner
 aai-ride-select
 aai-roadmap
 aai-spec-amend

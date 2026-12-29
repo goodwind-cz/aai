@@ -316,11 +316,7 @@ A pair is `.aai/scripts/<name>.sh` plus `<name>.ps1` with no `<name>.mjs`; the l
 
 | Pair | Lines sh/ps1 | Destination | Reason |
 |---|---|---|---|
-| `aai-canonicalize` | 276/281 | later candidate | retired by the [legacy-migrations slice](../issues/CHANGE-0245-retire-legacy-migrations.md); a deprecation launcher for one release, deleted in the next |
 | `aai-run-tests` | 958/942 | phase 5 process adapter | supervises suite processes, timeouts and orphan cleanup |
-| `autonomous-loop` | 488/464 | phase 5 process adapter | retired by the [shell-loop-runner slice](../issues/CHANGE-0246-retire-shell-loop-runner.md); a deprecation launcher for one release naming /aai-loop, deleted in the next |
-| `migrate-yaml-to-jsonl` | 126/151 | later candidate | retired by the [legacy-migrations slice](../issues/CHANGE-0245-retire-legacy-migrations.md); a deprecation launcher for one release, deleted in the next |
-| `pre-commit-checks` | 323/281 | platform adapter kept on purpose | L3 protected surface; the .ps1 was retired by the [pre-commit-checks slice](../issues/CHANGE-0250-pre-commit-checks-ps1-retire.md), a deprecation launcher for one release naming pre-commit-checks.sh, deleted in the next; the .sh checks 1 to 7 run without Node |
 
 The [small-pairs slice](../issues/CHANGE-0239-node-first-small-pairs.md) moved validate-skills and aai-live to Node modules and retired pre-compact-save (three pairs 481 to 158 lines).
 

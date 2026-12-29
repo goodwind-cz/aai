@@ -5,8 +5,9 @@ capability: node-first-phase5-closeout
 status: current
 delivered_by:
   - node-first-phase5-closeout
+  - delete-retired-launchers
 spec: docs/specs/SPEC-0311-spec-node-first-phase5-closeout.md
-updated: 2026-11-23
+updated: 2026-12-29
 ---
 
 # Every shipped script is a thin launcher or kept native on purpose
@@ -36,7 +37,7 @@ None. The kept-native table is a Markdown table in RFC-0017; the strict check an
 ## Limits and non-goals
 
 - Five bash scripts stay native on purpose (the Claude hook gate pre-filter and four libraries of the bash test runner and suite framework), together with the four scripts already on the list; porting them is not planned.
-- The seven retirement launchers stay for one more release and are then deleted.
+- The seven retirement launchers are deleted, with the `/aai-canonicalize` skill. An update leaves copies that a project already has in `.aai/scripts/`; delete them by hand.
 - The Windows proofs ran on the hosted Windows runner and passed on 5af29daa2affcf4f1859fedf7bb98dc97a8f078c (ps1-quality run 45258428645) under Windows PowerShell 5.1 and pwsh 7: the shipped sync and update launchers under Git Bash record the drive-letter source path and leave no odd root directory, and the release launcher Pester cases pass. `fu-parity-win-source-path` is closed. `fu-parity-win-odd-root-dirs` is downgraded to P3 by the owner decision of 2026-11-23: the frozen bash updater reproduced the odd directories in runs 45115879244, 45199618817 and 45202686129 (three or four entries per run under the two engines) while the shipped launcher and the Node module left 0, and three hosted diagnostic runs did not name the child process. The item is dropped as superseded by the open P3 follow-up `fu-parity-win-odd-root-cause`, which keeps the question of the creating process; the shipped path is proven clean, so phase 5 is done.
 - Not changed here: the share launcher's argument binding, the update launcher's colon-switch handling and the open follow-ups named in the spec.
 

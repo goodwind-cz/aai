@@ -2,11 +2,12 @@
 id: delete-retired-launchers
 type: techdebt
 number: 17
-status: draft
+status: done
 user_visible: true
 capability: node-first-phase5-closeout
 links:
-  pr: []
+  pr:
+    - 815
   commits: []
 ---
 
@@ -23,7 +24,8 @@ links:
 - Three protected-path lists, the profile manifest, the skill catalogue and three test suites have to keep naming them.
 
 ## Target State
-- The files are gone from the source and from a target after its next update. No living file names them.
+- The files are gone from the source and from a new install. No living file names them.
+- An update removes the prompt and the skill wrappers from a target. It leaves the old scripts there, as it does with every script the source no longer has.
 
 ## Scope
 - In scope: the files listed in Confirmed Scope, their references and the tests that only cover them.

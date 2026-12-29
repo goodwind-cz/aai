@@ -398,6 +398,27 @@ test_014_target_command_seam() {
   log_pass "target_command is byte-equal to SKILL_HITL STEP 4c for every auto trigger, empty for every park (TEST-014)"
 }
 
+# --- TEST-3408 (SPEC-0274 Spec-AC-05, moved here by spec-delete-retired-launchers): AUTONOMOUS_LOOP.md section 8 ---
+test_3408_unattended_section() {
+  local sec tok loop="$PROJECT_ROOT/.aai/SKILL_LOOP.prompt.md" n
+  sec="$(awk '/^## 8\)/{f=1;print;next} /^## /{f=0} f' "$PROJECT_ROOT/.aai/system/AUTONOMOUS_LOOP.md")"
+  [[ -n "$sec" ]] || log_fail "TEST-3408: AUTONOMOUS_LOOP.md has no section 8"
+  for tok in '/aai-loop' '/aai-ship' '**Never merges**' '**Declared budget for unattended rides**' '**Self-recovery before HITL**' '**Wake-up digest**'; do
+    [[ "$sec" == *"$tok"* ]] || log_fail "TEST-3408: section 8 lacks $tok"
+  done
+  for tok in '--propose-only' '-ProposeOnly' 'autonomous-loop'; do
+    [[ "$sec" != *"$tok"* ]] || log_fail "TEST-3408: section 8 still holds $tok"
+  done
+  for tok in $(printf '%s\n' "$sec" | grep -oE '\.aai/[A-Za-z0-9_./-]+' | sed 's/[.,;:)]*$//' | sort -u); do
+    [[ -e "$PROJECT_ROOT/$tok" ]] || log_fail "TEST-3408: section 8 names $tok, which does not exist"
+  done
+  grep -qF 'loop-digest.mjs --json' "$loop" || log_fail "TEST-3408: SKILL_LOOP no longer names loop-digest.mjs --json"
+  [[ -f "$PROJECT_ROOT/.aai/scripts/loop-digest.mjs" ]] || log_fail "TEST-3408: loop-digest.mjs is gone"
+  n="$(awk '/^core:/{f=1;next} /^[a-z]/{f=0} f && $0=="  - .aai/scripts/loop-digest.mjs"{c++} END{print c+0}' "$PROJECT_ROOT/.aai/system/PROFILES.yaml")"
+  [[ "$n" == 1 ]] || log_fail "TEST-3408: PROFILES core lists loop-digest.mjs $n times, expected 1"
+  log_pass "TEST-3408: section 8 names /aai-loop and /aai-ship with the four bullets, no propose-only text, and loop-digest.mjs stays"
+}
+
 # --- TEST-015 (Spec-AC-08): summary groups + names gh pr list + writes nothing
 test_015_summary() {
   log_info "Test: summary groups auto/parked, names gh pr list, and writes nothing (TEST-015)..."
@@ -448,6 +469,7 @@ main() {
   test_013_loop_default_and_hitl_block
   test_014_target_command_seam
   test_015_summary
+  test_3408_unattended_section
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }
 main "$@"

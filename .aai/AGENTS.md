@@ -95,7 +95,6 @@ Follow .aai/SKILL_HITL.prompt.md         # Human-in-the-loop resolver — surfac
 Follow .aai/SKILL_CHECK_STATE.prompt.md  # STATE.yaml health check — validates all invariants
 Follow .aai/SKILL_BOOTSTRAP.prompt.md    # Generate project-specific optimized skills
 Follow .aai/SKILL_VALIDATE_REPORT.prompt.md # Validation report with screenshot evidence for chat review
-Follow .aai/SKILL_CANONICALIZE.prompt.md # RETIRED: deprecation notice only, deleted in the next release
 Follow .aai/SKILL_TDD.prompt.md          # Enforced RED-GREEN-REFACTOR test-driven development (Superpowers pattern)
 Follow .aai/SKILL_WORKTREE.prompt.md     # Git worktree management for parallel development (Superpowers pattern)
 Follow .aai/SKILL_CODE_REVIEW.prompt.md  # Single dual-verdict review: spec_compliance + code_quality in one pass, mandatory cannot_verify list

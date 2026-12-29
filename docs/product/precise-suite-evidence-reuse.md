@@ -133,9 +133,8 @@ did not read the git index is compared on the ledger exactly.
 - Not cached, ever: live effects (permissions, remote refs, release
   publication, locks), CI, main and nightly runs, and the full sweep before
   close.
-- The runner process adapters (aai-run-tests, aai-reap-tests,
-  autonomous-loop) are unchanged; their migration is a later RFC-0017 phase 5
-  slice.
+- The runner process adapters (aai-run-tests, aai-reap-tests) are unchanged;
+  their migration is a later RFC-0017 phase 5 slice.
 
 ## Links
 
