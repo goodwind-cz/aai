@@ -2437,3 +2437,257 @@ test('live-reliability TEST-011: the control tests wait for a run database anoth
   const text = await readFile(fileURLToPath(import.meta.url), 'utf8');
   assert.equal(text.match(/^(?! {4}const db = new DatabaseSync\(process).*new DatabaseSync\(/gm).length, 1, 'a run database is opened without the helper');
 });
+
+// --- spec-live-run-progress-log-ui -------------------------------------------------------------
+// The panel's own code runs against a small document: rows are 10 px high, the list shows 50 px.
+class StepsElement {
+  constructor(tag) { Object.assign(this, { tag, children: [], attributes: {}, own: '', writes: 0, className: '', hidden: false, scrollTop: 0, clientHeight: 50, listeners: {} }); }
+  set textContent(value) { this.own = String(value); this.children = []; this.writes += 1; }
+  get textContent() { return this.own + this.children.map(child => child.textContent).join(' '); }
+  set innerHTML(value) { throw new Error(`step text reached innerHTML: ${value}`); }
+  append(...items) { for (const item of items) { item.remove(); item.parent = this; this.children.push(item); } }
+  replaceChildren(...items) { for (const child of [...this.children]) child.remove(); this.append(...items); }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null; }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  addEventListener(name, listener) { this.listeners[name] = listener; }
+  get classList() { return { toggle: (name, on) => { this.className = on ? name : ''; } }; }
+  get isConnected() { return this.tag === 'dialog' || !!this.parent?.isConnected; }
+  getBoundingClientRect() { return { top: this.parent.children.indexOf(this) * 10 - this.parent.parent.scrollTop }; }
+  get scrollHeight() { return Math.max(this.clientHeight, this.all('li').length * 10); }
+  all(tag) { return this.children.flatMap(child => [...(child.tag === tag ? [child] : []), ...child.all(tag)]); }
+}
+
+const stepRows = (from, to, extra = {}) => Array.from({ length: to - from }, (_, i) => ({ ts: new Date(1_800_000_000_000 + (from + i) * 1000).toISOString(), kind: 'tool', text: `step ${from + i}`, ...extra }));
+const settle = () => delay(5);
+
+async function stepsPage({ run = { state: 'running', mode: 'ship' }, read, cs = false, project } = {}) {
+  const panel = await readFile(join(scriptDir, 'lib/live-project-panel.js'), 'utf8');
+  const cut = (from, to) => panel.slice(panel.indexOf(from), panel.indexOf(to));
+  const task = { ref: 'steps', worktree: 'a'.repeat(16), title: 'Steps', run };
+  const dialog = Object.assign(new StepsElement('dialog'), { open: true });
+  const page = { dialog, task, calls: [], rows: [], selected: [], timers: [] };
+  const context = {
+    t: (en, czech) => cs ? czech : en, diagnostic: text => text, project: project ?? { tasks: [task] },
+    document: { createElement: tag => new StepsElement(tag), documentElement: { lang: cs ? 'cs' : 'en' } },
+    detailSheet: { dialog, content: dialog }, queueMicrotask, encodeURIComponent,
+    getSelection: () => ({ isCollapsed: !page.selected.length, containsNode: item => page.selected.includes(item) || item === page.box() }),
+    setInterval: (callback, ms) => page.timers.push({ callback, ms }),
+    request: async route => { page.calls.push(route); return read ? read(route) : { rows: page.rows }; },
+    checkoutLabel: () => 'checkout', runStatus: shown => `Status ${shown.run?.state}`, progress: () => null,
+  };
+  runInNewContext(`${cut('  function node(', '  function status(')}${cut('  const states = ', '  const groups = ')}${cut('  function taskKey(', '  function taskArguments(')}
+    ${cut('  function documentView(', '  async function openTask(')} globalThis.build = buildDetails;`, context);
+  page.context = context;
+  page.tick = async () => { for (const { callback } of page.timers) callback(); await settle(); };
+  page.tab = async label => {
+    const tab = dialog.all('button').find(item => item.textContent === label);
+    assert.ok(tab, `the task detail has no part "${label}"`);
+    tab.listeners.click();
+    await settle();
+  };
+  page.show = async (shown = task) => { dialog.replaceChildren(context.build(shown, { intake: {} })); await page.tab(cs ? 'Kroky agenta' : 'Agent steps'); };
+  page.items = () => dialog.all('li');
+  page.texts = () => page.items().map(item => item.all('p')[0].textContent);
+  page.status = () => dialog.all('p').find(item => item.attributes.role === 'status');
+  page.box = () => dialog.all('div').find(item => item.attributes.role === 'region');
+  return page;
+}
+
+test('live-steps TEST-001: the task detail lists the stored steps as plain text', async () => {
+  const page = await stepsPage();
+  const markup = '<img src=x onerror=alert(1)><b>bold</b>';
+  page.rows = [...stepRows(0, 2), { ts: '2027-01-15T10:00:00.000Z', kind: 'message', text: markup }, { ts: '2027-01-15T10:00:01.000Z', kind: 'denial', text: 'Bash rm' },
+    { ts: '2027-01-15T10:00:02.000Z', kind: 'result', text: '' }, { ts: '2027-01-15T10:00:03.000Z', kind: 'later-kind', text: 'x' }];
+  await page.show();
+  assert.deepEqual(page.calls, [`/project/progress/${page.task.worktree}/steps`]);
+  assert.deepEqual(page.texts(), ['step 0', 'step 1', markup, 'Bash rm', '(no text)', 'x'], 'oldest first');
+  assert.deepEqual(page.items().map(item => item.all('span')[0].textContent), ['Tool call', 'Tool call', 'Message', 'Denied', 'Result', 'later-kind']);
+  assert.equal(page.items()[2].all('time')[0].dateTime, '2027-01-15T10:00:00.000Z');
+  assert.ok(page.items()[2].all('time')[0].textContent.length > 5);
+  assert.ok(page.items().every(item => item.all('p')[0].dir === 'auto'), 'text direction of one step does not leak into the next');
+});
+
+test('live-steps TEST-002: steps are read only in the open view of an active run, one read at a time, and once more after the end', async () => {
+  const waiting = [];
+  const page = await stepsPage({ read: () => new Promise(resolve => waiting.push(resolve)) });
+  assert.ok(page.timers.every(timer => timer.ms >= 1_000));
+  await page.tick();
+  assert.equal(page.calls.length, 0, 'nothing is read before the view is open');
+  await page.show();
+  await page.tick();
+  await page.tick();
+  assert.equal(page.calls.length, 1, 'a slow read is not joined by another one');
+  const answer = async rows => { waiting.shift()({ rows }); await settle(); };
+  await answer(stepRows(0, 1));
+  await page.tick();
+  assert.equal(page.calls.length, 2);
+  await answer(stepRows(0, 2));
+
+  page.dialog.open = false;
+  await page.tick();
+  assert.equal(page.calls.length, 2, 'a closed detail reads nothing');
+  page.dialog.open = true;
+  await page.tab('Intake');
+  await page.tick();
+  assert.equal(page.calls.length, 2, 'another tab reads nothing');
+  await page.tab('Agent steps');
+  assert.equal(page.calls.length, 3);
+  await answer(stepRows(0, 2));
+
+  page.context.project = { tasks: [{ ...page.task, run: { state: 'done', mode: 'ship' } }] };
+  await page.tick();
+  assert.equal(page.calls.length, 4, 'the last read after the end');
+  await answer(stepRows(0, 3));
+  await page.tick();
+  await page.tick();
+  assert.equal(page.calls.length, 4, 'an ended run is not read again');
+  assert.deepEqual(page.texts(), ['step 0', 'step 1', 'step 2']);
+  page.context.project = { tasks: [{ ...page.task, run: { state: 'resuming', mode: 'ship' } }] };
+  await page.tick();
+  assert.equal(page.calls.length, 5, 'a resumed run is read again');
+});
+
+test('live-steps TEST-003: a refresh keeps the place, the selection and the nodes of the steps', async () => {
+  const page = await stepsPage();
+  page.rows = stepRows(0, 200);
+  await page.show();
+  const box = page.box();
+  const bottom = () => box.scrollHeight;
+  assert.equal(box.scrollTop, bottom(), 'the newest step is in view at first');
+  const kept = page.items()[150];
+  page.rows = stepRows(3, 203);
+  await page.tick();
+  assert.equal(page.items().length, 200);
+  assert.equal(page.items()[147], kept, 'a step that stays is the same node');
+  assert.equal(page.box(), box);
+  assert.equal(box.scrollTop, bottom(), 'a reader at the end follows new steps');
+
+  box.scrollTop = 900;
+  page.rows = stepRows(5, 205);
+  await page.tick();
+  assert.equal(box.scrollTop, 880, 'the step the reader looks at does not move when two older ones go');
+
+  box.scrollTop = bottom() - box.clientHeight;
+  page.selected = [page.items()[0], page.items()[199]];
+  const [first] = page.selected;
+  const top = box.scrollTop;
+  page.rows = stepRows(8, 208);
+  page.context.project = { tasks: [{ ...page.task, run: { state: 'done' } }] };
+  await page.tick();
+  assert.equal(page.items()[0], first, 'a selected step is not removed under the selection');
+  assert.equal(page.texts().at(-1), 'step 207');
+  assert.equal(box.scrollTop, top, 'a reader who selects text is not scrolled away');
+  page.selected = [];
+  await page.tick();
+  assert.deepEqual(page.texts(), stepRows(8, 208).map(row => row.text), 'the list is trimmed once the selection is gone');
+});
+
+test('live-steps TEST-004: loading, no steps, a failed read, an ended and a moved run have their own text', async () => {
+  let fail = false;
+  let rows = [];
+  let release;
+  const page = await stepsPage({ read: async () => { if (fail) throw new Error('No answer'); if (!release) await new Promise(resolve => { release = resolve; }); return { rows }; } });
+  await page.show();
+  assert.match(page.status().textContent, /Loading/);
+  release();
+  await settle();
+  assert.match(page.status().textContent, /working.*No steps yet/);
+  assert.equal(page.box().hidden, true);
+  fail = true;
+  await page.tick();
+  assert.match(page.status().textContent, /Could not read the steps: No answer/);
+  assert.doesNotMatch(page.status().textContent, /stay/);
+  fail = false;
+  rows = stepRows(0, 2);
+  await page.tick();
+  assert.match(page.status().textContent, /working/);
+  assert.equal(page.box().hidden, false);
+
+  fail = true;
+  const run = state => { page.context.project = { tasks: [{ ...page.task, run: state && { state, mode: 'ship' } }] }; };
+  run('error');
+  await page.tick();
+  assert.match(page.status().textContent, /Could not read the steps: No answer.*stay/);
+  assert.equal(page.texts().length, 2, 'the last steps stay shown');
+  fail = false;
+  await page.tick();
+  assert.match(page.status().textContent, /not running · Error/, 'the last read is repeated until it succeeds');
+  for (const [state, text] of [['done', /not running · Finished/], ['pull-request', /not running · Pull request opened/], ['waiting', /not running · Waiting for a decision/], ['cancelled', /not running · Cancelled/]]) {
+    run(state);
+    await page.tick();
+    assert.match(page.status().textContent, text);
+    assert.ok(page.dialog.all('span').some(item => item.textContent === `Status ${state}`), 'the head of the detail does not contradict the steps');
+    assert.equal(page.texts().length, 2);
+  }
+  rows = [];
+  for (const [state, text] of [['moved', /moved to its own checkout/], [null, /No steps are recorded.*only.*runs it starts/]]) {
+    run(state);
+    await page.show(page.context.project.tasks[0]);
+    assert.match(page.status().textContent, text);
+  }
+});
+
+test('live-steps TEST-005: the list works by keyboard, only state changes are announced, and colours come from the theme', async () => {
+  const page = await stepsPage();
+  page.rows = stepRows(0, 3);
+  await page.show();
+  const box = page.box();
+  assert.equal(box.tabIndex, 0);
+  assert.equal(box.attributes['aria-label'], 'Agent steps');
+  const writes = page.status().writes;
+  for (let count = 4; count < 8; count += 1) {
+    page.rows = stepRows(0, count);
+    await page.tick();
+  }
+  assert.equal(page.items().length, 7);
+  assert.equal(page.status().writes, writes, 'new steps do not touch the announced text');
+  const live = item => [item, ...item.children.flatMap(live)];
+  assert.deepEqual(live(page.dialog).filter(item => ['status', 'alert', 'log'].includes(item.attributes.role) || item.attributes['aria-live']), [page.status()]);
+  assert.equal(page.status().children.length, 0, 'the list is outside the announced element');
+
+  const css = await readFile(join(scriptDir, 'lib/live-control.css'), 'utf8');
+  const rules = css.match(/^\.control-step[^{]*\{[^}]*\}/gm) ?? [];
+  assert.ok(rules.length >= 4, 'the steps are styled');
+  assert.doesNotMatch(rules.join('\n'), /#[0-9a-f]{3,8}\b|rgb|(?:^|[\s;{])(?:min-)?width:/i, 'theme colours only, no fixed width');
+  assert.match(rules.join('\n'), /overflow-anchor: none/);
+  assert.match(rules.join('\n'), /overflow-wrap: anywhere/);
+});
+
+test('live-steps TEST-006: the view states its limits and that earlier runs can be listed', async () => {
+  for (const [cs, words] of [[false, [/200/, /500/, /not separated by run/, /earlier run/, /without tool output/]], [true, [/200/, /500/, /dřívějšího běhu/, /bez výstupu nástrojů/]]]) {
+    const page = await stepsPage({ cs });
+    page.rows = stepRows(0, 1);
+    await page.show();
+    const text = page.dialog.all('p').map(item => item.textContent).join('\n');
+    for (const word of words) assert.match(text, word);
+  }
+  const doc = (await readFile(join(source, 'docs/product/live-agent-dashboard-served-locally.md'), 'utf8')).replace(/\s+/g, ' ');
+  assert.match(doc, /Agent steps/);
+  assert.doesNotMatch(doc, /progress record has no panel view|panel does not display it yet/);
+});
+
+test('live-steps TEST-007: the view shows the steps of a real run and stops after it ends', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const ref = 'flood-ship';
+  await intake(f.checkout, ref);
+  const { get, post } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+  const project = await prepared(get, ref);
+  const page = await stepsPage({ read: get, project });
+  await page.show(taskIn(project, ref));
+  await waitFor(async () => {
+    page.context.project = await get();
+    await page.tick();
+    return { status: page.status().textContent, last: page.items().at(-1)?.textContent };
+  }, value => /not running · Blocked/.test(value.status), 'the view reports the end of the run');
+  await waitFor(async () => { await delay(50); return page.items().length; }, count => count === 200, 'all kept steps are listed', 5_000);
+  assert.match(page.items().at(-1).textContent, /Result/);
+  assert.match(page.items().at(-2).textContent, /Denied/);
+  const reads = page.calls.length;
+  await page.tick();
+  assert.equal(page.calls.length, reads);
+});

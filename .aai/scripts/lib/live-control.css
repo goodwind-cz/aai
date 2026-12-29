@@ -499,6 +499,20 @@ body > h1,
 .control-evidence-list p, .control-check-result p { margin: 3px 0; }
 .control-check-result { margin-bottom: 8px; }
 .control-check-result h3 { margin: 0; font-size: 14px; }
+.control-steps > p { margin: 0 0 8px; }
+.control-steps > .control-secondary { margin: 8px 0 0; font-size: 12px; }
+.control-steps-box {
+  max-height: min(50vh, 480px);
+  overflow: auto;
+  overflow-anchor: none;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+}
+.control-steps-box > ol { margin: 0; padding: 0; list-style: none; }
+.control-step { padding: 7px 10px; }
+.control-step + .control-step { border-top: 1px solid var(--control-border); }
+.control-step time { margin-inline-end: 7px; color: var(--control-secondary); font-size: 11px; }
+.control-step p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .control-evidence { display: grid; gap: 3px; font-size: 12px; }
 .control-merge-head {
   display: block;

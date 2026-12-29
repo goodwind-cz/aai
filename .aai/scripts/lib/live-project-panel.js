@@ -1141,10 +1141,118 @@
     return label || value || t('No verified result', 'Bez ověřeného výsledku');
   }
 
+  // The steps AAI Live stored for a task. Rows carry no run identity, so the view cannot separate runs.
+  const workingRuns = new Set(['starting', 'intake', 'running', 'finishing', 'resuming']);
+  let steps;
+
+  function stepRow(row) {
+    const kind = ({ tool: t('Tool call', 'Volání nástroje'), message: t('Message', 'Zpráva'), denial: t('Denied', 'Odepřeno'),
+      result: t('Result', 'Výsledek'), note: t('Note', 'Poznámka') })[row.kind] || row.kind;
+    const item = node('li', undefined, `control-step${row.kind === 'denial' ? ' control-tone-blocked' : ''}`);
+    const time = node('time', new Date(row.ts).toLocaleString(document.documentElement.lang, { dateStyle: 'short', timeStyle: 'medium' }));
+    time.dateTime = row.ts;
+    // Agents and their tools wrote this text: it is only ever set as text.
+    const text = node('p', row.text || t('(no text)', '(bez textu)'));
+    text.dir = 'auto';
+    item.append(time, node('span', kind, 'control-state'), text);
+    return item;
+  }
+
+  // Changes only what differs, so focus, selection and the steps on screen stay where they are.
+  // Returns false while a selection keeps a step that already left the stored rows.
+  function updateSteps(view, rows) {
+    const { box, list } = view;
+    const next = rows.map(row => JSON.stringify([row.ts, row.kind, row.text]));
+    let gone = 0;
+    while (view.rows.slice(gone).some((row, index) => row !== next[index])) gone += 1;
+    const added = rows.slice(view.rows.length - gone).map(stepRow);
+    const selection = getSelection();
+    const selecting = !!selection && !selection.isCollapsed && selection.containsNode(box, true);
+    const old = [...list.children].slice(0, gone);
+    const held = selecting ? old.findIndex(item => selection.containsNode(item, true)) : -1;
+    const removed = held < 0 ? old : old.slice(0, held);
+    const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 8;
+    const anchor = list.children[removed.length];
+    const before = anchor?.getBoundingClientRect().top;
+    for (const item of removed) item.remove();
+    list.append(...added);
+    view.rows = [...view.rows.slice(removed.length), ...next.slice(next.length - added.length)];
+    box.hidden = !view.rows.length;
+    if (atEnd && !selecting) box.scrollTop = box.scrollHeight;
+    else if (anchor) {
+      const top = box.scrollTop;
+      const shift = before - anchor.getBoundingClientRect().top;
+      if (shift) box.scrollTop = top - shift;
+    }
+    return removed.length === gone;
+  }
+
+  function stepsStatus(view, run, working) {
+    const shown = view.rows.length > 0;
+    if (view.error) {
+      return `${t('Could not read the steps', 'Kroky se nepodařilo načíst')}: ${view.error}${shown ? ` · ${t('The last steps read stay shown.', 'Naposledy načtené kroky zůstávají zobrazené.')}` : ''}`;
+    }
+    if (working) {
+      return shown ? t('The agent is working. New steps appear by themselves.', 'Agent pracuje. Nové kroky přibývají samy.')
+        : t('The agent is working. No steps yet.', 'Agent pracuje. Zatím žádné kroky.');
+    }
+    if (run?.state === 'moved') return t('The run moved to its own checkout. Open the task of that checkout to see its steps.', 'Běh se přesunul do vlastního checkoutu. Jeho kroky najdeš u úlohy v tomto checkoutu.');
+    const label = { ...states(), done: t('Finished', 'Dokončeno'), 'pull-request': t('Pull request opened', 'Pull request otevřen') }[run?.state];
+    const stopped = `${t('The agent is not running', 'Agent neběží')}${label ? ` · ${label}` : ''}`;
+    return shown ? stopped : `${stopped}. ${t('No steps are recorded for this task. AAI Live records only the runs it starts.', 'Pro tuto úlohu nejsou zaznamenané žádné kroky. AAI Live zaznamenává jen běhy, které spustí.')}`;
+  }
+
+  async function readSteps() {
+    const view = steps;
+    if (!view || view.reading || !view.root.isConnected || !detailSheet.dialog.open) return;
+    view.task = project?.tasks.find(item => taskKey(item) === taskKey(view.task)) ?? view.task;
+    view.header.textContent = runStatus(view.task);
+    const { run } = view.task;
+    const working = workingRuns.has(run?.state);
+    const state = JSON.stringify(run ?? null);
+    if (!working && view.settled === state) return;
+    view.reading = true;
+    try {
+      const { rows } = await request(`/project/progress/${encodeURIComponent(view.task.worktree)}/${encodeURIComponent(view.task.ref)}`);
+      view.error = '';
+      if (updateSteps(view, rows) && !working) view.settled = state;
+    } catch (error) {
+      view.error = diagnostic(error.message);
+    } finally {
+      view.reading = false;
+    }
+    const text = stepsStatus(view, run, working);
+    // Writing the same text again could make a screen reader repeat it.
+    if (view.status.textContent !== text) view.status.textContent = text;
+    view.status.classList.toggle('control-error', !!view.error);
+  }
+
+  function stepsView(task, header) {
+    const root = node('div', undefined, 'control-steps');
+    const status = node('p', t('Loading the steps…', 'Načítám kroky…'));
+    status.setAttribute('role', 'status');
+    const box = node('div', undefined, 'control-steps-box');
+    box.tabIndex = 0;
+    box.hidden = true;
+    box.setAttribute('role', 'region');
+    box.setAttribute('aria-label', t('Agent steps', 'Kroky agenta'));
+    const list = node('ol');
+    // Safari drops the list role of a list without markers.
+    list.setAttribute('role', 'list');
+    box.append(list);
+    root.append(status, box, node('p', t('AAI Live keeps the latest 200 steps of a task, each up to 500 characters, without tool output. Steps are not separated by run, so older ones can come from an earlier run of this task.',
+      'AAI Live u úlohy uchovává posledních 200 kroků, každý do 500 znaků, bez výstupu nástrojů. Kroky nejsou rozdělené podle běhů, starší tedy mohou být z dřívějšího běhu této úlohy.'), 'control-secondary'));
+    steps = { root, header, status, box, list, task, rows: [], error: '', reading: false, settled: null };
+    queueMicrotask(readSteps);
+    return root;
+  }
+  setInterval(readSteps, 2_500);
+
   function buildDetails(task, details) {
     const body = node('div', undefined, 'control-detail-body');
     const stripe = node('div', undefined, 'control-detail-intro');
-    stripe.append(node('code', task.ref), node('span', checkoutLabel(task.worktree)), node('span', runStatus(task)));
+    const header = node('span', runStatus(task));
+    stripe.append(node('code', task.ref), node('span', checkoutLabel(task.worktree)), header);
     const bar = progress(details.task ?? task);
     if (bar) stripe.append(bar);
     body.append(stripe);
@@ -1181,6 +1289,7 @@
         if (currentPr(task) || task.status === 'pull-request') results.append(renderPr(task, checkedPrs.get(taskKey(task)) || details.task?.pr || task.pr, true));
         return results;
       }],
+      ...(task.worktree ? [[t('Agent steps', 'Kroky agenta'), () => stepsView(task, header)]] : []),
     ];
     const select = index => {
       for (const [i, tab] of [...tabs.children].entries()) tab.setAttribute('aria-pressed', String(i === index));

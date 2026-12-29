@@ -205,8 +205,24 @@ and the run counts as interrupted. On Windows, and for runs recorded before
 this check existed, the refusal stays.
 
 Each autonomous run keeps a bounded progress record: the newest 200 tool
-calls, messages, denials and the final result, without tool output. It stays
-readable after the run ends. The panel does not display it yet.
+calls, messages, denials and the final result, each up to 500 characters and
+without tool output. It stays readable after the run ends.
+
+### Agent steps
+
+Open **Detail** on a task and choose **Agent steps** (**Kroky agenta**) to read
+that record, oldest step first. The part shows only runs that AAI Live started
+in that checkout. While the agent works, new steps appear by themselves within
+a few seconds. The list follows them when you are at its end, and otherwise
+keeps your place and your text selection. After the run ends the page reads the
+steps once more and stops.
+
+A line above the list says whether the agent is working, how the run ended, or
+that the steps could not be read. After a failed read the last steps stay on
+the page and the page tries again. Steps are stored per task and not per run,
+so older ones can come from an earlier run of the same task. A run that moved
+to its own checkout has its steps at the task of that checkout. The question
+part of an intake that asks you to choose an option records no steps.
 
 ## AAI skills
 
@@ -340,7 +356,7 @@ there as `text/plain`, 404 for any other key and 403 for a non-loopback Host.
 
 The board is served locally. A Codex ship cannot be stopped from merging by a
 per-command rule; see [What a Codex ship can reach](#what-a-codex-ship-can-reach).
-The progress record has no panel view yet. GitHub is the supported platform for the
+The step list is a bounded record, not a transcript. GitHub is the supported platform for the
 exact-head merge action. The roadmap covers issue import, usage and cost
 views, deployment, and authenticated remote access.
 
@@ -355,6 +371,7 @@ before 2026-12-27 until the board of that checkout starts again.
 - Live panel and answer channel: `docs/specs/SPEC-0167-spec-live-agent-dashboard-served-locally.md`
 - Codex ship in its own clone: `docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md`
 - Ship permissions, worktree and cancel: `docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md`
+- Agent steps: `docs/specs/SPEC-DRAFT-spec-live-run-progress-log-ui.md`
 - Decision options: `docs/specs/SPEC-0361-spec-decision-menu-options-parser.md`
 - Intake rules: `docs/product/intake-project-rules.md`
 - Intakes that wait on you: `docs/specs/SPEC-0380-spec-live-intake-panel.md`
