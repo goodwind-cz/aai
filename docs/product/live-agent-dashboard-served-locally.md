@@ -14,8 +14,9 @@ delivered_by:
   - live-codex-ship-reaches-pr
   - test-temp-leftovers
   - live-reliability
+  - live-windows-stop-ends-agents
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Local project control dashboard

@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-922)
+[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-924)
 
 ## Lifecycle review queue (11)
 
@@ -24,13 +24,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| SPEC-0422 | specs | implementing | 4 done | docs/specs/SPEC-0422-spec-live-windows-stop-ends-agents.md |
 
 ## Canonical layer (0)
 
@@ -78,7 +77,7 @@ _None._
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
-| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 10 | docs/product/live-agent-dashboard-served-locally.md |
+| live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 11 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
 | node-first-phase5-closeout | node-first-phase5-closeout | 2 | docs/product/node-first-phase5-closeout.md |
 | open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
@@ -116,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (922)
+## Done (924)
 
 | ID | Type | Path |
 |---|---|---|
@@ -433,6 +432,7 @@ _None._
 | CHANGE-0315 | issues | docs/issues/CHANGE-0315-pr-phase-timing.md |
 | CHANGE-0316 | issues | docs/issues/CHANGE-0316-question-is-a-menu-guard.md |
 | CHANGE-0317 | issues | docs/issues/CHANGE-0317-inherited-workspace-files.md |
+| CHANGE-0318 | issues | docs/issues/CHANGE-0318-live-windows-stop-ends-agents.md |
 | CHANGE-0319 | issues | docs/issues/CHANGE-0319-azure-watch-ci.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
@@ -1039,15 +1039,15 @@ _None._
 | SPEC-0419 | specs | docs/specs/SPEC-0419-spec-untrue-reports.md |
 | SPEC-0420 | specs | docs/specs/SPEC-0420-spec-delete-retired-launchers.md |
 | SPEC-0421 | specs | docs/specs/SPEC-0421-spec-azure-watch-ci.md |
+| SPEC-0422 | specs | docs/specs/SPEC-0422-spec-live-windows-stop-ends-agents.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
-| CHANGE-0318 | issues | docs/issues/CHANGE-0318-live-windows-stop-ends-agents.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
