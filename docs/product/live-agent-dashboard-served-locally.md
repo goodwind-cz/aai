@@ -84,6 +84,10 @@ ended by force and its agents may keep running; the stop then says so. A server
 that was started before you updated to this version does not know the request:
 cancel its running tasks on the page before you stop it.
 
+The request is a file in the checkout the server runs in, so no web page can
+send it. It normally comes only from this computer. If the checkout lies on a
+network share, another computer that can write to that share can send it too.
+
 ```sh
 node .aai/scripts/aai-live-serve.mjs
 ```

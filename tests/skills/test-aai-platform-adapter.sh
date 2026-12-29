@@ -5,6 +5,7 @@
 #          TEST-075 (no direct platform calls).
 # Batch D: TEST-071 (Azure merge executor), TEST-076 (canon and governance).
 # spec-azure-pr-description-over-limit: TEST-6740..TEST-6748 (PR description limits).
+# spec-azure-watch-ci: TEST-9881..TEST-9889 (watch-ci on an Azure DevOps origin).
 # Every fixture lives under ONE private absolute scratch root; gh and az are
 # deny-by-default stubs that log every call; PATH holds only stubs plus node and git.
 # Usage: test-aai-platform-adapter.sh [test_xxx | TEST-xxx]
@@ -856,6 +857,19 @@ test_6746_edit_fits() { run_pr_limit TEST-6746; }
 test_6747_cli_route() { run_pr_limit TEST-6747; }
 test_6748_docs_and_changelog() { run_pr_limit TEST-6748; }
 
+# --- spec-azure-watch-ci: TEST-9881..TEST-9889 ---------------------------------------
+# watch-ci.mjs on an Azure origin, one case each of tests/skills/lib/azure-watch-ci.test.mjs.
+run_azure_watch() { PR_LIMIT_TESTS="$ROOT/tests/skills/lib/azure-watch-ci.test.mjs" run_pr_limit "$1"; }
+test_9881_azure_watch_settlement() { run_azure_watch TEST-9881; }
+test_9882_azure_watch_required() { run_azure_watch TEST-9882; }
+test_9883_azure_watch_older_push() { run_azure_watch TEST-9883; }
+test_9884_azure_watch_human_policies() { run_azure_watch TEST-9884; }
+test_9885_azure_watch_unreadable() { run_azure_watch TEST-9885; }
+test_9886_azure_watch_command_line() { run_azure_watch TEST-9886; }
+test_9887_azure_watch_windows_launcher() { run_azure_watch TEST-9887; }
+test_9888_azure_watch_other_hosts_unchanged() { run_azure_watch TEST-9888; }
+test_9889_azure_watch_ceremony_and_docs() { run_azure_watch TEST-9889; }
+
 if [[ $# -gt 1 ]]; then echo 'Usage: test-aai-platform-adapter.sh [test_xxx | TEST-xxx]' >&2; exit 2; fi
 case "${1:-}" in
   TEST-062) set -- test_062_record_matrix ;;
@@ -876,6 +890,15 @@ case "${1:-}" in
   TEST-6746) set -- test_6746_edit_fits ;;
   TEST-6747) set -- test_6747_cli_route ;;
   TEST-6748) set -- test_6748_docs_and_changelog ;;
+  TEST-9881) set -- test_9881_azure_watch_settlement ;;
+  TEST-9882) set -- test_9882_azure_watch_required ;;
+  TEST-9883) set -- test_9883_azure_watch_older_push ;;
+  TEST-9884) set -- test_9884_azure_watch_human_policies ;;
+  TEST-9885) set -- test_9885_azure_watch_unreadable ;;
+  TEST-9886) set -- test_9886_azure_watch_command_line ;;
+  TEST-9887) set -- test_9887_azure_watch_windows_launcher ;;
+  TEST-9888) set -- test_9888_azure_watch_other_hosts_unchanged ;;
+  TEST-9889) set -- test_9889_azure_watch_ceremony_and_docs ;;
 esac
 if [[ $# -gt 0 ]]; then
   declare -F "$1" >/dev/null || { echo "Unknown selector: $1" >&2; exit 2; }
@@ -900,4 +923,13 @@ test_6745_refuse_before_host
 test_6746_edit_fits
 test_6747_cli_route
 test_6748_docs_and_changelog
+test_9881_azure_watch_settlement
+test_9882_azure_watch_required
+test_9883_azure_watch_older_push
+test_9884_azure_watch_human_policies
+test_9885_azure_watch_unreadable
+test_9886_azure_watch_command_line
+test_9887_azure_watch_windows_launcher
+test_9888_azure_watch_other_hosts_unchanged
+test_9889_azure_watch_ceremony_and_docs
 echo "All platform adapter tests passed"

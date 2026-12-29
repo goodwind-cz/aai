@@ -329,6 +329,7 @@ JUSTIFIED_ADDITIONS+=( "129 inherited-workspace-files .aai/SKILL_PR.prompt.md st
 JUSTIFIED_ADDITIONS+=( "207 state-commands-silent-harm .aai/TECH_EXTRACT.prompt.md +118: step 1 names a dispatched subagent among the cases that skip the STATE steps, step 8 says that the focus write is refused while a ride is in focus; .aai/STATE_FALLBACK.md +89: the hand edit of a decision over another ride's (+207 B, measured with /usr/bin/wc -c against 4ad446f1); credited 1:1" )
 JUSTIFIED_ADDITIONS+=( "22 first-impression-after-install .aai/SKILL_META.prompt.md names the product Grok Build (formerly Cursor) (+22 B, measured with /usr/bin/wc -c against 8069f8e7); credited 1:1" )
 JUSTIFIED_ADDITIONS+=( "-446 delete-retired-launchers RECLAIMED credit (NEGATIVE entry): .aai/SKILL_CANONICALIZE.prompt.md is deleted (446 -> 0 bytes, measured with /usr/bin/wc -c against bf894a3c); the .aai/AGENTS.md line that named it is outside the glob; this entry retires exactly 446 B so TEST-010 headroom stays 0 of 2048" )
+JUSTIFIED_ADDITIONS+=( "9 azure-watch-ci Spec-AC-08 (TEST-9889, TEST-076): .aai/SKILL_PR.prompt.md step 5 runs watch-ci.mjs on GitHub or Azure (39131 -> 39140 bytes, measured with /usr/bin/wc -c against ca24ef64); credited 1:1" )
 JUSTIFIED_GROWTH_BYTES=0
 for _entry in "${JUSTIFIED_ADDITIONS[@]}"; do
   JUSTIFIED_GROWTH_BYTES=$(( JUSTIFIED_GROWTH_BYTES + ${_entry%% *} ))
