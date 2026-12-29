@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: origin/main...HEAD (HEAD 1a42021d)
-  spec: docs/specs/SPEC-DRAFT-spec-delete-retired-launchers.md
+  spec: docs/specs/SPEC-0420-spec-delete-retired-launchers.md
   reviewer_model: claude-sonnet-5-5
   spec_compliance:
     verdict: pass

@@ -28,7 +28,7 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
-## [unreleased] — chore: the launchers retired in v2026.11.11 are deleted
+## [unreleased] — chore: the launchers retired in v2026.11.11 are deleted (DEBT-0017 / SPEC-0420)
 
 - Deleted: `.aai/scripts/autonomous-loop.sh` and `.ps1`, `aai-canonicalize.sh` and `.ps1`, `migrate-yaml-to-jsonl.sh` and `.ps1`, `pre-commit-checks.ps1`, and the `/aai-canonicalize` skill. Since v2026.11.11 they only printed a notice that they would go. Running one in a new install now ends in "file not found" (delete-retired-launchers).
 - Use `/aai-loop` instead of `autonomous-loop` and `bash .aai/scripts/pre-commit-checks.sh` instead of `pre-commit-checks.ps1`. The other two have no replacement.

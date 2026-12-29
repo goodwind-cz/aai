@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: origin/main...HEAD (HEAD 4800e9f4, base bf894a3c)
-  spec: docs/specs/SPEC-DRAFT-spec-delete-retired-launchers.md
+  spec: docs/specs/SPEC-0420-spec-delete-retired-launchers.md
   reviewer_model: claude-opus-5-6
   spec_compliance:
     verdict: pass
@@ -27,7 +27,7 @@ review:
       - id: NB-2
         rank: NON-BLOCKING
         severity: P2
-        file: docs/specs/SPEC-DRAFT-spec-delete-retired-launchers.md
+        file: docs/specs/SPEC-0420-spec-delete-retired-launchers.md
         line: 75
         issue: "Changed contracts and the amendment ledger omit SPEC-0286 TEST-3614, SPEC-0287 TEST-3631 and SPEC-0288 TEST-3648. Their frozen test rows require TEST-3398 and TEST-3410 to be green; the diff removes both runs (test-aai-round-budget.sh:659 and :995, test-aai-model-effort.sh:830)."
         failure_scenario: "Someone who re-validates one of the three specs looks for TEST-3398 and TEST-3410, finds neither, and no amendment record explains why. The ledger then under-reports the frozen contracts this ride changed."
@@ -76,7 +76,7 @@ Spec-AC-01 depends on what counts as a living file. The spec excludes historical
 ## Findings
 
 - NB-1 (P3), `docs/product/precise-suite-evidence-reuse.md:137`: a current product doc calls `autonomous-loop` unchanged. A reader looks for a runner that no longer exists. Recommended: remediate in tree, one line.
-- NB-2 (P2), `docs/specs/SPEC-DRAFT-spec-delete-retired-launchers.md:75`: the changes to TEST-3614 (SPEC-0286), TEST-3631 (SPEC-0287) and TEST-3648 (SPEC-0288) are not disclosed. Their frozen rows still require TEST-3398 and TEST-3410. Recommended: remediate in tree, with three lines in Changed contracts and three amendment records.
+- NB-2 (P2), `docs/specs/SPEC-0420-spec-delete-retired-launchers.md:75`: the changes to TEST-3614 (SPEC-0286), TEST-3631 (SPEC-0287) and TEST-3648 (SPEC-0288) are not disclosed. Their frozen rows still require TEST-3398 and TEST-3410. Recommended: remediate in tree, with three lines in Changed contracts and three amendment records.
 - INFO-1, `docs/ai/decisions.jsonl:4482`: the four closing records have an empty source. No action.
 - INFO-2, `tests/skills/suite-map.yaml:1610`: the deletion guard runs only in a full run when a deleted script returns or the sync module changes. No action.
 

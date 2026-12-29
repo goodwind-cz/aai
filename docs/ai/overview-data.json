@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-29T02:02:56.873Z",
+  "generatedAt": "2026-12-29T02:03:50.467Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-28",
+    "head_date": "2026-12-29",
     "note": null
   },
   "index": {
@@ -25,13 +25,13 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": "docs/specs/SPEC-DRAFT-spec-delete-retired-launchers.md",
+      "spec": "docs/specs/SPEC-0420-spec-delete-retired-launchers.md",
       "validation": null,
       "review": "docs/ai/reviews/review-delete-retired-launchers-r2-20261228T2115Z.md",
       "age": {
         "created": "2026-12-28",
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -52,7 +52,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 81,
+        "open_for_days": 82,
         "days_to_realize": null
       }
     }
@@ -86,7 +86,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 157,
+        "open_for_days": 158,
         "days_to_realize": null
       }
     },
@@ -107,7 +107,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 68,
+        "open_for_days": 69,
         "days_to_realize": null
       }
     }
@@ -129,9 +129,9 @@
       "review": "docs/ai/reviews/review-20261228T180000Z-untrue-reports.md",
       "age": {
         "created": "2026-12-28",
-        "realized": null,
+        "realized": "2026-12-29",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -150,9 +150,9 @@
       "review": "docs/ai/reviews/review-live-reliability-20261228T175319Z.md",
       "age": {
         "created": "2026-12-28",
-        "realized": null,
+        "realized": "2026-12-28",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10685,9 +10685,9 @@
           "review": "docs/ai/reviews/review-20261228T180000Z-untrue-reports.md",
           "age": {
             "created": "2026-12-28",
-            "realized": null,
+            "realized": "2026-12-29",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
@@ -10706,9 +10706,9 @@
           "review": "docs/ai/reviews/review-live-reliability-20261228T175319Z.md",
           "age": {
             "created": "2026-12-28",
-            "realized": null,
+            "realized": "2026-12-28",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

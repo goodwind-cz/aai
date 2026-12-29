@@ -1,7 +1,7 @@
 ---
 id: spec-delete-retired-launchers
 type: spec
-number: null
+number: 420
 status: implementing
 frozen_sha256: 52479b91d442d23a547e29393f0298575e813d161922b95ee934774692e2890c
 ceremony_level: 3
