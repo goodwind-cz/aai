@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T17:02:39.947Z",
+  "generatedAt": "2026-12-29T18:19:41.593Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -36,6 +36,27 @@
       }
     },
     {
+      "ref": "live-run-progress-log-ui",
+      "title": "AAI Live shows the steps of an agent run in the task detail",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0320-live-run-progress-log-ui.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
       "type": "rfc",
@@ -59,7 +80,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
+    "drafts": 3,
     "delivered": 503,
     "in_progress": 2,
     "releases": 1,
@@ -126,7 +147,7 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0421-spec-azure-watch-ci.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-azure-watch-ci-20261229T160000Z.md",
+      "review": "docs/ai/reviews/review-azure-watch-ci-r2-20261229T171323Z.md",
       "age": {
         "created": "2026-12-29",
         "realized": "2026-12-29",
@@ -10724,7 +10745,7 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0421-spec-azure-watch-ci.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-azure-watch-ci-20261229T160000Z.md",
+          "review": "docs/ai/reviews/review-azure-watch-ci-r2-20261229T171323Z.md",
           "age": {
             "created": "2026-12-29",
             "realized": "2026-12-29",
