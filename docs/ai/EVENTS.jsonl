@@ -6627,4 +6627,5 @@
 {"v":1,"ts":"2026-12-29T03:06:09Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-delete-retired-launchers","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-29T03:06:09Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-delete-retired-launchers","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-29T03:06:50Z","actor":"ales_holubec.net","event":"lane_decision","ref":"delete-retired-launchers","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-29T14:16:24Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-windows-stop-ends-agents","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-29T14:17:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"azure-watch-ci","payload":{"from":"none","to":"draft"}}
