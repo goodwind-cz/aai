@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T18:19:41.593Z",
+  "generatedAt": "2026-12-29T19:10:37.131Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -50,6 +50,27 @@
       "validation": null,
       "review": null,
       "age": {
+        "created": "2026-12-29",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "win-test-run-kills-foreign-process",
+      "title": "A test run on Windows sometimes hangs for good",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0186-win-test-run-kills-foreign-process.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
         "created": null,
         "realized": null,
         "open_for_days": null,
@@ -80,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
+    "drafts": 4,
     "delivered": 503,
     "in_progress": 2,
     "releases": 1,
