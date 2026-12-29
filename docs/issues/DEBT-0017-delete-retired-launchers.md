@@ -2,7 +2,7 @@
 id: delete-retired-launchers
 type: techdebt
 number: 17
-status: draft
+status: done
 user_visible: true
 capability: node-first-phase5-closeout
 links:

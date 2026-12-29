@@ -5,8 +5,9 @@ capability: node-first-phase5-closeout
 status: current
 delivered_by:
   - node-first-phase5-closeout
+  - delete-retired-launchers
 spec: docs/specs/SPEC-0311-spec-node-first-phase5-closeout.md
-updated: 2026-11-23
+updated: 2026-12-29
 ---
 
 # Every shipped script is a thin launcher or kept native on purpose

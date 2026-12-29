@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-918)
+[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-920)
 
 ## Lifecycle review queue (11)
 
@@ -24,13 +24,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| SPEC-0420 | specs | implementing | 4 done | docs/specs/SPEC-0420-spec-delete-retired-launchers.md |
 
 ## Canonical layer (0)
 
@@ -80,7 +79,7 @@ _None._
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
 | live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 10 | docs/product/live-agent-dashboard-served-locally.md |
 | live-status-dashboard | live-status-dashboard | 2 | docs/product/live-status-dashboard.md |
-| node-first-phase5-closeout | node-first-phase5-closeout | 1 | docs/product/node-first-phase5-closeout.md |
+| node-first-phase5-closeout | node-first-phase5-closeout | 2 | docs/product/node-first-phase5-closeout.md |
 | open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
 | orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
@@ -116,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (918)
+## Done (920)
 
 | ID | Type | Path |
 |---|---|---|
@@ -444,6 +443,7 @@ _None._
 | DEBT-0014 | issues | docs/issues/DEBT-0014-pr-ceremony-fewer-commits.md |
 | DEBT-0015 | issues | docs/issues/DEBT-0015-release-tagged-by-ci-after-merge.md |
 | DEBT-0016 | issues | docs/issues/DEBT-0016-precommit-blob-read-cost.md |
+| DEBT-0017 | issues | docs/issues/DEBT-0017-delete-retired-launchers.md |
 | ISSUE-0001 | issues | docs/issues/ISSUE-0001-parsefrontmatter-crlf-drops-index-sections.md |
 | ISSUE-0002 | issues | docs/issues/ISSUE-0002-aai-loop-leaks-hung-vitest-process-trees.md |
 | ISSUE-0003 | issues | docs/issues/ISSUE-0003-index-autogen-bakes-stale-drift-row.md |
@@ -1035,15 +1035,15 @@ _None._
 | SPEC-0417 | specs | docs/specs/SPEC-0417-spec-test-temp-leftovers.md |
 | SPEC-0418 | specs | docs/specs/SPEC-0418-spec-live-reliability.md |
 | SPEC-0419 | specs | docs/specs/SPEC-0419-spec-untrue-reports.md |
+| SPEC-0420 | specs | docs/specs/SPEC-0420-spec-delete-retired-launchers.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
-| DEBT-0017 | issues | docs/issues/DEBT-0017-delete-retired-launchers.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

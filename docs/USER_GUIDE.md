@@ -3018,6 +3018,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Every shipped script is a thin launcher or kept native on purpose
+
+The AAI layer's shell and PowerShell scripts used to carry two copies of the same logic. After this change every script under `.aai/scripts` is either a thin launcher of one Node module (20 code lines or fewer, no policy of its own) or sits on a short, public list of scripts that stay native, each with a stated reason. A check that runs on every pull request fails when a new script is neither. Three smaller things ship with it: `aai-release.ps1` becomes a thin launcher and its module reads the PowerShell flag forms, the failure message of `/aai-share` no longer prints a run of 8 or more consecutive characters of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_API_KEY`, nor an ESC byte (characters an unterminated escape consumes can still leave shorter fragments), and the install-path parity harness now also runs the shipped sync and update launchers and checks, on the native Windows job, that the update leaves no oddly named directory behind and that the sync records Windows paths in the Windows spelling.
+
+[Product doc](product/node-first-phase5-closeout.md) · [Spec](specs/SPEC-0311-spec-node-first-phase5-closeout.md)
+
 ### Local project control dashboard
 
 The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
@@ -3239,12 +3245,6 @@ Agent harnesses (Claude Code, Codex, Gemini and others) show only a skill's one-
 The first run on a freshly synced project now points you to the one step that is easy to miss: filling the technology contract. `/aai-doctor` reports a warning when `docs/TECHNOLOGY.md` is still the unfilled template seed, and `/aai-bootstrap` ends its summary with the same pointer, so the contract no longer stays empty without anyone noticing. Bootstrap also generates a lint skill that works for a project with only a legacy `.eslintrc*` config, and the TECH_EXTRACT prompt says what to do when `docs/ai/STATE.yaml` does not exist yet.
 
 [Product doc](product/project-onboarding.md) · [Spec](specs/SPEC-0317-spec-onboarding-tech-contract-and-lint-gaps.md)
-
-### Every shipped script is a thin launcher or kept native on purpose
-
-The AAI layer's shell and PowerShell scripts used to carry two copies of the same logic. After this change every script under `.aai/scripts` is either a thin launcher of one Node module (20 code lines or fewer, no policy of its own) or sits on a short, public list of scripts that stay native, each with a stated reason. A check that runs on every pull request fails when a new script is neither. Three smaller things ship with it: `aai-release.ps1` becomes a thin launcher and its module reads the PowerShell flag forms, the failure message of `/aai-share` no longer prints a run of 8 or more consecutive characters of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_API_KEY`, nor an ESC byte (characters an unterminated escape consumes can still leave shorter fragments), and the install-path parity harness now also runs the shipped sync and update launchers and checks, on the native Windows job, that the update leaves no oddly named directory behind and that the sync records Windows paths in the Windows spelling.
-
-[Product doc](product/node-first-phase5-closeout.md) · [Spec](specs/SPEC-0311-spec-node-first-phase5-closeout.md)
 
 ### The git hook installer runs on Node behind thin launchers
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T02:03:50.467Z",
+  "generatedAt": "2026-12-29T03:06:13.450Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "delete-retired-launchers",
-      "title": "Delete the launchers retired in v2026.11.11",
-      "type": "techdebt",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/DEBT-0017-delete-retired-launchers.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": "docs/specs/SPEC-0420-spec-delete-retired-launchers.md",
-      "validation": null,
-      "review": "docs/ai/reviews/review-delete-retired-launchers-r2-20261228T2115Z.md",
-      "age": {
-        "created": "2026-12-28",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -59,8 +38,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
-    "delivered": 501,
+    "drafts": 1,
+    "delivered": 502,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -113,6 +92,27 @@
     }
   ],
   "delivered": [
+    {
+      "ref": "delete-retired-launchers",
+      "title": "Delete the launchers retired in v2026.11.11",
+      "type": "techdebt",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/DEBT-0017-delete-retired-launchers.md",
+      "closed_on": "2026-12-29",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0420-spec-delete-retired-launchers.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-delete-retired-launchers-r2-20261228T2115Z.md",
+      "age": {
+        "created": "2026-12-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "untrue-reports",
       "title": "Reports state things that are not true",
@@ -10669,6 +10669,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "delete-retired-launchers",
+          "title": "Delete the launchers retired in v2026.11.11",
+          "type": "techdebt",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/DEBT-0017-delete-retired-launchers.md",
+          "closed_on": "2026-12-29",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0420-spec-delete-retired-launchers.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-delete-retired-launchers-r2-20261228T2115Z.md",
+          "age": {
+            "created": "2026-12-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
         {
           "ref": "untrue-reports",
           "title": "Reports state things that are not true",
@@ -21658,6 +21679,7 @@
     {
       "capability": "node-first-phase5-closeout",
       "refs": [
+        "delete-retired-launchers",
         "node-first-phase5-closeout"
       ],
       "status": "documented",
