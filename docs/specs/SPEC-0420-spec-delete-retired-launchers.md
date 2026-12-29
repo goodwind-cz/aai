@@ -10,7 +10,8 @@ product_doc: docs/product/node-first-phase5-closeout.md
 links:
   requirement: delete-retired-launchers
   rfc: smaller-node-core-and-faster-feedback
-  pr: []
+  pr:
+    - 815
   commits: []
 ---
 

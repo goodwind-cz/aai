@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T03:06:13.450Z",
+  "generatedAt": "2026-12-29T07:24:11.890Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -108,9 +108,9 @@
       "review": "docs/ai/reviews/review-delete-retired-launchers-r2-20261228T2115Z.md",
       "age": {
         "created": "2026-12-28",
-        "realized": null,
+        "realized": "2026-12-29",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10685,9 +10685,9 @@
           "review": "docs/ai/reviews/review-delete-retired-launchers-r2-20261228T2115Z.md",
           "age": {
             "created": "2026-12-28",
-            "realized": null,
+            "realized": "2026-12-29",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {

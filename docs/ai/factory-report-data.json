@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T03:06:22.035Z",
+  "generatedAt": "2026-12-29T07:24:20.394Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -9896,7 +9896,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 332,
+    "open_count": 333,
     "oldest_age_days": 107,
     "items": [
       {
@@ -10063,7 +10063,7 @@
         "id": "fu-sweep-check-not-a-required-check",
         "ref": "close-ceremony-sweep",
         "severity": "P2",
-        "age_days": 101,
+        "age_days": 102,
         "what": "the report-only sweep-check job in .github/workflows/docs-numbering.yml (Spec-AC-34) is not a required GitHub check",
         "status": "open"
       },
@@ -10127,7 +10127,7 @@
         "id": "fu-labellist-parse-failure-untested",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 94,
+        "age_days": 95,
         "what": "existingLabels' malformed-JSON and non-array branches now carry the gh result and render through the same refusal path, but no test exercises that rendering for a label list that exits 0 with unparseable output",
         "status": "open"
       },
@@ -10215,7 +10215,7 @@
         "id": "fu-agents-md-ceiling-unpinned",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P3",
-        "age_days": 91,
+        "age_days": 92,
         "what": "AGENTS_MD_CEILING is a bare constant with no pin and no ledger cost, so it can be raised silently; its slack is 4.4 percent against the glob's 0.67 percent",
         "status": "open"
       },
@@ -10223,7 +10223,7 @@
         "id": "fu-wall-scan-misses-lib-dir",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P3",
-        "age_days": 91,
+        "age_days": 92,
         "what": "the wall-shape scan (Spec-AC-05) does not reach tests/skills/lib/ — the identical equality planted there leaves TEST-770 green, proven by validation round 1",
         "status": "open"
       },
@@ -10335,7 +10335,7 @@
         "id": "fu-ride-select-c1-escape",
         "ref": "roadmap-maintenance-budget-advisory",
         "severity": "P3",
-        "age_days": 83,
+        "age_days": 84,
         "what": "reportDegraded leaves C1 controls (NEL, 8-bit CSI) raw and does not escape backslash, so two different paths can print the same stderr reason",
         "status": "open"
       },
@@ -10903,7 +10903,7 @@
         "id": "fu-reuse-record-max-age",
         "ref": "precise-suite-evidence-reuse",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "reuse records never expire; identity has no clock component",
         "status": "open"
       },
@@ -10927,7 +10927,7 @@
         "id": "fu-reap-module-ascii-byte-check",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "Add a byte-level ASCII-only check on .aai/scripts/aai-reap-tests.mjs to the Test Plan",
         "status": "open"
       },
@@ -10935,7 +10935,7 @@
         "id": "fu-reap-wsl-mnt-path-scope",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "/mnt/c path form vs Windows path form mismatch in reaper workspace scoping",
         "status": "open"
       },
@@ -10943,7 +10943,7 @@
         "id": "fu-reap-gitbash-path-match",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "Git Bash /c/... or C:/... workspace never matches backslash node.exe command lines",
         "status": "open"
       },
@@ -10951,7 +10951,7 @@
         "id": "fu-run-tests-matrix-pointer",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "aai-run-tests.sh:59-60 and .ps1:20-21 still say the launchers carry the platform matrix",
         "status": "open"
       },
@@ -10999,7 +10999,7 @@
         "id": "fu-admit-sourced-lib-changed",
         "ref": "reuse-split-corpus-cases",
         "severity": "P3",
-        "age_days": 54,
+        "age_days": 55,
         "what": "admission follows sources one hop only; a tests/skills/lib file a definition file sources does not re-admit the suite",
         "status": "open"
       },
@@ -11239,7 +11239,7 @@
         "id": "fu-recovery-in-flight-non-focus",
         "ref": "recover-archived-state-runs",
         "severity": "P3",
-        "age_days": 43,
+        "age_days": 44,
         "what": "--recover-archives skips only the --state focus ref; an in-flight ride that is not the focus (parallel worktree) and whose runs are all recovered later flushes RESUME-only with no PASS line",
         "status": "open"
       },
@@ -11327,7 +11327,7 @@
         "id": "fu-update-ps51-trailing-backslash-arg",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 37,
+        "age_days": 38,
         "what": "aai-update.ps1:9 under Windows PowerShell 5.1 and pwsh 7.0-7.2 (legacy native argument passing): a spaced -Repo value with a trailing backslash is quoted as \"...\\\" which the C runtime reads as an escaped quote",
         "status": "open"
       },
@@ -11495,7 +11495,7 @@
         "id": "fu-dry-run-budget-from-weights",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "the release dry-run budget and jobs are fixed numbers in the workflow, while the CHANGELOG reader count grows (35 at PR #582, 46 at PR #586); each new reader moves every PR closer to a budget cliff",
         "status": "open"
       },
@@ -11783,7 +11783,7 @@
         "id": "fu-release-split-weights-remeasure",
         "ref": "release-cut-suite-split",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "re-measure the aai-release-cut and aai-release-finish suite weights from hosted runs after the split",
         "status": "open"
       },
@@ -11791,7 +11791,7 @@
         "id": "fu-live-stop-claim-not-shared",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "The stopping claim is in-memory only; a server restart or a second Live server on the same checkout lets a start through during the old agent's termination grace period",
         "status": "open"
       },
@@ -11799,7 +11799,7 @@
         "id": "fu-live-taskkill-tree-stale-ppid",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "On Windows taskkill /T may kill an unrelated process whose stale parent PID matches the agent (unverified)",
         "status": "open"
       },
@@ -11807,7 +11807,7 @@
         "id": "fu-live-aai-options-legacy-removal",
         "ref": "decision-menu-options-parser",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "AAI Live still reads the legacy AAI_OPTIONS question suffix and the run-row decision choices as a migration path beside the structured human_input.options list",
         "status": "open"
       },
@@ -11895,7 +11895,7 @@
         "id": "fu-identity-nonuserinfo-url-params",
         "ref": "overview-project-identity-from-folder",
         "severity": "P3",
-        "age_days": 16,
+        "age_days": 17,
         "what": "Remote-URL ';' parameters and percent-encoded segments reach the published project name/slug (demo.git;tok=x)",
         "status": "open"
       },
@@ -11903,7 +11903,7 @@
         "id": "fu-ride-sweep-origin-inert",
         "ref": "ride-cleanup-labelled-resources",
         "severity": "P3",
-        "age_days": 16,
+        "age_days": 17,
         "what": "ride-sweep --origin value is accepted and validated but changes nothing in the output or journal",
         "status": "open"
       },
@@ -12119,7 +12119,7 @@
         "id": "fu-reask-inside-own-worktree",
         "ref": "worktree-decision-bound-to-ride",
         "severity": "P2",
-        "age_days": 4,
+        "age_days": 5,
         "what": "a ride already in its own worktree that is asked again has no plain re-confirm: Setup Worktree tries to add a second one, and autonomy high at L3 with an optional recommendation replaces a recorded worktree decision by inline",
         "status": "open"
       },
@@ -12183,7 +12183,7 @@
         "id": "fu-product-doc-cases-pipe-race",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 3,
+        "age_days": 4,
         "what": "tests/skills/lib/product-doc-decision-cases.sh line 573 pipes printf into grep -q under pipefail and can fail on a busy machine (TEST-7904)",
         "status": "open"
       },
@@ -12215,7 +12215,7 @@
         "id": "fu-secaudit-public-action-case",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 2,
+        "age_days": 3,
         "what": "security audit: PUBLIC_ACTIONS lists vampire/setup-wsl in lower case, but the lookup compares the spelling of the workflow (Vampire/setup-wsl), so a listed action is held back; compare owner/repo without regard to case",
         "status": "open"
       },
@@ -12223,7 +12223,7 @@
         "id": "fu-secaudit-tests-smoke-job-time",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 2,
+        "age_days": 3,
         "what": "the security audit's node tests add about 5 minutes of test time to the self-hosting smoke job; make them faster without dropping a case",
         "status": "open"
       },
@@ -12553,6 +12553,14 @@
         "severity": "P3",
         "age_days": 0,
         "what": "TEST-6444 of live-project-control.test.mjs failed once in Windows CI because `ride-handoff out` crashed; cause unknown, the rerun passed",
+        "status": "open"
+      },
+      {
+        "id": "fu-check-committed-scope-deletions",
+        "ref": "delete-retired-launchers",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "check-committed-scope --from-state --strict exits 1 for every ride that deletes a file: it cannot compare a path that is gone, also when the commit deletes it",
         "status": "open"
       }
     ]
