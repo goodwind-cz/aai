@@ -6,7 +6,8 @@ status: done
 user_visible: true
 capability: windows-test-wrapper
 links:
-  pr: []
+  pr:
+    - 823
   commits: []
 ---
 

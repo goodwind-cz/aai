@@ -11,7 +11,8 @@ product_doc: docs/product/windows-test-wrapper.md
 links:
   requirement: win-test-run-kills-foreign-process
   rfc: null
-  pr: []
+  pr:
+    - 823
   commits: []
 ---
 
