@@ -1120,8 +1120,8 @@ test_9768_index_caches_of_deleted_checkouts_go() {
 }
 
 # spec-live-reliability: the rows live in the node suites; each wrapper makes one selectable by name.
-reliability_row() { # <TEST id> <node file> <what>
-  node --test --test-reporter=tap --test-name-pattern "^live-reliability $1:" "$PROJECT_ROOT/tests/skills/$2" > "$TEST_DIR/reliability-$1.out" 2>&1 \
+reliability_row() { # <TEST id> <node file> <what> [series]
+  node --test --test-reporter=tap --test-name-pattern "^${4:-live-reliability} $1:" "$PROJECT_ROOT/tests/skills/$2" > "$TEST_DIR/reliability-$1.out" 2>&1 \
     || log_fail "$1: $3: $(tail -60 "$TEST_DIR/reliability-$1.out")"
   grep -qE '^# (pass|skipped) 1$' "$TEST_DIR/reliability-$1.out" || log_fail "$1: the node test did not run: $(tail -20 "$TEST_DIR/reliability-$1.out")"
   log_pass "$1 $3"
@@ -1135,6 +1135,12 @@ test_9826_taskkill_does_not_wait() { reliability_row TEST-007 live-project-contr
 test_9827_kept_clone_stays_on_the_card() { reliability_row TEST-008 live-project-control.test.mjs 'the card keeps the path of a kept clone'; }
 test_9828_late_merge_is_recorded_once() { reliability_row TEST-009 live-project-platform.test.mjs 'a merge confirmed on a later read gets one CI record'; }
 test_9829_decision_page_recovers() { reliability_row TEST-010 csv-intake-decision.test.mjs 'the intake decision page recovers from a failed read'; }
+# spec-live-windows-stop-ends-agents
+test_9860_stop_request_ends_agents() { reliability_row TEST-001 live-project-control.test.mjs 'a stop request ends the server and its agents' live-stop; }
+test_9861_unanswered_stop_request() { reliability_row TEST-002 live-project-control.test.mjs 'an unanswered stop request is reported and ends nothing' live-stop; }
+test_9862_no_http_stop() { reliability_row TEST-003 live-project-control.test.mjs 'likely stop routes and an old request do not stop the server' live-stop; }
+test_9863_stop_procedure() { reliability_row TEST-004 live-project-control.test.mjs 'the stop procedure asks before it uses force' live-stop; }
+test_9864_shared_stop_request() { reliability_row TEST-005 live-project-control.test.mjs 'the waiting request of another caller is kept' live-stop; }
 test_9830_control_tests_wait_for_the_database() { reliability_row TEST-011 live-project-control.test.mjs 'the control tests wait for a busy run database'; }
 
 main() {
@@ -1192,7 +1198,12 @@ main() {
   test_9828_late_merge_is_recorded_once
   test_9829_decision_page_recovers
   test_9830_control_tests_wait_for_the_database
-  node --test --test-skip-pattern '^(TEST-66(0[1-9]|10)|live-reliability TEST-0[0-9]+):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
+  test_9860_stop_request_ends_agents
+  test_9861_unanswered_stop_request
+  test_9862_no_http_stop
+  test_9863_stop_procedure
+  test_9864_shared_stop_request
+  node --test --test-skip-pattern '^(TEST-66(0[1-9]|10)|(live-reliability|live-stop) TEST-0[0-9]+):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

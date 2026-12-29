@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: stopping AAI Live on Windows ends its agents too (CHANGE-0318 / SPEC-0422)
+
+- Changed: on Windows `/aai-live stop` and `restart` first ask the server to stop. It ends the agents it started and then itself, as it does on macOS and Linux. Before, the server was ended by force and its agents kept running.
+- If the server does not answer within 30 seconds, or does not exit within 15 seconds after that, it is still ended by force, and the stop says that agents may still run. This also happens with a server that was started before you updated: cancel its running tasks on the page before you stop it.
+- New: `node .aai/scripts/aai-live-serve.mjs --stop <pid>` sends this request. It works only from the checkout the server runs in, not over HTTP, and never ends a process itself.
+
 ## [unreleased] — feat: watch-ci waits for the checks of an Azure DevOps pull request (CHANGE-0319)
 
 - Changed: `/aai-pr` on Azure DevOps waits for CI after the pull request is open, up to one hour, as it does on GitHub. Before, `watch-ci` exited 3 there at once and the ceremony did not run it.
