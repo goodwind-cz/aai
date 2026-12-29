@@ -1120,7 +1120,7 @@ test_045() {
   local doc="$PROJECT_ROOT/docs/product/windows-test-wrapper.md" n
   grep -qxF '## A run ends only its own processes' "$doc" \
     || log_fail "TEST-9955 (test_045): product doc section missing"
-  grep -qF 'ends only the processes it started. Versions up to v2026.12.29 could end another program' "$doc" \
+  grep -qF 'ends only the processes it started. Versions v2026.07.20 to v2026.12.29 could end another program' "$doc" \
     || log_fail "TEST-9955 (test_045): the product doc must state the behaviour now and before"
   n="$(grep -c 'fix: a test run on Windows no longer ends processes of other programs' "$PROJECT_ROOT/CHANGELOG.md" || true)"
   [[ "$n" -eq 1 ]] || log_fail "TEST-9955 (test_045): expected one changelog heading, got $n"

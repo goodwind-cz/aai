@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-29T17:02:51.023Z",
+  "generatedAt": "2026-12-29T18:42:43.498Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 347,
-    "delivered": 927,
+    "rides": 348,
+    "delivered": 929,
     "active_weeks": 27,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (927 closes vs 347 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 927,
-    "delivered_per_week_avg": 34.3,
+    "note": "\"delivered\" counts every work_item_closed event (929 closes vs 348 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 929,
+    "delivered_per_week_avg": 34.4,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -41,7 +41,7 @@
       "2026-W50": 68,
       "2026-W51": 31,
       "2026-W52": 46,
-      "2026-W53": 8
+      "2026-W53": 10
     },
     "delivered_groups": [
       {
@@ -816,7 +816,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 199,
+        "count": 201,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -1016,7 +1016,9 @@
           "delete-retired-launchers",
           "spec-delete-retired-launchers",
           "azure-watch-ci",
-          "spec-azure-watch-ci"
+          "spec-azure-watch-ci",
+          "live-windows-stop-ends-agents",
+          "spec-live-windows-stop-ends-agents"
         ]
       }
     ],
@@ -4729,24 +4731,32 @@
         {
           "ref": "spec-azure-watch-ci",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "live-windows-stop-ends-agents",
+          "lead_time_seconds": 16497
+        },
+        {
+          "ref": "spec-live-windows-stop-ends-agents",
+          "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8909,
-      "mean_seconds": 61881.2,
-      "measured": 340,
-      "unmeasurable": 587
+      "median_seconds": 8935,
+      "mean_seconds": 61748.1,
+      "measured": 341,
+      "unmeasurable": 588
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 6103,
-      "mean": 12697,
-      "measured": 345
+      "median": 6109,
+      "mean": 12734.6,
+      "measured": 346
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 757800,
+        "duration_seconds": 760293,
         "tokens": 65467714
       },
       {
@@ -4756,7 +4766,7 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 506458,
+        "duration_seconds": 515380,
         "tokens": 39908676
       },
       {
@@ -4766,7 +4776,7 @@
       },
       {
         "role": "Validation",
-        "duration_seconds": 1728095,
+        "duration_seconds": 1742374,
         "tokens": 136176207
       },
       {
@@ -6515,6 +6525,11 @@
         "ref": "azure-watch-ci",
         "busy_seconds": 39343,
         "remediation_runs": 1
+      },
+      {
+        "ref": "live-windows-stop-ends-agents",
+        "busy_seconds": 25694,
+        "remediation_runs": 0
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6561,7 +6576,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1083,
-      "total_runs": 2584,
+      "total_runs": 2589,
       "pct": 42,
       "by_week": [
         {
@@ -6723,7 +6738,7 @@
         {
           "week": "2026-W53",
           "runs_with_marker": 0,
-          "total_runs": 10,
+          "total_runs": 15,
           "pct": 0
         }
       ]
@@ -6732,10 +6747,10 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 369,
+          "runs_total": 370,
           "runs_marked": 180,
           "runs_sentinel": 19,
-          "runs_unmarked": 170,
+          "runs_unmarked": 171,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
           "share_pct": 21
@@ -6752,10 +6767,10 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 518,
+          "runs_total": 520,
           "runs_marked": 245,
           "runs_sentinel": 36,
-          "runs_unmarked": 237,
+          "runs_unmarked": 239,
           "tokens_total": 39908676,
           "median_tokens_per_run": 136625,
           "share_pct": 13
@@ -6772,10 +6787,10 @@
         },
         {
           "role": "Validation",
-          "runs_total": 779,
+          "runs_total": 781,
           "runs_marked": 357,
           "runs_sentinel": 67,
-          "runs_unmarked": 355,
+          "runs_unmarked": 357,
           "tokens_total": 136176207,
           "median_tokens_per_run": 151302,
           "share_pct": 45
@@ -7888,12 +7903,12 @@
   "quality": {
     "first_pass_clean": {
       "clean": 137,
-      "flagged": 321,
+      "flagged": 322,
       "rate_pct": 43
     },
     "na_reliability": 26,
     "remediation_distribution": {
-      "0": 143,
+      "0": 144,
       "1": 58,
       "2": 47,
       "3": 36,
@@ -7909,7 +7924,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 290,
+      "PASS": 291,
       "null": 57
     },
     "review_events": 27,
@@ -7924,7 +7939,7 @@
     "note": "a waived ride went on without a current validation pass, on the decision of a named actor who took the risk; a validation may still have run for it, and may have failed; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 168,
+    "field_derived": 169,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9663,6 +9678,11 @@
         "ref": "azure-watch-ci",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "live-windows-stop-ends-agents",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -9878,16 +9898,16 @@
     },
     {
       "week": "2026-W53",
-      "delivered": 8,
-      "median_lead_time_seconds": 7692,
-      "busy_seconds": 49347,
+      "delivered": 10,
+      "median_lead_time_seconds": 8468,
+      "busy_seconds": 75041,
       "tokens": null,
-      "first_pass_rate": 50
+      "first_pass_rate": 33
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 24,
+      "rides": 25,
       "rides_unknown": 0,
       "questions": 19,
       "total_seconds": 66760,
@@ -9917,13 +9937,13 @@
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
     "open_count": 325,
-    "oldest_age_days": 107,
+    "oldest_age_days": 108,
     "items": [
       {
         "id": "fu-azure-live-proof-on-adoption",
         "ref": "platform-portable-pr",
         "severity": "P3",
-        "age_days": 107,
+        "age_days": 108,
         "what": "the live Azure round-trip proof withdrawn from SPEC-0103/Spec-AC-06 and SPEC-0104/Spec-AC-03 still wants doing on the first real Azure adoption: run the az command shapes and the az-boards degrade path against a genuine Azure remote and log the round trip under docs/ai/reports/",
         "status": "open"
       },
@@ -10027,7 +10047,7 @@
         "id": "fu-deferred-row-empty-mutation-cell",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 105,
+        "age_days": 106,
         "what": "a deferred/dropped/rejected Test Plan row with an empty Mutation cell is EXEMPT for the gate but still a mutation-cell-missing spec-freeze precondition (spec-freeze.mjs:93 vs mutation-gate.mjs:68)",
         "status": "open"
       },
@@ -10035,7 +10055,7 @@
         "id": "fu-test439-single-line-guard-grep",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 105,
+        "age_days": 106,
         "what": "doctor TEST-439 Part A greps a single line for the argv[1] main guard and Part B covers three scripts only — a line-split realpath-free guard passes, and mutation-run.mjs's guard is not in Part B",
         "status": "open"
       },
@@ -10043,7 +10063,7 @@
         "id": "fu-testplan-fallback-wrong-cell",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 105,
+        "age_days": 106,
         "what": "positional fallback for an unrecognized Test Plan header can yield a silently WRONG cell (Type's value as the AC cell) and the test-plan-header-unmapped lint is in-flight-only, so a frozen spec carries it silently (unreachable on the live corpus: 0 of 1939 rows)",
         "status": "open"
       },
@@ -10059,7 +10079,7 @@
         "id": "fu-numbering-rewrites-dated-reports",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 102,
+        "age_days": 103,
         "what": "allocate-doc-number.mjs rewrites DRAFT paths inside historical review reports (docs/ai/reviews/*), so a quoted command names a numbered spec the reviewer never ran it against",
         "status": "open"
       },
@@ -10091,7 +10111,7 @@
         "id": "fu-changelog-shape-third-statement",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 101,
+        "age_days": 102,
         "what": "Widen TEST-570's statement count to the corpus and reconcile `aai-release.sh:383`, which prints a divergent `'## [unreleased] — <title>'` hint.",
         "status": "open"
       },
@@ -10099,7 +10119,7 @@
         "id": "fu-cwi-slug-distinctness",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 101,
+        "age_days": 102,
         "what": "`new Set(slugs)` (or an explicit usage error) across `--ref` / `--spec` / `--paired` in `close-work-item.mjs:1795`.",
         "status": "open"
       },
@@ -10107,7 +10127,7 @@
         "id": "fu-leanaccepted-doc-level-scope",
         "ref": "close-ceremony-sweep",
         "severity": "P3",
-        "age_days": 101,
+        "age_days": 102,
         "what": "Make `docs-model.mjs:1182-1187`'s `leanAccepted` a per-table fact, as `neitherParses` is documented to be.",
         "status": "open"
       },
@@ -10395,7 +10415,7 @@
         "id": "fu-sync-seed-cache-no-ci-gain",
         "ref": "slowest-suite-hot-spots",
         "severity": "P2",
-        "age_days": 80,
+        "age_days": 81,
         "what": "aai-sync-seed CI weight stayed at 169 (was 168) after 19 first syncs moved to a cached golden; locally it dropped 245->201 s",
         "status": "open"
       },
@@ -10555,7 +10575,7 @@
         "id": "fu-platform-record-ghe-unknown",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P2",
-        "age_days": 73,
+        "age_days": 74,
         "what": "platform.mjs record writes platform: unknown for GitHub Enterprise hosts (e.g. github.acme.corp); re-bootstrap moves a working legacy-github install into generic mode and /aai-merge refuses platform_generic",
         "status": "open"
       },
@@ -10643,7 +10663,7 @@
         "id": "fu-learned-standing-annotation-anchor",
         "ref": "slim-standing-role-context",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "learned-standing lint treats 'guard shipped:'/'routed to canon' anywhere in an entry as shipped; anchor on the opening '(' annotation form",
         "status": "open"
       },
@@ -10707,7 +10727,7 @@
         "id": "fu-follow-ups-verify-closures-argv",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 65,
+        "age_days": 66,
         "what": "test-aai-follow-ups.sh:1815/1828 passes verify-closures --json (54 KB, growing with the ledger) as one argv element",
         "status": "open"
       },
@@ -10923,7 +10943,7 @@
         "id": "fu-aai-live-output-normalize",
         "ref": "node-first-small-pairs",
         "severity": "P3",
-        "age_days": 57,
+        "age_days": 58,
         "what": "aai-live.mjs:22 passes an absolute --output unnormalized; explorer.exe on Windows may get C:/ forward slashes",
         "status": "open"
       },
@@ -11043,7 +11063,7 @@
         "id": "fu-hook-cp-guard-midline",
         "ref": "git-hook-bodies-single-source",
         "severity": "P3",
-        "age_days": 51,
+        "age_days": 52,
         "what": "test-aai-git-hook-templates.sh:499 bare_cp_sites only catches line-leading cp; misses && cp, ( cp ) and cp -R .aai/scripts",
         "status": "open"
       },
@@ -11099,7 +11119,7 @@
         "id": "fu-parity-fixture-infra-test",
         "ref": "install-path-parity-harness",
         "severity": "P3",
-        "age_days": 47,
+        "age_days": 48,
         "what": "install-parity.mjs fixtureRun/InfraFixtureTimeout -> exit 4 (mjs:487) has no test; only the twin-step INFRA path is tested",
         "status": "open"
       },
@@ -11107,7 +11127,7 @@
         "id": "fu-parity-probe-timeout-infra",
         "ref": "install-path-parity-harness",
         "severity": "P3",
-        "age_days": 47,
+        "age_days": 48,
         "what": "toolOk (mjs:751) and the other probes run under the step bound, so a slow 'bash --version' under AAI_PARITY_STEP_TIMEOUT=1 reads as missing tool exit 3, not infra exit 4",
         "status": "open"
       },
@@ -11115,7 +11135,7 @@
         "id": "fu-parity-stamp-rows-paired",
         "ref": "install-path-parity-harness",
         "severity": "P3",
-        "age_days": 47,
+        "age_days": 48,
         "what": "allowlist stamp rows are not required to be paired per twin side",
         "status": "open"
       },
@@ -11123,7 +11143,7 @@
         "id": "fu-parity-win-supervisor-test",
         "ref": "install-path-parity-harness",
         "severity": "P3",
-        "age_days": 47,
+        "age_days": 48,
         "what": "the Windows supervisor path (taskkill /T /F, INFRA exit 4) has no win32 run of the hang-twin INFRA test, which skips on non-posix",
         "status": "open"
       },
@@ -11267,7 +11287,7 @@
         "id": "fu-gate-not-called-by-close-item",
         "ref": "issue-gate-via-spec",
         "severity": "P3",
-        "age_days": 42,
+        "age_days": 43,
         "what": "close-work-item.mjs flips intake and spec docs to done without running the docs close gate (docs-audit --gate) itself, and keeps its own copy of the two-pass id resolver",
         "status": "open"
       },
@@ -11315,7 +11335,7 @@
         "id": "fu-bootstrap-gitignore-crlf",
         "ref": "bootstrap-on-node",
         "severity": "P3",
-        "age_days": 38,
+        "age_days": 39,
         "what": "Bootstrap compares cache patterns without carriage-return stripping and list lines keep a carriage return, so a CRLF .gitignore re-appends cache patterns",
         "status": "open"
       },
@@ -11579,7 +11599,7 @@
         "id": "fu-spec-omits-git-apply-hardening",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "the git apply hardening (stdin closed, AAI_MUTATION_GIT_TIMEOUT_MS timeout, fatal overlay timeout, TEST-4118 arms A and B) is not in the frozen spec decisions or its TEST-4118 row",
         "status": "open"
       },
@@ -11587,7 +11607,7 @@
         "id": "fu-check-scratch-apply-unwrapped",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "mutation-run --check applies the patch to its scratch copy without the runGitApply wrapper, so a failure there prints a generic error instead of a CHECK FAIL class",
         "status": "open"
       },
@@ -11595,7 +11615,7 @@
         "id": "fu-mutation-remedy-suffix-unconditional",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 33,
+        "age_days": 34,
         "what": "close-work-item appends the exit-8 mutation-gate remedy sentence to every pre-merge mutation refusal, including rows refused for reasons other than a missing record",
         "status": "open"
       },
@@ -11683,7 +11703,7 @@
         "id": "fu-docnum-inflight-race-not-collision",
         "ref": "azure-rejects-doc-number-reservation-push",
         "severity": "P3",
-        "age_days": 32,
+        "age_days": 33,
         "what": "a concurrent push that loses on the server side ((reference already exists) / (atomic transaction failed)) is classified non-collision, so the loser goes provisional instead of retrying",
         "status": "open"
       },
@@ -12011,7 +12031,7 @@
         "id": "fu-pdt-nogit-index-note",
         "ref": "product-doc-translations",
         "severity": "P3",
-        "age_days": 12,
+        "age_days": 13,
         "what": "without a usable git the translation gate reads every canonical doc as absent and passes with only per-doc not-in-index NOTEs, even under enforce",
         "status": "open"
       },
@@ -12019,7 +12039,7 @@
         "id": "fu-doctor-suite-real-gh-probe",
         "ref": "doctor-gh-cli",
         "severity": "P3",
-        "age_days": 12,
+        "age_days": 13,
         "what": "TEST-015 and TEST-4124 run the doctor on this repo, so CAT-23 spawns the real gh auth status (up to 5 s, may reach GitHub) each run",
         "status": "open"
       },
@@ -12395,7 +12415,7 @@
         "id": "fu-core-skills-md-detail-sections",
         "ref": "first-impression-after-install",
         "severity": "P3",
-        "age_days": 1,
+        "age_days": 2,
         "what": "SKILLS.md of a core install still has detail sections for skills it does not install; only the table rows are left out",
         "status": "open"
       },
@@ -12403,7 +12423,7 @@
         "id": "fu-sync-linked-skill-tree-edges",
         "ref": "first-impression-after-install",
         "severity": "P3",
-        "age_days": 1,
+        "age_days": 2,
         "what": "A dangling .codex/skills or .gemini/skills link ends the sync with ENOENT; a .claude/skills or .agents/skills link has its template wrappers changed in the directory behind it",
         "status": "open"
       },
@@ -12472,14 +12492,6 @@
         "status": "open"
       },
       {
-        "id": "fu-live-windows-stop-leaves-agents",
-        "ref": "live-reliability",
-        "severity": "P2",
-        "age_days": 1,
-        "what": "On Windows /aai-live stop uses Stop-Process, which ends the server by force before it can end its agents",
-        "status": "open"
-      },
-      {
         "id": "fu-sync-report-omits-removed-wrappers",
         "ref": "delete-retired-launchers",
         "severity": "P3",
@@ -12512,11 +12524,19 @@
         "status": "open"
       },
       {
-        "id": "fu-amend-dispatch-state-sweep-202-fe27d9",
-        "ref": "azure-watch-ci",
-        "severity": "P2",
+        "id": "fu-live-stop-request-edge-cases",
+        "ref": "live-windows-stop-ends-agents",
+        "severity": "P3",
         "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-dispatch-state-sweep: Spec-AC-09 clause 'the platform not github gives exit 3' no longer holds for an Azure DevOps origin; every other host keeps it",
+        "what": "AAI Live stop request: a second request sent while the server already stops exits 1; a zombie reads as running on POSIX; a user who may write docs/ai/live but not .aai/scripts can stop the server",
+        "status": "open"
+      },
+      {
+        "id": "fu-pr-timing-test-random-temp-name",
+        "ref": "azure-watch-ci",
+        "severity": "P3",
+        "age_days": 0,
+        "what": "TEST-8105 in tests/skills/lib/pr-timing.test.mjs refuses any '-<digits>s' in the digest, which also prints the path of its random temp directory; a name such as aai-pr-timing-7sXXXX fails it",
         "status": "open"
       }
     ]
@@ -16050,6 +16070,32 @@
         "runs_marked": 0,
         "tokens_total": null,
         "remediation_runs": 1,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
+      },
+      {
+        "ref": "live-windows-stop-ends-agents",
+        "date_utc": "2026-12-29",
+        "runs_total": 5,
+        "elapsed_wall_seconds": 12706,
+        "agent_seconds": 25694,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 2
+          },
+          {
+            "role": "Validation",
+            "runs": 2
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 0,
         "remediation_tokens": null,
         "remediation_share_pct": null
       },
@@ -23137,9 +23183,9 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 163 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 164 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
-    "NOTE 80 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
+    "NOTE 81 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"
   ]
 }

@@ -9,7 +9,15 @@ updating, run `/aai-doctor` to surface any migration actions specific to
 your project (for example, the STATE-to-local migration introduced in
 RFC-0001).
 
-Every entry heading follows `## [unreleased] — <type>: <title>` (Keep-a-
+Every entry heading follows `## [unreleased] — fix: a test run on Windows no longer ends processes of other programs (ISSUE-0186)
+
+- What could happen before: on Windows with Git Bash, the test wrapper could force-end an unrelated Windows process, together with all processes it had started, after any test run. A program could close without a warning and lose unsaved work. With administrator rights it could also be a Windows system process; in the worst case the machine was unusable until a restart.
+- Affected: every release from v2026.07.20 to v2026.12.29, when a run went through Git Bash. That is `aai-run-tests.ps1` on a machine without a working WSL, and `aai-run-tests.sh` started from Git Bash. `/aai-doctor` and `/aai-update` start a short test run and were affected too. macOS, Linux and runs inside WSL were not. Run `/aai-update` to get the fix.
+- Cause: after each run the wrapper passed a process number of Git Bash to `taskkill`. Windows numbers its processes separately, so nothing happened unless another process had that number. A test run itself could also return a wrong exit code or never finish.
+- Now: without a Windows process number the wrapper does not call `taskkill`. Exit codes and the time limit do not change.
+- CI: the Windows wrapper checks count the `taskkill` calls on a real Windows machine, and three steps stop after 5 minutes when they hang.
+
+## [unreleased] — <type>: <title>` (Keep-a-
 Changelog style: type is feat/fix/docs/chore/ci/..., title a short summary).
 Every release path (the plan, `--dry-run`, the local cut and the remote
 finish) rolls through one transform. The plan, `--dry-run` and the local cut
@@ -30,12 +38,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: a test run on Windows no longer ends processes of other programs (ISSUE-0186)
+## [unreleased] — fix: stopping AAI Live on Windows ends its agents too (CHANGE-0318 / SPEC-0422)
 
-- Fixed: on Windows with Git Bash and no WSL, `aai-run-tests.ps1` and `aai-run-tests.sh` could end an unrelated process after a run. The wrapper passed a Git Bash process number to `taskkill`, and Windows sometimes had another process with that number. The effects were a run that never finished, a wrong exit code, or a program that closed.
-- `/aai-doctor` and `/aai-update` were affected as well, because they start a short test run. Update to get the fix.
-- Exit codes, the time limit and the WSL path do not change. macOS and Linux were never affected.
-- CI: the Windows wrapper checks count the `taskkill` calls on a real Windows machine, and three steps stop after 5 minutes when they hang.
+- Changed: on Windows `/aai-live stop` and `restart` first ask the server to stop. It ends the agents it started and then itself, as it does on macOS and Linux. Before, the server was ended by force and its agents kept running.
+- If the server does not answer within 30 seconds, or does not exit within 15 seconds after that, it is still ended by force, and the stop says that agents may still run. This also happens with a server that was started before you updated: cancel its running tasks on the page before you stop it.
+- New: `node .aai/scripts/aai-live-serve.mjs --stop <pid>` sends this request. It works only from the checkout the server runs in, not over HTTP, and never ends a process itself.
 
 ## [unreleased] — feat: watch-ci waits for the checks of an Azure DevOps pull request (CHANGE-0319)
 

@@ -51,7 +51,7 @@ both happen automatically on every invocation.
 
 ## A run ends only its own processes
 
-On a machine with Git Bash and no WSL, a test run ends only the processes it started. Versions up to v2026.12.29 could end another program: after every run the wrapper asked Windows to end the process tree behind a number that belonged to Git Bash, not to Windows. Usually no program had that number. When one did, it was closed without a warning, or the run itself returned a wrong exit code or never finished. `/aai-doctor` and `/aai-update` were affected too, because they start a short test run. Without administrator rights only your own programs were at risk.
+On Windows with Git Bash, a test run ends only the processes it started. Versions v2026.07.20 to v2026.12.29 could end another program when the run went through Git Bash: after every run the wrapper asked Windows to end the process tree behind a number that belonged to Git Bash, not to Windows. Usually no program had that number. When one did, it was force-ended without a warning, together with the processes it had started, or the run itself returned a wrong exit code or never finished. `/aai-doctor` and `/aai-update` were affected too, because they start a short test run. Without administrator rights only your own programs were at risk. With them it could be a Windows system process, and in the worst case the machine was unusable until a restart.
 
 Nothing needs to be set. Run `/aai-update` once to get the fix.
 
