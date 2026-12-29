@@ -3018,6 +3018,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Local project control dashboard
+
+The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
+
+[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+
 ### Every shipped script is a thin launcher or kept native on purpose
 
 The AAI layer's shell and PowerShell scripts used to carry two copies of the same logic. After this change every script under `.aai/scripts` is either a thin launcher of one Node module (20 code lines or fewer, no policy of its own) or sits on a short, public list of scripts that stay native, each with a stated reason. A check that runs on every pull request fails when a new script is neither. Three smaller things ship with it: `aai-release.ps1` becomes a thin launcher and its module reads the PowerShell flag forms, the failure message of `/aai-share` no longer prints a run of 8 or more consecutive characters of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_API_KEY`, nor an ESC byte (characters an unterminated escape consumes can still leave shorter fragments), and the install-path parity harness now also runs the shipped sync and update launchers and checks, on the native Windows job, that the update leaves no oddly named directory behind and that the sync records Windows paths in the Windows spelling.
@@ -3030,11 +3036,11 @@ Bootstrap records which git host the project lives on (GitHub, Azure DevOps, unk
 
 [Product doc](product/platform-portable-pr.md) · [Spec](specs/SPEC-0103-spec-platform-portable-pr.md)
 
-### Local project control dashboard
+### Windows test wrapper stops lying about timeouts it never caused
 
-The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
+On Windows, running the factory's test/build commands goes through `.aai/scripts/aai-run-tests.ps1`, which hands off to the same process-group-safe wrapper macOS and Linux use. A downstream report found that on some Windows machines the process environment can carry the same variable twice under different capitalization (both `Path` and `PATH`) — invisible in an ordinary PowerShell prompt, but fatal to the exact dictionary the wrapper needs to build before launching anything. Before this fix, that collision made the wrapper crash before the wrapped command ever ran, and it reported the run as **timed out** — the same code used for a test suite that genuinely hangs — so a person or an AI agent debugging the failure would look for a slow test instead of the real cause, burning real time chasing a phantom hang. The wrapper now cleans up any duplicate-cased environment variable before it launches anything, and if a launch still cannot start for some other reason, it reports that honestly with its own distinct signal instead of pretending the run timed out.
 
-[Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
+[Product doc](product/windows-test-wrapper.md) · [Spec](specs/SPEC-0120-spec-ps1-wrapper-path-dup.md)
 
 ### Usage & cost telemetry
 
@@ -3377,12 +3383,6 @@ Answers "how efficiently is the factory running" in one self-contained page: **w
 Turns the local metrics ledger (`docs/ai/METRICS.jsonl`) into one self-contained interactive HTML page of per-run operational charts: token usage over time, per-skill usage frequency and cost, TDD cycle durations, worktree distribution, and publishing timeline. Token totals are real even though the ledger rarely records decomposed input/output numbers — harness usage captured as an undecomposed `usage_total_tokens=<N>` note on a run is parsed and reported as a total (never fabricated into an input/output split). Chart sections whose source data is absent across the whole dataset show a named "No data recorded in this dataset" state instead of an empty axis, so a blank chart always means "nothing recorded", never "broken page".
 
 [Product doc](product/aai-dashboard.md) · [Spec](specs/SPEC-0127-spec-reporting-docs-true-up.md)
-
-### Windows test wrapper stops lying about timeouts it never caused
-
-On Windows, running the factory's test/build commands goes through `.aai/scripts/aai-run-tests.ps1`, which hands off to the same process-group-safe wrapper macOS and Linux use. A downstream report found that on some Windows machines the process environment can carry the same variable twice under different capitalization (both `Path` and `PATH`) — invisible in an ordinary PowerShell prompt, but fatal to the exact dictionary the wrapper needs to build before launching anything. Before this fix, that collision made the wrapper crash before the wrapped command ever ran, and it reported the run as **timed out** — the same code used for a test suite that genuinely hangs — so a person or an AI agent debugging the failure would look for a slow test instead of the real cause, burning real time chasing a phantom hang. The wrapper now cleans up any duplicate-cased environment variable before it launches anything, and if a launch still cannot start for some other reason, it reports that honestly with its own distinct signal instead of pretending the run timed out.
-
-[Product doc](product/windows-test-wrapper.md) · [Spec](specs/SPEC-0120-spec-ps1-wrapper-path-dup.md)
 
 ### Validation stops re-running the whole suite twice
 

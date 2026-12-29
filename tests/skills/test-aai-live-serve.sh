@@ -1135,6 +1135,12 @@ test_9826_taskkill_does_not_wait() { reliability_row TEST-007 live-project-contr
 test_9827_kept_clone_stays_on_the_card() { reliability_row TEST-008 live-project-control.test.mjs 'the card keeps the path of a kept clone'; }
 test_9828_late_merge_is_recorded_once() { reliability_row TEST-009 live-project-platform.test.mjs 'a merge confirmed on a later read gets one CI record'; }
 test_9829_decision_page_recovers() { reliability_row TEST-010 csv-intake-decision.test.mjs 'the intake decision page recovers from a failed read'; }
+# spec-live-windows-stop-ends-agents
+test_9860_stop_request_ends_agents() { reliability_row TEST-001 live-project-control.test.mjs 'a stop request ends the server and its agents' live-stop; }
+test_9861_unanswered_stop_request() { reliability_row TEST-002 live-project-control.test.mjs 'an unanswered stop request is reported and ends nothing' live-stop; }
+test_9862_no_http_stop() { reliability_row TEST-003 live-project-control.test.mjs 'likely stop routes and an old request do not stop the server' live-stop; }
+test_9863_stop_procedure() { reliability_row TEST-004 live-project-control.test.mjs 'the stop procedure asks before it uses force' live-stop; }
+test_9864_shared_stop_request() { reliability_row TEST-005 live-project-control.test.mjs 'the waiting request of another caller is kept' live-stop; }
 test_9830_control_tests_wait_for_the_database() { reliability_row TEST-011 live-project-control.test.mjs 'the control tests wait for a busy run database'; }
 # spec-live-run-progress-log-ui
 test_9890_steps_listed_as_text() { reliability_row TEST-001 live-project-control.test.mjs 'the task detail lists the stored steps as text' live-steps; }
@@ -1200,6 +1206,11 @@ main() {
   test_9828_late_merge_is_recorded_once
   test_9829_decision_page_recovers
   test_9830_control_tests_wait_for_the_database
+  test_9860_stop_request_ends_agents
+  test_9861_unanswered_stop_request
+  test_9862_no_http_stop
+  test_9863_stop_procedure
+  test_9864_shared_stop_request
   test_9890_steps_listed_as_text
   test_9891_steps_read_only_when_needed
   test_9892_steps_keep_the_place
@@ -1207,7 +1218,7 @@ main() {
   test_9894_steps_keyboard_and_reader
   test_9895_steps_limits
   test_9896_steps_of_a_real_run
-  node --test --test-skip-pattern '^(TEST-66(0[1-9]|10)|(live-reliability|live-steps) TEST-0[0-9]+):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
+  node --test --test-skip-pattern '^(TEST-66(0[1-9]|10)|(live-reliability|live-stop|live-steps) TEST-0[0-9]+):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

@@ -401,6 +401,11 @@ jobs:
           # the hang really started (positive control for the survivor probe).
           printf 'echo started > "$AAI_SMOKE_HANG_MARKER"\nsleep 300\n' > "$tmp/aai-smoke-hang.sh"
           printf 'echo SHOULD-NOT-RUN\n' > "$tmp/aai-smoke-spawnfail.sh"
+          # win-test-run-kills-foreign-process: a taskkill that logs its
+          # arguments and passes them on. Only aai-run-tests.sh finds it
+          # (aai-run-tests.ps1 calls taskkill.exe).
+          mkdir -p "$tmp/aai-smoke-bin"
+          printf '#!/bin/sh\necho "$*" >> "$AAI_SMOKE_TASKKILL_LOG"\nexec "$SYSTEMROOT/System32/taskkill.exe" "$@"\n' > "$tmp/aai-smoke-bin/taskkill"
 
       - name: "Real-wrapper smoke: aai-run-tests.ps1 under Windows PowerShell 5.1 (CHANGE-0133 Spec-AC-05)"
         # First real end-to-end execution of aai-run-tests.ps1 on a real
@@ -457,6 +462,7 @@ jobs:
         #     always appends it, preserving the 3/124/125 contract byte-for-
         #     byte.)
         shell: powershell   # Windows PowerShell 5.1 (the field environment)
+        timeout-minutes: 5   # normally about 12 s; three arms of at most 65 s
         run: |
           $ErrorActionPreference = "Stop"
           $engine = "powershell.exe"
@@ -465,6 +471,8 @@ jobs:
           $hangScript = Join-Path $env:RUNNER_TEMP "aai-smoke-hang.sh"
           $spawnfailScript = Join-Path $env:RUNNER_TEMP "aai-smoke-spawnfail.sh"
           $markerFile = Join-Path $env:RUNNER_TEMP "aai-smoke-51-success.marker"
+          $taskkillLog = Join-Path $env:RUNNER_TEMP "aai-smoke-51-taskkill.log"
+          $smokePath = (Join-Path $env:RUNNER_TEMP "aai-smoke-bin") + ";" + $env:Path
           $fail = 0
           $armCeilingSeconds = 60
           $timeoutArmBoundSeconds = 20
@@ -592,7 +600,7 @@ jobs:
 
           # Arm 1 - success
           if (Test-Path $markerFile) { Remove-Item $markerFile -Force }
-          $r1 = Invoke-WrapperSmokeArm -ArmName 'success' -WrapperArgs @('sh', $markerScript) -ExtraEnv @{ AAI_SMOKE_MARKER_FILE = $markerFile }
+          $r1 = Invoke-WrapperSmokeArm -ArmName 'success' -WrapperArgs @('sh', $markerScript) -ExtraEnv @{ AAI_SMOKE_MARKER_FILE = $markerFile; Path = $smokePath; AAI_SMOKE_TASKKILL_LOG = $taskkillLog }
           Write-Host "success: code=$($r1.Code) out=[$($r1.Out)] err=[$($r1.Err)]"
           if ($r1.Code -ne 3) { Write-Host "FAIL success: expected exit 3, got $($r1.Code)"; $fail++ }
           if (-not (Test-Path $markerFile)) {
@@ -601,14 +609,23 @@ jobs:
             Write-Host "FAIL success: marker file exists but lacks expected content"; $fail++
           }
           if ($r1.Err -match 'AAI-SPAWN-ERROR') { Write-Host "FAIL success: unexpected AAI-SPAWN-ERROR on stderr"; $fail++ }
+          # win-test-run-kills-foreign-process: the command has ended, so any taskkill
+          # call would name a pid that is not its own and end another process.
+          $successCalls = @(Get-Content $taskkillLog -ErrorAction SilentlyContinue).Count
+          if ($successCalls -ne 0) { Write-Host "FAIL success: the wrapper called taskkill $successCalls time(s) after the command had ended: $(Get-Content $taskkillLog -Raw)"; $fail++ }
+          Remove-Item $taskkillLog -Force -ErrorAction SilentlyContinue
 
           # Arm 2 - genuine timeout (124 keeps its own meaning, never 125)
           $hangMarkerFile = Join-Path $env:RUNNER_TEMP "aai-smoke-51-hang.marker"
           if (Test-Path $hangMarkerFile) { Remove-Item $hangMarkerFile -Force }
-          $r2 = Invoke-WrapperSmokeArm -ArmName 'timeout' -WrapperArgs @('sh', $hangScript) -ExtraEnv @{ AAI_TEST_TIMEOUT = '2'; AAI_SMOKE_HANG_MARKER = $hangMarkerFile }
+          $r2 = Invoke-WrapperSmokeArm -ArmName 'timeout' -WrapperArgs @('sh', $hangScript) -ExtraEnv @{ AAI_TEST_TIMEOUT = '2'; AAI_SMOKE_HANG_MARKER = $hangMarkerFile; Path = $smokePath; AAI_SMOKE_TASKKILL_LOG = $taskkillLog }
           Write-Host "timeout: code=$($r2.Code) err=[$($r2.Err)]"
           if ($r2.Code -ne 124) { Write-Host "FAIL timeout: expected exit 124, got $($r2.Code)"; $fail++ }
           if ($r2.Err -match 'AAI-SPAWN-ERROR') { Write-Host "FAIL timeout: unexpected AAI-SPAWN-ERROR on stderr"; $fail++ }
+          # Exactly one call, on the live command. It also proves that the log above works.
+          $timeoutCalls = @(Get-Content $taskkillLog -ErrorAction SilentlyContinue).Count
+          Write-Host "taskkill calls: success=$successCalls timeout=$timeoutCalls"
+          if ($timeoutCalls -ne 1) { Write-Host "FAIL timeout: expected exactly 1 taskkill call, got ${timeoutCalls}: $(Get-Content $taskkillLog -Raw -ErrorAction SilentlyContinue)"; $fail++ }
           # D2: the wrapper itself must return promptly, and nothing of the hang
           # fixture may outlive it (the exit code alone hid an orphaned sleep).
           Write-Host ("timeout: elapsed={0:N1}s (bound {1}s, ceiling {2}s)" -f $r2.Elapsed, $timeoutArmBoundSeconds, $armCeilingSeconds)
@@ -661,6 +678,7 @@ jobs:
         # ambient Start-Process inheritance, exit-code fidelity via explicit
         # `exit $LASTEXITCODE`).
         shell: pwsh
+        timeout-minutes: 5   # normally about 12 s; three arms of at most 65 s
         run: |
           $ErrorActionPreference = "Stop"
           $engine = "pwsh"
@@ -669,6 +687,8 @@ jobs:
           $hangScript = Join-Path $env:RUNNER_TEMP "aai-smoke-hang.sh"
           $spawnfailScript = Join-Path $env:RUNNER_TEMP "aai-smoke-spawnfail.sh"
           $markerFile = Join-Path $env:RUNNER_TEMP "aai-smoke-pwsh7-success.marker"
+          $taskkillLog = Join-Path $env:RUNNER_TEMP "aai-smoke-pwsh7-taskkill.log"
+          $smokePath = (Join-Path $env:RUNNER_TEMP "aai-smoke-bin") + ";" + $env:Path
           $fail = 0
           $armCeilingSeconds = 60
           $timeoutArmBoundSeconds = 20
@@ -780,7 +800,7 @@ jobs:
           }
 
           if (Test-Path $markerFile) { Remove-Item $markerFile -Force }
-          $r1 = Invoke-WrapperSmokeArm -ArmName 'success' -WrapperArgs @('sh', $markerScript) -ExtraEnv @{ AAI_SMOKE_MARKER_FILE = $markerFile }
+          $r1 = Invoke-WrapperSmokeArm -ArmName 'success' -WrapperArgs @('sh', $markerScript) -ExtraEnv @{ AAI_SMOKE_MARKER_FILE = $markerFile; Path = $smokePath; AAI_SMOKE_TASKKILL_LOG = $taskkillLog }
           Write-Host "success: code=$($r1.Code) out=[$($r1.Out)] err=[$($r1.Err)]"
           if ($r1.Code -ne 3) { Write-Host "FAIL success: expected exit 3, got $($r1.Code)"; $fail++ }
           if (-not (Test-Path $markerFile)) {
@@ -789,13 +809,22 @@ jobs:
             Write-Host "FAIL success: marker file exists but lacks expected content"; $fail++
           }
           if ($r1.Err -match 'AAI-SPAWN-ERROR') { Write-Host "FAIL success: unexpected AAI-SPAWN-ERROR on stderr"; $fail++ }
+          # win-test-run-kills-foreign-process: the command has ended, so any taskkill
+          # call would name a pid that is not its own and end another process.
+          $successCalls = @(Get-Content $taskkillLog -ErrorAction SilentlyContinue).Count
+          if ($successCalls -ne 0) { Write-Host "FAIL success: the wrapper called taskkill $successCalls time(s) after the command had ended: $(Get-Content $taskkillLog -Raw)"; $fail++ }
+          Remove-Item $taskkillLog -Force -ErrorAction SilentlyContinue
 
           $hangMarkerFile = Join-Path $env:RUNNER_TEMP "aai-smoke-pwsh7-hang.marker"
           if (Test-Path $hangMarkerFile) { Remove-Item $hangMarkerFile -Force }
-          $r2 = Invoke-WrapperSmokeArm -ArmName 'timeout' -WrapperArgs @('sh', $hangScript) -ExtraEnv @{ AAI_TEST_TIMEOUT = '2'; AAI_SMOKE_HANG_MARKER = $hangMarkerFile }
+          $r2 = Invoke-WrapperSmokeArm -ArmName 'timeout' -WrapperArgs @('sh', $hangScript) -ExtraEnv @{ AAI_TEST_TIMEOUT = '2'; AAI_SMOKE_HANG_MARKER = $hangMarkerFile; Path = $smokePath; AAI_SMOKE_TASKKILL_LOG = $taskkillLog }
           Write-Host "timeout: code=$($r2.Code) err=[$($r2.Err)]"
           if ($r2.Code -ne 124) { Write-Host "FAIL timeout: expected exit 124, got $($r2.Code)"; $fail++ }
           if ($r2.Err -match 'AAI-SPAWN-ERROR') { Write-Host "FAIL timeout: unexpected AAI-SPAWN-ERROR on stderr"; $fail++ }
+          # Exactly one call, on the live command. It also proves that the log above works.
+          $timeoutCalls = @(Get-Content $taskkillLog -ErrorAction SilentlyContinue).Count
+          Write-Host "taskkill calls: success=$successCalls timeout=$timeoutCalls"
+          if ($timeoutCalls -ne 1) { Write-Host "FAIL timeout: expected exactly 1 taskkill call, got ${timeoutCalls}: $(Get-Content $taskkillLog -Raw -ErrorAction SilentlyContinue)"; $fail++ }
           # D2: the wrapper itself must return promptly, and nothing of the hang
           # fixture may outlive it (the exit code alone hid an orphaned sleep).
           Write-Host ("timeout: elapsed={0:N1}s (bound {1}s, ceiling {2}s)" -f $r2.Elapsed, $timeoutArmBoundSeconds, $armCeilingSeconds)
@@ -855,6 +884,7 @@ jobs:
         # This job has no WSL distro, so this also covers the corporate
         # powershell.exe-plus-Git-Bash-only shape end to end.
         shell: powershell   # Windows PowerShell 5.1 (the field environment)
+        timeout-minutes: 5   # normally about 20 s
         run: |
           $ErrorActionPreference = "Stop"
           # Control direction 1: pwsh IS resolvable in the undoctored parent.
@@ -910,9 +940,19 @@ jobs:
           $p = Start-Process -FilePath powershell.exe -ArgumentList $argString -NoNewWindow -PassThru `
                 -RedirectStandardOutput $outFile -RedirectStandardError $errFile
           $null = $p.Handle
-          $p.WaitForExit()
+          # Bounded: a hang ends here, with the child's output so far and the process list.
+          $childCeilingSeconds = 180
+          $exited = $p.WaitForExit($childCeilingSeconds * 1000)
+          if (-not $exited) {
+            Write-Host "FAIL: the doctored child is still running after ${childCeilingSeconds}s (pid $($p.Id)); processes at that moment:"
+            Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Sort-Object ProcessId |
+              ForEach-Object { Write-Host "proc| pid=$($_.ProcessId) ppid=$($_.ParentProcessId) $($_.Name)" }
+            & taskkill /PID $p.Id /T /F | Out-Null
+            [void]$p.WaitForExit(5000)
+          }
           Get-Content $outFile -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "child| $_" }
           Get-Content $errFile -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "child-err| $_" }
+          if (-not $exited) { Write-Error "5.1-only fallback proof: the doctored child did not finish within ${childCeilingSeconds}s"; exit 1 }
           if ($p.ExitCode -eq 97) { Write-Error "CONTROL FAIL: pwsh was still resolvable inside the doctored child (exit 97) -- the hiding silently stopped working"; exit 1 }
           if ($p.ExitCode -eq 98) { Write-Error "FAIL: Resolve-SelfTestEngine did not return powershell in the doctored child (exit 98)"; exit 1 }
           if ($p.ExitCode -ne 0) { Write-Error "doctored child failed with exit $($p.ExitCode)"; exit 1 }
