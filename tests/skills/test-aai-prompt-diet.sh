@@ -1186,7 +1186,8 @@ test_012_growth_sum_matches_ledger() {
   # Then 104091 -> 104298: state-commands-silent-harm (+207 B: TECH_EXTRACT +118, STATE_FALLBACK +89; measured against 4ad446f1 with /usr/bin/wc -c; credited 1:1).
   # Then 104298 -> 104320: first-impression-after-install (+22 B SKILL_META names Grok Build (formerly Cursor); measured against 8069f8e7 with /usr/bin/wc -c; credited 1:1).
   # Then 104320 -> 103874: delete-retired-launchers (-446 B SKILL_CANONICALIZE.prompt.md deleted; measured against bf894a3c with /usr/bin/wc -c; RECLAIMED 1:1).
-  local want_growth=103874
+  # Then 103874 -> 103883: azure-watch-ci (+9 B SKILL_PR step 5 names Azure in the watch line; measured against ca24ef64 with /usr/bin/wc -c; credited 1:1).
+  local want_growth=103883
   if [[ "$JUSTIFIED_GROWTH_BYTES" -ne "$want_growth" ]]; then
     log_info "TEST-012 (spec TEST-001): JUSTIFIED_GROWTH_BYTES=$JUSTIFIED_GROWTH_BYTES (want $want_growth)"
     ok=0
@@ -2985,7 +2986,8 @@ test_2936_skill_pr_3b_growth_ledgered() {
   # large-ledger-loses-committed-lines adds 150 B (step 2b exit 3 bullet, credited by its own entry).
   # typed-scope-and-waiver-writes adds 81 B (validation gate names the waiver command, credited by its own entry).
   # inherited-workspace-files adds 129 B (step 5 files_inherited sentence, credited by its own entry).
-  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 + 382 + 150 + 639 + 81 + 129 )) now growth _e entry='' n=0 lead
+  # azure-watch-ci adds 9 B (step 5 watch line names Azure, credited by its own entry).
+  local base_bytes=$(( 32833 + 232 + 284 + 344 + 736 + 302 + 220 + 753 + 233 + 276 + 1028 + 437 + 382 + 150 + 639 + 81 + 129 + 9 )) now growth _e entry='' n=0 lead
   now=$(wc -c < .aai/SKILL_PR.prompt.md | tr -d ' ')
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do
@@ -3031,7 +3033,8 @@ test_3837_pr_ceremony_friction_growth_ledgered() {
   # large-ledger-loses-committed-lines separately credits 150 B of SKILL_PR step 2b exit 3 bullet.
   # typed-scope-and-waiver-writes separately credits 81 B of SKILL_PR validation gate.
   # inherited-workspace-files separately credits 129 B of SKILL_PR step 5 files_inherited sentence.
-  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 + 382 + 150 + 639 + 81 + 129 )) now growth _e entry='' n=0 ref lead
+  # azure-watch-ci separately credits 9 B of SKILL_PR step 5 watch line.
+  local base_bytes=$(( 33137 + 25829 + 601 + 565 + 485 + 380 + 736 + 54 + 302 + 220 + 753 + 233 + 276 + 386 + 1028 + 437 + 382 + 150 + 639 + 81 + 129 + 9 )) now growth _e entry='' n=0 ref lead
   now=$(( $(wc -c < "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" | tr -d ' ') + $(wc -c < "$PROJECT_ROOT/.aai/VALIDATION.prompt.md" | tr -d ' ') ))
   growth=$(( now - base_bytes ))
   for _e in "${JUSTIFIED_ADDITIONS[@]}"; do

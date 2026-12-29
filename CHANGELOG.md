@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: watch-ci waits for the checks of an Azure DevOps pull request (CHANGE-0319)
+
+- Changed: `/aai-pr` on Azure DevOps waits for CI after the pull request is open, up to one hour, as it does on GitHub. Before, `watch-ci` exited 3 there at once and the ceremony did not run it.
+- `watch-ci` returns the same results as on GitHub: 0 passed, 5 failed with the names of the failing checks, 3 could not tell, 2 wrong arguments. It reads the build validation and status check policies and the pull request statuses. `--required` keeps the policies marked Required.
+- A missing reviewer approval, an open comment or a missing work item neither holds the wait nor fails it. A result of an older push does not count.
+- Tested only against simulated answers, not against a real Azure DevOps project. GitHub works as before.
+
 ## [v2026.12.29] — chore: the launchers retired in v2026.11.11 are deleted (DEBT-0017 / SPEC-0420)
 
 - Deleted: `.aai/scripts/autonomous-loop.sh` and `.ps1`, `aai-canonicalize.sh` and `.ps1`, `migrate-yaml-to-jsonl.sh` and `.ps1`, `pre-commit-checks.ps1`, and the `/aai-canonicalize` skill. Since v2026.11.11 they only printed a notice that they would go. Running one in a new install now ends in "file not found" (delete-retired-launchers).

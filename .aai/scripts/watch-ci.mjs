@@ -12,10 +12,13 @@
 // CLI
 //   node watch-ci.mjs [--pr <N>] [--required] [--interval-seconds <N>] [--max-wait-seconds <N>]
 //     --required             watch only branch-protection required checks
-//                             (`gh pr checks --required`), so an optional
-//                             check cannot block or fail the wait.
+//                             (`gh pr checks --required`; on Azure DevOps the
+//                             blocking policies), so an optional check cannot
+//                             block or fail the wait.
 //     --pr <N>               the PR number; omitted, `gh` resolves it from
 //                             the current branch (its own documented default).
+//                             On Azure DevOps: a number, or omitted for the one
+//                             open pull request of the current branch.
 //     --interval-seconds <N> poll interval, default 15; test-only knob.
 //     --max-wait-seconds <N> deadline on total wait, default 3600 (1h); past
 //                             it, DEGRADE rather than poll forever (test-only
@@ -28,10 +31,12 @@
 // same answer:
 //   0  every check settled PASS (a settlement line is printed)
 //   5  at least one check settled FAIL (the failing check(s) are named)
-//   3  DEGRADED — `gh` is absent, the remote is not GitHub, `gh` itself
-//      errored, or the wait deadline passed with checks still unsettled.
-//      Reported on stderr, never a silent zero.
-//   2  usage error (a bad --interval-seconds/--max-wait-seconds value)
+//   3  DEGRADED — `gh` (on Azure DevOps `az`) is absent or errored, the
+//      remote is neither GitHub nor Azure DevOps, a result cannot be tied to
+//      the current head, or the wait deadline passed with checks still
+//      unsettled. Reported on stderr, never a silent zero.
+//   2  usage error (a bad --interval-seconds/--max-wait-seconds value, or on
+//      Azure DevOps a --pr that is not a number)
 //
 // Checks of a concurrency-cancelled workflow run that a newer run of the same
 // workflow and event has superseded are resolved by the shared reader
@@ -49,6 +54,8 @@
 import { spawnSync } from 'node:child_process';
 import {readCurrentChecks} from './lib/github-checks.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
+import { authStatus, createAdapter, detectPlatform, hostCliLine } from './lib/platform-adapter.mjs';
+import { azureChecksReader } from './lib/azure-checks.mjs';
 
 function usage(msg) {
   process.stderr.write(`watch-ci: ${msg}\n`);
@@ -129,10 +136,32 @@ function pollOnce(pr, required) {
   catch (e) { return {error:e.message}; }
 }
 
+// The poll of an Azure DevOps origin, same result shape as pollOnce
+// (spec-azure-watch-ci).
+function azurePoll({ pr, required }) {
+  if (pr !== undefined && !/^[1-9]\d{0,8}$/.test(pr)) usage(`--pr must be a pull request number on Azure DevOps (got "${pr}")`);
+  const auth = authStatus('azure');
+  if (auth !== 'ok') degrade(hostCliLine('azure', auth));
+  const cwd = process.cwd();
+  const branch = spawnSync('git', ['branch', '--show-current'], { cwd, encoding: 'utf8' }).stdout?.trim();
+  if (pr === undefined && !branch) degrade('no current branch to find the pull request by; name one with --pr');
+  let read;
+  try {
+    read = azureChecksReader({ release: createAdapter('azure', { cwd }).release, pr: pr && Number(pr), branch, required });
+  } catch (e) { degrade(e.message); }
+  return () => {
+    try { return read(); } catch (e) { return { error: e.message }; }
+  };
+}
+
 function main(argv) {
   const opts = parseArgs(argv);
-  if (!ghAvailable()) degrade('gh not found on PATH');
-  if (!originIsGithub()) degrade('origin remote is not a github.com URL — gh pr checks is GitHub-only');
+  let poll = () => pollOnce(opts.pr, opts.required);
+  if (detectPlatform({ repoRoot: process.cwd() }) === 'azure') poll = azurePoll(opts);
+  else {
+    if (!ghAvailable()) degrade('gh not found on PATH');
+    if (!originIsGithub()) degrade('origin remote is not a github.com URL — gh pr checks is GitHub-only');
+  }
 
   // validation-round1 N1: a real DEADLINE, not an unbounded `for (;;)` — a
   // check stuck `pending` (or a PR that never reports any check) must not
@@ -140,7 +169,7 @@ function main(argv) {
   const deadlineMs = Date.now() + opts.maxWaitSeconds * 1000;
   let lastSummary = null;
   for (;;) {
-    const res = pollOnce(opts.pr, opts.required);
+    const res = poll();
     if (res.error) degrade(res.error);
     const { checks } = res;
     // validation-round1 N1: an EMPTY checks array is "no checks reported
@@ -167,6 +196,8 @@ function main(argv) {
     const failed = checks.filter((c) => c.bucket === 'fail' || c.bucket === 'cancel');
     const passed = checks.filter((c) => c.bucket === 'pass');
     const skipped = checks.filter((c) => c.bucket === 'skipping');
+    // Azure DevOps only: settled, but not provably about the current head.
+    const unverified = checks.filter((c) => c.bucket === 'unverified');
     // validation-round4 N33 / code review round 2 NON-BLOCKING-1: the bucket
     // model above is a CLOSED set with no else — a check reporting a bucket
     // outside gh's own five (a future gh value, or a `bucket` key missing
@@ -176,7 +207,7 @@ function main(argv) {
     // not tell must never render as the same answer") — fail CLOSED with a
     // named refusal instead.
     const unknown = checks.filter(
-      (c) => !['pass', 'fail', 'pending', 'skipping', 'cancel'].includes(c.bucket),
+      (c) => !['pass', 'fail', 'pending', 'skipping', 'cancel', 'unverified'].includes(c.bucket),
     );
     if (unknown.length > 0) {
       degrade(`unrecognized check bucket value(s) — ${unknown.map((c) => `${c.name}:${c.bucket ?? '(missing)'}`).join(', ')}`);
@@ -193,6 +224,9 @@ function main(argv) {
         if (ordinary.length) console.error(`watch-ci: FAILED — ${ordinary.map(c => c.name).join(', ')}`);
         if (blocked.length) console.error(`watch-ci: blocked before execution — ${blocked.map(c => c.name).join(', ')}; resolve account billing or increase the Actions spending limit before rerunning jobs.`);
         exit(5);
+      }
+      if (unverified.length > 0) {
+        degrade(`could not tell the result for the current head — ${unverified.map((c) => `${c.name}: ${c.reason}`).join('; ')}`);
       }
       // Settled-pass requires every remaining check in pass/skipping AND at
       // least one real `pass` — an all-`skipping` PR is "no checks ran",

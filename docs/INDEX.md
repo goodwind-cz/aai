@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-920)
+[Drafts](#drafts-3) · [Implementing](#active-implementing-3) · [Done](#done-920)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-azure-watch-ci | specs | implementing | 8 done | docs/specs/SPEC-DRAFT-spec-azure-watch-ci.md |
 
 ## Canonical layer (0)
 
@@ -83,7 +84,7 @@ _None._
 | open-work-age | open-work-age | 1 | docs/product/open-work-age.md |
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
 | orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
-| platform-portable-pr | platform-portable-pr | 3 | docs/product/platform-portable-pr.md |
+| platform-portable-pr | platform-portable-pr | 4 | docs/product/platform-portable-pr.md |
 | pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
 | pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
 | pre-commit-secrets-gate | pre-commit-secrets-gate | 2 | docs/product/pre-commit-secrets-gate.md |

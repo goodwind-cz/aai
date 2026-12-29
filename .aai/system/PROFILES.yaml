@@ -196,6 +196,7 @@ core:
   # core: the PR ceremony's post-push step (SKILL_PR.prompt.md, core) calls
   # this directly.
   - .aai/scripts/watch-ci.mjs
+  - .aai/scripts/lib/azure-checks.mjs
   # core: SKILL_MERGE.prompt.md (core) records the merged PR's CI metrics
   # with it (spec-flow-metrics-waits-stalls-ci D5).
   - .aai/scripts/ci-metrics.mjs
