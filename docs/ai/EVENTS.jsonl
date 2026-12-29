@@ -6637,6 +6637,7 @@
 {"v":1,"ts":"2026-12-29T16:39:23Z","actor":"ales_holubec.net","event":"lane_decision","ref":"azure-watch-ci","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-29T16:39:47Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1038,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-29T18:19:38Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-run-progress-log-ui","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-29T19:10:33Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"win-test-run-kills-foreign-process","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-29T14:20:49Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-windows-stop-ends-agents","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-29T16:11:45Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-windows-stop-ends-agents","payload":{"head":"8083ed6d5bdfeb96cad287c6c134d3c740f21b5f","rc":1,"run_id":"test-20261229-144421"}}
 {"v":1,"ts":"2026-12-29T17:30:46Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-windows-stop-ends-agents","payload":{"head":"0abe3a8796944dffd1d2623559636ff8b9ee0a8f","rc":0,"run_id":"test-20261229-162030"}}
