@@ -2518,6 +2518,22 @@ test('live-stop TEST-003: likely stop routes do not stop the server, and a reque
   assert.ok((await get()).tasks);
 });
 
+test('live-stop TEST-005: a request another caller left waiting is neither replaced nor removed', { timeout: 60_000 }, async t => {
+  const f = await fixture(t);
+  const target = bystander(t);
+  const file = join(f.checkout, 'docs/ai/live', `stop-${target.pid}`);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, 'another caller');
+  const asked = requestStop(join(f.checkout, '.aai/scripts/aai-live-serve.mjs'), target.pid);
+  await delay(2_000);
+  assert.equal(await readFile(file, 'utf8'), 'another caller', 'the waiting request was replaced');
+  target.kill('SIGKILL');
+  const { code, output } = await asked;
+  assert.equal(code, 1, output);
+  assert.match(output, /ended without taking/);
+  assert.equal(await readFile(file, 'utf8'), 'another caller', 'the request of the other caller was removed');
+});
+
 test('live-stop TEST-004: the stop procedure asks first, checks the listener again and only then uses force', async () => {
   const section = (await readFile(join(source, '.aai/PLAYBOOK.md'), 'utf8')).split('## Live dashboard process ownership')[1].split('\n## ')[0].replace(/\s+/g, ' ');
   assert.match(section, /GetOwner.*node <absolute-script-path> --stop <pid>.*any other exit code.*recheck the listener.*Stop-Process -Id <pid>/i);

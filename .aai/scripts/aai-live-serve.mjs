@@ -711,10 +711,11 @@ async function requestStop(pid) {
     while (!met() && Date.now() < end) await new Promise(done => setTimeout(done, 100));
     return met();
   };
+  let mine = false;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    fs.rmSync(file, { force: true });
-    fs.writeFileSync(file, '', { flag: 'wx', mode: 0o600 });
+    try { fs.writeFileSync(file, '', { flag: 'wx', mode: 0o600 }); mine = true; }
+    catch (e) { if (e.code !== 'EEXIST') throw e; } // the request of another caller serves this one too
     const taken = () => !fs.existsSync(file);
     await until(() => taken() || !processAlive(pid), STOP_TAKE_MS);
     if (!taken()) return fail(`process ${pid} ${processAlive(pid) ? 'did not take' : 'ended without taking'} the stop request; agents it started may still run`);
@@ -724,7 +725,7 @@ async function requestStop(pid) {
   } catch (e) {
     return fail(`could not ask process ${pid} to stop: ${(e && e.code) || e}`);
   } finally {
-    try { fs.rmSync(file, { force: true }); } catch { /* the server removes it at its next start with this pid */ }
+    if (mine) try { fs.rmSync(file, { force: true }); } catch { /* the server removes it at its next start with this pid */ }
   }
 }
 

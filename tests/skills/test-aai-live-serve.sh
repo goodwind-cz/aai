@@ -1140,6 +1140,7 @@ test_9860_stop_request_ends_agents() { reliability_row TEST-001 live-project-con
 test_9861_unanswered_stop_request() { reliability_row TEST-002 live-project-control.test.mjs 'an unanswered stop request is reported and ends nothing' live-stop; }
 test_9862_no_http_stop() { reliability_row TEST-003 live-project-control.test.mjs 'likely stop routes and an old request do not stop the server' live-stop; }
 test_9863_stop_procedure() { reliability_row TEST-004 live-project-control.test.mjs 'the stop procedure asks before it uses force' live-stop; }
+test_9864_shared_stop_request() { reliability_row TEST-005 live-project-control.test.mjs 'the waiting request of another caller is kept' live-stop; }
 test_9830_control_tests_wait_for_the_database() { reliability_row TEST-011 live-project-control.test.mjs 'the control tests wait for a busy run database'; }
 
 main() {
@@ -1201,6 +1202,7 @@ main() {
   test_9861_unanswered_stop_request
   test_9862_no_http_stop
   test_9863_stop_procedure
+  test_9864_shared_stop_request
   node --test --test-skip-pattern '^(TEST-66(0[1-9]|10)|(live-reliability|live-stop) TEST-0[0-9]+):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
