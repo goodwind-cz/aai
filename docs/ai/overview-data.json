@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T16:38:54.653Z",
+  "generatedAt": "2026-12-29T17:02:39.947Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -126,12 +126,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0421-spec-azure-watch-ci.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-azure-watch-ci-20261229T160000Z.md",
       "age": {
         "created": "2026-12-29",
-        "realized": null,
+        "realized": "2026-12-29",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10724,12 +10724,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0421-spec-azure-watch-ci.md",
           "validation": null,
-          "review": null,
+          "review": "docs/ai/reviews/review-azure-watch-ci-20261229T160000Z.md",
           "age": {
             "created": "2026-12-29",
-            "realized": null,
+            "realized": "2026-12-29",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

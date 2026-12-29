@@ -110,6 +110,9 @@ skipped on any git host.
 - The checks are the build validation policies, the status check policies and
   the statuses that other services post on the pull request. `--required`
   keeps the policies marked Required.
+- A status check policy settles by its own state. When a service posts "not
+  applicable" but the policy does not say so, the wait goes on, at most to the
+  deadline.
 - Reviewer, comment and work item policies are not CI. A missing approval
   neither holds the wait nor fails it.
 - A result counts only for the latest push. A build must have built the

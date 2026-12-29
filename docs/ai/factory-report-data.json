@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T16:39:04.394Z",
+  "generatedAt": "2026-12-29T17:02:51.023Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10011,7 +10011,7 @@
         "id": "fu-replay-vanished-target-counter",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 105,
+        "age_days": 106,
         "what": "mutation-run.mjs --replay counts a vanished-target record in failures but prints INCONCLUSIVE, so the summary line's own arithmetic disagrees with the printed row",
         "status": "open"
       },
@@ -10019,7 +10019,7 @@
         "id": "fu-tdd-block-needs-fail-line-grammar",
         "ref": "mutation-gate-for-tests",
         "severity": "P3",
-        "age_days": 105,
+        "age_days": 106,
         "what": "SKILL_TDD.prompt.md's mutation BLOCK line is unconditional, but the FAIL-line grammar mutation-run.mjs classifies a RED verdict against is an AAI-suite output convention, not a property of test runners in general",
         "status": "open"
       },
@@ -10547,7 +10547,7 @@
         "id": "fu-platform-azure-links-pr-url",
         "ref": "git-platform-detected-at-bootstrap",
         "severity": "P3",
-        "age_days": 73,
+        "age_days": 74,
         "what": "merge-cleanup deliveredDoneDocs matches links.pr only as a number, #N or a GitHub /pull/N URL; an Azure .../pullrequest/N URL is not recognised, so that ride doc skips delivered detection and implied amendment signoff",
         "status": "open"
       },
@@ -12387,7 +12387,7 @@
         "id": "fu-merge-policy-ride-ref-forms",
         "ref": "secrets-gate-merge-policy-gaps",
         "severity": "P3",
-        "age_days": 1,
+        "age_days": 2,
         "what": "merge-policy ignores a validation or review status when its reference joins several rides, when the intake id is quoted, or when a ride has a spec but no intake",
         "status": "open"
       },
@@ -12459,7 +12459,7 @@
         "id": "fu-live-runs-read-no-busy-timeout",
         "ref": "live-reliability",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "lib/live-project-runs.mjs withRuns opens the run ledger for reading without a busy timeout, so a read during another process's commit can fail with database is locked",
         "status": "open"
       },
@@ -12467,7 +12467,7 @@
         "id": "fu-live-submit-owner-pid-reuse",
         "ref": "live-reliability",
         "severity": "P3",
-        "age_days": 0,
+        "age_days": 1,
         "what": "lib/live-project-submit.mjs decides by pid alone whether the server that submits an intake is alive, so a reused pid keeps a submission pending",
         "status": "open"
       },
@@ -12475,7 +12475,7 @@
         "id": "fu-live-windows-stop-leaves-agents",
         "ref": "live-reliability",
         "severity": "P2",
-        "age_days": 0,
+        "age_days": 1,
         "what": "On Windows /aai-live stop uses Stop-Process, which ends the server by force before it can end its agents",
         "status": "open"
       },
