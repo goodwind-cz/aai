@@ -50,13 +50,20 @@ verify the current user, launch script and checkout before acting.
   `Get-CimInstance Win32_Process -Filter "ProcessId=<pid>"`. Check the owner
   with `Invoke-CimMethod -InputObject <process> -MethodName GetOwner` and
   match the absolute script argument. For a legacy relative script, use the
-  original terminal task to confirm its checkout. Recheck the listener
-  before `Stop-Process -Id <pid>`.
+  original terminal task to confirm its checkout. Recheck the listener, then
+  run `node <absolute-script-path> --stop <pid>` with the script of that
+  checkout. It asks the server to end its agents and itself, and waits up to
+  30 seconds for an answer and then up to 15 seconds for the exit. Exit 0
+  means the server is gone. On any other exit code, for example with a server
+  of an older version, recheck the listener and use `Stop-Process -Id <pid>`
+  if it is still there. Then say that agents it started may still run.
 
 `status` reports a verified URL, PID and checkout, or that the port is free.
 For `start`, use `node <absolute-script-path> --port <port>` in that checkout
 with the host terminal or background task and retain the handle. A stop
-interrupts the exact original task or signals the verified process. A free
-port counts as stopped. On restart, verify release before starting the
+interrupts the exact original task or signals the verified process; on Windows
+it sends the request above first, also when you hold the task, with the pid
+of the listener and not of a shell around it. A free port counts as
+stopped. On restart, verify release before starting the
 on-disk script on the same port. Check its printed URL and HTTP response.
 When ownership is unclear, surface the conflict and leave the listener alone.

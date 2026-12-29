@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T14:22:18.800Z",
+  "generatedAt": "2026-12-29T17:32:23.272Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -23,15 +23,15 @@
       "statusOrigin": "index",
       "path": "docs/issues/CHANGE-0318-live-windows-stop-ends-agents.md",
       "closed_on": null,
-      "agent_minutes": null,
+      "agent_minutes": 428,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-live-windows-stop-ends-agents.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-20261229T161700Z-live-windows-stop-ends-agents.md",
       "age": {
-        "created": null,
+        "created": "2026-12-29",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },

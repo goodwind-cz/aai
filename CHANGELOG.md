@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: stopping AAI Live on Windows ends its agents too (live-windows-stop-ends-agents)
+
+- Changed: on Windows `/aai-live stop` and `restart` first ask the server to stop. It ends the agents it started and then itself, as it does on macOS and Linux. Before, the server was ended by force and its agents kept running.
+- If the server does not answer within 30 seconds, or does not exit within 15 seconds after that, it is still ended by force, and the stop says that agents may still run. This also happens with a server that was started before you updated: cancel its running tasks on the page before you stop it.
+- New: `node .aai/scripts/aai-live-serve.mjs --stop <pid>` sends this request. It works only from the checkout the server runs in, not over HTTP, and never ends a process itself.
+
 ## [v2026.12.29] — chore: the launchers retired in v2026.11.11 are deleted (DEBT-0017 / SPEC-0420)
 
 - Deleted: `.aai/scripts/autonomous-loop.sh` and `.ps1`, `aai-canonicalize.sh` and `.ps1`, `migrate-yaml-to-jsonl.sh` and `.ps1`, `pre-commit-checks.ps1`, and the `/aai-canonicalize` skill. Since v2026.11.11 they only printed a notice that they would go. Running one in a new install now ends in "file not found" (delete-retired-launchers).

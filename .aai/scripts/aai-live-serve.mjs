@@ -28,6 +28,9 @@
 //     [--heartbeat-dir <dir>] [--state <STATE.yaml>] [--answers <path>]
 //     [--results-dir <dir>] [--no-live-status]
 //     [--live-status-interval <seconds, default 30>]
+//   node .aai/scripts/aai-live-serve.mjs --stop <pid>
+//     asks the server <pid> of this checkout to stop, as a signal does; for Windows, where no signal can
+//     be caught. Exit 0 once it is gone, 1 when it did not answer or end. Never ends a process itself.
 // SIGINT, SIGTERM and SIGHUP (a closed terminal) end every agent this server started, with SIGKILL
 // for one that ignores SIGTERM, and then the server.
 // Exit: 0 on SIGINT/SIGTERM/SIGHUP · 1 port busy · 2 usage / non-loopback host.
@@ -46,6 +49,7 @@ import { readCheckStateLines } from './lib/check-binding.mjs';
 import { sanitizeBody as sanitizeAnswer } from './hitl-channel.mjs';
 import { projectRoutes } from './lib/live-project-routes.mjs';
 import { shutDownRuns } from './lib/live-project-runs.mjs';
+import { processAlive } from './lib/live-agent-process.mjs';
 import { atomicWrite } from './lib/runtime-file.mjs';
 import { readWaiting } from './lib/live-waiting.mjs';
 import { createIntakeQueue } from './lib/live-intake-queue.mjs';
@@ -102,6 +106,10 @@ function parseArgs(argv) {
     // sessions happen to be running on the machine. Operator-supplied on the
     // command line, same trust level as the other seams.
     else if (k === '--live-status-script') { a.liveScript = need(k, raw); i += 1; }
+    else if (k === '--stop') {
+      if (!/^[1-9]\d*$/.test(raw ?? '')) { process.stderr.write('aai-live-serve: --stop requires the pid of the server\n'); process.exit(2); }
+      a.stop = Number(raw); i += 1;
+    }
     else if (k === '--help' || k === '-h') { a.help = true; }
     else { process.stderr.write(`aai-live-serve: unknown argument ${k}\n`); process.exit(2); }
   }
@@ -684,9 +692,46 @@ function handleIntakeDoc(req, res, queue, key) {
   send(200, doc.text);
 }
 
-function main() {
+// --- stop request ---------------------------------------------------------------
+// A file in this checkout, not an HTTP request: a web page cannot write it, nor can another user who only
+// reaches the loopback port. Whoever can write here can normally change this script too, and gains no more
+// than a stop. The server accepts a request by removing the file.
+const stopRequest = pid => path.join(ROOT, 'docs/ai/live', `stop-${pid}`);
+const takeStopRequest = () => { try { fs.unlinkSync(stopRequest(process.pid)); return true; } catch { return false; } };
+const STOP_POLL_MS = 500;
+const STOP_TAKE_MS = 30_000;    // the live-status scan can block the server for LIVE_SPAWN_TIMEOUT_MS
+const STOP_EXIT_MS = 15_000;    // the server gives its agents 8 s
+
+async function requestStop(pid) {
+  const file = stopRequest(pid);
+  const fail = text => { process.stderr.write(`aai-live-serve: ${text}\n`); return 1; };
+  if (!processAlive(pid)) return fail(`no process ${pid} is running`);
+  const until = async (met, ms) => {
+    const end = Date.now() + ms;
+    while (!met() && Date.now() < end) await new Promise(done => setTimeout(done, 100));
+    return met();
+  };
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.rmSync(file, { force: true });
+    fs.writeFileSync(file, '', { flag: 'wx', mode: 0o600 });
+    const taken = () => !fs.existsSync(file);
+    await until(() => taken() || !processAlive(pid), STOP_TAKE_MS);
+    if (!taken()) return fail(`process ${pid} ${processAlive(pid) ? 'did not take' : 'ended without taking'} the stop request; agents it started may still run`);
+    if (!await until(() => !processAlive(pid), STOP_EXIT_MS)) return fail(`the server ${pid} took the stop request but did not exit`);
+    process.stdout.write(`the server ${pid} has stopped\n`);
+    return 0;
+  } catch (e) {
+    return fail(`could not ask process ${pid} to stop: ${(e && e.code) || e}`);
+  } finally {
+    try { fs.rmSync(file, { force: true }); } catch { /* the server removes it at its next start with this pid */ }
+  }
+}
+
+async function main() {
   const a = parseArgs(process.argv.slice(2));
-  if (a.help) { process.stdout.write('usage: node .aai/scripts/aai-live-serve.mjs [--port 7331] [--host 127.0.0.1] [--heartbeat-dir <dir>] [--state <STATE.yaml>] [--answers <path>] [--results-dir <dir>] [--live-status-script <p>] [--no-live-status] [--live-status-interval <s>]\n'); process.exit(0); }
+  if (a.help) { process.stdout.write('usage: node .aai/scripts/aai-live-serve.mjs [--port 7331] [--host 127.0.0.1] [--heartbeat-dir <dir>] [--state <STATE.yaml>] [--answers <path>] [--results-dir <dir>] [--live-status-script <p>] [--no-live-status] [--live-status-interval <s>]\n       node .aai/scripts/aai-live-serve.mjs --stop <pid>\n'); process.exit(0); }
+  if (a.stop) process.exit(await requestStop(a.stop));
   refuseUnlessLoopback(a.host);
   const capability = crypto.randomBytes(32).toString('hex');
   const panelScripts = new Map([
@@ -745,7 +790,9 @@ function main() {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { void stop(); });
   // A closed terminal or log pipe fails every later write; that must not end the server before its agents.
   for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {});
+  takeStopRequest(); // one left for an earlier process with this pid
+  setInterval(() => { if (takeStopRequest()) void stop(); }, STOP_POLL_MS).unref();
   srv.listen(a.port, a.host, () => { const shown = a.host === '::1' ? '[::1]' : a.host; process.stdout.write(`http://${shown}:${a.port}/\n`); });
 }
 
-main();
+await main();

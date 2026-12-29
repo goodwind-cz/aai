@@ -2437,3 +2437,90 @@ test('live-reliability TEST-011: the control tests wait for a run database anoth
   const text = await readFile(fileURLToPath(import.meta.url), 'utf8');
   assert.equal(text.match(/^(?! {4}const db = new DatabaseSync\(process).*new DatabaseSync\(/gm).length, 1, 'a run database is opened without the helper');
 });
+
+// --- spec-live-windows-stop-ends-agents -------------------------------------------------------
+// These run on native Windows too: there a stop has no signal the server could catch.
+
+const requestStop = (script, pid) => new Promise(resolve => {
+  const child = spawn(process.execPath, [script, '--stop', String(pid)], { env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  let output = '';
+  for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', text => { output += text; });
+  child.once('close', code => resolve({ code, output }));
+});
+const stopRequests = async checkout => (await readdir(join(checkout, 'docs/ai/live')).catch(() => [])).filter(name => name.startsWith('stop-'));
+
+test('live-stop TEST-001: a stop request ends the server and its agents, not a bystander or a second server', { timeout: 90_000 }, async t => {
+  const f = await fixture(t);
+  const bin = join(f.root, 'agent bin');
+  await installClaude(bin);
+  const ref = 'stubborn-family-request';
+  await intake(f.checkout, ref);
+  const other = bystander(t);
+  const second = await server(f, bin, { restrictPath: true });
+  const { get, post, child, closed } = await server(f, bin, { restrictPath: true });
+  const primary = (await get()).tasks.find(task => task.ref === ref).worktree;
+  assert.equal((await post('/project/assign', { worktree: primary, ref, agent: 'claude' })).status, 202);
+  assert.equal((await post('/project/start', { worktree: primary, ref, mode: 'ship' })).status, 202);
+  const pids = (await waitFor(() => readFile(join(dedicated(f.checkout, ref), 'family.pids'), 'utf8').catch(() => ''), value => value, 'the agent and its child run', 30_000)).split(' ').map(Number);
+  t.after(() => { for (const pid of pids) try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } });
+  assert.ok(pids.every(alive));
+
+  const { code, output } = await requestStop(join(f.checkout, '.aai/scripts/aai-live-serve.mjs'), child.pid);
+  assert.equal(code, 0, output);
+  assert.equal(await closed, 0, 'the server ended itself');
+  assert.deepEqual(pids.filter(alive), [], 'processes of the agent survived the server');
+  assert.ok(alive(other.pid), 'a process of somebody else was ended');
+  assert.ok((await second.get()).tasks, 'another server of the same checkout still answers');
+  assert.deepEqual(await stopRequests(f.checkout), []);
+});
+
+test('live-stop TEST-002: no answer to a stop request is reported in a bounded time and ends nothing', { timeout: 120_000 }, async t => {
+  const f = await fixture(t);
+  const script = join(f.checkout, '.aai/scripts/aai-live-serve.mjs');
+  // A server of an older version never looks for the request.
+  const older = bystander(t);
+  // This one takes the request and then hangs.
+  const hanging = spawn(process.execPath, ['-e', `const file = require('node:path').join(process.argv[1], 'docs/ai/live', 'stop-' + process.pid);
+    setInterval(() => { try { require('node:fs').unlinkSync(file); } catch { /* not asked yet */ } }, 100)`, f.checkout], { stdio: 'ignore', windowsHide: true });
+  t.after(() => { hanging.kill('SIGKILL'); });
+  const ended = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+  await new Promise(resolve => ended.once('close', resolve));
+
+  const began = Date.now();
+  const [silent, stuck, none] = await Promise.all([older, hanging, ended].map(child => requestStop(script, child.pid)));
+  assert.ok(Date.now() - began < 60_000, `the answer took ${Date.now() - began} ms`);
+  assert.deepEqual([silent.code, stuck.code, none.code], [1, 1, 1]);
+  assert.match(silent.output, /did not take the stop request/);
+  assert.match(stuck.output, /did not exit/);
+  assert.match(none.output, /no process/);
+  assert.ok(alive(older.pid) && alive(hanging.pid), 'the request itself ends no process');
+  assert.deepEqual(await stopRequests(f.checkout), [], 'no request is left for a later process with that pid');
+  for (const bad of ['0', '-1', '1x', '']) assert.equal((await requestStop(script, bad)).code, 2, bad);
+});
+
+test('live-stop TEST-003: likely stop routes do not stop the server, and a request left for an earlier pid is discarded', { timeout: 60_000 }, async t => {
+  const f = await fixture(t);
+  const script = join(f.checkout, '.aai/scripts/aai-live-serve.mjs');
+  // The wrapper leaves a request under its own pid and then becomes the server.
+  const real = `${script}.real.mjs`;
+  await rename(script, real);
+  await writeFile(script, `import { mkdirSync, writeFileSync } from 'node:fs';
+    mkdirSync('docs/ai/live', { recursive: true });
+    writeFileSync('docs/ai/live/stop-' + process.pid, '');
+    await import('./aai-live-serve.mjs.real.mjs');`);
+  const { get, post, child, origin } = await server(f, join(f.root, 'agent bin'));
+  for (const route of ['/stop', '/shutdown', '/project/stop', '/project/shutdown']) {
+    assert.ok((await post(route, { ref: 'any', pid: child.pid })).status >= 400, route);
+    assert.ok((await fetch(origin + route)).status >= 400, route);
+  }
+  await delay(1_500);
+  assert.equal(child.exitCode, null);
+  assert.ok((await get()).tasks);
+});
+
+test('live-stop TEST-004: the stop procedure asks first, checks the listener again and only then uses force', async () => {
+  const section = (await readFile(join(source, '.aai/PLAYBOOK.md'), 'utf8')).split('## Live dashboard process ownership')[1].split('\n## ')[0].replace(/\s+/g, ' ');
+  assert.match(section, /GetOwner.*node <absolute-script-path> --stop <pid>.*any other exit code.*recheck the listener.*Stop-Process -Id <pid>/i);
+  const doc = (await readFile(join(source, 'docs/product/live-agent-dashboard-served-locally.md'), 'utf8')).replace(/\s+/g, ' ');
+  assert.doesNotMatch(doc, /On Windows only Ctrl-C does this reliably/);
+});

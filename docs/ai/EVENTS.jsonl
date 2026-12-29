@@ -6629,3 +6629,7 @@
 {"v":1,"ts":"2026-12-29T03:06:50Z","actor":"ales_holubec.net","event":"lane_decision","ref":"delete-retired-launchers","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-29T14:16:24Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-windows-stop-ends-agents","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-29T14:17:41Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"azure-watch-ci","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-29T14:20:49Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-windows-stop-ends-agents","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-29T16:11:45Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-windows-stop-ends-agents","payload":{"head":"8083ed6d5bdfeb96cad287c6c134d3c740f21b5f","rc":1,"run_id":"test-20261229-144421"}}
+{"v":1,"ts":"2026-12-29T17:30:46Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-windows-stop-ends-agents","payload":{"head":"0abe3a8796944dffd1d2623559636ff8b9ee0a8f","rc":0,"run_id":"test-20261229-162030"}}
+{"v":1,"ts":"2026-12-29T17:31:28Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-windows-stop-ends-agents","payload":{"status":"pass","hash":"82a7976b97177a15c0676ddb496a73d238546acf342870b211dc875b6c64949f"}}

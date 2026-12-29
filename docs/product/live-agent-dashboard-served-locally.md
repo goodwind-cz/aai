@@ -76,9 +76,13 @@ Stopping the panel also ends the agents it started. This holds for
 panel runs in. An agent that ignores the request is killed after 4 seconds, so
 the stop can take a few seconds. The card then shows the run as failed or
 interrupted; resume it, or cancel and assign it again. Agents you started
-elsewhere, audits and the AAI update are not touched. On Windows only Ctrl-C
-does this reliably: `/aai-live stop` ends the server process by force there, so
-cancel running tasks on the page first.
+elsewhere, audits and the AAI update are not touched.
+
+On Windows `/aai-live stop` asks the server to stop. If the server does not
+answer within 30 seconds, or does not exit within 15 seconds after that, it is
+ended by force and its agents may keep running; the stop then says so. A server
+that was started before you updated to this version does not know the request:
+cancel its running tasks on the page before you stop it.
 
 ```sh
 node .aai/scripts/aai-live-serve.mjs
