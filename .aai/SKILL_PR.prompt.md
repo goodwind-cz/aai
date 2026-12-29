@@ -376,7 +376,7 @@ PROCESS
      [--spec <spec-slug>] --expect-branch <branch>`. Stage only those updated
      documents, commit the stamp, repin and push (same command) before monitoring CI. Refusal
      stops the ceremony. If both already carry that number, skip the stamp.
-     On GitHub, run `node .aai/scripts/watch-ci.mjs --pr <verified-n>` before
+     On GitHub or Azure, run `node .aai/scripts/watch-ci.mjs --pr <verified-n>` before
      step 5d (exit 0 pass, 5 fail, 3 degraded).
    - On Azure, ensure the required reviewers are assigned to the verified PR
      (`az repos pr reviewer add --id <pr-id> --reviewers <email>`). Its branch

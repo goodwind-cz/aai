@@ -524,6 +524,10 @@ function azureRelease({ cwd, run, hostPlatform }) {
         '--resource', AZURE_DEVOPS_RESOURCE, '--headers', 'Content-Type=application/json', '--body', `@${input}`, '--output', 'json'], { cwd: temporary });
     } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
   };
+  // spec-azure-watch-ci: the raw reads lib/azure-checks.mjs builds a pull request's CI checks from.
+  const read = (route, params = []) => az(['rest', '--method', 'get', '--url', `${bound.orgUrl}/${bound.projectId}/_apis/${route}`,
+    '--url-parameters', 'api-version=7.1', ...params, '--resource', AZURE_DEVOPS_RESOURCE, '--output', 'json']);
+  const readRepo = (route, params) => read(`git/repositories/${bound.repositoryId}/${route}`, params);
   // spec-azure-pr-description-over-limit D4: the moved sections become one closed thread (reviewThreads counts
   // only active and pending ones, so it never blocks a merge gate), which the description then names.
   const thread = (n, fit) => {
@@ -536,6 +540,13 @@ function azureRelease({ cwd, run, hostPlatform }) {
   };
   return {
     repoView, prList, prView,
+    readRefs: (branch) => readRepo('refs', [`filter=heads/${branch}`]),
+    readCommit: (oid) => readRepo(`commits/${oid}`),
+    readPrResource: (n, resource) => readRepo(`pullRequests/${n}/${resource}`),
+    readBuilds: ({ n, definition }) => read('build/builds', [`definitions=${definition}`, `branchName=refs/pull/${n}/merge`,
+      'reasonFilter=pullRequest', 'queryOrder=queueTimeDescending', 'maxBuildsPerDefinition=1']),
+    readPolicies: ({ n, top, skip }) => az(['repos', 'pr', 'policy', 'list', '--id', String(n), ...scope(),
+      '--top', String(top), '--skip', String(skip), '--output', 'json']),
     prCreate({ base, head, title, bodyFile }) {
       const fit = fitWrite(bodyFile, 'azure');
       if (fit.refused) return refusedWrite(fit);

@@ -7,8 +7,9 @@ delivered_by:
   - CHANGE-0085
   - git-platform-detected-at-bootstrap
   - azure-pr-description-over-limit
+  - azure-watch-ci
 spec: docs/specs/SPEC-0103-spec-platform-portable-pr.md
-updated: 2026-10-16
+updated: 2026-12-29
 ---
 
 # Platform-portable PR ceremony
@@ -97,13 +98,39 @@ skipped on any git host.
   `OVERFLOW not_posted <reason>` when sections moved; exit 3 is a refusal
   with nothing written, exit 1 a failed host write.
 
+## CI watch on Azure DevOps
+
+- After the pull request is open, `/aai-pr` on Azure waits for its checks, as
+  it does on GitHub. By hand:
+  `node .aai/scripts/watch-ci.mjs [--pr <n>] [--required] [--max-wait-seconds <s>]`.
+  Without `--pr` it takes the one open pull request of the current branch.
+- Exit codes: 0 passed; 5 failed, naming the failing checks; 3 could not
+  tell, with the reason; 2 wrong arguments. It waits one hour at most, also
+  when the pull request has no checks at all.
+- The checks are the build validation policies, the status check policies and
+  the statuses that other services post on the pull request. `--required`
+  keeps the policies marked Required.
+- A status check policy settles by its own state. When a service posts "not
+  applicable" but the policy does not say so, the wait goes on, at most to the
+  deadline.
+- Reviewer, comment and work item policies are not CI. A missing approval
+  neither holds the wait nor fails it.
+- A result counts only for the latest push. A build must have built the
+  current head, and a status must be posted for the current iteration. A
+  status posted without an iteration gives exit 3 from the second push on.
+  This can include the GitHub Advanced Security checks: Microsoft's guide says
+  not to require an iteration for them.
+- A required build that is started by hand gives exit 3 until somebody runs it
+  for the latest push. A draft pull request starts no build, so it gives exit
+  3 as well.
+- Tested only against simulated answers, not against a real Azure DevOps project.
+
 ## Limits
 
 - Azure has no head-pinned merge flag. `/aai-merge` checks the PR head
   immediately before completion and re-reads it afterwards, so a push in
   between is detected and reported, not prevented.
-- Only `/aai-merge` uses the recorded platform so far. CI watching, merge
-  lanes, the PR preflight, the close ceremony, release and the merge hook
+- Only `/aai-merge` uses the recorded platform so far. Merge lanes, the PR preflight, the close ceremony, release and the merge hook
   still call `gh` directly; they move over in later rides. The merge hook
   does not yet gate the Azure merge command.
 - GitHub Enterprise hosts are recorded as `unknown`, which puts `/aai-merge`
