@@ -18,7 +18,7 @@ The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.
 ## How to use it
 
 - Coordinators (`.aai/SUBAGENT_PROTOCOL.md`, "Nested dispatch"): when a ride reports that it finished with no PR URL, no HITL block and no refusal, run `node .aai/scripts/ride-stall.mjs record --root <the ride's worktree>`, report the stall, then resume the ride.
-- Nothing to do for the end: the ride's next `state.mjs` write ends the stall (`resumed`); `state.mjs clear-focus`, or a `set-focus` to another ref, ends it as `closed`.
+- Nothing to do for the end: the ride's next `state.mjs` write ends the stall (`resumed`), except `append-run` and `amend-run`, which only book past work; `state.mjs clear-focus`, or a `set-focus` to another ref, ends it as `closed`.
 - Nothing to do after a merge in the AAI Live panel: it runs `ci-metrics.mjs record --pr <n> --ref <ref> --repo <owner/name>` from the project's checkout. If the server stops before the recorder finishes, run that command by hand.
 
 ## Data model
@@ -35,11 +35,9 @@ The flow metrics of [flow-metrics-waits-stalls-ci](flow-metrics-waits-stalls-ci.
 ## Limits and non-goals
 
 - A top-level chat session that ends its own turn mid-ride, with no coordinator above it, still records no stall (follow-up `fu-stall-top-level-chat-turn`).
-- The stall starts when the coordinator runs `ride-stall.mjs`, which can be later than the moment the ride stopped, so the stall time is a lower bound; it ends at the ride's next STATE write.
+- The stall starts when the coordinator runs `ride-stall.mjs`, which can be later than the moment the ride stopped, so the stall time is a lower bound; it ends at the ride's next STATE write other than `append-run` and `amend-run`.
 - A pull request merged by hand outside `/aai-merge` and AAI Live still needs `ci-metrics.mjs record` run for it.
 - A merge that GitHub confirms only on a later read (a queued merge) starts no recorder; run `ci-metrics.mjs record` for it (follow-up `fu-live-queued-merge-no-pr-ci`).
-- Every STATE write ends an open stall, run bookkeeping included: a coordinator that runs `state.mjs append-run` in the ride's own STATE right after `ride-stall.mjs record` ends the stall within seconds (follow-up `fu-stall-end-on-bookkeeping-write`).
-- CI runs are still matched by branch name, and `metrics-report.mjs` still lists typed records as n/a rows; both are separate follow-ups.
 
 ## Links
 

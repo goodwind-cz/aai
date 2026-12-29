@@ -96,10 +96,10 @@ function readDoc(root, rel) {
   try { return parseFrontmatter(fs.readFileSync(path.resolve(root, rel), 'utf8')); } catch { return null; }
 }
 
-function countMutationRecords(root, specId) {
+function countMutationRecords(root, specId) { // current ones; a rotated name has a stamp before .txt
   if (!specId) return 0;
   try {
-    return fs.readdirSync(path.resolve(root, 'docs/ai/tdd', specId)).filter((n) => /^mutation-TEST-.*\.txt$/.test(n)).length;
+    return fs.readdirSync(path.resolve(root, 'docs/ai/tdd', specId)).filter((n) => /^mutation-TEST-[^.]+\.txt$/.test(n)).length;
   } catch { return 0; }
 }
 

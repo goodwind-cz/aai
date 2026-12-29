@@ -60,6 +60,16 @@ function parseArgs(argv) {
   return opts;
 }
 
+// A typed ledger record (pr_ci, worktree_create) is no work item: it has a
+// `type` and no `ref_id` (spec-untrue-reports D6).
+const isTypedRecord = e => typeof e.type === 'string' && (e.ref_id === undefined || e.ref_id === null);
+
+function typedNote(records) {
+  const counts = new Map();
+  for (const e of records) counts.set(e.type, (counts.get(e.type) ?? 0) + 1);
+  return `Note: ${records.length} typed record(s) are no work items and have no row: ${[...counts].sort().map(([t, n]) => `${t} ${n}`).join(', ')}.`;
+}
+
 const usd = n => `$${n.toFixed(2)}`;
 
 // Cost cell for a run group: sum of known costs; `~` when any run's cost is
@@ -213,7 +223,8 @@ function main() {
     console.log(renderByEffort(parsedEntries, opts.split));
     exit(0);
   }
-  const entries = foldRideSegments(parsedEntries);
+  const entries = foldRideSegments(parsedEntries).filter(e => !isTypedRecord(e));
+  const typed = parsedEntries.filter(isTypedRecord);
   for (const e of entries) e._runs = Array.isArray(e.agent_runs) ? e.agent_runs : [];
 
   const out = [];
@@ -242,6 +253,7 @@ function main() {
   }
   out.push('');
   out.push('Note: "~" prefix on cost means partial (some runs had null token data).');
+  if (typed.length > 0) out.push(typedNote(typed));
   out.push('');
   out.push('### Totals');
   out.push(`- Human time: ${totalHuman} min`);

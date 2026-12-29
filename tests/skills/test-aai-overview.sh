@@ -1476,6 +1476,69 @@ test_7804_same_commit_identical() {  # TEST-7804 / Spec-AC-05
   log_pass "same commit, same output; the committed index carries no age (TEST-7804)"
 }
 
+# --- spec-untrue-reports TEST-9844/9845 --------------------------------------
+
+test_9844_unmeasured_time_is_not_zero() {
+  log_info "Test: an agent time nobody measured is null and reads not measured (TEST-9844)..."
+  local d ref h; d="$(mk_repo t9844)"
+  for ref in no-runs zero-runs null-run no-ledger measured; do
+    write_change_doc "$d/docs/issues/CHANGE-DRAFT-$ref.md" "$ref" done
+    write_closed_event "$d/docs/ai/EVENTS.jsonl" "$ref" 2026-11-01T10:00:00Z
+  done
+  write_change_doc "$d/docs/issues/CHANGE-DRAFT-a-draft.md" a-draft draft
+  write_release_doc "$d/docs/releases/REL-0001-r.md" rel-r measured
+  cat > "$d/docs/ai/METRICS.jsonl" <<'JSONL'
+{"date_utc":"2026-11-01","ref_id":"no-runs","agent_runs":[]}
+{"date_utc":"2026-11-01","ref_id":"zero-runs","agent_runs":[{"role":"Planning","duration_seconds":0},{"role":"Validation","duration_seconds":0}]}
+{"date_utc":"2026-11-01","ref_id":"null-run","agent_runs":[{"role":"Planning","duration_seconds":null}]}
+{"date_utc":"2026-11-01","ref_id":"measured","agent_runs":[{"role":"Planning","duration_seconds":180},{"role":"Validation","duration_seconds":null}]}
+JSONL
+  run_overview "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-9844: the overview must exit 0: $(cat "$OUT")"
+  h="$(node -e '
+    const m = JSON.parse(require("fs").readFileSync(process.argv[1] + "/docs/ai/overview-data.json", "utf8"));
+    const html = require("fs").readFileSync(process.argv[1] + "/docs/ai/overview.html", "utf8");
+    const card = (t) => (html.split("<li>").find((c) => c.includes("<strong>" + t + "</strong>")) || "").split("</li>")[0];
+    const bad = [];
+    const minutes = Object.fromEntries(m.delivered.map((x) => [x.ref, x.agent_minutes]));
+    const want = { "no-runs": null, "zero-runs": null, "null-run": null, "no-ledger": null, measured: 3 };
+    for (const [ref, v] of Object.entries(want)) {
+      if (minutes[ref] !== v) bad.push(ref + " agent_minutes is " + minutes[ref]);
+      const c = card("Change — Fixture " + ref);
+      const text = v === null ? "agent time not measured" : "3 min agent time";
+      if (!c.includes(text)) bad.push(ref + " card lacks \"" + text + "\": " + c);
+    }
+    if (/\b0 min agent time/.test(html)) bad.push("the page still shows 0 min agent time");
+    for (const t of ["Change — Fixture a-draft", "Release rel-r"]) {
+      const c = card(t);
+      if (!c) bad.push("no card for " + t);
+      if (c.includes("not measured")) bad.push(t + " must not speak about agent time");
+    }
+    process.stdout.write(bad.join("; "));' "$d")" || log_fail "TEST-9844: cannot read the pages"
+  [[ -z "$h" ]] || log_fail "TEST-9844: $h"
+  log_pass "TEST-9844: no runs, zero seconds, a null duration and no ledger line read not measured; 180 s reads 3 min"
+}
+
+test_9845_only_a_review_report_is_the_review() {
+  log_info "Test: a log under docs/ai/reviews is not linked as the code review (TEST-9845)..."
+  local d ref; d="$(mk_repo t9845)"
+  for ref in with-report log-only upper-case; do
+    write_change_doc "$d/docs/issues/CHANGE-DRAFT-$ref.md" "$ref" done
+  done
+  printf 'x\n' > "$d/docs/ai/reviews/review-20261001T000000Z-with-report.md"
+  printf 'x\n' > "$d/docs/ai/reviews/review-20261007T232901Z-with-report.log"
+  printf 'x\n' > "$d/docs/ai/reviews/usage-with-report.md"
+  printf 'x\n' > "$d/docs/ai/reviews/review-20261007T232901Z-log-only.log"
+  printf 'x\n' > "$d/docs/ai/reviews/repro-log-only.sh"
+  printf 'x\n' > "$d/docs/ai/reviews/REVIEW-20261001-upper-case.md"
+  run_overview "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-9845: the overview must exit 0: $(cat "$OUT")"
+  local got; got="$(node_get "$d/docs/ai/overview-data.json" 'JSON.stringify(Object.fromEntries(m.delivered.map(x=>[x.ref,x.review]).sort()))')"
+  [[ "$got" == '{"log-only":null,"upper-case":"docs/ai/reviews/REVIEW-20261001-upper-case.md","with-report":"docs/ai/reviews/review-20261001T000000Z-with-report.md"}' ]] \
+    || log_fail "TEST-9845: the review links are wrong: $got"
+  log_pass "TEST-9845: only a review report is linked as the code review"
+}
+
 main() {
   echo "Testing $TEST_NAME (token-economics-end-to-end TEST-005..007 + dev-progress-hub TEST-001..006)"
   check_deps
@@ -1515,6 +1578,8 @@ main() {
   test_7802_open_for_head_date
   test_7803_unknown_degrades
   test_7804_same_commit_identical
+  test_9844_unmeasured_time_is_not_zero
+  test_9845_only_a_review_report_is_the_review
   echo ""
   log_pass "All $TEST_NAME tests passed (dev-progress-hub TEST-006: full-suite regression check)"
 }

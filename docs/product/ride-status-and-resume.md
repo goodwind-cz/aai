@@ -45,6 +45,9 @@ next decision: loop: /aai-loop - dispatch of Validation by rule 11
 decisions: strategy=tdd ref=ride-status-and-resume reused=true; worktree=recommended/worktree ref_binding=focus
 ```
 
+`mutation_records` counts the current record of each test, not the archived
+earlier ones.
+
 With no ride in focus the first line reads `ride: none (no current focus)`.
 A damaged state file is reported as the blocker `state_invalid`.
 

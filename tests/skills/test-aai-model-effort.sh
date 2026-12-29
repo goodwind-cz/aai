@@ -632,19 +632,19 @@ test_3644_digest_run() {
   grep -qE '^GATE mutation-gate rc=[0-9]+$' "$TEST_DIR/dg.out" || log_fail "TEST-3644: GATE mutation-gate line absent"
   grep -qE '^GATE docs-audit-gate rc=[0-9]+$' "$TEST_DIR/dg.out" || log_fail "TEST-3644: GATE docs-audit-gate line absent"
   grep -qE '^SWEEP ' "$TEST_DIR/dg.out" || log_fail "TEST-3644: SWEEP line absent"
-  grep -qE '^DIGEST ref=fx head=[0-9a-f]{40} acs=2 acs_not_done=0 evidence_missing=1 tests_unlocated=1 gates_red=0 sweep_owed=0 clean=false$' "$TEST_DIR/dg.out" \
+  grep -qE '^DIGEST ref=fx head=[0-9a-f]{40} acs=2 acs_not_done=0 evidence_missing=1 tests_unlocated=1 gates_red=0 gates_absent=0 sweep_owed=0 clean=false$' "$TEST_DIR/dg.out" \
     || log_fail "TEST-3644: dirty DIGEST line wrong: $(cat "$TEST_DIR/dg.out")"
   mk_digest_root dg_fixed fixed
   rc=0
   env -u AAI_ROLE node "$DIGEST" run --ref fx --spec docs/specs/SPEC-0001-fx.md --root "$TEST_DIR/dg_fixed" > "$TEST_DIR/dg2.out" 2> "$TEST_DIR/dg2.err" || rc=$?
   [[ "$rc" -eq 0 ]] || log_fail "TEST-3644: fixed digest exited $rc"
-  grep -qE '^DIGEST ref=fx head=[0-9a-f]{40} acs=2 acs_not_done=0 evidence_missing=0 tests_unlocated=0 gates_red=0 sweep_owed=0 clean=true$' "$TEST_DIR/dg2.out" \
+  grep -qE '^DIGEST ref=fx head=[0-9a-f]{40} acs=2 acs_not_done=0 evidence_missing=0 tests_unlocated=0 gates_red=0 gates_absent=0 sweep_owed=0 clean=true$' "$TEST_DIR/dg2.out" \
     || log_fail "TEST-3644: fixed DIGEST line wrong: $(cat "$TEST_DIR/dg2.out") $(cat "$TEST_DIR/dg2.err")"
   # B1: mid-ride (draft spec, planned row, complete evidence) can be clean; the deferral carve is open-status only.
   mk_digest_root dg_mid midride
   env -u AAI_ROLE node "$DIGEST" run --ref fx --spec docs/specs/SPEC-0001-fx.md --root "$TEST_DIR/dg_mid" > "$TEST_DIR/dg3.out" 2> "$TEST_DIR/dg3.err" || log_fail "TEST-3644: midride digest exited non-zero"
   grep -qE '^GATE docs-audit-gate rc=1$' "$TEST_DIR/dg3.out" || log_fail "TEST-3644: midride fixture must make the raw docs-audit gate fail on the planned row: $(cat "$TEST_DIR/dg3.out")"
-  grep -qE '^DIGEST ref=fx head=[0-9a-f]{40} acs=2 acs_not_done=0 evidence_missing=0 tests_unlocated=0 gates_red=0 sweep_owed=0 clean=true$' "$TEST_DIR/dg3.out" \
+  grep -qE '^DIGEST ref=fx head=[0-9a-f]{40} acs=2 acs_not_done=0 evidence_missing=0 tests_unlocated=0 gates_red=0 gates_absent=0 sweep_owed=0 clean=true$' "$TEST_DIR/dg3.out" \
     || log_fail "TEST-3644: mid-ride digest with only planned rows must be clean: $(cat "$TEST_DIR/dg3.out")"
   mk_digest_root dg_midimpl midride implementing
   env -u AAI_ROLE node "$DIGEST" run --ref fx --spec docs/specs/SPEC-0001-fx.md --root "$TEST_DIR/dg_midimpl" > "$TEST_DIR/dg3.out" 2>/dev/null
@@ -660,7 +660,7 @@ test_3644_digest_run() {
   rc=0
   env -u AAI_ROLE node "$DIGEST" run --ref fx --spec docs/specs/NOPE.md --root "$TEST_DIR/dg_fixed" > /dev/null 2>&1 || rc=$?
   [[ "$rc" -eq 3 ]] || log_fail "TEST-3644: unreadable spec must exit 3, got $rc"
-  log_pass "TEST-3644: digest prints AC, TEST, GATE, SWEEP and DIGEST lines; clean only when all five counts are 0; exit 0"
+  log_pass "TEST-3644: digest prints AC, TEST, GATE, SWEEP and DIGEST lines; clean only when all six counts are 0; exit 0"
 }
 
 # digest_record <root> — run the digest with --record, output into dg.out.
@@ -989,6 +989,25 @@ test_3793_docs_entry() {
   log_pass "TEST-3793: one CHANGELOG entry and the product doc name direct and the applied column"
 }
 
+# --- TEST-9848 (spec-untrue-reports Spec-AC-07) --------------------------------
+test_9848_absent_gate_is_not_clean() {
+  local copy="$TEST_DIR/t9848-scripts" want
+  mk_digest_root dg_absent fixed
+  mkdir -p "$copy/.aai"
+  cp -R "$PROJECT_ROOT/.aai/scripts" "$copy/.aai/scripts" || log_fail "TEST-9848: cannot copy the scripts"
+  env -u AAI_ROLE node "$copy/.aai/scripts/evidence-digest.mjs" run --ref fx --spec docs/specs/SPEC-0001-fx.md --root "$TEST_DIR/dg_absent" > "$TEST_DIR/dg9848.out" 2>&1 \
+    || log_fail "TEST-9848: the digest of the full copy failed: $(cat "$TEST_DIR/dg9848.out")"
+  want='gates_red=0 gates_absent=0 sweep_owed=0 clean=true'
+  grep -qF "$want" "$TEST_DIR/dg9848.out" || log_fail "TEST-9848: all gates present must read '$want': $(cat "$TEST_DIR/dg9848.out")"
+  rm -f "$copy/.aai/scripts/mutation-gate.mjs"
+  env -u AAI_ROLE node "$copy/.aai/scripts/evidence-digest.mjs" run --ref fx --spec docs/specs/SPEC-0001-fx.md --root "$TEST_DIR/dg_absent" > "$TEST_DIR/dg9848.out" 2>&1 \
+    || log_fail "TEST-9848: the digest without a gate failed: $(cat "$TEST_DIR/dg9848.out")"
+  grep -qxF 'GATE mutation-gate rc=absent' "$TEST_DIR/dg9848.out" || log_fail "TEST-9848: the absent gate must be named: $(cat "$TEST_DIR/dg9848.out")"
+  want='gates_red=0 gates_absent=1 sweep_owed=0 clean=false'
+  grep -qF "$want" "$TEST_DIR/dg9848.out" || log_fail "TEST-9848: one absent gate must read '$want': $(cat "$TEST_DIR/dg9848.out")"
+  log_pass "TEST-9848: a digest with an absent gate is not clean, and the absent gate is not red"
+}
+
 main() {
   check_deps
   test_3633_shipped_effort_table
@@ -1012,6 +1031,7 @@ main() {
   test_3791_applied_column
   test_3792_role_common_direct_append
   test_3793_docs_entry
+  test_9848_absent_gate_is_not_clean
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

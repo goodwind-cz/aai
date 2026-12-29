@@ -41,8 +41,10 @@
 //                       --spec, never a second invocation (which could
 //                       half-close the pair). Not valid with --stamp-pr.
 //   --review <t>       the code_review token for work_item_closed; optional,
-//                       default "none" (validation is always "pass" — this
-//                       ceremony only runs after a PASS).
+//                       default "none". The validation token is not a flag:
+//                       it is read from last_validation in STATE.yaml and is
+//                       pass, waived, fail, not_run or unknown
+//                       (spec-untrue-reports D4, recordedValidation below).
 //   --dry-run          print the planned mutation + event set as JSON, write
 //                       nothing, exit 0.
 //   --stamp-pr <N>     SEPARATE mode (mutually exclusive with --pr/--commit/
@@ -213,6 +215,7 @@ import { duplicateKeys, splitLines } from './lib/state-core.mjs';
 import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { timeStep } from './lib/pr-timing.mjs';
 import { checkBranchPin } from './branch-guard.mjs';
+import { evaluateGate, readArchiveLedger, readFocusRef, readValidationBlock, refMatchesScope } from './validation-waiver.mjs';
 
 const ROOT = process.cwd();
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -751,6 +754,29 @@ function emitEvent(event, ref, extraArgs) {
     stdio: 'ignore',
     cwd: ROOT,
   });
+}
+
+// recordedValidation(ids) -> what docs/ai/STATE.yaml proves about the validation
+// of the ride with one of these ids: pass (also one the metrics flush archived),
+// waived, fail or not_run; `unknown` without a readable STATE or when its record
+// names another ride (spec-untrue-reports D4). Telemetry only, never a gate.
+function recordedValidation(ids) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(ROOT, 'docs/ai/STATE.yaml'), 'utf8');
+  } catch {
+    return 'unknown';
+  }
+  const block = readValidationBlock(text);
+  if (!block) return 'unknown';
+  // An archive record or a waiver names its ride; a bare status counts for the
+  // ride the block (or, when it names none, the focus) is about.
+  const gate = evaluateGate({ ...block, ref_id: ids.join('/') }, null, readArchiveLedger(path.join(ROOT, 'docs/ai/METRICS.jsonl')));
+  if (gate.waiver) return 'waived';
+  if (gate.archive) return 'pass';
+  if (!ids.some((id) => refMatchesScope(id, block.ref_id ?? readFocusRef(text)))) return 'unknown';
+  if (gate.open) return 'pass';
+  return ['fail', 'not_run'].includes(block.status) ? block.status : 'unknown';
 }
 
 // --- post-merge-close advisory (role-verification-guards G1, D1) ------------
@@ -2172,13 +2198,14 @@ function main() {
     if (productDocPlan && productDocPlan.needsUpdate) {
       fs.writeFileSync(productDocPlan.abs, productDocPlan.mutated);
     }
+    const validationResult = recordedValidation([plan[0].fmId, ...(plan[0].fileIds || [])]);
     for (const p of plan) {
       if (p.needsFlip) emitEvent('doc_lifecycle', p.fmId, ['--from', p.status, '--to', 'done']);
       if (p.needsClosedEvent) {
         const decisionFlags = p !== plan[0] ? []
           : decisionVerdict.skipReason ? ['--product-doc-skip-reason', decisionVerdict.skipReason]
             : decisionVerdict.productDocPath ? ['--product-doc-path', decisionVerdict.productDocPath] : [];
-        emitEvent('work_item_closed', p.fmId, ['--validation', 'pass', '--code-review', args.review, ...decisionFlags]);
+        emitEvent('work_item_closed', p.fmId, ['--validation', validationResult, '--code-review', args.review, ...decisionFlags]);
       }
       if (p.needsAcEvidence && args.commit) emitEvent('ac_evidence', p.fmId, ['--commit', args.commit]);
     }

@@ -111,8 +111,9 @@ of remove-candidates:
     `1 << 28` ends the judging for the rest of its file. A NOTE names each such
     file and how many of its tests were not judged;
   - stands after a `<<` and a word in a message or a comment, for example
-    `cat <<USAGE`. The report does not read the rest of that file, and no NOTE
-    says so;
+    `cat <<USAGE`. The report does not read the rest of that file; those tests
+    are in no finding and not in the total. A NOTE names the file, the line and
+    the word;
   - is defined twice, or is named on a line that captures, pipes or writes output.
     A NOTE names each test that was left out only for this reason;
   - is not a shell `test_*` function.

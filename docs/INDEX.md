@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-916)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-918)
 
 ## Lifecycle review queue (11)
 
@@ -106,7 +106,7 @@ _None._
 | shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
 | stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
-| telemetry | telemetry | 6 | docs/product/telemetry.md |
+| telemetry | telemetry | 7 | docs/product/telemetry.md |
 | test-residue-safe-cleanup | test-residue-safe-cleanup | 4 | docs/product/test-residue-safe-cleanup.md |
 | tests-audit | tests-audit | 1 | docs/product/tests-audit.md |
 | typed-review-scope-and-waiver | typed-review-scope-and-waiver | 1 | docs/product/typed-review-scope-and-waiver.md |
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 7 | docs/product/windows-test-wrapper.md |
 
-## Done (916)
+## Done (918)
 
 | ID | Type | Path |
 |---|---|---|
@@ -595,6 +595,7 @@ _None._
 | ISSUE-0181 | issues | docs/issues/ISSUE-0181-secrets-gate-merge-policy-gaps.md |
 | ISSUE-0182 | issues | docs/issues/ISSUE-0182-first-impression-after-install.md |
 | ISSUE-0183 | issues | docs/issues/ISSUE-0183-test-temp-leftovers.md |
+| ISSUE-0184 | issues | docs/issues/ISSUE-0184-untrue-reports.md |
 | ISSUE-0185 | issues | docs/issues/ISSUE-0185-live-reliability.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
@@ -1032,16 +1033,16 @@ _None._
 | SPEC-0416 | specs | docs/specs/SPEC-0416-spec-secrets-gate-merge-policy-gaps.md |
 | SPEC-0417 | specs | docs/specs/SPEC-0417-spec-test-temp-leftovers.md |
 | SPEC-0418 | specs | docs/specs/SPEC-0418-spec-live-reliability.md |
+| SPEC-0419 | specs | docs/specs/SPEC-0419-spec-untrue-reports.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
 | DEBT-0017 | issues | docs/issues/DEBT-0017-delete-retired-launchers.md |
-| ISSUE-0184 | issues | docs/issues/ISSUE-0184-untrue-reports.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
@@ -1066,7 +1067,7 @@ _None._
 
 _None._
 
-## Broken references (769)
+## Broken references (772)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1275,6 +1276,7 @@ _None._
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/exists-1731.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/link-1731.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/missing-1731.md | NOT FOUND |
+| tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0001-ride-x.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0001-t051.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0003-t052b.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0005-t053.md | NOT FOUND |
@@ -1664,6 +1666,8 @@ _None._
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0027-fx.md | NOT FOUND |
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0039-fx.md | NOT FOUND |
 | tests/skills/test-aai-orchestration-dispatch.sh | docs/specs/SPEC-0167-x.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/ai/reviews/REVIEW-20261001-upper-case.md | NOT FOUND |
+| tests/skills/test-aai-overview.sh | docs/ai/reviews/review-20261001T000000Z-with-report.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/ai/reviews/review-CHG-T598.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0001-age-one.md | NOT FOUND |
 | tests/skills/test-aai-overview.sh | docs/issues/CHANGE-0002-age-a.md | NOT FOUND |

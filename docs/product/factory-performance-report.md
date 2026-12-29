@@ -51,6 +51,9 @@ every work-item close, so it is a continuous overview, not a one-off snapshot.
   cannot be priced without an in/out split); ride time is labelled agent
   *busy-time*, not wall-clock; "delivered" counts every `work_item_closed`
   (incl. administrative closes) and says so in a visible caveat.
+- Validation waivers: a waived ride went on without a current validation pass, on
+  the decision of a named actor. A validation may still have run for it, and may
+  have failed; the report does not say that none ran.
 - Degrade-with-NOTE: malformed ledger lines are skipped and named; an absent
   ledger yields an empty report with a marker, exit 0.
 - Close-hook: `close-work-item.mjs` regenerates the report strictly last,

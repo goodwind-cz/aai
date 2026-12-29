@@ -799,8 +799,10 @@ node .aai/scripts/close-work-item.mjs \
   transaction (both resolve up front; either failure aborts before any write;
   a self-verify failure rolls **both** back).
 - `--review <pass|waived|none>` — the `code_review` token for `work_item_closed`
-  (default `none`; validation is always `pass` — this ceremony only runs after a
-  PASS).
+  (default `none`). The validation token is not a flag: it is read from
+  `last_validation` in `docs/ai/STATE.yaml` and is `pass`, `waived`, `fail`,
+  `not_run`, or `unknown` when STATE proves nothing for this item. It never stops
+  a close.
 - `--dry-run` — print the planned mutation and event set as JSON, write nothing.
 
 **Exit contract:** `0` closed (or nothing to do); `1` self-verify failed after a
@@ -3029,6 +3031,12 @@ The local board groups drafts, active work, decisions, pull requests and complet
 
 [Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
+### Usage & cost telemetry
+
+The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
+
+[Product doc](product/telemetry.md) · [Spec](specs/SPEC-0089-spec-token-economics-end-to-end.md)
+
 ### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
 
 `/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
@@ -3352,12 +3360,6 @@ A project can now keep a roadmap: an ordered list of the capabilities it wants b
 AAI validation compares the original request with the implementation specification and checks evidence for the exact delivered result. Required gaps, unknown results, changed saved files and stale dynamic observations prevent an accepted completion report. Repository changes use a concise evidence record; external-save requirements apply only when the requested outcome needs them.
 
 [Product doc](product/original-request-outcome-backcheck.md) · [Spec](specs/SPEC-0183-spec-original-request-outcome-backcheck.md)
-
-### Usage & cost telemetry
-
-The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
-
-[Product doc](product/telemetry.md) · [Spec](specs/SPEC-0089-spec-token-economics-end-to-end.md)
 
 ### Stale-checkout warning before intake
 

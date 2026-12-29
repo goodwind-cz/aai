@@ -132,9 +132,11 @@ export function parseShellFunctions(content) {
 
 // Blank out heredoc bodies (keeping line numbers): a test that WRITES a
 // fixture suite must not have the fixture's functions read as its own.
-export function stripHeredocs(content) {
+// onUnclosed(line, word) is called when the file ends inside a body: the rest
+// of the file was blanked, perhaps after a word that only looks like a heredoc.
+export function stripHeredocs(content, onUnclosed = () => {}) {
   const lines = content.split('\n');
-  let term = null; let dash = false;
+  let term = null; let dash = false; let opened = 0;
   for (let i = 0; i < lines.length; i += 1) {
     if (term !== null) {
       const t = dash ? lines[i].replace(/^\t+/, '') : lines[i];
@@ -143,8 +145,9 @@ export function stripHeredocs(content) {
       continue;
     }
     const m = lines[i].match(/<<(-?)\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/);
-    if (m && !/<<<|\(\(/.test(lines[i])) { term = m[3]; dash = m[1] === '-'; }
+    if (m && !/<<<|\(\(/.test(lines[i])) { term = m[3]; dash = m[1] === '-'; opened = i + 1; }
   }
+  if (term !== null) onUnclosed(opened, term);
   return lines.join('\n');
 }
 
@@ -532,7 +535,10 @@ export function scan(root, { tddDir, resultsDir } = {}) {
   const testFiles = all.filter(isTestFile);
   const contents = new Map(testFiles.map((r) => [r, readText(path.join(root, r)) || '']));
   const shellFns = new Map();
-  const code = new Map(testFiles.map((r) => [r, r.endsWith('.sh') ? stripHeredocs(contents.get(r)) : contents.get(r)]));
+  const unread = [];
+  const code = new Map(testFiles.map((r) => [r, r.endsWith('.sh')
+    ? stripHeredocs(contents.get(r), (line, word) => unread.push(`${r}:${line} (<<${word})`)) : contents.get(r)]));
+  if (unread.length) notes.push(`not read to the end, no line closes a heredoc word (its tests after that line are in no finding and not in the total): ${unread.join(', ')}`);
   for (const r of testFiles) if (r.endsWith('.sh')) shellFns.set(r, parseShellFunctions(code.get(r)));
 
   const plan = collectTestPlanRows(root);

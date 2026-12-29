@@ -28,6 +28,31 @@ to `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `SKILLS.md`,
 entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 `CHANGELOG.md`, `tests/` and evidence under `docs/ai/`.
 
+## [unreleased] — fix: triage no longer calls a crashed docs audit clean (ISSUE-0184 / SPEC-0419)
+
+- Changed: when the docs audit exits with an error and prints no verdict, `triage` says so and reads NEEDS-ATTENTION, and `triage --check` exits 1. Before, it read CLEAN and exited 0. A scheduled `triage --check` can therefore start to fail where the audit has been crashing unnoticed.
+- The word `NEEDS-TRIAGE` counts only in the verdict line of the audit, no longer anywhere in its output.
+- In a folder where `git status` fails, for example one without Git, the working tree reads `unknown` instead of `clean`.
+
+## [unreleased] — fix: the overview, the factory report and the close record state only what was recorded (ISSUE-0184 / SPEC-0419)
+
+- The overview shows "agent time not measured" for a delivered item without a measured time. Before, it showed 0 minutes or nothing. In `overview-data.json` the value is `null`.
+- The overview links only a review report (`review*.md`) as the code review, no longer a log or a script that lies beside it.
+- The factory report no longer says that a waived ride ran no validation. One may have run and failed.
+- Changed: a new `work_item_closed` event carries the validation result that `docs/ai/STATE.yaml` proves: `pass`, `waived`, `fail`, `not_run` or `unknown`. Before, every close recorded `pass`. Events already written stay as they are, and the value never stops a close.
+
+## [unreleased] — fix: metrics count only what they name (ISSUE-0184 / SPEC-0419)
+
+- The metrics report has no empty `n/a` rows for typed records such as `pr_ci` any more. One line names how many it left out.
+- The CI record of a pull request counts only the workflow runs of that pull request. Runs of another one that used the same branch name, also from another repository, no longer count. Records already written stay as they are.
+- `ride-status` counts only the current mutation records, not the archived ones.
+- `state.mjs append-run` and `amend-run` no longer end an open stall. The next real step of the ride does.
+
+## [unreleased] — fix: the evidence digest and the tests audit name what they could not check (ISSUE-0184 / SPEC-0419)
+
+- The evidence digest is not clean when a gate script is absent. Its `DIGEST` line has a new field, `gates_absent`.
+- `/aai-tests-audit` prints a NOTE with the file and line when a word that looks like a heredoc hides the rest of a test file.
+
 ## [unreleased] — fix: stopping AAI Live ends the agents it started (ISSUE-0185 / SPEC-0418)
 
 - Closing the terminal of `aai-live` ends the agents started from its page. Until now they kept running with nobody watching them.

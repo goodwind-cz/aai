@@ -2123,6 +2123,26 @@ SUITE
   log_pass "TEST-9453 passed"
 }
 
+# TEST-9853 (spec-untrue-reports Spec-AC-12): a word that looks like a heredoc
+# and is never closed hides the rest of the file; the report says so.
+test_9853_unread_rest_of_a_file_is_named() {
+  log_info "--- TEST-9853: a file that ends inside a heredoc body is named ---"
+  ta_fixture
+  local out n
+  # %s and "" keep the heredoc words out of this file's own text.
+  printf '#!/usr/bin/env bash\ntest_721_seen() {\n  echo "shift %s left"\n  node tool.mjs\n}\ntest_722_hidden() {\n  node tool.mjs\n}\ntest_721_seen\ntest_722_hidden\n' '<<' > tests/skills/test-aai-unclosed.sh
+  printf '#!/usr/bin/env bash\ntest_731_closed() {\n  cat %sEOF\nx\nEOF\n}\ntest_731_closed\ncat %sLAST\ny\nLAST' '<<' '<<' > tests/skills/test-aai-closed.sh
+  out="$(ta_run --out ta-out)" || log_fail "TEST-9853: the report exited non-zero"
+  assert_payload_contains "$out" "- NOTE: not read to the end, no line closes a heredoc word (its tests after that line are in no finding and not in the total): tests/skills/test-aai-unclosed.sh:3 (<""<left)
+" "TEST-9853 note with file and line"
+  n="$(grep -c 'not read to the end' <<< "$out" || true)"
+  [[ "$n" == 1 ]] || log_fail "TEST-9853: want one NOTE, got $n"
+  rm -f tests/skills/test-aai-unclosed.sh
+  out="$(ta_run --out ta-out)" || log_fail "TEST-9853: the second report exited non-zero"
+  if grep -q 'not read to the end' <<< "$out"; then log_fail "TEST-9853: a closed heredoc must give no NOTE"; fi
+  log_pass "TEST-9853 passed"
+}
+
 # TEST-9454 (Spec-AC-04): the seven retired stubs are gone, and each id stays
 # traceable to the spec that retired it.
 test_9454_retired_stub_tests_are_gone() {
@@ -2217,6 +2237,7 @@ run_all() {
     test_9452_fixture_functions_are_not_reported
     test_9453_digest_names_unjudged_tests
     test_9454_retired_stub_tests_are_gone
+    test_9853_unread_rest_of_a_file_is_named
   )
   local total=${#tests[@]}
   local passed=0

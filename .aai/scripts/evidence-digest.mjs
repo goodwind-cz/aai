@@ -13,8 +13,8 @@
 //
 // The dial is `evidence_digest: off|shadow|on` in docs/ai/docs-audit.yaml (column 0). Absent file, absent
 // key or any other value reads as off. --record appends one evidence_digest line through append-event.mjs
-// only under shadow or on. A sibling script that a downstream install lacks is reported as `rc=absent`
-// and never counts as red.
+// only under shadow or on. A gate script that a downstream install lacks is reported as `rc=absent`,
+// never counts as red and counts in gates_absent, so the digest is not clean (spec-untrue-reports D5).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -133,9 +133,10 @@ function runDigest(flags) {
     ['docs-audit-gate', 'docs-audit.mjs', ['--gate', String(fm.id ?? '')]],
   ];
   let gatesRed = 0;
+  let gatesAbsent = 0;
   for (const [name, script, args] of gates) {
     const r = runSibling(script, args, root);
-    if (r === null) { console.log(`GATE ${name} rc=absent`); continue; }
+    if (r === null) { gatesAbsent += 1; console.log(`GATE ${name} rc=absent`); continue; }
     const rc = r.status ?? 1;
     // Same carve as VALIDATION: an open spec's docs-audit gate failing only on Rule-1 non-terminal rows is not red.
     const onlyDeferred = name === 'docs-audit-gate' && open && rc === 1 && onlyNonTerminalReasons(r.stdout);
@@ -149,11 +150,11 @@ function runDigest(flags) {
   console.log(sweepLine);
   const sweepOwed = sweepLine.startsWith('SWEEP full') ? 1 : 0;
 
-  const counts = [notDone, evidenceMissing, unlocated, gatesRed, sweepOwed];
+  const counts = [notDone, evidenceMissing, unlocated, gatesRed, gatesAbsent, sweepOwed];
   const clean = counts.every((n) => n === 0);
   const head = git(root, ['rev-parse', 'HEAD']) || 'unknown';
   console.log(`DIGEST ref=${flags.ref} head=${head} acs=${acRows.length} acs_not_done=${notDone} evidence_missing=${evidenceMissing} `
-    + `tests_unlocated=${unlocated} gates_red=${gatesRed} sweep_owed=${sweepOwed} clean=${clean}`);
+    + `tests_unlocated=${unlocated} gates_red=${gatesRed} gates_absent=${gatesAbsent} sweep_owed=${sweepOwed} clean=${clean}`);
 
   if (flags.record === true) {
     const { dial, note } = readDial(root);
