@@ -1210,7 +1210,9 @@
     const { run } = view.task;
     const working = workingRuns.has(run?.state);
     const state = JSON.stringify(run ?? null);
-    if (!working && view.settled === state) return;
+    // Two ends of a run can carry the same data, so a working run makes the next end a new one.
+    if (working) view.settled = null;
+    else if (view.settled === state) return;
     view.reading = true;
     try {
       const { rows } = await request(`/project/progress/${encodeURIComponent(view.task.worktree)}/${encodeURIComponent(view.task.ref)}`);
@@ -1219,8 +1221,10 @@
     } catch (error) {
       view.error = diagnostic(error.message);
     } finally {
-      view.reading = false;
+      view.reading = steps.reading = false;
     }
+    // The part was chosen again during this read: its new view waited for it.
+    if (steps !== view) return readSteps();
     const text = stepsStatus(view, run, working);
     // Writing the same text again could make a screen reader repeat it.
     if (view.status.textContent !== text) view.status.textContent = text;
@@ -1242,7 +1246,7 @@
     box.append(list);
     root.append(status, box, node('p', t('AAI Live keeps the latest 200 steps of a task, each up to 500 characters, without tool output. Steps are not separated by run, so older ones can come from an earlier run of this task.',
       'AAI Live u úlohy uchovává posledních 200 kroků, každý do 500 znaků, bez výstupu nástrojů. Kroky nejsou rozdělené podle běhů, starší tedy mohou být z dřívějšího běhu této úlohy.'), 'control-secondary'));
-    steps = { root, header, status, box, list, task, rows: [], error: '', reading: false, settled: null };
+    steps = { root, header, status, box, list, task, rows: [], error: '', reading: !!steps?.reading, settled: null };
     queueMicrotask(readSteps);
     return root;
   }

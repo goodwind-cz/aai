@@ -2545,6 +2545,27 @@ test('live-steps TEST-002: steps are read only in the open view of an active run
   page.context.project = { tasks: [{ ...page.task, run: { state: 'resuming', mode: 'ship' } }] };
   await page.tick();
   assert.equal(page.calls.length, 5, 'a resumed run is read again');
+  await answer(stepRows(0, 4));
+  assert.match(page.status().textContent, /working/);
+  page.context.project = { tasks: [{ ...page.task, run: { state: 'done', mode: 'ship' } }] };
+  await page.tick();
+  assert.equal(page.calls.length, 6, 'a second end with the same run data has its own last read');
+  await answer(stepRows(0, 5));
+  assert.match(page.status().textContent, /not running/);
+  assert.equal(page.texts().length, 5);
+
+  page.context.project = { tasks: [page.task] };
+  await page.tick();
+  assert.equal(page.calls.length, 7);
+  for (let again = 0; again < 2; again += 1) { await page.tab('Intake'); await page.tab('Agent steps'); }
+  await page.tick();
+  assert.equal(page.calls.length, 7, 'choosing the part again does not start a read beside a slow one');
+  await answer(stepRows(0, 6));
+  assert.equal(page.calls.length, 8, 'the part chosen again is read as soon as the slow read ends');
+  await answer(stepRows(0, 7));
+  assert.equal(page.texts().length, 7);
+  await page.tick();
+  assert.equal(page.calls.length, 9, 'and goes on');
 });
 
 test('live-steps TEST-003: a refresh keeps the place, the selection and the nodes of the steps', async () => {
