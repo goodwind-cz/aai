@@ -1142,6 +1142,14 @@ test_9862_no_http_stop() { reliability_row TEST-003 live-project-control.test.mj
 test_9863_stop_procedure() { reliability_row TEST-004 live-project-control.test.mjs 'the stop procedure asks before it uses force' live-stop; }
 test_9864_shared_stop_request() { reliability_row TEST-005 live-project-control.test.mjs 'the waiting request of another caller is kept' live-stop; }
 test_9830_control_tests_wait_for_the_database() { reliability_row TEST-011 live-project-control.test.mjs 'the control tests wait for a busy run database'; }
+# spec-live-run-progress-log-ui
+test_9890_steps_listed_as_text() { reliability_row TEST-001 live-project-control.test.mjs 'the task detail lists the stored steps as text' live-steps; }
+test_9891_steps_read_only_when_needed() { reliability_row TEST-002 live-project-control.test.mjs 'steps are read only in the open view of an active run' live-steps; }
+test_9892_steps_keep_the_place() { reliability_row TEST-003 live-project-control.test.mjs 'a refresh keeps the place and the selection' live-steps; }
+test_9893_steps_states() { reliability_row TEST-004 live-project-control.test.mjs 'every state of the steps view has its own text' live-steps; }
+test_9894_steps_keyboard_and_reader() { reliability_row TEST-005 live-project-control.test.mjs 'the steps work by keyboard and announce state changes only' live-steps; }
+test_9895_steps_limits() { reliability_row TEST-006 live-project-control.test.mjs 'the steps view states its limits' live-steps; }
+test_9896_steps_of_a_real_run() { reliability_row TEST-007 live-project-control.test.mjs 'the steps of a real run are shown' live-steps; }
 
 main() {
   echo "=== $TEST_NAME ==="
@@ -1203,7 +1211,14 @@ main() {
   test_9862_no_http_stop
   test_9863_stop_procedure
   test_9864_shared_stop_request
-  node --test --test-skip-pattern '^(TEST-66(0[1-9]|10)|(live-reliability|live-stop) TEST-0[0-9]+):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
+  test_9890_steps_listed_as_text
+  test_9891_steps_read_only_when_needed
+  test_9892_steps_keep_the_place
+  test_9893_steps_states
+  test_9894_steps_keyboard_and_reader
+  test_9895_steps_limits
+  test_9896_steps_of_a_real_run
+  node --test --test-skip-pattern '^(TEST-66(0[1-9]|10)|(live-reliability|live-stop|live-steps) TEST-0[0-9]+):' "$PROJECT_ROOT/tests/skills/live-project-control.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-platform.test.mjs" "$PROJECT_ROOT/tests/skills/live-project-update.test.mjs" \
     || log_fail 'project control dashboard integrations'
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

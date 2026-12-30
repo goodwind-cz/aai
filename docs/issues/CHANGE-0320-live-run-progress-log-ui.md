@@ -2,11 +2,12 @@
 id: live-run-progress-log-ui
 type: change
 number: 320
-status: draft
+status: done
 user_visible: true
 capability: live-agent-dashboard-served-locally
 links:
-  pr: []
+  pr:
+    - 825
   commits: []
 ---
 

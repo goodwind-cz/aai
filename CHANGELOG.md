@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: AAI Live shows the steps of an agent run in the task detail (CHANGE-0320 / SPEC-0424)
+
+- New: the task detail has a part **Agent steps**. It lists the latest 200 steps AAI Live keeps for the task: tool calls, messages, denials and the result, each up to 500 characters. Before, they were stored but no page showed them.
+- The list refreshes itself while the agent works, keeps your place and text selection, and stays readable after the run ends.
+- Steps are stored per task, so older ones can come from an earlier run of the same task. Tool output and runs started outside AAI Live are not included.
+
 ## [v2026.12.30] — fix: a test run on Windows no longer ends processes of other programs (ISSUE-0186)
 
 - What could happen before: on Windows with Git Bash, the test wrapper could force-end an unrelated Windows process, together with all processes it had started, after any test run. A program could close without a warning and lose unsaved work. With administrator rights it could also be a Windows system process; in the worst case the machine was unusable until a restart.
