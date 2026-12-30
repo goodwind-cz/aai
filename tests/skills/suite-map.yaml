@@ -898,6 +898,9 @@ suites:
       - tests/skills/lib/hook-gate.test.mjs
       - tests/skills/lib/hook-gate-latency.mjs
       - tests/skills/lib/hook-gate-budget.test.mjs
+      - tests/skills/lib/hook-gate-kill.test.mjs
+      - .aai/scripts/aai-bootstrap.mjs
+      - docs/product/kill-by-name-guard.md
       - tests/skills/lib/nested-suite-lint.mjs
       - tests/skills/lib/nested-suite-allowlist.tsv
       - tests/skills/suite-map.yaml

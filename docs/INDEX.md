@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-934)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-934)
 
 ## Lifecycle review queue (11)
 
@@ -24,18 +24,19 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-kill-by-name-guard | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (75)
+## Product (76)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -75,6 +76,7 @@ _None._
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
+| kill-by-name-guard | kill-by-name-guard | 1 | docs/product/kill-by-name-guard.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
 | live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 12 | docs/product/live-agent-dashboard-served-locally.md |
@@ -1054,10 +1056,11 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
+| kill-by-name-guard (unnumbered draft) | issues | docs/issues/CHANGE-DRAFT-kill-by-name-guard.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

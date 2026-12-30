@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — feat: Claude Code agents cannot run pkill or killall (kill-by-name-guard)
+
+- New: the optional AAI checks for Claude Code block `pkill` and `killall` for the agent and its sub-agents. Both can end your applications or the work of another agent. The agent is told to end only a process it started itself, by its exact PID.
+- Where the checks are on, the two commands never pass. `kill <pid>` still does, and so does a mere mention, for example in a commit message.
+- To switch it on, run `bash .aai/scripts/aai-bootstrap.sh --with-claude-hooks`. A project that has the older checks needs the same command once more after the update.
+- It is a guard against habit. A script file that calls `pkill` still runs. Codex is not covered.
+
 ## [unreleased] — fix: A test run started through the wrapper reuses an earlier pass (wrapper-run-reuses-earlier-pass)
 
 - Fixed: a suite started through `aai-run-tests.sh` never reused its earlier pass, because the comparison held the run id, start time and temp directory the wrapper makes new for every run. These now count only as present. A second run on unchanged content reports the suite as REUSED, as a direct framework run did before.

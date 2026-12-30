@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Test: aai-hook-gate
-# (docs/specs/SPEC-0283-spec-hook-gate-on-node.md, TEST-3500..3523; id spec-merge-gate-hanging-call, TEST-8901..8906)
+# (docs/specs/SPEC-0283-spec-hook-gate-on-node.md, TEST-3500..3523; id spec-merge-gate-hanging-call, TEST-8901..8906;
+# id spec-kill-by-name-guard, TEST-8911..8916)
 #
 # The Claude hook gate decides in one Node module (.aai/scripts/hook-gate.mjs) behind the bash launcher
 # .aai/scripts/claude-hook-gate.sh. Every case works in fresh mktemp fixtures with a stub gh first on PATH;
@@ -28,6 +29,7 @@ MJS="$PROJECT_ROOT/.aai/scripts/hook-gate.mjs"
 LAUNCHER="${AAI_HOOK_GATE_LAUNCHER:-$PROJECT_ROOT/.aai/scripts/claude-hook-gate.sh}"
 NODE_TEST="${AAI_HOOK_GATE_NODE_TEST:-$PROJECT_ROOT/tests/skills/lib/hook-gate.test.mjs}"
 BUDGET_TEST="$PROJECT_ROOT/tests/skills/lib/hook-gate-budget.test.mjs"
+KILL_TEST="$PROJECT_ROOT/tests/skills/lib/hook-gate-kill.test.mjs"
 SPEC_ID="spec-hook-gate-on-node"
 CD_LEAK="$PROJECT_ROOT/.aai/scripts/check-cd-subshell-leak.mjs"
 
@@ -161,7 +163,7 @@ test_3506_prefilter() {
   mkdir -p "$d/proj/docs/ai"
   make_node_counter "$d/bin" "$log"
   : > "$log"
-  for gate in commit merge state-dump; do
+  for gate in commit merge state-dump kill-by-name; do
     for cmd in 'ls -la docs/specs' 'git status --short' 'git log --oneline -5'; do
       write_payload "$d/p.json" "$cmd"
       rc=0
@@ -498,8 +500,62 @@ test_8906_module_alone() {
   log_pass "TEST-8906: the module alone denies a hanging gh and ends the process it started"
 }
 
+test_8911_kill_blocked_forms() {
+  run_node_tests TEST-8911 "$KILL_TEST"
+  log_pass "TEST-8911: pkill and killall are denied plain, after a separator, in a substitution, behind sudo and the like, by path and in bash -c"
+}
+
+test_8912_kill_passing_forms() {
+  run_node_tests TEST-8912 "$KILL_TEST"
+  log_pass "TEST-8912: kill <pid> and a mention in quotes, a commit message, a heredoc or a search pass"
+}
+
+test_8913_kill_launcher() {
+  run_node_tests TEST-8913 "$KILL_TEST"
+  log_pass "TEST-8913: the launcher denies with a reason that names the way out, and an internal error allows"
+}
+
+test_8914_kill_linear_and_ceiling() {
+  run_node_tests TEST-8914 "$KILL_TEST"
+  log_pass "TEST-8914: a command at the ceiling is decided in linear time, one above it that names pkill is denied"
+}
+
+# A project that switched the checks on before this one existed: the same command adds this one and nothing else.
+test_8915_kill_bootstrap_adds_one() {
+  local d="$TEST_DIR/t8915" out rc=0
+  mkdir -p "$d/.aai/templates/hooks" "$d/.claude"
+  cp "$PROJECT_ROOT/.aai/templates/hooks/settings-hooks.json" "$d/.aai/templates/hooks/"
+  node -e '
+    const fs = require("fs");
+    const t = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+    const g = t.hooks.PreToolUse[0];
+    g.hooks = g.hooks.filter((h) => !h.command.includes("kill-by-name"));
+    fs.writeFileSync(process.argv[2], JSON.stringify({ model: "own", hooks: t.hooks }));
+  ' "$PROJECT_ROOT/.aai/templates/hooks/settings-hooks.json" "$d/.claude/settings.json"
+  out="$(env -u AAI_ROLE bash "$PROJECT_ROOT/.aai/scripts/aai-bootstrap.sh" "$d" --with-claude-hooks 2>&1)" || rc=$?
+  [[ "$rc" == 0 ]] || log_fail "TEST-8915: bootstrap exited $rc: $out"
+  [[ "$out" == *'1 hook(s) added, 0 updated'* ]] || log_fail "TEST-8915: bootstrap did not add exactly one hook: $out"
+  out="$(node -e '
+    const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const g = s.hooks.PreToolUse.filter((m) => m.hooks.some((h) => h.command.endsWith("\"$G\" kill-by-name; fi")));
+    console.log(s.model, g.length, g[0] && g[0].matcher);
+  ' "$d/.claude/settings.json")"
+  [[ "$out" == 'own 1 Bash' ]] || log_fail "TEST-8915: the settings do not hold the hook once under the Bash matcher: $out"
+  log_pass "TEST-8915: --with-claude-hooks adds this check once to a project that has the older ones, and keeps its settings"
+}
+
+test_8916_kill_docs() {
+  local doc="$PROJECT_ROOT/docs/product/kill-by-name-guard.md" t
+  [[ -f "$doc" ]] || log_fail "TEST-8916: the product page is missing"
+  for t in '--with-claude-hooks' 'not even for the agent'"'"'s own processes' '`kill <pid>` still passes' 'A script file' '`bash <<EOF`' 'Codex'; do
+    grep -qF -- "$t" "$doc" || log_fail "TEST-8916: the product page does not say: $t"
+  done
+  grep -qF '(kill-by-name-guard)' "$PROJECT_ROOT/CHANGELOG.md" || log_fail "TEST-8916: the changelog has no entry"
+  log_pass "TEST-8916: the product page states the switch, the rule and what still passes"
+}
+
 main() {
-  echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3500..3523, spec-merge-gate-hanging-call TEST-8901..8906)"
+  echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3500..3523, spec-merge-gate-hanging-call TEST-8901..8906, spec-kill-by-name-guard TEST-8911..8916)"
   check_deps
   setup_fixture
   test_3500_seam
@@ -532,6 +588,12 @@ main() {
   test_8904_answers_decide_as_before
   test_8905_other_gates_unlimited
   test_8906_module_alone
+  test_8911_kill_blocked_forms
+  test_8912_kill_passing_forms
+  test_8913_kill_launcher
+  test_8914_kill_linear_and_ceiling
+  test_8915_kill_bootstrap_adds_one
+  test_8916_kill_docs
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }
