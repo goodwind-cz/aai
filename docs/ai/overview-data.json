@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T09:01:18.371Z",
+  "generatedAt": "2026-12-30T09:05:29.075Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -22,6 +22,27 @@
       "documentStatus": "draft",
       "statusOrigin": "index",
       "path": "docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-30",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "watch-ci-partial-check-list",
+      "title": "The CI watch reports success when only some checks have registered",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0189-watch-ci-partial-check-list.md",
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
@@ -59,7 +80,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
+    "drafts": 3,
     "delivered": 506,
     "in_progress": 2,
     "releases": 1,

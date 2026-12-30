@@ -6672,3 +6672,4 @@
 {"v":1,"ts":"2026-12-30T00:57:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-run-progress-log-ui","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-30T00:58:06Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-run-progress-log-ui","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-30T09:01:15Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"core-install-script-skills-and-prompt-flag","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-30T09:05:26Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"watch-ci-partial-check-list","payload":{"from":"none","to":"draft"}}
