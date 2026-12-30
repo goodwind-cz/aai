@@ -60,8 +60,8 @@ one capability:
   the numbers came from. When no Codex usage can be read, the budget says
   so (`token budget NOT enforced`) instead of pretending to enforce a limit.
   A sub-agent that has made no model call, for example one that was created and
-  never used, does not hide the usage of the others: the budget stays enforced and
-  names it.
+  never used, does not hide the usage of the others: the budget still limits
+  their usage and names the idle one.
 - **PR ceremony step times (pr-phase-timing)** — every pull request opened with
   `/aai-pr` records when its steps start and end and how they ended:
   preconditions, numbering, staging, close, push, PR creation and PR stamping.

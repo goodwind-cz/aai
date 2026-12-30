@@ -862,7 +862,7 @@ ROWS
   h="$(idle_home h3494t 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-w.jsonl"
   mk_meta "$c" W R 2026-10-01T10:05:00Z /wt s-root; mk_line "$c" "$t" turn_context '{}'
   expect_unknown two-children "$h"
-  log_pass "TEST-3494 a sub-agent with any sign of work and no usage still gives NOT enforced"
+  log_pass "TEST-3494 a line outside the closed list, without usage, still gives NOT enforced"
 }
 
 test_3495_second_look_at_a_fresh_log() {
