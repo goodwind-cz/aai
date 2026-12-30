@@ -30,31 +30,31 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
-## [unreleased] — fix: A test run started through the wrapper reuses an earlier pass (wrapper-run-reuses-earlier-pass)
+## [v2026.12.31] — fix: A test run started through the wrapper reuses an earlier pass (wrapper-run-reuses-earlier-pass)
 
 - Fixed: a suite started through `aai-run-tests.sh` never reused its earlier pass, because the comparison held the run id, start time and temp directory the wrapper makes new for every run. These now count only as present. A second run on unchanged content reports the suite as REUSED, as a direct framework run did before.
 - Unchanged: every other variable, for example the timeout or the ride, is compared by its value. CI, the full sweep and `AAI_SUITE_REUSE=0` still run everything. A wrapper run and a direct run do not reuse each other.
 
-## [unreleased] — fix: a core install has no skill whose script it lacks (ISSUE-0187 / SPEC-0425)
+## [v2026.12.31] — fix: a core install has no skill whose script it lacks (ISSUE-0187 / SPEC-0425)
 
 - Changed: `/aai-overview` and `/aai-factory-report` are gone from an install with `--profile core`. The core profile never had their scripts, so they failed when called. The next core update removes them and names each.
 - Only a text AAI shipped is removed. A copy you edited, or one with a file of yours next to it, stays.
 - The skill lists of a core install leave out the same two. The full profile is unchanged. `--profile extended` brings both back.
 
-## [unreleased] — fix: every shown start command exists (ISSUE-0187 / SPEC-0425)
+## [v2026.12.31] — fix: every shown start command exists (ISSUE-0187 / SPEC-0425)
 
 - Changed: a routine emitted for Gemini now runs `cat "<prompt file>" | gemini`. The old one used `gemini --prompt-file`, which Gemini CLI does not have, so it only printed the usage text. If you installed such a routine, emit it again.
 - The generic routine line shows the same pipe and says what to do with a CLI that reads no standard input.
 - `SKILLS.md`, `.aai/AGENTS.md`, `.aai/SUBAGENT_PROTOCOL.md` and the `/aai-issues` page show `codex "Read .aai/SKILL_INTAKE.prompt.md and follow it"` and the like instead of the same flag.
 
-## [unreleased] — fix: watch-ci no longer passes on an incomplete check list (watch-ci-partial-check-list)
+## [v2026.12.31] — fix: watch-ci no longer passes on an incomplete check list (watch-ci-partial-check-list)
 
 - Fixed: `watch-ci` could report "all passed" while a workflow run of the same commit had not registered its checks yet, for example right after a push and an edit of the pull request body. It now waits for every workflow run of the head and for every check the base branch requires, names what it waits for, and exits 3 at its deadline instead of 0.
 - Changed: while no workflow run of a pull request event exists (a repository without workflows, path-filtered workflows, push workflows only), success takes 30 seconds longer.
 - Changed: with `--required` a required check that has not reported holds the wait; an optional check still cannot. The new `--required-reported` is the old meaning, for the release command, which waits for missing required checks itself and behaves as before.
 - Azure DevOps is not affected.
 
-## [unreleased] — feat: AAI Live shows the steps of an agent run in the task detail (CHANGE-0320 / SPEC-0424)
+## [v2026.12.31] — feat: AAI Live shows the steps of an agent run in the task detail (CHANGE-0320 / SPEC-0424)
 
 - New: the task detail has a part **Agent steps**. It lists the latest 200 steps AAI Live keeps for the task: tool calls, messages, denials and the result, each up to 500 characters. Before, they were stored but no page showed them.
 - The list refreshes itself while the agent works, keeps your place and text selection, and stays readable after the run ends.
