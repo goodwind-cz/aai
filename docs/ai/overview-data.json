@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T11:48:12.458Z",
+  "generatedAt": "2026-12-30T12:01:35.561Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -150,9 +150,9 @@
       "review": "docs/ai/reviews/review-watch-ci-partial-check-list-r1-20261230T094852Z.md",
       "age": {
         "created": "2026-12-30",
-        "realized": null,
+        "realized": "2026-12-30",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10853,9 +10853,9 @@
           "review": "docs/ai/reviews/review-watch-ci-partial-check-list-r1-20261230T094852Z.md",
           "age": {
             "created": "2026-12-30",
-            "realized": null,
+            "realized": "2026-12-30",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
