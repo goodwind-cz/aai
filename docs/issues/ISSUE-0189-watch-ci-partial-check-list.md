@@ -6,7 +6,8 @@ status: done
 user_visible: true
 capability: release-command-finish
 links:
-  pr: []
+  pr:
+    - 829
   commits: []
 ---
 

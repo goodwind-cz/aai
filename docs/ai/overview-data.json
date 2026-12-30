@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T10:51:50.454Z",
+  "generatedAt": "2026-12-30T10:56:01.419Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -147,12 +147,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-watch-ci-partial-check-list-r1-20261230T094852Z.md",
       "age": {
         "created": "2026-12-30",
-        "realized": null,
+        "realized": "2026-12-30",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10829,12 +10829,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md",
           "validation": null,
-          "review": null,
+          "review": "docs/ai/reviews/review-watch-ci-partial-check-list-r1-20261230T094852Z.md",
           "age": {
             "created": "2026-12-30",
-            "realized": null,
+            "realized": "2026-12-30",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

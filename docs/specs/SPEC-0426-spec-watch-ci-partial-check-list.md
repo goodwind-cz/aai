@@ -11,7 +11,8 @@ product_doc: docs/product/release-command-finish.md
 links:
   requirement: watch-ci-partial-check-list
   rfc: null
-  pr: []
+  pr:
+    - 829
   commits: []
 ---
 
