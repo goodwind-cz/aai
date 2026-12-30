@@ -11,7 +11,8 @@ product_doc: docs/product/aai-update.md
 links:
   requirement: core-install-script-skills-and-prompt-flag
   rfc: null
-  pr: []
+  pr:
+    - 828
   commits: []
 ---
 

@@ -6686,3 +6686,4 @@
 {"v":1,"ts":"2026-12-30T10:50:34Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-core-install-script-skills-and-prompt-flag","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-30T10:50:35Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-core-install-script-skills-and-prompt-flag","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-30T10:52:14Z","actor":"ales_holubec.net","event":"lane_decision","ref":"core-install-script-skills-and-prompt-flag","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-30T10:52:35Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1046,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}

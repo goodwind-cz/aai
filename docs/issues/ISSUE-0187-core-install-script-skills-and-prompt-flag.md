@@ -6,7 +6,8 @@ status: done
 user_visible: true
 capability: aai-update
 links:
-  pr: []
+  pr:
+    - 828
   commits: []
 ---
 
