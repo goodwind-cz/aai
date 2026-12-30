@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: A test run started through the wrapper reuses an earlier pass (wrapper-run-reuses-earlier-pass)
+
+- Fixed: a suite started through `aai-run-tests.sh` never reused its earlier pass, because the comparison held the run id, start time and temp directory the wrapper makes new for every run. These now count only as present. A second run on unchanged content reports the suite as REUSED, as a direct framework run did before.
+- Unchanged: every other variable, for example the timeout or the ride, is compared by its value. CI, the full sweep and `AAI_SUITE_REUSE=0` still run everything. A wrapper run and a direct run do not reuse each other.
+
 ## [unreleased] — fix: a core install has no skill whose script it lacks (ISSUE-0187 / SPEC-0425)
 
 - Changed: `/aai-overview` and `/aai-factory-report` are gone from an install with `--profile core`. The core profile never had their scripts, so they failed when called. The next core update removes them and names each.

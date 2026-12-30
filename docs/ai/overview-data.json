@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T12:09:55.517Z",
+  "generatedAt": "2026-12-30T13:51:23.779Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "wrapper-run-reuses-earlier-pass",
-      "title": "A test run started through the wrapper never reuses an earlier pass",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-30",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -59,8 +38,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
-    "delivered": 508,
+    "drafts": 1,
+    "delivered": 509,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -169,6 +148,27 @@
       "spec": "docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md",
       "validation": null,
       "review": "docs/ai/reviews/review-watch-ci-partial-check-list-r1-20261230T094852Z.md",
+      "age": {
+        "created": "2026-12-30",
+        "realized": "2026-12-30",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "wrapper-run-reuses-earlier-pass",
+      "title": "A test run started through the wrapper never reuses an earlier pass",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md",
+      "closed_on": "2026-12-30",
+      "agent_minutes": 36,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0427-spec-wrapper-run-reuses-earlier-pass.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-wrapper-run-reuses-earlier-pass-20261230T121745Z.md",
       "age": {
         "created": "2026-12-30",
         "realized": "2026-12-30",
@@ -10872,6 +10872,27 @@
           "spec": "docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md",
           "validation": null,
           "review": "docs/ai/reviews/review-watch-ci-partial-check-list-r1-20261230T094852Z.md",
+          "age": {
+            "created": "2026-12-30",
+            "realized": "2026-12-30",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "wrapper-run-reuses-earlier-pass",
+          "title": "A test run started through the wrapper never reuses an earlier pass",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md",
+          "closed_on": "2026-12-30",
+          "agent_minutes": 36,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0427-spec-wrapper-run-reuses-earlier-pass.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-wrapper-run-reuses-earlier-pass-20261230T121745Z.md",
           "age": {
             "created": "2026-12-30",
             "realized": "2026-12-30",
@@ -22043,7 +22064,8 @@
         "precise-suite-evidence-reuse",
         "reuse-for-docs-reading-suites",
         "reuse-local-ledger-append",
-        "reuse-split-corpus-cases"
+        "reuse-split-corpus-cases",
+        "wrapper-run-reuses-earlier-pass"
       ],
       "status": "documented",
       "path": "docs/product/precise-suite-evidence-reuse.md",

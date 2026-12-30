@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-932)
+[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-934)
 
 ## Lifecycle review queue (11)
 
@@ -87,7 +87,7 @@ _None._
 | pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
 | pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
 | pre-commit-secrets-gate | pre-commit-secrets-gate | 2 | docs/product/pre-commit-secrets-gate.md |
-| precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
+| precise-suite-evidence-reuse | precise-suite-evidence-reuse | 5 | docs/product/precise-suite-evidence-reuse.md |
 | product-docs-capability-model | product-docs-capability-model | 1 | docs/product/product-docs-capability-model.md |
 | product-docs-enforced | product-docs-enforced | 3 | docs/product/product-docs-enforced.md |
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (932)
+## Done (934)
 
 | ID | Type | Path |
 |---|---|---|
@@ -604,6 +604,7 @@ _None._
 | ISSUE-0186 | issues | docs/issues/ISSUE-0186-win-test-run-kills-foreign-process.md |
 | ISSUE-0187 | issues | docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md |
 | ISSUE-0189 | issues | docs/issues/ISSUE-0189-watch-ci-partial-check-list.md |
+| ISSUE-0190 | issues | docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1048,15 +1049,15 @@ _None._
 | SPEC-0424 | specs | docs/specs/SPEC-0424-spec-live-run-progress-log-ui.md |
 | SPEC-0425 | specs | docs/specs/SPEC-0425-spec-core-install-script-skills-and-prompt-flag.md |
 | SPEC-0426 | specs | docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md |
+| SPEC-0427 | specs | docs/specs/SPEC-0427-spec-wrapper-run-reuses-earlier-pass.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
-| ISSUE-0190 | issues | docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

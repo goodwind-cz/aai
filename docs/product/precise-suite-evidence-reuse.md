@@ -8,8 +8,9 @@ delivered_by:
   - reuse-for-docs-reading-suites
   - reuse-local-ledger-append
   - reuse-split-corpus-cases
+  - wrapper-run-reuses-earlier-pass
 spec: docs/specs/SPEC-0266-spec-precise-suite-evidence-reuse.md
-updated: 2026-11-04
+updated: 2026-12-30
 ---
 
 # Reuse of local suite results
@@ -42,6 +43,14 @@ one non-JSON line appended to the ledger and it must still pass. That probe
 catches a suite that parses the ledger strictly, not a lenient reader that
 skips lines it cannot parse, and it is not repeated on every run. A suite that
 did not read the git index is compared on the ledger exactly.
+
+Reuse works the same through the test wrapper (`.aai/scripts/aai-run-tests.sh`)
+as when the framework is started directly. The wrapper gives every run a new run
+id, start time and temp directory. These count only as present, not by their
+value; the directory in which the temp directory lies does count. Every other
+variable is compared by its value, so a changed timeout or ride runs the suites
+again. A wrapper run and a direct run do not reuse each other, because a suite can
+tell them apart, and there is one record per suite: the later run replaces it.
 
 ## How to use it
 
@@ -142,5 +151,6 @@ did not read the git index is compared on the ledger exactly.
 - Spec: docs/specs/SPEC-0266-spec-precise-suite-evidence-reuse.md
 - Measurement: docs/analysis/precise-suite-evidence-reuse.md
 - Corpus split: docs/issues/CHANGE-0244-reuse-split-corpus-cases.md; spec docs/specs/SPEC-0271-spec-reuse-split-corpus-cases.md
+- Wrapper runs: `docs/issues/`, id `wrapper-run-reuses-earlier-pass`; spec id `spec-wrapper-run-reuses-earlier-pass`
 - Trace identity: docs/issues/CHANGE-0242-reuse-for-docs-reading-suites.md; spec docs/specs/SPEC-0268-spec-reuse-for-docs-reading-suites.md
 - Validation evidence: docs/ai/reports/VALIDATION-precise-suite-evidence-reuse-r12.md
