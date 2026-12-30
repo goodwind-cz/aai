@@ -545,7 +545,7 @@ test_016_merge_gate_sweep_check() {
 
   # No pr_sweep record at all for PR 42:
   # Under SPEC-0227 / DEBT-0014, lane-gate drops the committed sweep requirement.
-  # A PR without a committed pr_sweep record is allowed (outcome=live).
+  # A PR without a committed pr_sweep record is allowed (outcome=no-record).
   err=$(payload_for "gh pr merge 42 --squash" | (cd "$d" && CLAUDE_PROJECT_DIR="$d" AAI_OPERATOR_MERGE=1 bash "$PROJECT_ROOT/$ADAPTER" merge 2>&1 >/dev/null)); rc=$?
   [[ "$rc" -eq 0 ]] || { log_info "TEST-574: absent sweep record allowed under SPEC-0227 (got $rc): $err"; ok=0; }
 

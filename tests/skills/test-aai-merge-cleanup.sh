@@ -2924,7 +2924,7 @@ test_059_lane_gate_passes_without_pr_sweep() {
   out="$(node "$ROOT/.aai/scripts/lane-gate.mjs" --sweep-check --pr "$PR" --repo-root "$RIDE" 2>&1)" || code=$?
   [[ "$code" -eq 0 ]] || fail TEST-004 "lane-gate.mjs --sweep-check must exit 0 without pr_sweep event, got $code: $out"
   want TEST-004 "$out" "SWEEP-CHECK allowed"
-  want TEST-004 "$out" "outcome=live"
+  want TEST-004 "$out" "outcome=no-record"
   echo "PASS: TEST-004 lane-gate passes without pr_sweep event in EVENTS.jsonl (Spec-AC-04)"
 }
 

@@ -1081,7 +1081,10 @@ five-pair focused measurement and the separate one-off integration checks.
   evidenced AC table — a done row's Evidence cell counts even when it also
   cites a `docs/ai/tdd/` proof log, as long as it also carries a
   delivery-grade citation: a git-verified commit hash or a PR reference);
-  confirm delivery, then run the close ceremony
+  confirm delivery, then run the close ceremony. After a reopen, a commit that
+  changes only records does not count as delivery: issue, spec, requirement,
+  RFC and release documents, `docs/ai/` except its `.yaml` files, and the
+  `docs/INDEX*.md` pages
 - `probable-partial` — spec marked done without the mandated AC table
 - `orphan` — doc without canonical frontmatter (new ones fail `--check`)
 

@@ -6713,3 +6713,5 @@
 {"v":1,"ts":"2026-12-30T13:28:17Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-wrapper-run-reuses-earlier-pass","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-30T13:28:17Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-wrapper-run-reuses-earlier-pass","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-30T13:28:49Z","actor":"ales_holubec.net","event":"lane_decision","ref":"wrapper-run-reuses-earlier-pass","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-30T22:41:57Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-five-old-follow-ups","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-30T22:44:11Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-five-old-follow-ups","payload":{"from":"draft","to":"implementing"}}

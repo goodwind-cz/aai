@@ -30,6 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: five wrong answers of the AAI checks (five-old-follow-ups)
+
+- Fixed: the docs audit no longer reports a reopened document as `probable-false-open` because a later commit talks about it. After a reopen, a commit that changes only records (governed documents, `docs/ai/` except its `.yaml` files, the `docs/INDEX*.md` pages) does not count as delivery. A document whose work was delivered in any other file is still reported.
+- Fixed: `lane-gate.mjs --sweep-check` prints `outcome=no-record` instead of `outcome=live` when a pull request has no `pr_sweep` record, and says that it looked nothing up. The CI job no longer claims a consistent record then. What is allowed or denied is unchanged.
+- Fixed: the loop no longer dispatches a Metrics Flush again and again for a closed focus without a work item whose runs the flush refuses. It names `state.mjs clear-focus`; the runs stay in STATE.
+- Changed: `autonomy: high` keeps a recorded worktree decision and no longer replaces it with `inline`. When STATE records a worktree at another path and names no ride, the stop stays with you.
+- Changed: `/aai-tests-audit` never proposes a non-shell test file (`.test.mjs`, `.Tests.ps1`) for removal. It stays `suspect`.
+
 ## [unreleased] — fix: A test run started through the wrapper reuses an earlier pass (wrapper-run-reuses-earlier-pass)
 
 - Fixed: a suite started through `aai-run-tests.sh` never reused its earlier pass, because the comparison held the run id, start time and temp directory the wrapper makes new for every run. These now count only as present. A second run on unchanged content reports the suite as REUSED, as a direct framework run did before.
