@@ -5,7 +5,7 @@ Reviewer model: claude-sonnet-5-5 (fresh context; the implementer was claude-opu
 ```yaml
 review:
   scope: 83593dbb...43a3527a (round-1 delta: 576ac5ee..43a3527a)
-  spec: docs/specs/SPEC-DRAFT-spec-live-run-progress-log-ui.md
+  spec: docs/specs/SPEC-0424-spec-live-run-progress-log-ui.md
   spec_compliance:
     verdict: pass
     ac_walk:

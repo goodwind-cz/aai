@@ -6663,3 +6663,11 @@
 {"v":1,"ts":"2026-12-29T20:54:40Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-run-progress-log-ui","payload":{"head":"43a3527a9ec7cd54ed7730751b0abbb55fa23c7b","rc":0,"run_id":"test-20261229-195322"}}
 {"v":1,"ts":"2026-12-29T20:55:44Z","actor":"ales_holubec.net","event":"check_verdict","ref":"live-run-progress-log-ui","payload":{"role":"validation","head":"0000000000000000000000000000000000000000","status":"pass","security_relevant":false}}
 {"v":1,"ts":"2026-12-29T20:55:44Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-run-progress-log-ui","payload":{"status":"pass","hash":"aa5eaac05ace563f1a237124936290592f30814d00d9bb17a429f9911a072519"}}
+{"v":1,"ts":"2026-12-30T00:54:33Z","actor":"ales_holubec.net","event":"full_sweep","ref":"live-run-progress-log-ui","payload":{"head":"d4a4617639756b4723c65c1797371834ac7d07c8","rc":0,"run_id":"test-20261229-235556"}}
+{"v":1,"ts":"2026-12-30T00:56:35Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"live-run-progress-log-ui","payload":{"role":"validation","head":"d4a4617639756b4723c65c1797371834ac7d07c8","seen":"run_at:2026-12-30T00:56:34Z"}}
+{"v":1,"ts":"2026-12-30T00:56:35Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"live-run-progress-log-ui","payload":{"status":"pass","hash":"b4be64ce94cd27f797aba5329be046d99304fa8101bcc0f940a3214139e2eb43"}}
+{"v":1,"ts":"2026-12-30T00:57:23Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"live-run-progress-log-ui","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-30T00:57:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"live-run-progress-log-ui","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/live-agent-dashboard-served-locally.md"}}
+{"v":1,"ts":"2026-12-30T00:57:24Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-live-run-progress-log-ui","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-30T00:57:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-run-progress-log-ui","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-30T00:58:06Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-run-progress-log-ui","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

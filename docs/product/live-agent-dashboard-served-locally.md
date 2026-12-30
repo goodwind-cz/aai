@@ -15,8 +15,9 @@ delivered_by:
   - test-temp-leftovers
   - live-reliability
   - live-windows-stop-ends-agents
+  - live-run-progress-log-ui
 spec: docs/specs/SPEC-0339-spec-live-workflow-progress.md
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Local project control dashboard
@@ -380,7 +381,7 @@ before 2026-12-27 until the board of that checkout starts again.
 - Live panel and answer channel: `docs/specs/SPEC-0167-spec-live-agent-dashboard-served-locally.md`
 - Codex ship in its own clone: `docs/specs/SPEC-0402-spec-live-codex-ship-reaches-pr.md`
 - Ship permissions, worktree and cancel: `docs/specs/SPEC-0357-spec-live-claude-ship-denied-shell.md`
-- Agent steps: `docs/specs/SPEC-DRAFT-spec-live-run-progress-log-ui.md`
+- Agent steps: `docs/specs/SPEC-0424-spec-live-run-progress-log-ui.md`
 - Decision options: `docs/specs/SPEC-0361-spec-decision-menu-options-parser.md`
 - Intake rules: `docs/product/intake-project-rules.md`
 - Intakes that wait on you: `docs/specs/SPEC-0380-spec-live-intake-panel.md`

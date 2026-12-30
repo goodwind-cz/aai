@@ -5,7 +5,7 @@ Reviewer model: claude-opus-5-6 (fresh context; the implementer was the same mod
 ```yaml
 review:
   scope: 83593dbb...576ac5ee
-  spec: docs/specs/SPEC-DRAFT-spec-live-run-progress-log-ui.md
+  spec: docs/specs/SPEC-0424-spec-live-run-progress-log-ui.md
   spec_compliance:
     verdict: fail
     ac_walk:

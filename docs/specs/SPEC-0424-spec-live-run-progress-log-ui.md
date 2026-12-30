@@ -1,8 +1,8 @@
 ---
 id: spec-live-run-progress-log-ui
 type: spec
-number: null
-status: implementing
+number: 424
+status: done
 mutation_gate: v1
 frozen_sha256: da11ee35233e77a8a22d098e8a572433281f92b4be2b10c935693f7cc66568fc
 ceremony_level: 2
