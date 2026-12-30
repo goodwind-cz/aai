@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T13:28:21.295Z",
+  "generatedAt": "2026-12-30T13:51:23.779Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -171,9 +171,9 @@
       "review": "docs/ai/reviews/review-wrapper-run-reuses-earlier-pass-20261230T121745Z.md",
       "age": {
         "created": "2026-12-30",
-        "realized": null,
+        "realized": "2026-12-30",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10895,9 +10895,9 @@
           "review": "docs/ai/reviews/review-wrapper-run-reuses-earlier-pass-20261230T121745Z.md",
           "age": {
             "created": "2026-12-30",
-            "realized": null,
+            "realized": "2026-12-30",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

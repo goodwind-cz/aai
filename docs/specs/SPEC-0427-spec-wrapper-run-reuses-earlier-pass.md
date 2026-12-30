@@ -11,7 +11,8 @@ product_doc: docs/product/precise-suite-evidence-reuse.md
 links:
   requirement: wrapper-run-reuses-earlier-pass
   rfc: null
-  pr: []
+  pr:
+    - 831
   commits: []
 ---
 
