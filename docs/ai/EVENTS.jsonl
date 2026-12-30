@@ -6683,3 +6683,4 @@
 {"v":1,"ts":"2026-12-30T10:51:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-watch-ci-partial-check-list","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-30T10:51:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-watch-ci-partial-check-list","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-30T10:52:25Z","actor":"ales_holubec.net","event":"lane_decision","ref":"watch-ci-partial-check-list","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-30T11:49:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"wrapper-run-reuses-earlier-pass","payload":{"from":"none","to":"draft"}}
