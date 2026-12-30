@@ -41,6 +41,11 @@ It is a guard against habit, not a security boundary. These still pass:
 - A script text on standard input, such as `bash <<EOF` or `echo "pkill x" | sh`.
 - A name the shell puts together, such as `p=pkill; $p x` or `pk""ill x`, and an alias.
 - Runners the check does not know, such as `find -exec`, `watch` or `ssh host "pkill x"`.
+- Rare forms the check reads wrongly:
+  - `timeout 5 -- pkill x`
+  - `ionice --class 3 pkill x`
+  - `env -S "pkill x"`
+  - a `pkill` after a heredoc with Windows line endings
 - Other ways to end processes by name, such as `kill $(pgrep -f x)`. The check does not judge which PID `kill` gets.
 - Any command when Node.js is missing or the check itself fails.
 
