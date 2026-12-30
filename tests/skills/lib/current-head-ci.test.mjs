@@ -62,7 +62,7 @@ function transport(t, checks, opts = {}) {
   const data = {head, checks, ...opts};
   put(dir, 'transport.json', JSON.stringify(data));
   put(dir, 'bin/gh', `#!/usr/bin/env node
-const fs=require('fs'),p=${JSON.stringify(path.join(dir, 'transport.json'))},d=JSON.parse(fs.readFileSync(p)),a=process.argv.slice(2);fs.appendFileSync(${JSON.stringify(path.join(dir, 'calls.jsonl'))},JSON.stringify(a)+'\\n');const out=x=>console.log(JSON.stringify(x));if(a[0]==='--version'){console.log('fixture gh');process.exit(0);}if(a[0]==='pr'&&a[1]==='view'){d.views=(d.views||0)+1;fs.writeFileSync(p,JSON.stringify(d));out({headRefOid:d.move&&d.views>1?'b'.repeat(40):d.head,url:'https://github.com/test/repo/pull/1',number:d.number??1});}else if(a[0]==='pr'&&a[1]==='checks'){if(d.transportFail){console.error('fixture network error');process.exit(42);}out(d.required||[{name:'aggregate',bucket:'pass',link:'x'}]);}else if(a[0]==='api'&&a.some(x=>x.includes('/annotations'))){const id=a.find(x=>x.includes('/annotations')).split('/').at(-2);if(d.annotationError){console.error('HTTP 403');process.exit(1);}if(d.annotationMalformed){console.log('{bad');}else out(d.annotations?.[id]??[[]]);}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/jobs/'))){const id=a.find(x=>x.includes('/actions/jobs/')).split('/').pop();if(d.jobError){console.error('HTTP 403');process.exit(1);}out(d.jobs?.[id]??{});}else if(a[0]==='api'&&a.some(x=>x.includes('/check-runs'))){if(d.transportFail){console.error('fixture network error');process.exit(42);}if(d.checkSeq){d.crn=(d.crn||0)+1;fs.writeFileSync(p,JSON.stringify(d));const c=d.checkSeq[Math.min(d.crn,d.checkSeq.length)-1];out([{total_count:c.length,check_runs:c}]);}else out(d.malformed?{}:(d.pages||[{total_count:d.checks.length,check_runs:d.checks}]));}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/runs?head_sha='))){if(!d.runPages&&!d.runList){console.error('unexpected run list');process.exit(91);}out(d.runPages||[{total_count:d.runList.length,workflow_runs:d.runList}]);}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/runs/'))){const id=Number(a.find(x=>x.includes('/actions/runs/')).split('/').pop());if(d.workflowSeq?.[id]){d.wfn=d.wfn||{};d.wfn[id]=(d.wfn[id]||0)+1;fs.writeFileSync(p,JSON.stringify(d));const q=d.workflowSeq[id];out(q[Math.min(d.wfn[id],q.length)-1]);}else out(d.workflows?.[id]||d.workflow||{id,head_sha:d.head,created_at:new Date(Date.UTC(2026,9,27,0,0,id)).toISOString()});}else if(a[0]==='api'&&a.some(x=>x.includes('/statuses'))){out(d.statusPages||[[]]);}else{console.error('unexpected '+a.join(' '));process.exit(90);}`);
+const fs=require('fs'),p=${JSON.stringify(path.join(dir, 'transport.json'))},d=JSON.parse(fs.readFileSync(p)),a=process.argv.slice(2);fs.appendFileSync(${JSON.stringify(path.join(dir, 'calls.jsonl'))},JSON.stringify(a)+'\\n');const out=x=>console.log(JSON.stringify(x));const runsOf=()=>[...new Set((d.checks||[]).concat((d.pages||[]).flatMap(q=>q.check_runs||[])).map(c=>Number((/actions\\/runs\\/(\\d+)/.exec(c.details_url||'')||[])[1])).filter(Boolean))].map(id=>({id,head_sha:d.head,workflow_id:id,event:'pull_request',status:'completed',conclusion:'success',created_at:new Date(Date.UTC(2026,9,27,0,0,id%1000)).toISOString(),...(d.workflows?.[id]||{})}));const denied=(m)=>{console.error('gh: refused (HTTP '+m+')');process.exit(1);};if(a[0]==='--version'){console.log('fixture gh');process.exit(0);}if(a[0]==='pr'&&a[1]==='view'){d.views=(d.views||0)+1;fs.writeFileSync(p,JSON.stringify(d));out({headRefOid:d.move&&d.views>1?'b'.repeat(40):d.head,url:'https://github.com/test/repo/pull/1',number:d.number??1,baseRefName:'main'});}else if(a[0]==='pr'&&a[1]==='checks'){if(d.transportFail){console.error('fixture network error');process.exit(42);}out(d.required||[{name:'aggregate',bucket:'pass',link:'x'}]);}else if(a[0]==='api'&&a.some(x=>x.includes('/annotations'))){const id=a.find(x=>x.includes('/annotations')).split('/').at(-2);if(d.annotationError){console.error('HTTP 403');process.exit(1);}if(d.annotationMalformed){console.log('{bad');}else out(d.annotations?.[id]??[[]]);}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/jobs/'))){const id=a.find(x=>x.includes('/actions/jobs/')).split('/').pop();if(d.jobError){console.error('HTTP 403');process.exit(1);}out(d.jobs?.[id]??{});}else if(a[0]==='api'&&a.some(x=>x.includes('/check-runs'))){if(d.transportFail){console.error('fixture network error');process.exit(42);}if(d.checkSeq){d.crn=(d.crn||0)+1;fs.writeFileSync(p,JSON.stringify(d));const c=d.checkSeq[Math.min(d.crn,d.checkSeq.length)-1];out([{total_count:c.length,check_runs:c}]);}else out(d.malformed?{}:(d.pages||[{total_count:d.checks.length,check_runs:d.checks}]));}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/runs?head_sha='))){let l=d.runList||runsOf();if(d.runSeq){d.rn=(d.rn||0)+1;fs.writeFileSync(p,JSON.stringify(d));l=d.runSeq[Math.min(d.rn,d.runSeq.length)-1];}out(d.runPages||[{total_count:l.length,workflow_runs:l}]);}else if(a[0]==='api'&&a.at(-1)==='repos/test/repo/branches/main'){if(d.branchError)denied(d.branchError);const c=d.contexts;out(d.branch||(c?{protected:true,protection:{required_status_checks:{enforcement_level:'everyone',contexts:c}}}:{protected:false}));}else if(a[0]==='api'&&a.at(-1).startsWith('repos/test/repo/rules/branches/main')){if(d.rulesError)denied(d.rulesError);out([d.rules||[]]);}else if(a[0]==='api'&&a.some(x=>x.includes('/actions/runs/'))){const id=Number(a.find(x=>x.includes('/actions/runs/')).split('/').pop());if(d.workflowSeq?.[id]){d.wfn=d.wfn||{};d.wfn[id]=(d.wfn[id]||0)+1;fs.writeFileSync(p,JSON.stringify(d));const q=d.workflowSeq[id];out(q[Math.min(d.wfn[id],q.length)-1]);}else out(d.workflows?.[id]||d.workflow||{id,head_sha:d.head,created_at:new Date(Date.UTC(2026,9,27,0,0,id)).toISOString()});}else if(a[0]==='api'&&a.some(x=>x.includes('/statuses'))){out(d.statusPages||[[]]);}else{console.error('unexpected '+a.join(' '));process.exit(90);}`);
   fs.chmodSync(path.join(bin, 'gh'), 0o755);
   return {
     dir,
@@ -71,13 +71,13 @@ const fs=require('fs'),p=${JSON.stringify(path.join(dir, 'transport.json'))},d=J
   };
 }
 
-function watcher(f, required = false) {
+function watcher(f, required = false, wait = '0.03') {
   return run(process.execPath, [
     path.join(root, '.aai/scripts/watch-ci.mjs'),
     '--pr', '1',
-    ...(required ? ['--required'] : []),
+    ...(required ? [required === true ? '--required' : required] : []),
     '--interval-seconds', '0.01',
-    '--max-wait-seconds', '0.03'
+    '--max-wait-seconds', wait
   ], f.dir, f.env);
 }
 
@@ -405,7 +405,7 @@ test('TEST-2705 the workflow-run list request lives in one file and is read lazi
     assert.ok(!text.includes('actions/runs'), f);
   }
   const f = transport(t, [checkRun(2), checkRun(1, 'failure')]);
-  assert.equal(watcher(f, true).status, 0);
+  assert.equal(watcher(f, '--required-reported').status, 0);
   assert.equal(releaseReader(f).status, 0);
   assert.ok(!/actions\/runs\?head_sha/.test(callLog(f)));
 });
@@ -552,10 +552,10 @@ test('TEST-2933 the re-read refreshes every run once; the no-cancellation path f
   releaseBucket(f);
   assert.deepEqual(workflowRunFetches(f), {[RA]: 2, [RB]: 2, [RW]: 2});
   assert.equal(runListFetches(f), 1);
-  // watch-ci repeats whole polls; every poll that re-reads costs two per run and one run list.
+  // watch-ci repeats whole polls; every poll that re-reads costs two per run and one more run list.
   const w = midFixture(t);
   watcher(w, true);
-  const polls = runListFetches(w);
+  const polls = runListFetches(w) / 2;
   assert.ok(polls >= 1);
   assert.deepEqual(workflowRunFetches(w), {[RA]: 2 * polls, [RB]: 2 * polls, [RW]: 2 * polls});
   const calm = transport(t, [jobCheck(1, RA, 'success', 'aggregate'), jobCheck(2, RW, 'success', 'build')], {
@@ -690,4 +690,167 @@ test('TEST-6094 passing pending and default release reads never enrich', t => {
   const unsettled = billingFixture(t, {}, [checkRun(1, 'failure', head, {id: 15368, slug: 'github-actions'}), {...checkRun(2, 'pending'), name: 'lint'}]);
   assert.equal(watcher(unsettled).status, 3);
   assert.deepEqual(enrichmentCalls(unsettled), []);
+});
+
+// The check list of the current head is complete (spec-watch-ci-partial-check-list).
+const poll821 = () => JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/watch-ci-pr821.json'), 'utf8').split('goodwind-cz/aai/actions').join('test/repo/actions'));
+const OLD = 10;
+const NEW = 20;
+const ownCheck = (id, runId, conclusion, name) => jobCheck(id, runId, conclusion, name || 'job ' + id);
+const said = r => r.stdout + r.stderr;
+
+test('TEST-8701 replay of PR 821: a head with 2 of 13 checks registered is not a pass', t => {
+  const fx = poll821();
+  assert.equal(fx.checks.length, 2);
+  const f = transport(t, fx.checks, fx);
+  let w = watcher(f);
+  assert.equal(w.status, 3, said(w));
+  assert.match(w.stderr, /check list still incomplete.*skill-suite run 52591488393 \(in_progress\)/);
+  assert.doesNotMatch(w.stderr, /52591486068/);
+  w = watcher(f, true);
+  assert.equal(w.status, 3, said(w));
+  assert.match(w.stderr, /required check "skill test suite/);
+  assert.match(w.stderr, /required check "self-hosting smoke/);
+  // The run registers its checks and completes.
+  const run = fx.runList.find(r => r.status === 'in_progress');
+  const checks = conclusion => [...fx.checks, ...fx.contexts.slice(0, 2).map((name, i) => ({
+    ...ownCheck(900 + i, run.id, conclusion, name), head_sha: fx.head, app: fx.checks[0].app
+  }))];
+  const done = conclusion => fx.runList.map(r => r.id === run.id ? {...r, status: 'completed', conclusion} : r);
+  const required = fx.contexts.map(name => ({name, bucket: 'pass', link: 'x'}));
+  rewrite(f, {checks: checks('success'), runList: done('success'), required});
+  for (const mode of [false, true]) {
+    w = watcher(f, mode);
+    assert.equal(w.status, 0, said(w));
+  }
+  rewrite(f, {checks: checks('failure'), runList: done('failure')});
+  assert.equal(watcher(f).status, 5);
+});
+
+test('TEST-8702 a run that has not said its last word holds the pass, one that has does not', t => {
+  const passed = ownCheck(1, OLD, 'success');
+  const fine = runObj(OLD, {workflow_id: 1});
+  const other = over => runObj(NEW, {name: 'suite', ...over});
+  const holds = {
+    'queued, no checks': [[passed], [fine, other({status: 'queued', conclusion: null})]],
+    'between two jobs': [[passed, ownCheck(2, NEW, 'success')], [fine, other({status: 'in_progress', conclusion: null})]],
+    'older than a finished run of the same workflow': [[ownCheck(3, 30, 'success')], [other({status: 'in_progress', conclusion: null}), runObj(30)]],
+    'waits for an approval': [[passed], [fine, other({conclusion: 'action_required'})]],
+    'did not start': [[passed], [fine, other({conclusion: 'startup_failure'})]],
+    'cancelled before its first check': [[passed], [fine, other({conclusion: 'cancelled'})]],
+    'cancelled after one passed check': [[passed, ownCheck(2, NEW, 'success')], [fine, other({conclusion: 'cancelled'})]]
+  };
+  for (const [label, [checks, runs]] of Object.entries(holds)) {
+    const w = watcher(runFixture(t, checks, runs));
+    assert.equal(w.status, 3, label + ': ' + said(w));
+    assert.match(w.stderr, /check list still incomplete.*suite run 20/, label);
+  }
+  const settles = {
+    'one check only': [[passed], [fine]],
+    'every job skipped by a filter': [[passed], [fine, other({conclusion: 'skipped'})]],
+    'cancelled and replaced by a finished run': [[passed, ownCheck(3, 30, 'success')], [fine, other({conclusion: 'cancelled'}), runObj(30)]],
+    'failed check replaced by a newer one of the same name': [[ownCheck(1, OLD, 'failure', 'build'), ownCheck(2, NEW, 'success', 'build')], [runObj(OLD, {workflow_id: 1, conclusion: 'failure'}), other({})]]
+  };
+  for (const [label, [checks, runs]] of Object.entries(settles)) {
+    const f = runFixture(t, checks, runs);
+    const w = watcher(f);
+    assert.equal(w.status, 0, label + ': ' + said(w));
+    assert.equal(runListFetches(f) <= 2, true, label + ': settled on the first poll');
+  }
+});
+
+test('TEST-8703 without a pull request run the same list must be seen three times in a row', t => {
+  const status = {statusPages: [[{id: 1, context: 'external', state: 'success', created_at: '2026-10-27T00:00:01Z', target_url: ''}]]};
+  const polls = f => callLog(f).split('\n').filter(l => l.includes('/statuses')).length;
+  const arms = {
+    'no workflow run at all': [[], []],
+    'only a run of the push': [[ownCheck(1, OLD, 'success')], [runObj(OLD, {event: 'push'})]]
+  };
+  for (const [label, [checks, runs]] of Object.entries(arms)) {
+    let f = runFixture(t, checks, runs, status);
+    let w = watcher(f, false, '60');
+    assert.equal(w.status, 0, label + ': ' + said(w));
+    assert.equal(polls(f), 3, label);
+    f = runFixture(t, checks, runs, status);
+    w = watcher(f);
+    assert.equal(w.status, 3, label + ': ' + said(w));
+    assert.match(w.stderr, /check list still incomplete.*no workflow run of a pull request event yet/, label);
+  }
+  // The first pull request run appears on the second poll and fails later.
+  const late = runObj(NEW, {status: 'in_progress', conclusion: null});
+  const f = transport(t, [], {...status, runSeq: [[], [late], [late], [late], [runObj(NEW)]]});
+  const w = watcher(f, false, '60');
+  assert.equal(w.status, 0, said(w));
+  assert.equal(polls(f), 5);
+  assert.match(w.stdout, /waiting for workflow run 20 \(in_progress\)/);
+});
+
+test('TEST-8704 required checks: a missing one holds, an optional run never does', t => {
+  const req = ownCheck(1, OLD, 'success', 'aggregate');
+  const fine = runObj(OLD);
+  const optional = runObj(NEW, {workflow_id: 99, status: 'in_progress', conclusion: null});
+  const arm = (runs, opts, required = true) => watcher(runFixture(t, [req], runs, opts), required);
+  const rule = [{type: 'deletion'}, {type: 'required_status_checks', parameters: {required_status_checks: [{context: 'late'}]}}];
+  let w = arm([fine, optional], {contexts: ['aggregate']});
+  assert.equal(w.status, 0, said(w));
+  // In-flight optional jobs of the run that already reported the required check do not hold either.
+  w = arm([runObj(OLD, {status: 'in_progress', conclusion: null})], {contexts: ['aggregate']});
+  assert.equal(w.status, 0, said(w));
+  for (const [label, runs, opts] of [
+    ['classic', [fine], {contexts: ['aggregate', 'late']}],
+    ['ruleset', [fine], {rules: rule}]
+  ]) {
+    for (const mode of [true, false]) {
+      w = arm(runs, opts, mode);
+      assert.equal(w.status, 3, label + ': ' + said(w));
+      assert.match(w.stderr, /check list still incomplete.*required check "late"/, label);
+    }
+  }
+  w = arm([fine, runObj(NEW, {status: 'queued', conclusion: null, name: 'suite'})], {contexts: ['aggregate']});
+  assert.equal(w.status, 3, 'the workflow of a required check started again: ' + said(w));
+  assert.match(w.stderr, /suite run 20 \(queued\)/);
+  for (const opts of [{branchError: 403}, {rulesError: 404}]) {
+    w = arm([fine], opts);
+    assert.equal(w.status, 0, said(w));
+    assert.equal(w.stdout.match(/NOTE.*required checks.*HTTP 40[34]/g)?.length, 1, said(w));
+  }
+  for (const opts of [{branchError: 502}, {rulesError: 500}, {branchError: '403) API rate limit exceeded ('}, {branch: {protected: 'yes'}}, {rules: [{type: 'required_status_checks'}]}]) {
+    w = arm([fine], opts);
+    assert.equal(w.status, 3, JSON.stringify(opts) + said(w));
+    assert.match(w.stderr, /degraded/);
+  }
+});
+
+test('TEST-8705 the release command keeps its own reads and its own wait for missing contexts', t => {
+  const fx = poll821();
+  const f = transport(t, fx.checks, fx);
+  assert.equal(watcher(f, '--required-reported').status, 0);
+  assert.equal(releaseReader(f, fx.head).status, 0);
+  assert.doesNotMatch(callLog(f), /actions\/runs\?head_sha|branches\/main/);
+  const text = fs.readFileSync(path.join(root, '.aai/scripts/release-finish.mjs'), 'utf8');
+  assert.match(text, /'watch-ci\.mjs'\),'--pr',String\(record\.pr\),'--required-reported'/);
+});
+
+test('TEST-8706 a failed check is reported at once, whatever else is missing', t => {
+  const f = runFixture(t, [ownCheck(1, OLD, 'failure', 'lint')], [
+    runObj(OLD, {workflow_id: 1, conclusion: 'failure'}), runObj(NEW, {status: 'in_progress', conclusion: null})
+  ], {contexts: ['late']});
+  const w = watcher(f, false, '60');
+  assert.equal(w.status, 5, said(w));
+  assert.match(w.stderr, /FAILED.*lint/);
+});
+
+test('TEST-8707 the run list is read before the checks, so a run that ends in between is seen complete', t => {
+  const f = runFixture(t, [ownCheck(1, OLD, 'success')], [runObj(OLD)]);
+  assert.equal(watcher(f).status, 0);
+  const log = callLog(f).split('\n');
+  const list = log.findIndex(l => l.includes('actions/runs?head_sha'));
+  assert.ok(list >= 0 && list < log.findIndex(l => l.includes('/check-runs?')), log.join('\n'));
+});
+
+test('TEST-8708 the product doc and the changelog describe the complete check list', () => {
+  const product = fs.readFileSync(path.join(root, 'docs/product/release-command-finish.md'), 'utf8');
+  assert.match(product, /check list is complete/);
+  assert.match(product, /--required-reported/);
+  assert.match(fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'), /watch-ci-partial-check-list/);
 });

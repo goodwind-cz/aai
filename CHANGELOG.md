@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: watch-ci no longer passes on an incomplete check list (watch-ci-partial-check-list)
+
+- Fixed: `watch-ci` could report "all passed" while a workflow run of the same commit had not registered its checks yet, for example right after a push and an edit of the pull request body. It now waits for every workflow run of the head and for every check the base branch requires, names what it waits for, and exits 3 at its deadline instead of 0.
+- Changed: while no workflow run of a pull request event exists (a repository without workflows, path-filtered workflows, push workflows only), success takes 30 seconds longer.
+- Changed: with `--required` a required check that has not reported holds the wait; an optional check still cannot. The new `--required-reported` is the old meaning, for the release command, which waits for missing required checks itself and behaves as before.
+- Azure DevOps is not affected.
+
 ## [unreleased] — feat: AAI Live shows the steps of an agent run in the task detail (CHANGE-0320 / SPEC-0424)
 
 - New: the task detail has a part **Agent steps**. It lists the latest 200 steps AAI Live keeps for the task: tool calls, messages, denials and the result, each up to 500 characters. Before, they were stored but no page showed them.

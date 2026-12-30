@@ -2,7 +2,7 @@
 // Shared release-only state machine. Durable identity lives in Git metadata;
 // remote facts are re-read on every resume. No general PR merge authorization.
 import fs from 'node:fs';
-import {readCurrentChecks} from './lib/github-checks.mjs';
+import {readCurrentChecks,classicContexts,rulesetContexts} from './lib/github-checks.mjs';
 import {resolvePlatform,createAdapter,azureRepoId} from './lib/platform-adapter.mjs';
 import {verifySubmodulePins} from './lib/release-submodule-pins.mjs';
 import {resolvePromotion,promoteRelease,noopLine} from './lib/release-promotion.mjs';
@@ -575,30 +575,6 @@ function contextSource(source,endpoint,extract,paged=false) {
  const found=extract(data,shape);
  return found===null?{source,unreadable:'protected branch without a readable protection object'}:{source,contexts:found};
 }
-function classicContexts(data,shape) {
- if(data===null||typeof data!=='object'||Array.isArray(data)||typeof data.protected!=='boolean')shape('branch answer without a boolean protected');
- if(!data.protected)return [];
- if(data.protection===undefined||data.protection===null)return null;
- if(typeof data.protection!=='object'||Array.isArray(data.protection))shape('protection is not an object');
- const rsc=data.protection.required_status_checks;
- if(rsc===undefined||rsc===null)return [];
- if(typeof rsc!=='object'||Array.isArray(rsc))shape('required_status_checks is not an object');
- if(rsc.enforcement_level==='off')return [];
- const names=[];
- if(rsc.contexts!==undefined){if(!Array.isArray(rsc.contexts)||rsc.contexts.some(c=>typeof c!=='string'))shape('contexts is not a list of strings');names.push(...rsc.contexts);}
- if(rsc.checks!==undefined){if(!Array.isArray(rsc.checks)||rsc.checks.some(c=>!c||typeof c.context!=='string'))shape('checks is not a list of context entries');names.push(...rsc.checks.map(c=>c.context));}
- return names;
-}
-function rulesetContexts(data,shape) {
- if(!Array.isArray(data))shape('rules answer is not an array');
- const names=[];
- for(const rule of data.filter(r=>r&&r.type==='required_status_checks')){
-  const list=rule.parameters&&rule.parameters.required_status_checks;
-  if(!Array.isArray(list)||list.some(c=>!c||typeof c.context!=='string'))shape('required_status_checks rule without a list of contexts');
-  names.push(...list.map(c=>c.context));
- }
- return names;
-}
 function requiredContexts() {
  const base=`repos/${record.repo}`,branch=encodeURIComponent(record.base);
  const answers=[contextSource('protection',`${base}/branches/${branch}`,classicContexts),contextSource('rulesets',`${base}/rules/branches/${branch}`,rulesetContexts,true)];
@@ -837,7 +813,7 @@ async function main(){
    const contexts=requiredContexts();
    const required=registeredChecks();if(!Array.isArray(required)||!required.length||required.some(c=>!['pass','pending'].includes(c.bucket))){const bad=Array.isArray(required)?required.filter(c=>!['pass','pending'].includes(c.bucket)).map(c=>`${c.name} (${c.bucket})`):[];refuse('required-checks','Required checks missing, skipped or failed'+(bad.length?': '+bad.join(', '):'')+fixHint());}
    console.log(`release: waiting for required CI on PR #${record.pr}`);
-   const watcher=spawnSync(process.execPath,[path.join(here,'watch-ci.mjs'),'--pr',String(record.pr),'--required','--interval-seconds',String(interval),'--max-wait-seconds',String(maxWait)],{cwd:root,encoding:'utf8',timeout:(maxWait+15)*1000,stdio:['ignore','inherit','pipe']});
+   const watcher=spawnSync(process.execPath,[path.join(here,'watch-ci.mjs'),'--pr',String(record.pr),'--required-reported','--interval-seconds',String(interval),'--max-wait-seconds',String(maxWait)],{cwd:root,encoding:'utf8',timeout:(maxWait+15)*1000,stdio:['ignore','inherit','pipe']});
    if(watcher.error||watcher.status!==0)refuse('ci',watcher.error?.message||trim(watcher.stderr||'CI watcher failed'));
    awaitContexts(contexts);
   }
