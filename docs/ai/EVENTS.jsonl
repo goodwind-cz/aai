@@ -6685,3 +6685,4 @@
 {"v":1,"ts":"2026-12-30T10:52:25Z","actor":"ales_holubec.net","event":"lane_decision","ref":"watch-ci-partial-check-list","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-30T11:49:12Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"wrapper-run-reuses-earlier-pass","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-30T11:58:30Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-wrapper-run-reuses-earlier-pass","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-30T12:09:31Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"wrapper-run-reuses-earlier-pass","payload":{"role":"validation","head":"400ed227349cc0dfa0b62ede528ab5adfaa58070","seen":"run_at:null"}}
