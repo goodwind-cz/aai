@@ -48,6 +48,9 @@ const BLOCKED = [
   'bash -c "bash -c \'pkill x\'"', 'eval "pkill x"', 'eval pkill x', "sudo bash -c 'pkill x'", "xargs -I{} sh -c 'pkill {}'",
   // the text around a real call does not hide it
   "echo it\\'s; pkill x", "echo $'it\\'s'; pkill x", 'echo "a # b"; pkill x', "cat > f <<'EOF'\ntext\nEOF\npkill x", "cat <<-EOF\n\ttext\n\tEOF\nkillall x",
+  // the shell runs the substitutions of a heredoc body whose mark is not quoted
+  'cat <<EOF\n$(pkill x)\nEOF', 'cat <<EOF\nit\'s "`pkill x`"\nEOF', 'git commit -m "$(cat <<EOF\nmsg $(killall x)\nEOF\n)"', 'cat <<-EOF\n\ta $(\n\tpkill x)\n\tEOF',
+  'cat <<A <<\'B\'\n$(pkill x)\nA\ntext\nB', 'cat \\\n <<EOF\n$(pkill x)\nEOF', 'function f { pkill x; }; f', 'function f() { pkill x; }', 'coproc pkill x',
   'echo $((1<<2))\npkill x', 'cat <<< EOF\npkill x', 'a=(b c); pkill x', 'echo ${a#b}; pkill x', 'echo a#b; pkill x',
 ];
 const PASSES = [
@@ -56,7 +59,9 @@ const PASSES = [
   'grep pkill file', 'grep -rn "pkill\\|killall" .', "echo 'pkill x; killall y'", 'echo "never use pkill"', 'echo "a; pkill x"', 'echo pkill', 'man pkill',
   'command -v pkill', 'which killall', 'type pkill', 'git commit -m "docs: pkill is blocked; killall too"', 'git log --grep pkill',
   "git commit -F - <<'EOF'\npkill x\nEOF", 'git commit -m "$(cat <<\'EOF\'\nfix: no more\npkill x\nEOF\n)"', "cat > notes.md <<'EOF'\npkill x\nkillall y\nEOF\nls",
-  'cat > a <<A > b <<B\npkill x\nA\nkillall y\nB\n', '# pkill x', 'ls # then pkill x', 'ls\n# a comment, it\'s only: pkill x\nls', 'echo a > pkill', 'cat < killall',
+  'cat > a <<A > b <<B\npkill x\nA\nkillall y\nB\n', 'cat <<\'EOF\'\n$(pkill x)\nEOF', 'cat <<"EOF"\n`pkill x`\nEOF', 'cat <<\\EOF\n$(pkill x)\nEOF',
+  'cat <<EOF\npkill x; it\'s "pkill\n\\$(pkill x)\nEOF', 'cat <<EOF\n$(date) (pkill x)\nEOF\nls',
+  '# pkill x', 'ls # then pkill x', 'ls\n# a comment, it\'s only: pkill x\nls', 'echo a > pkill', 'cat < killall',
   'names=(pkill killall)', 'for n in pkill killall; do echo $n; done', '[[ $c == pkill ]]', '[[ $c =~ (pkill|killall) ]]', 'case $c in\n  pkill) echo no ;;\n  killall) echo no ;;\nesac',
   'NAME=pkill', 'echo a \\\n  pkill', 'git status | grep -c pkill', 'bash -c "grep pkill f"', "bash script.sh -c 'pkill x'", 'sudo -l | grep pkill',
   // another program whose name only holds the word

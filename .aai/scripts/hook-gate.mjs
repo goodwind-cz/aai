@@ -600,7 +600,7 @@ function stateDumpGate(input) {
 const KILL_NAMES = new Set(['pkill', 'killall']);
 const KILL_DEPTH = 5; // `bash -c` and eval texts inside each other
 const ASSIGN_RE = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
-const SHELL_WORDS = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{']);
+const SHELL_WORDS = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{', 'coproc']);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
 // Programs that run the command in their arguments: the option letters that take the next word as their value.
 const RUNNERS = new Map(Object.entries({
@@ -643,6 +643,7 @@ function runsKill(words, depth) {
   while (i < words.length) {
     const w = words[i];
     if (SHELL_WORDS.has(w) || ASSIGN_RE.test(w)) { i += 1; continue; }
+    if (w === 'function') { i += 2; continue; } // function <name> {
     const name = w.slice(w.lastIndexOf('/') + 1);
     if (KILL_NAMES.has(name)) return true;
     if (name === 'eval') return killsByName(words.slice(i + 1).join(' '), depth + 1);
@@ -665,7 +666,8 @@ function heredocEnd(src, from, { mark, tabs }) {
   return src.length;
 }
 
-function killsByName(src, depth = 0) {
+// `text`: the body of a heredoc with an unquoted mark, where the shell runs only the substitutions.
+function killsByName(src, depth = 0, text = false) {
   if (depth > KILL_DEPTH) return false;
   const n = src.length;
   const frames = [];
@@ -674,15 +676,16 @@ function killsByName(src, depth = 0) {
   let hit = false;
   // A frame is one list of commands: the text itself, ( ), $( ) or backticks. `data`: an array, arithmetic or a [[ ]] group, no commands.
   const open = (close, { data = false, value = true } = {}) => {
-    f = { close, data, value, words: [], cur: null, quoted: false, redirect: '' };
+    f = { close, data, value, words: [], cur: null, quoted: false, literal: false, redirect: '' };
     frames.push(f);
   };
   const put = (t) => { f.cur = (f.cur ?? '') + t; };
   const endWord = () => {
     if (f.cur === null) return;
-    if (f.redirect.startsWith('<<')) heredocs.push({ mark: f.cur, tabs: f.redirect === '<<-' });
+    if (f.redirect.startsWith('<<')) heredocs.push({ mark: f.cur, tabs: f.redirect === '<<-', literal: f.literal });
     else if (!f.redirect) f.words.push(f.cur);
     f.cur = null;
+    f.literal = false;
     f.redirect = '';
   };
   const endCommand = () => {
@@ -698,10 +701,12 @@ function killsByName(src, depth = 0) {
     f = frames.at(-1);
     if (value) put('$'); // its output is part of a word, unknown here
   };
-  open('');
+  open('', { data: text });
+  f.quoted = text;
   for (let i = 0; i < n && !hit; i += 1) {
     const c = src[i];
     const d = src[i + 1] ?? '';
+    if (!f.quoted && (c === '"' || c === "'" || (c === '\\' && d !== '\n'))) f.literal = true;
     if (c === '\\') {
       if (d !== '\n') put(f.quoted && !'$`"\\'.includes(d) ? c + d : d);
       i += 1;
@@ -713,7 +718,7 @@ function killsByName(src, depth = 0) {
       if (math) open(')', { data: true });
       i += math ? 2 : 1;
     } else if (f.quoted) {
-      if (c === '"') f.quoted = false; else put(c);
+      if (c === '"' && !(text && frames.length === 1)) f.quoted = false; else put(c);
     } else if (c === '"') {
       f.quoted = true;
       put('');
@@ -742,7 +747,11 @@ function killsByName(src, depth = 0) {
       i = e === -1 ? n : e - 1;
     } else if (c === '\n') {
       endCommand();
-      for (const doc of heredocs.splice(0)) i = heredocEnd(src, i + 1, doc);
+      for (const doc of heredocs.splice(0)) {
+        const e = heredocEnd(src, i + 1, doc);
+        if (!doc.literal && killsByName(src.slice(i + 1, e), depth + 1, true)) hit = true;
+        i = e;
+      }
     } else if ((c === '<' || c === '>') && !f.data) {
       if (d === '(') { open(')'); i += 1; continue; }
       if (/^[0-9]+$/.test(f.cur ?? '')) f.cur = null; // the descriptor of 2>

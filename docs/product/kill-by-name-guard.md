@@ -35,12 +35,12 @@ It is a guard against habit, not a security boundary. These still pass:
 
 - A script file, a Makefile or a program that calls `pkill` itself.
 - A script text on standard input, such as `bash <<EOF` or `echo "pkill x" | sh`.
-- A name the shell puts together, such as `p=pkill; $p x`, and an alias.
+- A name the shell puts together, such as `p=pkill; $p x` or `pk""ill x`, and an alias.
 - Runners the check does not know, such as `find -exec`, `watch` or `ssh host "pkill x"`.
 - Other ways to end processes by name, such as `kill $(pgrep -f x)`. The check does not judge which PID `kill` gets.
 - Any command when Node.js is missing or the check itself fails.
 
-It can also block a command that only mentions the names in an unusual place, such as the shell pattern `case $x in pkill|killall)`. Quote the names there.
+It can also block a command that only mentions the names in an unusual place, such as the shell patterns `pkill|killall)` and `(pkill)` of a `case`. Quote the names there.
 
 The check is for Claude Code only. Codex and other tools are not covered. It is not active in a project until you switch it on.
 
