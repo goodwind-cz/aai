@@ -30,7 +30,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-wrapper-run-reuses-earlier-pass | specs | implementing | 6 planned | docs/specs/SPEC-DRAFT-spec-wrapper-run-reuses-earlier-pass.md |
+| spec-wrapper-run-reuses-earlier-pass | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-wrapper-run-reuses-earlier-pass.md |
 
 ## Canonical layer (0)
 

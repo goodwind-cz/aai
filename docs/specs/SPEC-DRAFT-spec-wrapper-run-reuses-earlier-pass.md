@@ -110,12 +110,12 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN the framework is started twice through `aai-run-tests.sh` on an unchanged tree THEN the second run SHALL report the suite as REUSED and not execute it, also with `AAI_TEST_TMPDIR=keep` and also when the suite names all four per-run variables. | planned | — | — | D1 |
-| Spec-AC-02 | WHEN a file the suite read, `AAI_TEST_TIMEOUT`, `AAI_RIDE_REF`, the parent of the temp root or an unknown `AAI_` variable differs, or the last run of the suite failed, THEN the wrapper run SHALL execute the suite. | planned | — | — | D1 |
-| Spec-AC-03 | A per-run variable whose value does not have the exact form of D1 SHALL be compared by its value. | planned | — | — | D1 |
-| Spec-AC-04 | A wrapper run SHALL NOT reuse the pass of a direct run, nor a direct run that of a wrapper run; a direct run SHALL still reuse a direct run. | planned | — | — | D2 |
-| Spec-AC-05 | The variables that differ between two wrapper runs SHALL be exactly the four of D1. | planned | — | — | O2 |
-| Spec-AC-06 | The product doc SHALL state the rule for wrapper runs; the changelog SHALL hold one entry. | planned | — | — | D1, D2 |
+| Spec-AC-01 | WHEN the framework is started twice through `aai-run-tests.sh` on an unchanged tree THEN the second run SHALL report the suite as REUSED and not execute it, also with `AAI_TEST_TMPDIR=keep` and also when the suite names all four per-run variables. | done | docs/ai/tdd/spec-wrapper-run-reuses-earlier-pass/green-TEST-3373.txt | — | D1 |
+| Spec-AC-02 | WHEN a file the suite read, `AAI_TEST_TIMEOUT`, `AAI_RIDE_REF`, the parent of the temp root or an unknown `AAI_` variable differs, or the last run of the suite failed, THEN the wrapper run SHALL execute the suite. | done | docs/ai/tdd/spec-wrapper-run-reuses-earlier-pass/green-TEST-3373.txt | — | D1 |
+| Spec-AC-03 | A per-run variable whose value does not have the exact form of D1 SHALL be compared by its value. | done | docs/ai/tdd/spec-wrapper-run-reuses-earlier-pass/green-TEST-3374.txt | — | D1 |
+| Spec-AC-04 | A wrapper run SHALL NOT reuse the pass of a direct run, nor a direct run that of a wrapper run; a direct run SHALL still reuse a direct run. | done | docs/ai/tdd/spec-wrapper-run-reuses-earlier-pass/green-TEST-3375.txt | — | D2 |
+| Spec-AC-05 | The variables that differ between two wrapper runs SHALL be exactly the four of D1. | done | docs/ai/tdd/spec-wrapper-run-reuses-earlier-pass/green-TEST-3376.txt | — | O2 |
+| Spec-AC-06 | The product doc SHALL state the rule for wrapper runs; the changelog SHALL hold one entry. | done | docs/ai/tdd/spec-wrapper-run-reuses-earlier-pass/green-TEST-3377.txt | — | D1, D2 |
 
 Every Spec-AC maps to the one Will do item. Spec-AC-02 to 05 guard that nothing else counts as unchanged.
 
@@ -132,11 +132,11 @@ Command: `bash tests/skills/test-aai-suite-reuse.sh <function>`, where the funct
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---------|---------|------|----------------------|-------------|----------|--------|
-| TEST-3373 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-suite-reuse.sh | Two wrapper runs, the second reused; keep mode; timeout, ride, temp parent, unknown variable, file and failure each execute | sed:s/envMap\[name\] = envValue\(ctx\.env, name\); *$/envMap[name] = ctx.env[name];/gm in .aai/scripts/suite-reuse.mjs puts the raw values back | pending |
-| TEST-3374 | Spec-AC-01, Spec-AC-03 | unit | tests/skills/test-aai-suite-reuse.sh | Fourteen changed values each give RUN, with the names in the trace and without; the next wrapper run gives REUSE | sed:s/tail && v\.endsWith\(tail\) \?/tail ?/ in .aai/scripts/lib/checkout-trace.mjs takes any temp directory as per-run | pending |
-| TEST-3375 | Spec-AC-04 | integration | tests/skills/test-aai-suite-reuse.sh | Wrapper, direct, direct, wrapper: only the second direct run is reused | sed:s/if \(!run .. v === null\) return v;/if (!name.startsWith('AAI_R')) return 'x';/ in .aai/scripts/lib/checkout-trace.mjs hides the difference between the two kinds of run | pending |
-| TEST-3376 | Spec-AC-05 | integration | tests/skills/test-aai-suite-reuse.sh | Two wrapper runs of env differ in exactly the four names | sed:s/^export AAI_RESIDUE_IN_TEST$/export AAI_RESIDUE_IN_TEST AAI_NOISE=$$$$/m in .aai/scripts/aai-run-tests.sh exports a new random value | pending |
-| TEST-3377 | Spec-AC-06 | integration | tests/skills/test-aai-suite-reuse.sh | Product doc and changelog text | sed:s/the same through the test wrapper/another/ in docs/product/precise-suite-evidence-reuse.md drops the rule | pending |
+| TEST-3373 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-suite-reuse.sh | Two wrapper runs, the second reused; keep mode; timeout, ride, temp parent, unknown variable, file and failure each execute | sed:s/envMap\[name\] = envValue\(ctx\.env, name\); *$/envMap[name] = ctx.env[name];/gm in .aai/scripts/suite-reuse.mjs puts the raw values back | green |
+| TEST-3374 | Spec-AC-01, Spec-AC-03 | unit | tests/skills/test-aai-suite-reuse.sh | Fourteen changed values each give RUN, with the names in the trace and without; the next wrapper run gives REUSE | sed:s/tail && v\.endsWith\(tail\) \?/tail ?/ in .aai/scripts/lib/checkout-trace.mjs takes any temp directory as per-run | green |
+| TEST-3375 | Spec-AC-04 | integration | tests/skills/test-aai-suite-reuse.sh | Wrapper, direct, direct, wrapper: only the second direct run is reused | sed:s/if \(!run .. v === null\) return v;/if (!name.startsWith('AAI_R')) return 'x';/ in .aai/scripts/lib/checkout-trace.mjs hides the difference between the two kinds of run | green |
+| TEST-3376 | Spec-AC-05 | integration | tests/skills/test-aai-suite-reuse.sh | Two wrapper runs of env differ in exactly the four names | sed:s/^export AAI_RESIDUE_IN_TEST$/export AAI_RESIDUE_IN_TEST AAI_NOISE=$$$$/m in .aai/scripts/aai-run-tests.sh exports a new random value | green |
+| TEST-3377 | Spec-AC-06 | integration | tests/skills/test-aai-suite-reuse.sh | Product doc and changelog text | sed:s/the same through the test wrapper/another/ in docs/product/precise-suite-evidence-reuse.md drops the rule | green |
 
 Residual risk: the table above was read from the wrapper's code; TEST-3376 finds a new random value but not a new constant one, which is compared by value anyway. Linux and Windows wrapper runs were not repeated by hand.
 
