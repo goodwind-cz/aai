@@ -707,6 +707,7 @@ test('TEST-3374 per-run wrapper values are compared by presence, in the exact fo
       'the root of a kept caller TMPDIR': { TMPDIR: '/base' },
       'no temp directory': { TMPDIR: undefined },
       'an owner id of another form': { AAI_TEST_OWNER: 'mine-0badf00d' },
+      'an owner id with a tail': { AAI_TEST_OWNER: `${next.AAI_TEST_OWNER}x` },
       'a start that is no number': { AAI_TEST_OWNER_START: 'soon' },
       'an unknown variable next to them': { AAI_TEST_OWNER_X: '1' },
       'a timeout': { AAI_TEST_TIMEOUT: '900' },
