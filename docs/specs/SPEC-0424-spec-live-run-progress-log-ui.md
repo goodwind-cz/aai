@@ -11,7 +11,8 @@ product_doc: docs/product/live-agent-dashboard-served-locally.md
 links:
   requirement: live-run-progress-log-ui
   rfc: null
-  pr: []
+  pr:
+    - 825
   commits: []
 ---
 

@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-30T00:57:39.966Z",
+  "generatedAt": "2026-12-30T01:02:23.578Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-29",
+    "head_date": "2026-12-30",
     "note": null
   },
   "index": {
@@ -31,7 +31,7 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 82,
+        "open_for_days": 83,
         "days_to_realize": null
       }
     }
@@ -65,7 +65,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 158,
+        "open_for_days": 159,
         "days_to_realize": null
       }
     },
@@ -86,7 +86,7 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 69,
+        "open_for_days": 70,
         "days_to_realize": null
       }
     }
@@ -108,9 +108,9 @@
       "review": "docs/ai/reviews/review-20261229T195430Z-live-run-progress-log-ui.md",
       "age": {
         "created": "2026-12-29",
-        "realized": null,
+        "realized": "2026-12-30",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10769,9 +10769,9 @@
           "review": "docs/ai/reviews/review-20261229T195430Z-live-run-progress-log-ui.md",
           "age": {
             "created": "2026-12-29",
-            "realized": null,
+            "realized": "2026-12-30",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
