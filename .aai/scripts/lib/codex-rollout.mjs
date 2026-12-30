@@ -111,17 +111,21 @@ function readFile(file) {
   const terminated = text.endsWith('\n');
   while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
   let ownMeta = null;
-  const res = { ownMeta: null, records: [], snapshots: [], compactions: [], malformed: 0, partialTail: false };
+  const res = { ownMeta: null, records: [], snapshots: [], compactions: [], malformed: 0, partialTail: false, activity: false };
   lines.forEach((line, i) => {
     if (line.trim() === '') return;
     let obj;
     try { obj = JSON.parse(line); } catch {
+      res.activity = true;
       if (i === lines.length - 1 && !terminated) res.partialTail = true; else res.malformed += 1;
       return;
     }
-    if (!obj || typeof obj !== 'object') return;
+    if (!obj || typeof obj !== 'object') { res.activity = true; return; }
     const p = obj.payload && typeof obj.payload === 'object' ? obj.payload : {};
     const ts = Date.parse(obj.timestamp);
+    // Codex writes only these two before it sends a thread's first prompt; any other line may mean model usage.
+    const beforePrompt = obj.type === 'session_meta' || (obj.type === 'event_msg' && p.type === 'task_started');
+    if (!beforePrompt) res.activity = true;
     if (obj.type === 'session_meta') {
       if (ownMeta === null) ownMeta = obj.payload;
     } else if (obj.type === 'token_usage_record') {
@@ -224,7 +228,7 @@ function observeThread(listing, ident, opts, fromMs, toMs) {
   const ownId = ident.id;
   const reasons = [];
   const records = []; const snaps = []; const compactions = [];
-  let partialTail = false; let hasRecordEvent = false;
+  let partialTail = false; let hasRecordEvent = false; let activity = false;
   const digests = new Set(); const noRespDigests = new Set();
   for (const h of hits) {
     const f = readFile(h.file);
@@ -233,6 +237,7 @@ function observeThread(listing, ident, opts, fromMs, toMs) {
     digests.add(f.digest);
     if (f.malformed > 0 && !reasons.includes('malformed_line')) reasons.push('malformed_line');
     if (f.partialTail) partialTail = true;
+    if (f.activity) activity = true;
     const metaTs = Date.parse(h.meta.timestamp);
     for (const rec of f.records) {
       if (rec.thread_id !== ownId) continue;
@@ -274,7 +279,7 @@ function observeThread(listing, ident, opts, fromMs, toMs) {
     const ordered = snaps.map((s, i) => ({ ...s, i })).sort((a, b) => (a.ts - b.ts) || (a.i - b.i));
     usage = snapshotsUsage(ordered, fromMs, toMs, compactions, reasons);
   } else {
-    return unavailable('no_usage_events');
+    return unavailable('no_usage_events', activity || digests.size === 0 ? null : { not_started: true });
   }
   const degraded = [...new Set(reasons)];
   return {
@@ -354,15 +359,18 @@ export function observe(opts) {
   const one = (id) => observeThread(listing, { id, source: ident.source }, opts, fromMs, toMs);
   const rootObs = one(ident.id);
   if (!opts.descendants || (rootObs.status !== 'ok' && rootObs.reason !== 'no_usage_events')) return rootObs;
-  const ids = treeIds(threadIndex(listing), ident.id);
+  const index = threadIndex(listing);
+  const ids = treeIds(index, ident.id);
   const all = ids.map((id) => (id === ident.id ? rootObs : one(id)));
   const sum = sumObservations(all);
   if (sum.status !== 'ok') return rootObs;
   // Missing is not zero (D5): a descendant whose usage cannot be read leaves the tree total unknown.
-  const lost = ids.findIndex((id, i) => id !== ident.id && all[i].status !== 'ok');
+  // One that has made no model call has a known usage of zero: it is named, not lost.
+  const lost = ids.findIndex((id, i) => id !== ident.id && all[i].status !== 'ok' && !all[i].not_started);
   // Usage is never negative, so the readable threads' total is a lower bound the budget may still act on.
-  if (lost >= 0) return unavailable('descendant_unavailable', { thread: ident.id, descendant: ids[lost], descendant_reason: all[lost].reason, lower_bound_total_tokens: sum.usage.total_tokens });
-  return sum;
+  if (lost >= 0) return unavailable('descendant_unavailable', { thread: ident.id, descendant: ids[lost], descendant_started: index.metas.get(ids[lost]).timestamp, descendant_reason: all[lost].reason, lower_bound_total_tokens: sum.usage.total_tokens });
+  const idle = ids.filter((id, i) => id !== ident.id && all[i].not_started);
+  return idle.length ? { ...sum, degraded: [...sum.degraded, 'descendant_not_started'], descendants_not_started: idle } : sum;
 }
 
 // attribute({parent, from, to, env}): D8 closed rule. One direct child spawned in

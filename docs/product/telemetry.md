@@ -59,6 +59,9 @@ one capability:
   run records and budget check other harnesses use, with a note saying where
   the numbers came from. When no Codex usage can be read, the budget says
   so (`token budget NOT enforced`) instead of pretending to enforce a limit.
+  A sub-agent that has made no model call, for example one whose start was
+  aborted, does not hide the usage of the others: the budget stays enforced and
+  names it.
 - **PR ceremony step times (pr-phase-timing)** — every pull request opened with
   `/aai-pr` records when its steps start and end and how they ended:
   preconditions, numbering, staging, close, push, PR creation and PR stamping.
@@ -155,8 +158,15 @@ one capability:
 - Codex: with `max_run_tokens > 0` the loop runs `codex-usage.mjs budget
   --thread auto --since <run start> --max-run-tokens <N>` before each
   dispatch. Exit 0 = under the limit, 3 = exhausted (the loop stops for a
-  human), 4 = no readable source: an attended loop prints
+  human), 4 = usage unknown: an attended loop prints
   `token budget NOT enforced` and continues, an unattended ride stops.
+- Codex: a sub-agent has made no model call while its log holds only its first
+  two kinds of lines (`session_meta`, `task_started`). The budget then counts
+  the other threads and its line ends with `enforcement=degraded
+  no_model_call=<id>`, at every check. A sub-agent with any other line and no
+  usage has unknown usage: exit 4 with `descendant_unavailable`. If it was
+  started less than 60 seconds ago, the budget reads once more after 10 seconds
+  first.
 - `node .aai/scripts/state.mjs set-validation --ref <R> --status <pass|fail>`
   additionally stamps a per-ref `validation: {status, at}` field on that
   ref's metrics entry when one already exists — the provenance the default
@@ -325,6 +335,10 @@ one capability:
   (`fu-4b-item-absent-with-runs-wedge`); `--sweep` still treats a close
   superseded by a reopen as closed (`fu-sweep-ignores-reopen`).
 
+- Codex: a sub-agent that was given its prompt and ended before its first
+  usage line leaves the usage of the run unknown until the run ends, because a
+  request may have been sent. The budget is then `NOT enforced`, unless the
+  other threads alone reach the limit.
 - Codex: the current thread is only known when Codex exports
   `CODEX_THREAD_ID` (or `--thread` is passed); otherwise budget reports
   `NOT enforced`. App Server `thread/tokenUsage/updated` events are not
@@ -341,10 +355,12 @@ one capability:
   docs/issues/CHANGE-0063-token-economics-end-to-end.md,
   docs/issues/CHANGE-0183-telemetry-fields-not-prose.md,
   docs/issues/ISSUE-0098-done-work-item-stays-in-current-focus.md,
-  docs/issues/ISSUE-0106-codex-usage-missing-from-run-budgets.md
+  docs/issues/ISSUE-0106-codex-usage-missing-from-run-budgets.md,
+  docs/issues/ISSUE-DRAFT-codex-idle-descendant-false-park.md
 - Specs: docs/specs/SPEC-0085-spec-token-capture-canary.md,
   docs/specs/SPEC-0096-spec-prompt-hash-telemetry.md,
   docs/specs/SPEC-0089-spec-token-economics-end-to-end.md,
   docs/specs/SPEC-0178-spec-telemetry-fields-not-prose.md,
   docs/specs/SPEC-0224-spec-done-work-item-stays-in-current-focus.md,
-  docs/specs/SPEC-0258-spec-codex-usage-missing-from-run-budgets.md
+  docs/specs/SPEC-0258-spec-codex-usage-missing-from-run-budgets.md,
+  docs/specs/SPEC-DRAFT-spec-codex-idle-descendant-false-park.md

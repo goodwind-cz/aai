@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: an idle Codex sub-agent no longer stops an unattended ride (codex-idle-descendant-false-park)
+
+- Fixed: with a token budget on Codex, one sub-agent that had not made a model call yet (just started, start aborted, or started before the run) made the usage of the whole run unknown. An unattended ride stopped, and an attended ride had no token budget. The budget now counts the other threads and names the sub-agent: `enforcement=degraded no_model_call=<id>`.
+- Unchanged: a sub-agent that shows work but has no readable usage still gives `token budget NOT enforced` (exit 4). For one started less than 60 seconds ago the budget first waits 10 seconds and reads once more, because Codex writes the usage a few seconds after the work.
+
 ## [unreleased] — fix: A test run started through the wrapper reuses an earlier pass (wrapper-run-reuses-earlier-pass)
 
 - Fixed: a suite started through `aai-run-tests.sh` never reused its earlier pass, because the comparison held the run id, start time and temp directory the wrapper makes new for every run. These now count only as present. A second run on unchanged content reports the suite as REUSED, as a direct framework run did before.

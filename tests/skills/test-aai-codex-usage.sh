@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Test: Codex rollout usage reader (SPEC spec-codex-usage-missing-from-run-budgets,
-# TEST-3101..3121; TEST-3121 is opt-in via AAI_CODEX_SMOKE=1).
+# TEST-3101..3121; TEST-3121 is opt-in via AAI_CODEX_SMOKE=1) and
+# SPEC spec-codex-idle-descendant-false-park (TEST-3491..3496).
 #
 # Every fixture is built at run time in a mktemp CODEX_HOME with synthetic,
 # metadata-shaped lines only (no message content); HOME points at an empty dir.
@@ -766,6 +767,129 @@ test_3121_real_smoke_opt_in() {
   log_pass "TEST-3121 real smoke total matches the last record; report $rep"
 }
 
+# --- spec-codex-idle-descendant-false-park ------------------------------------
+idle_home() { # idle_home <name> <child started ISO> -> h; R has 60 + 40, child I only its meta line
+  local h f; h="$(new_home "$1")"; f="$h/sessions/2026/10/01/rollout-r.jsonl"
+  mk_meta "$f" R - 2026-10-01T07:00:00Z /repo s-root
+  mk_rec "$f" R r1 2026-10-01T10:00:00Z 40 20 60
+  mk_rec "$f" R r2 2026-10-01T10:10:00Z 30 10 40
+  mk_meta "$h/sessions/2026/10/01/rollout-i.jsonl" I R "$2" /wt s-root
+  echo "$h"
+}
+mk_line() { printf '{"timestamp":"%s","type":"%s","payload":%s}\n' "$2" "$3" "$4" >> "$1"; } # file ts type payload
+now_iso() { node -e 'console.log(new Date().toISOString())'; }
+expect_goes_on() { # home -> below the limit the ride goes on, the total is R's, and I stays visible
+  run_cli "$1" budget --thread R --since "$SINCE" --max-run-tokens 1000 --json
+  expect_eq rc-below 0 "$RC"; expect_eq verdict '"within"' "$(jv "$OUT" o.verdict)"
+  expect_eq enforcement '"degraded"' "$(jv "$OUT" o.enforcement)"
+  expect_eq degraded '["descendant_not_started"]' "$(jv "$OUT" o.degraded)"
+  expect_eq ids '["I"]' "$(jv "$OUT" o.descendants_not_started)"
+  expect_eq cumulative 100 "$(jv "$OUT" o.cumulative_total_tokens)"
+  run_cli "$1" budget --thread R --since "$SINCE" --max-run-tokens 1000
+  [[ "$OUT" == *"enforcement=degraded no_model_call=I" ]] || log_fail "the budget line must name the sub-agent (out: $OUT)"
+}
+
+test_3491_just_started_child() {
+  local h c; h="$(idle_home h3491 "$(now_iso)")"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  expect_goes_on "$h"
+  mk_line "$c" "$(now_iso)" event_msg '{"type":"task_started"}'
+  expect_goes_on "$h"
+  run_cli "$h" budget --thread R --since "$SINCE" --max-run-tokens 100
+  expect_eq rc-at-limit 3 "$RC"
+  run_cli "$h" observe --thread R --from "$SINCE" --descendants --json
+  expect_eq rc-observe 0 "$RC"
+  [[ "$(jv "$OUT" o.append_run_flags)" == *"usage_degraded=descendant_not_started"* ]] || log_fail "the run note must carry the reason (out: $OUT)"
+  log_pass "TEST-3491 a just started sub-agent does not stop the ride and stays visible"
+}
+
+test_3492_aborted_start_keeps_the_budget() {
+  local h; h="$(idle_home h3492 2026-10-01T10:05:00Z)"
+  expect_goes_on "$h"
+  mk_rec "$h/sessions/2026/10/01/rollout-r.jsonl" R r3 2026-10-01T18:00:00Z 600 299 899
+  run_cli "$h" budget --thread R --since "$SINCE" --max-run-tokens 1000 --json
+  expect_eq rc-one-below 0 "$RC"; expect_eq cumulative 999 "$(jv "$OUT" o.cumulative_total_tokens)"
+  mk_rec "$h/sessions/2026/10/01/rollout-r.jsonl" R r4 2026-10-01T18:01:00Z 1 0 1
+  run_cli "$h" budget --thread R --since "$SINCE" --max-run-tokens 1000
+  expect_eq rc-reached 3 "$RC"
+  [[ "$OUT" == *"exhausted cumulative=1000"*"no_model_call=I" ]] || log_fail "the exhausted line must name the sub-agent (out: $OUT)"
+  log_pass "TEST-3492 after an aborted start the budget stays enforced for the whole run"
+}
+
+test_3493_started_before_since() {
+  local h; h="$(idle_home h3493 2026-10-01T07:30:00Z)" # SINCE is 08:00
+  expect_goes_on "$h"
+  log_pass "TEST-3493 an idle sub-agent started before --since does not stop the ride"
+}
+
+expect_unknown() { # label home
+  run_cli "$2" budget --thread R --since "$SINCE" --max-run-tokens 1000
+  expect_eq "rc $1" 4 "$RC"
+  [[ "$OUT" == *"NOT enforced (descendant_unavailable)"* && "$OUT" != *within* ]] || log_fail "$1 must read NOT enforced (out: $OUT)"
+}
+test_3494_unknown_usage_still_stops() {
+  local h c t=2026-10-01T10:06:00Z kind payload
+  while IFS='|' read -r kind payload; do
+    h="$(idle_home h3494 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+    mk_line "$c" "$t" event_msg '{"type":"task_started"}'
+    mk_line "$c" "$t" "$kind" "$payload"
+    expect_unknown "$kind $payload" "$h"
+  done <<'ROWS'
+response_item|{"type":"message","role":"user"}
+turn_context|{}
+event_msg|{"type":"item_completed","item":{"type":"CommandExecution"}}
+event_msg|{"type":"token_count","info":null}
+event_msg|{"type":"task_complete"}
+compacted|{}
+token_usage_record|{"thread_id":"R","usage":{}}
+some_future_type|{}
+ROWS
+  h="$(idle_home h3494m 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  printf '%s\n' '{"timestamp":' >> "$c"; expect_unknown malformed "$h"
+  h="$(idle_home h3494p 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  printf '%s' '{"timestamp":' >> "$c"; expect_unknown partial "$h"
+  h="$(idle_home h3494n 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  printf '%s\n' '7' >> "$c"; expect_unknown no-object "$h"
+  # idle in sessions/, but the archived copy of the same thread shows work
+  h="$(idle_home h3494c 2026-10-01T10:05:00Z)"; c="$h/archived_sessions/rollout-i.jsonl"
+  cp "$h/sessions/2026/10/01/rollout-i.jsonl" "$c"; mk_line "$c" "$t" turn_context '{}'
+  expect_unknown second-copy "$h"
+  # one idle and one unknown sub-agent: the unknown one decides
+  h="$(idle_home h3494t 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-w.jsonl"
+  mk_meta "$c" W R 2026-10-01T10:05:00Z /wt s-root; mk_line "$c" "$t" turn_context '{}'
+  expect_unknown two-children "$h"
+  log_pass "TEST-3494 a sub-agent with any sign of work and no usage still gives NOT enforced"
+}
+
+test_3495_second_look_at_a_young_child() {
+  local h c t0 took writer; h="$(idle_home h3495 "$(now_iso)")"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  mk_line "$c" "$(now_iso)" turn_context '{}'
+  run_cli "$h" budget --thread R --since "$SINCE" --max-run-tokens 100
+  expect_eq rc-reached 3 "$RC"
+  ( sleep 3; mk_rec "$c" I ri1 "$(now_iso)" 5 2 7 ) & writer=$!
+  run_cli "$h" budget --thread R --since "$SINCE" --max-run-tokens 1000 --json
+  wait "$writer"
+  expect_eq rc-late-usage 0 "$RC"; expect_eq cumulative 107 "$(jv "$OUT" o.cumulative_total_tokens)"
+  expect_eq enforcement '"active"' "$(jv "$OUT" o.enforcement)"
+  h="$(idle_home h3495b "$(now_iso)")"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  mk_line "$c" "$(now_iso)" turn_context '{}'
+  t0=$SECONDS; expect_unknown young-silent "$h"; took=$((SECONDS - t0))
+  (( took >= 9 )) || log_fail "a young sub-agent gets a second look after 10 s (took ${took}s)"
+  h="$(idle_home h3495c 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  mk_line "$c" 2026-10-01T10:06:00Z turn_context '{}'
+  t0=$SECONDS; expect_unknown old-silent "$h"; took=$((SECONDS - t0))
+  (( took < 9 )) || log_fail "an old sub-agent must not cost a wait (took ${took}s)"
+  log_pass "TEST-3495 a young sub-agent with work and no usage gets one second look"
+}
+
+test_3496_docs() {
+  local d t; d="$(tr -s ' \n' ' ' < "$PROJECT_ROOT/docs/product/telemetry.md")"
+  for t in "A sub-agent that has made no model call" "a sub-agent has made no model call while its log holds only" "no_model_call=<id>" "reads once more after 10 seconds" "descendant_unavailable"; do
+    [[ "$d" == *"$t"* ]] || log_fail "docs/product/telemetry.md must state [$t]"
+  done
+  grep -qF "(codex-idle-descendant-false-park)" "$PROJECT_ROOT/CHANGELOG.md" || log_fail "CHANGELOG.md must hold the entry"
+  log_pass "TEST-3496 product doc and changelog state the rule"
+}
+
 ALL_TESTS=(
   test_3101_record_window_sums
   test_3102_response_id_dedupe
@@ -786,6 +910,12 @@ ALL_TESTS=(
   test_3117_probe_capabilities
   test_3118_prose_wiring_pins
   test_3119_registration_pins
+  test_3491_just_started_child
+  test_3492_aborted_start_keeps_the_budget
+  test_3493_started_before_since
+  test_3494_unknown_usage_still_stops
+  test_3495_second_look_at_a_young_child
+  test_3496_docs
   test_3121_real_smoke_opt_in
 )
 
