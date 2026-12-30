@@ -2045,6 +2045,7 @@ suites:
   aai-suite-reuse:
     globs:
       - .aai/scripts/suite-reuse.mjs
+      - .aai/scripts/aai-run-tests.sh
       - .aai/scripts/select-suites.mjs
       - .aai/scripts/release-dry-run.mjs
       - .aai/system/PROFILES.yaml

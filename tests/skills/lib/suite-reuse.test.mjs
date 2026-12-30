@@ -686,3 +686,42 @@ test('TEST-3303 an index-reading record carries append_prefix for the ledger; a 
   await pass(b, 'fx', { trace: { index_read: false, inputs: { [LEDGER]: true } } });
   assert.equal('append_prefix' in storeOf(b), false);
 });
+
+test('TEST-3374 per-run wrapper values are compared by presence, in the exact form the wrapper mints; everything else as it is', async () => {
+  const names = ['AAI_TEST_OWNER', 'AAI_TEST_OWNER_START', 'TMPDIR', 'XDG_CACHE_HOME'];
+  const wrapped = (hex, over = {}) => ({
+    ...ENV, AAI_TEST_OWNER: `aai-1798600000-4242-${hex}`, AAI_TEST_OWNER_START: '1798600000',
+    TMPDIR: `/base/aai-tr-${hex}`, XDG_CACHE_HOME: `/base/aai-tr-${hex}/xdg-cache`, ...over,
+  });
+  const next = { AAI_TEST_OWNER: 'aai-1798600077-977-0badf00d', AAI_TEST_OWNER_START: '1798600077' };
+  for (const env_names of [[], names]) {
+    const root = mkRepo();
+    await pass(root, 'fx', { opts: { env: wrapped('deadbeef') }, trace: { env_names } });
+    const run = async (over) => chk(root, 'fx', { env: wrapped('0badf00d', { ...next, ...over }) });
+    const same = await run({});
+    assert.equal(same.status, 'REUSE', `the next wrapper run (names in the trace: ${env_names.length}): ${JSON.stringify(same)}`);
+    const differs = {
+      'another temp base': { TMPDIR: '/other/aai-tr-0badf00d' },
+      'a temp directory of another run': { TMPDIR: '/base/aai-tr-deadbeef' },
+      'a directory inside the root': { TMPDIR: '/base/aai-tr-0badf00d/x' },
+      'the root of a kept caller TMPDIR': { TMPDIR: '/base' },
+      'no temp directory': { TMPDIR: undefined },
+      'an owner id of another form': { AAI_TEST_OWNER: 'mine-0badf00d' },
+      'a start that is no number': { AAI_TEST_OWNER_START: 'soon' },
+      'an unknown variable next to them': { AAI_TEST_OWNER_X: '1' },
+      'a timeout': { AAI_TEST_TIMEOUT: '900' },
+      'a ride': { AAI_RIDE_REF: 'other' },
+      'isolation': { AAI_TEST_ISOLATION: '0' },
+      'a role': { AAI_ROLE: 'Validation' },
+      'the width': { AAI_TEST_PARALLEL: '2' },
+      'no owner': { AAI_TEST_OWNER: undefined, AAI_TEST_OWNER_START: undefined },
+    };
+    if (env_names.length) differs['another cache'] = { XDG_CACHE_HOME: '/home/fixture/.cache' };
+    for (const [what, over] of Object.entries(differs)) {
+      const env = wrapped('0badf00d', { ...next, ...over });
+      for (const k of Object.keys(env)) if (env[k] === undefined) delete env[k];
+      const r = await chk(root, 'fx', { env });
+      assert.ok(r.status === 'RUN' && ['env', 'policy'].includes(r.reason), `${what}: ${JSON.stringify(r)}`);
+    }
+  }
+});

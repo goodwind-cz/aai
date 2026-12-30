@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-930)
+[Drafts](#drafts-3) · [Implementing](#active-implementing-3) · [Done](#done-930)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-wrapper-run-reuses-earlier-pass | specs | implementing | 6 planned | docs/specs/SPEC-DRAFT-spec-wrapper-run-reuses-earlier-pass.md |
 
 ## Canonical layer (0)
 
@@ -87,7 +88,7 @@ _None._
 | pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
 | pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
 | pre-commit-secrets-gate | pre-commit-secrets-gate | 2 | docs/product/pre-commit-secrets-gate.md |
-| precise-suite-evidence-reuse | precise-suite-evidence-reuse | 4 | docs/product/precise-suite-evidence-reuse.md |
+| precise-suite-evidence-reuse | precise-suite-evidence-reuse | 5 | docs/product/precise-suite-evidence-reuse.md |
 | product-docs-capability-model | product-docs-capability-model | 1 | docs/product/product-docs-capability-model.md |
 | product-docs-enforced | product-docs-enforced | 3 | docs/product/product-docs-enforced.md |
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |

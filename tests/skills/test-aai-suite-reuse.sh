@@ -1558,6 +1558,125 @@ test_3339_split_measurement() {
   log_pass "TEST-3339 (${out#OK })"
 }
 
+# ---- wrapper-run-reuses-earlier-pass (TEST-3373 .. TEST-3377): a run started through aai-run-tests.sh ----
+
+# wrap_fx <base>: the fixture with the real wrapper and a suite that names every variable the wrapper makes
+# new per run, so each of them is in the identity by prefix and by reference.
+wrap_fx() {
+  local base="$1" r="$1/repo"
+  build_fx "$base" aai-fx
+  mkdir "$base/tmp" "$base/tmp2"
+  cp "$PROJECT_ROOT/.aai/scripts/aai-run-tests.sh" "$r/.aai/scripts/"
+  {
+    echo '#!/usr/bin/env bash'
+    printf "echo run >> '%s/m/aai-fx'\n" "$base"
+    echo ': "${AAI_TEST_OWNER:-}" "${AAI_TEST_OWNER_START:-}" "${TMPDIR:-}" "${XDG_CACHE_HOME:-}"'
+    echo 'exit 0'
+  } > "$r/tests/skills/test-aai-fx.sh"
+  (cd "$r" && git add -A && git commit -q -m wrapper) || log_fail "the wrapper fixture could not be committed"
+}
+# wrap_cmd <base> [VAR=val ...] -- <command>: the real wrapper as the owner of the run, in a sandbox.
+wrap_cmd() {
+  local base="$1" envs=()
+  shift
+  while [[ "$1" != "--" ]]; do envs+=("$1"); shift; done
+  shift
+  (
+    cd "$base/repo" && env -u AAI_ROLE -u CI -u GITHUB_ACTIONS -u AAI_SUITE_REUSE -u AAI_TEST_REF_ID -u AAI_TEST_OWNER \
+      -u AAI_TEST_OWNER_START -u AAI_TEST_DOCKER -u AAI_TEST_TMPDIR -u AAI_RIDE_REF AAI_RESIDUE_IN_TEST=1 \
+      AAI_RESIDUE_SANDBOX="$base/tmp" TMPDIR="$base/tmp" AAI_TEST_PARALLEL=1 ${envs[@]+"${envs[@]}"} \
+      bash .aai/scripts/aai-run-tests.sh "$@"
+  )
+}
+# wrap_go <label> <base> <runs of the suite so far, after this run> [VAR=val ...]: one wrapper run of the
+# framework. The marker decides whether the suite was executed or reused.
+wrap_go() {
+  local label="$1" base="$2" want="$3"
+  shift 3
+  RC=0
+  OUT="$(wrap_cmd "$base" "$@" -- bash tests/skills/test-framework.sh --skill aai-fx 2>&1)" || RC=$?
+  [[ "$(marker_count "$base" aai-fx)" -eq "$want" ]] \
+    || { show_out; log_fail "$label: the suite ran $(marker_count "$base" aai-fx) time(s) so far, want $want"; }
+}
+new_phys_base() { local b; b="$(new_base)"; (cd "$b" && pwd -P); }
+
+# test_3373: the second wrapper run reuses the first; a change that can matter, or a failure, does not.
+test_3373_wrapper_run_reused() {
+  local base r suite
+  base="$(new_phys_base)"
+  r="$base/repo"
+  suite="$r/tests/skills/test-aai-fx.sh"
+  wrap_fx "$base"
+  wrap_go "TEST-3373 first" "$base" 1
+  [[ "$RC" -eq 0 ]] || { show_out; log_fail "TEST-3373: the first wrapper run exited $RC"; }
+  wrap_go "TEST-3373 second" "$base" 1
+  [[ "$RC" -eq 0 ]] || { show_out; log_fail "TEST-3373: the second wrapper run exited $RC"; }
+  expect "TEST-3373 second" "$OUT" "REUSED (run "
+  wrap_go "TEST-3373 keep, first" "$base" 2 AAI_TEST_TMPDIR=keep
+  wrap_go "TEST-3373 keep, second" "$base" 2 AAI_TEST_TMPDIR=keep
+  wrap_go "TEST-3373 baseline" "$base" 3
+  wrap_go "TEST-3373 another timeout" "$base" 4 AAI_TEST_TIMEOUT=900
+  wrap_go "TEST-3373 an unknown AAI_ variable" "$base" 5 AAI_TEST_OWNER_NOTE=x
+  wrap_go "TEST-3373 another ride" "$base" 6 AAI_RIDE_REF=ride-two
+  wrap_go "TEST-3373 another temp base" "$base" 7 AAI_RESIDUE_SANDBOX="$base/tmp2" TMPDIR="$base/tmp2"
+  wrap_go "TEST-3373 baseline again" "$base" 8
+  echo '# edited' >> "$suite"
+  wrap_go "TEST-3373 a changed file" "$base" 9
+  cp "$suite" "$base/suite.pass"
+  sed 's/^exit 0$/exit 1/' "$base/suite.pass" > "$suite"
+  wrap_go "TEST-3373 a failing run" "$base" 10
+  [[ "$RC" -eq 1 ]] || { show_out; log_fail "TEST-3373: the failing wrapper run exited $RC, want 1"; }
+  wrap_go "TEST-3373 after a failure, unchanged" "$base" 11
+  cat "$base/suite.pass" > "$suite"
+  wrap_go "TEST-3373 the passing text restored after a failure" "$base" 12
+  log_pass "TEST-3373 (a second wrapper run is REUSED, also with AAI_TEST_TMPDIR=keep; another timeout, ride, temp base, unknown variable, file or a failure executes)"
+}
+
+# test_3374: which values are taken as per-run, and only in the exact form the wrapper mints.
+test_3374_per_run_values() { node_cases TEST-3374; }
+
+# test_3375: a wrapper run and a direct run never reuse each other's pass.
+test_3375_wrapper_and_direct_apart() {
+  local base
+  base="$(new_phys_base)"
+  wrap_fx "$base"
+  wrap_go "TEST-3375 wrapper" "$base" 1
+  fw_go "$base" AAI_TEST_OWNER= AAI_TEST_OWNER_START= AAI_RESIDUE_IN_TEST=1 AAI_RESIDUE_SANDBOX="$base/tmp" TMPDIR="$base/tmp" -- --skill aai-fx
+  [[ "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3375: a direct run reused a wrapper run"; }
+  fw_go "$base" AAI_TEST_OWNER= AAI_TEST_OWNER_START= AAI_RESIDUE_IN_TEST=1 AAI_RESIDUE_SANDBOX="$base/tmp" TMPDIR="$base/tmp" -- --skill aai-fx
+  [[ "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3375: a direct run did not reuse the direct run before it"; }
+  wrap_go "TEST-3375 wrapper after direct" "$base" 3
+  log_pass "TEST-3375 (wrapper and direct runs each execute after the other; direct after direct is reused)"
+}
+
+# test_3376: the variables that differ between two wrapper runs are exactly the ones the identity knows as
+# per-run. A new random value exported by the wrapper fails here instead of ending reuse unseen.
+test_3376_wrapper_environment_is_known() {
+  local base i got
+  base="$(new_phys_base)"
+  wrap_fx "$base"
+  for i in 1 2; do
+    wrap_cmd "$base" -- env > "$base/env.$i" 2>/dev/null || log_fail "TEST-3376: wrapper run $i failed"
+    # the start time has a resolution of one second
+    [[ "$i" -eq 2 ]] || sleep 1.1
+  done
+  got="$({ diff "$base/env.1" "$base/env.2" || true; } | sed -n 's/^[<>] \([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | sort -u | tr '\n' ' ')"
+  [[ "$got" == "AAI_TEST_OWNER AAI_TEST_OWNER_START TMPDIR XDG_CACHE_HOME " ]] \
+    || log_fail "TEST-3376: these variables differ between two wrapper runs: ${got:-none}"
+  log_pass "TEST-3376 (two wrapper runs differ in exactly the four known per-run variables)"
+}
+
+# test_3377: the product doc states the rule and the changelog has the entry.
+test_3377_docs() {
+  local doc="$PROJECT_ROOT/docs/product/precise-suite-evidence-reuse.md" text
+  text="$(tr '\n' ' ' < "$doc" | tr -s ' ')"
+  [[ "$text" == *"the same through the test wrapper"* && "$text" == *"A wrapper run and a direct run do not reuse each other"* ]] \
+    || log_fail "TEST-3377: the product doc does not state the wrapper rule"
+  grep -qF 'A test run started through the wrapper reuses an earlier pass' "$PROJECT_ROOT/CHANGELOG.md" \
+    || log_fail "TEST-3377: CHANGELOG.md has no entry"
+  log_pass "TEST-3377 (product doc and changelog)"
+}
+
 main() {
   echo "Testing $TEST_NAME (spec-precise-suite-evidence-reuse, spec-reuse-for-docs-reading-suites)"
   check_deps
@@ -1630,6 +1749,11 @@ main() {
   test_3370_probe_test_other_suites_only
   test_3371_split_test_other_suites_only
   test_3372_own_suite_still_judged
+  test_3373_wrapper_run_reused
+  test_3374_per_run_values
+  test_3375_wrapper_and_direct_apart
+  test_3376_wrapper_environment_is_known
+  test_3377_docs
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

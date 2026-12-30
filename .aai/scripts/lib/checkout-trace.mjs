@@ -29,6 +29,18 @@ export function referencedNames(texts) {
   return [...names].sort();
 }
 
+// The value a variable is compared by. aai-run-tests.sh makes a run id, a start time and a temp root for every
+// run it owns; in exactly that form they are compared by presence, the root and the cache in it by their parent
+// directory. Any other value, and every other variable, is compared as it is.
+export function envValue(env, name) {
+  const v = env[name] === undefined ? null : env[name];
+  const run = /^aai-[0-9]+-[0-9]+-([0-9a-f]{8})$/.exec(env.AAI_TEST_OWNER || '');
+  if (!run || v === null) return v;
+  if (name === 'AAI_TEST_OWNER' || (name === 'AAI_TEST_OWNER_START' && /^[0-9]+$/.test(v))) return { per_run: true };
+  const tail = name === 'TMPDIR' ? `/aai-tr-${run[1]}` : name === 'XDG_CACHE_HOME' ? `/aai-tr-${run[1]}/xdg-cache` : null;
+  return tail && v.endsWith(tail) ? { per_run: true, parent: v.slice(0, -tail.length) } : v;
+}
+
 // Every entry under dir (files and directories, .git included), children before their directory.
 function walk(dir, visit) {
   const rec = (abs, rel) => {

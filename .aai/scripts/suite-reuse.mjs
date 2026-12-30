@@ -31,7 +31,7 @@ import { parseSuiteMap, matchesGlob } from './select-suites.mjs';
 import { listTreeFiles } from './lib/tree-hash.mjs';
 import { atomicWrite, loadOrDegrade, reapAsides } from './lib/runtime-file.mjs';
 import { armTrace, collectTrace } from './lib/checkout-trace.mjs';
-import { referencedNames, contentHash } from './lib/checkout-trace.mjs';
+import { referencedNames, contentHash, envValue } from './lib/checkout-trace.mjs';
 
 const IDENTITY_COMPONENTS = ['inputs', 'paths', 'env', 'args', 'runtime', 'policy', 'history'];
 const REUSE_POLICY_VERSION = 2;
@@ -160,7 +160,7 @@ function historyOf(root) {
 function prefixEnv(ctx) {
   const envMap = {};
   for (const name of Object.keys(ctx.env)) {
-    if ((ENV_PREFIXES.some((p) => name.startsWith(p)) || ENV_FIXED.includes(name)) && !ENV_EXCLUDED.includes(name)) envMap[name] = ctx.env[name];
+    if ((ENV_PREFIXES.some((p) => name.startsWith(p)) || ENV_FIXED.includes(name)) && !ENV_EXCLUDED.includes(name)) envMap[name] = envValue(ctx.env, name);
   }
   return envMap;
 }
@@ -193,7 +193,7 @@ export function computeIdentity(ctx, suite, args, trace = NO_TRACE, recorded = f
     }
   }
   const envMap = prefixEnv(ctx);
-  for (const name of trace.env_names.filter((n) => !ENV_NOISE.includes(n))) envMap[name] = ctx.env[name] === undefined ? null : ctx.env[name];
+  for (const name of trace.env_names.filter((n) => !ENV_NOISE.includes(n))) envMap[name] = envValue(ctx.env, name);
   const history = trace.git_read ? historyOf(ctx.root) : '';
   const values = { inputs: inputsMap, paths: pathList, env: envMap, args, runtime: ctx.runtime, policy: policyOf(ctx), history };
   const components = {};
