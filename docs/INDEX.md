@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-928)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-930)
 
 ## Lifecycle review queue (11)
 
@@ -93,7 +93,7 @@ _None._
 | project-onboarding | project-onboarding | 1 | docs/product/project-onboarding.md |
 | provider-adapter-registry | provider-adapter-registry | 2 | docs/product/provider-adapter-registry.md |
 | question-is-a-menu-guard | question-is-a-menu-guard | 1 | docs/product/question-is-a-menu-guard.md |
-| release-command-finish | release-command-finish | 13 | docs/product/release-command-finish.md |
+| release-command-finish | release-command-finish | 14 | docs/product/release-command-finish.md |
 | release-notes-gate | release-notes-gate | 2 | docs/product/release-notes-gate.md |
 | ride-cleanup-labelled-resources | ride-cleanup-labelled-resources | 1 | docs/product/ride-cleanup-labelled-resources.md |
 | ride-completion | ride-completion | 3 | docs/product/ride-completion.md |
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (928)
+## Done (930)
 
 | ID | Type | Path |
 |---|---|---|
@@ -602,6 +602,7 @@ _None._
 | ISSUE-0184 | issues | docs/issues/ISSUE-0184-untrue-reports.md |
 | ISSUE-0185 | issues | docs/issues/ISSUE-0185-live-reliability.md |
 | ISSUE-0186 | issues | docs/issues/ISSUE-0186-win-test-run-kills-foreign-process.md |
+| ISSUE-0189 | issues | docs/issues/ISSUE-0189-watch-ci-partial-check-list.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1044,16 +1045,16 @@ _None._
 | SPEC-0422 | specs | docs/specs/SPEC-0422-spec-live-windows-stop-ends-agents.md |
 | SPEC-0423 | specs | docs/specs/SPEC-0423-spec-win-test-run-kills-foreign-process.md |
 | SPEC-0424 | specs | docs/specs/SPEC-0424-spec-live-run-progress-log-ui.md |
+| SPEC-0426 | specs | docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
 | ISSUE-0187 | issues | docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md |
-| ISSUE-0189 | issues | docs/issues/ISSUE-0189-watch-ci-partial-check-list.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

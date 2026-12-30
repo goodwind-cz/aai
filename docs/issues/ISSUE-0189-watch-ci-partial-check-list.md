@@ -2,7 +2,7 @@
 id: watch-ci-partial-check-list
 type: issue
 number: 189
-status: draft
+status: done
 user_visible: true
 capability: release-command-finish
 links:

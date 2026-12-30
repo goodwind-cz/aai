@@ -10,7 +10,10 @@
 // conclusion may move, identity (created_at, workflow_id, event) may not. A run
 // that is cancelled only on the re-read is superseded the same way, and refuses
 // closed (workflow state moved during observation) when no sibling qualifies.
+// With `completeness` the answer also says why the check list may lack a check (`incomplete`): the platform
+// lists a workflow run before that run registers its checks, and names the contexts the base branch requires.
 import {spawnSync} from 'node:child_process';
+const REPORTED=['success','neutral','skipped'];
 const sha=s=>/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(s||'');
 function fail(message) {
   throw Error(`github-checks: ${message}`);
@@ -42,8 +45,33 @@ function providerKey(c,kind) {
   }
   return 'app:none';
 }
+// Required contexts of a base branch, from the answers of the branch endpoint and of the rules endpoint.
+export function classicContexts(data,shape) {
+ if(data===null||typeof data!=='object'||Array.isArray(data)||typeof data.protected!=='boolean')shape('branch answer without a boolean protected');
+ if(!data.protected)return [];
+ if(data.protection===undefined||data.protection===null)return null;
+ if(typeof data.protection!=='object'||Array.isArray(data.protection))shape('protection is not an object');
+ const rsc=data.protection.required_status_checks;
+ if(rsc===undefined||rsc===null)return [];
+ if(typeof rsc!=='object'||Array.isArray(rsc))shape('required_status_checks is not an object');
+ if(rsc.enforcement_level==='off')return [];
+ const names=[];
+ if(rsc.contexts!==undefined){if(!Array.isArray(rsc.contexts)||rsc.contexts.some(c=>typeof c!=='string'))shape('contexts is not a list of strings');names.push(...rsc.contexts);}
+ if(rsc.checks!==undefined){if(!Array.isArray(rsc.checks)||rsc.checks.some(c=>!c||typeof c.context!=='string'))shape('checks is not a list of context entries');names.push(...rsc.checks.map(c=>c.context));}
+ return names;
+}
+export function rulesetContexts(data,shape) {
+ if(!Array.isArray(data))shape('rules answer is not an array');
+ const names=[];
+ for(const rule of data.filter(r=>r&&r.type==='required_status_checks')){
+  const list=rule.parameters&&rule.parameters.required_status_checks;
+  if(!Array.isArray(list)||list.some(c=>!c||typeof c.context!=='string'))shape('required_status_checks rule without a list of contexts');
+  names.push(...list.map(c=>c.context));
+ }
+ return names;
+}
 export function readCurrentChecks({
-  pr,repo,expectedHead,required=false,diagnoseFailures=false,cwd=process.cwd(),run
+  pr,repo,expectedHead,required=false,completeness=false,diagnoseFailures=false,cwd=process.cwd(),run
 }
 = {
 }) {
@@ -64,7 +92,7 @@ export function readCurrentChecks({
       fail(`invalid JSON: ${args.join(' ')}`);
     }
   }
-  const view=['pr','view',...(pr===undefined?[]:[String(pr)]),...(repo?['--repo',repo]:[]),'--json','headRefOid,url,number'];
+  const view=['pr','view',...(pr===undefined?[]:[String(pr)]),...(repo?['--repo',repo]:[]),'--json',completeness?'headRefOid,url,number,baseRefName':'headRefOid,url,number'];
   const before=json(view);
   if(!sha(before?.headRefOid))fail('missing PR head identity');
   const head=before.headRefOid;
@@ -90,6 +118,25 @@ export function readCurrentChecks({
   }
   const workflows=new Map();
   let observations=[];
+  const readRunList=()=>{
+    const runPages=json(['api','--paginate','--slurp',`repos/${repo}/actions/runs?head_sha=${head}&per_page=100`]);
+    if(!Array.isArray(runPages)||!runPages.length||runPages.some(p=>!p||!Number.isSafeInteger(p.total_count)||!Array.isArray(p.workflow_runs)))fail('malformed workflow-run pages');
+    const listed=runPages.flatMap(p=>p.workflow_runs),listedTotal=runPages[0].total_count;
+    if(runPages.some(p=>p.total_count!==listedTotal)||listed.length!==listedTotal)fail('incomplete or moving workflow-run pagination');
+    const listedIds=new Set();
+    for(const w of listed) {
+      if(!w||!Number.isSafeInteger(w.id)||w.id<1)fail('malformed workflow-run identity');
+      if(listedIds.has(w.id))fail('duplicate workflow-run identity across pages');
+      listedIds.add(w.id);
+      if(w.head_sha!==head)fail(`workflow-run head-SHA mismatch: ${w.id}`);
+      if(!Number.isFinite(Date.parse(w.created_at||''))||!Number.isSafeInteger(w.workflow_id)||w.workflow_id<1||typeof w.event!=='string'||!w.event||typeof w.status!=='string')fail(`malformed workflow-run identity: ${w.id}`);
+    }
+    return listed;
+  };
+  const newerRun=(a,b)=>{
+    const ta=Date.parse(a.created_at),tb=Date.parse(b.created_at);
+    return ta!==tb?ta>tb:a.id>b.id;
+  };
   const readCheckRuns=(refresh=false)=>{
     const fetched=new Set();
     const pages=json(['api','--paginate','--slurp',`repos/${repo}/commits/${head}/check-runs?filter=all&per_page=100`]);
@@ -140,28 +187,15 @@ export function readCurrentChecks({
       });
     }
   };
+  // Before the check runs: a run that ends in between is then seen with every check it registered.
+  const runsBefore=completeness?readRunList():[];
   readCheckRuns();
   const cancelledRuns=[...workflows].filter(([,w])=>w.conclusion==='cancelled');
   if(cancelledRuns.length) {
     for(const [,w] of cancelledRuns) {
       if(!Number.isSafeInteger(w.workflowId)||w.workflowId<1||typeof w.event!=='string'||!w.event)fail('malformed cancelled workflow identity');
     }
-    const runPages=json(['api','--paginate','--slurp',`repos/${repo}/actions/runs?head_sha=${head}&per_page=100`]);
-    if(!Array.isArray(runPages)||!runPages.length||runPages.some(p=>!p||!Number.isSafeInteger(p.total_count)||!Array.isArray(p.workflow_runs)))fail('malformed workflow-run pages');
-    const listed=runPages.flatMap(p=>p.workflow_runs),listedTotal=runPages[0].total_count;
-    if(runPages.some(p=>p.total_count!==listedTotal)||listed.length!==listedTotal)fail('incomplete or moving workflow-run pagination');
-    const listedIds=new Set();
-    for(const w of listed) {
-      if(!w||!Number.isSafeInteger(w.id)||w.id<1)fail('malformed workflow-run identity');
-      if(listedIds.has(w.id))fail('duplicate workflow-run identity across pages');
-      listedIds.add(w.id);
-      if(w.head_sha!==head)fail(`workflow-run head-SHA mismatch: ${w.id}`);
-      if(!Number.isFinite(Date.parse(w.created_at||''))||!Number.isSafeInteger(w.workflow_id)||w.workflow_id<1||typeof w.event!=='string'||!w.event||typeof w.status!=='string')fail(`malformed workflow-run identity: ${w.id}`);
-    }
-    const after=(a,b)=>{
-      const ta=Date.parse(a.created_at),tb=Date.parse(b.created_at);
-      return ta!==tb?ta>tb:a.id>b.id;
-    };
+    const listed=readRunList();
     // Snapshot skew: a sibling that completed after the first check-run read
     // may have registered (and failed) its checks since. Re-read the check
     // runs AFTER the run list so a completed sibling's checks are always
@@ -180,8 +214,8 @@ export function readCurrentChecks({
       let newest=null;
       for(const sibling of listed) {
         const same=sibling.workflow_id===w.workflowId&&w.event===sibling.event;
-        if(sibling.id===runId||!same||!after(sibling,self))continue;
-        if(!newest||after(sibling,newest))newest=sibling;
+        if(sibling.id===runId||!same||!newerRun(sibling,self))continue;
+        if(!newest||newerRun(sibling,newest))newest=sibling;
       }
       if(!newest) {
         if(!firstRead.has(runId))fail('workflow state moved during observation');
@@ -241,6 +275,48 @@ export function readCurrentChecks({
     if(providers.size>1)fail(`ambiguous check name across apps: ${name}`);
     selected.push(group[0]);
   }
+  const incomplete=[],unreadable=[];
+  if(completeness&&!selected.some(c=>['pending','fail','cancel'].includes(c.bucket))) {
+    const twins=(a,b)=>a.workflow_id===b.workflow_id&&a.event===b.event;
+    const ofRun=(c,id)=>c.orderKind==='workflow'&&c.order[1]===id;
+    // Not ended yet, or ended badly without a check that says so and without a newer run to say it instead.
+    const unreported=runsBefore.filter(w=>w.status!=='completed'
+      ||!REPORTED.includes(w.conclusion)&&!runsBefore.some(x=>twins(x,w)&&newerRun(x,w))
+      &&!observations.some(c=>ofRun(c,w.id)&&['fail','cancel'].includes(c.bucket)));
+    // Required only: such a run matters when it repeats the workflow a required check came from.
+    const repeats=w=>runsBefore.some(x=>twins(x,w)&&newerRun(w,x)&&selected.some(c=>ofRun(c,x.id)));
+    for(const w of unreported)if(!required||repeats(w))incomplete.push(`${w.name||'workflow'} run ${w.id} (${w.status==='completed'?w.conclusion:w.status})`);
+    const branch=encodeURIComponent(before.baseRefName||fail('missing base branch'));
+    const contexts=[];
+    for(const [source,args,parse] of [
+      ['classic protection',['api',`repos/${repo}/branches/${branch}`],classicContexts],
+      ['rulesets',['api','--paginate','--slurp',`repos/${repo}/rules/branches/${branch}?per_page=100`],rulesetContexts]
+    ]) {
+      const r=invoke(args),denied=r.status!==0&&!/rate limit/i.test(r.stderr||'')&&/\(HTTP 40[34]\)/.exec(r.stderr||'');
+      if(denied) {
+        unreadable.push(`${source} ${denied[0]}`);
+        continue;
+      }
+      if(r.error||r.status!==0)fail(`transport ${args.join(' ')}: ${r.error?.message||r.stderr||`exit ${r.status}`}`);
+      let data;
+      try {
+        data=JSON.parse(r.stdout);
+      }
+      catch {
+        fail(`invalid JSON: ${args.join(' ')}`);
+      }
+      const shape=why=>fail(`malformed ${source}: ${why}`);
+      if(parse===rulesetContexts) {
+        if(!Array.isArray(data)||data.some(p=>!Array.isArray(p)))shape('rules answer is not an array');
+        data=data.flat();
+      }
+      const found=parse(data,shape);
+      if(found===null)unreadable.push(`${source} (no protection object)`);
+      else contexts.push(...found);
+    }
+    const seen=new Set(selected.map(c=>c.name));
+    incomplete.push(...contexts.filter((n,i)=>!seen.has(n)&&contexts.indexOf(n)===i).map(n=>`required check "${n}"`));
+  }
   // Optional diagnostics must never change settlement or hide the ordinary
   // failure when GitHub cannot supply complete, corroborating evidence. Each
   // paginated query is one bounded process, with no retries. Share a 10-second
@@ -285,6 +361,8 @@ export function readCurrentChecks({
     name,bucket,link,id,head,provider,...(kind==='check'&&blocked.has(id)?{diagnostic:'pre-execution-billing-block'}:{})
   }));
   return {
-    head,checks
+    head,checks,...(completeness?{
+      incomplete,unreadable,prRun:runsBefore.some(w=>w.event.startsWith('pull_request'))
+    }:{})
   };
 }

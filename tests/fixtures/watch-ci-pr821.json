@@ -1,0 +1,90 @@
+{
+  "provenance": {
+    "url": "https://github.com/goodwind-cz/aai/pull/821",
+    "api": [
+      "https://api.github.com/repos/goodwind-cz/aai/commits/2dc0718a2bb8ced5d6ba079f9020a13d0ae14ad3/check-runs?filter=all&per_page=100",
+      "https://api.github.com/repos/goodwind-cz/aai/actions/runs?head_sha=2dc0718a2bb8ced5d6ba079f9020a13d0ae14ad3&per_page=100",
+      "https://api.github.com/repos/goodwind-cz/aai/branches/main"
+    ],
+    "retrieved": "2026-12-30",
+    "source": "Actual GitHub API observations, trimmed to the fields the reader uses. Reconstructed window between 2026-12-29T19:00:09Z and 19:00:21Z: the newer skill-suite run 52591488393 is set back to in_progress and its 11 check runs, all registered later, are left out. The older one, 52591486068, ended cancelled without a check run."
+  },
+  "head": "2dc0718a2bb8ced5d6ba079f9020a13d0ae14ad3",
+  "contexts": [
+    "skill test suite (tests/skills/, via test-framework.sh)",
+    "self-hosting smoke (separate job — bootstraps + re-validates a full copy, ~2-3 min)",
+    "doc-numbering guards (report-only unless enforced)"
+  ],
+  "required": [
+    {
+      "name": "doc-numbering guards (report-only unless enforced)",
+      "bucket": "pass",
+      "link": "x"
+    }
+  ],
+  "checks": [
+    {
+      "id": 162733918836,
+      "name": "post-open review sweep record (report-only, Spec-AC-34)",
+      "head_sha": "2dc0718a2bb8ced5d6ba079f9020a13d0ae14ad3",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-29T18:59:53Z",
+      "completed_at": "2026-12-29T19:00:06Z",
+      "details_url": "https://github.com/goodwind-cz/aai/actions/runs/52591486176/job/162733918836",
+      "app": {
+        "id": 15368,
+        "slug": "github-actions"
+      }
+    },
+    {
+      "id": 162733917618,
+      "name": "doc-numbering guards (report-only unless enforced)",
+      "head_sha": "2dc0718a2bb8ced5d6ba079f9020a13d0ae14ad3",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-29T18:59:53Z",
+      "completed_at": "2026-12-29T19:00:08Z",
+      "details_url": "https://github.com/goodwind-cz/aai/actions/runs/52591486176/job/162733917618",
+      "app": {
+        "id": 15368,
+        "slug": "github-actions"
+      }
+    }
+  ],
+  "runList": [
+    {
+      "id": 52591488393,
+      "head_sha": "2dc0718a2bb8ced5d6ba079f9020a13d0ae14ad3",
+      "workflow_id": 316140990,
+      "event": "pull_request",
+      "status": "in_progress",
+      "conclusion": null,
+      "created_at": "2026-12-29T18:59:46Z",
+      "html_url": "https://github.com/goodwind-cz/aai/actions/runs/52591488393",
+      "name": "skill-suite"
+    },
+    {
+      "id": 52591486068,
+      "head_sha": "2dc0718a2bb8ced5d6ba079f9020a13d0ae14ad3",
+      "workflow_id": 316140990,
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "created_at": "2026-12-29T18:59:45Z",
+      "html_url": "https://github.com/goodwind-cz/aai/actions/runs/52591486068",
+      "name": "skill-suite"
+    },
+    {
+      "id": 52591486176,
+      "head_sha": "2dc0718a2bb8ced5d6ba079f9020a13d0ae14ad3",
+      "workflow_id": 313830338,
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-29T18:59:45Z",
+      "html_url": "https://github.com/goodwind-cz/aai/actions/runs/52591486176",
+      "name": "docs-numbering"
+    }
+  ]
+}
