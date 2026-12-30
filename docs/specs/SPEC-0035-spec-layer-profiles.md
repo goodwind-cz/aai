@@ -314,3 +314,10 @@ synced. The core profile now installs no template wrapper whose
 `.aai/SKILL_<X>.prompt.md` is outside the `core:` list, and a core re-sync removes
 such a wrapper from the target. Entries a project wrote itself stay. The other
 surfaces of D3 are unchanged.
+
+## Amendment (core-install-script-skills-and-prompt-flag)
+
+Additive, post-freeze (2026-12-30), not signed. The rule of the amendment above also
+covers a template wrapper that runs a script: the core profile installs none whose
+`.aai/scripts/<x>.mjs` is outside the `core:` list, and a core re-sync removes a copy
+whose text AAI shipped. Every other text under such a name stays.

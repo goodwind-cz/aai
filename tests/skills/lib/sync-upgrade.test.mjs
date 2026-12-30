@@ -172,7 +172,7 @@ function expectedPrune(before, newSrc, core) {
     && !(rel.startsWith('.aai/scripts/') && !existsSync(path.join(newSrc, rel)))).sort();
 }
 
-// expectedDeleted(target, before): expectedPrune plus the template wrappers of the four skill trees whose prompt the new core list
+// expectedDeleted(target, before): expectedPrune plus the template wrappers of the four skill trees whose prompt or script the new core list
 // lacks (SPEC-0310 DR-36), read from the target before the update. The .codex and .gemini trees are replaced wholesale, so a
 // wrapper the new source no longer ships (a deleted skill) goes from them without an item of its own.
 function expectedDeleted(target, before) {
@@ -180,10 +180,10 @@ function expectedDeleted(target, before) {
   const wrappers = ['.claude', '.codex', '.gemini', '.agents'].flatMap((d) => readdirSync(path.join(target, d, 'skills')).map((name) => `${d}/skills/${name}`)).filter((rel) => {
     if (!existsSync(path.join(target, rel, 'SKILL.md'))) return false;
     if (/^\.(codex|gemini)\//.test(rel) && !existsSync(path.join(state.newSrc, rel))) return false;
-    const prompt = /Read the file `(\.aai\/SKILL_[A-Z_]+\.prompt\.md)`/.exec(readFileSync(path.join(target, rel, 'SKILL.md'), 'utf8'));
-    return prompt !== null && !core.includes(prompt[1]);
+    const needed = /(?:Read the file `|^Run `node )(\.aai\/(?:SKILL_[A-Z_]+\.prompt\.md|scripts\/[a-z-]+\.mjs))`/m.exec(readFileSync(path.join(target, rel, 'SKILL.md'), 'utf8'));
+    return needed !== null && !core.includes(needed[1]);
   });
-  assert.ok(wrappers.length >= 40, `the old install holds wrappers without a core prompt in four trees, found ${wrappers.length}`);
+  assert.ok(wrappers.length >= 40, `the old install holds wrappers without a core prompt or script in four trees, found ${wrappers.length}`);
   return [...expectedPrune(before, state.newSrc, core), ...wrappers].sort();
 }
 
@@ -370,7 +370,7 @@ describe('TEST-4018 the upgrade proof U0 to U4 in scratch trees', () => {
       if (profile === 'core') {
         assertStrays(t, 'U1 core');
         assert.ok(want.includes('.aai/system/stray-old-file.md'), 'U1: the planted stray is in the expected prune set');
-        assert.deepEqual(deletedItems(t, names), want, 'U1: the advisory Deleted items are exactly the old core files the new list lacks and the wrappers without a prompt');
+        assert.deepEqual(deletedItems(t, names), want, 'U1: the advisory Deleted items are exactly the old core files the new list lacks and the wrappers without a prompt or script');
         // the old library is a target-only script of a core target: preserved, never listed as deleted
         assert.ok(r.all.includes(`PRESERVE target-only script: ${OLD_LIB}`), 'U1: the old library is preserved as a target-only script');
       }

@@ -175,7 +175,7 @@ installation once you trust its Git project. Verified on macOS with Hermes
 revision `bf0203a794a07aac3ff764972ab9087baa4e4f4e`; its package version
 `0.0.0` does not identify compatibility. Other revisions and Windows-native
 Hermes are unverified. Core installations are outside this baseline; they hold
-only the skills whose prompt the core profile installs.
+only the skills whose prompt or script the core profile installs.
 
 From your AAI source checkout, install or update the project:
 
@@ -3018,6 +3018,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
+
+`/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
+
+[Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
+
 ### Local project control dashboard
 
 The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
@@ -3053,12 +3059,6 @@ On Windows, running the factory's test/build commands goes through `.aai/scripts
 The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
 
 [Product doc](product/telemetry.md) · [Spec](specs/SPEC-0089-spec-token-economics-end-to-end.md)
-
-### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
-
-`/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
-
-[Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
 
 ### Owner-defined merge lanes
 

@@ -3202,13 +3202,13 @@ function assertCheckoutCitationParity(ref, mod) {
 }
 
 // KR2 also differs by design (first-impression-after-install): the frozen twin installs every wrapper, the module none whose
-// .aai/SKILL_*.prompt.md the core profile leaves out. The missing set must be exactly that one; everything else is compared.
+// prompt or script the core profile leaves out. The missing set must be exactly that one; everything else is compared.
 function assertCheckoutCoreParity(ref, mod) {
   const entryOf = (rel) => (/^\.(claude|codex|gemini|agents)\/skills\/aai-[^/]+/.exec(rel) ?? [null])[0];
   const dangling = new Set();
   for (const [rel, row] of Object.entries(ref.tgt)) {
-    const prompt = /\/SKILL\.md$/.test(rel) && entryOf(rel) !== null ? /Read the file `(\.aai\/[^`]+)`/.exec(row) : null;
-    if (prompt !== null && ref.tgt[prompt[1]] === undefined) dangling.add(entryOf(rel));
+    const needed = /\/SKILL\.md$/.test(rel) && entryOf(rel) !== null ? /(?:Read the file `|^Run `node )(\.aai\/[^`]+)`/m.exec(row) : null;
+    if (needed !== null && ref.tgt[needed[1]] === undefined) dangling.add(entryOf(rel));
   }
   assert.ok(dangling.size >= 80, `the frozen twin leaves dangling wrappers in four trees, found ${dangling.size}`);
   const lost = new Set(Object.keys(ref.tgt).filter((rel) => mod.tgt[rel] === undefined && entryOf(rel) !== null).map(entryOf));

@@ -941,7 +941,7 @@ test_3131_catalog_write_renders_rows() {
   {
     printf '# Skills\n\n## Quick Reference\n\nintro\n\n| Skill | Description | Claude | Codex / Gemini |\n|-------|-------------|--------|----------------|\n'
     printf '| aai-alpha | hand text for aai-alpha | `/aai-alpha` | hand codex |\n'
-    printf '| aai-beta | Does the beta thing | `/aai-beta` | `--prompt-file .aai/SKILL_BETA.prompt.md` |\n'
+    printf '| aai-beta | Does the beta thing | `/aai-beta` | `"Read .aai/SKILL_BETA.prompt.md and follow it"` |\n'
     printf '| aai-gamma | Does the gamma thing | `/aai-gamma` | `node .aai/scripts/gen-gamma.mjs` |\n'
     printf '\n## Skills in Detail\n\n### aai-alpha\n'
   } > "$TMP_ROOT/t3131.expected"
@@ -1020,6 +1020,8 @@ test_3133_live_catalog_lists_all_wrappers() {
       if grep -qF -- '| aai-canonicalize |' "$PROJECT_ROOT/SKILLS.md"; then log_fail "TEST-3133: the aai-canonicalize row must be gone"; fi
       continue
     fi
+    # core-install-script-skills-and-prompt-flag: only the Codex cell changed, from the --prompt-file flag to a plain prompt.
+    line="$(sed 's/`--prompt-file \([^`]*\)`/`"Read \1 and follow it"`/' <<<"$line")"
     grep -qxF -- "$line" "$PROJECT_ROOT/SKILLS.md" || log_fail "TEST-3133: baseline row changed or lost: ${line:0:80}"
   done < "$TMP_ROOT/t3133.base.md"
   [[ "$n" -eq 37 ]] || log_fail "TEST-3133: the $CAT_BASE blob must hold 37 rows, found $n (suite bug)"
@@ -1334,8 +1336,8 @@ test_4136_consumer_view_after_sync() {
   for mode in consumer core; do
     dst="$TMP_ROOT/t4136-$mode"
     want=44
-    # A core install has no wrapper whose prompt it leaves out (first-impression-after-install).
-    [[ "$mode" != core ]] || want=23
+    # A core install has no wrapper whose prompt or script it leaves out (first-impression-after-install, core-install-script-skills-and-prompt-flag).
+    [[ "$mode" != core ]] || want=21
     if [[ "$mode" == core ]]; then consumer_sync "$dst" --profile core; else consumer_sync "$dst"; fi
     out="$(H wrapper-audit "$dst" "$mode")" || log_fail "TEST-4136: $mode consumer: $out"
     [[ "$out" == "count=$want" ]] || log_fail "TEST-4136: $mode consumer: want count=$want, got: $out"
@@ -1375,6 +1377,22 @@ test_9744_start_command_without_flag() {
     [[ "$body" == *"\`$cli \"Read .aai/SKILL_INTAKE.prompt.md and follow it\"\`"* ]] || log_fail "TEST-9744: $f lacks the $cli start command"
   done
   log_pass "TEST-9744 the shims start a skill with the positional prompt both vendors document"
+}
+
+test_9962_no_live_text_names_the_flag() {
+  log_info "TEST-9962: no shipped text or product doc names the --prompt-file flag..."
+  local hits f cli
+  # .aai, the skill trees, the root documents and the live docs; history (specs, issues, analysis, changelog) stays as written
+  hits="$(cd "$PROJECT_ROOT" && git grep -n -F -e '--prompt-file' -- .aai .claude .codex .gemini .agents SKILLS.md README.md AGENTS.md CLAUDE.md CODEX.md GEMINI.md docs/product docs/USER_GUIDE.md)" || true
+  [[ -z "$hits" ]] || log_fail "TEST-9962: the flag no vendor documents is still named:"$'\n'"$hits"
+  for f in .aai/AGENTS.md SKILLS.md docs/product/issues-skill.md; do
+    [[ "$(cat "$PROJECT_ROOT/$f")" == *'codex "Read .aai/SKILL_'*'.prompt.md and follow it"'* ]] || log_fail "TEST-9962: $f lacks the codex start command"
+  done
+  [[ "$(cat "$PROJECT_ROOT/.aai/SUBAGENT_PROTOCOL.md")" == *'claude -p "Read .aai/VALIDATION.prompt.md and follow it"'* ]] || log_fail "TEST-9962: SUBAGENT_PROTOCOL.md lacks the claude start command"
+  for cli in codex gemini; do
+    [[ "$(cat "$PROJECT_ROOT/SKILLS.md")" == *"\`$cli \"Read .aai/SKILL_<NAME>.prompt.md and follow it\"\`"* ]] || log_fail "TEST-9962: SKILLS.md lacks the $cli row"
+  done
+  log_pass "TEST-9962 every start command in the live texts is one the vendor documents"
 }
 
 test_9745_ship_description_names_scope_question() {
@@ -1440,6 +1458,7 @@ ALL_TESTS=(
   test_4139_docs_hub_catalog_carries_descriptions
   test_4140_changelog_heading
   test_9744_start_command_without_flag
+  test_9962_no_live_text_names_the_flag
   test_9745_ship_description_names_scope_question
   test_9746_grok_build_is_named
 )

@@ -27,7 +27,8 @@
 #   brownfield analysis, deprecated (auto-trigger), self-hosting QA.
 # - Non-.aai surfaces (root shims, hooks/, agent skill wrappers, docs/knowledge
 #   seeds) are profile-independent and always synced (spec D3), except: the core
-#   profile installs no wrapper whose .aai/SKILL_*.prompt.md is not in `core:`.
+#   profile installs no wrapper whose .aai/SKILL_*.prompt.md, or whose
+#   .aai/scripts/*.mjs when it runs a script, is not in `core:`.
 
 core:
   - .aai/scripts/attribution.mjs
