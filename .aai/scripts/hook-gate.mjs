@@ -12,8 +12,8 @@
 //   state-dump  constitution article 6 (single-writer STATE)
 //   kill-by-name  pkill and killall never run (spec-kill-by-name-guard)
 //   stop-nudge  wrap-up reminder, NEVER blocks
-// Except for kill-by-name this module holds no gate predicate of its own: what blocks is decided by
-// the scripts it spawns or by rules ratified elsewhere. FAIL-OPEN BY DESIGN:
+// Except for kill-by-name this module holds no gate predicate of its own: what
+// blocks is decided by the scripts it spawns or by rules ratified elsewhere. FAIL-OPEN BY DESIGN:
 // any internal error, an unknown gate or an unreadable payload exits 0 with
 // nothing written; only a genuine gate verdict exits 2.
 //
@@ -156,7 +156,7 @@ const DENY_HEAD = { merge: 'Merge denied', commit: 'Commit denied', 'state-dump'
 
 function ceilingDeny(gate) {
   return lines([
-    `${DENY_HEAD[gate]}: the command is longer than ${COMMAND_CEILING} characters (${COMMAND_CEILING / 1024} KiB) and may hold a ${gate} the gate cannot check in the time a hook has.`,
+    `${DENY_HEAD[gate]}: the command is longer than ${COMMAND_CEILING} characters (${COMMAND_CEILING / 1024} KiB) and may hold ${gate === 'kill-by-name' ? 'a pkill or killall' : `a ${gate}`} the gate cannot check in the time a hook has.`,
     'Put the long text in a file and run a short command that reads it.',
   ]);
 }
@@ -604,11 +604,11 @@ const SHELL_WORDS = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
 // Programs that run the command in their arguments: the option letters that take the next word as their value.
 const RUNNERS = new Map(Object.entries({
-  sudo: 'CDRTUghprtu', doas: 'Cu', env: 'CPSu', command: '', builtin: '', exec: 'a', noglob: '', nocorrect: '', nohup: '', setsid: '',
+  sudo: 'CDRTUghprtu', doas: 'Cu', env: 'CPSu', command: '', builtin: '', exec: 'a', nohup: '', setsid: '',
   time: 'fo', nice: 'n', ionice: 'cn', stdbuf: 'eio', timeout: 'ks', xargs: 'EIJLPRSadns',
 }));
-const LONG_VALUE = new Set(['--user', '--group', '--chdir', '--unset', '--signal', '--kill-after', '--adjustment', '--class', '--classdata',
-  '--input', '--output', '--error', '--max-args', '--max-procs', '--max-lines', '--delimiter', '--arg-file']);
+const LONG_VALUE = new Set(['--user', '--group', '--chdir', '--unset', '--signal', '--kill-after', '--adjustment',
+  '--max-args', '--max-procs']);
 
 // The index of the first word after the options that start at `i`.
 function afterOptions(words, i, valueLetters) {

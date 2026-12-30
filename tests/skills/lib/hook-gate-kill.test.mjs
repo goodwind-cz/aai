@@ -37,7 +37,8 @@ const BLOCKED = [
   'echo $(pkill x)', 'echo "done: $(pkill x)"', 'echo `pkill x`', 'diff <(pkill x) /dev/null', 'a=$(pkill x)', 'echo $(( $(pkill x) + 1 ))',
   // behind assignments, redirections and programs that run their arguments
   'A=1 B="2 3" pkill x', '2>/dev/null pkill x', 'echo a &>/dev/null; pkill x', 'echo a 2>&1 | pkill x',
-  'sudo pkill x', 'sudo -n -u root pkill x', 'sudo -nu root A=1 pkill x', 'sudo --user root pkill x', 'doas pkill x', 'env A=1 pkill x', 'env -i -u HOME pkill x',
+  'sudo pkill x', 'sudo -n -u root pkill x', 'sudo -nu root A=1 pkill x', 'sudo --user root pkill x', 'sudo --group g pkill x', 'env --chdir /tmp --unset A pkill x', 'timeout --signal KILL --kill-after 5 10 pkill x',
+  'nice --adjustment 5 pkill x', 'echo x | xargs --max-args 1 --max-procs 2 pkill', 'doas pkill x', 'env A=1 pkill x', 'env -i -u HOME pkill x',
   'command pkill x', 'command -p pkill x', 'builtin command pkill x', 'exec pkill x', 'nohup pkill x &', 'setsid pkill x', 'time -p pkill x',
   'nice -n 5 pkill x', 'timeout -k 5 -s KILL 10 pkill x', 'timeout 10 pkill x', 'stdbuf -oL pkill x', 'sudo nohup nice pkill x',
   'echo x | xargs pkill', 'echo x | xargs -n1 -I {} pkill {}', 'echo x | xargs -n 1 -- pkill -f',
@@ -68,11 +69,11 @@ const PASSES = [
   'pkill-report x', './my-pkill.sh', 'killall.sh', '/usr/bin/pkill.d/x', 'pgrep -f x',
 ];
 
-test('TEST-8911 pkill and killall are denied in every ordinary form', () => {
+test('TEST-8911 every listed form of pkill and killall is denied', () => {
   for (const c of BLOCKED) assert.equal(judge(c).code, 2, `must be blocked: ${JSON.stringify(c)}`);
 });
 
-test('TEST-8912 kill by number, other commands and a mere mention pass', () => {
+test('TEST-8912 every listed mention, other command and kill by number passes', () => {
   for (const c of PASSES) assert.deepEqual(judge(c), { code: 0, stderr: '' }, `must pass: ${JSON.stringify(c)}`);
 });
 
@@ -89,7 +90,7 @@ test('TEST-8913 the launcher denies with a reason that names the way out, and fa
   assert.equal(launch(payload('kill 4711')).status, 0);
   // the payload may escape a letter; the gate reads the decoded command
   assert.equal(launch('{"tool_input":{"command":"\\u0070kill x"}}').status, 2);
-  // errors allow: an unreadable payload, no node, no module, a module that crashes
+  // errors allow: an unreadable payload, no module, a module that crashes
   assert.equal(launch('pkill, not json').status, 0);
   const bare = path.join(TMP, 'bare');
   fs.mkdirSync(bare);
@@ -99,7 +100,7 @@ test('TEST-8913 the launcher denies with a reason that names the way out, and fa
   assert.equal(launch(payload('pkill x'), { launcher: path.join(bare, 'claude-hook-gate.sh') }).status, 0);
 });
 
-test('TEST-8914 a long command is decided in linear time, and one above the ceiling is denied', () => {
+test('TEST-8914 long repeated shapes stay inside a CPU limit, and a command above the ceiling is denied', () => {
   const fill = (head, unit, tail) => head + unit.repeat(Math.floor((CEILING - head.length - tail.length) / unit.length)) + tail;
   const cost = (command) => { const a = process.cpuUsage(); const d = judge(command); const u = process.cpuUsage(a); return { code: d.code, ms: (u.user + u.system) / 1e3 }; };
   for (const unit of ['a', ' ', ';', '\n', '(', '$(', '`', '"', "'", '\\', '<<A ', '<<A\n', 'sudo ', 'eval ', 'env -u ', '1', '-', 'a=', '#', '$((', 'bash -c ', "$'"]) {
@@ -110,6 +111,6 @@ test('TEST-8914 a long command is decided in linear time, and one above the ceil
   assert.equal(cost(fill('echo pkill;', 'a', '')).code, 0);
   const over = judge(`echo pkill ${'a'.repeat(CEILING)}`);
   assert.equal(over.code, 2);
-  assert.match(over.stderr, /longer than 262144 characters/);
+  assert.match(over.stderr, /longer than 262144 characters .* may hold a pkill or killall the gate/);
   assert.equal(judge(`echo ${'a'.repeat(CEILING)}`).code, 0);
 });

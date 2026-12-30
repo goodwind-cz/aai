@@ -517,7 +517,7 @@ test_8913_kill_launcher() {
 
 test_8914_kill_linear_and_ceiling() {
   run_node_tests TEST-8914 "$KILL_TEST"
-  log_pass "TEST-8914: a command at the ceiling is decided in linear time, one above it that names pkill is denied"
+  log_pass "TEST-8914: a command at the ceiling stays inside a CPU limit, one above it that names pkill is denied"
 }
 
 # A project that switched the checks on before this one existed: the same command adds this one and nothing else.
