@@ -3,7 +3,7 @@ id: spec-codex-idle-descendant-false-park
 type: spec
 number: null
 status: implementing
-frozen_sha256: 35c2f8c13f8b6e823dc3c02617f1f0ec5095a2aa11bfa6f495d8b33a4d07c93a
+frozen_sha256: 779040a9b47036c881477a99ecd0989df3b24b0394e0d53d0338840403687cf9
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -59,37 +59,39 @@ Ceremony level 2: no touched path is in `protected_paths_l3`.
 
 ## Observations
 
-Read from 13 real logs of CLI 0.172.0 (6 sub-agents, 7 other threads), event types and times only:
+Read from all 1015 logs of one machine (CLI 0.162 to 0.173, 857 sub-agents), event types and times only. 1002 of them are compressed (`.jsonl.zst`); Codex compresses a log about a week after its last line.
 
-- [O1] A sub-agent log grows in a fixed order. `session_meta` and `event_msg/task_started` come first (within 0.1 s). At 1.3 to 2.3 s come the prompt, `world_state` and `turn_context`. Model output follows at 3.2 to 5.0 s. The first usage line comes last, at 4.3 to 6.9 s.
-- [O2] So for some seconds a healthy sub-agent has visible work and no usage.
-- [O3] Three other threads worked for about 200 s, with commands and reasoning items, and never recorded usage. "No usage event" does not mean "no work".
-- [O4] No log on this machine holds only its first lines. The final shape of an aborted start is therefore not observed; the follow-up describes it as the meta line alone.
+- [O1] 803 sub-agents started a turn (`event_msg/task_started`), and every one recorded usage. No thread recorded usage of its own without a turn.
+- [O2] 54 sub-agents (6 percent) never started a turn and never recorded usage. All have the same three lines, written within 0.1 s: `session_meta`, a handed-over `response_item/compaction` and `event_msg/thread_settings_applied`. Their parents went on for hours or days.
+- [O3] A sub-agent can wait long before its first turn: 80 s at the 90th percentile, hours at most. In that time its log holds only the kinds of [O2]. One that got a copied history starts its turn within 1 s.
+- [O4] In a turn the context (`turn_context`, prompt) is written first, model output follows, the usage line comes last. From the start of the turn to the first usage: median 4.4 s, 99 percent within 14 s, 23 s at most. So for some seconds a healthy sub-agent has visible work and no usage.
+- [O5] Three threads that are not sub-agents worked for about 200 s, with commands and reasoning items, and never recorded usage. "No usage event" does not mean "no work".
+- [O6] No sub-agent was cut off between its prompt and its first usage line.
 
 ## Decisions
 
 ### D1: only a log that shows no model call counts as zero
 
-A descendant has "not started" when every one of its log files holds nothing but `session_meta` and `event_msg/task_started` lines. By [O1] the prompt is written before the first request, so such a thread has sent none: its usage is known to be zero, not missing. The list is closed. Any other line, also an unknown type, a malformed line or a partial last line, means the usage is unknown, and D5 of the earlier spec applies unchanged.
+A descendant has "not started" when every one of its log files shows no turn, or a turn that has not written anything yet. Before a turn the list of allowed lines is closed: `session_meta`, `event_msg/thread_settings_applied` and `response_item/compaction`. After `event_msg/task_started` nothing is allowed; a compaction there is a model call. By [O1] and [O4] such a thread has sent no request: its usage is known to be zero, not missing. Any other line, also an unknown type, a malformed line or a partial last line, means the usage is unknown, and D5 of the earlier spec applies unchanged.
 
-The rule has no clock. It covers the just started, the aborted and the older idle sub-agent alike.
+The rule has no clock. It covers the just started, the never used and the older idle sub-agent alike.
 
 ### D2: it stays visible
 
 The total is the sum of the other threads. The observation carries the reason `descendant_not_started` in `degraded` and the ids in `descendants_not_started`. The budget reports `enforcement=degraded` and its line names the ids, at every check for as long as the log stays that way.
 
-### D3: one second look at a young sub-agent
+### D3: the budget waits for a sub-agent at work
 
-For the seconds of [O2], `budget` waits 10 seconds and reads once more, but only when the descendant without readable usage was started less than 60 seconds ago and the limit is not already reached. Then the answer is final. `observe` and `attribute` never wait.
+For the seconds of [O4], `budget` reads again every 5 seconds, 5 times at most, while the last line of the descendant without readable usage is less than 60 seconds old and the limit is not already reached. Then the answer is final. `observe` and `attribute` never wait.
 
 ### D4: what still stops the ride
 
-- A sub-agent that was given its prompt and then died before its first usage line. A request may have been sent, so its usage is unknown. This lasts as long as the run.
-- A sub-agent whose first answer takes longer than the second look.
+- A sub-agent that was given its prompt and then died before its first usage line. A request may have been sent, so its usage is unknown. This lasts as long as the run. By [O6] it is rare.
+- A sub-agent whose first answer takes longer than the wait.
 
 Both are the existing exit 4, `token budget NOT enforced (descendant_unavailable)`.
 
-Rejected: a grace by age alone counts work as zero while it runs. Leaving out everything stamped before `--since` would leave out an old sub-agent that works now. A retry in the loop prompt depends on the agent and does not help an aborted start.
+Rejected: a grace by age alone counts work as zero while it runs. Leaving out everything stamped before `--since` would leave out an old sub-agent that works now. A retry in the loop prompt depends on the agent and does not help a sub-agent that is never used.
 
 ## Constitution deviations
 
@@ -99,18 +101,18 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a descendant's log holds only `session_meta` and `task_started` lines, whether it was just started, never writes again or was started before `--since`, THEN `budget` SHALL exit 0 below the limit and 3 at the limit, decided on the other threads. | planned | — | — | D1 |
+| Spec-AC-01 | WHEN a descendant's log shows no turn, or a turn that has not written anything yet, whether it was just started, never writes again or was started before `--since`, THEN `budget` SHALL exit 0 below the limit and 3 at the limit, decided on the other threads. | planned | — | — | D1 |
 | Spec-AC-02 | In that case `budget` SHALL report enforcement `degraded`, and its line and its JSON SHALL name the descendant. | planned | — | — | D2 |
 | Spec-AC-03 | WHEN a descendant without usage has any other line in any of its log files THEN `budget` SHALL exit 4 below the limit and never print `within`. | planned | — | — | D1, D4 |
-| Spec-AC-04 | WHEN the descendant with unknown usage was started less than 60 seconds ago THEN `budget` SHALL read once more after 10 seconds and decide on that; an older one, or a limit already reached, SHALL not wait. | planned | — | — | D3 |
+| Spec-AC-04 | WHEN the last line of the descendant with unknown usage is less than 60 seconds old THEN `budget` SHALL read again until the usage is there, for 25 seconds at most; an older log, or a limit already reached, SHALL not wait. | planned | — | — | D3 |
 | Spec-AC-05 | The product doc SHALL state both rules and what stays visible; the changelog SHALL hold one entry. | planned | — | — | D1 to D4 |
 
 Every Spec-AC maps to the one Will do item. Spec-AC-03 guards the limit of the scope.
 
 ## Implementation plan
 
-- `.aai/scripts/lib/codex-rollout.mjs`: `readFile` notes any line outside the closed list; `observe` leaves such descendants out of the loss check and names them.
-- `.aai/scripts/codex-usage.mjs`: the second look and the named ids in `budget`.
+- `.aai/scripts/lib/codex-rollout.mjs`: `readFile` notes any line that may mean model usage; `observe` leaves such descendants out of the loss check and names them.
+- `.aai/scripts/codex-usage.mjs`: the wait and the named ids in `budget`.
 - `docs/product/telemetry.md`, `CHANGELOG.md`.
 - Tests: `tests/skills/test-aai-codex-usage.sh`.
 
@@ -122,14 +124,14 @@ Command: `bash tests/skills/test-aai-codex-usage.sh --test <Test ID>`. All log t
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---------|---------|------|----------------------|-------------|----------|--------|
-| TEST-3491 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-codex-usage.sh | Just started: meta alone, then meta and task_started, give exit 0, degraded, id named; exit 3 at the limit | sed:s/p\.type === 'task_started'/false/ in .aai/scripts/lib/codex-rollout.mjs takes the second line for work | pending |
-| TEST-3492 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-codex-usage.sh | Aborted start: the budget stays enforced while the parent works on, and exits 3 when the parent reaches the limit | sed:s/no_model_call=/x=/ in .aai/scripts/codex-usage.mjs no longer names the sub-agent | pending |
-| TEST-3493 | Spec-AC-01 | integration | tests/skills/test-aai-codex-usage.sh | Started before --since: exit 0, id named | sed:s/ && !all\[i\]\.not_started// in .aai/scripts/lib/codex-rollout.mjs counts it as lost again | pending |
-| TEST-3494 | Spec-AC-03 | integration | tests/skills/test-aai-codex-usage.sh | Prompt, turn context, output, unknown type, malformed line, partial line, a second copy with work: each exits 4 | sed:s/if \(!beforePrompt\) res\.activity = true;// in .aai/scripts/lib/codex-rollout.mjs takes unknown lines for idle | pending |
-| TEST-3495 | Spec-AC-04 | integration | tests/skills/test-aai-codex-usage.sh | A young sub-agent that writes its usage during the wait gives exit 0 with the full sum; one that does not gives exit 4; an old one and a reached limit do not wait | sed:s/< YOUNG_MS/< 0/ in .aai/scripts/codex-usage.mjs never looks twice | pending |
+| TEST-3491 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-codex-usage.sh | Just started: meta alone, then meta and task_started, give exit 0, degraded, id named; exit 3 at the limit | sed:s/kind === 'event_msg.task_started'/false/ in .aai/scripts/lib/codex-rollout.mjs takes the second line for work | pending |
+| TEST-3492 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-codex-usage.sh | Never used, only a meta line: the budget stays enforced while the parent works on, and exits 3 when the parent reaches the limit | sed:s/no_model_call=/x=/ in .aai/scripts/codex-usage.mjs no longer names the sub-agent | pending |
+| TEST-3493 | Spec-AC-01 | integration | tests/skills/test-aai-codex-usage.sh | Started before --since, as the meta line alone and in the real shape of [O2]: exit 0, id named | sed:s/ && !all\[i\]\.not_started// in .aai/scripts/lib/codex-rollout.mjs counts it as lost again | pending |
+| TEST-3494 | Spec-AC-03 | integration | tests/skills/test-aai-codex-usage.sh | Prompt, turn context, output, a compaction inside a turn, unknown type, malformed line, partial line, a second copy with work: each exits 4 | sed:s/res\.turn .. !BEFORE_TURN/!BEFORE_TURN/ in .aai/scripts/lib/codex-rollout.mjs takes a compaction inside a turn for a handed-over one | pending |
+| TEST-3495 | Spec-AC-04 | integration | tests/skills/test-aai-codex-usage.sh | A sub-agent that writes its usage during the wait gives exit 0 with the full sum; one that does not gives exit 4 after 25 s; an old log and a reached limit do not wait | sed:s/< FRESH_MS/< 0/ in .aai/scripts/codex-usage.mjs never waits | pending |
 | TEST-3496 | Spec-AC-05 | integration | tests/skills/test-aai-codex-usage.sh | Product doc and changelog text | sed:s/has made no model call/is idle/ in docs/product/telemetry.md drops the rule | pending |
 
-Residual risk: the order in [O1] is measured on one CLI version. A later version that sends a request before it writes the prompt would make D1 count that request as zero until the next line is written. The real shape of an aborted start is not observed ([O4]); a shape with a prompt falls under D4.
+Residual risk: the order in [O1] and [O4] is measured, not documented by Codex. A later version that sends a request before it writes the context would make D1 count that request as zero until the next line is written. The logs come from one machine.
 
 ## Verification
 

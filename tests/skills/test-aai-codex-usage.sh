@@ -816,7 +816,11 @@ test_3492_aborted_start_keeps_the_budget() {
 }
 
 test_3493_started_before_since() {
-  local h; h="$(idle_home h3493 2026-10-01T07:30:00Z)" # SINCE is 08:00
+  local h c t=2026-10-01T07:30:00Z; h="$(idle_home h3493 "$t")"; c="$h/sessions/2026/10/01/rollout-i.jsonl" # SINCE is 08:00
+  expect_goes_on "$h"
+  # the shape of every real sub-agent that never recorded usage: history handed over compacted, no turn
+  mk_line "$c" "$t" response_item '{"type":"compaction","id":"c1"}'
+  mk_line "$c" "$t" event_msg '{"type":"thread_settings_applied","thread_id":"I"}'
   expect_goes_on "$h"
   log_pass "TEST-3493 an idle sub-agent started before --since does not stop the ride"
 }
@@ -835,6 +839,7 @@ test_3494_unknown_usage_still_stops() {
     expect_unknown "$kind $payload" "$h"
   done <<'ROWS'
 response_item|{"type":"message","role":"user"}
+response_item|{"type":"compaction","id":"c1"}
 turn_context|{}
 event_msg|{"type":"item_completed","item":{"type":"CommandExecution"}}
 event_msg|{"type":"token_count","info":null}
@@ -860,30 +865,34 @@ ROWS
   log_pass "TEST-3494 a sub-agent with any sign of work and no usage still gives NOT enforced"
 }
 
-test_3495_second_look_at_a_young_child() {
-  local h c t0 took writer; h="$(idle_home h3495 "$(now_iso)")"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
-  mk_line "$c" "$(now_iso)" turn_context '{}'
+test_3495_second_look_at_a_fresh_log() {
+  local h c t0 took writer; h="$(idle_home h3495 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  mk_line "$c" "$(now_iso)" turn_context '{}' # started long ago, at work now
+  t0=$SECONDS
   run_cli "$h" budget --thread R --since "$SINCE" --max-run-tokens 100
-  expect_eq rc-reached 3 "$RC"
-  ( sleep 3; mk_rec "$c" I ri1 "$(now_iso)" 5 2 7 ) & writer=$!
+  expect_eq rc-reached 3 "$RC"; took=$((SECONDS - t0))
+  (( took < 5 )) || log_fail "a reached limit must not cost a wait (took ${took}s)"
+  ( sleep 7; mk_rec "$c" I ri1 "$(now_iso)" 5 2 7 ) & writer=$!
+  t0=$SECONDS
   run_cli "$h" budget --thread R --since "$SINCE" --max-run-tokens 1000 --json
-  wait "$writer"
+  took=$((SECONDS - t0)); wait "$writer"
   expect_eq rc-late-usage 0 "$RC"; expect_eq cumulative 107 "$(jv "$OUT" o.cumulative_total_tokens)"
   expect_eq enforcement '"active"' "$(jv "$OUT" o.enforcement)"
-  h="$(idle_home h3495b "$(now_iso)")"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
+  (( took < 25 )) || log_fail "the wait must end when the usage is there (took ${took}s)"
+  h="$(idle_home h3495b 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
   mk_line "$c" "$(now_iso)" turn_context '{}'
-  t0=$SECONDS; expect_unknown young-silent "$h"; took=$((SECONDS - t0))
-  (( took >= 9 )) || log_fail "a young sub-agent gets a second look after 10 s (took ${took}s)"
+  t0=$SECONDS; expect_unknown fresh-silent "$h"; took=$((SECONDS - t0))
+  (( took >= 24 && took < 50 )) || log_fail "a fresh log gets 25 s, once (took ${took}s)"
   h="$(idle_home h3495c 2026-10-01T10:05:00Z)"; c="$h/sessions/2026/10/01/rollout-i.jsonl"
   mk_line "$c" 2026-10-01T10:06:00Z turn_context '{}'
   t0=$SECONDS; expect_unknown old-silent "$h"; took=$((SECONDS - t0))
-  (( took < 9 )) || log_fail "an old sub-agent must not cost a wait (took ${took}s)"
-  log_pass "TEST-3495 a young sub-agent with work and no usage gets one second look"
+  (( took < 5 )) || log_fail "a log that stopped growing must not cost a wait (took ${took}s)"
+  log_pass "TEST-3495 a sub-agent at work gets 25 seconds to record its usage"
 }
 
 test_3496_docs() {
   local d t; d="$(tr -s ' \n' ' ' < "$PROJECT_ROOT/docs/product/telemetry.md")"
-  for t in "A sub-agent that has made no model call" "a sub-agent has made no model call while its log holds only" "no_model_call=<id>" "reads once more after 10 seconds" "descendant_unavailable"; do
+  for t in "A sub-agent that has made no model call" "a sub-agent has made no model call while it has not started a turn" "no_model_call=<id>" "reads again for up to 25 seconds" "descendant_unavailable"; do
     [[ "$d" == *"$t"* ]] || log_fail "docs/product/telemetry.md must state [$t]"
   done
   grep -qF "(codex-idle-descendant-false-park)" "$PROJECT_ROOT/CHANGELOG.md" || log_fail "CHANGELOG.md must hold the entry"
@@ -914,7 +923,7 @@ ALL_TESTS=(
   test_3492_aborted_start_keeps_the_budget
   test_3493_started_before_since
   test_3494_unknown_usage_still_stops
-  test_3495_second_look_at_a_young_child
+  test_3495_second_look_at_a_fresh_log
   test_3496_docs
   test_3121_real_smoke_opt_in
 )

@@ -19,11 +19,11 @@ links:
 - bug
 
 ## Impact
-- Every unattended ride on Codex with a token budget. A sub-agent whose start was aborted never writes usage, so the ride stops again at every resume, and an attended ride has no token budget until it ends.
+- Every unattended ride on Codex with a token budget. Some sub-agents are created and never used. They never write usage, so the ride stops again at every resume, and an attended ride has no token budget until it ends. Measured on one machine: 54 of 857 real sub-agents.
 - Severity: P2. The failure is visible and safe (no overspending).
 
 ## Current Behavior
-- Reproduced on main `80225254` with a synthetic log tree: a parent with 150 tokens, limit 1000, and one sub-agent whose log holds only its `session_meta` line. `budget` exits 4 with `descendant_unavailable` in all three cases:
+- Reproduced on main `80225254` with a synthetic log tree: a parent with 150 tokens, limit 1000, and one sub-agent whose log holds only its `session_meta` line (real unused ones add an inherited `compaction` and a `thread_settings_applied` line). `budget` exits 4 with `descendant_unavailable` in all three cases:
   1. the sub-agent was just started;
   2. its start was aborted and it never writes anything more;
   3. it was started before `--since`.

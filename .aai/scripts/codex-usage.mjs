@@ -17,9 +17,10 @@ const EXIT_OK = 0;
 const EXIT_USAGE = 2;
 const EXIT_EXHAUSTED = 3;
 const EXIT_UNAVAILABLE = 4;
-// A sub-agent's first usage line follows its first visible work by seconds: budget looks at a young one twice.
-const YOUNG_MS = 60000;
-const SECOND_LOOK_MS = 10000;
+// A turn records its first usage seconds after it starts (23 s at most in 803 real logs): while the log is fresh, budget waits for it.
+const FRESH_MS = 60000;
+const WAIT_STEP_MS = 5000;
+const WAIT_STEPS = 5;
 const BOOLEAN_FLAGS = new Set(['json', 'descendants']);
 const LOG_TICK_KEYS = ['--tokens-in', '--tokens-out'];
 const USAGE = 'usage: codex-usage.mjs observe --thread <id|auto> [--from <ISO>] [--to <ISO>] [--descendants] [--json]\n'
@@ -97,9 +98,9 @@ function runBudget(opts) {
   const look = () => observe({ thread: opts.thread, from: opts.since, descendants: true, env: process.env });
   let obs = look();
   checkInterval(obs);
-  if (obs.reason === 'descendant_unavailable' && !(obs.lower_bound_total_tokens >= limit)
-    && Date.now() - Date.parse(obs.descendant_started) < YOUNG_MS) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, SECOND_LOOK_MS);
+  for (let i = 0; i < WAIT_STEPS && obs.reason === 'descendant_unavailable' && !(obs.lower_bound_total_tokens >= limit)
+    && Date.now() - obs.descendant_last_line_ms < FRESH_MS; i++) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WAIT_STEP_MS);
     obs = look();
   }
   const cumulative = obs.status === 'ok' ? obs.usage.total_tokens : null;

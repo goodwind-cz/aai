@@ -59,8 +59,8 @@ one capability:
   run records and budget check other harnesses use, with a note saying where
   the numbers came from. When no Codex usage can be read, the budget says
   so (`token budget NOT enforced`) instead of pretending to enforce a limit.
-  A sub-agent that has made no model call, for example one whose start was
-  aborted, does not hide the usage of the others: the budget stays enforced and
+  A sub-agent that has made no model call, for example one that was created and
+  never used, does not hide the usage of the others: the budget stays enforced and
   names it.
 - **PR ceremony step times (pr-phase-timing)** — every pull request opened with
   `/aai-pr` records when its steps start and end and how they ended:
@@ -160,13 +160,12 @@ one capability:
   dispatch. Exit 0 = under the limit, 3 = exhausted (the loop stops for a
   human), 4 = usage unknown: an attended loop prints
   `token budget NOT enforced` and continues, an unattended ride stops.
-- Codex: a sub-agent has made no model call while its log holds only its first
-  two kinds of lines (`session_meta`, `task_started`). The budget then counts
-  the other threads and its line ends with `enforcement=degraded
-  no_model_call=<id>`, at every check. A sub-agent with any other line and no
-  usage has unknown usage: exit 4 with `descendant_unavailable`. If it was
-  started less than 60 seconds ago, the budget reads once more after 10 seconds
-  first.
+- Codex: a sub-agent has made no model call while it has not started a turn, or
+  has started one and written nothing of it. The budget then counts the other
+  threads and its line ends with `enforcement=degraded no_model_call=<id>`, at
+  every check. A sub-agent with any other line and no usage has unknown usage:
+  exit 4 with `descendant_unavailable`. If its last line is less than 60
+  seconds old, the budget reads again for up to 25 seconds first.
 - `node .aai/scripts/state.mjs set-validation --ref <R> --status <pass|fail>`
   additionally stamps a per-ref `validation: {status, at}` field on that
   ref's metrics entry when one already exists — the provenance the default
