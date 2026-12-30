@@ -3030,6 +3030,12 @@ The local board groups drafts, active work, decisions, pull requests and complet
 
 [Product doc](product/live-agent-dashboard-served-locally.md) · [Spec](specs/SPEC-0339-spec-live-workflow-progress.md)
 
+### Reuse of local suite results
+
+A local test run can skip a suite whose result is already known: when a suite passed earlier and nothing it read has changed since, the framework reports it as REUSED, names the run it came from and points at that run's log, instead of executing it again. A reused result is never reported as a new execution, and the full sweep before close, CI, main, nightly and release always execute every suite.
+
+[Product doc](product/precise-suite-evidence-reuse.md) · [Spec](specs/SPEC-0266-spec-precise-suite-evidence-reuse.md)
+
 ### Complete and resume a release
 
 The release command prepares a release PR, merges its bound head after the host’s checks or branch policies allow it, verifies publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
@@ -3305,12 +3311,6 @@ The two tables that decide which model each factory role runs on (`.aai/system/M
 Lets an operator turn a vendored, agent-neutral routine template (for example the morning "scryer" digest) into a concrete scheduled-agent installation for any harness, on demand. Previously the morning scryer existed only as a hand-rolled Anthropic-cloud trigger config: not reproducible, not reviewable, not portable off Claude Cloud, and never test-fired at creation. Now the routine is a plain, git-diffable file in the repo, and `/aai-routine` renders it into the exact payload the operator needs to install — a Claude cloud routine spec block, or a crontab line + headless-CLI runner (macOS/Linux) / Windows Scheduled Task (Windows) for Codex, Gemini, or any other CLI agent. Nothing is installed automatically: the skill only prints text for the operator (or the harness's own scheduling skill) to install, and it never runs from bootstrap, sync, or any automatic path.
 
 [Product doc](product/universal-routines.md) · [Spec](specs/SPEC-0115-spec-universal-routines.md)
-
-### Reuse of local suite results
-
-A local test run can skip a suite whose result is already known: when a suite passed earlier and nothing it read has changed since, the framework reports it as REUSED, names the run it came from and points at that run's log, instead of executing it again. A reused result is never reported as a new execution, and the full sweep before close, CI, main, nightly and release always execute every suite.
-
-[Product doc](product/precise-suite-evidence-reuse.md) · [Spec](specs/SPEC-0266-spec-precise-suite-evidence-reuse.md)
 
 ### One registry for the per-provider instruction files
 

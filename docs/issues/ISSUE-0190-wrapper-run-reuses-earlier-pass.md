@@ -2,7 +2,7 @@
 id: wrapper-run-reuses-earlier-pass
 type: issue
 number: 190
-status: draft
+status: done
 user_visible: true
 capability: precise-suite-evidence-reuse
 links:

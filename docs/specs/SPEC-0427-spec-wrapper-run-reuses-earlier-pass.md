@@ -1,8 +1,8 @@
 ---
 id: spec-wrapper-run-reuses-earlier-pass
 type: spec
-number: null
-status: implementing
+number: 427
+status: done
 frozen_sha256: cc797c4d56fed44bfc580b5f830e285c40d1e2ace4ca976847f1f786cb372571
 mutation_gate: v1
 ceremony_level: 2

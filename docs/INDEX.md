@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-3) · [Done](#done-932)
+[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-934)
 
 ## Lifecycle review queue (11)
 
@@ -24,13 +24,12 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (3)
+## Active (implementing) (2)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-wrapper-run-reuses-earlier-pass | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-wrapper-run-reuses-earlier-pass.md |
 
 ## Canonical layer (0)
 
@@ -116,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (932)
+## Done (934)
 
 | ID | Type | Path |
 |---|---|---|
@@ -605,6 +604,7 @@ _None._
 | ISSUE-0186 | issues | docs/issues/ISSUE-0186-win-test-run-kills-foreign-process.md |
 | ISSUE-0187 | issues | docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md |
 | ISSUE-0189 | issues | docs/issues/ISSUE-0189-watch-ci-partial-check-list.md |
+| ISSUE-0190 | issues | docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1049,15 +1049,15 @@ _None._
 | SPEC-0424 | specs | docs/specs/SPEC-0424-spec-live-run-progress-log-ui.md |
 | SPEC-0425 | specs | docs/specs/SPEC-0425-spec-core-install-script-skills-and-prompt-flag.md |
 | SPEC-0426 | specs | docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md |
+| SPEC-0427 | specs | docs/specs/SPEC-0427-spec-wrapper-run-reuses-earlier-pass.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (1)
 
 | ID | Type | Path |
 |---|---|---|
-| ISSUE-0190 | issues | docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)

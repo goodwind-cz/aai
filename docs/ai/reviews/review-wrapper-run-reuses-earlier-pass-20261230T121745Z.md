@@ -1,6 +1,6 @@
 review:
   scope: git diff origin/main...HEAD (fix/wrapper-run-reuses-earlier-pass)
-  spec: docs/specs/SPEC-DRAFT-spec-wrapper-run-reuses-earlier-pass.md
+  spec: docs/specs/SPEC-0427-spec-wrapper-run-reuses-earlier-pass.md
   spec_compliance: {verdict: pass}
   code_quality: {verdict: pass, findings: 2 NON-BLOCKING}
   overall: pass
