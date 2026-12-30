@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T10:50:58.985Z",
+  "generatedAt": "2026-12-30T10:51:56.711Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,6 +14,27 @@
     "tracking": "available"
   },
   "drafts": [
+    {
+      "ref": "watch-ci-partial-check-list",
+      "title": "The CI watch reports success when only some checks have registered",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0189-watch-ci-partial-check-list.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -38,7 +59,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 1,
+    "drafts": 2,
     "delivered": 507,
     "in_progress": 2,
     "releases": 1,
@@ -126,12 +147,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0425-spec-core-install-script-skills-and-prompt-flag.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-core-install-script-skills-and-prompt-flag-20261230T104838Z.md",
       "age": {
         "created": "2026-12-30",
-        "realized": null,
+        "realized": "2026-12-30",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10808,12 +10829,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0425-spec-core-install-script-skills-and-prompt-flag.md",
           "validation": null,
-          "review": null,
+          "review": "docs/ai/reviews/review-core-install-script-skills-and-prompt-flag-20261230T104838Z.md",
           "age": {
             "created": "2026-12-30",
-            "realized": null,
+            "realized": "2026-12-30",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

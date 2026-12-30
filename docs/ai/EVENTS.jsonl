@@ -6672,6 +6672,7 @@
 {"v":1,"ts":"2026-12-30T00:57:24Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-live-run-progress-log-ui","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-30T00:58:06Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-run-progress-log-ui","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-30T09:01:15Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"core-install-script-skills-and-prompt-flag","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-30T09:05:26Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"watch-ci-partial-check-list","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-30T09:08:18Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-core-install-script-skills-and-prompt-flag","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-30T10:28:00Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"core-install-script-skills-and-prompt-flag","payload":{"role":"validation","head":"cd306fc54b510d0874ed332dc240561b528f5806","seen":"run_at:null"}}
 {"v":1,"ts":"2026-12-30T10:27:59Z","actor":"ales_holubec.net","event":"full_sweep","ref":"core-install-script-skills-and-prompt-flag","payload":{"head":"badb2493c220dd8711d287e0e7e13f0165da2bfa","rc":0,"run_id":"test-20261230-092757"}}
@@ -6684,3 +6685,4 @@
 {"v":1,"ts":"2026-12-30T10:50:34Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"core-install-script-skills-and-prompt-flag","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/aai-update.md"}}
 {"v":1,"ts":"2026-12-30T10:50:34Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-core-install-script-skills-and-prompt-flag","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-30T10:50:35Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-core-install-script-skills-and-prompt-flag","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-30T10:52:14Z","actor":"ales_holubec.net","event":"lane_decision","ref":"core-install-script-skills-and-prompt-flag","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
