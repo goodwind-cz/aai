@@ -22,6 +22,10 @@ updated: 2026-12-30
 
 Where the check is on, the two commands never pass, not even for the agent's own processes. `kill <pid>` still passes. Your own terminal is not affected.
 
+## Data model
+
+None.
+
 ## Interfaces and contracts
 
 - `bash .aai/scripts/claude-hook-gate.sh kill-by-name`: reads a Claude Code `PreToolUse` event on stdin. Exit 2 blocks the command, with the reason on stderr; exit 0 lets it pass.
