@@ -213,11 +213,11 @@ application, not the AAI layer).
 - Claude-style slash command:
   - `/aai-test-e2e`, `/aai-test-unit`, `/aai-build`, `/aai-lint`, `/aai-deploy`
 - Codex-style prompt-file execution:
-  - `codex --prompt-file .aai/SKILL_CHECK_STATE.prompt.md`
-  - `codex --prompt-file .aai/SKILL_INTAKE.prompt.md`
-  - `codex --prompt-file .aai/SKILL_LOOP.prompt.md`
-  - `codex --prompt-file .aai/SKILL_TDD.prompt.md`
-  - `codex --prompt-file .aai/SKILL_CODE_REVIEW.prompt.md`
+  - `codex "Read .aai/SKILL_CHECK_STATE.prompt.md and follow it"`
+  - `codex "Read .aai/SKILL_INTAKE.prompt.md and follow it"`
+  - `codex "Read .aai/SKILL_LOOP.prompt.md and follow it"`
+  - `codex "Read .aai/SKILL_TDD.prompt.md and follow it"`
+  - `codex "Read .aai/SKILL_CODE_REVIEW.prompt.md and follow it"`
 - Bootstrap also writes dynamic indexes:
   - `.codex/skills.local/README.md`
   - `.gemini/skills.local/README.md`

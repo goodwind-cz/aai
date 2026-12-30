@@ -635,6 +635,79 @@ test_9742_core_resync_cleans_older_install() {
   log_pass "TEST-9742 the re-sync removes only template wrappers, names them, and extended brings them back"
 }
 
+# --- core-install-script-skills-and-prompt-flag: skills that run a script a core install lacks ---------
+# script_wrappers_of <root>: every wrapper that runs a script, as "<tree>/<skill> <script>".
+script_wrappers_of() {
+  (cd "$1" && for tree in "${SKILL_TREES[@]}"; do
+    for f in "$tree"/aai-*/SKILL.md; do
+      [[ -f "$f" ]] || continue
+      p="$(sed -n 's/^Run `node \(\.aai\/scripts\/[^` ]*\)`.*/\1/p' "$f")"
+      [[ -z "$p" ]] || printf '%s %s\n' "$(dirname "$f")" "$p"
+    done
+  done)
+}
+
+test_9960_core_install_has_no_skill_without_its_script() {
+  log_info "TEST-9960: a core install holds no skill whose script it leaves out; the extended one holds them all..."
+  fixture_with_agents
+  local t="$TMP_ROOT/t-9960" e="$TMP_ROOT/t-9960-ext" w p got names list n=0
+  new_target "$t"
+  run_sync_or_fail "core sync failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile core
+  while read -r w p; do
+    if [[ -f "$t/$p" ]]; then
+      [[ -f "$t/$w/SKILL.md" ]] || log_fail "TEST-9960: $w is missing although $p is installed"
+    else
+      n=$((n + 1))
+      [[ ! -e "$t/$w" ]] || log_fail "TEST-9960: $w is installed without $p"
+    fi
+  done < <(script_wrappers_of "$FIX_SRC")
+  [[ "$n" -ge 8 ]] || log_fail "TEST-9960: want at least two such skills in four trees, found $n; the test proves nothing"
+  names="$(for w in "$t"/.claude/skills/aai-*; do echo "${w##*/}"; done | LC_ALL=C sort)"
+  for list in SKILLS.md .codex/skills/README.md .gemini/skills/README.md; do
+    got="$(sed -n -E 's/^(\| |- `\/)(aai-[a-z0-9-]+)( \||`).*/\2/p' "$t/$list" | LC_ALL=C sort)"
+    [[ "$got" == "$names" ]] || log_fail "TEST-9960: $list lists other skills than the installed ones:"$'\n'"$(diff <(echo "$names") <(echo "$got") || true)"
+  done
+  new_target "$e"
+  run_sync_or_fail "extended sync failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$e" --profile extended
+  [[ "$(script_wrappers_of "$e")" == "$(script_wrappers_of "$FIX_SRC")" ]] || log_fail "TEST-9960: the extended profile changed"
+  log_pass "TEST-9960 a core install has no skill without its script, and its lists match"
+}
+
+test_9961_core_resync_removes_only_shipped_script_skills() {
+  log_info "TEST-9961: a core re-sync removes a script skill only when it is a text AAI shipped..."
+  fixture_with_agents
+  local t="$TMP_ROOT/t-9961" out rc=0 w cr removed kept report
+  cr="$(printf '\r')"
+  new_target "$t"
+  run_sync_or_fail "extended sync failed" "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t"
+  edit_skill() { sed "$2" "$t/$1/SKILL.md" > "$t/edit.tmp" && mv "$t/edit.tmp" "$t/$1/SKILL.md"; }
+  # removed: the shipped text, the same with CRLF, the text shipped before 2026-11-26 (no "Run via" pointer)
+  edit_skill .claude/skills/aai-overview "s/\$/$cr/"
+  edit_skill .codex/skills/aai-overview 's/^\(description: .*\) Run via node [^ ]*$/\1/'
+  edit_skill .gemini/skills/aai-factory-report 's/^\(description: .*\) Run via node [^ ]*$/\1/'
+  removed=".claude/skills/aai-overview .codex/skills/aai-overview .gemini/skills/aai-factory-report .agents/skills/aai-factory-report"
+  # kept: an edited body, a file of the project next to it, an edited description, an own text
+  edit_skill .gemini/skills/aai-overview 's/offer to open or publish the page/offer to open the page/'
+  echo "our notes" > "$t/.agents/skills/aai-overview/NOTES.md"
+  edit_skill .claude/skills/aai-factory-report 's/^description: .*/description: Our weekly report./'
+  printf -- '---\nname: aai-factory-report\ndescription: Ours.\n---\n\nRun our report.\n' > "$t/.codex/skills/aai-factory-report/SKILL.md"
+  kept=".gemini/skills/aai-overview .agents/skills/aai-overview .claude/skills/aai-factory-report .codex/skills/aai-factory-report"
+  cp -R "$t" "$TMP_ROOT/t-9961-before"
+  out="$(bash "$FIX_SRC/.aai/scripts/aai-sync.sh" "$t" --profile core 2>&1)" || rc=$?
+  [[ "$rc" -eq 0 ]] || log_fail "TEST-9961: core re-sync failed: $out"
+  report="$(cat "$t"/docs/ai/reports/sync-conflicts-*)"
+  for w in $removed; do
+    [[ ! -e "$t/$w" ]] || log_fail "TEST-9961: the shipped $w survived the core re-sync"
+    assert_payload_contains "$out" "PROFILE prune (its script is not in core): $w" "TEST-9961: the removal of $w is printed"
+    assert_payload_contains "$report" "- Path: $w" "TEST-9961: the removal of $w is reported"
+  done
+  for w in $kept; do
+    diff -r "$TMP_ROOT/t-9961-before/$w" "$t/$w" >/dev/null || log_fail "TEST-9961: $w of the project was changed"
+    assert_payload_contains "$out" "PRESERVE project skill (the core profile has no script for the template one): $w" "TEST-9961: the kept $w is named"
+  done
+  log_pass "TEST-9961 the re-sync removes only the shipped texts and names every kept skill"
+}
+
 # --- TEST-005 — invalid profile fails fast, target untouched (Spec-AC-02) -----
 test_invalid_profile() {
   log_info "TEST-005: --profile bogus fails fast without touching the target..."
@@ -1062,6 +1135,8 @@ main() {
   test_core_prune_and_idempotence
   test_9741_core_install_has_no_dangling_wrapper
   test_9742_core_resync_cleans_older_install
+  test_9960_core_install_has_no_skill_without_its_script
+  test_9961_core_resync_removes_only_shipped_script_skills
   test_invalid_profile
   test_pin_stamp_and_sticky
   test_doctor_display

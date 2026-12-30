@@ -14,50 +14,50 @@ set of wrapper directories in `.claude/skills/`.
 
 | Skill | Description | Claude | Codex / Gemini |
 |-------|-------------|--------|----------------|
-| aai-check-state | Validate STATE.yaml health before running roles | `/aai-check-state` | `--prompt-file .aai/SKILL_CHECK_STATE.prompt.md` |
-| aai-intake | Route new work to the correct intake form | `/aai-intake` | `--prompt-file .aai/SKILL_INTAKE.prompt.md` |
-| aai-loop | Run autonomous Planning-Implementation-Validation cycles | `/aai-loop` | `--prompt-file .aai/SKILL_LOOP.prompt.md` |
-| aai-hitl | Resolve human-in-the-loop pauses and record decisions | `/aai-hitl` | `--prompt-file .aai/SKILL_HITL.prompt.md` |
-| aai-bootstrap | Detect project architecture and generate dynamic skills | `/aai-bootstrap` | `--prompt-file .aai/SKILL_BOOTSTRAP.prompt.md` |
-| aai-update | Re-sync vendored AAI layer from canonical git `main` | `/aai-update` | `--prompt-file .aai/SKILL_UPDATE.prompt.md` |
-| aai-validate-report | Generate validation report with screenshots | `/aai-validate-report` | `--prompt-file .aai/SKILL_VALIDATE_REPORT.prompt.md` |
-| aai-share | Publish Markdown reports to Cloudflare Pages | `/aai-share` | `--prompt-file .aai/SKILL_SHARE.prompt.md` |
-| aai-tdd | Enforced RED-GREEN-REFACTOR test-driven development | `/aai-tdd` | `--prompt-file .aai/SKILL_TDD.prompt.md` |
-| aai-worktree | Manage git worktrees for parallel development | `/aai-worktree` | `--prompt-file .aai/SKILL_WORKTREE.prompt.md` |
-| aai-flush | Flush metrics from STATE.yaml to METRICS.jsonl and clean up | `/aai-flush` | `--prompt-file .aai/SKILL_FLUSH.prompt.md` |
-| aai-test-skills | Run the AAI skill test framework and suites | `/aai-test-skills` | `--prompt-file .aai/SKILL_TEST_SKILLS.prompt.md` |
-| aai-docs-hub | Generate documentation hub and skill catalog pages | `/aai-docs-hub` | `--prompt-file .aai/SKILL_DOCS_HUB.prompt.md` |
-| aai-auto-trigger | Suggest and auto-trigger relevant skills for context | `/aai-auto-trigger` | `--prompt-file .aai/SKILL_AUTO_TRIGGER.prompt.md` |
-| aai-dashboard | Build metrics dashboard artifacts from telemetry | `/aai-dashboard` | `--prompt-file .aai/SKILL_DASHBOARD.prompt.md` |
-| aai-code-review | Run AI-assisted code review on PRs/changes | `/aai-code-review` | `--prompt-file .aai/SKILL_CODE_REVIEW.prompt.md` |
-| aai-profile | Profile workflows for token/time optimization | `/aai-profile` | `--prompt-file .aai/SKILL_PROFILE.prompt.md` |
-| aai-doctor | Environment health check (files, skills, git, knowledge) | `/aai-doctor` | `--prompt-file .aai/SKILL_DOCTOR.prompt.md` |
-| aai-replay | Surface relevant past learnings for current context | `/aai-replay` | `--prompt-file .aai/SKILL_REPLAY.prompt.md` |
-| aai-session-journal | Create or resume a named human-readable project discussion session | `/aai-session-journal` | `--prompt-file .aai/SKILL_SESSION_JOURNAL.prompt.md` |
-| aai-wrap-up | Session wrap-up with learnings capture and next steps | `/aai-wrap-up` | `--prompt-file .aai/SKILL_WRAP_UP.prompt.md` |
-| aai-docs-audit | Docs hygiene and drift audit (orphan/false-done/stale) | `/aai-docs-audit` | `--prompt-file .aai/SKILL_DOCS_AUDIT.prompt.md` |
-| aai-docs-canon | Consolidate layered docs into a canonical per-domain layer | `/aai-docs-canon` | `--prompt-file .aai/SKILL_DOCS_CANON.prompt.md` |
-| aai-test-canon | Consolidate fragmented tests into a canonical per-domain suite | `/aai-test-canon` | `--prompt-file .aai/SKILL_TEST_CANON.prompt.md` |
-| aai-pr | Scope-audited commit, push, and PR creation (never merges) | `/aai-pr` | `--prompt-file .aai/SKILL_PR.prompt.md` |
-| aai-ship | End-to-end autopilot: need to an open PR, with ONE checkpoint at the merge (never merges) | `/aai-ship` | `--prompt-file .aai/SKILL_SHIP.prompt.md` |
+| aai-check-state | Validate STATE.yaml health before running roles | `/aai-check-state` | `"Read .aai/SKILL_CHECK_STATE.prompt.md and follow it"` |
+| aai-intake | Route new work to the correct intake form | `/aai-intake` | `"Read .aai/SKILL_INTAKE.prompt.md and follow it"` |
+| aai-loop | Run autonomous Planning-Implementation-Validation cycles | `/aai-loop` | `"Read .aai/SKILL_LOOP.prompt.md and follow it"` |
+| aai-hitl | Resolve human-in-the-loop pauses and record decisions | `/aai-hitl` | `"Read .aai/SKILL_HITL.prompt.md and follow it"` |
+| aai-bootstrap | Detect project architecture and generate dynamic skills | `/aai-bootstrap` | `"Read .aai/SKILL_BOOTSTRAP.prompt.md and follow it"` |
+| aai-update | Re-sync vendored AAI layer from canonical git `main` | `/aai-update` | `"Read .aai/SKILL_UPDATE.prompt.md and follow it"` |
+| aai-validate-report | Generate validation report with screenshots | `/aai-validate-report` | `"Read .aai/SKILL_VALIDATE_REPORT.prompt.md and follow it"` |
+| aai-share | Publish Markdown reports to Cloudflare Pages | `/aai-share` | `"Read .aai/SKILL_SHARE.prompt.md and follow it"` |
+| aai-tdd | Enforced RED-GREEN-REFACTOR test-driven development | `/aai-tdd` | `"Read .aai/SKILL_TDD.prompt.md and follow it"` |
+| aai-worktree | Manage git worktrees for parallel development | `/aai-worktree` | `"Read .aai/SKILL_WORKTREE.prompt.md and follow it"` |
+| aai-flush | Flush metrics from STATE.yaml to METRICS.jsonl and clean up | `/aai-flush` | `"Read .aai/SKILL_FLUSH.prompt.md and follow it"` |
+| aai-test-skills | Run the AAI skill test framework and suites | `/aai-test-skills` | `"Read .aai/SKILL_TEST_SKILLS.prompt.md and follow it"` |
+| aai-docs-hub | Generate documentation hub and skill catalog pages | `/aai-docs-hub` | `"Read .aai/SKILL_DOCS_HUB.prompt.md and follow it"` |
+| aai-auto-trigger | Suggest and auto-trigger relevant skills for context | `/aai-auto-trigger` | `"Read .aai/SKILL_AUTO_TRIGGER.prompt.md and follow it"` |
+| aai-dashboard | Build metrics dashboard artifacts from telemetry | `/aai-dashboard` | `"Read .aai/SKILL_DASHBOARD.prompt.md and follow it"` |
+| aai-code-review | Run AI-assisted code review on PRs/changes | `/aai-code-review` | `"Read .aai/SKILL_CODE_REVIEW.prompt.md and follow it"` |
+| aai-profile | Profile workflows for token/time optimization | `/aai-profile` | `"Read .aai/SKILL_PROFILE.prompt.md and follow it"` |
+| aai-doctor | Environment health check (files, skills, git, knowledge) | `/aai-doctor` | `"Read .aai/SKILL_DOCTOR.prompt.md and follow it"` |
+| aai-replay | Surface relevant past learnings for current context | `/aai-replay` | `"Read .aai/SKILL_REPLAY.prompt.md and follow it"` |
+| aai-session-journal | Create or resume a named human-readable project discussion session | `/aai-session-journal` | `"Read .aai/SKILL_SESSION_JOURNAL.prompt.md and follow it"` |
+| aai-wrap-up | Session wrap-up with learnings capture and next steps | `/aai-wrap-up` | `"Read .aai/SKILL_WRAP_UP.prompt.md and follow it"` |
+| aai-docs-audit | Docs hygiene and drift audit (orphan/false-done/stale) | `/aai-docs-audit` | `"Read .aai/SKILL_DOCS_AUDIT.prompt.md and follow it"` |
+| aai-docs-canon | Consolidate layered docs into a canonical per-domain layer | `/aai-docs-canon` | `"Read .aai/SKILL_DOCS_CANON.prompt.md and follow it"` |
+| aai-test-canon | Consolidate fragmented tests into a canonical per-domain suite | `/aai-test-canon` | `"Read .aai/SKILL_TEST_CANON.prompt.md and follow it"` |
+| aai-pr | Scope-audited commit, push, and PR creation (never merges) | `/aai-pr` | `"Read .aai/SKILL_PR.prompt.md and follow it"` |
+| aai-ship | End-to-end autopilot: need to an open PR, with ONE checkpoint at the merge (never merges) | `/aai-ship` | `"Read .aai/SKILL_SHIP.prompt.md and follow it"` |
 | aai-overview | Generate the stakeholder project-overview page (delivered / in progress / waiting on you) | `/aai-overview` | `node .aai/scripts/generate-overview.mjs` |
-| aai-verify | Verification-before-completion gate (IDENTIFY-RUN-READ-VERIFY-CLAIM) | `/aai-verify` | `--prompt-file .aai/SKILL_VERIFY.prompt.md` |
-| aai-debug | Systematic-debugging root-cause gate (READ-REPRODUCE-ISOLATE-FIX-AT-CAUSE) | `/aai-debug` | `--prompt-file .aai/SKILL_DEBUG.prompt.md` |
-| aai-scout | Optional pre-implementation readiness score 0-100, GO/HOLD advisory at 70 (never blocks) | `/aai-scout` | `--prompt-file .aai/SKILL_SCOUT.prompt.md` |
-| aai-deslop | Optional AI-slop removal pass before review (diff scope or --all for .aai/'s scripts+system config, not the whole tree, ask-and-stop if neither given), behavior unchanged (never blocks) | `/aai-deslop` | `--prompt-file .aai/SKILL_DESLOP.prompt.md` |
-| aai-interrogate | Optional plan decision-walk, one pre-answered question at a time, ledger to decisions.jsonl (never blocks) | `/aai-interrogate` | `--prompt-file .aai/SKILL_INTERROGATE.prompt.md` |
-| aai-issues | On-demand: fetch, triage, and (after one approval checkpoint) turn open platform issues into approved intakes | `/aai-issues` | `--prompt-file .aai/SKILL_ISSUES.prompt.md` |
-| aai-feedback-triage | Offline friction triage: reads the local friction spool, scores/clusters observations, writes a LOCAL report (no network) — step 1 to report AAI-layer problems/friction upstream to the canonical repo | `/aai-feedback-triage` | `--prompt-file .aai/SKILL_FEEDBACK_TRIAGE.prompt.md` |
-| aai-feedback-upsert | Turns triage clusters into redacted, deduplicated, budget-capped GitHub issue DRAFTS for the canonical repo; DEFAULT WRITES NOTHING — filing only via explicit `--publish <fp> --confirm` — step 2 to report AAI-layer problems/bugs upstream to the canonical repo | `/aai-feedback-upsert` | `--prompt-file .aai/SKILL_FEEDBACK_UPSERT.prompt.md` |
-| aai-routine | On-demand: render a vendored standing-routine template (e.g. the morning scryer) into the harness-appropriate installation payload, merge-rights gated on a decisions.jsonl authorization record | `/aai-routine` | `--prompt-file .aai/SKILL_ROUTINE.prompt.md` |
+| aai-verify | Verification-before-completion gate (IDENTIFY-RUN-READ-VERIFY-CLAIM) | `/aai-verify` | `"Read .aai/SKILL_VERIFY.prompt.md and follow it"` |
+| aai-debug | Systematic-debugging root-cause gate (READ-REPRODUCE-ISOLATE-FIX-AT-CAUSE) | `/aai-debug` | `"Read .aai/SKILL_DEBUG.prompt.md and follow it"` |
+| aai-scout | Optional pre-implementation readiness score 0-100, GO/HOLD advisory at 70 (never blocks) | `/aai-scout` | `"Read .aai/SKILL_SCOUT.prompt.md and follow it"` |
+| aai-deslop | Optional AI-slop removal pass before review (diff scope or --all for .aai/'s scripts+system config, not the whole tree, ask-and-stop if neither given), behavior unchanged (never blocks) | `/aai-deslop` | `"Read .aai/SKILL_DESLOP.prompt.md and follow it"` |
+| aai-interrogate | Optional plan decision-walk, one pre-answered question at a time, ledger to decisions.jsonl (never blocks) | `/aai-interrogate` | `"Read .aai/SKILL_INTERROGATE.prompt.md and follow it"` |
+| aai-issues | On-demand: fetch, triage, and (after one approval checkpoint) turn open platform issues into approved intakes | `/aai-issues` | `"Read .aai/SKILL_ISSUES.prompt.md and follow it"` |
+| aai-feedback-triage | Offline friction triage: reads the local friction spool, scores/clusters observations, writes a LOCAL report (no network) — step 1 to report AAI-layer problems/friction upstream to the canonical repo | `/aai-feedback-triage` | `"Read .aai/SKILL_FEEDBACK_TRIAGE.prompt.md and follow it"` |
+| aai-feedback-upsert | Turns triage clusters into redacted, deduplicated, budget-capped GitHub issue DRAFTS for the canonical repo; DEFAULT WRITES NOTHING — filing only via explicit `--publish <fp> --confirm` — step 2 to report AAI-layer problems/bugs upstream to the canonical repo | `/aai-feedback-upsert` | `"Read .aai/SKILL_FEEDBACK_UPSERT.prompt.md and follow it"` |
+| aai-routine | On-demand: render a vendored standing-routine template (e.g. the morning scryer) into the harness-appropriate installation payload, merge-rights gated on a decisions.jsonl authorization record | `/aai-routine` | `"Read .aai/SKILL_ROUTINE.prompt.md and follow it"` |
 | aai-factory-report | Use when the user wants a continuous factory-efficiency overview — what the AAI factory delivers, how fast, at what token cost, and at what quality, trended over time — rendered as a self-contained HTML page from the METRICS and EVENTS ledgers. Run via node .aai/scripts/generate-factory-report.mjs. | `/aai-factory-report` | `node .aai/scripts/generate-factory-report.mjs` |
-| aai-live | Use when you want to watch, in a browser, what every AAI agent is doing right now and whether anything waits on you — a locally served page, zero tokens, refreshes itself. Run by reading .aai/SKILL_LIVE.prompt.md first. | `/aai-live` | `--prompt-file .aai/SKILL_LIVE.prompt.md` |
-| aai-merge | Use when the owner directs you to merge a named pull request, or when a pull request is already merged and its leftovers (draft copies, base checkout, focus, worktree, branch) need safe cleanup. Runs the open-PR gates and prints the one pinned merge command, or the archive-first idempotent cleanup of a merged PR. Merges only on the owner's explicit invocation for that one PR. Run by reading .aai/SKILL_MERGE.prompt.md first. | `/aai-merge` | `--prompt-file .aai/SKILL_MERGE.prompt.md` |
-| aai-release | Use when a validated scope is ready to ship a release — rolls CHANGELOG.md [unreleased] into a versioned section, commits, tags, publishes a GitHub release, and pushes, behind an operator-gated confirm with a safe default dry-run. Run by reading .aai/SKILL_RELEASE.prompt.md first. | `/aai-release` | `--prompt-file .aai/SKILL_RELEASE.prompt.md` |
-| aai-roadmap | Use when the user wants to see, order or change the project's roadmap (the ordered list of capabilities to build next), set up or switch off the maintenance budget, or harvest roadmap candidates from drafts and friction. Every action is a menu with a recommended default; nothing is hand-edited. Trigger phrases - "roadmap", "what is next", "plan the order", "add to the roadmap". Run by reading .aai/SKILL_ROADMAP.prompt.md first. | `/aai-roadmap` | `--prompt-file .aai/SKILL_ROADMAP.prompt.md` |
-| aai-security-audit | Use when the repository may hold committed secrets, dependencies or CI actions with known vulnerabilities, or risky shell and Node patterns, or for a periodic security review. Reports each finding by place and evidence, never a secret value; fixes only batches the owner approves. Run by reading .aai/SKILL_SECURITY_AUDIT.prompt.md first. | `/aai-security-audit` | `--prompt-file .aai/SKILL_SECURITY_AUDIT.prompt.md` |
-| aai-tech | Use when docs/TECHNOLOGY.md is still the template seed (bootstrap or /aai-doctor says so) or the technology contract needs regenerating from the repository - extracts the stack, commands and constraints into docs/TECHNOLOGY.md. Trigger phrases - "technology contract", "fill TECHNOLOGY.md", "tech extract". Run by reading .aai/TECH_EXTRACT.prompt.md first. | `/aai-tech` | `--prompt-file .aai/TECH_EXTRACT.prompt.md` |
-| aai-tests-audit | Use when tests/ may hold orphan, duplicate, stale, never-failing or always-skipping tests, for a periodic test hygiene review, or to shrink the suite without losing coverage. Reports each finding with evidence and a removal proof; moves tests to tests/_archive/ only in the operator-approved remediation mode. Run by reading .aai/SKILL_TESTS_AUDIT.prompt.md first. | `/aai-tests-audit` | `--prompt-file .aai/SKILL_TESTS_AUDIT.prompt.md` |
+| aai-live | Use when you want to watch, in a browser, what every AAI agent is doing right now and whether anything waits on you — a locally served page, zero tokens, refreshes itself. Run by reading .aai/SKILL_LIVE.prompt.md first. | `/aai-live` | `"Read .aai/SKILL_LIVE.prompt.md and follow it"` |
+| aai-merge | Use when the owner directs you to merge a named pull request, or when a pull request is already merged and its leftovers (draft copies, base checkout, focus, worktree, branch) need safe cleanup. Runs the open-PR gates and prints the one pinned merge command, or the archive-first idempotent cleanup of a merged PR. Merges only on the owner's explicit invocation for that one PR. Run by reading .aai/SKILL_MERGE.prompt.md first. | `/aai-merge` | `"Read .aai/SKILL_MERGE.prompt.md and follow it"` |
+| aai-release | Use when a validated scope is ready to ship a release — rolls CHANGELOG.md [unreleased] into a versioned section, commits, tags, publishes a GitHub release, and pushes, behind an operator-gated confirm with a safe default dry-run. Run by reading .aai/SKILL_RELEASE.prompt.md first. | `/aai-release` | `"Read .aai/SKILL_RELEASE.prompt.md and follow it"` |
+| aai-roadmap | Use when the user wants to see, order or change the project's roadmap (the ordered list of capabilities to build next), set up or switch off the maintenance budget, or harvest roadmap candidates from drafts and friction. Every action is a menu with a recommended default; nothing is hand-edited. Trigger phrases - "roadmap", "what is next", "plan the order", "add to the roadmap". Run by reading .aai/SKILL_ROADMAP.prompt.md first. | `/aai-roadmap` | `"Read .aai/SKILL_ROADMAP.prompt.md and follow it"` |
+| aai-security-audit | Use when the repository may hold committed secrets, dependencies or CI actions with known vulnerabilities, or risky shell and Node patterns, or for a periodic security review. Reports each finding by place and evidence, never a secret value; fixes only batches the owner approves. Run by reading .aai/SKILL_SECURITY_AUDIT.prompt.md first. | `/aai-security-audit` | `"Read .aai/SKILL_SECURITY_AUDIT.prompt.md and follow it"` |
+| aai-tech | Use when docs/TECHNOLOGY.md is still the template seed (bootstrap or /aai-doctor says so) or the technology contract needs regenerating from the repository - extracts the stack, commands and constraints into docs/TECHNOLOGY.md. Trigger phrases - "technology contract", "fill TECHNOLOGY.md", "tech extract". Run by reading .aai/TECH_EXTRACT.prompt.md first. | `/aai-tech` | `"Read .aai/TECH_EXTRACT.prompt.md and follow it"` |
+| aai-tests-audit | Use when tests/ may hold orphan, duplicate, stale, never-failing or always-skipping tests, for a periodic test hygiene review, or to shrink the suite without losing coverage. Reports each finding with evidence and a removal proof; moves tests to tests/_archive/ only in the operator-approved remediation mode. Run by reading .aai/SKILL_TESTS_AUDIT.prompt.md first. | `/aai-tests-audit` | `"Read .aai/SKILL_TESTS_AUDIT.prompt.md and follow it"` |
 
 ## Skills in Detail
 
@@ -71,7 +71,7 @@ Use when you suspect state corruption or before starting a new work session.
 /aai-check-state
 
 # Codex
-codex --prompt-file .aai/SKILL_CHECK_STATE.prompt.md
+codex "Read .aai/SKILL_CHECK_STATE.prompt.md and follow it"
 ```
 
 ### aai-intake
@@ -84,7 +84,7 @@ Asks minimal questions to classify the request and produce a structured document
 /aai-intake
 
 # Codex
-codex --prompt-file .aai/SKILL_INTAKE.prompt.md
+codex "Read .aai/SKILL_INTAKE.prompt.md and follow it"
 ```
 
 ### aai-loop
@@ -97,7 +97,7 @@ Continues until a stop condition is met: `project_status=paused`, `human_input.r
 /aai-loop
 
 # Codex
-codex --prompt-file .aai/SKILL_LOOP.prompt.md
+codex "Read .aai/SKILL_LOOP.prompt.md and follow it"
 ```
 
 ### aai-hitl
@@ -109,7 +109,7 @@ Resolves human-in-the-loop pauses. Reads the blocking question from STATE.yaml, 
 /aai-hitl
 
 # Codex
-codex --prompt-file .aai/SKILL_HITL.prompt.md
+codex "Read .aai/SKILL_HITL.prompt.md and follow it"
 ```
 
 ### aai-bootstrap
@@ -121,7 +121,7 @@ Detects project architecture (package manager, test frameworks, build tools, CI/
 /aai-bootstrap
 
 # Codex
-codex --prompt-file .aai/SKILL_BOOTSTRAP.prompt.md
+codex "Read .aai/SKILL_BOOTSTRAP.prompt.md and follow it"
 ```
 
 **Generated skills** (examples): `aai-test-e2e`, `aai-test-unit`, `aai-build`, `aai-lint`, `aai-deploy`.
@@ -136,7 +136,7 @@ Re-syncs the current project's vendored AAI layer from the `main` branch of the 
 /aai-update --dry-run
 
 # Codex
-codex --prompt-file .aai/SKILL_UPDATE.prompt.md
+codex "Read .aai/SKILL_UPDATE.prompt.md and follow it"
 ```
 
 ### aai-validate-report
@@ -148,7 +148,7 @@ Generates a validation report with screenshots and executable evidence. Produces
 /aai-validate-report
 
 # Codex
-codex --prompt-file .aai/SKILL_VALIDATE_REPORT.prompt.md
+codex "Read .aai/SKILL_VALIDATE_REPORT.prompt.md and follow it"
 ```
 
 ### aai-share
@@ -160,7 +160,7 @@ Publishes Markdown reports (with embedded images) to Cloudflare Pages. Returns a
 /aai-share docs/ai/reports/VALIDATION_REPORT.md
 
 # Codex
-codex --prompt-file .aai/SKILL_SHARE.prompt.md
+codex "Read .aai/SKILL_SHARE.prompt.md and follow it"
 ```
 
 **Prerequisites:**
@@ -201,7 +201,7 @@ Enforced RED-GREEN-REFACTOR test-driven development cycle with evidence capture 
 /aai-tdd
 
 # Codex
-codex --prompt-file .aai/SKILL_TDD.prompt.md
+codex "Read .aai/SKILL_TDD.prompt.md and follow it"
 ```
 
 **Phases:**
@@ -225,7 +225,7 @@ Flushes completed work item metrics from `docs/ai/STATE.yaml` into the append-on
 /aai-flush
 
 # Codex
-codex --prompt-file .aai/SKILL_FLUSH.prompt.md
+codex "Read .aai/SKILL_FLUSH.prompt.md and follow it"
 ```
 
 ### aai-worktree
@@ -241,7 +241,7 @@ Manages git worktrees for parallel isolated development. Avoids branch-switching
 /aai-worktree sync <task-name>
 
 # Codex
-codex --prompt-file .aai/SKILL_WORKTREE.prompt.md
+codex "Read .aai/SKILL_WORKTREE.prompt.md and follow it"
 ```
 
 **Commands:**
@@ -260,7 +260,7 @@ Performs a comprehensive environment health check of the entire AAI project: cor
 /aai-doctor
 
 # Codex
-codex --prompt-file .aai/SKILL_DOCTOR.prompt.md
+codex "Read .aai/SKILL_DOCTOR.prompt.md and follow it"
 ```
 
 Inspired by [pro-workflow](https://github.com/rohitg00/pro-workflow) `/doctor` command.
@@ -275,7 +275,7 @@ Surfaces relevant past learnings for the current work context. Reads STATE.yaml 
 /aai-replay authentication     # Search for specific topic
 
 # Codex
-codex --prompt-file .aai/SKILL_REPLAY.prompt.md
+codex "Read .aai/SKILL_REPLAY.prompt.md and follow it"
 ```
 
 Inspired by [pro-workflow](https://github.com/rohitg00/pro-workflow) `/replay` command.
@@ -289,7 +289,7 @@ Creates or updates a named project discussion journal in `docs/project-sessions/
 /aai-session-journal "Authentication redesign"
 
 # Codex
-codex --prompt-file .aai/SKILL_SESSION_JOURNAL.prompt.md
+codex "Read .aai/SKILL_SESSION_JOURNAL.prompt.md and follow it"
 ```
 
 Use it when:
@@ -311,7 +311,7 @@ Session wrap-up ritual that captures learnings, summarizes accomplishments, prop
 /aai-wrap-up
 
 # Codex
-codex --prompt-file .aai/SKILL_WRAP_UP.prompt.md
+codex "Read .aai/SKILL_WRAP_UP.prompt.md and follow it"
 ```
 
 Inspired by [pro-workflow](https://github.com/rohitg00/pro-workflow) `/wrap-up` command.
@@ -331,7 +331,7 @@ the operator-approved remediation/verify modes.
 /aai-docs-audit
 
 # Codex
-codex --prompt-file .aai/SKILL_DOCS_AUDIT.prompt.md
+codex "Read .aai/SKILL_DOCS_AUDIT.prompt.md and follow it"
 ```
 
 ### aai-docs-canon
@@ -348,7 +348,7 @@ drift on re-run.
 /aai-docs-canon
 
 # Codex
-codex --prompt-file .aai/SKILL_DOCS_CANON.prompt.md
+codex "Read .aai/SKILL_DOCS_CANON.prompt.md and follow it"
 ```
 
 ### aai-test-canon
@@ -366,7 +366,7 @@ failing/pending RED stubs for uncovered acceptance criteria (handing off to
 /aai-test-canon
 
 # Codex
-codex --prompt-file .aai/SKILL_TEST_CANON.prompt.md
+codex "Read .aai/SKILL_TEST_CANON.prompt.md and follow it"
 ```
 
 ### aai-pr
@@ -381,7 +381,7 @@ It never merges — merging is an operator action.
 /aai-pr
 
 # Codex
-codex --prompt-file .aai/SKILL_PR.prompt.md
+codex "Read .aai/SKILL_PR.prompt.md and follow it"
 ```
 
 ### aai-feedback-triage
@@ -399,7 +399,7 @@ writes — nothing leaves your machine.
 /aai-feedback-triage
 
 # Codex
-codex --prompt-file .aai/SKILL_FEEDBACK_TRIAGE.prompt.md
+codex "Read .aai/SKILL_FEEDBACK_TRIAGE.prompt.md and follow it"
 ```
 
 ### aai-feedback-upsert
@@ -418,7 +418,7 @@ redaction and budget check immediately before the single mutating call.
 /aai-feedback-upsert
 
 # Codex
-codex --prompt-file .aai/SKILL_FEEDBACK_UPSERT.prompt.md
+codex "Read .aai/SKILL_FEEDBACK_UPSERT.prompt.md and follow it"
 ```
 
 ## Agent-Specific Invocation
@@ -426,8 +426,8 @@ codex --prompt-file .aai/SKILL_FEEDBACK_UPSERT.prompt.md
 | Agent | How to invoke skills |
 |-------|---------------------|
 | **Claude** | Use slash commands directly: `/aai-bootstrap`, `/aai-tdd`, etc. |
-| **Codex** | Pass prompt files: `codex --prompt-file .aai/SKILL_*.prompt.md` |
-| **Gemini** | Pass prompt files: `gemini --prompt-file .aai/SKILL_*.prompt.md` |
+| **Codex** | Start with a prompt that names the file: `codex "Read .aai/SKILL_<NAME>.prompt.md and follow it"` |
+| **Gemini** | Start with a prompt that names the file: `gemini "Read .aai/SKILL_<NAME>.prompt.md and follow it"` |
 | **Copilot** | Reference the prompt file in chat: `Follow .aai/SKILL_*.prompt.md` |
 
 ## Project-Specific Skills

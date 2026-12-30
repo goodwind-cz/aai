@@ -4,7 +4,7 @@ type: spec
 number: 263
 status: done
 mutation_gate: v1
-frozen_sha256: d0494ead6951daebad1d8c8d39cf8c013002c43947c35ddeb860ed00caeaad25
+frozen_sha256: 7f0e7bc6f86c96c25088578e92146335068605f38d997be09173decbb87bebd5
 ceremony_level: 2
 links:
   requirement: provider-adapter-surfaces-closing-slice
@@ -510,3 +510,11 @@ Related open items, left open:
 - fu-amend-list-shows-unsigned-signed
 - fu-implied-sign-ignores-record-order
 - fu-implied-sign-literal-pathspec
+
+## Amendment (core-install-script-skills-and-prompt-flag)
+
+Post-freeze (2026-12-30), not signed. D2, the Codex cell of a generated row: it is
+`"Read .aai/SKILL_<NAME>.prompt.md and follow it"` in backticks, no longer
+`--prompt-file` with the path, because no vendor documents that flag. The existing
+rows of `SKILLS.md` changed once, by hand, to the same form. TEST-3131 covers it.
+Spec-AC-03: the baseline rows are byte-identical except for this cell (TEST-3133).

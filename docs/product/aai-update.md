@@ -13,8 +13,9 @@ delivered_by:
   - sync-prune-retired-skill-wrappers
   - update-prunes-stale-remote-branches
   - first-impression-after-install
+  - core-install-script-skills-and-prompt-flag
 spec: docs/specs/SPEC-0124-spec-update-doctor-field-report.md
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
@@ -165,8 +166,11 @@ the other deletions in the advisory.
 - The lists of skills in `SKILLS.md`, `.codex/skills/README.md` and
   `.gemini/skills/README.md` leave out the same skills.
 - `--profile extended` installs every wrapper again.
-- `aai-overview` and `aai-factory-report` run a script, not a prompt. They are
-  still installed with the core profile, although their scripts are not.
+- `aai-overview` and `aai-factory-report` run a script, not a prompt, and the
+  core profile leaves out their scripts. So it leaves out these two as well and
+  prints `PROFILE prune (its script is not in core): <path>` when it removes one.
+  Only a text AAI shipped is removed, line ends aside. A copy with any edit, the
+  description included, or with another file next to it stays.
 
 ## Remote branch cleanup
 

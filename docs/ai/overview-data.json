@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T09:01:18.371Z",
+  "generatedAt": "2026-12-30T10:50:58.985Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "core-install-script-skills-and-prompt-flag",
-      "title": "ISSUE DRAFT: a core install offers two skills that cannot run, and six places name a flag that does not exist",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -59,8 +38,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
-    "delivered": 506,
+    "drafts": 1,
+    "delivered": 507,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -132,6 +111,27 @@
         "realized": "2026-12-30",
         "open_for_days": null,
         "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "core-install-script-skills-and-prompt-flag",
+      "title": "ISSUE DRAFT: a core install offers two skills that cannot run, and six places name a flag that does not exist",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md",
+      "closed_on": "2026-12-30",
+      "agent_minutes": 109,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0425-spec-core-install-script-skills-and-prompt-flag.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-30",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -10793,6 +10793,27 @@
             "realized": "2026-12-30",
             "open_for_days": null,
             "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "core-install-script-skills-and-prompt-flag",
+          "title": "ISSUE DRAFT: a core install offers two skills that cannot run, and six places name a flag that does not exist",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md",
+          "closed_on": "2026-12-30",
+          "agent_minutes": 109,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0425-spec-core-install-script-skills-and-prompt-flag.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-30",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -21474,6 +21495,7 @@
       "capability": "aai-update",
       "refs": [
         "aai-update-gitignore-drift-reconcile",
+        "core-install-script-skills-and-prompt-flag",
         "first-impression-after-install",
         "sync-prune-retired-skill-wrappers",
         "update-doctor-field-report",

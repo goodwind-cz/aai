@@ -255,20 +255,41 @@ test_008_local_scheduler_macos_linux() {
         *"Crontab line:"*"0 7 * * *"*) ;;
         *) log_info "TEST-008: $h/$o missing crontab line with schedule"; ok=0 ;;
       esac
+      grep -qF -- "--prompt-file" <<<"$out" && { log_info "TEST-008: $h/$o emits the --prompt-file flag no vendor documents"; ok=0; }
       case "$h" in
         codex)
           # CODEX P1 hardening: the real Codex CLI grammar is
           # `codex exec [OPTIONS] [PROMPT]` (no --prompt-file flag); the
           # prompt file is fed through stdin via a pipe.
           grep -qF "codex exec" <<<"$out" || { log_info "TEST-008: $h/$o missing codex exec invocation"; ok=0; }
-          grep -qF "codex --prompt-file" <<<"$out" && { log_info "TEST-008: $h/$o still emits the non-existent codex --prompt-file flag"; ok=0; }
           ;;
-        gemini) grep -qF "gemini --prompt-file" <<<"$out" || { log_info "TEST-008: $h/$o missing gemini headless invocation"; ok=0; } ;;
-        generic) grep -qF "<agent-cli> --prompt-file" <<<"$out" || { log_info "TEST-008: $h/$o missing generic headless invocation"; ok=0; } ;;
+        # Gemini CLI documents `cat file | gemini` ("Process piped content"), no --prompt-file.
+        gemini) grep -qxF 'cat "aai-scryer-gemini.prompt.md" | gemini' <<<"$out" || { log_info "TEST-008: $h/$o missing gemini headless invocation"; ok=0; } ;;
+        generic) grep -qF 'cat "aai-scryer-generic.prompt.md" | <agent-cli>  # generic: ' <<<"$out" || { log_info "TEST-008: $h/$o missing generic headless invocation"; ok=0; } ;;
       esac
     done
   done
   [[ $ok -eq 1 ]] && log_pass "TEST-008 codex/gemini/generic macos+linux crontab + headless CLI" || log_fail "TEST-008 local scheduler macos/linux"
+}
+
+# --- TEST-9963 — the emitted runner hands the prompt file to the CLI (core-install-script-skills-and-prompt-flag)
+test_9963_runner_feeds_the_prompt_file() {
+  log_info "TEST-9963: the emitted gemini runner feeds the whole prompt file to a stub CLI on stdin, with no argument..."
+  local d="$TMP_ROOT/t9963" os line
+  mkdir -p "$d/bin"
+  printf '#!/usr/bin/env bash\nprintf "args=%%s\\n" "$#"\ncat\n' > "$d/bin/gemini"
+  chmod +x "$d/bin/gemini"
+  printf 'first line\nlast "line" $HOME\n' > "$d/aai-scryer-gemini.prompt.md"
+  run_emit --routine SCRYER --harness gemini --os linux --repo owner/repo --schedule "0 7 * * *" --model m --tz UTC
+  [[ "$RC" -eq 0 ]] || { log_fail "TEST-9963: exit $RC (want 0)"; return; }
+  awk '/^#!\/usr\/bin\/env bash$/ {on=1} on && /^$/ {exit} on {print}' <<<"$OUT" > "$d/run.sh"
+  line="$(PATH="$d/bin:$PATH" bash "$d/run.sh" 2>&1 </dev/null)" || { log_fail "TEST-9963: the emitted runner failed: $line"; return; }
+  [[ "$line" == "args=0"$'\n'"$(cat "$d/aai-scryer-gemini.prompt.md")" ]] || { log_fail "TEST-9963: the stub got: $line"; return; }
+  for os in macos windows; do
+    run_emit --routine SCRYER --harness gemini --os "$os" --repo owner/repo --schedule "0 7 * * *" --model m --tz UTC
+    [[ "$RC" -eq 0 && "$OUT" == *'| gemini'* && "$OUT" != *'--prompt-file'* ]] || { log_fail "TEST-9963: $os emission is wrong"; return; }
+  done
+  log_pass "TEST-9963 the emitted gemini runner feeds the prompt file on stdin"
 }
 
 # --- TEST-009 — windows emits Register-ScheduledTask + both twin filenames,
@@ -1308,6 +1329,7 @@ ALL_TESTS=(
   test_006_missing_required_flag
   test_007_claude_json_fields
   test_008_local_scheduler_macos_linux
+  test_9963_runner_feeds_the_prompt_file
   test_009_windows_register_scheduled_task
   test_010_unknown_harness_os
   test_011_authorized_merge_enabled

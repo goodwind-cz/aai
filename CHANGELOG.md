@@ -30,6 +30,18 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: a core install has no skill whose script it lacks (ISSUE-0187 / SPEC-0425)
+
+- Changed: `/aai-overview` and `/aai-factory-report` are gone from an install with `--profile core`. The core profile never had their scripts, so they failed when called. The next core update removes them and names each.
+- Only a text AAI shipped is removed. A copy you edited, or one with a file of yours next to it, stays.
+- The skill lists of a core install leave out the same two. The full profile is unchanged. `--profile extended` brings both back.
+
+## [unreleased] — fix: every shown start command exists (ISSUE-0187 / SPEC-0425)
+
+- Changed: a routine emitted for Gemini now runs `cat "<prompt file>" | gemini`. The old one used `gemini --prompt-file`, which Gemini CLI does not have, so it only printed the usage text. If you installed such a routine, emit it again.
+- The generic routine line shows the same pipe and says what to do with a CLI that reads no standard input.
+- `SKILLS.md`, `.aai/AGENTS.md`, `.aai/SUBAGENT_PROTOCOL.md` and the `/aai-issues` page show `codex "Read .aai/SKILL_INTAKE.prompt.md and follow it"` and the like instead of the same flag.
+
 ## [unreleased] — feat: AAI Live shows the steps of an agent run in the task detail (CHANGE-0320 / SPEC-0424)
 
 - New: the task detail has a part **Agent steps**. It lists the latest 200 steps AAI Live keeps for the task: tool calls, messages, denials and the result, each up to 500 characters. Before, they were stored but no page showed them.

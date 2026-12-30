@@ -226,7 +226,7 @@ absent or its spawn attempt is refused:
    unknown), OR when `fork_turns_supported` is false or unknown (tier 1 does
    not apply per its own precondition, and tier 2 only covers a rejected
    model, not an unsupported fork_turns): run validation as a SEPARATE
-   process, e.g. `claude -p --prompt-file .aai/VALIDATION.prompt.md` or
+   process, e.g. `claude -p "Read .aai/VALIDATION.prompt.md and follow it"` or
    `codex exec -m <model>` (or the host-equivalent headless invocation)
    against the same repo — a fresh process is a fresh context by
    construction.

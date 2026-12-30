@@ -25,7 +25,7 @@ fetch issues and to paste them in by hand or use `/aai-intake`.
 
 ## How to use it
 
-Run `/aai-issues` (Claude) or `codex --prompt-file .aai/SKILL_ISSUES.prompt.md`
+Run `/aai-issues` (Claude) or `codex "Read .aai/SKILL_ISSUES.prompt.md and follow it"`
 (Codex/Gemini/Copilot). Narrow the fetch with `--label <name>` or
 `--limit <n>` if you only want a subset. The skill prints a triage table —
 bug, feature, question, or duplicate/out-of-scope, with a suggested next

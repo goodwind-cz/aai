@@ -62,9 +62,9 @@
 //   codex/gemini/generic + macos/linux — a crontab line carrying --schedule
 //              verbatim, a `bash` runner (`set -euo pipefail`) invoking the
 //              named agent CLI headless against a prompt file (codex:
-//              `codex exec`, prompt fed via stdin — its real CLI grammar
-//              has no --prompt-file flag), and the rendered contract to
-//              save into that prompt file.
+//              `codex exec`, gemini: `gemini`, both fed the prompt on stdin
+//              as their vendors document; generic: a stdin template to
+//              adapt), and the rendered contract to save into that file.
 //   codex/gemini/generic + windows      — a PowerShell Register-ScheduledTask
 //              twin of the same runner, with an honestly-recurring trigger
 //              mapped from --schedule (daily/weekly/every-N-hours; an
@@ -510,10 +510,9 @@ function buildClaudePayload({ routine, repo, schedule, model, tz, mergeAllowed, 
 }
 
 // CODEX P1 hardening: the real Codex CLI grammar is
-// `codex exec [OPTIONS] [PROMPT]` — there is no `--prompt-file` flag (the
-// previous emission exited 2 against the real CLI: "unexpected argument
-// '--prompt-file'"). `exec` reads its prompt from stdin when PROMPT is
-// omitted. This same invocation string is ALSO embedded verbatim into the
+// `codex exec [OPTIONS] [PROMPT]`, with no flag that takes a prompt file (an
+// earlier emission named one and exited 2 against the real CLI). `exec` reads
+// its prompt from stdin when PROMPT is omitted. This same invocation string is ALSO embedded verbatim into the
 // windows `pwsh -Command "..."` action (buildLocalSchedulerText), so a
 // plain `<` file-redirect is avoided: PowerShell reserves `<` for future
 // use and throws a parse error on it. `cat "<file>" | codex exec` parses
@@ -521,10 +520,13 @@ function buildClaudePayload({ routine, repo, schedule, model, tz, mergeAllowed, 
 // built-in `cat` alias (Get-Content) piped to a native command, which
 // PowerShell also feeds to that command's stdin — one string, valid
 // stdin-feeding syntax either way.
+// Gemini CLI documents the same shape, `cat file | gemini` ("Process piped
+// content"), and runs headless when stdin is no terminal:
+// https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/cli-reference.md
 function agentCliInvocation(harness, promptFileName) {
   if (harness === 'codex') return `cat "${promptFileName}" | codex exec`;
-  if (harness === 'gemini') return `gemini --prompt-file "${promptFileName}"`;
-  return `<agent-cli> --prompt-file "${promptFileName}"  # generic: substitute your CLI's headless invocation`;
+  if (harness === 'gemini') return `cat "${promptFileName}" | gemini`;
+  return `cat "${promptFileName}" | <agent-cli>  # generic: substitute your CLI's headless invocation; if it does not read stdin, hand it the text of this file as its documentation says`;
 }
 
 // PowerShell single-quoted string literals treat every character literally
