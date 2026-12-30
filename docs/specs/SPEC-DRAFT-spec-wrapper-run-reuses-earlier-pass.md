@@ -3,7 +3,7 @@ id: spec-wrapper-run-reuses-earlier-pass
 type: spec
 number: null
 status: implementing
-frozen_sha256: 90c07115d4c73f35c49506fa30f2680c3877d0dd234d1310f356e660c83f340a
+frozen_sha256: cc797c4d56fed44bfc580b5f830e285c40d1e2ace4ca976847f1f786cb372571
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -24,7 +24,7 @@ SPEC-FROZEN: true
 - Requirement: the intake with the id `wrapper-run-reuses-earlier-pass` in `docs/issues/`.
 - Technology contract: `docs/TECHNOLOGY.md`.
 - Builds on `spec-precise-suite-evidence-reuse` D3 and `spec-reuse-for-docs-reading-suites` D2, which stay in force. One clause is narrowed: the `env` component holds name to value for every matching variable, except that the four per-run values of D1 are held by presence.
-- Registry items closed by this scope: `fu-wrapper-run-never-reuses`. Not closed: `fu-reuse-admit-outside-framework`, excluded by the confirmed scope.
+- Registry items closed by this scope: `fu-wrapper-run-never-reuses`.
 
 ## Confirmed Scope
 Confirmed by: owner, by menu, 2026-12-30
