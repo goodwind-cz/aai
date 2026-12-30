@@ -3,7 +3,7 @@ id: spec-codex-idle-descendant-false-park
 type: spec
 number: null
 status: implementing
-frozen_sha256: 779040a9b47036c881477a99ecd0989df3b24b0394e0d53d0338840403687cf9
+frozen_sha256: c2af6b31c956014241861c0bc136337c1b0d603e4a7d8d4d33bd57ce9c57d68a
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -24,7 +24,7 @@ SPEC-FROZEN: true
 - Requirement: the intake with the id `codex-idle-descendant-false-park` in `docs/issues/`.
 - Technology contract: `docs/TECHNOLOGY.md`.
 - Builds on `spec-codex-usage-missing-from-run-budgets`. Its D5 ("missing is not zero") stays in force. Its D5/D10 clause on a descendant without usage events is narrowed by D1 and D3 below; that change is recorded as an amendment of that spec.
-- Registry items closed by this scope: `fu-codex-idle-descendant-false-park`. Not touched: `fu-codex-thread-id-unverified` (excluded by the owner) and the four P3 items `fu-codex-usage-noresp-copy-sum`, `fu-codex-usage-root-thread-label`, `fu-codex-attr-parallel-overlap`, `fu-codex-usage-meta-index-once` (other causes).
+- Registry items closed by this scope: `fu-codex-idle-descendant-false-park`.
 
 ## Confirmed Scope
 Confirmed by: owner, by menu, 2026-12-30
