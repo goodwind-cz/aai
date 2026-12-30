@@ -2764,6 +2764,34 @@ test_3378_payload_size_has_no_limit() {
   [[ -z "$left" ]] || log_fail "TEST-3378: a JSON payload is still an argument: $left"
   log_pass "TEST-3378: the closure checks have no payload limit, and no payload is an argument"
 }
+# TEST-3387 (spec-five-old-follow-ups Spec-AC-10): the closures and signatures
+# the owner chose on 2026-12-30. Reads the records themselves, which are never
+# edited, so an item that is reopened later does not turn this red.
+test_3387_owner_choices_are_recorded() {
+  log_info "Test: the ten old items are closed with their reason, and PR #828 has its three signatures (TEST-3387)..."
+  node - "$PROJECT_ROOT/docs/ai/decisions.jsonl" <<'JS' || log_fail "TEST-3387: the ledger does not hold what the owner chose"
+const fs = require('fs');
+const rows = fs.readFileSync(process.argv[2], 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+const bad = [];
+const want = {
+  done: ['fu-empty-sweep-unrecordable', 'fu-ceremony-postpush-ac-circular', 'fu-codex-thread-id-unverified'],
+  dropped: ['fu-sweep-check-not-a-required-check', 'fu-sweep-denial-did-not-stop-merge', 'fu-comment-fail-no-retry-exit0', 'fu-sync-seed-cache-no-ci-gain',
+    'fu-claims-report-drops-root-annotation', 'fu-backlog-is-not-queryable', 'fu-sweep-queue-child-sigkilled'],
+};
+for (const [status, ids] of Object.entries(want)) for (const id of ids) {
+  const r = rows.find((x) => x.type === 'follow_up_status' && x.id === id && String(x.source).startsWith('triage 2026-12-30'));
+  if (!r) bad.push(`${id}: no closure with the reason of the triage`);
+  else if (r.status !== status) bad.push(`${id}: want ${status}, got ${r.status}`);
+}
+const signed = rows.filter((x) => x.type === 'spec_amendment_classification' && x.owner_signoff === true && String(x.source).startsWith('owner answer "Podepsat a mergnout" to the menu for PR #828'))
+  .map((x) => `${x.classifies_ts} ${x.classifies_ref}`).sort().join('\n');
+const three = ['2026-12-30T09:10:24Z spec-layer-profiles', '2026-12-30T09:10:38Z spec-sync-on-node', '2026-12-30T09:10:53Z spec-provider-adapter-surfaces-closing-slice'].join('\n');
+if (signed !== three) bad.push(`signatures of PR #828: want exactly\n${three}\ngot\n${signed}`);
+if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
+JS
+  log_pass "TEST-3387: ten closures with their reason and exactly three signatures for PR #828"
+}
+
 
 main() {
   echo "Testing $TEST_NAME (SPEC spec-followup-registry TEST-001..005, 008, 009; role-verification-guards TEST-010/Spec-AC-09 N1)"
@@ -2819,6 +2847,7 @@ main() {
   test_579_dropped_label_requires_dropped_status
   test_2938_wcr_reread_followups_closed
   test_3378_payload_size_has_no_limit
+  test_3387_owner_choices_are_recorded
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

@@ -3,7 +3,7 @@ id: spec-five-old-follow-ups
 type: spec
 number: null
 status: implementing
-frozen_sha256: ac601de4b582b1f32e460a9b8ecf436fb214dc2dedf7f8827e2250db1d389ead
+frozen_sha256: eb6f31355625ccbe34334c2a8d18e4fcb48b04a9bb8bc2cc8bdd9bc2df8702f5
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -117,8 +117,9 @@ None.
 | Spec-AC-07 | WHEN autonomy is high and STATE records a worktree decision for this ride or for no ride THEN decide SHALL NOT write inline over it. | planned | — | — | D5 |
 | Spec-AC-08 | WHEN a finding is on a non-shell test file THEN its disposition SHALL never be remove-candidate and the propose step SHALL refuse it. | planned | — | — | D6 |
 | Spec-AC-09 | The product docs and the user guide SHALL state the new behaviour of D2, D4, D5 and D6; the changelog SHALL hold the entry. | planned | — | — | D2 to D6 |
+| Spec-AC-10 | The ledger SHALL hold the closure of each of the ten named old items with its reason, as done only where the triage found it resolved, and the owner signature on exactly the three amendments of PR #828. | planned | — | — | Bookkeeping |
 
-Spec-AC-01 maps to Will do 1, Spec-AC-02 and 03 to 2, Spec-AC-04 and 05 to 3, Spec-AC-06 to 4, Spec-AC-07 to 5, Spec-AC-08 to 6, Spec-AC-09 to the behaviour changes. Will do 7 is bookkeeping, see below.
+Spec-AC-01 maps to Will do 1, Spec-AC-02 and 03 to 2, Spec-AC-04 and 05 to 3, Spec-AC-06 to 4, Spec-AC-07 to 5, Spec-AC-08 to 6, Spec-AC-09 to the behaviour changes. Spec-AC-10 maps to Will do 7.
 
 ## Implementation plan
 
@@ -149,6 +150,7 @@ Command: `bash <suite> <function>`, where the function name starts with `test_<n
 | TEST-3384 | Spec-AC-07 | integration | tests/skills/test-aai-autonomy.sh | Recorded worktree for this ride, for no ride in this checkout, for no ride elsewhere, for another ride | sed:s/rec\.picked === 'inline' && was\.recorded === 'worktree'/false/ in .aai/scripts/autonomy.mjs overwrites again | green |
 | TEST-3385 | Spec-AC-08 | integration | tests/skills/test-aai-test-canon.sh | Node and Pester files with full proof are suspect, a proposal refuses them; a shell file with the same proof is a remove-candidate | sed:s/if \(!f\.file\.endsWith\('\.sh'\)\)/if (false)/ in .aai/scripts/lib/tests-audit-core.mjs drops the rule | green |
 | TEST-3386 | Spec-AC-09 | integration | tests/skills/test-aai-docs-audit.sh | Product docs, user guide and changelog text | sed:s/changes only records/changes things/ in docs/USER_GUIDE.md drops the rule | green |
+| TEST-3387 | Spec-AC-10 | inspection | tests/skills/test-aai-follow-ups.sh | The ledger records themselves: ten closures with status and reason, three signatures and no fourth for PR #828 | sed:s/"id":"fu-sweep-queue-child-sigkilled","status":"dropped"/"id":"fu-sweep-queue-child-sigkilled","status":"done"/ in docs/ai/decisions.jsonl calls an unfixed item done | green |
 
 Seams: TEST-3383 runs the real flush and the real `state.mjs clear-focus` behind the dispatcher; TEST-3382 runs the text of the workflow file with the real lane-gate; TEST-3384 runs the real `state.mjs`.
 
@@ -159,3 +161,9 @@ Residual risk: the argument limit of Linux is proved by a payload above both lim
 - `bash tests/skills/test-framework.sh --skill aai-follow-ups --skill aai-docs-audit --skill aai-lightweight-lane --skill aai-merge-cleanup --skill aai-merge-policy --skill aai-hooks-overlay --skill aai-orchestration-dispatch --skill aai-autonomy --skill aai-test-canon`
 - One full sweep before close.
 - PASS: every TEST-xxx green and every Spec-AC in a terminal status.
+
+## Amendment (Spec-AC-10)
+
+Additive, post-freeze (2026-12-31), not signed. Validation found that Will do 7 of the
+intake, the bookkeeping the owner chose, had no acceptance criterion. Spec-AC-10 and
+TEST-3387 state it. The scope is unchanged.
