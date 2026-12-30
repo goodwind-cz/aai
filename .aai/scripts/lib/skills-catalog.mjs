@@ -33,10 +33,10 @@ export function loadCatalog(rows) {
 // the catalog covers universal skills only, so such a wrapper is left out, not an error.
 function codexCell(root, name, body) {
   const key = name.replace(/^aai-/, '').toUpperCase().replace(/-/g, '_');
-  if (fs.existsSync(path.join(root, `.aai/SKILL_${key}.prompt.md`))) return `\`--prompt-file .aai/SKILL_${key}.prompt.md\``;
+  if (fs.existsSync(path.join(root, `.aai/SKILL_${key}.prompt.md`))) return `\`"Read .aai/SKILL_${key}.prompt.md and follow it"\``;
   // a wrapper that runs another canonical prompt (aai-tech runs .aai/TECH_EXTRACT.prompt.md)
   const prompt = /Read the file `(\.aai\/[A-Za-z0-9_.-]+\.prompt\.md)`/.exec(body);
-  if (prompt && fs.existsSync(path.join(root, prompt[1]))) return `\`--prompt-file ${prompt[1]}\``;
+  if (prompt && fs.existsSync(path.join(root, prompt[1]))) return `\`"Read ${prompt[1]} and follow it"\``;
   const cmd = /`(node \.aai\/scripts\/[A-Za-z0-9._-]+\.mjs)`/.exec(body);
   return cmd ? `\`${cmd[1]}\`` : null;
 }

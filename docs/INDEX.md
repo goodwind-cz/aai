@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-930)
+[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-932)
 
 ## Lifecycle review queue (11)
 
@@ -44,7 +44,7 @@ _None._
 | aai-decisions | aai-decisions | 4 | docs/product/aai-decisions.md |
 | aai-deslop | aai-deslop | 2 | docs/product/aai-deslop.md |
 | aai-doctor | aai-doctor | 10 | docs/product/aai-doctor.md |
-| aai-update | aai-update | 9 | docs/product/aai-update.md |
+| aai-update | aai-update | 10 | docs/product/aai-update.md |
 | async-hitl-platform-comments | async-hitl-platform-comments | 1 | docs/product/async-hitl-platform-comments.md |
 | auto-update-config | auto-update-config | 1 | docs/product/auto-update-config.md |
 | autonomy-setting | autonomy-setting | 1 | docs/product/autonomy-setting.md |
@@ -115,7 +115,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (930)
+## Done (932)
 
 | ID | Type | Path |
 |---|---|---|
@@ -602,6 +602,7 @@ _None._
 | ISSUE-0184 | issues | docs/issues/ISSUE-0184-untrue-reports.md |
 | ISSUE-0185 | issues | docs/issues/ISSUE-0185-live-reliability.md |
 | ISSUE-0186 | issues | docs/issues/ISSUE-0186-win-test-run-kills-foreign-process.md |
+| ISSUE-0187 | issues | docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md |
 | ISSUE-0189 | issues | docs/issues/ISSUE-0189-watch-ci-partial-check-list.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
@@ -1045,16 +1046,16 @@ _None._
 | SPEC-0422 | specs | docs/specs/SPEC-0422-spec-live-windows-stop-ends-agents.md |
 | SPEC-0423 | specs | docs/specs/SPEC-0423-spec-win-test-run-kills-foreign-process.md |
 | SPEC-0424 | specs | docs/specs/SPEC-0424-spec-live-run-progress-log-ui.md |
+| SPEC-0425 | specs | docs/specs/SPEC-0425-spec-core-install-script-skills-and-prompt-flag.md |
 | SPEC-0426 | specs | docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (2)
 
 | ID | Type | Path |
 |---|---|---|
-| ISSUE-0187 | issues | docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md |
 | ISSUE-0190 | issues | docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 

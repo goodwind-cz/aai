@@ -785,20 +785,53 @@ function removeRetiredWrappers(ctx, tree) {
   }
 }
 
-// planUnavailable(ctx, tree): the source wrappers of the tree whose prompt the core profile does not install, each with what
-// the target holds under that name: absent, template (the same template wrapper, any version) or foreign (anything else: a link,
-// more files, another text). Empty for the extended profile. A foreign entry is the project's and is never touched.
+// The sha256 (LF line ends) of every earlier text AAI shipped for a wrapper that runs a script. When such a wrapper changes, add
+// the hash of its old text: a text that is neither listed nor the current one counts as the project's and stays.
+const SHIPPED_SCRIPT_WRAPPERS = {
+  'aai-factory-report': ['392732a8be89ab9fe11e9a5490d2d17fe6b74b7d130b983449e5618ba8b1739f'],
+  'aai-overview': ['319e11934638dcd1acb623aba2b4296792d5ae51dce52a531311c8b52c6e634c'],
+};
+
+// neededFile(srcEntry, name): the .aai file a source wrapper runs, a prompt or a script, else ''.
+function neededFile(srcEntry, name) {
+  const prompt = templateWrapperPrompt(srcEntry, name, srcEntry);
+  if (prompt !== '') return `.aai/SKILL_${prompt}.prompt.md`;
+  const file = path.join(srcEntry, 'SKILL.md');
+  if (!isFile(file)) return '';
+  return (fs.readFileSync(file, 'utf8').match(/^Run `node (\.aai\/scripts\/[A-Za-z0-9._-]+\.mjs)` from the project root/m) ?? [])[1] ?? '';
+}
+
+// isShippedScriptWrapper(entry, name, srcEntry): true only for a real directory whose one entry is a regular SKILL.md with a text
+// AAI shipped for that name, line ends aside. Such a wrapper has no shape that would show an edit, so only whole texts count.
+function isShippedScriptWrapper(entry, name, srcEntry) {
+  const file = path.join(entry, 'SKILL.md');
+  if (!lstatOrNull(entry)?.isDirectory() || !lstatOrNull(file)?.isFile()) return false;
+  const hash = (p) => createHash('sha256').update(fs.readFileSync(p, 'latin1').replace(/\r\n/g, '\n'), 'latin1').digest('hex');
+  try {
+    if (fs.readdirSync(entry).length !== 1) return false;
+    return [hash(path.join(srcEntry, 'SKILL.md')), ...(SHIPPED_SCRIPT_WRAPPERS[name] ?? [])].includes(hash(file));
+  } catch {
+    return false;
+  }
+}
+
+// planUnavailable(ctx, tree): the source wrappers of the tree whose prompt or script the core profile does not install, each with
+// what the target holds under that name: absent, template (the same template wrapper, any version) or foreign (anything else: a
+// link, more files, another text). Empty for the extended profile. A foreign entry is the project's and is never touched.
 function planUnavailable(ctx, tree) {
   const { roots, src } = ctx;
   const plan = new Map();
   if (ctx.coreSet.size === 0) return plan;
   for (const name of globNames(path.join(src, tree))) {
     const srcEntry = path.join(src, tree, name);
-    const prompt = templateWrapperPrompt(srcEntry, name, srcEntry);
-    if (prompt === '' || isCoreListed(ctx.coreSet, `.aai/SKILL_${prompt}.prompt.md`)) continue;
+    const needed = neededFile(srcEntry, name);
+    if (needed === '' || isCoreListed(ctx.coreSet, needed)) continue;
     const dstEntry = path.join(roots.target, tree, name);
-    if (!exists(dstEntry)) plan.set(name, 'absent');
-    else plan.set(name, templateWrapperPrompt(dstEntry, name, srcEntry) === prompt ? 'template' : 'foreign');
+    const kind = needed.startsWith('.aai/scripts/') ? 'script' : 'prompt';
+    const isTemplate = () => (kind === 'script' ? isShippedScriptWrapper(dstEntry, name, srcEntry)
+      : `.aai/SKILL_${templateWrapperPrompt(dstEntry, name, srcEntry)}.prompt.md` === needed);
+    if (!exists(dstEntry)) plan.set(name, { state: 'absent', kind });
+    else plan.set(name, { state: isTemplate() ? 'template' : 'foreign', kind });
   }
   return plan;
 }
@@ -808,14 +841,14 @@ function removeUnavailable(ctx, tree, plan) {
   const { roots, out } = ctx;
   if (plan.size === 0) return;
   mustReverify(roots);
-  for (const [name, state] of plan) {
-    if (state === 'foreign') out(`  PRESERVE project skill (the core profile has no prompt for the template one): ${tree}/${name}\n`);
+  for (const [name, { state, kind }] of plan) {
+    if (state === 'foreign') out(`  PRESERVE project skill (the core profile has no ${kind} for the template one): ${tree}/${name}\n`);
     if (state !== 'template') continue;
     const dstEntry = path.join(roots.target, tree, name);
     mustGuard(roots, dstEntry);
     fs.rmSync(dstEntry, { recursive: true, force: true });
     ctx.deletions.push(`${tree}/${name}`);
-    out(`  PROFILE prune (its prompt is not in core): ${tree}/${name}\n`);
+    out(`  PROFILE prune (its ${kind} is not in core): ${tree}/${name}\n`);
   }
 }
 
@@ -823,7 +856,7 @@ function removeUnavailable(ctx, tree, plan) {
 // profile does not install, so the list names what the target has. null when no row goes (always for the extended profile).
 function listedRows(ctx, srcFile) {
   if (!isFile(srcFile)) return null;
-  const gone = new Set([...planUnavailable(ctx, '.claude/skills')].filter(([, state]) => state !== 'foreign').map(([name]) => name));
+  const gone = new Set([...planUnavailable(ctx, '.claude/skills')].filter(([, { state }]) => state !== 'foreign').map(([name]) => name));
   const lines = fs.readFileSync(srcFile, 'latin1').split(/(?<=\n)/);
   const kept = lines.filter((line) => !gone.has((line.match(/^(?:- `\/|\| )(aai-[a-z0-9-]+)(?:`| \|)/) ?? [])[1]));
   return kept.length === lines.length ? null : Buffer.from(kept.join(''), 'latin1');
@@ -927,7 +960,7 @@ function stepRootShims(ctx) {
 }
 
 // stepIndex(ctx, rel, label, text): a skill index (.codex/skills, .gemini/skills) is copy-replaced wholesale, except the
-// wrappers the core profile has no prompt for: they are not copied, and a project's own entry of that name stays.
+// wrappers the core profile has no prompt or script for: they are not copied, and a project's own entry of that name stays.
 function stepIndex(ctx, rel, label, text) {
   const { roots, out, src } = ctx;
   const srcDir = path.join(src, rel);
@@ -942,7 +975,7 @@ function stepIndex(ctx, rel, label, text) {
     // a linked index is replaced as copyReplace does it: the link goes, the directory it points to is not touched
     mustGuard(roots, dstDir);
     fs.unlinkSync(dstDir);
-    for (const name of unavailable.keys()) unavailable.set(name, 'absent');
+    for (const entry of unavailable.values()) entry.state = 'absent';
   }
   if (isDir(srcDir) && unavailable.size === 0) copyReplace(srcDir, dstDir, roots);
   else if (isDir(srcDir)) {

@@ -2,11 +2,12 @@
 id: core-install-script-skills-and-prompt-flag
 type: issue
 number: 187
-status: draft
+status: done
 user_visible: true
 capability: aai-update
 links:
-  pr: []
+  pr:
+    - 828
   commits: []
 ---
 
@@ -29,7 +30,7 @@ links:
 
 Observed on origin/main at c25c7a7a.
 
-1. `fu-core-script-wrappers-no-script`: a core install has `aai-overview` and `aai-factory-report`. They run `generate-overview.mjs` and `generate-factory-report.mjs`, which are in the `extended:` list. `planUnavailable` in `.aai/scripts/aai-sync.mjs` looks only at wrappers that read a prompt file. A check of all 45 wrappers against `PROFILES.yaml` finds these two and no other.
+1. `fu-core-script-wrappers-no-script`: a core install has `aai-overview` and `aai-factory-report`. They run `generate-overview.mjs` and `generate-factory-report.mjs`, which are in the `extended:` list. `planUnavailable` in `.aai/scripts/aai-sync.mjs` looks only at wrappers that read a prompt file. A check of all 44 wrappers against `PROFILES.yaml` finds these two and no other.
 2. `fu-prompt-file-flag-other-places`: `--prompt-file` is named in `.aai/AGENTS.md`, `.aai/SUBAGENT_PROTOCOL.md`, `SKILLS.md`, `.aai/scripts/lib/skills-catalog.mjs`, `.aai/scripts/routine-emit.mjs` (gemini and generic) and `docs/product/issues-skill.md`. codex-cli 0.172.0, Gemini CLI 0.64.0 and Claude Code do not list it.
 
 ## Expected Behavior

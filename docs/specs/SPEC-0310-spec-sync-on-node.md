@@ -3,7 +3,7 @@ id: spec-sync-on-node
 type: spec
 number: 310
 status: done
-frozen_sha256: 9969dd0be174235457fac24a2fdee0560a2733bb21b8d8d7492b43ec962b7602
+frozen_sha256: abac615e1c32305cfe112edbafd85adb038d12f266addc7c9dcdd35d9b1acb32
 mutation_gate: v1
 ceremony_level: 3
 links:
@@ -1741,3 +1741,10 @@ references, for the core profile only:
 TEST-4018 expects the removed wrappers among the Deleted items. KR2 becomes an asserted
 divergence: exactly the wrappers without a prompt and their
 list rows are missing. The install-parity allowlist holds eight reviewed rows for it.
+
+## Amendment (core-install-script-skills-and-prompt-flag)
+
+Additive, post-freeze (2026-12-30), not signed. DR-36 and DR-37 also cover a template
+wrapper that runs a script the core list lacks (`aai-overview`, `aai-factory-report`).
+Tests: TEST-9960, TEST-9961, KR2 of TEST-4013. TEST-4018 expects these wrappers among
+the Deleted items as well.
