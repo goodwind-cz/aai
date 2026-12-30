@@ -1575,8 +1575,8 @@ wrap_fx() {
   } > "$r/tests/skills/test-aai-fx.sh"
   (cd "$r" && git add -A && git commit -q -m wrapper) || log_fail "the wrapper fixture could not be committed"
 }
-# wrap_cmd <base> [VAR=val ...] -- <command>: the real wrapper as the owner of the run, in a sandbox.
-wrap_cmd() {
+# owner_cmd <base> [VAR=val ...] -- <command>: the command in the fixture, outside any owned run, in a sandbox.
+owner_cmd() {
   local base="$1" envs=()
   shift
   while [[ "$1" != "--" ]]; do envs+=("$1"); shift; done
@@ -1584,17 +1584,20 @@ wrap_cmd() {
   (
     cd "$base/repo" && env -u AAI_ROLE -u CI -u GITHUB_ACTIONS -u AAI_SUITE_REUSE -u AAI_TEST_REF_ID -u AAI_TEST_OWNER \
       -u AAI_TEST_OWNER_START -u AAI_TEST_DOCKER -u AAI_TEST_TMPDIR -u AAI_RIDE_REF AAI_RESIDUE_IN_TEST=1 \
-      AAI_RESIDUE_SANDBOX="$base/tmp" TMPDIR="$base/tmp" AAI_TEST_PARALLEL=1 ${envs[@]+"${envs[@]}"} \
-      bash .aai/scripts/aai-run-tests.sh "$@"
+      AAI_RESIDUE_SANDBOX="$base/tmp" TMPDIR="$base/tmp" AAI_TEST_PARALLEL=1 ${envs[@]+"${envs[@]}"} "$@"
   )
 }
-# wrap_go <label> <base> <runs of the suite so far, after this run> [VAR=val ...]: one wrapper run of the
-# framework. The marker decides whether the suite was executed or reused.
-wrap_go() {
-  local label="$1" base="$2" want="$3"
-  shift 3
+# wrap_go, direct_go <label> <base> <runs of the suite so far, after this run> [VAR=val ...]: one run of the
+# framework, through the real wrapper or not, in the same environment. The marker decides whether the suite
+# was executed or reused.
+wrap_go() { go_fx "bash .aai/scripts/aai-run-tests.sh" "$@"; }
+direct_go() { go_fx "" "$@"; }
+go_fx() {
+  local through="$1" label="$2" base="$3" want="$4"
+  shift 4
   RC=0
-  OUT="$(wrap_cmd "$base" "$@" -- bash tests/skills/test-framework.sh --skill aai-fx 2>&1)" || RC=$?
+  # shellcheck disable=SC2086
+  OUT="$(owner_cmd "$base" "$@" -- $through bash tests/skills/test-framework.sh --skill aai-fx 2>&1)" || RC=$?
   [[ "$(marker_count "$base" aai-fx)" -eq "$want" ]] \
     || { show_out; log_fail "$label: the suite ran $(marker_count "$base" aai-fx) time(s) so far, want $want"; }
 }
@@ -1641,10 +1644,8 @@ test_3375_wrapper_and_direct_apart() {
   base="$(new_phys_base)"
   wrap_fx "$base"
   wrap_go "TEST-3375 wrapper" "$base" 1
-  fw_go "$base" AAI_TEST_OWNER= AAI_TEST_OWNER_START= AAI_RESIDUE_IN_TEST=1 AAI_RESIDUE_SANDBOX="$base/tmp" TMPDIR="$base/tmp" -- --skill aai-fx
-  [[ "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3375: a direct run reused a wrapper run"; }
-  fw_go "$base" AAI_TEST_OWNER= AAI_TEST_OWNER_START= AAI_RESIDUE_IN_TEST=1 AAI_RESIDUE_SANDBOX="$base/tmp" TMPDIR="$base/tmp" -- --skill aai-fx
-  [[ "$(marker_count "$base" aai-fx)" -eq 2 ]] || { show_out; log_fail "TEST-3375: a direct run did not reuse the direct run before it"; }
+  direct_go "TEST-3375 direct after wrapper" "$base" 2
+  direct_go "TEST-3375 direct after direct" "$base" 2
   wrap_go "TEST-3375 wrapper after direct" "$base" 3
   log_pass "TEST-3375 (wrapper and direct runs each execute after the other; direct after direct is reused)"
 }
@@ -1656,7 +1657,7 @@ test_3376_wrapper_environment_is_known() {
   base="$(new_phys_base)"
   wrap_fx "$base"
   for i in 1 2; do
-    wrap_cmd "$base" -- env > "$base/env.$i" 2>/dev/null || log_fail "TEST-3376: wrapper run $i failed"
+    owner_cmd "$base" -- bash .aai/scripts/aai-run-tests.sh env > "$base/env.$i" 2>/dev/null || log_fail "TEST-3376: wrapper run $i failed"
     # the start time has a resolution of one second
     [[ "$i" -eq 2 ]] || sleep 1.1
   done
