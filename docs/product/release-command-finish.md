@@ -17,8 +17,9 @@ delivered_by:
   - release-promote-target
   - promo-target-side-pin
   - azure-pr-write-transport
+  - watch-ci-partial-check-list
 spec: docs/specs/SPEC-0233-spec-release-command-finish.md
-updated: 2026-12-10
+updated: 2026-12-30
 ---
 
 # Complete and resume a release
@@ -138,7 +139,15 @@ The prepared commit changes only `CHANGELOG.md` and `docs/ai/AAI_VERSION.md`. Th
 
 ## Current-head CI results
 
-Both the CI watcher and every release required-check read resolve the current PR head twice around complete API pagination, preserve legacy status contexts, and select the newest observation per check name by a consistent workflow-creation/ID/check-ID ordering for Actions jobs, including queued reruns; external checks and legacy statuses use their own consistent identity clocks. Older failure/cancellation waits behind newer pending work and yields to newer success. Newer failure remains failure. An inconsistent head, incomplete pagination, malformed identity or transport error refuses; release also binds its journal head. Required-only filtering, registration grace and merge-queue behavior still apply. A superseded cancelled run does not count: when a run of a workflow ends `cancelled` and a newer run of the same workflow and event exists on the same head, a check that only the cancelled run carries is read as pending while the newer run is unfinished, and refuses closed if the newer run completes without registering it. A failed (not cancelled) run is never superseded this way. The workflow-run list is read only when a cancelled run is present. This does not predict a newer run before GitHub registers it and does not retry infrastructure failures.
+Both the CI watcher and every release required-check read resolve the current PR head twice around complete API pagination, preserve legacy status contexts, and select the newest observation per check name by a consistent workflow-creation/ID/check-ID ordering for Actions jobs, including queued reruns; external checks and legacy statuses use their own consistent identity clocks. Older failure/cancellation waits behind newer pending work and yields to newer success. Newer failure remains failure. An inconsistent head, incomplete pagination, malformed identity or transport error refuses; release also binds its journal head. Required-only filtering, registration grace and merge-queue behavior still apply. A superseded cancelled run does not count: when a run of a workflow ends `cancelled` and a newer run of the same workflow and event exists on the same head, a check that only the cancelled run carries is read as pending while the newer run is unfinished, and refuses closed if the newer run completes without registering it. A failed (not cancelled) run is never superseded this way. The release reads fetch the workflow-run list only when a cancelled run is present. This does not predict a newer run before GitHub registers it and does not retry infrastructure failures.
+
+`watch-ci` reports success only when the check list is complete, not when the checks seen so far have passed. On GitHub it keeps waiting, names what it waits for, and exits 3 at its deadline (one hour by default) while one of these holds:
+
+- A workflow run of the head has not ended, or ended without a result in its checks: cancelled before its first job, waiting for an approval, not able to start.
+- A check that the base branch requires has not reported. This includes checks from outside GitHub Actions. If GitHub does not let the account read the required checks (HTTP 403 or 404), a NOTE line says so and the reported checks decide.
+- No workflow run of a pull request event exists yet and the same passing list has not been seen on three polls in a row. This adds 30 seconds in a repository without workflows, with path-filtered workflows or with push workflows only.
+
+A failed check still ends the wait with exit 5 as soon as nothing is pending. With `--required` an optional check or run never holds the wait; a new run of the workflow that a required check came from does. The release command uses `--required-reported`, the required checks reported so far, because it waits for missing required contexts itself. An optional check from outside GitHub Actions that has not reported cannot be seen.
 
 When settled checks fail, `watch-ci` can separately name a GitHub Actions check as blocked before execution by account billing or the Actions spending limit. This diagnosis requires GitHub’s exact pre-start billing annotation and a corresponding current-head job with zero steps, bound to that check. Resolve account billing or increase the spending limit before rerunning jobs. The check remains failed and the watcher still exits 5; other failed checks remain visible by name. Missing, malformed, unavailable or contradictory evidence keeps the ordinary failure diagnostic. Optional annotation and job-detail queries share a 10-second total budget without retry; each query, including all its annotation pages, is capped by the remaining budget. Passing or pending polls and release’s default required-check reads make no such requests. A head move during these reads degrades the watcher with exit 3.
 

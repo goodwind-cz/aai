@@ -4489,11 +4489,16 @@ if [[ "$1" == "pr" && "$2" == "checks" ]]; then
   exit 0
 fi
 if [[ "$1" == "pr" && "$2" == "view" ]]; then
-  echo '{"headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","url":"https://github.com/example-org/example-repo/pull/1","number":1}'
+  echo '{"headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","url":"https://github.com/example-org/example-repo/pull/1","number":1,"baseRefName":"main"}'
   exit 0
 fi
 if [[ "$1" == "api" ]]; then
-  if [[ "$*" == *"/statuses?"* ]]; then echo '[[]]'; exit 0; fi
+  if [[ "$*" == *"/statuses?"* || "$*" == *"/rules/branches/"* ]]; then echo '[[]]'; exit 0; fi
+  if [[ "$*" == *"/branches/main" ]]; then echo '{"protected":false}'; exit 0; fi
+  if [[ "$*" == *"/actions/runs?head_sha="* ]]; then
+    echo '[{"total_count":1,"workflow_runs":[{"id":1,"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","workflow_id":1,"event":"pull_request","status":"completed","conclusion":"success","created_at":"2026-10-27T00:00:00Z"}]}]'
+    exit 0
+  fi
   node -e 'const a=JSON.parse(process.env.GH_STUB_CHECKS_JSON);console.log(JSON.stringify([{total_count:a.length,check_runs:a.map((c,i)=>({id:i+1,name:c.name,head_sha:"a".repeat(40),status:c.bucket==="pending"?"in_progress":"completed",conclusion:{pass:"success",fail:"failure",cancel:"cancelled",skipping:"skipped"}[c.bucket]||c.bucket,started_at:"2026-10-27T00:00:00Z",details_url:c.link}))}]))'
   exit 0
 fi

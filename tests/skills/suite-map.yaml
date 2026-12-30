@@ -207,6 +207,7 @@ suites:
       - tests/skills/lib/current-head-ci.test.mjs
       - tests/fixtures/release-first-pr504.json
       - tests/fixtures/watch-ci-pr515.json
+      - tests/fixtures/watch-ci-pr821.json
       - docs/product/release-command-finish.md
   aai-advisory-skills:
     companions:

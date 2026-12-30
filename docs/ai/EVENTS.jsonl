@@ -6673,6 +6673,16 @@
 {"v":1,"ts":"2026-12-30T00:58:06Z","actor":"ales_holubec.net","event":"lane_decision","ref":"live-run-progress-log-ui","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-30T09:01:15Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"core-install-script-skills-and-prompt-flag","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-30T09:05:26Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"watch-ci-partial-check-list","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-30T09:08:14Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-watch-ci-partial-check-list","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-30T09:31:19Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"watch-ci-partial-check-list","payload":{"role":"validation","head":"62d31bd09b43ad3af928f2af1f295eb822a59b54","seen":"run_at:null"}}
+{"v":1,"ts":"2026-12-30T10:43:48Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1046,"orphans":0,"drifted":1,"stale":0,"false_open":1,"mode":"enforced"}}
+{"v":1,"ts":"2026-12-30T10:50:43Z","actor":"ales_holubec.net","event":"check_verdict","ref":"watch-ci-partial-check-list","payload":{"role":"validation","head":"62d31bd09b43ad3af928f2af1f295eb822a59b54","status":"pass","security_relevant":false}}
+{"v":1,"ts":"2026-12-30T10:50:43Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"watch-ci-partial-check-list","payload":{"status":"pass","hash":"be371e18180bdb0bbd7c4594589393c88b0cb3ca791b60bc4f0da1dcedcf443a"}}
+{"v":1,"ts":"2026-12-30T10:51:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"watch-ci-partial-check-list","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-30T10:51:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"watch-ci-partial-check-list","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/release-command-finish.md"}}
+{"v":1,"ts":"2026-12-30T10:51:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-watch-ci-partial-check-list","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-30T10:51:46Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-watch-ci-partial-check-list","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-30T10:52:25Z","actor":"ales_holubec.net","event":"lane_decision","ref":"watch-ci-partial-check-list","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-30T09:08:18Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-core-install-script-skills-and-prompt-flag","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-30T10:28:00Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"core-install-script-skills-and-prompt-flag","payload":{"role":"validation","head":"cd306fc54b510d0874ed332dc240561b528f5806","seen":"run_at:null"}}
 {"v":1,"ts":"2026-12-30T10:27:59Z","actor":"ales_holubec.net","event":"full_sweep","ref":"core-install-script-skills-and-prompt-flag","payload":{"head":"badb2493c220dd8711d287e0e7e13f0165da2bfa","rc":0,"run_id":"test-20261230-092757"}}

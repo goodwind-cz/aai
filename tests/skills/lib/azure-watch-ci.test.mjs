@@ -289,8 +289,10 @@ test('TEST-9887 every az call passes the Windows launcher', async () => {
 test('TEST-9888 GitHub and other hosts answer as before', SHEBANG, () => {
   const gh = (conclusion) => `#!${process.execPath}
 const a = process.argv.slice(2), sha = 'a'.repeat(40), out = (x) => console.log(JSON.stringify(x));
-if (a[0] === 'pr' && a[1] === 'view') out({ headRefOid: sha, url: 'https://github.com/acme/repo/pull/7', number: 7 });
+if (a[0] === 'pr' && a[1] === 'view') out({ headRefOid: sha, url: 'https://github.com/acme/repo/pull/7', number: 7, baseRefName: 'main' });
 else if (a[0] === 'api' && a.some((x) => x.includes('/check-runs'))) out([{ total_count: 1, check_runs: [{ id: 1, name: 'unit', head_sha: sha, status: 'completed', conclusion: '${conclusion}', started_at: '2026-10-27T00:00:00Z', details_url: 'x' }] }]);
+else if (a[0] === 'api' && a.some((x) => x.includes('/actions/runs?'))) out([{ total_count: 1, workflow_runs: [{ id: 1, head_sha: sha, workflow_id: 1, event: 'pull_request', status: 'completed', conclusion: '${conclusion}', created_at: '2026-10-27T00:00:00Z' }] }]);
+else if (a[0] === 'api' && a.at(-1).endsWith('/branches/main')) out({ protected: false });
 else if (a[0] === 'api') out([[]]);
 `;
   const origin = 'https://github.com/acme/repo.git';

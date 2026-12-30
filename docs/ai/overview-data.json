@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T10:53:15.693Z",
+  "generatedAt": "2026-12-30T11:48:12.458Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "watch-ci-partial-check-list",
-      "title": "The CI watch reports success when only some checks have registered",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0189-watch-ci-partial-check-list.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-30",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -59,8 +38,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
-    "delivered": 507,
+    "drafts": 1,
+    "delivered": 508,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -153,6 +132,27 @@
         "realized": "2026-12-30",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "watch-ci-partial-check-list",
+      "title": "The CI watch reports success when only some checks have registered",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0189-watch-ci-partial-check-list.md",
+      "closed_on": "2026-12-30",
+      "agent_minutes": 167,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-watch-ci-partial-check-list-r1-20261230T094852Z.md",
+      "age": {
+        "created": "2026-12-30",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -10835,6 +10835,27 @@
             "realized": "2026-12-30",
             "open_for_days": null,
             "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "watch-ci-partial-check-list",
+          "title": "The CI watch reports success when only some checks have registered",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0189-watch-ci-partial-check-list.md",
+          "closed_on": "2026-12-30",
+          "agent_minutes": 167,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-watch-ci-partial-check-list-r1-20261230T094852Z.md",
+          "age": {
+            "created": "2026-12-30",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -22094,7 +22115,8 @@
         "release-one-shot-finish",
         "release-promote-target",
         "release-rollup-dry-run",
-        "release-same-version-recovery"
+        "release-same-version-recovery",
+        "watch-ci-partial-check-list"
       ],
       "status": "documented",
       "path": "docs/product/release-command-finish.md",
