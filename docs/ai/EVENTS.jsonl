@@ -6716,3 +6716,9 @@
 {"v":1,"ts":"2026-12-30T22:07:58Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-kill-by-name-guard","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-30T22:29:23Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"kill-by-name-guard","payload":{"role":"code_review","head":"8fbec3dc20ab648a8810e7fe13bb439c067133e3","seen":"reports:0"}}
 {"v":1,"ts":"2026-12-30T22:29:23Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"kill-by-name-guard","payload":{"status":"pass","hash":"bca61c98172bfbe5379c78cff22097b321e38dc72eb735051b0c1ea3ecae6f91"}}
+{"v":1,"ts":"2026-12-30T22:43:09Z","actor":"ales_holubec.net","event":"check_verdict","ref":"kill-by-name-guard","payload":{"role":"code_review","head":"8fbec3dc20ab648a8810e7fe13bb439c067133e3","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-30T22:43:09Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"kill-by-name-guard","payload":{"role":"validation","head":"560c2aaaae94e736b3f9b5e7e1c69878653bd2cd","seen":"run_at:2026-12-30T22:43:09Z"}}
+{"v":1,"ts":"2026-12-30T22:43:09Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"kill-by-name-guard","payload":{"status":"pass","hash":"e4e7b26b15765425e2e2ce4f6bf3725e69125ce29210990a804bf957c9026270"}}
+{"v":1,"ts":"2026-12-30T22:43:16Z","actor":"ales_holubec.net","event":"round_reset","ref":"kill-by-name-guard","payload":{"block":"code_review","from":"pass","forced":true}}
+{"v":1,"ts":"2026-12-30T22:43:16Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"kill-by-name-guard","payload":{"role":"code_review","head":"560c2aaaae94e736b3f9b5e7e1c69878653bd2cd","seen":"reports:1"}}
+{"v":1,"ts":"2026-12-30T22:46:42Z","actor":"ales_holubec.net","event":"check_verdict","ref":"kill-by-name-guard","payload":{"role":"code_review","head":"560c2aaaae94e736b3f9b5e7e1c69878653bd2cd","status":"pass","security_relevant":true}}
