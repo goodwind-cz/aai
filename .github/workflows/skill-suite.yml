@@ -663,8 +663,8 @@ jobs:
     needs: select
     if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
-    # The smoke itself takes seconds. The bound dates from the time when this job
-    # also ran the Node 22 tests; they are in `node-floor` now.
+    # The bound dates from the time when this job also ran the Node 22 tests;
+    # they are in `node-floor` now.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

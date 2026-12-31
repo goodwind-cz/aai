@@ -60,7 +60,7 @@ const load=(reports,i)=>JSON.parse(fs.readFileSync(reportOf(reports,i),'utf8'));
 const rolled=(report)=>report.results.filter((r)=>r.arm==='rolled').map((r)=>r.file);
 const tsv=(rows)=>rows.map((r)=>r.join('\t')+'\n').join('');
 
-test('TEST-9971 the parts of a split dry-run run every reader exactly once',(t)=>{
+test('TEST-9971 three real parts run each fixture reader once, and the split is a partition for the listed weights',(t)=>{
   const names=['alpha','bravo','charlie','delta','echo'];
   const weights=tsv([['dry-run','tests/echo.test.mjs','90'],['dry-run','tests/alpha.test.mjs','50'],['dry-run','tests/bravo.test.mjs','30'],['dry-run','tests/charlie.test.mjs','20'],['dry-run','tests/delta.test.mjs','10'],['node-floor','tests/delta.test.mjs','999']]);
   const dir=repository(t,names,{'tests/skills/test-file-weights.tsv':weights});
@@ -98,7 +98,7 @@ test('TEST-9971 the parts of a split dry-run run every reader exactly once',(t)=
   }
 });
 
-test('TEST-9972 the independent check refuses every incomplete set of dry-run results',(t)=>{
+test('TEST-9972 the independent check refuses each listed set of broken dry-run results',(t)=>{
   const dir=repository(t,['alpha','bravo','charlie','delta']);
   const good=runParts(t,dir,3);
   const check=(reports)=>run(process.execPath,[checker,'--dry-run',reports],dir);
