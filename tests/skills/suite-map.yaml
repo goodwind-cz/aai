@@ -1113,6 +1113,7 @@ suites:
 
   aai-lightweight-lane:
     globs:
+      - .github/workflows/docs-numbering.yml
       - .aai/scripts/lane-gate.mjs
       - .aai/scripts/select-suites.mjs
       - .aai/SKILL_PR.prompt.md
@@ -1283,6 +1284,7 @@ suites:
   aai-orchestration-dispatch:
     globs:
       - .aai/scripts/orchestration-dispatch.mjs
+      - .aai/scripts/metrics-flush.mjs
       - .aai/scripts/append-event.mjs
       - .aai/system/MODEL_ROUTING.yaml
       - .aai/scripts/round-budget.mjs

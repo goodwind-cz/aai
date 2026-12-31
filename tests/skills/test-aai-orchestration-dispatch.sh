@@ -3398,7 +3398,7 @@ code_review:
 last_validation:
   status: pass
   run_at_utc: 2026-07-01T00:00:00Z
-  ref_id: CHANGE-0001
+  ref_id: t47a-slug
   evidence_paths: []
   notes: null
 human_input:
@@ -5101,6 +5101,58 @@ test_3743_recovery_line_is_not_a_flush() {
   log_pass "A recovery line is never read as flushed; a PASS line still is (TEST-3743)"
 }
 
+# --- spec-five-old-follow-ups D4: an item-absent focus whose runs the flush refuses ---
+test_3383_item_absent_with_refused_runs() {  # TEST-3383 (Spec-AC-06)
+  log_info "Test: seam: a closed focus with runs and no work item gets the clear-focus command when the flush refuses it, and the flush when it can act (TEST-3383)..."
+  local d vs ref before
+  for vs in not_run other_ride; do
+    d="$(unflushable_fixture "TEST-3383-$vs" runs)"
+    sed -i.bak 's/^  - ref_id: CHANGE-0001$/  - ref_id: CHANGE-0777/' "$d/docs/ai/STATE.yaml"
+    if [[ "$vs" == other_ride ]]; then
+      # a pass that names another ride is no pass of this one
+      sed -i.bak -e 's/^  status: not_run$/  status: pass/' -e '/^last_validation:/,/^human_input:/s/ref_id: CHANGE-0001/ref_id: CHANGE-0777/' "$d/docs/ai/STATE.yaml"
+    fi
+    before="$(cat "$d/docs/ai/STATE.yaml")"
+    run_dispatch "$d"
+    [[ "$EC" == 4 ]] || log_fail "TEST-3383: ($vs) a refused flush must report needs_llm (exit 4, got $EC): $(cat "$OUT" "$ERR")"
+    [[ "$(cat "$d/docs/ai/STATE.yaml")" == "$before" ]] || log_fail "TEST-3383: ($vs) the probe changed STATE"
+    [[ ! -e "$d/docs/ai/METRICS.jsonl" ]] || log_fail "TEST-3383: ($vs) the probe wrote the metrics ledger"
+    jassert "$OUT" 'o.verdict === "needs_llm" && o.rule === "4b"'
+    jassert "$OUT" 'o.reasons.includes("closed_focus_item_absent_no_flushable_metrics")'
+    jassert "$OUT" 'o.reasons.some(r => r.includes("stay in STATE") && r.includes("validation verdict"))'
+    ref="$(node -e '
+      const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      const m = o.reasons.map(x => x.match(/node \.aai\/scripts\/state\.mjs clear-focus --ref (\S+)$/)).find(Boolean);
+      if (!m) { console.error("no runnable remedy in reasons"); process.exit(1); }
+      process.stdout.write(m[1]);
+    ' "$OUT")" || log_fail "TEST-3383: ($vs) dispatch must print a runnable clear-focus command: $(cat "$OUT")"
+    (cd "$PROJECT_ROOT" && env -u AAI_ROLE node .aai/scripts/state.mjs --state "$d/docs/ai/STATE.yaml" \
+      clear-focus --ref "$ref" > "$d/clear-out.log" 2>&1) \
+      || log_fail "TEST-3383: ($vs) the printed command must succeed: $(cat "$d/clear-out.log")"
+    grep -q '^        - role: Planning$' "$d/docs/ai/STATE.yaml" || log_fail "TEST-3383: ($vs) the recorded run was lost"
+    run_dispatch "$d" || true
+    jassert "$OUT" 'o.rule !== "4b"'
+  done
+  # The flush can act: a pass that names the focus, item absent.
+  d="$(unflushable_fixture TEST-3383-pass runs pass)"
+  sed -i.bak 's/^  - ref_id: CHANGE-0001$/  - ref_id: CHANGE-0777/' "$d/docs/ai/STATE.yaml"
+  run_dispatch "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-3383: a flushable focus must dispatch (got $EC): $(cat "$OUT" "$ERR")"
+  jassert "$OUT" 'o.rule === "4b" && o.role === "Metrics Flush"'
+  # A work item is there: --release and --sweep know that shape, nothing changes.
+  d="$(unflushable_fixture TEST-3383-item runs)"
+  run_dispatch "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-3383: a focus with a work item keeps its dispatch (got $EC): $(cat "$OUT" "$ERR")"
+  jassert "$OUT" 'o.rule === "4b" && o.role === "Metrics Flush" && !("focus_flush_refusal" in o.state_summary)'
+  # The flush gives no answer (a ledger it cannot read): today's dispatch.
+  d="$(unflushable_fixture TEST-3383-noanswer runs)"
+  sed -i.bak 's/^  - ref_id: CHANGE-0001$/  - ref_id: CHANGE-0777/' "$d/docs/ai/STATE.yaml"
+  mkdir "$d/docs/ai/LOOP_TICKS.jsonl"
+  run_dispatch "$d"
+  [[ "$EC" == 0 ]] || log_fail "TEST-3383: without an answer of the flush the dispatch stays (got $EC): $(cat "$OUT" "$ERR")"
+  log_pass "A closed focus nothing can flush is named with its remedy instead of dispatched again (TEST-3383)"
+}
+
 main() {
   echo "Testing $TEST_NAME (CHANGE-0009 TEST-001..005 + spec-dispatch-new-intake-after-completed-scope TEST-006..012 + dispatch-4a-fail-verdict-precedence TEST-013..018 + cheap-model-in-practice TEST-019..026 + harness-universal-routing TEST-048..058/060 (TEST-059 lives in test-aai-layer-profiles.sh); TEST-025 is a no-new-code regression note -- see Evidence Contract: run this suite plus test-aai-ceremony-levels.sh together)"
   check_deps
@@ -5179,6 +5231,7 @@ main() {
   test_1740_named_remedy_succeeds_seam
   test_1748_path_qualified_close_remedy_seam
   test_1746_item_absent_remedy_succeeds_seam
+  test_3383_item_absent_with_refused_runs
   test_1744_reopened_close_is_not_closed
   test_3743_recovery_line_is_not_a_flush
   echo ""

@@ -78,15 +78,16 @@ import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { sweepContradictions, isStaleHeadSafeDelta, STALE_HEAD_SAFE_LEDGERS } from './lib/pr-sweep.mjs';
 
 // ---- --sweep-check --pr <N> (Spec-AC-34, GitHub issue 338 mechanization) --
-// Verifies a `pr_sweep` event (Spec-AC-33, append-event.mjs) exists for the
-// given PR whose recorded lane equals the lane THIS invocation computes for
-// the branch, and whose outcome is legal on that lane. This is the ONLY
+// Verifies the latest `pr_sweep` event (Spec-AC-33, append-event.mjs) of the
+// given PR, if there is one: its recorded lane equals the lane THIS invocation
+// computes for the branch, and its outcome is legal on that lane. This is the ONLY
 // place issue 338's "merge-readiness claim" is judged — claude-hook-gate.sh's
 // merge gate CALLS this mode rather than restating the predicate.
 //
-//   Exit 0 — a consistent pr_sweep record for --pr exists; ALLOW.
-//   Exit 5 — no record, or a mismatched/illegal one; DENY (stdout names what
-//            is missing or mismatched).
+//   Exit 0 — ALLOW: a consistent pr_sweep record for --pr exists, or none does
+//            (nothing was looked up then, and the output says so; the ceremony
+//            writes no records since SPEC-0227).
+//   Exit 5 — a stale, mismatched or illegal record; DENY (stdout names it).
 // P1 (Codex, PR #385 bot review, Amendment 27): with no explicit --base-ref/
 // --files-from, the diff surface used for the lane recomputation is now
 // recovered from the upstream default branch (resolveUpstreamDefaultRef
@@ -101,8 +102,7 @@ import { sweepContradictions, isStaleHeadSafeDelta, STALE_HEAD_SAFE_LEDGERS } fr
 // docs/ai/EVENTS.jsonl) is NOT a verdict: it reaches runMain's onError below
 // and is reported as exit 0 (fail-open), the same contract this file's own
 // header states for the lane computation itself. A MISSING file is not that
-// case — it is read as "no records" and denied normally (a merge with
-// nothing recorded is not an adapter error).
+// case — it is read as "no records".
 
 const SELF_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = resolve(SELF_DIR, '..', '..');
@@ -739,7 +739,8 @@ function runSweepCheck(opts) {
   const eventsPath = resolve(opts.repoRoot, 'docs/ai/EVENTS.jsonl');
   const records = readPrSweepRecords(eventsPath, pr);
   if (records.length === 0) {
-    console.log(`SWEEP-CHECK allowed pr=${pr} lane=${verdict.lane} outcome=live`);
+    console.log(`SWEEP-CHECK allowed pr=${pr} lane=${verdict.lane} outcome=no-record`);
+    console.log(`no pr_sweep record for PR ${pr}: nothing was looked up, so this says nothing about open review threads`);
     exit(0);
   }
   // Latest record for this PR wins (a re-armed sweep after new commits, RFC-0009).

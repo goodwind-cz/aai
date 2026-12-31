@@ -1,7 +1,7 @@
 ---
 id: ci-dry-run-shards
 type: change
-number: null
+number: 323
 status: draft
 user_visible: false
 capability: ci-test-impact-selection
@@ -71,3 +71,4 @@ Confirmed by: owner, by menu, 2026-12-31
 
 ## Notes
 - The savings are simulated from recorded durations. The comparison with real runs decides.
+- Corrected estimate after the confirmation, from a replay of 23 recorded runs: about 26 to 15 minutes instead of 25 to 13, and about 9 more runner minutes per run instead of 2 to 4. The owner decides on the measured figures before the merge.

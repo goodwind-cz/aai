@@ -403,8 +403,8 @@ test_002_query_path() {
   [[ "$EC" == 0 ]] || log_fail "--json must exit 0"
   local agree
   agree="$(node -e '
-    const j=JSON.parse(process.argv[1]);
-    const text=process.argv[2];
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
+    const text=require("fs").readFileSync(3,"utf8");
     const ids=j.items.map(i=>i.id).sort();
     const rows=text.split("\n").filter(l=>/^(open|done|dropped)\b/.test(l)).map(l=>l.trim().split(/\s+/)[1]).sort();
     if (JSON.stringify(ids)!==JSON.stringify(rows)) { console.log("MISMATCH json="+JSON.stringify(ids)+" text="+JSON.stringify(rows)); process.exit(0); }
@@ -413,7 +413,7 @@ test_002_query_path() {
     if (!it||it.severity!=="P1"||it.ref_id!=="CHANGE-0100"||typeof it.age_days!=="number") { console.log("ITEM:"+JSON.stringify(it)); process.exit(0); }
     if (j.items[0].id!=="fu-old-one") { console.log("ORDER:"+j.items.map(i=>i.id).join(",")); process.exit(0); }
     console.log("OK");
-  ' "$OUT" "$run1")"
+  ' <<<"$OUT" 3<<<"$run1")"
   [[ "$agree" == "OK" ]] || log_fail "--json must agree with the text rows: $agree"
 
   # Empty backlog: exit 0, never an error (D6).
@@ -460,7 +460,7 @@ test_003_degrade_notes_and_zero_network() {
   [[ "$EC" == 0 ]] || log_fail "a malformed/dangling/duplicate ledger must still exit 0 on the read path, got $EC: $ERR"
   local probe
   probe="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const notes=j.notes.join(" | ");
     const errs=[];
     if (!/malformed/i.test(notes)) errs.push("no malformed-line note: "+notes);
@@ -475,7 +475,7 @@ test_003_degrade_notes_and_zero_network() {
     else if (dupe[0].finding!=="first wins") errs.push("first occurrence must win, got "+dupe[0].finding);
     if (j.items.some(i=>i.id==="fu-never-raised")) errs.push("a dangling status must never be listed as an item");
     console.log(errs.length?errs.join(" ; "):"OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$probe" == "OK" ]] || log_fail "degrade-with-NOTE contract violated: $probe"
 
   # The same notes must be visible on the TEXT path too (not JSON-only).
@@ -663,11 +663,11 @@ test_008_close_path() {
   [[ "$EC" == 0 ]] || log_fail "post-close list must exit 0"
   local closed
   closed="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const it=j.items.find(i=>i.id==="fu-close-me");
     if (!it) { console.log("MISSING"); process.exit(0); }
     console.log(it.status==="done" && it.resolved_by==="CHANGE-0143" ? "OK" : JSON.stringify(it));
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$closed" == "OK" ]] || log_fail "post-close fold must show done + resolved_by: $closed"
 
   # Idempotent re-close: exit 0, a NOTE, and NOTHING appended.
@@ -764,7 +764,7 @@ test_009_consumer_seam() {
     [[ "$doc_ec" == 0 || "$doc_ec" == 1 ]] || log_fail "aai-doctor --json must not crash, got $doc_ec"
     local cat07
     cat07="$(node -e '
-      let j; try { j=JSON.parse(process.argv[1]); } catch { console.log("UNPARSEABLE"); process.exit(0); }
+      let j; try { j=JSON.parse(require("fs").readFileSync(0,"utf8")); } catch { console.log("UNPARSEABLE"); process.exit(0); }
       const cats=j.categories||j.results||[];
       const c=cats.find(x=>x&&(x.id==="CAT-07"||x.code==="CAT-07"));
       if (!c) { console.log("NO-CAT-07"); process.exit(0); }
@@ -773,7 +773,7 @@ test_009_consumer_seam() {
       if (!m) { console.log("NO-COUNT:"+detail); process.exit(0); }   // handled below
       if (Number(m[1])<=0) { console.log("ZERO-COUNT:"+detail); process.exit(0); }
       console.log(c.status==="PASS" ? "OK" : "STATUS:"+c.status+" "+detail);
-    ' "$doc_out")"
+    ' <<<"$doc_out")"
     # A fresh checkout has no docs/ai/LOOP_TICKS.jsonl (gitignored), so CAT-07
     # legitimately reports THAT instead of the decisions count — the assertion
     # is then inapplicable, not violated (PR #257 Codex P1, which only became
@@ -859,7 +859,7 @@ test_011_flag_values_with_leading_dashes() {
   [[ "$EC" == 0 ]] || log_fail "list after the dashed-value add must exit 0"
   local probe
   probe="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const it=j.items.find(i=>i.id==="fu-dash-one");
     if (!it) { console.log("MISSING"); process.exit(0); }
     const errs=[];
@@ -868,7 +868,7 @@ test_011_flag_values_with_leading_dashes() {
     if (it.source!=="--evidence-looking-path") errs.push("source:"+it.source);
     if (it.ref_id!=="--change-like-ref") errs.push("ref_id:"+it.ref_id);
     console.log(errs.length?errs.join(" ; "):"OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$probe" == "OK" ]] || log_fail "dashed values must round-trip verbatim through the fold: $probe"
   local rawactor
   rawactor="$(node -e '
@@ -937,14 +937,14 @@ test_011_flag_values_with_leading_dashes() {
   run_fu list --ledger "$led" --json
   local eqprobe
   eqprobe="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const a=j.items.find(i=>i.id==="fu-eq-test");
     const b=j.items.find(i=>i.id==="fu-eq-value-test");
     const errs=[];
     if (!a || a.ref_id!=="R2" || a.severity!=="P3" || a.finding!=="w2") errs.push("eq-form:"+JSON.stringify(a));
     if (!b || b.finding!=="--why") errs.push("eq-value:"+JSON.stringify(b));
     console.log(errs.length?errs.join(" ; "):"OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$eqprobe" == "OK" ]] || log_fail "flag=value round-trip failed: $eqprobe"
 
   # --- --ledger=<path> exercises D1 and D2 at once (edge case) --------------
@@ -1091,7 +1091,7 @@ test_014_malformed_id_named_and_counted() {
   [[ "$EC" == 0 ]] || log_fail "a ledger with malformed ids must still exit 0 on the read path, got $EC: $ERR"
   local probe
   probe="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const errs=[];
     const bad=j.items.find(i=>i.id==="BAD ID");
     const long=j.items.find(i=>i.id&&i.id.length>40);
@@ -1107,7 +1107,7 @@ test_014_malformed_id_named_and_counted() {
     if (!note) errs.push("no note naming the malformed-id count: "+JSON.stringify(j.notes));
     else if (!/still counted/i.test(note)) errs.push("note does not say the items are still counted: "+note);
     console.log(errs.length?errs.join(" ; "):"OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$probe" == "OK" ]] || log_fail "malformed-id contract violated: $probe"
 
   run_fu list --ledger "$led"
@@ -1185,13 +1185,13 @@ test_015_exclusion_note_states_understatement() {
   [[ "$EC" == 0 ]] || log_fail "json list must exit 0"
   local probe
   probe="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const note=j.notes.find(n=>/^EXCLUDED/.test(n));
     if (!note) { console.log("NO-EXCLUDED-NOTE"); process.exit(0); }
     if (!note.startsWith("EXCLUDED 1 malformed decision ledger line(s)")) { console.log("PREFIX-CHANGED:"+note); process.exit(0); }
     if (!/UNDERSTATED/.test(note)) { console.log("NO-UNDERSTATED:"+note); process.exit(0); }
     console.log("OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$probe" == "OK" ]] || log_fail "json EXCLUDED note contract violated: $probe"
 
   # No exclusion at all: neither the note nor the word UNDERSTATED anywhere.
@@ -1443,13 +1443,14 @@ test_022_output_format_is_pinned() {
   [[ "$EC" == 0 ]] || log_fail "list --json must exit 0, got $EC: $ERR"
   local shape
   shape="$(node -e '
-    const j = JSON.parse(process.argv[1]);
+    const raw = require("fs").readFileSync(0,"utf8");
+    const j = JSON.parse(raw);
     const keys = Object.keys(j).join(",");
     if (keys !== "ledger,counts,items,notes") { console.log("KEYS:" + keys); process.exit(0); }
-    const second = process.argv[1].split("\n")[1];
+    const second = raw.split("\n")[1];
     if (!/^  "ledger": "/.test(second)) { console.log("INDENT:" + JSON.stringify(second)); process.exit(0); }
     console.log("OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$shape" == "OK" ]] || log_fail "the --json document shape or its two-space indentation changed: $shape"
 
   run_fu add --ledger "$led" --id fu-fmt-one --ref CHANGE-0001 --severity P2 --what w --why y --source s
@@ -1541,11 +1542,11 @@ test_023_correct_flag() {
   [[ "$EC" == 0 ]] || log_fail "TEST-023: post-correct list must exit 0"
   local corrected
   corrected="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const it=j.items.find(i=>i.id==="fu-misattributed");
     if (!it) { console.log("MISSING"); process.exit(0); }
     console.log(it.resolved_by==="RIGHT-REF" ? "OK" : JSON.stringify(it));
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$corrected" == "OK" ]] || log_fail "TEST-023: post-correct fold must project the corrected resolved_by: $corrected"
 
   # Append-only: BOTH the wrong close and the corrective close survive on
@@ -1579,11 +1580,11 @@ test_035_correct_decision() {
   run_fu list --ledger "$led" --status all --json
   local got
   got="$(node -e '
-    const it=JSON.parse(process.argv[1]).items.find(i=>i.id==="fu-cause-unknown");
+    const it=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(i=>i.id==="fu-cause-unknown");
     if (!it) { console.log("MISSING"); process.exit(0); }
     const ok = it.decision==="Two sessions shared one checkout." && it.status==="done" && it.resolved_by==="sweep";
     console.log(ok ? "OK" : JSON.stringify(it));
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$got" == OK ]] || log_fail "TEST-006: the JSON projection does not carry the corrected decision, status and resolver: $got"
   run_fu list --ledger "$led" --status all
   assert_payload_contains "$OUT" "fu-cause-unknown" "TEST-006: the text list must show the id"
@@ -1604,11 +1605,11 @@ y" --correct
   # its original closure attribution (the one-time correction this scope made).
   run_fu list --ledger "$PROJECT_ROOT/docs/ai/decisions.jsonl" --status all --json --ref live-page-shows-dead-heartbeats-not-live-work
   got="$(node -e '
-    const it=JSON.parse(process.argv[1]).items.find(i=>i.id==="fu-head-moved-between-commands");
+    const it=JSON.parse(require("fs").readFileSync(0,"utf8")).items.find(i=>i.id==="fu-head-moved-between-commands");
     if (!it) { console.log("MISSING"); process.exit(0); }
     const ok = /shared one checkout/.test(it.decision) && !/not established/.test(it.decision) && it.status==="done" && it.resolved_by==="test-framework-sweep";
     console.log(ok ? "OK" : JSON.stringify({decision:it.decision,status:it.status,resolved_by:it.resolved_by}));
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$got" == OK ]] || log_fail "TEST-006: the real fu-head-moved-between-commands does not carry the established cause: $got"
   log_pass "close --correct --why appends one record, keeps the old bytes as a prefix, projects the corrected decision in both formats, and refuses identical, multi-line and uncorrected forms (TEST-006)"
 }
@@ -1635,12 +1636,22 @@ KNOWN_UNVERIFIED_CLOSURE_CLAIMS=(
 )
 
 # miss_ids_json <json> -> newline-separated MISS ids from a verify-closures
-# --json payload (node does the parsing; bash never touches the JSON shape).
+# --json payload (node does the parsing; bash never touches the JSON shape). The
+# payload goes by stdin: Linux caps one argument at 128 KiB, and this one grows.
 miss_ids_json() {
   node -e '
-    const j = JSON.parse(process.argv[1]);
+    const j = JSON.parse(require("fs").readFileSync(0,"utf8"));
     for (const c of j.claims) if (c.verdict === "MISS") console.log(c.id);
-  ' "$1"
+  ' <<<"$1"
+}
+
+# corpus_floor_check <json> -> OK, or TOO_LOW with the two counts.
+corpus_floor_check() {
+  node -e '
+    const j = JSON.parse(require("fs").readFileSync(0,"utf8"));
+    if (j.docs_scanned > 100 && j.counts.claims > 10) { console.log("OK"); process.exit(0); }
+    console.log(`TOO_LOW docs_scanned=${j.docs_scanned} claims=${j.counts.claims}`);
+  ' <<<"$1"
 }
 
 # misses_subset_of_allowlist <newline-separated miss ids> -> 0 (true) when
@@ -1696,12 +1707,12 @@ NOT CLOSED:
   [[ "$EC" == 0 ]] || log_fail "TEST-024: heading-shape run must exit 0, got $EC: $ERR"
   local h_check
   h_check="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const ids=j.claims.map(c=>c.id).sort();
     if (JSON.stringify(ids)!==JSON.stringify(["fu-heading-claim-one"])) { console.log("IDS:"+ids.join(",")); process.exit(0); }
     const c=j.claims[0];
     console.log(c.status==="absent" && c.verdict==="MISS" ? "OK" : JSON.stringify(c));
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$h_check" == "OK" ]] || log_fail "TEST-024: heading-shape claim/status wrong: $h_check ($OUT)"
 
   local doc_inline; doc_inline="$(mk_doc t024-inline "## Notes
@@ -1711,7 +1722,7 @@ NOT CLOSED:
   [[ "$EC" == 0 ]] || log_fail "TEST-024: inline-shape run must exit 0, got $EC: $ERR"
   local i_check
   i_check="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const ids=j.claims.map(c=>c.id).sort();
     if (JSON.stringify(ids)!==JSON.stringify(["fu-inline-claim-one","fu-inline-claim-two"])) { console.log("IDS:"+ids.join(",")); process.exit(0); }
     const one=j.claims.find(c=>c.id==="fu-inline-claim-one");
@@ -1719,7 +1730,7 @@ NOT CLOSED:
     if (one.status!=="done" || one.verdict==="MISS") { console.log("ONE:"+JSON.stringify(one)); process.exit(0); }
     if (two.status!=="absent" || two.verdict!=="MISS") { console.log("TWO:"+JSON.stringify(two)); process.exit(0); }
     console.log("OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$i_check" == "OK" ]] || log_fail "TEST-024: inline-shape claim/status wrong: $i_check ($OUT)"
 
   log_pass "verify-closures parses both the labelled heading shape and the inline label shape, reporting every claimed id with its folded status (TEST-006)"
@@ -1742,7 +1753,7 @@ NOT CLOSED:
 ")"
   run_fu verify-closures --path "$d1" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-025(labelled): must exit 0, got $EC: $ERR"
-  local c1; c1="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).sort().join(","))' "$OUT")"
+  local c1; c1="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).sort().join(","))' <<<"$OUT")"
   [[ "$c1" == "fu-labelled-claim-a" ]] || log_fail "TEST-025(labelled): claim set wrong: [$c1]"
 
   local d2; d2="$(mk_doc t025-none "## Registry items closed by this scope
@@ -1751,7 +1762,7 @@ none. A neighbour \`fu-none-neighbor\` is discussed here but not claimed.
 ")"
   run_fu verify-closures --path "$d2" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-025(none): must exit 0, got $EC: $ERR"
-  local c2; c2="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.length)' "$OUT")"
+  local c2; c2="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.length)' <<<"$OUT")"
   [[ "$c2" == "0" ]] || log_fail "TEST-025(none): the none-sentinel section must yield ZERO claims, got $c2: $OUT"
 
   local d3; d3="$(mk_doc t025-other "## Registry items closed by this scope
@@ -1760,7 +1771,7 @@ none. A neighbour \`fu-none-neighbor\` is discussed here but not claimed.
 ")"
   run_fu verify-closures --path "$d3" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-025(other): must exit 0, got $EC: $ERR"
-  local c3; c3="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).sort().join(","))' "$OUT")"
+  local c3; c3="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).sort().join(","))' <<<"$OUT")"
   [[ "$c3" == "fu-other-bare-claim" ]] || log_fail "TEST-025(other): claim set wrong: [$c3]"
 
   local d4; d4="$(mk_doc t025-inline "## Notes
@@ -1769,7 +1780,7 @@ none. A neighbour \`fu-none-neighbor\` is discussed here but not claimed.
 ")"
   run_fu verify-closures --path "$d4" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-025(inline): must exit 0, got $EC: $ERR"
-  local c4; c4="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).sort().join(","))' "$OUT")"
+  local c4; c4="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).sort().join(","))' <<<"$OUT")"
   [[ "$c4" == "fu-inline-real-claim" ]] || log_fail "TEST-025(inline): the 'ratchet holds open' neighbour must NOT be a claim: [$c4]"
 
   # The FIFTH branch, added by unsigned-spec-amendment-has-no-outflow: the
@@ -1785,7 +1796,7 @@ none names this scope's subject.
 ")"
   run_fu verify-closures --path "$d5" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-025(inline-none): must exit 0, got $EC: $ERR"
-  local c5; c5="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.length)' "$OUT")"
+  local c5; c5="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.length)' <<<"$OUT")"
   [[ "$c5" == "0" ]] || log_fail "TEST-025(inline-none): a statement saying 'none' claims nothing whichever shape carries it, got $c5: $OUT"
 
   # Bite control: the SAME inline label without the sentinel still claims, so
@@ -1795,7 +1806,7 @@ none names this scope's subject.
 Registry items closed by this scope: \`fu-inline-none-neighbor-a\` was closed here.
 ")"
   run_fu verify-closures --path "$d6" --ledger "$led" --json
-  local c6; c6="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).join(","))' "$OUT")"
+  local c6; c6="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).join(","))' <<<"$OUT")"
   [[ "$c6" == "fu-inline-none-neighbor-a" ]] \
     || log_fail "TEST-025(inline-none bite): the inline shape must still claim when it does NOT say none: [$c6]"
 
@@ -1815,7 +1826,7 @@ test_9710_none_before_a_list_claims_nothing() {
 ")"
   run_fu verify-closures --path "$doc" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-9710: must exit 0, got $EC: $ERR"
-  got="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).join(","))' "$OUT")"
+  got="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).join(","))' <<<"$OUT")"
   [[ "$got" == "" ]] || log_fail "TEST-9710: 'none.' before a list must claim nothing, got [$got]"
   # A later label and a label without 'none' keep their claims.
   doc="$(mk_doc t9710-claims "## Links
@@ -1829,7 +1840,7 @@ Registry items closed by this scope:
 ")"
   run_fu verify-closures --path "$doc" --ledger "$led" --json --strict
   [[ "$EC" == 1 ]] || log_fail "TEST-9710: a claim the registry does not back must fail --strict, got $EC: $OUT"
-  got="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).join(","))' "$OUT")"
+  got="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).join(","))' <<<"$OUT")"
   [[ "$got" == "fu-t9710-claimed" ]] || log_fail "TEST-9710: only the list of the second label is a claim, got [$got]"
   log_pass "TEST-9710 'none' before a list claims nothing and hides no other claim"
 }
@@ -1849,13 +1860,13 @@ test_026_miss_and_attribution_tiers() {
   [[ "$EC" == 0 ]] || log_fail "TEST-026: report-only run must exit 0 regardless of misses, got $EC: $ERR"
   local tally
   tally="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const miss=j.claims.filter(c=>c.verdict==="MISS");
     const attr=j.claims.filter(c=>c.verdict==="ATTRIBUTION");
     if (miss.length!==1 || miss[0].id!=="fu-open-miss-id") { console.log("MISS:"+JSON.stringify(miss)); process.exit(0); }
     if (attr.length!==1 || attr[0].id!=="fu-done-but-unrelated") { console.log("ATTR:"+JSON.stringify(attr)); process.exit(0); }
     console.log("OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$tally" == "OK" ]] || log_fail "TEST-026: expected exactly one MISS and one ATTRIBUTION: $tally ($OUT)"
 
   log_pass "an absent/non-done claim is MISS, a done-but-misattributed claim is a report-only ATTRIBUTION note (TEST-008)"
@@ -1912,11 +1923,11 @@ EOF
   [[ "$ec" == 0 ]] || log_fail "TEST-028: corpus walk must exit 0, got $ec: $out"
   local check
   check="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const ids=j.claims.map(c=>c.id).sort();
     if (JSON.stringify(ids)!==JSON.stringify(["fu-corpus-issue-claim","fu-corpus-spec-claim"])) { console.log("IDS:"+ids.join(",")); process.exit(0); }
     console.log("OK");
-  ' "$out")"
+  ' <<<"$out")"
   [[ "$check" == "OK" ]] || log_fail "TEST-028: expected the union of both roots' claims and nothing from the silent doc: $check ($out)"
 
   log_pass "verify-closures with no --path unions claims across docs/specs and docs/issues; a silent doc contributes zero claims and no error (SEAM-4, TEST-010)"
@@ -1935,11 +1946,7 @@ test_029_real_corpus_ratchet_is_a_subset() {
   # renamed docs root, or a regex regression in extractClaims must fail this
   # ratchet loudly instead of passing it. Floors are conservative against the
   # measured real-repo counts (docs=410, claims=33 at review time).
-  local floor_check; floor_check="$(node -e '
-    const j = JSON.parse(process.argv[1]);
-    if (j.docs_scanned > 100 && j.counts.claims > 10) { console.log("OK"); process.exit(0); }
-    console.log(`TOO_LOW docs_scanned=${j.docs_scanned} claims=${j.counts.claims}`);
-  ' "$out")"
+  local floor_check; floor_check="$(corpus_floor_check "$out")"
   [[ "$floor_check" == "OK" ]] \
     || log_fail "TEST-029: the real-corpus scan found suspiciously few docs/claims (want docs_scanned > 100 and claims > 10) — $floor_check ($out)"
 
@@ -2054,7 +2061,7 @@ test_031_both_registry_items_closed_for_real() {
   [[ "$ec" == 0 ]] || log_fail "TEST-031: list must exit 0, got $ec: $out"
   local check
   check="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const want=["fu-adhoc-probes-unisolated-report-only","fu-spec-closes-claim-unverified"];
     for (const id of want) {
       const it=j.items.find(i=>i.id===id);
@@ -2065,7 +2072,7 @@ test_031_both_registry_items_closed_for_real() {
       }
     }
     console.log("OK");
-  ' "$out")"
+  ' <<<"$out")"
   [[ "$check" == "OK" ]] \
     || log_fail "TEST-031: both registry items must be closed done with resolved_by naming this scope — run the documented close step if this is the first failure: $check"
 
@@ -2347,11 +2354,11 @@ test_033_reopen_appends_open_status() {
   [[ "$EC" == 0 ]] || log_fail "TEST-456: post-reopen list --status open must exit 0, got $EC: $ERR"
   local reopened
   reopened="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const it=j.items.find(i=>i.id==="fu-reopen-me");
     if (!it) { console.log("MISSING"); process.exit(0); }
     console.log(it.status==="open" && it.reopen_reason==="dropped in error, the defect survives" ? "OK" : JSON.stringify(it));
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$reopened" == "OK" ]] || log_fail "TEST-456: the fold must project fu-reopen-me as open with the given reason: $reopened"
 
   # Append-only: BOTH the original drop and the reopen survive on disk.
@@ -2498,7 +2505,7 @@ CLOSED FULLY:
 ")"
   run_fu verify-closures --path "$d1" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-546(a): must exit 0, got $EC: $ERR"
-  local c1; c1="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).sort().join(","))' "$OUT")"
+  local c1; c1="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).sort().join(","))' <<<"$OUT")"
   [[ "$c1" == "fu-546-labelled-claim,fu-546-prefix-claim" ]] \
     || log_fail "TEST-546(a): expected both the prefix id and the labelled id, got [$c1]"
 
@@ -2512,7 +2519,7 @@ CLOSED FULLY:
 ")"
   run_fu verify-closures --path "$d2" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-546(b): must exit 0, got $EC: $ERR"
-  local c2; c2="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).sort().join(","))' "$OUT")"
+  local c2; c2="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).sort().join(","))' <<<"$OUT")"
   [[ "$c2" == "fu-546-labelled-claim-b" ]] \
     || log_fail "TEST-546(b): a none-opening prefix must not be scanned, got [$c2]"
 
@@ -2535,7 +2542,7 @@ An unrelated paragraph that happens to mention \`fu-547-unrelated\` in passing.
 ")"
   run_fu verify-closures --path "$d1" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-547: must exit 0, got $EC: $ERR"
-  local c1; c1="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).sort().join(","))' "$OUT")"
+  local c1; c1="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).sort().join(","))' <<<"$OUT")"
   [[ "$c1" == "fu-547-list-one,fu-547-list-two" ]] \
     || log_fail "TEST-547: expected exactly the two listed ids, not the unrelated paragraph's id: [$c1]"
 
@@ -2552,7 +2559,7 @@ Registry items closed by this scope: \`fu-548-a\` and \`fu-548-b\` are closed; \
 ")"
   run_fu verify-closures --path "$d1" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-548: must exit 0, got $EC: $ERR"
-  local c1; c1="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).sort().join(","))' "$OUT")"
+  local c1; c1="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).sort().join(","))' <<<"$OUT")"
   [[ "$c1" == "fu-548-a,fu-548-b" ]] \
     || log_fail "TEST-548: expected exactly the two closed ids, not the NOT CLOSED disclosure: [$c1]"
 
@@ -2615,7 +2622,7 @@ CLOSED FULLY:
   run_fu verify-closures --path "$doc" --ledger "$led" --json
   [[ "$EC" == 0 ]] || log_fail "TEST-578: must exit 0, got $EC: $ERR"
   local ids
-  ids="$(node -e 'console.log(JSON.parse(process.argv[1]).claims.map(c=>c.id).sort().join(","))' "$OUT")"
+  ids="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).claims.map(c=>c.id).sort().join(","))' <<<"$OUT")"
   [[ "$ids" == "fu-578-bullet-head,fu-578-labelled-head,fu-578-run-a,fu-578-run-b" ]] \
     || log_fail "TEST-578: expected only the bullet-opening ids (never the later mention), got [$ids]"
 
@@ -2655,7 +2662,7 @@ DROPPED, with the measured reason:
   [[ "$EC" == 0 ]] || log_fail "TEST-579: must exit 0, got $EC: $ERR"
   local tally
   tally="$(node -e '
-    const j=JSON.parse(process.argv[1]);
+    const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
     const byId = Object.fromEntries(j.claims.map(c=>[c.id,c]));
     const ok = byId["fu-579-dropped-ok"];
     if (!ok || ok.verdict !== "OK") { console.log("OK-CLAIM:"+JSON.stringify(ok)); process.exit(0); }
@@ -2664,7 +2671,7 @@ DROPPED, with the measured reason:
     const m2 = byId["fu-579-done-under-dropped"];
     if (!m2 || m2.verdict !== "MISS" || !/^done/.test(m2.status) || !/dropped/.test(m2.status)) { console.log("M2:"+JSON.stringify(m2)); process.exit(0); }
     console.log("OK");
-  ' "$OUT")"
+  ' <<<"$OUT")"
   [[ "$tally" == "OK" ]] \
     || log_fail "TEST-579: expected dropped-satisfies-DROPPED (OK), CLOSED-claimed-but-dropped (MISS status=dropped), DROPPED-claimed-but-done (MISS naming both directions): $tally ($OUT)"
 
@@ -2736,6 +2743,56 @@ test_5484_failed_registry_read_is_named() {
   log_pass "TEST-5484: a failed registry read names its exit status or byte count and its stderr, once, with no SyntaxError"
 }
 
+# TEST-3378 (spec-five-old-follow-ups Spec-AC-01): a payload above the argument
+# limit of every system (Linux: 128 KiB for one argument, macOS: 1 MiB for all)
+# still gets the right answer, and no test hands a JSON payload over as argv.
+test_3378_payload_size_has_no_limit() {
+  log_info "Test: the closure checks read a 1.5 MB payload, and no JSON payload of this suite is an argument (TEST-3378)..."
+  local big got rc=0 left
+  big="$(node -e '
+    const claims = Array.from({ length: 12000 }, (_, i) => ({ id: "fu-ok-" + i, verdict: "OK", pad: "x".repeat(90) }));
+    claims.push({ id: "fu-big-miss", verdict: "MISS" });
+    console.log(JSON.stringify({ docs_scanned: 500, counts: { claims: claims.length }, claims }));
+  ')"
+  [[ "${#big}" -gt 1500000 ]] || log_fail "TEST-3378: precondition: the payload has only ${#big} bytes"
+  got="$(miss_ids_json "$big" 2>&1)" || rc=$?
+  [[ "$rc" == 0 && "$got" == "fu-big-miss" ]] || log_fail "TEST-3378: the miss check must read the payload (exit $rc): ${got:0:200}"
+  rc=0
+  got="$(corpus_floor_check "$big" 2>&1)" || rc=$?
+  [[ "$rc" == 0 && "$got" == "OK" ]] || log_fail "TEST-3378: the floor check must read the payload (exit $rc): ${got:0:200}"
+  left="$(grep -nE 'JSON\.parse\(process\.argv' "$SCRIPT_DIR/test-aai-follow-ups.sh" || true)"
+  [[ -z "$left" ]] || log_fail "TEST-3378: a JSON payload is still an argument: $left"
+  log_pass "TEST-3378: the closure checks have no payload limit, and no payload is an argument"
+}
+# TEST-3387 (spec-five-old-follow-ups Spec-AC-10): the closures and signatures
+# the owner chose on 2026-12-30. Reads the records themselves, which are never
+# edited, so an item that is reopened later does not turn this red.
+test_3387_owner_choices_are_recorded() {
+  log_info "Test: the ten old items are closed with their reason, and PR #828 has its three signatures (TEST-3387)..."
+  node - "$PROJECT_ROOT/docs/ai/decisions.jsonl" <<'JS' || log_fail "TEST-3387: the ledger does not hold what the owner chose"
+const fs = require('fs');
+const rows = fs.readFileSync(process.argv[2], 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+const bad = [];
+const want = {
+  done: ['fu-empty-sweep-unrecordable', 'fu-ceremony-postpush-ac-circular', 'fu-codex-thread-id-unverified'],
+  dropped: ['fu-sweep-check-not-a-required-check', 'fu-sweep-denial-did-not-stop-merge', 'fu-comment-fail-no-retry-exit0', 'fu-sync-seed-cache-no-ci-gain',
+    'fu-claims-report-drops-root-annotation', 'fu-backlog-is-not-queryable', 'fu-sweep-queue-child-sigkilled'],
+};
+for (const [status, ids] of Object.entries(want)) for (const id of ids) {
+  const r = rows.find((x) => x.type === 'follow_up_status' && x.id === id && String(x.source).startsWith('triage 2026-12-30'));
+  if (!r) bad.push(`${id}: no closure with the reason of the triage`);
+  else if (r.status !== status) bad.push(`${id}: want ${status}, got ${r.status}`);
+}
+const signed = rows.filter((x) => x.type === 'spec_amendment_classification' && x.owner_signoff === true && String(x.source).startsWith('owner answer "Podepsat a mergnout" to the menu for PR #828'))
+  .map((x) => `${x.classifies_ts} ${x.classifies_ref}`).sort().join('\n');
+const three = ['2026-12-30T09:10:24Z spec-layer-profiles', '2026-12-30T09:10:38Z spec-sync-on-node', '2026-12-30T09:10:53Z spec-provider-adapter-surfaces-closing-slice'].join('\n');
+if (signed !== three) bad.push(`signatures of PR #828: want exactly\n${three}\ngot\n${signed}`);
+if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
+JS
+  log_pass "TEST-3387: ten closures with their reason and exactly three signatures for PR #828"
+}
+
+
 main() {
   echo "Testing $TEST_NAME (SPEC spec-followup-registry TEST-001..005, 008, 009; role-verification-guards TEST-010/Spec-AC-09 N1)"
   echo "  + followups-cli-hardening TEST-011..015,017"
@@ -2789,6 +2846,8 @@ main() {
   test_578_claim_is_the_bullet_head_not_a_mention
   test_579_dropped_label_requires_dropped_status
   test_2938_wcr_reread_followups_closed
+  test_3378_payload_size_has_no_limit
+  test_3387_owner_choices_are_recorded
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

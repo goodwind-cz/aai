@@ -1440,6 +1440,43 @@ test_9402_removal_needs_recorded_proof() {
   log_pass "TEST-9402 passed"
 }
 
+# TEST-3385 (spec-five-old-follow-ups Spec-AC-08): the single tests of a Node
+# or Pester file are not traced, so full proof for the file is not enough.
+test_3385_non_shell_files_stay_suspect() {
+  log_info "--- TEST-3385: a non-shell test file is always suspect, never a remove-candidate ---"
+  ta_fixture
+  printf 'import test from "node:test";\nconst tool = `${root}/.aai/scripts/gone-node.mjs`;\ntest("one", () => {});\ntest("never traced", () => {});\n' > tests/skills/lib/redundant.test.mjs
+  printf 'Describe "x" { It "one" { node "$ROOT/.aai/scripts/gone-pester.mjs" } }\n' > tests/skills/redundant.Tests.ps1
+  node -e '
+    const fs = require("fs"), f = "docs/specs/SPEC-0001-fixture.md";
+    fs.appendFileSync(f, "| TEST-006 | Spec-AC-01 | unit | tests/skills/lib/redundant.test.mjs | node | sed:s/1/2/ | green |\n"
+      + "| TEST-007 | Spec-AC-01 | unit | tests/skills/redundant.Tests.ps1 | pester | sed:s/1/2/ | green |\n");
+  '
+  ta_record spec-fixture TEST-006 tests/skills/lib/redundant.test.mjs one .aai/scripts/tool.mjs 'sed:s/1/2/' RED
+  ta_record spec-fixture TEST-007 tests/skills/redundant.Tests.ps1 one .aai/scripts/tool.mjs 'sed:s/1/2/' RED
+  git add -A && git commit -q --no-gpg-sign -m "non-shell tests" || log_fail "TEST-3385: fixture commit failed"
+  ta_run --out ta-out > /dev/null || log_fail "TEST-3385: report run failed"
+  node -e '
+    const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const bad = [];
+    for (const file of ["tests/skills/lib/redundant.test.mjs", "tests/skills/redundant.Tests.ps1"]) {
+      const f = r.findings.find((x) => x.class === "stale" && x.file === file);
+      if (!f) { bad.push(`${file}: the stale finding is missing`); continue; }
+      if (f.disposition !== "suspect") bad.push(`${file}: want suspect, got ${f.disposition}`);
+      else if (f.missing.length !== 1 || !f.missing[0].includes("not traced")) bad.push(`${file}: want the one gap "not traced", got ${JSON.stringify(f.missing)}`);
+    }
+    const sh = r.findings.find((x) => x.class === "stale" && x.file === "tests/skills/test-aai-redundant.sh");
+    if (!sh || sh.disposition !== "remove-candidate") bad.push(`shell file: want remove-candidate, got ${sh && sh.disposition}`);
+    if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+  ' "$(ls ta-out/*.json)" || log_fail "TEST-3385: wrong dispositions"
+  local a b out
+  a="$(ta_id ta-out stale tests/skills/lib/redundant.test.mjs)"
+  b="$(ta_id ta-out stale tests/skills/redundant.Tests.ps1)"
+  out="$(ta_run --propose "$a,$b")" || true
+  assert_payload_contains "$out" "0 item(s) admitted, 2 refused" "TEST-3385 the proposal refuses both"
+  log_pass "TEST-3385 passed"
+}
+
 # TEST-9403 (Spec-AC-03): only an approved batch is applied; git mv into
 # tests/_archive/, reason and back-link header, wiring rows removed, nothing
 # deleted.
@@ -2226,6 +2263,7 @@ run_all() {
     test_019 test_020
     test_9401_report_classes_and_read_only
     test_9402_removal_needs_recorded_proof
+    test_3385_non_shell_files_stay_suspect
     test_9403_apply_approved_batch_by_git_mv
     test_9404_verify_records_and_red_stops
     test_9405_rerun_idempotent_archive_ignored

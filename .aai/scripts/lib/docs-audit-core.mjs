@@ -663,6 +663,30 @@ function parentPartialDelivery(doc, commits, entries, extraMethods) {
   return { hashes, pending };
 }
 
+// The latest whole-doc reopen (terminal -> open), or null. AC-row lifecycle
+// entries and open-to-open transitions are no reopen evidence.
+function wholeDocReopen(events, idCandidates) {
+  const lifecycle = events.filter(e => {
+    if (e.event !== 'doc_lifecycle' || !idCandidates.includes(e.ref) || !Number.isFinite(Date.parse(e.ts))) return false;
+    const from = String(e.payload?.from ?? '').toLowerCase();
+    const to = String(e.payload?.to ?? '').toLowerCase();
+    return !(FALSE_OPEN_STATUSES.has(from) && FALSE_OPEN_STATUSES.has(to));
+  });
+  const latest = lifecycle.reduce((a, b) => !a || Date.parse(b.ts) > Date.parse(a.ts) ? b : a, null);
+  const to = String(latest?.payload?.to ?? '').toLowerCase();
+  const from = String(latest?.payload?.from ?? '').toLowerCase();
+  return FALSE_OPEN_STATUSES.has(to) && TERMINAL_DOC_STATUS.has(from) ? { at: Date.parse(latest.ts), to } : null;
+}
+
+// Governed documents, the records under docs/ai (its .yaml files are settings)
+// and the generated indexes: a commit that changes nothing else tells about a
+// document, it does not deliver one. An unanswered git probe is no such commit.
+const RECORD_PATH_RE = /^docs\/(?:(?:issues|specs|requirements|rfc|releases)\/|INDEX[^/]*\.md$|ai\/(?!.*\.ya?ml$))/;
+function isRecordOnlyCommit(root, hash) {
+  const out = git(root, `show -m --first-parent --no-renames --name-only -z --format= ${hash}`);
+  return out !== null && out.split('\0').filter(Boolean).every(p => RECORD_PATH_RE.test(p));
+}
+
 // Classify the existing evidence signals before deciding whether any attest
 // whole-item delivery. Keep partial evidence visible without feeding drift.
 function falseOpenEvidence(root, doc, events, local, classifyParentCommits) {
@@ -677,6 +701,13 @@ function falseOpenEvidence(root, doc, events, local, classifyParentCommits) {
   for (const id of idCandidates) {
     for (const [hash, subject] of deliveryCommitsForId(root, id)) {
       if (!addCommits.has(hash)) commits.set(hash, subject);
+    }
+  }
+  // Talk about a reopened document must not raise the finding again.
+  const reopen = wholeDocReopen(events, idCandidates);
+  if (reopen) {
+    for (const hash of [...commits.keys()]) {
+      if (!(Date.parse(commitDateTs(root, hash)) < reopen.at) && isRecordOnlyCommit(root, hash)) commits.delete(hash);
     }
   }
   const parent = commits.size ? classifyParentCommits(commits) : null;
@@ -718,27 +749,15 @@ function falseOpenEvidence(root, doc, events, local, classifyParentCommits) {
   if (metricsDates.length) reasons.push('work-item flush record (METRICS.jsonl)');
 
   // A real whole-doc reopen must postdate the remaining delivery evidence.
-  // Ignore AC-row lifecycle entries and open-to-open transitions as reopen
-  // evidence. An undated ledger entry cannot be proven older than the reopen.
-  if (reasons.length) {
-    const lifecycle = events.filter(e => {
-      if (e.event !== 'doc_lifecycle' || !idCandidates.includes(e.ref) || !Number.isFinite(Date.parse(e.ts))) return false;
-      const from = String(e.payload?.from ?? '').toLowerCase();
-      const to = String(e.payload?.to ?? '').toLowerCase();
-      return !(FALSE_OPEN_STATUSES.has(from) && FALSE_OPEN_STATUSES.has(to));
-    });
-    const latest = lifecycle.reduce((a, b) => !a || Date.parse(b.ts) > Date.parse(a.ts) ? b : a, null);
-    const to = String(latest?.payload?.to ?? '').toLowerCase();
-    const from = String(latest?.payload?.from ?? '').toLowerCase();
-    if (FALSE_OPEN_STATUSES.has(to) && TERMINAL_DOC_STATUS.has(from)) {
-      const deliveryDates = [
-        ...deliveryEvents.map(e => Date.parse(e.ts)),
-        ...deliveryHashes.map(hash => Date.parse(commitDateTs(root, hash))),
-        ...metricsDates,
-      ];
-      if (deliveryDates.length && deliveryDates.every(t => Number.isFinite(t) && t < Date.parse(latest.ts))) {
-        return { evidenced: false, reasons: [`reopened (doc_lifecycle -> ${to}) supersedes prior delivery evidence`], partial, pending };
-      }
+  // An undated ledger entry cannot be proven older than the reopen.
+  if (reasons.length && reopen) {
+    const deliveryDates = [
+      ...deliveryEvents.map(e => Date.parse(e.ts)),
+      ...deliveryHashes.map(hash => Date.parse(commitDateTs(root, hash))),
+      ...metricsDates,
+    ];
+    if (deliveryDates.length && deliveryDates.every(t => Number.isFinite(t) && t < reopen.at)) {
+      return { evidenced: false, reasons: [`reopened (doc_lifecycle -> ${reopen.to}) supersedes prior delivery evidence`], partial, pending };
     }
   }
   return { evidenced: reasons.length > 0, reasons, partial, pending };

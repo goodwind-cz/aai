@@ -4,7 +4,7 @@ type: spec
 number: 371
 status: done
 mutation_gate: v1
-frozen_sha256: dc02ff59da18a4d989a787acb086c0b4e73a6ab4c8363f9ea928f8b6419074b7
+frozen_sha256: 5da8e658da61af77b1933597b768ce16917c4b5149c24aa301e38edf16f7b685
 ceremony_level: 2
 links:
   requirement: autonomy-setting-auto-picks-recommended
@@ -118,3 +118,11 @@ Residual risk: (1) The split itself (filing the intake, amending the spec) is pr
 ## Evidence contract
 
 TDD strategy: stored RED and GREEN logs per test under `docs/ai/tdd/autonomy-setting-auto-picks-recommended/`, one mutation record per Test Plan row, one independent `VALIDATION-*.md` report, and one code review over the inline review scope.
+
+## Amendment (five-old-follow-ups)
+
+Additive, post-freeze (2026-12-30), not signed. D4 says that the worktree
+stop records the recommended option. A recorded `worktree` decision is now not replaced
+by `inline`: `decide` prints `KEPT` and exits 0 when the decision names this ride, or
+names none and its path is this checkout. When it names none and its path is elsewhere,
+nothing is picked (exit 3).
