@@ -3,7 +3,7 @@ id: spec-ci-critical-path
 type: spec
 number: 337
 status: done
-frozen_sha256: 4d1066dfe7f9c67c49f758f681b1c2aa531f0a4b567c3477515126d769329c9c
+frozen_sha256: 67ed47f6232c7209ceeef652283f5f7ad0d48f555716152569b37e2defe9360d
 ceremony_level: 2
 links:
   requirement: docs/issues/CHANGE-0282-ci-critical-path.md
@@ -73,3 +73,9 @@ None.
 Use the canonical test wrapper locally. Evaluate hosted job times and the historical model separately. The complete release gate, required contexts and the main full-suite policy continue to apply.
 
 Registry items closed by this scope: none.
+
+## Amendment 2026-12-31 (ci-dry-run-shards, unsigned)
+
+Spec-AC-02 rests on a second window of five runs for five suites. All weights now come from one
+window of five runs of 2026-12-31, so TEST-4037 no longer knows a second window. The
+independence of the check from the planner is unchanged.

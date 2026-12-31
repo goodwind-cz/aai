@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
   bodyEditEligibility, proveBodyRun, GATE_JOB, FULL_LEG_JOB, SELECTED_JOB,
-  SELECTED_SHARDED_JOB, SELECT_JOB, SEED_JOB, SMOKE_JOB, TRACKED_JOB, NOTES_JOB,
+  SELECTED_SHARDED_JOB, SELECT_JOB, SEED_JOB, SMOKE_JOB, NODE_FLOOR_JOB, TRACKED_JOB, NOTES_JOB,
 } from '../../../.aai/scripts/ci-select.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -37,7 +37,8 @@ function anchor(mode = 'full', e = event(), o = options()) {
   const runners = mode === 'selected' ? '1' : mode === 'sharded' ? '2' : 'none';
   const selected = mode === 'selected' ? '[1]' : mode === 'sharded' ? '[1,2]' : 'none';
   const jobs = [job(SELECT_JOB, 'success', true, e, o), job(GATE_JOB), job(SEED_JOB, 'success', true, e, o),
-    job(SMOKE_JOB, 'success', true, e, o), job(TRACKED_JOB), job(NOTES_JOB)];
+    job(SMOKE_JOB, 'success', true, e, o), ...[1, 2].map((n) => job(`${NODE_FLOOR_JOB} (${n})`, 'success', true, e, o)),
+    job(TRACKED_JOB), job(NOTES_JOB)];
   jobs[0].steps.push(step(`ci-source-plan-v1 full=[1,2,3,4] selected=${selected} runners=${runners}`));
   if (mode === 'full') {
     jobs.push(...[1, 2, 3, 4].map((n) => job(`${FULL_LEG_JOB} (${n})`, 'success', true, e, o)));
@@ -111,6 +112,16 @@ test('TEST-003 exact source plan, complete job set and attempt are required', ()
       assert.notEqual(proveBodyRun(a.run, a.jobs, event(), options()), null, `${mode}: ${source.name}`);
     }
   }
+});
+
+test('TEST-9977 a body-only edit reuses a run only with both Node 22 parts passed', () => {
+  for (const edit of [
+    (a) => { a.jobs = a.jobs.filter((j) => j.name !== `${NODE_FLOOR_JOB} (2)`); },
+    (a) => { a.jobs = a.jobs.filter((j) => !j.name.startsWith(NODE_FLOOR_JOB)); },
+    (a) => { a.jobs.find((j) => j.name === `${NODE_FLOOR_JOB} (1)`).conclusion = 'cancelled'; },
+    (a) => { a.jobs.find((j) => j.name === `${NODE_FLOOR_JOB} (1)`).steps = []; },
+    (a) => { a.jobs.push(job(`${NODE_FLOOR_JOB} (3)`, 'success', true)); },
+  ]) { const a = anchor(); edit(a); assert.equal(typeof proveBodyRun(a.run, a.jobs, event(), options()), 'string', String(edit)); }
 });
 
 function run(cmd, args, cwd, env = {}) {
@@ -211,7 +222,7 @@ const goodGate = () => ({ 'github.event_name': 'pull_request', 'needs.select.res
   'needs.release-notes.result': 'success', 'needs.release-dry-run.result': 'success', 'needs.tracked-ignored.result': 'success',
   'needs.skills-selected.result': 'skipped', 'needs.skills-selected-sharded.result': 'skipped',
   'needs.skills-full.result': 'skipped', 'needs.native-worktree-seed.result': 'skipped',
-  'needs.self-hosting-smoke.result': 'skipped', 'needs.select.outputs.selected_runners': '' });
+  'needs.self-hosting-smoke.result': 'skipped', 'needs.node-floor.result': 'skipped', 'needs.select.outputs.selected_runners': '' });
 
 test('TEST-005 real workflow conditions and aggregate enforce body-reuse proof', () => {
   for (const mode of ['full', 'selected', 'sharded']) {
@@ -236,11 +247,11 @@ test('TEST-005 real workflow conditions and aggregate enforce body-reuse proof',
     assert.match(derive('FULL_RUN reason=unmapped path=x'), /mode=full/);
     assert.match(derive('CORE aai-core reason=core\nSELECTED aai-feature reason=feature\/x'), /mode=selected/);
   } finally { rmSync(deriveDir, { recursive: true, force: true }); }
-  assert.match(WF, /needs: \[select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, tracked-ignored, release-notes, release-dry-run\]/);
-  for (const name of ['skills-selected', 'skills-selected-sharded', 'skills-full', 'native-worktree-seed', 'self-hosting-smoke']) {
+  assert.match(WF, /needs: \[select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, node-floor, tracked-ignored, release-notes, release-dry-run\]/);
+  for (const name of ['skills-selected', 'skills-selected-sharded', 'skills-full', 'native-worktree-seed', 'self-hosting-smoke', 'node-floor']) {
     const next = name === 'skills-selected' ? 'skills-selected-sharded' : name === 'skills-selected-sharded' ? 'skills-full'
-      : name === 'skills-full' ? 'tracked-ignored' : name === 'native-worktree-seed' ? 'gate' : null;
-    const block = next ? jobBlock(name, next) : WF.split('  self-hosting-smoke:\n')[1];
+      : name === 'skills-full' ? 'tracked-ignored' : name === 'native-worktree-seed' ? 'gate' : name === 'self-hosting-smoke' ? 'node-floor' : null;
+    const block = next ? jobBlock(name, next) : WF.split('  node-floor:\n')[1];
     assert.match(block, /needs: select/);
     assert.match(block, /mode (?:!= 'body-reuse'|== '(?:selected|full)')/);
     assert.match(block, /ref: \$\{\{ needs\.select\.outputs\.checkout_sha \}\}/);
@@ -249,14 +260,14 @@ test('TEST-005 real workflow conditions and aggregate enforce body-reuse proof',
   assert.equal(gate(goodGate()).status, 0);
   const selected = { ...goodGate(), 'needs.select.outputs.mode': 'selected', 'needs.select.outputs.selected_runners': '1',
     'needs.skills-selected.result': 'success', 'needs.native-worktree-seed.result': 'success',
-    'needs.self-hosting-smoke.result': 'success' };
+    'needs.self-hosting-smoke.result': 'success', 'needs.node-floor.result': 'success' };
   assert.equal(gate(selected).status, 0);
   const full = { ...selected, 'needs.select.outputs.mode': 'full', 'needs.skills-selected.result': 'skipped',
     'needs.skills-full.result': 'success' };
   assert.equal(gate(full).status, 0);
   for (const key of ['needs.select.result', 'needs.release-notes.result', 'needs.release-dry-run.result', 'needs.tracked-ignored.result',
     'needs.select.outputs.body_proof', 'needs.skills-full.result', 'needs.native-worktree-seed.result',
-    'needs.self-hosting-smoke.result']) {
+    'needs.self-hosting-smoke.result', 'needs.node-floor.result']) {
     const bad = goodGate(); bad[key] = key.endsWith('body_proof') ? '' : 'failure';
     assert.notEqual(gate(bad).status, 0, key);
   }

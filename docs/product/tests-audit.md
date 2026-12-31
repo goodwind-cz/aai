@@ -5,8 +5,9 @@ capability: tests-audit
 status: current
 delivered_by:
   - tests-audit-with-remediation
+  - five-old-follow-ups
 spec: docs/specs/SPEC-0397-spec-tests-audit-with-remediation.md
-updated: 2026-12-23
+updated: 2026-12-30
 ---
 
 # Tests audit: find redundant tests and archive them only with proof
@@ -40,7 +41,9 @@ means removing it would lose something: a criterion nobody else covers, a
 mutation only it catches, or no mutation evidence at all. `remove-candidate`
 means every criterion it covers (from the spec Test Plans and the
 test-canon Phase 1 matrix) and every mutation it catches is covered by a
-remaining test, and the finding records which ones.
+remaining test, and the finding records which ones. A test file that is no
+shell file is always kept as `suspect`: its single tests are not traced, so
+full proof for the file does not cover each of them.
 
 ## How to use it
 

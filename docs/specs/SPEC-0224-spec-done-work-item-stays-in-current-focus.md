@@ -4,7 +4,7 @@ type: spec
 number: 224
 status: done
 mutation_gate: v1
-frozen_sha256: 027c7fd78920c775433535bd59959058af8b41c11c347324123df5c5ee5a5d67
+frozen_sha256: 471ecb17b636071a33d728e07776fbd036f139869789ed45b777f0656ae57c09
 ceremony_level: 2
 links:
   requirement: null
@@ -561,3 +561,10 @@ it is not, and this scope does not need to close it.
 Notes:
 This document defines HOW, not WHAT/WHY.
 This document does not define workflow.
+
+## Amendment (five-old-follow-ups)
+
+Additive, post-freeze (2026-12-30), not signed. A closed focus without a
+work item gets the `state.mjs clear-focus` command also when runs are recorded and the
+flush, asked by its own dry run, refuses them. The runs stay in STATE. When the flush can
+act or gives no answer, it is dispatched as before.

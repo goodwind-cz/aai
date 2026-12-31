@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 543a65772aa1d0252067cf11ae0d54029014b32174d62889bb6dcd9f0c089788
+frozen_sha256: be8cd88118c399baad55a721fab4ce748bafd582e9047d591daf64fab2d96791
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/feedback-upsert-agent-drafted-description.md
@@ -145,3 +145,11 @@ Residual risk: what D2 names as not recognisable, and comments written by hand. 
 - Every suite that reads RFC-0017.
 - One full sweep before close.
 - PASS: every TEST-xxx green and every Spec-AC in a terminal status.
+
+## Amendment (weights from CHANGE-0323)
+
+Post-freeze (2026-12-31), changes only how Spec-AC-06 is met. CHANGE-0323 merged first and
+measured every suite from the same five runs, `aai-state` included, with the same weight of
+92. This scope therefore changes no line of `suite-weights.tsv` and leaves TEST-4037 and
+SPEC-0313 as they are on main. TEST-9044 stays and guards the weight. The sentence in D5
+about other fallback rows no longer applies.

@@ -1081,7 +1081,10 @@ five-pair focused measurement and the separate one-off integration checks.
   evidenced AC table — a done row's Evidence cell counts even when it also
   cites a `docs/ai/tdd/` proof log, as long as it also carries a
   delivery-grade citation: a git-verified commit hash or a PR reference);
-  confirm delivery, then run the close ceremony
+  confirm delivery, then run the close ceremony. After a reopen, a commit that
+  changes only records does not count as delivery: issue, spec, requirement,
+  RFC and release documents, `docs/ai/` except its `.yaml` files, and the
+  `docs/INDEX*.md` pages
 - `probable-partial` — spec marked done without the mandated AC table
 - `orphan` — doc without canonical frontmatter (new ones fail `--check`)
 
@@ -3022,11 +3025,29 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Clear errors and one close per pull request
+
+When AAI cannot reserve a document number on the server, the warning says what it tried, why it failed and what to do next. It tells four causes apart: unsupported by the server, permission, connection (or no answer in time), and unknown. Before, every failure gave the same advice to run the command again. Recording the number of a new pull request also works on the first run now, so the close no longer runs twice.
+
+[Product doc](product/pr-ceremony-errors-and-stamp.md) · [Spec](specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md)
+
+### Usage & cost telemetry
+
+The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
+
+[Product doc](product/telemetry.md) · [Spec](specs/SPEC-0089-spec-token-economics-end-to-end.md)
+
 ### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
 
 `/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
 
 [Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
+
+### An autonomy setting under which routine stops take the recommended option and log it
+
+A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.
+
+[Product doc](product/autonomy-setting.md) · [Spec](specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md)
 
 ### Agents cannot end processes by name
 
@@ -3052,6 +3073,12 @@ The release command prepares a release PR, merges its bound head after the host�
 
 [Product doc](product/release-command-finish.md) · [Spec](specs/SPEC-0233-spec-release-command-finish.md)
 
+### Tests audit: find redundant tests and archive them only with proof
+
+`/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs `node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each with the test file, the test function where there is one, the TEST-ids that point at it and the evidence:
+
+[Product doc](product/tests-audit.md) · [Spec](specs/SPEC-0397-spec-tests-audit-with-remediation.md)
+
 ### Every shipped script is a thin launcher or kept native on purpose
 
 The AAI layer's shell and PowerShell scripts used to carry two copies of the same logic. After this change every script under `.aai/scripts` is either a thin launcher of one Node module (20 code lines or fewer, no policy of its own) or sits on a short, public list of scripts that stay native, each with a stated reason. A check that runs on every pull request fails when a new script is neither. Three smaller things ship with it: `aai-release.ps1` becomes a thin launcher and its module reads the PowerShell flag forms, the failure message of `/aai-share` no longer prints a run of 8 or more consecutive characters of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_API_KEY`, nor an ESC byte (characters an unterminated escape consumes can still leave shorter fragments), and the install-path parity harness now also runs the shipped sync and update launchers and checks, on the native Windows job, that the update leaves no oddly named directory behind and that the sync records Windows paths in the Windows spelling.
@@ -3069,12 +3096,6 @@ Bootstrap records which git host the project lives on (GitHub, Azure DevOps, unk
 On Windows, running the factory's test/build commands goes through `.aai/scripts/aai-run-tests.ps1`, which hands off to the same process-group-safe wrapper macOS and Linux use. A downstream report found that on some Windows machines the process environment can carry the same variable twice under different capitalization (both `Path` and `PATH`) — invisible in an ordinary PowerShell prompt, but fatal to the exact dictionary the wrapper needs to build before launching anything. Before this fix, that collision made the wrapper crash before the wrapped command ever ran, and it reported the run as **timed out** — the same code used for a test suite that genuinely hangs — so a person or an AI agent debugging the failure would look for a slow test instead of the real cause, burning real time chasing a phantom hang. The wrapper now cleans up any duplicate-cased environment variable before it launches anything, and if a launch still cannot start for some other reason, it reports that honestly with its own distinct signal instead of pretending the run timed out.
 
 [Product doc](product/windows-test-wrapper.md) · [Spec](specs/SPEC-0120-spec-ps1-wrapper-path-dup.md)
-
-### Usage & cost telemetry
-
-The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
-
-[Product doc](product/telemetry.md) · [Spec](specs/SPEC-0089-spec-token-economics-end-to-end.md)
 
 ### Owner-defined merge lanes
 
@@ -3123,12 +3144,6 @@ When an agent needs your decision, it should show a clickable menu, not a number
 `/aai-security-audit` runs `node .aai/scripts/security-audit.mjs` and reports three kinds of finding, each with its place, its evidence and a status (`confirmed`, `unverified` or `false-positive`):
 
 [Product doc](product/security-audit.md) · [Spec](specs/SPEC-0410-spec-security-audit-with-remediation.md)
-
-### Tests audit: find redundant tests and archive them only with proof
-
-`/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs `node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each with the test file, the test function where there is one, the TEST-ids that point at it and the evidence:
-
-[Product doc](product/tests-audit.md) · [Spec](specs/SPEC-0397-spec-tests-audit-with-remediation.md)
 
 ### Docs index regeneration
 
@@ -3201,12 +3216,6 @@ A friction issue filed upstream carries one certified line describing the proble
 A ride now leaves nothing behind on the machine. The test wrapper tags every run with the ride's ref, tests label the Docker containers, volumes, networks and images they create with `aai.ride=<ref>`, and temporary test folders carry the ref in their marker. When the ride ends (`/aai-merge` after a merge, or `/aai-worktree cleanup` for an abandoned ride) a sweep removes exactly those labelled resources and nothing else. An empty or malformed ref refuses before any Docker call, so a sweep can never mean "everything". A running container is never removed.
 
 [Product doc](product/ride-cleanup-labelled-resources.md) · [Spec](specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md)
-
-### An autonomy setting under which routine stops take the recommended option and log it
-
-A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.
-
-[Product doc](product/autonomy-setting.md) · [Spec](specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md)
 
 ### A lean path to a pull request for one commit that is already tested, and a stated reason for every lane
 

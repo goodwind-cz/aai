@@ -32,12 +32,12 @@ permissions:
 jobs:
   sweep-check:
     # Report-only CI mirror of Spec-AC-34's merge gate (GitHub issue 338):
-    # surfaces whether a consistent `pr_sweep` record (Spec-AC-33) exists for
-    # this PR, WITHOUT blocking it — the local claude-hook-gate.sh mirror is
+    # surfaces whether the `pr_sweep` record (Spec-AC-33) of this PR, if it has
+    # one, is consistent, WITHOUT blocking it. The PR ceremony writes no records
+    # (SPEC-0227), and no record means nothing was checked. The local claude-hook-gate.sh mirror is
     # an opt-in overlay this repo does not install (validation-round1 B2b:
     # Amendment 13 overclaimed it as always enforcing). Making this check
-    # REQUIRED is a repo-settings decision for the owner, not this job
-    # (tracked: fu-sweep-check-not-a-required-check).
+    # REQUIRED is a repo-settings decision for the owner, not this job.
     name: post-open review sweep record (report-only, Spec-AC-34)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -53,13 +53,19 @@ jobs:
       - name: "lane-gate.mjs --sweep-check --pr <N> (report-only)"
         run: |
           set +e
-          node .aai/scripts/lane-gate.mjs --sweep-check --pr "${{ github.event.pull_request.number }}"
+          out="$(node .aai/scripts/lane-gate.mjs --sweep-check --pr "${{ github.event.pull_request.number }}")"
           rc=$?
-          if [ "$rc" -ne 0 ]; then
-            echo "::warning::Spec-AC-34 sweep-check: no valid pr_sweep record for this PR yet (rc=$rc; report-only, not blocking)."
-          else
-            echo "Spec-AC-34 sweep-check: consistent pr_sweep record found."
-          fi
+          printf '%s\n' "$out"
+          case "$rc:$out" in
+            "0:SWEEP-CHECK allowed "*" outcome=no-record"*)
+              echo "Spec-AC-34 sweep-check: no pr_sweep record for this PR. Nothing was checked; open review threads were not looked up." ;;
+            "0:SWEEP-CHECK allowed "*)
+              echo "Spec-AC-34 sweep-check: consistent pr_sweep record found." ;;
+            5:*)
+              echo "::warning::Spec-AC-34 sweep-check: the pr_sweep record of this PR was refused (report-only, not blocking)." ;;
+            *)
+              echo "::warning::Spec-AC-34 sweep-check: no verdict (rc=$rc; report-only, not blocking)." ;;
+          esac
           exit 0
 
   guards:

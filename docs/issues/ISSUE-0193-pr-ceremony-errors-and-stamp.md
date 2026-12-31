@@ -2,12 +2,13 @@
 id: pr-ceremony-errors-and-stamp
 type: issue
 number: 193
-status: draft
+status: done
 user_visible: true
 capability: pr-ceremony-errors-and-stamp
 links:
   rfc: downstream-pr-ceremony-reliability
-  pr: []
+  pr:
+    - 843
   commits: []
 ---
 

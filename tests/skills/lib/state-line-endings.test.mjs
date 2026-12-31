@@ -173,6 +173,7 @@ const inner = (name, functions, expression, setup = '') => () => {
 const PROBES = {
   'aai-doctor.mjs': [['health check', cli('aai-doctor.mjs'), ['no duplicate top-level keys']]],
   'aai-live-serve.mjs': [['progress', inner('aai-live-serve.mjs', ['readProgress', 'SWEEP_READ_CAP'], 'readProgress(state, [])'), [REF, 'implementation']]],
+  'autonomy.mjs': [['recorded worktree', inner('autonomy.mjs', ['recordedWorktree'], 'recordedWorktree(state)'), ['"recorded":"worktree"', `"ref_id":"${REF}"`]]],
   'branch-guard.mjs': [['focus', cli('branch-guard.mjs', '--suggest'), [`fix/${REF}`]]],
   'check-committed-scope.mjs': [['review scope', cli('check-committed-scope.mjs', '--from-state', '--json'), ['src/a.mjs', 'src/b.mjs']]],
   'check-state.mjs': [

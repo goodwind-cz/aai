@@ -388,7 +388,9 @@ The migration to Node is complete. The speed targets were missed, and the owner
 closed this RFC with that stated. CI speed continues as separate work.
 
 CI figures come from the 45 successful skill-suite runs between
-2026-12-29 13:55 UTC and 2026-12-31 01:54 UTC.
+2026-12-29 13:55 UTC and 2026-12-31 01:54 UTC. They are older than
+CHANGE-0323, which split the release dry-run and the Node 22 tests over several
+runners, and do not show its effect.
 
 | Measure | Result | Target met |
 |---|---|---|
