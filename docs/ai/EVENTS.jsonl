@@ -6715,6 +6715,7 @@
 {"v":1,"ts":"2026-12-30T13:28:49Z","actor":"ales_holubec.net","event":"lane_decision","ref":"wrapper-run-reuses-earlier-pass","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-30T23:54:37Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"codex-idle-descendant-false-park","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-30T23:54:47Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"kill-by-name-guard","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-30T23:55:53Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"five-old-follow-ups","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-30T22:07:58Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-kill-by-name-guard","payload":{"from":"draft","to":"implementing"}}
 {"v":1,"ts":"2026-12-30T22:29:23Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"kill-by-name-guard","payload":{"role":"code_review","head":"8fbec3dc20ab648a8810e7fe13bb439c067133e3","seen":"reports:0"}}
 {"v":1,"ts":"2026-12-30T22:29:23Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"kill-by-name-guard","payload":{"status":"pass","hash":"bca61c98172bfbe5379c78cff22097b321e38dc72eb735051b0c1ea3ecae6f91"}}
