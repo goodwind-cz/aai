@@ -247,9 +247,14 @@ Public reports from 2026-09-05 to 2026-12-18:
 | Time to close | median 0.72 days, longest 26 days |
 
 What these figures do not show: one account wrote and reviewed all 46 reports, so
-the acceptance rate is not an independent judgement. The budget of 3 new reports
-in 7 days did not hold on 2026-12-11, when one installation's ledger shows 9;
-how they passed is not recorded.
+the acceptance rate is not an independent judgement.
+
+The budget of 3 new reports in 7 days was exceeded on 2026-12-11, when one
+installation filed 9. The check worked: it first deferred them. The person was
+told about the limit and then asked to send them all, so the agent published with
+`--config` and a temporary copy of the configuration that allowed more. The same
+was done for one report on 2026-12-08. The ledger does not show such an override.
+(Corrected on 2026-12-31; this section first said that the budget did not hold.)
 
 The split into accepted, already fixed and rejected was read from the closing
 comments, not computed.
