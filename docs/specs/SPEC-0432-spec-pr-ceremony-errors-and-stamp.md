@@ -11,7 +11,8 @@ product_doc: docs/product/pr-ceremony-errors-and-stamp.md
 links:
   requirement: pr-ceremony-errors-and-stamp
   rfc: downstream-pr-ceremony-reliability
-  pr: []
+  pr:
+    - 843
   commits: []
 ---
 

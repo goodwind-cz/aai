@@ -7,7 +7,8 @@ user_visible: true
 capability: pr-ceremony-errors-and-stamp
 links:
   rfc: downstream-pr-ceremony-reliability
-  pr: []
+  pr:
+    - 843
   commits: []
 ---
 
