@@ -2136,6 +2136,15 @@ console.log('PASS TEST-001 exact top-level coverage, stale/missing/duplicate/non
 JS
 }
 
+test_9044_state_weight_measured() {  # close-feedback-and-node-rfcs Spec-AC-06 / TEST-9044
+  log_info "Test: aai-state has a measured weight, equal to the median of its named runs (TEST-9044)..."
+  local tsv="$PROJECT_ROOT/tests/skills/suite-weights.tsv"
+  grep -qE '^# sample aai-state measured count=5 ' "$tsv" || log_fail "TEST-9044: aai-state has no sample of five measured runs"
+  # The audit compares every weight with its own sample and the sample with the named runs.
+  test_1804_weights_refresh_audit || log_fail "TEST-9044: the weight audit failed"
+  log_pass "aai-state has a measured weight (TEST-9044)"
+}
+
 test_1805_benchmark_checker() {
   node --input-type=module - "$PROJECT_ROOT" <<'JS'
 import assert from 'node:assert/strict';
@@ -2933,6 +2942,7 @@ main() {
   test_9975_node_floor_runner
   test_9976_node_floor_gate
   test_9978_capability_page
+  test_9044_state_weight_measured
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

@@ -4,7 +4,7 @@ type: spec
 number: 251
 status: done
 mutation_gate: v1
-frozen_sha256: ffc60a59b98b04324fc956ea1f5d9e526857e000d0cbe3a33031e1e7dfe1569a
+frozen_sha256: 9c4bf01bc74439e2e3a73e59cfe13fdb72c7bb2fd916f14fc6af3a6d1cec60e5
 ceremony_level: 3
 links:
   requirement: recheck-verdict-binding
@@ -800,3 +800,8 @@ Related open items, left open: `fu-recheck-duplicate-level-keys`, `fu-recheck-gl
 protected entries and paths; not stamp tampering; owner decision on folding),
 `fu-amend-ride-state-handoff-to-worktree` (its open record
 is from the 2026-10-22 ride, not #498).
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Additive, post-freeze (2026-12-31), not signed. RFC-0017 is closed. TEST-2825 (Spec-AC-13) requires `status: done` instead of
+`status: implementing`; its other checks are unchanged.

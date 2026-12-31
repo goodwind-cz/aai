@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: A feedback report no longer shows a local document path (close-feedback-and-node-rfcs)
+
+- Fixed: a report sent to the public AAI repository could show the path of a document in your project, and the file name can tell what the project is about. New reports leave such a path out. An AAI document number stays.
+- The path remains in your local record. Nothing else about capture or the confirmation before sending changed. Reports already published are not edited.
+- Limits: a file name without a folder, or a document name written as plain words, is not recognised in any field, and a comment you write by hand is not checked. The guidance no longer asks for paths in such a comment.
+- Sending reports without your confirmation is no longer planned. The refusal of `mode: auto` now says it is not available.
+
 ## [unreleased] — fix: Reservation failures name their cause, and the PR stamp works on the first run (pr-ceremony-errors-and-stamp)
 
 - When a document number cannot be reserved on the server, the warning now says what was attempted and why it failed: unsupported by the server, permission, connection (or timeout), or unknown. Each cause has its own next step. Before, every failure advised to run the same command again, which cannot help without the right permission.

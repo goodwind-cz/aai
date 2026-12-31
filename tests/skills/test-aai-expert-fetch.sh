@@ -586,7 +586,7 @@ test_2623_rfc_phase3_done() {
       if (!/\]\([^)]*node-first-third-slice\.md\)[^|]*expert-fetch/.test(d)) bad.push("no third-slice link followed by expert-fetch");
     }
     const fm = lines.slice(0, 30).join("\n");
-    if (!/^status: implementing$/m.test(fm)) bad.push("RFC status is not implementing");
+    if (!/^status: done$/m.test(fm)) bad.push("RFC status is not done");
     if (!/^umbrella: true$/m.test(fm)) bad.push("RFC is not umbrella: true");
     for (const [n, want] of [["0", "done"], ["2", "done"], ["4", "not started"]]) {
       if (n === "4" && process.env.R4_PIN === "retired") continue;
@@ -599,7 +599,7 @@ test_2623_rfc_phase3_done() {
   local p5
   p5="$(node "$PROJECT_ROOT/tests/skills/lib/phase5-row-status.mjs" "$RFC17" 2>&1)" || out="${out:+$out; }$p5"
   [[ -z "$out" ]] || log_fail "TEST-2623: $out"
-  log_pass "TEST-2623: RFC-0017 phase 3 is done, earlier slice text is unchanged, the umbrella stays implementing"
+  log_pass "TEST-2623: RFC-0017 phase 3 is done, earlier slice text is unchanged, the umbrella is closed"
 }
 
 # inventory_check <rfc> <scripts dir>: prints one problem per line (empty when the table matches the tree).

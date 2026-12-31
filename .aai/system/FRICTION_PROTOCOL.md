@@ -115,7 +115,7 @@ pointer), so they carry triage signal without any free-text channel:
 | `impact`       | enum `low \| medium \| high` (RFC-0013 D1)  | blast radius                                       |
 | `confidence`   | enum `low \| medium \| high`               | reporter confidence it is AAI-owned                |
 | `workaround`   | enum `none \| manual \| automatic`         | cost of the current workaround                     |
-| `evidence_ref` | safe pointer: repo-relative `docs/…` path OR an AAI doc id (`SPEC-0079`, …) | URLs / absolute paths / free text are REJECTED |
+| `evidence_ref` | safe pointer: repo-relative `docs/…` path OR an AAI doc id (`SPEC-0079`, …) | URLs / absolute paths / free text are REJECTED; a `docs/…` path stays local, only a doc id is sent |
 | `summary`      | opt-in short free-text (<= 500 chars)      | persisted ONLY when enabled AND certified clean    |
 | `redaction_status` | enum `none \| capture_clean \| capture_dropped_fields` | which redaction outcome the capture pass recorded |
 
@@ -176,9 +176,15 @@ the same redactor): the record's own `--promote`d `summary`, or a publish-time
 read from argv, never from the on-disk draft). A record with no description
 is refused BEFORE any `gh` call — prepare marks it `blocked_no_description`,
 publish exits 2 naming the missing field — because a metadata-only body is
-something a maintainer cannot act on. The mechanism, reproduction steps and
-anything naming a path stay a hand-posted comment, which the redactor cannot
-certify by design.
+something a maintainer cannot act on. The mechanism and reproduction steps stay
+a hand-posted comment. Nothing checks that text and it is public: name no
+document of your project in it.
+
+**No document path is sent.** `evidence_ref` may hold a `docs/...` path in the
+local record. The transmit pass sends only an AAI document number and leaves a
+path out, because it carries the document's name. The redactor refuses text with
+`/` or `\`. It cannot recognise a file name without a folder or a document name
+written as words, in the description or in the skill, phase and pin fields.
 
 ---
 

@@ -29,6 +29,6 @@ a composite `score` (impact + confidence + reproducible, plus a capped recurrenc
 bonus that counts ONLY once impact/confidence/reproducible already clear a floor —
 a cluster with none of those signals scores 0 no matter how often it recurs), a `decision`
 (`review_candidate` at/above the configured threshold, else `retain`), and
-`auto_publishable` (always `false` in this slice). Dropped observations are
+`auto_publishable` (always `false`, in all modes). Dropped observations are
 summarized by gate reason. The operator reviews this locally; the review-mode
-upsert that consumes it is a later slice.
+upsert that consumes it is its own skill.

@@ -3,7 +3,7 @@ id: spec-cheap-transitions-slice
 type: spec
 number: 250
 status: done
-frozen_sha256: 1bfcdace7cfa27dcf785978ac1ab5a71e04bf383853a3cc076d961d94c592422
+frozen_sha256: 6d6a4943a35fc81c8b56351d67e65dd3479313df4c05d5967fc3790b95c4359f
 mutation_gate: v1
 ceremony_level: 3
 links:
@@ -711,3 +711,8 @@ Related open items, left open: `fu-claims-report-drops-root-annotation`
 and `fu-amend-spec-slim-standing-role-context` (the standing-lessons slice,
 not touched), `fu-mutation-rows-share-selectors` (TEST-2709 and TEST-2715 share
 one sed target with different replacements; each row names its own test id).
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Additive, post-freeze (2026-12-31), not signed. RFC-0017 is closed. TEST-2716 (Spec-AC-09) requires `status: done` instead of
+`status: implementing`; its other checks are unchanged.

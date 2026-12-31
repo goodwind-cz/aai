@@ -2,9 +2,9 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-1) · [Implementing](#active-implementing-2) · [Done](#done-945)
+[Drafts](#drafts-0) · [Implementing](#active-implementing-0) · [Done](#done-949)
 
-## Lifecycle review queue (10)
+## Lifecycle review queue (9)
 
 | ID | Reason | Review by (UTC) | Suggested next step | Path |
 |---|---|---|---|---|
@@ -17,18 +17,14 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 | ISSUE-0041 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md |
 | ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
-| RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 
 ## Overdue reviews (0)
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (0)
 
-| ID | Type | Status | Progress | Path |
-|---|---|---|---|---|
-| RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
-| RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+_None._
 
 ## Canonical layer (0)
 
@@ -61,7 +57,7 @@ _None._
 | docs-index-regeneration | docs-index-regeneration | 2 | docs/product/docs-index-regeneration.md |
 | downstream-autopilot | downstream-autopilot | 1 | docs/product/downstream-autopilot.md |
 | factory-performance-report | factory-performance-report | 4 | docs/product/factory-performance-report.md |
-| feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 1 | docs/product/feedback-upsert-agent-drafted-description.md |
+| feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 2 | docs/product/feedback-upsert-agent-drafted-description.md |
 | flow-metrics-chat-stalls-live-merge | flow-metrics-chat-stalls-live-merge | 1 | docs/product/flow-metrics-chat-stalls-live-merge.md |
 | flow-metrics-waits-stalls-ci | flow-metrics-waits-stalls-ci | 1 | docs/product/flow-metrics-waits-stalls-ci.md |
 | friction-capture-default-on | friction-capture-default-on | 1 | docs/product/friction-capture-default-on.md |
@@ -116,7 +112,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (945)
+## Done (949)
 
 | ID | Type | Path |
 |---|---|---|
@@ -437,6 +433,7 @@ _None._
 | CHANGE-0319 | issues | docs/issues/CHANGE-0319-azure-watch-ci.md |
 | CHANGE-0320 | issues | docs/issues/CHANGE-0320-live-run-progress-log-ui.md |
 | CHANGE-0321 | issues | docs/issues/CHANGE-0321-kill-by-name-guard.md |
+| CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
 | CHANGE-0323 | issues | docs/issues/CHANGE-0323-ci-dry-run-shards.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
@@ -622,10 +619,12 @@ _None._
 | RFC-0009 | rfc | docs/rfc/RFC-0009-scale-adaptive-ceremony.md |
 | RFC-0010 | rfc | docs/rfc/RFC-0010-hook-enforced-gates.md |
 | RFC-0011 | rfc | docs/rfc/RFC-0011-delta-spec-lifecycle.md |
+| RFC-0012 | rfc | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0013 | rfc | docs/rfc/RFC-0013-friction-record-v2-redaction.md |
 | RFC-0014 | rfc | docs/rfc/RFC-0014-unattended-rides-human-gate-at-merge.md |
 | RFC-0015 | rfc | docs/rfc/RFC-0015-configurable-merge-policy-lanes.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+| RFC-0017 | rfc | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
 | RES-0001 | specs | docs/specs/RES-0001-aai-competitive-gap-and-model-efficiency.md |
 | RES-0002 | specs | docs/specs/RES-0002-mechanical-context-offload-to-cheap-tier.md |
 | RES-0003 | specs | docs/specs/RES-0003-polydao-graph-loop-ideas-for-aai.md |
@@ -1062,15 +1061,14 @@ _None._
 | SPEC-0430 | specs | docs/specs/SPEC-0430-spec-five-old-follow-ups.md |
 | SPEC-0431 | specs | docs/specs/SPEC-0431-spec-ci-dry-run-shards.md |
 | SPEC-0432 | specs | docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md |
+| SPEC-0433 | specs | docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Drafts (0)
 
-| ID | Type | Path |
-|---|---|---|
-| CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
+_None._
 
 ## Deferred (whole-doc) (9)
 
@@ -1096,7 +1094,7 @@ _None._
 
 _None._
 
-## Broken references (785)
+## Broken references (788)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1600,6 +1598,9 @@ _None._
 | tests/skills/test-aai-downstream-autopilot.sh | docs/issues/CHANGE-0001-none.md | NOT FOUND |
 | tests/skills/test-aai-downstream-autopilot.sh | docs/issues/CHANGE-0002-fx.md | NOT FOUND |
 | tests/skills/test-aai-downstream-autopilot.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
+| tests/skills/test-aai-feedback-upsert.sh | docs/plans/zebra-launch.md | NOT FOUND |
+| tests/skills/test-aai-feedback-upsert.sh | docs/specs/SPEC-0113-zebra-launch.md | NOT FOUND |
+| tests/skills/test-aai-feedback-upsert.sh | docs/zebra.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/ai/reviews/x.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/issues/CHANGE-9999-does-not-need-to-exist.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/issues/x.md | NOT FOUND |

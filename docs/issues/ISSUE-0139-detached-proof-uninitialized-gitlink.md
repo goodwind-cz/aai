@@ -66,6 +66,6 @@ The same fixture shows that Git hides files placed inside an uninitialized gitli
 ## Notes
 
 - Originating scope: CHANGE-0274 / SPEC-0327 (Spec-AC-06, TEST-5109 handoff case).
-- The reporter's evidence path (`docs/ai/reports/local-prod-project-switch-r3/stock-proof-gitlink.log`) is reporter-local and does not resolve here; the reproduction above replaces it.
+- The reporter's evidence path (a log file in the reporter's own project) is reporter-local and does not resolve here; the reproduction above replaces it.
 - Assumption: initialized submodules (a populated directory) stay refused in proof handoff; supporting them would need a recursive identity check and is out of scope.
 - Human intake time: null (autopilot default).
