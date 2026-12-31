@@ -119,6 +119,7 @@ Confirmed by: owner, in chat, 2026-12-31 (resolve all open intakes)
 ### Will do
 - `check-cd-subshell-leak.mjs`, `check-base-ref-pins.mjs`, `check-committed-scope.mjs`, `tracked-ignored.mjs`, `unattended-gate.mjs`, `roadmap-propose.mjs` and `ride-sweep.mjs` no longer cut output above 64 KiB on a pipe with a slow reader. Exit codes and text stay the same. One slow-reader test covers all seven and proves its own precondition.
 - DEBT-0003, DEBT-0004, DEBT-0005, DEBT-0006, DEBT-0007, ISSUE-0039, ISSUE-0043 and ISSUE-0044 are closed, each with its own evidence checked again on current main. An item that cannot be confirmed stays open as a follow-up.
+- ISSUE-0041 is closed with its known limit, which the owner accepted on 2026-12-31: a write to a gitignored file or to an already modified file is not noticed. The limit is written where the isolation is documented.
 - TEST-007(e) of `test-aai-repo-tripwire.sh` passes when the suite runs directly with bash, or a follow-up is filed.
 
 ### Won't do

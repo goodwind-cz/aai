@@ -328,6 +328,13 @@ tripwire_hash_line() {
 # tripwire above is deliberately left armed on the real checkout: if isolation
 # is complete it simply never fires, and if it fires that is information.
 #
+# KNOWN LIMIT, accepted by the owner on 2026-12-31 (hardcoded-path-defeats-
+# suite-isolation). A suite that writes to a literal path in the shipping
+# checkout is still counted isolated. The tripwire turns the run red when the
+# file was clean before. It does NOT notice a write to a gitignored file, or to
+# a file that was already modified, except the paths in TRIPWIRE_ALWAYS_WATCH.
+# No suite is known to do this; none was searched for.
+#
 # Seeded from the working tree, not from HEAD, because the checkout is built
 # from a COMMIT: uncommitted edits and brand-new untracked suite files
 # would be invisible, and a TDD RED could never go red. Measured on the naive

@@ -88,6 +88,19 @@ links:
   `aai_iso_is_suite_run`. That is a detection gap in the wrapper, not a hardcoded path.
 - Registry ids covered: `fu-isolated-suite-reaches-shipping-repo` (P1, residual half only).
 
+## Closure evidence
+
+Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check: one probe suite per row, writing to a literal path in a scratch clone.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `fu-isolated-suite-reaches-shipping-repo`, a clean tracked file | caught | Run: the framework ends with exit 1 and names the suite. |
+| the same, an already modified file in `TRIPWIRE_ALWAYS_WATCH` | caught | Run: exit 1 for `docs/INDEX.md`. |
+| the same, a gitignored file | not noticed; limit accepted | Run: exit 0, counted isolated, with the write landed in `docs/ai/STATE.yaml`. |
+| the same, any other file that was already modified | not noticed; limit accepted | Run: exit 0, counted isolated, with the write landed in `README.md`. |
+
+The owner accepted this limit on 2026-12-31 by menu ("Přijmout limit a zavřít", accept the limit and close); the decision is in `docs/ai/decisions.jsonl` under this id. No suite is known to write this way, and none was searched for. The limit is written down in `tests/skills/test-framework.sh` and `tests/skills/README.md`.
+
 ## Deferral review
 
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking
