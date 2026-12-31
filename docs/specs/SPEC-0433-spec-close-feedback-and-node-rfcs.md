@@ -2,7 +2,7 @@
 id: spec-close-feedback-and-node-rfcs
 type: spec
 number: 433
-status: implementing
+status: done
 mutation_gate: v1
 frozen_sha256: fd27e2e5e5bf1daf6f6c1fe3202d0b427ac4fde22dc00eabf93ce5577ebac1d5
 ceremony_level: 2
@@ -103,13 +103,13 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a record's `evidence_ref` is a document path, THEN neither the draft nor any `gh` argument SHALL contain the path or an `evidence_ref` line; WHEN it is a document number, THEN the labelled line SHALL stay. | planned | — | — | D1 |
-| Spec-AC-02 | WHEN any other text field of a record, a summary, a `--description` or a proposal holds a path with `/` or `\`, THEN that path SHALL NOT reach a draft or a `gh` argument, and a description with a path SHALL be refused before any `gh` call. | planned | — | — | D2 |
-| Spec-AC-03 | The help, the text after a publish, the skill prompt and `FRICTION_PROTOCOL.md` SHALL NOT ask for paths in a public comment; the product page SHALL state what is left out and what the check cannot recognise. | planned | — | — | D2, D3 |
-| Spec-AC-04 | RFC-0012 SHALL be `done`, SHALL state phases 2 and 3 as done and 4 and 5 as dropped, SHALL withdraw D3, and SHALL name the threshold and the mode that `.aai/feedback.yaml` holds. | planned | — | — | D4 |
-| Spec-AC-05 | RFC-0017 SHALL be `done` with one reconciliation row for each proposed target, and every test that reads its status SHALL agree. | planned | — | — | D4 |
-| Spec-AC-06 | `aai-state` SHALL have a measured scheduling weight equal to the median of its named runs. | planned | — | — | D5 |
-| Spec-AC-07 | The roadmap SHALL validate, SHALL NOT list the three wave 2 entries, SHALL mark the RFC-0017 entry done, and `docs/ai/decisions.jsonl` SHALL hold the reason for each removal. | planned | — | — | — |
+| Spec-AC-01 | WHEN a record's `evidence_ref` is a document path, THEN neither the draft nor any `gh` argument SHALL contain the path or an `evidence_ref` line; WHEN it is a document number, THEN the labelled line SHALL stay. | done | TEST-9040, docs/ai/reports/VALIDATION-close-feedback-and-node-rfcs-r2.md | — | D1 |
+| Spec-AC-02 | WHEN any other text field of a record, a summary, a `--description` or a proposal holds a path with `/` or `\`, THEN that path SHALL NOT reach a draft or a `gh` argument, and a description with a path SHALL be refused before any `gh` call. | done | TEST-9041, docs/ai/reports/VALIDATION-close-feedback-and-node-rfcs-r2.md | — | D2 |
+| Spec-AC-03 | The help, the text after a publish, the skill prompt and `FRICTION_PROTOCOL.md` SHALL NOT ask for paths in a public comment; the product page SHALL state what is left out and what the check cannot recognise. | done | TEST-9042, docs/ai/reports/VALIDATION-close-feedback-and-node-rfcs-r2.md | — | D2, D3 |
+| Spec-AC-04 | RFC-0012 SHALL be `done`, SHALL state phases 2 and 3 as done and 4 and 5 as dropped, SHALL withdraw D3, and SHALL name the threshold and the mode that `.aai/feedback.yaml` holds. | done | TEST-9043, docs/ai/reports/VALIDATION-close-feedback-and-node-rfcs-r2.md | — | D4 |
+| Spec-AC-05 | RFC-0017 SHALL be `done` with one reconciliation row for each proposed target, and every test that reads its status SHALL agree. | done | TEST-2310, TEST-2623, docs/ai/reports/VALIDATION-close-feedback-and-node-rfcs-r2.md | — | D4 |
+| Spec-AC-06 | `aai-state` SHALL have a measured scheduling weight equal to the median of its named runs. | done | TEST-9044, docs/ai/reports/VALIDATION-close-feedback-and-node-rfcs-r2.md | — | D5 |
+| Spec-AC-07 | The roadmap SHALL validate, SHALL NOT list the three wave 2 entries, SHALL mark the RFC-0017 entry done, and `docs/ai/decisions.jsonl` SHALL hold the reason for each removal. | done | TEST-9045, docs/ai/reports/VALIDATION-close-feedback-and-node-rfcs-r2.md | — | — |
 
 Spec-AC-01 to 03 map to Will do item 1, 04 to item 2, 05 and 06 to item 3, 07 to items 3 and 4.
 
@@ -126,14 +126,14 @@ Command: `bash tests/skills/<file> <function>`, where the function name starts w
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---------|---------|------|----------------------|-------------|----------|--------|
-| TEST-9040 | Spec-AC-01 | integration | tests/skills/test-aai-feedback-upsert.sh | Draft, issue and comment for a path, a path that contains a number, and a number | sed:s/&& DOC_ID_RE\.test\(v\)/&& v.length > 0/ in .aai/scripts/aai-feedback-upsert.mjs accepts any text | pending |
-| TEST-9041 | Spec-AC-02 | integration | tests/skills/test-aai-feedback-upsert.sh | A path in each other field, in a summary, a description and a proposal | sed:s/A-Za-z0-9 ,/A-Za-z0-9 \/,/ in .aai/scripts/lib/aai-redact.mjs lets a slash through | pending |
-| TEST-9042 | Spec-AC-03 | inspection | tests/skills/test-aai-feedback-upsert.sh | Guidance in all places, limits in the product page | sed:s/name no\ndocument of your project/add paths as needed/ in .aai/system/FRICTION_PROTOCOL.md | pending |
-| TEST-9043 | Spec-AC-04 | inspection | tests/skills/test-aai-feedback-upsert.sh | RFC-0012 against `.aai/feedback.yaml` | sed:s/^    review_candidate: 4$/    review_candidate: 5/m in .aai/feedback.yaml | pending |
-| TEST-2310 | Spec-AC-05 | inspection | tests/skills/test-aai-docs-audit.sh | Status done and nine reconciliation rows for the nine targets | sed:s/^. User effort . Not measured.*\n//m in docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md | pending |
-| TEST-2623 | Spec-AC-05 | inspection | tests/skills/test-aai-expert-fetch.sh | Status done, earlier rows unchanged | sed:s/^status: done$/status: implementing/m in docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md | pending |
-| TEST-9044 | Spec-AC-06 | inspection | tests/skills/test-aai-suite-select.sh | A measured weight, checked by the existing audit | sed:s/^(aai-state\t)92$/$1512/m in tests/skills/suite-weights.tsv | pending |
-| TEST-9045 | Spec-AC-07 | inspection | tests/skills/test-aai-ride-select.sh | Roadmap valid, three entries gone, entry done, reasons recorded | sed:s/^(wave_2:)(\n)/$1$2  - cloud-morning-digest$2/m in docs/ai/roadmap.yaml | pending |
+| TEST-9040 | Spec-AC-01 | integration | tests/skills/test-aai-feedback-upsert.sh | Draft, issue and comment for a path, a path that contains a number, and a number | sed:s/&& DOC_ID_RE\.test\(v\)/&& v.length > 0/ in .aai/scripts/aai-feedback-upsert.mjs accepts any text | green |
+| TEST-9041 | Spec-AC-02 | integration | tests/skills/test-aai-feedback-upsert.sh | A path in each other field, in a summary, a description and a proposal | sed:s/A-Za-z0-9 ,/A-Za-z0-9 \/,/ in .aai/scripts/lib/aai-redact.mjs lets a slash through | green |
+| TEST-9042 | Spec-AC-03 | inspection | tests/skills/test-aai-feedback-upsert.sh | Guidance in all places, limits in the product page | sed:s/name no\ndocument of your project/add paths as needed/ in .aai/system/FRICTION_PROTOCOL.md | green |
+| TEST-9043 | Spec-AC-04 | inspection | tests/skills/test-aai-feedback-upsert.sh | RFC-0012 against `.aai/feedback.yaml` | sed:s/^    review_candidate: 4$/    review_candidate: 5/m in .aai/feedback.yaml | green |
+| TEST-2310 | Spec-AC-05 | inspection | tests/skills/test-aai-docs-audit.sh | Status done and nine reconciliation rows for the nine targets | sed:s/^. User effort . Not measured.*\n//m in docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md | green |
+| TEST-2623 | Spec-AC-05 | inspection | tests/skills/test-aai-expert-fetch.sh | Status done, earlier rows unchanged | sed:s/^status: done$/status: implementing/m in docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md | green |
+| TEST-9044 | Spec-AC-06 | inspection | tests/skills/test-aai-suite-select.sh | A measured weight, checked by the existing audit | sed:s/^(aai-state\t)92$/$1512/m in tests/skills/suite-weights.tsv | green |
+| TEST-9045 | Spec-AC-07 | inspection | tests/skills/test-aai-ride-select.sh | Roadmap valid, three entries gone, entry done, reasons recorded | sed:s/^(wave_2:)(\n)/$1$2  - cloud-morning-digest$2/m in docs/ai/roadmap.yaml | green |
 
 TEST-2716, TEST-2825 and the case in `ci-body-recheck.test.mjs` change with Spec-AC-05 and run in their own suites.
 

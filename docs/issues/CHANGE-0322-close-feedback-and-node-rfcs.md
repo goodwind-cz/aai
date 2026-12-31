@@ -2,7 +2,7 @@
 id: close-feedback-and-node-rfcs
 type: change
 number: 322
-status: draft
+status: done
 user_visible: true
 capability: feedback-upsert-agent-drafted-description
 links:

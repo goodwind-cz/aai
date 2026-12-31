@@ -5,6 +5,7 @@ capability: feedback-upsert-agent-drafted-description
 status: current
 delivered_by:
   - feedback-upsert-agent-drafted-description
+  - close-feedback-and-node-rfcs
 spec: docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md
 updated: 2026-12-31
 ---

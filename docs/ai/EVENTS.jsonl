@@ -6770,3 +6770,8 @@
 {"v":1,"ts":"2026-12-31T10:11:54Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"smaller-node-core-and-faster-feedback","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-31T10:11:54Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"aai-self-improvement-feedback-loop","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-31T10:11:54Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"smaller-node-core-and-faster-feedback","payload":{"commit":"1aec7030cb056b81c52e93b003bc3c0a80309ee2"}}
+{"v":1,"ts":"2026-12-31T15:38:39Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"close-feedback-and-node-rfcs","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-31T15:38:39Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"close-feedback-and-node-rfcs","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/feedback-upsert-agent-drafted-description.md"}}
+{"v":1,"ts":"2026-12-31T15:38:39Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-close-feedback-and-node-rfcs","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-31T15:38:39Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-close-feedback-and-node-rfcs","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-31T16:01:00Z","actor":"ales_holubec.net","event":"lane_decision","ref":"close-feedback-and-node-rfcs","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-1) · [Implementing](#active-implementing-1) · [Done](#done-947)
+[Drafts](#drafts-0) · [Implementing](#active-implementing-0) · [Done](#done-949)
 
 ## Lifecycle review queue (9)
 
@@ -22,11 +22,9 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (1)
+## Active (implementing) (0)
 
-| ID | Type | Status | Progress | Path |
-|---|---|---|---|---|
-| SPEC-0433 | specs | implementing | 7 planned | docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md |
+_None._
 
 ## Canonical layer (0)
 
@@ -59,7 +57,7 @@ _None._
 | docs-index-regeneration | docs-index-regeneration | 2 | docs/product/docs-index-regeneration.md |
 | downstream-autopilot | downstream-autopilot | 1 | docs/product/downstream-autopilot.md |
 | factory-performance-report | factory-performance-report | 4 | docs/product/factory-performance-report.md |
-| feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 1 | docs/product/feedback-upsert-agent-drafted-description.md |
+| feedback-upsert-agent-drafted-description | feedback-upsert-agent-drafted-description | 2 | docs/product/feedback-upsert-agent-drafted-description.md |
 | flow-metrics-chat-stalls-live-merge | flow-metrics-chat-stalls-live-merge | 1 | docs/product/flow-metrics-chat-stalls-live-merge.md |
 | flow-metrics-waits-stalls-ci | flow-metrics-waits-stalls-ci | 1 | docs/product/flow-metrics-waits-stalls-ci.md |
 | friction-capture-default-on | friction-capture-default-on | 1 | docs/product/friction-capture-default-on.md |
@@ -114,7 +112,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (947)
+## Done (949)
 
 | ID | Type | Path |
 |---|---|---|
@@ -435,6 +433,7 @@ _None._
 | CHANGE-0319 | issues | docs/issues/CHANGE-0319-azure-watch-ci.md |
 | CHANGE-0320 | issues | docs/issues/CHANGE-0320-live-run-progress-log-ui.md |
 | CHANGE-0321 | issues | docs/issues/CHANGE-0321-kill-by-name-guard.md |
+| CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
 | CHANGE-0323 | issues | docs/issues/CHANGE-0323-ci-dry-run-shards.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
@@ -1062,15 +1061,14 @@ _None._
 | SPEC-0430 | specs | docs/specs/SPEC-0430-spec-five-old-follow-ups.md |
 | SPEC-0431 | specs | docs/specs/SPEC-0431-spec-ci-dry-run-shards.md |
 | SPEC-0432 | specs | docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md |
+| SPEC-0433 | specs | docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Drafts (0)
 
-| ID | Type | Path |
-|---|---|---|
-| CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
+_None._
 
 ## Deferred (whole-doc) (9)
 
