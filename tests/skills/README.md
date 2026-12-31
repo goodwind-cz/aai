@@ -104,7 +104,8 @@ Tests intake routing:
 - No side effects on main repository. Known limit: a suite that writes to a
   hardcoded path in your checkout is caught only when that file was clean before.
   A write to a gitignored file, or to a file you had already modified, is not
-  noticed (see `KNOWN LIMIT` in `test-framework.sh`)
+  noticed, apart from three generated pages (see `KNOWN LIMIT` in
+  `test-framework.sh`)
 - Automatic cleanup on success and failure
 
 ### 2. Speed
