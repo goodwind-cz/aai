@@ -3033,6 +3033,12 @@ The factory records what each run cost and under which instructions it ran, surf
 
 [Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
 
+### An autonomy setting under which routine stops take the recommended option and log it
+
+A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.
+
+[Product doc](product/autonomy-setting.md) · [Spec](specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md)
+
 ### Agents cannot end processes by name
 
 `pkill` and `killall` end every process that matches a name or pattern. An agent that uses them can end your applications or the work of another agent. An optional check in Claude Code blocks both commands, for the main agent and its sub-agents. The agent reads the reason and is told to end only a process it started itself, by its exact PID.
@@ -3056,6 +3062,12 @@ A local test run can skip a suite whose result is already known: when a suite pa
 The release command prepares a release PR, merges its bound head after the host’s checks or branch policies allow it, verifies publication, and cleans up safely. Repeating confirmation with the same explicit version resumes unfinished stages. Hosted proof: ps1-quality runs 39016764123, 39020377328 and 39022783097 passed on Windows PowerShell 5.1, Windows pwsh 7 and Linux (20 consecutive native-capture repetitions, no skips); the worktree-identity probe passed on win32.
 
 [Product doc](product/release-command-finish.md) · [Spec](specs/SPEC-0233-spec-release-command-finish.md)
+
+### Tests audit: find redundant tests and archive them only with proof
+
+`/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs `node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each with the test file, the test function where there is one, the TEST-ids that point at it and the evidence:
+
+[Product doc](product/tests-audit.md) · [Spec](specs/SPEC-0397-spec-tests-audit-with-remediation.md)
 
 ### Every shipped script is a thin launcher or kept native on purpose
 
@@ -3122,12 +3134,6 @@ When an agent needs your decision, it should show a clickable menu, not a number
 `/aai-security-audit` runs `node .aai/scripts/security-audit.mjs` and reports three kinds of finding, each with its place, its evidence and a status (`confirmed`, `unverified` or `false-positive`):
 
 [Product doc](product/security-audit.md) · [Spec](specs/SPEC-0410-spec-security-audit-with-remediation.md)
-
-### Tests audit: find redundant tests and archive them only with proof
-
-`/aai-tests-audit` is the test counterpart of `/aai-docs-audit`. It runs `node .aai/scripts/tests-audit.mjs` and reports five kinds of finding, each with the test file, the test function where there is one, the TEST-ids that point at it and the evidence:
-
-[Product doc](product/tests-audit.md) · [Spec](specs/SPEC-0397-spec-tests-audit-with-remediation.md)
 
 ### Docs index regeneration
 
@@ -3200,12 +3206,6 @@ A friction issue filed upstream carries one certified line describing the proble
 A ride now leaves nothing behind on the machine. The test wrapper tags every run with the ride's ref, tests label the Docker containers, volumes, networks and images they create with `aai.ride=<ref>`, and temporary test folders carry the ref in their marker. When the ride ends (`/aai-merge` after a merge, or `/aai-worktree cleanup` for an abandoned ride) a sweep removes exactly those labelled resources and nothing else. An empty or malformed ref refuses before any Docker call, so a sweep can never mean "everything". A running container is never removed.
 
 [Product doc](product/ride-cleanup-labelled-resources.md) · [Spec](specs/SPEC-0375-spec-ride-cleanup-labelled-resources.md)
-
-### An autonomy setting under which routine stops take the recommended option and log it
-
-A project can set `autonomy: high` in `docs/ai/project-config.yaml`. Three routine stops then stop waiting for the owner and take the option they already mark as recommended: the review round cap (the ride is split), the worktree decision of a ceremony level 3 ride, and the optional closing questions of an intake. Every such pick is written to `docs/ai/decisions.jsonl` and printed as one `AUTO-PICKED` line, and `ride-status.mjs` lists the picks of the current ride. A project can also set its own review round budget with `round_budget:`. The merge, the release, the level 3 checkpoint before merge and the level 3 review waiver stay with the owner at every setting.
-
-[Product doc](product/autonomy-setting.md) · [Spec](specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md)
 
 ### A lean path to a pull request for one commit that is already tested, and a stated reason for every lane
 

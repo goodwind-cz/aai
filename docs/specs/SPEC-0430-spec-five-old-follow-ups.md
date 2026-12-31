@@ -1,7 +1,7 @@
 ---
 id: spec-five-old-follow-ups
 type: spec
-number: null
+number: 430
 status: implementing
 frozen_sha256: eb6f31355625ccbe34334c2a8d18e4fcb48b04a9bb8bc2cc8bdd9bc2df8702f5
 mutation_gate: v1

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T10:20:58.552Z",
+  "generatedAt": "2026-12-31T10:49:55.044Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -46,9 +46,9 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-0430-spec-five-old-follow-ups.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
       "age": {
         "created": "2026-12-31",
         "realized": null,
