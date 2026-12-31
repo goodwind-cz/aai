@@ -2,7 +2,7 @@
 //
 // hook-gate.mjs — the decisions of the Claude Code hook gate (RFC-0010 /
 // spec-hook-enforced-gates), behind the bash launcher
-// .aai/scripts/claude-hook-gate.sh (four gates). Each reads one PreToolUse/Stop
+// .aai/scripts/claude-hook-gate.sh (five gates). Each reads one PreToolUse/Stop
 // payload (JSON on stdin) and either allows (exit 0) or deny (exit 2, the
 // reason on stderr):
 //   commit      run .aai/scripts/pre-commit-checks.sh before `git commit`
@@ -10,9 +10,10 @@
 //               lane path (merge-policy.mjs decides); gate 2b (lane-gate.mjs
 //               --sweep-check decides); the Azure merge forms are gated too
 //   state-dump  constitution article 6 (single-writer STATE)
+//   kill-by-name  pkill and killall never run (spec-kill-by-name-guard)
 //   stop-nudge  wrap-up reminder, NEVER blocks
-// This module holds no gate predicate of its own: what blocks is decided by
-// the scripts it spawns or by rules ratified elsewhere. FAIL-OPEN BY DESIGN:
+// Except for kill-by-name this module holds no gate predicate of its own: what
+// blocks is decided by the scripts it spawns or by rules ratified elsewhere. FAIL-OPEN BY DESIGN:
 // any internal error, an unknown gate or an unreadable payload exits 0 with
 // nothing written; only a genuine gate verdict exits 2.
 //
@@ -34,7 +35,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 
-const GATES = ['commit', 'merge', 'state-dump', 'stop-nudge'];
+const GATES = ['commit', 'merge', 'state-dump', 'kill-by-name', 'stop-nudge'];
 const ASCII_SPACE_ONLY = false;
 const AZURE_COMPLETED = 'completed';
 const PLATFORM_SCRIPT = 'platform.mjs';
@@ -110,6 +111,11 @@ const STATE_DUMP_LINES = [
   '(yaml.dump/safe_dump) destroys the commented schema header and reorders keys',
   '(SPEC-0019 manual-flush lesson). Use the state.mjs subcommands instead.',
 ];
+const KILL_LINES = [
+  'Blocked: pkill and killall end every process that matches a name or pattern, also the applications of the user and the work of other agents.',
+  'End only a process you started yourself, by its exact PID: save the PID when you start it, check it right before (ps -p <pid> -o command=), then run kill <pid>.',
+  'There is no exception, not even for your own processes. If you do not know the PID, leave the process running and say so.',
+];
 const NUDGE = 'AAI wrap-up nudge: docs/ai/STATE.yaml still has an in_progress work item and no loop tick was logged after the last state change. Consider /aai-wrap-up (capture learnings, close the item) or log the tick via node .aai/scripts/state.mjs log-tick. (Reminder only — never blocks.)';
 
 const lines = (arr) => arr.map((l) => `${l}\n`).join('');
@@ -144,12 +150,13 @@ const MAYBE = {
   merge: (c) => (c.includes('merge') && (c.includes('git') || c.includes('gh') || c.includes(PLATFORM_SCRIPT))) || (/completed/i.test(c) && /az/i.test(c)),
   commit: (c) => c.includes('git') && c.includes('commit'),
   'state-dump': (c) => STATE_DUMP_RE.test(c) && c.includes('STATE.yaml'),
+  'kill-by-name': (c) => c.includes('pkill') || c.includes('killall'),
 };
-const DENY_HEAD = { merge: 'Merge denied', commit: 'Commit denied', 'state-dump': 'STATE write denied' };
+const DENY_HEAD = { merge: 'Merge denied', commit: 'Commit denied', 'state-dump': 'STATE write denied', 'kill-by-name': 'Command denied' };
 
 function ceilingDeny(gate) {
   return lines([
-    `${DENY_HEAD[gate]}: the command is longer than ${COMMAND_CEILING} characters (${COMMAND_CEILING / 1024} KiB) and may hold a ${gate} the gate cannot check in the time a hook has.`,
+    `${DENY_HEAD[gate]}: the command is longer than ${COMMAND_CEILING} characters (${COMMAND_CEILING / 1024} KiB) and may hold ${gate === 'kill-by-name' ? 'a pkill or killall' : `a ${gate}`} the gate cannot check in the time a hook has.`,
     'Put the long text in a file and run a short command that reads it.',
   ]);
 }
@@ -586,6 +593,193 @@ function stateDumpGate(input) {
   return { code: 2, stderr: lines(STATE_DUMP_LINES) };
 }
 
+// --- kill-by-name: does the command run pkill or killall? ---
+// The one predicate of its own this module holds: no script decides it elsewhere. The text is split as the shell
+// splits it (quotes, comments, heredocs, substitutions), so a mention passes. One pass, a guard against habit: a name
+// the shell builds from a variable, a script file, a text on stdin and a remote command are not seen.
+const KILL_NAMES = new Set(['pkill', 'killall']);
+const KILL_DEPTH = 5; // `bash -c` and eval texts inside each other
+const ASSIGN_RE = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
+const SHELL_WORDS = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{', 'coproc']);
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+// Programs that run the command in their arguments: the option letters that take the next word as their value.
+const RUNNERS = new Map(Object.entries({
+  sudo: 'CDRTUghprtu', doas: 'Cu', env: 'CPSu', command: '', builtin: '', exec: 'a', nohup: '', setsid: '',
+  time: 'fo', nice: 'n', ionice: 'cn', stdbuf: 'eio', timeout: 'ks', xargs: 'EIJLPRSadns',
+}));
+const LONG_VALUE = new Set(['--user', '--group', '--chdir', '--unset', '--signal', '--kill-after', '--adjustment',
+  '--max-args', '--max-procs']);
+
+// The index of the first word after the options that start at `i`.
+function afterOptions(words, i, valueLetters) {
+  let at = i;
+  while (at < words.length && /^-./.test(words[at])) {
+    const w = words[at];
+    at += 1;
+    if (w === '--') break;
+    if (w.startsWith('--')) { if (LONG_VALUE.has(w)) at += 1; continue; }
+    let k = 1;
+    while (k < w.length && !valueLetters.includes(w[k])) k += 1;
+    if (k === w.length - 1) at += 1; // the value is the next word; otherwise it is attached, or there is none
+  }
+  return at;
+}
+
+// The text after `-c` of a shell call, null when it runs a file or stdin.
+function shellText(words, i) {
+  let isText = false;
+  for (let at = i; at < words.length; at += 1) {
+    const w = words[at];
+    if (!/^[-+]./.test(w)) return isText ? w : null;
+    if (w.startsWith('--')) continue;
+    if (w[0] === '-' && w.includes('c')) isText = true;
+    if (/[oO]$/.test(w)) at += 1; // -o pipefail
+  }
+  return null;
+}
+
+function runsKill(words, depth) {
+  let i = 0;
+  while (i < words.length) {
+    const w = words[i];
+    if (SHELL_WORDS.has(w) || ASSIGN_RE.test(w)) { i += 1; continue; }
+    if (w === 'function') { i += 2; continue; } // function <name> {
+    const name = w.slice(w.lastIndexOf('/') + 1);
+    if (KILL_NAMES.has(name)) return true;
+    if (name === 'eval') return killsByName(words.slice(i + 1).join(' '), depth + 1);
+    if (SHELLS.has(name)) return killsByName(shellText(words, i + 1) ?? '', depth + 1);
+    if (!RUNNERS.has(name) || (name === 'command' && /^-p?[vV]/.test(words[i + 1] ?? ''))) return false;
+    i = afterOptions(words, i + 1, RUNNERS.get(name)) + (name === 'timeout' ? 1 : 0);
+  }
+  return false;
+}
+
+// The index of the newline that ends a heredoc whose body starts at `from`.
+function heredocEnd(src, from, { mark, tabs }) {
+  for (let p = from; p < src.length;) {
+    const nl = src.indexOf('\n', p);
+    const e = nl === -1 ? src.length : nl;
+    const line = src.slice(p, e);
+    if ((tabs ? line.replace(/^\t+/, '') : line) === mark) return e;
+    p = e + 1;
+  }
+  return src.length;
+}
+
+// `text`: the body of a heredoc with an unquoted mark, where the shell runs only the substitutions.
+function killsByName(src, depth = 0, text = false) {
+  if (depth > KILL_DEPTH) return false;
+  const n = src.length;
+  const frames = [];
+  const heredocs = [];
+  let f;
+  let hit = false;
+  // A frame is one list of commands: the text itself, ( ), $( ) or backticks. `data`: an array, arithmetic or a [[ ]] group, no commands.
+  const open = (close, { data = false, value = true } = {}) => {
+    f = { close, data, value, words: [], cur: null, quoted: false, literal: false, redirect: '' };
+    frames.push(f);
+  };
+  const put = (t) => { f.cur = (f.cur ?? '') + t; };
+  const endWord = () => {
+    if (f.cur === null) return;
+    if (f.redirect.startsWith('<<')) heredocs.push({ mark: f.cur, tabs: f.redirect === '<<-', literal: f.literal });
+    else if (!f.redirect) f.words.push(f.cur);
+    f.cur = null;
+    f.literal = false;
+    f.redirect = '';
+  };
+  const endCommand = () => {
+    endWord();
+    if (!f.data && runsKill(f.words, depth)) hit = true;
+    f.words = [];
+    f.redirect = '';
+  };
+  const close = () => {
+    const { value } = f;
+    endCommand();
+    frames.pop();
+    f = frames.at(-1);
+    if (value) put('$'); // its output is part of a word, unknown here
+  };
+  open('', { data: text });
+  f.quoted = text;
+  for (let i = 0; i < n && !hit; i += 1) {
+    const c = src[i];
+    const d = src[i + 1] ?? '';
+    if (!f.quoted && (c === '"' || c === "'" || (c === '\\' && d !== '\n'))) f.literal = true;
+    if (c === '\\') {
+      if (d !== '\n') put(f.quoted && !'$`"\\'.includes(d) ? c + d : d);
+      i += 1;
+    } else if (c === '`') {
+      if (f.close === '`') close(); else open('`');
+    } else if (c === '$' && d === '(') {
+      const math = src[i + 2] === '(';
+      open(')', { data: math });
+      if (math) open(')', { data: true });
+      i += math ? 2 : 1;
+    } else if (f.quoted) {
+      if (c === '"' && !(text && frames.length === 1)) f.quoted = false; else put(c);
+    } else if (c === '"') {
+      f.quoted = true;
+      put('');
+    } else if (c === "'") {
+      const e = src.indexOf("'", i + 1);
+      put(src.slice(i + 1, e === -1 ? n : e));
+      i = e === -1 ? n : e;
+    } else if (c === '$' && d === "'") {
+      let e = i + 2;
+      while (e < n && src[e] !== "'") e += src[e] === '\\' ? 2 : 1;
+      put(src.slice(i + 2, e));
+      i = e;
+    } else if (c === ')') {
+      if (f.close === ')') close(); else { f.cur = null; f.words = []; } // a case pattern
+    } else if (c === '(') {
+      if (f.data || f.words[0] === '[[') open(')', { data: true });
+      else if (f.cur !== null && f.cur.endsWith('=')) open(')', { data: true });
+      else {
+        endCommand();
+        const math = d === '(';
+        open(')', { data: math, value: false });
+        if (math) { open(')', { data: true }); i += 1; }
+      }
+    } else if (c === '#' && f.cur === null && !f.data) {
+      const e = src.indexOf('\n', i);
+      i = e === -1 ? n : e - 1;
+    } else if (c === '\n') {
+      endCommand();
+      for (const doc of heredocs.splice(0)) {
+        const e = heredocEnd(src, i + 1, doc);
+        if (!doc.literal && killsByName(src.slice(i + 1, e), depth + 1, true)) hit = true;
+        i = e;
+      }
+    } else if ((c === '<' || c === '>') && !f.data) {
+      if (d === '(') { open(')'); i += 1; continue; }
+      if (/^[0-9]+$/.test(f.cur ?? '')) f.cur = null; // the descriptor of 2>
+      endWord();
+      const op = /^(<<<|<<-|<<|<>|<&|>>|>&|>\||[<>])/.exec(src.slice(i, i + 3))[0];
+      f.redirect = op === '<<<' ? '<' : op;
+      i += op.length - 1;
+    } else if (c === '&' && d === '>') {
+      endWord();
+    } else if (c === ';' || c === '|' || c === '&') {
+      endCommand();
+    } else if (c === ' ' || c === '\t' || c === '\r') {
+      endWord();
+    } else {
+      put(c);
+    }
+  }
+  while (frames.length && !hit) { endCommand(); frames.pop(); f = frames.at(-1); }
+  return hit;
+}
+
+function killByNameGate(input) {
+  const read = readCommand('kill-by-name', input);
+  if (read.deny) return read.deny;
+  if (!MAYBE['kill-by-name'](read.command) || !killsByName(read.command)) return ALLOW();
+  return { code: 2, stderr: lines(KILL_LINES) };
+}
+
 function stopNudge(input, deps) {
   const state = `${input.root}/docs/ai/STATE.yaml`;
   if (!deps.exists(state)) return ALLOW();
@@ -597,7 +791,7 @@ function stopNudge(input, deps) {
   return { code: 0, stderr: '', stdout: `${NUDGE}\n` };
 }
 
-const HANDLERS = { commit: commitGate, merge: mergeGate, 'state-dump': stateDumpGate, 'stop-nudge': stopNudge };
+const HANDLERS = { commit: commitGate, merge: mergeGate, 'state-dump': stateDumpGate, 'kill-by-name': killByNameGate, 'stop-nudge': stopNudge };
 
 // decide(gate, { payload, env, root }, deps) -> { code, stderr[, stdout] }.
 export function decide(gate, input, deps) {

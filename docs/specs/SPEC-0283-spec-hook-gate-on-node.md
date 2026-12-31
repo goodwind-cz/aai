@@ -3,7 +3,7 @@ id: spec-hook-gate-on-node
 type: spec
 number: 283
 status: done
-frozen_sha256: eed7ddaa850f0136ddf61ce23b805c2b175a2aa1bfb5545517f5a4613b10cea6
+frozen_sha256: 2e1878101021dcac7b4ade975b2754cf551b5017621704c7039f9ba8a998b426
 mutation_gate: v1
 ceremony_level: 3
 links:
@@ -650,3 +650,11 @@ fu-hooks-merge-group-level-keys (overlay merge, not the gate),
 fu-constitution-art7-directed-merge (constitution wording),
 fu-azure-live-proof-on-adoption (a live Azure round trip is not possible
 here).
+
+## Amendment (kill-by-name-guard)
+
+Additive, post-freeze (2026-12-30), not signed. `GATES` holds a fifth gate,
+`kill-by-name`, and the launcher's pre-filter passes a payload with `pkill` or `killall`
+to the module for it. The module holds the predicate of this gate itself. DG-15 (size
+ceiling) covers it with the two names as its condition; DG-16 does not (a crash allows).
+TEST-3506 runs the pre-filter for it as well. The four older gates decide as before.

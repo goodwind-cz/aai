@@ -355,7 +355,7 @@ one capability:
   docs/issues/CHANGE-0183-telemetry-fields-not-prose.md,
   docs/issues/ISSUE-0098-done-work-item-stays-in-current-focus.md,
   docs/issues/ISSUE-0106-codex-usage-missing-from-run-budgets.md,
-  docs/issues/ISSUE-DRAFT-codex-idle-descendant-false-park.md
+  docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md
 - Specs: docs/specs/SPEC-0085-spec-token-capture-canary.md,
   docs/specs/SPEC-0096-spec-prompt-hash-telemetry.md,
   docs/specs/SPEC-0089-spec-token-economics-end-to-end.md,
