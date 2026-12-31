@@ -6,7 +6,8 @@ status: done
 user_visible: true
 capability: feedback-upsert-agent-drafted-description
 links:
-  pr: []
+  pr:
+    - 844
   commits: []
 ---
 
