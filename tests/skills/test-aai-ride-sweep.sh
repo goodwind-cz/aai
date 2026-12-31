@@ -945,7 +945,7 @@ test_4717_wrapper_exit_codes_and_ledger() {
 # --- TEST-4719 ------------------------------------------------------------------
 mutate_copy() { # <name> <sed expr> -> prints the copy path; fails when nothing changed
   local dst="$SCRATCH/mut/$1.mjs"
-  mkdir -p "$SCRATCH/mut"
+  mkdir -p "$SCRATCH/mut/lib"
   sed -e "$2" "$SWEEP" > "$dst"
   if cmp -s "$SWEEP" "$dst"; then echo "mutation '$1' changed nothing" >&2; return 1; fi
   printf '%s\n' "$dst"
@@ -973,6 +973,7 @@ test_4719_two_layers_under_mutation() {
 
   # the unmutated copy passes all three checks
   cp "$SWEEP" "$SCRATCH/mut/plain.mjs"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/cli-pipe-guard.mjs" "$SCRATCH/mut/lib/cli-pipe-guard.mjs"
   SWEEP_BIN="$SCRATCH/mut/plain.mjs"
   mutation_fixture
   run_sweep --ref "$R" --apply

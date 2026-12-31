@@ -112,6 +112,17 @@ Verified in a disposable clone of `origin/main` (`c6b32d0`):
   `fu-drain-spec-says-d7-filed-not-fixed`, `fu-drained-suites-still-write-unisolated`,
   `fu-tripwire-always-watch-floor-uncovered` (measured already fixed; close, do not plan).
 
+## Closure evidence
+
+Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check, "read" means the current text or code was read.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `fu-test013-uncovered-on-legal-max-raise` | resolved | Run: with one table entry and a maximum of 1 in a scratch clone, TEST-013 and TEST-014 both pass. |
+| `fu-drain-spec-says-d7-filed-not-fixed` | resolved | Read: SPEC-0146 carries the dated correction. |
+| `fu-drained-suites-still-write-unisolated` | resolved as asked: the text is honest | Read: the comment in `test-framework.sh` says what was measured. With `AAI_TEST_ISOLATION=0` a suite still writes and the run fails loudly; the triage of 2026-12-31 ran that for `aai-token-capture`, `aai-state` was not checked. |
+| `fu-tripwire-always-watch-floor-uncovered` | resolved | Run: TEST-015 of `test-aai-repo-tripwire.sh` passes. |
+
 ## Deferral review
 
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking

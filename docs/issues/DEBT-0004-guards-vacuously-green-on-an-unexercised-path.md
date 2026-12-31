@@ -87,6 +87,14 @@ links:
 - The instance-level fix is already on `origin/main`; this intake must not be planned as
   a re-fix of TEST-024 and TEST-025.
 
+## Closure evidence
+
+Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check, "read" means the current text or code was read.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `fu-release-guards-forbid-release-by-pr` | resolved | Run: test_124 of `test-aai-hygiene-pack.sh` (TEST-426) passes. The nine guards of the inventory report UNCOVERED on their degenerate branch, 26 remaining sites match the recorded baseline, and a planted site fails. PR #381, `spec-test-framework-sweep` Spec-AC-12 and Spec-AC-14. |
+
 ## Deferral review
 
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking

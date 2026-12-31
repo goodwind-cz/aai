@@ -30,6 +30,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: Seven scripts no longer cut long output on a pipe (console-log-then-exit-across-41-clis)
+
+- Fixed: `check-cd-subshell-leak.mjs`, `check-base-ref-pins.mjs`, `check-committed-scope.mjs`, `tracked-ignored.mjs`, `unattended-gate.mjs`, `roadmap-propose.mjs` and `ride-sweep.mjs` lost everything after the first 64 KiB when their output went to a program that read slowly. The output now arrives whole. Exit codes and text are unchanged.
+
 ## [unreleased] — feat: Claude Code agents cannot run pkill or killall (kill-by-name-guard)
 
 - New: the optional AAI checks for Claude Code block `pkill` and `killall` for the agent and its sub-agents. Both can end your applications or the work of another agent. The agent is told to end only a process it started itself, by its exact PID.

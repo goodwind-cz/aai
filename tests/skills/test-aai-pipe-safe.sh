@@ -6,6 +6,9 @@
 # SIGPIPE class deterministically (TEST-467), proves `qhead` reads the same
 # bytes correctly (TEST-468), and proves `qgrep` changes nothing about the
 # exit-code contract a caller under `set -o pipefail` depends on (TEST-469).
+# The producer half: seven scripts write more than 64 KiB to a slow reader
+# without losing a byte (TEST-9981) and keep their exit code when the reader
+# closes early (TEST-9982).
 #
 # Usage:
 #   bash tests/skills/test-aai-pipe-safe.sh                             # run all
@@ -183,12 +186,127 @@ test_469_qgrep_preserves_exit_codes() {  # TEST-469
   log_pass "TEST-469: qgrep preserves grep's no-match exit code (1), and a producer's own failure (7) still propagates through the pipeline under pipefail"
 }
 
+# --- producers: seven scripts whose output can exceed one pipe buffer ---------
+
+CLI_SCRATCH=''
+cli_cleanup() { [[ -z "$CLI_SCRATCH" ]] || rm -rf "${CLI_SCRATCH:?}"; }
+
+# cli_fixtures — one input per script that makes it print more than 64 KiB.
+# ride-sweep talks only to a stub CLI that lists malformed ids: the script
+# reports them and never inspects or removes anything.
+cli_fixtures() {
+  [[ -z "$CLI_SCRATCH" ]] || return 0
+  trap cli_cleanup EXIT
+  CLI_SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/aai-pipe-safe.XXXXXX")" || log_fail "no scratch directory"
+  case "$CLI_SCRATCH" in /*/aai-pipe-safe.*) : ;; *) log_fail "unsafe scratch directory: $CLI_SCRATCH" ;; esac
+  node - "$CLI_SCRATCH" <<'NODE' || log_fail "the fixtures could not be written"
+const fs = require('fs'), path = require('path');
+const root = process.argv[2];
+const put = (rel, text) => {
+  const p = path.join(root, rel);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, text);
+};
+const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const long = 'x'.repeat(180);
+const leak = ['"$(c', 'd "$ROOT" && pwd)"'].join(''); // kept apart, so that the scan of this file does not count the fixture line
+put('scan/tests/skills/test-aai-a.sh', many(700, (i) => `d${i}=${leak}\ngit diff --name-only main -- f${i}\n`).join(''));
+put('ledger.jsonl', many(700, (i) => JSON.stringify({
+  type: 'unattended_decision', ts: '2026-01-02T00:00:00Z', ref_id: `r${i}`, trigger: 'HITL-5', class: 'quality',
+  decision: i % 2 ? 'auto' : 'park', question: long, answer: 'a', source: 's',
+}) + '\n').join(''));
+put('scope.txt', many(500, (i) => `missing/${long}-${i}\n`).join(''));
+put('empty.jsonl', '');
+for (let i = 0; i < 40; i += 1) {
+  put(`docs/issues/CHANGE-DRAFT-c${i}.md`, `---\nid: c${i}\ntype: change\nnumber: null\nstatus: draft\n---\n\n# ${'word '.repeat(500)}\n`);
+}
+put('ignored/.gitignore', '*.log\n');
+for (let i = 0; i < 400; i += 1) put(`ignored/${long}-${i}.log`, 'x\n');
+put('stub-docker', `#!/bin/sh
+# AAI-RESIDUE-STUB-SENTINEL-v1
+case "$1" in ps) i=0; while [ "$i" -lt 600 ]; do echo "not-an-id-${long}-$i"; i=$((i + 1)); done ;; esac
+`);
+fs.chmodSync(path.join(root, 'stub-docker'), 0o755);
+NODE
+  git -c init.defaultBranch=main init -q "$CLI_SCRATCH/ignored" \
+    && git -C "$CLI_SCRATCH/ignored" add -f -A || log_fail "the fixture repository could not be prepared"
+}
+
+# run_cli <case> — runs one script on its fixture; stdout and stderr are the
+# caller's, the exit code is the script's.
+run_cli() {
+  local s="$PROJECT_ROOT/.aai/scripts" f="$CLI_SCRATCH"
+  case "$1" in
+    check-cd-subshell-leak) node "$s/$1.mjs" --json --root "$f/scan" ;;
+    check-base-ref-pins) node "$s/$1.mjs" --json --root "$f/scan" ;;
+    unattended-gate) node "$s/$1.mjs" summary --since 2026-01-01T00:00:00Z --ledger "$f/ledger.jsonl" ;;
+    check-committed-scope) (cd "$f/ignored" && node "$s/$1.mjs" --from-stdin --strict --json < "$f/scope.txt") ;;
+    roadmap-propose) node "$s/$1.mjs" harvest --json --docs "$f/docs" --roadmap "$f/none.yaml" --ledger "$f/empty.jsonl" --spool "$f/empty.jsonl" ;;
+    ride-sweep)
+      env -u AAI_TEST_OWNER DOCKER_HOST=unix:///nonexistent/aai.sock CONTAINER_HOST=unix:///nonexistent/aai.sock \
+        TMPDIR="$f" AAI_RESIDUE_IN_TEST=1 AAI_RESIDUE_DOCKER="$f/stub-docker" \
+        node "$s/$1.mjs" --ref ride-demo-one --json ;;
+    tracked-ignored) (cd "$f/ignored" && node "$s/$1.mjs" --all) ;;
+    tracked-ignored-staged) (cd "$f/ignored" && node "$s/tracked-ignored.mjs" --staged) ;;
+    control-cut) node -e 'process.stdout.write("x".repeat(300000)); process.exit(3)' ;;
+    *) return 99 ;;
+  esac
+}
+
+CLI_CASES='check-cd-subshell-leak check-base-ref-pins unattended-gate check-committed-scope roadmap-propose ride-sweep tracked-ignored tracked-ignored-staged'
+
+# want_rc <case> — the documented exit code of each fixture.
+want_rc() {
+  case "$1" in unattended-gate | roadmap-propose | ride-sweep) echo 0 ;; *) echo 1 ;; esac
+}
+
+test_9981_scripts_survive_a_slow_reader() {  # TEST-9981
+  log_info "TEST-9981: seven scripts deliver the same bytes to a slow pipe reader as to a file..."
+  command -v node >/dev/null 2>&1 || log_skip "node not found"
+  cli_fixtures
+  local c d="$CLI_SCRATCH" rc size bad=''
+  # The reader itself must be slow enough to show the defect.
+  { run_cli control-cut; } | { sleep 1; wc -c > "$d/control"; }
+  size="$(tr -d '[:space:]' < "$d/control")"
+  if [[ "$size" -ge 300000 ]]; then
+    log_info "NOTE: this platform does not cut a print-then-exit script on a pipe, so the comparison below cannot fail here"
+  fi
+  for c in $CLI_CASES; do
+    run_cli "$c" > "$d/file.out" 2> "$d/file.err"; rc=$?
+    [[ "$rc" -eq "$(want_rc "$c")" ]] || log_fail "TEST-9981: $c to a file exited $rc, want $(want_rc "$c"): $(head -c 400 "$d/file.err")"
+    size="$(wc -c < "$d/file.out" | tr -d '[:space:]')"
+    [[ "$size" -gt 65536 ]] || log_fail "TEST-9981: PRECONDITION: $c printed only $size bytes, need more than 65536"
+    { run_cli "$c" 2> "$d/pipe.err"; echo "$?" > "$d/pipe.rc"; } | { sleep 1; cat > "$d/pipe.out"; }
+    cmp -s "$d/file.out" "$d/pipe.out" || bad="$bad $c($(wc -c < "$d/pipe.out" | tr -d '[:space:]') of $size bytes)"
+    [[ "$(cat "$d/pipe.rc")" == "$rc" ]] || bad="$bad $c(exit $(cat "$d/pipe.rc") on a pipe, $rc to a file)"
+    cmp -s "$d/file.err" "$d/pipe.err" || bad="$bad $c(stderr differs)"
+  done
+  [[ -z "$bad" ]] || log_fail "TEST-9981: output differs between a file and a slow pipe:$bad"
+  log_pass "TEST-9981: all seven scripts deliver more than 64 KiB whole to a slow reader, with the same exit code and stderr"
+}
+
+test_9982_scripts_keep_the_exit_code_when_the_reader_leaves() {  # TEST-9982
+  log_info "TEST-9982: a reader that closes early changes neither the exit code nor stderr..."
+  command -v node >/dev/null 2>&1 || log_skip "node not found"
+  cli_fixtures
+  local c d="$CLI_SCRATCH" bad=''
+  for c in $CLI_CASES; do
+    { run_cli "$c" 2> "$d/pipe.err"; echo "$?" > "$d/pipe.rc"; } | { dd bs=1 count=1 of=/dev/null 2>/dev/null; }
+    [[ "$(cat "$d/pipe.rc")" == "$(want_rc "$c")" ]] || bad="$bad $c(exit $(cat "$d/pipe.rc"), want $(want_rc "$c"))"
+    ! /usr/bin/grep -q 'EPIPE' "$d/pipe.err" || bad="$bad $c(EPIPE on stderr)"
+  done
+  [[ -z "$bad" ]] || log_fail "TEST-9982: an early-closing reader reads as a script failure:$bad"
+  log_pass "TEST-9982: an early-closing reader leaves the exit code and stderr of all seven scripts alone"
+}
+
 main() {
   echo "Testing $TEST_NAME (pipe-safe qgrep/qhead drop-in readers, round 10 PR #381)"
   check_deps
   test_467_qgrep_survives_early_close
   test_468_qhead_reads_same_bytes
   test_469_qgrep_preserves_exit_codes
+  test_9981_scripts_survive_a_slow_reader
+  test_9982_scripts_keep_the_exit_code_when_the_reader_leaves
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

@@ -129,6 +129,22 @@ Closed by work in flight, recorded here so they are not re-filed:
   `fu-worktree-shares-git-admin-surface` (closed by the ride in flight),
   `fu-worktree-hook-disarms-later-suites` (closed by the ride in flight).
 
+## Closure evidence
+
+Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check, "read" means the current text or code was read.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `fu-iso-bases-reset-discards-entries` | resolved | Run: test_401 of `test-aai-suite-isolation.sh` (TEST-431) passes. |
+| `fu-iso-wrapper-traps-dont-reap-group` | resolved | Run: TEST-026 of `test-aai-run-tests.sh` (TEST-432) passes; the group is dead before the trap returns, and the exit code is 130. |
+| `fu-ismain-symlink-realpath` | resolved | Run: test_439 of `test-aai-doctor.sh` passes. |
+| `fu-orchestrator-monitor-uses-gnu-find` | resolved | Run: `heartbeat.mjs read` on an unreadable directory ends with exit 3, "could not tell", and on an empty one with exit 4, "nothing alive". Read: `SUBAGENT_PROTOCOL.md` makes it the only liveness probe. |
+| `fu-docsaudit-t003-red-on-new-doc` | resolved | Run: test_441 of `test-aai-docs-audit.sh` passes. |
+| `fu-ac-flip-must-precede-close` | resolved | Run: TEST-050 of `test-aai-close-work-item.sh` passes. |
+| `fu-filed-list-trusted-again` | resolved as a rule | Read: `SUBAGENT_CONTRACT.md` allows `filed:` only after `follow-ups.mjs add` succeeded. Nothing enforces it mechanically. |
+| `fu-worktree-shares-git-admin-surface` | resolved | Read: `test-framework.sh` gives every suite its own `git clone --local --no-hardlinks`; `git worktree add` occurs in neither the framework nor the wrapper. |
+| `fu-worktree-hook-disarms-later-suites` | resolved | The same change. |
+
 ## Deferral review
 
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking

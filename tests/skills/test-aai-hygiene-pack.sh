@@ -3577,6 +3577,8 @@ test_108_cd_subshell_leak_gate_and_bite() {  # cd-inside-command-substitution-hi
   # show the planted incident-shape fixture then fails to be caught — proving
   # the assertions above are load-bearing, not decorative.
   local mut="$d/csl-mutant.mjs" needle="leak.cls = 'UNSAFE';" replacement="leak.cls = 'SAFE';"
+  mkdir -p "$d/lib"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/cli-pipe-guard.mjs" "$d/lib/cli-pipe-guard.mjs"
   cp "$script" "$mut"
   [[ "$(/usr/bin/grep -cF "$needle" "$mut")" -eq 1 ]] \
     || log_fail "test_108 MUTATION: the sed target '$needle' is not unique in $CSL_SCRIPT_REL — pick a new anchor"
@@ -3681,6 +3683,8 @@ test_109_cd_subshell_leak_baseline_is_measured_not_typed() {  # cd-inside-comman
   # numbers in a file. Relabeling `NEW` in the comparator makes the CLI's own
   # `kind === 'NEW'` gate never match, downgrading the finding to a NOTE.
   local mut="$d/csl-ratchet-mutant.mjs" needle="kind: 'NEW'" replacement="kind: 'NOTNEW'"
+  mkdir -p "$d/lib"
+  cp "$PROJECT_ROOT/.aai/scripts/lib/cli-pipe-guard.mjs" "$d/lib/cli-pipe-guard.mjs"
   cp "$script" "$mut"
   [[ "$(/usr/bin/grep -cF "$needle" "$mut")" -eq 1 ]] \
     || log_fail "test_109 MUTATION: the sed target '$needle' is not unique in $CSL_SCRIPT_REL — pick a new anchor"

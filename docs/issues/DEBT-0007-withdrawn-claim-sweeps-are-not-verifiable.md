@@ -113,6 +113,19 @@ Verified in a disposable clone of `origin/main` (`c6b32d0`):
   `fu-sweep-regex-misses-present-tense`, `fu-spec-d6-enumeration-stale`,
   `fu-overview-shows-closed-ride-inflight`.
 
+## Closure evidence
+
+Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check, "read" means the current text or code was read.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `fu-tripwire-suite-comment-transitional` | resolved | Run: test_127 of `test-aai-hygiene-pack.sh` (TEST-438) passes. Read: the comment of TEST-008 calls the old claim withdrawn. It says openly that the arm for an unused exemption stays uncovered. |
+| `fu-isolation-suite-presumes-deletion` | resolved | Run: the same test. Read: the comment in `test-aai-suite-isolation.sh` is rewritten. |
+| `fu-sweep-scope-excludes-repo-root` | resolved | Run: `canon.mjs claims` scans 1367 files and is clean; TEST-687 proves that it reaches `CHANGELOG.md`. |
+| `fu-sweep-regex-misses-present-tense` | resolved | Run: TEST-688 and TEST-689 pass; both tenses are found. |
+| `fu-spec-d6-enumeration-stale` | resolved | Run: TEST-690 and TEST-691 pass; the list is generated and compared with the document. "closed as moot" stands only in the changelog as a claim, marked WITHDRAWN. |
+| `fu-overview-shows-closed-ride-inflight` | resolved | Run: test_075 of `test-aai-state.sh` passes; `clear-focus` sets the phase `closed`. Read: `generate-overview.mjs` shows no ride in flight in that phase. |
+
 ## Deferral review
 
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking

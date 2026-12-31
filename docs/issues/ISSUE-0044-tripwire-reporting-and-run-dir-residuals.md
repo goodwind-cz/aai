@@ -139,6 +139,23 @@ One member is no longer reproducible:
   `fu-suggested-ids-read-as-filed`, `fu-acgate-vs-falseopen-catch22`,
   `fu-followups-json-truncated-on-pipe`.
 
+## Closure evidence
+
+Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check, "read" means the current text or code was read.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `fu-tripwire-fail-hides-suite-log-tail` | resolved | Run: TEST-016 and TEST-017 of `test-aai-repo-tripwire.sh` pass. |
+| `fu-tripwire-allowed-ignores-pre-dirty` | resolved | Run: TEST-436 passes. |
+| `fu-tripwire-degrade-not-on-suite-line` | resolved | Run: TEST-436 passes. |
+| `fu-framework-rundir-same-second` | resolved | Run: test_4165 of `test-aai-sweep-parallel.sh` passes. |
+| `fu-test-runs-jsonl-tracked-ignored` | resolved | Run: the file is tracked and `git check-ignore --no-index` no longer matches it. A framework run still adds lines to it, on purpose. |
+| `fu-tripwire-fixture-dirs-leak` | resolved | Run: TEST-437 passes. |
+| `fu-parallel-roles-dirty-the-tree` | resolved as a rule | Read: `SUBAGENT_PROTOCOL.md` forbids a report-writing role during a sweep. Nothing enforces it mechanically. |
+| `fu-suggested-ids-read-as-filed` | resolved as a rule | Read: the `suggested:` and `filed:` rule in `SUBAGENT_CONTRACT.md`. Nothing enforces it mechanically. |
+| `fu-acgate-vs-falseopen-catch22` | resolved | Read: step 8a of `VALIDATION.prompt.md` leaves the table to the close step. Run: TEST-050 of `test-aai-close-work-item.sh` passes. |
+| `fu-followups-json-truncated-on-pipe` | resolved | Run: `test-aai-follow-ups.sh` passes, with its slow-reader case. |
+
 ## Deferral review
 
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking

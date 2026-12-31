@@ -56,12 +56,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { checkBranchPin } from './branch-guard.mjs';
 import { trackedIgnored } from './tracked-ignored.mjs';
 import { scanStaleWorkItems } from './lib/stale-work-items.mjs';
 import { readReviewScope } from './lib/review-scope.mjs';
 
-function usage(msg) { process.stderr.write(`check-committed-scope: ${msg}\n`); process.exit(2); }
+function usage(msg) { process.stderr.write(`check-committed-scope: ${msg}\n`); exit(2); }
 
 function parseArgs(argv) {
   const a = { paths: [], fromState: false, fromStdin: false, state: 'docs/ai/STATE.yaml', rev: null, json: false, strict: false, expectBranch: null };
@@ -75,7 +76,7 @@ function parseArgs(argv) {
     else if (k === '--json') a.json = true;
     else if (k === '--strict') a.strict = true;
     else if (k === '--expect-branch') a.expectBranch = need();
-    else if (k === '--help' || k === '-h') { process.stdout.write('usage: check-committed-scope.mjs <path>... | --from-state | --from-stdin [--state <p>] [--rev <ref>] [--strict] [--json] [--expect-branch <branch>]\n'); process.exit(0); }
+    else if (k === '--help' || k === '-h') { process.stdout.write('usage: check-committed-scope.mjs <path>... | --from-state | --from-stdin [--state <p>] [--rev <ref>] [--strict] [--json] [--expect-branch <branch>]\n'); exit(0); }
     else if (k.startsWith('--')) usage(`unknown argument ${k}`);
     else a.paths.push(k);
   }
@@ -97,7 +98,7 @@ function verifyExpectedBranch(expectBranch) {
   const result = checkBranchPin(process.cwd(), expectBranch);
   if (result.ok) return;
   process.stderr.write(`check-committed-scope: REFUSED (HEAD moved) — ${result.message}\n`);
-  process.exit(3);
+  exit(3);
 }
 
 // STATE's code_review.scope is the list SKILL_PR already derives; reading it
@@ -296,7 +297,7 @@ function main() {
     const reason = 'not a git repository — cannot compare committed blobs';
     const out = { status: 'degraded', strict: a.strict, failed: a.strict, reason, mismatches: [], checked: 0, degraded: [reason] };
     process.stdout.write(a.json ? `${JSON.stringify(out)}\n` : `check-committed-scope: DEGRADED — ${reason}\n`);
-    process.exit(a.strict ? 1 : 0);
+    exit(a.strict ? 1 : 0);
   }
 
   // A --rev that does not resolve is a typo, not a degrade: every path would
@@ -433,7 +434,7 @@ function main() {
       process.stderr.write('check-committed-scope: --from-state named path(s) to check and NONE of them\ncould be compared — that is the aborted `git add` shape this guard exists to\ncatch, and it fails with or without --strict.\n');
     }
   }
-  process.exit(failed ? 1 : 0);
+  exit(failed ? 1 : 0);
 }
 
-main();
+runMain(main);

@@ -521,7 +521,9 @@ test_007_wrapper_reports_the_same_violation() {
   cp "$WRAPPER" "$d3/.aai/scripts/aai-run-tests.sh"
   cp "$TRIPWIRE_LIB" "$d3/.aai/scripts/lib/repo-tripwire.sh"
   # Deliberately NOT a git repository: no commit_fixture_repo here.
-  out3="$(bash "$d3/.aai/scripts/aai-run-tests.sh" sh -c 'exit 0' 2>&1)" || rc3=$?
+  # AAI_RESIDUE_IN_TEST: this fixture ships no lib/test-residue.sh, and outside
+  # a test the wrapper rightly says so. That note is not the tripwire's.
+  out3="$(AAI_RESIDUE_IN_TEST=1 bash "$d3/.aai/scripts/aai-run-tests.sh" sh -c 'exit 0' 2>&1)" || rc3=$?
   [[ "$rc3" -eq 0 ]] || { log_info "TEST-007(e): exit=$rc3 (want 0)"; ok=0; }
   [[ -n "$out3" ]] && { log_info "TEST-007(e): a tripwire that could never arm still wrote to the wrapper's stderr: $out3"; ok=0; }
 

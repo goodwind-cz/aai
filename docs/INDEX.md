@@ -2,13 +2,12 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-936)
+[Drafts](#drafts-5) · [Implementing](#active-implementing-3) · [Done](#done-936)
 
-## Lifecycle review queue (11)
+## Lifecycle review queue (10)
 
 | ID | Reason | Review by (UTC) | Suggested next step | Path |
 |---|---|---|---|---|
-| DEBT-0003 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md |
 | DEBT-0004 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md |
 | DEBT-0005 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md |
 | DEBT-0006 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md |
@@ -24,12 +23,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-pipe-safe-cli-output | specs | implementing | 3 planned | docs/specs/SPEC-DRAFT-spec-pipe-safe-cli-output.md |
 
 ## Canonical layer (0)
 
@@ -1057,20 +1057,20 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (4)
+## Drafts (5)
 
 | ID | Type | Path |
 |---|---|---|
+| DEBT-0003 | issues | docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md |
 | ISSUE-0191 | issues | docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md |
 | ISSUE-0192 | issues | docs/issues/ISSUE-0192-five-old-follow-ups.md |
 | ISSUE-0193 | issues | docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
-## Deferred (whole-doc) (9)
+## Deferred (whole-doc) (8)
 
 | ID | Type | Path |
 |---|---|---|
-| DEBT-0003 | issues | docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md |
 | DEBT-0004 | issues | docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md |
 | DEBT-0005 | issues | docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md |
 | DEBT-0006 | issues | docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md |
