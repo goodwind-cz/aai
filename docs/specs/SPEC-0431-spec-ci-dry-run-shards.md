@@ -1,10 +1,10 @@
 ---
 id: spec-ci-dry-run-shards
 type: spec
-number: null
+number: 431
 status: implementing
 mutation_gate: v1
-frozen_sha256: 48909eabcd99890e0f2d0463fdf09f50fee89fbb6e3404c5827cdb77be2f4f1d
+frozen_sha256: 0a06dac85e8c107f22882d88c0cc03e994392d01402ebdfb64cbf4618dcbf1b4
 ceremony_level: 2
 user_visible: false
 capability: ci-test-impact-selection
@@ -68,6 +68,7 @@ Confirmed by: owner, by menu, 2026-12-31
 - [O2] `node --test <files>` starts files by name. With two runners the Node 22 part would end after 452 to 668 s in name order, and after 299 to 478 s longest first (replay of five recorded runs).
 - [O3] The recorded runs since 2026-12-20 (2,856 jobs) reached 20 parallel jobs and never more. GitHub's limits page gives 20 for the Free plan. While 16 to 19 jobs ran, a new job waited a median 93 s and at most 769 s (55 jobs).
 - [O4] Replay of 23 recorded behaviour pull requests with this split: median 1,554 s before and 886 s after, alone on the account; 97 and 106 runner minutes. Two such pull requests started together do not finish later than alone; three finish about 8 minutes later. Other workflows are not in the replay.
+- [O6] Corrected estimate, after the scope was confirmed: from O4, about 26 to 15 minutes, not 25 to 13, and about 9 more runner minutes per run, not 2 to 4. The confirmed text above stays as the owner confirmed it. The owner decides on the measured figures of the pull request before the merge.
 - [O5] With honest weights the PR #582 plan of `spec-node-first-cleanup` models 812 s on two runners, not 594 s. The suites did not get slower because of this change; the old numbers were too low.
 
 ## Decisions

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T12:16:24.557Z",
+  "generatedAt": "2026-12-31T12:17:07.017Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -46,13 +46,13 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": "docs/specs/SPEC-DRAFT-ci-dry-run-shards.md",
+      "spec": "docs/specs/SPEC-0431-spec-ci-dry-run-shards.md",
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-31",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -192,9 +192,9 @@
       "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
       "age": {
         "created": "2026-12-30",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -213,9 +213,9 @@
       "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
       "age": {
         "created": "2026-12-31",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10979,9 +10979,9 @@
           "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
           "age": {
             "created": "2026-12-30",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
@@ -11000,9 +11000,9 @@
           "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
           "age": {
             "created": "2026-12-31",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
