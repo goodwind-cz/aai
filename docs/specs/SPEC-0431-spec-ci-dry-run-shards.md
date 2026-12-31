@@ -2,7 +2,7 @@
 id: spec-ci-dry-run-shards
 type: spec
 number: 431
-status: implementing
+status: done
 mutation_gate: v1
 frozen_sha256: 0a06dac85e8c107f22882d88c0cc03e994392d01402ebdfb64cbf4618dcbf1b4
 ceremony_level: 2

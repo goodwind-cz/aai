@@ -6751,3 +6751,8 @@
 {"v":1,"ts":"2026-12-31T11:08:54Z","actor":"ales_holubec.net","event":"lane_decision","ref":"five-old-follow-ups","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-31T12:11:49Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"ci-dry-run-shards","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-31T09:56:57Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-ci-dry-run-shards","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-31T12:29:08Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"ci-dry-run-shards","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-31T12:29:08Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"ci-dry-run-shards","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-31T12:29:08Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-ci-dry-run-shards","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-31T12:29:08Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-ci-dry-run-shards","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-31T12:33:10Z","actor":"ales_holubec.net","event":"lane_decision","ref":"ci-dry-run-shards","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

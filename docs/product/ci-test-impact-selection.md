@@ -300,9 +300,8 @@ CI. The portable check runs the same reader with the production rollup on
 Linux, macOS and native Windows when its contract changes.
 
 Full-suite planning uses observed runtimes to order work across four runners.
-Five successful December 2026 pushes supplied new measured medians for the
-follow-up, metrics, operator experience, release cut and sync seeding suites.
-The two measurement windows and their source commits are in
+Five successful December 2026 pushes supplied the measured medians for all
+suites. The measurement window and its source commits are in
 `tests/skills/suite-weights.tsv`. Suites without a hosted sample use the
 maximum measured weight. The independent job guard validates exact coverage on
 each runner before it executes its part of the plan.
