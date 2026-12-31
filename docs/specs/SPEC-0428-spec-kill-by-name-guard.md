@@ -2,7 +2,7 @@
 id: spec-kill-by-name-guard
 type: spec
 number: 428
-status: implementing
+status: done
 frozen_sha256: 4671ffe70d72faacc05de63938ec5fd3d82da1530664527bd3a17087c270c3ff
 mutation_gate: v1
 ceremony_level: 3

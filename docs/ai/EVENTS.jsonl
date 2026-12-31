@@ -6724,3 +6724,12 @@
 {"v":1,"ts":"2026-12-30T22:43:16Z","actor":"ales_holubec.net","event":"round_reset","ref":"kill-by-name-guard","payload":{"block":"code_review","from":"pass","forced":true}}
 {"v":1,"ts":"2026-12-30T22:43:16Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"kill-by-name-guard","payload":{"role":"code_review","head":"560c2aaaae94e736b3f9b5e7e1c69878653bd2cd","seen":"reports:1"}}
 {"v":1,"ts":"2026-12-30T22:46:42Z","actor":"ales_holubec.net","event":"check_verdict","ref":"kill-by-name-guard","payload":{"role":"code_review","head":"560c2aaaae94e736b3f9b5e7e1c69878653bd2cd","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-31T00:12:38Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"kill-by-name-guard","payload":{"role":"validation","head":"35e2b844171ae42c110df88fc7c406fc337c68f6","seen":"run_at:2026-12-30T22:43:09Z"}}
+{"v":1,"ts":"2026-12-31T00:17:33Z","actor":"ales_holubec.net","event":"check_verdict","ref":"kill-by-name-guard","payload":{"role":"validation","head":"560c2aaaae94e736b3f9b5e7e1c69878653bd2cd","status":"pass","security_relevant":true}}
+{"v":1,"ts":"2026-12-31T00:17:33Z","actor":"ales_holubec.net","event":"check_dispatched","ref":"kill-by-name-guard","payload":{"role":"validation","head":"35e2b844171ae42c110df88fc7c406fc337c68f6","seen":"run_at:2026-12-31T00:17:32Z"}}
+{"v":1,"ts":"2026-12-31T00:17:33Z","actor":"ales_holubec.net","event":"validation_verdict","ref":"kill-by-name-guard","payload":{"status":"pass","hash":"162756c33ddbae70d788e3bac782e4b25b0bdbc2873af8b17c536228386733c2"}}
+{"v":1,"ts":"2026-12-31T00:17:55Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"kill-by-name-guard","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-31T00:17:55Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"kill-by-name-guard","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/kill-by-name-guard.md"}}
+{"v":1,"ts":"2026-12-31T00:17:55Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-kill-by-name-guard","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-31T00:17:55Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-kill-by-name-guard","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-31T00:18:30Z","actor":"ales_holubec.net","event":"lane_decision","ref":"kill-by-name-guard","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
