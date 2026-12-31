@@ -635,13 +635,20 @@ function replaceLinkValue(lines, field, oldValue, newValue) {
   return true;
 }
 
+// The first line nested below links.<field> that is not one of its list items,
+// or ''. parseFrontmatter drops it (`pr:` over `    number: 12` reads as null).
+function nestedLine(lines, loc) {
+  const next = lines.slice(loc.itemsEnd).find((l) => l.trim() !== '') ?? '';
+  return /^(?: {3}|\s*\t)/.test(next) ? next.trim() : '';
+}
+
 // Is links.<field> present once, where fillEmptyLink can write it, and certainly
 // empty? parseFrontmatter also sees list items of any indent.
 function hasEmptyLink(content, field) {
   const split = splitFrontmatter(content);
   const lines = split ? split.head.split(split.eol) : [];
   const loc = locateLinksField(lines, field);
-  if (!(loc.fieldIdx >= 0)) return false;
+  if (!(loc.fieldIdx >= 0) || nestedLine(lines, loc)) return false;
   const fields = lines.slice(loc.linksIdx + 1, loc.blockEnd).filter((l) => l.trim().startsWith(`${field}:`));
   const held = parseFrontmatter(content)?.links?.[field];
   return held !== undefined && fields.length === 1 && [held].flat().every((v) => v === null || /^(?:\[\s*\]|~|)$/.test(v));
@@ -1585,13 +1592,16 @@ function runStampPr(args) {
   if (notStampable.length > 0) {
     for (const p of notStampable) {
       const held = parseFrontmatter(p.content)?.links?.pr;
+      const head = (splitFrontmatter(p.content)?.head ?? '').split(/\r?\n/);
+      const loc = locateLinksField(head, 'pr');
+      const nested = loc.fieldIdx >= 0 ? nestedLine(head, loc) : '';
       const closedNone = hasLinkValue(p.content, 'pr', NONE_SENTINEL);
       process.stderr.write(
         closedNone
           ? `close-work-item: doc ${p.rel} (${p.fmId}) was closed with --pr NONE (permanently no PR) — ` +
               'a PR now existing for it is a process error, not a --stamp-pr case; resolve it by hand\n'
           : `close-work-item: doc ${p.rel} (${p.fmId}) has no TBD placeholder and no empty field in links.pr ` +
-              `(${held === undefined ? 'the field is missing' : `it holds: ${[held].flat().filter(Boolean).join(', ') || 'an empty value in an unusual form'}`}) — ` +
+              `(${held === undefined ? 'the field is missing' : `it holds: ${[held].flat().filter(Boolean).join(', ') || nested || 'an empty value in an unusual form'}`}) — ` +
               'a recorded value is never overwritten; to add a number, use the full close ceremony\'s --pr <N>\n'
       );
     }
