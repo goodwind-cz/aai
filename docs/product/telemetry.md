@@ -12,6 +12,7 @@ delivered_by:
   - codex-usage-missing-from-run-budgets
   - untrue-reports
   - codex-idle-descendant-false-park
+  - five-old-follow-ups
 spec: docs/specs/SPEC-0089-spec-token-economics-end-to-end.md
 updated: 2026-12-31
 ---
@@ -145,8 +146,9 @@ one capability:
   (reason `closed_focus_unflushable_no_flushable_metrics`), or
   `state.mjs clear-focus --ref <ref>` when the focus has no
   `active_work_items` entry (reason
-  `closed_focus_item_absent_no_flushable_metrics`). A close superseded by a
-  reopen never reaches rule 4b.
+  `closed_focus_item_absent_no_flushable_metrics`). A focus without that entry
+  gets the same command when runs are recorded but the flush refuses them; the
+  runs stay in STATE. A close superseded by a reopen never reaches rule 4b.
 - Codex: `node .aai/scripts/codex-usage.mjs probe --json` says whether
   Codex usage logs are readable (`$CODEX_HOME`, default `~/.codex`,
   `sessions/` and `archived_sessions/`) and whether the current thread can
@@ -330,10 +332,8 @@ one capability:
   `validation_verdict` ledger event) remain unflushable by design — nothing
   durable says they passed; the honest exits are `--retire` or a fresh
   verdict, never a fabricated one.
-- A closed focus with no `active_work_items` entry but recorded runs still
-  dispatches a Metrics Flush that cannot act
-  (`fu-4b-item-absent-with-runs-wedge`); `--sweep` still treats a close
-  superseded by a reopen as closed (`fu-sweep-ignores-reopen`).
+- `--sweep` still treats a close superseded by a reopen as closed
+  (`fu-sweep-ignores-reopen`).
 
 - Codex: a sub-agent that was given its prompt and ended before its first
   usage line leaves the usage of the run unknown until the run ends, because a

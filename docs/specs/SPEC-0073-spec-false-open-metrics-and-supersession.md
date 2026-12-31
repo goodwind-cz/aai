@@ -299,3 +299,11 @@ For each implementation, validation, TDD, and code review artifact, record:
 Notes:
 This document defines HOW, not WHAT/WHY.
 This document does not define workflow.
+
+## Amendment (five-old-follow-ups)
+
+Additive, post-freeze (2026-12-30), not signed. After a whole-document
+reopen, a later commit that names the document counts as delivery evidence only when it
+changes a file outside the records: governed documents, `docs/ai/` except its `.yaml`
+files, and the `docs/INDEX*.md` pages. Close events, metrics and the acceptance table
+count as before.

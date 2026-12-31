@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-938)
+[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-940)
 
 ## Lifecycle review queue (11)
 
@@ -47,7 +47,7 @@ _None._
 | aai-update | aai-update | 10 | docs/product/aai-update.md |
 | async-hitl-platform-comments | async-hitl-platform-comments | 1 | docs/product/async-hitl-platform-comments.md |
 | auto-update-config | auto-update-config | 1 | docs/product/auto-update-config.md |
-| autonomy-setting | autonomy-setting | 1 | docs/product/autonomy-setting.md |
+| autonomy-setting | autonomy-setting | 2 | docs/product/autonomy-setting.md |
 | azure-rejects-doc-number-reservation-push | azure-rejects-doc-number-reservation-push | 1 | docs/product/azure-rejects-doc-number-reservation-push.md |
 | bootstrap-on-node | bootstrap-on-node | 1 | docs/product/bootstrap-on-node.md |
 | bootstrap | bootstrap | 1 | docs/product/bootstrap.md |
@@ -107,16 +107,16 @@ _None._
 | shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
 | stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
-| telemetry | telemetry | 8 | docs/product/telemetry.md |
+| telemetry | telemetry | 9 | docs/product/telemetry.md |
 | test-residue-safe-cleanup | test-residue-safe-cleanup | 4 | docs/product/test-residue-safe-cleanup.md |
-| tests-audit | tests-audit | 1 | docs/product/tests-audit.md |
+| tests-audit | tests-audit | 2 | docs/product/tests-audit.md |
 | typed-review-scope-and-waiver | typed-review-scope-and-waiver | 1 | docs/product/typed-review-scope-and-waiver.md |
 | universal-routines | universal-routines | 2 | docs/product/universal-routines.md |
 | update-on-node | update-on-node | 1 | docs/product/update-on-node.md |
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (938)
+## Done (940)
 
 | ID | Type | Path |
 |---|---|---|
@@ -608,6 +608,7 @@ _None._
 | ISSUE-0189 | issues | docs/issues/ISSUE-0189-watch-ci-partial-check-list.md |
 | ISSUE-0190 | issues | docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md |
 | ISSUE-0191 | issues | docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md |
+| ISSUE-0192 | issues | docs/issues/ISSUE-0192-five-old-follow-ups.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1055,16 +1056,16 @@ _None._
 | SPEC-0427 | specs | docs/specs/SPEC-0427-spec-wrapper-run-reuses-earlier-pass.md |
 | SPEC-0428 | specs | docs/specs/SPEC-0428-spec-kill-by-name-guard.md |
 | SPEC-0429 | specs | docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md |
+| SPEC-0430 | specs | docs/specs/SPEC-0430-spec-five-old-follow-ups.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (4)
+## Drafts (3)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
-| ISSUE-0192 | issues | docs/issues/ISSUE-0192-five-old-follow-ups.md |
 | ISSUE-0193 | issues | docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
@@ -1090,7 +1091,7 @@ _None._
 
 _None._
 
-## Broken references (772)
+## Broken references (782)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1419,6 +1420,7 @@ _None._
 | tests/skills/test-aai-doc-numbering.sh | docs/specs/SPEC-DRAFT-state-recorded.md | NOT FOUND |
 | tests/skills/test-aai-doc-numbering.sh | docs/specs/SPEC-DRAFT-widget-projection.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/_archive/specs/SPEC-old.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/ai/reviews/note.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/closeout/CHANGE-0050-change-parent.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/closeout/CHANGE-0070-done-nonspec.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/closeout/RFC-0010-shipped-parent.md | NOT FOUND |
@@ -1465,6 +1467,12 @@ _None._
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-703-untracked.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-9001-fo-control.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-DRAFT-histmap-rename.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-DRAFT-real-closed.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-DRAFT-real-mixed.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-DRAFT-real-never-reopened.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-DRAFT-talk-from-rejected.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-DRAFT-talk-ledger.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/issues/CHANGE-DRAFT-talk-twice.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/FOO-001.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/ISSUE-001-orphan-legacy.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/issues/ISSUE-101-orphan-new.md | NOT FOUND |
@@ -1500,6 +1508,7 @@ _None._
 | tests/skills/test-aai-docs-audit.sh | docs/opendecision/SPEC-9100-open-decision.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/opendecision/SPEC-9101-informational.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/opendecision/SPEC-9102-plural-open-decisions.md | NOT FOUND |
+| tests/skills/test-aai-docs-audit.sh | docs/product/thing.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/releases/REL-5815-plan.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/releases/notes.md | NOT FOUND |
 | tests/skills/test-aai-docs-audit.sh | docs/rollout/RFC-0030-umbrella.md | NOT FOUND |
@@ -1633,7 +1642,9 @@ _None._
 | tests/skills/test-aai-lightweight-lane.sh | docs/c.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/d.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/e.md | NOT FOUND |
+| tests/skills/test-aai-lightweight-lane.sh | docs/later.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/renamed-state.md | NOT FOUND |
+| tests/skills/test-aai-lightweight-lane.sh | docs/specs/SPEC-DRAFT-fx.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/x.md | NOT FOUND |
 | tests/skills/test-aai-lightweight-lane.sh | docs/y.md | NOT FOUND |
 | tests/skills/test-aai-merge-cleanup.sh | docs/ai/reports/report.md | NOT FOUND |

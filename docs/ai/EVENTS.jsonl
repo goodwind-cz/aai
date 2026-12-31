@@ -6742,3 +6742,10 @@
 {"v":1,"ts":"2026-12-31T02:10:08Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-codex-idle-descendant-false-park","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-31T02:10:08Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-codex-idle-descendant-false-park","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-31T02:10:49Z","actor":"ales_holubec.net","event":"lane_decision","ref":"codex-idle-descendant-false-park","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-30T22:41:57Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-five-old-follow-ups","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-30T22:44:11Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-five-old-follow-ups","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-31T11:08:30Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"five-old-follow-ups","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-31T11:08:30Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"five-old-follow-ups","payload":{"validation":"pass","code_review":"pass","product_doc_path":"docs/product/telemetry.md"}}
+{"v":1,"ts":"2026-12-31T11:08:30Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-five-old-follow-ups","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-31T11:08:30Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-five-old-follow-ups","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-31T11:08:54Z","actor":"ales_holubec.net","event":"lane_decision","ref":"five-old-follow-ups","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}

@@ -120,7 +120,7 @@ const RULES = [
   { id: '3', when: 'docs/TECHNOLOGY.md missing', then: 'dispatch Technology extraction (.aai/TECH_EXTRACT.prompt.md)' },
   { id: '4', when: '.aai/workflow/WORKFLOW.md missing', then: 'dispatch Bootstrap (.aai/BOOTSTRAP.prompt.md)' },
   { id: '4a', when: 'focus work item done/absent AND focus ref flushed to METRICS.jsonl (spec-dispatch-new-intake-after-completed-scope D1) AND no recorded fail verdict (validation.status !== fail AND review.status !== fail; CHANGE-0036 fail-verdict precedence guard — abstains so decide() falls through to rule 10/12 Remediation instead of burying the failure); exactly one open mappable docs/issues intake (draft/implementing, no done work item) -> retarget; zero -> no_action scope_complete_no_open_intake; 2+/unmappable/scan-failure -> needs_llm named reasons', then: 'dispatch Planning retarget (.aai/PLANNING.prompt.md) to the open intake, or no_action/needs_llm per candidate count' },
-  { id: '4b', when: 'focus work item done/absent AND focus ref NOT flushed to METRICS.jsonl AND a committed work_item_closed event for the focus ref exists in docs/ai/EVENTS.jsonl (close ceremony ran — possibly in another session/clone whose local STATE verdicts never traveled) AND no recorded fail verdict AND no unsatisfied required review; closes the close->flush->retarget autonomy gap: without this arm a closed-but-unflushed focus falls to rule 5 and re-offers Planning for a finished scope; a focus with ZERO recorded agent_runs (absent metrics row or agent_runs: []) is not flushable by any arm, so it reports needs_llm closed_focus_unflushable_no_flushable_metrics naming metrics-flush.mjs --release instead of dispatching', then: 'dispatch Metrics Flush (.aai/METRICS_FLUSH.prompt.md); after the flush lands, rule 4a retargets or reports scope_complete_no_open_intake' },
+  { id: '4b', when: 'focus work item done/absent AND focus ref NOT flushed to METRICS.jsonl AND a committed work_item_closed event for the focus ref exists in docs/ai/EVENTS.jsonl (close ceremony ran — possibly in another session/clone whose local STATE verdicts never traveled) AND no recorded fail verdict AND no unsatisfied required review; closes the close->flush->retarget autonomy gap: without this arm a closed-but-unflushed focus falls to rule 5 and re-offers Planning for a finished scope; a focus with ZERO recorded agent_runs (absent metrics row or agent_runs: []) is not flushable by any arm, so it reports needs_llm closed_focus_unflushable_no_flushable_metrics naming metrics-flush.mjs --release instead of dispatching; with the work item absent it names state.mjs clear-focus, also when runs are recorded and the flush refuses them', then: 'dispatch Metrics Flush (.aai/METRICS_FLUSH.prompt.md); after the flush lands, rule 4a retargets or reports scope_complete_no_open_intake' },
   { id: '4p', when: 'focus work item parked (status blocked AND its newest work_item_stale EVENTS line is a park, written by check-state.mjs --repair --park-stale; spec-stale-state-work-items-warning D6)', then: 'no action required (focus_work_item_parked): resume with state.mjs set-phase --status in_progress, or retarget the focus' },
   { id: '5', when: 'focus spec_path null or spec file missing; spec-close-leaves-state-stale D7 — a CLOSED focus (close_event_present AND NOT close_event_superseded_by_reopen) never gets Planning here: needs_llm closed_focus_stale_state instead (STATE stayed stale after a close, D8 re-open lane excepted)', then: 'dispatch Planning, or needs_llm closed_focus_stale_state on a closed focus' },
   { id: '6', when: 'spec not frozen (no SPEC-FROZEN: true) or frontmatter status not draft/implementing; ceremony L0 (RFC-0009) prunes the status arm (tech-note doc), never the marker arm; spec-close-leaves-state-stale D7 — same closed-focus guard as rule 5', then: 'dispatch Planning, or needs_llm closed_focus_stale_state on a closed focus' },
@@ -536,6 +536,16 @@ function decideRuleTable(snapshot, opts = {}) {
       // and the done item keeps current_focus forever. Report the sanctioned
       // exit instead of dispatching a role that cannot act. A legacy snapshot
       // without the field (undefined) never takes this arm.
+      const clearFocus = `node .aai/scripts/state.mjs clear-focus --ref ${s.focus.ref_id}`;
+      if (s.work_item == null && s.focus_flush_refusal) {
+        // Runs are recorded, but the flush refuses them, and --release, --retire
+        // and --sweep all refuse an absent item (fu-4b-item-absent-with-runs-wedge).
+        return needsLlm(s, [
+          ITEM_ABSENT_REASON,
+          `the flush skips ${s.focus.ref_id} (${s.focus_flush_refusal}); its recorded runs stay in STATE`,
+          `clear the closed focus (its work item is already gone from active_work_items): ${clearFocus}`,
+        ], '4b');
+      }
       if (s.focus_flushable_runs < 1) {
         if (s.focus_flushable_runs < 1 && s.work_item == null) {
           // The focus has NO active_work_items entry, so `--release` (which
@@ -545,7 +555,7 @@ function decideRuleTable(snapshot, opts = {}) {
           // remedy must agree (Spec-AC-18).
           return needsLlm(s, [
             ITEM_ABSENT_REASON,
-            `clear the closed focus (its work item is already gone from active_work_items; the committed close event is the durable record): node .aai/scripts/state.mjs clear-focus --ref ${s.focus.ref_id}`,
+            `clear the closed focus (its work item is already gone from active_work_items; the committed close event is the durable record): ${clearFocus}`,
           ], '4b');
         }
         return needsLlm(s, [
@@ -1003,6 +1013,21 @@ function computeTreeHash(root) {
   }
 }
 
+// Why a plain flush of ref writes nothing, in the words of its own dry run;
+// null when it can act or gave no answer (the caller then dispatches as before).
+function flushRefusal(root, statePath, ref) {
+  const flusher = path.join(path.dirname(fileURLToPath(import.meta.url)), 'metrics-flush.mjs');
+  const ledger = (name) => path.resolve(root, 'docs/ai', name);
+  try {
+    const plan = JSON.parse(execFileSync(process.execPath, [flusher, '--dry-run', '--ref', ref, '--state', statePath,
+      '--metrics', ledger('METRICS.jsonl'), '--events', ledger('EVENTS.jsonl'), '--ticks', ledger('LOOP_TICKS.jsonl'),
+    ], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000, maxBuffer: 16 * 1024 * 1024 }));
+    return plan.skipped[ref] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // buildSnapshot(statePath, root) -> { snapshot, problems[] }
 // problems non-empty => the CLI degrades fail-closed (exit 4, needs_llm).
 // The focus work item as decide() sees it; `parked` is non-enumerable so
@@ -1271,6 +1296,10 @@ export function buildSnapshot(statePath, root) {
     implementer_model: focusRef ? lastImplementerModel(lines, focusRef) : null,
     last_run_role: runs.length ? runs[runs.length - 1].role : null,
   };
+  if (snapshot.work_item === null && runs.length > 0 && !flushed && closeEventPresent && !closeEventSupersededByReopen) {
+    const refusal = flushRefusal(root, statePath, focusRef);
+    if (refusal !== null) snapshot.focus_flush_refusal = refusal;
+  }
   // factory-round-cap D-CAP — the round counter is NON-ENUMERABLE on the snapshot: decide() reads
   // it, but state_summary (the snapshot, JSON-stringified) stays byte-identical below the cap.
   // The stale scan is NON-ENUMERABLE like round_budget: main() prints it at

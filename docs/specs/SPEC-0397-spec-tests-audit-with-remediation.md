@@ -3,7 +3,7 @@ id: spec-tests-audit-with-remediation
 type: spec
 number: 397
 status: done
-frozen_sha256: c2c4add00a4fa3806b1d7734af3c92f326667d1cd6f40c3eeadd40e261575f78
+frozen_sha256: 726707673613609dc7234911e4b4c41e0dcb4ecc0f1180f45b580d2e7ecc3907
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -170,3 +170,9 @@ TDD strategy: stored RED and GREEN logs per test under `docs/ai/tdd/tests-audit-
 | loop         | per-TEST-xxx green runs; RED-proof observed, storage optional    |
 | direct       | targeted regression tests green (exit codes) plus the scoped diff — NO stored RED artifact, NO matrix beyond the declared versions |
 | untested     | the recorded strategy rationale plus the scoped diff — no test suites demanded for the scope itself |
+
+## Amendment (five-old-follow-ups)
+
+Additive, post-freeze (2026-12-30), not signed. D3 and Spec-AC-02 make a
+finding with full proof a `remove-candidate`. A test file that is no shell file now stays
+`suspect` with any proof, because its single tests are not traced.
