@@ -6160,6 +6160,136 @@ MD
   log_pass "Supersession deliveryTs covers commit dates (i, j) and fail-closes on un-timestampable AC-table evidence (k) (TEST-002 i-k)"
 }
 
+# --- spec-five-old-follow-ups D2: talk about a reopened document is no delivery ---
+
+# fo_commit_at <repo> <date> <subject> [path...]: one line added to every path.
+fo_commit_at() {
+  local d="$1" day="$2" subject="$3" p
+  shift 3
+  for p in "$@"; do
+    mkdir -p "$d/$(dirname "$p")"
+    printf '\n%s\n' "$subject" >> "$d/$p"
+    (cd "$d" && git add -- "$p")
+  done
+  (cd "$d" && GIT_AUTHOR_DATE="${day}T00:00:00Z" GIT_COMMITTER_DATE="${day}T00:00:00Z" \
+    git commit -q --allow-empty -m "$subject")
+}
+
+# fo_reopened <repo> <id> <from>: the reopen event of 2025-06-01.
+fo_reopened() {
+  printf '{"v":1,"ts":"2025-06-01T00:00:00.000Z","actor":"test","event":"doc_lifecycle","ref":"%s","payload":{"from":"%s","to":"implementing"}}\n' \
+    "$2" "$3" >> "$1/docs/ai/EVENTS.jsonl"
+}
+
+# fo_doc <repo> <id>: an open change document.
+fo_doc() {
+  printf -- '---\nid: %s\ntype: change\nstatus: implementing\nlinks:\n  pr: []\n---\n# Reopened fixture\n' \
+    "$2" > "$1/docs/issues/CHANGE-DRAFT-$2.md"
+  (cd "$1" && git add "docs/issues/CHANGE-DRAFT-$2.md" && git commit -qm "docs: intake $2")
+}
+
+# fo_delivered_and_reopened <repo> <id...>
+fo_delivered_and_reopened() {
+  local d="$1" id
+  shift
+  for id in "$@"; do
+    fo_doc "$d" "$id"
+    fo_commit_at "$d" 2025-03-01 "feat: deliver $id" "src-$id.js"
+    fo_reopened "$d" "$id" done
+  done
+}
+
+# fo_drift <repo> -> drift-sec.txt of a fresh audit, the positive control checked.
+fo_drift() {
+  (cd "$1" && node .aai/scripts/docs-audit.mjs --no-event > audit.log 2>&1) || true
+  assert_fo_control_flagged "$1/audit.log"
+  extract_section_h3 "$1/audit.log" "### Drift report" > "$1/drift-sec.txt"
+}
+
+test_3379_talk_about_a_reopened_document() {  # Spec-AC-02
+  log_info "Test: a commit that changes only records does not arm probable-false-open again after a reopen (TEST-3379)..."
+  local d id; d="$(setup_fo_repo fo-talk)"
+  fo_delivered_and_reopened "$d" talk-ledger talk-empty talk-twice
+  fo_commit_at "$d" 2025-07-01 "chore(close): disclose that talk-ledger was reopened" \
+    docs/issues/CHANGE-DRAFT-talk-ledger.md docs/ai/decisions.jsonl docs/INDEX.md "docs/ai/reviews/čeština.md"
+  fo_commit_at "$d" 2025-07-01 "chore: talk-empty is open again"
+  fo_commit_at "$d" 2025-07-01 "chore: suppress the finding on talk-twice" docs/ai/reviews/note.md
+  fo_commit_at "$d" 2025-07-02 "fix(docs): say once more that talk-twice is open" docs/issues/CHANGE-DRAFT-talk-twice.md
+  # Never delivered: rejected, taken up again, then only talked about.
+  fo_doc "$d" talk-from-rejected
+  fo_reopened "$d" talk-from-rejected rejected
+  fo_commit_at "$d" 2025-07-01 "chore: take talk-from-rejected up again" docs/issues/CHANGE-DRAFT-talk-from-rejected.md
+  fo_drift "$d"
+  for id in talk-ledger talk-empty talk-twice talk-from-rejected; do
+    if grep -qF "| $id | probable-false-open |" "$d/drift-sec.txt"; then
+      log_fail "TEST-3379: $id was only talked about after its reopen and must not be flagged: $(grep -F "| $id |" "$d/drift-sec.txt")"
+    fi
+  done
+  rm -rf "${d:?}"
+  log_pass "TEST-3379: talk about a reopened document raises no finding"
+}
+
+test_3380_delivery_after_a_reopen_is_found() {  # Spec-AC-03
+  log_info "Test: a real delivery after a reopen, or without one, is still probable-false-open (TEST-3380)..."
+  local d id; d="$(setup_fo_repo fo-real)"
+  fo_delivered_and_reopened "$d" real-code real-product real-mixed real-yaml real-closed real-then-talk
+  fo_commit_at "$d" 2025-07-01 "fix: finish real-code" src/a.js
+  fo_commit_at "$d" 2025-07-01 "feat: finish real-product" docs/product/thing.md
+  fo_commit_at "$d" 2025-07-01 "feat: finish real-mixed" docs/issues/CHANGE-DRAFT-real-mixed.md docs/ai/decisions.jsonl src/b.js
+  fo_commit_at "$d" 2025-07-01 "chore: switch real-yaml on" docs/ai/merge-policy.yaml
+  fo_commit_at "$d" 2025-07-01 "chore: close real-closed" docs/issues/CHANGE-DRAFT-real-closed.md
+  printf '{"v":1,"ts":"2025-07-01T00:00:00.000Z","actor":"test","event":"work_item_closed","ref":"real-closed","payload":{"validation":"pass","code_review":"pass"}}\n' \
+    >> "$d/docs/ai/EVENTS.jsonl"
+  fo_commit_at "$d" 2025-07-01 "fix: finish real-then-talk" src/c.js
+  fo_commit_at "$d" 2025-07-02 "chore: real-then-talk is reopened, says the ledger" docs/ai/decisions.jsonl
+  # Never reopened: a commit that changes only records counts, as before.
+  fo_doc "$d" real-never-reopened
+  fo_commit_at "$d" 2025-07-01 "chore: deliver real-never-reopened" docs/issues/CHANGE-DRAFT-real-never-reopened.md
+  # Reopened and talked about, but its acceptance table says delivered.
+  cat > "$d/docs/specs/SPEC-DRAFT-real-table.md" <<'MD'
+---
+id: real-table
+type: spec
+status: accepted
+links:
+  pr: []
+---
+# Delivery evidence without a date
+
+## Acceptance Criteria Status
+
+| Spec-AC    | Description | Status | Evidence                           | Review-By | Notes |
+|------------|-------------|--------|------------------------------------|-----------|-------|
+| Spec-AC-01 | only        | done   | shipped in prod, see release notes | —         | —     |
+MD
+  (cd "$d" && git add docs/specs && git commit -qm "docs: intake real-table")
+  fo_reopened "$d" real-table done
+  fo_commit_at "$d" 2025-07-01 "chore: real-table is open again" docs/ai/decisions.jsonl
+  fo_drift "$d"
+  for id in real-code real-product real-mixed real-yaml real-closed real-then-talk real-never-reopened real-table; do
+    grep -F "| $id |" "$d/drift-sec.txt" | qgrep -qF "probable-false-open" \
+      || log_fail "TEST-3380: $id is delivered but open and must be flagged"
+  done
+  rm -rf "${d:?}"
+  log_pass "TEST-3380: a delivered document that is still open is found after a reopen as well"
+}
+
+test_3386_five_old_follow_ups_docs() {  # Spec-AC-09
+  log_info "Test: the docs of spec-five-old-follow-ups state the new behaviour (TEST-3386)..."
+  local file text flat
+  while IFS='|' read -r file text; do
+    flat="$(tr '\n' ' ' < "$PROJECT_ROOT/$file" | tr -s ' ')"
+    [[ "$flat" == *"$text"* ]] || log_fail "TEST-3386: $file must say: $text"
+  done <<'ROWS'
+docs/USER_GUIDE.md|After a reopen, a commit that changes only records does not count
+docs/product/telemetry.md|the same command when runs are recorded but the flush refuses them
+docs/product/autonomy-setting.md|A recorded `worktree` decision is never replaced by `inline`
+docs/product/tests-audit.md|A test file that is no shell file is always kept as `suspect`
+CHANGELOG.md|(five-old-follow-ups)
+ROWS
+  log_pass "TEST-3386: user guide, product docs and changelog state the new behaviour"
+}
+
 # --- SPEC-0057 / ISSUE-0014 — duplicate frontmatter doc-id detection (TEST-101..104) ---
 
 setup_dupid_fixture() {
@@ -9069,8 +9199,8 @@ test_2307_case_inventory_partition() {  # TEST-2307 / Spec-AC-05
   [[ "$nb" == "195" ]] || log_fail "TEST-2307: baseline main list has $nb entries, expected 195"
   [[ "$(sort -u <<<"$baseline" | grep -c . || true)" == "195" ]] \
     || log_fail "TEST-2307: baseline main list has duplicate names"
-  engine="$(docs_audit_main_names < "$SUITE_FILE" | grep -v '^test_23[0-9][0-9]_' || true)"
-  # test_23xx rows are new in this change (not baseline entries), like the engine's own.
+  engine="$(docs_audit_main_names < "$SUITE_FILE" | grep -vE '^test_(23|33)[0-9][0-9]_' || true)"
+  # test_23xx and test_33xx rows are newer than the baseline, like the engine's own.
   content="$(printf '%s\n' $DOCS_AUDIT_CONTENT_CASES | grep -v '^test_23[0-9][0-9]_' || true)"
   node5="test_l1gate_missing_justification
 test_l1gate_garbage_level_fail_closed
@@ -10565,6 +10695,9 @@ DA_MAIN_STEPS=(
   test_3742_recovery_line_is_not_delivery_evidence  # recover-archived-state-runs
   test_fometrics_supersession
   test_fometrics_supersession_delivery_arms
+  test_3379_talk_about_a_reopened_document
+  test_3380_delivery_after_a_reopen_is_found
+  test_3386_five_old_follow_ups_docs
   setup_dupid_fixture
   test_spec0057_duplicate_id_flagged
   test_spec0057_check_exit_code_unchanged

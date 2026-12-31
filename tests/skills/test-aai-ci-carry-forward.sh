@@ -359,21 +359,22 @@ test_1720_anchor_found_past_failed_run_and_logged() {  # Spec-AC-07
 
 test_1721_job_name_constants_match_workflow() {  # Spec-AC-07
   log_info "Test: ci-select job-name constants equal the name: values in skill-suite.yml (TEST-1721)..."
-  local consts gate leg sel
-  consts="$(node --input-type=module -e 'import(process.argv[1]).then((m) => { console.log(m.GATE_JOB); console.log(m.FULL_LEG_JOB); console.log(m.SELECTED_JOB); })' "file://$SCRIPT")" \
+  local consts gate leg sel floor
+  consts="$(node --input-type=module -e 'import(process.argv[1]).then((m) => { console.log(m.GATE_JOB); console.log(m.FULL_LEG_JOB); console.log(m.SELECTED_JOB); console.log(m.NODE_FLOOR_JOB); })' "file://$SCRIPT")" \
     || log_fail "TEST-1721: could not import the job-name constants from $SCRIPT"
   gate="$(printf '%s\n' "$consts" | sed -n 1p)"
   leg="$(printf '%s\n' "$consts" | sed -n 2p)"
   sel="$(printf '%s\n' "$consts" | sed -n 3p)"
-  [[ -n "$gate" && -n "$leg" && -n "$sel" ]] || log_fail "TEST-1721: a constant is empty: $consts"
+  floor="$(printf '%s\n' "$consts" | sed -n 4p)"
+  [[ -n "$gate" && -n "$leg" && -n "$sel" && -n "$floor" ]] || log_fail "TEST-1721: a constant is empty: $consts"
   local n
-  for n in "$gate" "$leg" "$sel"; do
+  for n in "$gate" "$leg" "$sel" "$floor"; do
     grep -qxF "    name: $n" "$WORKFLOW_FILE" \
       || log_fail "TEST-1721: skill-suite.yml has no job 'name: $n' (constant drifted from the workflow)"
   done
   [[ "$gate" == "skill test suite (tests/skills/, via test-framework.sh)" ]] \
     || log_fail "TEST-1721: the gate constant must stay the required-check name, got: $gate"
-  log_pass "TEST-1721: gate, full-leg and selected job-name constants equal the workflow names (TEST-1721)"
+  log_pass "TEST-1721: gate, full-leg, selected and Node 22 job-name constants equal the workflow names (TEST-1721)"
 }
 
 test_1722_workflow_select_job_wiring() {  # Spec-AC-07
@@ -665,19 +666,19 @@ const fs=require('fs'),cp=require('child_process'),assert=require('assert');
 const workflow=fs.readFileSync(process.argv[2],'utf8');
 const job=workflow.split('  gate:\n')[1].split('\n  self-hosting-smoke:')[0];
 const script=job.split('        run: |\n')[1].split('\n').map(l=>l.startsWith('          ')?l.slice(10):l).join('\n');
-const good={'select.outputs.selected_runners':'1','skills-selected-sharded.result':'skipped','select.result':'success','select.outputs.mode':'selected','skills-selected.result':'success','skills-full.result':'skipped','native-worktree-seed.result':'success','self-hosting-smoke.result':'success','tracked-ignored.result':'success','release-notes.result':'success','release-dry-run.result':'success','github.event_name':'pull_request'};
+const good={'select.outputs.selected_runners':'1','skills-selected-sharded.result':'skipped','select.result':'success','select.outputs.mode':'selected','skills-selected.result':'success','skills-full.result':'skipped','native-worktree-seed.result':'success','self-hosting-smoke.result':'success','node-floor.result':'success','tracked-ignored.result':'success','release-notes.result':'success','release-dry-run.result':'success','github.event_name':'pull_request'};
 const run=data=>cp.spawnSync('bash',['-c',script.replace(/\$\{\{ needs\.([^} ]+) \}\}/g,(_,k)=>data[k]??'').replace(/\$\{\{ github\.event_name \}\}/g,data['github.event_name']??'')],{encoding:'utf8'}).status;
 assert.equal(run(good),0); assert.equal(run({...good,'select.outputs.mode':'full','skills-full.result':'success','skills-selected.result':'skipped'}),0);
-for(const mode of ['selected','full']) for(const key of ['select.result','native-worktree-seed.result','self-hosting-smoke.result','tracked-ignored.result','release-notes.result','release-dry-run.result',mode==='selected'?'skills-selected.result':'skills-full.result']) for(const fail of ['failure','cancelled','skipped','']) {
+for(const mode of ['selected','full']) for(const key of ['select.result','native-worktree-seed.result','self-hosting-smoke.result','node-floor.result','tracked-ignored.result','release-notes.result','release-dry-run.result',mode==='selected'?'skills-selected.result':'skills-full.result']) for(const fail of ['failure','cancelled','skipped','']) {
  const data={...good,'select.outputs.mode':mode,'skills-full.result':'success',[key]:fail}; assert.notEqual(run(data),0,mode+' '+key+' '+fail);
 }
 
 const sharded={...good,'select.outputs.selected_runners':'2','skills-selected.result':'skipped','skills-selected-sharded.result':'success'};
 assert.equal(run(sharded),0);
-for(const key of ['select.result','native-worktree-seed.result','self-hosting-smoke.result','tracked-ignored.result','release-notes.result','release-dry-run.result','skills-selected-sharded.result']) for(const fail of ['failure','cancelled','skipped','']) assert.notEqual(run({...sharded,[key]:fail}),0,'sharded '+key+' '+fail);
+for(const key of ['select.result','native-worktree-seed.result','self-hosting-smoke.result','node-floor.result','tracked-ignored.result','release-notes.result','release-dry-run.result','skills-selected-sharded.result']) for(const fail of ['failure','cancelled','skipped','']) assert.notEqual(run({...sharded,[key]:fail}),0,'sharded '+key+' '+fail);
 for(const count of ['', '0', '3', 'all']) assert.notEqual(run({...good,'select.outputs.selected_runners':count}),0);
 for(const mode of ['', 'invalid']) assert.notEqual(run({...good,'select.outputs.mode':mode,'skills-full.result':'success'}),0);
-assert(job.includes('needs: [select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, tracked-ignored, release-notes, release-dry-run]'));
+assert(job.includes('needs: [select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, node-floor, tracked-ignored, release-notes, release-dry-run]'));
 assert(workflow.includes('name: skill suite (selected, via test-framework.sh --skill)'));
 assert(workflow.includes('name: skill test suite (full framework, via test-framework.sh)'));
 assert(workflow.includes('native-worktree-seed:') && workflow.includes('runs-on: windows-latest'));
@@ -705,10 +706,17 @@ test_body_direct_path_mapping() {
   log_pass "TEST-007: exact direct Node path selects aai-ci-carry-forward"
 }
 
+test_9977_body_reuse_needs_node_floor() {  # ci-dry-run-shards
+  node --test --test-name-pattern='^TEST-9977 ' "$PROJECT_ROOT/tests/skills/lib/ci-body-recheck.test.mjs" \
+    || log_fail "TEST-9977: a run without both green Node 22 parts was reused"
+  log_pass "TEST-9977: body reuse needs both Node 22 parts (TEST-9977)"
+}
+
 main() {
   echo "Testing $TEST_NAME (post-validation-pushes-reuse-test-results, Batch D)"
   check_deps
   node --test "$PROJECT_ROOT/tests/skills/lib/ci-body-recheck.test.mjs" || log_fail "body recheck direct tests failed"
+  test_9977_body_reuse_needs_node_floor
   test_body_direct_path_mapping
   test_1806_selected_gate_failure_cases
   test_1720_anchor_found_past_failed_run_and_logged

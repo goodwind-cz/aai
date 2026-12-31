@@ -17,6 +17,10 @@ const EXIT_OK = 0;
 const EXIT_USAGE = 2;
 const EXIT_EXHAUSTED = 3;
 const EXIT_UNAVAILABLE = 4;
+// A turn records its first usage seconds after it starts (23 s at most in 803 real logs): while the log is fresh, budget waits for it.
+const FRESH_MS = 60000;
+const WAIT_STEP_MS = 5000;
+const WAIT_STEPS = 5;
 const BOOLEAN_FLAGS = new Set(['json', 'descendants']);
 const LOG_TICK_KEYS = ['--tokens-in', '--tokens-out'];
 const USAGE = 'usage: codex-usage.mjs observe --thread <id|auto> [--from <ISO>] [--to <ISO>] [--descendants] [--json]\n'
@@ -91,8 +95,14 @@ function runBudget(opts) {
   if (!opts.since || Number.isNaN(Date.parse(opts.since))) usageError('--since must be an ISO timestamp');
   if (!/^[1-9][0-9]*$/.test(opts['max-run-tokens'] || '')) usageError('--max-run-tokens must be a positive integer');
   const limit = Number(opts['max-run-tokens']);
-  const obs = observe({ thread: opts.thread, from: opts.since, descendants: true, env: process.env });
+  const look = () => observe({ thread: opts.thread, from: opts.since, descendants: true, env: process.env });
+  let obs = look();
   checkInterval(obs);
+  for (let i = 0; i < WAIT_STEPS && obs.reason === 'descendant_unavailable' && !(obs.lower_bound_total_tokens >= limit)
+    && Date.now() - obs.descendant_last_line_ms < FRESH_MS; i++) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, WAIT_STEP_MS);
+    obs = look();
+  }
   const cumulative = obs.status === 'ok' ? obs.usage.total_tokens : null;
   const verdict = { enforcement: 'unavailable', cumulative_total_tokens: null, limit, verdict: 'unknown', degraded: [] };
   let code = EXIT_UNAVAILABLE;
@@ -112,6 +122,10 @@ function runBudget(opts) {
     verdict.verdict = exhausted ? 'exhausted' : 'within';
     verdict.degraded = obs.degraded;
     verdict.message = `RUN BUDGET: ${verdict.verdict} cumulative=${cumulative} limit=${limit} enforcement=${verdict.enforcement}`;
+    if (obs.descendants_not_started) {
+      verdict.descendants_not_started = obs.descendants_not_started;
+      verdict.message += ` no_model_call=${obs.descendants_not_started.join(',')}`;
+    }
     code = exhausted ? EXIT_EXHAUSTED : EXIT_OK;
   }
   process.stdout.write((opts.json ? JSON.stringify(verdict) : verdict.message) + '\n');

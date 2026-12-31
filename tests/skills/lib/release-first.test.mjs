@@ -304,6 +304,7 @@ test('TEST-006 PR workflow aggregate executes every mode and all three languages
         'needs.tracked-ignored.result':'success',
         'needs.native-worktree-seed.result':mode==='body-reuse'?'skipped':'success',
         'needs.self-hosting-smoke.result':mode==='body-reuse'?'skipped':'success',
+        'needs.node-floor.result':mode==='body-reuse'?'skipped':'success',
         'needs.skills-selected.result':mode==='selected'?'success':'skipped',
         'needs.skills-selected-sharded.result':'skipped',
         'needs.skills-full.result':mode==='full'?'success':'skipped'

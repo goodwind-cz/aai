@@ -38,6 +38,25 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 - `close-work-item.mjs --stamp-pr <N>` fills the empty PR field the close leaves. Before, it refused, and the close had to run a second time. A field that holds another number is still refused.
 - Exit codes, retries and the provisional number are unchanged. Not tried against a live Azure server.
 
+## [unreleased] — ci: the release dry-run and the Node 22 tests run on several runners (ci-dry-run-shards)
+
+- Changed: the release dry-run job runs on three runners and the Node 22 tests on two, in a job of their own. The required check keeps its name and is red when a part is red, cancelled or missing, and when a release-note reader ran twice or not at all.
+- Changed: all suite weights are measured again from five main runs.
+- Estimate from a replay of 23 recorded pull requests that change behaviour: about 15 minutes to the required check instead of 26, for about 9 more runner minutes per run.
+
+## [unreleased] — fix: five wrong answers of the AAI checks (five-old-follow-ups)
+
+- Fixed: the docs audit no longer reports a reopened document as `probable-false-open` because a later commit talks about it. After a reopen, a commit that changes only records (governed documents, `docs/ai/` except its `.yaml` files, the `docs/INDEX*.md` pages) does not count as delivery. A document whose work was delivered in any other file is still reported.
+- Fixed: `lane-gate.mjs --sweep-check` prints `outcome=no-record` instead of `outcome=live` when a pull request has no `pr_sweep` record, and says that it looked nothing up. The CI job no longer claims a consistent record then. What is allowed or denied is unchanged.
+- Fixed: the loop no longer dispatches a Metrics Flush again and again for a closed focus without a work item whose runs the flush refuses. It names `state.mjs clear-focus`; the runs stay in STATE.
+- Changed: `autonomy: high` keeps a recorded worktree decision and no longer replaces it with `inline`. When STATE records a worktree at another path and names no ride, the stop stays with you.
+- Changed: `/aai-tests-audit` never proposes a non-shell test file (`.test.mjs`, `.Tests.ps1`) for removal. It stays `suspect`.
+
+## [unreleased] — fix: an idle Codex sub-agent no longer stops an unattended ride (codex-idle-descendant-false-park)
+
+- Fixed: with a token budget on Codex, one sub-agent that had not made a model call yet (just started, never used, or started before the run) made the usage of the whole run unknown. An unattended ride stopped, and an attended ride had no token budget. The budget now counts the other threads and names the sub-agent: `enforcement=degraded no_model_call=<id>`.
+- Unchanged: a sub-agent that shows work but has no readable usage still gives `token budget NOT enforced` (exit 4). If its log is still growing, the budget first waits up to 25 seconds for the usage, because Codex writes it a few seconds after the work.
+
 ## [unreleased] — feat: Claude Code agents cannot run pkill or killall (kill-by-name-guard)
 
 - New: the optional AAI checks for Claude Code block `pkill` and `killall` for the agent and its sub-agents. Both can end your applications or the work of another agent. The agent is told to end only a process it started itself, by its exact PID.

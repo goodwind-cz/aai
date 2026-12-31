@@ -116,10 +116,28 @@ export function discover(root) {
     readers:[...selected].sort(),owners
   };
 }
-// Existing suite weights guide order only. Missing/new readers conservatively
-// receive the maximum known estimate; every discovered file stays in the queue.
-export function readerSchedule(root,files) {
+// Optional per-file durations of one lane (`<lane>\t<path>\t<seconds>` rows). A
+// malformed file is ignored as a whole and named; an absent one is not an error.
+function fileWeights(root,lane) {
   const weights=new Map();
+  let text;
+  try { text=fs.readFileSync(path.join(root,'tests/skills/test-file-weights.tsv'),'utf8'); }
+  catch(e) { return {weights,warning:e.code==='ENOENT'?undefined:`FILE_WEIGHTS_IGNORED ${e.code||e.message}`}; }
+  const seen=new Set();
+  for(const [i,line] of text.split(/\r?\n/).entries()) {
+    if(!line.trim()||line.startsWith('#'))continue;
+    const match=/^([a-z0-9-]+)\t(\S+)\t([1-9][0-9]{0,5})$/.exec(line),key=match&&`${match[1]}\t${match[2]}`;
+    if(!match||seen.has(key))return {weights:new Map(),warning:`FILE_WEIGHTS_IGNORED malformed or duplicate line ${i+1}`};
+    seen.add(key);
+    if(match[1]===lane)weights.set(match[2],Number(match[3]));
+  }
+  return {weights};
+}
+// A file's own measured duration guides order, else its suite weight. Missing/new
+// readers conservatively receive the maximum known estimate; every discovered
+// file stays in the queue.
+export function readerSchedule(root,files,lane='dry-run') {
+  const weights=new Map(),own=fileWeights(root,lane);
   let warning;
   try {
     const text=fs.readFileSync(path.join(root,'tests/skills/suite-weights.tsv'),'utf8');
@@ -134,14 +152,26 @@ export function readerSchedule(root,files) {
     weights.clear();
     warning=`WEIGHTS_IGNORED ${e.code||e.message}`;
   }
-  const fallback=Math.max(1,...weights.values());
+  warning=[warning,own.warning].filter(Boolean).join('; ')||undefined;
+  const fallback=Math.max(1,...weights.values(),...own.weights.values());
   const estimates=Object.fromEntries(files.map(file=> {
     const stem=path.basename(file).replace(/^test-/,'').replace(/\.test\.mjs$/i,'').replace(/\.Tests\.ps1$/i,'').replace(/\.(?:sh|mjs|ps1)$/i,'');
     const suite=stem.startsWith('aai-')?stem:`aai-${stem}`;
-    return [file,weights.get(suite)??fallback];
+    return [file,own.weights.get(file)??weights.get(suite)??fallback];
   }));
   const orderedReaders=[...files].sort((a,b)=>estimates[b]-estimates[a]||a.localeCompare(b));
   return {policy:'suite-weight-desc',estimatesOnly:true,orderedReaders,estimatedWeights:estimates,warning};
+}
+// One runner's part: longest first, each file to the runner with the least
+// planned time. The parts are a partition of the schedule for any weights.
+export function shardFiles(schedule,index,count) {
+  const loads=Array(count).fill(0),parts=loads.map(()=>[]);
+  for(const file of schedule.orderedReaders) {
+    const target=loads.indexOf(Math.min(...loads));
+    parts[target].push(file);
+    loads[target]+=schedule.estimatedWeights[file];
+  }
+  return parts[index-1];
 }
 function clone(source,dest) {
   command('git',['clone','--quiet','--no-local','--no-hardlinks',source,dest],path.dirname(dest));
@@ -349,6 +379,7 @@ function reportDestination(root,output) {
 }
 export async function dryRun(opts) {
   const inventory=discover(opts.root);
+  // --list always prints the whole inventory; main() refuses it with --shard.
   if(opts.list) {
     for(const f of inventory.readers)console.log(`READER ${f}`);
     for(const o of inventory.owners)console.log(`OWNER ${o.helper} -> ${o.owner}`);
@@ -358,6 +389,10 @@ export async function dryRun(opts) {
   }
   const schedule=readerSchedule(opts.root,inventory.readers);
   if(schedule.warning)console.log(schedule.warning);
+  // With --shard i/n this run owns one part of the inventory. The report names the
+  // part; tests/skills/lib/file-shard-check.mjs proves the parts complete in CI.
+  const shard=opts.shard?{...opts.shard,readers:shardFiles(schedule,opts.shard.index,opts.shard.count)}:null;
+  const assigned=shard?shard.readers:inventory.readers;
   // The explicitly requested generated report is the only source-tree output.
   // Never let that exception hide an existing tracked file or symlink target.
   const reportPath=opts.report&&reportDestination(opts.root,opts.report);
@@ -367,8 +402,8 @@ export async function dryRun(opts) {
   const budgetSeconds=opts.budgetSeconds??DEFAULT_BUDGET_SECONDS;
   let active=0,peakActive=0,index=0,aborted=false,termination,notes='preparing';
   function checkpoint(complete=false) {
-    const expected=[...inventory.readers.map(file=>({file,arm:'rolled'}))];
-    const diagnostic=opts.both?inventory.readers:results.filter(r=>r.arm==='rolled'&&r.exitCode!==0).map(r=>r.file);
+    const expected=[...assigned.map(file=>({file,arm:'rolled'}))];
+    const diagnostic=opts.both?assigned:results.filter(r=>r.arm==='rolled'&&r.exitCode!==0).map(r=>r.file);
     expected.push(...diagnostic.map(file=>({file,arm:'ordinary'})));
     const unfinished=r=>!r||r.disposition==='budget-exhausted'||r.disposition==='interrupted';
     const pending=expected.filter(wanted=>unfinished(results.find(r=>r.file===wanted.file&&r.arm===wanted.arm)));
@@ -380,7 +415,7 @@ export async function dryRun(opts) {
     const report={
       sourceProof:sourceBefore,sourcePreserved:false,
       readerTimeoutSeconds:opts.timeoutSeconds||DEFAULT_READER_TIMEOUT_SECONDS,budgetSeconds,schedule,
-      schema:'aai-release-dry-run-v1',inventory,jobs,peakActive,notes,results,wallSeconds,
+      schema:'aai-release-dry-run-v1',inventory,shard,jobs,peakActive,notes,results,wallSeconds,
       totalSeconds:(performance.now()-start)/1000,complete,termination,pending
     };
     if(opts.report)fs.writeFileSync(opts.report,JSON.stringify(report,null,2)+'\n');
@@ -414,7 +449,7 @@ export async function dryRun(opts) {
       notes='no-rollable-entries';
     }
     commit(rolled);
-    console.log(`release-dry-run: ${notes}; ${inventory.readers.length} reader(s); jobs=${jobs}`);
+    console.log(`release-dry-run: ${notes}; ${shard?`shard ${shard.index}/${shard.count}: ${assigned.length} of `:''}${inventory.readers.length} reader(s); jobs=${jobs}`);
     async function arm(name,files) {
       const began=performance.now(),wanted=new Set(files),queue=schedule.orderedReaders.filter(file=>wanted.has(file));
       async function worker() {
@@ -441,8 +476,8 @@ export async function dryRun(opts) {
       },worker));
       wallSeconds[name]=(performance.now()-began)/1000;
     }
-    if(opts.both)await arm('ordinary',inventory.readers);
-    await arm('rolled',inventory.readers);
+    if(opts.both)await arm('ordinary',assigned);
+    await arm('rolled',assigned);
     if(!opts.both) {
       const failed=results.filter(v=>v.exitCode!==0).map(v=>v.file);
       if(failed.length&&!aborted)await arm('ordinary',failed);
@@ -492,11 +527,17 @@ async function main() {
     else if(a==='--list')opts.list=true;
     else if(a==='--both')opts.both=true;
     else if(a==='--report')opts.report=path.resolve(args[++i]);
+    else if(a==='--shard') {
+      const match=/^([1-9][0-9]?)\/([1-9][0-9]?)$/.exec(args[++i]||'');
+      if(!match||Number(match[1])>Number(match[2]))throw Error('Invalid --shard, expected <index>/<count>');
+      opts.shard={index:Number(match[1]),count:Number(match[2])};
+    }
     else if(a==='--jobs')opts.jobs=Number(args[++i]);
     else if(a==='--timeout-seconds')opts.timeoutSeconds=Number(args[++i]);
     else if(a==='--budget-seconds')opts.budgetSeconds=Number(args[++i]);
     else throw Error(`Unknown argument ${a}`);
   }
+  if(opts.list&&opts.shard)throw Error('--list prints the whole inventory and takes no --shard');
   if(!Number.isInteger(opts.jobs)||opts.jobs<1||opts.jobs>16||!Number.isFinite(opts.timeoutSeconds)||opts.timeoutSeconds<=0||!Number.isFinite(opts.budgetSeconds)||opts.budgetSeconds<=0)throw Error('Invalid jobs/timeout bound');
   const report=await dryRun(opts);
   if(report.complete===false||report.results.some(r=>r.exitCode!==0))process.exitCode=1;

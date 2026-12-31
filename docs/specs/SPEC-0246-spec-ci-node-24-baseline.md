@@ -4,7 +4,7 @@ type: spec
 number: 246
 status: done
 mutation_gate: v1
-frozen_sha256: 5527ed2fe70e9af9d4ea5f9b53f5a15a5b3353c06334d43b70de5dc04c833e6c
+frozen_sha256: 4a8e41be12fe5e9d4e0e45515fb342219361c513a14caa9c5c7bc9a1e14816c0
 ceremony_level: 2
 links:
   requirement: ci-node-24-baseline
@@ -356,3 +356,12 @@ Related open registry items, all left open:
   status, which is unchanged.
 
 Registry items closed by this scope: none.
+
+## Amendment 2026-12-31 (ci-dry-run-shards, unsigned)
+
+The one Node 22 pin is in the job `node-floor`, no longer in `self-hosting-smoke`. This
+replaces the placement in Spec-AC-01, Spec-AC-02, TEST-2301 and TEST-2302. The new job runs
+on two runners and carries every check of the former step; the lib tests that the step gained
+later are split over them. The smoke keeps its name, `if:`, `needs` and its own test on Node 24.
+The section "Node 22 check placement" rejected a separate job because the step then took about
+17 s; since then it grew to 13 to 19 minutes.

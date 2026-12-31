@@ -43,8 +43,8 @@ base, PR, repository, workflow and pinned merge checkout. That run must publish
 its execution identity and complete source-job plan through successful workflow
 steps, and every expected source job must have succeeded in one attempt. The
 current run still executes `select`, `release notes`, `tracked-ignored`, and
-the required aggregate gate. The skill jobs, Windows seed and self-hosting
-smoke are skipped. A missing or ambiguous field, API error, changed attempt,
+the required aggregate gate. The skill jobs, Windows seed, self-hosting
+smoke and Node 22 job are skipped. A missing or ambiguous field, API error, changed attempt,
 cancelled source run, moved base, fork, `ci-full` label or mixed edit returns
 to ordinary selection with a fallback reason in the select log. A body edit that cancels
 its first source run therefore performs source validation again.
@@ -58,6 +58,23 @@ re-derives the shard plan in `select` and again in every leg, and fails the
 build if any suite is missing, duplicated, extra, or not runnable by the
 leg — so a sharding mistake turns CI red instead of silently shrinking
 coverage.
+
+## Release dry-run and Node 22 tests on several runners
+
+The release dry-run runs on three runners. Each one works out its own part from
+the same commit and records which files it ran. The required gate then reads the
+three reports with an independent checker, `tests/skills/lib/file-shard-check.mjs`,
+and passes only if every release-note reader ran exactly once. A file in no part,
+a file in two parts, a cut-off report or a missing report turns the gate red.
+
+The Node 22 tests run in their own job on two runners, `Node 22 compatibility
+(downstream floor)`. The same checker proves the plan before a part starts, and
+the gate requires both parts. The self-hosting smoke keeps only its own test.
+
+Both splits start the longest file first, by the measured seconds in
+`tests/skills/test-file-weights.tsv`. A wrong or missing number there costs time,
+never coverage. More jobs per pull request also means that several pull requests
+at once can reach the account's limit of parallel jobs and wait in the queue.
 
 Selected runs use one or two runners, each with four workers. The selected
 membership is ordered by descending observed duration, with bytewise name order
@@ -146,29 +163,28 @@ profile, the closeout migration map and every sample.
 
 ## Documentation-only pull requests
 
-A pull request that changes only documentation skips the two longest jobs,
-which execute no code it changes: the release dry-run (about 16 minutes) and the
-self-hosting smoke (about 6 minutes). Docs PR #658 waited about 22 minutes on them while its
-selected suites took 2m20s.
+A pull request that changes only documentation skips three jobs that execute no
+code it changes: the release dry-run, the self-hosting smoke and the Node 22 job.
+Docs PR #658 waited about 22 minutes on them while its selected suites took 2m20s.
 
 Documentation only means every changed path matches `docs_only_globs` in
 `tests/skills/suite-map.yaml` and none is a protected-L3 path. The list holds
 intake docs, specs, RFCs, decisions, analyses and product docs, the generated
 pages (`docs/INDEX.md`, the overview, the factory report, the skill catalog)
 and the append-only telemetry ledgers. `CHANGELOG.md`, `.aai/`, `.github/`,
-`tests/`, `scripts/`, root files and every other path keep both jobs running.
+`tests/`, `scripts/`, root files and every other path keep the three jobs running.
 
 The `select` job prints `docs_only=<true|false> reason=...`. Only a pull request
 without the `ci-full` label whose selector answers `DOCS_ONLY true` cleanly gets
 `true`. A push to main, the nightly run, a manual run, the `ci-full` label and
-any selector error give `false`. On `true` the required gate checks that both
-jobs were skipped; otherwise it still requires both to succeed.
+any selector error give `false`. On `true` the required gate checks that all
+three were skipped; otherwise it still requires all three to succeed.
 
 Tradeoff: every tracked changelog reader the dry-run executes lives under
 `tests/`, so a documentation-only diff never changes one, but a few tests read
 product or analysis pages. Their ordinary Node 24 runs stay selected on the pull
 request. A break that shows only under the rolled CHANGELOG or under Node 22 is
-caught later: the smoke's Node 22 lane on the push to main, and the release
+caught later: the Node 22 job on the push to main, and the release
 dry-run, which runs on pull requests only, on the next non-documentation pull
 request. A docs-only run also skips the smoke, so it never anchors body reuse:
 editing that pull request's title or body re-runs its selected suites.
@@ -221,6 +237,9 @@ Nothing is required for a normal PR — selection is automatic:
 - `tests/skills/suite-weights.tsv` — `<suite>\t<seconds>` rows, measured
   from a CI log, used only to balance the shards. A row for a deleted suite
   is ignored; a missing row gets the largest weight.
+- `tests/skills/test-file-weights.tsv` — `<lane>\t<path>\t<seconds>` rows for the
+  lanes `dry-run` and `node-floor`. A file without a row takes its suite's weight,
+  else the largest known one.
 
 ## Interfaces and contracts
 
@@ -245,7 +264,7 @@ Nothing is required for a normal PR — selection is automatic:
   with `r` one of `protected-l3 path=<p>`, `not-docs path=<p>`, `empty-diff`,
   `no-docs-only-globs` or `internal-error path=<detail>`.
 - `.github/workflows/skill-suite.yml` — the `select` job also exposes
-  `docs_only: true|false`. `release-dry-run` and `self-hosting-smoke` run only
+  `docs_only: true|false`. `release-dry-run`, `self-hosting-smoke` and `node-floor` run only
   when it is not `true`, and the `gate` job then requires them to be skipped.
 - `.aai/scripts/select-suites.mjs --selected-plan-from <file>` — reads
   newline-separated selected names and emits `SHARD` lines, `SHARDS` count
@@ -256,6 +275,11 @@ Nothing is required for a normal PR — selection is automatic:
   <skills_dir> <expected_list>` — independently checks the selected set,
   record grammar and one or two contiguous nonempty runnable shards before
   names are extracted for framework execution.
+- `.aai/scripts/release-dry-run.mjs --shard <i>/<n>` — runs one part of the full
+  inventory; the report's `shard` field names the part. `--list` always prints the
+  whole inventory and refuses `--shard`.
+- `tests/skills/lib/file-shard-check.mjs --dry-run <reports-dir>` or `--node-floor
+  <plan> <count>` — prints one `FILE_SHARD_CHECK` line per problem and exits 1.
 - `.aai/scripts/select-suites.mjs --shards <N>` — prints one
   `SHARD <id> <suite> weight=<w>` line per suite (longest first, greedy
   balance, deterministic across runs). Still always exits 0; any internal
@@ -276,9 +300,8 @@ CI. The portable check runs the same reader with the production rollup on
 Linux, macOS and native Windows when its contract changes.
 
 Full-suite planning uses observed runtimes to order work across four runners.
-Five successful December 2026 pushes supplied new measured medians for the
-follow-up, metrics, operator experience, release cut and sync seeding suites.
-The two measurement windows and their source commits are in
+Five successful December 2026 pushes supplied the measured medians for all
+suites. The measurement window and its source commits are in
 `tests/skills/suite-weights.tsv`. Suites without a hosted sample use the
 maximum measured weight. The independent job guard validates exact coverage on
 each runner before it executes its part of the plan.
