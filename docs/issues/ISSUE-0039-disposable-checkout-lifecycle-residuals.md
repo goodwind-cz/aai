@@ -2,8 +2,7 @@
 id: disposable-checkout-lifecycle-residuals
 type: issue
 number: 39
-status: deferred
-review_by: 2027-01-29
+status: done
 links:
   pr: []
   commits: []

@@ -2,7 +2,7 @@
 id: console-log-then-exit-across-41-clis
 type: techdebt
 number: 3
-status: draft
+status: done
 user_visible: false
 links:
   pr: []

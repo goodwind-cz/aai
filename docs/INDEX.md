@@ -2,30 +2,13 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-1) · [Implementing](#active-implementing-1) · [Done](#done-949)
-
-## Lifecycle review queue (8)
-
-| ID | Reason | Review by (UTC) | Suggested next step | Path |
-|---|---|---|---|---|
-| DEBT-0004 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md |
-| DEBT-0005 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md |
-| DEBT-0006 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md |
-| DEBT-0007 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/DEBT-0007-withdrawn-claim-sweeps-are-not-verifiable.md |
-| ISSUE-0039 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0039-disposable-checkout-lifecycle-residuals.md |
-| ISSUE-0041 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md |
-| ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
-| ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
-
 ## Overdue reviews (0)
 
 _None._
 
-## Active (implementing) (1)
+## Active (implementing) (0)
 
-| ID | Type | Status | Progress | Path |
-|---|---|---|---|---|
-| SPEC-0434 | specs | implementing | 3 planned | docs/specs/SPEC-0434-spec-pipe-safe-cli-output.md |
+_None._
 
 ## Canonical layer (0)
 
@@ -113,7 +96,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (949)
+## Done (959)
 
 | ID | Type | Path |
 |---|---|---|
@@ -438,6 +421,11 @@ _None._
 | CHANGE-0323 | issues | docs/issues/CHANGE-0323-ci-dry-run-shards.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
+| DEBT-0003 | issues | docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md |
+| DEBT-0004 | issues | docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md |
+| DEBT-0005 | issues | docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md |
+| DEBT-0006 | issues | docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md |
+| DEBT-0007 | issues | docs/issues/DEBT-0007-withdrawn-claim-sweeps-are-not-verifiable.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
 | DEBT-0009 | issues | docs/issues/DEBT-0009-ci-windows-leg-waits-and-ps1-path-filter.md |
 | DEBT-0010 | issues | docs/issues/DEBT-0010-nested-suite-reruns-duplicate-sweep-time.md |
@@ -485,8 +473,12 @@ _None._
 | ISSUE-0036 | issues | docs/issues/ISSUE-0036-harness-surfaces-drift-unguarded.md |
 | ISSUE-0037 | issues | docs/issues/ISSUE-0037-agent-shell-can-write-the-shipping-repo.md |
 | ISSUE-0038 | issues | docs/issues/ISSUE-0038-checks-that-assert-less-than-they-claim.md |
+| ISSUE-0039 | issues | docs/issues/ISSUE-0039-disposable-checkout-lifecycle-residuals.md |
 | ISSUE-0040 | issues | docs/issues/ISSUE-0040-focus-and-validation-state-go-stale-silently.md |
+| ISSUE-0041 | issues | docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md |
 | ISSUE-0042 | issues | docs/issues/ISSUE-0042-intake-doc-identity-table-and-its-pins.md |
+| ISSUE-0043 | issues | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
+| ISSUE-0044 | issues | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 | ISSUE-0045 | issues | docs/issues/ISSUE-0045-isolation-shares-the-shipping-git.md |
 | ISSUE-0046 | issues | docs/issues/ISSUE-0046-adhoc-probes-unisolated-report-only.md |
 | ISSUE-0047 | issues | docs/issues/ISSUE-0047-agents-tree-not-synced.md |
@@ -1063,28 +1055,18 @@ _None._
 | SPEC-0431 | specs | docs/specs/SPEC-0431-spec-ci-dry-run-shards.md |
 | SPEC-0432 | specs | docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md |
 | SPEC-0433 | specs | docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md |
+| SPEC-0434 | specs | docs/specs/SPEC-0434-spec-pipe-safe-cli-output.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Drafts (0)
 
-| ID | Type | Path |
-|---|---|---|
-| DEBT-0003 | issues | docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md |
+_None._
 
-## Deferred (whole-doc) (8)
+## Deferred (whole-doc) (0)
 
-| ID | Type | Path |
-|---|---|---|
-| DEBT-0004 | issues | docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md |
-| DEBT-0005 | issues | docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md |
-| DEBT-0006 | issues | docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md |
-| DEBT-0007 | issues | docs/issues/DEBT-0007-withdrawn-claim-sweeps-are-not-verifiable.md |
-| ISSUE-0039 | issues | docs/issues/ISSUE-0039-disposable-checkout-lifecycle-residuals.md |
-| ISSUE-0041 | issues | docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md |
-| ISSUE-0043 | issues | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
-| ISSUE-0044 | issues | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
+_None._
 
 ## Deferred items (per-AC, across all specs) (1)
 

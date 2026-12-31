@@ -2,8 +2,7 @@
 id: guards-vacuously-green-on-an-unexercised-path
 type: techdebt
 number: 4
-status: deferred
-review_by: 2027-01-29
+status: done
 links:
   pr: []
   commits: []

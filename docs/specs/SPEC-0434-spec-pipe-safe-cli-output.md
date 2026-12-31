@@ -2,7 +2,7 @@
 id: spec-pipe-safe-cli-output
 type: spec
 number: 434
-status: implementing
+status: done
 mutation_gate: v1
 frozen_sha256: d7d91fdf5e7765bab22c3c3f1a1a8059f9d062179fb3722c07e91eaa539f11ff
 ceremony_level: 2
@@ -104,9 +104,9 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN one of the seven scripts prints more than 65536 bytes to a pipe whose reader starts late, THEN the reader SHALL receive the same bytes as a file, with the same exit code and the same stderr. | planned | — | — | D1, D2 |
-| Spec-AC-02 | WHEN the reader closes the pipe early, THEN the exit code of the seven scripts SHALL stay the documented one and stderr SHALL show no `EPIPE` error. | planned | — | — | D1, D2 |
-| Spec-AC-03 | WHEN `test-aai-repo-tripwire.sh` is started directly with bash, THEN TEST-007 SHALL pass. | planned | — | — | D3 |
+| Spec-AC-01 | WHEN one of the seven scripts prints more than 65536 bytes to a pipe whose reader starts late, THEN the reader SHALL receive the same bytes as a file, with the same exit code and the same stderr. | done | TEST-9981 PASS, RED on the old code; mutation RED | — | D1, D2 |
+| Spec-AC-02 | WHEN the reader closes the pipe early, THEN the exit code of the seven scripts SHALL stay the documented one and stderr SHALL show no `EPIPE` error. | done | TEST-9982 PASS; mutation RED | — | D1, D2 |
+| Spec-AC-03 | WHEN `test-aai-repo-tripwire.sh` is started directly with bash, THEN TEST-007 SHALL pass. | done | TEST-007 PASS when run directly, RED on the old code; mutation RED | — | D3 |
 
 Spec-AC-01 and 02 map to Will do item 1, 03 to item 3. Item 2 is document work without a test of its own; see Verification.
 
@@ -122,9 +122,9 @@ Command: `bash tests/skills/<file> <function>`, where the function name starts w
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---------|---------|------|----------------------|-------------|----------|--------|
-| TEST-9981 | Spec-AC-01 | integration | tests/skills/test-aai-pipe-safe.sh | Seven scripts, a file against a slow pipe reader | sed:s/process\.exitCode = err\.code;/process.exit(err.code);/ in .aai/scripts/lib/cli-pipe-guard.mjs exits before the output is taken | pending |
-| TEST-9982 | Spec-AC-02 | integration | tests/skills/test-aai-pipe-safe.sh | Seven scripts, a reader that takes one byte and leaves | sed:s/=== 'EPIPE'/=== 'EPIPE_NEVER'/ in .aai/scripts/tracked-ignored.mjs lets the write error through | pending |
-| TEST-007 | Spec-AC-03 | integration | tests/skills/test-aai-repo-tripwire.sh | The wrapper cases, started without the wrapper | sed:s/'' \| 0\) echo "AAI-RESIDUE: NOTE - lib/*) echo "AAI-RESIDUE: NOTE - lib/ in .aai/scripts/aai-run-tests.sh prints the note inside a test too | pending |
+| TEST-9981 | Spec-AC-01 | integration | tests/skills/test-aai-pipe-safe.sh | Seven scripts, a file against a slow pipe reader | sed:s/process\.exitCode = err\.code;/process.exit(err.code);/ in .aai/scripts/lib/cli-pipe-guard.mjs exits before the output is taken | green |
+| TEST-9982 | Spec-AC-02 | integration | tests/skills/test-aai-pipe-safe.sh | Seven scripts, a reader that takes one byte and leaves | sed:s/=== 'EPIPE'/=== 'EPIPE_NEVER'/ in .aai/scripts/tracked-ignored.mjs lets the write error through | green |
+| TEST-007 | Spec-AC-03 | integration | tests/skills/test-aai-repo-tripwire.sh | The wrapper cases, started without the wrapper | sed:s/'' \| 0\) echo "AAI-RESIDUE: NOTE - lib/*) echo "AAI-RESIDUE: NOTE - lib/ in .aai/scripts/aai-run-tests.sh prints the note inside a test too | green |
 
 The mutation runner itself counts as a test, so it cannot show the defect of TEST-007. That proof is the direct run of the suite before and after the change.
 
