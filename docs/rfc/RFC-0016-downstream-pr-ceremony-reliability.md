@@ -200,7 +200,7 @@ observational E forward. All five phases are complete in the framework. The
 live Azure adoption evidence remains a separate, open follow-up
 (`fu-azure-live-proof-on-adoption`); closing this RFC does not close it.
 
-### First measured baseline
+## First measured baseline
 
 Read on 2026-12-31 from the local step records of this repository: 252
 attempts in 28 ceremony runs of 24 rides, 2026-12-25 to 2026-12-30, on one

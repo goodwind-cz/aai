@@ -1844,7 +1844,7 @@ test_9978_docs_state_both_changes() {
   case "$row" in *"| done |"*) ;; *) log_fail "phase B must be done: $row" ;; esac
   row="$(grep -E '^\| E \|' "$rfc" || true)"
   case "$row" in *"| done |"*) ;; *) log_fail "phase E must be done: $row" ;; esac
-  assert_contains "$rfc" "### First measured baseline"
+  assert_contains "$rfc" "## First measured baseline"
   assert_contains "$rfc" "No before/after comparison is possible"
   assert_contains "$rfc" "fu-azure-live-proof-on-adoption"
   assert_contains "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" "has no or a TBD PR number"
