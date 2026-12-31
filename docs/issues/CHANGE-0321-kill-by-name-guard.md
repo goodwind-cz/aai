@@ -1,7 +1,7 @@
 ---
 id: kill-by-name-guard
 type: change
-number: null
+number: 321
 status: draft
 user_visible: true
 capability: kill-by-name-guard

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T13:51:23.779Z",
+  "generatedAt": "2026-12-31T00:11:16.829Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,6 +14,69 @@
     "tracking": "available"
   },
   "drafts": [
+    {
+      "ref": "kill-by-name-guard",
+      "title": "Agents in Claude Code cannot run pkill or killall",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0321-kill-by-name-guard.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-kill-by-name-guard-20261230T224800Z.md",
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "kill-by-name-guard",
+      "title": "Agents in Claude Code cannot run pkill or killall",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-DRAFT-kill-by-name-guard.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-kill-by-name-guard-20261230T224800Z.md",
+      "age": {
+        "created": "2026-12-30",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "codex-idle-descendant-false-park",
+      "title": "A Codex sub-agent that has not made a model call yet parks an unattended ride",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -38,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 1,
+    "drafts": 4,
     "delivered": 509,
     "in_progress": 2,
     "releases": 1,
