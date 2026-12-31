@@ -4,7 +4,7 @@
 // from its schema-v2 structured signals (with a v1 recurrence fallback), clusters
 // by fingerprint, and writes a LOCAL triage report. This slice is OFFLINE: no
 // GitHub token, no network I/O, no issue payloads. `review`/`auto` modes are
-// recognized but have no network side effect here (later slices). `auto` is never
+// recognized but have no network side effect here. `auto` is never
 // producible: every cluster's `auto_publishable` is false by construction.
 //
 // Usage:
@@ -85,8 +85,8 @@ and writes a LOCAL triage report (default docs/ai/friction/triage-report.json).
 Guarantees:
   - Offline: no token and no network access is ever used.
   - local mode (default) SUMMARIZES only; no issue payload is emitted. review/auto
-    are parsed but have no network effect in this slice. No cluster is ever
-    auto_publishable (auto is locked until a later slice).
+    are parsed but have no network effect here. No cluster is ever
+    auto_publishable: a report is sent only after a confirmation.
 
 Exit codes: 0 success / --help   2 usage error   1 internal error
 `;

@@ -17,7 +17,7 @@
 # source run 46999033932 head SHA 91c2823d8dcebe1a3b1b6435648deef577362fb9 https://github.com/goodwind-cz/aai/actions/runs/46999033932
 # source run 46990623392 head SHA f190b9d0f5f300b1faa1867e2e2632aa806e76df https://github.com/goodwind-cz/aai/actions/runs/46990623392
 # source run 46964045747 head SHA f837f176a416df0e338c7619712a6cdc429c6cb8 https://github.com/goodwind-cz/aai/actions/runs/46964045747
-# Measured aai-state for the first time on 2026-12-31; its fallback weight of 512 is gone.
+# aai-state weighed from five hosted runs on 2026-12-31; its fallback weight of 512 is gone.
 # source run 52882231335 head SHA 9616057a589327a72bf32e8215fe4ac694cf2aeb https://github.com/goodwind-cz/aai/actions/runs/52882231335
 # source run 52868971011 head SHA b46fb6e23deff8d4e60946e2e884cecc8d076431 https://github.com/goodwind-cz/aai/actions/runs/52868971011
 # source run 52868224378 head SHA 52c43c663d29e41d69601be79c9bb7eb8e3b3c59 https://github.com/goodwind-cz/aai/actions/runs/52868224378

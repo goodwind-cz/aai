@@ -2618,7 +2618,8 @@ seed_with() {  # $1: a JS object literal
     fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, "utf8")), ...over }) + "\n");
   ' "$TEST_DIR/friction/observations.jsonl" "$1" || log_fail "seed_with: could not seed $1"
 }
-everything_shown() { cat "$GH_CALLS" "$TEST_DIR/friction/pending-issues/"* 2>/dev/null; }
+# gh arguments, drafts, the ledger and the output of the last run.
+everything_shown() { cat "$GH_CALLS" "$TEST_DIR/friction/pending-issues/"* "$TEST_DIR/friction/upsert-ledger.jsonl" "$TEST_DIR/out" "$TEST_DIR/err" 2>/dev/null; }
 
 test_9040_no_document_path_in_report() {  # Spec-AC-01
   log_info "Test: a document path in evidence_ref reaches no draft and no gh argument; a document number stays (TEST-9040)..."

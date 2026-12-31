@@ -184,7 +184,7 @@ document of your project in it.
 local record. The transmit pass sends only an AAI document number and leaves a
 path out, because it carries the document's name. The redactor refuses text with
 `/` or `\`. It cannot recognise a file name without a folder or a document name
-written as words.
+written as words, in the description or in the skill, phase and pin fields.
 
 ---
 

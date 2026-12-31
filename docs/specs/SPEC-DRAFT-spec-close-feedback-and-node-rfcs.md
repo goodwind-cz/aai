@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 97f0ba4d3db68438ede415e25644a1d4421d6e3cdfb2238a364e840b72e00c46
+frozen_sha256: 543a65772aa1d0252067cf11ae0d54029014b32174d62889bb6dcd9f0c089788
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/feedback-upsert-agent-drafted-description.md
@@ -132,8 +132,8 @@ Command: `bash tests/skills/<file> <function>`, where the function name starts w
 | TEST-9043 | Spec-AC-04 | inspection | tests/skills/test-aai-feedback-upsert.sh | RFC-0012 against `.aai/feedback.yaml` | sed:s/^    review_candidate: 4$/    review_candidate: 5/m in .aai/feedback.yaml | pending |
 | TEST-2310 | Spec-AC-05 | inspection | tests/skills/test-aai-docs-audit.sh | Status done and nine reconciliation rows for the nine targets | sed:s/^. User effort . Not measured.*\n//m in docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md | pending |
 | TEST-2623 | Spec-AC-05 | inspection | tests/skills/test-aai-expert-fetch.sh | Status done, earlier rows unchanged | sed:s/^status: done$/status: implementing/m in docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md | pending |
-| TEST-9044 | Spec-AC-06 | inspection | tests/skills/test-aai-suite-select.sh | A measured weight, checked by the existing audit | sed:s/^aai-state\t92$/aai-state\t512/m in tests/skills/suite-weights.tsv | pending |
-| TEST-9045 | Spec-AC-07 | inspection | tests/skills/test-aai-ride-select.sh | Roadmap valid, three entries gone, entry done, reasons recorded | sed:s/^wave_2:$/wave_2:\n  - cloud-morning-digest/m in docs/ai/roadmap.yaml | pending |
+| TEST-9044 | Spec-AC-06 | inspection | tests/skills/test-aai-suite-select.sh | A measured weight, checked by the existing audit | sed:s/^(aai-state\t)92$/$1512/m in tests/skills/suite-weights.tsv | pending |
+| TEST-9045 | Spec-AC-07 | inspection | tests/skills/test-aai-ride-select.sh | Roadmap valid, three entries gone, entry done, reasons recorded | sed:s/^(wave_2:)(\n)/$1$2  - cloud-morning-digest$2/m in docs/ai/roadmap.yaml | pending |
 
 TEST-2716, TEST-2825 and the case in `ci-body-recheck.test.mjs` change with Spec-AC-05 and run in their own suites.
 
