@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T19:58:15.976Z",
+  "generatedAt": "2026-12-31T21:30:28.522Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -13,33 +13,11 @@
     "differences": [],
     "tracking": "available"
   },
-  "drafts": [
-    {
-      "ref": "hook-gate-cpu-time-rounding",
-      "title": "The hook gate suite loses a CPU time that bash 5.3 prints as `0.:00`",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0194-hook-gate-cpu-time-rounding.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    }
-  ],
+  "drafts": [],
   "local_drafts": [],
   "counts": {
-    "drafts": 1,
-    "delivered": 527,
+    "drafts": 0,
+    "delivered": 528,
     "in_progress": 0,
     "releases": 1,
     "tokens_total": 303031714
@@ -362,6 +340,27 @@
         "realized": "2026-12-31",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "hook-gate-cpu-time-rounding",
+      "title": "The hook gate suite loses a CPU time that bash 5.3 prints as `0.:00`",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0194-hook-gate-cpu-time-rounding.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 85,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0435-spec-hook-gate-cpu-time-rounding.md",
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-31",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -11467,6 +11466,27 @@
           }
         },
         {
+          "ref": "hook-gate-cpu-time-rounding",
+          "title": "The hook gate suite loses a CPU time that bash 5.3 prints as `0.:00`",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0194-hook-gate-cpu-time-rounding.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 85,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0435-spec-hook-gate-cpu-time-rounding.md",
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-12-31",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
           "ref": "aai-self-improvement-feedback-loop",
           "title": "RFC (Decision Proposal)",
           "type": "rfc",
@@ -22558,6 +22578,15 @@
       "status": "documented",
       "path": "docs/product/harness-skill-discovery.md",
       "reason": null
+    },
+    {
+      "capability": "hook-gate-cpu-time-rounding",
+      "refs": [
+        "hook-gate-cpu-time-rounding"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "a test helper changes; nothing a user sees or does changes"
     },
     {
       "capability": "implementation-mode-choice",

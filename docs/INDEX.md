@@ -96,7 +96,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (959)
+## Done (961)
 
 | ID | Type | Path |
 |---|---|---|
@@ -601,6 +601,7 @@ _None._
 | ISSUE-0191 | issues | docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md |
 | ISSUE-0192 | issues | docs/issues/ISSUE-0192-five-old-follow-ups.md |
 | ISSUE-0193 | issues | docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md |
+| ISSUE-0194 | issues | docs/issues/ISSUE-0194-hook-gate-cpu-time-rounding.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1056,15 +1057,14 @@ _None._
 | SPEC-0432 | specs | docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md |
 | SPEC-0433 | specs | docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md |
 | SPEC-0434 | specs | docs/specs/SPEC-0434-spec-pipe-safe-cli-output.md |
+| SPEC-0435 | specs | docs/specs/SPEC-0435-spec-hook-gate-cpu-time-rounding.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Drafts (0)
 
-| ID | Type | Path |
-|---|---|---|
-| ISSUE-0194 | issues | docs/issues/ISSUE-0194-hook-gate-cpu-time-rounding.md |
+_None._
 
 ## Deferred (whole-doc) (0)
 

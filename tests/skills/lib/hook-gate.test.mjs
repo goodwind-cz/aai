@@ -177,14 +177,16 @@ function gate(script, project, name, payload, opts = {}) {
 // so a regression that makes the module slow fails the case and leaves no orphan process behind.
 // `cpu` is the user plus system time, in ms, of the launcher and every process it waited for: bash's own `time`,
 // written to a file so the launcher's stderr stays byte-exact. It is null when the run was killed.
+// Six digits are asked for, because bash 5.3 rounds fewer wrongly (TEST-8991); an older bash prints three.
 const BOUNDED_RUNNER = `
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const [script, name, file, ms] = process.argv.slice(1);
 const cpuFile = file + '.cpu';
-const cpuOf = () => { const m = /^([0-9]+)[.,]([0-9]{3}) ([0-9]+)[.,]([0-9]{3})$/m.exec(fs.readFileSync(cpuFile, 'utf8')); return m ? Number(m[1] + m[2]) + Number(m[3] + m[4]) : null; };
+const us = (s, f) => Number(s + f.padEnd(6, '0'));
+const cpuOf = () => { const m = /^([0-9]+)[.,]([0-9]{3,6}) ([0-9]+)[.,]([0-9]{3,6})$/m.exec(fs.readFileSync(cpuFile, 'utf8')); return m ? (us(m[1], m[2]) + us(m[3], m[4])) / 1e3 : null; };
 const t0 = process.hrtime.bigint();
-const c = spawn('bash', ['-c', 'TIMEFORMAT="%3U %3S"; { time bash "$1" "$2" 2>&3; } 3>&2 2>"$3"', 'timed', script, name, cpuFile], { stdio: [fs.openSync(file, 'r'), 'pipe', 'pipe'], detached: true });
+const c = spawn('bash', ['-c', 'TIMEFORMAT="%6U %6S"; { time bash "$1" "$2" 2>&3; } 3>&2 2>"$3"', 'timed', script, name, cpuFile], { stdio: [fs.openSync(file, 'r'), 'pipe', 'pipe'], detached: true });
 let o = ''; let e = ''; let timedOut = false;
 c.stdout.on('data', (d) => { o += d; }); c.stderr.on('data', (d) => { e += d; });
 const t = setTimeout(() => { timedOut = true; try { process.kill(-c.pid, 'SIGKILL'); } catch { /* gone */ } }, Number(ms));
@@ -196,6 +198,32 @@ function runBounded(script, name, file, fd, { cwd, env }, ms) {
   if (r.error || r.status !== 0) return { rc: null, stdout: '', stderr: String(r.error || r.stderr), timedOut: true, ms: ms + 20000 };
   return JSON.parse(r.stdout);
 }
+
+// bash 5.3 rounds a TIMEFORMAT precision below 6 without a carry: 999500 to 999999 microseconds print as `0.:00`, not
+// `1.000`. The stub prints what bash 5.3.9 prints for 0.9997 s of user and 0.25 s of system time, by the asked precision.
+describe('TEST-8991 CPU time of a bounded run', () => {
+  const stubBash = (label, lines) => {
+    const dir = scratch(label);
+    put(path.join(dir, 'bash'), `#!/bin/sh\ncase "$2" in\n${lines}\nesac > "$6"\nexit 2\n`, 0o755);
+    return `${dir}:${process.env.PATH}`;
+  };
+  const cpuUnder = (lines) => {
+    const project = { dir: scratch('cpu-cwd'), stub: '', bin: '' };
+    const r = gate(LAUNCHER, project, 'merge', 'gh pr merge 5', { path: stubBash('cpu-bash', lines), bounded: 20000 });
+    assert.equal(r.rc, 2, 'the stub bash ran');
+    return r.cpu;
+  };
+  test('TEST-8991 a time just below a full second is read under bash 5.3', () => {
+    assert.equal(cpuUnder(`*%6U*%6S*) echo '0.999700 0.250000' ;;\n*%3U*%3S*) echo '0.:00 0.250' ;;`), 1249.7);
+  });
+  test('TEST-8991 three digits, the most an older bash prints, are read, with either decimal sign', () => {
+    assert.equal(cpuUnder(`*) echo '1.000 0.250' ;;`), 1250);
+    assert.equal(cpuUnder(`*) echo '0,050 0,007' ;;`), 57);
+  });
+  test('TEST-8991 a line that is no time gives null, not a number', () => {
+    assert.equal(cpuUnder(`*) echo '0.:00 0.250' ;;`), null);
+  });
+});
 
 // The in-process deps: the real file system and process spawning, with the stub gh on PATH.
 function realDeps(project, env) {
