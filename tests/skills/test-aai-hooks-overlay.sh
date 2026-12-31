@@ -113,8 +113,8 @@ test_001_template_valid_json() {
   fi
 }
 
-# TEST-002 — structure: 3 PreToolUse command hooks under a Bash matcher
-# (commit, merge, state-dump) + 1 matcherless Stop entry (stop-nudge, menu-guard)
+# TEST-002 — structure: 4 PreToolUse command hooks under a Bash matcher
+# (commit, merge, state-dump, kill-by-name) + 1 matcherless Stop entry (stop-nudge, menu-guard)
 test_002_template_structure() {
   [[ -f "$TEMPLATE" ]] || { log_fail "TEST-002 $TEMPLATE does not exist"; return; }
   local out
@@ -126,8 +126,8 @@ test_002_template_structure() {
     const bash = pre.filter(m => m.matcher === "Bash");
     if (bash.length !== 1) throw new Error("expected exactly one PreToolUse matcher entry with matcher \"Bash\", got " + bash.length);
     const cmds = (bash[0].hooks || []);
-    if (cmds.length !== 3) throw new Error("expected 3 PreToolUse command hooks, got " + cmds.length);
-    for (const gate of ["commit", "merge", "state-dump"]) {
+    if (cmds.length !== 4) throw new Error("expected 4 PreToolUse command hooks, got " + cmds.length);
+    for (const gate of ["commit", "merge", "state-dump", "kill-by-name"]) {
       if (!cmds.some(c => c.type === "command" && String(c.command).includes("claude-hook-gate.sh") && String(c.command).includes(gate)))
         throw new Error("missing PreToolUse command hook for gate: " + gate);
     }
@@ -140,7 +140,7 @@ test_002_template_structure() {
     if (!all.every(c => c.type === "command")) throw new Error("every hook must be type command");
     console.log("ok");
   ' "$TEMPLATE" 2>&1); then
-    log_pass "TEST-002 template structure: 3 PreToolUse(Bash) gates + Stop nudge and menu guard, all command hooks"
+    log_pass "TEST-002 template structure: 4 PreToolUse(Bash) gates + Stop nudge and menu guard, all command hooks"
   else
     log_fail "TEST-002 template structure: $out"
   fi
@@ -182,8 +182,8 @@ test_004_fail_open_shape() {
     console.log(cmds.length);
     require("fs").writeFileSync(process.argv[2] + "/cmds.txt", cmds.join("\n") + "\n");
   ' "$TEMPLATE" "$d" 2>/dev/null || echo 0)
-  if [[ "$n" -ne 5 ]]; then
-    log_fail "TEST-004 expected 5 command strings in template, got $n"
+  if [[ "$n" -ne 6 ]]; then
+    log_fail "TEST-004 expected 6 command strings in template, got $n"
     return
   fi
   # round 8 / Copilot: an UNQUOTED `case $cmd in *$1*)` glob match on a
@@ -238,7 +238,7 @@ test_004_fail_open_shape() {
       ok=0
     fi
   done < "$d/cmds.txt"
-  [[ $ok -eq 1 ]] && log_pass "TEST-004 all 5 commands guard the absence of their script and exit 0 without the .aai layer" \
+  [[ $ok -eq 1 ]] && log_pass "TEST-004 all 6 commands guard the absence of their script and exit 0 without the .aai layer" \
                   || log_fail "TEST-004 fail-open shape"
 }
 
@@ -326,7 +326,7 @@ test_008_fail_open_errors() {
   [[ -f "$ADAPTER" ]] || { log_fail "TEST-008 $ADAPTER does not exist"; return; }
   local ok=1 d rc gate
   d="$(new_fixture)"
-  for gate in commit merge state-dump stop-nudge; do
+  for gate in commit merge state-dump kill-by-name stop-nudge; do
     printf 'this is not json' | (cd "$d" && CLAUDE_PROJECT_DIR="$d" bash "$PROJECT_ROOT/$ADAPTER" "$gate" >/dev/null 2>&1); rc=$?
     [[ "$rc" -eq 0 ]] || { log_info "TEST-008: gate $gate exited $rc on malformed JSON (want 0)"; ok=0; }
   done
@@ -434,11 +434,11 @@ test_011_bootstrap_behavior() {
     const cmds = [];
     for (const arr of Object.values(s.hooks || {}))
       for (const m of arr) for (const h of (m.hooks || [])) cmds.push(String(h.command));
-    if (cmds.length !== 5) throw new Error("expected 5 merged hook commands, got " + cmds.length);
-    if (cmds.filter(c => c.includes("claude-hook-gate.sh")).length !== 4 || cmds.filter(c => c.includes("menu-guard.mjs")).length !== 1)
-      throw new Error("merged commands must be the 4 adapter calls and the menu guard");
+    if (cmds.length !== 6) throw new Error("expected 6 merged hook commands, got " + cmds.length);
+    if (cmds.filter(c => c.includes("claude-hook-gate.sh")).length !== 5 || cmds.filter(c => c.includes("menu-guard.mjs")).length !== 1)
+      throw new Error("merged commands must be the 5 adapter calls and the menu guard");
   ' "$d/.claude/settings.json" 2>/dev/null \
-    || { log_info "TEST-011: merged settings.json does not carry the 5 overlay hooks"; ok=0; }
+    || { log_info "TEST-011: merged settings.json does not carry the 6 overlay hooks"; ok=0; }
   # 3) Re-run: idempotent (byte-identical).
   local before after
   before=$(cat "$d/.claude/settings.json")

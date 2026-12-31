@@ -3021,11 +3021,23 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Usage & cost telemetry
+
+The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
+
+[Product doc](product/telemetry.md) · [Spec](specs/SPEC-0089-spec-token-economics-end-to-end.md)
+
 ### `/aai-update` refreshes the vendored AAI layer and ends with a doctor field report
 
 `/aai-update` is the one-command refresh of a project's vendored AAI layer: it materializes the canonical AAI repository's `main` (or a chosen ref), runs the layer sync into the current project, and prints concise post-sync evidence with changed files, the updated AAI pin, and any conflict advisory. The summary compares the contents of `.aai/` before and after the sync, including files excluded by Git. It lists added, modified, and removed files. An update that only refreshes the pin's timestamp or temporary source path leaves the vendored change list empty. For other project paths, the summary shows Git's working-tree status. The summary identifies any scope it could not verify. The updater leaves commits to the user.
 
 [Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
+
+### Agents cannot end processes by name
+
+`pkill` and `killall` end every process that matches a name or pattern. An agent that uses them can end your applications or the work of another agent. An optional check in Claude Code blocks both commands, for the main agent and its sub-agents. The agent reads the reason and is told to end only a process it started itself, by its exact PID.
+
+[Product doc](product/kill-by-name-guard.md) · [Spec](specs/SPEC-0428-spec-kill-by-name-guard.md)
 
 ### Local project control dashboard
 
@@ -3062,12 +3074,6 @@ Bootstrap records which git host the project lives on (GitHub, Azure DevOps, unk
 On Windows, running the factory's test/build commands goes through `.aai/scripts/aai-run-tests.ps1`, which hands off to the same process-group-safe wrapper macOS and Linux use. A downstream report found that on some Windows machines the process environment can carry the same variable twice under different capitalization (both `Path` and `PATH`) — invisible in an ordinary PowerShell prompt, but fatal to the exact dictionary the wrapper needs to build before launching anything. Before this fix, that collision made the wrapper crash before the wrapped command ever ran, and it reported the run as **timed out** — the same code used for a test suite that genuinely hangs — so a person or an AI agent debugging the failure would look for a slow test instead of the real cause, burning real time chasing a phantom hang. The wrapper now cleans up any duplicate-cased environment variable before it launches anything, and if a launch still cannot start for some other reason, it reports that honestly with its own distinct signal instead of pretending the run timed out.
 
 [Product doc](product/windows-test-wrapper.md) · [Spec](specs/SPEC-0120-spec-ps1-wrapper-path-dup.md)
-
-### Usage & cost telemetry
-
-The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
-
-[Product doc](product/telemetry.md) · [Spec](specs/SPEC-0089-spec-token-economics-end-to-end.md)
 
 ### Owner-defined merge lanes
 

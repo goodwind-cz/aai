@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-30T13:51:23.779Z",
+  "generatedAt": "2026-12-31T10:20:58.552Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-30",
+    "head_date": "2026-12-31",
     "note": null
   },
   "index": {
@@ -14,6 +14,69 @@
     "tracking": "available"
   },
   "drafts": [
+    {
+      "ref": "close-feedback-and-node-rfcs",
+      "title": "Change Request: Keep local document paths out of public reports and close RFC-0012, RFC-0017 and the wave 2 list",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-31",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "five-old-follow-ups",
+      "title": "Five small defects left open in the follow-up registry",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0192-five-old-follow-ups.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-31",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "pr-ceremony-errors-and-stamp",
+      "title": "Reservation failures give advice that cannot help, and the PR stamp refuses its own ceremony",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-31",
+        "realized": null,
+        "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "downstream-pr-ceremony-reliability",
       "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
@@ -31,15 +94,15 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 83,
+        "open_for_days": 84,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 1,
-    "delivered": 509,
+    "drafts": 4,
+    "delivered": 511,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -65,7 +128,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 159,
+        "open_for_days": 160,
         "days_to_realize": null
       }
     },
@@ -86,12 +149,54 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 70,
+        "open_for_days": 71,
         "days_to_realize": null
       }
     }
   ],
   "delivered": [
+    {
+      "ref": "kill-by-name-guard",
+      "title": "Agents in Claude Code cannot run pkill or killall",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0321-kill-by-name-guard.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 133,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0428-spec-kill-by-name-guard.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-kill-by-name-guard-20261230T224800Z.md",
+      "age": {
+        "created": "2026-12-31",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "codex-idle-descendant-false-park",
+      "title": "A Codex sub-agent that has not made a model call yet parks an unattended ride",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
+      "age": {
+        "created": "2026-12-30",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 1
+      }
+    },
     {
       "ref": "live-run-progress-log-ui",
       "title": "AAI Live shows the steps of an agent run in the task detail",
@@ -10816,6 +10921,48 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "kill-by-name-guard",
+          "title": "Agents in Claude Code cannot run pkill or killall",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0321-kill-by-name-guard.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 133,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0428-spec-kill-by-name-guard.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-kill-by-name-guard-20261230T224800Z.md",
+          "age": {
+            "created": "2026-12-31",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "codex-idle-descendant-false-park",
+          "title": "A Codex sub-agent that has not made a model call yet parks an unattended ride",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
+          "age": {
+            "created": "2026-12-30",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 1
+          }
+        },
         {
           "ref": "live-run-progress-log-ui",
           "title": "AAI Live shows the steps of an agent run in the task detail",
@@ -21893,6 +22040,15 @@
       "reason": null
     },
     {
+      "capability": "kill-by-name-guard",
+      "refs": [
+        "kill-by-name-guard"
+      ],
+      "status": "documented",
+      "path": "docs/product/kill-by-name-guard.md",
+      "reason": null
+    },
+    {
       "capability": "lane-intake-ceremony",
       "refs": [
         "lane-intake-ceremony"
@@ -22298,6 +22454,7 @@
     {
       "capability": "telemetry",
       "refs": [
+        "codex-idle-descendant-false-park",
         "codex-usage-missing-from-run-budgets",
         "untrue-reports"
       ],

@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-1) · [Implementing](#active-implementing-3) · [Done](#done-934)
+[Drafts](#drafts-4) · [Implementing](#active-implementing-3) · [Done](#done-938)
 
 ## Lifecycle review queue (11)
 
@@ -18,7 +18,7 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 | ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 | RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
-| RFC-0016 | 10/10 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+| RFC-0016 | 10/11 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Overdue reviews (0)
 
@@ -36,7 +36,7 @@ _None._
 
 _None._
 
-## Product (75)
+## Product (76)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -76,6 +76,7 @@ _None._
 | intake-project-rules | intake-project-rules | 1 | docs/product/intake-project-rules.md |
 | intake-staleness-preflight-warning | intake-staleness-preflight-warning | 1 | docs/product/intake-staleness-preflight-warning.md |
 | issues-skill | issues-skill | 1 | docs/product/issues-skill.md |
+| kill-by-name-guard | kill-by-name-guard | 1 | docs/product/kill-by-name-guard.md |
 | learned-append-gate | learned-append-gate | 1 | docs/product/learned-append-gate.md |
 | lightweight-e2e-lane | lightweight-e2e-lane | 1 | docs/product/lightweight-e2e-lane.md |
 | live-agent-dashboard-served-locally | live-agent-dashboard-served-locally | 12 | docs/product/live-agent-dashboard-served-locally.md |
@@ -107,7 +108,7 @@ _None._
 | shim-hard-rules | shim-hard-rules | 1 | docs/product/shim-hard-rules.md |
 | stale-state-work-items-warning | stale-state-work-items-warning | 1 | docs/product/stale-state-work-items-warning.md |
 | sync-on-node | sync-on-node | 1 | docs/product/sync-on-node.md |
-| telemetry | telemetry | 8 | docs/product/telemetry.md |
+| telemetry | telemetry | 9 | docs/product/telemetry.md |
 | test-residue-safe-cleanup | test-residue-safe-cleanup | 4 | docs/product/test-residue-safe-cleanup.md |
 | tests-audit | tests-audit | 2 | docs/product/tests-audit.md |
 | typed-review-scope-and-waiver | typed-review-scope-and-waiver | 1 | docs/product/typed-review-scope-and-waiver.md |
@@ -116,7 +117,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (934)
+## Done (938)
 
 | ID | Type | Path |
 |---|---|---|
@@ -436,6 +437,7 @@ _None._
 | CHANGE-0318 | issues | docs/issues/CHANGE-0318-live-windows-stop-ends-agents.md |
 | CHANGE-0319 | issues | docs/issues/CHANGE-0319-azure-watch-ci.md |
 | CHANGE-0320 | issues | docs/issues/CHANGE-0320-live-run-progress-log-ui.md |
+| CHANGE-0321 | issues | docs/issues/CHANGE-0321-kill-by-name-guard.md |
 | DEBT-0001 | issues | docs/issues/DEBT-0001-index-deferred-gap-and-done-with-live-decisions.md |
 | DEBT-0002 | issues | docs/issues/DEBT-0002-prompt-diet-byte-budget-true-up.md |
 | DEBT-0008 | issues | docs/issues/DEBT-0008-ci-test-selection-narrowing-and-sharding.md |
@@ -606,6 +608,7 @@ _None._
 | ISSUE-0187 | issues | docs/issues/ISSUE-0187-core-install-script-skills-and-prompt-flag.md |
 | ISSUE-0189 | issues | docs/issues/ISSUE-0189-watch-ci-partial-check-list.md |
 | ISSUE-0190 | issues | docs/issues/ISSUE-0190-wrapper-run-reuses-earlier-pass.md |
+| ISSUE-0191 | issues | docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md |
 | RFC-0001 | rfc | docs/rfc/RFC-0001-ac-tracking-and-multi-dev-state.md |
 | RFC-0002 | rfc | docs/rfc/RFC-0002-docs-hygiene-and-drift-audit.md |
 | RFC-0003 | rfc | docs/rfc/RFC-0003-docs-canonicalization-skill.md |
@@ -1051,14 +1054,19 @@ _None._
 | SPEC-0425 | specs | docs/specs/SPEC-0425-spec-core-install-script-skills-and-prompt-flag.md |
 | SPEC-0426 | specs | docs/specs/SPEC-0426-spec-watch-ci-partial-check-list.md |
 | SPEC-0427 | specs | docs/specs/SPEC-0427-spec-wrapper-run-reuses-earlier-pass.md |
+| SPEC-0428 | specs | docs/specs/SPEC-0428-spec-kill-by-name-guard.md |
+| SPEC-0429 | specs | docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md |
 | PRD-0001 | requirements | docs/requirements/PRD-0001-simple-and-friendly-to-use.md |
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (1)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
+| CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
+| ISSUE-0192 | issues | docs/issues/ISSUE-0192-five-old-follow-ups.md |
+| ISSUE-0193 | issues | docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
