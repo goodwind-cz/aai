@@ -6809,3 +6809,10 @@
 {"v":1,"ts":"2026-12-31T18:46:56Z","actor":"ales_holubec.net","event":"lane_decision","ref":"console-log-then-exit-across-41-clis","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-31T19:24:11Z","actor":"ales_holubec.net","event":"docs_audit","ref":"docs-audit/full","payload":{"total":1064,"orphans":0,"drifted":0,"stale":0,"false_open":0,"mode":"enforced"}}
 {"v":1,"ts":"2026-12-31T19:58:11Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"hook-gate-cpu-time-rounding","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-31T20:02:17Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-hook-gate-cpu-time-rounding","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-31T21:29:25Z","actor":"ales_holubec.net","event":"full_sweep","ref":"hook-gate-cpu-time-rounding","payload":{"head":"e2c2b2a5248d3d5e0c1ace28ed0396bc903e2a63","rc":1,"run_id":"test-20261231-200612"}}
+{"v":1,"ts":"2026-12-31T21:30:23Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"hook-gate-cpu-time-rounding","payload":{"from":"draft","to":"done"}}
+{"v":1,"ts":"2026-12-31T21:30:23Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"hook-gate-cpu-time-rounding","payload":{"validation":"pass","code_review":"pass","product_doc_skip_reason":"a test helper changes; nothing a user sees or does changes"}}
+{"v":1,"ts":"2026-12-31T21:30:23Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-hook-gate-cpu-time-rounding","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-31T21:30:23Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-hook-gate-cpu-time-rounding","payload":{"validation":"pass","code_review":"pass"}}
+{"v":1,"ts":"2026-12-31T21:31:07Z","actor":"ales_holubec.net","event":"lane_decision","ref":"hook-gate-cpu-time-rounding","payload":{"lane":"heavy","level":1,"level_source":"declared","first_failing":"strategy"}}

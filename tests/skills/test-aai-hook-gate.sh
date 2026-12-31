@@ -2,7 +2,7 @@
 #
 # Test: aai-hook-gate
 # (docs/specs/SPEC-0283-spec-hook-gate-on-node.md, TEST-3500..3523; id spec-merge-gate-hanging-call, TEST-8901..8906;
-# id spec-kill-by-name-guard, TEST-8911..8916)
+# id spec-kill-by-name-guard, TEST-8911..8916; id spec-hook-gate-cpu-time-rounding, TEST-8991)
 #
 # The Claude hook gate decides in one Node module (.aai/scripts/hook-gate.mjs) behind the bash launcher
 # .aai/scripts/claude-hook-gate.sh. Every case works in fresh mktemp fixtures with a stub gh first on PATH;
@@ -455,6 +455,11 @@ test_3520_bytewise_prefilter() {
   log_pass "TEST-3520: a 32 MiB merge or irrelevant command under a UTF-8 locale is decided by the launcher for at most 8 times the CPU time of an LC_ALL=C run, and node sees the caller's locale exactly (DG-15)"
 }
 
+test_8991_cpu_time_is_read() {
+  run_node_tests TEST-8991
+  log_pass "TEST-8991: the CPU time of a bounded run is read just below a full second under bash 5.3, and with the three digits of an older bash"
+}
+
 test_3521_inherited_errexit() {
   run_node_tests TEST-3521
   log_pass "TEST-3521: an inherited errexit does not skip the lane guard after a module that crashed (DG-02)"
@@ -555,7 +560,7 @@ test_8916_kill_docs() {
 }
 
 main() {
-  echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3500..3523, spec-merge-gate-hanging-call TEST-8901..8906, spec-kill-by-name-guard TEST-8911..8916)"
+  echo "Testing $TEST_NAME (SPEC $SPEC_ID TEST-3500..3523, spec-merge-gate-hanging-call TEST-8901..8906, spec-kill-by-name-guard TEST-8911..8916, spec-hook-gate-cpu-time-rounding TEST-8991)"
   check_deps
   setup_fixture
   test_3500_seam
@@ -573,6 +578,7 @@ main() {
   test_3512_wiring
   test_3513_downstream_install
   test_3514_lines_and_rfc
+  test_8991_cpu_time_is_read
   test_3515_linear_scan
   test_3516_azure_number_scan
   test_3517_git_scan
