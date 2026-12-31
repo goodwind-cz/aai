@@ -30,7 +30,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-codex-idle-descendant-false-park | specs | implementing | 5 planned | docs/specs/SPEC-DRAFT-spec-codex-idle-descendant-false-park.md |
+| SPEC-0429 | specs | implementing | 5 planned | docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md |
 
 ## Canonical layer (0)
 

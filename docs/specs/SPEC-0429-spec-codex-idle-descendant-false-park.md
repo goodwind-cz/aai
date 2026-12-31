@@ -1,7 +1,7 @@
 ---
 id: spec-codex-idle-descendant-false-park
 type: spec
-number: null
+number: 429
 status: implementing
 frozen_sha256: c2af6b31c956014241861c0bc136337c1b0d603e4a7d8d4d33bd57ce9c57d68a
 mutation_gate: v1

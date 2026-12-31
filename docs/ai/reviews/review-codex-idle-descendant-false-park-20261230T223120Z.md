@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: "origin/main...HEAD on fix/codex-idle-descendant-false-park (committed diff, 12 files)"
-  spec: docs/specs/SPEC-DRAFT-spec-codex-idle-descendant-false-park.md
+  spec: docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -28,7 +28,7 @@ review:
 
 # Code review: codex-idle-descendant-false-park
 
-Scope: `git diff origin/main...HEAD`; spec `SPEC-DRAFT-spec-codex-idle-descendant-false-park`; earlier contract SPEC-0258 D5, D7, D8, D10, D11. Formed from the diff first, then the spec.
+Scope: `git diff origin/main...HEAD`; spec `SPEC-0429-spec-codex-idle-descendant-false-park`; earlier contract SPEC-0258 D5, D7, D8, D10, D11. Formed from the diff first, then the spec.
 
 ## What I ran
 - `env -u AAI_ROLE bash tests/skills/test-aai-codex-usage.sh`: all 25 tests pass, 46 s, TEST-3121 skipped (opt-in).

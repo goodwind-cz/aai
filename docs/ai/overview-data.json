@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T00:30:12.831Z",
+  "generatedAt": "2026-12-31T01:56:06.590Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -25,9 +25,9 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
       "age": {
         "created": "2026-12-30",
         "realized": null,

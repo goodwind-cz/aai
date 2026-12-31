@@ -362,4 +362,4 @@ one capability:
   docs/specs/SPEC-0178-spec-telemetry-fields-not-prose.md,
   docs/specs/SPEC-0224-spec-done-work-item-stays-in-current-focus.md,
   docs/specs/SPEC-0258-spec-codex-usage-missing-from-run-budgets.md,
-  docs/specs/SPEC-DRAFT-spec-codex-idle-descendant-false-park.md
+  docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md
