@@ -2,7 +2,7 @@
 id: spec-codex-idle-descendant-false-park
 type: spec
 number: 429
-status: implementing
+status: done
 frozen_sha256: c2af6b31c956014241861c0bc136337c1b0d603e4a7d8d4d33bd57ce9c57d68a
 mutation_gate: v1
 ceremony_level: 2
@@ -101,11 +101,11 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a descendant's log shows no turn, or a turn that has not written anything yet, whether it was just started, never writes again or was started before `--since`, THEN `budget` SHALL exit 0 below the limit and 3 at the limit, decided on the other threads. | planned | — | — | D1 |
-| Spec-AC-02 | In that case `budget` SHALL report enforcement `degraded`, and its line and its JSON SHALL name the descendant. | planned | — | — | D2 |
-| Spec-AC-03 | WHEN a descendant without usage has any other line in any of its log files THEN `budget` SHALL exit 4 below the limit and never print `within`. | planned | — | — | D1, D4 |
-| Spec-AC-04 | WHEN the last line of the descendant with unknown usage is less than 60 seconds old THEN `budget` SHALL read again until the usage is there, for 25 seconds at most; an older log, or a limit already reached, SHALL not wait. | planned | — | — | D3 |
-| Spec-AC-05 | The product doc SHALL state both rules and what stays visible; the changelog SHALL hold one entry. | planned | — | — | D1 to D4 |
+| Spec-AC-01 | WHEN a descendant's log shows no turn, or a turn that has not written anything yet, whether it was just started, never writes again or was started before `--since`, THEN `budget` SHALL exit 0 below the limit and 3 at the limit, decided on the other threads. | done | docs/ai/tdd/spec-codex-idle-descendant-false-park/green-TEST-3493.txt | — | D1 |
+| Spec-AC-02 | In that case `budget` SHALL report enforcement `degraded`, and its line and its JSON SHALL name the descendant. | done | docs/ai/tdd/spec-codex-idle-descendant-false-park/green-TEST-3492.txt | — | D2 |
+| Spec-AC-03 | WHEN a descendant without usage has any other line in any of its log files THEN `budget` SHALL exit 4 below the limit and never print `within`. | done | docs/ai/tdd/spec-codex-idle-descendant-false-park/green-TEST-3494.txt | — | D1, D4 |
+| Spec-AC-04 | WHEN the last line of the descendant with unknown usage is less than 60 seconds old THEN `budget` SHALL read again until the usage is there, for 25 seconds at most; an older log, or a limit already reached, SHALL not wait. | done | docs/ai/tdd/spec-codex-idle-descendant-false-park/green-TEST-3495.txt | — | D3 |
+| Spec-AC-05 | The product doc SHALL state both rules and what stays visible; the changelog SHALL hold one entry. | done | docs/ai/tdd/spec-codex-idle-descendant-false-park/green-TEST-3496.txt | — | D1 to D4 |
 
 Every Spec-AC maps to the one Will do item. Spec-AC-03 guards the limit of the scope.
 
@@ -124,12 +124,12 @@ Command: `bash tests/skills/test-aai-codex-usage.sh --test <Test ID>`. All log t
 
 | Test ID | Spec-AC | Type | File path (expected) | Description | Mutation | Status |
 |---------|---------|------|----------------------|-------------|----------|--------|
-| TEST-3491 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-codex-usage.sh | Just started: meta alone, then meta and task_started, give exit 0, degraded, id named; exit 3 at the limit | sed:s/kind === 'event_msg.task_started'/false/ in .aai/scripts/lib/codex-rollout.mjs takes the second line for work | pending |
-| TEST-3492 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-codex-usage.sh | Never used, only a meta line: the budget stays enforced while the parent works on, and exits 3 when the parent reaches the limit | sed:s/no_model_call=/x=/ in .aai/scripts/codex-usage.mjs no longer names the sub-agent | pending |
-| TEST-3493 | Spec-AC-01 | integration | tests/skills/test-aai-codex-usage.sh | Started before --since, as the meta line alone and in the real shape of [O2]: exit 0, id named | sed:s/ && !all\[i\]\.not_started// in .aai/scripts/lib/codex-rollout.mjs counts it as lost again | pending |
-| TEST-3494 | Spec-AC-03 | integration | tests/skills/test-aai-codex-usage.sh | Prompt, turn context, output, a compaction inside a turn, unknown type, malformed line, partial line, a second copy with work: each exits 4 | sed:s/res\.turn .. !BEFORE_TURN/!BEFORE_TURN/ in .aai/scripts/lib/codex-rollout.mjs takes a compaction inside a turn for a handed-over one | pending |
-| TEST-3495 | Spec-AC-04 | integration | tests/skills/test-aai-codex-usage.sh | A sub-agent that writes its usage during the wait gives exit 0 with the full sum; one that does not gives exit 4 after 25 s; an old log and a reached limit do not wait | sed:s/< FRESH_MS/< 0/ in .aai/scripts/codex-usage.mjs never waits | pending |
-| TEST-3496 | Spec-AC-05 | integration | tests/skills/test-aai-codex-usage.sh | Product doc and changelog text | sed:s/has made no model call/is idle/ in docs/product/telemetry.md drops the rule | pending |
+| TEST-3491 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-codex-usage.sh | Just started: meta alone, then meta and task_started, give exit 0, degraded, id named; exit 3 at the limit | sed:s/kind === 'event_msg.task_started'/false/ in .aai/scripts/lib/codex-rollout.mjs takes the second line for work | green |
+| TEST-3492 | Spec-AC-01, Spec-AC-02 | integration | tests/skills/test-aai-codex-usage.sh | Never used, only a meta line: the budget stays enforced while the parent works on, and exits 3 when the parent reaches the limit | sed:s/no_model_call=/x=/ in .aai/scripts/codex-usage.mjs no longer names the sub-agent | green |
+| TEST-3493 | Spec-AC-01 | integration | tests/skills/test-aai-codex-usage.sh | Started before --since, as the meta line alone and in the real shape of [O2]: exit 0, id named | sed:s/ && !all\[i\]\.not_started// in .aai/scripts/lib/codex-rollout.mjs counts it as lost again | green |
+| TEST-3494 | Spec-AC-03 | integration | tests/skills/test-aai-codex-usage.sh | Prompt, turn context, output, a compaction inside a turn, unknown type, malformed line, partial line, a second copy with work: each exits 4 | sed:s/res\.turn .. !BEFORE_TURN/!BEFORE_TURN/ in .aai/scripts/lib/codex-rollout.mjs takes a compaction inside a turn for a handed-over one | green |
+| TEST-3495 | Spec-AC-04 | integration | tests/skills/test-aai-codex-usage.sh | A sub-agent that writes its usage during the wait gives exit 0 with the full sum; one that does not gives exit 4 after 25 s; an old log and a reached limit do not wait | sed:s/< FRESH_MS/< 0/ in .aai/scripts/codex-usage.mjs never waits | green |
+| TEST-3496 | Spec-AC-05 | integration | tests/skills/test-aai-codex-usage.sh | Product doc and changelog text | sed:s/has made no model call/is idle/ in docs/product/telemetry.md drops the rule | green |
 
 Residual risk: the order in [O1] and [O4] is measured, not documented by Codex. A later version that sends a request before it writes the context would make D1 count that request as zero until the next line is written. The logs come from one machine.
 

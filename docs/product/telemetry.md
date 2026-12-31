@@ -11,8 +11,9 @@ delivered_by:
   - done-work-item-stays-in-current-focus
   - codex-usage-missing-from-run-budgets
   - untrue-reports
+  - codex-idle-descendant-false-park
 spec: docs/specs/SPEC-0089-spec-token-economics-end-to-end.md
-updated: 2026-12-28
+updated: 2026-12-31
 ---
 
 # Usage & cost telemetry

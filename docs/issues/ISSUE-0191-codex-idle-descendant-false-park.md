@@ -2,7 +2,7 @@
 id: codex-idle-descendant-false-park
 type: issue
 number: 191
-status: draft
+status: done
 user_visible: true
 capability: telemetry
 links:
