@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-936)
+[Drafts](#drafts-5) · [Implementing](#active-implementing-2) · [Done](#done-936)
 
 ## Lifecycle review queue (11)
 
@@ -18,7 +18,7 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 | ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 | RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
-| RFC-0016 | 10/10 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+| RFC-0016 | 10/11 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Overdue reviews (0)
 
@@ -1057,13 +1057,14 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (4)
+## Drafts (5)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
 | ISSUE-0191 | issues | docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md |
 | ISSUE-0192 | issues | docs/issues/ISSUE-0192-five-old-follow-ups.md |
+| ISSUE-0193 | issues | docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Deferred (whole-doc) (9)
