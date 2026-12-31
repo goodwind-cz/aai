@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-5) · [Implementing](#active-implementing-2) · [Done](#done-936)
+[Drafts](#drafts-6) · [Implementing](#active-implementing-3) · [Done](#done-936)
 
 ## Lifecycle review queue (11)
 
@@ -24,12 +24,13 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-ci-dry-run-shards | specs | implementing | 9 planned, 1 deferred | docs/specs/SPEC-DRAFT-ci-dry-run-shards.md |
 
 ## Canonical layer (0)
 
@@ -1057,11 +1058,12 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (5)
+## Drafts (6)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
+| ci-dry-run-shards (unnumbered draft) | issues | docs/issues/CHANGE-DRAFT-ci-dry-run-shards.md |
 | ISSUE-0191 | issues | docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md |
 | ISSUE-0192 | issues | docs/issues/ISSUE-0192-five-old-follow-ups.md |
 | ISSUE-0193 | issues | docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md |
@@ -1081,9 +1083,11 @@ _None._
 | ISSUE-0043 | issues | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | issues | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 
-## Deferred items (per-AC, across all specs) (0)
+## Deferred items (per-AC, across all specs) (1)
 
-_None._
+| Source Doc | AC | Review-By | Notes |
+|---|---|---|---|
+| spec-ci-dry-run-shards | Spec-AC-10 | 2027-01-31 | The runs after the change exist only once it is pushed |
 
 ## Blocked items (per-AC, across all specs) (0)
 

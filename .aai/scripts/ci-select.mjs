@@ -41,6 +41,7 @@ export const SELECTED_SHARDED_JOB = 'skill suite (selected sharded, via test-fra
 export const SELECT_JOB = 'select suites (PR impact analysis; full elsewhere)';
 export const SEED_JOB = 'worktree seed (native Windows PowerShell 5.1 and pwsh 7)';
 export const SMOKE_JOB = 'self-hosting smoke (separate job — bootstraps + re-validates a full copy, ~2-3 min)';
+export const NODE_FLOOR_JOB = 'Node 22 compatibility (downstream floor)';
 export const TRACKED_JOB = 'tracked-ignored guard (no gitignored path may be tracked)';
 export const NOTES_JOB = 'release notes';
 
@@ -242,7 +243,11 @@ export function proveBodyRun(run, jobs, ev, o) {
   }
   const sel = jobs.find((j) => j.name === SELECT_JOB);
   if (!identityProofStep(sel, identity(ev, o))) return 'identity-proof';
-  for (const name of [SEED_JOB, SMOKE_JOB]) {
+  // The Node 22 job runs on exactly two runners; both parts must have passed.
+  const nodeFloor = [1, 2].map((n) => `${NODE_FLOOR_JOB} (${n})`);
+  if (jobs.filter((j) => j.name.startsWith(NODE_FLOOR_JOB)).length !== nodeFloor.length
+    || !nodeFloor.every((name) => exactlyOne(jobs, name, 'success'))) return 'job-node-floor';
+  for (const name of [SEED_JOB, SMOKE_JOB, ...nodeFloor]) {
     if (!identityProofStep(jobs.find((j) => j.name === name), identity(ev, o))) return 'identity-proof';
   }
   const plan = planFromSelect(sel);

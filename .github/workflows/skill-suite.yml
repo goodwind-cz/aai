@@ -56,20 +56,20 @@ name: skill-suite
 # selection does not otherwise narrow smoke coverage.
 #
 # DOCS-ONLY SKIP (CHANGE docs-only-pr-ci-skip / spec-docs-only-pr-ci-skip).
-# A pull request whose diff is documentation only changes no code the release
-# dry-run (~16 min) or the self-hosting smoke (~6 min) executes, yet the
-# required gate used to wait for both. The `select` job's `docs-only` step asks
+# A pull request whose diff is documentation only changes no code that the release
+# dry-run, the self-hosting smoke or the Node 22 job executes, yet the
+# required gate used to wait for them. The `select` job's `docs-only` step asks
 # `select-suites.mjs --docs-only` (suite-map.yaml `docs_only_globs`: intake,
 # spec, RFC, decision, analysis and product docs, the generated pages and the
 # append-only telemetry ledgers; never CHANGELOG.md, .aai/, .github/, tests/ or
 # a protected-L3 path) and prints `docs_only=<true|false> reason=...`. Only a
 # pull_request without the `ci-full` label whose selector exits 0 with exactly
 # one `DOCS_ONLY true` line gets `docs_only=true`; everything else, a selector
-# error included, is `false` and both jobs run. On `true` the gate requires both
-# jobs to be skipped. TRADEOFF: a few tests read docs/product or docs/analysis
-# pages (a changelog reader, and lib tests the smoke's Node 22 lane reruns).
+# error included, is `false` and all three jobs run. On `true` the gate requires all
+# three to be skipped. TRADEOFF: a few tests read docs/product or docs/analysis
+# pages (a changelog reader, and lib tests the Node 22 job reruns).
 # Their Node 24 runs stay selected on the PR; a break only under the rolled
-# CHANGELOG or Node 22 surfaces later: smoke on the push to main, the dry-run
+# CHANGELOG or Node 22 surfaces later: Node 22 on the push to main, the dry-run
 # (pull requests only) on the next non-documentation PR. A docs-only run also
 # skips smoke, so it never anchors body reuse; a later body edit re-runs the
 # selected suites instead.
@@ -103,6 +103,14 @@ name: skill-suite
 # unchanged: GitHub reports a matrix job's aggregate `result` as `success`
 # only when every leg succeeded, so the existing full-mode success line
 # already requires every shard to pass — no new line was needed there.
+#
+# SPLIT FILES (CHANGE ci-dry-run-shards). `release-dry-run` runs on three
+# runners and `node-floor` (Node 22) on two. Each release-dry-run leg derives
+# its own part from the same pinned checkout and reports what it ran. The gate
+# then runs tests/skills/lib/file-shard-check.mjs over the three reports: a
+# reader that no leg ran, a reader that ran twice or a missing report is red.
+# The checker shares no code with the splitter. The same checker proves the
+# Node 22 plan in each leg before that leg runs its part.
 
 on:
   push:
@@ -446,6 +454,10 @@ jobs:
     name: release dry-run (complete tracked changelog readers)
     needs: select
     if: github.event_name == 'pull_request' && needs.select.outputs.docs_only != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -461,13 +473,14 @@ jobs:
         run: |
           Set-PSRepository PSGallery -InstallationPolicy Trusted
           Install-Module Pester -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0
-      - name: Rehearse production rollup with every discovered reader
-        run: node .aai/scripts/release-dry-run.mjs --jobs 4 --budget-seconds 1800 --report release-dry-run.json
+      - name: Rehearse production rollup with this runner's part of the discovered readers
+        run: node .aai/scripts/release-dry-run.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} --jobs 4 --budget-seconds 1800 --report release-dry-run.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: release-dry-run
+          name: release-dry-run-${{ matrix.shard }}
           path: release-dry-run.json
+          overwrite: true
 
   tracked-ignored:
     name: tracked-ignored guard (no gitignored path may be tracked)
@@ -567,12 +580,31 @@ jobs:
   # succeeded.
   gate:
     name: skill test suite (tests/skills/, via test-framework.sh)
-    needs: [select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, tracked-ignored, release-notes, release-dry-run]
+    needs: [select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, node-floor, tracked-ignored, release-notes, release-dry-run]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Only a pull request that runs the dry-run has reports to check. A red or
+      # missing part fails here by name and again in the step below.
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' && needs.select.outputs.docs_only != 'true'
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request' && needs.select.outputs.docs_only != 'true'
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'pull_request' && needs.select.outputs.docs_only != 'true'
+        with:
+          pattern: release-dry-run-*
+          path: ${{ runner.temp }}/release-dry-run
+      - name: Check that every release-note reader ran exactly once
+        if: github.event_name == 'pull_request' && needs.select.outputs.docs_only != 'true'
+        run: node tests/skills/lib/file-shard-check.mjs --dry-run "$RUNNER_TEMP/release-dry-run"
       - name: Require the mode-relevant skills job to have succeeded
+        if: always()
         env:
           BODY_PROOF: ${{ needs.select.outputs.body_proof }}
         run: |
@@ -592,6 +624,7 @@ jobs:
             [ "${{ github.event_name }}" = "pull_request" ] || { echo "docs_only=true outside a pull_request"; exit 1; }
             [ "${{ needs.release-dry-run.result }}" = "skipped" ] || { echo "docs-only PR ran the release dry-run"; exit 1; }
             [ "${{ needs.self-hosting-smoke.result }}" = "skipped" ] || { echo "docs-only PR ran the self-hosting smoke"; exit 1; }
+            [ "${{ needs.node-floor.result }}" = "skipped" ] || { echo "docs-only PR ran the Node 22 job"; exit 1; }
           fi
           if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ needs.select.outputs.docs_only }}" != "true" ] && [ "${{ needs.release-dry-run.result }}" != "success" ]; then
             echo "release dry-run did not succeed"; exit 1
@@ -602,12 +635,15 @@ jobs:
           if [ "${{ needs.select.outputs.mode }}" != "body-reuse" ] && [ "${{ needs.select.outputs.docs_only }}" != "true" ] && [ "${{ needs.self-hosting-smoke.result }}" != "success" ]; then
             echo "self-hosting smoke job did not succeed"; exit 1
           fi
+          if [ "${{ needs.select.outputs.mode }}" != "body-reuse" ] && [ "${{ needs.select.outputs.docs_only }}" != "true" ] && [ "${{ needs.node-floor.result }}" != "success" ]; then
+            echo "Node 22 job did not succeed"; exit 1
+          fi
           if [ "${{ needs.tracked-ignored.result }}" != "success" ]; then
             echo "tracked-ignored guard job did not succeed"; exit 1
           fi
           if [ "${{ needs.select.outputs.mode }}" = "body-reuse" ]; then
             [ "${{ github.event_name }}" = "pull_request" ] && [ -n "$BODY_PROOF" ] || { echo 'missing body reuse proof'; exit 1; }
-            [ "${{ needs.skills-selected.result }}" = "skipped" ] && [ "${{ needs.skills-selected-sharded.result }}" = "skipped" ] && [ "${{ needs.skills-full.result }}" = "skipped" ] && [ "${{ needs.native-worktree-seed.result }}" = "skipped" ] && [ "${{ needs.self-hosting-smoke.result }}" = "skipped" ] || { echo 'source job ran in body reuse mode'; exit 1; }
+            [ "${{ needs.skills-selected.result }}" = "skipped" ] && [ "${{ needs.skills-selected-sharded.result }}" = "skipped" ] && [ "${{ needs.skills-full.result }}" = "skipped" ] && [ "${{ needs.native-worktree-seed.result }}" = "skipped" ] && [ "${{ needs.self-hosting-smoke.result }}" = "skipped" ] && [ "${{ needs.node-floor.result }}" = "skipped" ] || { echo 'source job ran in body reuse mode'; exit 1; }
           elif [ "${{ needs.select.outputs.mode }}" = "selected" ]; then
             if [ "${{ needs.select.outputs.selected_runners }}" = "1" ]; then
               [ "${{ needs.skills-selected.result }}" = "success" ] || { echo "selected-mode run failed"; exit 1; }
@@ -627,9 +663,8 @@ jobs:
     needs: select
     if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
-    # Measured: 8 to 11 minutes on other branches; with the security audit's
-    # tests 12:10 and 14:55, then a run cut off at the old limit of 15:00
-    # (PR #790).
+    # The smoke itself takes seconds. The bound dates from the time when this job
+    # also ran the Node 22 tests; they are in `node-floor` now.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -647,18 +682,47 @@ jobs:
       - name: Run self-hosting smoke test
         run: bash tests/self-hosting/test-self-hosting-smoke.sh
 
+  # Node 22 is the downstream floor. Every check that the self-hosting smoke used
+  # to run under it moved here (CHANGE ci-dry-run-shards). The lib tests are split
+  # over the runners; the short checks run once, on the last one.
+  node-floor:
+    name: Node 22 compatibility (downstream floor)
+    needs: select
+    if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.select.outputs.checkout_sha }}
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Node 22 compatibility (downstream floor)
+      - name: ${{ needs.select.outputs.source_identity }}
+        run: test "$(git rev-parse HEAD)" = "${{ needs.select.outputs.checkout_sha }}"
+
+      - name: Node 22 checks and this runner's part of the lib tests
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
         run: |
           set -euo pipefail
           case "$(node --version)" in v22.*) ;; *) echo "expected Node 22, got $(node --version)"; exit 1 ;; esac
-          find .aai/scripts -name '*.mjs' -print0 | xargs -0 -n1 node --check
-          node --test tests/skills/lib/*.test.mjs
-          bash tests/self-hosting/test-self-hosting-smoke.sh
-          doctor_rc=0
-          node .aai/scripts/aai-doctor.mjs --json > "$RUNNER_TEMP/doctor-node22.json" || doctor_rc=$?
-          case "$doctor_rc" in 0|1) ;; *) echo "doctor crashed with exit $doctor_rc"; exit 1 ;; esac
-          node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const c = j.categories.find((x) => x.id === "CAT-20"); if (c) { console.error("unexpected CAT-20 under Node 22: " + c.reason); process.exit(1); }' "$RUNNER_TEMP/doctor-node22.json"
+          if [ "$SHARD" = "$SHARDS" ]; then
+            find .aai/scripts -name '*.mjs' -print0 | xargs -0 -n1 node --check
+            bash tests/self-hosting/test-self-hosting-smoke.sh
+            doctor_rc=0
+            node .aai/scripts/aai-doctor.mjs --json > "$RUNNER_TEMP/doctor-node22.json" || doctor_rc=$?
+            case "$doctor_rc" in 0|1) ;; *) echo "doctor crashed with exit $doctor_rc"; exit 1 ;; esac
+            node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const c = j.categories.find((x) => x.id === "CAT-20"); if (c) { console.error("unexpected CAT-20 under Node 22: " + c.reason); process.exit(1); }' "$RUNNER_TEMP/doctor-node22.json"
+          fi
+          node tests/skills/lib/node-floor-shard.mjs --plan "$SHARDS" > "$RUNNER_TEMP/node-floor-plan.txt"
+          node tests/skills/lib/file-shard-check.mjs --node-floor "$RUNNER_TEMP/node-floor-plan.txt" "$SHARDS"
+          node tests/skills/lib/node-floor-shard.mjs --run "$RUNNER_TEMP/node-floor-plan.txt" "$SHARD"

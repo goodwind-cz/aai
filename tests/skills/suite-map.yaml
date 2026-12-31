@@ -2093,6 +2093,12 @@ suites:
       # this suite's globs (TEST-1439 real-map replay).
       - tests/skills/suite-weights.tsv
       - tests/skills/lib/shard-plan-check.sh
+      # ci-dry-run-shards: the split of the release dry-run and the Node 22 tests.
+      - .aai/scripts/release-dry-run.mjs
+      - tests/skills/lib/file-shard-check.mjs
+      - tests/skills/lib/node-floor-shard.mjs
+      - tests/skills/lib/ci-file-shards.test.mjs
+      - tests/skills/test-file-weights.tsv
       # node-first-cleanup D-BOUND: the PR #582 selected plan TEST-4039 models.
       - tests/skills/fixtures/selected-plan-pr582.txt
 
