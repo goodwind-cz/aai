@@ -4,7 +4,7 @@ type: spec
 number: 313
 status: done
 mutation_gate: v1
-frozen_sha256: a9ed52a994446aeef2282016f195d624a6512994e1c42f1f91a113cc8b31ef8a
+frozen_sha256: 7dd62270dcd2c325a23ade6f6ef5ce6e02546689dcdb2f04aa918e86337cc09b
 ceremony_level: 3
 links:
   requirement: node-first-cleanup
@@ -340,3 +340,14 @@ fu-hook-gate-skips-renamed-doc, fu-merge-sync-writes-via-parent-link.
   during the preflight could prune objects the clone borrows. The window is
   one test run, and a failure there reads as a preflight failure on both
   the rolled and the base tree (`FAILS ON BASE TOO`), never as a pass.
+
+## Amendment 2026-12-31 (ci-dry-run-shards, unsigned)
+
+D-WEIGHTS and Spec-AC-01 name the five source runs of 2026-11. The weights now come from the
+five newest successful main runs of 2026-12-31: 52882231335, 52868971011, 52868224378,
+52865740006 and 52773046736. No suite names another run, and the only fallback row is
+`aai-hermes-skills`. TEST-4037 pins this window.
+
+D-BOUND and Spec-AC-03 allow the PR #582 plan a modelled `w2` of at most 600 s; the bound is
+now 900 s. The plan models 812 s with the new weights. The old weights understated suites that
+have grown, so the bound follows the measurement. The bound on the job's time limit is unchanged.

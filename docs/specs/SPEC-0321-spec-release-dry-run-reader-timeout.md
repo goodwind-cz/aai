@@ -3,7 +3,7 @@ id: spec-release-dry-run-reader-timeout
 type: spec
 number: 321
 status: done
-frozen_sha256: e45b7c3ca014842221bba8fa8b26a7abf3473c73156cd610df4880a9d9c721c7
+frozen_sha256: 8c493f9a337e07aa4430b21ee13bd0a914f826529696315317c148d1cc974241
 ceremony_level: 1
 links:
   requirement: release-dry-run-reader-timeout
@@ -104,3 +104,9 @@ loop: per-TEST green runs with their exit codes; the RED observations are record
 - The weight change rebalances the CI shard plan; the plan is recomputed per run and no test pins a leg assignment.
 - A hung reader now holds a slot up to 900 s; the 1800 s budget and the 35-minute deadline still bound the job.
 - Spec-AC-03 amends SPEC-0313 Spec-AC-01 (exactly the five D-WEIGHTS runs) additively: one suite may name one named re-measure set. Recorded with spec-amend, signoff none.
+
+## Amendment 2026-12-31 (ci-dry-run-shards, unsigned)
+
+Spec-AC-03 pins five D-WEIGHTS runs plus five runs for `aai-release-cut`, and its weight 408.
+All weights now come from one window of five runs of 2026-12-31, in which `aai-release-cut` has
+its own median. TEST-4037 pins that window. The time limits of this spec are unchanged.

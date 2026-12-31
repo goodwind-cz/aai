@@ -30,7 +30,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-ci-dry-run-shards | specs | implementing | 9 planned, 1 deferred | docs/specs/SPEC-DRAFT-ci-dry-run-shards.md |
+| spec-ci-dry-run-shards | specs | implementing | 9 done, 1 deferred | docs/specs/SPEC-DRAFT-ci-dry-run-shards.md |
 
 ## Canonical layer (0)
 
