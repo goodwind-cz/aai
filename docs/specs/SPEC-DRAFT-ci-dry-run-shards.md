@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 3fad3b2d5ffd7fdefe210cf0e85466d8fa59671f3510d9bce7edf6f4ae2e743e
+frozen_sha256: 48909eabcd99890e0f2d0463fdf09f50fee89fbb6e3404c5827cdb77be2f4f1d
 ceremony_level: 2
 user_visible: false
 capability: ci-test-impact-selection
@@ -24,7 +24,8 @@ SPEC-FROZEN: true
 - Requirement: the intake with the id `ci-dry-run-shards` in `docs/issues/`.
 - Technology contract: `docs/TECHNOLOGY.md` (Node stdlib only, bash 3.2).
 - Changes the contract of `spec-ci-node-24-baseline`, `spec-node-first-cleanup`, `spec-ci-critical-path`, `spec-docs-only-pr-ci-skip`, `spec-ci-body-only-rechecks`, `spec-release-dry-run-reader-timeout` and `spec-slowest-suite-hot-spots`; each gets an unsigned amendment.
-- Registry items closed by this scope: `fu-release-split-weights-remeasure`. Not closed: `fu-dry-run-budget-from-weights` (the budget stays a fixed number), `fu-secaudit-tests-smoke-job-time` (the tests moved, they are not faster).
+- Registry items closed by this scope: `fu-release-split-weights-remeasure`.
+- Two related items stay open: the one about a dry-run budget derived from the weights (the budget stays a fixed number) and the one about faster security-audit tests (they moved, they are not faster).
 
 ## Confirmed Scope
 Confirmed by: owner, by menu, 2026-12-31
