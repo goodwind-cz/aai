@@ -103,6 +103,8 @@ The owner accepted this limit on 2026-12-31 by menu ("Přijmout limit a zavřít
 
 ## Deferral review
 
+Closed on 2026-12-31 by PR #845; the review date below no longer applies.
+
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking
 the repository documentation audit. This deferral does not claim delivery
 or reject the remaining work. Review again on **2027-01-29** (60 days).

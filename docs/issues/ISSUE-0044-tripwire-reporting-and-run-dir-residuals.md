@@ -157,6 +157,8 @@ Checked on 2026-12-31 on main (47be210d), and again on 4c9a8e87 after the merge 
 
 ## Deferral review
 
+Closed on 2026-12-31 by PR #845; the review date below no longer applies.
+
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking
 the repository documentation audit. This deferral does not claim delivery
 or reject the remaining work. Review again on **2027-01-29** (60 days).
@@ -176,5 +178,5 @@ or reject the remaining work. Review again on **2027-01-29** (60 days).
   original registry pipe truncation as resolved. The separate repo-wide
   CLI sweep remains outside this issue.
 
-The sections above record the original findings. At the next backlog review,
-confirm whether the issue itself can be closed based on these recorded fixes.
+The sections above record the original findings. The closure
+evidence above answers whether the issue can be closed.
