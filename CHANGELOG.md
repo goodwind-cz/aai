@@ -30,6 +30,11 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: an idle Codex sub-agent no longer stops an unattended ride (codex-idle-descendant-false-park)
+
+- Fixed: with a token budget on Codex, one sub-agent that had not made a model call yet (just started, never used, or started before the run) made the usage of the whole run unknown. An unattended ride stopped, and an attended ride had no token budget. The budget now counts the other threads and names the sub-agent: `enforcement=degraded no_model_call=<id>`.
+- Unchanged: a sub-agent that shows work but has no readable usage still gives `token budget NOT enforced` (exit 4). If its log is still growing, the budget first waits up to 25 seconds for the usage, because Codex writes it a few seconds after the work.
+
 ## [unreleased] — feat: Claude Code agents cannot run pkill or killall (kill-by-name-guard)
 
 - New: the optional AAI checks for Claude Code block `pkill` and `killall` for the agent and its sub-agents. Both can end your applications or the work of another agent. The agent is told to end only a process it started itself, by its exact PID.
