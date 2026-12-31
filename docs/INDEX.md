@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-936)
+[Drafts](#drafts-4) · [Implementing](#active-implementing-3) · [Done](#done-936)
 
 ## Lifecycle review queue (11)
 
@@ -18,24 +18,25 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 | ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
 | RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
-| RFC-0016 | 10/11 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
+| RFC-0016 | 10/12 resolved linked documents done; parent is draft | — | Phase Step (median tool time per ride). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Overdue reviews (0)
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (3)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-pr-ceremony-errors-and-stamp | specs | implementing | 8 planned | docs/specs/SPEC-DRAFT-spec-pr-ceremony-errors-and-stamp.md |
 
 ## Canonical layer (0)
 
 _None._
 
-## Product (76)
+## Product (77)
 
 | ID | Capability | Delivered by | Path |
 |---|---|---|---|
@@ -85,6 +86,7 @@ _None._
 | original-request-outcome-backcheck | original-request-outcome-backcheck | 1 | docs/product/original-request-outcome-backcheck.md |
 | orphan-sweep | orphan-sweep | 1 | docs/product/orphan-sweep.md |
 | platform-portable-pr | platform-portable-pr | 4 | docs/product/platform-portable-pr.md |
+| pr-ceremony-errors-and-stamp | pr-ceremony-errors-and-stamp | 1 | docs/product/pr-ceremony-errors-and-stamp.md |
 | pr-fast-lane-existing-commit | pr-fast-lane-existing-commit | 1 | docs/product/pr-fast-lane-existing-commit.md |
 | pre-commit-installer-on-node | pre-commit-installer-on-node | 1 | docs/product/pre-commit-installer-on-node.md |
 | pre-commit-secrets-gate | pre-commit-secrets-gate | 2 | docs/product/pre-commit-secrets-gate.md |
@@ -1088,7 +1090,7 @@ _None._
 
 _None._
 
-## Broken references (772)
+## Broken references (775)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1297,6 +1299,7 @@ _None._
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/exists-1731.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/link-1731.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/ai/reports/missing-1731.md | NOT FOUND |
+| tests/skills/test-aai-close-work-item.sh | docs/evidence.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0001-ride-x.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0001-t051.md | NOT FOUND |
 | tests/skills/test-aai-close-work-item.sh | docs/issues/CHANGE-0003-t052b.md | NOT FOUND |
@@ -1363,6 +1366,8 @@ _None._
 | tests/skills/test-aai-doc-number-reservation.sh | docs/product/uses-draft.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/product/x.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/project-sessions/2026-07-27-widen.md | NOT FOUND |
+| tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-0001-pair-topic.md | NOT FOUND |
+| tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-0001-policy-topic.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-az-one.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-az-refused.md | NOT FOUND |
 | tests/skills/test-aai-doc-number-reservation.sh | docs/rfc/RFC-DRAFT-dryrun-topic.md | NOT FOUND |

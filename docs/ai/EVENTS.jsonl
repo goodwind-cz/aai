@@ -6735,3 +6735,4 @@
 {"v":1,"ts":"2026-12-31T00:17:55Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-kill-by-name-guard","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-31T00:18:30Z","actor":"ales_holubec.net","event":"lane_decision","ref":"kill-by-name-guard","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
 {"v":1,"ts":"2026-12-31T02:11:01Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"pr-ceremony-errors-and-stamp","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-31T02:14:46Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-pr-ceremony-errors-and-stamp","payload":{"from":"draft","to":"implementing"}}

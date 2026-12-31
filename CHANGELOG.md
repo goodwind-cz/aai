@@ -30,6 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: Reservation failures name their cause, and the PR stamp works on the first run (pr-ceremony-errors-and-stamp)
+
+- When a document number cannot be reserved on the server, the warning now says what was attempted and why it failed: unsupported by the server, permission, connection (or timeout), or unknown. Each cause has its own next step. Before, every failure advised to run the same command again, which cannot help without the right permission.
+- A cause that is not recognised is called unknown, with Git's own text.
+- With a translated Git, a number already taken by somebody else could be mistaken for a failed push. The allocator now asks Git for English on every push.
+- `close-work-item.mjs --stamp-pr <N>` fills the empty PR field the close leaves. Before, it refused, and the close had to run a second time. A field that holds another number is still refused.
+- Exit codes, retries and the provisional number are unchanged. Not tried against a live Azure server.
+
 ## [unreleased] — feat: Claude Code agents cannot run pkill or killall (kill-by-name-guard)
 
 - New: the optional AAI checks for Claude Code block `pkill` and `killall` for the agent and its sub-agents. Both can end your applications or the work of another agent. The agent is told to end only a process it started itself, by its exact PID.

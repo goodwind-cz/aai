@@ -858,11 +858,11 @@ test('TEST-008 the unattended gate offers no command for an ambiguous scope', ()
 
 const repoText = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8');
 
-test('TEST-009 the RFC-0016 phase B row names its changes and its open part', () => {
+test('TEST-009 the RFC-0016 phase B row names the changes that delivered it', () => {
   const rfc = repoText('docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md');
   const row = rfc.split('\n').filter((l) => /^\|\s*B\b/.test(l));
   assert.equal(row.length, 1, 'exactly one phase B row');
-  for (const needle of ['SPEC-0320', 'SPEC-0326', 'partly delivered', 'open']) assert.ok(row[0].includes(needle), `${needle}: ${row[0]}`);
+  for (const needle of ['SPEC-0320', 'SPEC-0326', '| done |']) assert.ok(row[0].includes(needle), `${needle}: ${row[0]}`);
   assert.ok(!/not started/.test(row[0]), row[0]);
   assert.ok(!/Phases B through E/.test(rfc), 'the prose must not call phase B unreviewed');
 });
