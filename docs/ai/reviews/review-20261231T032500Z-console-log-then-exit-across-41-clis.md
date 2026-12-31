@@ -1,7 +1,7 @@
 ```yaml
 review:
-  scope: "git diff 47be210d (uncommitted, branch chore/console-log-then-exit-across-41-clis) plus untracked docs/specs/SPEC-DRAFT-spec-pipe-safe-cli-output.md"
-  spec: docs/specs/SPEC-DRAFT-spec-pipe-safe-cli-output.md
+  scope: "git diff 47be210d (uncommitted, branch chore/console-log-then-exit-across-41-clis) plus untracked docs/specs/SPEC-0434-spec-pipe-safe-cli-output.md"
+  spec: docs/specs/SPEC-0434-spec-pipe-safe-cli-output.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -26,7 +26,7 @@ review:
 
 # Code review: console-log-then-exit-across-41-clis
 
-Scope: uncommitted diff over 47be210d plus the untracked spec. Spec: SPEC-DRAFT-spec-pipe-safe-cli-output. Reviewer ran in a local clone with the changed files copied over; the shipping checkout was only read.
+Scope: uncommitted diff over 47be210d plus the untracked spec. Spec: SPEC-0434-spec-pipe-safe-cli-output. Reviewer ran in a local clone with the changed files copied over; the shipping checkout was only read.
 
 ## Evidence run (reviewer clone)
 

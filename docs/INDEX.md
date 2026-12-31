@@ -25,7 +25,7 @@ _None._
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
-| spec-pipe-safe-cli-output | specs | implementing | 3 planned | docs/specs/SPEC-DRAFT-spec-pipe-safe-cli-output.md |
+| SPEC-0434 | specs | implementing | 3 planned | docs/specs/SPEC-0434-spec-pipe-safe-cli-output.md |
 
 ## Canonical layer (0)
 

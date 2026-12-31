@@ -1,7 +1,7 @@
 ---
 id: spec-pipe-safe-cli-output
 type: spec
-number: null
+number: 434
 status: implementing
 mutation_gate: v1
 frozen_sha256: d7d91fdf5e7765bab22c3c3f1a1a8059f9d062179fb3722c07e91eaa539f11ff

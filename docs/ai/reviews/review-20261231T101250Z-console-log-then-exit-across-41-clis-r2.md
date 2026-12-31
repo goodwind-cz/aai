@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: "git diff dc8d1204...HEAD (delta), read inside git diff 47be210d...HEAD"
-  spec: docs/specs/SPEC-DRAFT-spec-pipe-safe-cli-output.md
+  spec: docs/specs/SPEC-0434-spec-pipe-safe-cli-output.md
   spec_compliance:
     verdict: pass
     ac_walk:

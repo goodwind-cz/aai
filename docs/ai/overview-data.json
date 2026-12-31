@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T15:39:16.675Z",
+  "generatedAt": "2026-12-31T17:56:29.560Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -13,10 +13,32 @@
     "differences": [],
     "tracking": "available"
   },
-  "drafts": [],
+  "drafts": [
+    {
+      "ref": "console-log-then-exit-across-41-clis",
+      "title": "CLIs print and then exit, and the arm that proves the one fix works does not hold it, and the arm that proves the one fix works does not hold it",
+      "type": "techdebt",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261231T101250Z-console-log-then-exit-across-41-clis-r2.md",
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": 125,
+        "days_to_realize": null
+      }
+    }
+  ],
   "local_drafts": [],
   "counts": {
-    "drafts": 0,
+    "drafts": 1,
     "delivered": 518,
     "in_progress": 0,
     "releases": 1,
@@ -61,12 +83,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-20261231T120000Z.md",
+      "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-r2-20261231.md",
       "age": {
         "created": "2026-12-31",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10974,12 +10996,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-20261231T120000Z.md",
+          "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-r2-20261231.md",
           "age": {
             "created": "2026-12-31",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
