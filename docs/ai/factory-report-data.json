@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T09:36:42.977Z",
+  "generatedAt": "2026-12-31T09:45:54.627Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10705,7 +10705,7 @@
         "id": "fu-release-notes-heading-multiset",
         "ref": "release-command-finish",
         "severity": "P3",
-        "age_days": 74,
+        "age_days": 75,
         "what": "heading-identity accept counts a rolled heading once per PR, so one surviving byte-identical heading satisfies two PRs with identical headings (also the notes.includes(title) accept)",
         "status": "open"
       },
@@ -12049,7 +12049,7 @@
         "id": "fu-ride-sweep-no-cli-clean-noop",
         "ref": "ride-cleanup-labelled-resources",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "when no container CLI is resolved, /aai-merge journals the ride-sweep step as a clean noop; the NOTE goes to stderr and is dropped. Child JSON should carry docker_considered:false and the step detail ', docker not considered' (stay noop). Also fix the listIds comment (says [] on no answer; returns null)",
         "status": "open"
       },

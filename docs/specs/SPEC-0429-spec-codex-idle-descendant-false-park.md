@@ -11,7 +11,8 @@ product_doc: docs/product/telemetry.md
 links:
   requirement: codex-idle-descendant-false-park
   rfc: null
-  pr: []
+  pr:
+    - 839
   commits: []
 ---
 

@@ -6,7 +6,8 @@ status: done
 user_visible: true
 capability: telemetry
 links:
-  pr: []
+  pr:
+    - 839
   commits: []
 ---
 
