@@ -101,7 +101,11 @@ Tests intake routing:
 
 ### 1. Isolation
 - Each test runs in a temporary directory
-- No side effects on main repository
+- No side effects on main repository. Known limit: a suite that writes to a
+  hardcoded path in your checkout is caught only when that file was clean before.
+  A write to a gitignored file, or to a file you had already modified, is not
+  noticed, apart from three generated pages (see `KNOWN LIMIT` in
+  `test-framework.sh`)
 - Automatic cleanup on success and failure
 
 ### 2. Speed

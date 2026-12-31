@@ -2,10 +2,10 @@
 id: hazard-canon-delivery-and-duplication
 type: techdebt
 number: 5
-status: deferred
-review_by: 2027-01-29
+status: done
 links:
-  pr: []
+  pr:
+    - 845
   commits: []
 ---
 
@@ -114,7 +114,22 @@ Verified in a disposable clone of `origin/main` (`c6b32d0`):
   `fu-usage-marker-omission-unfixable`, `fu-allowlist-count-is-prose-not-asserted`,
   `fu-empty-path-cd-stays-in-shipping-repo` (detailed in the agent-shell intake).
 
+## Closure evidence
+
+Checked on 2026-12-31 on main (47be210d), and again on 4c9a8e87 after the merge of main. "Run" means executed for this check, "read" means the current text or code was read.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `fu-contract-prefix-order-unenforced` | resolved | Run: TEST-674 to TEST-676 of `test-aai-canon.sh` pass; the payload is built by code with the contract first, and a missing contract is refused. |
+| `fu-contract-ledger-rule-stated-twice` | resolved | Run: `grep -n append-only .aai/SUBAGENT_CONTRACT.md` finds the rule only in HAZ-LEDGER, and one other line that points to it; TEST-678 refuses a repeated rule in one file. |
+| `fu-metrics-flush-advises-git-restore` | resolved | Run: `grep -rn "restore from git" .aai/scripts` finds nothing. Read: the warning in `metrics-flush.mjs` says to append the missing lines again. |
+| `fu-usage-marker-omission-unfixable` | resolved | Run: test_074 of `test-aai-state.sh` passes; `state.mjs amend-run` fills a missing usage value once. |
+| `fu-allowlist-count-is-prose-not-asserted` | resolved | The counter was found: TEST-011(clarify) of `test-aai-spec-lint.sh`, which printed "34 paths across 12 case groups" at 07e6d814. PR #284 (`spec-a-branch-diff-pin-taxes-every-later-scope`) removed the list and its text. Run: the case passes, and the number it prints now is counted from files that it compares with a fixed list. |
+| `fu-empty-path-cd-stays-in-shipping-repo` | resolved | Run: test_125 of `test-aai-hygiene-pack.sh` (TEST-427) passes; the check flags a planted `cd` to an unchecked variable. |
+
 ## Deferral review
+
+Closed on 2026-12-31 by PR #845; the review date below no longer applies.
 
 Deferred on 2026-11-30 to retain this work in the backlog while unblocking
 the repository documentation audit. This deferral does not claim delivery

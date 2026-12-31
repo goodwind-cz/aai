@@ -2,10 +2,11 @@
 id: console-log-then-exit-across-41-clis
 type: techdebt
 number: 3
-status: deferred
-review_by: 2027-01-29
+status: done
+user_visible: false
 links:
-  pr: []
+  pr:
+    - 845
   commits: []
 ---
 
@@ -112,6 +113,34 @@ is recorded so neither half is lost.
 - Registry ids covered: `fu-cli-exit-truncates-pipe-sweep`,
   `fu-test021c-precondition-unasserted`, `fu-orchestrator-mutated-real-file`,
   `fu-main-push-conflicts-open-pr`.
+
+## Confirmed Scope
+Confirmed by: owner, in chat, 2026-12-31 (resolve all open intakes)
+
+### Will do
+- `check-cd-subshell-leak.mjs`, `check-base-ref-pins.mjs`, `check-committed-scope.mjs`, `tracked-ignored.mjs`, `unattended-gate.mjs`, `roadmap-propose.mjs` and `ride-sweep.mjs` no longer cut output above 64 KiB on a pipe with a slow reader. Exit codes and text stay the same. One slow-reader test covers all seven and proves its own precondition.
+- DEBT-0003, DEBT-0004, DEBT-0005, DEBT-0006, DEBT-0007, ISSUE-0039, ISSUE-0043 and ISSUE-0044 are closed, each with its own evidence checked again on current main. An item that cannot be confirmed stays open as a follow-up.
+- ISSUE-0041 is closed with its known limit, which the owner accepted on 2026-12-31: a write to a gitignored file or to an already modified file is not noticed. The limit is written where the isolation is documented.
+- TEST-007(e) of `test-aai-repo-tripwire.sh` passes when the suite runs directly with bash, or a follow-up is filed.
+
+### Won't do
+- A wider output rewrite of scripts without a shown cut.
+- A mechanical lock on the shipping checkout.
+- A rewrite of the 61 `grep` calls that are not pinned.
+
+### Behaviour changes
+- Large outputs of the seven scripts arrive whole.
+
+## Closure evidence
+
+Checked on 2026-12-31 on main (47be210d), and again on 4c9a8e87 after the merge of main. "Run" means executed for this check, "read" means the current text or code was read.
+
+| Item | Result | Evidence |
+|---|---|---|
+| `fu-cli-exit-truncates-pipe-sweep` | resolved by this ride | Run: seven scripts still cut their output, all by control flow and all reproduced. They are fixed under `spec-pipe-safe-cli-output`; TEST-9981 and TEST-9982 cover them. Other scripts were read by the triage and print nothing of open size before they exit. |
+| `fu-test021c-precondition-unasserted` | resolved | Run: TEST-021 of `test-aai-follow-ups.sh` passes and confirms that the reader is gone. With `installPipeGuard` removed in a scratch copy it fails: exit 1 instead of 2. |
+| `fu-orchestrator-mutated-real-file` | resolved | Read: HAZ-RESTORE in `.aai/SUBAGENT_CONTRACT.md` names this incident, and `canon.mjs build` puts the contract first in every dispatch (run: TEST-674). `mutation-run.mjs` mutates only an isolated clone. Nothing stops an agent from editing a tracked file by hand; a mechanical lock is outside the confirmed scope. |
+| `fu-main-push-conflicts-open-pr` | resolved for ride pushes; the rest is a follow-up | Run: TEST-569 and TEST-593 of `test-aai-pr-platform.sh` pass; the PR ceremony stops a push that shares a generated page with an open pull request. An intake submission pushes to main without this check: `fu-intake-push-conflicts-open-pr`. |
 
 ## Deferral review
 

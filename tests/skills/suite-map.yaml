@@ -1314,6 +1314,15 @@ suites:
       - tests/skills/lib/pipe-safe.sh
       - tests/skills/lib/pipe-grep-q-ratchet.sh
       - tests/skills/lib/pipe-grep-q-baseline.tsv
+      # TEST-9981 and TEST-9982 run these through a pipe.
+      - .aai/scripts/lib/cli-pipe-guard.mjs
+      - .aai/scripts/check-base-ref-pins.mjs
+      - .aai/scripts/check-cd-subshell-leak.mjs
+      - .aai/scripts/check-committed-scope.mjs
+      - .aai/scripts/ride-sweep.mjs
+      - .aai/scripts/roadmap-propose.mjs
+      - .aai/scripts/tracked-ignored.mjs
+      - .aai/scripts/unattended-gate.mjs
 
   aai-planning-probes:
     globs:

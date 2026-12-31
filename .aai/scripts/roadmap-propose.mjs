@@ -39,6 +39,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { parseFrontmatter, walk, TERMINAL_DOC_STATUS } from './lib/docs-model.mjs';
 import { readSpoolRowsDetailed } from './lib/friction-spool.mjs';
 
@@ -59,7 +60,7 @@ const CAPABILITY_TYPES = new Set(['change', 'prd', 'requirement', 'rfc', 'resear
 
 function usage(msg) {
   process.stderr.write(`roadmap-propose: ${msg}\n`);
-  process.exit(2);
+  exit(2);
 }
 
 // refuse(msg) — exit 1, the same "named refusal" shape ride-select.mjs uses:
@@ -67,7 +68,7 @@ function usage(msg) {
 // failed, ref not in the backlog), never a usage mistake.
 function refuse(msg) {
   process.stderr.write(`roadmap-propose: REFUSED — ${msg}\n`);
-  process.exit(1);
+  exit(1);
 }
 
 function parseArgs(argv) {
@@ -551,7 +552,7 @@ function cmdHarvest(a) {
     for (const c of candidates) process.stdout.write(`${formatRow(c)}\n`);
     process.stdout.write(`${candidates.length} candidate(s)\n`);
   }
-  process.exit(0);
+  exit(0);
 }
 
 // --- write / bind: D10, D12, D13 --------------------------------------------
@@ -717,7 +718,7 @@ function cmdWrite(a) {
   // prints, only when it is actually true (`!existed`).
   const gateNote = existed ? '' : ` — this project had no roadmap: the ride gate is now ON for every ride from here (${a.roadmap})`;
   process.stdout.write(`wrote ${selected.length} capability pair(s) to ${a.roadmap}: ${selected.map((c) => c.id).join(', ')}${gateNote}\n`);
-  process.exit(0);
+  exit(0);
 }
 
 // readPairsForBind(text) -> [{ capability, maintenance, lineIndex }] — a
@@ -824,7 +825,7 @@ function cmdBind(a) {
     refuse(`the bound roadmap did not validate — original bytes restored (${a.roadmap})`);
   }
   process.stdout.write(`bound ${a.ref} as the maintenance half of ${a.capability}\n`);
-  process.exit(0);
+  exit(0);
 }
 
 function main() {
@@ -835,4 +836,4 @@ function main() {
   usage(`unknown command ${a.cmd}`);
 }
 
-main();
+runMain(main);

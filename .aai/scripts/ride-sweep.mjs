@@ -35,6 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 
 const SWEEP_CAP = 50;
 const STUB_SENTINEL = 'AAI-RESIDUE-STUB-SENTINEL-v1';
@@ -599,7 +600,7 @@ function main() {
     process.stderr.write('REFUSED - ' + e.message + '\n');
     code = e.code;
   }
-  process.exit(code);
+  exit(code);
 }
 
 const realOrResolve = (p) => {
@@ -610,4 +611,4 @@ const realOrResolve = (p) => {
   }
 };
 const isMain = process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url));
-if (isMain) main();
+if (isMain) runMain(main);

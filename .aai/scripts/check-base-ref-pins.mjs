@@ -57,6 +57,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 
 const SCAN_DIRS = ['tests/skills', '.aai/scripts'];
 const BASELINE_REL = 'tests/skills/lib/base-ref-pin-baseline.tsv';
@@ -90,7 +91,7 @@ const REAL_REPO_VAR = /^(PROJECT_ROOT|GITHUB_WORKSPACE)$/;
 
 function fail(msg) {
   process.stderr.write(`check-base-ref-pins: ${msg}\n`);
-  process.exit(2);
+  exit(2);
 }
 
 function parseArgs(argv) {
@@ -101,7 +102,7 @@ function parseArgs(argv) {
     else if (a === '--json') args.json = true;
     else if (a === '--root') { args.root = argv[++i]; if (!args.root) fail('--root needs a directory'); }
     else if (a === '--baseline') { args.baseline = argv[++i]; if (!args.baseline) fail('--baseline needs a path'); }
-    else if (a === '--help' || a === '-h') { process.stdout.write(HELP); process.exit(0); }
+    else if (a === '--help' || a === '-h') { process.stdout.write(HELP); exit(0); }
     else fail(`unknown argument: ${a}`);
   }
   return args;
@@ -287,7 +288,7 @@ function main() {
     ({ files, out: occ } = occurrences(root));
   } catch (e) {
     process.stderr.write(`DEGRADED SCAN (failing closed): ${e.message}\n`);
-    process.exit(1);
+    exit(1);
   }
 
   const rows = countsOf(occ);
@@ -380,7 +381,7 @@ function main() {
     for (const p of problems) process.stderr.write(`FAIL: ${p}\n`);
   }
 
-  process.exit(problems.length > 0 ? 1 : 0);
+  exit(problems.length > 0 ? 1 : 0);
 }
 
 // Importable as a library (the hygiene-pack arm drives the classifier
@@ -394,5 +395,5 @@ function realOrResolve(p) {
   try { return fs.realpathSync(p); } catch { return path.resolve(p); }
 }
 if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) {
-  main();
+  runMain(main);
 }

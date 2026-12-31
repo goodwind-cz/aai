@@ -204,6 +204,15 @@ function usage(msg) {
 }
 
 function main(argv) {
+  // Set process.exitCode and return; never process.exit() after output: on a
+  // pipe it drops what the reader has not taken yet. The EPIPE half of
+  // lib/cli-pipe-guard.mjs is repeated here because this file is copied alone.
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on('error', (e) => {
+      if (e.code === 'EPIPE' || e.code === 'ERR_STREAM_DESTROYED') process.exit();
+      throw e;
+    });
+  }
   let all = false;
   let staged = false;
   let rev = null;
@@ -224,30 +233,35 @@ function main(argv) {
       st = stagedIgnored({});
     } catch (e) {
       process.stderr.write(`tracked-ignored: ${e.message}\n`);
-      process.exit(2);
+      process.exitCode = 2;
+      return;
     }
     for (const h of st.added) process.stdout.write(`IGNORED_ADDED ${h.path} rule=${h.rule}\n`);
     for (const h of st.modified) process.stdout.write(`IGNORED_MODIFIED ${h.path} rule=${h.rule}\n`);
     if (st.preexisting > 0) process.stdout.write(`IGNORED_PREEXISTING count=${st.preexisting}\n`);
-    process.exit(st.added.length > 0 ? 1 : 0);
+    process.exitCode = st.added.length > 0 ? 1 : 0;
+    return;
   }
   let res;
   try {
     res = trackedIgnored({ rev });
   } catch (e) {
     process.stderr.write(`tracked-ignored: ${e.message}\n`);
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   if (res.hits.length === 0) {
     if (res.checked === 0) {
       process.stderr.write('tracked-ignored: no tracked paths to check (checked=0)\n');
-      process.exit(2);
+      process.exitCode = 2;
+      return;
     }
     process.stdout.write(`TRACKED_IGNORED none checked=${res.checked}\n`);
-    process.exit(0);
+    process.exitCode = 0;
+    return;
   }
   for (const h of res.hits) process.stdout.write(`TRACKED_IGNORED ${h.path} rule=${h.rule}\n`);
-  process.exit(1);
+  process.exitCode = 1;
 }
 
 function realOrResolve(p) {

@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exit, runMain } from './lib/cli-pipe-guard.mjs';
 import { scopeTextProblem } from './lib/review-scope.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +36,7 @@ const DEFAULT_LEDGER = path.join(ROOT, 'docs/ai/decisions.jsonl');
 
 function usage(msg) {
   process.stderr.write(`unattended-gate: ${msg}\n`);
-  process.exit(2);
+  exit(2);
 }
 
 // --- D1: the frozen 13-row table (RFC-0014 D1 / spec ## Design decisions) ---
@@ -256,7 +257,7 @@ function runClassify(argv) {
   // D3: append BEFORE printing any verdict; a failed append means NO verdict.
   if (!appendLedgerLine(a.ledger, ledgerRec)) {
     process.stderr.write(`unattended-gate: could not append to ledger ${a.ledger} — no verdict recorded\n`);
-    process.exit(1);
+    exit(1);
   }
 
   if (a.json) {
@@ -266,7 +267,7 @@ function runClassify(argv) {
       `decision=${result.decision} class=${result.class} trigger=${result.trigger} answer=${result.answer}\n`,
     );
   }
-  process.exit(result.decision === 'auto' ? 0 : 3);
+  exit(result.decision === 'auto' ? 0 : 3);
 }
 
 // --- preflight -----------------------------------------------------------------
@@ -292,7 +293,7 @@ function runPreflight(argv) {
 
   if (refusals.length > 0) {
     for (const r of refusals) process.stderr.write(`unattended-gate: REFUSED — ${r}\n`);
-    process.exit(3);
+    exit(3);
   }
 
   const bounds = {
@@ -310,7 +311,7 @@ function runPreflight(argv) {
       + `max_run_tokens=${bounds.max_run_tokens} max_run_cost_usd=${bounds.max_run_cost_usd} max_prs=${bounds.max_prs}\n`,
     );
   }
-  process.exit(0);
+  exit(0);
 }
 
 // --- summary -------------------------------------------------------------------
@@ -349,7 +350,7 @@ function runSummary(argv) {
   process.stdout.write(`auto-resolved (${autoRows.length}):\n${fmt(autoRows)}\n`);
   process.stdout.write(`parked (${parkRows.length}):\n${fmt(parkRows)}\n`);
   process.stdout.write('Pull requests: run `gh pr list` to see what opened this run.\n');
-  process.exit(0);
+  exit(0);
 }
 
 function main() {
@@ -363,4 +364,4 @@ function main() {
   return undefined;
 }
 
-main();
+runMain(main);

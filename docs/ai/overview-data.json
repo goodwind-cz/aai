@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T15:39:16.675Z",
+  "generatedAt": "2026-12-31T18:46:16.109Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -17,7 +17,7 @@
   "local_drafts": [],
   "counts": {
     "drafts": 0,
-    "delivered": 518,
+    "delivered": 527,
     "in_progress": 0,
     "releases": 1,
     "tokens_total": 303031714
@@ -61,12 +61,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md",
       "validation": null,
-      "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-20261231T120000Z.md",
+      "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-r2-20261231.md",
       "age": {
         "created": "2026-12-31",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -88,6 +88,195 @@
         "realized": "2026-12-31",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "console-log-then-exit-across-41-clis",
+      "title": "CLIs print and then exit, and the arm that proves the one fix works does not hold it, and the arm that proves the one fix works does not hold it",
+      "type": "techdebt",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": "docs/ai/reviews/review-20261231T101250Z-console-log-then-exit-across-41-clis-r2.md",
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "guards-vacuously-green-on-an-unexercised-path",
+      "title": "Guards that compare a file against itself pass for a year on the path nobody takes",
+      "type": "techdebt",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "hazard-canon-delivery-and-duplication",
+      "title": "The rules that bind agents are prose whose delivery, uniqueness and counts nothing asserts",
+      "type": "techdebt",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "payload-size-hazards-past-the-one-fixed-site",
+      "title": "389 assertions still pipe their payload into grep, the ratchet does not gate the rise, and two exit codes differ by platform",
+      "type": "techdebt",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "withdrawn-claim-sweeps-are-not-verifiable",
+      "title": "A withdrawn claim is corrected by a hand-written sweep that misses whatever it did not think of",
+      "type": "techdebt",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/DEBT-0007-withdrawn-claim-sweeps-are-not-verifiable.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "disposable-checkout-lifecycle-residuals",
+      "title": "The disposable checkout is created and destroyed by bookkeeping that loses track of it",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0039-disposable-checkout-lifecycle-residuals.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "hardcoded-path-defeats-suite-isolation",
+      "title": "A suite that hardcodes an absolute path into the shipping tree is still write-capable",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "tripwire-ratchet-arms-without-coverage",
+      "title": "The drained offender table left an arm with no legal repair, a spec that contradicts its own code, and a green that proves nothing",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-08-28",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "tripwire-reporting-and-run-dir-residuals",
+      "title": "The tripwire reports the wrong thing, and the run directory it reports into can collide",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-08-28",
+        "realized": "2026-11-30",
+        "open_for_days": null,
+        "days_to_realize": 94
       }
     },
     {
@@ -10974,12 +11163,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md",
           "validation": null,
-          "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-20261231T120000Z.md",
+          "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-r2-20261231.md",
           "age": {
             "created": "2026-12-31",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
@@ -11001,6 +11190,195 @@
             "realized": "2026-12-31",
             "open_for_days": null,
             "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "console-log-then-exit-across-41-clis",
+          "title": "CLIs print and then exit, and the arm that proves the one fix works does not hold it, and the arm that proves the one fix works does not hold it",
+          "type": "techdebt",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/DEBT-0003-console-log-then-exit-across-41-clis.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": "docs/ai/reviews/review-20261231T101250Z-console-log-then-exit-across-41-clis-r2.md",
+          "age": {
+            "created": "2026-08-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "guards-vacuously-green-on-an-unexercised-path",
+          "title": "Guards that compare a file against itself pass for a year on the path nobody takes",
+          "type": "techdebt",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/DEBT-0004-guards-vacuously-green-on-an-unexercised-path.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-08-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "hazard-canon-delivery-and-duplication",
+          "title": "The rules that bind agents are prose whose delivery, uniqueness and counts nothing asserts",
+          "type": "techdebt",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/DEBT-0005-hazard-canon-delivery-and-duplication.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-08-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "payload-size-hazards-past-the-one-fixed-site",
+          "title": "389 assertions still pipe their payload into grep, the ratchet does not gate the rise, and two exit codes differ by platform",
+          "type": "techdebt",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/DEBT-0006-payload-size-hazards-past-the-one-fixed-site.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-08-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "withdrawn-claim-sweeps-are-not-verifiable",
+          "title": "A withdrawn claim is corrected by a hand-written sweep that misses whatever it did not think of",
+          "type": "techdebt",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/DEBT-0007-withdrawn-claim-sweeps-are-not-verifiable.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-08-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "disposable-checkout-lifecycle-residuals",
+          "title": "The disposable checkout is created and destroyed by bookkeeping that loses track of it",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0039-disposable-checkout-lifecycle-residuals.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-08-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "hardcoded-path-defeats-suite-isolation",
+          "title": "A suite that hardcodes an absolute path into the shipping tree is still write-capable",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-08-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "tripwire-ratchet-arms-without-coverage",
+          "title": "The drained offender table left an arm with no legal repair, a spec that contradicts its own code, and a green that proves nothing",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-08-28",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "tripwire-reporting-and-run-dir-residuals",
+          "title": "The tripwire reports the wrong thing, and the run directory it reports into can collide",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-08-28",
+            "realized": "2026-11-30",
+            "open_for_days": null,
+            "days_to_realize": 94
           }
         },
         {
@@ -22011,6 +22389,15 @@
       "status": "documented",
       "path": "docs/product/configurable-merge-policy-lanes.md",
       "reason": null
+    },
+    {
+      "capability": "console-log-then-exit-across-41-clis",
+      "refs": [
+        "console-log-then-exit-across-41-clis"
+      ],
+      "status": "skipped",
+      "path": null,
+      "reason": "internal scripts; the only change is that long output is no longer cut"
     },
     {
       "capability": "consumer-config",

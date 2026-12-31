@@ -30,6 +30,10 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: Seven scripts no longer cut long output on a pipe (console-log-then-exit-across-41-clis)
+
+- Fixed: `check-cd-subshell-leak.mjs`, `check-base-ref-pins.mjs`, `check-committed-scope.mjs`, `tracked-ignored.mjs`, `unattended-gate.mjs`, `roadmap-propose.mjs` and `ride-sweep.mjs` lost everything after the first 64 KiB when their output went to a program that read slowly. The output now arrives whole. Exit codes and text are unchanged.
+
 ## [unreleased] — fix: A feedback report no longer shows a local document path (close-feedback-and-node-rfcs)
 
 - Fixed: a report sent to the public AAI repository could show the path of a document in your project, and the file name can tell what the project is about. New reports leave such a path out. An AAI document number stays.
