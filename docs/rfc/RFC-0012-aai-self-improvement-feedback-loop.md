@@ -255,8 +255,8 @@ The split into accepted, already fixed and rejected was read from the closing
 comments, not computed.
 
 **Leak of document names.** Eight public reports carried in `evidence_ref` the local
-path of a document that never existed in this repository and, read by a person,
-names something from another project. That is a judgement, not a computed count. The path was allowed on purpose:
+path of a document that never existed in this repository and whose name points to
+another project. The second part is a judgement, not a computed count. The path was allowed on purpose:
 RFC-0013 D5 accepts a path under `docs/`, and on 2026-09-12 the owner kept it with
 a label. A file name can still tell what a project is about, so this counts as a
 privacy incident under D8. From 2026-12-31 a new report contains no local document

@@ -230,7 +230,7 @@ function triage(rows, config) {
     const maxSignal = members.reduce((m, o) => Math.max(m, observationSignal(o)), 0);
     const recurrenceBonus = maxSignal >= SIGNAL_FLOOR ? Math.min(recurrence - 1, RECURRENCE_CAP) : 0;
     const score = maxSignal + recurrenceBonus;
-    // auto is LOCKED in this slice: never publishable regardless of score.
+    // auto does not exist (RFC-0012 dropped it): never publishable regardless of score.
     const autoPublishable = false;
     const decision = score >= config.threshold ? 'review_candidate' : 'retain';
     clusters.push({
@@ -276,7 +276,7 @@ function main() {
   const report = triage(rows, config);
 
   // LOCAL only: write the report. No issue payload is emitted, and there is no
-  // network/send path anywhere in this module (review/auto land in a later slice).
+  // network/send path anywhere in this module (the upsert is a separate script).
   // Create --out's parent first: a clean project has no docs/ai/friction, and
   // missing config / empty spool is not an error (CHANGE-0048). ENOENT on the
   // write was the remaining hole (feedback-triage-missing-output-dir).
