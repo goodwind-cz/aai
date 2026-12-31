@@ -26,7 +26,7 @@ _None._
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
-| spec-close-feedback-and-node-rfcs | specs | implementing | 7 planned | docs/specs/SPEC-DRAFT-spec-close-feedback-and-node-rfcs.md |
+| SPEC-0433 | specs | implementing | 7 planned | docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md |
 
 ## Canonical layer (0)
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T14:16:45.289Z",
+  "generatedAt": "2026-12-31T15:18:43.864Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -25,9 +25,9 @@
       "closed_on": null,
       "agent_minutes": null,
       "token_total": null,
-      "spec": null,
+      "spec": "docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-20261231T120000Z.md",
       "age": {
         "created": "2026-12-31",
         "realized": null,
@@ -39,58 +39,15 @@
   "local_drafts": [],
   "counts": {
     "drafts": 1,
-    "delivered": 515,
-    "in_progress": 2,
+    "delivered": 517,
+    "in_progress": 0,
     "releases": 1,
     "tokens_total": 303031714
   },
   "waiting_on_you": null,
   "current_focus": null,
   "in_flight": null,
-  "in_progress": [
-    {
-      "ref": "aai-self-improvement-feedback-loop",
-      "title": "RFC (Decision Proposal)",
-      "type": "rfc",
-      "status": "implementing",
-      "documentStatus": "active",
-      "statusOrigin": "index",
-      "path": "docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-07-24",
-        "realized": null,
-        "open_for_days": 160,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "smaller-node-core-and-faster-feedback",
-      "title": "RFC: A smaller Node.js core and faster development feedback",
-      "type": "rfc",
-      "status": "implementing",
-      "documentStatus": "active",
-      "statusOrigin": "index",
-      "path": "docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-10-21",
-        "realized": null,
-        "open_for_days": 71,
-        "days_to_realize": null
-      }
-    }
-  ],
+  "in_progress": [],
   "delivered": [
     {
       "ref": "kill-by-name-guard",
@@ -192,9 +149,30 @@
       "review": "docs/ai/reviews/review-pr-ceremony-errors-and-stamp-20261231T032500Z.md",
       "age": {
         "created": "2026-12-31",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "aai-self-improvement-feedback-loop",
+      "title": "RFC (Decision Proposal)",
+      "type": "rfc",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-07-24",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 160
       }
     },
     {
@@ -213,9 +191,30 @@
       "review": null,
       "age": {
         "created": "2026-10-08",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 84
+      }
+    },
+    {
+      "ref": "smaller-node-core-and-faster-feedback",
+      "title": "RFC: A smaller Node.js core and faster development feedback",
+      "type": "rfc",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-10-21",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 71
       }
     },
     {
@@ -11042,9 +11041,30 @@
           "review": "docs/ai/reviews/review-pr-ceremony-errors-and-stamp-20261231T032500Z.md",
           "age": {
             "created": "2026-12-31",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "aai-self-improvement-feedback-loop",
+          "title": "RFC (Decision Proposal)",
+          "type": "rfc",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-07-24",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 160
           }
         },
         {
@@ -11063,9 +11083,30 @@
           "review": null,
           "age": {
             "created": "2026-10-08",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 84
+          }
+        },
+        {
+          "ref": "smaller-node-core-and-faster-feedback",
+          "title": "RFC: A smaller Node.js core and faster development feedback",
+          "type": "rfc",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-10-21",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 71
           }
         },
         {
