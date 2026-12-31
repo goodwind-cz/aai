@@ -6734,3 +6734,4 @@
 {"v":1,"ts":"2026-12-31T00:17:55Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-kill-by-name-guard","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-31T00:17:55Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-kill-by-name-guard","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-31T00:18:30Z","actor":"ales_holubec.net","event":"lane_decision","ref":"kill-by-name-guard","payload":{"lane":"heavy","level":3,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-31T02:13:50Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"close-feedback-and-node-rfcs","payload":{"from":"none","to":"draft"}}

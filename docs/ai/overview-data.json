@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T00:30:12.831Z",
+  "generatedAt": "2026-12-31T02:13:54.365Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,6 +14,27 @@
     "tracking": "available"
   },
   "drafts": [
+    {
+      "ref": "close-feedback-and-node-rfcs",
+      "title": "Change Request: Keep local document paths out of public reports and close RFC-0012, RFC-0017 and the wave 2 list",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "codex-idle-descendant-false-park",
       "title": "A Codex sub-agent that has not made a model call yet parks an unattended ride",
@@ -80,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
+    "drafts": 4,
     "delivered": 510,
     "in_progress": 2,
     "releases": 1,
