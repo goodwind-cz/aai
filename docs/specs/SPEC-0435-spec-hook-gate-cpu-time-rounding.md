@@ -12,7 +12,8 @@ links:
   requirement: hook-gate-cpu-time-rounding
   intake: docs/issues/ISSUE-0194-hook-gate-cpu-time-rounding.md
   rfc: null
-  pr: []
+  pr:
+    - 848
   commits: []
 ---
 
