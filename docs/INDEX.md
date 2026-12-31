@@ -1060,9 +1060,11 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (0)
+## Drafts (1)
 
-_None._
+| ID | Type | Path |
+|---|---|---|
+| ISSUE-0194 | issues | docs/issues/ISSUE-0194-hook-gate-cpu-time-rounding.md |
 
 ## Deferred (whole-doc) (0)
 
