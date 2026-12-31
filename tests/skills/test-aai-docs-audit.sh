@@ -9009,7 +9009,7 @@ test_2309_gate_batch_measurement() {  # TEST-2309 / Spec-AC-06
 }
 
 test_2310_rfc0017_rollout_rows() {  # TEST-2310 / Spec-AC-07
-  log_info "Test: RFC-0017 Rollout Status phase 2 is done and linked, phase 4 links CHANGE-0228, frontmatter unchanged (TEST-2310)..."
+  log_info "Test: RFC-0017 Rollout Status phase 2 is done and linked, phase 4 links CHANGE-0228, the RFC is closed with every target reconciled (TEST-2310)..."
   local rfc="$PROJECT_ROOT/docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md" row2 row4 status2 fm
   [[ -f "$rfc" ]] || log_fail "TEST-2310: $rfc does not exist"
   row2="$(awk '/^\| 2 \|/ { print; exit }' "$rfc")"
@@ -9029,9 +9029,15 @@ test_2310_rfc0017_rollout_rows() {  # TEST-2310 / Spec-AC-07
   [[ -f "$PROJECT_ROOT/docs/analysis/docs-audit-content-engine-split.md" ]] \
     || log_fail "TEST-2310: the split note link target does not exist"
   fm="$(awk 'NR == 1 && $0 == "---" { on = 1; next } on && $0 == "---" { exit } on { print }' "$rfc")"
-  grep -qxF 'status: implementing' <<<"$fm" || log_fail "TEST-2310: RFC-0017 frontmatter must keep status: implementing"
+  # Closed on 2026-12-31 (close-feedback-and-node-rfcs): one reconciliation row for each proposed target.
+  grep -qxF 'status: done' <<<"$fm" || log_fail "TEST-2310: RFC-0017 frontmatter must read status: done"
+  local targets results
+  targets="$(awk -F'|' '/^### Proposed success criteria/ { on = 1; next } on && /^#/ { exit } on && /^\| [A-Z]/ && $2 !~ /Measure/ { print $2 }' "$rfc" | sort)"
+  results="$(awk -F'|' '/^## Final reconciliation/ { on = 1; next } on && /^#/ { exit } on && /^\| [A-Z]/ && $2 !~ /Measure/ { print $2 }' "$rfc" | sort)"
+  [[ "$(grep -c . <<<"$targets")" == "9" ]] || log_fail "TEST-2310: expected nine proposed targets, found: $targets"
+  [[ "$results" == "$targets" ]] || log_fail "TEST-2310: the reconciliation must hold one row for each target. want: $targets -- got: $results"
   grep -qxF 'umbrella: true' <<<"$fm" || log_fail "TEST-2310: RFC-0017 frontmatter must keep umbrella: true"
-  log_pass "RFC-0017 phase 2 done with intake and note links, phase 4 links CHANGE-0228, frontmatter implementing and umbrella (TEST-2310)"
+  log_pass "RFC-0017 phase 2 done with intake and note links, phase 4 links CHANGE-0228, status done with nine reconciled targets (TEST-2310)"
 }
 
 test_2308_gate_node() {  # TEST-2308 / Spec-AC-06

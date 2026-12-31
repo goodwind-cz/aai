@@ -2,9 +2,9 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-5) · [Implementing](#active-implementing-2) · [Done](#done-936)
+[Drafts](#drafts-5) · [Implementing](#active-implementing-1) · [Done](#done-938)
 
-## Lifecycle review queue (11)
+## Lifecycle review queue (10)
 
 | ID | Reason | Review by (UTC) | Suggested next step | Path |
 |---|---|---|---|---|
@@ -17,19 +17,17 @@ Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 | ISSUE-0041 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0041-hardcoded-path-defeats-suite-isolation.md |
 | ISSUE-0043 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0043-tripwire-ratchet-arms-without-coverage.md |
 | ISSUE-0044 | Deferred work | 2027-01-29 | Review the deferral and record a disposition | docs/issues/ISSUE-0044-tripwire-reporting-and-run-dir-residuals.md |
-| RFC-0012 | 12/12 resolved linked documents done; roadmap remains open | — | Phase 2 (in progress). Reconcile against delivery evidence | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0016 | 10/11 resolved linked documents done; parent is draft | — | Phase B (partly delivered). Reconcile against delivery evidence | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
 ## Overdue reviews (0)
 
 _None._
 
-## Active (implementing) (2)
+## Active (implementing) (1)
 
 | ID | Type | Status | Progress | Path |
 |---|---|---|---|---|
-| RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
-| RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
+| spec-close-feedback-and-node-rfcs | specs | implementing | 7 planned | docs/specs/SPEC-DRAFT-spec-close-feedback-and-node-rfcs.md |
 
 ## Canonical layer (0)
 
@@ -116,7 +114,7 @@ _None._
 | validation-cost-calibration | validation-cost-calibration | 2 | docs/product/validation-cost-calibration.md |
 | windows-test-wrapper | windows-test-wrapper | 8 | docs/product/windows-test-wrapper.md |
 
-## Done (936)
+## Done (938)
 
 | ID | Type | Path |
 |---|---|---|
@@ -618,9 +616,11 @@ _None._
 | RFC-0009 | rfc | docs/rfc/RFC-0009-scale-adaptive-ceremony.md |
 | RFC-0010 | rfc | docs/rfc/RFC-0010-hook-enforced-gates.md |
 | RFC-0011 | rfc | docs/rfc/RFC-0011-delta-spec-lifecycle.md |
+| RFC-0012 | rfc | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0013 | rfc | docs/rfc/RFC-0013-friction-record-v2-redaction.md |
 | RFC-0014 | rfc | docs/rfc/RFC-0014-unattended-rides-human-gate-at-merge.md |
 | RFC-0015 | rfc | docs/rfc/RFC-0015-configurable-merge-policy-lanes.md |
+| RFC-0017 | rfc | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
 | RES-0001 | specs | docs/specs/RES-0001-aai-competitive-gap-and-model-efficiency.md |
 | RES-0002 | specs | docs/specs/RES-0002-mechanical-context-offload-to-cheap-tier.md |
 | RES-0003 | specs | docs/specs/RES-0003-polydao-graph-loop-ideas-for-aai.md |
@@ -1089,7 +1089,7 @@ _None._
 
 _None._
 
-## Broken references (772)
+## Broken references (775)
 
 | Source | Reference | Status |
 |---|---|---|
@@ -1582,6 +1582,9 @@ _None._
 | tests/skills/test-aai-downstream-autopilot.sh | docs/issues/CHANGE-0001-none.md | NOT FOUND |
 | tests/skills/test-aai-downstream-autopilot.sh | docs/issues/CHANGE-0002-fx.md | NOT FOUND |
 | tests/skills/test-aai-downstream-autopilot.sh | docs/specs/SPEC-0001-fx.md | NOT FOUND |
+| tests/skills/test-aai-feedback-upsert.sh | docs/plans/zebra-launch.md | NOT FOUND |
+| tests/skills/test-aai-feedback-upsert.sh | docs/specs/SPEC-0113-zebra-launch.md | NOT FOUND |
+| tests/skills/test-aai-feedback-upsert.sh | docs/zebra.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/ai/reviews/x.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/issues/CHANGE-9999-does-not-need-to-exist.md | NOT FOUND |
 | tests/skills/test-aai-follow-ups.sh | docs/issues/x.md | NOT FOUND |

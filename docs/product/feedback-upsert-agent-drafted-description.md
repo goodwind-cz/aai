@@ -6,7 +6,7 @@ status: current
 delivered_by:
   - feedback-upsert-agent-drafted-description
 spec: docs/specs/SPEC-0372-spec-feedback-upsert-agent-drafted-description.md
-updated: 2026-12-12
+updated: 2026-12-31
 ---
 
 # The agent drafts a friction issue's description; the owner approves it
@@ -48,8 +48,10 @@ A friction issue filed upstream carries one certified line describing the proble
 ## Limits and non-goals
 
 - The redactor and its ASCII allow-list are not relaxed, and non-ASCII text is not transliterated: the agent drafts in English within the charset.
-- There is no `auto` mode and no publish without `--confirm`.
-- Analysis comments (mechanism, reproduction, paths, quoted output) stay a hand-written follow-up.
+- There is no `auto` mode and no publish without `--confirm`; sending without a confirmation is not planned.
+- A report never shows a local document path, because the file name can tell what your project is about. When a record points to a document by path, the report leaves the line out. An AAI document number stays. The path remains in your local record.
+- A description that contains `/` or `\` is refused. The check cannot recognise a file name without a folder, or a document name written as plain words. Read the line before you approve it.
+- Analysis comments (mechanism, reproduction, quoted output) stay a hand-written follow-up. A comment written by hand is not checked and is public: do not name documents of your project in it.
 - The quality of the agent's sentence is the owner's call at approval; the engine only certifies that it is safe to transmit.
 
 ## Links

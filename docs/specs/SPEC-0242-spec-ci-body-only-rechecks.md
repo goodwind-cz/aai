@@ -3,7 +3,7 @@ id: spec-ci-body-only-rechecks
 type: spec
 number: 242
 status: done
-frozen_sha256: f0a93d760cd3c9b0bc3e9cfd0018ecd042fbfbeec810ba85e424f844ad9fee59
+frozen_sha256: ff7652460dca27e2384b408cda051b26e6b20622f14c960b96a8ccdddfd60e08
 ceremony_level: 2
 links:
   requirement: ci-body-only-rechecks
@@ -302,3 +302,8 @@ fu-tracked-ignored-rev-cat-file-batch concerns tracked-ignored performance;
 fu-sync-seed-cache-no-ci-gain concerns sync fixture timing. They do not authorize
 body reuse and are not repaired by skipping identical validated source work.
 Registry items closed by this scope: none.
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Additive, post-freeze (2026-12-31), not signed. RFC-0017 is closed. The case in `tests/skills/lib/ci-body-recheck.test.mjs` that
+accepted any open status now requires `done`.

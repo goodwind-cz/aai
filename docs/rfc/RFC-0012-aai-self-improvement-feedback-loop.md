@@ -2,7 +2,7 @@
 id: aai-self-improvement-feedback-loop
 type: rfc
 number: 12
-status: implementing
+status: done
 umbrella: true
 links:
   spec: null
@@ -210,23 +210,56 @@ links:
 
 ## Rollout Status
 
-Human-maintained phase roadmap (the coarse frontmatter `status: implementing`
-never shows how far along this umbrella is). The AUTOMATIC per-child-doc rollup —
-done/total of every doc linking `rfc: RFC-0012` — is surfaced by
-`node .aai/scripts/docs-audit.mjs` (the `- Rollout:` line / `### Rollout progress`
-table); this table adds the phases that have no child doc yet (not-started work the
-audit cannot see).
+Closed on 2026-12-31 by the owner: the loop is delivered with a person confirming
+every report. Sending without a confirmation and automatic fix pull requests are
+dropped. The figures are under Calibration and closure.
 
 | Phase | Description | Status | Delivered by |
 |-------|-------------|--------|--------------|
 | 0 | Taxonomy, schema, privacy policy, fixtures | done | CHANGE-0045/SPEC-0078 (capture foundation) + RFC-0013 |
 | 1 | Local shadow mode | done | CHANGE-0046/SPEC-0079 (shadow-capture wiring) |
-| 2 | Review mode in AAI + threshold calibration | in progress | CHANGE-0047/SPEC-0080 (schema v2), CHANGE-0048/SPEC-0081 (triage), CHANGE-0049/SPEC-0082 (upsert), CHANGE-0051/SPEC-0084 (discovery), CHANGE deterministic-friction-capture (deterministic capture points — spool now fed by aai-run-tests.sh + close-work-item.mjs, not recall-dependent prose), CHANGE-0062 (capture on by default), ISSUE-0080 (upsert channel can file), ISSUE-0082 (publish shows the required follow-up), CHANGE-0172 (hand-authored observations scored and publishable), CHANGE-0179 (issues carry a description); remaining: auto-gate (D8), fix-PR scaffolding |
-| 3 | Review mode in selected downstream projects | not started | — |
-| 4 | Explicit auto opt-in for proven categories | not started | — |
-| 5 | Automatic fix-PR preparation (human merge always) | not started | — |
+| 2 | Review mode in AAI + threshold calibration | done | CHANGE-0047/SPEC-0080 (schema v2), CHANGE-0048/SPEC-0081 (triage), CHANGE-0049/SPEC-0082 (upsert), CHANGE-0051/SPEC-0084 (discovery), CHANGE deterministic-friction-capture (deterministic capture points — spool now fed by aai-run-tests.sh + close-work-item.mjs, not recall-dependent prose), CHANGE-0062 (capture on by default), ISSUE-0080 (upsert channel can file), ISSUE-0082 (publish shows the required follow-up), CHANGE-0172 (hand-authored observations scored and publishable), CHANGE-0179 (issues carry a description); calibration below |
+| 3 | Review mode in selected downstream projects | done | the shipped `.aai/feedback.yaml` with `mode: review`; reports from downstream installations have been filed and processed since 2026-09-05 |
+| 4 | Explicit auto opt-in for proven categories | dropped | owner, 2026-12-31: the automatic capture produced nothing worth sending, and document names from another project reached public reports |
+| 5 | Automatic fix-PR preparation (human merge always) | dropped | owner, 2026-12-31: an accepted report goes through the ordinary AAI flow |
 
-Review remains focused on phase 2 threshold calibration and the remaining automatic gate and fix-PR scaffolding. Triage 2026-11-01: still open on purpose. Phase 2 work continued through 2026-10-01 in children that did not cite this RFC, so docs-audit saw no activity for 90 days; phases 3 to 5 wait on calibrated phase 2 data.
+### Calibration and closure (2026-12-31)
+
+The threshold stays at 4. It separates the two sources of observations cleanly.
+Measured on the local records of the owner's installations, which are not
+published:
+
+| Measure | Value |
+|---|---|
+| Observations / distinct problems | 2,319 / 790 (719 captured automatically, 71 written by hand) |
+| Automatic observations below the threshold | 717 of 719, all with score 1; the other two scored 5 and 6 |
+| Problems at or above the threshold | 56: 54 by hand, 2 automatic |
+| Published from those | 25, scores 5 to 8, none of them automatic |
+| Hand-written candidates not published | 29, of which 26 have no description |
+
+Public reports from 2026-09-05 to 2026-12-18:
+
+| Measure | Value |
+|---|---|
+| Reports | 46, all closed; 36 from macOS, 10 from Windows |
+| Accepted | 38 (83%); 2 more were already fixed, 6 were rejected or could not be acted on |
+| Rejected since 2026-10-10 | 0 of 28 |
+| Time to close | median 0.72 days, longest 26 days |
+
+What these figures do not show: one account wrote and reviewed all 46 reports, so
+the acceptance rate is not an independent judgement. The budget of 3 new reports
+in 7 days did not hold on 2026-12-11, when one installation's ledger shows 9;
+how they passed is not recorded.
+
+**Leak of document names.** Eight public reports carried the local path of a
+document from another project in `evidence_ref`. The path was allowed on purpose:
+RFC-0013 D5 accepts a path under `docs/`, and on 2026-09-12 the owner kept it with
+a label. A file name can still tell what a project is about, so this counts as a
+privacy incident under D8. From 2026-12-31 a new report contains no local document
+path; an AAI document number stays. The existing reports were left as they are, by
+owner decision. Two limits remain: a document name written as plain words, or a
+file name without a folder, cannot be told from ordinary text, and a comment
+written by hand is not checked.
 
 ## Risks
 
@@ -256,9 +289,14 @@ a binding decision for implementation:
   forks/other frameworks may override it in `.aai/feedback.yaml`.
 - **D2 (release modes):** the first release offers `local` (default), `review`,
   AND `auto` (opt-in). `auto` is gated by D8.
+  As shipped: `.aai/feedback.yaml` sets `mode: review` since 2026-09-05, so drafts
+  are prepared and sent only after a confirmation. A missing or unreadable file
+  still means `local`. `auto` was never available and is dropped (2026-12-31).
 - **D3 (shadow retention/threshold):** local observations expire after **14 days**;
   the reporting threshold starts LOWER/more sensitive and is calibrated during
   shadow mode.
+  Withdrawn 2026-12-31: the expiry was never built and cannot be computed, because
+  a stored observation carries no timestamp. The records stay local.
 - **D4 (auto-update):** an automatic reporter may NOT update an existing issue
   without approval. In every mode, UPDATES to an existing issue require review;
   `auto` may only OPEN a new-fingerprint issue that passes all gates.
@@ -275,6 +313,8 @@ a binding decision for implementation:
   label — never fully autonomous.
 - **D8 (auto gate):** `auto` upserts unlock only after maintainer acceptance
   **>= 70% over >= 20 reviewed reports AND zero privacy incidents**.
+  Moot since 2026-12-31: `auto` is dropped, and the leak recorded above means the
+  condition was not met.
 
 ### Privacy reconciliation (explicit consequence of D1 + D5)
 
@@ -283,7 +323,7 @@ redacted) move this design AWAY from the RFC's original "opt-in destination /
 never upload by default" stance. The privacy guarantee therefore rests, by owner
 decision, on FOUR other pillars that implementation MUST make strong and testable:
 
-1. the MODE default is `local` (D2) — NO external write occurs until an operator
+1. the MODE default is `local` (D2; the shipped file selects `review`, see D2) — NO external write occurs until an operator
    explicitly selects `review` or `auto`;
 2. the minimal field allowlist (D6) — identity fields are structurally excluded,
    not merely redacted;

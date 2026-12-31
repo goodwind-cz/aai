@@ -1,9 +1,5 @@
 # .aai/feedback.yaml — RFC-0012 / RFC-0013 friction feedback configuration.
 #
-# This slice (RFC-0013 Slice A) consumes ONLY the `capture.summary_enabled`
-# toggle. The triage/upsert/auto-gate config (mode, destination, budget,
-# thresholds, labels) lands in later slices and will be added here then.
-#
 # CONTRACT
 # - Read by .aai/scripts/aai-friction.mjs (capture). Absent or unparseable
 #   config FAILS CLOSED — summary capture stays OFF.
@@ -23,10 +19,10 @@ capture:
   summary_enabled: false
 
 triage:
-  # RFC-0012 Phase 2 / Slice B. `mode` governs the triage engine
-  # (.aai/scripts/aai-feedback-triage.mjs): `local` (default) summarizes to a
-  # local report only. `review`/`auto` are parsed but have NO network effect in
-  # this slice (later slices add the upsert + auto-gate). Fail-closed to local.
+  # RFC-0012. `review`, set here since 2026-09-05, lets the upsert prepare issue
+  # drafts; nothing is sent without a confirmed --publish. `local` only
+  # summarizes to a local report, and is what a missing or unreadable file
+  # means. `auto` is refused by the upsert: unattended sending was dropped.
   mode: review
   thresholds:
     # A cluster whose composite score (impact + confidence + reproducible +

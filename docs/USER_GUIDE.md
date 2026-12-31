@@ -2905,8 +2905,12 @@ failure class, a fingerprint, and (schema v2) leak-free signal fields
 (impact/confidence/reproducible/workaround, a shape-restricted `evidence_ref`). An
 optional one-line human `summary` is **off by default**; when enabled it passes a
 hard, fail-closed redactor. Configure destination repo, budget, labels, and the
-summary opt-in in `.aai/feedback.yaml`. Automatic (no-confirm) upsert is a future,
-metrics-gated capability and is locked today.
+summary opt-in in `.aai/feedback.yaml`. Nothing is ever sent without your
+confirmation.
+
+`evidence_ref` may hold a local document path. The path stays in the local record:
+a public report shows an AAI document number or nothing. A comment you write on the
+issue by hand is not checked, so do not name documents of your project in it.
 
 ---
 

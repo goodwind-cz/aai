@@ -17,6 +17,12 @@
 # source run 46999033932 head SHA 91c2823d8dcebe1a3b1b6435648deef577362fb9 https://github.com/goodwind-cz/aai/actions/runs/46999033932
 # source run 46990623392 head SHA f190b9d0f5f300b1faa1867e2e2632aa806e76df https://github.com/goodwind-cz/aai/actions/runs/46990623392
 # source run 46964045747 head SHA f837f176a416df0e338c7619712a6cdc429c6cb8 https://github.com/goodwind-cz/aai/actions/runs/46964045747
+# Measured aai-state for the first time on 2026-12-31; its fallback weight of 512 is gone.
+# source run 52882231335 head SHA 9616057a589327a72bf32e8215fe4ac694cf2aeb https://github.com/goodwind-cz/aai/actions/runs/52882231335
+# source run 52868971011 head SHA b46fb6e23deff8d4e60946e2e884cecc8d076431 https://github.com/goodwind-cz/aai/actions/runs/52868971011
+# source run 52868224378 head SHA 52c43c663d29e41d69601be79c9bb7eb8e3b3c59 https://github.com/goodwind-cz/aai/actions/runs/52868224378
+# source run 52865740006 head SHA 5a33ea7691459ce47df4c128be19a9a52987282e https://github.com/goodwind-cz/aai/actions/runs/52865740006
+# source run 52773046736 head SHA 80225254a431cb00243daebee4363f5e2af1e601 https://github.com/goodwind-cz/aai/actions/runs/52773046736
 # sample aai-advisory-skills measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=5,4,5,4,4
 aai-advisory-skills	4
 # sample aai-antigravity-project-skills measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=0,0,0,0,0
@@ -237,8 +243,8 @@ aai-spec-lint	44
 aai-spec-tools	7
 # sample aai-stale-work-items fallback unsampled (new suite; no successful hosted observation)
 aai-stale-work-items	512
-# sample aai-state fallback unsampled (SKIP-only on the hosted runner; no successful observation)
-aai-state	512
+# sample aai-state measured count=5 runs=52882231335,52868971011,52868224378,52865740006,52773046736 seconds=86,92,95,93,70
+aai-state	92
 # sample aai-suite-isolation measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=63,56,43,61,53
 aai-suite-isolation	56
 # sample aai-suite-reuse measured count=5 runs=45459216102,45093987222,45025432502,45013455954,44915915697 seconds=139,115,133,104,79

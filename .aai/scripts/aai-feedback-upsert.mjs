@@ -6,7 +6,7 @@
 // prints the exact confirmed-write command, and performs NO mutating GitHub call.
 // The ONLY mutating write happens on the explicit, human-confirmed path
 // `--publish <fingerprint> --confirm`, which re-verifies redaction + budget first.
-// `auto` mode is refused (locked until a later slice); `local` prepares nothing.
+// `auto` mode is refused (RFC-0012 dropped it); `local` prepares nothing.
 //
 // Network: read-only `gh` (dedup search) may run while preparing; a MUTATING `gh`
 // (issue create) runs ONLY under --confirm. The engine holds no token — it shells
@@ -83,7 +83,7 @@ exact confirmed-write command. It performs NO mutating GitHub call. A GitHub iss
 is filed ONLY via the explicit human-confirmed path:
   --publish <fingerprint> --confirm
 which re-runs the transmit redaction + budget check immediately before the write.
-'auto' mode is refused (locked). 'local' (default) prepares nothing to send.
+'auto' mode is refused (not available). 'local' (default) prepares nothing to send.
 
 A filed issue carries ONE certified human-written description as its leading
 blockquote: one line, 1..500 characters, certified by the same fail-closed
@@ -109,7 +109,8 @@ unchanged agent line, owner-written otherwise.
 
 On a confirmed publish the engine prints the filed issue's URL and posts the
 certified description as the analysis comment. Mechanism, reproduction steps
-and anything naming a path or quoting output stay a hand-written follow-up:
+and quoted output stay a hand-written follow-up. Nothing checks that text, and
+the issue is public: name no document of your project in it:
 gh issue comment <n> --repo <destination> --body-file <file>, printed (never
 run) only when the comment could not be posted.
 
@@ -645,7 +646,10 @@ const FAILURE_CLASSES = new Set([
   'contradictory_instructions', 'stalled_progress', 'missing_or_invalid_artifact', 'deterministic_script_failure',
   'abstraction_leak_recovery', 'human_corrected_defect', 'contract_violation',
 ]);
-const EVIDENCE_REF_RE = /^(?:docs\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*|(?:SPEC|CHANGE|ISSUE|RFC|PRD|RES|DEBT)-\d{4})$/;
+// A public report names a document only by its AAI number. The local record may
+// also hold a docs/ path; that path carries the document's name, which can belong
+// to a private project, so it is never sent (close-feedback-and-node-rfcs D1).
+const DOC_ID_RE = /^(?:SPEC|CHANGE|ISSUE|RFC|PRD|RES|DEBT)-\d{4}$/;
 const REDACTED = '<redacted>';
 // An AAI identifier (skill id / phase): must match the identifier charset AND
 // pass the aai-redact deny-list. Charset alone is INSUFFICIENT — real secret
@@ -671,7 +675,7 @@ function safePin(v) {
   return passesRedactor(v) ? v : REDACTED; // deny-list in addition to charset
 }
 function safeEvidenceRef(v) {
-  return (typeof v === 'string' && EVIDENCE_REF_RE.test(v) && !v.split('/').includes('..')) ? v : null;
+  return (typeof v === 'string' && DOC_ID_RE.test(v)) ? v : null;
 }
 function safeFailureClass(v) { return FAILURE_CLASSES.has(v) ? v : REDACTED; }
 // The fingerprint is the dedup key + the issue marker + part of the printed
@@ -701,11 +705,8 @@ function buildPayload(rep, cluster, fp, desc) {
     confidence ? `- confidence: ${confidence}` : null,
     rep.reproducible === true || rep.reproducible === false ? `- reproducible: ${rep.reproducible}` : null,
     workaround ? `- workaround: ${workaround}` : null,
-    // 2026-09-12 owner hitl_decision (fu-evidence-ref-cannot-travel, P3): the
-    // field stays, labelled reporter-local so a maintainer does not try to
-    // follow a path that typically cannot resolve outside the reporter's own
-    // (often gitignored) checkout. The value itself is unchanged (no field
-    // added/removed from the transmitted record, per the reporter's #371 fence).
+    // Labelled reporter-local: the number can belong to the reporter's own
+    // project (owner decision 2026-09-12). A document path produces no line.
     evidenceRef ? `- evidence_ref (reporter-local, may not resolve for a maintainer): ${evidenceRef}` : null,
     `- os_family: ${safeOsFamily(rep.os_family)}  node_major: ${safeInt(rep.node_major)}  aai_pin: ${safePin(rep.aai_pin)}  harness: ${safeHarness(rep.harness)}`,
     `- recurrence: ${safeInt(cluster.recurrence)}  score: ${safeInt(cluster.score)}`,
@@ -895,7 +896,7 @@ function main() {
   if (args.help) { process.stdout.write(HELP); process.exit(0); }
 
   const cfg = loadConfig(args.config);
-  if (cfg.mode === 'auto') { process.stderr.write('aai-feedback-upsert: mode=auto is refused (locked until a later slice)\n'); process.exit(2); }
+  if (cfg.mode === 'auto') { process.stderr.write('aai-feedback-upsert: mode=auto is refused (not available)\n'); process.exit(2); }
 
   if (args.propose !== undefined) proposeDescription(args, cfg);
 
@@ -1046,7 +1047,7 @@ function main() {
       followup.push('NOTE: could not read the issue number from gh\'s output -- fill in <issue-number> below by hand.');
     }
     if (commentResult) {
-      followup.push('the certified description was posted as a comment on the filed issue -- mechanism, reproduction steps and anything naming a path go in a hand-written follow-up comment, if needed.');
+      followup.push('the certified description was posted as a comment on the filed issue -- mechanism and reproduction steps go in a hand-written follow-up comment, if needed; nothing checks that text, so name no document of your project in it.');
     } else {
       followup.push('the certified description could not be posted as a comment because the issue URL was not certified -- post it by hand:');
       followup.push(`gh issue comment ${parsed.certified ? parsed.number : '<issue-number>'} --repo ${cfg.destination} --body-file <file>`);

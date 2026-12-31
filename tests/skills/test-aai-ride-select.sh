@@ -3289,6 +3289,27 @@ test_1653_degrade_on_unreadable_events_file() {
   log_pass "an unreadable --events file degrades a firing next with a stderr line and a json degraded entry, fallback stays correct (TEST-1653)"
 }
 
+# --- TEST-9045 (close-feedback-and-node-rfcs Spec-AC-07) ----------------------
+test_9045_wave2_drops_recorded() {
+  log_info "Test: the shipped roadmap validates without the three dropped wave 2 entries, the RFC-0017 entry is done, each drop has a recorded reason (TEST-9045)..."
+  [ "$(run validate --roadmap "$SHIPPED")" = "0" ] || log_fail "TEST-9045: the shipped roadmap must validate: $(err)"
+  local bad
+  bad="$(node - "$SHIPPED" "$PROJECT_ROOT/docs/ai/decisions.jsonl" <<'JS'
+const fs = require('fs'), bad = [];
+const map = fs.readFileSync(process.argv[2], 'utf8');
+const reasons = fs.readFileSync(process.argv[3], 'utf8').split('\n').filter((l) => l.includes('"close-feedback-and-node-rfcs"') && l.includes('"hitl_decision"')).map((l) => JSON.parse(l));
+for (const slug of ['standardized-backlog-drain', 'cloud-morning-digest', 'cross-harness-universality-proof']) {
+  if (map.split('\n').some((l) => l.trim().endsWith(slug))) bad.push(slug + ' is still on the roadmap');
+  if (!reasons.some((r) => r.decision.includes(slug) && r.rationale.includes(slug))) bad.push(slug + ' has no recorded reason');
+}
+if (!/- capability: smaller-node-core-and-faster-feedback\n    status: done\n/.test(map)) bad.push('the RFC-0017 entry is not done');
+process.stdout.write(bad.join('; '));
+JS
+)" || log_fail "TEST-9045: the reader failed"
+  [ -z "$bad" ] || log_fail "TEST-9045: $bad"
+  log_pass "wave 2 no longer lists the three entries, with reasons recorded (TEST-9045)"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$ENGINE" ] || log_fail "engine missing: $ENGINE"
@@ -3417,6 +3438,7 @@ main() {
   test_1651_degrade_reason_escapes_control_chars
   test_1652_degrade_on_unreadable_issues_dir
   test_1653_degrade_on_unreadable_events_file
+  test_9045_wave2_drops_recorded
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }
 main "$@"

@@ -2608,6 +2608,115 @@ test_7326_prompt_agent_drafts_human_approves() {
   log_pass "the prompt lets the agent draft and only the human approves via --confirm; help, CHANGELOG and companion pinned (TEST-7326)"
 }
 
+# --- close-feedback-and-node-rfcs: no local document path in a public report ---
+# One spool record as JSON, with the given fields over the shared candidate.
+seed_with() {  # $1: a JS object literal
+  seed_single_candidate
+  node -e '
+    const fs = require("fs"), f = process.argv[1];
+    const over = Function("return (" + process.argv[2] + ")")();
+    fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, "utf8")), ...over }) + "\n");
+  ' "$TEST_DIR/friction/observations.jsonl" "$1" || log_fail "seed_with: could not seed $1"
+}
+everything_shown() { cat "$GH_CALLS" "$TEST_DIR/friction/pending-issues/"* 2>/dev/null; }
+
+test_9040_no_document_path_in_report() {  # Spec-AC-01
+  log_info "Test: a document path in evidence_ref reaches no draft and no gh argument; a document number stays (TEST-9040)..."
+  local ref shown fp=v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  for ref in docs/plans/zebra-launch.md docs/specs/SPEC-0113-zebra-launch.md docs/zebra; do
+    rm -rf "$TEST_DIR/friction/pending-issues"
+    seed_with "{ evidence_ref: '$ref' }"
+    reset_calls
+    [ "$(RUN "$TEST_DIR/fb.yaml")" = "0" ] || log_fail "TEST-9040 ($ref): prepare failed ($(cat "$TEST_DIR/err"))"
+    [ "$(RUN "$TEST_DIR/fb.yaml" --publish "$fp" --confirm)" = "0" ] || log_fail "TEST-9040 ($ref): publish failed ($(cat "$TEST_DIR/err"))"
+    [ "$(creates)/$(comments)" = "1/1" ] || log_fail "TEST-9040 ($ref): expected one issue and one comment, got $(creates)/$(comments)"
+    shown="$(everything_shown)"
+    assert_payload_contains "$shown" "- skill: SKILL_TDD / impl" "TEST-9040 ($ref): the other facts must stay"
+    assert_payload_not_contains "$shown" "zebra" "TEST-9040 ($ref): the document name leaked"
+    assert_payload_not_contains "$shown" "docs/" "TEST-9040 ($ref): a document path leaked"
+    assert_payload_not_contains "$shown" "evidence_ref" "TEST-9040 ($ref): the line must be left out as a whole"
+  done
+  seed_with "{ evidence_ref: 'SPEC-0113' }"
+  reset_calls; RUN "$TEST_DIR/fb.yaml" --publish "$fp" --confirm >/dev/null
+  assert_payload_contains "$(cat "$GH_CALLS")" "- evidence_ref (reporter-local, may not resolve for a maintainer): SPEC-0113" "TEST-9040: a document number must stay in the filed issue"
+  log_pass "a document path never reaches a draft, an issue or a comment; a document number stays (TEST-9040)"
+}
+
+test_9041_no_path_through_other_fields() {  # Spec-AC-02
+  log_info "Test: a path in any other field, a summary, a description or a proposal reaches no draft and no gh argument (TEST-9041)..."
+  local field p shown fp=v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa rc
+  # One slash only: the detector for longer paths must not be what saves these.
+  for p in docs/zebra.md 'docs\\zebra.md'; do
+    for field in skill_id skill_phase aai_pin os_family harness failure_class impact confidence workaround node_major reproducible; do
+      rm -rf "$TEST_DIR/friction/pending-issues"
+      seed_with "{ $field: '$p' }"
+      reset_calls
+      RUN "$TEST_DIR/fb.yaml" >/dev/null
+      [ "$(RUN "$TEST_DIR/fb.yaml" --publish "$fp" --confirm)" = "0" ] || log_fail "TEST-9041 ($field): publish failed, so the case proves nothing ($(cat "$TEST_DIR/err"))"
+      [ "$(creates)" = "1" ] || log_fail "TEST-9041 ($field): no issue was created"
+      assert_payload_not_contains "$(everything_shown)" "zebra" "TEST-9041 ($field, $p): the path leaked"
+    done
+    # The record's own summary.
+    rm -rf "$TEST_DIR/friction/pending-issues"
+    seed_with "{ summary: 'expected a clean run; observed a failure in $p' }"
+    reset_calls; RUN "$TEST_DIR/fb.yaml" >/dev/null
+    rc="$(RUN "$TEST_DIR/fb.yaml" --publish "$fp" --confirm)"
+    [ "$rc/$(creates)" = "2/0" ] || log_fail "TEST-9041 (summary, $p): expected a refusal and no issue, got $rc/$(creates)"
+    assert_payload_not_contains "$(everything_shown)" "zebra" "TEST-9041 (summary, $p): the path leaked"
+    # A description given at publish time, and a proposal.
+    node -e 'require("fs").writeFileSync(process.argv[1], "observed a failure in " + Function("return \u0027" + process.argv[2] + "\u0027")() + "\n")' "$TEST_DIR/line.txt" "$p"
+    reset_calls; rc="$(RUN "$TEST_DIR/fb.yaml" --publish "$fp" --confirm --description "$TEST_DIR/line.txt")"
+    [ "$rc" = "2" ] && [ ! -s "$GH_CALLS" ] || log_fail "TEST-9041 (description, $p): expected exit 2 before any gh call, got $rc: $(cat "$GH_CALLS")"
+    seed_with "{ summary: undefined }"
+    rc="$(RUN "$TEST_DIR/fb.yaml" --propose "$fp" --description "$TEST_DIR/line.txt")"
+    [ "$rc" = "2" ] || log_fail "TEST-9041 (proposal, $p): expected exit 2, got $rc"
+    assert_payload_not_contains "$(everything_shown)" "zebra" "TEST-9041 (proposal, $p): the path was stored"
+  done
+  log_pass "a path in any other field, a summary, a description or a proposal stays local (TEST-9041)"
+}
+
+test_9042_guidance_asks_for_no_path() {  # Spec-AC-03
+  log_info "Test: no guidance asks for a path in a public comment, and the limits are stated (TEST-9042)..."
+  local want="name no document of your project" text f
+  RUN "$TEST_DIR/fb.yaml" --help >/dev/null; text="$(tr '\n' ' ' < "$TEST_DIR/out")"
+  assert_payload_contains "$text" "$want" "TEST-9042: the help"
+  assert_payload_not_contains "$text" "naming a path" "TEST-9042: the help"
+  seed_single_candidate; reset_calls
+  RUN "$TEST_DIR/fb.yaml" --publish v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --confirm >/dev/null; text="$(cat "$TEST_DIR/out")"
+  assert_payload_contains "$text" "$want" "TEST-9042: the text after a publish"
+  assert_payload_not_contains "$text" "naming a path" "TEST-9042: the text after a publish"
+  for f in .aai/SKILL_FEEDBACK_UPSERT.prompt.md .aai/system/FRICTION_PROTOCOL.md; do
+    text="$(tr '\n' ' ' < "$PROJECT_ROOT/$f")"
+    assert_payload_contains "$text" "$want" "TEST-9042: $f"
+    assert_payload_not_contains "$text" "naming a path" "TEST-9042: $f"
+  done
+  text="$(tr '\n' ' ' < "$PROJECT_ROOT/docs/product/feedback-upsert-agent-drafted-description.md")"
+  for f in "never shows a local document path" "document number stays" "file name without a folder" "A comment written by hand is not checked"; do
+    assert_payload_contains "$text" "$f" "TEST-9042: the product page must say: $f"
+  done
+  log_pass "no guidance asks for a path, and the product page states the limits (TEST-9042)"
+}
+
+test_9043_rfc0012_closed_as_shipped() {  # Spec-AC-04
+  log_info "Test: RFC-0012 is done, its phases carry their outcome, and it names the shipped threshold and mode (TEST-9043)..."
+  local out
+  out="$(node -e '
+    const fs = require("fs"), root = process.argv[1], bad = [];
+    const rfc = fs.readFileSync(root + "/docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md", "utf8");
+    const cfg = fs.readFileSync(root + "/.aai/feedback.yaml", "utf8");
+    if (!/^status: done$/m.test(rfc.split("\n---\n")[0])) bad.push("status is not done");
+    const rows = Object.fromEntries(rfc.split("\n").filter((l) => /^\| \d \|/.test(l)).map((l) => l.split("|").map((c) => c.trim())).map((c) => [c[1], c[3]]));
+    for (const [n, want] of [["0", "done"], ["1", "done"], ["2", "done"], ["3", "done"], ["4", "dropped"], ["5", "dropped"]]) if (rows[n] !== want) bad.push("phase " + n + " is " + rows[n] + ", want " + want);
+    const threshold = /^    review_candidate: (\d+)$/m.exec(cfg)[1], mode = /^  mode: (\w+)$/m.exec(cfg)[1];
+    if (!rfc.includes("The threshold stays at " + threshold + ".")) bad.push("the shipped threshold " + threshold + " is not named");
+    if (!rfc.includes("`mode: " + mode + "`")) bad.push("the shipped mode " + mode + " is not named");
+    if (!/\*\*D3[^\n]*\n(?:  .*\n)*?  .*Withdrawn 2026-12-31/.test(rfc)) bad.push("D3 is not marked withdrawn");
+    process.stdout.write(bad.join("; "));
+  ' "$PROJECT_ROOT")" || log_fail "TEST-9043: the reader failed"
+  [ -z "$out" ] || log_fail "TEST-9043: $out"
+  log_pass "RFC-0012 is closed as shipped (TEST-9043)"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   [ -f "$SCRIPT" ] || log_fail "engine missing: $SCRIPT"
@@ -2700,6 +2809,10 @@ main() {
   test_7324_ledger_provenance
   test_7325_no_publish_without_confirm
   test_7326_prompt_agent_drafts_human_approves
+  test_9040_no_document_path_in_report
+  test_9041_no_path_through_other_fields
+  test_9042_guidance_asks_for_no_path
+  test_9043_rfc0012_closed_as_shipped
   test_009_profiles
   test_404_nested_failure_names_file_with_linecount
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="

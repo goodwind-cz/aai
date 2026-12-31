@@ -4,7 +4,7 @@ type: spec
 number: 249
 status: done
 mutation_gate: v1
-frozen_sha256: c51e3aeafce3027661003386c3d68fbdfd052c1a75c00c93e04e1e4b3f325a4f
+frozen_sha256: 77cee8d2ffd5838bdb2fddfba9683970c29cbf3b364ed6648cc448d5bab5f5c3
 ceremony_level: 2
 links:
   requirement: node-first-third-slice
@@ -733,3 +733,8 @@ Related open registry items, all left open:
 
 Registry items closed by this scope: none. (`fu-amend-spec-node-first-second-slice`
 already projects as done after the intake commit; Spec-AC-16 pins it.)
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Additive, post-freeze (2026-12-31), not signed. RFC-0017 is closed. TEST-2623 (Spec-AC-13) requires `status: done` instead of
+`status: implementing`; its other checks are unchanged.

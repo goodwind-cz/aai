@@ -34,7 +34,7 @@ budget-checked GitHub issue drafts. THE DEFAULT RUN WRITES NOTHING TO GITHUB.
   `gh issue comment` on the filed issue when the returned URL certifies (no
   second approval); a failed comment never unfiles the issue — the ledger entry
   still writes and the process exits non-zero naming the comment's failure.
-- `auto` mode is refused (locked). `local` (default) prepares nothing.
+- `auto` mode is refused. `local` prepares nothing.
 
 ## Run
 ```
@@ -58,9 +58,9 @@ node .aai/scripts/aai-feedback-upsert.mjs --publish <fingerprint> --confirm [--d
   prepare-nothing.
 
 ## After a confirmed publish
-The filed issue carries the description; the mechanism, reproduction steps and
-anything naming a path or quoting output stay a hand-written comment (the
-redactor cannot certify those). The draft in `pending-issues/<fp>.md` carries a
+The filed issue carries the description. Mechanism, reproduction steps and
+quoted output stay a hand-written public comment that nothing checks: name no
+document of your project in it. The draft in `pending-issues/<fp>.md` carries a
 static, commented-out `## Analysis (reporter follow-up)` skeleton for that
 shape. Only when the issue URL could not be certified does the engine print,
 and never run, `gh issue comment <n> --repo <destination> --body-file <file>`

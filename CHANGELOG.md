@@ -30,6 +30,13 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: A feedback report no longer shows a local document path (close-feedback-and-node-rfcs)
+
+- Fixed: a report sent to the public AAI repository could show the path of a document in your project, and the file name can tell what the project is about. New reports leave such a path out. An AAI document number stays.
+- The path remains in your local record. Nothing else about capture or the confirmation before sending changed. Reports already published are not edited.
+- Limits: a file name without a folder, or a document name written as plain words, is not recognised, and a comment you write by hand is not checked. The guidance no longer asks for paths in such a comment.
+- Sending reports without your confirmation is no longer planned.
+
 ## [unreleased] — feat: Claude Code agents cannot run pkill or killall (kill-by-name-guard)
 
 - New: the optional AAI checks for Claude Code block `pkill` and `killall` for the agent and its sub-agents. Both can end your applications or the work of another agent. The agent is told to end only a process it started itself, by its exact PID.
