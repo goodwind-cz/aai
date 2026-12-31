@@ -276,7 +276,7 @@ function main() {
   const report = triage(rows, config);
 
   // LOCAL only: write the report. No issue payload is emitted, and there is no
-  // network/send path anywhere in this module (the upsert is a separate script).
+  // network/send path anywhere in this module (sending belongs to a separate script).
   // Create --out's parent first: a clean project has no docs/ai/friction, and
   // missing config / empty spool is not an error (CHANGE-0048). ENOENT on the
   // write was the remaining hole (feedback-triage-missing-output-dir).
