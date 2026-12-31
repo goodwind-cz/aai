@@ -4,7 +4,8 @@ type: techdebt
 number: 7
 status: done
 links:
-  pr: []
+  pr:
+    - 845
   commits: []
 ---
 

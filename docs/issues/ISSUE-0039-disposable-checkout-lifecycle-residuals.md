@@ -4,7 +4,8 @@ type: issue
 number: 39
 status: done
 links:
-  pr: []
+  pr:
+    - 845
   commits: []
 ---
 

@@ -11,7 +11,8 @@ product_doc: skip — internal scripts; the only change is that long output is n
 links:
   requirement: console-log-then-exit-across-41-clis
   rfc: null
-  pr: []
+  pr:
+    - 845
   commits: []
 ---
 
