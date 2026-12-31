@@ -1915,6 +1915,19 @@ test_1756_weights_reseeded_from_a_named_run() {  # Spec-AC-12 / TEST-035
 }
 
 # --- slowest-suite-hot-spots D6 (plan rows TEST-005, 009, 015, 016, 017) ------
+# The committed weights are measured CI seconds, so a weight bound is the CI
+# half of a hot-spot reduction (the local half is timed by hand).
+_hot_spot_weight() {  # $1 suite name -> the committed weight, or empty
+  awk -F'\t' -v s="$1" '$1 == s {print $2}' "$PROJECT_ROOT/tests/skills/suite-weights.tsv"
+}
+
+_assert_weight_at_most() {  # $1 suite $2 bound $3 plan row id
+  local w
+  w="$(_hot_spot_weight "$1")"
+  [[ "$w" =~ ^[0-9]+$ ]] || log_fail "$3: no numeric weight for $1 in suite-weights.tsv (got '$w')"
+  [[ "$w" -le "$2" ]] || log_fail "$3: the committed CI weight of $1 is $w, the bound is $2"
+}
+
 test_1757_hygiene_pack_weight() {  # Spec-AC-03 / TEST-005
   log_info "Test: the committed CI weight of aai-hygiene-pack has refreshed measured provenance (historical target 95) (TEST-005)..."
   test_1901_conditional_policy
@@ -1931,9 +1944,9 @@ test_1758_sync_seed_weight() {  # Spec-AC-06 / TEST-009
 }
 
 test_1759_run_tests_weight() {  # Spec-AC-09 / TEST-015
-  log_info "Test: the committed CI weight of aai-run-tests has refreshed measured provenance (historical target 92) (TEST-015)..."
-  test_1804_weights_refresh_audit
-  log_pass "TEST-015: aai-run-tests has refreshed measured provenance"
+  log_info "Test: the committed CI weight of aai-run-tests is at most 150 (TEST-015)..."
+  _assert_weight_at_most aai-run-tests 150 "TEST-015"
+  log_pass "TEST-015: aai-run-tests weighs at most 150"
 }
 
 # Readers of the weights header. Each takes the header as $1 and feeds it by here-string

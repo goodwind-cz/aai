@@ -148,7 +148,7 @@ test('TEST-9973 the workflow splits the dry-run in three and its gate runs the c
   const job=jobBlock(workflow,'release-dry-run');
   assert.match(job,/\n      fail-fast: false\n      matrix:\n        shard: \[1, 2, 3\]\n/);
   assert.match(job,/release-dry-run\.mjs --shard \$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\} --jobs 4 --budget-seconds 1800 --report release-dry-run\.json\n/);
-  assert.match(job,/if: always\(\)\n        with:\n          name: release-dry-run-\$\{\{ matrix\.shard \}\}\n          path: release-dry-run\.json\n/);
+  assert.match(job,/if: always\(\)\n        with:\n          name: release-dry-run-\$\{\{ matrix\.shard \}\}\n          path: release-dry-run\.json\n          overwrite: true\n/,'a repeated part replaces its report');
   const gate=jobBlock(workflow,'gate');
   assert.match(gate,/^    name: skill test suite \(tests\/skills\/, via test-framework\.sh\)\n/);
   assert.match(gate,/\n    if: always\(\)\n/);
