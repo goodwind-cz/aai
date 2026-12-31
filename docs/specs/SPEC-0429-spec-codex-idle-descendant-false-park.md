@@ -3,7 +3,7 @@ id: spec-codex-idle-descendant-false-park
 type: spec
 number: 429
 status: done
-frozen_sha256: c2af6b31c956014241861c0bc136337c1b0d603e4a7d8d4d33bd57ce9c57d68a
+frozen_sha256: 849bd24cab96808e99c3b5246896253a04aa73e443d2df992fff9ee757786e17
 mutation_gate: v1
 ceremony_level: 2
 user_visible: true
@@ -130,7 +130,7 @@ Command: `bash tests/skills/test-aai-codex-usage.sh --test <Test ID>`. All log t
 | TEST-3493 | Spec-AC-01 | integration | tests/skills/test-aai-codex-usage.sh | Started before --since, as the meta line alone and in the real shape of [O2]: exit 0, id named | sed:s/ && !all\[i\]\.not_started// in .aai/scripts/lib/codex-rollout.mjs counts it as lost again | green |
 | TEST-3494 | Spec-AC-03 | integration | tests/skills/test-aai-codex-usage.sh | Prompt, turn context, output, a compaction inside a turn, unknown type, malformed line, partial line, a second copy with work: each exits 4 | sed:s/res\.turn .. !BEFORE_TURN/!BEFORE_TURN/ in .aai/scripts/lib/codex-rollout.mjs takes a compaction inside a turn for a handed-over one | green |
 | TEST-3495 | Spec-AC-04 | integration | tests/skills/test-aai-codex-usage.sh | A sub-agent that writes its usage during the wait gives exit 0 with the full sum; one that does not gives exit 4 after 25 s; an old log and a reached limit do not wait | sed:s/< FRESH_MS/< 0/ in .aai/scripts/codex-usage.mjs never waits | green |
-| TEST-3496 | Spec-AC-05 | integration | tests/skills/test-aai-codex-usage.sh | Product doc and changelog text | sed:s/has made no model call/is idle/ in docs/product/telemetry.md drops the rule | green |
+| TEST-3496 | Spec-AC-05 | integration | tests/skills/test-aai-codex-usage.sh | Product doc text; the release-notes gate checks the entry of Spec-AC-05 | sed:s/has made no model call/is idle/ in docs/product/telemetry.md drops the rule | green |
 
 Residual risk: the order in [O1] and [O4] is measured, not documented by Codex. A later version that sends a request before it writes the context would make D1 count that request as zero until the next line is written. The logs come from one machine.
 
