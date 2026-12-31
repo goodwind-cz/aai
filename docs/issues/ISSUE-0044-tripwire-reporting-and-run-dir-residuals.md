@@ -141,7 +141,7 @@ One member is no longer reproducible:
 
 ## Closure evidence
 
-Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check, "read" means the current text or code was read.
+Checked on 2026-12-31 on main (47be210d), and again on 4c9a8e87 after the merge of main. "Run" means executed for this check, "read" means the current text or code was read.
 
 | Item | Result | Evidence |
 |---|---|---|

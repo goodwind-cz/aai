@@ -109,11 +109,11 @@ Verified in a disposable clone of `origin/main` (`c6b32d0`):
 
 ## Closure evidence
 
-Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check, "read" means the current text or code was read.
+Checked on 2026-12-31 on main (47be210d), and again on 4c9a8e87 after the merge of main. "Run" means executed for this check, "read" means the current text or code was read.
 
 | Item | Result | Evidence |
 |---|---|---|
-| `fu-drain-pipe-grep-q-ratchet` | resolved | Run: test_102 of `test-aai-hygiene-corpus.sh` reports 0 occurrences and an empty baseline (389 before), and fails on a planted one. |
+| `fu-drain-pipe-grep-q-ratchet` | resolved | Run: test_102 of `test-aai-hygiene-pack.sh` reports 0 occurrences and an empty baseline (389 before), and fails on a planted one. |
 | `fu-ceremony-levels-nearest-miss-30kb` | resolved | Covered by the same scan at 0. |
 | `fu-ratchet-not-selected-on-rise` | resolved | Run: `select-suites.mjs` for one changed suite file selects `aai-hygiene-pack` and `aai-hygiene-corpus` as core. |
 | `fu-fixture-arg-exceeds-linux-argstrlen` | resolved for the known site | Read: test_100 passes its large payload with `--payload-file`. No general check exists for a new site. |

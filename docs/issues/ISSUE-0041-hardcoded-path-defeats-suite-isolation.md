@@ -90,7 +90,7 @@ links:
 
 ## Closure evidence
 
-Checked on 2026-12-31 on main (47be210d). "Run" means executed for this check: one probe suite per row, writing to a literal path in a scratch clone.
+Checked on 2026-12-31 on main (47be210d), and again on 4c9a8e87 after the merge of main. "Run" means executed for this check: one probe suite per row, writing to a literal path in a scratch clone.
 
 | Item | Result | Evidence |
 |---|---|---|
