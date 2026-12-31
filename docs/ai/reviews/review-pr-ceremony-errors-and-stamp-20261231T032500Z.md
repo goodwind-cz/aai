@@ -57,3 +57,11 @@ The dispatch prompt did not characterize expected findings or pre-rate severity.
 ## Next steps
 
 Close stage: spec numbering, AC rows to terminal status, RFC-0016 frontmatter, roadmap entry, full sweep, push.
+
+## Delta after the pull request was opened (PR #843)
+
+A review bot reported that `--stamp-pr` took a PR field with nested content for empty. It reproduced: exit 1 instead of 2 on the test fixture, a write on a document with its close event. The fix refuses such a field and names the nested line.
+
+- Validation of `0b63d076` (independent, claude-sonnet-5-5): PASS, no blocking finding. The new cases fail with the old script. Its remark on the wording of the hash pin is fixed in `5ae29a88`; the script is the same in both commits.
+- Code review of `98647308..5ae29a88` (independent, claude-sonnet-5-5): spec_compliance pass, code_quality pass, 0 blocking.
+- NB-2: an indented comment under an empty field is refused, and the message calls it what the field holds. Accepted residual: assurance-strength P3, nothing is written and the user sees the line.
