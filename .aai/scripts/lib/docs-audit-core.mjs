@@ -683,8 +683,8 @@ function wholeDocReopen(events, idCandidates) {
 // document, it does not deliver one. An unanswered git probe is no such commit.
 const RECORD_PATH_RE = /^docs\/(?:(?:issues|specs|requirements|rfc|releases)\/|INDEX[^/]*\.md$|ai\/(?!.*\.ya?ml$))/;
 function isRecordOnlyCommit(root, hash) {
-  const out = git(root, `show -m --first-parent --no-renames --name-only --format= ${hash}`);
-  return out !== null && out.split('\n').filter(Boolean).every(p => RECORD_PATH_RE.test(p));
+  const out = git(root, `show -m --first-parent --no-renames --name-only -z --format= ${hash}`);
+  return out !== null && out.split('\0').filter(Boolean).every(p => RECORD_PATH_RE.test(p));
 }
 
 // Classify the existing evidence signals before deciding whether any attest

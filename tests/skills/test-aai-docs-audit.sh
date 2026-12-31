@@ -6211,7 +6211,7 @@ test_3379_talk_about_a_reopened_document() {  # Spec-AC-02
   local d id; d="$(setup_fo_repo fo-talk)"
   fo_delivered_and_reopened "$d" talk-ledger talk-empty talk-twice
   fo_commit_at "$d" 2025-07-01 "chore(close): disclose that talk-ledger was reopened" \
-    docs/issues/CHANGE-DRAFT-talk-ledger.md docs/ai/decisions.jsonl docs/INDEX.md
+    docs/issues/CHANGE-DRAFT-talk-ledger.md docs/ai/decisions.jsonl docs/INDEX.md "docs/ai/reviews/čeština.md"
   fo_commit_at "$d" 2025-07-01 "chore: talk-empty is open again"
   fo_commit_at "$d" 2025-07-01 "chore: suppress the finding on talk-twice" docs/ai/reviews/note.md
   fo_commit_at "$d" 2025-07-02 "fix(docs): say once more that talk-twice is open" docs/issues/CHANGE-DRAFT-talk-twice.md
