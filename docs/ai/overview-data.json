@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T12:11:53.874Z",
+  "generatedAt": "2026-12-31T13:16:58.392Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -32,27 +32,6 @@
         "created": "2026-12-31",
         "realized": null,
         "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "ci-dry-run-shards",
-      "title": "Pull requests wait less for CI: the release dry-run and the Node 22 tests run in parallel",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0323-ci-dry-run-shards.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -101,8 +80,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 512,
+    "drafts": 3,
+    "delivered": 513,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -169,6 +148,27 @@
       "spec": "docs/specs/SPEC-0428-spec-kill-by-name-guard.md",
       "validation": null,
       "review": "docs/ai/reviews/review-kill-by-name-guard-20261230T224800Z.md",
+      "age": {
+        "created": "2026-12-31",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "ci-dry-run-shards",
+      "title": "Pull requests wait less for CI: the release dry-run and the Node 22 tests run in parallel",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0323-ci-dry-run-shards.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 41,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0431-spec-ci-dry-run-shards.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-ci-dry-run-shards-20261231T101955Z.md",
       "age": {
         "created": "2026-12-31",
         "realized": "2026-12-31",
@@ -10956,6 +10956,27 @@
           "spec": "docs/specs/SPEC-0428-spec-kill-by-name-guard.md",
           "validation": null,
           "review": "docs/ai/reviews/review-kill-by-name-guard-20261230T224800Z.md",
+          "age": {
+            "created": "2026-12-31",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "ci-dry-run-shards",
+          "title": "Pull requests wait less for CI: the release dry-run and the Node 22 tests run in parallel",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0323-ci-dry-run-shards.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 41,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0431-spec-ci-dry-run-shards.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-ci-dry-run-shards-20261231T101955Z.md",
           "age": {
             "created": "2026-12-31",
             "realized": "2026-12-31",

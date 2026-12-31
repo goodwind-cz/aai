@@ -30,6 +30,12 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — ci: the release dry-run and the Node 22 tests run on several runners (ci-dry-run-shards)
+
+- Changed: the release dry-run job runs on three runners and the Node 22 tests on two, in a job of their own. The required check keeps its name and is red when a part is red, cancelled or missing, and when a release-note reader ran twice or not at all.
+- Changed: all suite weights are measured again from five main runs.
+- Estimate from a replay of 23 recorded pull requests that change behaviour: about 15 minutes to the required check instead of 26, for about 9 more runner minutes per run.
+
 ## [unreleased] — fix: five wrong answers of the AAI checks (five-old-follow-ups)
 
 - Fixed: the docs audit no longer reports a reopened document as `probable-false-open` because a later commit talks about it. After a reopen, a commit that changes only records (governed documents, `docs/ai/` except its `.yaml` files, the `docs/INDEX*.md` pages) does not count as delivery. A document whose work was delivered in any other file is still reported.

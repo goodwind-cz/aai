@@ -6121,23 +6121,23 @@ JS
 }
 
 test_138_ci_node_pins() {  # ci-node-24-baseline TEST-2301 / Spec-AC-01
-  log_info "test_138: every workflow node-version is 24 except one 22 in self-hosting-smoke; no Node 20 text (TEST-2301)..."
+  log_info "test_138: every workflow node-version is 24 except one 22 in node-floor; no Node 20 text (TEST-2301)..."
   local pins n24=0 n22=0 line f j v stale
   pins="$(node24_workflow_pins)"
   while IFS=$'\t' read -r f j v; do
     [[ -n "$f" ]] || continue
     if [[ "$v" == "24" ]]; then
       n24=$((n24 + 1))
-    elif [[ "$v" == "22" && "$j" == "self-hosting-smoke" ]]; then
+    elif [[ "$v" == "22" && "$j" == "node-floor" ]]; then
       n22=$((n22 + 1))
     else
-      log_fail "test_138 (plan row TEST-2301): $f job $j pins node-version '$v' (want 24, or the one 22 in self-hosting-smoke)"
+      log_fail "test_138 (plan row TEST-2301): $f job $j pins node-version '$v' (want 24, or the one 22 in node-floor)"
     fi
   done <<EOT
 $pins
 EOT
   [[ "$n24" -ge 11 ]] || log_fail "test_138 (plan row TEST-2301): only $n24 node-version '24' pins, want at least 11"
-  [[ "$n22" -eq 1 ]] || log_fail "test_138 (plan row TEST-2301): $n22 node-version '22' pins in self-hosting-smoke, want exactly 1"
+  [[ "$n22" -eq 1 ]] || log_fail "test_138 (plan row TEST-2301): $n22 node-version '22' pins in node-floor, want exactly 1"
   stale="$(/usr/bin/grep -rnE "Node 20|node-version: ['\"]?20['\"]?" "$PROJECT_ROOT/.github/workflows" "$PROJECT_ROOT/.aai/scripts" || true)"
   [[ -z "$stale" ]] || log_fail "test_138 (plan row TEST-2301): stale Node 20 text: $(payload_preview "$stale")"
   log_pass "test_138: $n24 pins at 24, $n22 compatibility pin at 22, no Node 20 text (TEST-2301)"
@@ -6152,26 +6152,30 @@ let inJobs = false; const jobs = []; let start = -1, end = lines.length;
 lines.forEach((l, i) => {
   if (/^jobs:\s*$/.test(l)) { inJobs = true; return; }
   const m = inJobs && /^  ([A-Za-z0-9_-]+):\s*$/.exec(l);
-  if (m) { jobs.push(m[1]); if (m[1] === "self-hosting-smoke") start = i; else if (start >= 0 && end === lines.length) end = i; }
+  if (m) { jobs.push(m[1]); if (m[1] === "node-floor") start = i; else if (start >= 0 && end === lines.length) end = i; }
 });
-if (jobs.length !== 10) bad.push("top-level job count " + jobs.length + ", baseline is 10");
-if (start < 0) { console.log("no self-hosting-smoke job"); process.exit(0); }
+if (jobs.length !== 11) bad.push("top-level job count " + jobs.length + ", baseline is 11");
+if (start < 0) { console.log("no node-floor job"); process.exit(0); }
+const smokeAt = lines.indexOf("  self-hosting-smoke:");
+const smoke = lines.slice(smokeAt, start);
+if (smokeAt < 0 || smokeAt > start || !smoke.includes("    name: self-hosting smoke (separate job — bootstraps + re-validates a full copy, ~2-3 min)")
+  || !smoke.includes("        run: bash tests/self-hosting/test-self-hosting-smoke.sh")) bad.push("self-hosting-smoke lost its required name or its test");
+if (/node --test|node-version: '22'/.test(smoke.join("\n"))) bad.push("self-hosting-smoke still runs Node 22 checks");
 const blk = lines.slice(start, end);
 const has = (s) => blk.includes(s);
 for (const s of [
-  "    name: self-hosting smoke (separate job — bootstraps + re-validates a full copy, ~2-3 min)",
+  "    name: Node 22 compatibility (downstream floor)",
+  "        shard: [1, 2]",
   "    needs: select",
   "    if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'",
   "    runs-on: ubuntu-latest",
   "    timeout-minutes: 20",
 ]) if (!has(s)) bad.push("missing job line: " + s.trim());
-const iSmoke = blk.findIndex((l) => l.includes("name: Run self-hosting smoke test"));
 const iNode22 = blk.findIndex((l) => /^\s*node-version:\s*'22'\s*$/.test(l));
-const iCompat = blk.findIndex((l) => l === "      - name: Node 22 compatibility (downstream floor)");
-if (iSmoke < 0) bad.push("smoke step missing");
+const iCompat = blk.findIndex((l) => l === "      - name: Node 22 checks and this runner's part of the lib tests");
 if (iNode22 < 0) bad.push("setup-node 22 missing");
 if (iCompat < 0) bad.push("compat step missing");
-if (iSmoke >= 0 && iNode22 >= 0 && iCompat >= 0 && !(iSmoke < iNode22 && iNode22 < iCompat)) bad.push("step order is not smoke, setup-node 22, compat");
+if (iNode22 >= 0 && iCompat >= 0 && iNode22 > iCompat) bad.push("step order is not setup-node 22, compat");
 if (iNode22 >= 1 && !/uses:\s*actions\/setup-node@v4/.test(blk[iNode22 - 2] || "")) bad.push("node 22 pin is not under actions/setup-node@v4");
 if (iCompat >= 0) {
   const run = blk.slice(iCompat).join("\n");
@@ -6179,13 +6183,15 @@ if (iCompat >= 0) {
     "set -euo pipefail",
     "v22.*",
     "find .aai/scripts -name '*.mjs' -print0 | xargs -0 -n1 node --check",
-    "node --test tests/skills/lib/*.test.mjs",
+    "node-floor-shard.mjs --plan",
+    "file-shard-check.mjs --node-floor",
+    "node-floor-shard.mjs --run",
     "bash tests/self-hosting/test-self-hosting-smoke.sh",
     "aai-doctor.mjs --json",
     "CAT-20",
   ]) if (!run.includes(need)) bad.push("compat run block lacks: " + need);
   if (!/^\s*run: \|\s*$/m.test(run)) bad.push("compat step has no run block");
-  const first = run.split("\n").find((l) => l.trim() && !/^\s*-?\s*(name|run):/.test(l));
+  const first = (run.split(/\n\s*run: \|\n/)[1] || "").split("\n").find((l) => l.trim());
   if (first && first.trim() !== "set -euo pipefail") bad.push("run block does not start with set -euo pipefail");
   if (/\|\s*grep\s+-q/.test(run)) bad.push("compat step pipes into grep -q");
 }
@@ -6194,11 +6200,11 @@ JS
 }
 
 test_139_node22_compat_step() {  # ci-node-24-baseline TEST-2302 / Spec-AC-02
-  log_info "test_139: self-hosting-smoke keeps its identity and carries the Node 22 compatibility step (TEST-2302)..."
+  log_info "test_139: self-hosting-smoke keeps its identity and node-floor carries every Node 22 check (TEST-2302)..."
   local res
   res="$(node22_compat_findings)"
   [[ "$res" == "OK" ]] || log_fail "test_139 (plan row TEST-2302): $(payload_preview "$res")"
-  log_pass "test_139: self-hosting-smoke identity intact, Node 22 compat step ordered and complete, 10 jobs (TEST-2302)"
+  log_pass "test_139: self-hosting-smoke identity intact, the node-floor job complete, 11 jobs (TEST-2302)"
 }
 
 # Prints "<baseline> <floor>" from the docs/TECHNOLOGY.md Version Matrix row, or "ERR <why>".
@@ -6262,12 +6268,12 @@ test_141_node_floor_single_value() {  # ci-node-24-baseline TEST-2304 / Spec-AC-
   pins="$(node24_workflow_pins)"
   while IFS=$'\t' read -r f j v; do
     [[ -n "$f" ]] || continue
-    if [[ "$j" == "self-hosting-smoke" && "$v" == "$want_floor" ]]; then continue; fi
-    [[ "$v" == "$want_base" ]] || log_fail "test_141 (plan row TEST-2304): $f job $j pins '$v', baseline is $want_base (floor $want_floor only in self-hosting-smoke)"
+    if [[ "$j" == "node-floor" && "$v" == "$want_floor" ]]; then continue; fi
+    [[ "$v" == "$want_base" ]] || log_fail "test_141 (plan row TEST-2304): $f job $j pins '$v', baseline is $want_base (floor $want_floor only in node-floor)"
   done <<EOT
 $pins
 EOT
-  [[ "$pins" == *$'\t'"self-hosting-smoke"$'\t'"$want_floor" ]] || [[ "$pins" == *"self-hosting-smoke"$'\t'"$want_floor"$'\n'* ]] || log_fail "test_141 (plan row TEST-2304): no compatibility pin '$want_floor' in self-hosting-smoke"
+  [[ "$pins" == *$'\t'"node-floor"$'\t'"$want_floor" ]] || [[ "$pins" == *"node-floor"$'\t'"$want_floor"$'\n'* ]] || log_fail "test_141 (plan row TEST-2304): no compatibility pin '$want_floor' in node-floor"
   log_pass "test_141: floor $want_floor and baseline $want_base agree across doctor, TECHNOLOGY.md and workflows (TEST-2304)"
 }
 

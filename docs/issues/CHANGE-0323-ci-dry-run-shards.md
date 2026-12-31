@@ -2,11 +2,12 @@
 id: ci-dry-run-shards
 type: change
 number: 323
-status: draft
+status: done
 user_visible: false
 capability: ci-test-impact-selection
 links:
-  pr: []
+  pr:
+    - 842
   commits: []
 ---
 
