@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T18:46:16.109Z",
+  "generatedAt": "2026-12-31T19:58:15.976Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -13,10 +13,32 @@
     "differences": [],
     "tracking": "available"
   },
-  "drafts": [],
+  "drafts": [
+    {
+      "ref": "hook-gate-cpu-time-rounding",
+      "title": "The hook gate suite loses a CPU time that bash 5.3 prints as `0.:00`",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0194-hook-gate-cpu-time-rounding.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    }
+  ],
   "local_drafts": [],
   "counts": {
-    "drafts": 0,
+    "drafts": 1,
     "delivered": 527,
     "in_progress": 0,
     "releases": 1,
@@ -103,12 +125,12 @@
       "token_total": null,
       "spec": null,
       "validation": null,
-      "review": "docs/ai/reviews/review-20261231T101250Z-console-log-then-exit-across-41-clis-r2.md",
+      "review": "docs/ai/reviews/review-20261231T184300Z-console-log-then-exit-across-41-clis-r3.md",
       "age": {
         "created": "2026-08-28",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 125
       }
     },
     {
@@ -127,9 +149,9 @@
       "review": null,
       "age": {
         "created": "2026-08-28",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 125
       }
     },
     {
@@ -148,9 +170,9 @@
       "review": null,
       "age": {
         "created": "2026-08-28",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 125
       }
     },
     {
@@ -169,9 +191,9 @@
       "review": null,
       "age": {
         "created": "2026-08-28",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 125
       }
     },
     {
@@ -190,9 +212,9 @@
       "review": null,
       "age": {
         "created": "2026-08-28",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 125
       }
     },
     {
@@ -211,9 +233,9 @@
       "review": null,
       "age": {
         "created": "2026-08-28",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 125
       }
     },
     {
@@ -232,9 +254,9 @@
       "review": null,
       "age": {
         "created": "2026-08-28",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 125
       }
     },
     {
@@ -253,9 +275,9 @@
       "review": null,
       "age": {
         "created": "2026-08-28",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 125
       }
     },
     {
@@ -11205,12 +11227,12 @@
           "token_total": null,
           "spec": null,
           "validation": null,
-          "review": "docs/ai/reviews/review-20261231T101250Z-console-log-then-exit-across-41-clis-r2.md",
+          "review": "docs/ai/reviews/review-20261231T184300Z-console-log-then-exit-across-41-clis-r3.md",
           "age": {
             "created": "2026-08-28",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 125
           }
         },
         {
@@ -11229,9 +11251,9 @@
           "review": null,
           "age": {
             "created": "2026-08-28",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 125
           }
         },
         {
@@ -11250,9 +11272,9 @@
           "review": null,
           "age": {
             "created": "2026-08-28",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 125
           }
         },
         {
@@ -11271,9 +11293,9 @@
           "review": null,
           "age": {
             "created": "2026-08-28",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 125
           }
         },
         {
@@ -11292,9 +11314,9 @@
           "review": null,
           "age": {
             "created": "2026-08-28",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 125
           }
         },
         {
@@ -11313,9 +11335,9 @@
           "review": null,
           "age": {
             "created": "2026-08-28",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 125
           }
         },
         {
@@ -11334,9 +11356,9 @@
           "review": null,
           "age": {
             "created": "2026-08-28",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 125
           }
         },
         {
@@ -11355,9 +11377,9 @@
           "review": null,
           "age": {
             "created": "2026-08-28",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 125
           }
         },
         {
