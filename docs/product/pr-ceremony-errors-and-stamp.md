@@ -27,7 +27,7 @@ Nothing to configure. A failed reservation prints:
 ```text
 WARNING: reservation push failed for CHANGE-0042 — allocating provisionally with number_reserved: false
   operation: create refs/aai/docnums/CHANGE-0042 on origin
-  cause: permission — the server refused this account
+  cause: permission — the server did not accept this account or sign-in
   Git's text: remote: TF401027: You need the Git 'CreateBranch' permission ...
   next step: sign in to origin with an account that may create refs/aai/docnums/*, ...
 ```

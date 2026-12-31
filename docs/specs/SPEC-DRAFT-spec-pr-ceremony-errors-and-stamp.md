@@ -4,7 +4,7 @@ type: spec
 number: null
 status: implementing
 mutation_gate: v1
-frozen_sha256: 7ee92586c35cf8196cceb400b2db85f89d98a00de557c4f2b07ff268818c4c6a
+frozen_sha256: 53904bcd1e507a3b11c6f925bbaf905baf0908b9a325f4fc2e89330072cdf226
 ceremony_level: 3
 user_visible: true
 product_doc: docs/product/pr-ceremony-errors-and-stamp.md
@@ -67,7 +67,7 @@ Reproduced on 2026-12-31 on main `9616057a` with local fixtures, Git 2.x in Engl
 - [O1] A hook that answers `TF401027 ... permission`, a closed port, an unknown host and a coupled pair on a server without atomic push all exit 0, keep the number provisionally and print the same `reservation push failed` warning with "Complete later: ... --reserve".
 - [O2] `pushReservation` finds a collision by the English words `stale info`. The Git calls inherit the caller's language.
 - [O3] A document closed with `--review none` keeps `pr: []`. `--stamp-pr 77` then exits 2 with "has no TBD placeholder".
-- [O4] The clone of this repository holds 252 recorded step attempts of 24 rides from 2026-12-25 to 2026-12-30. The stamp failed in 20 of 22 of them.
+- [O4] The clone of this repository holds 252 recorded step attempts of 21 rides from 2026-12-25 to 2026-12-30. The stamp failed in 20 of 22 of them.
 
 ## Decisions
 

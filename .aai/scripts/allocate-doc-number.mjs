@@ -685,7 +685,7 @@ function runNetworkGit(root, args) {
 const PUSH_ADVICE = {
   unsupported: ['unsupported — the server cannot create several refs in one all-or-nothing push',
     'repeating the command alone cannot help. On Azure DevOps set "platform: azure" in docs/ai/pr-config.yaml; on another server remove this pair from coupled_families in docs/ai/docs-audit.yaml'],
-  permission: ['permission — the server refused this account',
+  permission: ['permission — the server did not accept this account or sign-in',
     'sign in to origin with an account that may create refs/aai/docnums/*, or ask its administrator for that right'],
   connection: ['connection — origin could not be reached',
     'check the network, VPN or proxy and the address shown by "git remote get-url --push origin"'],

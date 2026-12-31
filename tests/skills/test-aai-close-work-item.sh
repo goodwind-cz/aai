@@ -4516,9 +4516,10 @@ test_9977_stamp_never_overwrites() {
   local dir out="$TEST_DIR/t9977.out" err="$TEST_DIR/t9977.err" code n=0 row form want f
   dir=$(new_fixture_repo "t9977")
   for row in '  pr:\n    - 12=>12' '  pr: [12]=>12' '  pr: 12=>12' '  pr:\n      - 12=>12' '  pr:\n  - 12=>12' \
-             '  pr: []\n  pr: 12=>12' '  pr: [] # see 12=>12' '=>missing'; do
+             '  pr: []\n  pr: 12=>12' '  pr: [] # see 12=>12' '=>missing' \
+             '  pr: []\n  pr: []=>unusual form' '    pr: []=>unusual form'; do
     form="${row%%=>*}"; want="${row##*=>}"; n=$((n + 1))
-    f="$dir/docs/issues/CHANGE-000$n-t9977.md"
+    f="$dir/docs/issues/CHANGE-00$((n + 10))-t9977.md"
     write_change_doc "$f" "t9977-$n" "done"; set_pr_field "$f" "$form"
     cp "$f" "$TEST_DIR/t9977-before.md"
     code=$(run_close "$dir" "$out" "$err" --ref "t9977-$n" --stamp-pr 77)

@@ -635,16 +635,20 @@ function replaceLinkValue(lines, field, oldValue, newValue) {
   return true;
 }
 
-// Is links.<field> present and certainly empty? parseFrontmatter also sees list
-// items of any indent and a repeated field, which locateLinksField does not.
+// Is links.<field> present once, where fillEmptyLink can write it, and certainly
+// empty? parseFrontmatter also sees list items of any indent.
 function hasEmptyLink(content, field) {
+  const split = splitFrontmatter(content);
+  const lines = split ? split.head.split(split.eol) : [];
+  const loc = locateLinksField(lines, field);
+  if (!(loc.fieldIdx >= 0)) return false;
+  const fields = lines.slice(loc.linksIdx + 1, loc.blockEnd).filter((l) => l.trim().startsWith(`${field}:`));
   const held = parseFrontmatter(content)?.links?.[field];
-  return held !== undefined && [held].flat().every((v) => v === null || /^(?:\[\s*\]|~|)$/.test(v));
+  return held !== undefined && fields.length === 1 && [held].flat().every((v) => v === null || /^(?:\[\s*\]|~|)$/.test(v));
 }
 
 function fillEmptyLink(lines, field, value) {
   const loc = locateLinksField(lines, field);
-  if (!(loc.fieldIdx >= 0)) throw new Error(`cannot locate links.${field} to fill`);
   lines.splice(loc.fieldIdx, loc.itemsEnd - loc.fieldIdx, `  ${field}:`, `    - ${value}`);
 }
 
@@ -1587,7 +1591,7 @@ function runStampPr(args) {
           ? `close-work-item: doc ${p.rel} (${p.fmId}) was closed with --pr NONE (permanently no PR) — ` +
               'a PR now existing for it is a process error, not a --stamp-pr case; resolve it by hand\n'
           : `close-work-item: doc ${p.rel} (${p.fmId}) has no TBD placeholder and no empty field in links.pr ` +
-              `(${held === undefined ? 'the field is missing' : `it holds: ${[held].flat().join(', ')}`}) — ` +
+              `(${held === undefined ? 'the field is missing' : `it holds: ${[held].flat().filter(Boolean).join(', ') || 'an empty value in an unusual form'}`}) — ` +
               'a recorded value is never overwritten; to add a number, use the full close ceremony\'s --pr <N>\n'
       );
     }

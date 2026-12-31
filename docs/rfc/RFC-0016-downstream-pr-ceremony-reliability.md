@@ -203,13 +203,13 @@ live Azure adoption evidence remains a separate, open follow-up
 ## First measured baseline
 
 Read on 2026-12-31 from the local step records of this repository: 252
-attempts in 28 ceremony runs of 24 rides, 2026-12-25 to 2026-12-30, on one
-macOS machine. The figures are the time the tools ran. Waiting for people, the
+attempts in 28 ceremony runs of 21 rides, 2026-12-25 to 2026-12-30, on one
+macOS machine. Each branch counts as one ride. The figures are the time the tools ran. Waiting for people, the
 agent's own work, CI and the review of the pull request are not in them.
 
 | Step | Rides with a record | Median tool time per ride | Attempts |
 |---|---|---|---|
-| Preconditions | 24 | 0.8 s | 108, 44 of them refused |
+| Preconditions | 21 | 0.8 s | 108, 44 of them refused |
 | Numbering | 18 | 6.6 s | 18 |
 | Staging | 8 | 0.2 s | 15 |
 | Close | 20 | 27.7 s | 44, 5 of them refused |
@@ -217,7 +217,7 @@ agent's own work, CI and the review of the pull request are not in them.
 | Create PR | 20 | 3.3 s | 20 |
 | Stamp PR | 20 | 0.1 s | 22, 20 of them failed |
 
-- The median over all steps is 41.7 s of tool time per ride. Only one ride has
+- The median over all steps is 42.5 s of tool time per ride. Only one ride has
   all seven steps recorded as successful, so this is no typical total.
 - The close usually ran twice, at a median of 13.8 s per attempt. The stamp
   refused the empty PR field that the close leaves, and rides ran the close again
