@@ -323,3 +323,11 @@ For each implementation, validation, and code review artifact, record:
 
 Notes:
 This document defines HOW, not WHAT/WHY. It does not define workflow.
+
+## Amendment (kill-by-name-guard)
+
+Additive, post-freeze (2026-12-30), not signed. The overlay holds one more
+`PreToolUse` hook under the `Bash` matcher, the gate `kill-by-name`: `pkill` and
+`killall` are denied (exit 2). D1 changes for this gate only: it decides itself, because
+no other script or article holds the rule. TEST-002, TEST-004, TEST-008 and TEST-011
+count it. The older gates, the fail-open rule and the opt-in stay as they are.

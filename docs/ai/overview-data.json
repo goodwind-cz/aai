@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-31T00:11:26.528Z",
+  "generatedAt": "2026-12-31T00:30:12.831Z",
   "project": "aai",
   "age_basis": {
     "available": true,
     "reference": "HEAD commit date (UTC)",
-    "head_date": "2026-12-30",
+    "head_date": "2026-12-31",
     "note": null
   },
   "index": {
@@ -14,27 +14,6 @@
     "tracking": "available"
   },
   "drafts": [
-    {
-      "ref": "kill-by-name-guard",
-      "title": "Agents in Claude Code cannot run pkill or killall",
-      "type": "change",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/CHANGE-0321-kill-by-name-guard.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
     {
       "ref": "codex-idle-descendant-false-park",
       "title": "A Codex sub-agent that has not made a model call yet parks an unattended ride",
@@ -50,9 +29,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-30",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 1,
         "days_to_realize": null
       }
     },
@@ -71,7 +50,7 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": "2026-12-30",
+        "created": "2026-12-31",
         "realized": null,
         "open_for_days": 0,
         "days_to_realize": null
@@ -94,15 +73,15 @@
       "age": {
         "created": "2026-10-08",
         "realized": null,
-        "open_for_days": 83,
+        "open_for_days": 84,
         "days_to_realize": null
       }
     }
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 509,
+    "drafts": 3,
+    "delivered": 510,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -128,7 +107,7 @@
       "age": {
         "created": "2026-07-24",
         "realized": null,
-        "open_for_days": 159,
+        "open_for_days": 160,
         "days_to_realize": null
       }
     },
@@ -149,12 +128,33 @@
       "age": {
         "created": "2026-10-21",
         "realized": null,
-        "open_for_days": 70,
+        "open_for_days": 71,
         "days_to_realize": null
       }
     }
   ],
   "delivered": [
+    {
+      "ref": "kill-by-name-guard",
+      "title": "Agents in Claude Code cannot run pkill or killall",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0321-kill-by-name-guard.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 133,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0428-spec-kill-by-name-guard.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-kill-by-name-guard-20261230T224800Z.md",
+      "age": {
+        "created": "2026-12-31",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
     {
       "ref": "live-run-progress-log-ui",
       "title": "AAI Live shows the steps of an agent run in the task detail",
@@ -10879,6 +10879,27 @@
       "kind": "month",
       "label": "2026-12",
       "items": [
+        {
+          "ref": "kill-by-name-guard",
+          "title": "Agents in Claude Code cannot run pkill or killall",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0321-kill-by-name-guard.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 133,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0428-spec-kill-by-name-guard.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-kill-by-name-guard-20261230T224800Z.md",
+          "age": {
+            "created": "2026-12-31",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
         {
           "ref": "live-run-progress-log-ui",
           "title": "AAI Live shows the steps of an agent run in the task detail",
@@ -21953,6 +21974,15 @@
       ],
       "status": "documented",
       "path": "docs/product/issues-skill.md",
+      "reason": null
+    },
+    {
+      "capability": "kill-by-name-guard",
+      "refs": [
+        "kill-by-name-guard"
+      ],
+      "status": "documented",
+      "path": "docs/product/kill-by-name-guard.md",
       "reason": null
     },
     {

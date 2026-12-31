@@ -13,6 +13,7 @@
 #               or a merge-policy lane marker is set and merge-policy.mjs allows it
 #   state-dump  PreToolUse Bash(yaml.dump/safe_dump writes touching STATE.yaml)
 #                                                         -> deny, point to state.mjs
+#   kill-by-name  PreToolUse Bash(pkill, killall)       -> deny, point to kill <pid>
 #   stop-nudge  Stop event                               -> wrap-up reminder, NEVER blocks
 #
 # Exit codes (Claude Code hook contract): 0 allow, 2 block (stderr is shown to
@@ -57,6 +58,8 @@ case "$GATE:$PAYLOAD" in
   merge:*merge*) ;;
   merge:*[Cc][Oo][Mm][Pp][Ll][Ee][Tt][Ee][Dd]*) ;;
   state-dump:*dump*) ;;
+  kill-by-name:*pkill*) ;;
+  kill-by-name:*killall*) ;;
   stop-nudge:*) [ -f "$ROOT/docs/ai/STATE.yaml" ] || exit 0 ;;
   *) exit 0 ;;
 esac

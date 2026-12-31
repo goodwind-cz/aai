@@ -2,11 +2,12 @@
 id: kill-by-name-guard
 type: change
 number: 321
-status: draft
+status: done
 user_visible: true
 capability: kill-by-name-guard
 links:
-  pr: []
+  pr:
+    - 836
   commits: []
 ---
 

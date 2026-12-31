@@ -3024,6 +3024,12 @@ read its gate warning) to see which section is missing.
 
 [Product doc](product/aai-update.md) · [Spec](specs/SPEC-0124-spec-update-doctor-field-report.md)
 
+### Agents cannot end processes by name
+
+`pkill` and `killall` end every process that matches a name or pattern. An agent that uses them can end your applications or the work of another agent. An optional check in Claude Code blocks both commands, for the main agent and its sub-agents. The agent reads the reason and is told to end only a process it started itself, by its exact PID.
+
+[Product doc](product/kill-by-name-guard.md) · [Spec](specs/SPEC-0428-spec-kill-by-name-guard.md)
+
 ### Local project control dashboard
 
 The local board groups drafts, active work, decisions, pull requests and completed work across the project's Git worktrees. Open a task card to read its formatted intake or specification, inspect acceptance criteria and planned tests, or see the validation and review evidence recorded for that task. Counts summarize recorded criteria. An absent result remains unknown.
