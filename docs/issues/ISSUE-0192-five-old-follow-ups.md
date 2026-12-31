@@ -2,7 +2,7 @@
 id: five-old-follow-ups
 type: issue
 number: 192
-status: draft
+status: done
 user_visible: true
 capability: telemetry
 links:

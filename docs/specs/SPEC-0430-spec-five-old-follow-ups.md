@@ -2,7 +2,7 @@
 id: spec-five-old-follow-ups
 type: spec
 number: 430
-status: implementing
+status: done
 frozen_sha256: eb6f31355625ccbe34334c2a8d18e4fcb48b04a9bb8bc2cc8bdd9bc2df8702f5
 mutation_gate: v1
 ceremony_level: 2
@@ -108,16 +108,16 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a payload larger than any system's argument limit reaches the closure checks of the follow-ups suite THEN they SHALL give the right answer; no test of the suite SHALL pass a JSON payload as an argument. | planned | — | — | D1 |
-| Spec-AC-02 | WHEN a commit after the reopen of a document names it and changes only records THEN docs-audit SHALL NOT report probable-false-open for it. | planned | — | — | D2 |
-| Spec-AC-03 | WHEN a commit after the reopen changes anything else, or the document was never reopened, or other delivery evidence is newer than the reopen, THEN docs-audit SHALL report probable-false-open. | planned | — | — | D2 |
-| Spec-AC-04 | WHEN no pr_sweep record exists THEN the sweep check SHALL exit 0, print outcome=no-record and say that nothing was looked up; every other verdict SHALL stay as it is. | planned | — | — | D3 |
-| Spec-AC-05 | The CI job SHALL claim a consistent record only when one was found, and SHALL exit 0 in every case. | planned | — | — | D3 |
-| Spec-AC-06 | WHEN a closed focus has recorded runs, no work item, and the flush refuses it THEN the dispatcher SHALL name a clear-focus command that succeeds and keeps the runs; WHEN the flush can act THEN it SHALL dispatch Metrics Flush. | planned | — | — | D4 |
-| Spec-AC-07 | WHEN autonomy is high and STATE records a worktree decision for this ride or for no ride THEN decide SHALL NOT write inline over it. | planned | — | — | D5 |
-| Spec-AC-08 | WHEN a finding is on a non-shell test file THEN its disposition SHALL never be remove-candidate and the propose step SHALL refuse it. | planned | — | — | D6 |
-| Spec-AC-09 | The product docs and the user guide SHALL state the new behaviour of D2, D4, D5 and D6; the changelog SHALL hold the entry. | planned | — | — | D2 to D6 |
-| Spec-AC-10 | The ledger SHALL hold the closure of each of the ten named old items with its reason, as done only where the triage found it resolved, and the owner signature on exactly the three amendments of PR #828. | planned | — | — | Bookkeeping |
+| Spec-AC-01 | WHEN a payload larger than any system's argument limit reaches the closure checks of the follow-ups suite THEN they SHALL give the right answer; no test of the suite SHALL pass a JSON payload as an argument. | done | TEST-3378 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3378.txt; commit 252a81c9 | — | D1 |
+| Spec-AC-02 | WHEN a commit after the reopen of a document names it and changes only records THEN docs-audit SHALL NOT report probable-false-open for it. | done | TEST-3379 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3379.txt; commit 252a81c9 | — | D2 |
+| Spec-AC-03 | WHEN a commit after the reopen changes anything else, or the document was never reopened, or other delivery evidence is newer than the reopen, THEN docs-audit SHALL report probable-false-open. | done | TEST-3380 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3380.txt; commit 252a81c9 | — | D2 |
+| Spec-AC-04 | WHEN no pr_sweep record exists THEN the sweep check SHALL exit 0, print outcome=no-record and say that nothing was looked up; every other verdict SHALL stay as it is. | done | TEST-3381 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3381.txt; commit 252a81c9 | — | D3 |
+| Spec-AC-05 | The CI job SHALL claim a consistent record only when one was found, and SHALL exit 0 in every case. | done | TEST-3382 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3382.txt; commit 252a81c9 | — | D3 |
+| Spec-AC-06 | WHEN a closed focus has recorded runs, no work item, and the flush refuses it THEN the dispatcher SHALL name a clear-focus command that succeeds and keeps the runs; WHEN the flush can act THEN it SHALL dispatch Metrics Flush. | done | TEST-3383 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3383.txt; commit 252a81c9 | — | D4 |
+| Spec-AC-07 | WHEN autonomy is high and STATE records a worktree decision for this ride or for no ride THEN decide SHALL NOT write inline over it. | done | TEST-3384 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3384.txt; commit 252a81c9 | — | D5 |
+| Spec-AC-08 | WHEN a finding is on a non-shell test file THEN its disposition SHALL never be remove-candidate and the propose step SHALL refuse it. | done | TEST-3385 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3385.txt; commit 252a81c9 | — | D6 |
+| Spec-AC-09 | The product docs and the user guide SHALL state the new behaviour of D2, D4, D5 and D6; the changelog SHALL hold the entry. | done | TEST-3386 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3386.txt; commit 252a81c9 | — | D2 to D6 |
+| Spec-AC-10 | The ledger SHALL hold the closure of each of the ten named old items with its reason, as done only where the triage found it resolved, and the owner signature on exactly the three amendments of PR #828. | done | TEST-3387 green; docs/ai/tdd/spec-five-old-follow-ups/green-TEST-3387.txt; commit 252a81c9 | — | Bookkeeping |
 
 Spec-AC-01 maps to Will do 1, Spec-AC-02 and 03 to 2, Spec-AC-04 and 05 to 3, Spec-AC-06 to 4, Spec-AC-07 to 5, Spec-AC-08 to 6, Spec-AC-09 to the behaviour changes. Spec-AC-10 maps to Will do 7.
 

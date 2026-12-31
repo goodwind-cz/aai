@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T10:49:55.044Z",
+  "generatedAt": "2026-12-31T11:08:54.234Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -28,27 +28,6 @@
       "spec": null,
       "validation": null,
       "review": null,
-      "age": {
-        "created": "2026-12-31",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "five-old-follow-ups",
-      "title": "Five small defects left open in the follow-up registry",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0192-five-old-follow-ups.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": "docs/specs/SPEC-0430-spec-five-old-follow-ups.md",
-      "validation": null,
-      "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
       "age": {
         "created": "2026-12-31",
         "realized": null,
@@ -101,8 +80,8 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 511,
+    "drafts": 3,
+    "delivered": 512,
     "in_progress": 2,
     "releases": 1,
     "tokens_total": 303031714
@@ -195,6 +174,27 @@
         "realized": "2026-12-31",
         "open_for_days": null,
         "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "five-old-follow-ups",
+      "title": "Five small defects left open in the follow-up registry",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0192-five-old-follow-ups.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 77,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0430-spec-five-old-follow-ups.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
+      "age": {
+        "created": "2026-12-31",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
       }
     },
     {
@@ -10961,6 +10961,27 @@
             "realized": "2026-12-31",
             "open_for_days": null,
             "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "five-old-follow-ups",
+          "title": "Five small defects left open in the follow-up registry",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0192-five-old-follow-ups.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 77,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0430-spec-five-old-follow-ups.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
+          "age": {
+            "created": "2026-12-31",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
           }
         },
         {
@@ -22456,6 +22477,7 @@
       "refs": [
         "codex-idle-descendant-false-park",
         "codex-usage-missing-from-run-budgets",
+        "five-old-follow-ups",
         "untrue-reports"
       ],
       "status": "documented",
