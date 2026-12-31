@@ -49,9 +49,9 @@
 //                       nothing, exit 0.
 //   --stamp-pr <N>     SEPARATE mode (mutually exclusive with --pr/--commit/
 //                       --dry-run/--review; grammar is --ref + --stamp-pr
-//                       [+ --spec] ONLY): replaces an already-stamped `TBD`
-//                       in links.pr with the real integer N, once the PR
-//                       exists. See PR-NUMBER SPLIT below. Never valid
+//                       [+ --spec] ONLY): fills an empty links.pr, or replaces
+//                       an already-stamped `TBD` in it, with the real integer
+//                       N, once the PR exists. See PR-NUMBER SPLIT below. Never valid
 //                       against a doc closed with `--pr NONE` — that
 //                       placeholder is permanent by design, not a pending
 //                       one.
@@ -633,6 +633,30 @@ function replaceLinkValue(lines, field, oldValue, newValue) {
   const blockLines = deduped.map((item) => `    - ${item}`);
   lines.splice(loc.fieldIdx, loc.itemsEnd - loc.fieldIdx, `  ${field}:`, ...blockLines);
   return true;
+}
+
+// The first line nested below links.<field> that is not one of its list items,
+// or ''. parseFrontmatter drops it (`pr:` over `    number: 12` reads as null).
+function nestedLine(lines, loc) {
+  const next = lines.slice(loc.itemsEnd).find((l) => l.trim() !== '') ?? '';
+  return /^(?: {3}|\s*\t)/.test(next) ? next.trim() : '';
+}
+
+// Is links.<field> present once, where fillEmptyLink can write it, and certainly
+// empty? parseFrontmatter also sees list items of any indent.
+function hasEmptyLink(content, field) {
+  const split = splitFrontmatter(content);
+  const lines = split ? split.head.split(split.eol) : [];
+  const loc = locateLinksField(lines, field);
+  if (!(loc.fieldIdx >= 0) || nestedLine(lines, loc)) return false;
+  const fields = lines.slice(loc.linksIdx + 1, loc.blockEnd).filter((l) => l.trim().startsWith(`${field}:`));
+  const held = parseFrontmatter(content)?.links?.[field];
+  return held !== undefined && fields.length === 1 && [held].flat().every((v) => v === null || /^(?:\[\s*\]|~|)$/.test(v));
+}
+
+function fillEmptyLink(lines, field, value) {
+  const loc = locateLinksField(lines, field);
+  lines.splice(loc.fieldIdx, loc.itemsEnd - loc.fieldIdx, `  ${field}:`, `    - ${value}`);
 }
 
 function stampStatus(lines, toStatus) {
@@ -1517,8 +1541,8 @@ function rollback(snapshot, eventsSnapshotLen) {
 // --- --stamp-pr mode (fu-close-requires-pr-before-it-exists) ----------------
 //
 // A NARROW, SEPARATE transaction from the main close: it replaces the TBD
-// placeholder a prior `--pr TBD` close stamped with the real PR number, once
-// the PR exists (.aai/SKILL_PR.prompt.md step 5c, run right after `gh pr
+// placeholder of a prior `--pr TBD` close, or fills the empty field a close
+// without `--pr` leaves, with the real PR number, once the PR exists (.aai/SKILL_PR.prompt.md step 5c, run right after `gh pr
 // create`/`az repos pr create` returns N). It never re-runs the status flip,
 // never re-emits doc_lifecycle/work_item_closed/ac_evidence (those already
 // happened, self-verified, at the original close) — only links.pr changes.
@@ -1556,6 +1580,7 @@ function runStampPr(args) {
     ...d,
     alreadyStamped: hasLinkValue(d.content, 'pr', n),
     hasTbd: hasLinkValue(d.content, 'pr', TBD_SENTINEL),
+    isEmpty: hasEmptyLink(d.content, 'pr'),
   }));
 
   const needsWrite = plan.filter((p) => !p.alreadyStamped);
@@ -1563,16 +1588,21 @@ function runStampPr(args) {
     console.log(`close-work-item: nothing to do (already stamped pr #${n}) for ${resolved.map((d) => d.fmId).join(', ')}`);
     return 0;
   }
-  const missingTbd = needsWrite.filter((p) => !p.hasTbd);
-  if (missingTbd.length > 0) {
-    for (const p of missingTbd) {
+  const notStampable = needsWrite.filter((p) => !p.hasTbd && !p.isEmpty);
+  if (notStampable.length > 0) {
+    for (const p of notStampable) {
+      const held = parseFrontmatter(p.content)?.links?.pr;
+      const head = (splitFrontmatter(p.content)?.head ?? '').split(/\r?\n/);
+      const loc = locateLinksField(head, 'pr');
+      const nested = loc.fieldIdx >= 0 ? nestedLine(head, loc) : '';
       const closedNone = hasLinkValue(p.content, 'pr', NONE_SENTINEL);
       process.stderr.write(
         closedNone
           ? `close-work-item: doc ${p.rel} (${p.fmId}) was closed with --pr NONE (permanently no PR) — ` +
               'a PR now existing for it is a process error, not a --stamp-pr case; resolve it by hand\n'
-          : `close-work-item: doc ${p.rel} (${p.fmId}) has no TBD placeholder in links.pr to stamp — ` +
-              'this doc was not closed with --pr TBD; use the full close ceremony\'s --pr <N> instead\n'
+          : `close-work-item: doc ${p.rel} (${p.fmId}) has no TBD placeholder and no empty field in links.pr ` +
+              `(${held === undefined ? 'the field is missing' : `it holds: ${[held].flat().filter(Boolean).join(', ') || nested || 'an empty value in an unusual form'}`}) — ` +
+              'a recorded value is never overwritten; to add a number, use the full close ceremony\'s --pr <N>\n'
       );
     }
     return 2;
@@ -1584,7 +1614,8 @@ function runStampPr(args) {
       const split = splitFrontmatter(p.content);
       if (!split) throw new Error(`cannot locate a frontmatter block to mutate (${p.rel})`);
       const lines = split.head.split(split.eol);
-      replaceLinkValue(lines, 'pr', TBD_SENTINEL, n);
+      if (p.hasTbd) replaceLinkValue(lines, 'pr', TBD_SENTINEL, n);
+      else fillEmptyLink(lines, 'pr', n);
       fs.writeFileSync(p.abs, lines.join(split.eol) + split.rest);
     }
     const refs = resolved.map((d) => ({ ref: d.fmId, rel: d.rel }));
@@ -1611,7 +1642,7 @@ function runStampPr(args) {
     return 1;
   }
 
-  console.log(`close-work-item: stamped pr TBD -> #${n} for ${resolved.map((d) => d.fmId).join(', ')}`);
+  console.log(`close-work-item: stamped pr #${n} for ${resolved.map((d) => d.fmId).join(', ')}`);
   return 0;
 }
 

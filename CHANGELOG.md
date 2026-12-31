@@ -30,6 +30,14 @@ entry or a `no-notes: <reason>` line. Other docs paths stay exempt, as do
 
 ## [unreleased]
 
+## [unreleased] — fix: Reservation failures name their cause, and the PR stamp works on the first run (pr-ceremony-errors-and-stamp)
+
+- When a document number cannot be reserved on the server, the warning now says what was attempted and why it failed: unsupported by the server, permission, connection (or timeout), or unknown. Each cause has its own next step. Before, every failure advised to run the same command again, which cannot help without the right permission.
+- A cause that is not recognised is called unknown, with Git's own text.
+- With a translated Git, a number already taken by somebody else could be mistaken for a failed push. The allocator now asks Git for English on every push.
+- `close-work-item.mjs --stamp-pr <N>` fills the empty PR field the close leaves. Before, it refused, and the close had to run a second time. A field that holds another number is still refused.
+- Exit codes, retries and the provisional number are unchanged. Not tried against a live Azure server.
+
 ## [unreleased] — ci: the release dry-run and the Node 22 tests run on several runners (ci-dry-run-shards)
 
 - Changed: the release dry-run job runs on three runners and the Node 22 tests on two, in a job of their own. The required check keeps its name and is red when a part is red, cancelled or missing, and when a release-note reader ran twice or not at all.

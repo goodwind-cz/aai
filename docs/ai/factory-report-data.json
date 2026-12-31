@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2026-12-31T13:17:07.214Z",
+  "generatedAt": "2026-12-31T14:16:37.616Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
     "rides": 356,
-    "delivered": 947,
+    "delivered": 950,
     "active_weeks": 27,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (947 closes vs 356 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
-    "delivered_total": 947,
-    "delivered_per_week_avg": 35.1,
+    "note": "\"delivered\" counts every work_item_closed event (950 closes vs 356 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "delivered_total": 950,
+    "delivered_per_week_avg": 35.2,
     "delivered_by_week": {
       "2026-W27": 7,
       "2026-W28": 2,
@@ -41,7 +41,7 @@
       "2026-W50": 68,
       "2026-W51": 31,
       "2026-W52": 46,
-      "2026-W53": 28
+      "2026-W53": 31
     },
     "delivered_groups": [
       {
@@ -816,7 +816,7 @@
         "key": "month:2026-12",
         "kind": "month",
         "label": "2026-12",
-        "count": 219,
+        "count": 222,
         "refs": [
           "docnum-reservation-timeouts",
           "spec-docnum-reservation-timeouts",
@@ -1036,7 +1036,10 @@
           "five-old-follow-ups",
           "spec-five-old-follow-ups",
           "ci-dry-run-shards",
-          "spec-ci-dry-run-shards"
+          "spec-ci-dry-run-shards",
+          "pr-ceremony-errors-and-stamp",
+          "spec-pr-ceremony-errors-and-stamp",
+          "downstream-pr-ceremony-reliability"
         ]
       }
     ],
@@ -4829,12 +4832,24 @@
         {
           "ref": "spec-ci-dry-run-shards",
           "lead_time_seconds": null
+        },
+        {
+          "ref": "pr-ceremony-errors-and-stamp",
+          "lead_time_seconds": null
+        },
+        {
+          "ref": "spec-pr-ceremony-errors-and-stamp",
+          "lead_time_seconds": null
+        },
+        {
+          "ref": "downstream-pr-ceremony-reliability",
+          "lead_time_seconds": null
         }
       ],
       "median_seconds": 8883,
       "mean_seconds": 60656.6,
       "measured": 349,
-      "unmeasurable": 598
+      "unmeasurable": 601
     }
   },
   "speed": {
@@ -10068,7 +10083,7 @@
     },
     {
       "week": "2026-W53",
-      "delivered": 28,
+      "delivered": 31,
       "median_lead_time_seconds": 8035,
       "busy_seconds": 125779,
       "tokens": null,
@@ -10106,7 +10121,7 @@
   },
   "follow_ups": {
     "source": "docs/ai/decisions.jsonl",
-    "open_count": 319,
+    "open_count": 314,
     "oldest_age_days": 109,
     "items": [
       {
@@ -10305,7 +10320,7 @@
         "id": "fu-doctor-declined-vocab-undeclared",
         "ref": "update-installs-ref-guard-undisclosed",
         "severity": "P3",
-        "age_days": 97,
+        "age_days": 98,
         "what": "CAT-17's DECLINED state is not in the doctor's declared status vocabulary",
         "status": "open"
       },
@@ -10313,7 +10328,7 @@
         "id": "fu-bare-config-satisfies-lane-gate",
         "ref": "update-installs-ref-guard-undisclosed",
         "severity": "P3",
-        "age_days": 97,
+        "age_days": 98,
         "what": "a bare seeded config satisfies the lane gate's presence check although it declares almost nothing",
         "status": "open"
       },
@@ -10465,7 +10480,7 @@
         "id": "fu-shard-check-regex-arm-unpinned",
         "ref": "ci-test-selection-narrowing-and-sharding",
         "severity": "P3",
-        "age_days": 88,
+        "age_days": 89,
         "what": "No test pins the name-format clause of shard-plan-check.sh --check; mutating it to if-false leaves the suite green",
         "status": "open"
       },
@@ -10529,7 +10544,7 @@
         "id": "fu-constitution-art7-directed-merge",
         "ref": "directed-merge-and-post-merge-cleanup",
         "severity": "P3",
-        "age_days": 81,
+        "age_days": 82,
         "what": "Constitution Article 7 names only lane merges; reword it to name the directed merge of SKILL_PR step 6 that /aai-merge implements",
         "status": "open"
       },
@@ -10793,7 +10808,7 @@
         "id": "fu-recheck-suite-symlink-is-test-code",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "a symlink named like a suite (tests/skills/test-aai-x.sh) pointing at a production file classifies as test code by name, so a delta that adds one hides a production edit",
         "status": "open"
       },
@@ -11049,7 +11064,7 @@
         "id": "fu-pipefail-early-readers-other-suites",
         "ref": "suite-select-sigpipe-fix",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "printf-into-early-exiting-awk pipelines under set -euo pipefail remain in test-aai-ride-select.sh:610-612, test-aai-validator-isolation.sh:119-123, test-aai-merge-cleanup.sh:3254,3676 (same EPIPE class as TEST-016; qgrep -q sites in test-aai-sync-seed.sh:903,905 use the pipe-safe helper and look fine)",
         "status": "open"
       },
@@ -11057,7 +11072,7 @@
         "id": "fu-pipefail-early-readers-carry-fwd",
         "ref": "suite-select-sigpipe-fix",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "job_run_text pipes into an awk that exits early (no semicolon before exit) remain in tests/skills/test-aai-ci-carry-forward.sh:534, 587, 588, 592 under set -euo pipefail (same EPIPE class as TEST-016)",
         "status": "open"
       },
@@ -11633,7 +11648,7 @@
         "id": "fu-postmerge-predicate-any-ancestor",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "close-work-item isPostMergeClose accepts any --commit that is an ancestor of origin/main, so a pre-merge close passing an origin/main sha skips --require-evidence",
         "status": "open"
       },
@@ -11641,7 +11656,7 @@
         "id": "fu-mutation-apply-timeout-replay-untest",
         "ref": "mutation-tooling-p2-fixes",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "the git apply timeout is tested only on the normal-run path; replay and check outcomes on a timeout have no test",
         "status": "open"
       },
@@ -12598,67 +12613,27 @@
         "status": "open"
       },
       {
-        "id": "fu-amend-ci-node-24-baseline-2026-0333be",
-        "ref": "ci-dry-run-shards",
-        "severity": "P2",
+        "id": "fu-resume-ignores-empty-pr-field",
+        "ref": "pr-ceremony-errors-and-stamp",
+        "severity": "P3",
         "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-ci-node-24-baseline: the one Node 22 pin and all Node 22 checks move from self-hosting-smoke to the two-runner job node-floor",
+        "what": "after an interruption between PR creation and the PR stamp, ride-status probe reports merge instead of step 5: hasPendingPrStamp in lib/pr-resume.mjs looks only for TBD, not for the empty links.pr the close leaves",
         "status": "open"
       },
       {
-        "id": "fu-amend-node-first-cleanup-20261-f2f741",
-        "ref": "ci-dry-run-shards",
-        "severity": "P2",
+        "id": "fu-provisional-keeps-taken-number",
+        "ref": "pr-ceremony-errors-and-stamp",
+        "severity": "P3",
         "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-node-first-cleanup: the suite weights come from five runs of 2026-12-31 and the PR 582 plan may model w2 of at most 900 s instead of 600 s",
+        "what": "when a reservation first collides and the next attempt then fails for another reason, the document is numbered provisionally with the first number, which is already taken; --reserve later exits 4",
         "status": "open"
       },
       {
-        "id": "fu-amend-release-dry-run-reader-t-a18724",
-        "ref": "ci-dry-run-shards",
-        "severity": "P2",
+        "id": "fu-tripwire-suite-direct-run-residue",
+        "ref": "test-residue-files-and-processes",
+        "severity": "P3",
         "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-release-dry-run-reader-timeout: the aai-release-cut weight comes from the common five-run window of 2026-12-31",
-        "status": "open"
-      },
-      {
-        "id": "fu-amend-spec-ci-critical-path",
-        "ref": "ci-dry-run-shards",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-ci-critical-path: the second weight window for five suites is gone, one window of 2026-12-31 holds for all suites",
-        "status": "open"
-      },
-      {
-        "id": "fu-amend-spec-docs-only-pr-ci-skip",
-        "ref": "ci-dry-run-shards",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-docs-only-pr-ci-skip: a documentation-only pull request skips a third job, node-floor",
-        "status": "open"
-      },
-      {
-        "id": "fu-amend-ci-body-only-rechecks-20-dab6ed",
-        "ref": "ci-dry-run-shards",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-ci-body-only-rechecks: a reusable source run also needs both green parts of node-floor",
-        "status": "open"
-      },
-      {
-        "id": "fu-amend-spec-slowest-suite-hot-spots",
-        "ref": "ci-dry-run-shards",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-slowest-suite-hot-spots: the aai-run-tests weight may be at most 150 s instead of 92 s",
-        "status": "open"
-      },
-      {
-        "id": "fu-amend-spec-ci-dry-run-shards",
-        "ref": "ci-dry-run-shards",
-        "severity": "P2",
-        "age_days": 0,
-        "what": "owner sign-off owed on the post-freeze amendment(s) to spec-ci-dry-run-shards: the Links section names two more specs that this change amends",
+        "what": "test-aai-repo-tripwire.sh fails TEST-007 when it runs directly; through test-framework.sh it passes",
         "status": "open"
       }
     ]
