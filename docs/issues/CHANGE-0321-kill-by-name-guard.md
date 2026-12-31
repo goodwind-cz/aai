@@ -6,7 +6,8 @@ status: done
 user_visible: true
 capability: kill-by-name-guard
 links:
-  pr: []
+  pr:
+    - 836
   commits: []
 ---
 

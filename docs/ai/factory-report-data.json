@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T00:18:09.651Z",
+  "generatedAt": "2026-12-31T00:30:23.137Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10879,7 +10879,7 @@
         "id": "fu-dispatch-bind-check-failure-silent",
         "ref": "recheck-verdict-binding",
         "severity": "P3",
-        "age_days": 66,
+        "age_days": 67,
         "what": "orchestration-dispatch.mjs:1594 swallows a non-zero bind-check (AAI_ROLE set, inline check_sticky header, concurrent STATE change); the tick goes on with a missing or stale binding and every later re-check runs full with no NOTE",
         "status": "open"
       },
@@ -10919,7 +10919,7 @@
         "id": "fu-release-unjournaled-recut-merged-old",
         "ref": "release-same-version-recovery",
         "severity": "P3",
-        "age_days": 64,
+        "age_days": 65,
         "what": "a crash after a re-cut push but before its journal write, while GitHub merges the old head, publishes correctly but leaves cleanup refusing cleanup-head-moved; the release branch needs a manual delete",
         "status": "open"
       },
@@ -11607,7 +11607,7 @@
         "id": "fu-preflight-nosystem-pin-host-indep",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "TEST-4042 reddens without GIT_CONFIG_NOSYSTEM only on a host whose system git config names a credential helper; on a Linux runner without one, dropping the setting stays green",
         "status": "open"
       },

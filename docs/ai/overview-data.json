@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T00:24:29.966Z",
+  "generatedAt": "2026-12-31T00:30:12.831Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -50,9 +50,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": null,
+        "created": "2026-12-31",
         "realized": null,
-        "open_for_days": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },

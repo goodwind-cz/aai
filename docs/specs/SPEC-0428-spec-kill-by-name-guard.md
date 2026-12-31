@@ -11,7 +11,8 @@ product_doc: docs/product/kill-by-name-guard.md
 links:
   requirement: kill-by-name-guard
   rfc: null
-  pr: []
+  pr:
+    - 836
   commits: []
 ---
 
