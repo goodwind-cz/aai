@@ -2,7 +2,7 @@
 id: downstream-pr-ceremony-reliability
 type: rfc
 number: 16
-status: draft
+status: done
 links:
   spec: null
   pr: []

@@ -5,7 +5,7 @@ capability: pr-ceremony-errors-and-stamp
 status: current
 delivered_by:
   - pr-ceremony-errors-and-stamp
-spec: docs/specs/SPEC-DRAFT-spec-pr-ceremony-errors-and-stamp.md
+spec: docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md
 updated: 2026-12-31
 ---
 
@@ -65,4 +65,4 @@ None.
 ## Links
 
 - Request: docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md
-- Spec: docs/specs/SPEC-DRAFT-spec-pr-ceremony-errors-and-stamp.md
+- Spec: docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md

@@ -51,7 +51,7 @@ pairs:
   - capability: roadmap-maintenance-budget-advisory
     status: done
   - capability: downstream-pr-ceremony-reliability
-    status: active
+    status: done
   - capability: pr-capability-preflight
     status: done
   - capability: post-validation-pushes-reuse-test-results

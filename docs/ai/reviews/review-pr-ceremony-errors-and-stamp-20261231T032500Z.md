@@ -3,7 +3,7 @@
 ```yaml
 review:
   scope: git diff origin/main...HEAD, branch fix/pr-ceremony-errors-and-stamp, head c994b7ba45c5a7fc270d31e7411c01c43efffd28
-  spec: docs/specs/SPEC-DRAFT-spec-pr-ceremony-errors-and-stamp.md
+  spec: docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md
   spec_compliance:
     verdict: pass
     ac_walk:

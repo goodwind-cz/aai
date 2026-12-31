@@ -1,8 +1,8 @@
 ---
 id: spec-pr-ceremony-errors-and-stamp
 type: spec
-number: null
-status: implementing
+number: 432
+status: done
 mutation_gate: v1
 frozen_sha256: 53904bcd1e507a3b11c6f925bbaf905baf0908b9a325f4fc2e89330072cdf226
 ceremony_level: 3
@@ -109,14 +109,14 @@ None.
 
 | Spec-AC | Description | Status | Evidence | Review-By | Notes |
 |---------|-------------|--------|----------|-----------|-------|
-| Spec-AC-01 | WHEN a coupled pair is reserved on a server without atomic push, THEN the warning SHALL name both refs, the cause `unsupported` and a next step other than repeating the command. | planned | — | — | Will do 1, D1, D2 |
-| Spec-AC-02 | WHEN the server refuses the account, THEN the warning SHALL name the ref, the cause `permission` and the needed right. | planned | — | — | Will do 1, D1, D2 |
-| Spec-AC-03 | WHEN `origin` cannot be reached or does not answer in time, THEN the warning SHALL name the cause `connection`, and after a timeout the variable that raises the limit. | planned | — | — | Will do 1, D1, D2 |
-| Spec-AC-04 | WHEN the output is not recognised, holds two causes, or only free server text resembles a cause, THEN the warning SHALL say `unknown` and show Git's text; `--reserve` SHALL print the same parts. | planned | — | — | Will do 1, D1, D2 |
-| Spec-AC-05 | WHEN Git speaks another language, THEN a collision SHALL still be found and a cause still be named. | planned | — | — | Will do 1, D3 |
-| Spec-AC-06 | WHEN a closed document has an empty PR field, THEN `--stamp-pr N` SHALL write N on the first run, for the document and its spec, and a second run SHALL change nothing. | planned | — | — | Will do 2, D4 |
-| Spec-AC-07 | WHEN any of the documents holds another PR number, or a field that is not certainly empty, THEN `--stamp-pr` SHALL exit 2, name the value and change no document. | planned | — | — | Will do 2, D4 |
-| Spec-AC-08 | RFC-0016 SHALL be done with phase B delivered, the baseline and the sentence that no comparison is possible; `SKILL_PR` SHALL stamp an empty field; product doc and changelog SHALL state both changes. | planned | — | — | Will do 2 and 3, D5 |
+| Spec-AC-01 | WHEN a coupled pair is reserved on a server without atomic push, THEN the warning SHALL name both refs, the cause `unsupported` and a next step other than repeating the command. | done | TEST-9971, docs/ai/reports/VALIDATION-pr-ceremony-errors-and-stamp.md | — | Will do 1, D1, D2 |
+| Spec-AC-02 | WHEN the server refuses the account, THEN the warning SHALL name the ref, the cause `permission` and the needed right. | done | TEST-9972, docs/ai/reports/VALIDATION-pr-ceremony-errors-and-stamp.md | — | Will do 1, D1, D2 |
+| Spec-AC-03 | WHEN `origin` cannot be reached or does not answer in time, THEN the warning SHALL name the cause `connection`, and after a timeout the variable that raises the limit. | done | TEST-9973, docs/ai/reports/VALIDATION-pr-ceremony-errors-and-stamp.md | — | Will do 1, D1, D2 |
+| Spec-AC-04 | WHEN the output is not recognised, holds two causes, or only free server text resembles a cause, THEN the warning SHALL say `unknown` and show Git's text; `--reserve` SHALL print the same parts. | done | TEST-9974, docs/ai/reports/VALIDATION-pr-ceremony-errors-and-stamp.md | — | Will do 1, D1, D2 |
+| Spec-AC-05 | WHEN Git speaks another language, THEN a collision SHALL still be found and a cause still be named. | done | TEST-9975, docs/ai/reports/VALIDATION-pr-ceremony-errors-and-stamp.md | — | Will do 1, D3 |
+| Spec-AC-06 | WHEN a closed document has an empty PR field, THEN `--stamp-pr N` SHALL write N on the first run, for the document and its spec, and a second run SHALL change nothing. | done | TEST-9976, docs/ai/reports/VALIDATION-pr-ceremony-errors-and-stamp.md | — | Will do 2, D4 |
+| Spec-AC-07 | WHEN any of the documents holds another PR number, or a field that is not certainly empty, THEN `--stamp-pr` SHALL exit 2, name the value and change no document. | done | TEST-9977, docs/ai/reports/VALIDATION-pr-ceremony-errors-and-stamp.md | — | Will do 2, D4 |
+| Spec-AC-08 | RFC-0016 SHALL be done with phase B delivered, the baseline and the sentence that no comparison is possible; `SKILL_PR` SHALL stamp an empty field; product doc and changelog SHALL state both changes. | done | TEST-9978, docs/ai/reports/VALIDATION-pr-ceremony-errors-and-stamp.md | — | Will do 2 and 3, D5 |
 
 ## Implementation plan
 

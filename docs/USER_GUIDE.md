@@ -3021,6 +3021,12 @@ read its gate warning) to see which section is missing.
 
 ## Delivered features (generated)
 
+### Clear errors and one close per pull request
+
+When AAI cannot reserve a document number on the server, the warning says what it tried, why it failed and what to do next. It tells four causes apart: unsupported by the server, permission, connection (or no answer in time), and unknown. Before, every failure gave the same advice to run the command again. Recording the number of a new pull request also works on the first run now, so the close no longer runs twice.
+
+[Product doc](product/pr-ceremony-errors-and-stamp.md) · [Spec](specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md)
+
 ### Usage & cost telemetry
 
 The factory records what each run cost and under which instructions it ran, surfaces those numbers in reports and the stakeholder overview, and makes every capture gap loud instead of silent. Three delivered pieces make up one capability:
