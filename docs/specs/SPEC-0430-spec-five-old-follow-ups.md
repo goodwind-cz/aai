@@ -11,7 +11,8 @@ product_doc: docs/product/telemetry.md
 links:
   requirement: five-old-follow-ups
   rfc: null
-  pr: []
+  pr:
+    - 840
   commits: []
 ---
 

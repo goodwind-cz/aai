@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-31T11:08:47.700Z",
+  "generatedAt": "2026-12-31T11:11:34.088Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
   "counts": {
-    "rides": 354,
+    "rides": 355,
     "delivered": 945,
     "active_weeks": 27,
     "releases": 0,
     "review_events": 27
   },
   "throughput": {
-    "note": "\"delivered\" counts every work_item_closed event (945 closes vs 354 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
+    "note": "\"delivered\" counts every work_item_closed event (945 closes vs 355 recorded metric rides) — this includes administrative and non-feature doc closes, not only full agent rides",
     "delivered_total": 945,
     "delivered_per_week_avg": 35,
     "delivered_by_week": {
@@ -4814,29 +4814,29 @@
         },
         {
           "ref": "five-old-follow-ups",
-          "lead_time_seconds": null
+          "lead_time_seconds": 44670
         },
         {
           "ref": "spec-five-old-follow-ups",
           "lead_time_seconds": null
         }
       ],
-      "median_seconds": 8874,
-      "mean_seconds": 60848.8,
-      "measured": 347,
-      "unmeasurable": 598
+      "median_seconds": 8879,
+      "mean_seconds": 60802.3,
+      "measured": 348,
+      "unmeasurable": 597
     }
   },
   "speed": {
     "ride_busy_seconds": {
-      "median": 6145,
-      "mean": 12641.7,
-      "measured": 352
+      "median": 6125,
+      "mean": 12618.9,
+      "measured": 353
     },
     "role_split": [
       {
         "role": "TDD Implementation",
-        "duration_seconds": 780269,
+        "duration_seconds": 782426,
         "tokens": 65467714
       },
       {
@@ -4846,7 +4846,7 @@
       },
       {
         "role": "Code Review",
-        "duration_seconds": 521260,
+        "duration_seconds": 522200,
         "tokens": 39908676
       },
       {
@@ -4856,7 +4856,7 @@
       },
       {
         "role": "Validation",
-        "duration_seconds": 1759982,
+        "duration_seconds": 1761476,
         "tokens": 136176207
       },
       {
@@ -6640,6 +6640,11 @@
         "ref": "kill-by-name-guard",
         "busy_seconds": 7976,
         "remediation_runs": 2
+      },
+      {
+        "ref": "five-old-follow-ups",
+        "busy_seconds": 4591,
+        "remediation_runs": 0
       }
     ],
     "note": "busy_seconds is summed agent duration (agent busy time), NOT calendar wall-clock"
@@ -6686,7 +6691,7 @@
     ],
     "capture_coverage": {
       "runs_with_marker": 1083,
-      "total_runs": 2618,
+      "total_runs": 2625,
       "pct": 41,
       "by_week": [
         {
@@ -6848,7 +6853,7 @@
         {
           "week": "2026-W53",
           "runs_with_marker": 0,
-          "total_runs": 44,
+          "total_runs": 51,
           "pct": 0
         }
       ]
@@ -6857,9 +6862,9 @@
       "roles": [
         {
           "role": "TDD Implementation",
-          "runs_total": 376,
+          "runs_total": 377,
           "runs_marked": 180,
-          "runs_sentinel": 21,
+          "runs_sentinel": 22,
           "runs_unmarked": 175,
           "tokens_total": 65467714,
           "median_tokens_per_run": 193999,
@@ -6877,10 +6882,10 @@
         },
         {
           "role": "Code Review",
-          "runs_total": 528,
+          "runs_total": 530,
           "runs_marked": 245,
           "runs_sentinel": 36,
-          "runs_unmarked": 247,
+          "runs_unmarked": 249,
           "tokens_total": 39908676,
           "median_tokens_per_run": 136625,
           "share_pct": 13
@@ -6897,10 +6902,10 @@
         },
         {
           "role": "Validation",
-          "runs_total": 793,
+          "runs_total": 797,
           "runs_marked": 357,
           "runs_sentinel": 67,
-          "runs_unmarked": 369,
+          "runs_unmarked": 373,
           "tokens_total": 136176207,
           "median_tokens_per_run": 151302,
           "share_pct": 45
@@ -8013,12 +8018,12 @@
   "quality": {
     "first_pass_clean": {
       "clean": 141,
-      "flagged": 328,
+      "flagged": 329,
       "rate_pct": 43
     },
     "na_reliability": 26,
     "remediation_distribution": {
-      "0": 148,
+      "0": 149,
       "1": 59,
       "2": 48,
       "3": 36,
@@ -8034,7 +8039,7 @@
     "avg_validation_fails": 0.6,
     "avg_review_fails": 0.3,
     "verdict_mix": {
-      "PASS": 297,
+      "PASS": 298,
       "null": 57
     },
     "review_events": 27,
@@ -8049,7 +8054,7 @@
     "note": "a waived ride went on without a current validation pass, on the decision of a named actor who took the risk; a validation may still have run for it, and may have failed; self-waived (agent) rides are counted apart because a gate an agent clears for itself is not a gate. A ride carrying BOTH an agent and an operator record counts in BOTH buckets, so operator + agent may exceed total"
   },
   "verdict_provenance": {
-    "field_derived": 175,
+    "field_derived": 176,
     "marker_derived": 36,
     "mixed": 2,
     "no_basis": 141,
@@ -9823,6 +9828,11 @@
         "ref": "kill-by-name-guard",
         "verdict_source": "field",
         "cost_basis": "mixed"
+      },
+      {
+        "ref": "five-old-follow-ups",
+        "verdict_source": "field",
+        "cost_basis": "mixed"
       }
     ],
     "note": "verdict_source names which basis (field|note|mixed) produced this ride's reliability counts; a ride predating this scope carries no_basis. cost_basis names which basis produced total_cost_usd (decomposed|total-blended|mixed); never fabricated for a ride with neither."
@@ -10039,15 +10049,15 @@
     {
       "week": "2026-W53",
       "delivered": 26,
-      "median_lead_time_seconds": 7723,
-      "busy_seconds": 118756,
+      "median_lead_time_seconds": 7879,
+      "busy_seconds": 123347,
       "tokens": null,
-      "first_pass_rate": 56
+      "first_pass_rate": 50
     }
   ],
   "flow": {
     "hitl": {
-      "rides": 31,
+      "rides": 32,
       "rides_unknown": 0,
       "questions": 19,
       "total_seconds": 66760,
@@ -13482,6 +13492,32 @@
         "remediation_runs": 3,
         "remediation_tokens": 321671,
         "remediation_share_pct": 12
+      },
+      {
+        "ref": "five-old-follow-ups",
+        "date_utc": "2026-12-31",
+        "runs_total": 7,
+        "elapsed_wall_seconds": 44651,
+        "agent_seconds": 4591,
+        "roles": [
+          {
+            "role": "TDD Implementation",
+            "runs": 1
+          },
+          {
+            "role": "Code Review",
+            "runs": 2
+          },
+          {
+            "role": "Validation",
+            "runs": 4
+          }
+        ],
+        "runs_marked": 0,
+        "tokens_total": null,
+        "remediation_runs": 0,
+        "remediation_tokens": null,
+        "remediation_share_pct": null
       },
       {
         "ref": "ride-cleanup-labelled-resources",
@@ -23423,7 +23459,7 @@
     "NOTE 10 ref(s) closed more than once; latest close counted (re-delivery after reopen supersedes the earlier close; delivered_total stays distinct refs)",
     "NOTE 28 agent_run(s) had a role that matched no canonical role — bucketed as Other",
     "NOTE 26 ride(s) predate the reliability block — excluded from quality rates (shown as n/a, never zero)",
-    "NOTE 170 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
+    "NOTE 171 ride(s) carry no usage_total_tokens marker — token cost shown as n/a (never imputed, never USD)",
     "NOTE 13 agent_run(s) carry no duration_seconds — Agent time (summed) is a partial sum on those scopes (scope_cost)",
     "NOTE 83 scope(s) have Agent time (summed) exceeding Elapsed (wall clock) — roles ran concurrently (scope_cost)",
     "NOTE 1 id-less follow_up entry folded under a derived id (fu-<ref_id-slug>-<yyyymmddThhmm>) — the original line is never rewritten"

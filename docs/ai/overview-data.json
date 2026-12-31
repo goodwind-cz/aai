@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T11:08:54.234Z",
+  "generatedAt": "2026-12-31T11:11:23.123Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -192,9 +192,9 @@
       "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
       "age": {
         "created": "2026-12-31",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10979,9 +10979,9 @@
           "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
           "age": {
             "created": "2026-12-31",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {
