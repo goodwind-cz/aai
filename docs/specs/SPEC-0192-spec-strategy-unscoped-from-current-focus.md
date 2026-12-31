@@ -4,7 +4,7 @@ type: spec
 number: 192
 status: done
 mutation_gate: v1
-frozen_sha256: 3d0dc40169721db22183005b307fb383db7e851c14728fef4427827c02f6f048
+frozen_sha256: c407609c1168320240e75cd091ca58c42b32c87a3f72d0497bb5937664d30d23
 ceremony_level: 3
 links:
   requirement: docs/issues/ISSUE-0086-strategy-unscoped-from-current-focus.md
@@ -50,8 +50,8 @@ declare level 3. L3 consequences carried:
 preflight, Validation, and lane-gate as if it belonged to item B.
 
 Observed pairing (Windows working tree, 2026-09-24): focus
-`bezdinek-aggregation-block-failure` with strategy rationale belonging to
-`scada-history-chunk-import`.
+on one work item of a downstream project with strategy rationale belonging to
+another item of that project.
 
 ## Design decisions (resolved — do not reopen during implementation)
 
@@ -315,3 +315,8 @@ two lane-gate STATE readers). Not closed here — see Implementation plan.
   never call `set-strategy` after this ships keep today's bug until they do.
 - R3 — prompt-diet TEST-012 `want_growth` is measured at GREEN. A wrong credit
   reddens TEST-012 in Verification, not a Test Plan mutation row.
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Post-freeze (2026-12-31), not signed. Names of another project's documents and work items
+are replaced by a generic description. No requirement, test or decision changes.

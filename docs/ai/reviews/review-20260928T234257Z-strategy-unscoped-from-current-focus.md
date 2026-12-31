@@ -48,7 +48,7 @@ review:
   cannot_verify:
     - { claim: "Agents actually obey the three prompt STALE BINDING bullets and the PLANNING skip-only-when-matching rule (S3/S4, R1)",
         closes_with: "a live agent run on a retargeted-focus fixture; grep tests pin text presence only" }
-    - { claim: "The originally observed Windows downstream pairing (bezdinek/scada) is fixed in that working tree",
+    - { claim: "The originally observed Windows downstream pairing (two work items of a downstream project) is fixed in that working tree",
         closes_with: "re-run ISSUE-0086 Steps to Reproduce against the downstream STATE after aai-sync; fixture-level only here" }
     - { claim: "Owner acceptance of the three post-freeze amendments (incl. the new Spec-AC-07)",
         closes_with: "owner sign-off closing fu-amend-strategy-unscoped-from-c-4f2cdf (currently unsigned-tracked, open)" }

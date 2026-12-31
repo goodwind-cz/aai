@@ -148,9 +148,9 @@ ugrep in the authoring shell, and zsh rewrites `$r:tests/...`).
 11. **GitHub #368 carries no reproducible claim.** Its entire body is a friction
    metadata block: `failure_class: deterministic_script_failure`,
    `skill: REMEDIATION / reproduce`, `os_family: windows`, `aai_pin: v2026.08.16`, and
-   `evidence_ref: docs/ai/reports/VALIDATION-20260826-161909Z-prd009-mms-control-input-scope.md`.
+   an `evidence_ref` with the path of a validation report from another project.
    No comments. That path does not exist in this repository and nothing matching
-   `prd009` or `mms-control-input` does either; it is a downstream install's artifact.
+   its name does either; it is a downstream install's artifact.
 12. **The pipe-into-`grep -q` ratchet is already half drained, and both DEBT-0006's
    body and the registry item say otherwise.** The originating scope recorded 389
    occurrences over 38 files; PR #315 took it to **202 over 31 files**, and
@@ -759,7 +759,7 @@ updated to match.
 
 ## GitHub issues
 
-- **#368 REJECTED.** Its entire body is a friction metadata block with no prose: `failure_class: deterministic_script_failure`, `skill: REMEDIATION / reproduce`, `os_family: windows`, `aai_pin: v2026.08.16`, and an `evidence_ref` naming `docs/ai/reports/VALIDATION-20260826-161909Z-prd009-mms-control-input-scope.md`. No comments. That path does not exist in this repository, nothing matching `prd009` or `mms-control-input` does, and the fingerprint is absent from `docs/ai/friction/`: it is a downstream install's artifact, three weeks and several releases behind. No script is named, no command, no error text, no exit code. A Windows machine would not help, because nothing was captured to reproduce. The framework-side fix is the CHANNEL that files prose-free issues, which is already intaked as `docs/issues/CHANGE-0179-friction-issues-arrive-without-a-description.md` and measures the identical pathology on #338 and #339; #368 is a third instance and is folded into that decision, in sweep 6.
+- **#368 REJECTED.** Its entire body is a friction metadata block with no prose: `failure_class: deterministic_script_failure`, `skill: REMEDIATION / reproduce`, `os_family: windows`, `aai_pin: v2026.08.16`, and an `evidence_ref` naming a validation report from another project. No comments. That path does not exist in this repository, nothing matching its name does, and the fingerprint is absent from `docs/ai/friction/`: it is a downstream install's artifact, three weeks and several releases behind. No script is named, no command, no error text, no exit code. A Windows machine would not help, because nothing was captured to reproduce. The framework-side fix is the CHANNEL that files prose-free issues, which is already intaked as `docs/issues/CHANGE-0179-friction-issues-arrive-without-a-description.md` and measures the identical pathology on #338 and #339; #368 is a third instance and is folded into that decision, in sweep 6.
 
 ## Amendment (post-freeze, 2026-09-13 — remediation after validation round 1 FAIL)
 
@@ -1629,3 +1629,7 @@ Authority: `docs/ai/decisions.jsonl`, `type: spec_amendment`,
 Authority: `docs/ai/decisions.jsonl`, `type: spec_amendment`,
 `ref_id: test-framework-sweep`, `--signoff none`.
 
+## Amendment (close-feedback-and-node-rfcs)
+
+Post-freeze (2026-12-31), not signed. Names of another project's documents and work items
+are replaced by a generic description. No requirement, test or decision changes.

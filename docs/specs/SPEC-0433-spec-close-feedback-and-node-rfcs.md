@@ -4,7 +4,7 @@ type: spec
 number: 433
 status: implementing
 mutation_gate: v1
-frozen_sha256: be8cd88118c399baad55a721fab4ce748bafd582e9047d591daf64fab2d96791
+frozen_sha256: fd27e2e5e5bf1daf6f6c1fe3202d0b427ac4fde22dc00eabf93ce5577ebac1d5
 ceremony_level: 2
 user_visible: true
 product_doc: docs/product/feedback-upsert-agent-drafted-description.md
@@ -153,3 +153,11 @@ measured every suite from the same five runs, `aai-state` included, with the sam
 92. This scope therefore changes no line of `suite-weights.tsv` and leaves TEST-4037 and
 SPEC-0313 as they are on main. TEST-9044 stays and guards the weight. The sentence in D5
 about other fallback rows no longer applies.
+
+## Amendment (names of another project)
+
+Post-freeze (2026-12-31), not signed. By owner decision of the same day the ride also replaces
+names of another project's documents and work items in committed documents with a generic
+description: SPEC-0179, SPEC-0192, ISSUE-0086, ISSUE-0087, ISSUE-0139 and one review report.
+The append-only ledgers and the generated pages hold none. Git history and the existing
+public issues stay as they are.

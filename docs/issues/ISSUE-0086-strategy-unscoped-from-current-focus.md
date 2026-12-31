@@ -14,7 +14,7 @@ links:
 
 ## Summary
 - `docs/ai/STATE.yaml` stores `implementation_strategy` as a single global block. `state.mjs set-strategy` writes `selected` / `source` / `rationale` without requiring or recording a `ref_id`.
-- Observed pairing: `current_focus.ref_id` named `bezdinek-aggregation-block-failure` while `implementation_strategy.selected: untested` and its rationale belonged to a different item (`scada-history-chunk-import`).
+- Observed pairing: `current_focus.ref_id` named one work item of a downstream project while `implementation_strategy.selected: untested` and its rationale belonged to a different item of that project.
 - TDD preflight then judges the live scope by another item's strategy, which can force a full intake/TDD ceremony for a small edit of an already-open uncommitted scope.
 
 ## Type
