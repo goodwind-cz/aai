@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T00:05:51.042Z",
+  "generatedAt": "2026-12-31T00:11:26.528Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -29,9 +29,9 @@
       "validation": null,
       "review": null,
       "age": {
-        "created": "2026-12-30",
+        "created": null,
         "realized": null,
-        "open_for_days": 0,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -53,6 +53,27 @@
         "created": null,
         "realized": null,
         "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "five-old-follow-ups",
+      "title": "Five small defects left open in the follow-up registry",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0192-five-old-follow-ups.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-12-30",
+        "realized": null,
+        "open_for_days": 0,
         "days_to_realize": null
       }
     },
@@ -80,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 3,
+    "drafts": 4,
     "delivered": 509,
     "in_progress": 2,
     "releases": 1,
