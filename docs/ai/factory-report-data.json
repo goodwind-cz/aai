@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T12:29:36.131Z",
+  "generatedAt": "2026-12-31T13:17:07.214Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10441,7 +10441,7 @@
         "id": "fu-classify-rerun-not-deduped",
         "ref": "amendment-signature-asks-the-owner-too-often",
         "severity": "P3",
-        "age_days": 89,
+        "age_days": 90,
         "what": "cmdClassify has no duplicate-overlay guard, and its implicit tracked_by path skips the closed-tracker refusal that only fires for an explicit --tracked-by",
         "status": "open"
       },
@@ -10449,7 +10449,7 @@
         "id": "fu-flagspecs-guard-line-scoped",
         "ref": "amendment-signature-asks-the-owner-too-often",
         "severity": "P3",
-        "age_days": 89,
+        "age_days": 90,
         "what": "TEST-1376's FLAG_SPECS guard extracts flags only from the same physical line as the subcommand token, so the multi-line USAGE block's continuation lines are unchecked",
         "status": "open"
       },
@@ -10457,7 +10457,7 @@
         "id": "fu-test1378-guard-line-scoped",
         "ref": "amendment-signature-asks-the-owner-too-often",
         "severity": "P3",
-        "age_days": 89,
+        "age_days": 90,
         "what": "TEST-1378 arm 2's source-wide unquoted-interpolation guard shares TEST-1376 arm 2's single-physical-line limit: it extracts from the command token onward on one line only",
         "status": "open"
       },
@@ -10673,7 +10673,7 @@
         "id": "fu-release-ps-liveness-empty-output",
         "ref": "docs/specs/SPEC-0233-spec-release-command-finish.md",
         "severity": "P3",
-        "age_days": 74,
+        "age_days": 75,
         "what": "processAlive reads ps rc1 with empty stdout as a dead process",
         "status": "open"
       },
@@ -10681,7 +10681,7 @@
         "id": "fu-release-unnumbered-merge-content",
         "ref": "docs/specs/SPEC-0233-spec-release-command-finish.md",
         "severity": "P3",
-        "age_days": 74,
+        "age_days": 75,
         "what": "Unnumbered merge commits are skipped; content introduced by the merge itself (evil merge or conflict resolution) is not audited",
         "status": "open"
       },
@@ -10777,7 +10777,7 @@
         "id": "fu-recheck-duplicate-level-keys",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "ceremonyLevelAt in lib/recheck.mjs takes the first ceremony_level key of a spec frontmatter and ignores a duplicate key that says another level (validation r1 N4)",
         "status": "open"
       },
@@ -10785,7 +10785,7 @@
         "id": "fu-recheck-glob-matcher-limits",
         "ref": "cheap-transitions-slice",
         "severity": "P3",
-        "age_days": 67,
+        "age_days": 68,
         "what": "the protectedMatch glob matcher in lib/recheck.mjs handles only star and double star, with no character classes, braces or negation, while protected_paths_l3 entries are free text (validation r1 N6)",
         "status": "open"
       },
@@ -10977,7 +10977,7 @@
         "id": "fu-resume-reused-branch-old-slug",
         "ref": "ride-status-and-resume",
         "severity": "P3",
-        "age_days": 60,
+        "age_days": 61,
         "what": "probe resume gives pr_step5 for a re-created branch named after an old closed slug (feat/x, fix/x, x)",
         "status": "open"
       },
@@ -11129,7 +11129,7 @@
         "id": "fu-followups-correct-source-only",
         "ref": "release-on-node",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "follow-ups.mjs close --correct refuses a correction that changes only --source (follow-ups.mjs:714-717), forcing a fake --resolved-by to fix a wrong closure sha",
         "status": "open"
       },
@@ -11137,7 +11137,7 @@
         "id": "fu-spec-lint-inline-closure-label",
         "ref": "release-on-node",
         "severity": "P3",
-        "age_days": 52,
+        "age_days": 53,
         "what": "spec-lint does not flag a 'Registry items closed by this scope:' label that shares a block with non-closed fu- ids; verify-closures then reads them as closure claims",
         "status": "open"
       },
@@ -11713,7 +11713,7 @@
         "id": "fu-fail-wrapper-guard-not-selected",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 34,
+        "age_days": 35,
         "what": "the FAIL-wrapper guard (TEST-4138) lives in aai-mutation-gate, which select-suites drops for a PR that edits only an existing suite file such as test-aai-intake.sh",
         "status": "open"
       },
@@ -11721,7 +11721,7 @@
         "id": "fu-runner-xdg-hides-other-tool-caches",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 34,
+        "age_days": 35,
         "what": "the runner private XDG_CACHE_HOME hides installed artefacts of Linux tools other than Playwright (only PLAYWRIGHT_BROWSERS_PATH is passed through)",
         "status": "open"
       },
@@ -11729,7 +11729,7 @@
         "id": "fu-test-id-range-reused-across-rides",
         "ref": "test-infra-p2-fixes",
         "severity": "P3",
-        "age_days": 34,
+        "age_days": 35,
         "what": "TEST-4130..4140 of this ride reuse ids already taken by SPEC-0317 (4123-4135) and SPEC-0318 (4130-4140), merged concurrently; 175 ids now have plan rows in more than one spec (170 on main)",
         "status": "open"
       },
@@ -11873,7 +11873,7 @@
         "id": "fu-azure-release-signin-preflight",
         "ref": "azure-pr-write-transport",
         "severity": "P3",
-        "age_days": 20,
+        "age_days": 21,
         "what": "the Azure release finish checks no az login session before it pushes the release branch; a PAT-only setup pushes, then refuses azure-command at the PR write",
         "status": "open"
       },
@@ -12081,7 +12081,7 @@
         "id": "fu-intake-push-timeout-duplicate",
         "ref": "intake-push-to-main",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "a push to main that times out yet lands after the landed-check fetch sends the intake to the PR fallback, which may build a second numbered copy",
         "status": "open"
       },
@@ -12089,7 +12089,7 @@
         "id": "fu-intake-push-real-host-refusals",
         "ref": "intake-push-to-main",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "test classifyPush against real GitHub (GH006, GH013, 403) and Azure (TF402455) push refusal output",
         "status": "open"
       },
@@ -12097,7 +12097,7 @@
         "id": "fu-ref-guard-loaded-file-hash",
         "ref": "intake-push-to-main",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "REF-GUARD intake exception: compare the files node actually loads (guard, its lib imports, INTAKE_COMMON.md) against the old-commit blobs, and add tests for the four symlink checks",
         "status": "open"
       },
@@ -12105,7 +12105,7 @@
         "id": "fu-ref-guard-incoming-aai-diff-test",
         "ref": "intake-push-to-main",
         "severity": "P3",
-        "age_days": 13,
+        "age_days": 14,
         "what": "REF-GUARD hook: give the incoming-commit .aai comparison (git diff --quiet old new -- :(top,icase).aai) a killing test, e.g. a main update via fetch origin main:main that leaves the checkout untouched",
         "status": "open"
       },
@@ -12137,7 +12137,7 @@
         "id": "fu-docnum-scan-parity-fixture",
         "ref": "intake-numbering-slow-many-branches",
         "severity": "P3",
-        "age_days": 11,
+        "age_days": 12,
         "what": "no in-tree test compares the allocator's batched cat-file scan with git ls-tree -r on a fixture with a gitlink, symlink, zero-padded 040000 tree, nested dirs and non-ASCII names",
         "status": "open"
       },
@@ -12145,7 +12145,7 @@
         "id": "fu-dash-macos-residue-lsof-note",
         "ref": "intake-numbering-slow-many-branches",
         "severity": "P3",
-        "age_days": 11,
+        "age_days": 12,
         "what": "under dash on macOS aai-run-tests.sh prints an AAI-RESIDUE lsof note on every run and Terminated: 15 on a timeout (same on origin/main)",
         "status": "open"
       },
@@ -12169,7 +12169,7 @@
         "id": "fu-tests-audit-shift-read-as-heredoc",
         "ref": "tests-audit-misses-empty-tests",
         "severity": "P3",
-        "age_days": 6,
+        "age_days": 7,
         "what": "tests-audit: a << that opens no heredoc (1 << 28, or one inside a message) ends the no-check judging for the rest of the file; 241 of 4106 shell test functions in 8 suites are never judged",
         "status": "open"
       },

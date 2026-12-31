@@ -6,7 +6,8 @@ status: done
 user_visible: false
 capability: ci-test-impact-selection
 links:
-  pr: []
+  pr:
+    - 842
   commits: []
 ---
 

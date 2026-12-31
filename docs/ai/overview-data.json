@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T12:29:13.957Z",
+  "generatedAt": "2026-12-31T13:16:58.392Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -168,12 +168,12 @@
       "token_total": null,
       "spec": "docs/specs/SPEC-0431-spec-ci-dry-run-shards.md",
       "validation": null,
-      "review": null,
+      "review": "docs/ai/reviews/review-ci-dry-run-shards-20261231T101955Z.md",
       "age": {
         "created": "2026-12-31",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 0
       }
     },
     {
@@ -10976,12 +10976,12 @@
           "token_total": null,
           "spec": "docs/specs/SPEC-0431-spec-ci-dry-run-shards.md",
           "validation": null,
-          "review": null,
+          "review": "docs/ai/reviews/review-ci-dry-run-shards-20261231T101955Z.md",
           "age": {
             "created": "2026-12-31",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 0
           }
         },
         {

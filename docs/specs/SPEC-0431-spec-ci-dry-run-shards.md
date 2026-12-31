@@ -11,7 +11,8 @@ capability: ci-test-impact-selection
 links:
   requirement: ci-dry-run-shards
   rfc: null
-  pr: []
+  pr:
+    - 842
   commits: []
 ---
 
