@@ -5,7 +5,7 @@ capability: kill-by-name-guard
 status: current
 delivered_by:
   - kill-by-name-guard
-spec: docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md
+spec: docs/specs/SPEC-0428-spec-kill-by-name-guard.md
 updated: 2026-12-30
 ---
 
@@ -58,4 +58,4 @@ It was tried in a live headless Claude Code session: a `pkill` of the main agent
 ## Links
 
 - Request: [Agents in Claude Code cannot run pkill or killall](../issues/CHANGE-0321-kill-by-name-guard.md)
-- Spec: [A gate for pkill and killall](../specs/SPEC-DRAFT-spec-kill-by-name-guard.md)
+- Spec: [A gate for pkill and killall](../specs/SPEC-0428-spec-kill-by-name-guard.md)

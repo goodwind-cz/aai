@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: git diff origin/main...HEAD on feat/kill-by-name-guard
-  spec: docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md
+  spec: docs/specs/SPEC-0428-spec-kill-by-name-guard.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -21,7 +21,7 @@ review:
       - { rank: NON-BLOCKING, file: tests/skills/lib/hook-gate-kill.test.mjs, line: 92, issue: "the comment lists 'no node' among the tested fail-open cases; only a missing module and a crashing module are run", failure_scenario: "a launcher that exits 2 when node is absent keeps TEST-8913 green (the rule is also in the older gates' tests, so low weight)" }
       - { rank: NON-BLOCKING, file: .aai/scripts/hook-gate.mjs, line: 159, issue: "the ceiling text for this gate reads 'may hold a kill-by-name the gate cannot check'; line 15 is a header line left unwrapped", failure_scenario: "an agent sends a 300 KiB command naming pkill and reads an awkward sentence" }
       - { rank: NON-BLOCKING, file: .aai/scripts/hook-gate.mjs, line: 617, issue: "after timeout the duration is skipped by position, so 'timeout 5 -- pkill x' passes (the word -- is read as the program)", failure_scenario: "timeout 5 -- pkill x exits 0. Exotic, no agent writes it by habit" }
-      - { rank: NON-BLOCKING, file: docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md, line: 95, issue: "D4 says the launcher starts no node process for a payload without the names; the older pre-filter line '*\\u*' continues for every gate, so a payload holding a backslash-u escape and no name still starts node", failure_scenario: "a Bash command with a non-ASCII character that the client escapes as backslash-u starts node, decides 'allow'. Harmless, the sentence is only too strong" }
+      - { rank: NON-BLOCKING, file: docs/specs/SPEC-0428-spec-kill-by-name-guard.md, line: 95, issue: "D4 says the launcher starts no node process for a payload without the names; the older pre-filter line '*\\u*' continues for every gate, so a payload holding a backslash-u escape and no name still starts node", failure_scenario: "a Bash command with a non-ASCII character that the client escapes as backslash-u starts node, decides 'allow'. Harmless, the sentence is only too strong" }
     notes: "Known N1 to N4 of validation round 2 not repeated. One more false block found beyond the documented case patterns: none. Probes: 85 ordinary commands, 150+ blocked forms, a 200000-string fuzz over shell tokens (no throw, no hang). The older four gates and the launcher: suites test-aai-hook-gate.sh (all PASS, 2m34s) and test-aai-hooks-overlay.sh (all PASS) green; the diff only adds to them."
   cannot_verify:
     - { claim: "The product page says the check was tried in a live headless Claude Code session (main agent and sub-agent blocked, a quoted mention passed)", closes_with: "the session logs the validator cites; no live session was started by this review" }
@@ -32,7 +32,7 @@ review:
 
 # Code review: kill-by-name-guard
 
-Scope: `git diff origin/main...HEAD`, branch feat/kill-by-name-guard. Spec: `docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md`. No pkill or killall was run; the gate was judged on text only (imported `decide`).
+Scope: `git diff origin/main...HEAD`, branch feat/kill-by-name-guard. Spec: `docs/specs/SPEC-0428-spec-kill-by-name-guard.md`. No pkill or killall was run; the gate was judged on text only (imported `decide`).
 
 ## Findings
 All NON-BLOCKING; the table above carries file, line and failing input. Recommended disposition: remediate in tree for the first five (drop or test the two runner entries and the long options, rename two tests, fix the comment, reword the ceiling text); the `timeout 5 -- pkill` miss and the D4 sentence are `accepted residual: exotic form, no observed bite, no false record` (P3, a guard against habit).

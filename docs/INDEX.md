@@ -30,7 +30,7 @@ _None._
 |---|---|---|---|---|
 | RFC-0012 | rfc | implementing | — | docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md |
 | RFC-0017 | rfc | implementing | — | docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md |
-| spec-kill-by-name-guard | specs | implementing | 6 done | docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md |
+| SPEC-0428 | specs | implementing | 6 done | docs/specs/SPEC-0428-spec-kill-by-name-guard.md |
 
 ## Canonical layer (0)
 

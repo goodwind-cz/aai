@@ -1,7 +1,7 @@
 ```yaml
 review:
   scope: git diff origin/main...HEAD at 560c2aaa (round 2; last commit git diff 8fbec3dc HEAD read line by line)
-  spec: docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md
+  spec: docs/specs/SPEC-0428-spec-kill-by-name-guard.md
   spec_compliance:
     verdict: pass
     ac_walk:
@@ -16,7 +16,7 @@ review:
     verdict: pass
     findings:
       - { rank: NON-BLOCKING, file: .aai/scripts/hook-gate.mjs, line: 617, issue: "timeout 5 -- pkill x passes (the word -- is read as the program)", failure_scenario: "exotic, no agent writes it by habit; accepted residual (P3, guard against habit)" }
-      - { rank: NON-BLOCKING, file: docs/specs/SPEC-DRAFT-spec-kill-by-name-guard.md, line: 95, issue: "D4 says no node process starts for a payload without the names; the older '*\\u*' pre-filter line still starts node for a payload with a backslash-u escape", failure_scenario: "harmless; accepted residual (P3, sentence too strong)" }
+      - { rank: NON-BLOCKING, file: docs/specs/SPEC-0428-spec-kill-by-name-guard.md, line: 95, issue: "D4 says no node process starts for a payload without the names; the older '*\\u*' pre-filter line still starts node for a payload with a backslash-u escape", failure_scenario: "harmless; accepted residual (P3, sentence too strong)" }
       - { rank: NON-BLOCKING, file: .aai/scripts/hook-gate.mjs, line: 607, issue: "N6/N7 of validation round 3, accepted: noglob, nocorrect and the long options --class, --classdata, --input, --output, --error, --max-lines, --delimiter, --arg-file are not skipped", failure_scenario: "ionice --class 3 pkill x and noglob pkill x pass; exotic forms, accepted residual (P3)" }
     notes: "Round-1 findings 1 to 5 are resolved: the two extra runners and the eight untested long options are gone and every remaining LONG_VALUE entry has a block case; the tests are renamed to what they assert; the comment no longer lists no node; the ceiling text reads 'may hold a pkill or killall' and is pinned by TEST-8914; the header comment is wrapped. The round-2 diff touches no scanner logic. Older four gates and the launcher: suite test-aai-hook-gate.sh all PASS; same probes as round 1 give the same results."
   cannot_verify:
