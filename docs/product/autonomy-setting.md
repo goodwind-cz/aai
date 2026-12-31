@@ -5,8 +5,9 @@ capability: autonomy-setting
 status: current
 delivered_by:
   - autonomy-setting-auto-picks-recommended
+  - five-old-follow-ups
 spec: docs/specs/SPEC-0371-spec-autonomy-setting-auto-picks-recommended.md
-updated: 2026-12-11
+updated: 2026-12-30
 ---
 
 # An autonomy setting under which routine stops take the recommended option and log it
@@ -37,7 +38,8 @@ Two new keys in `docs/ai/project-config.yaml`: `autonomy` and `round_budget`.
 ## Interfaces and contracts
 
 - `node .aai/scripts/autonomy.mjs status [--root <dir>] [--json]`: the settings in force; NOTE lines on stderr; exit 0.
-- `node .aai/scripts/autonomy.mjs decide --stop <stop> --ref <ref> [--round <u>/<c>] [--recommendation <rec>] [--state <path>]`: exit 0 picked or already logged; 3 not picked (setting not `high`, or a `required` worktree recommendation), the caller keeps its stop; 2 a stop outside the closed set, including any merge or release stop; 1 the STATE write or the ledger append failed.
+- `node .aai/scripts/autonomy.mjs decide --stop <stop> --ref <ref> [--round <u>/<c>] [--recommendation <rec>] [--state <path>]`: exit 0 picked, already logged or kept (`KEPT`, see the next line); 3 not picked (setting not `high`, a `required` worktree recommendation, or a recorded worktree elsewhere that names no ride), the caller keeps its stop; 2 a stop outside the closed set, including any merge or release stop; 1 the STATE write or the ledger append failed.
+- A recorded `worktree` decision is never replaced by `inline`: when it names this ride, or names none and its path is this checkout, `decide` prints `KEPT`, keeps path and branch and logs nothing. A decision that names another ride is replaced as before.
 - `node .aai/scripts/autonomy.mjs list --ref <ref> [--json]`.
 - `orchestration-dispatch.mjs`: at the round cap under `autonomy: high` the verdict stays `no_action` with the added reason `autonomy_high_split`, and its one command is the `autonomy.mjs decide` call instead of `set-human-input`. A second arrival at the same cap stops for the owner as before.
 - `round-budget.mjs status` and `state.mjs reset-block` use `round_budget` as the base of the cap; `round_extension` events still add to it.

@@ -4466,6 +4466,80 @@ test_9847_close_records_the_proven_validation() {
   log_pass "TEST-9847: pass, fail, waived, not_run and unknown are recorded as the STATE file proves them, for the item and its spec"
 }
 
+# --- TEST-9976/9977 (pr-ceremony-errors-and-stamp) — the close leaves
+# `pr: []`, so the stamp must fill an empty field, and only an empty one. -----
+
+# set_pr_field <doc> <text> — replaces the `  pr: []` line; <text> may hold \n
+# and may be empty (the field is removed).
+set_pr_field() {
+  node -e 'const fs=require("fs");const [f,t]=process.argv.slice(1);const s=fs.readFileSync(f,"utf8");fs.writeFileSync(f,s.replace("  pr: []\n",()=>t&&t.replaceAll("\\n","\n")+"\n"));' "$1" "$2"
+}
+
+test_9976_stamp_fills_empty_pr() {
+  log_info "TEST-9976: close leaves an empty PR field; the first --stamp-pr fills it for the doc and its spec..."
+  local dir out="$TEST_DIR/t9976.out" err="$TEST_DIR/t9976.err" code
+  dir=$(new_fixture_repo "t9976")
+  local doc="$dir/docs/issues/CHANGE-0001-t9976.md" spec="$dir/docs/specs/SPEC-0001-t9976.md"
+  write_change_doc "$doc" "t9976-slug" "draft"
+  write_spec_doc "$spec" "t9976-spec" "implementing" "done" "docs/evidence.md"
+  commit_fixture_docs "$dir"
+  code=$(run_close "$dir" "$out" "$err" --ref t9976-slug --spec t9976-spec --review none)
+  assert_exit "TEST-9976 close: $(cat "$err")" 0 "$code"
+  grep -qxF '  pr: []' "$doc" || log_fail "TEST-9976: the close must leave the empty field this test is about"
+  local events; events="$(file_size "$dir/docs/ai/EVENTS.jsonl")"
+  code=$(run_close "$dir" "$out" "$err" --ref t9976-slug --spec t9976-spec --stamp-pr 77)
+  assert_exit "TEST-9976 first stamp: $(cat "$err")" 0 "$code"
+  grep -qF 'stamped pr #77' "$out" || log_fail "TEST-9976: the stamp must report the number: $(cat "$out")"
+  local f
+  for f in "$doc" "$spec"; do
+    [[ "$(grep -A1 -xF '  pr:' "$f")" == $'  pr:\n    - 77' ]] || log_fail "TEST-9976: $f must hold 77: $(head -14 "$f")"
+  done
+  [[ "$(file_size "$dir/docs/ai/EVENTS.jsonl")" == "$events" ]] || log_fail "TEST-9976: the stamp must add no event"
+  cp "$doc" "$TEST_DIR/t9976-after.md"
+  code=$(run_close "$dir" "$out" "$err" --ref t9976-slug --spec t9976-spec --stamp-pr 77)
+  assert_exit "TEST-9976 second stamp" 0 "$code"
+  cmp -s "$doc" "$TEST_DIR/t9976-after.md" || log_fail "TEST-9976: the second stamp must change nothing"
+  # The other spellings of an empty field.
+  local n=1 form
+  for form in '  pr:' '  pr: null' '  pr: ~' '  pr: [ ]'; do
+    n=$((n + 1)); f="$dir/docs/issues/CHANGE-000$n-t9976.md"
+    write_change_doc "$f" "t9976-form-$n" "done"; set_pr_field "$f" "$form"
+    code=$(run_close "$dir" "$out" "$err" --ref "t9976-form-$n" --stamp-pr 78)
+    # A doc set to done by hand has no close event, so only the write matters here.
+    [[ "$code" -ne 2 ]] || log_fail "TEST-9976: '$form' must count as empty: $(cat "$err")"
+  done
+  log_pass "TEST-9976: an empty PR field is stamped on the first run, once, for both documents"
+}
+
+test_9977_stamp_never_overwrites() {
+  log_info "TEST-9977: --stamp-pr refuses every field that is not certainly empty and changes no document..."
+  local dir out="$TEST_DIR/t9977.out" err="$TEST_DIR/t9977.err" code n=0 row form want f
+  dir=$(new_fixture_repo "t9977")
+  for row in '  pr:\n    - 12=>12' '  pr: [12]=>12' '  pr: 12=>12' '  pr:\n      - 12=>12' '  pr:\n  - 12=>12' \
+             '  pr: []\n  pr: 12=>12' '  pr: [] # see 12=>12' '=>missing' \
+             '  pr: []\n  pr: []=>unusual form' '    pr: []=>unusual form' \
+             '  pr:\n    number: 12=>number: 12' '  pr:\n    -\n      number: 12=>number: 12' \
+             '  pr: []\n    number: 12=>number: 12' '  pr:\n\n    number: 12=>number: 12' '  pr:\n    # 12=># 12'; do
+    form="${row%%=>*}"; want="${row##*=>}"; n=$((n + 1))
+    f="$dir/docs/issues/CHANGE-00$((n + 10))-t9977.md"
+    write_change_doc "$f" "t9977-$n" "done"; set_pr_field "$f" "$form"
+    cp "$f" "$TEST_DIR/t9977-before.md"
+    code=$(run_close "$dir" "$out" "$err" --ref "t9977-$n" --stamp-pr 77)
+    assert_exit "TEST-9977 '$form'" 2 "$code"
+    grep -qF "$want" "$err" || log_fail "TEST-9977: the refusal of '$form' must name '$want': $(cat "$err")"
+    cmp -s "$f" "$TEST_DIR/t9977-before.md" || log_fail "TEST-9977: '$form' was changed"
+  done
+  # One empty and one filled document: neither is written.
+  f="$dir/docs/issues/CHANGE-0009-t9977.md"
+  write_change_doc "$f" "t9977-9" "done"; cp "$f" "$TEST_DIR/t9977-before.md"
+  write_spec_doc "$dir/docs/specs/SPEC-0009-t9977.md" "t9977-spec" "done" "done" "docs/evidence.md"
+  set_pr_field "$dir/docs/specs/SPEC-0009-t9977.md" '  pr: [12]'
+  code=$(run_close "$dir" "$out" "$err" --ref t9977-9 --spec t9977-spec --stamp-pr 77)
+  assert_exit "TEST-9977 mixed pair" 2 "$code"
+  cmp -s "$f" "$TEST_DIR/t9977-before.md" || log_fail "TEST-9977: the empty half of a refused pair was changed"
+  log_pass "TEST-9977: a recorded or unclear PR field is refused by name, byte-unchanged"
+}
+
 main() {
   echo "=== $TEST_NAME ==="
   check_deps
@@ -4557,6 +4631,8 @@ main() {
   test_671_close_surfaces_the_backlog
   test_673_hung_backlog_step_never_blocks_close
   test_9847_close_records_the_proven_validation
+  test_9976_stamp_fills_empty_pr
+  test_9977_stamp_never_overwrites
 
   echo "=== $TEST_NAME: ALL TESTS PASSED ==="
 }

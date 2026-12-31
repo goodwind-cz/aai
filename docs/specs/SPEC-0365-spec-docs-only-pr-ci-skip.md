@@ -3,7 +3,7 @@ id: spec-docs-only-pr-ci-skip
 type: spec
 number: 365
 status: done
-frozen_sha256: a889fc630023d3630527f2deac691ebfa59016fd6208b89a6100cbd75f69ba13
+frozen_sha256: 328a53bb24414f74e74e7cdcb51155711a1e1dbcb7362b564313dff7ebdbc54b
 mutation_gate: v1
 ceremony_level: 2
 links:
@@ -122,3 +122,11 @@ Material untested risk: GitHub's own evaluation of a job-level `if:` over a job 
 ## Evidence contract
 
 TDD strategy: stored RED and GREEN logs per test under `docs/ai/tdd/docs-only-pr-ci-skip/`, one mutation record per Test Plan row, one independent `VALIDATION-*.md` report, and one code review over the inline review scope that confirms every doubt answers `docs_only=false`.
+
+## Amendment 2026-12-31 (ci-dry-run-shards, unsigned)
+
+A documentation-only pull request now skips three jobs: `release-dry-run`,
+`self-hosting-smoke` and `node-floor`, which holds the Node 22 tests that were part of the smoke.
+Spec-AC-06 and D5 apply to all three: `node-floor` has the same `if:` line as the smoke, and the
+gate requires `skipped` for a documentation-only run and `success` otherwise. Which pull request
+counts as documentation only is unchanged.

@@ -51,7 +51,7 @@ pairs:
   - capability: roadmap-maintenance-budget-advisory
     status: done
   - capability: downstream-pr-ceremony-reliability
-    status: active
+    status: done
   - capability: pr-capability-preflight
     status: done
   - capability: post-validation-pushes-reuse-test-results
@@ -73,7 +73,7 @@ pairs:
   - capability: git-platform-detected-at-bootstrap
     status: done
   - capability: smaller-node-core-and-faster-feedback
-    status: active
+    status: done
   - capability: selected-ci-scheduling-foundation
     status: done
   - capability: selected-ci-conditional-sharding
@@ -265,6 +265,3 @@ pairs:
   - capability: inherited-workspace-files
     status: done
 wave_2:
-  - standardized-backlog-drain
-  - cloud-morning-digest
-  - cross-harness-universality-proof

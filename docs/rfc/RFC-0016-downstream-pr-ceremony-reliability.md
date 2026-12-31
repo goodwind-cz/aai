@@ -2,7 +2,7 @@
 id: downstream-pr-ceremony-reliability
 type: rfc
 number: 16
-status: draft
+status: done
 links:
   spec: null
   pr: []
@@ -190,16 +190,41 @@ until its replacement is explicitly decided and shipped.
 | Phase | Description | Status | Delivered by |
 |---|---|---|---|
 | A | Provider capability preflight and duplicate-safe PR resumption | done | A1 preflight closed in [CHANGE-0204](../issues/CHANGE-0204-pr-capability-preflight.md) and [SPEC-0210](../specs/SPEC-0210-spec-pr-capability-preflight.md). A2 verified repository and branch identity, recoverable PR stamping, and refusal to repeat an uncertain create in [SPEC-0396](../specs/SPEC-0396-spec-pr-resume-identity.md). GitHub and Azure were exercised with disposable fixtures. |
-| B | Singleton reservation portability and bounded network diagnostics | partly delivered | Delivered: single numbers without `--atomic`, bounded network calls and collision handling in [SPEC-0326](../specs/SPEC-0326-spec-docnum-reservation-timeouts.md) (PR 607), and the contract for a remote without atomic groups (Azure DevOps) in [SPEC-0320](../specs/SPEC-0320-spec-azure-rejects-doc-number-reservation-push.md) (PR 598). Still open: telling an unsupported capability, a permission refusal and a connection failure apart, and naming the attempted operation for each; today all three give the same `reservation push failed` warning with Git's own text. |
+| B | Singleton reservation portability and bounded network diagnostics | done | Single numbers without `--atomic`, bounded network calls and collision handling in [SPEC-0326](../specs/SPEC-0326-spec-docnum-reservation-timeouts.md) (PR 607), and the contract for a remote without atomic groups (Azure DevOps) in [SPEC-0320](../specs/SPEC-0320-spec-azure-rejects-doc-number-reservation-push.md) (PR 598). Diagnostics: `spec-pr-ceremony-errors-and-stamp`. A failed reservation names the attempted operation and tells an unsupported capability, a permission refusal, a connection failure or timeout, and an unknown cause apart, each with its own next step. Live Azure was not tried. |
 | C | Typed scope and authorized waiver writes | done | [CHANGE-0314](../issues/CHANGE-0314-typed-scope-and-waiver-writes.md) and [SPEC-0408-spec-typed-scope-and-waiver-writes](../specs/SPEC-0408-spec-typed-scope-and-waiver-writes.md) |
 | D | Explicit decision on inherited/global gate policy, then implementation | done | Owner decision of 2026-12-26: only unrelated workspace files stop blocking. A file that was dirty before the ride started, is unchanged and does not belong to the pull request is listed by `nothing-left-behind.mjs`. Overdue reviews, spec amendments and every other check stay global, and the wider inherited-baseline mode was not chosen. Delivered in [CHANGE-0317](../issues/CHANGE-0317-inherited-workspace-files.md) and [SPEC-0411-spec-inherited-workspace-files](../specs/SPEC-0411-spec-inherited-workspace-files.md). |
-| E | PR phase instrumentation and evidence-backed before/after measurement | instrumentation done | [CHANGE-0315](../issues/CHANGE-0315-pr-phase-timing.md) and [SPEC-0405-spec-pr-phase-timing](../specs/SPEC-0405-spec-pr-phase-timing.md) record and show the step times. No before/after comparison exists yet, because no earlier ceremony has a record. |
+| E | PR phase instrumentation and evidence-backed before/after measurement | done | [CHANGE-0315](../issues/CHANGE-0315-pr-phase-timing.md) and [SPEC-0405-spec-pr-phase-timing](../specs/SPEC-0405-spec-pr-phase-timing.md) record and show the step times. The first baseline is below. It has nothing to be compared with, because no earlier ceremony has a record. |
 
 Phases are scope boundaries. Planning can split A or C further and bring
-observational E forward. Phase A is complete in the framework. The live Azure
-adoption evidence remains a separate follow-up. The open part of
-phase B and the before/after measurement of phase E still await review and
-approval.
+observational E forward. All five phases are complete in the framework. The
+live Azure adoption evidence remains a separate, open follow-up
+(`fu-azure-live-proof-on-adoption`); closing this RFC does not close it.
+
+## First measured baseline
+
+Read on 2026-12-31 from the local step records of this repository: 252
+attempts in 28 ceremony runs of 21 rides, 2026-12-25 to 2026-12-30, on one
+macOS machine. Each branch counts as one ride. The figures are the time the tools ran. Waiting for people, the
+agent's own work, CI and the review of the pull request are not in them.
+
+| Step | Rides with a record | Median tool time per ride | Attempts |
+|---|---|---|---|
+| Preconditions | 21 | 0.8 s | 108, 44 of them refused |
+| Numbering | 18 | 6.6 s | 18 |
+| Staging | 8 | 0.2 s | 15 |
+| Close | 20 | 27.7 s | 44, 5 of them refused |
+| Push | 18 | 3.5 s | 25 |
+| Create PR | 20 | 3.3 s | 20 |
+| Stamp PR | 20 | 0.1 s | 22, 20 of them failed |
+
+- The median over all steps is 42.5 s of tool time per ride. Only one ride has
+  all seven steps recorded as successful, so this is no typical total.
+- The close usually ran twice, at a median of 13.8 s per attempt. The stamp
+  refused the empty PR field that the close leaves, and rides ran the close again
+  to record the number. `spec-pr-ceremony-errors-and-stamp` repairs the stamp.
+- No before/after comparison is possible. The downstream report above comes from
+  another project on another platform and includes waiting for people, and no
+  ceremony before 2026-12-25 has a record. This RFC claims no speedup.
 
 ## Verification Expectations
 

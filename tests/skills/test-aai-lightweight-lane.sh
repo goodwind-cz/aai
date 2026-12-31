@@ -1084,6 +1084,95 @@ test_6696_skill_pr_existing_commit_path() {  # Spec-AC-07
   log_pass "TEST-6696: SKILL_PR qualifies an existing commit, keeps the validation re-run and one review, and records the lane decision"
 }
 
+# --- spec-five-old-follow-ups D3 --------------------------------------------
+# sweep_record <pr> <append-event outcome flags...>: one pr_sweep record.
+sweep_record() {
+  local pr="$1"
+  shift
+  (cd "$TEST_DIR" && node "$PROJECT_ROOT/.aai/scripts/append-event.mjs" --event pr_sweep --ref t338x-ride \
+     --pr "$pr" --threads-unresolved 0 "$@" > /dev/null) \
+    || log_fail "precondition: the pr_sweep record of PR $pr was not written"
+}
+
+test_3381_sweep_check_says_it_looked_nothing_up() {  # Spec-AC-04
+  log_info "Test: --sweep-check without a pr_sweep record allows, and says that nothing was looked up (TEST-3381)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  mk
+  mk_git_lane_fixture "$TEST_DIR" 1 direct >/dev/null
+  local first
+  local -a check=(node "$GATE" --sweep-check --repo-root "$TEST_DIR"
+    --spec "$TEST_DIR/docs/specs/SPEC-DRAFT-fx.md" --state "$TEST_DIR/docs/ai/STATE.yaml")
+  OUT="$("${check[@]}" --pr 999 2>&1)" && CODE=0 || CODE=$?
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-3381: a missing record must stay allowed (exit 0), got $CODE: $OUT"
+  first="${OUT%%$'\n'*}"
+  [[ "$first" == "SWEEP-CHECK allowed pr=999 lane="*" outcome=no-record" ]] \
+    || log_fail "TEST-3381: the first line must read allowed with outcome=no-record: $OUT"
+  assert_payload_contains "$OUT" "no pr_sweep record for PR 999" "TEST-3381: the output must name the missing record: $OUT"
+  assert_payload_contains "$OUT" "nothing was looked up" "TEST-3381: the output must say that nothing was looked up: $OUT"
+  # The record of another PR is none for this one; its own PR keeps its one line.
+  sweep_record 997 --lane fast --reviewer-bots none --threads-seen 0 --outcome skipped_fast_lane
+  OUT="$("${check[@]}" --pr 999 2>&1)" && CODE=0 || CODE=$?
+  [[ "$CODE" -eq 0 ]] || log_fail "TEST-3381: the record of another PR must not matter, got $CODE: $OUT"
+  assert_payload_contains "$OUT" "outcome=no-record" "TEST-3381: the record of another PR is no record: $OUT"
+  OUT="$("${check[@]}" --pr 997 2>&1)" && CODE=0 || CODE=$?
+  [[ "$CODE" -eq 0 && "$OUT" == "SWEEP-CHECK allowed pr=997 lane=fast outcome=skipped_fast_lane" ]] \
+    || log_fail "TEST-3381: a consistent record keeps its one line, got $CODE: $OUT"
+  echo more > "$TEST_DIR/docs/later.md"
+  (cd "$TEST_DIR" && git add docs/later.md && git commit -q -m "a later push") >/dev/null 2>&1
+  OUT="$("${check[@]}" --pr 997 2>&1)" && CODE=0 || CODE=$?
+  [[ "$CODE" -eq 5 ]] || log_fail "TEST-3381: a stale record must still be denied (exit 5), got $CODE: $OUT"
+  log_pass "TEST-3381: a missing record is allowed and named as missing; records keep their verdicts"
+}
+
+test_3382_ci_job_claims_only_what_was_found() {  # Spec-AC-05
+  log_info "Test: the sweep-check step of docs-numbering.yml prints a true text for each verdict and always exits 0 (TEST-3382)..."
+  command -v git >/dev/null 2>&1 || log_skip "git not found"
+  mk
+  mk_git_lane_fixture "$TEST_DIR" 1 direct >/dev/null
+  mkdir -p "$TEST_DIR/.aai"
+  cp -R "$PROJECT_ROOT/.aai/scripts" "$TEST_DIR/.aai/scripts"
+  # The job passes no spec: the gate finds it through STATE.
+  printf 'current_focus:\n  spec_path: docs/specs/SPEC-DRAFT-fx.md\n' >> "$TEST_DIR/docs/ai/STATE.yaml"
+  sweep_record 997 --lane fast --reviewer-bots none --threads-seen 0 --outcome skipped_fast_lane
+  sweep_record 996 --lane heavy --reviewer-bots expected --threads-seen 2 --outcome swept
+  # The run block of the step, with the PR number left as a word to replace.
+  node -e '
+    const fs = require("fs");
+    const lines = fs.readFileSync(process.argv[1], "utf8").split(/\r?\n/);
+    const at = lines.findIndex((l) => l.includes("- name:") && l.includes("lane-gate.mjs --sweep-check"));
+    const run = lines.findIndex((l, i) => i > at && /^\s+run: \|$/.test(l));
+    if (at < 0 || run < 0) { console.error("the sweep-check step was not found"); process.exit(1); }
+    const pad = lines[run].search(/\S/) + 2;
+    const body = [];
+    for (let i = run + 1; i < lines.length && (lines[i].trim() === "" || lines[i].search(/\S/) >= pad); i += 1) body.push(lines[i].slice(pad));
+    const text = body.join("\n").replaceAll("${{ github.event.pull_request.number }}", "PRNUM");
+    if (text.includes("${{")) { console.error("the step holds an expression this test does not know"); process.exit(1); }
+    fs.writeFileSync(process.argv[2], text + "\n");
+  ' "$PROJECT_ROOT/.github/workflows/docs-numbering.yml" "$TEST_DIR/step.tpl" || log_fail "TEST-3382: the step could not be read"
+  local arm pr want
+  for arm in none good refused broken; do
+    case "$arm" in
+      none) pr=999; want="no pr_sweep record for this PR" ;;
+      good) pr=997; want="consistent pr_sweep record found" ;;
+      refused) pr=996; want="::warning::Spec-AC-34 sweep-check: the pr_sweep record of this PR was refused" ;;
+      broken) pr=997; want="::warning::Spec-AC-34 sweep-check: no verdict" ;;
+    esac
+    if [[ "$arm" == broken ]]; then
+      # An unreadable ledger: lane-gate fails open without a verdict line.
+      mv "$TEST_DIR/docs/ai/EVENTS.jsonl" "$TEST_DIR/events.bak"
+      mkdir "$TEST_DIR/docs/ai/EVENTS.jsonl"
+    fi
+    sed "s/PRNUM/$pr/" "$TEST_DIR/step.tpl" > "$TEST_DIR/step.sh"
+    CODE=0; (cd "$TEST_DIR" && bash -e step.sh) > "$TEST_DIR/step.log" 2>&1 || CODE=$?
+    OUT="$(cat "$TEST_DIR/step.log")"
+    [[ "$CODE" -eq 0 ]] || log_fail "TEST-3382: ($arm) the step must exit 0, got $CODE: $OUT"
+    assert_payload_contains "$OUT" "$want" "TEST-3382: ($arm) want \"$want\", got: $OUT"
+    [[ "$arm" == good ]] || assert_payload_not_contains "$OUT" "consistent pr_sweep record found" \
+      "TEST-3382: ($arm) there is no consistent record: $OUT"
+  done
+  log_pass "TEST-3382: the CI step claims a consistent record only when there is one"
+}
+
 main() {
   echo "Testing $TEST_NAME (lightweight-e2e-lane / spec-lightweight-e2e-lane)"
   check_deps
@@ -1119,6 +1208,8 @@ main() {
   test_603_sweep_check_denies_index_md_content_change
   test_604_sweep_check_degrades_missing_head_sha
   test_605_sweep_check_allows_index_md_date_rollover
+  test_3381_sweep_check_says_it_looked_nothing_up
+  test_3382_ci_job_claims_only_what_was_found
   test_192_stale_untested_leftover_heavy
   test_6690_existing_commit_qualifies
   test_6691_existing_commit_names_failing_predicate

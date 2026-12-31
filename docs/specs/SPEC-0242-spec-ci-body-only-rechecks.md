@@ -3,7 +3,7 @@ id: spec-ci-body-only-rechecks
 type: spec
 number: 242
 status: done
-frozen_sha256: f0a93d760cd3c9b0bc3e9cfd0018ecd042fbfbeec810ba85e424f844ad9fee59
+frozen_sha256: ce5ab58761ce920e6c14b83a4d8fbbebd5786d9f2f4ef98039dd177807d4d4b1
 ceremony_level: 2
 links:
   requirement: ci-body-only-rechecks
@@ -302,3 +302,15 @@ fu-tracked-ignored-rev-cat-file-batch concerns tracked-ignored performance;
 fu-sync-seed-cache-no-ci-gain concerns sync fixture timing. They do not authorize
 body reuse and are not repaired by skipping identical validated source work.
 Registry items closed by this scope: none.
+
+## Amendment 2026-12-31 (ci-dry-run-shards, unsigned)
+
+The complete source job plan also needs both parts of the job `node-floor` (Node 22), each
+successful and with the identity step. In body-reuse mode that job is skipped like the smoke, and
+the gate requires the skip. A run from before this change has no such parts and is not reused;
+the edit then runs the ordinary selection.
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Additive, post-freeze (2026-12-31), not signed. RFC-0017 is closed. The case in `tests/skills/lib/ci-body-recheck.test.mjs` that
+accepted any open status now requires `done`.

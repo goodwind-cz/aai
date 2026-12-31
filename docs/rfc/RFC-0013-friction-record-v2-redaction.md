@@ -186,6 +186,9 @@ triage/upsert slices, which link RFC-0012.
   matching a strict pattern. Rejected: URLs, absolute paths, any free string.
   Structured/enum/bool fields bypass the redactor by construction — redaction
   applies ONLY to `summary`.
+  Changed 2026-12-31 (owner): a document path stays allowed in the local record
+  but is never sent, because it carries the document's name. A public report
+  shows only an AAI document number. See RFC-0012, Calibration and closure.
 
 These decisions are binding inputs to the RFC-0012 Phase 2 implementation specs
 (schema-v2 capture, then triage over it, then review-mode upsert). This RFC is

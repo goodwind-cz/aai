@@ -670,3 +670,10 @@ Both change the transmitted record, which `#371` fenced off, so neither is taken
 here. Recommendation if asked: (b), because it is additive, keeps the field for
 the reporter's own later reference, and does not require the engine to reason
 about what the destination can resolve.
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Additive, post-freeze (2026-12-31), not signed. `evidence_ref` keeps its label, but a value that is a document path is no longer
+sent: the line is left out. An AAI document number is still sent unchanged. This
+narrows Spec-AC-13, which kept the value in every case. TEST-051 uses a document
+number and stays as it is; TEST-9040 covers the path.

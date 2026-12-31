@@ -13,8 +13,9 @@
 //        [--state <path>] [--root <dir>] [--ledger <path>]
 //   node .aai/scripts/autonomy.mjs list --ref <ref> [--root <dir>] [--ledger <path>] [--json]
 //
-// Exit codes: 0 picked, already logged, or printed · 2 usage error or a stop outside the set ·
-// 3 not picked (setting not high, or a `required` worktree recommendation): the caller keeps
+// Exit codes: 0 picked, already logged, kept (a recorded worktree is not replaced by inline), or
+// printed · 2 usage error or a stop outside the set · 3 not picked (setting not high, a `required`
+// worktree recommendation, or a recorded worktree elsewhere that names no ride): the caller keeps
 // today's stop · 1 the STATE write or the ledger append failed (nothing logged).
 
 import fs from 'node:fs';
@@ -22,6 +23,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadProjectConfig, autonomySettings, PROJECT_CONFIG_REL } from './lib/project-config.mjs';
+import { splitLines } from './lib/state-core.mjs';
+import { readScalar, unquoteScalar, worktreeDecision } from './lib/state-engine.mjs';
 import { roundMenu } from './round-budget.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,6 +36,8 @@ const INTAKE_OPTIONS = Object.freeze([
   'ask the closing questions',
   'skip: human_time_minutes null, strategy left to Planning',
 ]);
+
+const realOrResolve = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 
 function fail(code, msg) {
   process.stderr.write(`autonomy: ${msg}\n`);
@@ -57,6 +62,15 @@ function str(flags, key) {
 // The three options of the round-cap menu, split at its numbered markers.
 function roundOptions(ref) {
   return roundMenu(ref).split(/ (?=\(\d\) )/).map((o) => o.trim());
+}
+
+// The recorded worktree decision with its path, or null when STATE has none to
+// read (the STATE write that follows then reports the problem).
+function recordedWorktree(statePath) {
+  let lines;
+  try { ({ lines } = splitLines(fs.readFileSync(statePath, 'utf8'))); } catch { return null; }
+  const at = readScalar(lines, 'worktree', 'path');
+  return { ...worktreeDecision(lines), path: at === null ? null : unquoteScalar(at) };
 }
 
 function readLedger(ledger) {
@@ -84,6 +98,16 @@ function runStatus(flags, root) {
   if (flags.json === true) process.stdout.write(`${JSON.stringify({ autonomy: s.autonomy, round_budget: s.round_budget })}\n`);
   else process.stdout.write(`autonomy: ${s.autonomy} round_budget: ${s.round_budget}\n`);
   return 0;
+}
+
+function recordDecision(root, flags, decision) {
+  const args = [path.join(HERE, 'state.mjs'), 'set-worktree', ...decision];
+  if (str(flags, 'state') !== null) args.push('--state', path.resolve(flags.state));
+  try {
+    execFileSync(process.execPath, args, { cwd: root, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
+  } catch (err) {
+    fail(1, `state.mjs set-worktree failed; nothing logged: ${String(err.stderr || err.message).trim()}`);
+  }
 }
 
 function runDecide(flags, root, ledger) {
@@ -121,17 +145,27 @@ function runDecide(flags, root, ledger) {
     process.stdout.write(`NOT-PICKED ${stop} for ${ref}: recommendation "${rec.recommendation}" keeps its human gate\n`);
     return 3;
   }
+  // A recorded worktree is not replaced by inline (spec-five-old-follow-ups D5).
+  if (stop === 'l3_worktree') {
+    const statePath = path.resolve(str(flags, 'state') ?? path.join(root, 'docs/ai/STATE.yaml'));
+    const was = recordedWorktree(statePath);
+    if (was !== null && rec.picked === 'inline' && was.recorded === 'worktree' && (was.ref_id === null || was.ref_id === ref)) {
+      if (was.ref_id === null) {
+        if (was.path === null || realOrResolve(path.resolve(root, was.path)) !== realOrResolve(root)) {
+          process.stdout.write(`NOT-PICKED ${stop} for ${ref}: STATE records a worktree decision that names no ride and is not this checkout (path ${was.path ?? 'none'}); keep the stop\n`);
+          return 3;
+        }
+        recordDecision(root, flags, ['--user-decision', 'worktree', '--ref', ref]);
+      }
+      process.stdout.write(`KEPT ${stop} for ${ref}: the recorded decision "worktree" stays; nothing picked\n`);
+      return 0;
+    }
+  }
   // One line per ref, stop and round (or pick): a repeated call logs nothing new.
   const already = readLedger(ledger).some((r) => r.ref_id === ref && r.stop === stop
     && r.picked === rec.picked && (stop !== 'review_round_cap' || r.round === rec.round));
   if (stop === 'l3_worktree') {
-    const args = [path.join(HERE, 'state.mjs'), 'set-worktree', '--user-decision', rec.picked, '--ref', ref, '--rationale', 'autonomy-high'];
-    if (str(flags, 'state') !== null) args.push('--state', path.resolve(flags.state));
-    try {
-      execFileSync(process.execPath, args, { cwd: root, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
-    } catch (err) {
-      fail(1, `state.mjs set-worktree failed; nothing logged: ${String(err.stderr || err.message).trim()}`);
-    }
+    recordDecision(root, flags, ['--user-decision', rec.picked, '--ref', ref, '--rationale', 'autonomy-high']);
   }
   if (already) {
     process.stdout.write(`AUTO-PICKED (autonomy: high) ${stop} for ${ref}: already logged\n`);
@@ -170,7 +204,6 @@ function main(argv) {
   return runList(flags, ledger);
 }
 
-const realOrResolve = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 if (process.argv[1] && realOrResolve(process.argv[1]) === realOrResolve(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
 }

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T02:11:04.305Z",
+  "generatedAt": "2026-12-31T15:39:16.675Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -13,147 +13,19 @@
     "differences": [],
     "tracking": "available"
   },
-  "drafts": [
-    {
-      "ref": "codex-idle-descendant-false-park",
-      "title": "A Codex sub-agent that has not made a model call yet parks an unattended ride",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-30",
-        "realized": null,
-        "open_for_days": 1,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "five-old-follow-ups",
-      "title": "Five small defects left open in the follow-up registry",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0192-five-old-follow-ups.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-12-31",
-        "realized": null,
-        "open_for_days": 0,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "pr-ceremony-errors-and-stamp",
-      "title": "Reservation failures give advice that cannot help, and the PR stamp refuses its own ceremony",
-      "type": "issue",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": null,
-        "realized": null,
-        "open_for_days": null,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "downstream-pr-ceremony-reliability",
-      "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
-      "type": "rfc",
-      "status": "draft",
-      "documentStatus": "draft",
-      "statusOrigin": "index",
-      "path": "docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-10-08",
-        "realized": null,
-        "open_for_days": 84,
-        "days_to_realize": null
-      }
-    }
-  ],
+  "drafts": [],
   "local_drafts": [],
   "counts": {
-    "drafts": 4,
-    "delivered": 510,
-    "in_progress": 2,
+    "drafts": 0,
+    "delivered": 518,
+    "in_progress": 0,
     "releases": 1,
     "tokens_total": 303031714
   },
   "waiting_on_you": null,
   "current_focus": null,
   "in_flight": null,
-  "in_progress": [
-    {
-      "ref": "aai-self-improvement-feedback-loop",
-      "title": "RFC (Decision Proposal)",
-      "type": "rfc",
-      "status": "implementing",
-      "documentStatus": "active",
-      "statusOrigin": "index",
-      "path": "docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-07-24",
-        "realized": null,
-        "open_for_days": 160,
-        "days_to_realize": null
-      }
-    },
-    {
-      "ref": "smaller-node-core-and-faster-feedback",
-      "title": "RFC: A smaller Node.js core and faster development feedback",
-      "type": "rfc",
-      "status": "implementing",
-      "documentStatus": "active",
-      "statusOrigin": "index",
-      "path": "docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md",
-      "closed_on": null,
-      "agent_minutes": null,
-      "token_total": null,
-      "spec": null,
-      "validation": null,
-      "review": null,
-      "age": {
-        "created": "2026-10-21",
-        "realized": null,
-        "open_for_days": 71,
-        "days_to_realize": null
-      }
-    }
-  ],
+  "in_progress": [],
   "delivered": [
     {
       "ref": "kill-by-name-guard",
@@ -174,6 +46,174 @@
         "realized": "2026-12-31",
         "open_for_days": null,
         "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "close-feedback-and-node-rfcs",
+      "title": "Change Request: Keep local document paths out of public reports and close RFC-0012, RFC-0017 and the wave 2 list",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 554,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-20261231T120000Z.md",
+      "age": {
+        "created": "2026-12-31",
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "ci-dry-run-shards",
+      "title": "Pull requests wait less for CI: the release dry-run and the Node 22 tests run in parallel",
+      "type": "change",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0323-ci-dry-run-shards.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 41,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0431-spec-ci-dry-run-shards.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-ci-dry-run-shards-20261231T101955Z.md",
+      "age": {
+        "created": "2026-12-31",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "codex-idle-descendant-false-park",
+      "title": "A Codex sub-agent that has not made a model call yet parks an unattended ride",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
+      "age": {
+        "created": "2026-12-30",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 1
+      }
+    },
+    {
+      "ref": "five-old-follow-ups",
+      "title": "Five small defects left open in the follow-up registry",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0192-five-old-follow-ups.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 77,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0430-spec-five-old-follow-ups.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
+      "age": {
+        "created": "2026-12-31",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "pr-ceremony-errors-and-stamp",
+      "title": "Reservation failures give advice that cannot help, and the PR stamp refuses its own ceremony",
+      "type": "issue",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": 101,
+      "token_total": null,
+      "spec": "docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md",
+      "validation": null,
+      "review": "docs/ai/reviews/review-pr-ceremony-errors-and-stamp-20261231T032500Z.md",
+      "age": {
+        "created": "2026-12-31",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 0
+      }
+    },
+    {
+      "ref": "aai-self-improvement-feedback-loop",
+      "title": "RFC (Decision Proposal)",
+      "type": "rfc",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-07-24",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 160
+      }
+    },
+    {
+      "ref": "downstream-pr-ceremony-reliability",
+      "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
+      "type": "rfc",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-10-08",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 84
+      }
+    },
+    {
+      "ref": "smaller-node-core-and-faster-feedback",
+      "title": "RFC: A smaller Node.js core and faster development feedback",
+      "type": "rfc",
+      "status": "done",
+      "documentStatus": "done",
+      "statusOrigin": "index",
+      "path": "docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md",
+      "closed_on": "2026-12-31",
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": "2026-10-21",
+        "realized": "2026-12-31",
+        "open_for_days": null,
+        "days_to_realize": 71
       }
     },
     {
@@ -10919,6 +10959,174 @@
             "realized": "2026-12-31",
             "open_for_days": null,
             "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "close-feedback-and-node-rfcs",
+          "title": "Change Request: Keep local document paths out of public reports and close RFC-0012, RFC-0017 and the wave 2 list",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 554,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0433-spec-close-feedback-and-node-rfcs.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-close-feedback-and-node-rfcs-20261231T120000Z.md",
+          "age": {
+            "created": "2026-12-31",
+            "realized": null,
+            "open_for_days": null,
+            "days_to_realize": null
+          }
+        },
+        {
+          "ref": "ci-dry-run-shards",
+          "title": "Pull requests wait less for CI: the release dry-run and the Node 22 tests run in parallel",
+          "type": "change",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/CHANGE-0323-ci-dry-run-shards.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 41,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0431-spec-ci-dry-run-shards.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-ci-dry-run-shards-20261231T101955Z.md",
+          "age": {
+            "created": "2026-12-31",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "codex-idle-descendant-false-park",
+          "title": "A Codex sub-agent that has not made a model call yet parks an unattended ride",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0429-spec-codex-idle-descendant-false-park.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
+          "age": {
+            "created": "2026-12-30",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 1
+          }
+        },
+        {
+          "ref": "five-old-follow-ups",
+          "title": "Five small defects left open in the follow-up registry",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0192-five-old-follow-ups.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 77,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0430-spec-five-old-follow-ups.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-five-old-follow-ups-20261231T000804Z.md",
+          "age": {
+            "created": "2026-12-31",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "pr-ceremony-errors-and-stamp",
+          "title": "Reservation failures give advice that cannot help, and the PR stamp refuses its own ceremony",
+          "type": "issue",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": 101,
+          "token_total": null,
+          "spec": "docs/specs/SPEC-0432-spec-pr-ceremony-errors-and-stamp.md",
+          "validation": null,
+          "review": "docs/ai/reviews/review-pr-ceremony-errors-and-stamp-20261231T032500Z.md",
+          "age": {
+            "created": "2026-12-31",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 0
+          }
+        },
+        {
+          "ref": "aai-self-improvement-feedback-loop",
+          "title": "RFC (Decision Proposal)",
+          "type": "rfc",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/rfc/RFC-0012-aai-self-improvement-feedback-loop.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-07-24",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 160
+          }
+        },
+        {
+          "ref": "downstream-pr-ceremony-reliability",
+          "title": "RFC — Reliable, bounded and resumable downstream PR ceremony",
+          "type": "rfc",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-10-08",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 84
+          }
+        },
+        {
+          "ref": "smaller-node-core-and-faster-feedback",
+          "title": "RFC: A smaller Node.js core and faster development feedback",
+          "type": "rfc",
+          "status": "done",
+          "documentStatus": "done",
+          "statusOrigin": "index",
+          "path": "docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md",
+          "closed_on": "2026-12-31",
+          "agent_minutes": null,
+          "token_total": null,
+          "spec": null,
+          "validation": null,
+          "review": null,
+          "age": {
+            "created": "2026-10-21",
+            "realized": "2026-12-31",
+            "open_for_days": null,
+            "days_to_realize": 71
           }
         },
         {
@@ -21899,6 +22107,7 @@
     {
       "capability": "feedback-upsert-agent-drafted-description",
       "refs": [
+        "close-feedback-and-node-rfcs",
         "feedback-upsert-agent-drafted-description"
       ],
       "status": "documented",
@@ -22133,6 +22342,15 @@
       ],
       "status": "documented",
       "path": "docs/product/platform-portable-pr.md",
+      "reason": null
+    },
+    {
+      "capability": "pr-ceremony-errors-and-stamp",
+      "refs": [
+        "pr-ceremony-errors-and-stamp"
+      ],
+      "status": "documented",
+      "path": "docs/product/pr-ceremony-errors-and-stamp.md",
       "reason": null
     },
     {
@@ -22412,7 +22630,9 @@
     {
       "capability": "telemetry",
       "refs": [
+        "codex-idle-descendant-false-park",
         "codex-usage-missing-from-run-budgets",
+        "five-old-follow-ups",
         "untrue-reports"
       ],
       "status": "documented",

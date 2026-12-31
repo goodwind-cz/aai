@@ -900,7 +900,7 @@ test('TEST-2716 the RFC-0017 phase 4 row records the byte pairs', () => {
   const text = fs.readFileSync(path.join(PROJECT_ROOT, 'docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md'), 'utf8');
   const fm = /^---\n([\s\S]*?)\n---/.exec(text);
   assert.ok(fm, 'no frontmatter');
-  assert.match(fm[1], /^status:\s*implementing\s*$/m);
+  assert.match(fm[1], /^status:\s*done\s*$/m);
   assert.match(fm[1], /^umbrella:\s*true\s*$/m);
   const at = text.indexOf('Rollout Status');
   assert.ok(at >= 0, 'no Rollout Status');
@@ -2746,7 +2746,7 @@ test('TEST-2825 the RFC-0017 phase 4 row links this slice and its status reads i
   const text = readRel('docs/rfc/RFC-0017-smaller-node-core-and-faster-feedback.md');
   const fm = /^---\n([\s\S]*?)\n---/.exec(text);
   assert.ok(fm);
-  assert.match(fm[1], /^status:\s*implementing\s*$/m);
+  assert.match(fm[1], /^status:\s*done\s*$/m);
   assert.match(fm[1], /^umbrella:\s*true\s*$/m);
   const at = text.indexOf('Rollout Status');
   const rows = text.slice(at).split('\n').filter((l) => /^\|\s*[0-9]+\s*\|/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));

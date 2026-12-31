@@ -773,6 +773,8 @@ export function decide(ctx, f, excludedFiles) {
     if (by.length) acProof.push({ criterion: ac, covered_by: [...new Set(by)].sort().slice(0, 5) });
     else missing.push(`criterion ${ac} has no remaining covering test`);
   }
+  // Only shell files are traced test by test (spec-five-old-follow-ups D6).
+  if (!f.file.endsWith('.sh')) missing.push('the single tests of a non-shell file are not traced: always kept');
   // B1 (review round 1): a file moves with every test function in it, so
   // each of them must itself be traced and carry mutation evidence — an
   // untraced function is never archived along with a proven neighbour.

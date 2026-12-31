@@ -439,6 +439,56 @@ test_7309_l3_pick_names_its_ride() {  # spec-worktree-decision-bound-to-ride TES
   log_pass "TEST-003: the L3 auto-pick records its ride and refuses one that is not in focus"
 }
 
+# spec-five-old-follow-ups D5 / Spec-AC-07
+test_3384_recorded_worktree_is_kept() {
+  new_tmp
+  local d="$TMP_ROOT/r" st rc before arm ref path rec want_rc want out
+  st="$d/docs/ai/STATE.yaml"
+  # arm | ref_id | path | recommendation | exit | decision afterwards
+  while IFS='|' read -r arm ref path rec want_rc want; do
+    mk_dispatch_root "$d" not_run not_run implementation
+    config "$d" 'autonomy: high'
+    rm -f "$d/docs/ai/decisions.jsonl"
+    [[ "$path" != HERE ]] || path="$d"
+    WT_REF="$ref" WT_PATH="$path" node -e '
+      const fs = require("fs"), f = process.argv[1];
+      const { WT_REF, WT_PATH } = process.env;
+      fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("  user_decision: inline\n", () => "  user_decision: worktree\n" + (WT_REF === "-" ? "" : `  ref_id: ${WT_REF}\n`))
+        .replace("  branch: null\n  path: null\n", () => `  branch: fix/kept\n  path: ${WT_PATH}\n`));
+    ' "$st"
+    [[ "$(wt_field "$st" user_decision)" == worktree ]] || log_fail "TEST-3384: ($arm) precondition: a recorded worktree decision"
+    before="$(cat "$st")"
+    rc=0; (cd "$d" && node "$AUTONOMY" decide --stop l3_worktree --ref CHANGE-0001 --recommendation "$rec" --state "$st") > "$d/decide.log" 2>&1 || rc=$?
+    out="$(cat "$d/decide.log")"
+    [[ "$rc" == "$want_rc" ]] || log_fail "TEST-3384: ($arm) want exit $want_rc, got $rc: $out"
+    [[ "$(wt_field "$st" user_decision)" == "$want" ]] || log_fail "TEST-3384: ($arm) want decision $want: $(grep -A9 '^worktree:' "$st")"
+    case "$arm" in
+      this_ride|elsewhere|no_path)
+        [[ "$(cat "$st")" == "$before" ]] || log_fail "TEST-3384: ($arm) STATE must not change" ;;
+      this_checkout)
+        [[ "$(wt_field "$st" ref_id)" == CHANGE-0001 ]] || log_fail "TEST-3384: ($arm) the kept decision must name the ride"
+        [[ "$(wt_field "$st" path)" == "$d" && "$(wt_field "$st" branch)" == fix/kept ]] || log_fail "TEST-3384: ($arm) path and branch must stay: $(grep -A9 '^worktree:' "$st")" ;;
+    esac
+    if [[ "$want_rc" == 0 && "$want" == worktree && "$rec" != recommended ]]; then
+      [[ "$out" == "KEPT l3_worktree for CHANGE-0001: "* ]] || log_fail "TEST-3384: ($arm) want the KEPT line, got: $out"
+    fi
+    if [[ "$arm" == other_ride || "$rec" == recommended ]]; then
+      [[ -s "$d/docs/ai/decisions.jsonl" ]] || log_fail "TEST-3384: ($arm) a real pick must be logged"
+    else
+      [[ ! -s "$d/docs/ai/decisions.jsonl" ]] || log_fail "TEST-3384: ($arm) nothing was picked, nothing may be logged"
+    fi
+  done <<'ROWS'
+this_ride|CHANGE-0001|/elsewhere/aai|optional|0|worktree
+this_checkout|-|HERE|optional|0|worktree
+this_checkout|-|HERE|not_needed|0|worktree
+elsewhere|-|/elsewhere/aai|optional|3|worktree
+no_path|-|null|optional|3|worktree
+other_ride|CHANGE-0777|/elsewhere/aai|optional|0|inline
+recommended|-|HERE|recommended|0|worktree
+ROWS
+  log_pass "TEST-3384: autonomy: high keeps a recorded worktree decision and replaces only that of another ride"
+}
+
 main() {
   check_deps
   test_7300_standard_is_unchanged
@@ -451,6 +501,7 @@ main() {
   test_7307_ride_status_lists_auto_picks
   test_7308_loop_hitl_profiles_wiring
   test_7309_l3_pick_names_its_ride
+  test_3384_recorded_worktree_is_kept
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

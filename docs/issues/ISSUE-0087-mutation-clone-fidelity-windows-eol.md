@@ -21,7 +21,7 @@ links:
 - bug
 
 ## Impact
-- Who/what is affected: TDD rides on Windows (and any `core.autocrlf=true` working tree) that must produce mutation evidence. Observed during `bezdinek-aggregation-block-failure`: targeted tests were green; mutation-run was not usable in the main working tree.
+- Who/what is affected: TDD rides on Windows (and any `core.autocrlf=true` working tree) that must produce mutation evidence. Observed during a ride in a downstream project: targeted tests were green; mutation-run was not usable in the main working tree.
 - Severity/priority: high — false block of a correct implementation; long infra debugging; risk of hand-normalizing shipping files.
 
 ## Current Behavior

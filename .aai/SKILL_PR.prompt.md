@@ -371,7 +371,7 @@ PROCESS
      API and verifies the returned PR. On an uncertain result, stop and rerun
      the same probe to resolve the existing PR. Never issue an unguarded create.
    - For either a recovered or a freshly created PR, check the exact closed
-     intake and paired spec at HEAD. If either still has a TBD PR number, run
+     intake and paired spec at HEAD. If either has no or a TBD PR number, run
      `node .aai/scripts/close-work-item.mjs --ref <slug> --stamp-pr <verified-n>
      [--spec <spec-slug>] --expect-branch <branch>`. Stage only those updated
      documents, commit the stamp, repin and push (same command) before monitoring CI. Refusal

@@ -4,7 +4,7 @@
 // from its schema-v2 structured signals (with a v1 recurrence fallback), clusters
 // by fingerprint, and writes a LOCAL triage report. This slice is OFFLINE: no
 // GitHub token, no network I/O, no issue payloads. `review`/`auto` modes are
-// recognized but have no network side effect here (later slices). `auto` is never
+// recognized but have no network side effect here. `auto` is never
 // producible: every cluster's `auto_publishable` is false by construction.
 //
 // Usage:
@@ -85,8 +85,8 @@ and writes a LOCAL triage report (default docs/ai/friction/triage-report.json).
 Guarantees:
   - Offline: no token and no network access is ever used.
   - local mode (default) SUMMARIZES only; no issue payload is emitted. review/auto
-    are parsed but have no network effect in this slice. No cluster is ever
-    auto_publishable (auto is locked until a later slice).
+    are parsed but have no network effect here. No cluster is ever
+    auto_publishable: a report is sent only after a confirmation.
 
 Exit codes: 0 success / --help   2 usage error   1 internal error
 `;
@@ -230,7 +230,7 @@ function triage(rows, config) {
     const maxSignal = members.reduce((m, o) => Math.max(m, observationSignal(o)), 0);
     const recurrenceBonus = maxSignal >= SIGNAL_FLOOR ? Math.min(recurrence - 1, RECURRENCE_CAP) : 0;
     const score = maxSignal + recurrenceBonus;
-    // auto is LOCKED in this slice: never publishable regardless of score.
+    // auto does not exist (RFC-0012 dropped it): never publishable regardless of score.
     const autoPublishable = false;
     const decision = score >= config.threshold ? 'review_candidate' : 'retain';
     clusters.push({
@@ -276,7 +276,7 @@ function main() {
   const report = triage(rows, config);
 
   // LOCAL only: write the report. No issue payload is emitted, and there is no
-  // network/send path anywhere in this module (review/auto land in a later slice).
+  // network/send path anywhere in this module (sending belongs to a separate script).
   // Create --out's parent first: a clean project has no docs/ai/friction, and
   // missing config / empty spool is not an error (CHANGE-0048). ENOENT on the
   // write was the remaining hole (feedback-triage-missing-output-dir).

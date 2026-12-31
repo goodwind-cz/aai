@@ -4,7 +4,7 @@ type: spec
 number: 260
 status: done
 mutation_gate: v1
-frozen_sha256: 43a8dea1fdde2e2cbe619040bb5beffa6794cda1df16b862775c160439917a89
+frozen_sha256: 9839a0a04696a1375b7304be278a1a8a0b43d31089786e02c2931a3a84642701
 ceremony_level: 2
 links:
   requirement: docs-audit-content-engine-split
@@ -504,3 +504,9 @@ may accept or reverse it at merge.
   FULL_RUN); the other three still select their own suites. `tests/skills/test-aai-suite-select.sh`
   gained TEST-2302b asserting no engine selection and no FULL_RUN for the four paths. Owner
   standing decision: a hazard introduced by the feature gets one more round. Validation r2 finding NB-2.
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Additive, post-freeze (2026-12-31), not signed. RFC-0017 is closed. TEST-2310 (Spec-AC-07) requires `status: done` and one row in
+the final reconciliation for each of the nine proposed targets. The checks of the
+phase 2 and phase 4 rows are unchanged.

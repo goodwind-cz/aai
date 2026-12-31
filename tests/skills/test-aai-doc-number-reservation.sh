@@ -1650,6 +1650,213 @@ test_405_no_page_regen() {
   log_pass "TEST-405 --no-page-regen skips regeneration (default still regenerates); submit passes it"
 }
 
+# =============================================================================
+# pr-ceremony-errors-and-stamp: a failed reservation push names the attempted
+# operation, one cause and a next step that fits the cause.
+
+# failed_reservation <repo> <slug> — allocates one draft that cannot be
+# reserved; requires exit 0 and the provisional marker; output in alloc.log.
+failed_reservation() {
+  local d="$1" slug="$2"
+  write_draft "$d" rfc RFC "$slug"
+  (cd "$d" && node .aai/scripts/allocate-doc-number.mjs \
+      --path "docs/rfc/RFC-DRAFT-$slug.md" --base-ref main --no-page-regen > alloc.log 2>&1) \
+    || log_fail "a failed reservation must still exit 0: $(cat "$d/alloc.log")"
+  grep -qE '^number_reserved:[[:space:]]*false[[:space:]]*$' "$d/docs/rfc/RFC-0001-$slug.md" \
+    || log_fail "a failed reservation must stay provisional"
+  assert_contains "$d/alloc.log" "WARNING: reservation push failed for RFC-0001"
+}
+
+# refusing_hook <bare> <line> — a server that refuses every push with <line>.
+refusing_hook() {
+  printf '#!/bin/sh\ncat <<"TEXT" >&2\n%s\nTEXT\nexit 1\n' "$2" > "$1/hooks/pre-receive"
+  chmod +x "$1/hooks/pre-receive"
+}
+
+# classify_table <repo> <cause> — every stdin line, one output each (a literal
+# \n splits lines), must be classified as <cause>.
+classify_table() {
+  local d="$1" cause="$2"
+  cat > "$d/table.txt"
+  cat > "$d/table.mjs" <<'EOF'
+import fs from 'node:fs';
+const m = await import('./.aai/scripts/allocate-doc-number.mjs');
+if (typeof m.classifyPushFailure !== 'function') { console.log('classifyPushFailure is not exported'); process.exit(1); }
+const rows = fs.readFileSync('table.txt', 'utf8').split('\n').filter(Boolean);
+const bad = rows.filter((r) => m.classifyPushFailure({ out: r.replaceAll('\\n', '\n'), timedOut: false }) !== process.argv[2]);
+if (rows.length === 0 || bad.length > 0) { console.log(`not ${process.argv[2]}:\n${bad.join('\n')}`); process.exit(1); }
+EOF
+  (cd "$d" && node table.mjs "$cause") > "$d/table.log" 2>&1 || log_fail "$(cat "$d/table.log")"
+}
+
+test_9971_unsupported_pair_named() {
+  local CUR_TEST=TEST-9971
+  log_info "TEST-9971: a coupled pair on a server without atomic push -> both refs, unsupported, a remedy that can work..."
+  local GIT_ALLOW_PROTOCOL=file; export GIT_ALLOW_PROTOCOL
+  local d; d="$(mk_repo t9971)"
+  git -C "$TEST_DIR/origin-t9971.git" config receive.advertiseAtomic false
+  printf 'coupled_families:\n  - RFC+SPEC\n' > "$d/docs/ai/docs-audit.yaml"
+  failed_reservation "$d" pair-topic
+  assert_contains "$d/alloc.log" "operation: create refs/aai/docnums/RFC-0001 and refs/aai/docnums/SPEC-0001 on origin in one push, all or none"
+  assert_contains "$d/alloc.log" "cause: unsupported"
+  assert_contains "$d/alloc.log" "Git's text: fatal: the receiving end does not support --atomic push"
+  assert_contains "$d/alloc.log" "platform: azure"
+  assert_contains "$d/alloc.log" "coupled_families"
+  assert_contains "$d/alloc.log" "allocate-doc-number.mjs --reserve --path docs/rfc/RFC-0001-pair-topic.md"
+  # The named remedy works: without the pair the same command completes.
+  : > "$d/docs/ai/docs-audit.yaml"
+  (cd "$d" && node .aai/scripts/allocate-doc-number.mjs --reserve --path docs/rfc/RFC-0001-pair-topic.md > reserve.log 2>&1) \
+    || log_fail "--reserve must exit 0: $(cat "$d/reserve.log")"
+  assert_contains "$d/reserve.log" "reserve complete"
+  rm -rf "${d:?}"
+  log_pass "TEST-9971 unsupported atomic push named, and its next step completes the reservation"
+}
+
+test_9972_permission_named() {
+  local CUR_TEST=TEST-9972
+  log_info "TEST-9972: refusals of the account -> permission, with the right that is missing..."
+  local GIT_ALLOW_PROTOCOL=file; export GIT_ALLOW_PROTOCOL
+  local d; d="$(mk_repo t9972)"
+  refusing_hook "$TEST_DIR/origin-t9972.git" "TF401027: You need the Git 'CreateBranch' permission to perform this action."
+  failed_reservation "$d" refused-topic
+  assert_contains "$d/alloc.log" "operation: create refs/aai/docnums/RFC-0001 on origin"
+  assert_contains "$d/alloc.log" "cause: permission"
+  assert_contains "$d/alloc.log" "TF401027: You need the Git 'CreateBranch' permission"
+  assert_contains "$d/alloc.log" "may create refs/aai/docnums/*"
+  assert_not_contains "$d/alloc.log" "check the network"
+  classify_table "$d" permission <<'EOF'
+git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.
+Permission denied (publickey,password).
+ERROR: Permission to acme/app.git denied to someone.\nfatal: Could not read from remote repository.
+remote: Permission to acme/app.git denied to someone.\nfatal: unable to access 'https://github.com/acme/app.git/': The requested URL returned error: 403
+fatal: unable to access 'https://example.com/a.git/': The requested URL returned error: 401
+error: RPC failed; HTTP 403 curl 22 The requested URL returned error: 403
+fatal: Authentication failed for 'https://example.com/a.git/'
+fatal: could not read Username for 'https://github.com': terminal prompts disabled
+remote: error: insufficient permission for adding an object to repository database ./objects
+EOF
+  rm -rf "${d:?}"
+  log_pass "TEST-9972 permission refusals named with the missing right"
+}
+
+test_9973_connection_and_timeout_named() {
+  local CUR_TEST=TEST-9973
+  log_info "TEST-9973: a closed port and a push that never answers -> connection, each with its own remedy..."
+  local d; d="$(mk_repo t9973 no)"
+  git -C "$d" remote add origin http://127.0.0.1:1/x.git
+  failed_reservation "$d" closed-topic
+  assert_contains "$d/alloc.log" "cause: connection"
+  assert_contains "$d/alloc.log" "Failed to connect to 127.0.0.1"
+  assert_contains "$d/alloc.log" "check the network"
+  assert_not_contains "$d/alloc.log" "raise AAI_DOCNUM_NETWORK_TIMEOUT_MS"
+  classify_table "$d" connection <<'EOF'
+fatal: unable to access 'https://no-such.invalid/x.git/': Could not resolve host: no-such.invalid
+fatal: unable to access 'https://example.com/x.git/': Connection timed out after 300 ms
+fatal: unable to access 'https://example.com/x.git/': CONNECT tunnel failed, response 403
+error: RPC failed; curl 56 Recv failure: Connection reset by peer
+ssh: connect to host example.com port 22: Connection refused\nfatal: Could not read from remote repository.
+ssh: Could not resolve hostname no-such.invalid: nodename nor servname provided, or not known
+fatal: unable to connect to example.com:
+EOF
+  local h real; h="$(mk_repo t9973b)"; real="$(command -v git)"
+  mkdir -p "$h/shim"
+  printf '#!/usr/bin/env bash\nif [[ "$1" == push ]]; then exec sleep 30; fi\nexec "%s" "$@"\n' "$real" > "$h/shim/git"
+  chmod +x "$h/shim/git"
+  (export PATH="$h/shim:$PATH" AAI_DOCNUM_NETWORK_TIMEOUT_MS=3000; failed_reservation "$h" silent-topic) || exit 1
+  assert_contains "$h/alloc.log" "cause: connection — no answer within 3000 ms"
+  assert_contains "$h/alloc.log" "raise AAI_DOCNUM_NETWORK_TIMEOUT_MS"
+  rm -rf "${d:?}" "${h:?}"
+  log_pass "TEST-9973 connection failure and timeout named"
+}
+
+test_9974_unknown_is_not_guessed() {
+  local CUR_TEST=TEST-9974
+  log_info "TEST-9974: free server text, a missing origin and two causes -> unknown with Git's text, also from --reserve..."
+  local GIT_ALLOW_PROTOCOL=file; export GIT_ALLOW_PROTOCOL
+  local d; d="$(mk_repo t9974)"
+  refusing_hook "$TEST_DIR/origin-t9974.git" "Policy service: Failed to connect to rules.example.com. Permission denied (policy)."
+  failed_reservation "$d" policy-topic
+  assert_contains "$d/alloc.log" "cause: unknown"
+  assert_contains "$d/alloc.log" "remote: Policy service: Failed to connect to rules.example.com. Permission denied (policy)."
+  assert_contains "$d/alloc.log" "(pre-receive hook declined)"
+  assert_contains "$d/alloc.log" "fix what Git's text names"
+  (cd "$d" && node .aai/scripts/allocate-doc-number.mjs --reserve --path docs/rfc/RFC-0001-policy-topic.md > reserve.log 2>&1) \
+    || log_fail "--reserve must stay exit 0 on a non-collision failure: $(cat "$d/reserve.log")"
+  assert_contains "$d/reserve.log" "WARNING: --reserve: push still failing"
+  assert_contains "$d/reserve.log" "operation: create refs/aai/docnums/RFC-0001 on origin"
+  assert_contains "$d/reserve.log" "cause: unknown"
+  assert_contains "$d/reserve.log" "Git's text: remote: Policy service"
+  assert_contains "$d/reserve.log" "allocate-doc-number.mjs --reserve --path docs/rfc/RFC-0001-policy-topic.md"
+  local e; e="$(mk_repo t9974b no)"
+  failed_reservation "$e" no-origin-topic
+  assert_contains "$e/alloc.log" "cause: unknown"
+  assert_contains "$e/alloc.log" "'origin' does not appear to be a git repository"
+  classify_table "$d" unknown <<'EOF'
+ERROR: Repository not found.\nfatal: Could not read from remote repository.
+ ! [remote rejected] abc -> refs/aai/docnums/RFC-0001 (pre-receive hook declined)
+remote: fatal: the receiving end does not support --atomic push
+remote: ssh: connect to host example.com port 22: Connection refused
+fatal: unable to access 'https://a.example/x.git/': The requested URL returned error: 403\nfatal: unable to access 'https://b.example/x.git/': Could not resolve host: b.example
+fatal: unable to access 'https://a.example/x.git/': The requested URL returned error: 503
+To https://example.com/Permission denied (publickey).git
+EOF
+  rm -rf "${d:?}" "${e:?}"
+  log_pass "TEST-9974 an unrecognised failure stays unknown and shows Git's own text"
+}
+
+test_9975_git_language_fixed() {
+  local CUR_TEST=TEST-9975
+  log_info "TEST-9975: a Git that translates its messages -> a collision is still retried, a cause still named..."
+  local GIT_ALLOW_PROTOCOL=file; export GIT_ALLOW_PROTOCOL
+  local d real; d="$(mk_repo t9975)"; real="$(command -v git)"
+  mkdir -p "$d/shim"
+  cat > "$d/shim/git" <<SHIM
+#!/usr/bin/env bash
+if [[ "\$1" != push || "\${LC_ALL:-}" == C ]]; then exec "$real" "\$@"; fi
+rc=0; text="\$("$real" "\$@" 2>&1)" || rc=\$?
+printf '%s\n' "\$text" | sed -e 's/stale info/zastarala informace/' -e 's/^fatal: /kriticka chyba: /' -e 's/Failed to connect/Nelze se pripojit/' >&2
+exit "\$rc"
+SHIM
+  chmod +x "$d/shim/git"
+  cat > "$d/probe.mjs" <<'EOF'
+import { reserveAtomic } from './.aai/scripts/allocate-doc-number.mjs';
+const r = reserveAtomic(process.cwd(), 'origin', [{ prefix: 'RFC', width: 4 }], 1, 5);
+if (!r.ok || r.number !== 2) { console.log(`want number 2, got ${JSON.stringify(r)}`); process.exit(1); }
+EOF
+  push_raw_ref "$TEST_DIR/origin-t9975.git" refs/aai/docnums/RFC-0001 taken
+  (cd "$d" && PATH="$d/shim:$PATH" LC_ALL=cs_CZ.UTF-8 node probe.mjs) > "$d/probe.log" 2>&1 \
+    || log_fail "a translated Git must not hide a collision: $(cat "$d/probe.log")"
+  local e; e="$(mk_repo t9975b no)"
+  git -C "$e" remote add origin http://127.0.0.1:1/x.git
+  (export GIT_ALLOW_PROTOCOL=http PATH="$d/shim:$PATH" LC_ALL=cs_CZ.UTF-8; failed_reservation "$e" cz-topic) || exit 1
+  assert_contains "$e/alloc.log" "cause: connection"
+  rm -rf "${d:?}" "${e:?}"
+  log_pass "TEST-9975 the language of the caller changes neither collision detection nor the cause"
+}
+
+test_9978_docs_state_both_changes() {
+  local CUR_TEST=TEST-9978
+  log_info "TEST-9978: RFC-0016 closed with its baseline; prompt, product doc and changelog state both changes..."
+  local rfc="$PROJECT_ROOT/docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md"
+  local product="$PROJECT_ROOT/docs/product/pr-ceremony-errors-and-stamp.md"
+  local row
+  row="$(grep -E '^\| B \|' "$rfc" || true)"
+  case "$row" in *"| done |"*) ;; *) log_fail "phase B must be done: $row" ;; esac
+  row="$(grep -E '^\| E \|' "$rfc" || true)"
+  case "$row" in *"| done |"*) ;; *) log_fail "phase E must be done: $row" ;; esac
+  assert_contains "$rfc" "## First measured baseline"
+  assert_contains "$rfc" "No before/after comparison is possible"
+  assert_contains "$rfc" "fu-azure-live-proof-on-adoption"
+  assert_contains "$PROJECT_ROOT/.aai/SKILL_PR.prompt.md" "has no or a TBD PR number"
+  assert_file "$product"
+  local word
+  for word in unsupported permission connection unknown -- --stamp-pr; do
+    [[ "$word" == "--" ]] || grep -qF -e "$word" "$product" || log_fail "product doc must name $word"
+  done
+  assert_contains "$PROJECT_ROOT/CHANGELOG.md" "(pr-ceremony-errors-and-stamp)"
+  log_pass "TEST-9978 RFC, prompt, product doc and changelog agree"
+}
+
 main() {
   echo ""
   echo "AAI Doc-Number Reservation Test Suite (CHANGE-0035 / SPEC-0047)"
@@ -1717,6 +1924,12 @@ main() {
   test_403_fetch_flags
   test_404_fetch_failure_named
   test_405_no_page_regen
+  test_9971_unsupported_pair_named
+  test_9972_permission_named
+  test_9973_connection_and_timeout_named
+  test_9974_unknown_is_not_guessed
+  test_9975_git_language_fixed
+  test_9978_docs_state_both_changes
 
   echo ""
   echo "All doc-number-reservation tests passed."

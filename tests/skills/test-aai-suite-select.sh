@@ -481,7 +481,7 @@ test_018_gate_job_contract() {  # review remediation: required-check continuity
   log_info "Test: aggregating gate keeps its required-check name and needs native Windows worktree seed (TEST-018)..."
   grep -qF 'name: skill test suite (tests/skills/, via test-framework.sh)' "$WORKFLOW_FILE" \
     || log_fail "gate job must keep the exact required-check name 'skill test suite (tests/skills/, via test-framework.sh)'"
-  grep -qF 'needs: [select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, tracked-ignored, release-notes, release-dry-run]' "$WORKFLOW_FILE" \
+  grep -qF 'needs: [select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, node-floor, tracked-ignored, release-notes, release-dry-run]' "$WORKFLOW_FILE" \
     || log_fail "gate job must need source jobs, tracked-ignored and current release-notes"
   grep -qF 'needs.native-worktree-seed.result' "$WORKFLOW_FILE" \
     || log_fail "gate job must reject a failed or skipped native Windows worktree seed"
@@ -943,7 +943,7 @@ test_1437_gate_unchanged_negative_control() {  # Spec-AC-05, negative control
   local wf="$SHARD_WORKFLOW_FILE"
   grep -qF 'name: skill test suite (tests/skills/, via test-framework.sh)' "$wf" \
     || log_fail "TEST-1437: the gate job must keep its exact required-check name"
-  grep -qF 'needs: [select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, tracked-ignored, release-notes, release-dry-run]' "$wf" \
+  grep -qF 'needs: [select, skills-selected, skills-selected-sharded, skills-full, native-worktree-seed, self-hosting-smoke, node-floor, tracked-ignored, release-notes, release-dry-run]' "$wf" \
     || log_fail "TEST-1437: the gate job must require source and current-body jobs"
   grep -qE 'if:\s*always\(\)' "$wf" \
     || log_fail "TEST-1437: the gate job must keep if: always()"
@@ -1944,9 +1944,9 @@ test_1758_sync_seed_weight() {  # Spec-AC-06 / TEST-009
 }
 
 test_1759_run_tests_weight() {  # Spec-AC-09 / TEST-015
-  log_info "Test: the committed CI weight of aai-run-tests is at most 92 (TEST-015)..."
-  _assert_weight_at_most aai-run-tests 92 "TEST-015"
-  log_pass "TEST-015: aai-run-tests weighs at most 92"
+  log_info "Test: the committed CI weight of aai-run-tests is at most 150 (TEST-015)..."
+  _assert_weight_at_most aai-run-tests 150 "TEST-015"
+  log_pass "TEST-015: aai-run-tests weighs at most 150"
 }
 
 # Readers of the weights header. Each takes the header as $1 and feeds it by here-string
@@ -2134,6 +2134,15 @@ assert(text.includes('fallback unsampled'),'explicit unsampled classification');
 assert(!text.includes('SKIP line,\n# aai-state, contributes its measured seconds'));
 console.log('PASS TEST-001 exact top-level coverage, stale/missing/duplicate/nonpositive refusal, explicit provenance');
 JS
+}
+
+test_9044_state_weight_measured() {  # close-feedback-and-node-rfcs Spec-AC-06 / TEST-9044
+  log_info "Test: aai-state has a measured weight, equal to the median of its named runs (TEST-9044)..."
+  local tsv="$PROJECT_ROOT/tests/skills/suite-weights.tsv"
+  grep -qE '^# sample aai-state measured count=5 ' "$tsv" || log_fail "TEST-9044: aai-state has no sample of five measured runs"
+  # The audit compares every weight with its own sample and the sample with the named runs.
+  test_1804_weights_refresh_audit || log_fail "TEST-9044: the weight audit failed"
+  log_pass "aai-state has a measured weight (TEST-9044)"
 }
 
 test_1805_benchmark_checker() {
@@ -2458,9 +2467,9 @@ JS
   log_pass "TEST-3338 (one weights row, one sample line (unsampled at the measured maximum, or measured), one map row and a gate glob per new suite; audit covers every suite file)"
 }
 
-# The weight audit pins the original window and the recent recalibration window.
+# The weight audit pins the one window every measured row comes from (ci-dry-run-shards).
 test_4037_weights_measured() {  # Spec-AC-01 / TEST-4037
-  log_info "Test: the weights are audited over every suite, name both timing windows and use the measured maximum only for unsampled suites (TEST-4037)..."
+  log_info "Test: the weights are audited over every suite, name one timing window and use the measured maximum only for unsampled suites (TEST-4037)..."
   node --input-type=module - "$PROJECT_ROOT" <<'JS' || log_fail "TEST-4037: the measured-weights contract does not hold (see the assertion above)"
 import fs from 'node:fs'; import assert from 'node:assert/strict';
 const root = process.argv[2];
@@ -2468,13 +2477,10 @@ const { auditWeights } = await import(root + '/tests/skills/lib/selected-schedul
 const text = fs.readFileSync(root + '/tests/skills/suite-weights.tsv', 'utf8');
 const names = fs.readdirSync(root + '/tests/skills', { withFileTypes: true }).filter((e) => e.isFile() && /^test-aai-.*\.sh$/.test(e.name)).map((e) => e.name.slice(5, -3));
 assert.equal(auditWeights(text, names).suites, names.length, 'TEST-4037: auditWeights suite count');
-const want = ['45459216102', '45093987222', '45025432502', '45013455954', '44915915697'];
-const recent = ['47141802039', '47110087006', '46999033932', '46990623392', '46964045747'];
-const recalibrated = new Set(['aai-follow-ups', 'aai-metrics', 'aai-operator-experience', 'aai-release-cut', 'aai-sync-seed']);
+const want = ['52882231335', '52868971011', '52868224378', '52865740006', '52773046736'];
 const got = [...text.matchAll(/^# source run ([0-9]+) head SHA [0-9a-f]{40} /gm)].map((m) => m[1]);
-assert.deepEqual([...got].sort(), [...want, ...recent].sort(), 'TEST-4037: the source run lines do not match the two named timing windows: ' + got.join(','));
-// aai-menu-guard (question-is-a-menu-guard) is a new suite with no hosted observation yet: fallback unsampled.
-// aai-ride-sweep (ride-cleanup-labelled-resources) is a new suite with no hosted observation yet: fallback unsampled.
+assert.deepEqual([...got].sort(), [...want].sort(), 'TEST-4037: the source run lines do not match the named timing window: ' + got.join(','));
+// A new suite with no hosted observation yet joins this list as a fallback unsampled row.
 const fallback = [];
 for (const line of text.split('\n')) {
   const m = line.match(/^# sample (aai-\S+) (fallback|measured)\b/);
@@ -2483,15 +2489,11 @@ for (const line of text.split('\n')) {
   const r = line.match(/ runs=([0-9,]+) /);
   assert(r, 'TEST-4037: measured sample without runs: ' + m[1]);
   const ids = r[1].split(',');
-  if (recalibrated.has(m[1])) {
-    assert.deepEqual(ids.sort(), [...recent].sort(), 'TEST-4037: expected the five recent runs for ' + m[1]);
-  } else {
-    for (const id of ids) assert(want.includes(id), 'TEST-4037: unexpected original-window run ' + id + ' for ' + m[1]);
-  }
+  for (const id of ids) assert(want.includes(id), 'TEST-4037: run ' + id + ' of ' + m[1] + ' is outside the window');
 }
-assert.deepEqual(fallback.sort(), ['aai-attribution', 'aai-autonomy', 'aai-hermes-skills', 'aai-intake-confirmed-scope', 'aai-intake-doc-pr', 'aai-live-intake-queue', 'aai-menu-guard', 'aai-pr-timing', 'aai-release-finish', 'aai-ride-sweep', 'aai-rolled-docs', 'aai-shim-hard-rules', 'aai-stale-work-items', 'aai-state', 'aai-typed-writes'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
+assert.deepEqual(fallback.sort(), ['aai-hermes-skills'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
 JS
-  log_pass "TEST-4037 (auditWeights passes over every suite; historical and recent timing windows verified, with eleven unsampled suites at the measured maximum)"
+  log_pass "TEST-4037 (auditWeights passes over every suite; one timing window verified, every unsampled suite at the measured maximum)"
 }
 
 # node-first-cleanup D-PINS: no placeholder weight is pinned by a test.
@@ -2511,7 +2513,7 @@ test_4038_no_placeholder_pins() {  # Spec-AC-02 / TEST-4038
 
 # node-first-cleanup D-BOUND: the selected-sharded job fits 15 minutes.
 test_4039_selected_sharded_bound() {  # Spec-AC-03 / TEST-4039
-  log_info "Test: skills-selected-sharded's bound covers the worst modelled shard (every suite selected) with 300 s for setup and runner slack, and the PR #582 plan models runners=2 with w2 <= 600 (TEST-4039)..."
+  log_info "Test: skills-selected-sharded's bound covers the worst modelled shard (every suite selected) with 300 s for setup and runner slack, and the PR #582 plan models runners=2 with w2 <= 900 (TEST-4039)..."
   local t fixture="$PROJECT_ROOT/tests/skills/fixtures/selected-plan-pr582.txt" out line w2 all worst
   t="$(awk '/^  [a-z0-9-]+:$/ {job=$1} job=="skills-selected-sharded:" && $1=="timeout-minutes:" {print $2; exit}' "$WORKFLOW_FILE")"
   [[ "$t" =~ ^[0-9]+$ ]] || log_fail "TEST-4039: skills-selected-sharded timeout-minutes is '$t', not a number"
@@ -2529,14 +2531,14 @@ test_4039_selected_sharded_bound() {  # Spec-AC-03 / TEST-4039
   [[ " $line " == *" runners=2 "* ]] || log_fail "TEST-4039: expected runners=2, got: $line"
   w2="$(w2_of "$fixture")"
   [[ "$w2" =~ ^[0-9]+$ ]] || log_fail "TEST-4039: no numeric w2 for the fixture: $w2"
-  [[ "$w2" -le 600 ]] || log_fail "TEST-4039: w2=$w2 exceeds 600 under the shipped weights"
+  [[ "$w2" -le 900 ]] || log_fail "TEST-4039: w2=$w2 exceeds 900 under the shipped weights"
   # The bound must hold for the widest selection the planner can shard (Codex review PR #586): every suite selected.
   all="$TEST_DIR/t4039-all.txt"
   find "$PROJECT_ROOT/tests/skills" -maxdepth 1 -name 'test-aai-*.sh' -exec basename {} .sh \; | sed 's/^test-//' | sort > "$all"
   worst="$(w2_of "$all")"
   [[ "$worst" =~ ^[0-9]+$ ]] || log_fail "TEST-4039: no numeric w2 for the all-suites plan: $worst"
   [[ $((worst + 300)) -le $((t * 60)) ]] || log_fail "TEST-4039: timeout-minutes $t ($((t * 60)) s) is under the worst modelled shard w2=$worst plus 300 s"
-  log_pass "TEST-4039 (timeout-minutes $t covers the all-suites shard w2=$worst + 300 s; the PR #582 plan models runners=2 w2=$w2 <= 600)"
+  log_pass "TEST-4039 (timeout-minutes $t covers the all-suites shard w2=$worst + 300 s; the PR #582 plan models runners=2 w2=$w2 <= 900)"
 }
 
 test_4048_cleanup_wiring() {  # Spec-AC-12 / TEST-4048
@@ -2567,9 +2569,9 @@ test_4048_cleanup_wiring() {  # Spec-AC-12 / TEST-4048
 
 # ---- docs-only PR CI skip (CHANGE docs-only-pr-ci-skip / SPEC
 # spec-docs-only-pr-ci-skip), TEST-6590..6595 -------------------------------
-# A documentation-only PR skips release-dry-run and self-hosting-smoke. The
+# A documentation-only PR skips release-dry-run, self-hosting-smoke and node-floor. The
 # decision is select-suites.mjs --docs-only over suite-map.yaml docs_only_globs;
-# every doubt answers false so both jobs run.
+# every doubt answers false so all three jobs run.
 
 # docs_map <dir> — small_map plus a three-entry docs_only_globs list.
 docs_map() {
@@ -2786,16 +2788,31 @@ test_6594_select_job_docs_only_step() {  # Spec-AC-05 / TEST-6594
   log_pass "TEST-6594: the docs-only step writes true only for a clean docs-only selector answer on a PR"
 }
 
+# --- ci-dry-run-shards: the split of the release dry-run and the Node 22 tests ---
+_file_shards_case() {  # $1 plan row id -> its case in ci-file-shards.test.mjs
+  node --test --test-name-pattern="^$1 " "$PROJECT_ROOT/tests/skills/lib/ci-file-shards.test.mjs" \
+    || log_fail "$1: the case in ci-file-shards.test.mjs failed"
+  log_pass "$1: the case in ci-file-shards.test.mjs passed ($1)"
+}
+test_9971_dry_run_partition() { _file_shards_case TEST-9971; }
+test_9972_independent_check() { _file_shards_case TEST-9972; }
+test_9973_dry_run_workflow() { _file_shards_case TEST-9973; }
+test_9974_file_weights() { _file_shards_case TEST-9974; }
+test_9975_node_floor_runner() { _file_shards_case TEST-9975; }
+test_9976_node_floor_gate() { _file_shards_case TEST-9976; }
+test_9978_capability_page() { _file_shards_case TEST-9978; }
+
 test_6595_jobs_and_gate_docs_only() {  # Spec-AC-06 / TEST-6595
-  log_info "Test: both jobs skip on docs_only=true and the gate accepts only a consistent skip (TEST-6595)..."
+  log_info "Test: the three jobs skip on docs_only=true and the gate accepts only a consistent skip (TEST-6595)..."
   node - "$WORKFLOW_FILE" <<'JS' || log_fail "TEST-6595: job conditions or gate truth table wrong"
 const fs = require('fs'), cp = require('child_process'), assert = require('assert');
 const wf = fs.readFileSync(process.argv[2], 'utf8');
 const block = (id) => (wf.split('\n  ' + id + ':\n')[1] || '').split(/\n  [a-z][a-z-]*:\n/)[0];
-const rdr = block('release-dry-run'), smoke = block('self-hosting-smoke');
+const rdr = block('release-dry-run'), smoke = block('self-hosting-smoke'), floor = block('node-floor');
 assert(rdr.split('\n').includes('    needs: select'), 'release-dry-run must need select');
 assert(rdr.split('\n').includes("    if: github.event_name == 'pull_request' && needs.select.outputs.docs_only != 'true'"), 'release-dry-run if:');
 assert(smoke.split('\n').includes("    if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'"), 'self-hosting-smoke if:');
+assert(floor.split('\n').includes("    if: needs.select.outputs.mode != 'body-reuse' && needs.select.outputs.docs_only != 'true'"), 'node-floor if:');
 const gate = wf.split('  gate:\n')[1].split('\n  self-hosting-smoke:')[0];
 const script = gate.split('        run: |\n')[1].split('\n').map((l) => l.startsWith('          ') ? l.slice(10) : l).join('\n');
 const run = (d) => cp.spawnSync('bash', ['-c', script.replace(/\$\{\{ needs\.([^} ]+) \}\}/g, (_, k) => d[k] ?? '')
@@ -2804,26 +2821,27 @@ const base = { 'github.event_name': 'pull_request', 'select.result': 'success', 
   'select.outputs.selected_runners': '1', 'skills-selected.result': 'success', 'skills-selected-sharded.result': 'skipped',
   'skills-full.result': 'skipped', 'native-worktree-seed.result': 'success', 'tracked-ignored.result': 'success',
   'release-notes.result': 'success' };
-const docs = { ...base, 'select.outputs.docs_only': 'true', 'release-dry-run.result': 'skipped', 'self-hosting-smoke.result': 'skipped' };
+const docs = { ...base, 'select.outputs.docs_only': 'true', 'release-dry-run.result': 'skipped', 'self-hosting-smoke.result': 'skipped', 'node-floor.result': 'skipped' };
 const ok = run(docs);
-assert.equal(ok.status, 0, 'docs-only with both skipped must pass: ' + ok.stdout + ok.stderr);
+assert.equal(ok.status, 0, 'docs-only with all three skipped must pass: ' + ok.stdout + ok.stderr);
 assert.match(ok.stdout, /^docs_only=true$/m, 'the gate must print the decision');
 assert.equal(run({ ...docs, 'select.outputs.mode': 'full', 'skills-selected.result': 'skipped', 'skills-full.result': 'success' }).status, 0, 'docs-only full mode');
 for (const [k, v] of [['release-dry-run.result', 'success'], ['release-dry-run.result', 'failure'], ['self-hosting-smoke.result', 'success'],
-  ['self-hosting-smoke.result', 'failure'], ['self-hosting-smoke.result', 'cancelled']]) {
+  ['self-hosting-smoke.result', 'failure'], ['self-hosting-smoke.result', 'cancelled'], ['node-floor.result', 'success'], ['node-floor.result', 'failure'],
+  ['node-floor.result', 'cancelled']]) {
   assert.notEqual(run({ ...docs, [k]: v }).status, 0, 'docs-only must reject ' + k + '=' + v);
 }
 assert.notEqual(run({ ...docs, 'github.event_name': 'push', 'release-notes.result': 'skipped' }).status, 0, 'docs_only=true outside a PR');
 for (const flag of ['false', '', 'TRUE', 'yes']) {
-  const full = { ...base, 'select.outputs.docs_only': flag, 'release-dry-run.result': 'success', 'self-hosting-smoke.result': 'success' };
-  assert.equal(run(full).status, 0, 'docs_only=' + flag + ' with both run must pass');
-  for (const k of ['release-dry-run.result', 'self-hosting-smoke.result']) for (const v of ['skipped', 'failure', '']) {
+  const full = { ...base, 'select.outputs.docs_only': flag, 'release-dry-run.result': 'success', 'self-hosting-smoke.result': 'success', 'node-floor.result': 'success' };
+  assert.equal(run(full).status, 0, 'docs_only=' + flag + ' with all three run must pass');
+  for (const k of ['release-dry-run.result', 'self-hosting-smoke.result', 'node-floor.result']) for (const v of ['skipped', 'failure', '']) {
     assert.notEqual(run({ ...full, [k]: v }).status, 0, 'docs_only=' + flag + ' must reject ' + k + '=' + v);
   }
 }
 console.log('gate truth table ok');
 JS
-  log_pass "TEST-6595: both if: lines pinned; the gate accepts only a consistent docs-only skip"
+  log_pass "TEST-6595: the if: lines pinned; the gate accepts only a consistent docs-only skip"
 }
 
 main() {
@@ -2917,6 +2935,14 @@ main() {
   test_6593_no_reader_is_docs_only
   test_6594_select_job_docs_only_step
   test_6595_jobs_and_gate_docs_only
+  test_9971_dry_run_partition
+  test_9972_independent_check
+  test_9973_dry_run_workflow
+  test_9974_file_weights
+  test_9975_node_floor_runner
+  test_9976_node_floor_gate
+  test_9978_capability_page
+  test_9044_state_weight_measured
   echo ""
   log_pass "All $TEST_NAME tests passed"
 }

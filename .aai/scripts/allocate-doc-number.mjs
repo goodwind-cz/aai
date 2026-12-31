@@ -579,11 +579,11 @@ function pushReservation(root, remote, refNames) {
   const refspecs = refNames.map((r) => `${sha}:${r}`);
   const r = runNetworkGit(root, ['push', ...(refNames.length > 1 ? ['--atomic'] : []), ...leases, remote, ...refspecs]);
   if (r.ok) return { ok: true };
-  if (!r.timedOut && !/stale info/i.test(r.out)) return { ok: false, collision: false, error: describePushFailure(r.out) };
+  if (!r.timedOut && !/stale info/i.test(r.out)) return { ok: false, collision: false, cause: classifyPushFailure(r), error: describePushFailure(r.out) };
   const states = reconcileRefs(root, remote, refNames, sha);
   if (states.every((s) => s.state === 'owned')) return { ok: true };
   const collision = states.every((s) => s.state === 'foreign' || s.state === 'absent') && states.some((s) => s.state === 'foreign');
-  return { ok: false, collision, error: recoveryFailure(r, states) };
+  return { ok: false, collision, cause: classifyPushFailure(r), error: recoveryFailure(r, states) };
 }
 
 // --- Azure Repos transport (spec-azure-rejects-doc-number-reservation-push) ---
@@ -628,6 +628,35 @@ export function describePushFailure(output) {
   return text ? `${text}\n${LFS_OMITTED_NOTE}` : LFS_OMITTED_NOTE;
 }
 
+// Why a push failed, from Git's own output (its language is fixed in
+// runNetworkGit). Every pattern matches a whole-line start that Git, curl or ssh
+// writes. A `remote:` line is free text of the server and counts only with a
+// known refusal of the account. No match, or two causes: unknown, never a guess.
+const HTTP_FAILURE = "^(?:fatal: unable to access '.*': |error: RPC failed; (?:HTTP \\d+ )?curl \\d+ )";
+const PUSH_CAUSES = {
+  unsupported: [/^fatal: the receiving end does not support --atomic push$/],
+  permission: [
+    /^remote:.*\bTF401027\b/,
+    /^(?:remote: |ERROR: )Permission to \S+ denied to /,
+    /^(?:remote: )?error: insufficient permission for adding an object to repository database/,
+    /^(?:\S+@\S+: )?Permission denied \([a-z,-]+\)\.$/,
+    /^fatal: Authentication failed for /,
+    /^fatal: could not read (?:Username|Password) for /,
+    new RegExp(`${HTTP_FAILURE}The requested URL returned error: 40[13]\\b`),
+  ],
+  connection: [
+    new RegExp(`${HTTP_FAILURE}(?:Could not resolve (?:host|proxy)|Failed to connect to|Couldn't connect to server|Connection timed out|Operation timed out|Recv failure|CONNECT tunnel failed)`),
+    /^ssh: (?:connect to host \S+ port \d+|Could not resolve hostname)/,
+    /^fatal: (?:unable to connect to|Unable to look up) /,
+  ],
+};
+export function classifyPushFailure(r) {
+  if (r.timedOut) return 'timeout';
+  const lines = String(r.out ?? '').split(/\r?\n/).map((l) => l.trimEnd());
+  const causes = Object.keys(PUSH_CAUSES).filter((c) => PUSH_CAUSES[c].some((re) => lines.some((l) => re.test(l))));
+  return causes.length === 1 ? causes[0] : 'unknown';
+}
+
 const createOnlyLease = (ref) => `--force-with-lease=${ref}:`;
 
 // One deadline per network operation, never applied to local Git plumbing.
@@ -638,8 +667,10 @@ const networkTimeoutMs = networkTimeoutValid && rawNetworkTimeout !== undefined 
 if (!networkTimeoutValid) console.error('WARNING: invalid AAI_DOCNUM_NETWORK_TIMEOUT_MS; using 30000 ms (integer 1..300000 required)');
 
 function runNetworkGit(root, args) {
+  // The text of a push is read (collision, cause), so Git must not translate it.
+  const env = args[0] === 'push' ? { ...process.env, LC_ALL: 'C' } : process.env;
   try {
-    const out = execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: networkTimeoutMs, killSignal: 'SIGKILL' });
+    const out = execFileSync('git', args, { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: networkTimeoutMs, killSignal: 'SIGKILL' });
     return { ok: true, out };
   } catch (e) {
     const timedOut = e.code === 'ETIMEDOUT';
@@ -649,6 +680,31 @@ function runNetworkGit(root, args) {
     const summary = timedOut ? `network Git ${args[0]} timed out after ${networkTimeoutMs} ms` : `network Git ${args[0]} failed`;
     return { ok: false, timedOut, out: timedOut ? `${summary}${reason ? `; ${reason}` : ''}` : reason || summary };
   }
+}
+
+const PUSH_ADVICE = {
+  unsupported: ['unsupported — the server cannot create several refs in one all-or-nothing push',
+    'repeating the command alone cannot help. On Azure DevOps set "platform: azure" in docs/ai/pr-config.yaml; on another server remove this pair from coupled_families in docs/ai/docs-audit.yaml'],
+  permission: ['permission — the server did not accept this account or sign-in',
+    'sign in to origin with an account that may create refs/aai/docnums/*, or ask its administrator for that right'],
+  connection: ['connection — origin could not be reached',
+    'check the network, VPN or proxy and the address shown by "git remote get-url --push origin"'],
+  timeout: [`connection — no answer within ${networkTimeoutMs} ms`,
+    'check the network, VPN or proxy; if the server is only slow, raise AAI_DOCNUM_NETWORK_TIMEOUT_MS (at most 300000)'],
+  unknown: ['unknown — Git reported something this tool does not recognise', "fix what Git's text names"],
+};
+
+// The lines under both reservation warnings: operation, cause, Git's text, next step.
+function explainReservationFailure(root, refNames, res, rel) {
+  const [cause, advice] = PUSH_ADVICE[res.cause ?? 'unknown'];
+  const how = refNames.length < 2 ? ''
+    : reservationTransportFor(root, 'origin') === 'azure-sequential' ? ', one push each' : ' in one push, all or none';
+  return [
+    `  operation: create ${refNames.join(' and ')} on origin${how}`,
+    `  cause: ${cause}`,
+    `  Git's text: ${res.error || '(none)'}`,
+    `  next step: ${advice}. Then complete the number: node .aai/scripts/allocate-doc-number.mjs --reserve --path ${rel}`,
+  ].join('\n');
 }
 
 // A successful exact-ref query's omitted refs are absent. Malformed, duplicate,
@@ -732,7 +788,7 @@ function pushReservationSequential(root, remote, refNames) {
     }
     const released = releaseClaims(root, remote, sha, claimed);
     const collision = state === 'foreign' && released.length === 0;
-    return { ok: false, collision, error: [recoveryFailure(r, states), ...released].join('\n') };
+    return { ok: false, collision, cause: classifyPushFailure(r), error: [recoveryFailure(r, states), ...released].join('\n') };
   }
   return { ok: true };
 }
@@ -753,7 +809,7 @@ export function reserveAtomic(root, remote, members, startNumber, capAttempts = 
     const refNames = members.map((m) => reservationRef(displayId(m.prefix, n, m.width)));
     const res = reservationPush(root, remote, refNames);
     if (res.ok) return { ok: true, number: n, refNames };
-    if (!res.collision) return { ok: false, collision: false, number: n, refNames, error: res.error };
+    if (!res.collision) return { ok: false, collision: false, number: n, refNames, cause: res.cause, error: res.error };
     n += 1;
   }
   return { ok: false, exhausted: true, number: n };
@@ -1441,7 +1497,7 @@ function runAllocate(root, opts) {
       // configured) -> provisional fallback. Fail-open with a visible tax,
       // never a silent collision.
       provisional = true;
-      console.error(`WARNING: reservation push failed for ${displayId(p.prefix, p.n, p.width)} (${reserved.error || 'origin unreachable'}) — allocating provisionally with number_reserved: false. Complete later: node .aai/scripts/allocate-doc-number.mjs --reserve --path ${p.newRel}`);
+      console.error(`WARNING: reservation push failed for ${displayId(p.prefix, p.n, p.width)} — allocating provisionally with number_reserved: false\n${explainReservationFailure(root, reserved.refNames, reserved, p.newRel)}`);
     }
     const abs = path.join(root, p.rel);
     const content = fs.readFileSync(abs, 'utf8');
@@ -1512,7 +1568,7 @@ function runReserveCompletion(root, opts) {
   if (res.collision) {
     die(4, `--reserve: ${refNames.join(', ')} already exists — potential collision for ${rel} (${displayId(prefix, num, width)}). Re-run allocation to renumber (operator decision).`);
   }
-  console.error(`WARNING: --reserve: push still failing for a non-collision reason (${res.error || 'origin unreachable'}) — ${rel} remains provisional (number_reserved: false).`);
+  console.error(`WARNING: --reserve: push still failing for a non-collision reason — ${rel} remains provisional (number_reserved: false)\n${explainReservationFailure(root, refNames, res, rel)}`);
 }
 
 const USAGE = 'Usage: allocate-doc-number.mjs [--path <draft>] [--type <t>] [--base-ref <ref>] [--all] [--backfill] [--dry-run] [--guard] [--reserve] [--no-page-regen]';
