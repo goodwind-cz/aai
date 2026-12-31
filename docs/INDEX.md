@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-3) · [Implementing](#active-implementing-2) · [Done](#done-940)
+[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-940)
 
 ## Lifecycle review queue (11)
 
@@ -1061,11 +1061,12 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (3)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
 | CHANGE-0322 | issues | docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md |
+| CHANGE-0323 | issues | docs/issues/CHANGE-0323-ci-dry-run-shards.md |
 | ISSUE-0193 | issues | docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
