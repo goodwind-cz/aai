@@ -1,6 +1,6 @@
 # AAI Version
 
-- Version: v2026.12.31
+- Version: v2027.01.01
 
 Notes:
 - Written by the release engines at each cut.
