@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T02:10:23.131Z",
+  "generatedAt": "2026-12-31T09:36:42.977Z",
   "project": "goodwind-cz/aai",
   "empty": false,
   "empty_reason": null,
@@ -10233,7 +10233,7 @@
         "id": "fu-sweep-check-not-a-required-check",
         "ref": "close-ceremony-sweep",
         "severity": "P2",
-        "age_days": 103,
+        "age_days": 104,
         "what": "the report-only sweep-check job in .github/workflows/docs-numbering.yml (Spec-AC-34) is not a required GitHub check",
         "status": "open"
       },
@@ -10273,7 +10273,7 @@
         "id": "fu-duplicate-message-collides-mutation",
         "ref": "update-installs-ref-guard-undisclosed",
         "severity": "P3",
-        "age_days": 97,
+        "age_days": 98,
         "what": "new code that echoes an EXISTING refusal or disclosure sentence verbatim gives a recorded mutation a second, unmutated copy, so the sed hits whichever comes first in file order and the row silently stops proving its property",
         "status": "open"
       },
@@ -10297,7 +10297,7 @@
         "id": "fu-labellist-parse-failure-untested",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "existingLabels' malformed-JSON and non-array branches now carry the gh result and render through the same refusal path, but no test exercises that rendering for a label list that exits 0 with unparseable output",
         "status": "open"
       },
@@ -10305,7 +10305,7 @@
         "id": "fu-two-prompt-files-still-stale",
         "ref": "friction-channel-sweep",
         "severity": "P2",
-        "age_days": 96,
+        "age_days": 97,
         "what": "the frozen plan named three corpus files whose text describes behaviour this scope changes; only one was corrected, and Amendment 2 speaks of that file and the dropped plan item in the singular",
         "status": "open"
       },
@@ -10313,7 +10313,7 @@
         "id": "fu-comment-fail-no-retry-exit0",
         "ref": "friction-channel-sweep",
         "severity": "P2",
-        "age_days": 96,
+        "age_days": 97,
         "what": ".aai/scripts/aai-feedback-upsert.mjs:739-752 analysis comment is an effect with no record and no retry",
         "status": "open"
       },
@@ -10321,7 +10321,7 @@
         "id": "fu-mutating-flag-dead-assertion",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": ".aai/scripts/aai-feedback-upsert.mjs:173/180 'mutating' is destructured and documented as the confirmed path's safety assertion, but is never read",
         "status": "open"
       },
@@ -10329,7 +10329,7 @@
         "id": "fu-ledger-merge-byte-prefix-edge",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": ".aai/scripts/ledger-merge.mjs:119-140 the refusal is a BYTE-prefix test, not a line boundary",
         "status": "open"
       },
@@ -10337,7 +10337,7 @@
         "id": "fu-learned-header-format-stale",
         "ref": "friction-channel-sweep",
         "severity": "P3",
-        "age_days": 96,
+        "age_days": 97,
         "what": "docs/knowledge/LEARNED.md:36 the header's Format comment still documents lowercase '(source: ...)' with no 76-char wrap",
         "status": "open"
       },
@@ -10385,7 +10385,7 @@
         "id": "fu-agents-md-ceiling-unpinned",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P3",
-        "age_days": 93,
+        "age_days": 94,
         "what": "AGENTS_MD_CEILING is a bare constant with no pin and no ledger cost, so it can be raised silently; its slack is 4.4 percent against the glob's 0.67 percent",
         "status": "open"
       },
@@ -10393,7 +10393,7 @@
         "id": "fu-wall-scan-misses-lib-dir",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P3",
-        "age_days": 93,
+        "age_days": 94,
         "what": "the wall-shape scan (Spec-AC-05) does not reach tests/skills/lib/ — the identical equality planted there leaves TEST-770 green, proven by validation round 1",
         "status": "open"
       },
@@ -10401,7 +10401,7 @@
         "id": "fu-sweep-denial-did-not-stop-merge",
         "ref": "growth-pins-dont-wall-the-corpus",
         "severity": "P2",
-        "age_days": 93,
+        "age_days": 94,
         "what": "on 2026-09-28 lane-gate.mjs --sweep-check DENIED PR #400 (the recorded sweep named an older commit than the one merging) and the merge went through seconds later anyway, because the check is not required in branch protection and the operator ran both commands in one block without conditioning the merge on the gate's exit status",
         "status": "open"
       },
@@ -10505,7 +10505,7 @@
         "id": "fu-ride-select-c1-escape",
         "ref": "roadmap-maintenance-budget-advisory",
         "severity": "P3",
-        "age_days": 85,
+        "age_days": 86,
         "what": "reportDegraded leaves C1 controls (NEL, 8-bit CSI) raw and does not escape backslash, so two different paths can print the same stderr reason",
         "status": "open"
       },
@@ -10601,7 +10601,7 @@
         "id": "fu-merge-submodule-notes-and-tag-chains",
         "ref": "merge-cleanup-submodule-worktree",
         "severity": "P3",
-        "age_days": 80,
+        "age_days": 81,
         "what": "the submodule proof and tag archive miss refs/notes and other custom refs, an annotated tag whose target is another tag with a deleted ref (inner object lost), and tags on a local-only blob or tree; --force deletes that data",
         "status": "open"
       },
@@ -11041,7 +11041,7 @@
         "id": "fu-reuse-record-max-age",
         "ref": "precise-suite-evidence-reuse",
         "severity": "P3",
-        "age_days": 59,
+        "age_days": 60,
         "what": "reuse records never expire; identity has no clock component",
         "status": "open"
       },
@@ -11065,7 +11065,7 @@
         "id": "fu-reap-module-ascii-byte-check",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "Add a byte-level ASCII-only check on .aai/scripts/aai-reap-tests.mjs to the Test Plan",
         "status": "open"
       },
@@ -11073,7 +11073,7 @@
         "id": "fu-reap-wsl-mnt-path-scope",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "/mnt/c path form vs Windows path form mismatch in reaper workspace scoping",
         "status": "open"
       },
@@ -11081,7 +11081,7 @@
         "id": "fu-reap-gitbash-path-match",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "Git Bash /c/... or C:/... workspace never matches backslash node.exe command lines",
         "status": "open"
       },
@@ -11089,7 +11089,7 @@
         "id": "fu-run-tests-matrix-pointer",
         "ref": "node-first-reap-tests",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "aai-run-tests.sh:59-60 and .ps1:20-21 still say the launchers carry the platform matrix",
         "status": "open"
       },
@@ -11097,7 +11097,7 @@
         "id": "fu-reuse-overlaps-mutation",
         "ref": "reuse-for-docs-reading-suites",
         "severity": "P3",
-        "age_days": 58,
+        "age_days": 59,
         "what": "no Test Plan mutation reddens the arm/collect overlaps() guard in .aai/scripts/suite-reuse.mjs (TEST-3269 mutation targets checkout-trace.mjs only)",
         "status": "open"
       },
@@ -11137,7 +11137,7 @@
         "id": "fu-admit-sourced-lib-changed",
         "ref": "reuse-split-corpus-cases",
         "severity": "P3",
-        "age_days": 56,
+        "age_days": 57,
         "what": "admission follows sources one hop only; a tests/skills/lib file a definition file sources does not re-admit the suite",
         "status": "open"
       },
@@ -11377,7 +11377,7 @@
         "id": "fu-recovery-in-flight-non-focus",
         "ref": "recover-archived-state-runs",
         "severity": "P3",
-        "age_days": 45,
+        "age_days": 46,
         "what": "--recover-archives skips only the --state focus ref; an in-flight ride that is not the focus (parallel worktree) and whose runs are all recovered later flushes RESUME-only with no PASS line",
         "status": "open"
       },
@@ -11417,7 +11417,7 @@
         "id": "fu-tree-lsof-unbounded",
         "ref": "test-residue-files-and-processes",
         "severity": "P3",
-        "age_days": 40,
+        "age_days": 41,
         "what": "aai-run-tests.sh runs the residue lsof calls after the watchdog has stopped and with no time limit; a hung network mount could hold the wrapper",
         "status": "open"
       },
@@ -11425,7 +11425,7 @@
         "id": "fu-tree-mount-check-gaps",
         "ref": "test-residue-files-and-processes",
         "severity": "P3",
-        "age_days": 40,
+        "age_days": 41,
         "what": "the mount-table check before a temp root is removed passes when mount is absent or fails, does not match a mount exactly at the root, and misses Linux space-escaped paths; the find -xdev walk is then the only mount guard",
         "status": "open"
       },
@@ -11433,7 +11433,7 @@
         "id": "fu-tree-mount-walk-unbounded",
         "ref": "test-residue-files-and-processes",
         "severity": "P3",
-        "age_days": 40,
+        "age_days": 41,
         "what": "the mount check before a temp root is removed runs a plain find over the root, which walks a filesystem mounted inside it with no time bound after the watchdog has stopped",
         "status": "open"
       },
@@ -11449,7 +11449,7 @@
         "id": "fu-update-local-checkout-switches-branch",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 39,
+        "age_days": 40,
         "what": "a real (non-dry-run) update from a local source checkout runs git checkout <ref> in that checkout, which switches the user's own branch (DR-7 only stops this on a dry-run)",
         "status": "open"
       },
@@ -11457,7 +11457,7 @@
         "id": "fu-update-keep-temp-path-unprinted",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 39,
+        "age_days": 40,
         "what": "with --keep-temp the Node updater keeps the temp clone but the final report does not print its path",
         "status": "open"
       },
@@ -11465,7 +11465,7 @@
         "id": "fu-update-ps51-trailing-backslash-arg",
         "ref": "update-on-node",
         "severity": "P3",
-        "age_days": 39,
+        "age_days": 40,
         "what": "aai-update.ps1:9 under Windows PowerShell 5.1 and pwsh 7.0-7.2 (legacy native argument passing): a spaced -Repo value with a trailing backslash is quoted as \"...\\\" which the C runtime reads as an escaped quote",
         "status": "open"
       },
@@ -11617,7 +11617,7 @@
         "id": "fu-large-json-in-shell-vars",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "suites capture whole follow-ups or spec-amend --json output (0.8-1.2 MB) in bash variables (test-aai-sync-docs.sh:185, test-aai-retired-loop-runner.sh:365, test-aai-deslop.sh:2331); a 1.2 MB capture crashed bash with free(): invalid next size on a hosted runner",
         "status": "open"
       },
@@ -11625,7 +11625,7 @@
         "id": "fu-selected-plan-no-wall-bound",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "select-suites.mjs chooses two selected runners without an absolute wall bound: a broad selection can plan a shard (w2 933 s for every suite) longer than a 15-minute job, so the skills-selected-sharded job keeps 25 minutes",
         "status": "open"
       },
@@ -11633,7 +11633,7 @@
         "id": "fu-dry-run-budget-from-weights",
         "ref": "node-first-cleanup",
         "severity": "P3",
-        "age_days": 35,
+        "age_days": 36,
         "what": "the release dry-run budget and jobs are fixed numbers in the workflow, while the CHANGELOG reader count grows (35 at PR #582, 46 at PR #586); each new reader moves every PR closer to a budget cliff",
         "status": "open"
       },
@@ -11761,7 +11761,7 @@
         "id": "fu-consumer-pointer-check-after-sync",
         "ref": "skill-description-canonical-prompt-pointer",
         "severity": "P3",
-        "age_days": 34,
+        "age_days": 35,
         "what": "No consumer-side step runs sync-harness-skills --check (pointer arm) automatically after aai-sync",
         "status": "open"
       },
@@ -11913,7 +11913,7 @@
         "id": "fu-release-split-weights-remeasure",
         "ref": "release-cut-suite-split",
         "severity": "P3",
-        "age_days": 20,
+        "age_days": 21,
         "what": "re-measure the aai-release-cut and aai-release-finish suite weights from hosted runs after the split",
         "status": "open"
       },
@@ -11921,7 +11921,7 @@
         "id": "fu-live-stop-claim-not-shared",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 20,
+        "age_days": 21,
         "what": "The stopping claim is in-memory only; a server restart or a second Live server on the same checkout lets a start through during the old agent's termination grace period",
         "status": "open"
       },
@@ -11929,7 +11929,7 @@
         "id": "fu-live-taskkill-tree-stale-ppid",
         "ref": "live-claude-ship-denied-shell",
         "severity": "P3",
-        "age_days": 20,
+        "age_days": 21,
         "what": "On Windows taskkill /T may kill an unrelated process whose stale parent PID matches the agent (unverified)",
         "status": "open"
       },
@@ -11937,7 +11937,7 @@
         "id": "fu-live-aai-options-legacy-removal",
         "ref": "decision-menu-options-parser",
         "severity": "P3",
-        "age_days": 20,
+        "age_days": 21,
         "what": "AAI Live still reads the legacy AAI_OPTIONS question suffix and the run-row decision choices as a migration path beside the structured human_input.options list",
         "status": "open"
       },
@@ -12025,7 +12025,7 @@
         "id": "fu-identity-nonuserinfo-url-params",
         "ref": "overview-project-identity-from-folder",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "Remote-URL ';' parameters and percent-encoded segments reach the published project name/slug (demo.git;tok=x)",
         "status": "open"
       },
@@ -12033,7 +12033,7 @@
         "id": "fu-ride-sweep-origin-inert",
         "ref": "ride-cleanup-labelled-resources",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "ride-sweep --origin value is accepted and validated but changes nothing in the output or journal",
         "status": "open"
       },
@@ -12041,7 +12041,7 @@
         "id": "fu-ride-sweep-windows-docker-exe",
         "ref": "ride-cleanup-labelled-resources",
         "severity": "P3",
-        "age_days": 18,
+        "age_days": 19,
         "what": "ride-sweep resolveCli checks only the literal name docker in PATH, so native Windows (docker.exe) skips Docker objects",
         "status": "open"
       },
@@ -12225,7 +12225,7 @@
         "id": "fu-stall-top-level-chat-turn",
         "ref": "flow-metrics-chat-stalls-live-merge",
         "severity": "P3",
-        "age_days": 10,
+        "age_days": 11,
         "what": "a top-level chat session that ends its own turn mid-ride, with no coordinator above it, records no ride_stalled event",
         "status": "open"
       },
@@ -12249,7 +12249,7 @@
         "id": "fu-reask-inside-own-worktree",
         "ref": "worktree-decision-bound-to-ride",
         "severity": "P2",
-        "age_days": 6,
+        "age_days": 7,
         "what": "a ride already in its own worktree that is asked again has no plain re-confirm: Setup Worktree tries to add a second one, and autonomy high at L3 with an optional recommendation replaces a recorded worktree decision by inline",
         "status": "open"
       },
@@ -12313,7 +12313,7 @@
         "id": "fu-product-doc-cases-pipe-race",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 5,
+        "age_days": 6,
         "what": "tests/skills/lib/product-doc-decision-cases.sh line 573 pipes printf into grep -q under pipefail and can fail on a busy machine (TEST-7904)",
         "status": "open"
       },
@@ -12337,7 +12337,7 @@
         "id": "fu-secaudit-held-count",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 4,
+        "age_days": 5,
         "what": "security audit: the terminal line counts different notes, not held-back names, so several names without a shape in one file count as one; spec D11 says seven kinds of message, the code has six",
         "status": "open"
       },
@@ -12345,7 +12345,7 @@
         "id": "fu-secaudit-public-action-case",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 4,
+        "age_days": 5,
         "what": "security audit: PUBLIC_ACTIONS lists vampire/setup-wsl in lower case, but the lookup compares the spelling of the workflow (Vampire/setup-wsl), so a listed action is held back; compare owner/repo without regard to case",
         "status": "open"
       },
@@ -12353,7 +12353,7 @@
         "id": "fu-secaudit-tests-smoke-job-time",
         "ref": "security-audit-with-remediation",
         "severity": "P3",
-        "age_days": 4,
+        "age_days": 5,
         "what": "the security audit's node tests add about 5 minutes of test time to the self-hosting smoke job; make them faster without dropping a case",
         "status": "open"
       },
@@ -12385,7 +12385,7 @@
         "id": "fu-check-state-repair-under-subagent",
         "ref": "state-commands-silent-harm",
         "severity": "P3",
-        "age_days": 3,
+        "age_days": 4,
         "what": "check-state.mjs --repair writes STATE.yaml when AAI_ROLE=subagent, while every state.mjs mutator refuses there",
         "status": "open"
       },
@@ -12393,7 +12393,7 @@
         "id": "fu-undecided-keeps-ride-details",
         "ref": "state-commands-silent-harm",
         "severity": "P3",
-        "age_days": 3,
+        "age_days": 4,
         "what": "set-worktree --user-decision undecided clears the ride of the record but keeps its branch, path and inline_review_scope; the next ride's decision then records them as its own",
         "status": "open"
       },
@@ -12401,7 +12401,7 @@
         "id": "fu-joint-reset-block-return-refused",
         "ref": "state-commands-silent-harm",
         "severity": "P3",
-        "age_days": 3,
+        "age_days": 4,
         "what": "check-role-output.mjs refuses a returned reset-block last_validation code_review command, the joint form the prompts document",
         "status": "open"
       },
@@ -12409,7 +12409,7 @@
         "id": "fu-untracked-ledger-refusal-advice",
         "ref": "state-commands-silent-harm",
         "severity": "P3",
-        "age_days": 3,
+        "age_days": 4,
         "what": "reconcile-telemetry.mjs without file numbers says pass the name Git uses, which cannot help when Git tracks the ledger under no name; it should also say to commit the ledger",
         "status": "open"
       },
@@ -12593,7 +12593,7 @@
         "id": "fu-check-committed-scope-deletions",
         "ref": "delete-retired-launchers",
         "severity": "P3",
-        "age_days": 1,
+        "age_days": 2,
         "what": "check-committed-scope --from-state --strict exits 1 for every ride that deletes a file: it cannot compare a path that is gone, also when the commit deletes it",
         "status": "open"
       },
@@ -12657,7 +12657,7 @@
         "id": "fu-amend-layer-profiles-20261230t0910",
         "ref": "spec-layer-profiles",
         "severity": "P2",
-        "age_days": 0,
+        "age_days": 1,
         "what": "owner sign-off owed on the post-freeze amendment(s) to spec-layer-profiles: D3: the core profile also leaves out a template skill whose script is not in core, and a core re-sync removes a copy AAI shipped",
         "status": "open"
       },
@@ -12665,7 +12665,7 @@
         "id": "fu-amend-spec-sync-on-node-20261230t0910",
         "ref": "spec-sync-on-node",
         "severity": "P2",
-        "age_days": 0,
+        "age_days": 1,
         "what": "owner sign-off owed on the post-freeze amendment(s) to spec-sync-on-node: DR-36 and DR-37 also cover the two skills that run a script the core list lacks",
         "status": "open"
       },
@@ -12673,7 +12673,7 @@
         "id": "fu-amend-provider-adapter-surface-d56b14",
         "ref": "spec-provider-adapter-surfaces-closing-slice",
         "severity": "P2",
-        "age_days": 0,
+        "age_days": 1,
         "what": "owner sign-off owed on the post-freeze amendment(s) to spec-provider-adapter-surfaces-closing-slice: D2 and Spec-AC-03: the Codex cell of a SKILLS.md row is a plain prompt instead of the --prompt-file flag",
         "status": "open"
       },

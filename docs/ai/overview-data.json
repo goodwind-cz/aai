@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T02:10:13.049Z",
+  "generatedAt": "2026-12-31T09:36:33.877Z",
   "project": "aai",
   "age_basis": {
     "available": true,
@@ -14,6 +14,27 @@
     "tracking": "available"
   },
   "drafts": [
+    {
+      "ref": "close-feedback-and-node-rfcs",
+      "title": "Change Request: Keep local document paths out of public reports and close RFC-0012, RFC-0017 and the wave 2 list",
+      "type": "change",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/CHANGE-0322-close-feedback-and-node-rfcs.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
+        "days_to_realize": null
+      }
+    },
     {
       "ref": "five-old-follow-ups",
       "title": "Five small defects left open in the follow-up registry",
@@ -32,6 +53,27 @@
         "created": "2026-12-31",
         "realized": null,
         "open_for_days": 0,
+        "days_to_realize": null
+      }
+    },
+    {
+      "ref": "pr-ceremony-errors-and-stamp",
+      "title": "Reservation failures give advice that cannot help, and the PR stamp refuses its own ceremony",
+      "type": "issue",
+      "status": "draft",
+      "documentStatus": "draft",
+      "statusOrigin": "index",
+      "path": "docs/issues/ISSUE-0193-pr-ceremony-errors-and-stamp.md",
+      "closed_on": null,
+      "agent_minutes": null,
+      "token_total": null,
+      "spec": null,
+      "validation": null,
+      "review": null,
+      "age": {
+        "created": null,
+        "realized": null,
+        "open_for_days": null,
         "days_to_realize": null
       }
     },
@@ -59,7 +101,7 @@
   ],
   "local_drafts": [],
   "counts": {
-    "drafts": 2,
+    "drafts": 4,
     "delivered": 511,
     "in_progress": 2,
     "releases": 1,
@@ -150,9 +192,9 @@
       "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
       "age": {
         "created": "2026-12-30",
-        "realized": null,
+        "realized": "2026-12-31",
         "open_for_days": null,
-        "days_to_realize": null
+        "days_to_realize": 1
       }
     },
     {
@@ -10916,9 +10958,9 @@
           "review": "docs/ai/reviews/review-codex-idle-descendant-false-park-20261230T223120Z.md",
           "age": {
             "created": "2026-12-30",
-            "realized": null,
+            "realized": "2026-12-31",
             "open_for_days": null,
-            "days_to_realize": null
+            "days_to_realize": 1
           }
         },
         {
