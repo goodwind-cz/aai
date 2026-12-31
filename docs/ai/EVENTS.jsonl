@@ -6737,3 +6737,6 @@
 {"v":1,"ts":"2026-12-31T02:11:01Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"pr-ceremony-errors-and-stamp","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-31T02:13:50Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"close-feedback-and-node-rfcs","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-31T02:21:19Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-close-feedback-and-node-rfcs","payload":{"from":"draft","to":"implementing"}}
+{"v":1,"ts":"2026-12-31T10:11:54Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"smaller-node-core-and-faster-feedback","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-31T10:11:54Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"aai-self-improvement-feedback-loop","payload":{"from":"implementing","to":"done"}}
+{"v":1,"ts":"2026-12-31T10:11:54Z","actor":"ales_holubec.net","event":"ac_evidence","ref":"smaller-node-core-and-faster-feedback","payload":{"commit":"1aec7030cb056b81c52e93b003bc3c0a80309ee2"}}

@@ -34,7 +34,7 @@ budget-checked GitHub issue drafts. THE DEFAULT RUN WRITES NOTHING TO GITHUB.
   `gh issue comment` on the filed issue when the returned URL certifies (no
   second approval); a failed comment never unfiles the issue — the ledger entry
   still writes and the process exits non-zero naming the comment's failure.
-- `auto` mode is refused. `local` prepares nothing.
+- `auto` mode is refused (never available). `local` prepares no draft.
 
 ## Run
 ```

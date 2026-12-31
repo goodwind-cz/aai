@@ -4,7 +4,7 @@ type: spec
 number: 313
 status: done
 mutation_gate: v1
-frozen_sha256: a9ed52a994446aeef2282016f195d624a6512994e1c42f1f91a113cc8b31ef8a
+frozen_sha256: 4285872796203eba896313649e736553b960cbfd4de463d9839ccc962c4140f1
 ceremony_level: 3
 links:
   requirement: node-first-cleanup
@@ -340,3 +340,8 @@ fu-hook-gate-skips-renamed-doc, fu-merge-sync-writes-via-parent-link.
   during the preflight could prune objects the clone borrows. The window is
   one test run, and a failure there reads as a preflight failure on both
   the rolled and the base tree (`FAILS ON BASE TOO`), never as a pass.
+
+## Amendment (close-feedback-and-node-rfcs)
+
+Additive, post-freeze (2026-12-31), not signed. TEST-4037 also accepts a third timing
+window of five runs, for `aai-state` only, and no longer lists that suite as unsampled.

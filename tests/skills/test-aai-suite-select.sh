@@ -2467,9 +2467,9 @@ JS
   log_pass "TEST-3338 (one weights row, one sample line (unsampled at the measured maximum, or measured), one map row and a gate glob per new suite; audit covers every suite file)"
 }
 
-# The weight audit pins the original window and the recent recalibration window.
+# The weight audit pins the original window, the later recalibration window and the aai-state window.
 test_4037_weights_measured() {  # Spec-AC-01 / TEST-4037
-  log_info "Test: the weights are audited over every suite, name both timing windows and use the measured maximum only for unsampled suites (TEST-4037)..."
+  log_info "Test: the weights are audited over every suite, name their timing windows and use the measured maximum only for unsampled suites (TEST-4037)..."
   node --input-type=module - "$PROJECT_ROOT" <<'JS' || log_fail "TEST-4037: the measured-weights contract does not hold (see the assertion above)"
 import fs from 'node:fs'; import assert from 'node:assert/strict';
 const root = process.argv[2];
@@ -2480,8 +2480,9 @@ assert.equal(auditWeights(text, names).suites, names.length, 'TEST-4037: auditWe
 const want = ['45459216102', '45093987222', '45025432502', '45013455954', '44915915697'];
 const recent = ['47141802039', '47110087006', '46999033932', '46990623392', '46964045747'];
 const recalibrated = new Set(['aai-follow-ups', 'aai-metrics', 'aai-operator-experience', 'aai-release-cut', 'aai-sync-seed']);
+const stateRuns = ['52882231335', '52868971011', '52868224378', '52865740006', '52773046736'];
 const got = [...text.matchAll(/^# source run ([0-9]+) head SHA [0-9a-f]{40} /gm)].map((m) => m[1]);
-assert.deepEqual([...got].sort(), [...want, ...recent].sort(), 'TEST-4037: the source run lines do not match the two named timing windows: ' + got.join(','));
+assert.deepEqual([...got].sort(), [...want, ...recent, ...stateRuns].sort(), 'TEST-4037: the source run lines do not match the three named timing windows: ' + got.join(','));
 // aai-menu-guard (question-is-a-menu-guard) is a new suite with no hosted observation yet: fallback unsampled.
 // aai-ride-sweep (ride-cleanup-labelled-resources) is a new suite with no hosted observation yet: fallback unsampled.
 const fallback = [];
@@ -2494,13 +2495,15 @@ for (const line of text.split('\n')) {
   const ids = r[1].split(',');
   if (recalibrated.has(m[1])) {
     assert.deepEqual(ids.sort(), [...recent].sort(), 'TEST-4037: expected the five recent runs for ' + m[1]);
+  } else if (m[1] === 'aai-state') {
+    assert.deepEqual(ids.sort(), [...stateRuns].sort(), 'TEST-4037: expected the five aai-state runs');
   } else {
     for (const id of ids) assert(want.includes(id), 'TEST-4037: unexpected original-window run ' + id + ' for ' + m[1]);
   }
 }
-assert.deepEqual(fallback.sort(), ['aai-attribution', 'aai-autonomy', 'aai-hermes-skills', 'aai-intake-confirmed-scope', 'aai-intake-doc-pr', 'aai-live-intake-queue', 'aai-menu-guard', 'aai-pr-timing', 'aai-release-finish', 'aai-ride-sweep', 'aai-rolled-docs', 'aai-shim-hard-rules', 'aai-stale-work-items', 'aai-state', 'aai-typed-writes'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
+assert.deepEqual(fallback.sort(), ['aai-attribution', 'aai-autonomy', 'aai-hermes-skills', 'aai-intake-confirmed-scope', 'aai-intake-doc-pr', 'aai-live-intake-queue', 'aai-menu-guard', 'aai-pr-timing', 'aai-release-finish', 'aai-ride-sweep', 'aai-rolled-docs', 'aai-shim-hard-rules', 'aai-stale-work-items', 'aai-typed-writes'], 'TEST-4037: fallback unsampled rows are ' + fallback.join(','));
 JS
-  log_pass "TEST-4037 (auditWeights passes over every suite; historical and recent timing windows verified, with eleven unsampled suites at the measured maximum)"
+  log_pass "TEST-4037 (auditWeights passes over every suite; all three timing windows verified, with fourteen unsampled suites at the measured maximum)"
 }
 
 # node-first-cleanup D-PINS: no placeholder weight is pinned by a test.
