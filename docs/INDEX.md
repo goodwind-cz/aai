@@ -2,7 +2,7 @@
 
 Source: docs/{issues,rfc,specs,requirements,releases,canonical,product}/**/*.md
 
-[Drafts](#drafts-2) · [Implementing](#active-implementing-2) · [Done](#done-934)
+[Drafts](#drafts-4) · [Implementing](#active-implementing-2) · [Done](#done-934)
 
 ## Lifecycle review queue (11)
 
@@ -1054,10 +1054,12 @@ _None._
 | PRD-0002 | requirements | docs/requirements/PRD-0002-local-project-control-dashboard.md |
 | REL-0001 | releases | docs/releases/REL-0001-v2026-07-04.md |
 
-## Drafts (2)
+## Drafts (4)
 
 | ID | Type | Path |
 |---|---|---|
+| CHANGE-0321 | issues | docs/issues/CHANGE-0321-kill-by-name-guard.md |
+| ISSUE-0191 | issues | docs/issues/ISSUE-0191-codex-idle-descendant-false-park.md |
 | ISSUE-0192 | issues | docs/issues/ISSUE-0192-five-old-follow-ups.md |
 | RFC-0016 | rfc | docs/rfc/RFC-0016-downstream-pr-ceremony-reliability.md |
 
@@ -1898,4 +1900,4 @@ _None._
 _None._
 
 ---
-Today (UTC): 2026-12-30 — counts above use this date for overdue checks.
+Today (UTC): 2026-12-31 — counts above use this date for overdue checks.

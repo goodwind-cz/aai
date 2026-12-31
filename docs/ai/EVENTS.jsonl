@@ -6713,4 +6713,6 @@
 {"v":1,"ts":"2026-12-30T13:28:17Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"spec-wrapper-run-reuses-earlier-pass","payload":{"from":"implementing","to":"done"}}
 {"v":1,"ts":"2026-12-30T13:28:17Z","actor":"ales_holubec.net","event":"work_item_closed","ref":"spec-wrapper-run-reuses-earlier-pass","payload":{"validation":"pass","code_review":"pass"}}
 {"v":1,"ts":"2026-12-30T13:28:49Z","actor":"ales_holubec.net","event":"lane_decision","ref":"wrapper-run-reuses-earlier-pass","payload":{"lane":"heavy","level":2,"level_source":"declared","first_failing":"ceremony_level"}}
+{"v":1,"ts":"2026-12-30T23:54:37Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"codex-idle-descendant-false-park","payload":{"from":"none","to":"draft"}}
+{"v":1,"ts":"2026-12-30T23:54:47Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"kill-by-name-guard","payload":{"from":"none","to":"draft"}}
 {"v":1,"ts":"2026-12-30T23:55:53Z","actor":"ales_holubec.net","event":"doc_lifecycle","ref":"five-old-follow-ups","payload":{"from":"none","to":"draft"}}
